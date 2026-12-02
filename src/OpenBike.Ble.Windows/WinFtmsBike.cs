@@ -11,6 +11,7 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
 
   readonly SemaphoreSlim _cmdLock = new(1, 1);
   BluetoothLEDevice? _dev;
+  GattSession? _session;
   GattDeviceService? _ftms, _cps;
   GattCharacteristic? _data, _cp, _status, _cpsMeas;
   TaskCompletionSource<ControlPointResponse>? _pending;
@@ -29,6 +30,7 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
     Set(LinkState.Connecting);
     try {
       _dev = await WinGatt.OpenAsync(address);
+      _session = await WinGatt.OpenSessionAsync(_dev);
       _dev.ConnectionStatusChanged += OnConnectionStatus;
       _ftms = await WinGatt.GetServiceAsync(_dev, GattIds.Ftms, ct) ?? throw new IOException("FTMS service not found.");
       _data = await WinGatt.GetCharAsync(_ftms, GattIds.IndoorBikeData) ?? throw new IOException("Indoor Bike Data not found.");
@@ -90,7 +92,7 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
 
   async Task<bool> TrySendAsync(Func<byte[]> encode, CancellationToken ct) {
     try { return await SendAsync(encode(), ct); }
-    catch (ArgumentOutOfRangeException) { return false; } // unencodable value: caller should have clamped
+    catch (Exception e) { Debug.WriteLine($"FTMS command failed: {e.Message}"); return false; } // never throw out of the connector (unencodable value, link drop, cancel, disposed)
   }
 
   public Task<bool> SetGradeAsync(double gradePct, CancellationToken ct) => TrySendAsync(() => FtmsCodec.SetSimulation(gradePct), ct);
@@ -117,7 +119,8 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
   }
 
   void OnStatus(GattCharacteristic sender, GattValueChangedEventArgs e) {
-    if (!FtmsCodec.IsControlLost(WinGatt.Bytes(e.CharacteristicValue))) return;
+    try { if (!FtmsCodec.IsControlLost(WinGatt.Bytes(e.CharacteristicValue))) return; }
+    catch (Exception ex) { Debug.WriteLine($"Status frame skipped: {ex.Message}"); return; }
     _ = Task.Run(async () => { try { await TakeControlAsync(CancellationToken.None); } catch (Exception ex) { Debug.WriteLine($"Re-take control failed: {ex.Message}"); } });
   }
 
@@ -129,6 +132,7 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
     if (_status is not null) _status.ValueChanged -= OnStatus;
     if (_cpsMeas is not null) _cpsMeas.ValueChanged -= OnCps;
     if (_dev is not null) _dev.ConnectionStatusChanged -= OnConnectionStatus;
+    _session?.Dispose(); _session = null;
     _ftms?.Dispose(); _cps?.Dispose(); _dev?.Dispose();
     _data = null; _cp = null; _status = null; _cpsMeas = null; _ftms = null; _cps = null; _dev = null;
     Volatile.Write(ref _balance, double.NaN);

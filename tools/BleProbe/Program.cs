@@ -1,11 +1,12 @@
 using OpenBike.Ble.Windows;
 using OpenBike.Core.Devices;
 
-// Usage: dotnet run --project tools/BleProbe -- [--seconds 15] [--scan 15] [--hr <name substring>]
+// Usage: dotnet run --project tools/BleProbe -- [--seconds 15] [--scan 15] [--hr <name substring>] [--grade-steps "8:15,0:5"]
 string? Arg(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
 var seconds = int.Parse(Arg("--seconds") ?? "15");
 var scanSeconds = int.Parse(Arg("--scan") ?? "15");
 var hrName = Arg("--hr");
+var gradeSteps = (Arg("--grade-steps") ?? "8:15,0:5").Split(','); // grade%:seconds pairs
 
 Console.WriteLine($"Scanning {scanSeconds}s...");
 var found = new Dictionary<ulong, DiscoveredDevice>();
@@ -21,25 +22,36 @@ Console.WriteLine($"Bike: {bikeDev?.Name ?? "NOT FOUND"}   HR: {hrDev?.Name ?? "
 if (bikeDev is null) return 1;
 
 await using var bike = new WinFtmsBike(bikeDev.Address);
-bike.StateChanged += s => Console.WriteLine($"[bike] {s}");
+using var bikeLoop = new ReconnectLoop(bike.ConnectAsync, TimeProvider.System);
+bike.StateChanged += s => { Console.WriteLine($"[bike] {s}"); bikeLoop.OnStateChanged(s); };
 BikeReading? lastBike = null; bike.Reading += r => lastBike = r;
 await bike.ConnectAsync(default);
 Console.WriteLine($"Limits: {bike.Limits}");
 
 await using var hr = new WinHeartRate(hrDev?.Address ?? 0);
 HeartRateReading? lastHr = null;
+using var hrLoop = new ReconnectLoop(hr.ConnectAsync, TimeProvider.System);
 if (hrDev is not null) {
-  hr.StateChanged += s => Console.WriteLine($"[hr] {s}");
+  hr.StateChanged += s => { Console.WriteLine($"[hr] {s}"); hrLoop.OnStateChanged(s); };
   hr.Reading += r => lastHr = r;
   try { await hr.ConnectAsync(default); } catch (Exception e) { Console.WriteLine($"HR connect failed: {e.Message}"); }
 }
 
-for (var i = 0; i < seconds; i++) {
+async Task Tick() {
   await Task.Delay(1000);
-  Console.WriteLine($"{lastBike?.PowerW ?? -1,5} W {lastBike?.CadenceRpm ?? -1,6:0.#} rpm {lastHr?.Bpm ?? -1,4} bpm  balL {lastBike?.BalanceLeftPct?.ToString("0.#") ?? "-"}");
+  var now = DateTime.UtcNow;
+  bool Live(LinkState s, DateTime? t) => s == LinkState.Connected && t is { } u && (now - u).TotalSeconds <= 3;
+  var bl = Live(bike.State, lastBike?.Utc);
+  var hl = Live(hr.State, lastHr?.Utc);
+  Console.WriteLine($"{(bl ? lastBike!.Value.PowerW.ToString() : "--"),5} W {(bl ? lastBike!.Value.CadenceRpm.ToString("0.#") : "--"),6} rpm {(hl ? lastHr!.Value.Bpm.ToString() : "--"),4} bpm  balL {(bl ? lastBike!.Value.BalanceLeftPct?.ToString("0.#") ?? "-" : "--")}");
 }
 
-Console.WriteLine($"SetGrade(2.0) -> {await bike.SetGradeAsync(2.0, default)}");
-await Task.Delay(3000);
-Console.WriteLine($"SetGrade(0)   -> {await bike.SetGradeAsync(0, default)}");
+for (var i = 0; i < seconds; i++) await Tick();
+
+foreach (var step in gradeSteps) {
+  var (g, secs) = (double.Parse(step.Split(':')[0]), int.Parse(step.Split(':')[1]));
+  var ok = await bike.SetGradeAsync(g, default);
+  Console.WriteLine($"grade {g:0.0}% for {secs} s -> {ok}");
+  for (var i = 0; i < secs; i++) await Tick();
+}
 return 0;

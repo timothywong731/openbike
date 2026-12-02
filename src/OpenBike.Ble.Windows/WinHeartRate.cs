@@ -8,6 +8,7 @@ namespace OpenBike.Ble.Windows;
 
 public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   BluetoothLEDevice? _dev;
+  GattSession? _session;
   GattDeviceService? _svc;
   GattCharacteristic? _hr;
 
@@ -22,6 +23,7 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
     Set(LinkState.Connecting);
     try {
       _dev = await WinGatt.OpenAsync(address);
+      _session = await WinGatt.OpenSessionAsync(_dev);
       _dev.ConnectionStatusChanged += OnConnectionStatus;
       _svc = await WinGatt.GetServiceAsync(_dev, GattIds.HeartRate, ct) ?? throw new IOException("Heart Rate service not found.");
       _hr = await WinGatt.GetCharAsync(_svc, GattIds.HeartRateMeasurement) ?? throw new IOException("Heart Rate Measurement not found.");
@@ -41,6 +43,7 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   void Teardown() {
     if (_hr is not null) _hr.ValueChanged -= OnHr;
     if (_dev is not null) _dev.ConnectionStatusChanged -= OnConnectionStatus;
+    _session?.Dispose(); _session = null;
     _svc?.Dispose(); _dev?.Dispose();
     _hr = null; _svc = null; _dev = null;
   }

@@ -41,5 +41,12 @@ internal static class WinGatt {
 
   public static IBuffer Buffer(byte[] data) { var w = new DataWriter(); w.WriteBytes(data); return w.DetachBuffer(); }
 
+  /// <summary>Holding a session with MaintainConnection stops Windows idle-closing the link.</summary>
+  public static async Task<GattSession> OpenSessionAsync(BluetoothLEDevice dev) {
+    var s = await GattSession.FromDeviceIdAsync(dev.BluetoothDeviceId);
+    s.MaintainConnection = true;
+    return s;
+  }
+
   public static LinkState Map(BluetoothConnectionStatus s) => s == BluetoothConnectionStatus.Connected ? LinkState.Connected : LinkState.Disconnected;
 }
