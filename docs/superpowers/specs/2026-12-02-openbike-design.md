@@ -107,6 +107,11 @@ OpenBike.sln
 
 ### 6.1 Devices
 - **Heart rate:** the owner rides with a **Garmin watch** using "Broadcast Heart Rate". OpenBike reads it over **BLE** (`0x180D`). Before M1 starts, confirm the watch shows up in a BLE scan. If the model only broadcasts over ANT+, stop and ask: the options are a BLE chest strap, or adding ANT+ (a USB stick plus an `IHeartRateConnector` implementation).
+- **Holding on to the owner's devices** (owner requirement, 2026-12-02: "ensure connectivity, no jumping to other devices"). The watch and the Atom each accept only one Bluetooth app at a time. If OpenBike lets go, a phone app (Garmin Connect, the reference app Companion, Wattbike Hub) grabs the device. So:
+  - **Connect by saved address only:** OpenBike only ever connects to the saved device and never switches to another one on its own.
+  - **Connect early, hold for the app's lifetime:** connect at app launch, keep the link for the whole time the app is open (not just during a ride), and never disconnect between rides.
+  - **On a drop, Windows reconnects by itself:** keep the Windows GATT session (`MaintainConnection`) alive across drops, so Windows reconnects the moment the device advertises again. On reconnect, re-subscribe, and for the bike re-request control.
+  - **Explain a missing device:** if a saved device isn't found for 10 s, the device row explains that it is probably held by another app or phone and says to close that app or turn off the phone's Bluetooth. OpenBike can't take a link away from another app; it can only grab it first and keep it.
 - **First run:** scan, then pick the bike (name starts `WattbikeAtom`, or anything advertising FTMS) and an HR source (anything advertising `0x180D`). Remember the device IDs. Auto-connect on later launches, and auto-reconnect with backoff if the connection drops mid-ride. The ride keeps going and the HUD marks the sensor red.
 - **Atom control sequence:** subscribe to `0x2AD2`, `0x2ADA` and the `0x2AD9` indications, then *Request Control (0x00)* and *Start (0x07)*. After that, send *Set Indoor Bike Simulation (0x11)* in SIM mode or *Set Target Power (0x05)* in ERG mode. If the bike reports control lost (`0xFF` status), request control again.
 - **What to use from each sensor:**

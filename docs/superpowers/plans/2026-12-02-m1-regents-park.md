@@ -245,6 +245,31 @@ public sealed class ReconnectLoop : IDisposable { public ReconnectLoop(Func<Canc
 
 ---
 
+### Task 2b: Hold on to the owner's devices (added 2026-12-02 at the owner's request)
+
+Spec §6.1 "Holding on to the owner's devices": no jumping to other devices, and no losing the watch or bike to a phone app.
+
+**Files:**
+- Modify: `src/OpenBike.Ble.Windows/WinFtmsBike.cs`, `WinHeartRate.cs`, `WinGatt.cs`; `tools/BleProbe/Program.cs`.
+
+**Interfaces:** unchanged (`IBikeConnector` / `IHeartRateConnector`).
+
+- [ ] **Step 1: Keep the link objects for the connector's whole lifetime.**
+  - **Lifetime:** `BluetoothLEDevice` and `GattSession` (`MaintainConnection = true`) are created once in the first successful `ConnectAsync`. A link drop does **not** dispose them; only `DisposeAsync` does.
+  - **On drop:** when `ConnectionStatus` becomes Disconnected, raise `StateChanged(Disconnected)` and keep the objects. Windows keeps trying to reconnect while the session is maintained.
+  - **On return to Connected:** re-discover services (uncached) and re-write the CCCDs. For the bike, also send `RequestControl()` then `Start()`, and resend the last grade or target power if one was set. Then raise `StateChanged(Connected)`.
+  - **When `ReconnectLoop` calls `ConnectAsync`:** while a session already exists, `ConnectAsync` just waits up to its timeout for that re-attach instead of building a second device or session.
+- [ ] **Step 2: Saved device only.** Connectors connect only to their constructor address. There is no fallback to any other device.
+- [ ] **Step 3: BleProbe `--hold <seconds>` mode.** It connects both devices and prints readings and link-state changes for N seconds without ever disconnecting (bike name prefix `WattbikeAtom`, HR by `--hr` name or the first 0x180D device).
+- [ ] **Step 4: Build** `dotnet build OpenBike.sln` (0 warnings), then run `dotnet test` (all pass).
+- [ ] **Step 5: HARDWARE GATE (controller with the owner).** Run `--hold 120`.
+  - (a) While OpenBike holds the watch, the owner opens the phone app that took it earlier. The watch stays on OpenBike.
+  - (b) The owner turns watch broadcast off, then on. OpenBike shows `--`, then live bpm again within ~10 s, without restarting.
+  - (c) The same check for the bike: power off and on, or walk out of range; Connected returns, and a grade command works afterwards.
+- [ ] **Step 6: Commit** `git commit -m "feat(ble): hold devices for app lifetime; OS-maintained reconnect with re-subscribe"`
+
+---
+
 ### Task 3: Godot project hosting Core + WinRT in-process (de-risk gate)
 
 **Files:**
@@ -621,7 +646,7 @@ The output test adds:
   4. On each whole-second boundary of `Elapsed`, append a `RideSample` built from `track.Sample(distance)`.
   5. Return the snapshot.
 
-  Wire a `ReconnectLoop` to the bike's and the HR's `StateChanged`.
+  Wire a `ReconnectLoop` to the bike's and the HR's `StateChanged`. `RideSession` does **not** own the connectors: `Finish()` and disposal unsubscribe its handlers but never disconnect or dispose the bike or HR connector (they live for the app's lifetime).
 - [ ] **Step 4: Run** → PASS
 - [ ] **Step 5: Commit** `git commit -m "feat(core): ride session orchestrator"`
 
@@ -763,7 +788,8 @@ The output test adds:
 - [ ] **Step 5: Build the screens.**
   - **Main screen, on launch:**
     - Run `RideRecorder.RecoverPartials(ridesDir)` and show a toast `"Recovered ride {date} → saved"` for each recovered ride.
-    - Auto-connect the saved devices.
+    - Auto-connect the saved devices **at launch** and keep these connector instances for the app's whole lifetime. Rides reuse them; ride end and returning to the menu never disconnect or dispose them (spec §6.1 "Holding on to the owner's devices"). Scan results are only shown, never auto-selected; changing a device is an explicit user pick.
+    - If a saved device is not Connected 10 s after launch or after a drop, its row shows: "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect, the reference app…). Close that app or turn off the phone's Bluetooth."
   - **Device rows:** name, status dot, and a [Scan] button that lists the scanner results (any named device can be chosen as HR). There's also a "Simulated bike" toggle.
   - **Profile fields:** weight kg, height cm, FTP W, and a trainer difficulty slider from 0 to 100.
   - **Ride button:** [Ride Regent's Park Outer Circle].
