@@ -1,0 +1,53 @@
+== 7 devices ==
+39:E5:BA:6F:A6:79 '' -55 [] {}
+3A:7C:28:1D:FB:0E '' -54 [] {}
+BC:45:5B:97:31:DD '' -73 [] {117: '420401806ebc455b9731ddbe455b9731dc0102de40428529'}
+09:24:19:95:9A:A6 '' -53 [] {}
+F8:4E:58:DC:D7:C3 'Tim TV' -56 [] {117: '4204014070f84e58dcd7c3fa4e58dcd7c2018570eced9c9a'}
+DC:DA:0E:0A:D3:C1 'WattbikeAtom26109045' -61 ['b4cc1223-bc02-4cae-adb9-1217ad2860d1', '00001818-0000-1000-8000-00805f9b34fb', '00001816-0000-1000-8000-00805f9b34fb', '00001826-0000-1000-8000-00805f9b34fb', '00001223-0000-1000-8000-00805f9b34fb'] {}
+E0:03:6B:29:5F:0F '' -61 [] {117: 'ecc9'}
+
+#### CONNECT WattbikeAtom26109045 DC:DA:0E:0A:D3:C1
+SERVICE 00001800-0000-1000-8000-00805f9b34fb Generic Access Profile
+   CHAR 00002a00-0000-1000-8000-00805f9b34fb Device Name ['read', 'write'] 5761747462696b6541746f6d3236313039303435  'WattbikeAtom26109045'
+   CHAR 00002a01-0000-1000-8000-00805f9b34fb Appearance ['read'] 0000
+   CHAR 00002a04-0000-1000-8000-00805f9b34fb Peripheral Preferred Connection Parameters ['read'] 180030000a005802
+   CHAR 00002aa6-0000-1000-8000-00805f9b34fb Central Address Resolution ['read'] 01
+SERVICE 00001801-0000-1000-8000-00805f9b34fb Generic Attribute Profile
+SERVICE 00001818-0000-1000-8000-00805f9b34fb Cycling Power
+   CHAR 00002a63-0000-1000-8000-00805f9b34fb Cycling Power Measurement ['notify'] 
+   CHAR 00002a65-0000-1000-8000-00805f9b34fb Cycling Power Feature ['read'] 01000000
+   CHAR 00002a5d-0000-1000-8000-00805f9b34fb Sensor Location ['read'] 00
+SERVICE 00001816-0000-1000-8000-00805f9b34fb Cycling Speed and Cadence
+   CHAR 00002a5b-0000-1000-8000-00805f9b34fb CSC Measurement ['notify'] 
+   CHAR 00002a5c-0000-1000-8000-00805f9b34fb CSC Feature ['read'] 0300
+   CHAR 00002a5d-0000-1000-8000-00805f9b34fb Sensor Location ['read'] 04
+   CHAR 00002a55-0000-1000-8000-00805f9b34fb SC Control Point ['write', 'indicate'] 
+SERVICE 00001826-0000-1000-8000-00805f9b34fb Fitness Machine
+   CHAR 00002acc-0000-1000-8000-00805f9b34fb Fitness Machine Feature ['read'] 024000000a200000
+   CHAR 00002ad2-0000-1000-8000-00805f9b34fb Indoor Bike Data ['notify'] 
+   CHAR 00002ad5-0000-1000-8000-00805f9b34fb Supported Inclination Range ['read'] 9cfffa000100
+   CHAR 00002ad8-0000-1000-8000-00805f9b34fb Supported Power Range ['read'] 2800d0070500
+   CHAR 00002ada-0000-1000-8000-00805f9b34fb Fitness Machine Status ['notify'] 
+   CHAR 00002ad9-0000-1000-8000-00805f9b34fb Fitness Machine Control Point ['write', 'indicate'] 
+SERVICE b4cc1223-bc02-4cae-adb9-1217ad2860d1 Unknown
+   CHAR b4cc1224-bc02-4cae-adb9-1217ad2860d1 Unknown ['notify', 'read'] 7c5579b8de89ac219e0130bd3c72a8e8725f3c92
+   CHAR b4cc1225-bc02-4cae-adb9-1217ad2860d1 Unknown ['read', 'write'] bfee684074503b7e1dcb0e27b5241fc79dee958d
+   NOTIFY CSCMeasurement 0300000000000000000000
+   NOTIFY CyclingPowerMeasurement 0300000000
+   NOTIFY IndoorBikeData 4400000000000000
+   NOTIFY CSCMeasurement 0300000000000000000000
+   NOTIFY CyclingPowerMeasurement 0300000000
+   NOTIFY IndoorBikeData 4400000000000000
+   NOTIFY CSCMeasurement 0300000000000000000000
+   NOTIFY CyclingPowerMeasurement 0300000000
+   NOTIFY IndoorBikeData 4400000000000000
+   NOTIFY CSCMeasurement 0300000000000000000000
+   NOTIFY CyclingPowerMeasurement 0300000000
+   NOTIFY IndoorBikeData 4400000000000000
+   NOTIFY CSCMeasurement 0300000000000000000000
+   NOTIFY CyclingPowerMeasurement 0300000000
+   NOTIFY IndoorBikeData 4400000000000000
+   NOTIFY COUNTS {'CSCMeasurement': 30, 'CyclingPowerMeasurement': 30, 'IndoorBikeData': 30}
+
+[exited with code 0]
