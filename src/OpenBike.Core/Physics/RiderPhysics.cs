@@ -9,6 +9,7 @@ public sealed class RiderPhysics {
 
   /// <summary>Energy update (no division by speed, so stable at v=0). Returns the new speed.</summary>
   public double Step(double powerW, double gradePct, double dtS) {
+    if (!double.IsFinite(powerW) || !double.IsFinite(gradePct) || !(dtS > 0) || !double.IsFinite(dtS)) return SpeedMps;
     // Floor on v in the resistance term only: resist is proportional to v, so from rest gravity would never start a downhill roll.
     var v = Math.Max(SpeedMps, 0.01); var th = Math.Atan(gradePct / 100);
     var resist = v * (_m * _c.Gravity * (Math.Sin(th) + _c.Crr * Math.Cos(th)) + 0.5 * _c.AirDensity * _c.CdA * v * v);

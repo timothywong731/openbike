@@ -14,4 +14,9 @@ public class RiderPhysicsTests {
     Assert.Equal(new PhysicsConstants(), PhysicsConstants.Parse("{nope"));
     Assert.Equal(10, PhysicsConstants.Parse("{\"BikeMassKg\":10}").BikeMassKg);
   }
+  [Fact] public void Step_BadInputs_LeaveSpeedUnchanged() {
+    var r = RiderPhysics.WithSpeed(75, new(), 5);
+    foreach (var (p, g, dt) in new (double, double, double)[] { (double.NaN, 0, 0.05), (200, double.NaN, 0.05), (200, 0, double.NaN), (200, 0, -0.05), (200, 0, 0), (double.PositiveInfinity, 0, 0.05) })
+      Assert.Equal(5, r.Step(p, g, dt));
+  }
 }
