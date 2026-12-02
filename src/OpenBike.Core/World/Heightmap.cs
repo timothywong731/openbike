@@ -13,7 +13,7 @@ public sealed class Heightmap
         if (info.Cols < 1 || info.Rows < 1 || r32.Length != info.Cols * info.Rows * 4)
             throw new ArgumentException("terrain size does not match cols*rows*4 bytes");
         var h = new float[info.Cols * info.Rows];
-        for (int i = 0; i < h.Length; i++) h[i] = BitConverter.ToSingle(r32, i * 4); // ponytail: assumes little-endian host
+        for (int i = 0; i < h.Length; i++) h[i] = System.Buffers.Binary.BinaryPrimitives.ReadSingleLittleEndian(r32.AsSpan(i * 4));
         return new Heightmap(h, info);
     }
 
