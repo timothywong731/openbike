@@ -1,7 +1,7 @@
-# Exists only because Godot's exporter requires a .sln beside project.godot.
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
+# Exists only because Godot's exporter requires a .sln beside project.godot.
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OpenBike", "OpenBike.csproj", "{2E875615-CDD7-42A8-A896-231916BDA631}"
