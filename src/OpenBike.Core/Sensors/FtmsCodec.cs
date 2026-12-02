@@ -16,11 +16,11 @@ public static class FtmsCodec {
     int flags = U16(b, 0), o = 2;
     double? speed = null, cad = null; int? pwr = null;
     if ((flags & 1) == 0) { Frame.Need(b, o + 2, "Indoor Bike Data"); speed = U16(b, o) * 0.01; o += 2; }
-    if ((flags & 1 << 1) != 0) o += 2;
+    if ((flags & 1 << 1) != 0) { Frame.Need(b, o + 2, "Indoor Bike Data"); o += 2; }
     if ((flags & 1 << 2) != 0) { Frame.Need(b, o + 2, "Indoor Bike Data"); cad = U16(b, o) * 0.5; o += 2; }
-    if ((flags & 1 << 3) != 0) o += 2;
-    if ((flags & 1 << 4) != 0) o += 3;
-    if ((flags & 1 << 5) != 0) o += 2;
+    if ((flags & 1 << 3) != 0) { Frame.Need(b, o + 2, "Indoor Bike Data"); o += 2; }
+    if ((flags & 1 << 4) != 0) { Frame.Need(b, o + 3, "Indoor Bike Data"); o += 3; }
+    if ((flags & 1 << 5) != 0) { Frame.Need(b, o + 2, "Indoor Bike Data"); o += 2; }
     if ((flags & 1 << 6) != 0) { Frame.Need(b, o + 2, "Indoor Bike Data"); pwr = S16(b, o); }
     return new(speed, cad, pwr);
   }

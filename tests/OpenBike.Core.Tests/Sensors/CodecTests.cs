@@ -62,6 +62,9 @@ public class CodecTests {
     Assert.Throws<FormatException>(() => CyclingPowerCodec.Parse(H("01001200")));
     Assert.Throws<FormatException>(() => HeartRateCodec.Parse(H("")));
     Assert.Throws<FormatException>(() => HeartRateCodec.Parse(H("01")));
+    Assert.Throws<FormatException>(() => FtmsCodec.ParseIndoorBikeData(H("02000000"))); // avg speed bit set, skipped field truncated
+    Assert.Throws<FormatException>(() => FtmsCodec.ParseIndoorBikeData(H("1000000000"))); // total distance (3 bytes) truncated
+    Assert.Throws<FormatException>(() => HeartRateCodec.Parse(H("085700"))); // energy-expended bit set, 1 of 2 bytes
     Assert.False(FtmsCodec.IsControlLost(H("")));
   }
   [Fact] public void OutOfRangeCommands_Throw() {
