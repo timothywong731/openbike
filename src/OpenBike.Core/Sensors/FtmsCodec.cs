@@ -1,0 +1,54 @@
+using System.Buffers.Binary;
+
+namespace OpenBike.Core.Sensors;
+
+public readonly record struct IndoorBikeData(double? SpeedKmh, double? CadenceRpm, int? PowerW);
+
+/// <summary>Result == 0x01 means success.</summary>
+public readonly record struct ControlPointResponse(byte RequestOpCode, byte Result);
+
+public static class FtmsCodec {
+  static ushort U16(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadUInt16LittleEndian(b[o..]);
+  static short S16(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadInt16LittleEndian(b[o..]);
+
+  public static IndoorBikeData ParseIndoorBikeData(ReadOnlySpan<byte> b) {
+    int flags = U16(b, 0), o = 2;
+    double? speed = null, cad = null; int? pwr = null;
+    if ((flags & 1) == 0) { speed = U16(b, o) * 0.01; o += 2; }
+    if ((flags & 1 << 1) != 0) o += 2;
+    if ((flags & 1 << 2) != 0) { cad = U16(b, o) * 0.5; o += 2; }
+    if ((flags & 1 << 3) != 0) o += 2;
+    if ((flags & 1 << 4) != 0) o += 3;
+    if ((flags & 1 << 5) != 0) o += 2;
+    if ((flags & 1 << 6) != 0) pwr = S16(b, o);
+    return new(speed, cad, pwr);
+  }
+
+  public static (int MinW, int MaxW, int StepW) ParseSupportedPowerRange(ReadOnlySpan<byte> b) =>
+    (S16(b, 0), S16(b, 2), U16(b, 4));
+
+  public static (double MinPct, double MaxPct, double StepPct) ParseSupportedInclinationRange(ReadOnlySpan<byte> b) =>
+    (S16(b, 0) * 0.1, S16(b, 2) * 0.1, U16(b, 4) * 0.1);
+
+  public static byte[] RequestControl() => [0x00];
+  public static byte[] Start() => [0x07];
+
+  public static byte[] SetTargetPower(int watts) {
+    var r = new byte[3]; r[0] = 0x05;
+    BinaryPrimitives.WriteInt16LittleEndian(r.AsSpan(1), (short)watts);
+    return r;
+  }
+
+  public static byte[] SetSimulation(double gradePct, double crr = 0.004, double cwKgPerM = 0.51, double windMps = 0) {
+    var r = new byte[7]; r[0] = 0x11;
+    BinaryPrimitives.WriteInt16LittleEndian(r.AsSpan(1), (short)Math.Round(windMps / 0.001));
+    BinaryPrimitives.WriteInt16LittleEndian(r.AsSpan(3), (short)Math.Round(gradePct / 0.01));
+    r[5] = (byte)Math.Round(crr / 0.0001);
+    r[6] = (byte)Math.Round(cwKgPerM / 0.01);
+    return r;
+  }
+
+  public static ControlPointResponse ParseControlPointResponse(ReadOnlySpan<byte> b) => new(b[1], b[2]);
+
+  public static bool IsControlLost(ReadOnlySpan<byte> statusFrame) => statusFrame.Length > 0 && statusFrame[0] == 0xFF;
+}
