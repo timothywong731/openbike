@@ -1,0 +1,8 @@
+{
+  "BikeMassKg": 8,
+  "Crr": 0.004,
+  "CdA": 0.32,
+  "AirDensity": 1.225,
+  "DrivetrainLoss": 0.02,
+  "Gravity": 9.81
+}
