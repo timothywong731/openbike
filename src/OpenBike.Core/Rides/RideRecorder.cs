@@ -66,6 +66,7 @@ public sealed class RideRecorder : IDisposable
         {
             string routeId = ""; double length = 0;
             var samples = new List<RideSample>();
+            try {
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
             using (var r = new StreamReader(fs, Encoding.UTF8))
             {
@@ -75,8 +76,14 @@ public sealed class RideRecorder : IDisposable
                     if (TryParse(line, out var s)) samples.Add(s);
                 }
             }
-            if (samples.Count == 0) { File.Delete(path); continue; }
-            result.Add(Complete(path[..^PartialExt.Length], path, routeId, length, samples, recovered: true));
+            }
+            catch (Exception) { continue; } // unreadable (locked) partial: skip, retry next launch
+            try
+            {
+                if (samples.Count == 0) { File.Delete(path); continue; }
+                result.Add(Complete(path[..^PartialExt.Length], path, routeId, length, samples, recovered: true));
+            }
+            catch (Exception) { } // leave the bad partial in place and keep recovering the rest
         }
         return result;
     }
@@ -85,9 +92,14 @@ public sealed class RideRecorder : IDisposable
     {
         var laps = Laps(samples, lengthM);
         var fit = stem + ".fit"; var side = stem + ".json";
-        using (var fs = new FileStream(fit, FileMode.Create, FileAccess.Write)) FitActivityWriter.Write(fs, samples, laps);
+        using (var fs = new FileStream(fit, FileMode.Create, FileAccess.Write))
+        { FitActivityWriter.Write(fs, samples, laps); fs.Flush(flushToDisk: true); }
         var sidecar = new RideSidecar(routeId, samples[0].Dir, laps, PathOf(samples), recovered);
-        File.WriteAllText(side, JsonSerializer.Serialize(sidecar, Json));
+        using (var fs = new FileStream(side, FileMode.Create, FileAccess.Write))
+        {
+            fs.Write(JsonSerializer.SerializeToUtf8Bytes(sidecar, Json));
+            fs.Flush(flushToDisk: true);
+        }
         File.Delete(partialPath); // only after FIT + sidecar are safely written
         return new FinishedRide(fit, side, samples.Count);
     }

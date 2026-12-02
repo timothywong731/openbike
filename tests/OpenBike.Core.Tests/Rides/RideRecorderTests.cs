@@ -15,7 +15,8 @@ public sealed class RideRecorderTests : IDisposable
     static RideSample S(int i, string road = "outer-circle") =>
         new(T0.AddSeconds(i), 200, 90, i % 7 == 0 ? null : 140, 5.5, i * 20.0, 30.5, 51.53, -0.155, i % 3 == 0 ? null : 48.5, road, i * 20.0, 1);
 
-    static string Line(RideSample s) => string.Join(',', s.Utc.ToString("O"), s.PowerW, s.CadenceRpm, s.HeartRate, s.SpeedMps, s.DistanceM, s.AltitudeM, s.Lat, s.Lon, s.BalanceLeftPct, s.RoadId, s.RoadOffsetM, s.Dir);
+    static string Line(RideSample s) => string.Join(',', new object?[] { s.Utc.ToString("O", System.Globalization.CultureInfo.InvariantCulture), s.PowerW, s.CadenceRpm, s.HeartRate, s.SpeedMps, s.DistanceM, s.AltitudeM, s.Lat, s.Lon, s.BalanceLeftPct, s.RoadId, s.RoadOffsetM, s.Dir }
+        .Select(v => v is IFormattable f ? f.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : v?.ToString() ?? ""));
 
     static RideSidecar Side(FinishedRide f) => JsonSerializer.Deserialize<RideSidecar>(System.IO.File.ReadAllText(f.SidecarPath), Camel)!;
 
@@ -90,6 +91,34 @@ public sealed class RideRecorderTests : IDisposable
         var rec = Decode(f.FitPath).RecordMesgs;
         Assert.Null(rec[0].GetHeartRate()); Assert.Equal((byte)140, rec[1].GetHeartRate());
         Assert.Null(rec[0].GetLeftRightBalance()); Assert.NotNull(rec[1].GetLeftRightBalance()); // i=0 has null balance, i=1 has 48.5
+    }
+
+    [Fact] public void Recovery_RoundTripsAllFields()
+    {
+        using (var r = new RideRecorder(_dir, "x", 1000, T0))
+        { r.Append(S(0, "a")); r.Append(new RideSample(T0.AddSeconds(1), 321, 87.5, 150, 6.25, 123.5, 42.5, 51.5312, -0.1551, 40, "road-b", 77.5, -1)); }
+        var f = Assert.Single(RideRecorder.RecoverPartials(_dir));
+        Assert.Equal([new PathEntry("a", 1, 0), new PathEntry("road-b", -1, 1)], Side(f).Path);
+        var r1 = Decode(f.FitPath).RecordMesgs[1];
+        Assert.Equal((ushort)321, r1.GetPower()); Assert.Equal(87.5, r1.GetCadence()!.Value, 1.0);
+        Assert.Equal(6.25f, r1.GetSpeed()!.Value, 1); Assert.Equal(123.5f, r1.GetDistance()!.Value, 1);
+        Assert.Equal(42.5f, r1.GetAltitude()!.Value, 0.25f); Assert.Equal((byte)150, r1.GetHeartRate());
+        Assert.Equal(51.5312, r1.GetPositionLat()!.Value * 180.0 / 2147483648.0, 5);
+        Assert.Equal(-0.1551, r1.GetPositionLong()!.Value * 180.0 / 2147483648.0, 5);
+    }
+
+    [Fact] public void RecoverPartials_LockedPartialDoesNotBlockOthers()
+    {
+        Directory.CreateDirectory(_dir);
+        var bad = Path.Combine(_dir, "20261202-090000.partial.csv");
+        System.IO.File.WriteAllText(bad, "#route=x;length=1000\n" + Line(S(0)));
+        System.IO.File.WriteAllText(Path.Combine(_dir, "20261202-100000.partial.csv"), "#route=x;length=1000\n" + Line(S(0)));
+        using (new FileStream(bad, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var f = Assert.Single(RideRecorder.RecoverPartials(_dir));
+            Assert.EndsWith("20261202-100000.fit", f.FitPath);
+        }
+        Assert.True(System.IO.File.Exists(bad));
     }
 
     [Fact] public void Path_NewEntryOnRoadOrDirChange()
