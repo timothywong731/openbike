@@ -15,6 +15,7 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
 
   readonly SemaphoreSlim _gate = new(1, 1); // serializes create / attach / dispose
   readonly object _stateLock = new();
+  readonly CancellationTokenSource _life = new(); // cancelled first thing in DisposeAsync
   BluetoothLEDevice? _dev;
   GattSession? _session;
   GattDeviceService? _svc;
@@ -27,12 +28,22 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   public event Action<HeartRateReading>? Reading;
   public event Action<LinkState>? StateChanged;
 
+  /// <summary>Atomic with the drop handler: publishes Connected only if no drop landed since the attach began.</summary>
+  bool TryPublishConnected() {
+    lock (_stateLock) { if (_stale) return false; _state = LinkState.Connected; }
+    StateChanged?.Invoke(LinkState.Connected); return true;
+  }
+
   void Set(LinkState s) { lock (_stateLock) { if (_state == s) return; _state = s; } StateChanged?.Invoke(s); }
 
-  public async Task ConnectAsync(CancellationToken ct) {
+  public async Task ConnectAsync(CancellationToken callerCt) {
     ObjectDisposedException.ThrowIf(_disposed, this);
+    using var linked = CancellationTokenSource.CreateLinkedTokenSource(callerCt, _life.Token);
+    var ct = linked.Token;
+    BluetoothLEDevice dev;
     await _gate.WaitAsync(ct);
     try {
+      if (_disposed) throw new ObjectDisposedException(nameof(WinHeartRate));
       if (_dev is null) {
         Set(LinkState.Connecting);
         try {
@@ -41,15 +52,18 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
           _dev.ConnectionStatusChanged += OnConnectionStatus;
         } catch { Teardown(); Set(LinkState.Disconnected); throw; }
       }
+      dev = _dev!;
     } finally { _gate.Release(); }
 
     try {
-      await WinGatt.WaitConnectedAsync(_dev!, ConnectWait, ct);
+      await WinGatt.WaitConnectedAsync(dev, ConnectWait, ct);
       await EnsureAttachedAsync(ct);
     } catch { if (State == LinkState.Connecting) Set(LinkState.Disconnected); throw; }
   }
 
-  async Task EnsureAttachedAsync(CancellationToken ct) {
+  async Task EnsureAttachedAsync(CancellationToken callerCt) {
+    using var linked = CancellationTokenSource.CreateLinkedTokenSource(callerCt, _life.Token);
+    var ct = linked.Token;
     await _gate.WaitAsync(ct);
     try {
       if (_disposed || _dev is null) throw new ObjectDisposedException(nameof(WinHeartRate));
@@ -62,8 +76,7 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
         _hr = await WinGatt.GetCharAsync(_svc, GattIds.HeartRateMeasurement) ?? throw new IOException("Heart Rate Measurement not found.");
         _hr.ValueChanged += OnHr;
         await WinGatt.SubscribeAsync(_hr, indicate: false);
-        if (_stale) throw new IOException("Link dropped during attach.");
-        Set(LinkState.Connected);
+        if (!TryPublishConnected()) throw new IOException("Link dropped during attach.");
       } catch { _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
     } finally { _gate.Release(); }
   }
@@ -71,8 +84,9 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   void OnConnectionStatus(BluetoothLEDevice d, object _) {
     if (_disposed) return;
     if (WinGatt.Map(d.ConnectionStatus) == LinkState.Disconnected) {
-      _stale = true;
-      if (State == LinkState.Connected) Set(LinkState.Disconnected); // the OS keeps retrying; objects are kept
+      bool wasConnected;
+      lock (_stateLock) { _stale = true; wasConnected = _state == LinkState.Connected; if (wasConnected) _state = LinkState.Disconnected; }
+      if (wasConnected) StateChanged?.Invoke(LinkState.Disconnected); // the OS keeps retrying; objects are kept
     } else {
       _ = Task.Run(async () => { try { await EnsureAttachedAsync(CancellationToken.None); } catch (Exception e) { Debug.WriteLine($"HR re-attach failed: {e.Message}"); } });
     }
@@ -98,8 +112,10 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   }
 
   public async ValueTask DisposeAsync() {
-    _disposed = true; // ponytail: an in-flight attach finishes (bounded) before teardown
+    _disposed = true;
+    _life.Cancel(); // aborts an in-flight attach so shutdown doesn't block
     await _gate.WaitAsync();
     try { Teardown(); } finally { _gate.Release(); }
+    _life.Dispose();
   }
 }
