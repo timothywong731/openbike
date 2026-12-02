@@ -24,7 +24,7 @@ public static class FitActivityWriter {
   static byte Clamp8(double v) => !(v > 0) ? (byte)0 : v >= Inv8 ? (byte)(Inv8 - 1) : (byte)Math.Round(v);
   static int Semi(double deg) => double.IsFinite(deg) ? (int)Math.Round(deg * 2147483648.0 / 180.0) : Sint32Invalid;
   static ushort Alt(double m) => double.IsFinite(m) ? Clamp16((m + 500) * 5) : Inv16;
-  static uint Ts(DateTime t) => (uint)(t.ToUniversalTime() - Epoch).TotalSeconds;
+  static uint Ts(DateTime t) => (uint)((t.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : t.ToUniversalTime()) - Epoch).TotalSeconds;
   static uint Ms(double s) => (uint)Math.Round(Math.Max(0, s) * 1000);
 
   public static void Write(Stream output, IReadOnlyList<RideSample> samples, IReadOnlyList<LapSplit> laps) {
