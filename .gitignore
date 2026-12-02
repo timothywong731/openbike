@@ -1,2 +1,10 @@
 .superpowers/
 .playwright-mcp/
+bin/
+obj/
+.godot/
+.venv/
+build/
+game/world_data/
+tools/godot/
+tools/worldbuild/data/
