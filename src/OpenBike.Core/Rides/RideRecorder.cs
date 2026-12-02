@@ -58,7 +58,7 @@ public sealed class RideRecorder : IDisposable
         _w.Dispose();
     }
 
-    public static IReadOnlyList<FinishedRide> RecoverPartials(string ridesDir)
+    public static IReadOnlyList<FinishedRide> RecoverPartials(string ridesDir, Action<string, Exception>? onError = null)
     {
         var result = new List<FinishedRide>();
         if (!Directory.Exists(ridesDir)) return result;
@@ -77,15 +77,21 @@ public sealed class RideRecorder : IDisposable
                 }
             }
             }
-            catch (Exception) { continue; } // unreadable (locked) partial: skip, retry next launch
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Report(onError, path, e); continue; } // unreadable (locked) partial: skip, retry next launch
             try
             {
                 if (samples.Count == 0) { File.Delete(path); continue; }
                 result.Add(Complete(path[..^PartialExt.Length], path, routeId, length, samples, recovered: true));
             }
-            catch (Exception) { } // leave the bad partial in place and keep recovering the rest
+            catch (Exception e) { Report(onError, path, e); } // leave the bad partial in place and keep recovering the rest
         }
         return result;
+    }
+
+    static void Report(Action<string, Exception>? onError, string path, Exception e)
+    {
+        System.Diagnostics.Debug.WriteLine($"RecoverPartials skipped {path}: {e}");
+        onError?.Invoke(path, e);
     }
 
     static FinishedRide Complete(string stem, string partialPath, string routeId, double lengthM, List<RideSample> samples, bool recovered)

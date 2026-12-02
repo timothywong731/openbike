@@ -113,9 +113,11 @@ public sealed class RideRecorderTests : IDisposable
         var bad = Path.Combine(_dir, "20261202-090000.partial.csv");
         System.IO.File.WriteAllText(bad, "#route=x;length=1000\n" + Line(S(0)));
         System.IO.File.WriteAllText(Path.Combine(_dir, "20261202-100000.partial.csv"), "#route=x;length=1000\n" + Line(S(0)));
+        var errors = new List<(string Path, Exception E)>();
         using (new FileStream(bad, FileMode.Open, FileAccess.Read, FileShare.None))
         {
-            var f = Assert.Single(RideRecorder.RecoverPartials(_dir));
+            var f = Assert.Single(RideRecorder.RecoverPartials(_dir, (p, e) => errors.Add((p, e))));
+            var err = Assert.Single(errors); Assert.Equal(bad, err.Path); Assert.IsAssignableFrom<IOException>(err.E);
             Assert.EndsWith("20261202-100000.fit", f.FitPath);
         }
         Assert.True(System.IO.File.Exists(bad));
