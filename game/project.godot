@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+
+config/name="OpenBike"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.7", "C#", "Mobile")
+
+[dotnet]
+
+project/assembly_name="OpenBike"
+
+[rendering]
+
+renderer/rendering_method="mobile"
