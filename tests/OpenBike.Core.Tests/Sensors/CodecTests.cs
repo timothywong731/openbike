@@ -50,4 +50,25 @@ public class CodecTests {
     Assert.Equal(152, HeartRateCodec.Parse(H("019800")).Bpm);
     var rr = HeartRateCodec.Parse(H("10980004")); Assert.Equal(152, rr.Bpm); Assert.Equal(1.0, rr.RrSeconds[0], 3);
   }
+
+  [Fact] public void ShortFrames_ThrowFormatException() {
+    Assert.Throws<FormatException>(() => FtmsCodec.ParseIndoorBikeData(H("")));
+    Assert.Throws<FormatException>(() => FtmsCodec.ParseIndoorBikeData(H("440075")));
+    Assert.Throws<FormatException>(() => FtmsCodec.ParseControlPointResponse(H("8004")));
+    Assert.Throws<FormatException>(() => FtmsCodec.ParseSupportedPowerRange(H("2800")));
+    Assert.Throws<FormatException>(() => FtmsCodec.ParseSupportedInclinationRange(H("")));
+    Assert.Throws<FormatException>(() => CyclingPowerCodec.Parse(H("")));
+    Assert.Throws<FormatException>(() => CyclingPowerCodec.Parse(H("0300")));
+    Assert.Throws<FormatException>(() => CyclingPowerCodec.Parse(H("01001200")));
+    Assert.Throws<FormatException>(() => HeartRateCodec.Parse(H("")));
+    Assert.Throws<FormatException>(() => HeartRateCodec.Parse(H("01")));
+    Assert.False(FtmsCodec.IsControlLost(H("")));
+  }
+  [Fact] public void OutOfRangeCommands_Throw() {
+    Assert.Throws<ArgumentOutOfRangeException>(() => FtmsCodec.SetTargetPower(40000));
+    Assert.Throws<ArgumentOutOfRangeException>(() => FtmsCodec.SetSimulation(4.5, cwKgPerM: 3.0));
+    Assert.Throws<ArgumentOutOfRangeException>(() => FtmsCodec.SetSimulation(400));
+    Assert.Throws<ArgumentOutOfRangeException>(() => FtmsCodec.SetSimulation(4.5, crr: 0.03));
+    Assert.Throws<ArgumentOutOfRangeException>(() => FtmsCodec.SetSimulation(4.5, windMps: 40));
+  }
 }
