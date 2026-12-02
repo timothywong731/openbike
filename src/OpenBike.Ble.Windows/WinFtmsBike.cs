@@ -9,7 +9,11 @@ namespace OpenBike.Ble.Windows;
 public sealed class WinFtmsBike(ulong address) : IBikeConnector {
   static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(2);
 
+  static readonly TimeSpan ConnectWait = TimeSpan.FromSeconds(10);
+
   readonly SemaphoreSlim _cmdLock = new(1, 1);
+  readonly SemaphoreSlim _gate = new(1, 1); // serializes create / attach / dispose
+  readonly object _stateLock = new();
   BluetoothLEDevice? _dev;
   GattSession? _session;
   GattDeviceService? _ftms, _cps;
@@ -17,43 +21,75 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
   TaskCompletionSource<ControlPointResponse>? _pending;
   byte _pendingOp;
   double _balance = double.NaN; // latest CPS left-balance %, NaN = none
+  byte[]? _lastTarget;          // last grade / target-power command, resent after a re-attach
+  volatile bool _stale = true;  // subscriptions don't reflect the current link
+  volatile bool _disposed;
+  LinkState _state;
 
-  public LinkState State { get; private set; }
+  public LinkState State { get { lock (_stateLock) return _state; } }
   public BikeLimits Limits { get; private set; } = new();
   public event Action<BikeReading>? Reading;
   public event Action<LinkState>? StateChanged;
 
-  void Set(LinkState s) { if (State == s) return; State = s; StateChanged?.Invoke(s); }
+  void Set(LinkState s) { lock (_stateLock) { if (_state == s) return; _state = s; } StateChanged?.Invoke(s); }
 
+  /// <summary>
+  /// First call creates the device + GATT session (MaintainConnection) and keeps them until DisposeAsync.
+  /// Later calls (ReconnectLoop) just wait for the OS to re-attach, then re-discover and re-subscribe.
+  /// </summary>
   public async Task ConnectAsync(CancellationToken ct) {
-    Teardown();
-    Set(LinkState.Connecting);
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    await _gate.WaitAsync(ct);
     try {
-      _dev = await WinGatt.OpenAsync(address);
-      _session = await WinGatt.OpenSessionAsync(_dev);
-      _dev.ConnectionStatusChanged += OnConnectionStatus;
-      _ftms = await WinGatt.GetServiceAsync(_dev, GattIds.Ftms, ct) ?? throw new IOException("FTMS service not found.");
-      _data = await WinGatt.GetCharAsync(_ftms, GattIds.IndoorBikeData) ?? throw new IOException("Indoor Bike Data not found.");
-      _cp = await WinGatt.GetCharAsync(_ftms, GattIds.FtmsControlPoint) ?? throw new IOException("FTMS Control Point not found.");
-      _status = await WinGatt.GetCharAsync(_ftms, GattIds.FtmsStatus);
-
-      Limits = await ReadLimitsAsync(_ftms);
-
-      _data.ValueChanged += OnData;
-      _cp.ValueChanged += OnControlPoint;
-      await WinGatt.SubscribeAsync(_data, indicate: false);
-      await WinGatt.SubscribeAsync(_cp, indicate: true);
-      if (_status is not null) { _status.ValueChanged += OnStatus; await WinGatt.SubscribeAsync(_status, indicate: false); }
-
-      // CPS is optional: it only adds the left/right balance.
-      _cps = await WinGatt.GetServiceAsync(_dev, GattIds.CyclingPower, ct);
-      if (_cps is not null && await WinGatt.GetCharAsync(_cps, GattIds.CyclingPowerMeasurement) is { } m) {
-        _cpsMeas = m; m.ValueChanged += OnCps; await WinGatt.SubscribeAsync(m, indicate: false);
+      if (_dev is null) {
+        Set(LinkState.Connecting);
+        try {
+          _dev = await WinGatt.OpenAsync(address);
+          _session = await WinGatt.OpenSessionAsync(_dev);
+          _dev.ConnectionStatusChanged += OnConnectionStatus;
+        } catch { Teardown(); Set(LinkState.Disconnected); throw; }
       }
+    } finally { _gate.Release(); }
 
-      await TakeControlAsync(ct);
-      Set(LinkState.Connected);
-    } catch { Teardown(); Set(LinkState.Disconnected); throw; }
+    try {
+      await WinGatt.WaitConnectedAsync(_dev!, ConnectWait, ct);
+      await EnsureAttachedAsync(ct);
+    } catch { if (State == LinkState.Connecting) Set(LinkState.Disconnected); throw; }
+  }
+
+  async Task EnsureAttachedAsync(CancellationToken ct) {
+    await _gate.WaitAsync(ct);
+    try {
+      if (_disposed || _dev is null) throw new ObjectDisposedException(nameof(WinFtmsBike));
+      if (State == LinkState.Connected && !_stale) return;
+      Set(LinkState.Connecting);
+      try {
+        _stale = false;
+        Detach();
+        _ftms = await WinGatt.GetServiceAsync(_dev, GattIds.Ftms, ct) ?? throw new IOException("FTMS service not found.");
+        _data = await WinGatt.GetCharAsync(_ftms, GattIds.IndoorBikeData) ?? throw new IOException("Indoor Bike Data not found.");
+        _cp = await WinGatt.GetCharAsync(_ftms, GattIds.FtmsControlPoint) ?? throw new IOException("FTMS Control Point not found.");
+        _status = await WinGatt.GetCharAsync(_ftms, GattIds.FtmsStatus);
+
+        Limits = await ReadLimitsAsync(_ftms);
+
+        _data.ValueChanged += OnData;
+        _cp.ValueChanged += OnControlPoint;
+        await WinGatt.SubscribeAsync(_data, indicate: false);
+        await WinGatt.SubscribeAsync(_cp, indicate: true);
+        if (_status is not null) { _status.ValueChanged += OnStatus; await WinGatt.SubscribeAsync(_status, indicate: false); }
+
+        // CPS is optional: it only adds the left/right balance.
+        _cps = await WinGatt.GetServiceAsync(_dev, GattIds.CyclingPower, ct);
+        if (_cps is not null && await WinGatt.GetCharAsync(_cps, GattIds.CyclingPowerMeasurement) is { } m) {
+          _cpsMeas = m; m.ValueChanged += OnCps; await WinGatt.SubscribeAsync(m, indicate: false);
+        }
+
+        await TakeControlAsync(ct); // also resends the last grade / target power
+        if (_stale) throw new IOException("Link dropped during attach.");
+        Set(LinkState.Connected);
+      } catch { _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
+    } finally { _gate.Release(); }
   }
 
   async Task<BikeLimits> ReadLimitsAsync(GattDeviceService ftms) {
@@ -72,7 +108,9 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
   async Task TakeControlAsync(CancellationToken ct) {
     var rc = await SendAsync(FtmsCodec.RequestControl(), ct);
     var st = await SendAsync(FtmsCodec.Start(), ct);
-    Debug.WriteLine($"FTMS request-control={rc} start={st}");
+    var last = _lastTarget;
+    var re = last is null || await SendAsync(last, ct);
+    Debug.WriteLine($"FTMS request-control={rc} start={st} resend={re}");
   }
 
   /// <summary>Writes a control-point command and waits (2 s) for its indication. True when Result == 0x01.</summary>
@@ -91,7 +129,7 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
   }
 
   async Task<bool> TrySendAsync(Func<byte[]> encode, CancellationToken ct) {
-    try { return await SendAsync(encode(), ct); }
+    try { var cmd = encode(); _lastTarget = cmd; return await SendAsync(cmd, ct); }
     catch (Exception e) { Debug.WriteLine($"FTMS command failed: {e.Message}"); return false; } // never throw out of the connector (unencodable value, link drop, cancel, disposed)
   }
 
@@ -124,19 +162,37 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
     _ = Task.Run(async () => { try { await TakeControlAsync(CancellationToken.None); } catch (Exception ex) { Debug.WriteLine($"Re-take control failed: {ex.Message}"); } });
   }
 
-  void OnConnectionStatus(BluetoothLEDevice d, object _) { var s = WinGatt.Map(d.ConnectionStatus); if (s == LinkState.Disconnected && State == LinkState.Connected) Set(s); } // ignore the transient pre-connect "Disconnected"
+  void OnConnectionStatus(BluetoothLEDevice d, object _) {
+    if (_disposed) return;
+    if (WinGatt.Map(d.ConnectionStatus) == LinkState.Disconnected) {
+      _stale = true;
+      if (State == LinkState.Connected) Set(LinkState.Disconnected); // the OS keeps retrying; objects are kept
+    } else {
+      _ = Task.Run(async () => { try { await EnsureAttachedAsync(CancellationToken.None); } catch (Exception e) { Debug.WriteLine($"FTMS re-attach failed: {e.Message}"); } });
+    }
+  }
 
-  void Teardown() {
+  /// <summary>Drops the service objects only; the device and session stay.</summary>
+  void Detach() {
     if (_data is not null) _data.ValueChanged -= OnData;
     if (_cp is not null) _cp.ValueChanged -= OnControlPoint;
     if (_status is not null) _status.ValueChanged -= OnStatus;
     if (_cpsMeas is not null) _cpsMeas.ValueChanged -= OnCps;
-    if (_dev is not null) _dev.ConnectionStatusChanged -= OnConnectionStatus;
-    _session?.Dispose(); _session = null;
-    _ftms?.Dispose(); _cps?.Dispose(); _dev?.Dispose();
-    _data = null; _cp = null; _status = null; _cpsMeas = null; _ftms = null; _cps = null; _dev = null;
+    _ftms?.Dispose(); _cps?.Dispose();
+    _data = null; _cp = null; _status = null; _cpsMeas = null; _ftms = null; _cps = null;
     Volatile.Write(ref _balance, double.NaN);
   }
 
-  public ValueTask DisposeAsync() { Teardown(); return ValueTask.CompletedTask; }
+  void Teardown() {
+    Detach();
+    if (_dev is not null) _dev.ConnectionStatusChanged -= OnConnectionStatus;
+    _session?.Dispose(); _session = null;
+    _dev?.Dispose(); _dev = null;
+  }
+
+  public async ValueTask DisposeAsync() {
+    _disposed = true; // ponytail: an in-flight attach finishes (bounded) before teardown
+    await _gate.WaitAsync();
+    try { Teardown(); } finally { _gate.Release(); }
+  }
 }

@@ -1,11 +1,12 @@
 using OpenBike.Ble.Windows;
 using OpenBike.Core.Devices;
 
-// Usage: dotnet run --project tools/BleProbe -- [--seconds 15] [--scan 15] [--hr <name substring>] [--grade-steps "8:15,0:5"]
+// Usage: dotnet run --project tools/BleProbe -- [--seconds 15] [--scan 15] [--hr <name substring>] [--grade-steps "8:15,0:5"] [--hold <seconds>]
 string? Arg(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
 var seconds = int.Parse(Arg("--seconds") ?? "15");
 var scanSeconds = int.Parse(Arg("--scan") ?? "15");
 var hrName = Arg("--hr");
+var hold = Arg("--hold") is { } h ? int.Parse(h) : 0; // hold mode: connect both, never disconnect, no grade steps
 var gradeSteps = (Arg("--grade-steps") ?? "8:15,0:5").Split(','); // grade%:seconds pairs
 
 Console.WriteLine($"Scanning {scanSeconds}s...");
@@ -46,7 +47,8 @@ async Task Tick() {
   Console.WriteLine($"{(bl ? lastBike!.Value.PowerW.ToString() : "--"),5} W {(bl ? lastBike!.Value.CadenceRpm.ToString("0.#") : "--"),6} rpm {(hl ? lastHr!.Value.Bpm.ToString() : "--"),4} bpm  balL {(bl ? lastBike!.Value.BalanceLeftPct?.ToString("0.#") ?? "-" : "--")}");
 }
 
-for (var i = 0; i < seconds; i++) await Tick();
+for (var i = 0; i < (hold > 0 ? hold : seconds); i++) await Tick();
+if (hold > 0) return 0;
 
 foreach (var step in gradeSteps) {
   var (g, secs) = (double.Parse(step.Split(':')[0]), int.Parse(step.Split(':')[1]));

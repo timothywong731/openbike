@@ -48,5 +48,14 @@ internal static class WinGatt {
     return s;
   }
 
+  /// <summary>Waits for the OS-maintained link to come (back) up; throws IOException on timeout.</summary>
+  public static async Task WaitConnectedAsync(BluetoothLEDevice dev, TimeSpan timeout, CancellationToken ct) {
+    var end = DateTime.UtcNow + timeout;
+    while (dev.ConnectionStatus != BluetoothConnectionStatus.Connected) {
+      if (DateTime.UtcNow >= end) throw new IOException("Device not connected (waiting for the OS to re-attach).");
+      await Task.Delay(250, ct);
+    }
+  }
+
   public static LinkState Map(BluetoothConnectionStatus s) => s == BluetoothConnectionStatus.Connected ? LinkState.Connected : LinkState.Disconnected;
 }
