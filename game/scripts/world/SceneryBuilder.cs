@@ -97,17 +97,16 @@ public static class SceneryBuilder {
     }
     GD.Print($"[scenery] buildings {sw.ElapsedMilliseconds} ms ({buckets.Count} tile/style meshes)");
 
-    // Trees: pack models chosen by height bucket (plus ~12 % pines among the tall ones); seeded yaw and +-15 % scale; one MultiMesh per tile per model.
+    // Trees: round deciduous pack models chosen by height bucket; seeded yaw and +-15 % scale; one MultiMesh per tile per model.
     var trees = new Node3D { Name = "Trees" };
     scenery.AddChild(trees);
-    var treeMeshes = new[] { "tree_a", "tree_b", "tree_c", "pine" }.Select(n => AssetLibrary.Load(n, height: 1f)).ToArray();
+    var treeMeshes = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(1.0f, 1.45f, 1.0f))).ToArray();
     var tb = new Dictionary<((int, int), int), List<Transform3D>>();
     foreach (var t in world.Trees) {
       var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
       var seed = Hash(t[0], t[1]);
       var type = ht < 9.5f ? 0 : ht < 12.5f ? 1 : 2;
-      if (type == 2 && seed % 100 < 12) type = 3;
-      var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
+            var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
       var sc = ht * (0.85f + 0.3f * ((seed >> 20 & 255) / 255f));
       var key = (Tile(p.X, p.Z), type);
       if (!tb.TryGetValue(key, out var l)) tb[key] = l = new();
@@ -224,7 +223,7 @@ public static class SceneryBuilder {
     var lightMesh = AssetLibrary.Load("streetlight", height: 5.5f);
     var benchMesh = AssetLibrary.Load("bench", width: 1.8f);
     var binMesh = AssetLibrary.Load("bin", height: 1.0f);
-    var bushMeshes = new[] { "bush_a", "bush_b" }.Select(n => AssetLibrary.Load(n, width: 1.8f)).ToArray();
+    var bushMeshes = new[] { "bush_a", "bush_b" }.Select(n => AssetLibrary.Load(n, width: 1.8f, tint: new Color(1.0f, 1.5f, 1.1f))).ToArray();
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
     var bushes = new Dictionary<((int, int), int), List<Transform3D>>();
     void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
@@ -232,7 +231,7 @@ public static class SceneryBuilder {
     (Vector3 pos, Basis face) Beside(double e, double n, double te, double tn, float off, float along = 0) {
       var e2 = e + tn * off + te * along; var n2 = n - te * off + tn * along;
       var pos = L(e2, n2, hm.HeightAt(e2, n2));
-      var toRoad = new Vector3((float)-tn, 0, (float)te);   // local: x = east, z = -north; direction from the park point back to the centreline
+      var toRoad = new Vector3((float)-tn, 0, (float)-te);   // local: x = east, z = -north; EN direction back to the centreline is (-tn, te)
       return (pos, Basis.LookingAt(toRoad, Vector3.Up));
     }
     double dist = 0, nextLight = 10, nextBush = 3, nextBench = 100;
@@ -265,13 +264,19 @@ public static class SceneryBuilder {
       }
       dist += seg;
     }
-    // Gates: a bench and a bin just outside each pier pair (xf.X runs across the road, so +-X is the verge side).
+    // Gates: one bench and one bin on the park side of each pier pair (the side nearer the loop's centre); bench faces the Outer Circle.
+    var loopL = loop.Points.Where((_, j) => j % 3 == 0).Select(q => L(q[0], q[1], q[2])).ToList();
+    var parkCentre = new Vector3(loopL.Average(q => q.X), 0, loopL.Average(q => q.Z));
     foreach (var (k, l) in gxf)
       foreach (var xf in l) {
-        var o = (k.Item2 / 2 + 2.6f);
-        var bp = xf.Origin + xf.Basis.X * o; var np = xf.Origin - xf.Basis.X * o;
-        Put(benches, Tile(bp.X, bp.Z), new Transform3D(xf.Basis, bp));
-        Put(bins, Tile(np.X, np.Z), new Transform3D(xf.Basis, np));
+        var o = k.Item2 / 2 + 2.6f;
+        var side = (xf.Origin + xf.Basis.X * o - parkCentre).Length() < (xf.Origin - xf.Basis.X * o - parkCentre).Length() ? 1f : -1f;
+        var bp = xf.Origin + xf.Basis.X * o * side - new Vector3(0, 0.1f, 0);
+        var np = bp + xf.Basis.Z * 1.8f;
+        var near = loopL.MinBy(q => new Vector2(q.X - bp.X, q.Z - bp.Z).LengthSquared());
+        var face = Basis.LookingAt(new Vector3(near.X - bp.X, 0, near.Z - bp.Z), Vector3.Up);
+        Put(benches, Tile(bp.X, bp.Z), new Transform3D(face, bp));
+        Put(bins, Tile(np.X, np.Z), new Transform3D(face, np));
       }
     foreach (var (k, l) in lights) Multi(furniture, $"Light_{k.Item1}_{k.Item2}", lightMesh, l, TileCentre(k), PropRange);
     foreach (var (k, l) in benches) Multi(furniture, $"Bench_{k.Item1}_{k.Item2}", benchMesh, l, TileCentre(k), PropRange);

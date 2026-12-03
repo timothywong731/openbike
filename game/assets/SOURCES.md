@@ -1,10 +1,9 @@
 # Asset sources
 
 Models (Poly Pizza, https://poly.pizza), all CC0 1.0 (public domain, no attribution required; credited anyway), in `game/assets/models/polypizza/`:
-- Tree (tree_a) by Quaternius, CC0 1.0, https://poly.pizza/m/9nvGuZlbpE
-- Tree (tree_b) by Quaternius, CC0 1.0, https://poly.pizza/m/i4QMw4L64D
-- Tree (tree_c) by Quaternius, CC0 1.0, https://poly.pizza/m/2paAm1ja4w
-- Pine by Quaternius, CC0 1.0, https://poly.pizza/m/79gmlLnweB
+- Tree (tree_a) by Quaternius, CC0 1.0, https://poly.pizza/m/1BkD9JnKrE
+- Tree (tree_b) by Quaternius, CC0 1.0, https://poly.pizza/m/b0boebSV1r
+- Tree (tree_c) by Quaternius, CC0 1.0, https://poly.pizza/m/QeYQEpgPcC
 - Bush (bush_a) by Quaternius, CC0 1.0, https://poly.pizza/m/ooG6CkLyE8
 - Bush (bush_b) by Quaternius, CC0 1.0, https://poly.pizza/m/92EytlU1El
 - Street Light by Quaternius, CC0 1.0, https://poly.pizza/m/nFwrlcLvM5

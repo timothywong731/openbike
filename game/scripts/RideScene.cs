@@ -37,6 +37,7 @@ public partial class RideScene : Node3D {
     var args = OS.GetCmdlineUserArgs();
     _shotPath = Arg(args, "--screenshot");
     _shot = Arg(args, "--shot") ?? "overview";
+    _perf = args.Contains("--perf");
 
     _env = new WorldEnvironment { Environment = GD.Load<Godot.Environment>("res://style/GameStyle.tres") };
     AddChild(_env);
@@ -256,8 +257,8 @@ public partial class RideScene : Node3D {
   public override void _Process(double delta) {
     if (_session is not null) {
       RideFrame(delta);
-      if (_perf || OS.GetCmdlineUserArgs().Contains("--perf")) {   // dev: --perf prints mean frame rate and draw calls over seconds 4-12 of a ride, then quits
-        _perf = true; _perfT += delta;
+      if (_perf) {   // dev: --perf prints mean frame rate and draw calls over seconds 4-12 of a ride, then quits
+        _perfT += delta;
         if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); }
         if (_perfT > 12) { GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame"); GetTree().Quit(); }
       }

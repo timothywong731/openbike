@@ -7,7 +7,7 @@ public static class AssetLibrary {
   const string Dir = "res://assets/models/polypizza/";
 
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
-  public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true) {
+  public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null) {
     var scene = GD.Load<PackedScene>(Dir + name + ".glb").Instantiate<Node3D>();
     var parts = new List<(Mesh mesh, Transform3D xf)>();
     void Walk(Node n, Transform3D parent) {
@@ -41,7 +41,7 @@ public static class AssetLibrary {
         a[(int)Mesh.ArrayType.Tangent] = default;   // not used by the mobile unshaded-ish materials; avoids transforming them
         outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
         var mat = m.SurfaceGetMaterial(si);
-        if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.Roughness = 1f; bm.Metallic = 0f; bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
+        if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.AlbedoColor *= tint ?? Colors.White;   // per-channel modulate: brightens/greens foliage bm.Roughness = 1f; bm.Metallic = 0f; bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
           if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort
           mat = bm; }
         outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, mat);
