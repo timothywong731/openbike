@@ -76,6 +76,17 @@ public sealed class RideRecorderTests : IDisposable
         Assert.Equal(30, Decode(f.FitPath).RecordMesgs.Count);
     }
 
+    [Theory, InlineData(true), InlineData(false)]
+    public void RecoverPartials_ReturnsDurationDistanceAndSimulated(bool sim) // App queues recovered rides for upload from these
+    {
+        using (var r = new RideRecorder(_dir, "x", 1000, T0, sim)) { for (int i = 0; i < 90; i++) r.Append(S(i)); } // crash
+        var f = Assert.Single(RideRecorder.RecoverPartials(_dir));
+        Assert.Equal((89.0, 89 * 20.0, sim), (f.DurationS, f.DistanceM, f.Simulated));
+        FinishedRide g;
+        using (var r = new RideRecorder(_dir, "x", 1000, T0.AddHours(1), sim)) { for (int i = 0; i < 5; i++) r.Append(S(i)); g = r.Finish(); }
+        Assert.Equal((4.0, 80.0, sim), (g.DurationS, g.DistanceM, g.Simulated));
+    }
+
     [Fact] public void RecoverPartials_NoParseableSamples_DeletesFile()
     {
         Directory.CreateDirectory(_dir);

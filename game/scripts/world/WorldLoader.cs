@@ -11,6 +11,11 @@ public static class WorldLoader {
   public static RouteTrack RideRoute(WorldData w) => RouteTrack.Build(w, w.Routes[0].Id);
   /// <summary>The world data only (no scene); fine off the main thread.</summary>
   public static WorldData Read(string area) => WorldData.Parse(Godot.FileAccess.GetFileAsString($"res://world_data/{area}/world.json"));
+  /// <summary>Optional world-life files beside world.json; any that are missing leave that part empty (walkers, traffic and emitters then skip).</summary>
+  public static LifeData ReadLife(string area) {
+    string? Opt(string f) { var p = $"res://world_data/{area}/{f}"; return Godot.FileAccess.FileExists(p) ? Godot.FileAccess.GetFileAsString(p) : null; }
+    return LifeData.Parse(Opt("footpaths.json"), Opt("lanes.json"), Opt("poi.json"));
+  }
 
   const int TileCells = 125;       // 250 m at 2 m cells
   const float LodSwitchM = 600f, LodMarginM = 40f;

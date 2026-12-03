@@ -79,4 +79,14 @@ public class AppSettingsTests : IDisposable {
     File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // old file, no field
     Assert.Equal("PersonalBest", SettingsStore.Load(P, out var reset).GhostReplay); Assert.False(reset);
   }
+
+  [Fact] public void SyncFlags_DefaultForOldFiles_AndRoundTrip() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before M4
+    var s = SettingsStore.Load(P, out var reset);
+    Assert.False(reset); Assert.True(s.AutoUpload); Assert.False(s.StravaEnabled); Assert.False(s.IntervalsEnabled);
+    SettingsStore.Save(P, s with { AutoUpload = false, StravaEnabled = true, IntervalsEnabled = true });
+    var r = SettingsStore.Load(P);
+    Assert.False(r.AutoUpload); Assert.True(r.StravaEnabled); Assert.True(r.IntervalsEnabled);
+  }
 }

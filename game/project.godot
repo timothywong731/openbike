@@ -9,6 +9,7 @@ config/features=PackedStringArray("4.7", "C#", "Mobile")
 [autoload]
 
 App="*res://scripts/App.cs"
+AudioDirector="*res://scripts/audio/AudioDirector.cs"
 
 [dotnet]
 

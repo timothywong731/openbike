@@ -49,6 +49,7 @@ public partial class RideScene : Node3D {
   double _hudAt, _hudWait, _shotWait; bool _hudPause, _inputCheck, _hudLap, _lapSeen; RideSnapshot? _snap;
   readonly List<int> _power1Hz = new(); double _secAcc; int _ftpW; string? _workoutName; bool _rampRaised; // summary: TSS, workout
   GhostRace? _race; bool _hadLap, _raceRaised; readonly List<LapRow> _freeLaps = new(); // results panel and summary: laps and ranks
+  AmbientField? _ambient; BikeAudio? _bikeAudio; // the ride's sound: world emitters and one-shots; bike loops and gameplay stings
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -208,8 +209,10 @@ public partial class RideScene : Node3D {
   /// <param name="Workout">The workout's final state (ended with the ride), null for a free ride.</param>
   /// <param name="Laps">Completed laps: the race's, or a free ride's lap events; empty in a workout.</param>
   /// <param name="Race">The race's final state, null when the ride wasn't a race.</param>
+  /// <param name="RouteName">The route ridden (the upload title).</param>
+  /// <param name="Simulated">Ridden on the simulated bike (never uploaded).</param>
   public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr, int? Tss = null, string? WorkoutName = null, WorkoutState? Workout = null,
-    IReadOnlyList<LapRow>? Laps = null, RaceState? Race = null);
+    IReadOnlyList<LapRow>? Laps = null, RaceState? Race = null, string RouteName = "", bool Simulated = false);
   /// <summary>One completed lap for the results panel and the summary.</summary>
   /// <param name="VsS">What the lap was up against: the race ghost's lap, or in a free ride the PB lap that stood before it; null when none.</param>
   /// <param name="Rank">Among all single laps on the route: 1 = PB, 2nd, 3rd…; 0 = no badge (the very first lap, as the HUD banner).</param>
@@ -254,6 +257,7 @@ public partial class RideScene : Node3D {
       pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
       _hudLayer.AddChild(pb);
     }
+    AddChild(_ambient = AmbientField.Build(WorldLoader.ReadLife(WorldLoader.RideArea), _world)); AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
   }
 
   /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>
@@ -262,12 +266,13 @@ public partial class RideScene : Node3D {
     var wp = _session.Workout; wp?.End(); var ws = wp?.Tick(0, 0, 0); // the workout ends with the ride: closes the current interval
     var fin = _session.Finish(); _session.Dispose(); _session = null;
     LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null,
-      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race);
+      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race, _track.Name, _sim is not null); // StartRide set _sim from this ride's bike
     if (ws?.Ramp is { } r) RaiseRamp(r); // ended the ride mid-test: the result must not be lost
     if (_cam.Target == _rider) _cam.Target = null;
     _rider?.QueueFree(); _rider = null;
     SyncGhosts(null, 0);
     _hudLayer?.QueueFree(); _hudLayer = null; _hud = null;
+    _ambient?.QueueFree(); _ambient = null; _bikeAudio?.QueueFree(); _bikeAudio = null;
     RideFinished?.Invoke(fin);
     return fin;
   }
@@ -303,6 +308,7 @@ public partial class RideScene : Node3D {
     SyncGhosts(snap.Ghosts, delta);
     _cam.Follow(delta);
     _hud!.Update(snap);
+    _bikeAudio!.Tick(snap, delta);
     if (snap.Workout?.Ramp is { } ramp) RaiseRamp(ramp);
     if (snap.LapCompleted is { } e && _race is null) _freeLaps.Add(new LapRow(e.Lap, e.TimeS, e.TimeS - e.DeltaVsPbS, e.DeltaVsPbS is null ? 0 : e.Rank));
     if (snap.Race?.Result is { } res && !_raceRaised) { _raceRaised = true; RaceFinished?.Invoke(res, _race!.GhostLabel, LapRows()); }
@@ -387,15 +393,20 @@ public partial class RideScene : Node3D {
     }
   }
 
-  double _perfT; int _perfN; double _perfDraw; bool _perf;
+  double _perfT; int _perfN; double _perfDraw; bool _perf; readonly List<double> _perfDt = new();
 
   public override void _Process(double delta) {
     if (_session is not null) {
       RideFrame(delta);
-      if (_perf) {   // dev: --perf prints mean frame rate and draw calls over seconds 4-12 of a ride, then quits
+      if (_perf) {   // dev: --perf prints mean, median and 1 % low frame rate and draw calls over seconds 4-12 of a ride, then quits
         _perfT += delta;
-        if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); }
-        if (_perfT > 12) { GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame"); GetTree().Quit(); }
+        if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfDt.Add(delta); }
+        if (_perfT > 12) {
+          GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame");
+          _perfDt.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
+          GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps over {_perfDt.Count} frames");
+          GetTree().Quit();
+        }
       }
       return;
     }
