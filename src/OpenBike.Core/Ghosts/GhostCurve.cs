@@ -31,6 +31,7 @@ public sealed class GhostCurve {
 
   public double TimeAt(double dM) {
     if (dM <= 0) return 0;
+    dM = Math.Min(dM, LengthM);
     int i = Array.FindIndex(_d, x => x >= dM); // ponytail: linear scan, binary search if called per frame on huge curves
     if (i < 0) i = _d.Length - 1;
     if (i == 0) return _t[0];
@@ -64,6 +65,7 @@ public sealed class GhostCurve {
       if (rt <= ts[^1] || d < ds[^1]) continue;
       ts.Add(rt); ds.Add(d);
     }
+    if (ts.Count < 2) throw new FormatException("FIT has fewer than two usable records");
     return new GhostCurve(ts, ds);
   }
 }

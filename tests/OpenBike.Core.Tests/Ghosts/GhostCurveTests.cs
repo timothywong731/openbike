@@ -25,4 +25,13 @@ public class GhostCurveTests {
     Assert.Throws<ArgumentException>(() => C(new double[] { 0, 1 }, new double[] { 5, 4 }));
     Assert.Throws<ArgumentException>(() => C(new double[] { 0, 0 }, new double[] { 0, 1 }));
   }
+  [Fact] public void TimeAt_BeyondLength_ReturnsFirstTimeLengthReached() {
+    Assert.Equal(40, Plateau().TimeAt(250), 6);
+    var flat = C(new double[] { 0, 10, 20 }, new double[] { 0, 100, 100 });
+    Assert.Equal(10, flat.TimeAt(150), 6);
+    Assert.Equal(10, flat.TimeAt(100), 6);
+  }
+  [Fact] public void Slice_ToPastEnd_ClampsToEnd() {
+    var s = Plateau().Slice(100, 999); Assert.Equal(10, s.DurationS, 6); Assert.Equal(100, s.LengthM, 6);
+  }
 }
