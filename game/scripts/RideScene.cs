@@ -2,6 +2,7 @@ using Godot;
 using OpenBike.Ble.Windows;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Physics;
+using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.World;
 using OpenBike.World;
@@ -154,8 +155,14 @@ public partial class RideScene : Node3D {
     StartRide(bike, hr, new Profile());
   }
 
-  /// <summary>Starts riding. Does not take ownership of the connectors.</summary>
+  /// <summary>Raised by FinishRide with the saved ride.</summary>
+  public event Action<FinishedRide>? RideFinished;
+
+  /// <summary>Starts riding. Call after _Ready (node in the tree). A second call while a ride is running is ignored (warning logged).
+  /// Does not take ownership of the connectors.</summary>
   public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p) {
+    if (_track is null || _cam is null) throw new InvalidOperationException("StartRide called before RideScene._Ready; add the node to the tree first.");
+    if (_session is not null) { GD.PushWarning("StartRide ignored: a ride is already running."); return; }
     var pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System);
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
@@ -166,10 +173,16 @@ public partial class RideScene : Node3D {
     layer.AddChild(_hud); AddChild(layer);
   }
 
-  void FinishRide() {
-    if (_session is null) return;
+  /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>
+  public FinishedRide? FinishRide() {
+    if (_session is null) return null;
     var fin = _session.Finish(); _session.Dispose(); _session = null;
-    GD.Print($"FIT: {fin.FitPath}");
+    RideFinished?.Invoke(fin);
+    return fin;
+  }
+
+  void DevFinish() { // dev harness only: print the FIT path and quit
+    if (FinishRide() is { } fin) GD.Print($"FIT: {fin.FitPath}");
     GetTree().Quit();
   }
 
@@ -180,6 +193,8 @@ public partial class RideScene : Node3D {
   }
 
   void RideFrame(double delta) {
+    delta = Math.Min(delta, 0.1); // a hitch must not teleport the rider
+    // ponytail: with --time-scale (dev only) delta is scaled, so FIT durations (wall clock) are out of sync with distance.
     var snap = _session!.Tick(delta);
     _simTime += delta;
     PlaceRider(snap.Position, snap.GradePct);
@@ -194,7 +209,7 @@ public partial class RideScene : Node3D {
     }
     if (snap.Lap > 1) {
       GD.Print($"LAP1 sim time {_simTime:0.0} s ({_simTime / 60:0.00} min), length {_track.LengthM:0} m, avg {_track.LengthM / _simTime * 3.6:0.0} km/h, power {snap.PowerW} W");
-      FinishRide();
+      DevFinish();
     }
   }
 
@@ -207,7 +222,7 @@ public partial class RideScene : Node3D {
   public override void _UnhandledInput(InputEvent e) {
     if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
       var step = k.ShiftPressed ? 50 : 10;
-      if (k.Keycode == Key.Escape) FinishRide();
+      if (k.Keycode == Key.Escape && !ManualStart) DevFinish();
       else if (_sim is not null && k.Keycode == Key.Up) _sim.Watts += step;
       else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
     }
