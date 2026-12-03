@@ -23,7 +23,9 @@ public sealed class RideSession : IDisposable {
   static readonly double ErgRearmS = 5;
   RideSnapshot? _last;
   double _pedalS; bool _rearm = true; // bailout: neutral SIM until 5 s of pedalling after a pause (and at the start)
-  double _distance, _climbed, _lastH; int _recordedS; bool _done;
+  double _distance, _climbed, _lastH; bool _done;
+  // The 1 Hz recording grid: from the session start, restarted at the first pedal stroke (see Tick).
+  long _gridTs; DateTime _gridUtc; int _gridS; bool _pedalled;
   readonly GhostRace? _race; readonly LapGhosts? _lapGhosts;
   double _rideT; // the lap-ghost clock: wall time, as the race clock and the FIT
   long? _lastTickTs;
@@ -35,8 +37,8 @@ public sealed class RideSession : IDisposable {
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
-    _startTs = time.GetTimestamp();
-    _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, time.GetUtcNow().UtcDateTime);
+    _startTs = _gridTs = time.GetTimestamp(); _gridUtc = time.GetUtcNow().UtcDateTime;
+    _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, _gridUtc);
     _lastH = track.Sample(0).H;
 
     _onBike = r => Volatile.Write(ref _lastBike, new(r, time.GetTimestamp()));
@@ -75,6 +77,15 @@ public sealed class RideSession : IDisposable {
     int? bpm = hrLink == LinkState.Connected && h != null && _time.GetElapsedTime(h.Ts) <= HrStale ? h.Value.Bpm : null;
     int? heldBpm = bpm is null && h != null && _time.GetElapsedTime(h.Ts) <= HrHold ? h.Value.Bpm : null; // HUD only, never recorded
 
+    double? balance = live ? b!.Value.BalanceLeftPct : null;
+    // The first pedal stroke (when the race and lap clocks start) records a sample at the line, before this frame's step, and restarts
+    // the grid there: the FIT's departure is then the race's start. Grid samples are stamped anchor + k s, so all share one sub-second
+    // offset and the FIT's whole-second timestamps keep their differences exact.
+    if (!_pedalled && cadence > 0) {
+      _pedalled = true; _gridTs = now; _gridUtc = _time.GetUtcNow().UtcDateTime; _gridS = 0;
+      Record(_gridUtc, power, cadence, bpm, balance, _track.Sample(_distance));
+    }
+
     var grade = _track.GradeAheadPct(_distance);
     _physics.Step(power, grade, dtS);
     if (dtS > 0 && double.IsFinite(dtS)) _distance += _physics.SpeedMps * dtS;
@@ -99,11 +110,7 @@ public sealed class RideSession : IDisposable {
       TaskContinuationOptions.OnlyOnFaulted);
 
     var elapsed = _time.GetElapsedTime(_startTs);
-    if ((int)elapsed.TotalSeconds > _recordedS) {
-      _recordedS = (int)elapsed.TotalSeconds;
-      _recorder.Append(new RideSample(_time.GetUtcNow().UtcDateTime, power, cadence, bpm, _physics.SpeedMps, _distance, pos.H,
-        pos.Lat, pos.Lon, live ? b!.Value.BalanceLeftPct : null, pos.RoadId, pos.RoadOffsetM, pos.Dir));
-    }
+    if ((int)_time.GetElapsedTime(_gridTs, now).TotalSeconds is var k && k > _gridS) { _gridS = k; Record(_gridUtc.AddSeconds(k), power, cadence, bpm, balance, pos); }
 
     // Ghosts: none in a workout; a race shows its single ghost; otherwise the free-ride lap ghosts.
     RaceState? rs = null; IReadOnlyList<GhostView>? ghosts = null; LapEvent? lap = null; double lapElapsed = 0;
@@ -122,6 +129,9 @@ public sealed class RideSession : IDisposable {
       _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
       rs, ghosts, lap, lapElapsed);
   }
+
+  void Record(DateTime utc, int power, double cadence, int? bpm, double? balance, TrackSample pos) =>
+    _recorder.Append(new RideSample(utc, power, cadence, bpm, _physics.SpeedMps, _distance, pos.H, pos.Lat, pos.Lon, balance, pos.RoadId, pos.RoadOffsetM, pos.Dir));
 
   /// <summary>Lap events for laps the race has newly completed, using its exact crossing times.</summary>
   LapEvent? RaceLap() {

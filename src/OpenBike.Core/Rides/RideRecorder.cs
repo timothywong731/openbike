@@ -38,7 +38,7 @@ public sealed class RideRecorder : IDisposable
     public void Append(RideSample s)
     {
         ObjectDisposedException.ThrowIf(_done, this);
-        _samples.Add(s);
+        Add(_samples, s);
         _w.WriteLine(ToCsv(s));
         Flush();
     }
@@ -73,7 +73,7 @@ public sealed class RideRecorder : IDisposable
                 for (string? line; (line = r.ReadLine()) != null;)
                 {
                     if (line.StartsWith('#')) { ParseHeader(line, ref routeId, ref length); continue; }
-                    if (TryParse(line, out var s)) samples.Add(s);
+                    if (TryParse(line, out var s)) Add(samples, s);
                 }
             }
             }
@@ -86,6 +86,14 @@ public sealed class RideRecorder : IDisposable
             catch (Exception e) { Report(onError, path, e); } // leave the bad partial in place and keep recovering the rest
         }
         return result;
+    }
+
+    /// <summary>FIT timestamps are whole seconds and must strictly increase: a sample in the same whole second as the last one replaces it.
+    /// The partial keeps both lines; recovery applies the same rule, so it rebuilds the same ride.</summary>
+    static void Add(List<RideSample> list, RideSample s)
+    {
+        if (list.Count > 0 && list[^1].Utc.Ticks / TimeSpan.TicksPerSecond == s.Utc.Ticks / TimeSpan.TicksPerSecond) list[^1] = s;
+        else list.Add(s);
     }
 
     static void Report(Action<string, Exception>? onError, string path, Exception e)

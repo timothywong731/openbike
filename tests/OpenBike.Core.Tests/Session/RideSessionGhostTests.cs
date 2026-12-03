@@ -2,6 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Physics;
+using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.Tests.World;
 using OpenBike.Core.Workouts;
@@ -64,16 +65,22 @@ public class RideSessionGhostTests : IDisposable {
     Assert.Null(r.Ghosts); Assert.Null(r.LapCompleted); Assert.Null(r.Race); Assert.NotNull(r.Workout);
   }
 
-  [Fact] public void RaceResult_MatchesIndexAfterSave() {
+  // Standing 1.95 s: the first pedal stroke is just before a whole second, the worst case for a grid anchored at the session start.
+  // 1.5 s: the pedal-start sample falls in the same whole second as the last standing one. 0: moving from the first tick.
+  [Theory, InlineData(1.95), InlineData(1.5), InlineData(0.0)]
+  public void RaceResult_MatchesIndexAfterSave(double standS) {
     var b = Bike(); var race = new GhostRace(1, _track.LengthM, Ghost, EmptyIndex());
     var s = new RideSession(b, null, _track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
-    Run(b, s, 1, watts: 0); // stand at the start line until the first pedal stroke
+    Run(b, s, standS, watts: 0); // stand at the start line until the first pedal stroke
     RideSnapshot r = null!;
     for (int i = 0; i < 20 * 300 && r?.Race?.Phase != RacePhase.Finished; i++) r = Run(b, s, 0.05);
     Run(b, s, 3); // keep riding so a recorded sample lies past the line
-    s.Finish(); s.Dispose();
+    var fit = s.Finish().FitPath; s.Dispose();
     var best = GhostIndex.Build(_dir, _track.RouteId, 1, _track.LengthM).Best(1);
-    Assert.NotNull(best); Assert.Equal(r.Race!.Result!.TimeS, best!.TimeS, 0.5);
+    Assert.NotNull(best); Assert.Equal(r.Race!.Result!.TimeS, best!.TimeS, 0.2);
+    using var fs = File.OpenRead(fit);
+    var ts = FitRecordReader.ReadDistance(fs).Select(x => x.TimestampS).ToList();
+    Assert.All(ts.Zip(ts.Skip(1)), p => Assert.True(p.Second > p.First, $"FIT timestamps must strictly increase: {p.First} then {p.Second}"));
   }
 
   // A frame longer than the game's 0.1 s cap: the wall clock moves 0.5 s, the session gets dt 0.1 (as RideScene passes it).
@@ -103,7 +110,7 @@ public class RideSessionGhostTests : IDisposable {
     Run(b, s, 3);
     s.Finish(); s.Dispose();
     var best = GhostIndex.Build(_dir, _track.RouteId, 1, _track.LengthM).Best(1);
-    Assert.NotNull(best); Assert.Equal(r.Race!.Result!.TimeS, best!.TimeS, 0.5);
+    Assert.NotNull(best); Assert.Equal(r.Race!.Result!.TimeS, best!.TimeS, 0.2);
   }
 
   [Fact] public void Session_Race_LapEventsMatchResultLaps() {

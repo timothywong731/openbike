@@ -130,4 +130,25 @@ public sealed class RideRecorderTests : IDisposable
         { for (int i = 0; i < 20; i++) r.Append(S(i, i < 10 ? "a" : "b")); f = r.Finish(); }
         Assert.Equal([new PathEntry("a", 1, 0), new PathEntry("b", 1, 10)], Side(f).Path);
     }
+
+    // FIT timestamps are whole seconds and must strictly increase: a sample in the same whole second as the last one replaces it.
+    static RideSample At(double s, double d) => S(0) with { Utc = T0.AddSeconds(s), DistanceM = d };
+
+    [Fact] public void Append_SameWholeSecond_ReplacesPrevious()
+    {
+        FinishedRide f;
+        using (var r = new RideRecorder(_dir, "x", 1000, T0))
+        { r.Append(At(0, 0)); r.Append(At(1, 0)); r.Append(At(1.6, 0.5)); r.Append(At(2.6, 9)); f = r.Finish(); }
+        Assert.Equal(3, f.Samples);
+        var rec = Decode(f.FitPath).RecordMesgs;
+        Assert.Equal([0.0, 0.5, 9.0], rec.Select(m => Math.Round((double)m.GetDistance()!.Value, 2)));
+    }
+
+    [Fact] public void Recovery_SameWholeSecond_ReplacesPrevious()
+    {
+        using (var r = new RideRecorder(_dir, "x", 1000, T0)) { r.Append(At(0, 0)); r.Append(At(1, 0)); r.Append(At(1.6, 0.5)); r.Append(At(2.6, 9)); }
+        var f = Assert.Single(RideRecorder.RecoverPartials(_dir));
+        Assert.Equal(3, f.Samples);
+        Assert.Equal([0.0, 0.5, 9.0], Decode(f.FitPath).RecordMesgs.Select(m => Math.Round((double)m.GetDistance()!.Value, 2)));
+    }
 }
