@@ -7,7 +7,7 @@ namespace OpenBike.Core.Session;
 
 /// <summary>Per-frame ride orchestrator. Does not own the connectors (or their reconnection): Finish/Dispose only unsubscribe.</summary>
 public sealed class RideSession : IDisposable {
-  static readonly TimeSpan BikeStale = TimeSpan.FromSeconds(3), HrStale = TimeSpan.FromSeconds(5);
+  static readonly TimeSpan BikeStale = TimeSpan.FromSeconds(3), HrStale = TimeSpan.FromSeconds(5), HrHold = TimeSpan.FromSeconds(10);
   sealed record Stamped<T>(T Value, long Ts);
 
   readonly IBikeConnector _bike; readonly IHeartRateConnector? _hr;
@@ -51,6 +51,7 @@ public sealed class RideSession : IDisposable {
     var cadence = live ? b!.Value.CadenceRpm : 0;
     var h = Volatile.Read(ref _lastHr);
     int? bpm = hrLink == LinkState.Connected && h != null && _time.GetElapsedTime(h.Ts) <= HrStale ? h.Value.Bpm : null;
+    int? heldBpm = bpm is null && h != null && _time.GetElapsedTime(h.Ts) <= HrHold ? h.Value.Bpm : null; // HUD only, never recorded
 
     var grade = _track.GradeAheadPct(_distance);
     _physics.Step(power, grade, dtS);
@@ -73,7 +74,7 @@ public sealed class RideSession : IDisposable {
 
     var len = _track.LengthM;
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
-      _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink);
+      _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink, heldBpm);
   }
 
   public FinishedRide Finish() {

@@ -81,6 +81,16 @@ public class RideSessionTests : IDisposable {
     hr.Link(LinkState.Disconnected);
     var r = s.Tick(0.05); Assert.Null(r.HeartRate); Assert.Equal(LinkState.Disconnected, r.HrLink);
   }
+  [Fact] public void HrDrop_HeldForDisplayUpTo10s_NeverRecorded() {
+    var (t, b, _, _) = Make(); var hr = new FakeHr(t);
+    var s = new RideSession(b, hr, RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r"), new Profile(), new PhysicsConstants(), _dir, t);
+    hr.Emit(); var r = s.Tick(0.05); Assert.Equal(120, r.HeartRate); Assert.Null(r.HeldHeartRate);
+    hr.Link(LinkState.Disconnected);
+    for (var i = 0; i < 9; i++) { t.Advance(TimeSpan.FromSeconds(1)); r = s.Tick(0.05); Assert.Null(r.HeartRate); Assert.Equal(120, r.HeldHeartRate); }
+    t.Advance(TimeSpan.FromSeconds(1.1)); r = s.Tick(0.05); Assert.Null(r.HeartRate); Assert.Null(r.HeldHeartRate);
+    var hrCol = ReadLines().Where(l => !l.StartsWith('#')).Select(l => l.Split(',')[3]).ToList();
+    Assert.Equal(10, hrCol.Count); Assert.All(hrCol, v => Assert.Equal("", v)); // held values are display only
+  }
   [Fact] public void StaleBikeReading_ZeroAfter3s() {
     var (t, b, _, s) = Make(); b.Watts = 200; b.Emit();
     Assert.Equal(200, s.Tick(0.05).PowerW);

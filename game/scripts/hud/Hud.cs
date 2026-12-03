@@ -9,7 +9,7 @@ namespace OpenBike;
 /// Init(track) once, then Update(snapshot) every frame.</summary>
 public partial class Hud : Control {
   const float DesignH = 720;
-  static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
+  static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), HrHeld = new("8a93a3"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
   static readonly Color PanelBg = new(0.047f, 0.086f, 0.149f, 0.72f);
 
   Label _pw = null!, _wkg = null!, _hr = null!, _cad = null!, _spd = null!, _km = null!, _time = null!, _climb = null!, _grade = null!, _route = null!, _you = null!;
@@ -116,6 +116,7 @@ public partial class Hud : Control {
   public void Init(RouteTrack track) { _elev.Init(track); _map.Init(track); }
 
   // Last shown values: text is only rebuilt when the displayed value changes.
+  bool _lHrHeld;
   int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lWkg = -1, _lGrade = int.MinValue, _lLap = -1, _lDir;
   static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 
@@ -123,8 +124,8 @@ public partial class Hud : Control {
     if (s.PowerW != _lPw) { _lPw = s.PowerW; _pw.Text = s.PowerW.ToString(Inv); }
     var wkg = (int)Math.Round(s.WattsPerKg * 10);
     if (wkg != _lWkg) { _lWkg = wkg; var t = s.WattsPerKg.ToString("0.0", Inv); _wkg.Text = t; _you.Text = t + " w/kg"; }
-    var hr = s.HeartRate ?? -1;
-    if (hr != _lHr) { _lHr = hr; _hr.Text = s.HeartRate?.ToString(Inv) ?? "--"; }
+    var hr = s.HeartRate ?? s.HeldHeartRate ?? -1; var held = s.HeartRate is null && s.HeldHeartRate is not null; // held: last value, grey, while HR reconnects
+    if (hr != _lHr || held != _lHrHeld) { _lHr = hr; _lHrHeld = held; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--"; _hr.AddThemeColorOverride("font_color", held ? HrHeld : HrC); }
     var cad = (int)Math.Round(s.CadenceRpm);
     if (cad != _lCad) { _lCad = cad; _cad.Text = cad.ToString(Inv); }
     var spd = (int)Math.Round(s.SpeedKmh * 10);
