@@ -68,7 +68,8 @@ public static class FitActivityWriter {
       var inside = samples.Where(s => (s.Utc - first).TotalSeconds >= a && (s.Utc - first).TotalSeconds <= b).ToList();
       return inside.Count == 0 ? 0 : inside[^1].DistanceM - inside[0].DistanceM;
     }
-    var splits = laps.Count > 0 ? laps : new LapSplit[] { new(0, elapsed) };
+    var splits = laps.Count > 0 ? laps.ToList() : new List<LapSplit> { new(0, elapsed) };
+    if (laps.Count > 0 && elapsed - splits[^1].EndS >= 1) splits.Add(new(splits[^1].EndS, elapsed)); // trailing partial lap (FIT only)
     Def(3, 19, Lap);
     for (int i = 0; i < splits.Count; i++) {
       var sp = splits[i]; double secs = sp.EndS - sp.StartS;

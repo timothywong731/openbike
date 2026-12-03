@@ -60,7 +60,7 @@ public sealed class RideSession : IDisposable {
     if (pos.H > _lastH) _climbed += pos.H - _lastH;
     _lastH = pos.H;
 
-    _trainer.UpdateSimAsync(grade, default).ContinueWith(
+    if (bikeLink == LinkState.Connected) _trainer.UpdateSimAsync(grade, default).ContinueWith(
       t => System.Diagnostics.Debug.WriteLine($"UpdateSim failed: {t.Exception?.GetBaseException().Message}"),
       TaskContinuationOptions.OnlyOnFaulted);
 

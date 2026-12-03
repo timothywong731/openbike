@@ -45,6 +45,9 @@ public class FitActivityWriterTests
       Assert.Equal(59.0f, s.GetTotalTimerTime()!.Value, 1); Assert.Equal(59 * 9.4f, s.GetTotalDistance()!.Value, 1);
       Assert.Equal((ushort)230, s.GetAvgPower()); Assert.Equal((ushort)259, s.GetMaxPower()); Assert.Equal((byte)140, s.GetAvgHeartRate());
       Assert.Equal((byte)90, s.GetAvgCadence()); Assert.Equal((ushort)0, s.GetTotalAscent()); Assert.Equal((ushort)1, s.GetNumLaps()); }
+    [Fact] public void TrailingPartialLap_AddedToFit() {
+      var laps = Decode(Write(Samples(60), [new(0, 30)])).LapMesgs;
+      Assert.Equal(2, laps.Count); Assert.Equal(29.0f, laps[1].GetTotalElapsedTime()!.Value, 1); }
     [Fact] public void Laps_Content() {
       var laps = Decode(Write(Samples(60), [new(0, 30), new(30, 59)])).LapMesgs;
       var t0 = new Dynastream.Fit.DateTime(System.DateTime.SpecifyKind(new System.DateTime(2026, 12, 2, 10, 0, 0), DateTimeKind.Utc));

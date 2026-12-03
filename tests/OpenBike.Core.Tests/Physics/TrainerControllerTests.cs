@@ -57,4 +57,22 @@ public class TrainerControllerTests {
     await c.UpdateSimAsync(4, default); t.Advance(TimeSpan.FromSeconds(1)); c.Dispose();
     b.SimulateLink(LinkState.Disconnected); b.SimulateLink(LinkState.Connected);
     await c.UpdateSimAsync(4, default); Assert.Equal(1, b.GradeCommands); }
+
+  sealed class SlowBike : IBikeConnector {
+    public TaskCompletionSource<bool> Gate = new(); public int Calls, Concurrent, MaxConcurrent;
+    public LinkState State => LinkState.Connected; public BikeLimits Limits { get; } = new();
+    public event Action<BikeReading>? Reading { add { } remove { } }
+    public event Action<LinkState>? StateChanged { add { } remove { } }
+    public Task ConnectAsync(CancellationToken ct) => Task.CompletedTask;
+    public async Task<bool> SetGradeAsync(double g, CancellationToken ct) { Calls++; MaxConcurrent = Math.Max(MaxConcurrent, ++Concurrent); try { return await Gate.Task; } finally { Concurrent--; } }
+    public Task<bool> SetTargetPowerAsync(int w, CancellationToken ct) => Task.FromResult(true);
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+  }
+  [Fact] public async Task OverlappingCalls_OnlyOneInFlight_NoException() {
+    var t = new FakeTimeProvider(); var b = new SlowBike(); var c = new TrainerController(b, t);
+    var first = c.UpdateSimAsync(4, default);
+    for (int i = 0; i < 5; i++) { t.Advance(TimeSpan.FromSeconds(1)); await c.UpdateSimAsync(8 + i, default); }
+    Assert.Equal(1, b.Calls); b.Gate.SetResult(true); await first;
+    Assert.Equal(1, b.MaxConcurrent); Assert.Equal(2.0, c.LastSentPct);
+    t.Advance(TimeSpan.FromSeconds(1)); await c.UpdateSimAsync(10, default); Assert.Equal(2, b.Calls); }
 }

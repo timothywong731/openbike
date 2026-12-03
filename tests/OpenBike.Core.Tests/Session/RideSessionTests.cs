@@ -46,6 +46,11 @@ public class RideSessionTests : IDisposable {
     r = Run(t, b, s, 1);
     Assert.Equal(LinkState.Connected, r.BikeLink); Assert.Equal(200, r.PowerW);
   }
+  [Fact] public void NoGradeCommands_WhileDisconnected_ResendAfterConnected() {
+    var (t, b, _, s) = Make(); Run(t, b, s, 20); var n = b.GradeCommands; Assert.True(n >= 1);
+    b.SimulateLink(LinkState.Disconnected); Run(t, b, s, 100); Assert.Equal(n, b.GradeCommands);
+    b.SimulateLink(LinkState.Connected); Run(t, b, s, 20); Assert.Equal(n + 1, b.GradeCommands);
+  }
   [Fact] public void Finish_DoesNotTouchBike() {
     var (t, b, _, s) = Make(); b.Watts = 200; Run(t, b, s, 40);
     var f = s.Finish();
