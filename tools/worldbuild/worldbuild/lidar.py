@@ -3,6 +3,8 @@ import math
 import time
 from pathlib import Path
 
+from shapely.geometry import box
+
 from . import net
 
 TILE_M = 500
@@ -26,14 +28,24 @@ def _get_tile(kind, e, n, dest: Path):
     tmp.replace(dest)
 
 
-def ensure(bbox, out_dir, kind):
-    """Download any missing tiles covering bbox (e0, n0, e1, n1); cached tiles are skipped."""
-    d = Path(out_dir)
-    d.mkdir(parents=True, exist_ok=True)
+def tiles(bbox, geom=None):
+    """(e, n) south-west corners of the tiles covering bbox (e0, n0, e1, n1), or only those meeting geom (a road corridor)."""
     e0, n0, e1, n1 = bbox
     for e in range(math.floor(e0 / TILE_M) * TILE_M, math.ceil(e1 / TILE_M) * TILE_M, TILE_M):
         for n in range(math.floor(n0 / TILE_M) * TILE_M, math.ceil(n1 / TILE_M) * TILE_M, TILE_M):
-            f = d / f"{e}_{n}.tif"
-            if not f.exists():
-                _get_tile(kind, e, n, f)
-                time.sleep(1)
+            if geom is None or geom.intersects(box(e, n, e + TILE_M, n + TILE_M)):
+                yield e, n
+
+
+def ensure(bbox, out_dir, kind, geom=None):
+    """Download any missing tiles covering bbox (or only those meeting geom); cached tiles are skipped. -> tiles fetched."""
+    d = Path(out_dir)
+    d.mkdir(parents=True, exist_ok=True)
+    got = 0
+    for e, n in tiles(bbox, geom):
+        f = d / f"{e}_{n}.tif"
+        if not f.exists():
+            _get_tile(kind, e, n, f)
+            got += 1
+            time.sleep(1)
+    return got

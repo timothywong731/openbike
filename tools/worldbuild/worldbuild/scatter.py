@@ -24,8 +24,8 @@ def _heights(dtm, dsm, xy):
 
 
 def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None) -> list:
-    """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road."""
-    road = LineString(road_pts)
+    """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road (points, or any shapely lines)."""
+    road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(BAND_M)
     min_d = setback_m - jitter_m
     ok = lambda x, y: road.distance(Point(x, y)) >= min_d and (not bbox or (bbox[0] <= x <= bbox[2] and bbox[1] <= y <= bbox[3]))
@@ -62,7 +62,7 @@ def _node_bng(osm):
 
 
 def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0) -> list:
-    road = LineString(road_pts)
+    road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(max_dist_m)
     clip = box(*bbox) if bbox else None
     out = []

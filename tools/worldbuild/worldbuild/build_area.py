@@ -1,38 +1,42 @@
-"""python -m worldbuild.build_area regents_park --out ../../game/world_data/regents_park  (run from tools/worldbuild)"""
+"""python -m worldbuild.build_area regents_park --out ../../game/world_data/regents_park  (run from tools/worldbuild)
+An area with a [network] table (london_p1) builds a road graph, preset routes and 500 m chunks instead of one loop."""
 import argparse
 import glob
 import json
+import time
 import tomllib
 from pathlib import Path
 
 import numpy as np
 from shapely import contains_xy
-from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
+from shapely.ops import unary_union
 
-from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter
-from .geo import bng_to_wgs84
-from .roads import NON_ROAD, chain_loop, highway_width, orient_clockwise, resample, rotate_to_nearest, smooth_loop
+from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, scatter
+from .geo import road_points
+from .roads import NON_ROAD, chain_loop, orient_clockwise, resample, rotate_to_nearest, smooth_loop
 
 ROOT = Path(__file__).resolve().parents[1]
+DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
                "Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0"]
 
 
-def _heights(dtm, pts, closed, smooth_window=15.0, step=2.0):
-    h = elevation.sample(dtm, pts)
-    bad = np.isnan(h)
-    if bad.all():
-        raise RuntimeError("no DTM coverage under road")
-    if bad.any():
-        h[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), h[~bad])
-    return elevation.smooth(h, step, smooth_window, closed=closed)
+def _tiles(pattern, bbox):
+    """Cached LiDAR tiles (e_n.tif) overlapping bbox, sorted: an area never mosaics another area's tiles."""
+    e0, n0, e1, n1 = bbox
+    out = []
+    for f in sorted(glob.glob(pattern)):
+        e, n = map(int, Path(f).stem.split("_"))
+        if e < e1 and e + lidar.TILE_M > e0 and n < n1 and n + lidar.TILE_M > n0:
+            out.append(f)
+    return out
 
 
-def _road_points(pts, h):
-    a = np.asarray(pts)
-    lat, lon = bng_to_wgs84(a[:, 0], a[:, 1])
-    return [[round(float(e), 2), round(float(n), 2), round(float(z), 3), round(float(la), 7), round(float(lo), 7)]
-            for (e, n), z, la, lo in zip(a, h, lat, lon)]
+def _osm(area, bbox):
+    osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
+    feats = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
+    return {"elements": osm["elements"] + feats["elements"]}
 
 
 def _check_loop(rc, pts, enclosed_pts):
@@ -75,16 +79,16 @@ def _water(osm, dtm, bbox):
 
 def build(area, out_dir):
     cfg = tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))
+    if "network" in cfg:
+        return _build_network(area, cfg, Path(out_dir))
     bbox = tuple(cfg["bbox_bng"])
     for kind in ("dtm", "dsm"):
         pattern = str(ROOT / cfg["lidar"][kind])
         if not glob.glob(pattern):
             lidar.ensure(bbox, Path(pattern).parent, kind)
-    dtm = sorted(glob.glob(str(ROOT / cfg["lidar"]["dtm"])))
-    dsm = sorted(glob.glob(str(ROOT / cfg["lidar"]["dsm"])))
-    osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
-    feats = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
-    osm = {"elements": osm["elements"] + feats["elements"]}
+    dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
+    dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
+    osm = _osm(area, bbox)
     lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
 
     roads, burn, rideable_names = [], [], set()
@@ -100,22 +104,12 @@ def build(area, out_dir):
         a, b = np.asarray(pts), np.asarray(near)
         target = tuple(b[np.argmin(np.hypot(*(a[:, None, :] - b[None, :, :]).transpose(2, 0, 1)).min(axis=0))])
         pts = rotate_to_nearest(pts, target)
-        h = _heights(dtm, pts, rc["closed"])
+        h = elevation.profile(dtm, pts, rc["closed"])
         roads.append({"id": rc["id"], "name": rc["osm_name"], "rideable": True, "closed": rc["closed"],
-                      "width_m": rc["width_m"], "points": _road_points(pts, h)})
+                      "width_m": rc["width_m"], "points": road_points(pts, h)})
         burn.append((pts + ([pts[0]] if rc["closed"] else []), list(h) + ([h[0]] if rc["closed"] else []), rc["width_m"]))
 
-    for t, p, i in lines:  # side streets, drawn but not rideable
-        if t.get("name") in rideable_names or len(p) < 2:
-            continue
-        clipped = LineString(p).intersection(extent)  # Overpass returns whole ways; the DTM only covers the bbox
-        for k, piece in enumerate(getattr(clipped, "geoms", [clipped])):
-            if piece.geom_type != "LineString" or piece.length < 4:
-                continue
-            pts = resample(list(piece.coords), 4.0, closed=False)
-            roads.append({"id": f"osm-{i}" + (f"-{k}" if k else ""), "name": t.get("name", ""), "rideable": False,
-                          "closed": False, "width_m": highway_width(t),
-                          "points": _road_points(pts, _heights(dtm, pts, False, 15.0, 4.0))})
+    roads += chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm)  # drawn, not rideable
 
     terrain = elevation.grid_info(bbox, 2.0)
     g = elevation.grid(dtm, bbox, 2.0)
@@ -160,10 +154,67 @@ def build(area, out_dir):
     return world
 
 
+def _build_network(area, cfg, out):
+    """graph.json, routes.json and chunks/<cx>_<cz>/ for the roads in cfg; LiDAR only along the road corridors."""
+    t0 = time.monotonic()
+    bbox = tuple(cfg["bbox_bng"])
+    osm = _osm(area, bbox)
+    lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
+    roads = network.centrelines(lines, cfg["roads"])
+    corridor = unary_union([LineString(r["line"]) for r in roads]).buffer(cfg["network"]["corridor_m"])
+    t1 = time.monotonic()
+    fetched = {kind: lidar.ensure(corridor.bounds, (ROOT / cfg["lidar"][kind]).parent, kind, geom=corridor) for kind in ("dtm", "dsm")}
+    t2 = time.monotonic()
+    print(f"lidar: fetched {fetched} corridor tiles in {t2 - t1:.0f} s")
+    dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
+    dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
+    fill = cfg["network"].get("fill_m", 0.0)
+    nodes, edges = network.graph(roads, lambda pts, closed: elevation.profile(dtm, pts, closed, fill_m=fill))
+    routes = network.routes(cfg["routes"], nodes, edges)
+
+    names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
+    used = set().union(*(r["ways"] for r in roads))
+    own = {n: unary_union([LineString(r["line"]) for r in roads if n in r["osm_names"]]).buffer(DUPLICATE_M)
+           for n in set().union(*names.values()) - {""}}
+    # side streets: every other road, but not a road's own other carriageway or slip pieces (same name, alongside it)
+    side = [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") in own and own[t["name"]].contains(LineString(p)))]
+    net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
+    xyz = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
+    parking = {"elements": [el for el in osm["elements"] if el["type"] == "way" and any(k.startswith("parking") for k in el.get("tags", {}))]}
+    pav, onc, bays = chunks.edge_life(parking, edges, names)
+    shared = {
+        "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
+        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": _water(osm, dtm, bbox),
+        "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
+        "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
+        "road_buf": unary_union([LineString([q[:2] for q in p]).buffer(e["widthM"] / 2) for p, e in zip(xyz, edges)]),
+        "net": net, "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
+        "barriers": chunks.barriers(side, net, lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
+    }
+    ids = chunks.tiles(corridor)
+    index = []
+    for k, cid in enumerate(ids):
+        index.append(chunks.write(out / "chunks", cid, shared))
+        print(f"chunk {cid} ({k + 1}/{len(ids)}) {index[-1]['bytes'] / 1e6:.1f} MB")
+    for e in edges:
+        del e["_road"]
+    chunks.dump(out / "graph.json", {"nodes": nodes, "edges": edges})
+    chunks.dump(out / "routes.json", routes)
+    chunks.dump(out / "chunks" / "index.json", {"area": area, "crs": "EPSG:27700", "origin": shared["origin"],
+                                                 "chunk_m": chunks.SIZE, "attribution": ATTRIBUTION, "chunks": index})
+    stats = {"nodes": len(nodes), "edges": len(edges), "routes": {r["id"]: r["lengthM"] for r in routes},
+             "chunks": len(index), "chunk_mb": round(sum(c["bytes"] for c in index) / 1e6, 1),
+             "barriers": len(shared["barriers"]), "lidar_fetched": fetched, "lidar_s": round(t2 - t1),
+             "build_s": round(time.monotonic() - t0)}
+    print(json.dumps(stats))
+    return stats
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("area")
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     w = build(args.area, args.out)
-    print(f"wrote {args.out}: {len(w['roads'])} roads, {len(w['water'])} water bodies, {len(w['buildings'])} buildings, {len(w['trees'])} trees, {len(w['railings'])} railings, terrain {w['terrain']['cols']}x{w['terrain']['rows']}")
+    if "roads" in w:
+        print(f"wrote {args.out}: {len(w['roads'])} roads, {len(w['water'])} water bodies, {len(w['buildings'])} buildings, {len(w['trees'])} trees, {len(w['railings'])} railings, terrain {w['terrain']['cols']}x{w['terrain']['rows']}")

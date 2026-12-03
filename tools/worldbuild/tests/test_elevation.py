@@ -64,3 +64,20 @@ def test_grid_warns_on_small_gap_and_raises_on_large(tmp_path):
     _tif(tmp_path / "b.tif", 0, 100, arr)
     with pytest.raises(RuntimeError, match="no LiDAR"):
         grid([str(tmp_path / "b.tif")], (0, 0, 99, 99), 1.0)
+
+
+def test_profile_fill_bridges_pits_narrower_than_the_window(monkeypatch):
+    """A bridge (DTM has the deck removed) or a ramp cut beside the road reads as a pit; fill_m closes it, humps stay."""
+    import worldbuild.elevation as el
+    x = np.arange(0, 600, 2.0)
+    raw = 20 + 0.01 * x                                   # 1 % climb
+    raw[(x > 250) & (x < 350)] = 15.0                     # 100 m bridge: DTM drops to the water
+    raw[(x > 450) & (x < 470)] += 3.0                     # 20 m hump
+    monkeypatch.setattr(el, "sample", lambda dtm, pts: raw[np.asarray(pts)[:, 0].astype(int) // 2].copy())
+    pts = np.column_stack([x, np.zeros_like(x)])
+    plain = el.profile("dtm", pts, False)
+    filled = el.profile("dtm", pts, False, fill_m=120)
+    mid = np.abs(x - 300) < 30
+    assert plain[mid].min() < 16 and np.all(np.abs(filled[mid] - 23) < 0.7)   # deck spans the banks (~22.5-23.5)
+    assert filled[(x > 455) & (x < 465)].max() > 26                        # the hump is kept
+    assert np.allclose(filled[x < 200], plain[x < 200], atol=0.01)         # elsewhere unchanged
