@@ -8,10 +8,9 @@ namespace OpenBike.World;
 public static class SceneryBuilder {
   const float TileM = 250f;
   const float SinkM = 1.5f;   // walls start this far below base_h; pushed to building.gdshader as sink_m so the window grid stays aligned
-  const float BuildingRange = 1500, TreeRange = 800, RailRange = 400, BarrierRange = 500;
+  const float BuildingRange = 1500, TreeRange = 800, RailRange = 400, BarrierRange = 500, PropRange = 350;
 
   static readonly string[] Styles = { "nash_stucco", "brick", "modern", "civic" };
-  static readonly Color Trunk = new("7a5638"), GreenA = new("5db84a"), GreenB = new("48a34a"), GreenC = new("6cc24f");
 
   static readonly Material KitMat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
   static readonly Material KitMatNoFog = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f, DisableFog = true };
@@ -48,36 +47,15 @@ public static class SceneryBuilder {
     }
   }
 
-  // Unit-height trees (origin at the foot); instances scale uniformly by height_m.
-  static ArrayMesh[] TreeMeshes() => new[] {
-    new Kit().Cyl(0.03f, 0.04f, 0.4f, new(0, 0.2f, 0), Trunk, 6).Ball(0.3f, new(0, 0.62f, 0), GreenA, 1.15f).Build(KitMat),
-    new Kit().Cyl(0.03f, 0.045f, 0.45f, new(0, 0.22f, 0), Trunk, 6).Ball(0.27f, new(0, 0.55f, 0), GreenB).Ball(0.2f, new(0.12f, 0.8f, 0.05f), GreenB).Ball(0.2f, new(-0.1f, 0.74f, -0.08f), GreenC).Build(KitMat),
-    new Kit().Cyl(0.025f, 0.04f, 0.35f, new(0, 0.18f, 0), Trunk, 6).Ball(0.26f, new(0, 0.45f, 0), GreenC, 0.9f).Ball(0.22f, new(0.02f, 0.68f, 0), GreenA, 1.1f).Ball(0.15f, new(0, 0.9f, 0), GreenB).Build(KitMat),
-  };
-
-  static ArrayMesh RailingMesh() {
-    var k = new Kit(); var black = new Color("1c1c1f");
-    k.Box(new(2, 0.05f, 0.05f), new(0, 1.15f, 0), black).Box(new(2, 0.04f, 0.04f), new(0, 0.25f, 0), black);
-    foreach (var x in new[] { -0.95f, 0.95f }) k.Box(new(0.07f, 1.2f, 0.07f), new(x, 0.6f, 0), black);
-    for (var i = 0; i < 9; i++) k.Box(new(0.025f, 1.0f, 0.025f), new(-0.8f + i * 0.2f, 0.65f, 0), black);
-    return k.Build(KitMat);
-  }
-
-  static ArrayMesh BarrierMesh(float width) {
-    var k = new Kit(); var white = new Color("f4f4f0"); var red = new Color("d63a2f");
-    var n = Math.Max(4, (int)(width / 1.2f)) & ~1; var seg = width / n;
-    for (var i = 0; i < n; i++) k.Box(new(seg, 0.22f, 0.08f), new(-width / 2 + seg * (i + 0.5f), 0.95f, 0), i % 2 == 0 ? white : red);
-    for (var i = 0; i < n; i++) k.Box(new(seg, 0.22f, 0.08f), new(-width / 2 + seg * (i + 0.5f), 0.6f, 0), i % 2 == 0 ? red : white);
-    foreach (var x in new[] { -width / 2, width / 2 }) k.Box(new(0.12f, 1.2f, 0.12f), new(x, 0.6f, 0), white);
-    return k.Build(KitMat);
-  }
-
   static ArrayMesh GatePiersMesh(float width) {
     var k = new Kit(); var stone = new Color("e6dcc6"); var cap = new Color("cfc4ab");
     foreach (var x in new[] { -width / 2 - 0.9f, width / 2 + 0.9f })
       k.Box(new(0.9f, 3f, 0.9f), new(x, 1.5f, 0), stone).Box(new(1.2f, 0.3f, 1.2f), new(x, 3.15f, 0), cap).Box(new(0.6f, 0.4f, 0.6f), new(x, 3.5f, 0), stone);
     return k.Build(KitMat);
   }
+
+  // Deterministic position hash (replaces a Random so worlds are identical run to run).
+  static int Hash(double e, double n) { unchecked { var h = (long)(e * 131.0) * 73856093L ^ (long)(n * 131.0) * 19349663L; h ^= h >> 15; h *= 0x2c1b3c6dL; h ^= h >> 12; return (int)(h & 0x7fffffff); } }
 
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
@@ -119,18 +97,21 @@ public static class SceneryBuilder {
     }
     GD.Print($"[scenery] buildings {sw.ElapsedMilliseconds} ms ({buckets.Count} tile/style meshes)");
 
-    // Trees: bucket by height; one MultiMesh per tile per type.
+    // Trees: pack models chosen by height bucket (plus ~12 % pines among the tall ones); seeded yaw and +-15 % scale; one MultiMesh per tile per model.
     var trees = new Node3D { Name = "Trees" };
     scenery.AddChild(trees);
-    var treeMeshes = TreeMeshes();
+    var treeMeshes = new[] { "tree_a", "tree_b", "tree_c", "pine" }.Select(n => AssetLibrary.Load(n, height: 1f)).ToArray();
     var tb = new Dictionary<((int, int), int), List<Transform3D>>();
     foreach (var t in world.Trees) {
       var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
+      var seed = Hash(t[0], t[1]);
       var type = ht < 9.5f ? 0 : ht < 12.5f ? 1 : 2;
-      var rot = (float)(((int)(t[0] * 7.3 + t[1] * 3.1) & 1023) / 1024.0 * Math.Tau);   // deterministic from position
+      if (type == 2 && seed % 100 < 12) type = 3;
+      var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
+      var sc = ht * (0.85f + 0.3f * ((seed >> 20 & 255) / 255f));
       var key = (Tile(p.X, p.Z), type);
       if (!tb.TryGetValue(key, out var l)) tb[key] = l = new();
-      l.Add(new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * ht), p));
+      l.Add(new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), p));
     }
     foreach (var (k, l) in tb) Multi(trees, $"Tr_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}", treeMeshes[k.Item2], l, TileCentre(k.Item1), TreeRange);
     GD.Print($"[scenery] trees {sw.ElapsedMilliseconds} ms ({world.Trees.Length} trees, {tb.Count} multimeshes)");
@@ -138,7 +119,7 @@ public static class SceneryBuilder {
     // Railings: a segment every ~2 m along each run, yawed to the run direction.
     var rails = new Node3D { Name = "Railings" };
     scenery.AddChild(rails);
-    var railMesh = RailingMesh();
+    var railMesh = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     var rb = new Dictionary<(int, int), List<Transform3D>>();
     var nRail = 0;
     foreach (var run in world.Railings) {
@@ -152,7 +133,7 @@ public static class SceneryBuilder {
           var pos = a + d * ((s + 0.5f) / count);
           var key = Tile(pos.X, pos.Z);
           if (!rb.TryGetValue(key, out var l)) rb[key] = l = new();
-          l.Add(new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, 1, 1)), pos)); nRail++;   // stretch so the run has no gaps
+          l.Add(new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, 1.3f, 1)), pos)); nRail++;   // stretch along the run so it has no gaps
         }
       }
     }
@@ -190,7 +171,9 @@ public static class SceneryBuilder {
             }
       return false;
     }
-    var bxf = new Dictionary<((int, int), float), List<Transform3D>>();   // per tile per road width
+    var bxf = new Dictionary<(int, int), List<Transform3D>>();   // per tile; pack barrier units laid side by side across the road
+    var barrierMesh = AssetLibrary.Load("barrier", width: 2.4f);
+    var barrierW = barrierMesh.GetAabb().Size.X;
     var gxf = new Dictionary<((int, int), float), List<Transform3D>>();   // gate piers, same keys
     foreach (var r in world.Roads.Where(r => !r.Rideable)) {
       if (r.Points.Length < 2) continue;
@@ -211,22 +194,90 @@ public static class SceneryBuilder {
         if (NearLoop(pos, 4f)) continue;   // road runs along the loop (parallel path): not a junction
         var yaw = MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2;   // length axis across the road
         var xf = new Transform3D(Basis.FromEuler(new Vector3(0, yaw, 0)), new Vector3(pos.X, pos.Y + 0.1f, pos.Z));
-        var key = (Tile(pos.X, pos.Z), w);
-        if (!bxf.TryGetValue(key, out var bl)) bxf[key] = bl = new();
-        bl.Add(xf);
+        var bkey = Tile(pos.X, pos.Z);
+        if (!bxf.TryGetValue(bkey, out var bl)) bxf[bkey] = bl = new();
+        var nb = Math.Max(1, (int)MathF.Ceiling(w / barrierW));
+        for (var u = 0; u < nb; u++) bl.Add(xf * new Transform3D(Basis.Identity, new Vector3((u + 0.5f) / nb * w - w / 2, 0, 0)) * new Transform3D(Basis.FromScale(new Vector3(w / nb / barrierW, 1, 1)), Vector3.Zero));
+        var key = (bkey, w);
         if (isGate) { if (!gxf.TryGetValue(key, out var gl)) gxf[key] = gl = new(); gl.Add(xf); }
       }
     }
-    var barrierMeshes = new Dictionary<float, ArrayMesh>(); var gateMeshes = new Dictionary<float, ArrayMesh>();
-    foreach (var (k, l) in bxf) {
-      if (!barrierMeshes.TryGetValue(k.Item2, out var bm)) barrierMeshes[k.Item2] = bm = BarrierMesh(k.Item2);
-      Multi(barriers, $"Barrier_{k.Item1.Item1}_{k.Item1.Item2}_w{k.Item2}", bm, l, TileCentre(k.Item1), BarrierRange);
-    }
+    var gateMeshes = new Dictionary<float, ArrayMesh>();
+    foreach (var (k, l) in bxf) Multi(barriers, $"Barrier_{k.Item1}_{k.Item2}", barrierMesh, l, TileCentre(k), BarrierRange);
     foreach (var (k, l) in gxf) {
       if (!gateMeshes.TryGetValue(k.Item2, out var gm)) gateMeshes[k.Item2] = gm = GatePiersMesh(k.Item2);
       Multi(barriers, $"Gate_{k.Item1.Item1}_{k.Item1.Item2}_w{k.Item2}", gm, l, TileCentre(k.Item1), BarrierRange);
     }
-    GD.Print($"[scenery] barriers {sw.ElapsedMilliseconds} ms ({bxf.Values.Sum(l => l.Count)} barriers, {gxf.Values.Sum(l => l.Count)} gates)");
+    GD.Print($"[scenery] barriers {sw.ElapsedMilliseconds} ms ({bxf.Values.Sum(l => l.Count)} barrier units, {gxf.Values.Sum(l => l.Count)} gates)");
+
+    // Park-side furniture along the Outer Circle (clockwise, so the park is on the right of travel): street lights, bushes, bench + bin pairs.
+    var furniture = new Node3D { Name = "Furniture" };
+    scenery.AddChild(furniture);
+    var info = world.Terrain;
+    var landcover = Godot.FileAccess.GetFileAsBytes($"res://world_data/{world.Area}/{world.Landcover.File}");
+    bool Is(double e, double n, params byte[] classes) {
+      int c = (int)((e - info.E0) / info.CellM + 0.5), r = (int)((n - info.N0) / info.CellM + 0.5);
+      return c >= 0 && r >= 0 && c < info.Cols && r < info.Rows && Array.IndexOf(classes, landcover[r * info.Cols + c]) >= 0;
+    }
+    var loop = world.Roads.First(r => r.Rideable && r.Closed);
+    var halfRoad = (float)(loop.WidthM > 0 ? loop.WidthM : 7) / 2;
+    var lightMesh = AssetLibrary.Load("streetlight", height: 5.5f);
+    var benchMesh = AssetLibrary.Load("bench", width: 1.8f);
+    var binMesh = AssetLibrary.Load("bin", height: 1.0f);
+    var bushMeshes = new[] { "bush_a", "bush_b" }.Select(n => AssetLibrary.Load(n, width: 1.8f)).ToArray();
+    var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
+    var bushes = new Dictionary<((int, int), int), List<Transform3D>>();
+    void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
+    // Point beside the loop: off m to the right of the centreline (EN tangent (te,tn) -> right (tn,-te)); yaw so the model's -Z faces the road.
+    (Vector3 pos, Basis face) Beside(double e, double n, double te, double tn, float off, float along = 0) {
+      var e2 = e + tn * off + te * along; var n2 = n - te * off + tn * along;
+      var pos = L(e2, n2, hm.HeightAt(e2, n2));
+      var toRoad = new Vector3((float)-tn, 0, (float)te);   // local: x = east, z = -north; direction from the park point back to the centreline
+      return (pos, Basis.LookingAt(toRoad, Vector3.Up));
+    }
+    double dist = 0, nextLight = 10, nextBush = 3, nextBench = 100;
+    for (var i = 0; i + 1 < loop.Points.Length; i++) {
+      var a = loop.Points[i]; var b = loop.Points[i + 1];
+      var seg = Math.Sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
+      if (seg < 1e-4) continue;
+      double te = (b[0] - a[0]) / seg, tn = (b[1] - a[1]) / seg;
+      for (; nextLight < dist + seg; nextLight += 35) {
+        var f = nextLight - dist; var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, halfRoad + 1.5f);
+        if (!Is(a[0] + te * f + tn * (halfRoad + 1.5), a[1] + tn * f - te * (halfRoad + 1.5), 1, 3)) continue;   // grass or wood only
+        Put(lights, Tile(pos.X, pos.Z), new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos));   // model's arm points +Z
+      }
+      for (; nextBush < dist + seg; nextBush += 8) {
+        var f = nextBush - dist; var h = Hash(a[0] + te * f, a[1] + tn * f);
+        var off = halfRoad + 2f + (h & 1023) / 1023f * 13f;
+        var e2 = a[0] + te * f + tn * off; var n2 = a[1] + tn * f - te * off;
+        if (!Is(e2, n2, 1)) continue;
+        var pos = L(e2, n2, hm.HeightAt(e2, n2)); var sc = 0.8f + 0.7f * ((h >> 10 & 255) / 255f);
+        var type = h >> 18 & 1;
+        Put(bushes, (Tile(pos.X, pos.Z), type), new Transform3D(Basis.FromEuler(new Vector3(0, (h >> 19 & 1023) / 1024f * MathF.Tau, 0)).Scaled(Vector3.One * sc), pos));
+      }
+      for (; nextBench < dist + seg; nextBench += 200) {
+        var f = nextBench - dist; var e0 = a[0] + te * f; var n0 = a[1] + tn * f;
+        if (!Is(e0 + tn * (halfRoad + 2.5), n0 - te * (halfRoad + 2.5), 1, 3)) continue;
+        var (bp, bf) = Beside(e0, n0, te, tn, halfRoad + 2.5f);
+        Put(benches, Tile(bp.X, bp.Z), new Transform3D(bf, bp));
+        var (np, nf) = Beside(e0, n0, te, tn, halfRoad + 2.5f, 2.2f);
+        Put(bins, Tile(np.X, np.Z), new Transform3D(nf, np));
+      }
+      dist += seg;
+    }
+    // Gates: a bench and a bin just outside each pier pair (xf.X runs across the road, so +-X is the verge side).
+    foreach (var (k, l) in gxf)
+      foreach (var xf in l) {
+        var o = (k.Item2 / 2 + 2.6f);
+        var bp = xf.Origin + xf.Basis.X * o; var np = xf.Origin - xf.Basis.X * o;
+        Put(benches, Tile(bp.X, bp.Z), new Transform3D(xf.Basis, bp));
+        Put(bins, Tile(np.X, np.Z), new Transform3D(xf.Basis, np));
+      }
+    foreach (var (k, l) in lights) Multi(furniture, $"Light_{k.Item1}_{k.Item2}", lightMesh, l, TileCentre(k), PropRange);
+    foreach (var (k, l) in benches) Multi(furniture, $"Bench_{k.Item1}_{k.Item2}", benchMesh, l, TileCentre(k), PropRange);
+    foreach (var (k, l) in bins) Multi(furniture, $"Bin_{k.Item1}_{k.Item2}", binMesh, l, TileCentre(k), PropRange);
+    foreach (var (k, l) in bushes) Multi(furniture, $"Bush_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}", bushMeshes[k.Item2], l, TileCentre(k.Item1), PropRange);
+    GD.Print($"[scenery] furniture {sw.ElapsedMilliseconds} ms ({lights.Values.Sum(l => l.Count)} lights, {bushes.Values.Sum(l => l.Count)} bushes, {benches.Values.Sum(l => l.Count)} benches, {bins.Values.Sum(l => l.Count)} bins)");
 
     // Landmark dressing.
     var dressing = new Node3D { Name = "Dressing" };

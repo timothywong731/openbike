@@ -1,0 +1,53 @@
+using Godot;
+
+namespace OpenBike.World;
+
+/// <summary>Loads imported GLBs as one merged multi-surface ArrayMesh (node transforms baked) so a model can be a single MultiMesh.</summary>
+public static class AssetLibrary {
+  const string Dir = "res://assets/models/polypizza/";
+
+  /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
+  public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true) {
+    var scene = GD.Load<PackedScene>(Dir + name + ".glb").Instantiate<Node3D>();
+    var parts = new List<(Mesh mesh, Transform3D xf)>();
+    void Walk(Node n, Transform3D parent) {
+      var xf = parent;
+      if (n is Node3D n3) xf = parent * n3.Transform;
+      if (n is MeshInstance3D mi && mi.Mesh is not null) parts.Add((mi.Mesh, xf));
+      foreach (var c in n.GetChildren()) Walk(c, xf);
+    }
+    Walk(scene, Transform3D.Identity);
+    scene.QueueFree();
+
+    Aabb box = default; var first = true;
+    foreach (var (m, xf) in parts) { var b = xf * m.GetAabb(); box = first ? b : box.Merge(b); first = false; }
+    var s = height > 0 ? height / box.Size.Y : width > 0 ? width / box.Size.X : 1f;
+    var shift = new Vector3(centreXZ ? -(box.Position.X + box.Size.X / 2) : 0, -box.Position.Y, centreXZ ? -(box.Position.Z + box.Size.Z / 2) : 0);
+    var fix = new Transform3D(Basis.FromScale(Vector3.One * s), shift * s);
+
+    var outMesh = new ArrayMesh();
+    foreach (var (m, xf) in parts) {
+      var t = fix * xf; var nb = t.Basis.Inverse().Transposed();
+      for (var si = 0; si < m.GetSurfaceCount(); si++) {
+        var a = m.SurfaceGetArrays(si);
+        var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        for (var i = 0; i < v.Length; i++) v[i] = t * v[i];
+        a[(int)Mesh.ArrayType.Vertex] = v;
+        if (a[(int)Mesh.ArrayType.Normal].VariantType != Variant.Type.Nil) {
+          var nm = a[(int)Mesh.ArrayType.Normal].AsVector3Array();
+          for (var i = 0; i < nm.Length; i++) nm[i] = (nb * nm[i]).Normalized();
+          a[(int)Mesh.ArrayType.Normal] = nm;
+        }
+        a[(int)Mesh.ArrayType.Tangent] = default;   // not used by the mobile unshaded-ish materials; avoids transforming them
+        outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
+        var mat = m.SurfaceGetMaterial(si);
+        if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.Roughness = 1f; bm.Metallic = 0f; bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
+          if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort
+          mat = bm; }
+        outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, mat);
+      }
+    }
+    GD.Print($"[assets] {name}: src {box.Size.X:0.##}x{box.Size.Y:0.##}x{box.Size.Z:0.##} scale {s:0.###} surfaces {outMesh.GetSurfaceCount()}");
+    return outMesh;
+  }
+}

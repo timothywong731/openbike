@@ -251,8 +251,18 @@ public partial class RideScene : Node3D {
     }
   }
 
+  double _perfT; int _perfN; double _perfDraw; bool _perf;
+
   public override void _Process(double delta) {
-    if (_session is not null) { RideFrame(delta); return; }
+    if (_session is not null) {
+      RideFrame(delta);
+      if (_perf || OS.GetCmdlineUserArgs().Contains("--perf")) {   // dev: --perf prints mean frame rate and draw calls over seconds 4-12 of a ride, then quits
+        _perf = true; _perfT += delta;
+        if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); }
+        if (_perfT > 12) { GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame"); GetTree().Quit(); }
+      }
+      return;
+    }
     var v = Vector3.Zero;
     if (Input.IsKeyPressed(Key.W)) v.Z -= 1;
     if (Input.IsKeyPressed(Key.S)) v.Z += 1;
