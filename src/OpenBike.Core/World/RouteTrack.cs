@@ -18,9 +18,12 @@ public sealed class RouteTrack
     public double LengthM { get; }
     public double TotalClimbM { get; }
 
-    RouteTrack(string id, string name, Pt[] pts, double startOffset)
+    public RoadGraph Graph { get; }
+    public RoutePlan Plan { get; }
+
+    RouteTrack(RoadGraph graph, RoutePlan plan, Pt[] pts, double startOffset)
     {
-        RouteId = id; Name = name; _pts = pts; _startOffset = startOffset;
+        Graph = graph; Plan = plan; RouteId = plan.Id; Name = plan.Name; _pts = pts; _startOffset = startOffset;
         _cum = new double[pts.Length + 1];
         double climb = 0;
         for (int i = 1; i <= pts.Length; i++)
@@ -50,7 +53,7 @@ public sealed class RouteTrack
         }
         if (pts.Count < 3) throw new ArgumentException($"route '{routeId}' has too few points");
         // ponytail: only single-loop worlds have a start offset; a network route starts where its first edge does.
-        return new RouteTrack(plan.Id, plan.Name, pts.ToArray(), w.Graph is null ? w.Routes.First(r => r.Id == routeId).StartOffsetM : 0);
+        return new RouteTrack(g, plan, pts.ToArray(), w.Graph is null ? w.Routes.First(r => r.Id == routeId).StartOffsetM : 0);
     }
 
     double Wrap(double d)

@@ -34,7 +34,7 @@ public class NetworkCursorTests
         return Invariant($"{{\"id\":\"{id}\",\"roadName\":\"{road}\",\"from\":\"{from}\",\"to\":\"{to}\",\"points\":[{json}],\"lengthM\":{len},\"widthM\":7.0}}");
     }
 
-    static string Graph()
+    internal static string Graph()
     {
         var nodes = At.Select(kv => Invariant(
             $"{{\"id\":\"{kv.Key}\",\"e\":{kv.Value.E},\"n\":{kv.Value.N},\"h\":{kv.Value.H},\"lat\":51.5,\"lon\":-0.15{(kv.Key == "D" ? ",\"uTurn\":true" : "")}}}"));

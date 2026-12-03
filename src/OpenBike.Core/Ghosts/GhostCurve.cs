@@ -56,6 +56,21 @@ public sealed class GhostCurve {
     return new GhostCurve(ts, ds);
   }
 
+  /// <summary>This ride (ride distance over time) as route progress over time, through its on-route spans: progress waits where the
+  /// rider left the route until they rejoin. The exact leave and rejoin points are added, so a lap that ends or starts at one is timed
+  /// as the ride timed it.</summary>
+  internal GhostCurve OnRoute(IReadOnlyList<RouteSpan> spans, double lapM) {
+    var pts = _t.Select((t, i) => (T: t, D: RouteSpan.ProgressAt(spans, _d[i], lapM))).ToList();
+    foreach (var s in spans)
+      foreach (var m in (double[])[s.RideStartM, s.RideEndM]) pts.Add((TimeAt(m), RouteSpan.ProgressAt(spans, m, lapM)));
+    pts.Sort();
+    var ts = new List<double>(); var ds = new List<double>();
+    foreach (var (t, d) in pts)
+      if (ts.Count > 0 && t <= ts[^1]) ds[^1] = Math.Max(ds[^1], d);
+      else { ts.Add(t); ds.Add(ds.Count > 0 ? Math.Max(ds[^1], d) : d); }
+    return new GhostCurve(ts, ds);
+  }
+
   /// <summary>Null when the ride has fewer than two usable records (too short to have a lap); a corrupt file throws FormatException.</summary>
   public static GhostCurve? FromFit(Stream fit) {
     var rows = FitRecordReader.ReadDistance(fit);

@@ -152,6 +152,52 @@ public sealed class RideRecorderTests : IDisposable
         Assert.Equal([0.0, 0.5, 9.0], Decode(f.FitPath).RecordMesgs.Select(m => Math.Round((double)m.GetDistance()!.Value, 2)));
     }
 
+    // Route progress waits off route: laps come only from on-route riding. 1000 m laps, one sample a second.
+    [Fact] public void Laps_OnlyOnRoute()
+    {
+        static RideSample At(DateTime t0, int s, double d) => S(0) with { Utc = t0.AddSeconds(s), DistanceM = d };
+        FinishedRide f;
+        // 10 m/s. Off route from ride 1505 m (progress 1505) for 2000 m; back on at the leave point; on to ride 5000 m (progress 3000).
+        // The lap in progress when the rider left still counts: it was finished on the route, with the time off route in it.
+        using (var r = new RideRecorder(_dir, "x", 1000, T0))
+        {
+            for (int i = 0; i <= 500; i++)
+            {
+                r.Append(At(T0, i, 10.0 * i));
+                if (i == 150) r.LeftRoute(1505);
+                if (i == 350) r.Rejoined(3505, 1505);
+            }
+            f = r.Finish();
+        }
+        var sc = Side(f);
+        Assert.Equal([new LapSplit(0, 100), new LapSplit(100, 400), new LapSplit(400, 500)], sc.Laps);
+        Assert.Equal([new RouteSpan(0, 1505, 0), new RouteSpan(3505, 5000, 1505)], sc.RouteSpans!);
+
+        // 7 m/s. Off route exactly on the lap-2 line (ride 2000 m, between the samples at 1995 m and 2002 m), never back: lap 2 still
+        // ends there, and the 1500 m ridden after it count for nothing.
+        var t1 = T0.AddHours(1);
+        using (var r = new RideRecorder(_dir, "x", 1000, t1))
+        {
+            for (int i = 0; i <= 500; i++)
+            {
+                r.Append(At(t1, i, 7.0 * i));
+                if (i == 285) r.LeftRoute(2000);
+            }
+            f = r.Finish();
+        }
+        Assert.Equal([new LapSplit(0, 143), new LapSplit(143, 286)], Side(f).Laps);
+    }
+
+    [Fact] public void LegacyPartial_RecoversAsOneSpan()
+    {
+        Directory.CreateDirectory(_dir); // an M1–M4 partial: no route lines, and the whole ride was on the loop
+        System.IO.File.WriteAllText(Path.Combine(_dir, "20261202-100000.partial.csv"),
+            "#route=x;length=1000\n" + string.Join('\n', Enumerable.Range(0, 120).Select(i => Line(S(i)))) + "\n");
+        var sc = Side(Assert.Single(RideRecorder.RecoverPartials(_dir)));
+        Assert.Equal([new RouteSpan(0, 2380, 0)], sc.RouteSpans!);
+        Assert.Equal([new LapSplit(0, 50), new LapSplit(50, 100)], sc.Laps);
+    }
+
     [Theory, InlineData(true), InlineData(false)]
     public void SimulatedFlag_InSidecar_AndKeptByRecovery(bool sim)
     {

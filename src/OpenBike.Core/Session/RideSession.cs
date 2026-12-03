@@ -7,7 +7,9 @@ using OpenBike.Core.World;
 
 namespace OpenBike.Core.Session;
 
-/// <summary>Per-frame ride orchestrator. Does not own the connectors (or their reconnection): Finish/Dispose only unsubscribe.</summary>
+/// <summary>Per-frame ride orchestrator. Does not own the connectors (or their reconnection): Finish/Dispose only unsubscribe.
+/// Distance comes from physics; the rider rides the road network on <see cref="Cursor"/>, and laps, the race and the lap ghosts run
+/// on route progress.</summary>
 public sealed class RideSession : IDisposable {
   static readonly TimeSpan BikeStale = TimeSpan.FromSeconds(3), HrStale = TimeSpan.FromSeconds(5), HrHold = TimeSpan.FromSeconds(10);
   sealed record Stamped<T>(T Value, long Ts);
@@ -23,7 +25,7 @@ public sealed class RideSession : IDisposable {
   static readonly double ErgRearmS = 5;
   RideSnapshot? _last;
   double _pedalS; bool _rearm = true; // bailout: neutral SIM until 5 s of pedalling after a pause (and at the start)
-  double _distance, _climbed, _lastH; bool _done;
+  double _distance, _progress, _climbed, _lastH; bool _done;
   // The 1 Hz recording grid: from the session start, restarted at the first pedal stroke (see Tick).
   long _gridTs; DateTime _gridUtc; int _gridS; bool _pedalled;
   readonly GhostRace? _race; readonly LapGhosts? _lapGhosts;
@@ -34,6 +36,7 @@ public sealed class RideSession : IDisposable {
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
       GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false) {
     Workout = workout; _race = race; _lapGhosts = lapGhosts;
+    Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null); // a race locks the turns
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
@@ -54,6 +57,8 @@ public sealed class RideSession : IDisposable {
     }
   }
 
+  /// <summary>The rider on the road network: the game shows its junction prompt and passes it the rider's turn choices.</summary>
+  public NetworkCursor Cursor { get; }
   public WorkoutPlayer? Workout { get; }
   public bool ErgEnabled { get; set; } = true;
   public void SkipBlock() => Workout?.Skip();
@@ -83,14 +88,14 @@ public sealed class RideSession : IDisposable {
     // offset and the FIT's whole-second timestamps keep their differences exact.
     if (!_pedalled && cadence > 0) {
       _pedalled = true; _gridTs = now; _gridUtc = _time.GetUtcNow().UtcDateTime; _gridS = 0;
-      Record(_gridUtc, power, cadence, bpm, balance, _track.Sample(_distance));
+      Record(_gridUtc, power, cadence, bpm, balance, Pos());
     }
 
-    var grade = _track.GradeAheadPct(_distance);
+    var grade = Grade();
     _physics.Step(power, grade, dtS);
-    if (dtS > 0 && double.IsFinite(dtS)) _distance += _physics.SpeedMps * dtS;
+    if (dtS > 0 && double.IsFinite(dtS)) Move(_physics.SpeedMps * dtS);
 
-    var pos = _track.Sample(_distance);
+    var pos = Pos();
     if (pos.H > _lastH) _climbed += pos.H - _lastH;
     _lastH = pos.H;
 
@@ -115,19 +120,39 @@ public sealed class RideSession : IDisposable {
     // Ghosts: none in a workout; a race shows its single ghost; otherwise the free-ride lap ghosts.
     RaceState? rs = null; IReadOnlyList<GhostView>? ghosts = null; LapEvent? lap = null; double lapElapsed = 0;
     if (Workout == null && _race != null) {
-      rs = _race.Tick(wallDt, _distance, cadence);
+      rs = _race.Tick(wallDt, _progress, cadence);
       ghosts = rs.Phase == RacePhase.Racing && rs.GhostDistanceM is double gd ? [new GhostView(_race.GhostLabel, gd, rs.GapS)] : [];
       lap = RaceLap();
       lapElapsed = rs.Phase == RacePhase.Finished ? 0 : rs.ElapsedS - _race.CompletedLaps.Sum(l => l.TimeS);
     } else if (Workout == null && _lapGhosts != null) {
       _rideT += wallDt;
-      (ghosts, lap, lapElapsed) = _lapGhosts.Tick(_rideT, _distance, cadence);
+      (ghosts, lap, lapElapsed) = _lapGhosts.Tick(_rideT, _progress, cadence);
     }
 
     var len = _track.LengthM;
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
-      _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
-      rs, ghosts, lap, lapElapsed);
+      _track.Name, (int)(_progress / len) + 1, _progress % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
+      rs, ghosts, lap, lapElapsed, _progress);
+  }
+
+  /// <summary>Moves the rider <paramref name="ds"/> metres. On the route, progress moves with the ride distance (on the M1 loop it is
+  /// the ride distance, to the bit); off it, it waits where the rider left. The recorder gets the exact leave and rejoin points.</summary>
+  void Move(double ds) {
+    double d0 = _distance, p0 = Cursor.RouteProgressM; bool was = Cursor.OnRoute;
+    _distance += ds; Cursor.Advance(ds);
+    if (was && Cursor.OnRoute) { _progress += ds; return; }
+    double on = Cursor.RouteProgressM - p0; // this step's metres on the route: up to the leave point, or on from the rejoin
+    if (was) { _progress = RouteSpan.OnLine(_progress + on, _track.LengthM); _recorder.LeftRoute(d0 + on); }
+    else if (Cursor.OnRoute) { _recorder.Rejoined(_distance - on, _progress); _progress += on; }
+  }
+
+  // On the route the rider is where the route's track puts their progress (on the M1 loop, as before: start offset and all); off it,
+  // where the cursor is, with the grade over the 10 m ahead on the way it will go.
+  TrackSample Pos() => Cursor.OnRoute ? _track.Sample(_progress) : Cursor.Position;
+  double Grade() {
+    if (Cursor.OnRoute) return _track.GradeAheadPct(_progress);
+    var a = Cursor.AheadProfile(10);
+    return (a[1].H - a[0].H) / 10 * 100.0;
   }
 
   void Record(DateTime utc, int power, double cadence, int? bpm, double? balance, TrackSample pos) =>

@@ -1,0 +1,165 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Microsoft.Extensions.Time.Testing;
+using OpenBike.Core.Devices;
+using OpenBike.Core.Ghosts;
+using OpenBike.Core.Physics;
+using OpenBike.Core.Rides;
+using OpenBike.Core.Session;
+using OpenBike.Core.Tests.World;
+using OpenBike.Core.World;
+
+namespace OpenBike.Core.Tests.Session;
+
+public class RideSessionNetworkTests : IDisposable {
+  readonly string _dir = Path.Combine(Path.GetTempPath(), "ob-sessn-" + Guid.NewGuid().ToString("N"));
+  public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+  readonly FakeTimeProvider _t = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+  SimulatedBike Bike() { var b = new SimulatedBike(_t); b.SimulateLink(LinkState.Connected); return b; }
+
+  // The Task 2 test network (NetworkCursorTests.Graph) with two 4000 m routes round the same loop: "square" starts at A (not a
+  // junction), "fromB" at the junction B, so a rider can leave the route right on its lap line.
+  const string Routes = """
+    [{"id":"square","name":"Square","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}]},
+     {"id":"fromB","name":"From B","segments":[{"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1},{"edge":"ab","dir":1}]}]
+    """;
+  static readonly double LoopM = 800 + 400 * Math.Sqrt(2); // Loop Rd: E > (2400,0) > (2400,400) > E
+  static RouteTrack Net(string route) => RouteTrack.Build(WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), Routes), route);
+  static readonly JsonSerializerOptions Camel = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+  static RideSidecar Side(string path) => JsonSerializer.Deserialize<RideSidecar>(File.ReadAllBytes(path), Camel)!;
+
+  /// <summary>Rides 0.1 s frames at 500 W until <paramref name="done"/>; every snapshot also goes to <paramref name="each"/>.</summary>
+  RideSnapshot RideUntil(SimulatedBike b, RideSession s, Func<RideSnapshot, bool> done, Action<RideSnapshot>? each = null) {
+    b.Watts = 500;
+    for (int n = 0; ; n++) {
+      Assert.True(n < 50_000, "the ride never got there");
+      _t.Advance(TimeSpan.FromMilliseconds(100)); b.Emit();
+      var r = s.Tick(0.1); each?.Invoke(r);
+      if (done(r)) return r;
+    }
+  }
+
+  [Fact] public void RouteSpans_RecordedOnLeaveAndRejoin() {
+    var b = Bike(); var s = new RideSession(b, null, Net("square"), new Profile(), new PhysicsConstants(), _dir, _t);
+    RideUntil(b, s, r => r.RouteProgressM >= 850); // the junction B is within 200 m
+    s.Cursor.Choose(TurnChoice.Straight);          // East Rd: off the route
+    var off = RideUntil(b, s, _ => !s.Cursor.OnRoute);
+    Assert.Equal(1000, off.RouteProgressM, 9);     // frozen at B, where the rider left
+    Assert.Equal(("be", 1), (off.Position.RoadId, off.Position.Dir)); // off the route the cursor places the rider
+    // No input: straight on at E round Loop Rd, back along East Rd, and at B the default rejoins the route (ruling R5).
+    RideUntil(b, s, _ => s.Cursor.OnRoute, r => { if (!s.Cursor.OnRoute) Assert.Equal(1000, r.RouteProgressM, 9); });
+    var end = RideUntil(b, s, r => r.RouteProgressM >= 1500);
+    var crash = Directory.CreateDirectory(Path.Combine(_dir, "crash")).FullName;
+    var partial = Directory.GetFiles(_dir, "*.partial.csv").Single();
+    using (var src = new FileStream(partial, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+    using (var dst = File.Create(Path.Combine(crash, Path.GetFileName(partial)))) src.CopyTo(dst);
+    var side = Side(s.Finish().SidecarPath); s.Dispose();
+
+    // Exactly where the rider left and rejoined, not at the recorded seconds either side: ride distance is progress up to B, then
+    // the detour (B > E, Loop Rd, E > B) brings the rider back to progress 1000.
+    var spans = side.RouteSpans!;
+    Assert.Equal(2, spans.Count);
+    Assert.Equal((0.0, 0.0), (spans[0].RideStartM, spans[0].RouteStartM));
+    Assert.Equal(1000, spans[0].RideEndM, 6);
+    Assert.Equal(2000 + LoopM + 1000, spans[1].RideStartM, 6); Assert.Equal(1000, spans[1].RouteStartM, 6);
+    Assert.InRange(spans[1].RideEndM, end.DistanceM - 20, end.DistanceM); // the last recorded second
+    Assert.Equal(new[] { ("ab", 1), ("be", 1), ("loop", 1), ("be", -1), ("bc", 1) }, side.Path.Select(p => (p.RoadId, p.Dir))); // the path taken
+    Assert.Empty(side.Laps);
+    Assert.Equal(spans, Side(RideRecorder.RecoverPartials(crash).Single().SidecarPath).RouteSpans!); // a crash keeps them
+  }
+
+  // Review focus 1, on route "fromB" (lap line at the junction B). In lap 1 the rider turns up the North Spur at C, turns round at its
+  // dead end and rejoins at C: a mid-lap detour, so lap 1 still counts, with the time off route in it. At the end of lap 1 they leave
+  // at B, right on the line, ride Loop Rd twice and rejoin at B: lap 2 starts when they set off from the line again. Laps count route
+  // progress only, and the saved ride's lap times are the ones the HUD showed.
+  [Fact] public void RouteSpans_GhostIndexIgnoresOffRoute() {
+    var track = Net("fromB");
+    var lg = new LapGhosts(GhostReplay.PersonalBest, track.LengthM, GhostIndex.Build(_dir, "fromB", 1, track.LengthM));
+    var b = Bike(); var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, lapGhosts: lg);
+    var hud = new List<LapEvent>();
+    void Lap(RideSnapshot r) { if (r.LapCompleted is { } e) hud.Add(e); }
+    void OffAtLine(RideSnapshot r) { Lap(r); if (!s.Cursor.OnRoute) Assert.Equal(0, r.LapElapsedS); } // lap 2 hasn't started
+    RideUntil(b, s, r => r.RouteProgressM >= 850, Lap); s.Cursor.Choose(TurnChoice.Straight); // up the North Spur at C
+    RideUntil(b, s, _ => !s.Cursor.OnRoute, Lap);
+    RideUntil(b, s, _ => s.Cursor.OnRoute, Lap);                                            // round at G, back on at C
+    RideUntil(b, s, r => r.RouteProgressM >= 3850, Lap); s.Cursor.Choose(TurnChoice.Straight); // East Rd at B, on the line
+    var off = RideUntil(b, s, _ => !s.Cursor.OnRoute, OffAtLine);
+    Assert.Equal(4000, off.RouteProgressM); Assert.Equal(2, off.Lap);
+    Assert.Single(hud);
+    RideUntil(b, s, _ => s.Cursor.EdgeId == "loop" && s.Cursor.Prompt is not null, OffAtLine);
+    s.Cursor.Choose(TurnChoice.Left);                                                        // round Loop Rd again
+    RideUntil(b, s, _ => s.Cursor.OnRoute, OffAtLine);
+    RideUntil(b, s, r => r.RouteProgressM >= 8100, Lap);
+    s.Finish(); s.Dispose();
+
+    Assert.Equal(2, hud.Count);
+    Assert.True(hud[0].TimeS > hud[1].TimeS * 1.15); // lap 1 holds its 1 km detour, lap 2 none of the 4.7 km one
+    var ix = GhostIndex.Build(_dir, "fromB", 1, track.LengthM);
+    Assert.Empty(ix.Errors);
+    var laps = ix.Efforts(1).OrderBy(e => e.FirstLap).ToList();
+    Assert.Equal(2, laps.Count); // 13.8 km ridden: two laps of route progress
+    for (int i = 0; i < 2; i++) Assert.Equal(hud[i].TimeS, laps[i].TimeS, 0.2);
+  }
+
+  [Fact] public void Race_OnNetworkRoute_ProgressDriven() {
+    var track = Net("square");
+    var race = new GhostRace(1, track.LengthM, new GhostCurve([0, 400], [0, 4000]), GhostIndex.Build(_dir, "square", 1, track.LengthM), "RIVAL");
+    var b = Bike(); var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
+    RideUntil(b, s, r => r.RouteProgressM >= 850);
+    s.Cursor.Choose(TurnChoice.Straight); // a race locks the turns: the press is ignored
+    Assert.True(s.Cursor.Prompt!.Locked);
+    var edges = new List<string>();
+    var fin = RideUntil(b, s, r => r.Race!.Phase == RacePhase.Finished, r => {
+      Assert.True(s.Cursor.OnRoute);
+      Assert.Equal(r.DistanceM, r.RouteProgressM); // never off the route: progress is the ride distance
+      Assert.Equal(track.Sample(r.RouteProgressM).RoadId, r.Position.RoadId);
+      if (r.Ghosts is [var g]) Assert.Equal(r.Race!.GhostDistanceM, g.DistanceM);
+      if (edges.LastOrDefault() != r.Position.RoadId) edges.Add(r.Position.RoadId);
+    });
+    Assert.Equal(new[] { "ab", "bc", "cd", "dj1", "j1j2", "j2a" }, edges.Take(6));
+    RideUntil(b, s, r => r.DistanceM > fin.DistanceM + 40); // a recorded sample past the line
+    s.Finish(); s.Dispose();
+    var best = GhostIndex.Build(_dir, "square", 1, track.LengthM).Best(1);
+    Assert.NotNull(best); Assert.Equal(fin.Race!.Result!.TimeS, best!.TimeS, 0.2);
+  }
+
+  // Pinned on the M1–M4 session (commit 14d1ddb) before the network refactor: every snapshot of a free ride with lap ghosts and of a
+  // 2-lap race on the single loop, then the saved FIT (bytes) and the sidecar's laps and path. Any change in distance, laps, grade,
+  // position or the race / lap clocks changes the hash.
+  [Fact] public void LegacyLoop_SessionUnchanged() {
+    var sb = new StringBuilder();
+    void D(double v) => sb.Append(v.ToString("R", CultureInfo.InvariantCulture)).Append(',');
+    void Ride(Func<double, GhostIndex, (GhostRace?, LapGhosts?)> make, int ticks) {
+      var dir = Path.Combine(_dir, sb.Length.ToString(CultureInfo.InvariantCulture));
+      var track = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r");
+      var (race, lg) = make(track.LengthM, GhostIndex.Build(dir, "r", 1, track.LengthM));
+      var b = Bike();
+      var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), dir, _t, race: race, lapGhosts: lg);
+      for (int i = 0; i < ticks; i++) {
+        b.Watts = i < 30 ? 0 : 120 + i * 7 % 230; // stand at the line, then a varying effort
+        var dt = i % 97 == 96 ? 0.1 : 0.05;        // now and then a capped hitch: the wall clock moves 0.5 s
+        _t.Advance(TimeSpan.FromMilliseconds(dt == 0.1 ? 500 : 50)); b.Emit();
+        var r = s.Tick(dt);
+        sb.Append(r.PowerW).Append(','); D(r.SpeedKmh); D(r.DistanceM); D(r.Elapsed.TotalSeconds); D(r.ClimbedM); D(r.GradePct);
+        sb.Append(r.Lap).Append(','); D(r.LapFraction);
+        var p = r.Position; D(p.E); D(p.N); D(p.H); D(p.HeadingRad); sb.Append(p.RoadId).Append(','); D(p.RoadOffsetM); sb.Append(p.Dir).Append(',');
+        if (r.Race is { } rs) { sb.Append(rs.Phase).Append(rs.Lap).Append(','); D(rs.ElapsedS); D(rs.GapS ?? -1); D(rs.GhostDistanceM ?? -1); D(rs.Result?.TimeS ?? -1); }
+        foreach (var g in r.Ghosts ?? []) { sb.Append(g.Label).Append(','); D(g.DistanceM); D(g.GapS ?? -1); }
+        if (r.LapCompleted is { } e) { sb.Append(e.Lap).Append(','); D(e.TimeS); D(e.DeltaVsPbS ?? -1); sb.Append(e.Rank).Append(','); }
+        D(r.LapElapsedS); sb.Append('\n');
+      }
+      var fin = s.Finish(); s.Dispose();
+      sb.Append(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(fin.FitPath)))).Append('\n');
+      var side = Side(fin.SidecarPath);
+      foreach (var l in side.Laps) { D(l.StartS); D(l.EndS); }
+      foreach (var pe in side.Path) { sb.Append(pe.RoadId).Append(pe.Dir).Append(','); D(pe.TS); }
+      sb.Append('\n');
+    }
+    Ride((len, ix) => (null, new LapGhosts(GhostReplay.Both, len, ix)), 3600);
+    Ride((len, ix) => (new GhostRace(2, len, new GhostCurve([0, 100], [0, 800]), ix, "RIVAL"), null), 2400);
+    Assert.Equal("6E413B15DF2FE5CA82700B2B39CCB8AD9D96DDC440A71F0F863BAB48224981AF", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()))));
+  }
+}
