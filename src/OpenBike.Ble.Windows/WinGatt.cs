@@ -3,6 +3,7 @@ using OpenBike.Core.Diagnostics;
 using System.Diagnostics;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
+using Windows.Foundation.Metadata;
 using Windows.Storage.Streams;
 
 namespace OpenBike.Ble.Windows;
@@ -12,12 +13,21 @@ internal static class WinGatt {
   public static async Task<BluetoothLEDevice> OpenAsync(ulong address, string tag) {
     var t0 = Stopwatch.GetTimestamp();
     var d = await BluetoothLEDevice.FromBluetoothAddressAsync(address);
-    DiagLog.Write($"{tag} FromBluetoothAddress {(d is null ? "returned null" : $"ok name='{d.Name}' status={d.ConnectionStatus}")} in {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms");
+    DiagLog.Write($"{tag} FromBluetoothAddress {(d is null ? "returned null" : $"ok name='{d.Name}' status={d.ConnectionStatus} paired={d.DeviceInformation.Pairing.IsPaired}")} in {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms");
+    if (d is not null) { LogPresets(); if (d.ConnectionStatus == BluetoothConnectionStatus.Connected) LogLinkParams(d, tag, "at open: link already up"); }
     return d ?? throw new IOException($"Device {address:X12} not found.");
   }
 
-  /// <summary>Uncached discovery, retried up to 3x because Windows sometimes returns an empty/partial list.</summary>
-  public static async Task<GattDeviceService?> GetServiceAsync(BluetoothLEDevice dev, Guid id, CancellationToken ct, string tag) {
+  /// <summary>
+  /// Uncached discovery, retried up to 3x because Windows sometimes returns an empty/partial list.
+  /// <paramref name="cachedFirst"/> (re-attach after a drop: services don't change) tries the Windows cache once first, which needs no radio traffic.
+  /// </summary>
+  public static async Task<GattDeviceService?> GetServiceAsync(BluetoothLEDevice dev, Guid id, bool cachedFirst, CancellationToken ct, string tag) {
+    if (cachedFirst) {
+      var c = await dev.GetGattServicesForUuidAsync(id, BluetoothCacheMode.Cached);
+      DiagLog.Write($"{tag} service {id} cached discovery: status={c.Status} count={c.Services.Count}");
+      if (c.Status == GattCommunicationStatus.Success && c.Services.Count > 0) return c.Services[0];
+    }
     for (var attempt = 0; attempt < 3; attempt++) {
       ct.ThrowIfCancellationRequested();
       var r = await dev.GetGattServicesForUuidAsync(id, BluetoothCacheMode.Uncached);
@@ -28,9 +38,12 @@ internal static class WinGatt {
     return null;
   }
 
-  public static async Task<GattCharacteristic?> GetCharAsync(GattDeviceService svc, Guid id) {
+  public static async Task<GattCharacteristic?> GetCharAsync(GattDeviceService svc, Guid id, string tag, bool cachedFirst = false) {
+    static GattCharacteristic? First(GattCharacteristicsResult r) => r.Status == GattCommunicationStatus.Success && r.Characteristics.Count > 0 ? r.Characteristics[0] : null;
+    if (cachedFirst && First(await svc.GetCharacteristicsForUuidAsync(id, BluetoothCacheMode.Cached)) is { } c) return c;
     var r = await svc.GetCharacteristicsForUuidAsync(id, BluetoothCacheMode.Uncached);
-    return r.Status == GattCommunicationStatus.Success && r.Characteristics.Count > 0 ? r.Characteristics[0] : null;
+    if (First(r) is null) DiagLog.Write($"{tag} characteristic {id} not available: status={r.Status} count={r.Characteristics.Count} protocolError={r.ProtocolError}{(r.Status == GattCommunicationStatus.AccessDenied ? " (another app/process holds the service)" : "")}");
+    return First(r);
   }
 
   public static async Task SubscribeAsync(GattCharacteristic c, bool indicate, string tag) {
@@ -66,6 +79,50 @@ internal static class WinGatt {
       await Task.Delay(250, ct);
     }
     DiagLog.Write($"{tag} WaitConnected ok after {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms");
+  }
+
+  // Windows 11 link-parameter APIs (UniversalApiContract 14). Units: interval 1.25 ms, link (supervision) timeout 10 ms.
+  public static readonly bool HasLinkParams = ApiInformation.IsMethodPresent("Windows.Devices.Bluetooth.BluetoothLEDevice", "RequestPreferredConnectionParameters");
+  static int _presetsLogged;
+
+  static string Fmt(BluetoothLEPreferredConnectionParameters p) =>
+    $"interval {p.MinConnectionInterval * 1.25:0.##}-{p.MaxConnectionInterval * 1.25:0.##}ms latency {p.ConnectionLatency} linkTimeout {p.LinkTimeout * 10}ms (raw {p.MinConnectionInterval}/{p.MaxConnectionInterval}/{p.ConnectionLatency}/{p.LinkTimeout})";
+
+  static void LogPresets() {
+    if (!HasLinkParams) { if (Interlocked.Exchange(ref _presetsLogged, 1) == 0) DiagLog.Write("link-parameter APIs not present (needs Windows 11)"); return; }
+    if (Interlocked.Exchange(ref _presetsLogged, 1) != 0) return;
+    try {
+      DiagLog.Write($"preset Balanced: {Fmt(BluetoothLEPreferredConnectionParameters.Balanced)}");
+      DiagLog.Write($"preset PowerOptimized: {Fmt(BluetoothLEPreferredConnectionParameters.PowerOptimized)}");
+      DiagLog.Write($"preset ThroughputOptimized: {Fmt(BluetoothLEPreferredConnectionParameters.ThroughputOptimized)}");
+    } catch (Exception e) { DiagLog.Write($"presets unavailable: {e.GetType().Name} {e.Message}"); }
+  }
+
+  static string Phy(BluetoothLEConnectionPhyInfo i) => i.IsUncoded2MPhy ? "2M" : i.IsUncoded1MPhy ? "1M" : i.IsCodedPhy ? "coded" : "?";
+
+  /// <summary>Diagnostics only: the link's current interval / latency / supervision timeout and PHY. Never throws.</summary>
+  public static void LogLinkParams(BluetoothLEDevice dev, string tag, string when) {
+    if (!HasLinkParams) return;
+    try {
+      var p = dev.GetConnectionParameters(); var phy = dev.GetConnectionPhy();
+      DiagLog.Write($"{tag} link params ({when}): interval {p.ConnectionInterval * 1.25:0.##}ms latency {p.ConnectionLatency} linkTimeout {p.LinkTimeout * 10}ms (raw {p.ConnectionInterval}/{p.ConnectionLatency}/{p.LinkTimeout}) phy tx={Phy(phy.TransmitInfo)} rx={Phy(phy.ReceiveInfo)}");
+    } catch (Exception e) { DiagLog.Write($"{tag} link params ({when}) unavailable: {e.GetType().Name} {e.Message}"); }
+  }
+
+  /// <summary>
+  /// Asks Windows to prefer the Balanced preset (30-60 ms interval, latency 0, 4 s supervision timeout) unless a request already succeeded;
+  /// <paramref name="req"/> holds it until the caller disposes it on teardown. Windows 11 presets: Balanced 30-60 ms / 4 s,
+  /// PowerOptimized 90-180 ms / 6 s, ThroughputOptimized 15 ms / 2 s, all latency 0. Balanced for both devices (task-17a report):
+  /// the watch gets the longest timeout with an interval <= 100 ms, and latency 0 means ~80 link-layer chances per timeout instead of ~11
+  /// at the negotiated latency 10; the Atom's commands no longer wait up to 550 ms for a latency-10 wake-up. The device may refuse: logged, carry on.
+  /// </summary>
+  public static void EnsureLinkParams(BluetoothLEDevice dev, ref BluetoothLEPreferredConnectionParametersRequest? req, string tag) {
+    if (!HasLinkParams || req?.Status == BluetoothLEPreferredConnectionParametersRequestStatus.Success) return;
+    try {
+      req?.Dispose();
+      req = dev.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters.Balanced);
+      DiagLog.Write($"{tag} requested Balanced link params: {req.Status}");
+    } catch (Exception e) { req = null; DiagLog.Write($"{tag} requesting Balanced link params failed: {e.GetType().Name} {e.Message}"); }
   }
 
   public static LinkState Map(BluetoothConnectionStatus s) => s == BluetoothConnectionStatus.Connected ? LinkState.Connected : LinkState.Disconnected;

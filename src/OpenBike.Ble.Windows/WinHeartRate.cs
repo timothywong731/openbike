@@ -9,7 +9,8 @@ namespace OpenBike.Ble.Windows;
 
 /// <summary>
 /// Holds the device + GATT session (MaintainConnection) for its whole lifetime so no other app can take the watch.
-/// A drop only marks the link stale; when Windows re-attaches, services are rediscovered and the CCCD rewritten.
+/// A drop only marks the link stale; the moment Windows reports the link up again the service is re-read from the Windows GATT cache
+/// (uncached fallback) and the CCCD rewritten (unbonded devices forget subscriptions).
 /// </summary>
 public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   static readonly TimeSpan ConnectWait = TimeSpan.FromSeconds(10);
@@ -21,7 +22,9 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   GattSession? _session;
   GattDeviceService? _svc;
   GattCharacteristic? _hr;
+  BluetoothLEPreferredConnectionParametersRequest? _linkReq; // held while connected; disposed on teardown
   volatile bool _stale = true; // subscriptions don't reflect the current link
+  bool _attachedOnce; // services known: re-attach may use the Windows GATT cache
   volatile bool _disposed;
   LinkState _state;
   readonly string _tag = $"[HR {address:X12}]";
@@ -54,6 +57,7 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
           _dev = await WinGatt.OpenAsync(address, _tag);
           _session = await WinGatt.OpenSessionAsync(_dev, _tag);
           _dev.ConnectionStatusChanged += OnConnectionStatus;
+          if (WinGatt.HasLinkParams) _dev.ConnectionParametersChanged += OnLinkParams;
         } catch { Teardown(); Set(LinkState.Disconnected); throw; }
       }
       dev = _dev!;
@@ -75,17 +79,22 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
       Set(LinkState.Connecting);
       var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset();
       try {
+        WinGatt.EnsureLinkParams(_dev, ref _linkReq, _tag); // before discovery: the attach itself benefits
         _stale = false;
-        Detach();
-        _svc = await WinGatt.GetServiceAsync(_dev, GattIds.HeartRate, ct, _tag) ?? throw new IOException("Heart Rate service not found.");
-        _hr = await WinGatt.GetCharAsync(_svc, GattIds.HeartRateMeasurement) ?? throw new IOException("Heart Rate Measurement not found.");
+        Detach(); // fresh objects: a CCCD write through an unchanged subscription may never reach the radio
+        _svc = await WinGatt.GetServiceAsync(_dev, GattIds.HeartRate, _attachedOnce, ct, _tag) ?? throw new IOException("Heart Rate service not found.");
+        _hr = await WinGatt.GetCharAsync(_svc, GattIds.HeartRateMeasurement, _tag, _attachedOnce) ?? throw new IOException("Heart Rate Measurement not found.");
         _hr.ValueChanged += OnHr;
         await WinGatt.SubscribeAsync(_hr, indicate: false, _tag);
         if (!TryPublishConnected()) throw new IOException("Link dropped during attach.");
+        _attachedOnce = true;
         DiagLog.Write($"{_tag} attach success in {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms");
+        WinGatt.LogLinkParams(_dev, _tag, "after attach");
       } catch (Exception ex) { DiagLog.Write($"{_tag} attach FAILED after {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms: {ex.GetType().Name} {ex.Message}"); _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
     } finally { _gate.Release(); }
   }
+
+  void OnLinkParams(BluetoothLEDevice d, object _) => WinGatt.LogLinkParams(d, _tag, "changed");
 
   void OnConnectionStatus(BluetoothLEDevice d, object _) {
     DiagLog.Write($"{_tag} BluetoothLEDevice.ConnectionStatusChanged -> {d.ConnectionStatus} (disposed={_disposed}, state={State})");
@@ -93,9 +102,11 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
     if (WinGatt.Map(d.ConnectionStatus) == LinkState.Disconnected) {
       bool wasConnected;
       lock (_stateLock) { _stale = true; wasConnected = _state == LinkState.Connected; if (wasConnected) _state = LinkState.Disconnected; }
+      _gap.Dropped();
       DiagLog.Write($"{_tag} link dropped (wasConnected={wasConnected})");
       if (wasConnected) StateChanged?.Invoke(LinkState.Disconnected); // the OS keeps retrying; objects are kept
     } else {
+      _gap.OsConnected(); // attach right away: the OS-maintained session is already back, no need to wait for the ReconnectLoop tick
       _ = Task.Run(async () => { try { await EnsureAttachedAsync(CancellationToken.None); } catch (Exception e) { DiagLog.Write($"{_tag} re-attach (from status event) failed: {e.GetType().Name} {e.Message}"); } });
     }
   }
@@ -115,7 +126,8 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
 
   void Teardown() {
     Detach();
-    if (_dev is not null) _dev.ConnectionStatusChanged -= OnConnectionStatus;
+    if (_dev is not null) { _dev.ConnectionStatusChanged -= OnConnectionStatus; if (WinGatt.HasLinkParams) _dev.ConnectionParametersChanged -= OnLinkParams; }
+    _linkReq?.Dispose(); _linkReq = null;
     _session?.Dispose(); _session = null;
     _dev?.Dispose(); _dev = null;
   }
