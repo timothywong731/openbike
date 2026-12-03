@@ -8,3 +8,4 @@ build/
 game/world_data/
 tools/godot/
 tools/worldbuild/data/
+.claude/
