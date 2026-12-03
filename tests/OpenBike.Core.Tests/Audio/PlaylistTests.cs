@@ -33,6 +33,9 @@ public class PlaylistTests {
     Assert.True(AudioFiles.IsLoop("bike_loop")); Assert.False(AudioFiles.IsLoop("ding"));
   }
 
+  [Theory] [InlineData(0, false)] [InlineData(1, false)] [InlineData(3, false)] [InlineData(3.1, true)] [InlineData(180, true)] [InlineData(double.NaN, false)]
+  public void BadTracks_AreNotPlayable(double len, bool ok) => Assert.Equal(ok, AudioFiles.IsPlayableTrack(len, 3));
+
   [Fact] public void MusicTracks_FilterAndStripImportSuffix() {
     var found = AudioFiles.MusicTracks(["Spring Into Motion (1).mp3", "Get Moving.mp3.import", "a.OGG", "readme.txt", "x.wav", "Get Moving.mp3"]);
     Assert.Equal(3, found.Count); Assert.DoesNotContain("readme.txt", found); Assert.Contains("Get Moving.mp3", found);

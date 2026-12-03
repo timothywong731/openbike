@@ -3,6 +3,7 @@ namespace OpenBike.Core.Audio;
 /// <summary>Shuffle-bag over the tracks: every track plays once per pass, and the first track of a new pass is never the last one of the
 /// previous pass, so with 2+ tracks nothing repeats back to back. Empty list gives null.</summary>
 public sealed class Playlist(IReadOnlyList<string> tracks, Random rng) {
+  public int Count => tracks.Count;
   readonly List<string> _bag = [];
   string? _last;
 
@@ -28,6 +29,9 @@ public static class AudioFiles {
     foreach (var e in SfxExts) { var p = $"res://assets/sfx/{id}{e}"; if (exists(p)) return p; }
     return null;
   }
+
+  /// <summary>A track must outlast the crossfade; a 0-length (empty/corrupt) one would re-trigger the next-track check every frame.</summary>
+  public static bool IsPlayableTrack(double lengthS, double crossfadeS) => double.IsFinite(lengthS) && lengthS > crossfadeS;
 
   public static bool IsLoop(string id) => id.EndsWith("_loop", StringComparison.Ordinal);
 
