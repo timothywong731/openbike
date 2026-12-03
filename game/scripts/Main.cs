@@ -331,17 +331,23 @@ public partial class Main : Control {
       rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished; rs.RampTestFinished += ShowRampResult; rs.RaceFinished += ShowRaceResult;
       AddChild(rs); // _Ready builds the world
       _ride = rs;
+      _menu.Visible = false; // not clickable while the ghost index finishes
       var (bike, hr) = App.I.RideDevices();
-      var ix = ghosts is null ? null : await ghosts;
+      GhostIndex? ix = null;
+      if (ghosts is not null)
+        try { ix = await ghosts; }
+        catch (Exception e) { // ride anyway, without ghosts (a free ride: there is nothing to race)
+          GD.PushError($"Ghost index failed: {e}");
+          ix = GhostIndex.Empty(); cur = null; Toast("Past rides couldn't be loaded — no ghosts this ride", true);
+        }
       var lost = false; var race = ix is not null && cur is not null ? RacePicker.AtStart(ix, cur, out lost) : null;
       rs.StartRide(bike, hr, App.I.Settings.Profile, workout, race, ix);
       if (race is not null) GD.Print($"[ride] race {race}");
-      _menu.Visible = false;
       if (lost) Toast("That ride is no longer available — racing as a time trial", true);
       if (race is null && ix is not null && App.GhostErrorText(ix.Errors) is { } ge) Toast(ge, true); // a race already reported them in the picker
     } catch (Exception e) {
       GD.PushError($"Ride failed to start: {e}");
-      _ride?.QueueFree(); _ride = null; Toast("Could not start the ride: " + e.Message, true);
+      _ride?.QueueFree(); _ride = null; _menu.Visible = true; Toast("Could not start the ride: " + e.Message, true);
     }
     _rideBtn.Text = RideText(); UpdateRideButton();
   }

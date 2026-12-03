@@ -24,6 +24,9 @@ public sealed class GhostIndex
 
     public IReadOnlyList<string> Errors => _errors;
 
+    /// <summary>No past rides: a ride with no ghosts (the game's fallback when the index can't be built).</summary>
+    public static GhostIndex Empty() => new(0);
+
     /// <param name="simulated">Ruling R8: only rides of the same mode count, real against real, simulated against simulated.</param>
     public static GhostIndex Build(string ridesDir, string routeId, int dir, double lapLengthM, bool simulated = false)
     {
