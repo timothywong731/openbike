@@ -28,7 +28,10 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 //   --input-check: through the input pipeline, clicks [ERG] (ramp: [End test]), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
 //   prints the state after each, saves the --hud-shot if given, quits.
 //   Workout hotkeys: Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
-// Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline|rider-close
+//   Network (App's --route <id>, --legacy-world): Left/Up/Right (Down: U-turn) pick the way at a junction while its prompt shows (then Up
+//   doesn't add watts). --hud-at-m <m>: the --hud-shot fires at that ride distance; --hud-turn Left|Straight|Right picks at every junction.
+//   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
+// Screenshots (M1's single-loop world): -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
   WorldEnvironment _env = null!;
@@ -50,6 +53,7 @@ public partial class RideScene : Node3D {
   readonly List<int> _power1Hz = new(); double _secAcc; int _ftpW; string? _workoutName; bool _rampRaised; // summary: TSS, workout
   GhostRace? _race; bool _hadLap, _raceRaised; readonly List<LapRow> _freeLaps = new(); // results panel and summary: laps and ranks
   AmbientField? _ambient; BikeAudio? _bikeAudio; // the ride's sound: world emitters and one-shots; bike loops and gameplay stings
+  ChunkStreamer? _streamer; double? _hudAtM; TurnChoice? _hudTurn; // network mode; dev shots
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -68,15 +72,21 @@ public partial class RideScene : Node3D {
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
-    var (world, hm) = WorldLoader.Load(this, WorldLoader.RideArea);
+    var shots = _shotPath is not null || Arg(args, "--shot") is not null; // M1's views of the single-loop world
+    Heightmap hm = null!; WorldData world;
+    if (shots || App.I.World.Chunks is null) (world, hm) = WorldLoader.Load(this, WorldLoader.LegacyArea);
+    else world = LoadNetwork();
     _world = world;
-    var track = _track = WorldLoader.RideRoute(world);
+    var track = _track = shots ? WorldLoader.RideRoute(world) : App.I.Route();
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
     _hudAt = double.Parse(Arg(args, "--hud-at") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
     _hudWait = double.Parse(Arg(args, "--hud-wait") ?? "1.5", System.Globalization.CultureInfo.InvariantCulture);
     _hudPause = args.Contains("--hud-pause"); _inputCheck = args.Contains("--input-check"); _hudLap = args.Contains("--hud-lap");
+    if (Arg(args, "--hud-at-m") is { } am) _hudAtM = double.Parse(am, System.Globalization.CultureInfo.InvariantCulture);
+    if (Arg(args, "--hud-turn") is { } ht) _hudTurn = Enum.Parse<TurnChoice>(ht);
+    _perfLap = args.Contains("--perf-lap");
     if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -149,6 +159,20 @@ public partial class RideScene : Node3D {
         break;
       }
     }
+  }
+
+  // The London network: its roads, the chunks around the route's start now (behind "Loading…"), the rest streamed in as the rider goes.
+  WorldData LoadNetwork() {
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var rw = App.I.World; var g = App.I.Route().Graph; var kit = new WorldKit();
+    var root = new Node3D { Name = "World" }; AddChild(root);
+    WorldLoader.NetworkRoads(root, g, rw.World.Origin, kit);
+    root.AddChild(WorldLoader.Beyond(g.Nodes.Values.Min(n => n.H) - 30)); // below every pit and pond: past the chunks the haze shows, not a floor over the ground
+    root.AddChild(_streamer = new ChunkStreamer(rw.Chunks!, g, kit));
+    var s = App.I.Route().Sample(0); _streamer.LoadAround(s.E, s.N);
+    if (ResourceLoader.Exists("res://world/regents_park/Dressing.tscn")) root.AddChild(GD.Load<PackedScene>("res://world/regents_park/Dressing.tscn").Instantiate()); // same frame as M1
+    GD.Print($"[world] network {rw.Area} ready in {sw.ElapsedMilliseconds} ms ({g.Edges.Count} roads, {rw.Chunks!.Chunks.Length} chunks)");
+    return rw.World;
   }
 
   // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. The rider rides 1.5 m left of the centreline (UK).
@@ -250,6 +274,7 @@ public partial class RideScene : Node3D {
     _hud = GD.Load<PackedScene>("res://scenes/Hud.tscn").Instantiate<Hud>();
     _hudLayer.AddChild(_hud); AddChild(_hudLayer);
     _hud.Init(_track, workout, p.FtpW); // after entering the tree so the HUD's children exist
+    if (_streamer is not null) _hud.InitNetwork(_session.Cursor, _track);
     _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
     _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
     { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse. The dev harness shows it too (it finishes the ride), so HUD shots match the app.
@@ -257,7 +282,8 @@ public partial class RideScene : Node3D {
       pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
       _hudLayer.AddChild(pb);
     }
-    AddChild(_ambient = AmbientField.Build(WorldLoader.ReadLife(WorldLoader.RideArea), _world)); AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
+    AddChild(_ambient = AmbientField.Build(WorldLoader.ReadLife(_streamer is null ? WorldLoader.LegacyArea : App.I.World.Area), _world)); // network: the area's poi.json
+    AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
   }
 
   /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>
@@ -303,6 +329,8 @@ public partial class RideScene : Node3D {
     _sumPW += snap.PowerW * delta; _sumT += delta; _lastDist = snap.DistanceM; _lastElapsed = snap.Elapsed;
     for (_secAcc += delta; _secAcc >= 1; _secAcc -= 1) _power1Hz.Add(snap.PowerW); // ride seconds, as the workout clock counts them
     if (snap.HeartRate is { } bpm) { _sumHrS += bpm * delta; _sumHrT += delta; }
+    _streamer?.Update(snap.Position.E, snap.Position.N);
+    if (_hudTurn is { } turn) _session!.Cursor.Choose(turn);
     PlaceRider(snap.Position, snap.GradePct);
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     SyncGhosts(snap.Ghosts, delta);
@@ -332,6 +360,7 @@ public partial class RideScene : Node3D {
   }
 
   bool HudShotDue(RideSnapshot s, double dt) {
+    if (_hudAtM is { } m) return s.DistanceM >= m && (_shotWait += dt) >= 0.3; // a moment for the HUD to catch up
     if (s.Workout is not { } w) {
       if (!_hudLap) return s.LapFraction >= 0.3;
       _lapSeen |= s.LapCompleted is not null;
@@ -370,6 +399,7 @@ public partial class RideScene : Node3D {
     if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
       var step = k.ShiftPressed ? 50 : 10;
       if (k.Keycode == Key.Escape) { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }
+      else if (_hud?.JunctionKey(k.Keycode) == true) GetViewport().SetInputAsHandled(); // a junction prompt is showing
       else if (_sim is not null && k.Keycode == Key.Up) _sim.Watts += step;
       else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
       else if (_session.Workout is not null && WorkoutKey(k.Keycode)) GetViewport().SetInputAsHandled();
@@ -379,6 +409,24 @@ public partial class RideScene : Node3D {
       _pitch = Mathf.Clamp(_pitch - m.Relative.Y * 0.003f, -1.5f, 1.5f);
       _cam.Rotation = new Vector3(_pitch, _yaw, 0);
     }
+  }
+
+  // dev: --perf prints mean, median, 1 % low and the longest frame, and the draw calls, over seconds 4-12 of a ride (--perf-lap: from
+  // second 4 to the end of lap 1), then quits. Frame times are wall clock, so a --time-scale run measures the frames as drawn.
+  void Perf() {
+    var now = Time.GetTicksUsec(); var dt = _perfLast == 0 ? 0 : (now - _perfLast) / 1e6; _perfLast = now;
+    var gc = GC.CollectionCount(0); var gcs = gc - _perfGc; _perfGc = gc; // collections of any generation since the last frame
+    _perfT += dt;
+    if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfDt.Add(dt); }
+    if (_perfT > 4 && dt > 1 / 30.0) GD.Print($"[perf] slow frame {dt * 1000:0.0} ms at {_perfT:0.0} s: ride frame {_rideMs:0.0} ms (chunk work {_streamer?.FrameMs:0.0} ms, drops {_streamer?.FrameDrops}), GCs since the last frame {gcs}");
+    if (_perfLap ? (_snap?.Lap ?? 1) <= 1 : _perfT <= 12) return;
+    _perf = false; // once: the quit lands at the frame's end
+    GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame, {_perfT - 4:0} s, ride {_snap?.DistanceM:0} m on {_track.RouteId}");
+    _perfDt.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
+    GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps, max frame {_perfDt[^1] * 1000:0.0} ms,"
+      + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
+    if (_streamer is { } st) GD.Print($"[perf] chunks: {st.Loads} loaded, {st.Unloads} unloaded, {st.GetChildCount()} present, longest step {st.MaxStepMs:0.0} ms, most chunk work in a frame {st.MaxFrameMs:0.0} ms, frames on an unbuilt chunk {st.Holes}");
+    GetTree().Quit();
   }
 
   bool WorkoutKey(Key k) {
@@ -393,21 +441,12 @@ public partial class RideScene : Node3D {
     }
   }
 
-  double _perfT; int _perfN; double _perfDraw; bool _perf; readonly List<double> _perfDt = new();
+  double _perfT, _perfDraw, _rideMs; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new();
 
   public override void _Process(double delta) {
     if (_session is not null) {
-      RideFrame(delta);
-      if (_perf) {   // dev: --perf prints mean, median and 1 % low frame rate and draw calls over seconds 4-12 of a ride, then quits
-        _perfT += delta;
-        if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfDt.Add(delta); }
-        if (_perfT > 12) {
-          GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame");
-          _perfDt.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
-          GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps over {_perfDt.Count} frames");
-          GetTree().Quit();
-        }
-      }
+      var t0 = Time.GetTicksUsec(); RideFrame(delta); _rideMs = (Time.GetTicksUsec() - t0) / 1000.0;
+      if (_perf) Perf();
       return;
     }
     var v = Vector3.Zero;

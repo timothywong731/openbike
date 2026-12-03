@@ -18,7 +18,12 @@ public partial class BikeAudio : Node {
 
   public BikeAudio(Workout? workout, AmbientField? ambient) { Name = "BikeAudio"; _stings = new RideStings(workout); _ambient = ambient; }
 
-  public override void _Ready() { _wind = Loop("wind_loop"); _chain = Loop("chain_loop"); _free = Loop("freewheel_loop"); }
+  public override void _Ready() {
+    _wind = Loop("wind_loop"); _chain = Loop("chain_loop"); _free = Loop("freewheel_loop");
+    // A sound loads from disk the first time it plays (tens of ms): the stings load now, at the ride start, not on the lap line.
+    foreach (var id in (string[])["lap", "pb_fanfare", "medal", "crowd_cheer", "go", "finish_win", "finish_lose", "interval_tone", "countdown_beep", "workout_complete", "ramp_result"])
+      AudioDirector.I?.LoadSfx(id);
+  }
 
   AudioStreamPlayer? Loop(string id) {
     if (AudioDirector.I?.LoadSfx(id) is not { } s) return null; // missing: silent

@@ -65,6 +65,8 @@ public partial class App : Node {
   public override void _Ready() {
     var args = OS.GetCmdlineUserArgs();
     InitDiagLog(args.Contains("--ble-log-console"));
+    // Chunks stream in on worker threads with large mesh arrays: no blocking full GC mid-ride (a 100 ms frame), background ones only.
+    System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency;
     SettingsPath = Arg(args, "--settings-path") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenBike", "settings.json");
     RidesDir = Arg(args, "--rides-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
     WorkoutsDir = Arg(args, "--workouts-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Workouts");
@@ -78,6 +80,9 @@ public partial class App : Node {
     _simPersisted = Settings.UseSimulatedBike;
     if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true }; // in memory only, never saved
     InitSync(args);
+    World = WorldLoader.ReadRideWorld(args.Contains("--legacy-world"), out var worldError); // dev --legacy-world: the M1 loop even with the network
+    if (worldError is not null) Startup.Add((worldError, true));
+    _routeArg = Arg(args, "--route");
     // Dev overrides (hex, not saved): --bike-addr / --hr-addr
     ulong? Addr(string key, ulong? saved) {
       if (Arg(args, key) is not { } v) return saved;
@@ -287,9 +292,12 @@ public partial class App : Node {
 
   void Save() { try { SettingsStore.Save(SettingsPath, Settings with { UseSimulatedBike = _simPersisted }); } catch (Exception e) { GD.PushError($"Saving settings failed: {e.Message}"); } }
 
-  readonly Lazy<RouteTrack> _route = new(() => WorldLoader.RideRoute(WorldLoader.Read(WorldLoader.RideArea))); // thread-safe, read once
-  /// <summary>The route RideScene rides, from the world data only; safe off the main thread.</summary>
-  public RouteTrack Route() => _route.Value;
+  /// <summary>The world rides take place in, read at launch: the London network, or Regent's Park when it's missing or broken.</summary>
+  public WorldLoader.RideWorld World { get; private set; } = null!;
+  string? _routeArg; // dev --route <id>: this run only, never saved
+  /// <summary>The route picked on the start screen (Regent's Park by default); safe off the main thread.</summary>
+  public RouteTrack Route() { var w = World; return w.Routes[RouteList.Pick([.. w.Routes.Select(r => r.RouteId)], _routeArg ?? Settings.RouteId)]; }
+  public void SetRoute(string id) { _routeArg = null; Settings = Settings with { RouteId = id }; Save(); }
 
   /// <summary>Dev flags that save rides need an explicit --rides-dir under the temp folder, so they never write into the real Rides
   /// folder. Null when allowed, else the reason.</summary>

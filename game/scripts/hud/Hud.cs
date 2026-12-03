@@ -148,6 +148,28 @@ public partial class Hud : Control {
   Button? _ergBtn; Button _endBtn = null!; string _endText = "";
   double _doneS, _endArmS; int _lBanner; bool? _lErgBtn;
 
+  // ---------- road network: the junction prompt (centre-top, under the top panel), the network minimap, the strip off route ----------
+  const float PromptY = 176;
+  JunctionPrompt? _junction; NetworkCursor? _cursor; double _aheadS;
+
+  /// <summary>A ride on a road network: call after Init. The prompt's buttons take taps (added after every IgnoreMouse).</summary>
+  public void InitNetwork(NetworkCursor cursor, RouteTrack track) {
+    _cursor = cursor; _map.InitNetwork(track.Graph, track.Plan);
+    AddChild(_junction = Centre(new JunctionPrompt(cursor) { Theme = Ui.Theme }, PromptY));
+  }
+
+  /// <summary>Left/Up/Right/Down while a junction prompt shows: true when it picked a way.</summary>
+  public bool JunctionKey(Key k) => _junction?.Press(k) == true;
+
+  void UpdateNetwork(NetworkCursor c) {
+    _junction!.Refresh();
+    var y = _wkMode ? 172 + _box.Size.Y + 10 : PromptY; // under the workout box in a workout
+    if (_junction.OffsetTop != y) _junction.OffsetTop = _junction.OffsetBottom = y;
+    _gBanner.OffsetTop = _gBanner.OffsetBottom = _junction.Visible ? y + _junction.Size.Y + 10 : 172; // lap banners below a prompt
+    if (c.OnRoute) { if (_elev.Ahead) _elev.ShowLap(); }
+    else if ((_aheadS -= GetProcessDeltaTime()) <= 0) { _aheadS = 0.5; _elev.ShowAhead(c.AheadProfile(2000)); } // off route: the next 2 km
+  }
+
   public void Init(RouteTrack track, Workout? workout = null, int ftpW = 200) {
     _elev.Init(track); _map.Init(track);
     if (workout is null) return;
@@ -251,6 +273,7 @@ public partial class Hud : Control {
     }
     SetDot(_bikeDot, s.BikeLink); SetDot(_hrDot, s.HrLink);
     _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position.E, s.Position.N);
+    if (_cursor is { } c) UpdateNetwork(c);
     if (_wkMode && s.Workout is { } ws) UpdateWorkout(s, ws);
     else if (s.Workout is null) UpdateGhosts(s);
   }
@@ -330,7 +353,7 @@ public partial class Hud : Control {
         var found = false; foreach (var x in gs) found |= x.Label == tag;
         if (!found) { var row = _ghostRows[tag].Row; _riders.RemoveChild(row); row.QueueFree(); _ghostRows.Remove(tag); }
       }
-    _order.Clear(); _order.Add((s.DistanceM, _meRow));
+    _order.Clear(); _order.Add((s.RouteProgressM, _meRow)); // ghosts ride route progress (on the single loop it is the ride distance)
     foreach (var x in gs) {
       var r = _ghostRows[x.Label]; _order.Add((x.DistanceM, r.Row));
       var k = x.GapS is { } v ? Tenths(v) : int.MinValue + 1;

@@ -19,7 +19,7 @@ namespace OpenBike;
 //   Flags that save rides (--e2e, --e2e-workout, --e2e-race, --ride, --seed-ghost-rides) refuse to run without a --rides-dir under the temp folder.
 //   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu).
-//     --lap-ghosts: the menu with the Lap ghosts dropdown open. --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
+//     --lap-ghosts: the menu with the Lap ghosts dropdown open. --routes: the route picker open (--route-row <i>: then taps route i). --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
 //   --e2e-race <evidence-dir>: scripted ghost race + free-ride lap run (see E2ERace).
@@ -54,6 +54,9 @@ public partial class Main : Control {
   // ghost race (excludes a workout)
   RacePicker _racePicker = null!; RaceSetup? _race;
 
+  // the route every ride type rides
+  RoutePicker _routePicker = null!; Button _routeBtn = null!;
+
   ConnectionsView _connections = null!;
 
   // ride flow
@@ -65,6 +68,7 @@ public partial class Main : Control {
     BuildPicker();
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker);
+    _routePicker = new RoutePicker(); _routePicker.Selected += RouteChanged; AddChild(_routePicker);
     var connLayer = new CanvasLayer { Layer = 25 }; AddChild(connLayer); // above the ride summary (20): its rows open it too
     _connections = new ConnectionsView { Theme = Ui.Theme }; _connections.Message += Toast; connLayer.AddChild(_connections);
     var toastLayer = new CanvasLayer { Layer = 30 }; AddChild(toastLayer); // above the HUD, the summary and Connections, so every toast is readable
@@ -155,7 +159,7 @@ public partial class Main : Control {
 
     // the route's ride button, centred, with its GPX export beside it (the header has no room left at 1280 px)
     var rideRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; rideRow.AddThemeConstantOverride("separation", 16);
-    rideRow.AddChild(new Control { CustomMinimumSize = new Vector2(220, 0) }); // balances the export button
+    _routeBtn = Ui.Button(RouteText(), () => _routePicker.Open(), minW: 220, minH: 56); _routeBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; rideRow.AddChild(_routeBtn);
     _rideBtn = Ui.Button(RideText(), StartRide, primary: true, minW: 520, minH: 64);
     rideRow.AddChild(_rideBtn);
     var gpx = Ui.Button("Export route GPX", ExportGpx, minW: 220, minH: 56); gpx.SizeFlagsVertical = SizeFlags.ShrinkCenter; rideRow.AddChild(gpx);
@@ -164,7 +168,15 @@ public partial class Main : Control {
     UpdateRideButton();
   }
 
-  string RideText() => _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? "Ride Regent's Park Outer Circle" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
+  string RideText() => _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? $"Ride {App.I.Route().Name}" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
+  static string RouteText() => "Route: " + App.I.Route().Name;
+
+  /// <summary>A route was picked: the buttons follow, and a ghost race is re-resolved against the new route's rides.</summary>
+  void RouteChanged() {
+    _routeBtn.Text = RouteText();
+    if (_ride is null) _rideBtn.Text = RideText();
+    if (_race is not null) RefreshRace();
+  }
   static string RaceText(RaceSetup r) => r.Opponent is not { } o ? $"Ride {RacePicker.Laps(r.Laps)} to set a PB"
     : r.Label == "PB" ? $"Race your PB · {RacePicker.Laps(r.Laps)}" : $"Race {RacePicker.Day(o.StartUtc)} ride · {RacePicker.Laps(r.Laps)}";
 
@@ -319,11 +331,7 @@ public partial class Main : Control {
 
   string _creditsText = ""; ScrollContainer? _creditsScroll;
   void ShowCredits() {
-    var lines = new List<string>();
-    try {
-      using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString($"res://world_data/{WorldLoader.RideArea}/world.json"));
-      if (doc.RootElement.TryGetProperty("attribution", out var a)) foreach (var x in a.EnumerateArray()) lines.Add(x.GetString() ?? "");
-    } catch (Exception e) { lines.Add("(world attribution unavailable: " + e.Message + ")"); }
+    var lines = App.I.World.World.Attribution.ToList(); // the ride world's: world.json, or a network's chunks/index.json
     var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
@@ -501,9 +509,15 @@ public partial class Main : Control {
     var race = Array.IndexOf(args, "--race");
     if (race >= 0) _racePicker.Open(new RaceSetup(race + 1 < args.Length && int.TryParse(args[race + 1], out var n) ? n : 1, null, "PB"));
     if (args.Contains("--lap-ghosts")) { await Wait(1); _lapGhosts.ShowPopup(); }
-    await Wait(lib >= 0 || race >= 0 || args.Contains("--workout") || args.Contains("--lap-ghosts") ? 2 : 13);
+    if (args.Contains("--routes")) _routePicker.Open();
+    await Wait(lib >= 0 || race >= 0 || args.Contains("--workout") || args.Contains("--lap-ghosts") || args.Contains("--routes") ? 2 : 13);
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
     if (race >= 0) GD.Print($"[menu-shot] picker: {Texts(_racePicker)}\n[menu-shot] ride button: [{_rideBtn.Text}]");
+    if (args.Contains("--routes")) GD.Print($"[menu-shot] routes: {Texts(_routePicker)}");
+    if (App.Arg(args, "--route-row") is { } rr) {
+      _routePicker.PickRow(int.Parse(rr, CultureInfo.InvariantCulture)); await Wait(0.5);
+      GD.Print($"[menu-shot] picked: settings.json RouteId {SettingsStore.Load(App.I.SettingsPath).RouteId}; [{_routeBtn.Text}] [{_rideBtn.Text}]");
+    }
     var rideS = App.Arg(args, "--ride");
     if (rideS is not null && App.DevRidesDirError(args, "--ride") is { } err) GD.PushError(err);
     else if (rideS is not null) {

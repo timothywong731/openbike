@@ -4,22 +4,40 @@ using OpenBike.Core.World;
 
 namespace OpenBike;
 
-/// <summary>Whole-lap altitude profile, filled, with a marker at the lap fraction and a smaller one per ghost.</summary>
+/// <summary>Whole-lap altitude profile, filled, with a marker at the lap fraction and a smaller one per ghost. Off the route on a
+/// network (ShowAhead), the next 2 km along the way the rider will go (NetworkCursor.AheadProfile), the rider at its left edge.</summary>
 public partial class ElevationStrip : Control {
   static readonly Color Orange = new("ff8a2a"), Fill = new(1, 0.541f, 0.165f, 0.35f), Outline = new(0.047f, 0.086f, 0.149f, 0.9f);
-  Vector2[] _pts = [];   // x = lap fraction 0..1, y = 0..1 (1 = highest)
+  Vector2[] _pts = [], _lapPts = [];   // x = lap fraction 0..1 (ahead: 0..1 over the 2 km), y = 0..1 (1 = highest)
   Vector2[] _line = [], _poly = []; // screen space, rebuilt on Init/Resized only
   float _frac, _drawnX = -10; double _lapM = 1;
   readonly List<(float F, Color C)> _ghosts = new(), _ghostsDrawn = new();
 
   public ElevationStrip() { MouseFilter = MouseFilterEnum.Ignore; }
 
+  /// <summary>Showing the way ahead off the route (not the lap).</summary>
+  public bool Ahead { get; private set; }
+
   public void Init(RouteTrack t) {
     _lapM = t.LengthM; var p = t.Profile(Math.Max(5, t.LengthM / 300));
-    double lo = p.Min(x => x.H), hi = p.Max(x => x.H), span = Math.Max(hi - lo, 10); // flat laps stay flat
-    _pts = p.Select(x => new Vector2((float)(x.DistanceM / t.LengthM), (float)((x.H - lo) / span))).ToArray();
+    _pts = _lapPts = Normalise(p.Select(x => (x.DistanceM / t.LengthM, x.H)).ToList());
     Rebuild();
   }
+
+  static Vector2[] Normalise(List<(double X, double H)> p) {
+    double lo = p.Min(x => x.H), hi = p.Max(x => x.H), span = Math.Max(hi - lo, 10); // flat stays flat
+    return p.Select(x => new Vector2((float)x.X, (float)((x.H - lo) / span))).ToArray();
+  }
+
+  /// <summary>Off the route: this profile ahead (samples evenly spaced from the rider), with no ghosts.</summary>
+  public void ShowAhead(IReadOnlyList<TrackSample> ahead) {
+    if (ahead.Count < 2) return;
+    _pts = Normalise(ahead.Select((s, i) => ((double)i / (ahead.Count - 1), s.H)).ToList());
+    Ahead = true; _frac = 0; _ghosts.Clear(); Rebuild();
+  }
+
+  /// <summary>Back on the route: the lap profile again.</summary>
+  public void ShowLap() { _pts = _lapPts; Ahead = false; Rebuild(); }
 
   public override void _Notification(int what) { if (what == NotificationResized) Rebuild(); }
 
@@ -34,12 +52,14 @@ public partial class ElevationStrip : Control {
   }
 
   public void SetFraction(double f) {
+    if (Ahead) return; // the rider stays at the left edge
     _frac = (float)f;
     if (Math.Abs(_frac * Size.X - _drawnX) >= 1) QueueRedraw(); // redraw only when the marker moved a pixel
   }
 
   /// <summary>A marker per ghost at its lap fraction, in its colour (redrawn only when one moved a pixel).</summary>
   public void SetGhosts(IReadOnlyList<GhostView> gs) {
+    if (Ahead) return;
     var dirty = gs.Count != _ghostsDrawn.Count;
     _ghosts.Clear();
     for (var i = 0; i < gs.Count; i++) {
@@ -59,6 +79,7 @@ public partial class ElevationStrip : Control {
     if (_line.Length < 2) return;
     DrawColoredPolygon(_poly, Fill);
     DrawPolyline(_line, Orange, 2.5f, true);
+    if (Ahead) DrawString(GetThemeDefaultFont(), new Vector2(Size.X - 110, 16), "NEXT 2 KM", HorizontalAlignment.Right, 100, 13, Colors.White);
     _ghostsDrawn.Clear(); _ghostsDrawn.AddRange(_ghosts);
     foreach (var (f, c) in _ghosts) { var p = new Vector2(f * Size.X, Y(f)); DrawCircle(p, 6.5f, Outline); DrawCircle(p, 5, c); } // under "you"
     var x = _frac * Size.X; _drawnX = x;

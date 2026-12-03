@@ -61,6 +61,7 @@ public partial class AmbientField : Node3D {
   }
 
   public override void _Ready() {
+    foreach (var id in _emitters.Select(e => e.Id).Concat(OneShotScheduler.Ambient.Select(r => r.Id)).Distinct()) AudioDirector.I?.LoadSfx(id); // now, not mid-ride (see BikeAudio)
     for (var i = 0; i < PoolSize; i++) AddChild(_pool[i] = Player3D(null, 0, RangeM));
   }
 

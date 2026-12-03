@@ -7,10 +7,10 @@ public sealed record MeshData(float[] Positions, float[] Normals, float[] Colors
 
 public static class MeshBuilders
 {
-    sealed class Builder
+    sealed class Builder(int verts = 0, int indices = 0) // sized up front where known: a streamed chunk's terrain is megabytes, built on a worker
     {
-        public readonly List<float> P = new(), N = new(), C = new(), U = new();
-        public readonly List<int> I = new();
+        public readonly List<float> P = new(verts * 3), N = new(verts * 3), C = new(verts * 4), U = new(verts * 2);
+        public readonly List<int> I = new(indices);
         public int Vert(Vector3 p, Vector3 n, float r, float g, float b, float u, float v)
         {
             P.Add(p.X); P.Add(p.Y); P.Add(p.Z); N.Add(n.X); N.Add(n.Y); N.Add(n.Z);
@@ -70,8 +70,8 @@ public static class MeshBuilders
     public static MeshData TerrainTile(Heightmap hm, byte[] landcover, TerrainInfo info, int col0, int row0, int size, int stride,
         double originE, double originN, Func<byte, (float r, float g, float b)> palette, float skirt = 0f)
     {
-        var b = new Builder();
         int steps = (size + stride - 1) / stride;
+        var b = new Builder((steps + 1) * (steps + 5), 6 * steps * (steps + 4)); // the grid plus a skirt row per edge
         int V(int k) => Math.Min(k * stride, size);
         double H(int c, int r) => hm.HeightAt(info.E0 + c * info.CellM, info.N0 + r * info.CellM);
         for (int j = 0; j <= steps; j++)
