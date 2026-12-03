@@ -241,8 +241,18 @@ public partial class Main : Control {
   void ShowPause() {
     if (_pause is not null || _ride is null) return;
     _pause = GD.Load<PackedScene>("res://scenes/PauseMenu.tscn").Instantiate<PauseMenu>();
-    _pause.Resume += ClosePause; _pause.EndRide += () => { ClosePause(); _ride?.FinishRide(); };
+    _pause.Resume += ClosePause; _pause.EndRide += EndRide;
     AddChild(_pause);
+  }
+
+  void EndRide() {
+    ClosePause();
+    try { _ride?.FinishRide(); }
+    catch (Exception e) {
+      GD.PushError($"End ride failed: {e}");
+      _ride?.QueueFree(); _ride = null; _menu.Visible = true; UpdateRideButton();
+      Toast("Could not save the ride: " + e.Message, true);
+    }
   }
 
   void ClosePause() { _pause?.QueueFree(); _pause = null; }
@@ -285,6 +295,8 @@ public partial class Main : Control {
       await Wait(n == 1 ? 6 : 2);
       Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, Pressed = true }); await Wait(0.6);
       if (n == 1) Shot(dir, "task15-pause.png");
+      if (n == 2) { ClosePause(); await Wait(0.3); Shot(dir, "task15-ride-pause-button.png");
+        _ride?.FindChild("PauseButton", true, false)?.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.5); GD.Print("[e2e] pause via on-screen button open=" + (_pause is not null)); }
       await Wait(n == 1 ? 8 : 0); // first ride ~20 s in total
       GD.Print($"[e2e] pause open={_pause is not null}");
       _pause?.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "End ride").EmitSignal(BaseButton.SignalName.Pressed);

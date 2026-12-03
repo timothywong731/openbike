@@ -23,6 +23,27 @@ public class AppSettingsTests : IDisposable {
     Assert.True(File.Exists(P + ".bad"));
   }
 
+  [Fact] public void InvalidValues_GiveDefaults_AndReset() {
+    SettingsStore.Save(P, new AppSettings(new Profile(WeightKg: -5), null, null, null, null, false));
+    Assert.Equal(new AppSettings(), SettingsStore.Load(P, out var reset));
+    Assert.True(reset); Assert.True(File.Exists(P + ".bad"));
+  }
+
+  [Fact] public void NullProfile_GivesDefaults() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, "{\"Profile\":null}");
+    Assert.Equal(new AppSettings(), SettingsStore.Load(P, out var reset)); Assert.True(reset);
+  }
+
+  [Fact] public void UnreadableFile_GivesDefaults_AndReset() {
+    SettingsStore.Save(P, new AppSettings());
+    using var lk = new FileStream(P, FileMode.Open, FileAccess.Read, FileShare.None); // locked: ReadAllText throws IOException
+    Assert.Equal(new AppSettings(), SettingsStore.Load(P, out var reset));
+    Assert.True(reset);
+  }
+
+  [Fact] public void Valid_NotReset() { SettingsStore.Save(P, new AppSettings()); SettingsStore.Load(P, out var reset); Assert.False(reset); }
+
   [Fact] public void Corrupt_ReplacesOldBad() {
     Directory.CreateDirectory(Path.GetDirectoryName(P)!);
     File.WriteAllText(P + ".bad", "old"); File.WriteAllText(P, "xx");

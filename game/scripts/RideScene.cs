@@ -175,6 +175,11 @@ public partial class RideScene : Node3D {
     _hud = GD.Load<PackedScene>("res://scenes/Hud.tscn").Instantiate<Hud>();
     _hudLayer.AddChild(_hud); AddChild(_hudLayer);
     _hud.Init(_track); // after entering the tree so the HUD's children exist
+    if (ManualStart) { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse
+      var pb = Ui.Button("Menu", () => PauseRequested?.Invoke(), minW: 88, minH: 48);
+      pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
+      _hudLayer.AddChild(pb);
+    }
   }
 
   /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>
@@ -196,7 +201,7 @@ public partial class RideScene : Node3D {
 
   public override void _ExitTree() {
     try { _session?.Dispose(); } catch { }
-    foreach (var o in _owned) try { o.DisposeAsync().AsTask().Wait(3000); } catch { }
+    App.DisposeAll(_owned);
   }
 
   void RideFrame(double delta) {

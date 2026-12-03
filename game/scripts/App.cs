@@ -32,7 +32,7 @@ public partial class App : Node {
   /// <summary>Launch messages (recovered rides, skipped files); the start screen shows them as toasts.</summary>
   public List<(string Text, bool Error)> Startup { get; } = new();
   SimulatedBike? _sim; SimulatedHeartRate? _simHr;
-  bool _disposed;
+  bool _disposed, _simPersisted;
 
   public override void _EnterTree() => I = this;
 
@@ -40,11 +40,18 @@ public partial class App : Node {
     var args = OS.GetCmdlineUserArgs();
     SettingsPath = Arg(args, "--settings-path") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenBike", "settings.json");
     RidesDir = Arg(args, "--rides-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
-    Settings = SettingsStore.Load(SettingsPath);
-    if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true };
+    Settings = SettingsStore.Load(SettingsPath, out var reset);
+    if (reset) Startup.Add(("Settings were reset (couldn't read settings.json)", true));
+    _simPersisted = Settings.UseSimulatedBike;
+    if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true }; // in memory only, never saved
     // Dev overrides (hex, not saved): --bike-addr / --hr-addr
-    var bikeAddr = Arg(args, "--bike-addr") is { } b ? Convert.ToUInt64(b, 16) : Settings.BikeAddress;
-    var hrAddr = Arg(args, "--hr-addr") is { } h ? Convert.ToUInt64(h, 16) : Settings.HrAddress;
+    ulong? Addr(string key, ulong? saved) {
+      if (Arg(args, key) is not { } v) return saved;
+      if (ulong.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out var x)) return x;
+      Startup.Add(($"Ignoring bad {key} value '{v}'", true)); return saved;
+    }
+    var bikeAddr = Addr("--bike-addr", Settings.BikeAddress);
+    var hrAddr = Addr("--hr-addr", Settings.HrAddress);
 
     try {
       foreach (var r in RideRecorder.RecoverPartials(RidesDir, (path, e) => Startup.Add(($"Could not recover {System.IO.Path.GetFileName(path)}: {e.Message}", true)))) {
@@ -74,7 +81,7 @@ public partial class App : Node {
   static void Release(Slot? s) {
     if (s is null) return;
     s.Unsubscribe(); s.Loop.Dispose();
-    _ = s.Device.DisposeAsync().AsTask().ContinueWith(t => GD.PushWarning($"Device dispose failed: {t.Exception?.GetBaseException().Message}"), TaskContinuationOptions.OnlyOnFaulted);
+    _ = Task.Run(async () => { try { await s.Device.DisposeAsync().ConfigureAwait(false); } catch (Exception e) { GD.PushWarning($"Device dispose failed: {e.Message}"); } });
   }
 
   void AttachBike(ulong addr) {
@@ -98,9 +105,9 @@ public partial class App : Node {
     AttachHr(addr);
   }
   public void SetProfile(Profile p) { Settings = Settings with { Profile = p }; Save(); }
-  public void SetSimulated(bool on) { Settings = Settings with { UseSimulatedBike = on }; Save(); }
+  public void SetSimulated(bool on) { Settings = Settings with { UseSimulatedBike = on }; _simPersisted = on; Save(); }
 
-  void Save() { try { SettingsStore.Save(SettingsPath, Settings); } catch (Exception e) { GD.PushError($"Saving settings failed: {e.Message}"); } }
+  void Save() { try { SettingsStore.Save(SettingsPath, Settings with { UseSimulatedBike = _simPersisted }); } catch (Exception e) { GD.PushError($"Saving settings failed: {e.Message}"); } }
 
   public bool CanRide => Settings.UseSimulatedBike || Bike is not null;
 
@@ -122,7 +129,16 @@ public partial class App : Node {
   void Shutdown() {
     if (_disposed) return;
     _disposed = true;
-    foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) { s.Unsubscribe(); s.Loop.Dispose(); try { s.Device.DisposeAsync().AsTask().Wait(3000); } catch { } }
-    foreach (var d in new IAsyncDisposable?[] { _sim, _simHr }) try { d?.DisposeAsync().AsTask().Wait(1000); } catch { }
+    var all = new List<IAsyncDisposable?> { _sim, _simHr };
+    foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) { s.Unsubscribe(); s.Loop.Dispose(); all.Add(s.Device); }
+    DisposeAll(all);
+  }
+
+  /// <summary>Starts every disposal off the Godot sync context, then waits once (about 2 s overall); failures are logged.</summary>
+  public static void DisposeAll(IEnumerable<IAsyncDisposable?> items) {
+    var tasks = items.Where(d => d is not null).Select(d => Task.Run(async () => {
+      try { await d!.DisposeAsync().ConfigureAwait(false); } catch (Exception e) { GD.PushWarning($"Dispose failed: {e.Message}"); }
+    })).ToArray();
+    try { if (!Task.WaitAll(tasks, 2000)) GD.PushWarning("Device dispose timed out after 2 s"); } catch (Exception e) { GD.PushWarning($"Dispose wait failed: {e.Message}"); }
   }
 }

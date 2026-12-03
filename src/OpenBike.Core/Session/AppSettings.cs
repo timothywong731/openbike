@@ -9,14 +9,32 @@ public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? Bi
 public static class SettingsStore {
   static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };
 
-  /// <summary>Missing file or unreadable JSON gives defaults; a corrupt file is moved to settings.json.bad.</summary>
-  public static AppSettings Load(string path) {
+  public static AppSettings Load(string path) => Load(path, out _);
+
+  /// <summary>Missing file gives defaults. Any read/parse/validation failure also gives defaults, sets reset, and moves an unparseable
+  /// file to settings.json.bad (a file that merely cannot be read, e.g. locked, is left in place).</summary>
+  public static AppSettings Load(string path, out bool reset) {
+    reset = false;
     if (!File.Exists(path)) return new AppSettings();
-    try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Opts) ?? throw new JsonException("null"); }
-    catch (Exception e) when (e is JsonException or NotSupportedException) {
-      try { File.Move(path, path + ".bad", true); } catch (IOException) { }
+    string text;
+    try { text = File.ReadAllText(path); }
+    catch (Exception) { reset = true; return new AppSettings(); }
+    try {
+      var s = JsonSerializer.Deserialize<AppSettings>(text, Opts) ?? throw new JsonException("null");
+      Validate(s);
+      return s;
+    } catch (Exception) {
+      reset = true;
+      try { File.Move(path, path + ".bad", true); } catch (Exception) { }
       return new AppSettings();
     }
+  }
+
+  static void Validate(AppSettings s) {
+    var p = s.Profile ?? throw new JsonException("no profile");
+    static bool In(double v, double lo, double hi) => double.IsFinite(v) && v >= lo && v <= hi;
+    if (!In(p.WeightKg, 30, 200) || !In(p.HeightCm, 100, 230) || !In(p.FtpW, 50, 600) || !In(p.TrainerDifficultyPct, 0, 100))
+      throw new JsonException("profile values out of range");
   }
 
   public static void Save(string path, AppSettings s) {
