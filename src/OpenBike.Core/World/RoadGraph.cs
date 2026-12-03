@@ -27,7 +27,7 @@ public sealed class RoadGraph
             if (!ns.TryGetValue(e.From, out var f) || !ns.TryGetValue(e.To, out var t))
                 throw new ArgumentException($"edge '{e.Id}' joins an unknown node ('{e.From}', '{e.To}')");
             if (double.Hypot(e.Points[0].E - f.E, e.Points[0].N - f.N) > EndToleranceM || double.Hypot(e.Points[^1].E - t.E, e.Points[^1].N - t.N) > EndToleranceM)
-                throw new ArgumentException($"edge '{e.Id}' must run from node '{e.From}' to node '{e.To}': its end points are over {EndToleranceM} m off them");
+                throw new ArgumentException($"edge '{e.Id}' must run from node '{e.From}' to node '{e.To}': its end points are over 0.5 m off them");
             es.Add(e.Id, e);
             _leaving[e.From].Add((e, 1)); _leaving[e.To].Add((e, -1));
         }
