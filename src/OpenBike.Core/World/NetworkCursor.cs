@@ -3,7 +3,7 @@ namespace OpenBike.Core.World;
 public enum TurnChoice { Left, Straight, Right, UTurn }
 
 /// <summary>The next junction ahead. Options run left to right, a U-turn last. Default is the way the cursor will take there:
-/// the rider's pick, else the route's way, else (off route) the way closest to straight ahead.</summary>
+/// the rider's pick, else the route's way (off route: rejoining at the leave point), else the way closest to straight ahead.</summary>
 public sealed record JunctionPrompt(string NodeId, double DistanceM, IReadOnlyList<(TurnChoice Choice, string RoadName, bool IsRoute)> Options, TurnChoice Default, bool Locked);
 
 /// <summary>A rider on the road network, riding a route plan. Leaving the route at a junction freezes route progress; taking the
@@ -40,6 +40,8 @@ public sealed class NetworkCursor
     public int Dir => _st.Dir;
     public bool OnRoute => _st.OnRoute;
     public double RouteProgressM => _st.OnRoute ? _st.Progress + _st.S : _st.Progress;
+    /// <summary>Off route: the road the route goes on along from where it was left (null on route).</summary>
+    public string? RejoinRoadName => _st.OnRoute ? null : _g.Edges[_route[_st.RejoinSeg].Edge].RoadName;
 
     public void Advance(double ds) { if (ds > 0 && double.IsFinite(ds)) Move(ref _st, ds); }
 
@@ -74,6 +76,7 @@ public sealed class NetworkCursor
     /// <summary>Samples every 10 m from the rider over <paramref name="metres"/>, along the way the cursor will go.</summary>
     public IReadOnlyList<TrackSample> AheadProfile(double metres)
     {
+        if (!(metres > 0) || !double.IsFinite(metres)) return [];
         var st = _st;
         var l = new List<TrackSample> { Position };
         for (double d = ProfileStepM; d <= metres + 1e-9; d += ProfileStepM)
@@ -110,7 +113,7 @@ public sealed class NetworkCursor
     Way Pick(State st, string node, List<Way> ways) =>
         ways.Count == 1 ? ways[0]
         : (st.Pick is { } c && st.PickNode == node ? ways.Find(w => w.Choice == c) : null)
-          ?? (st.OnRoute ? ways.Find(w => Is(w, RouteWay(st))) : null)
+          ?? ways.Find(w => Is(w, RouteWay(st))) // on route its way; off it, the rejoin, which only the leave point offers
           ?? ways.Where(w => w.Choice != TurnChoice.UTurn).MinBy(w => Math.Abs(w.Angle))!;
 
     /// <summary>The route's way on at the next node: the next segment on route; off it, the rejoin (only offered at the leave point).</summary>

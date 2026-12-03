@@ -10,6 +10,7 @@ public sealed record GraphEdge(string Id, string RoadName, string From, string T
 /// (M1, no graph.json) loads as one edge per rideable road, a closed road being a self-loop at its first point.</summary>
 public sealed class RoadGraph
 {
+    const double EndToleranceM = 0.5; // an edge's end points sit on its nodes: the cursor steps from one edge's end to the next's start
     readonly Dictionary<string, List<(GraphEdge Edge, int Dir)>> _leaving = [];
     readonly Dictionary<string, RoutePlan> _routes = [];
 
@@ -23,7 +24,10 @@ public sealed class RoadGraph
         var es = new Dictionary<string, GraphEdge>();
         foreach (var e in edges)
         {
-            if (!ns.ContainsKey(e.From) || !ns.ContainsKey(e.To)) throw new ArgumentException($"edge '{e.Id}' joins an unknown node ('{e.From}', '{e.To}')");
+            if (!ns.TryGetValue(e.From, out var f) || !ns.TryGetValue(e.To, out var t))
+                throw new ArgumentException($"edge '{e.Id}' joins an unknown node ('{e.From}', '{e.To}')");
+            if (double.Hypot(e.Points[0].E - f.E, e.Points[0].N - f.N) > EndToleranceM || double.Hypot(e.Points[^1].E - t.E, e.Points[^1].N - t.N) > EndToleranceM)
+                throw new ArgumentException($"edge '{e.Id}' must run from node '{e.From}' to node '{e.To}': its end points are over {EndToleranceM} m off them");
             es.Add(e.Id, e);
             _leaving[e.From].Add((e, 1)); _leaving[e.To].Add((e, -1));
         }
