@@ -1,0 +1,197 @@
+[[sfx]]
+id = "ui_click"
+seconds = 0.3
+loop = false
+prompt = "Single soft, short interface button click, subtle and crisp, clean, no music"
+
+[[sfx]]
+id = "ui_back"
+seconds = 0.4
+loop = false
+prompt = "Short interface back button blip, clear soft descending two-note pop, full volume, clean, no music"
+
+[[sfx]]
+id = "ui_toggle"
+seconds = 0.3
+loop = false
+prompt = "Small interface switch toggle tick, light and crisp, clean, no music"
+
+[[sfx]]
+id = "notify"
+seconds = 0.8
+loop = false
+prompt = "Gentle two-note notification chime, soft bell, clean, no music"
+
+[[sfx]]
+id = "lap"
+seconds = 1.2
+loop = false
+prompt = "Bright short lap-completed chime, three rising soft bell notes, clean, no music"
+
+[[sfx]]
+id = "pb_fanfare"
+seconds = 2.5
+loop = false
+prompt = "Short triumphant achievement fanfare with brass and sparkle, celebratory, one phrase"
+
+[[sfx]]
+id = "medal"
+seconds = 1.2
+loop = false
+prompt = "Medal awarded: bright metallic coin shimmer followed by a clear bell ding, full and present, clean, no music"
+
+[[sfx]]
+id = "countdown_beep"
+seconds = 0.4
+loop = false
+prompt = "Single clear electronic countdown beep, mid pitch, clean, no music"
+
+[[sfx]]
+id = "go"
+seconds = 0.8
+loop = false
+prompt = "Higher pitched electronic start beep, bright and decisive, clean, no music"
+
+[[sfx]]
+id = "finish_win"
+seconds = 3
+loop = false
+prompt = "Uplifting short victory jingle with bells and gentle drums, finish line celebration"
+
+[[sfx]]
+id = "finish_lose"
+seconds = 2
+loop = false
+prompt = "Soft sympathetic descending two-note sting, mellow, gentle disappointment, clean"
+
+[[sfx]]
+id = "interval_tone"
+seconds = 0.6
+loop = false
+prompt = "Two quick soft tones signalling a workout interval change, clean, no music"
+
+[[sfx]]
+id = "workout_complete"
+seconds = 2.5
+loop = false
+prompt = "Warm satisfying completion chime sequence, rising bells, relaxed achievement, clean"
+
+[[sfx]]
+id = "ramp_result"
+seconds = 2
+loop = false
+prompt = "Gentle reveal sting with a soft rising synth swell and a bell ding, clean"
+
+[[sfx]]
+id = "crowd_cheer"
+seconds = 4
+loop = false
+prompt = "Outdoor crowd cheering and applauding at a sports finish line, enthusiastic, no music"
+
+[[sfx]]
+id = "crowd_clap_loop"
+seconds = 8
+loop = true
+prompt = "Steady outdoor crowd clapping, moderate distance, even texture, no music"
+
+[[sfx]]
+id = "crowd_murmur_loop"
+seconds = 10
+loop = true
+prompt = "Distant crowd murmur at an outdoor event, low continuous chatter, even texture, no music"
+
+[[sfx]]
+id = "birds_loop"
+seconds = 15
+loop = true
+prompt = "Park birdsong in the morning, several songbirds chirping, calm and even, no music"
+
+[[sfx]]
+id = "leaves_loop"
+seconds = 10
+loop = true
+prompt = "Gentle breeze rustling tree leaves, soft continuous foliage, no music"
+
+[[sfx]]
+id = "water_loop"
+seconds = 10
+loop = true
+prompt = "Small river flowing gently over stones, calm continuous water, no music"
+
+[[sfx]]
+id = "ducks"
+seconds = 2
+loop = false
+prompt = "A few ducks quacking on a pond, natural outdoor recording, clean"
+
+[[sfx]]
+id = "dog_bark"
+seconds = 1.5
+loop = false
+prompt = "Medium dog barking twice in the distance outdoors, clean, no music"
+
+[[sfx]]
+id = "church_bells_far"
+seconds = 6
+loop = false
+prompt = "Church bells ringing far away across a city, soft and distant, clean, no music"
+
+[[sfx]]
+id = "traffic_far_loop"
+seconds = 12
+loop = true
+prompt = "Distant city road traffic hum, constant soft low rumble with occasional far cars, no music"
+
+[[sfx]]
+id = "car_pass"
+seconds = 3
+loop = false
+prompt = "One car driving past on a road, rises and fades, tyre noise, clean, no music"
+
+[[sfx]]
+id = "car_horn"
+seconds = 1
+loop = false
+prompt = "Short single car horn beep, polite, clean, no music"
+
+[[sfx]]
+id = "bus_pass"
+seconds = 4
+loop = false
+prompt = "A diesel city bus driving past, engine rumble rising and fading, clean, no music"
+
+[[sfx]]
+id = "chatter_loop"
+seconds = 10
+loop = true
+prompt = "Quiet pedestrian chatter on a street, indistinct voices, even texture, no music"
+
+[[sfx]]
+id = "footsteps_loop"
+seconds = 6
+loop = true
+prompt = "Steady footsteps of a walker on a paved path, even pace, clean, no music"
+
+[[sfx]]
+id = "wind_loop"
+seconds = 8
+loop = true
+prompt = "Wind rushing past a cyclist, steady airy whoosh, even texture, no music"
+
+[[sfx]]
+id = "chain_loop"
+seconds = 4
+loop = true
+prompt = "Bicycle chain whirring smoothly while pedalling, soft metallic ticking, even, no music"
+
+[[sfx]]
+id = "freewheel_loop"
+seconds = 4
+loop = true
+prompt = "Bicycle freewheel ratchet clicking while coasting, fast even clicks, no music"
+
+[[sfx]]
+id = "flag_flap_loop"
+seconds = 6
+loop = true
+prompt = "Flag flapping in a steady breeze, soft cloth snapping, even texture, no music"

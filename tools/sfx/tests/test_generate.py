@@ -1,0 +1,85 @@
+import json, sys, wave
+from pathlib import Path
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+import generate as g
+
+FAKE = "fake-key-123"
+
+
+def test_parse_env(tmp_path):
+    p = tmp_path / ".env"
+    p.write_text('# c\nOTHER=1\nELEVENLABS_API_KEY="' + FAKE + '"\n')
+    assert g.parse_env(p)["ELEVENLABS_API_KEY"] == FAKE
+
+
+def test_load_key_prefers_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "from-env")
+    assert g.load_key(tmp_path / "missing.env") == "from-env"
+
+
+def test_request_shape_mp3_and_loop_wav():
+    u, h, b = g.build_request({"id": "x", "prompt": "p", "seconds": 2.0, "loop": False}, FAKE)
+    assert u.endswith("/v1/sound-generation?output_format=mp3_44100_128") and h["xi-api-key"] == FAKE
+    assert b["text"] == "p" and b["duration_seconds"] == 2.0 and "prompt_influence" in b and not b.get("loop")
+    u, _, b = g.build_request({"id": "x_loop", "prompt": "p", "seconds": 8, "loop": True}, FAKE)
+    assert "output_format=pcm_44100" in u and b["loop"] is True
+
+
+def test_duration_clamped_to_api_minimum():
+    _, _, b = g.build_request({"id": "x", "prompt": "p", "seconds": 0.3, "loop": False}, FAKE)
+    assert b["duration_seconds"] == 0.5
+
+
+def run(tmp_path, monkeypatch, entries, post, argv=()):
+    toml = tmp_path / "sfx.toml"
+    toml.write_text("".join(
+        f'[[sfx]]\nid="{i}"\nprompt="p"\nseconds=1\nloop={str(i.endswith("_loop")).lower()}\n' for i in entries))
+    monkeypatch.setattr(g, "http_post", post)
+    monkeypatch.setattr(g.time, "sleep", lambda s: None)
+    monkeypatch.setenv("ELEVENLABS_API_KEY", FAKE)
+    return g.main(["--toml", str(toml), "--out", str(tmp_path / "out"), *argv])
+
+
+def test_writes_mp3_and_wav_and_skips_existing(tmp_path, monkeypatch, capsys):
+    calls = []
+    def post(url, headers, body):
+        calls.append(url); return b"\x00\x01" * 2000
+    run(tmp_path, monkeypatch, ["a", "b_loop"], post)
+    out = tmp_path / "out"
+    assert (out / "a.mp3").read_bytes() == b"\x00\x01" * 2000
+    with wave.open(str(out / "b_loop.wav")) as w:
+        assert (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (1, 2, 44100)
+    run(tmp_path, monkeypatch, ["a", "b_loop"], post)
+    assert len(calls) == 2  # skipped
+    run(tmp_path, monkeypatch, ["a", "b_loop"], post, ["--force", "--only", "a"])
+    assert len(calls) == 3
+    cap = capsys.readouterr()
+    assert FAKE not in cap.out + cap.err
+
+
+def test_retry_5xx_then_ok_and_4xx_stops(tmp_path, monkeypatch, capsys):
+    n = {"c": 0}
+    def post(url, headers, body):
+        n["c"] += 1
+        if n["c"] < 3: raise g.HttpError(503)
+        return b"abc"
+    run(tmp_path, monkeypatch, ["a"], post)
+    assert n["c"] == 3 and (tmp_path / "out" / "a.mp3").exists()
+    def bad(url, headers, body): raise g.HttpError(401, "echo " + FAKE)
+    rc = run(tmp_path, monkeypatch, ["z"], bad)
+    assert rc != 0 and not (tmp_path / "out" / "z.mp3").exists()
+    cap = capsys.readouterr()
+    assert FAKE not in cap.out + cap.err
+
+
+def test_real_toml_is_valid():
+    es = g.load_entries(Path(__file__).parent.parent / "sfx.toml")
+    assert len(es) == 33 and len({e["id"] for e in es}) == 33
+
+
+def test_to_mono_averages_interleaved_stereo():
+    import array
+    st = array.array("h", [10, 20, -4, 4]).tobytes()
+    assert array.array("h", g.to_mono(st)).tolist() == [15, 0]
