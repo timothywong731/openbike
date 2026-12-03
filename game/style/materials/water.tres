@@ -1,7 +1,18 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://style/shaders/water.gdshader" id="1"]
+
+[sub_resource type="FastNoiseLite" id="Noise_waves"]
+frequency = 0.03
+
+[sub_resource type="NoiseTexture2D" id="Tex_waves"]
+width = 256
+height = 256
+seamless = true
+as_normal_map = true
+bump_strength = 6.0
+noise = SubResource("Noise_waves")
 
 [resource]
-cull_mode = 2
-albedo_color = Color(0.247, 0.624, 0.769, 1)
-metallic_specular = 0.8
-roughness = 0.12
+shader = ExtResource("1")
+shader_parameter/waves = SubResource("Tex_waves")

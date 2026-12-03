@@ -4,18 +4,41 @@ using OpenBike.Core.World;
 
 namespace OpenBike.World;
 
-/// <summary>Buildings (merged per 250 m tile per style), trees and railings (MultiMesh per tile), landmark dressing, junction barriers
-/// and park-side furniture. Build: the single-loop world at once; Chunk: one streamed chunk of a network area, as steps.</summary>
+/// <summary>Buildings (merged per 250 m tile per style), trees (swaying) and railings (MultiMesh per tile), landmark dressing, junction barriers,
+/// park-side furniture and lamp-post banners. Build: the single-loop world at once; Chunk: one streamed chunk of a network area, as steps.</summary>
 public static class SceneryBuilder {
   const float TileM = 250f;
   public const float SinkM = 1.5f;   // walls start this far below base_h; pushed to building.gdshader as sink_m so the window grid stays aligned
   const float BuildingRange = 1500, TreeRange = 800, RailRange = 400, BarrierRange = 500, PropRange = 350;
+  const float BannerW = 0.7f;
 
-  static readonly Material KitMat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
+  /// <summary>A w x h m cloth (a subdivided quad, pinned along its left edge: UV.x = 0) in the flag_wave shader; amp = wave at the free edge, m.</summary>
+  internal static QuadMesh Cloth(float w, float h, int segW, int segH, float amp) {
+    var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/flag_wave.gdshader") };
+    mat.SetShaderParameter("width_m", w); mat.SetShaderParameter("amplitude", amp);
+    return new QuadMesh { Size = new Vector2(w, h), SubdivideWidth = segW, SubdivideDepth = segH, Material = mat };
+  }
+
+  // Trees sway: each imported surface gets the foliage_sway shader with its own albedo (the three trees share their leaf and wood colours).
+  internal static void Sway(ArrayMesh[] meshes) {
+    var shader = GD.Load<Shader>("res://style/shaders/foliage_sway.gdshader");
+    var mats = new Dictionary<Color, ShaderMaterial>();
+    foreach (var m in meshes)
+      for (var s = 0; s < m.GetSurfaceCount(); s++) {
+        if (m.SurfaceGetMaterial(s) is not BaseMaterial3D bm) continue;
+        if (!mats.TryGetValue(bm.AlbedoColor, out var sm)) {
+          mats[bm.AlbedoColor] = sm = new ShaderMaterial { Shader = shader };
+          sm.SetShaderParameter("albedo", bm.AlbedoColor); sm.SetShaderParameter("wind_dir", new Vector2(SkyLife.Wind.X, SkyLife.Wind.Z));
+        }
+        m.SurfaceSetMaterial(s, sm);
+      }
+  }
+
+  internal static readonly Material KitMat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
   static readonly Material KitMatNoFog = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f, DisableFog = true };
 
-  // Primitive kit: boxes/spheres/cylinders baked into one vertex-coloured mesh (main thread: primitive meshes build on it).
-  sealed class Kit {
+  // Primitive kit: boxes/spheres/cylinders baked into one vertex-coloured mesh (the gantry uses it too; main thread: primitive meshes build on it).
+  internal sealed class Kit {
     readonly List<Vector3> _v = new(), _n = new();
     readonly List<Color> _c = new();
     readonly List<int> _i = new();
@@ -77,7 +100,9 @@ public static class SceneryBuilder {
   };
 
   /// <summary>The single-loop world's scenery (M1), built at once.</summary>
-  public static void Build(Node3D root, WorldData world, Heightmap hm, byte[] landcover, WorldKit kit) {
+  /// <param name="banners">Lamp-post banners (World detail Medium and High).</param>
+  /// <returns>Where the benches stand (local): walkers stop at some of them.</returns>
+  public static List<Vector3> Build(Node3D root, WorldData world, Heightmap hm, byte[] landcover, WorldKit kit, bool banners = true) {
     var sw = Stopwatch.StartNew();
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
@@ -86,7 +111,7 @@ public static class SceneryBuilder {
     var gates = LoopBarriers(steps, world, kit);
     var loop = world.Roads.First(r => r.Rideable && r.Closed);
     var is_ = Landcover(world.Terrain, landcover);
-    var (benches, bins) = Furniture(steps, [(loop.Points, loop.WidthM)], hm, is_, kit, L, _ => true);
+    var (benches, bins) = Furniture(steps, [(loop.Points, loop.WidthM)], hm, is_, kit, L, _ => true, banners);
     // Gates: one bench and one bin on the park side of each pier pair (the side nearer the loop's centre); bench faces the Outer Circle.
     var loopL = loop.Points.Where((_, j) => j % 3 == 0).Select(q => L(q[0], q[1], q[2])).ToList();
     var parkCentre = new Vector3(loopL.Average(q => q.X), 0, loopL.Average(q => q.Z));
@@ -108,6 +133,7 @@ public static class SceneryBuilder {
     root.AddChild(scenery);
     steps.RunAll(scenery);
     GD.Print($"[scenery] complete {sw.ElapsedMilliseconds} ms ({gates.Count} gates)");
+    return benches.Values.SelectMany(l => l).Select(x => x.Origin).ToList();
   }
 
   /// <summary>One chunk of a network area: its buildings, trees, railings and landmarks, the barriers from its barriers.json, and
@@ -129,7 +155,7 @@ public static class SceneryBuilder {
     foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Barrier, l, TileCentre(k), BarrierRange));
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
     var roads = edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N, q.H }).ToArray(), e.WidthM));
-    var (benches, bins) = Furniture(steps, roads, hm, Landcover(chunk.Terrain, landcover), kit, L, p => Inside(p.X + oe, on - p.Z));
+    var (benches, bins) = Furniture(steps, roads, hm, Landcover(chunk.Terrain, landcover), kit, L, p => Inside(p.X + oe, on - p.Z), banners: false); // banners: Task 5
     PropSteps(steps, benches, bins, kit);
     const double ae = 527985, an = 183645; // the aviary (see Aviary)
     if (Inside(ae, an)) steps.Add(p => Aviary(p, hm, L, kit));
@@ -260,11 +286,16 @@ public static class SceneryBuilder {
 
   /// <summary>Park-side furniture to the right of each road's point order (the clockwise Outer Circle: the park side): street lights,
   /// bushes, bench + bin pairs, on grass or wood only. Spacing runs from each road's start, so chunks agree where a road crosses them.
-  /// Lights and bushes are added as steps; the bench and bin transforms are returned (the single-loop world adds its gates' first).</summary>
+  /// Lights, bushes and lamp-post banners (when <paramref name="banners"/>) are added as steps; the bench and bin transforms are returned
+/// (the single-loop world adds its gates' first).</summary>
   static (Dictionary<(int, int), List<Transform3D>> Benches, Dictionary<(int, int), List<Transform3D>> Bins) Furniture(Steps steps,
       IEnumerable<(double[][] Points, double WidthM)> roads, Heightmap hm, Func<double, double, byte[], bool> isLand, WorldKit kit,
-      Func<double, double, double, Vector3> L, Func<Vector3, bool> keep) {
+      Func<double, double, double, Vector3> L, Func<Vector3, bool> keep, bool banners) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
+    var flags = new Dictionary<(int, int), List<Transform3D>>();
+    // A banner hangs from brackets on the post below the lamp arm: pole edge at the post (light-local z: post centre + radius), free edge
+    // toward the road (+Z), face to the traffic.
+    var onPost = new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(0, 3.3f, kit.LightBox.Position.Z + 0.2f + 0.15f + BannerW / 2));
     var bushes = new Dictionary<((int, int), int), List<Transform3D>>();
     void Keep<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (keep(xf.Origin)) Put(d, key, xf); }
     // Point beside the road: off m to the right of the centreline (EN tangent (te,tn) -> right (tn,-te)); yaw so the model's -Z faces the road.
@@ -275,7 +306,7 @@ public static class SceneryBuilder {
       return (pos, Basis.LookingAt(toRoad, Vector3.Up));
     }
     foreach (var (pts, widthM) in roads) {
-      var halfRoad = (float)(widthM > 0 ? widthM : 7) / 2;
+      var halfRoad = (float)(widthM > 0 ? widthM : 7) / 2; var line = new Polyline(pts);
       double dist = 0, nextLight = 10, nextBush = 3, nextBench = 100;
       for (var i = 0; i + 1 < pts.Length; i++) {
         var a = pts[i]; var b = pts[i + 1];
@@ -285,7 +316,10 @@ public static class SceneryBuilder {
         for (; nextLight < dist + seg; nextLight += 35) {
           var f = nextLight - dist; var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, halfRoad + 1.5f);
           if (!isLand(a[0] + te * f + tn * (halfRoad + 1.5), a[1] + tn * f - te * (halfRoad + 1.5), [1, 3])) continue;   // grass or wood only
-          Keep(lights, Tile(pos.X, pos.Z), new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos));   // model's arm points +Z
+          var light = new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos);   // model's arm points +Z
+          Keep(lights, Tile(pos.X, pos.Z), light);
+          // banners: on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is within 17.5 m), on straights only
+          if (banners && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1) Keep(flags, Tile(pos.X, pos.Z), light * onPost);
         }
         for (; nextBush < dist + seg; nextBush += 8) {
           var f = nextBush - dist; var h = Hash(a[0] + te * f, a[1] + tn * f);
@@ -309,6 +343,8 @@ public static class SceneryBuilder {
     }
     foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange));
     foreach (var (k, l) in bushes) steps.Add(p => Multi(p, $"Bush_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}", kit.Bushes[k.Item2], l, TileCentre(k.Item1), PropRange));
+    QuadMesh? cloth = null; // main thread: made in the first banner step
+    foreach (var (k, l) in flags) steps.Add(p => Multi(p, $"Banner_{k.Item1}_{k.Item2}", cloth ??= Cloth(BannerW, 1.5f, 6, 3, 0.05f), l, TileCentre(k), PropRange));
     return (benches, bins);
   }
 

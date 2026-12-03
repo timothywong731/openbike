@@ -39,6 +39,9 @@ public partial class AmbientField : Node3D {
   double _t, _reassignAt;
   Vector3 _ear;
 
+  /// <summary>The start/finish line, where the crowd stands (the gantry); null without a start line in the world data.</summary>
+  public Vector3? StartLine { get; private set; }
+
   public AmbientField() { Name = "AmbientField"; _oneShots = new OneShotScheduler(OneShotScheduler.Ambient, _rng); }
 
   /// <summary>The ride's field from the world-life data. Whatever is missing (an older pipeline run) is simply skipped.</summary>
@@ -55,6 +58,7 @@ public partial class AmbientField : Node3D {
       double de = Math.Cos(s.HeadingRad) * 7, dn = Math.Sin(s.HeadingRad) * 7;
       f.AddEmitter("crowd_murmur_loop", L(s.E - de, s.N + dn, s.Z + 1.5), -2);
       f.AddEmitter("crowd_clap_loop", L(s.E + de, s.N - dn, s.Z + 1.5), -6);
+      f.StartLine = L(s.E, s.N, s.Z + 1.5);
     }
     GD.Print($"[audio] ambient field: {f._emitters.Count} emitters ({life.Pois.TreeClusters.Length} tree clusters, {life.Pois.Lakes.Length} lakes, {life.Lanes.AmbientRoads.Length} ambient roads, start {(life.Pois.Start is null ? "missing" : "found")})");
     return f;

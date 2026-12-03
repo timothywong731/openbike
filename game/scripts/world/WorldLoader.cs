@@ -25,14 +25,16 @@ public sealed class WorldKit {
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
   public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
   public readonly float BarrierW;
+  public readonly Aabb LightBox; // read on the main thread once: banners hang from the post (workers build chunks)
 
   public WorldKit() {
     Side = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); Side.SetShaderParameter("dashes", 0.0f);
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
     Trees = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(1.0f, 1.45f, 1.0f))).ToArray();
+    SceneryBuilder.Sway(Trees); // M5a: trees sway, in both worlds
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;
-    Light = AssetLibrary.Load("streetlight", height: 5.5f); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);
+    Light = AssetLibrary.Load("streetlight", height: 5.5f); LightBox = Light.GetAabb(); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);
     Bushes = new[] { "bush_a", "bush_b" }.Select(n => AssetLibrary.Load(n, width: 1.8f, tint: new Color(1.0f, 1.5f, 1.1f))).ToArray();
   }
 }
@@ -186,7 +188,9 @@ public static class WorldLoader {
   }
 
   /// <summary>The single-loop world (M1), built at once.</summary>
-  public static (WorldData world, Heightmap hm) Load(Node3D parent, string area) {
+  /// <param name="banners">Lamp-post banners along the route (World detail Medium and High).</param>
+  /// <returns>The world, its heightmap and where the benches stand (local).</returns>
+  public static (WorldData world, Heightmap hm, List<Vector3> benches) Load(Node3D parent, string area, bool banners = true) {
     var sw = Stopwatch.StartNew();
     var dir = $"res://world_data/{area}/";
     var world = Read(area);
@@ -209,9 +213,9 @@ public static class WorldLoader {
       minEdge = Math.Min(minEdge, Math.Min(hm.HeightAt(info.E0, info.N0 + i * info.CellM), hm.HeightAt(info.E0 + (info.Cols - 1) * info.CellM, info.N0 + i * info.CellM)));
     root.AddChild(Beyond(minEdge - 1.5));
     GD.Print($"[world] terrain, roads and water {sw.ElapsedMilliseconds} ms");
-    SceneryBuilder.Build(root, world, hm, landcover, kit);
+    var benches = SceneryBuilder.Build(root, world, hm, landcover, kit, banners);
     GD.Print($"[world] load complete {sw.ElapsedMilliseconds} ms");
-    return (world, hm);
+    return (world, hm, benches);
   }
 
   /// <summary>Ground beyond the world's edge at height <paramref name="h"/>, so the horizon never shows void.</summary>

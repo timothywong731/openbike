@@ -1,0 +1,22 @@
+shader_type spatial;
+// The gantry crowd (Crowd.cs): one MultiMesh per body and skin of people baked in a cheering pose, arms raised (tools/assets/people.py).
+// UV2 marks the arms: x = weight on the arm and hand bones, y = metres above the shoulder. Each person bounces on their toes and either
+// waves both arms side to side or claps the hands together over the head. INSTANCE_CUSTOM: r = phase, g = tempo, b > 0.5 = a clapper.
+// excite is 1 at rest; the rider's lap or finish raises it for 4 s (CrowdExcitement), so they bounce higher and wave and clap faster.
+uniform sampler2D skin : source_color, filter_linear_mipmap;
+uniform float excite = 1.0;
+
+void vertex() {
+	float k = excite - 1.0;
+	float t = TIME * (4.5 + 3.5 * k) * (0.85 + 0.3 * INSTANCE_CUSTOM.g) + INSTANCE_CUSTOM.r * 6.2832;
+	float shear = INSTANCE_CUSTOM.b > 0.5
+		? -sign(VERTEX.x) * (0.5 + 0.5 * sin(2.0 * t)) * 0.5   // clap: the hands meet over the head
+		: sin(t) * (0.3 + 0.1 * k);                              // wave
+	VERTEX.x += UV2.x * UV2.y * shear;
+	VERTEX.y += max(sin(t), 0.0) * (0.02 + 0.05 * k);          // bounce: 2 cm at rest, 9.5 cm at the peak of a cheer
+}
+
+void fragment() {
+	ALBEDO = texture(skin, UV).rgb;
+	ROUGHNESS = 1.0;
+}

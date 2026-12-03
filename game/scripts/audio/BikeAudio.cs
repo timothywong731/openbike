@@ -6,7 +6,8 @@ using OpenBike.Core.Workouts;
 namespace OpenBike;
 
 /// <summary>The rider's own sound, ticked once per ride frame: 2D wind, chain and freewheel loops on the Ambience bus following speed and
-/// cadence (BikeLoops; silent while the ride menu is open), and the gameplay stings (RideStings) on the Effects bus.
+/// cadence (BikeLoops; silent while the ride menu is open), and the gameplay stings (RideStings) on the Effects bus, except the crowd cheer,
+/// which plays at the start/finish gantry (AmbientField.PlayAt).
 /// Dev: --audio-log prints one line a second of ride time: loop levels, the ambient field's playing emitters, stings and one-shots fired.</summary>
 public partial class BikeAudio : Node {
   const float WindDb = -8, ChainDb = -18, FreewheelDb = -14, FadePerS = 3; // under everything: riders complain about loud road noise
@@ -15,6 +16,9 @@ public partial class BikeAudio : Node {
   readonly List<string> _fired = [];
   AudioStreamPlayer? _wind, _chain, _free;
   float _w, _c, _f; double _t, _logAt = 1;
+
+  /// <summary>The crowd_cheer sting fired (a lap or the finish, crossing the line at the gantry): the crowd there cheers along.</summary>
+  public event Action? Cheered;
 
   public BikeAudio(Workout? workout, AmbientField? ambient) { Name = "BikeAudio"; _stings = new RideStings(workout); _ambient = ambient; }
 
@@ -37,7 +41,12 @@ public partial class BikeAudio : Node {
     var lv = BikeLoops.For(s.SpeedKmh, s.CadenceRpm, paused);
     _w = Fade(_wind, _w, lv.Wind, WindDb, dt); _c = Fade(_chain, _c, lv.Chain, ChainDb, dt); _f = Fade(_free, _f, lv.Freewheel, FreewheelDb, dt);
     if (_wind is not null) _wind.PitchScale = (float)lv.WindPitch;
-    foreach (var id in _stings.Tick(s)) { AudioDirector.I?.PlaySting(id, id == "crowd_cheer" ? -6 : 0); if (_log) _fired.Add(id); }
+    foreach (var id in _stings.Tick(s)) {
+      if (id == "crowd_cheer" && _ambient?.StartLine is { } at) _ambient.PlayAt(id, at, -6); // laps and finishes are at the gantry: the crowd is there
+      else AudioDirector.I?.PlaySting(id, id == "crowd_cheer" ? -6 : 0);
+      if (id == "crowd_cheer") Cheered?.Invoke();
+      if (_log) _fired.Add(id);
+    }
     if (!_log || (_t += dt) < _logAt) return;
     _logAt += 1;
     GD.Print($"[audio-log] t={_t:0}s {s.SpeedKmh:0.0} km/h {s.CadenceRpm:0} rpm menu={paused} | wind {Db(_w, WindDb)} x{lv.WindPitch:0.00}, chain {Db(_c, ChainDb)}, freewheel {Db(_f, FreewheelDb)}"
