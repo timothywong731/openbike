@@ -34,9 +34,9 @@ public sealed partial class StravaClient : IUploader
         _oauth = oauthBase ?? new Uri("https://www.strava.com/oauth/");
     }
 
-    public static string AuthorizeUrl(string clientId, int port, Uri? oauthBase = null) =>
+    public static string AuthorizeUrl(string clientId, int port, string state, Uri? oauthBase = null) =>
         new Uri(oauthBase ?? new Uri("https://www.strava.com/oauth/"), "authorize").AbsoluteUri +
-        $"?client_id={clientId}&response_type=code&redirect_uri=http://127.0.0.1:{port}/callback&approval_prompt=auto&scope=activity:write,read";
+        $"?client_id={clientId}&response_type=code&redirect_uri=http://127.0.0.1:{port}/callback&approval_prompt=auto&scope=activity:write,read&state={Uri.EscapeDataString(state)}";
 
     public StravaTokens? Tokens => _mem ??= Load();
 
@@ -188,7 +188,7 @@ public sealed partial class StravaClient : IUploader
         try
         {
             using var req = new HttpRequestMessage(HttpMethod.Put, new Uri(_api, $"activities/{activityId}"))
-            { Content = Form(("sport_type", "VirtualRide"), ("name", name)) };
+            { Content = JsonContent.Create(new { sport_type = "VirtualRide", name }) };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", t.AccessToken);
             using var r = await _http.SendAsync(req, ct);
             if (!r.IsSuccessStatusCode) Trace.TraceWarning($"Strava type guard PUT failed: {(int)r.StatusCode}");
@@ -245,6 +245,6 @@ public sealed partial class StravaClient : IUploader
         }
     }
 
-    [GeneratedRegex(@"duplicate of activity\s+(\d+)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"duplicate of\D*(\d*)", RegexOptions.IgnoreCase)]
     private static partial Regex DuplicateOf();
 }

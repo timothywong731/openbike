@@ -44,7 +44,7 @@ public sealed class LoopbackOAuth : IDisposable
         try { return ((IPEndPoint)t.LocalEndpoint).Port; } finally { t.Stop(); }
     }
 
-    public async Task<string> WaitForCodeAsync(TimeSpan timeout, CancellationToken ct)
+    public async Task<string> WaitForCodeAsync(string expectedState, TimeSpan timeout, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
@@ -58,7 +58,7 @@ public sealed class LoopbackOAuth : IDisposable
                 cts.Token.ThrowIfCancellationRequested();
                 var ctx = await next;
                 var q = ctx.Request.QueryString;
-                if (ctx.Request.Url?.AbsolutePath != "/callback" || (q["code"] is null && q["error"] is null))
+                if (ctx.Request.Url?.AbsolutePath != "/callback" || q["state"] != expectedState || (q["code"] is null && q["error"] is null))
                 {
                     await Reply(ctx, 404, "Not found");
                     continue;
@@ -81,11 +81,15 @@ public sealed class LoopbackOAuth : IDisposable
     static async Task Reply(HttpListenerContext ctx, int status, string text)
     {
         var bytes = Encoding.UTF8.GetBytes($"<!doctype html><meta charset=utf-8><title>OpenBike</title><body style=\"font-family:sans-serif;text-align:center;margin-top:20vh\"><p>{text}</p>");
-        ctx.Response.StatusCode = status;
-        ctx.Response.ContentType = "text/html; charset=utf-8";
-        ctx.Response.ContentLength64 = bytes.Length;
-        await ctx.Response.OutputStream.WriteAsync(bytes);
-        ctx.Response.Close();
+        try // a browser that already closed must not lose the code
+        {
+            ctx.Response.StatusCode = status;
+            ctx.Response.ContentType = "text/html; charset=utf-8";
+            ctx.Response.ContentLength64 = bytes.Length;
+            await ctx.Response.OutputStream.WriteAsync(bytes);
+            ctx.Response.Close();
+        }
+        catch (Exception e) when (e is HttpListenerException or IOException or ObjectDisposedException) { }
     }
 
     public void Dispose() => _l.Close();

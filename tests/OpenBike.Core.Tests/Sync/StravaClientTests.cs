@@ -58,13 +58,14 @@ public class StravaClientTests : IDisposable
     [Fact]
     public void AuthorizeUrl_HasLoopbackRedirectAndScopes()
     {
-        var u = StravaClient.AuthorizeUrl("123", 48711);
+        var u = StravaClient.AuthorizeUrl("123", 48711, "st4te");
         Assert.StartsWith("https://www.strava.com/oauth/authorize?", u);
         Assert.Contains("client_id=123", u);
         Assert.Contains("response_type=code", u);
         Assert.Contains("redirect_uri=http://127.0.0.1:48711/callback", u);
         Assert.Contains("approval_prompt=auto", u);
         Assert.Contains("scope=activity:write,read", u);
+        Assert.Contains("&state=st4te", u);
     }
 
     [Fact]
@@ -195,8 +196,8 @@ public class StravaClientTests : IDisposable
         var res = await Run(Client().UploadAsync(_fit, "e", "My Title", null, default));
         Assert.Equal(UploadOutcome.Done, res.Outcome);
         var put = _h.Requests.Single(r => r.Method == HttpMethod.Put);
-        Assert.Contains("sport_type=VirtualRide", put.Body);
-        Assert.Contains("name=My+Title", put.Body);
+        Assert.Contains("\"sport_type\":\"VirtualRide\"", put.Body);
+        Assert.Contains("\"name\":\"My Title\"", put.Body);
         Assert.Equal("Bearer acc", put.Auth);
     }
 
@@ -210,6 +211,30 @@ public class StravaClientTests : IDisposable
         var res = await Run(Client().UploadAsync(_fit, "e", "T", null, default));
         Assert.Equal(UploadOutcome.Done, res.Outcome);
         Assert.Equal("1234567", res.RemoteId);
+    }
+
+    [Fact]
+    public async Task Duplicate_WithoutNumber_IsDone_NullId_NoPut()
+    {
+        SeedTokens();
+        _h.On("POST /api/v3/uploads", () => Json(HttpStatusCode.Created, """{"id":7}"""));
+        _h.On("GET /api/v3/uploads/7", () => Ok("""{"error":"openbike.fit duplicate of activity","activity_id":null}"""));
+        var res = await Run(Client().UploadAsync(_fit, "e", "T", null, default));
+        Assert.Equal(UploadOutcome.Done, res.Outcome);
+        Assert.Null(res.RemoteId);
+        Assert.DoesNotContain(_h.Requests, r => r.Method == HttpMethod.Put);
+    }
+
+    [Fact]
+    public async Task Duplicate_HtmlForm_ParsesId()
+    {
+        SeedTokens();
+        _h.On("POST /api/v3/uploads", () => Json(HttpStatusCode.Created, """{"id":7}"""));
+        _h.On("GET /api/v3/uploads/7", () => Ok("""{"error":"duplicate of <a href='/activities/123'>activity 123</a>","activity_id":null}"""));
+        _h.On("PUT /api/v3/activities/123", () => Ok("{}"));
+        var res = await Run(Client().UploadAsync(_fit, "e", "T", null, default));
+        Assert.Equal(UploadOutcome.Done, res.Outcome);
+        Assert.Equal("123", res.RemoteId);
     }
 
     [Fact]
