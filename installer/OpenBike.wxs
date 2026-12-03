@@ -1,8 +1,8 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <!-- Per-user install into %LOCALAPPDATA%\Programs\OpenBike. Never touches Documents\OpenBike (rides). -->
-  <Package Name="OpenBike" Manufacturer="OpenBike" Version="0.1.0"
+  <Package Name="OpenBike" Manufacturer="OpenBike" Version="$(var.Version)"
            UpgradeCode="6f1d2c4e-8b3a-4e57-9a0c-3d5b7e21f94a" Scope="perUser">
-    <MajorUpgrade DowngradeErrorMessage="A newer OpenBike is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer OpenBike is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <!-- ProgramFiles6432Folder does not redirect per-user here (Error 1303), so target LocalAppData\Programs explicitly. -->

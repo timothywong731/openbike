@@ -22,7 +22,11 @@ public partial class PauseMenu : CanvasLayer {
     center.AddChild(card); root.AddChild(center); AddChild(root);
   }
 
+  readonly ulong _openedFrame = Engine.GetProcessFrames();
+
   public override void _UnhandledInput(InputEvent e) {
+    // ignore the very Escape press that opened this menu (it can be dispatched to the new node in the same frame)
+    if (Engine.GetProcessFrames() == _openedFrame) return;
     if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Resume?.Invoke(); }
   }
 }
