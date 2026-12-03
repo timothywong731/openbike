@@ -99,8 +99,11 @@ public partial class Hud : Control {
     _map = new MiniMap { CustomMinimumSize = new Vector2(164, 164) };
     AddChild(Place(Panel(_map), 24, 22, right: true, bottom: true));
 
+    IgnoreMouse(this);
     GetViewport().SizeChanged += Fit; Fit();
   }
+
+  static void IgnoreMouse(Node n) { foreach (var c in n.GetChildren()) { if (c is Control ctl) ctl.MouseFilter = MouseFilterEnum.Ignore; IgnoreMouse(c); } }
 
   // Scale the 720p design to the viewport height so panels and fonts grow on 1080p and Android.
   void Fit() {
@@ -112,13 +115,32 @@ public partial class Hud : Control {
 
   public void Init(RouteTrack track) { _elev.Init(track); _map.Init(track); }
 
+  // Last shown values: text is only rebuilt when the displayed value changes.
+  int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lWkg = -1, _lGrade = int.MinValue, _lLap = -1;
+  static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
   public void Update(RideSnapshot s) {
-    _pw.Text = s.PowerW.ToString(); _wkg.Text = s.WattsPerKg.ToString("0.0");
-    _hr.Text = s.HeartRate?.ToString() ?? "--"; _cad.Text = s.CadenceRpm.ToString("0");
-    _spd.Text = s.SpeedKmh.ToString("0.0"); _km.Text = (s.DistanceM / 1000).ToString("0.00");
-    _time.Text = $"{(int)s.Elapsed.TotalHours}:{s.Elapsed.Minutes:00}:{s.Elapsed.Seconds:00}"; _climb.Text = s.ClimbedM.ToString("0");
-    _gradeIcon.Dir = s.GradePct >= 0 ? 1 : -1; _grade.Text = $"{Math.Abs(s.GradePct):0.0}%"; _gradeIcon.QueueRedraw();
-    _route.Text = $"{s.RouteName} · lap {s.Lap}"; _you.Text = $"{s.WattsPerKg:0.0} w/kg";
+    if (s.PowerW != _lPw) { _lPw = s.PowerW; _pw.Text = s.PowerW.ToString(Inv); }
+    var wkg = (int)Math.Round(s.WattsPerKg * 10);
+    if (wkg != _lWkg) { _lWkg = wkg; var t = s.WattsPerKg.ToString("0.0", Inv); _wkg.Text = t; _you.Text = t + " w/kg"; }
+    var hr = s.HeartRate ?? -1;
+    if (hr != _lHr) { _lHr = hr; _hr.Text = s.HeartRate?.ToString(Inv) ?? "--"; }
+    var cad = (int)Math.Round(s.CadenceRpm);
+    if (cad != _lCad) { _lCad = cad; _cad.Text = cad.ToString(Inv); }
+    var spd = (int)Math.Round(s.SpeedKmh * 10);
+    if (spd != _lSpd) { _lSpd = spd; _spd.Text = s.SpeedKmh.ToString("0.0", Inv); }
+    var km = (int)Math.Round(s.DistanceM / 10);
+    if (km != _lKm) { _lKm = km; _km.Text = (s.DistanceM / 1000).ToString("0.00", Inv); }
+    var sec = (int)s.Elapsed.TotalSeconds;
+    if (sec != _lSec) { _lSec = sec; _time.Text = $"{sec / 3600}:{sec / 60 % 60:00}:{sec % 60:00}"; }
+    var cl = (int)Math.Round(s.ClimbedM);
+    if (cl != _lClimb) { _lClimb = cl; _climb.Text = cl.ToString(Inv); }
+    var g = (int)Math.Round(s.GradePct * 10);
+    if (g != _lGrade) {
+      if ((g >= 0) != (_lGrade >= 0)) { _gradeIcon.Dir = g >= 0 ? 1 : -1; _gradeIcon.QueueRedraw(); } // sign flip; icon starts pointing up
+      _lGrade = g; _grade.Text = Math.Abs(s.GradePct).ToString("0.0", Inv) + "%";
+    }
+    if (s.Lap != _lLap) { _lLap = s.Lap; _route.Text = $"{s.RouteName} · lap {s.Lap}"; }
     SetDot(_bikeDot, s.BikeLink); SetDot(_hrDot, s.HrLink);
     _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position.E, s.Position.N);
   }
