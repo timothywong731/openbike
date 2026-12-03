@@ -106,7 +106,7 @@ public static class SceneryBuilder {
       var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
       var seed = Hash(t[0], t[1]);
       var type = ht < 9.5f ? 0 : ht < 12.5f ? 1 : 2;
-            var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
+      var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
       var sc = ht * (0.85f + 0.3f * ((seed >> 20 & 255) / 255f));
       var key = (Tile(p.X, p.Z), type);
       if (!tb.TryGetValue(key, out var l)) tb[key] = l = new();

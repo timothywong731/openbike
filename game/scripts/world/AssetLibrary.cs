@@ -41,7 +41,8 @@ public static class AssetLibrary {
         a[(int)Mesh.ArrayType.Tangent] = default;   // not used by the mobile unshaded-ish materials; avoids transforming them
         outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
         var mat = m.SurfaceGetMaterial(si);
-        if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.AlbedoColor *= tint ?? Colors.White;   // per-channel modulate: brightens/greens foliage bm.Roughness = 1f; bm.Metallic = 0f; bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
+        if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.AlbedoColor *= tint ?? Colors.White;   // per-channel modulate: brightens/greens foliage
+          bm.Roughness = 1f; bm.Metallic = 0f; bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
           if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort
           mat = bm; }
         outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, mat);
