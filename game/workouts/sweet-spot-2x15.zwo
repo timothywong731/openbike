@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Sweet Spot 2×15</name>
+  <description>Two 15-minute sweet spot efforts with a 5-minute breather.</description>
+  <sportType>bike</sportType>
+  <category>Sweet Spot</category>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.75"/>
+    <IntervalsT Repeat="2" OnDuration="900" OnPower="0.91" OffDuration="300" OffPower="0.55">
+      <textevent timeoffset="10" message="Find the rhythm early and keep it smooth."/>
+      <textevent timeoffset="450" message="Halfway. Relax your grip."/>
+    </IntervalsT>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

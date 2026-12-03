@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Sprints 8×15s</name>
+  <description>Eight all-out 15-second sprints with full recoveries.</description>
+  <sportType>bike</sportType>
+  <category>Sprint</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <IntervalsT Repeat="8" OnDuration="15" OnPower="1.90" OffDuration="225" OffPower="0.50">
+      <textevent timeoffset="1" message="Stand up and sprint, maximum effort."/>
+      <textevent timeoffset="8" message="Hold it to the end."/>
+    </IntervalsT>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

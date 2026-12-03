@@ -1,0 +1,20 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>FTP Builder 75</name>
+  <description>A tempo opener, two threshold efforts and a closing ramp to raise sustainable power.</description>
+  <sportType>bike</sportType>
+  <category>Mixed</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <SteadyState Duration="600" Power="0.75"/>
+    <IntervalsT Repeat="2" OnDuration="600" OnPower="1.00" OffDuration="300" OffPower="0.50">
+      <textevent timeoffset="10" message="Threshold effort, even pressure."/>
+      <textevent timeoffset="300" message="Halfway. Keep it clean."/>
+    </IntervalsT>
+    <SteadyState Duration="300" Power="0.70"/>
+    <Ramp Duration="300" PowerLow="0.80" PowerHigh="1.05">
+      <textevent timeoffset="10" message="Build gradually. Save a little for the last minute."/>
+    </Ramp>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

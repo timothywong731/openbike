@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Threshold 2×20</name>
+  <description>Two 20-minute efforts just under FTP, a staple test of sustained power.</description>
+  <sportType>bike</sportType>
+  <category>Threshold</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <IntervalsT Repeat="2" OnDuration="1200" OnPower="0.98" OffDuration="420" OffPower="0.50">
+      <textevent timeoffset="10" message="Start a shade easier than it feels like you can."/>
+      <textevent timeoffset="600" message="Halfway. Check your posture and keep pushing."/>
+    </IntervalsT>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

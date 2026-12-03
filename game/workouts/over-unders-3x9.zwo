@@ -1,0 +1,35 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Over-Unders 3×9</name>
+  <description>Three sets that weave above and below threshold to teach your body to clear fatigue.</description>
+  <sportType>bike</sportType>
+  <category>Threshold</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <SteadyState Duration="180" Power="0.95">
+      <textevent timeoffset="5" message="Under: just below threshold."/>
+    </SteadyState>
+    <SteadyState Duration="180" Power="1.05">
+      <textevent timeoffset="5" message="Over: push just past threshold, stay smooth."/>
+    </SteadyState>
+    <SteadyState Duration="180" Power="0.95"/>
+    <SteadyState Duration="300" Power="0.50"/>
+    <SteadyState Duration="180" Power="0.95">
+      <textevent timeoffset="5" message="Under: just below threshold."/>
+    </SteadyState>
+    <SteadyState Duration="180" Power="1.05">
+      <textevent timeoffset="5" message="Over: push just past threshold, stay smooth."/>
+    </SteadyState>
+    <SteadyState Duration="180" Power="0.95"/>
+    <SteadyState Duration="300" Power="0.50"/>
+    <SteadyState Duration="180" Power="0.95">
+      <textevent timeoffset="5" message="Under: just below threshold."/>
+    </SteadyState>
+    <SteadyState Duration="180" Power="1.05">
+      <textevent timeoffset="5" message="Over: push just past threshold, stay smooth."/>
+    </SteadyState>
+    <SteadyState Duration="180" Power="0.95"/>
+    <SteadyState Duration="300" Power="0.50"/>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

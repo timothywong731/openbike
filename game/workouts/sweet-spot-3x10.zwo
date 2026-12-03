@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Sweet Spot 3×10</name>
+  <description>Three 10-minute blocks just below threshold, the classic time-efficient session.</description>
+  <sportType>bike</sportType>
+  <category>Sweet Spot</category>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.75"/>
+    <IntervalsT Repeat="3" OnDuration="600" OnPower="0.90" OffDuration="300" OffPower="0.55">
+      <textevent timeoffset="10" message="Firm and steady, just under your limit."/>
+      <textevent timeoffset="300" message="Half done with this one. Hold it."/>
+    </IntervalsT>
+    <Cooldown Duration="300" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

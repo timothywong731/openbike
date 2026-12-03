@@ -1,0 +1,18 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>VO2 30/30</name>
+  <description>Two sets of ten 30-second surges alternating with 30 seconds easy.</description>
+  <sportType>bike</sportType>
+  <category>VO2 Max</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <IntervalsT Repeat="10" OnDuration="30" OnPower="1.20" OffDuration="30" OffPower="0.50">
+      <textevent timeoffset="5" message="Surge, then settle straight back down."/>
+    </IntervalsT>
+    <SteadyState Duration="300" Power="0.50"/>
+    <IntervalsT Repeat="10" OnDuration="30" OnPower="1.20" OffDuration="30" OffPower="0.50">
+      <textevent timeoffset="5" message="Second set. Same effort, same smoothness."/>
+    </IntervalsT>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

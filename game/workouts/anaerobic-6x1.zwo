@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Anaerobic 6×1</name>
+  <description>Six one-minute hard efforts with long recoveries to build short, punchy power.</description>
+  <sportType>bike</sportType>
+  <category>Anaerobic</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <IntervalsT Repeat="6" OnDuration="60" OnPower="1.40" OffDuration="240" OffPower="0.45">
+      <textevent timeoffset="3" message="All in for one minute, then ease off."/>
+      <textevent timeoffset="40" message="Twenty seconds left. Empty the tank."/>
+    </IntervalsT>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

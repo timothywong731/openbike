@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Tempo 3×10</name>
+  <description>Three 10-minute tempo blocks with 5-minute spins between.</description>
+  <sportType>bike</sportType>
+  <category>Tempo</category>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.75"/>
+    <IntervalsT Repeat="3" OnDuration="600" OnPower="0.83" OffDuration="300" OffPower="0.55">
+      <textevent timeoffset="10" message="Brisk but controlled, this should feel like work without being hard."/>
+      <textevent timeoffset="300" message="Stay on top of the pedals."/>
+    </IntervalsT>
+    <Cooldown Duration="300" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

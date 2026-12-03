@@ -1,0 +1,14 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Endurance 45</name>
+  <description>A short steady aerobic ride at a conversational effort.</description>
+  <sportType>bike</sportType>
+  <category>Endurance</category>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.65"/>
+    <SteadyState Duration="1800" Power="0.68">
+      <textevent timeoffset="10" message="Settle into a rhythm you could hold all day."/>
+    </SteadyState>
+    <Cooldown Duration="300" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

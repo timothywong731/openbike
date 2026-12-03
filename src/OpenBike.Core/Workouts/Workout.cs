@@ -9,6 +9,6 @@ public sealed record CoachMessage(double OffsetS, string Text);
 public sealed record WorkoutSegment(double StartS, double DurationS, SegmentKind Kind,
   double StartTarget, double EndTarget, TargetUnit Unit, int? CadenceRpm, IReadOnlyList<CoachMessage> Messages);
 
-public sealed record Workout(string Name, string Description, IReadOnlyList<WorkoutSegment> Segments, bool IsRampTest = false) {
+public sealed record Workout(string Name, string Description, IReadOnlyList<WorkoutSegment> Segments, bool IsRampTest = false, string? Category = null) {
   public double DurationS => Segments.Sum(s => s.DurationS);
 }

@@ -58,7 +58,8 @@ public static class ZwoParser {
     skippedElements = skipped;
     if (segs.Count == 0) throw new FormatException("Workout has no usable segments");
     var name = Text(root, "name");
-    return new(name.Length > 0 ? name : "Untitled workout", Text(root, "description"), segs);
+    var cat = Text(root, "category");
+    return new(name.Length > 0 ? name : "Untitled workout", Text(root, "description"), segs, Category: cat.Length > 0 ? cat : null);
   }
 
   static bool Ok(double d) => double.IsFinite(d) && d > 0;

@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>VO2 Max 5×3</name>
+  <description>Five 3-minute hard efforts with equal recovery to lift your aerobic ceiling.</description>
+  <sportType>bike</sportType>
+  <category>VO2 Max</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <IntervalsT Repeat="5" OnDuration="180" OnPower="1.15" OffDuration="180" OffPower="0.50">
+      <textevent timeoffset="5" message="Go hard but even, no sprinting at the start."/>
+      <textevent timeoffset="120" message="One minute to go. Hold on."/>
+    </IntervalsT>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

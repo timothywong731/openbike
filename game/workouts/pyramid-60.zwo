@@ -1,0 +1,22 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Pyramid 60</name>
+  <description>Steps climb from tempo through threshold to VO2 and back down with no rest.</description>
+  <sportType>bike</sportType>
+  <category>Mixed</category>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.75"/>
+    <SteadyState Duration="300" Power="0.80">
+      <textevent timeoffset="10" message="Start of the climb. Easy into it."/>
+    </SteadyState>
+    <SteadyState Duration="300" Power="0.90"/>
+    <SteadyState Duration="300" Power="1.00"/>
+    <SteadyState Duration="300" Power="1.10">
+      <textevent timeoffset="10" message="The peak. Hold it together."/>
+    </SteadyState>
+    <SteadyState Duration="300" Power="1.00"/>
+    <SteadyState Duration="300" Power="0.90"/>
+    <SteadyState Duration="300" Power="0.80"/>
+    <Cooldown Duration="900" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

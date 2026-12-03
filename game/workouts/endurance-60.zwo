@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Endurance 60</name>
+  <description>One hour of steady aerobic riding to build a base.</description>
+  <sportType>bike</sportType>
+  <category>Endurance</category>
+  <workout>
+    <Warmup Duration="600" PowerLow="0.45" PowerHigh="0.65"/>
+    <SteadyState Duration="2400" Power="0.70">
+      <textevent timeoffset="10" message="Smooth pedal stroke, relaxed upper body."/>
+      <textevent timeoffset="1200" message="Halfway through the steady block. Have a drink."/>
+    </SteadyState>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

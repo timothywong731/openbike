@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>Recovery Spin 30</name>
+  <description>Thirty easy minutes of light spinning to flush the legs between hard days.</description>
+  <sportType>bike</sportType>
+  <category>Recovery</category>
+  <workout>
+    <Warmup Duration="300" PowerLow="0.40" PowerHigh="0.50"/>
+    <SteadyState Duration="1200" Power="0.50">
+      <textevent timeoffset="15" message="Keep the legs loose. If it feels like effort, ease off."/>
+      <textevent timeoffset="600" message="Halfway. Shoulders down, breathe easy."/>
+    </SteadyState>
+    <Cooldown Duration="300" PowerLow="0.50" PowerHigh="0.40"/>
+  </workout>
+</workout_file>

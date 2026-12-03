@@ -1,0 +1,15 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>VO2 Max 4×4</name>
+  <description>Four 4-minute efforts well above threshold with 4-minute recoveries.</description>
+  <sportType>bike</sportType>
+  <category>VO2 Max</category>
+  <workout>
+    <Warmup Duration="900" PowerLow="0.45" PowerHigh="0.80"/>
+    <IntervalsT Repeat="4" OnDuration="240" OnPower="1.12" OffDuration="240" OffPower="0.50">
+      <textevent timeoffset="5" message="Controlled aggression. Breathe deep and keep the cadence up."/>
+      <textevent timeoffset="180" message="Last minute of this one."/>
+    </IntervalsT>
+    <Cooldown Duration="600" PowerLow="0.60" PowerHigh="0.40"/>
+  </workout>
+</workout_file>
