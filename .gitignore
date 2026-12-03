@@ -9,3 +9,5 @@ game/world_data/
 tools/godot/
 tools/worldbuild/data/
 .claude/
+.env
+.env.*
