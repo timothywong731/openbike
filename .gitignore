@@ -11,3 +11,6 @@ tools/worldbuild/data/
 .claude/
 .env
 .env.*
+
+# owner-supplied music: local only, packed into the MSI like world_data
+game/assets/music/
