@@ -190,6 +190,9 @@ public partial class ConnectionsView : Control {
     catch (OAuthDeniedException) { _stravaMsg.Text = "Strava connection cancelled"; }
     catch (TimeoutException) { _stravaMsg.Text = "Timed out waiting for Strava"; }
     catch (IOException e) { _stravaMsg.Text = e.Message; }
+    catch (System.Net.Http.HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Unauthorized) {
+      _stravaMsg.Text = "Strava rejected the Client ID or Secret"; // the token exchange: a mistyped ID or secret
+    }
     catch (Exception e) { _stravaMsg.Text = "Couldn't connect to Strava: " + e.Message; }
     finally { _oauthCts = null; }
     Refresh();
@@ -228,10 +231,13 @@ public partial class ConnectionsView : Control {
     Refresh();
   }
 
-  /// <summary>Dev harness (--connections-shot with --sync-base): connects both services to the stub with dummy credentials, fetching the
-  /// sign-in URL directly (the stub redirects to the loopback callback) instead of opening a browser.</summary>
+  /// <summary>Dev harness (--connections-shot, --e2e-sync; with --sync-base): connects both services to the stub with dummy credentials.
+  /// Instead of opening a browser it answers the sign-in itself: hits the real loopback callback with code "stubcode" and the URL's state.</summary>
   internal async Task DevConnect(System.Net.Http.HttpClient http) {
-    OpenBrowser = url => _ = http.GetAsync(url);
+    OpenBrowser = url => {
+      var q = System.Web.HttpUtility.ParseQueryString(new Uri(url).Query);
+      _ = http.GetAsync($"{q["redirect_uri"]}?code=stubcode&state={Uri.EscapeDataString(q["state"] ?? "")}");
+    };
     _id.Text = "12345"; _secret.Text = "stub-secret"; await ConnectStrava();
     _key.Text = "stub-key"; await TestIntervals();
   }

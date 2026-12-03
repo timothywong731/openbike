@@ -2,10 +2,13 @@ using System.Globalization;
 using System.Text.Json;
 using Godot;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Export;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
+using OpenBike.Core.Sync;
 using OpenBike.Core.Workouts;
+using OpenBike.Core.World;
 using OpenBike.World;
 
 namespace OpenBike;
@@ -22,6 +25,8 @@ namespace OpenBike;
 //   --e2e-race <evidence-dir>: scripted ghost race + free-ride lap run (see E2ERace).
 //   --connections-shot <png>: screenshot of the Connections panel, then quit. With --sync-base <loopback url> (needs a --settings-path under
 //     the temp folder; secrets and uploads live beside it) it first connects Strava and intervals.icu to that stub with dummy credentials.
+//   --e2e-sync <evidence-dir>: scripted connect + upload + offline + GPX run against a built-in stub (see E2ESync). --allow-sim-uploads
+//     (App; only with --sync-base) lets simulated rides upload.
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -60,8 +65,9 @@ public partial class Main : Control {
     BuildPicker();
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker);
-    _connections = new ConnectionsView(); _connections.Message += Toast; AddChild(_connections);
-    var toastLayer = new CanvasLayer { Layer = 10 }; AddChild(toastLayer); // above the ride HUD's layer, so a ride-start toast is readable
+    var connLayer = new CanvasLayer { Layer = 25 }; AddChild(connLayer); // above the ride summary (20): its rows open it too
+    _connections = new ConnectionsView { Theme = Ui.Theme }; _connections.Message += Toast; connLayer.AddChild(_connections);
+    var toastLayer = new CanvasLayer { Layer = 30 }; AddChild(toastLayer); // above the HUD, the summary and Connections, so every toast is readable
     _toasts = new VBoxContainer { Theme = Ui.Theme, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(700, 0) };
     _toasts.SetAnchorsPreset(LayoutPreset.CenterTop); _toasts.Position = new Vector2(-350, 12);
     toastLayer.AddChild(_toasts);
@@ -78,6 +84,7 @@ public partial class Main : Control {
     if (Array.IndexOf(args, "--e2e") is var i and >= 0 && i + 1 < args.Length) _ = E2E(args[i + 1]);
     if (App.Arg(args, "--e2e-workout") is { } ew) _ = E2EWorkout(ew, args);
     if (App.Arg(args, "--e2e-race") is { } er) _ = E2ERace(er, args);
+    if (App.Arg(args, "--e2e-sync") is { } es) _ = E2ESync(es, args);
   }
 
   // ---------- layout ----------
@@ -146,9 +153,13 @@ public partial class Main : Control {
     _chip = Ui.Card(chip); _chip.Visible = false; type.AddChild(_chip);
     page.AddChild(type);
 
+    // the route's ride button, centred, with its GPX export beside it (the header has no room left at 1280 px)
+    var rideRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; rideRow.AddThemeConstantOverride("separation", 16);
+    rideRow.AddChild(new Control { CustomMinimumSize = new Vector2(220, 0) }); // balances the export button
     _rideBtn = Ui.Button(RideText(), StartRide, primary: true, minW: 520, minH: 64);
-    _rideBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-    page.AddChild(_rideBtn);
+    rideRow.AddChild(_rideBtn);
+    var gpx = Ui.Button("Export route GPX", ExportGpx, minW: 220, minH: 56); gpx.SizeFlagsVertical = SizeFlags.ShrinkCenter; rideRow.AddChild(gpx);
+    page.AddChild(rideRow);
     Ui.Mark(_freeBtn, true);
     UpdateRideButton();
   }
@@ -402,8 +413,44 @@ public partial class Main : Control {
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
     _summary.Setup(fin, stats);
+    // queued at save with the default title; the summary's edit reaches the uploads not started yet (crash-recovered rides: Connections later)
+    if (fin.Samples > 0 && stats is not null)
+      App.I.RideSaved(_summary.RideId, fin.FitPath, RideSummary.DefaultTitle(stats), stats.Elapsed.TotalSeconds, stats.DistanceM, stats.Simulated);
     _summary.BackToMenu += () => { _summary?.QueueFree(); _summary = null; _menu.Visible = true; UpdateRideButton(); if (_race is not null) RefreshRace(); };
+    _summary.OpenConnections += _connections.Open;
     AddChild(_summary);
+  }
+
+  // ---------- route export ----------
+  /// <summary>[Export route GPX]: a native save dialog (default "&lt;route name&gt;.gpx" in Documents), then SaveGpx.</summary>
+  async void ExportGpx() {
+    RouteTrack t;
+    try { t = await Task.Run(App.I.Route); } // the first call parses world.json
+    catch (Exception e) { Toast("Couldn't load the route: " + e.Message, true); return; }
+    if (_gpxDialog is null) { // one dialog, reused: a cancelled native dialog leaves nothing behind
+      _gpxDialog = new FileDialog { FileMode = FileDialog.FileModeEnum.SaveFile, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true, Title = "Export route GPX",
+        CurrentDir = System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), Filters = ["*.gpx;GPX route"] };
+      _gpxDialog.FileSelected += p => _ = SaveGpx(p);
+      AddChild(_gpxDialog);
+    }
+    _gpxDialog.CurrentFile = t.Name + ".gpx";
+    _gpxDialog.PopupCentered(new Vector2I(900, 560)); // the size only applies to Godot's own dialog, where there is no native one
+  }
+  FileDialog? _gpxDialog;
+
+  /// <summary>Writes the route as a GPX 1.1 track (a point every 5 m) and toasts where it went.</summary>
+  async Task SaveGpx(string path) {
+    path = System.IO.Path.GetFullPath(path); // Godot's dialog gives C:/…; show the Windows form
+    if (!path.EndsWith(".gpx", StringComparison.OrdinalIgnoreCase)) path += ".gpx";
+    try {
+      await Task.Run(() => {
+        var t = App.I.Route(); var pts = new List<(double Lat, double Lon, double EleM)>();
+        for (double d = 0; d < t.LengthM; d += 5) { var s = t.Sample(d); pts.Add((s.Lat, s.Lon, s.H)); }
+        using var fs = System.IO.File.Create(path);
+        GpxExporter.Write(fs, t.Name, pts);
+      });
+      Toast("Route saved: " + path);
+    } catch (Exception e) { Toast("Couldn't save the route: " + e.Message, true); }
   }
 
   /// <summary>Back at the menu after a ride: the PB or most recent may have changed with the ride just saved, so re-resolve the race.</summary>
@@ -754,6 +801,135 @@ public partial class Main : Control {
     if (!sum2.Contains("Free ride") || !sum2.Contains($"LAP | TIME | PB | Δ | RANK | 1 | {RacePicker.LapTime(lap!.TimeS)} | ")) { Fail("free ride summary lacks the lap table"); return; }
     Shot(dir, "m3-summary-laps-free.png");
     Press(_summary!, "Back to menu"); await Frames(3);
+    Log("OK"); GetTree().Quit();
+  }
+
+  // --e2e-sync <evidence-dir> --sync-base http://127.0.0.1:<port>/ --allow-sim-uploads --settings-path <temp> --rides-dir <temp> --workouts-dir <temp>:
+  // a SyncStub on the --sync-base port stands in for Strava and intervals.icu.
+  // 1. connects Strava through the real loopback callback (a rejected token exchange first: the readable message), and the intervals.icu key;
+  // 2. rides 90 s on the simulated bike: both uploads reach Done, with VirtualRide, no trainer field, the external_id, Basic API_KEY auth
+  //    and the type-guard PUT; the summary shows both Uploaded ✓;
+  // 3. a second queue pass uploads nothing; 4. the server down: the next ride's uploads stay Pending with a backoff; a rejected key
+  //    (401 on Retry) gives the NeedsAuth row, whose [Connections] opens the panel above the summary; the edited title reaches the
+  //    upload still Pending on Back to menu; 5. exports the route GPX to temp and validates it.
+  async Task E2ESync(string dir, string[] args) {
+    dir = System.IO.Path.GetFullPath(dir);
+    static void Log(string s) => GD.Print("[e2e-sync] " + s);
+    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    if (App.I.SyncBase is not { } sb || !App.I.AllowSimUploads || App.Arg(args, "--workouts-dir") is null || App.DevRidesDirError(args, "--e2e-sync") is not null) {
+      Fail("pass --sync-base <loopback url>, --allow-sim-uploads, and --settings-path, --rides-dir and --workouts-dir under the temp folder"); return;
+    }
+    using var stub = new SyncStub(sb);
+    using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+    Log($"start; stub {sb}; settings={App.I.SettingsPath} rides={App.I.RidesDir}");
+    await Wait(1.5);
+    _simToggle.ButtonPressed = true; await Wait(0.3);
+    var sim = (SimulatedBike)App.I.RideDevices().Bike;
+    string Q(string stem) => string.Join("; ", App.I.Uploads.Entries.Where(e => e.RideId == stem).Select(e =>
+      $"{e.Target} {e.State} attempts={e.Attempts} next={e.NextAttemptUtc:HH:mm:ss} remote={e.RemoteId} title='{e.Title}' error='{e.LastError}'"));
+    List<SyncStub.Req> Seen(string method, string path) => stub.Requests.Where(r => r.Method == method && r.Path == path).ToList();
+
+    // 1. connect
+    _connections.Open();
+    stub.TokenStatus = 401;
+    await _connections.DevConnect(http);
+    var rejected = Texts(_connections);
+    Log($"token exchange 401: {rejected}");
+    if (!rejected.Contains("Strava rejected the Client ID or Secret") || App.I.Strava?.Tokens is not null) { Fail("a 401 token exchange must show the readable message and connect nothing"); return; }
+    stub.TokenStatus = 200;
+    await _connections.DevConnect(http);
+    var cb = Seen("POST", "/oauth/token").LastOrDefault();
+    Log($"connected: {Texts(_connections)}; token exchange body '{cb?.Body}'");
+    if (App.I.Strava?.Tokens?.AthleteName != "Sam Rider" || !App.I.Settings.StravaEnabled || !App.I.Settings.IntervalsEnabled || cb?.Body.Contains("code=stubcode") != true) {
+      Fail("Strava and intervals.icu not both connected"); return;
+    }
+    _connections.Close();
+
+    // 2. a 90 s ride uploads to both
+    sim.Watts = 200;
+    StartRide();
+    if (!await Until(() => _ride?.Snapshot is not null, 15, sim)) { Fail("ride 1 did not start"); return; }
+    if (!await Until(() => _ride?.Snapshot?.Elapsed.TotalSeconds >= 90, 150, sim)) { Fail("ride 1 stalled"); return; }
+    if (await EndRideToSummary(sim) is null) { Fail("no summary after ride 1"); return; }
+    var stem = _summary!.RideId;
+    bool All(string id, Func<UploadEntry, bool> f) => App.I.Uploads.Entries.Where(e => e.RideId == id).ToList() is { Count: 2 } l && l.All(f);
+    if (!await Until(() => All(stem, e => e.State == UploadState.Done), 30, sim)) { Fail("uploads not Done: " + Q(stem)); return; }
+    Log("ride 1 queue: " + Q(stem));
+    await Frames(4);
+    var sum = Texts(_summary!);
+    Log("summary 1: " + sum);
+    if (!sum.Contains("Strava: Uploaded ✓ | [View]") || !sum.Contains("intervals.icu: Uploaded ✓ | [View]") || !sum.Contains("[Upload to Strava manually]")) { Fail("summary rows"); return; }
+    Shot(dir, "m4-summary-uploads.png"); Log("screenshot m4-summary-uploads.png");
+    var title = RideTitle.For(App.I.Route().Name, null, null); // a free ride's default
+    var up = Seen("POST", "/api/v3/uploads"); var iv = Seen("POST", "/api/v1/athlete/0/activities");
+    var strava = App.I.Uploads.Entries.First(e => e.RideId == stem && e.Target == SyncTarget.Strava);
+    var put = Seen("PUT", $"/api/v3/activities/{strava.RemoteId}");
+    var basic = "Basic " + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("API_KEY:stub-key"));
+    var f = up.FirstOrDefault()?.Fields ?? new Dictionary<string, string>();
+    Log($"Strava upload: {up.Count} POST, fields [{string.Join(", ", f.Where(kv => kv.Key != "file").Select(kv => $"{kv.Key}={kv.Value}"))}], file {f.GetValueOrDefault("file")?.Length ?? 0} chars, auth '{up.FirstOrDefault()?.Auth}'");
+    Log($"type guard: {put.Count} PUT /api/v3/activities/{strava.RemoteId} {put.FirstOrDefault()?.Body}");
+    Log($"intervals.icu upload: {iv.Count} POST{iv.FirstOrDefault()?.Query}, auth '{iv.FirstOrDefault()?.Auth}', file part {iv.FirstOrDefault()?.Fields.ContainsKey("file")}");
+    if (up.Count != 1 || f.GetValueOrDefault("sport_type") != "VirtualRide" || f.ContainsKey("trainer") || f.GetValueOrDefault("external_id") != "openbike-" + stem
+      || f.GetValueOrDefault("data_type") != "fit" || f.GetValueOrDefault("name") != title || up[0].Auth != "Bearer stub-access") { Fail("Strava upload fields"); return; }
+    if (put.Count != 1 || !put[0].Body.Contains("\"sport_type\":\"VirtualRide\"")) { Fail("no type-guard PUT"); return; }
+    if (iv.Count != 1 || iv[0].Auth != basic || iv[0].Fields.ContainsKey("file") != true || !iv[0].Query.Contains("name=" + Uri.EscapeDataString(title))) { Fail("intervals.icu upload"); return; }
+
+    // 3. another pass: nothing to do
+    var n0 = stub.Requests.Count;
+    await Task.Run(() => App.I.Sync.RunOnceAsync(CancellationToken.None));
+    App.I.Sync.Kick(); await Until(() => false, 2, sim);
+    Log($"second pass: {stub.Requests.Count - n0} requests; queue {Q(stem)}");
+    if (stub.Requests.Count != n0 || !All(stem, e => e.State == UploadState.Done)) { Fail("a second pass uploaded again"); return; }
+    Press(_summary!, "Back to menu"); await Frames(3);
+
+    // 4. server down: Pending with a backoff; a rejected key: NeedsAuth and [Connections]; the edited title goes to the waiting upload
+    stub.Status = 503;
+    StartRide();
+    if (!await Until(() => _ride?.Snapshot is not null, 15, sim)) { Fail("ride 2 did not start"); return; }
+    if (!await Until(() => _ride?.Snapshot?.Elapsed.TotalSeconds >= 65, 120, sim)) { Fail("ride 2 stalled"); return; }
+    if (await EndRideToSummary(sim) is null) { Fail("no summary after ride 2"); return; }
+    var stem2 = _summary!.RideId;
+    if (!await Until(() => All(stem2, e => e.Attempts >= 1), 30, sim)) { Fail("no attempt against the 503 stub: " + Q(stem2)); return; }
+    var now = DateTime.UtcNow;
+    Log($"ride 2 queue (503): {Q(stem2)}; now {now:HH:mm:ss}");
+    if (!All(stem2, e => e.State == UploadState.Pending && e.NextAttemptUtc > now)) { Fail("expected Pending with a future NextAttemptUtc"); return; }
+    await Until(() => false, 1.2, sim); // the once-a-second refresh
+    var sum2 = Texts(_summary!);
+    Log("summary 2: " + sum2);
+    if (!sum2.Contains("Strava: Queued — will upload when online") || !sum2.Contains("intervals.icu: Queued — will upload when online")) { Fail("summary 2 rows"); return; }
+    Shot(dir, "m4-summary-queued.png"); Log("screenshot m4-summary-queued.png");
+    var edit = _summary!.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().Single();
+    edit.Text = "Rainy lunch loop";
+    stub.Status = 401; App.I.RetryUpload(stem2, SyncTarget.Intervals); // the key is rejected now
+    UploadEntry E(string id, SyncTarget t) => App.I.Uploads.Entries.First(e => e.RideId == id && e.Target == t);
+    if (!await Until(() => E(stem2, SyncTarget.Intervals).State == UploadState.NeedsAuth, 30, sim)) { Fail("no NeedsAuth after a 401: " + Q(stem2)); return; }
+    await Frames(4);
+    var sum3 = Texts(_summary!);
+    Log("summary 2, key rejected: " + sum3);
+    if (!sum3.Contains("intervals.icu: Check your intervals.icu API key | [Connections]") || !sum3.Contains("Strava: Queued — will upload when online")) { Fail("NeedsAuth row"); return; }
+    Shot(dir, "m4-summary-needsauth.png"); Log("screenshot m4-summary-needsauth.png");
+    Press(_summary!, "Connections"); await Frames(3);
+    Log($"[Connections] from the summary: panel open={_connections.Visible} above the summary={_connections.GetParent<CanvasLayer>().Layer > _summary!.Layer}");
+    if (!_connections.Visible || _connections.GetParent<CanvasLayer>().Layer <= _summary!.Layer) { Fail("Connections didn't open above the summary"); return; }
+    _connections.Close(); stub.Status = 503;
+    Press(_summary!, "Back to menu"); await Frames(3);
+    var onDisk = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(App.I.SettingsPath)!, "uploads.json"));
+    Log($"after Back to menu: {Q(stem2)}; uploads.json has the title: {onDisk.Contains("Rainy lunch loop")}");
+    if (E(stem2, SyncTarget.Strava) is not { State: UploadState.Pending, Title: "Rainy lunch loop" } || !onDisk.Contains("Rainy lunch loop")) { Fail("edited title not applied"); return; }
+
+    // 5. GPX
+    var gpx = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(App.I.SettingsPath)!, App.I.Route().Name + ".gpx");
+    await SaveGpx(gpx);
+    if (!System.IO.File.Exists(gpx)) { Fail("no GPX written"); return; }
+    var doc = System.Xml.Linq.XDocument.Load(gpx);
+    System.Xml.Linq.XNamespace ns = "http://www.topografix.com/GPX/1/1";
+    var pts = doc.Descendants(ns + "trkpt").ToList();
+    var p0 = pts.FirstOrDefault();
+    Log($"GPX {gpx}: root {doc.Root?.Name}, version {doc.Root?.Attribute("version")?.Value}, name '{doc.Root?.Element(ns + "trk")?.Element(ns + "name")?.Value}', {pts.Count} points,"
+      + $" first {p0?.Attribute("lat")?.Value},{p0?.Attribute("lon")?.Value} ele {p0?.Element(ns + "ele")?.Value}, {new System.IO.FileInfo(gpx).Length} bytes");
+    if (doc.Root?.Name != ns + "gpx" || pts.Count < 2 || doc.Root.Element(ns + "trk")?.Element(ns + "name")?.Value != App.I.Route().Name) { Fail("GPX shape"); return; }
+    await Wait(0.5);
+    Shot(dir, "m4-gpx-saved.png"); Log("screenshot m4-gpx-saved.png");
     Log("OK"); GetTree().Quit();
   }
 }
