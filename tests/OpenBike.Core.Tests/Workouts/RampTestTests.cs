@@ -106,4 +106,13 @@ public class RampTestTests {
 
   [Fact] public void FromPowerSamples_UnderAMinute_MeanOfAll() =>
     Assert.Equal(new RampResult(150, 113), RampTest.FromPowerSamples([100, 200]));
+
+  [Fact] public void RampTest_SkipWhileStoppedInWarmup_WaitsForPedal_ThenRuns() {
+    var p = Fresh();
+    p.Tick(10, 85, 150); p.Tick(4, 0, 0); p.Skip();
+    var s = p.Tick(5, 0, 0);
+    Assert.False(s.Complete); Assert.True(s.Paused);
+    var e = s.ElapsedS; s = p.Tick(1, 85, 150);
+    Assert.False(s.Paused); Assert.True(s.ElapsedS > e);
+  }
 }

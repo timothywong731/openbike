@@ -73,4 +73,21 @@ public class RideSessionWorkoutTests : IDisposable {
     s.EndWorkout(); var g = b.GradeCommands; var r = Run(t, b, s, 2);
     Assert.True(r.Workout!.Complete); Assert.True(b.GradeCommands > g); Assert.Null(r.ErgTargetW);
   }
+
+  [Fact] public void Finish_MidErg_ReturnsTrainerToNeutralGrade() {
+    var (t, b, s) = Make(Seg(SegmentKind.Erg, 0, 600));
+    Run(t, b, s, 8); Assert.Equal(100, b.LastTargetPowerW);
+    var g = b.GradeCommands; s.Finish();
+    Assert.Equal(0.0, b.LastGradePct); Assert.True(b.GradeCommands > g);
+  }
+  [Fact] public void BikeDisconnected_FreezesWorkoutClock_ReconnectResendsErgAtOnce() {
+    var (t, b, s) = Make(Seg(SegmentKind.Erg, 0, 600));
+    var r = Run(t, b, s, 8); var el = r.Workout!.ElapsedS; Assert.Equal(100, b.LastTargetPowerW);
+    b.SimulateLink(LinkState.Disconnected);
+    r = Run(t, b, s, 10);
+    Assert.Equal(el, r.Workout!.ElapsedS); Assert.False(r.Workout.Complete); Assert.False(r.Workout.Paused);
+    b.SimulateLink(LinkState.Connected); var n = b.PowerCommands;
+    r = Run(t, b, s, 0.1, watts: 150);
+    Assert.False(r.Workout!.Paused); Assert.Equal(100, r.ErgTargetW); Assert.True(b.PowerCommands > n);
+  }
 }

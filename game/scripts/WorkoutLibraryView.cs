@@ -182,7 +182,7 @@ public partial class WorkoutLibraryView : Control {
 
   string Target(WorkoutSegment s) {
     if (s.Kind == SegmentKind.Free) return "Free ride";
-    int W(double v) => (int)Math.Round(s.Unit == TargetUnit.Watts ? v : v * _ftpW);
+    int W(double v) => (int)Math.Round(s.Unit == TargetUnit.Watts ? v : v * _ftpW, MidpointRounding.AwayFromZero);
     int a = W(s.StartTarget), b = W(s.EndTarget);
     return a == b ? $"{a} W" : $"{a}–{b} W";
   }
@@ -192,7 +192,7 @@ public partial class WorkoutLibraryView : Control {
   public void Import(string path) {
     var file = System.IO.Path.GetFileName(path);
     try {
-      ZwoParser.Parse(System.IO.File.ReadAllText(path));
+      ZwoParser.Parse(System.IO.File.ReadAllText(path), out var skipped);
       var dir = App.I.WorkoutsDir; System.IO.Directory.CreateDirectory(dir);
       var stem = System.IO.Path.GetFileNameWithoutExtension(path);
       var dest = System.IO.Path.Combine(dir, stem + ".zwo");
@@ -203,7 +203,7 @@ public partial class WorkoutLibraryView : Control {
       App.I.LoadWorkouts();
       _cat = "Custom"; _dur = 0; _selId = "custom/" + System.IO.Path.GetFileNameWithoutExtension(dest);
       Refresh(); ScrollToSelected();
-      Message?.Invoke($"Imported {file}", false);
+      Message?.Invoke($"Imported {file}" + (skipped > 0 ? $" ({skipped} unsupported parts skipped)" : ""), false);
     } catch (Exception e) { // UI signal handler: never crash (bad paths throw Argument/NotSupported/Security too)
       Message?.Invoke($"Couldn't import {file}: {e.Message}", true);
     }

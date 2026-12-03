@@ -94,4 +94,18 @@ public class ZwoParserTests {
       Assert.Equal(0.9, w.Segments[0].StartTarget);
     } finally { CultureInfo.CurrentCulture = old; }
   }
+
+  [Fact] public void HugeDuration_IsSkippedAndCounted() {
+    var w = ZwoParser.Parse(Wrap("""<SteadyState Duration="1e9" Power="0.5"/><SteadyState Duration="60" Power="0.5"/>"""), out var skipped);
+    Assert.Single(w.Segments); Assert.Equal(1, skipped);
+  }
+  [Fact] public void SegmentCount_IsCapped() {
+    const string iv = """<IntervalsT Repeat="100" OnDuration="1" OffDuration="1" OnPower="1" OffPower="0.5"/>""";
+    var w = ZwoParser.Parse(Wrap(string.Concat(Enumerable.Repeat(iv, 12))), out var skipped);
+    Assert.Equal(2000, w.Segments.Count); Assert.Equal(2, skipped);
+  }
+  [Fact] public void SolidState_IsSteadyState() {
+    var w = ZwoParser.Parse(Wrap("""<SolidState Duration="60" Power="0.8"/>"""));
+    Assert.Equal(0.8, w.Segments[0].StartTarget);
+  }
 }

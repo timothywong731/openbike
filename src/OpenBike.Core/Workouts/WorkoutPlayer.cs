@@ -28,7 +28,7 @@ public sealed class WorkoutPlayer {
       else if (_pedalled) _zeroS += dtS;
       var stopped = _zeroS > PauseAfterS;
       var steps = InRampSteps();
-      _paused = !steps && (!_pedalled || stopped);
+      _paused = !_pedalled || !steps && stopped;
       if (_pedalled && !_paused) {
         if (steps) {
           _sampleAcc += dtS;
@@ -57,6 +57,7 @@ public sealed class WorkoutPlayer {
     var i = Index();
     if (InRampSteps()) { Finish(); return; }
     EndSegment(i);
+    if (Workout.IsRampTest) { _pedalled = false; _zeroS = 0; } // re-arm "pedal to start" for the steps
   }
 
   // Closes segment i, then moves the clock to the next segment's start (or finishes after the last).

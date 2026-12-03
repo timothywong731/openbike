@@ -134,6 +134,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
         var (min, max, _) = FtmsCodec.ParseSupportedInclinationRange(ib); l = l with { MinGradePct = min, MaxGradePct = max };
       }
     } catch (FormatException e) { Debug.WriteLine($"Range frame ignored: {e.Message}"); }
+    DiagLog.Write($"{_tag} limits: power {l.MinPowerW}-{l.MaxPowerW} W step {l.PowerStepW}, grade {l.MinGradePct}..{l.MaxGradePct} %");
     return l;
   }
 

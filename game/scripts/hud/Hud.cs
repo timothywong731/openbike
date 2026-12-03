@@ -187,9 +187,9 @@ public partial class Hud : Control {
     Fade(_msgPanel, ws.Message is not null && !ws.Paused, dt);
 
     if (ws.Complete) _doneS += dt;
-    var banner = ws.Complete ? 2 : ws.Paused ? 1 : 0;
+    var banner = ws.Complete ? 2 : ws.Paused ? (ws.ElapsedS == 0 ? 3 : 1) : 0; // 3 = not started yet
     if (banner != 0 && banner != _lBanner) {
-      _lBanner = banner; _bannerTitle.Text = banner == 1 ? "Workout paused — pedal to resume" : "Workout complete!"; _bannerSub.Visible = banner == 1;
+      _lBanner = banner; _bannerTitle.Text = banner == 3 ? "Pedal to start" : banner == 1 ? "Workout paused — pedal to resume" : "Workout complete!"; _bannerSub.Visible = banner != 2;
     }
     Fade(_banner, banner != 0, dt);
     if (_doneS >= CompleteS) { // back to the free-ride HUD

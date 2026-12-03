@@ -74,7 +74,7 @@ public sealed class RideSession : IDisposable {
     WorkoutState? ws = null;
     var ergW = (int?)null; var simGrade = grade;
     if (Workout != null) {
-      ws = Workout.Tick(dtS, cadence, power);
+      ws = Workout.Tick(bikeLink == LinkState.Connected ? dtS : 0, cadence, power); // clock frozen while Windows says the bike is down
       if (ws.Paused) _rearm = true;
       if (ws.Paused || cadence <= 0) _pedalS = 0;
       else if ((_pedalS += dtS) >= ErgRearmS) _rearm = false;
@@ -109,6 +109,8 @@ public sealed class RideSession : IDisposable {
   void Unsubscribe() {
     if (_done) return;
     _done = true;
+    // Don't leave the Atom holding an ERG target. Direct send: the controller's _busy flag could drop it; connectors don't throw.
+    if ((LinkState)Volatile.Read(ref _bikeLink) == LinkState.Connected) _ = _bike.SetGradeAsync(0, default);
     _bike.Reading -= _onBike; _bike.StateChanged -= _onBikeState;
     if (_hr != null) { _hr.Reading -= _onHr!; _hr.StateChanged -= _onHrState!; }
     _trainer.Dispose();

@@ -5,7 +5,7 @@ using System.Xml.Linq;
 namespace OpenBike.Core.Workouts;
 
 public static class ZwoParser {
-  const int MaxRepeat = 100;
+  const int MaxRepeat = 100, MaxSegments = 2000; const double MaxDurationS = 6 * 3600;
   static readonly IReadOnlyList<CoachMessage> NoMessages = [];
 
   public static Workout Parse(string xml) => Parse(xml, out _);
@@ -25,11 +25,12 @@ public static class ZwoParser {
     var skipped = 0;
     double t = 0;
     foreach (var e in root.Element("workout")?.Elements() ?? []) {
-      var before = segs.Count;
+      var before = segs.Count; var capped = false;
       var cad = Int(e, "Cadence");
       var msgs = Messages(e);
       void Add(double dur, SegmentKind kind, double a, double b, IReadOnlyList<CoachMessage> m) {
         if (!double.IsFinite(a) || !double.IsFinite(b)) return;
+        if (segs.Count >= MaxSegments) { capped = true; return; }
         segs.Add(new(t, dur, kind, a, b, TargetUnit.FtpFraction, cad, m));
         t += dur;
       }
@@ -37,7 +38,7 @@ public static class ZwoParser {
       switch (e.Name.LocalName) {
         case "Warmup" or "Ramp" or "Cooldown" when Ok(dur):
           Add(dur, SegmentKind.Erg, Num(e, "PowerLow"), Num(e, "PowerHigh"), msgs); break;
-        case "SteadyState" when Ok(dur):
+        case "SteadyState" or "SolidState" when Ok(dur):
           Add(dur, SegmentKind.Erg, Num(e, "Power"), Num(e, "Power"), msgs); break;
         case "FreeRide" or "MaxEffort" when Ok(dur):
           Add(dur, SegmentKind.Free, 0, 0, msgs); break;
@@ -53,7 +54,7 @@ public static class ZwoParser {
           }
           break;
       }
-      if (segs.Count == before) skipped++;
+      if (segs.Count == before || capped) skipped++;
     }
     skippedElements = skipped;
     if (segs.Count == 0) throw new FormatException("Workout has no usable segments");
@@ -62,7 +63,7 @@ public static class ZwoParser {
     return new(name.Length > 0 ? name : "Untitled workout", Text(root, "description"), segs, Category: cat.Length > 0 ? cat : null);
   }
 
-  static bool Ok(double d) => double.IsFinite(d) && d > 0;
+  static bool Ok(double d) => double.IsFinite(d) && d > 0 && d <= MaxDurationS;
 
   static string Text(XElement root, string name) => root.Element(name)?.Value.Trim() ?? "";
 
