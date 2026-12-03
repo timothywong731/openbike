@@ -3,7 +3,8 @@ namespace OpenBike.Core.World;
 public readonly record struct TrackSample(double E, double N, double H, double Lat, double Lon,
     double HeadingRad, string RoadId, double RoadOffsetM, int Dir);
 
-/// <summary>Rideable closed loop. Distances wrap, so any distance (incl. negative) is valid.</summary>
+/// <summary>Rideable closed loop: a route plan laid out end to end over the road graph (in a single-loop world, its one edge).
+/// Distances wrap, so any distance (incl. negative) is valid.</summary>
 public sealed class RouteTrack
 {
     readonly record struct Pt(double E, double N, double H, double Lat, double Lon, string Road, double RoadOff, int Dir);
@@ -34,26 +35,22 @@ public sealed class RouteTrack
 
     public static RouteTrack Build(WorldData w, string routeId)
     {
-        var route = w.Routes.FirstOrDefault(r => r.Id == routeId)
-            ?? throw new ArgumentException($"unknown route '{routeId}'", nameof(routeId));
+        var g = RoadGraph.Load(w); // a route that isn't a closed loop (e.g. over an open road) fails here
+        var plan = g.Route(routeId);
         var pts = new List<Pt>();
-        foreach (var seg in route.Segments)
+        foreach (var (id, dir) in plan.Segments)
         {
-            var road = w.Roads.FirstOrDefault(r => r.Id == seg.Road)
-                ?? throw new ArgumentException($"route '{routeId}' references unknown road '{seg.Road}'");
-            // ponytail: closed loops only for now; open roads/out-and-back need a non-wrapping track later.
-            if (!road.Closed) throw new ArgumentException($"road '{road.Id}' is not closed; only closed loops are supported");
-            var src = seg.Dir == -1 ? road.Points.Reverse().ToArray() : road.Points;
-            double off = 0;
-            for (int i = 0; i < src.Length; i++)
+            var e = g.Edges[id];
+            // An edge's last point is the next edge's first (the last edge's, the route's start): the closing leg reaches it.
+            for (int i = 0; i < e.Points.Count - 1; i++)
             {
-                var p = src[i];
-                if (i > 0) off += Math.Sqrt(Math.Pow(p[0] - src[i - 1][0], 2) + Math.Pow(p[1] - src[i - 1][1], 2));
-                pts.Add(new Pt(p[0], p[1], p[2], p[3], p[4], road.Id, off, seg.Dir == -1 ? -1 : 1));
+                var p = e.Points[dir == 1 ? i : e.Points.Count - 1 - i];
+                pts.Add(new Pt(p.E, p.N, p.H, p.Lat, p.Lon, id, dir == 1 ? p.RoadOffsetM : e.LengthM - p.RoadOffsetM, dir));
             }
         }
         if (pts.Count < 3) throw new ArgumentException($"route '{routeId}' has too few points");
-        return new RouteTrack(route.Id, route.Name, pts.ToArray(), route.StartOffsetM);
+        // ponytail: only single-loop worlds have a start offset; a network route starts where its first edge does.
+        return new RouteTrack(plan.Id, plan.Name, pts.ToArray(), w.Graph is null ? w.Routes.First(r => r.Id == routeId).StartOffsetM : 0);
     }
 
     double Wrap(double d)

@@ -12,20 +12,41 @@ public sealed record LandcoverInfo(string File, Dictionary<string, string> Class
 public sealed record WaterBody(double[][] Polygon, double H);
 public sealed record Building(string Id, string Name, double[][] Footprint, double BaseH, double HeightM, string Style);
 
+// Network areas (M5b) add graph.json and routes.json, written by the network pipeline in camelCase. Core recomputes lengths from
+// the points, so the files' lengthM (and routes' loop: every route is a closed loop) aren't read.
+public sealed record GraphPoint(double E, double N, double H, double Lat, double Lon);
+public sealed record GraphEdgeData(string Id, string RoadName, string From, string To, GraphPoint[] Points, double WidthM);
+public sealed record GraphData(GraphNode[] Nodes, GraphEdgeData[] Edges);
+public sealed record RouteStep(string Edge, int Dir);
+public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments);
+
+/// <summary>An area's world.json, plus its road network when it has one (absent: the M1 single-loop world).</summary>
 public sealed record WorldData(
     string Area, string Crs, Origin Origin,
     Road[] Roads, Route[] Routes,
     TerrainInfo Terrain, LandcoverInfo Landcover,
     WaterBody[] Water, Building[] Buildings,
     double[][] Trees, double[][][] Railings,
-    string[] Attribution)
+    string[] Attribution,
+    GraphData? Graph = null, NetworkRoute[]? NetworkRoutes = null)
 {
     static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         PropertyNameCaseInsensitive = true,
     };
+    static readonly JsonSerializerOptions NetworkOptions = new()
+    {
+        PropertyNameCaseInsensitive = true, RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true,
+    };
 
     public static WorldData Parse(string json) =>
         JsonSerializer.Deserialize<WorldData>(json, Options) ?? throw new JsonException("world.json is null");
+
+    /// <summary>Adds a network area's graph.json and routes.json (an array of routes).</summary>
+    public WorldData WithNetwork(string graphJson, string routesJson) => this with
+    {
+        Graph = JsonSerializer.Deserialize<GraphData>(graphJson, NetworkOptions) ?? throw new JsonException("graph.json is null"),
+        NetworkRoutes = JsonSerializer.Deserialize<NetworkRoute[]>(routesJson, NetworkOptions) ?? throw new JsonException("routes.json is null"),
+    };
 }
