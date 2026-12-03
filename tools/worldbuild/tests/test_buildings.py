@@ -26,3 +26,9 @@ def test_nash_zone_rule():
     assert style_for({"building": "hospital"}, [], nash_zone=True) == "brick"
     assert style_for({"building": "yes", "name": "X", "addr:street": "Chester Terrace"}, [], nash_zone=False) == "brick"
     assert style_for({"building": "yes", "name": "A"}, [{"osm_name": "A", "style": "civic"}], nash_zone=True) == "civic"
+
+
+def test_match_addr_opt_in():
+    ov = [{"osm_name": "Park Crescent", "style": "nash_stucco", "match_addr": True}, {"osm_name": "Sussex Place", "style": "nash_stucco"}]
+    assert style_for({"building": "yes", "addr:street": "Park Crescent"}, ov) == "nash_stucco"
+    assert style_for({"building": "yes", "addr:street": "Sussex Place"}, ov) == "brick"

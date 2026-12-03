@@ -4,6 +4,7 @@ import numpy as np
 from shapely import contains_xy
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
+from shapely.ops import unary_union
 
 from . import elevation, osm as osmmod
 
@@ -33,7 +34,8 @@ def building_height(tags, dsm_dtm_p) -> float:
 
 def style_for(tags, overrides, nash_zone=False) -> str:
     for o in overrides:
-        if tags.get("name") == o["osm_name"]:
+        nm = tags.get("name", "")
+        if nm == o["osm_name"] or (o.get("match_addr") and (tags.get("addr:street") == o["osm_name"] or o["osm_name"] in nm)):
             return o["style"]
     b = tags.get("building", "yes")
     if b in KEEP_STYLE:
@@ -54,6 +56,7 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
     """Buildings fully inside bbox, not touching `exclude` (road buffer).
     With `loop` (centreline pts): keep those within 300 m of it plus any >= 50 m tall, and style
     non-office buildings just outside the loop (<= 60 m) as nash_stucco."""
+    zoo = unary_union([g for t, g, _ in osmmod.polygons(osm) if t.get("tourism") == "zoo"] or [Polygon()])
     ring = Polygon(loop) if loop else None
     line = LineString(loop) if loop else None
     out = []
@@ -81,7 +84,7 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
             height = building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
             if line and d > NEAR_M and height < TALL_M:
                 continue
-            zone = bool(ring) and not ring.intersects(poly.representative_point()) and d <= NASH_BAND_M
+            zone = bool(ring) and not ring.intersects(poly.representative_point()) and d <= NASH_BAND_M and not zoo.contains(poly.representative_point())  # zoo keeps its own style
             fp = orient(Polygon(poly.exterior), 1.0)  # ponytail: exterior only; courtyards are roofed over. Add a holes field to the contract to keep them.
             out.append({"id": f"osm-{wid}" + (f"-{k}" if k else ""), "name": tags.get("name", ""),
                         "footprint": [[round(x, 2), round(y, 2)] for x, y in fp.exterior.coords[:-1]],

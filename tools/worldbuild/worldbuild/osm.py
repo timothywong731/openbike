@@ -12,7 +12,8 @@ URL = "https://overpass-api.de/api/interpreter"
 _SELECTORS = ['["natural"~"^(water|wood|scrub)$"]', '["leisure"~"^(park|garden)$"]', '["landuse"="grass"]']
 
 
-FEATURE_QUERY = ['way["building"]', 'relation["building"]', 'node["natural"="tree"]', 'way["barrier"~"^(fence|railing|wall)$"]']
+FEATURE_QUERY = ['way["building"]', 'relation["building"]', 'node["natural"="tree"]', 'way["barrier"~"^(fence|railing|wall)$"]',
+                 'way["tourism"="zoo"]', 'relation["tourism"="zoo"]']
 
 
 def fetch(bbox_bng, cache_path, selectors=None) -> dict:

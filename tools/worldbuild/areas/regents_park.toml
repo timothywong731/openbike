@@ -4,7 +4,7 @@ origin = [528000, 183200]
 
 # Used by Task 9 (buildings)
 style_overrides = [
-  { osm_name = "Park Crescent", style = "nash_stucco" },
+  { osm_name = "Park Crescent", style = "nash_stucco", match_addr = true },
   { osm_name = "Cumberland Terrace", style = "nash_stucco" },
   { osm_name = "Chester Terrace", style = "nash_stucco" },
   { osm_name = "York Terrace", style = "nash_stucco" },

@@ -138,3 +138,15 @@ def test_buildings_near_loop_or_tall(world, loop):
     line = LineString(loop[:, :2])
     for x in world["buildings"]:
         assert x["height_m"] >= 50 or line.distance(Polygon(x["footprint"])) <= 300, x["id"]
+
+
+def test_park_crescent_is_stucco(world):
+    from worldbuild import osm
+    cache = Path(__file__).resolve().parents[1] / "data" / "raw" / "osm_regents_park.json"
+    if not cache.exists():
+        pytest.skip("OSM cache missing")
+    o = json.loads(cache.read_text(encoding="utf-8"))
+    c = np.mean([q for t, p, _ in osm.lines(o) if t.get("name") == "Park Crescent" for q in p], axis=0)
+    n = sum(1 for b in world["buildings"] if b["style"] == "nash_stucco"
+            and np.hypot(*(np.array(b["footprint"]).mean(axis=0) - c)) <= 120)
+    assert n >= 3, n  # OSM tags only 3 buildings for the crescent
