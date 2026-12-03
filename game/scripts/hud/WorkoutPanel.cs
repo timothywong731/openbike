@@ -88,7 +88,7 @@ public partial class WorkoutPanel : PanelContainer {
     if (tint != _lTint) { _lTint = tint; _actual.AddThemeColorOverride("font_color", tint switch { 1 => Ui.Ok, 2 => Ui.Warn, 3 => Ui.Bad, _ => Colors.White }); }
 
     // interval countdown on a bar that fills across the interval, amber in the last 10 s
-    var dur = _w.Segments[ws.SegmentIndex].DurationS;
+    var dur = _w.Segments[Math.Clamp(ws.SegmentIndex, 0, _w.Segments.Count - 1)].DurationS; // Core keeps it in range; a bad index must not freeze the HUD
     _bar.Set(dur > 0 ? (float)Math.Clamp(1 - ws.SegmentLeftS / dur, 0, 1) : 1, ws.SegmentLeftS <= 10 ? Ui.Warn : BarFill);
     var left = (int)Math.Ceiling(Math.Max(ws.SegmentLeftS, 0) - 1e-6);
     if (left != _lLeft) { _lLeft = left; _left.Text = $"{left / 60}:{left % 60:00}"; }

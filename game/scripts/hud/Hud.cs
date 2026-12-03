@@ -153,14 +153,15 @@ public partial class Hud : Control {
     AddChild(_banner = Centre(Panel(bv), 330)); Fade(_banner, false, FadeS);
     IgnoreMouse(this);
 
-    // bottom-centre action bar, above the graph; added after IgnoreMouse so its buttons take clicks and touches
+    // bottom-centre action bar, above the graph; added after IgnoreMouse so its buttons take clicks and touches.
+    // Ui.Button is FocusMode.None: a clicked button never takes focus, so Tab/Space/Enter can't move focus or re-press it.
     var bar = Row(10); bar.Theme = Ui.Theme; bar.MouseFilter = MouseFilterEnum.Ignore;
     _endText = workout.IsRampTest ? "End test" : "End workout";
     if (!workout.IsRampTest) {
-      bar.AddChild(Ui.Button("−5 %", () => Nudge?.Invoke(-5), minW: 80)); bar.AddChild(Ui.Button("+5 %", () => Nudge?.Invoke(5), minW: 80));
-      bar.AddChild(_ergBtn = Ui.Button("ERG", () => ToggleErg?.Invoke(), minW: 80)); bar.AddChild(Ui.Button("Skip ▶", () => Skip?.Invoke(), minW: 96));
+      bar.AddChild(Ui.Button("−5 %", () => Nudge?.Invoke(-5), minW: 80, minH: Ui.MinTap)); bar.AddChild(Ui.Button("+5 %", () => Nudge?.Invoke(5), minW: 80, minH: Ui.MinTap));
+      bar.AddChild(_ergBtn = Ui.Button("ERG", () => ToggleErg?.Invoke(), minW: 80, minH: Ui.MinTap)); bar.AddChild(Ui.Button("Skip ▶", () => Skip?.Invoke(), minW: 96, minH: Ui.MinTap));
     }
-    bar.AddChild(_endBtn = Ui.Button(_endText, OnEnd, minW: 170));
+    bar.AddChild(_endBtn = Ui.Button(_endText, OnEnd, minW: 190, minH: Ui.MinTap)); // 190: "Tap again to end" fits, so the button doesn't move under the finger
     AddChild(_bar = Centre(bar, 22 + 80 + 12, bottom: true));
   }
 

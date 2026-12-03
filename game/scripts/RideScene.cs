@@ -14,11 +14,11 @@ namespace OpenBike;
 //   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a mid-lap frame of the HUD and quit.
-//   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires 1.5 s after workout time
-//   --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
-//   --input-check: sends Tab, Page Down, -, Page Up, = (x2) and a click on [ERG] through the input pipeline, prints the state after each,
-//   saves the --hud-shot (intensity 110 %, ERG off) if given, quits.
-//   Workout hotkeys (the reference app's): Tab = skip block, Page Up/Down or +/- = intensity +/-5 %.
+//   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires --hud-wait <s> (default 1.5,
+//   for fades) after workout time --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
+//   --input-check: through the input pipeline, clicks [ERG] (ramp: [End test]), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
+//   prints the state after each, saves the --hud-shot if given, quits.
+//   Workout hotkeys (the reference app's): Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
 // Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -36,7 +36,7 @@ public partial class RideScene : Node3D {
   double _sumPW, _sumHrS, _sumT, _sumHrT, _lastDist; TimeSpan _lastElapsed;
   string _ridesDir = "";
   bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
-  double _hudAt, _shotWait; bool _hudPause, _inputCheck; RideSnapshot? _snap;
+  double _hudAt, _hudWait, _shotWait; bool _hudPause, _inputCheck; RideSnapshot? _snap;
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -62,6 +62,7 @@ public partial class RideScene : Node3D {
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
     _hudAt = double.Parse(Arg(args, "--hud-at") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+    _hudWait = double.Parse(Arg(args, "--hud-wait") ?? "1.5", System.Globalization.CultureInfo.InvariantCulture);
     _hudPause = args.Contains("--hud-pause"); _inputCheck = args.Contains("--input-check");
     if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
@@ -252,22 +253,23 @@ public partial class RideScene : Node3D {
     if (s.Workout is not { } w) return s.LapFraction >= 0.3;
     if (w.ElapsedS < _hudAt) return false;
     if (_hudPause) { if (_sim is not null) _sim.Watts = 0; if (!w.Paused) return false; }
-    return (_shotWait += dt) >= 1.5; // let the message / banner fade in
+    return (_shotWait += dt) >= _hudWait;
   }
 
   async void InputCheck() {
     async Task Send(InputEvent e) { Input.ParseInputEvent(e); for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     var shot = _hudShot; _hudShot = null;
-    string State() => _snap?.Workout is { } w ? $"seg={w.SegmentIndex} intensity={w.IntensityPct} erg={_snap.ErgEnabled}" : "no workout";
+    string State() => _snap?.Workout is { } w ? $"seg={w.SegmentIndex} intensity={w.IntensityPct} erg={_snap.ErgEnabled} complete={w.Complete} focus={GetViewport().GuiGetFocusOwner()?.Name ?? "none"}" : "no workout";
     GD.Print("[input] start: " + State());
-    foreach (var k in new[] { Key.Tab, Key.Pagedown, Key.Minus, Key.Pageup, Key.Equal, Key.Pageup, Key.Equal }) {
+    // click first: a button that took focus would make Godot eat Tab (ui_focus_next) and re-press on Enter/Space
+    var btn = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text is "ERG" or "End test");
+    var at = btn.GetGlobalRect().GetCenter();
+    foreach (var down in new[] { true, false }) await Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at });
+    GD.Print($"[input] click {btn.Text} at {at} ({btn.Size.X}x{btn.Size.Y}): {State()}");
+    foreach (var k in new[] { Key.Tab, Key.Tab, Key.Enter, Key.Space, Key.Pagedown, Key.Minus, Key.Pageup, Key.Equal, Key.Pageup, Key.Equal }) {
       await Send(new InputEventKey { Keycode = k, Pressed = true }); await Send(new InputEventKey { Keycode = k, Pressed = false });
       GD.Print($"[input] {k}: {State()}");
     }
-    var erg = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "ERG");
-    var at = erg.GetGlobalRect().GetCenter();
-    foreach (var down in new[] { true, false }) await Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at });
-    GD.Print($"[input] click ERG at {at}: {State()}");
     if (shot is not null) SaveShot(shot);
     DevFinish();
   }
@@ -294,8 +296,11 @@ public partial class RideScene : Node3D {
   }
 
   bool WorkoutKey(Key k) {
+    if (_snap?.Workout is not { Complete: false } ws) return false;
     switch (k) {
-      case Key.Tab: _session!.SkipBlock(); return true;
+      case Key.Tab: // ramp test: only the free warm-up; one stray keypress must not end the test ([End test] takes two taps)
+        if (!_session!.Workout!.Workout.IsRampTest || ws.Kind == SegmentKind.Free) _session.SkipBlock();
+        return true;
       case Key.Pageup or Key.Plus or Key.Equal or Key.KpAdd: _session!.NudgeIntensity(5); return true; // "+" is Shift+= on UK/US keyboards
       case Key.Pagedown or Key.Minus or Key.KpSubtract: _session!.NudgeIntensity(-5); return true;
       default: return false;
