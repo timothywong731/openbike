@@ -41,6 +41,7 @@ public partial class Main : Control {
     foreach (var (text, err) in App.I.Startup) Toast(text, err);
     var args = OS.GetCmdlineUserArgs();
     if (Array.IndexOf(args, "--menu-shot") is var j and >= 0 && j + 1 < args.Length) _ = MenuShot(args[j + 1]);
+    if (Array.IndexOf(args, "--credits-shot") is var k and >= 0 && k + 1 < args.Length) _ = CreditsShot(args[k + 1]);
     if (Array.IndexOf(args, "--e2e") is var i and >= 0 && i + 1 < args.Length) _ = E2E(args[i + 1]);
   }
 
@@ -127,7 +128,7 @@ public partial class Main : Control {
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(680, 0) }; col.AddThemeConstantOverride("separation", 10);
     _pickTitle = Ui.Label("", "Mid"); col.AddChild(_pickTitle);
     _pickStatus = Ui.Label("", "Unit"); col.AddChild(_pickStatus);
-    var sc = new ScrollContainer { CustomMinimumSize = new Vector2(0, 340), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    var sc = _creditsScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 340), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     _pickList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _pickList.AddThemeConstantOverride("separation", 8);
     sc.AddChild(_pickList); col.AddChild(sc);
     col.AddChild(Ui.Button("Close", ClosePicker, minW: 160));
@@ -226,6 +227,7 @@ public partial class Main : Control {
     try { _ride.FinishRide(); } catch (Exception e) { GD.PushError($"Saving ride on close failed: {e}"); } // App still disposes devices (bounded 2 s)
   }
 
+  string _creditsText = ""; ScrollContainer? _creditsScroll;
   void ShowCredits() {
     var lines = new List<string>();
     try {
@@ -235,6 +237,7 @@ public partial class Main : Control {
     var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
+    _creditsText = text;
     var layer = new Control { Theme = Ui.Theme }; layer.SetAnchorsPreset(LayoutPreset.FullRect);
     layer.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(820, 0) }; col.AddThemeConstantOverride("separation", 10);
@@ -304,6 +307,16 @@ public partial class Main : Control {
   }
 
   async Task Wait(double s) => await ToSignal(GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+
+  async Task CreditsShot(string png) { // dev: --credits-shot <png> opens Credits, saves a screenshot and quits
+    await Wait(1.5); ShowCredits(); await Wait(1);
+    GD.Print($"[credits] chars={_creditsText.Length} godot={_creditsText.Contains("GODOT ENGINE")} ofl={_creditsText.Contains("SIL OPEN FONT LICENSE")} thirdparty={_creditsText.Contains("THIRD-PARTY LICENCE TEXTS")}");
+    var png2 = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, "finalfix-credits-godot.png");
+    var sc = _creditsScroll!; var lab = (Control)sc.GetChild(0);
+    sc.ScrollVertical = (int)(lab.Size.Y * _creditsText.IndexOf("GODOT ENGINE", StringComparison.Ordinal) / _creditsText.Length); await Wait(0.5);
+    Shot(System.IO.Path.GetDirectoryName(png2)!, System.IO.Path.GetFileName(png2));
+    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+  }
 
   async Task MenuShot(string png) { // dev: --menu-shot <png> saves the menu after 13 s (device-not-found hint) and quits
     await Wait(13); Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
