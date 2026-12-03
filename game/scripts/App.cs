@@ -4,6 +4,7 @@ using OpenBike.Core.Diagnostics;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
+using OpenBike.Core.Sync;
 using OpenBike.Core.Workouts;
 using OpenBike.Core.World;
 using OpenBike.World;
@@ -11,7 +12,8 @@ using OpenBike.World;
 namespace OpenBike;
 
 /// <summary>Autoload. Owns settings and the device connectors for the whole app lifetime (spec 6.1): one ReconnectLoop per connector,
-/// connecting directly by saved address (never needs a scan hit). Rides reuse these; only app quit disposes them.</summary>
+/// connecting directly by saved address (never needs a scan hit). Rides reuse these; only app quit disposes them.
+/// Also owns sync (M4): the upload queue, the DPAPI secret store, one HttpClient, the shared service clients and the SyncService loop.</summary>
 public partial class App : Node {
   public const double NotFoundAfterS = 10;
   public static App I { get; private set; } = null!;
@@ -39,6 +41,8 @@ public partial class App : Node {
   public Slot? HrSlot { get; private set; }
   /// <summary>Launch messages (recovered rides, skipped files); the start screen shows them as toasts.</summary>
   public List<(string Text, bool Error)> Startup { get; } = new();
+  /// <summary>Toasts raised later, from any thread (the start screen shows them each frame).</summary>
+  public System.Collections.Concurrent.ConcurrentQueue<(string Text, bool Error)> Notices { get; } = new();
   SimulatedBike? _sim; SimulatedHeartRate? _simHr;
   bool _disposed, _simPersisted;
 
@@ -73,6 +77,7 @@ public partial class App : Node {
     if (reset) Startup.Add(("Settings were reset (couldn't read settings.json)", true));
     _simPersisted = Settings.UseSimulatedBike;
     if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true }; // in memory only, never saved
+    InitSync(args);
     // Dev overrides (hex, not saved): --bike-addr / --hr-addr
     ulong? Addr(string key, ulong? saved) {
       if (Arg(args, key) is not { } v) return saved;
@@ -84,17 +89,135 @@ public partial class App : Node {
     DiagLog.Write($"App launch args=[{string.Join(' ', args)}] sim={Settings.UseSimulatedBike} bike={(bikeAddr is { } x1 ? x1.ToString("X12") : "none")} '{Settings.BikeName}' hr={(hrAddr is { } x2 ? x2.ToString("X12") : "none")} '{Settings.HrName}' hrLinkPreset='{Settings.HrLinkPreset}' log={LogPath}");
 
     try {
+      string? route = null; // the world parse (for the upload title) only when a ride was recovered
       foreach (var r in RideRecorder.RecoverPartials(RidesDir, (path, e) => Startup.Add(($"Could not recover {System.IO.Path.GetFileName(path)}: {e.Message}", true)))) {
         var stem = System.IO.Path.GetFileNameWithoutExtension(r.FitPath);
-        var date = DateTime.TryParseExact(stem, "yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture,
-          System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var d)
-          ? d.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : stem;
-        Startup.Add(($"Recovered ride {date} → saved", false));
+        Startup.Add(($"Recovered ride {RideDate(stem)} → saved", false));
+        // ruling R6: queued like a normal ride (not when short or simulated; idempotent), with no hold: there is no summary to wait for
+        RideSaved(stem, r.FitPath, RideTitle.For(route ??= Route().Name, null, null), r.DurationS, r.DistanceM, r.Simulated);
       }
     } catch (Exception e) { Startup.Add(($"Ride recovery failed: {e.Message}", true)); }
 
     if (bikeAddr is { } ba) AttachBike(ba);
     if (hrAddr is { } ha) AttachHr(ha);
+  }
+
+  /// <summary>Local "yyyy-MM-dd HH:mm" of a ride from its file stem (UTC "yyyyMMdd-HHmmss", also the upload queue's ride id), else the stem.</summary>
+  public static string RideDate(string stem) => DateTime.TryParseExact(stem, "yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture,
+    System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var d)
+    ? d.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) : stem;
+
+  // ---------- sync (M4): connect once, then rides upload in the background ----------
+  public const string StravaIdKey = "strava.clientId", StravaSecretKey = "strava.clientSecret", IntervalsKey = "intervals.key";
+  const string StravaTokensKey = "strava.tokens"; // written by StravaClient itself; dropped here when the API app changes
+  public UploadQueue Uploads { get; private set; } = null!;
+  public SyncService Sync { get; private set; } = null!;
+  ISecretStore _secrets = new MemorySecretStore();
+  readonly System.Net.Http.HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(100) };
+  /// <summary>Dev --sync-base: a loopback stub both clients talk to instead of Strava and intervals.icu.</summary>
+  public Uri? SyncBase { get; private set; }
+  /// <summary>Dev --allow-sim-uploads (only with --sync-base): simulated rides upload like real ones, for the sync e2e.</summary>
+  public bool AllowSimUploads { get; private set; }
+  public Uri? StravaOAuthBase => SyncBase is { } b ? new Uri(b, "oauth/") : null;
+  /// <summary>The one Strava client (it caches tokens, so Connect and sync must share it); null until the API app's ID and secret are saved.</summary>
+  public StravaClient? Strava { get; private set; }
+  /// <summary>Null until an intervals.icu key is saved.</summary>
+  public IntervalsClient? Intervals { get; private set; }
+
+  /// <summary>Secrets and the queue live beside settings.json (%APPDATA%\OpenBike, or a dev --settings-path folder). Never in settings.json.</summary>
+  void InitSync(string[] args) {
+    var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(SettingsPath))!;
+    if (Arg(args, "--sync-base") is { } sb) { if (DevSyncBase(args, sb, out var err) is { } u) SyncBase = u; else Startup.Add((err!, true)); }
+    if (args.Contains("--allow-sim-uploads")) { // dev: only ever against a stub
+      if (SyncBase is not null) AllowSimUploads = true; else Startup.Add(("Ignoring --allow-sim-uploads: it needs --sync-base", true));
+    }
+    // Not opening (locked file, DPAPI or its assembly missing): memory only this session, and the file is read again next launch.
+    // A failed write: memory keeps the value, and the next write tries the file again. One toast either way.
+    string? warn = null;
+    _secrets = new FallbackSecretStore(() => Platform.CreateSecretStore(System.IO.Path.Combine(dir, "secrets.bin"), out warn), e => {
+      GD.PushError($"Secret store unavailable: {e}");
+      Notices.Enqueue(("Couldn't use secure storage — connections may not be remembered after you quit", true));
+    });
+    if (warn is not null) Startup.Add((warn, true));
+    var qPath = System.IO.Path.Combine(dir, "uploads.json");
+    try { Uploads = UploadQueue.Load(qPath, TimeProvider.System); }
+    catch (Exception e) { // e.g. locked by antivirus: never save an empty queue over it
+      // ponytail: this session's uploads live in a temp file; retry the load at launch if this ever shows up
+      Startup.Add(($"Upload list couldn't be read ({e.Message}); this session's uploads won't be kept", true));
+      Uploads = UploadQueue.Load(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"openbike-uploads-{Guid.NewGuid():N}.json"), TimeProvider.System);
+    }
+    if (Uploads.LoadWarning is { } qw) Startup.Add((qw, true));
+    RebuildStrava();
+    if (_secrets.Get(IntervalsKey) is { Length: > 0 } key) Intervals = new IntervalsClient(_http, key, SyncBase);
+    Sync = new SyncService(Uploads, Uploader, TimeProvider.System);
+    Sync.Start(TimeSpan.FromMinutes(5));
+    System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
+    DiagLog.Write($"Sync: queue {Uploads.Entries.Count} entries, strava={(Strava?.Tokens is null ? "no" : "yes")}/{Settings.StravaEnabled}, intervals={(Intervals is null ? "no" : "yes")}/{Settings.IntervalsEnabled}, base={SyncBase?.ToString() ?? "live"}");
+  }
+
+  /// <summary>Back online (raised on a pool thread; Kick is thread-safe): a sync pass now rather than at the next 5-min poll.</summary>
+  void OnNetworkChanged(object? sender, System.Net.NetworkInformation.NetworkAvailabilityEventArgs e) { if (e.IsAvailable) Sync.Kick(); }
+
+  /// <summary>SyncService's factory, called on its background thread: the client only when the service is configured and enabled;
+  /// null leaves the entry Pending.</summary>
+  IUploader? Uploader(SyncTarget t) => t switch {
+    SyncTarget.Strava when Settings.StravaEnabled && Strava is { Tokens: not null } c => c,
+    SyncTarget.Intervals when Settings.IntervalsEnabled => Intervals,
+    _ => null,
+  };
+
+  void RebuildStrava() => Strava = _secrets.Get(StravaIdKey) is { Length: > 0 } id && _secrets.Get(StravaSecretKey) is { Length: > 0 } secret
+    ? new StravaClient(_http, id, secret, _secrets, TimeProvider.System, SyncBase is { } b ? new Uri(b, "api/v3/") : null, StravaOAuthBase) : null;
+
+  public string? Secret(string key) => _secrets.Get(key);
+
+  /// <summary>Saves the Strava API app's Client ID and Secret and returns the shared client. Only a changed app makes a new client,
+  /// and it drops the old app's tokens. Throws when the secrets file can't be written.</summary>
+  public StravaClient SetStravaApp(string id, string secret) {
+    if (Strava is null || id != _secrets.Get(StravaIdKey) || secret != _secrets.Get(StravaSecretKey)) {
+      _secrets.Set(StravaTokensKey, null); _secrets.Set(StravaIdKey, id); _secrets.Set(StravaSecretKey, secret);
+      RebuildStrava();
+    }
+    return Strava!;
+  }
+
+  /// <summary>Saves (or with null removes) the intervals.icu key and rebuilds its client. Throws when the secrets file can't be written.</summary>
+  public IntervalsClient? SetIntervalsKey(string? key) {
+    _secrets.Set(IntervalsKey, key);
+    return Intervals = key is null ? null : new IntervalsClient(_http, key, SyncBase);
+  }
+
+  /// <summary>On after a successful Connect or key test: that service's Needs-reconnect uploads go back to Pending and sync runs now.
+  /// Off after Disconnect or Remove.</summary>
+  public void SetSyncEnabled(SyncTarget t, bool on) {
+    Settings = t == SyncTarget.Strava ? Settings with { StravaEnabled = on } : Settings with { IntervalsEnabled = on }; Save();
+    if (on) { Uploads.RequeueNeedsAuth(t); SaveQueue(); Sync.Kick(); }
+  }
+  public void SetAutoUpload(bool on) { Settings = Settings with { AutoUpload = on }; Save(); }
+  public void RetryUpload(string rideId, SyncTarget t) { Uploads.Requeue(rideId, t); SaveQueue(); Sync.Kick(); }
+  /// <summary>The summary closed: its title goes to the ride's uploads not done yet (Pending, Failed, Needs reconnect), and the Pending
+  /// ones are due now (the hold from RideSaved ends). Failed and Needs-reconnect entries keep their state.</summary>
+  public void ReleaseUploads(string rideId, string title) {
+    if (!Uploads.Entries.Any(e => e.RideId == rideId && e.State != UploadState.Done)) return;
+    Uploads.SetTitle(rideId, title); Uploads.Hold(rideId, DateTime.UtcNow); SaveQueue(); Sync.Kick();
+  }
+  /// <summary>Each minute while the summary is open: its held uploads stay held, so UploadHold only runs out after a crash.</summary>
+  public void RenewUploadHold(string rideId) { if (Uploads.RenewHold(rideId, DateTime.UtcNow + RideSummary.UploadHold)) SaveQueue(); }
+  void SaveQueue() { try { Uploads.Save(); } catch (Exception e) { GD.PushWarning($"Saving the upload list failed: {e.Message}"); } }
+  /// <summary>Connected and switched on: sync uploads to it (otherwise its entries wait as Pending).</summary>
+  public bool Connected(SyncTarget t) => Uploader(t) is not null;
+
+  /// <summary>The ride-save path: queues the ride for every enabled service when "Upload rides automatically" is on (or
+  /// <paramref name="force"/>: the summary's [Upload now]), and kicks sync. SyncService skips short and simulated rides. Never throws.</summary>
+  /// <param name="hold">Not due before now + hold (the summary releases it on close: title first, then upload); null: at once.</param>
+  public void RideSaved(string rideId, string fitPath, string title, double durationS, double distanceM, bool simulated, bool force = false, TimeSpan? hold = null) {
+    var s = Settings;
+    if (!s.AutoUpload && !force) return;
+    var on = new List<SyncTarget>();
+    if (s.StravaEnabled) on.Add(SyncTarget.Strava);
+    if (s.IntervalsEnabled) on.Add(SyncTarget.Intervals);
+    try { Sync.RideSaved(rideId, fitPath, title, durationS, distanceM, simulated && !AllowSimUploads, on, hold); }
+    catch (Exception e) { GD.PushError($"Queueing the ride for upload failed: {e}"); }
   }
 
   /// <summary>(Re)loads the library: built-ins from res://workouts, imported files from WorkoutsDir (id "custom/&lt;file stem&gt;"),
@@ -170,10 +293,22 @@ public partial class App : Node {
 
   /// <summary>Dev flags that save rides need an explicit --rides-dir under the temp folder, so they never write into the real Rides
   /// folder. Null when allowed, else the reason.</summary>
-  public static string? DevRidesDirError(string[] args, string flag) {
+  public static string? DevRidesDirError(string[] args, string flag) => DevTempError(args, flag, "--rides-dir", "saves rides");
+
+  /// <summary>Null when <paramref name="key"/> names a path under the temp folder, else why <paramref name="flag"/> refuses to run.</summary>
+  static string? DevTempError(string[] args, string flag, string key, string why) {
     var tmp = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath())) + System.IO.Path.DirectorySeparatorChar;
-    return Arg(args, "--rides-dir") is { } d && System.IO.Path.GetFullPath(d).StartsWith(tmp, StringComparison.OrdinalIgnoreCase)
-      ? null : $"{flag} saves rides: pass --rides-dir under {tmp}";
+    return Arg(args, key) is { } d && System.IO.Path.GetFullPath(d).StartsWith(tmp, StringComparison.OrdinalIgnoreCase)
+      ? null : $"{flag} {why}: pass {key} under {tmp}";
+  }
+
+  /// <summary>Dev --sync-base: only an http(s) loopback URL, and only with a --settings-path under the temp folder (secrets and the queue
+  /// live beside it), so a stub can never touch the real Strava tokens. Null with <paramref name="error"/> set when refused.</summary>
+  public static Uri? DevSyncBase(string[] args, string value, out string? error) {
+    error = !Uri.TryCreate(value.EndsWith('/') ? value : value + "/", UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https") || !u.IsLoopback
+      ? $"Ignoring --sync-base {value}: only a loopback URL (127.0.0.1 or localhost) is allowed"
+      : DevTempError(args, "--sync-base", "--settings-path", "stores secrets");
+    return error is null ? u : null;
   }
 
   /// <summary>Past efforts on the route, in the direction rides record (the start sample's), from rides of the same mode (real or simulated
@@ -212,6 +347,9 @@ public partial class App : Node {
     _disposed = true;
     var all = new List<IAsyncDisposable?> { _sim, _simHr };
     foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) { s.Unsubscribe(); s.Loop.Dispose(); all.Add(s.Device); }
+    System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
+    Sync?.Dispose(); // cancels an upload in flight (it stays Pending) and waits up to 2 s for the loop
+    _http.Dispose();
     DisposeAll(all);
   }
 

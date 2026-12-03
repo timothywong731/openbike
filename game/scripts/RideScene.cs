@@ -208,8 +208,10 @@ public partial class RideScene : Node3D {
   /// <param name="Workout">The workout's final state (ended with the ride), null for a free ride.</param>
   /// <param name="Laps">Completed laps: the race's, or a free ride's lap events; empty in a workout.</param>
   /// <param name="Race">The race's final state, null when the ride wasn't a race.</param>
+  /// <param name="RouteName">The route ridden (the upload title).</param>
+  /// <param name="Simulated">Ridden on the simulated bike (never uploaded).</param>
   public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr, int? Tss = null, string? WorkoutName = null, WorkoutState? Workout = null,
-    IReadOnlyList<LapRow>? Laps = null, RaceState? Race = null);
+    IReadOnlyList<LapRow>? Laps = null, RaceState? Race = null, string RouteName = "", bool Simulated = false);
   /// <summary>One completed lap for the results panel and the summary.</summary>
   /// <param name="VsS">What the lap was up against: the race ghost's lap, or in a free ride the PB lap that stood before it; null when none.</param>
   /// <param name="Rank">Among all single laps on the route: 1 = PB, 2nd, 3rd…; 0 = no badge (the very first lap, as the HUD banner).</param>
@@ -262,7 +264,7 @@ public partial class RideScene : Node3D {
     var wp = _session.Workout; wp?.End(); var ws = wp?.Tick(0, 0, 0); // the workout ends with the ride: closes the current interval
     var fin = _session.Finish(); _session.Dispose(); _session = null;
     LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null,
-      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race);
+      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race, _track.Name, _sim is not null); // StartRide set _sim from this ride's bike
     if (ws?.Ramp is { } r) RaiseRamp(r); // ended the ride mid-test: the result must not be lost
     if (_cam.Target == _rider) _cam.Target = null;
     _rider?.QueueFree(); _rider = null;
