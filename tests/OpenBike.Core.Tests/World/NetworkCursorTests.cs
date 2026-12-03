@@ -397,6 +397,7 @@ public class NetworkCursorTests
         var reversed = Graph().Replace(ab, Edge("ab", "Route Rd", "B", "A").Replace("\"from\":\"B\",\"to\":\"A\"", "\"from\":\"A\",\"to\":\"B\""));
         Assert.Contains("0.5 m", Assert.Throws<ArgumentException>(() => RoadGraph.Load(w.WithNetwork(reversed, Routes))).Message);
         var snapped = Graph().Replace(ab, ab.Replace("{\"e\":1000,\"n\":0,", "{\"e\":1000.4,\"n\":0,")); // 0.4 m off: snapping noise, accepted
-        Assert.Equal(1000.4, RoadGraph.Load(w.WithNetwork(snapped, Routes)).Edges["ab"].LengthM, 9);
+        var e = RoadGraph.Load(w.WithNetwork(snapped, Routes)).Edges["ab"];
+        Assert.Equal((1000.0, 0.0, 1000.0), (e.Points[^1].E, e.Points[^1].N, e.LengthM)); // and snapped onto B
     }
 }

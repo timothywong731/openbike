@@ -21,13 +21,15 @@ public class RideSessionNetworkTests : IDisposable {
   SimulatedBike Bike() { var b = new SimulatedBike(_t); b.SimulateLink(LinkState.Connected); return b; }
 
   // The Task 2 test network (NetworkCursorTests.Graph) with two 4000 m routes round the same loop: "square" starts at A (not a
-  // junction), "fromB" at the junction B, so a rider can leave the route right on its lap line.
+  // junction), "fromB" at the junction B, so a rider can leave the route right on its lap line; and "loopE", Loop Rd from the junction E.
   const string Routes = """
     [{"id":"square","name":"Square","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}]},
-     {"id":"fromB","name":"From B","segments":[{"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1},{"edge":"ab","dir":1}]}]
+     {"id":"fromB","name":"From B","segments":[{"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1},{"edge":"ab","dir":1}]},
+     {"id":"loopE","name":"Loop E","segments":[{"edge":"loop","dir":1}]}]
     """;
   static readonly double LoopM = 800 + 400 * Math.Sqrt(2); // Loop Rd: E > (2400,0) > (2400,400) > E
-  static RouteTrack Net(string route) => RouteTrack.Build(WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), Routes), route);
+  static RouteTrack Net(string route, string? graph = null) =>
+    RouteTrack.Build(WorldData.Parse(WorldFixture.Json()).WithNetwork(graph ?? NetworkCursorTests.Graph(), Routes), route);
   static readonly JsonSerializerOptions Camel = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
   static RideSidecar Side(string path) => JsonSerializer.Deserialize<RideSidecar>(File.ReadAllBytes(path), Camel)!;
 
@@ -102,6 +104,41 @@ public class RideSessionNetworkTests : IDisposable {
     var laps = ix.Efforts(1).OrderBy(e => e.FirstLap).ToList();
     Assert.Equal(2, laps.Count); // 13.8 km ridden: two laps of route progress
     for (int i = 0; i < 2; i++) Assert.Equal(hud[i].TimeS, laps[i].TimeS, 0.2);
+  }
+
+  /// <summary>Rides "loopE" for <paramref name="laps"/> laps and leaves it at E, right on the lap line, onto East Rd: the first
+  /// snapshot off the route and the HUD's lap events.</summary>
+  (RideSnapshot Off, List<LapEvent> Hud) LeaveOnTheLine(RouteTrack track, int laps) {
+    var b = Bike(); var hud = new List<LapEvent>();
+    using var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t,
+      lapGhosts: new LapGhosts(GhostReplay.Off, track.LengthM, GhostIndex.Empty()));
+    void Lap(RideSnapshot r) { if (r.LapCompleted is { } e) hud.Add(e); }
+    RideUntil(b, s, r => r.RouteProgressM >= laps * track.LengthM - 150, Lap);
+    s.Cursor.Choose(s.Cursor.Prompt!.Options.Single(o => !o.IsRoute).Choice);
+    return (RideUntil(b, s, _ => !s.Cursor.OnRoute, Lap), hud);
+  }
+
+  // Loop Rd's last point 0.36 m short of E (the graph accepts 0.5 m): the ends are snapped onto the nodes, so the route's track (edges
+  // joined at their points) and the cursor (edge lengths, node to node) agree on the lap, and leaving at the lap line ends it.
+  [Fact] public void SnappedEnds_LeaveOnTheLineEndsTheLap() {
+    var graph = NetworkCursorTests.Graph().Replace("""{"e":2400,"n":400,"h":20,"lat":51.5,"lon":-0.15},{"e":2000,"n":0,""",
+      """{"e":2400,"n":400,"h":20,"lat":51.5,"lon":-0.15},{"e":2000.3,"n":0.2,""");
+    Assert.NotEqual(NetworkCursorTests.Graph(), graph);
+    var track = Net("loopE", graph);
+    Assert.Equal(track.Plan.LengthM, track.LengthM, 1e-6);
+    var (off, hud) = LeaveOnTheLine(track, 1);
+    Assert.Equal(track.LengthM, off.RouteProgressM);
+    Assert.Equal(1, Assert.Single(hud).Lap);
+  }
+
+  // After 7 laps of Loop Rd, 7 x L / L rounds just below 7 in doubles. Waiting on the line, the HUD shows lap 8 just begun, not lap 7 full.
+  [Fact] public void WaitingOnTheLine_ShowsTheNextLap() {
+    var track = Net("loopE");
+    Assert.True((int)(7 * track.LengthM / track.LengthM) < 7); // the case this pins
+    var (off, hud) = LeaveOnTheLine(track, 7);
+    Assert.Equal(7 * track.LengthM, off.RouteProgressM);
+    Assert.Equal(7, hud.Count);
+    Assert.Equal((8, 0.0), (off.Lap, off.LapFraction));
   }
 
   [Fact] public void Race_OnNetworkRoute_ProgressDriven() {

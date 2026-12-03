@@ -188,6 +188,13 @@ public sealed class RideRecorderTests : IDisposable
         Assert.Equal([new LapSplit(0, 143), new LapSplit(143, 286)], Side(f).Laps);
     }
 
+    [Fact] public void Recovery_MidDetour_LastSpanEndsAtTheLeave()
+    {
+        using (var r = new RideRecorder(_dir, "x", 1000, T0))
+            for (int i = 0; i < 30; i++) { r.Append(S(i)); if (i == 20) r.LeftRoute(405); } // a crash off the route: no #rejoin
+        Assert.Equal([new RouteSpan(0, 405, 0)], Side(Assert.Single(RideRecorder.RecoverPartials(_dir))).RouteSpans!);
+    }
+
     [Fact] public void LegacyPartial_RecoversAsOneSpan()
     {
         Directory.CreateDirectory(_dir); // an M1–M4 partial: no route lines, and the whole ride was on the loop

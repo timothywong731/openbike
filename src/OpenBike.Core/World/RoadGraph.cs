@@ -28,8 +28,13 @@ public sealed class RoadGraph
                 throw new ArgumentException($"edge '{e.Id}' joins an unknown node ('{e.From}', '{e.To}')");
             if (double.Hypot(e.Points[0].E - f.E, e.Points[0].N - f.N) > EndToleranceM || double.Hypot(e.Points[^1].E - t.E, e.Points[^1].N - t.N) > EndToleranceM)
                 throw new ArgumentException($"edge '{e.Id}' must run from node '{e.From}' to node '{e.To}': its end points are over 0.5 m off them");
-            es.Add(e.Id, e);
-            _leaving[e.From].Add((e, 1)); _leaving[e.To].Add((e, -1));
+            // Snapped onto the nodes (and re-measured): the route's track joins edges at their points, the cursor at the nodes, and the
+            // two must agree on every length. A single-loop world's nodes are its roads' own end points: there this changes nothing.
+            var p = e.Points.Select(x => (x.E, x.N, x.H, x.Lat, x.Lon)).ToArray();
+            (p[0].E, p[0].N, p[^1].E, p[^1].N) = (f.E, f.N, t.E, t.N);
+            var se = MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p);
+            es.Add(e.Id, se);
+            _leaving[e.From].Add((se, 1)); _leaving[e.To].Add((se, -1));
         }
         (Nodes, Edges) = (ns, es);
         // ponytail: the prompt has left/straight/right, so a crossroads at most; the pipeline splits a bigger junction into nodes.

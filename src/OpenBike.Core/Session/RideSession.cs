@@ -130,13 +130,18 @@ public sealed class RideSession : IDisposable {
     }
 
     var len = _track.LengthM;
+    int laps = (int)(_progress / len);
+    if ((laps + 1) * len <= _progress) laps++; // waiting on a lap line k x L, progress / L can round just below k
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
-      _track.Name, (int)(_progress / len) + 1, _progress % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
+      _track.Name, laps + 1, laps * len == _progress ? 0 : _progress % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
       rs, ghosts, lap, lapElapsed, _progress);
   }
 
   /// <summary>Moves the rider <paramref name="ds"/> metres. On the route, progress moves with the ride distance (on the M1 loop it is
   /// the ride distance, to the bit); off it, it waits where the rider left. The recorder gets the exact leave and rejoin points.</summary>
+  // ponytail: one leave or rejoin per step. A rejoin then a leave can't share one (leaving takes a pick, which only the nearest junction
+  // gets, and crossing the rejoin junction clears it); a leave then a rejoin would need a way back to the junction shorter than one
+  // frame's travel (about 2 m at the game's 0.1 s cap). Step junction to junction (Cursor.Prompt.DistanceM) if such roads ever exist.
   void Move(double ds) {
     double d0 = _distance, p0 = Cursor.RouteProgressM; bool was = Cursor.OnRoute;
     _distance += ds; Cursor.Advance(ds);
