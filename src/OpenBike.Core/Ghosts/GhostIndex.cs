@@ -45,8 +45,9 @@ public sealed class GhostIndex
         if (side.RouteId != routeId || side.Dir != dir) return;
         var stem = Path.GetFileNameWithoutExtension(jsonPath);
         var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), DateTimeKind.Utc);
-        GhostCurve curve;
+        GhostCurve? curve;
         using (var fs = File.OpenRead(Path.ChangeExtension(jsonPath, ".fit"))) curve = GhostCurve.FromFit(fs);
+        if (curve is null) return; // too short for a lap: nothing to race, and not an error
         _rides.Add(new Ride(stem, start, curve, (int)Math.Floor((curve.LengthM + FitUnitM) / _lapM)));
     }
 

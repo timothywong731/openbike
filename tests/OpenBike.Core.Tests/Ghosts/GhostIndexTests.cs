@@ -74,4 +74,11 @@ public class GhostIndexTests : IDisposable {
     var ix = GhostIndex.Build(_dir, "r", 1, L);
     var e = ix.Efforts(1)[0]; Assert.Equal(100, e.TimeS, 3); Assert.Equal(e.TimeS, ix.Curve(e).DurationS, 3);
   }
+  [Fact] public void Build_TooShortRide_SkippedSilently_CorruptStillReported() {
+    Raw("20260101-100000", [(0, 0)]);                                    // one record: a ride ended at once, not an error
+    Raw("20260102-100000", [(0, 0), (100, L)]);
+    var f = Path.Combine(_dir, "20260102-100000.fit"); File.WriteAllBytes(f, File.ReadAllBytes(f)[..20]); // truncated: still an error
+    var ix = GhostIndex.Build(_dir, "r", 1, L);
+    Assert.Empty(ix.Efforts(1)); Assert.StartsWith("20260102-100000", Assert.Single(ix.Errors));
+  }
 }

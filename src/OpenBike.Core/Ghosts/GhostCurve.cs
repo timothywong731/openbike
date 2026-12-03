@@ -56,7 +56,8 @@ public sealed class GhostCurve {
     return new GhostCurve(ts, ds);
   }
 
-  public static GhostCurve FromFit(Stream fit) {
+  /// <summary>Null when the ride has fewer than two usable records (too short to have a lap); a corrupt file throws FormatException.</summary>
+  public static GhostCurve? FromFit(Stream fit) {
     var rows = FitRecordReader.ReadDistance(fit);
     var ts = new List<double>(); var ds = new List<double>();
     foreach (var (t, d) in rows) {
@@ -65,7 +66,6 @@ public sealed class GhostCurve {
       if (rt <= ts[^1] || d < ds[^1]) continue;
       ts.Add(rt); ds.Add(d);
     }
-    if (ts.Count < 2) throw new FormatException("FIT has fewer than two usable records");
-    return new GhostCurve(ts, ds);
+    return ts.Count < 2 ? null : new GhostCurve(ts, ds);
   }
 }

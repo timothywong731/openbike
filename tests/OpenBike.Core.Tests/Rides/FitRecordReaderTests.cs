@@ -68,12 +68,12 @@ public class FitRecordReaderTests {
     Assert.Throws<FormatException>(() => Read(Fit(DefLe()[..8])));
 
   [Fact] public void FromFit_DropsDecreasingDistance_RebasesTime() {
-    var c = GhostCurve.FromFit(new MemoryStream(Fit(DefLe(), Data(0, L(100, 0)), Data(0, L(101, 500)), Data(0, L(102, 300)), Data(0, L(103, 1000)))));
+    var c = GhostCurve.FromFit(new MemoryStream(Fit(DefLe(), Data(0, L(100, 0)), Data(0, L(101, 500)), Data(0, L(102, 300)), Data(0, L(103, 1000)))))!;
     Assert.Equal(3, c.DurationS, 6); Assert.Equal(10, c.LengthM, 6); Assert.Equal(5, c.DistanceAt(1), 6);
   }
 
-  [Fact] public void FromFit_TooFewRecords_Throws_FormatException() {
-    Assert.Throws<FormatException>(() => GhostCurve.FromFit(new MemoryStream(Fit(DefLe()))));
-    Assert.Throws<FormatException>(() => GhostCurve.FromFit(new MemoryStream(Fit(DefLe(), Data(0, L(1, 5))))));
+  [Fact] public void FromFit_TooFewRecords_IsNull() {
+    Assert.Null(GhostCurve.FromFit(new MemoryStream(Fit(DefLe()))));
+    Assert.Null(GhostCurve.FromFit(new MemoryStream(Fit(DefLe(), Data(0, L(1, 5))))));
   }
 }
