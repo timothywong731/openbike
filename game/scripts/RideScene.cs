@@ -5,7 +5,7 @@ using OpenBike.World;
 namespace OpenBike;
 
 // World + free-fly debug camera (WASD/QE, right-mouse look, Shift = fast). Task 13+ replaces the camera.
-// Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side
+// Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline
 public partial class RideScene : Node3D {
   Camera3D _cam = null!;
   WorldEnvironment _env = null!;
@@ -29,7 +29,7 @@ public partial class RideScene : Node3D {
     _cam = new Camera3D { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
-    var (world, _) = WorldLoader.Load(this, "regents_park");
+    var (world, hm) = WorldLoader.Load(this, "regents_park");
     var track = RouteTrack.Build(world, world.Routes[0].Id);
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, world.Origin.E, world.Origin.N); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -50,7 +50,37 @@ public partial class RideScene : Node3D {
         TrackSample best = track.Sample(0);
         for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); if (s.E < best.E) best = s; }
         var p = L(best.E, best.N, best.H + 1.6);
-        Look(p, L(best.E + Math.Sin(best.HeadingRad) * 50, best.N + Math.Cos(best.HeadingRad) * 50, best.H + 6));
+        var m = world.Buildings.First(b => b.Name == "London Central Mosque").Footprint;
+        Look(p, L(m.Average(q => q[0]), m.Average(q => q[1]), best.H + 14));
+        break;
+      }
+      case "north": { // aviary from the nearest point of the loop
+        var a = L(527930, 183700, 0); var h = (float)hm.HeightAt(527930, 183700);
+        TrackSample best = track.Sample(0); var bd = double.MaxValue;
+        for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); var q = L(s.E, s.N, 0); var dd = new Vector2(q.X - a.X, q.Z - a.Z).Length(); if (dd < bd) { bd = dd; best = s; } }
+        var q0 = L(best.E, best.N, 0); var dir = new Vector3(q0.X - a.X, 0, q0.Z - a.Z).Normalized();
+        var p = new Vector3(a.X, h + 12, a.Z) + dir * 70;
+        Look(p, new Vector3(a.X, h + 6, a.Z));
+        break;
+      }
+      case "park-crescent": { // south-east of the loop, looking at the stucco terraces
+        TrackSample best = track.Sample(0);
+        for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); if (s.E - s.N > best.E - best.N) best = s; }
+        var p = L(best.E, best.N, best.H + 1.6);
+        Look(p, p + new Vector3(-30, 6, 50));
+        break;
+      }
+      case "skyline": { // BT Tower from the loop's southern side, fog pushed back
+        _cam.Far = 8000f;
+        _env.Environment = (Godot.Environment)_env.Environment.Duplicate();
+        _env.Environment.FogDepthBegin = 1500; _env.Environment.FogDepthEnd = 5000;
+        var tw = world.Buildings.First(b => b.Name == "BT Tower");
+        var t = L(tw.Footprint[0][0], tw.Footprint[0][1], 0);
+        TrackSample best = track.Sample(0);
+        var bd = double.MaxValue;
+        for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); var q = L(s.E, s.N, 0); var dd = new Vector2(q.X - t.X, q.Z - t.Z).Length(); if (dd < bd) { bd = dd; best = s; } }
+        var p = L(best.E, best.N, best.H + 9);
+        Look(p, new Vector3(t.X, 100, t.Z));
         break;
       }
       default: {

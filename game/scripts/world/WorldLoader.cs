@@ -14,7 +14,7 @@ public static class WorldLoader {
   static (float, float, float) Hex(int rgb) => (((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
   static (float, float, float) Palette(byte cls) => cls switch {
-    1 => Hex(0x6fbf4a), 3 => Hex(0x4f9a45), 4 => Hex(0x8a9099), 2 => Hex(0x3f9fc4), _ => Hex(0xc9c2b4),
+    1 => Hex(0x6fbf4a), 3 => Hex(0x4f9a45), 4 => Hex(0x8a9099), 2 => Hex(0x3f9fc4), _ => Hex(0xbdb6a6),
   };
 
   static MeshInstance3D Instance(Node parent, string name, MeshData data, Material? mat, float rangeEnd = 0, float rangeBegin = 0, float dropY = 0, bool fade = false) {
@@ -120,6 +120,7 @@ public static class WorldLoader {
       if (poly.Count < 3) continue;
       Instance(water, "Water" + wi++, MeshBuilders.FlatPolygon(poly, (float)w.H + WaterLift), waterMat, rangeEnd: 2500);
     }
+    SceneryBuilder.Build(root, world, hm);
     GD.Print($"[world] load complete {sw.ElapsedMilliseconds} ms");
     return (world, hm);
   }
