@@ -48,6 +48,7 @@ public partial class RideScene : Node3D {
   bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
   double _hudAt, _hudWait, _shotWait; bool _hudPause, _inputCheck, _hudLap, _lapSeen; RideSnapshot? _snap;
   readonly List<int> _power1Hz = new(); double _secAcc; int _ftpW; string? _workoutName; bool _rampRaised; // summary: TSS, workout
+  GhostRace? _race; bool _hadLap, _raceRaised; readonly List<LapRow> _freeLaps = new(); // results panel and summary: laps and ranks
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -201,9 +202,18 @@ public partial class RideScene : Node3D {
   public event Action? PauseRequested;
   /// <summary>A ramp test produced its result (once per ride: mid-ride, or at FinishRide if the ride ended first). The ride carries on in free ride.</summary>
   public event Action<RampResult>? RampTestFinished;
+  /// <summary>The ghost race finished: its result, the ghost's tag and its laps. The ride carries on in free ride.</summary>
+  public event Action<RaceResult, string, IReadOnlyList<LapRow>>? RaceFinished;
   /// <param name="Tss">From the ride's per-second power at the profile's FTP; null under 30 s.</param>
   /// <param name="Workout">The workout's final state (ended with the ride), null for a free ride.</param>
-  public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr, int? Tss = null, string? WorkoutName = null, WorkoutState? Workout = null);
+  /// <param name="Laps">Completed laps: the race's, or a free ride's lap events; empty in a workout.</param>
+  /// <param name="Race">The race's final state, null when the ride wasn't a race.</param>
+  public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr, int? Tss = null, string? WorkoutName = null, WorkoutState? Workout = null,
+    IReadOnlyList<LapRow>? Laps = null, RaceState? Race = null);
+  /// <summary>One completed lap for the results panel and the summary.</summary>
+  /// <param name="VsS">What the lap was up against: the race ghost's lap, or in a free ride the PB lap that stood before it; null when none.</param>
+  /// <param name="Rank">Among all single laps on the route: 1 = PB, 2nd, 3rd…; 0 = no badge (the very first lap, as the HUD banner).</param>
+  public sealed record LapRow(int Lap, double TimeS, double? VsS, int Rank);
   public RideStats? LastStats { get; private set; }
   /// <summary>The latest frame's snapshot (null before the first frame).</summary>
   public RideSnapshot? Snapshot => _snap;
@@ -220,12 +230,14 @@ public partial class RideScene : Node3D {
     _sim = bike as SimulatedBike; // Up/Down adjusts it
     _sumPW = _sumHrS = _sumT = _sumHrT = _lastDist = _secAcc = 0; _lastElapsed = TimeSpan.Zero;
     _power1Hz.Clear(); _ftpW = p.FtpW; _workoutName = workout?.Name; _rampRaised = false; _snap = null;
-    GhostRace? gr = null; LapGhosts? lg = null;
+    GhostRace? gr = null; LapGhosts? lg = null; _raceRaised = _hadLap = false; _freeLaps.Clear();
     if (workout is null) { // ruling R3: the index is rebuilt for every ride, so a ride saved since the picker opened counts
       var ix = ghosts ?? App.BuildGhostIndex(_ridesDir, _track);
+      _hadLap = ix.Best(1) is not null;
       if (race is not null) gr = new GhostRace(race.Laps, _track.LengthM, race.Opponent is { } o ? ix.Curve(o) : null, ix, race.Label);
       else lg = new LapGhosts(GhostReplays.Parse(App.I.Settings.GhostReplay), _track.LengthM, ix);
     }
+    _race = gr;
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg);
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
@@ -249,7 +261,7 @@ public partial class RideScene : Node3D {
     var wp = _session.Workout; wp?.End(); var ws = wp?.Tick(0, 0, 0); // the workout ends with the ride: closes the current interval
     var fin = _session.Finish(); _session.Dispose(); _session = null;
     LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null,
-      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws);
+      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race);
     if (ws?.Ramp is { } r) RaiseRamp(r); // ended the ride mid-test: the result must not be lost
     if (_cam.Target == _rider) _cam.Target = null;
     _rider?.QueueFree(); _rider = null;
@@ -260,6 +272,11 @@ public partial class RideScene : Node3D {
   }
 
   void RaiseRamp(RampResult r) { if (!_rampRaised) { _rampRaised = true; RampTestFinished?.Invoke(r); } }
+
+  // A race's laps come from the race itself (exact, every lap); a free ride's from the lap events it produced.
+  IReadOnlyList<LapRow> LapRows() => _race is { } r
+    ? r.CompletedLaps.Select(l => new LapRow(l.Lap, l.TimeS, l.GhostTimeS, l.Lap == 1 && !_hadLap ? 0 : l.Rank)).ToArray()
+    : _freeLaps.ToArray();
 
   void DevFinish() { // dev harness only: print the FIT path and quit
     if (FinishRide() is { } fin) GD.Print($"FIT: {fin.FitPath}");
@@ -285,6 +302,8 @@ public partial class RideScene : Node3D {
     _cam.Follow(delta);
     _hud!.Update(snap);
     if (snap.Workout?.Ramp is { } ramp) RaiseRamp(ramp);
+    if (snap.LapCompleted is { } e && _race is null) _freeLaps.Add(new LapRow(e.Lap, e.TimeS, e.TimeS - e.DeltaVsPbS, e.DeltaVsPbS is null ? 0 : e.Rank));
+    if (snap.Race?.Result is { } res && !_raceRaised) { _raceRaised = true; RaceFinished?.Invoke(res, _race!.GhostLabel, LapRows()); }
     if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }
     else if (_hudShot is not null && HudShotDue(snap, delta)) { SaveShot(_hudShot); DevFinish(); return; } // dev: --hud-shot <png> (see the header)
     if (!_autoLap) return;

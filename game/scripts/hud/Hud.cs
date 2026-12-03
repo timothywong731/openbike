@@ -256,7 +256,8 @@ public partial class Hud : Control {
   }
 
   // ---------- ghosts (free ride and race) ----------
-  static readonly Color Behind = new("ff6b6b"), ChipBg = new(0.541f, 0.576f, 0.639f, 0.3f);
+  internal static readonly Color Behind = new("ff6b6b");
+  static readonly Color ChipBg = new(0.541f, 0.576f, 0.639f, 0.3f);
   PanelContainer _gapPanel = null!, _gBanner = null!; Label _gapCap = null!, _gapVal = null!, _gapWord = null!, _bTitle = null!, _bText = null!, _bDelta = null!;
   VBoxContainer _riders = null!; Control _meRow = null!;
   sealed class GhostRow { public Control Row = null!; public Label Gap = null!; public int K = int.MinValue; }
@@ -265,13 +266,17 @@ public partial class Hud : Control {
   double _bannerS; RacePhase? _lPhase; int _lGapK = int.MinValue; string? _lGapTag;
 
   /// <summary>"4.2 s" (tenths) under a minute, then "1:05".</summary>
-  static string Mag(double s) {
+  internal static string Mag(double s) {
     var a = Math.Round(Math.Abs(s), 1, MidpointRounding.AwayFromZero);
     if (a < 60) return a.ToString("0.0", Inv) + " s";
     var t = (int)Math.Round(a, MidpointRounding.AwayFromZero); return $"{t / 60}:{t % 60:00}";
   }
   /// <summary>"+4.2 s" behind or slower, "−3.1 s" ahead or faster (a real minus sign), "0.0 s" even.</summary>
-  static string Signed(double s) { var m = Mag(s); return (m == "0.0 s" ? "" : s > 0 ? "+" : "−") + m; }
+  internal static string Signed(double s) { var m = Mag(s); return (m == "0.0 s" ? "" : s > 0 ? "+" : "−") + m; }
+  /// <summary>"You win by 12.3 s!", "Ghost wins by 4.1 s", or "Finished in 6:12.4" without an opponent (a tie is a win).</summary>
+  internal static string FinishText(RaceResult r) => r.GhostTimeS is not { } gt ? $"Finished in {RacePicker.LapTime(r.TimeS)}"
+    : Won(r) ? $"You win by {Mag(gt - r.TimeS)}!" : $"Ghost wins by {Mag(r.TimeS - gt)}";
+  internal static bool Won(RaceResult r) => r.GhostTimeS is { } gt && gt >= r.TimeS;
   static Color GapColor(double s) => Math.Abs(s) <= 0.5 ? Colors.White : s > 0 ? Behind : Ok;
   static int Tenths(double s) => (int)Math.Round(s * 10, MidpointRounding.AwayFromZero);
 
@@ -348,11 +353,7 @@ public partial class Hud : Control {
       _lPhase = ph;
       if (ph == RacePhase.Waiting) Banner("Pedal to start the race", Colors.White, seconds: double.PositiveInfinity);
       else if (ph == RacePhase.Racing) Banner("GO!", Ok, seconds: 1.5, big: true);
-      else if (ph == RacePhase.Finished && s.Race!.Result is { } res) {
-        var head = res.GhostTimeS is not { } gt ? $"Finished in {RacePicker.LapTime(res.TimeS)}"
-          : gt >= res.TimeS ? $"You win by {Mag(gt - res.TimeS)}!" : $"Ghost wins by {Mag(res.TimeS - gt)}";
-        Banner(head, res.GhostTimeS is { } t && t >= res.TimeS ? Ok : Colors.White, "", res.NewPb ? "New personal best!" : "", Ok);
-      }
+      else if (ph == RacePhase.Finished && s.Race!.Result is { } res) Banner(FinishText(res), Won(res) ? Ok : Colors.White, "", res.NewPb ? "New personal best!" : "", Ok);
     }
     Fade(_gBanner, (_bannerS -= dt) > 0, dt);
   }

@@ -13,12 +13,13 @@ namespace OpenBike;
 // Start screen: devices, profile, ride button, credits; owns the ride flow (ride -> pause -> summary -> back).
 // Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
 //   --workout <id> preselects a workout; --workout-xml <file.zwo> preselects one from a file without importing it.
-//   Flags that save rides (--e2e, --e2e-workout, --ride, --seed-ghost-rides) refuse to run without a --rides-dir under the temp folder.
+//   Flags that save rides (--e2e, --e2e-workout, --e2e-race, --ride, --seed-ghost-rides) refuse to run without a --rides-dir under the temp folder.
 //   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu).
 //     --lap-ghosts: the menu with the Lap ghosts dropdown open. --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
+//   --e2e-race <evidence-dir>: scripted ghost race + free-ride lap run (see E2ERace).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -47,7 +48,7 @@ public partial class Main : Control {
   RacePicker _racePicker = null!; RaceSetup? _race;
 
   // ride flow
-  RideScene? _ride; PauseMenu? _pause; RideSummary? _summary; RampResultDialog? _rampDialog;
+  RideScene? _ride; PauseMenu? _pause; RideSummary? _summary; RampResultDialog? _rampDialog; RaceResultDialog? _raceDialog;
 
   public override void _Ready() {
     Theme = Ui.Theme;
@@ -70,6 +71,7 @@ public partial class Main : Control {
     if (Array.IndexOf(args, "--credits-shot") is var k and >= 0 && k + 1 < args.Length) _ = CreditsShot(args[k + 1]);
     if (Array.IndexOf(args, "--e2e") is var i and >= 0 && i + 1 < args.Length) _ = E2E(args[i + 1]);
     if (App.Arg(args, "--e2e-workout") is { } ew) _ = E2EWorkout(ew, args);
+    if (App.Arg(args, "--e2e-race") is { } er) _ = E2ERace(er, args);
   }
 
   // ---------- layout ----------
@@ -326,7 +328,7 @@ public partial class Main : Control {
     try {
       var rs = GD.Load<PackedScene>("res://scenes/Ride.tscn").Instantiate<RideScene>();
       rs.ManualStart = true;
-      rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished; rs.RampTestFinished += ShowRampResult;
+      rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished; rs.RampTestFinished += ShowRampResult; rs.RaceFinished += ShowRaceResult;
       AddChild(rs); // _Ready builds the world
       _ride = rs;
       var (bike, hr) = App.I.RideDevices();
@@ -373,8 +375,16 @@ public partial class Main : Control {
     AddChild(d);
   }
 
+  void ShowRaceResult(RaceResult r, string ghostLabel, IReadOnlyList<RideScene.LapRow> laps) {
+    var d = _raceDialog = new RaceResultDialog(r, ghostLabel, laps);
+    d.EndRide += EndRide;
+    d.TreeExited += () => { if (_raceDialog == d) _raceDialog = null; };
+    AddChild(d);
+  }
+
   void OnRideFinished(FinishedRide fin) {
     var rs = _ride; _ride = null;
+    _raceDialog?.QueueFree(); _raceDialog = null; // the summary shows the race too
     var stats = rs?.LastStats;
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
@@ -430,12 +440,12 @@ public partial class Main : Control {
   }
 
   /// <summary>Dev: --seed-ghost-rides writes four rides on the route (1 Hz, constant speed within each lap) as FIT + camelCase sidecar,
-  /// the shape RideRecorder writes. Only into an explicit --rides-dir.</summary>
-  void SeedGhostRides(string[] args) {
+  /// the shape RideRecorder writes, or the given <paramref name="rides"/> (stem, lap times). Only into an explicit --rides-dir.</summary>
+  void SeedGhostRides(string[] args, (string Stem, double[] Laps)[]? rides = null) {
     if (App.DevRidesDirError(args, "--seed-ghost-rides") is { } err) { Toast(err, true); GD.PushError(err); return; }
     var t = App.I.Route(); var dir = App.I.RidesDir; System.IO.Directory.CreateDirectory(dir);
     var json = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
-    (string Stem, double[] Laps)[] rides = [
+    rides ??= [
       ("20261128-171500", [401.3, 396.8, 405.1]), ("20261201-074000", [388.2, 391.5]),
       ("20261202-181000", [372.4, 380.9, 384.2]), ("20261203-141500", [401.0, 390.1])];
     foreach (var (stem, laps) in rides) {
@@ -612,6 +622,111 @@ public partial class Main : Control {
     if (!cap.Contains("New FTP 600 W (was 120 W)") || !cap.Contains("Capped at 600 W") || cap.Contains("New FTP 660")) { Fail("capped dialog shows a value Save wouldn't store"); return; }
     Press(_rampDialog!, "Keep 120 W"); await Frames(3);
     Log($"Keep closes it={_rampDialog is null}; settings.json FtpW still {SettingsStore.Load(App.I.SettingsPath).Profile.FtpW}");
+    Log("OK"); GetTree().Quit();
+  }
+
+  // --e2e-race <evidence-dir> --settings-path <scratch> --rides-dir <empty, under temp> --workouts-dir <scratch> [--time-scale 6]:
+  // 1. seeds one 1-lap ride at 8:00, picks "Race your PB · 1 lap" in the race picker and races it from a standstill at distance 0 at 400 W:
+  //    the results panel says "You win" and "New personal best!"; [Keep riding] carries on in free ride; [End ride] gives the summary's
+  //    race line and lap table;
+  // 2. the rebuilt index has the new ride as Best(1);
+  // 3. a free ride with Lap ghosts on Both shows the lap banner after lap 1, and its summary has the lap table.
+  async Task E2ERace(string dir, string[] args) {
+    dir = System.IO.Path.GetFullPath(dir);
+    static void Log(string s) => GD.Print("[e2e-race] " + s);
+    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    if (App.Arg(args, "--settings-path") is null || App.Arg(args, "--workouts-dir") is null || App.DevRidesDirError(args, "--e2e-race") is not null) {
+      Fail("pass scratch --settings-path and --workouts-dir and a --rides-dir under the temp folder: it saves settings and rides"); return;
+    }
+    if (System.IO.Directory.Exists(App.I.RidesDir) && System.IO.Directory.GetFiles(App.I.RidesDir, "*.fit").Length > 0) { Fail("pass an empty --rides-dir: the race is against the one seeded ride"); return; }
+    const string seed = "20261101-090000"; const double seedLapS = 480; const int watts = 400; // 400 W laps in about 6:15
+    SeedGhostRides(args, [(seed, [seedLapS])]);
+    Log($"start; settings={App.I.SettingsPath} rides={App.I.RidesDir}; seeded {seed}: 1 lap in {RacePicker.LapTime(seedLapS)}");
+    await Wait(1.5);
+    _simToggle.ButtonPressed = true; await Wait(0.3);
+    var sim = (SimulatedBike)App.I.RideDevices().Bike;
+    sim.Watts = 0; // standing at the start line
+    RideSnapshot? S() => _ride?.Snapshot;
+
+    // 1. race the seeded ride through the picker
+    _raceBtn.EmitSignal(BaseButton.SignalName.Pressed);
+    if (!await Until(() => Texts(_racePicker).Contains("Personal best · "), 10, sim)) { Fail("race picker didn't list the seeded ride: " + Texts(_racePicker)); return; }
+    _racePicker.PickRow(0); Press(_racePicker, "Select"); await Frames(2);
+    Log($"picked: {_race}; ride button [{_rideBtn.Text}]");
+    if (_race is not { Laps: 1, Label: "PB", Opponent.RideId: seed } || _rideBtn.Text != "Race your PB · 1 lap") { Fail("race setup"); return; }
+    StartRide();
+    if (!await Until(() => S()?.Race is not null, 15, sim)) { Fail("race ride did not start"); return; }
+    RaceResult? res = null; string label = ""; IReadOnlyList<RideScene.LapRow> laps = [];
+    _ride!.RaceFinished += (r, l, ls) => (res, label, laps) = (r, l, ls); // to re-open the panel below
+    await Until(() => false, 3, sim);
+    var w = S()!;
+    Log($"before pedalling: phase {w.Race!.Phase}, clock {w.Race.ElapsedS:0.0} s, distance {w.DistanceM:0.00} m, speed {w.SpeedKmh:0.0} km/h, ghosts {w.Ghosts?.Count}");
+    if (w.Race is not { Phase: RacePhase.Waiting, ElapsedS: 0 } || w.DistanceM != 0 || w.SpeedKmh != 0) { Fail("the race must wait at the line (distance 0, standing) for the first pedal stroke"); return; }
+    sim.Watts = watts;
+    if (!await Until(() => S()?.Race?.Phase == RacePhase.Racing, 5, sim)) { Fail("pedalling did not start the race"); return; }
+    Log($"GO at distance {S()!.DistanceM:0.00} m, {watts} W; ghosts [{string.Join(", ", S()!.Ghosts ?? [])}]");
+    if (!await Until(() => _raceDialog is not null, 1500, sim)) { Fail($"no results panel ({S()?.Race})"); return; }
+    if (res is null) { Fail("no RaceFinished"); return; }
+    var gt = res.GhostTimeS ?? double.NaN;
+    Log($"race result: {RacePicker.LapTime(res.TimeS)} vs ghost {RacePicker.LapTime(gt)}, NewPb {res.NewPb}, rank {res.Rank}, laps [{string.Join(", ", laps)}]");
+    if (!(gt > res.TimeS) || !res.NewPb) { Fail("expected a win and a new PB"); return; }
+    await Frames(4);
+    Shot(dir, "m3-race-results.png");
+    var lapRow = $"1 | {RacePicker.LapTime(res.TimeS)} | {RacePicker.LapTime(gt)} | {Hud.Signed(res.TimeS - gt)} | PB";
+    var panel = Texts(_raceDialog!);
+    Log("results panel: " + panel);
+    if (!panel.StartsWith("Race complete") || !panel.Contains($"You win by {Hud.Mag(gt - res.TimeS)}!") || !panel.Contains("New personal best!")
+      || !panel.Contains("LAP | TIME | GHOST | Δ | RANK | " + lapRow) || !panel.Contains("[Keep riding]") || !panel.Contains("[End ride]")) { Fail("results panel wording/values"); return; }
+    Press(_raceDialog!, "Keep riding");
+    var d0 = S()!.DistanceM;
+    await Until(() => false, 5, sim);
+    var k = S();
+    Log($"Keep riding: panel closed={_raceDialog is null}, running={k is not null}, phase {k?.Race?.Phase}, ghosts {k?.Ghosts?.Count}, +{k?.DistanceM - d0:0} m");
+    if (_raceDialog is not null || k is not { Race.Phase: RacePhase.Finished, Ghosts.Count: 0 } || k.DistanceM <= d0) { Fail("not carrying on in free ride after Keep riding"); return; }
+    ShowRaceResult(res, label, laps); await Frames(2); // the same panel again, for [End ride]
+    Press(_raceDialog!, "End ride");
+    if (!await Until(() => _summary is not null, 10, sim)) { Fail("no summary after End ride"); return; }
+    await Frames(4);
+    var sum = Texts(_summary!);
+    Log("race summary: " + sum);
+    if (!sum.Contains($"Race: 1 lap · {RacePicker.LapTime(res.TimeS)} · won by {Hud.Mag(gt - res.TimeS)} | New personal best!") || !sum.Contains("LAP | TIME | GHOST | Δ | RANK | " + lapRow)
+      || _raceDialog is not null) { Fail("race summary"); return; }
+    Shot(dir, "m3-summary-laps.png");
+    Press(_summary!, "Back to menu"); await Frames(3);
+
+    // 2. the new ride is now the PB in a fresh index
+    var newRides = System.IO.Directory.GetFiles(App.I.RidesDir, "*.fit").Select(System.IO.Path.GetFileNameWithoutExtension).Where(f => f != seed).ToArray();
+    var t = App.I.Route();
+    var ix = GhostIndex.Build(App.I.RidesDir, t.RouteId, t.Sample(0).Dir, t.LengthM);
+    var best = ix.Best(1);
+    Log($"index: {ix.Efforts(1).Count} single-lap efforts, {ix.Errors.Count} errors; Best(1) {best?.RideId} {(best is null ? "" : RacePicker.LapTime(best.TimeS))}; new ride [{string.Join(", ", newRides)}]"
+      + " (the FIT clock is wall time under --time-scale)");
+    if (newRides.Length != 1 || best?.RideId != newRides[0]) { Fail("the new ride is not Best(1)"); return; }
+
+    // 3. free ride, Lap ghosts on Both, one lap
+    _freeBtn.EmitSignal(BaseButton.SignalName.Pressed);
+    _lapGhosts.Select((int)GhostReplay.Both); _lapGhosts.EmitSignal(OptionButton.SignalName.ItemSelected, (int)GhostReplay.Both);
+    var saved = SettingsStore.Load(App.I.SettingsPath).GhostReplay;
+    Log($"free ride: ride button [{_rideBtn.Text}], settings.json GhostReplay {saved}");
+    if (_race is not null || saved != nameof(GhostReplay.Both)) { Fail("free ride with Lap ghosts on Both"); return; }
+    StartRide();
+    if (!await Until(() => S() is not null, 15, sim)) { Fail("free ride did not start"); return; }
+    await Until(() => false, 3, sim);
+    var tags = string.Join(",", (S()?.Ghosts ?? []).Select(g => g.Label));
+    Log($"free ride ghosts [{tags}]");
+    if (tags != "PB,PREV") { Fail("expected the PB and PREV lap ghosts"); return; }
+    LapEvent? lap = null;
+    if (!await Until(() => (lap ??= S()?.LapCompleted) is not null, 1500, sim)) { Fail("lap 1 did not complete"); return; }
+    Label? banner = null;
+    if (!await Until(() => (banner = _ride!.FindChildren("*", "Label", true, false).OfType<Label>().FirstOrDefault(l => l.Text.StartsWith("Lap 1 · ") && l.IsVisibleInTree())) is not null, 3, sim)) {
+      Fail("no lap banner"); return;
+    }
+    Log($"LapCompleted {lap}; banner: {Texts(banner!.GetParent().GetParent())}");
+    if (await EndRideToSummary(sim) is not { } sum2) { Fail("no summary after the free ride"); return; }
+    Log("free ride summary: " + sum2);
+    if (!sum2.Contains("Free ride") || !sum2.Contains($"LAP | TIME | PB | Δ | RANK | 1 | {RacePicker.LapTime(lap!.TimeS)} | ")) { Fail("free ride summary lacks the lap table"); return; }
+    Shot(dir, "m3-summary-laps-free.png");
+    Press(_summary!, "Back to menu"); await Frames(3);
     Log("OK"); GetTree().Quit();
   }
 }
