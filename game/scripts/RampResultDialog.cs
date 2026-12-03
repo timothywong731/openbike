@@ -31,10 +31,11 @@ public partial class RampResultDialog : CanvasLayer {
       var body = new RichTextLabel { BbcodeEnabled = true, FitContent = true, AutowrapMode = TextServer.AutowrapMode.Off, ScrollActive = false, MouseFilter = Control.MouseFilterEnum.Ignore };
       body.AddThemeFontSizeOverride("normal_font_size", 24); body.AddThemeFontSizeOverride("bold_font_size", 32);
       body.AddThemeFontOverride("bold_font", new FontVariation { BaseFont = GD.Load<FontFile>("res://assets/fonts/Nunito.ttf"), VariationOpentype = new() { { 2003265652, 900.0 } } }); // 'wght'
-      body.Text = $"Best minute [b]{_r.BestMinuteW} W[/b] · New FTP [b][color=#{Ui.Orange.ToHtml(false)}]{_r.FtpW} W[/color][/b] (was {_oldW} W)";
+      var ftp = Math.Min(_r.FtpW, MaxFtpW); // shown and saved: the rider confirms the number that is stored
+      body.Text = $"Best minute [b]{_r.BestMinuteW} W[/b] · New FTP [b][color=#{Ui.Orange.ToHtml(false)}]{ftp} W[/color][/b] (was {_oldW} W)";
       col.AddChild(body);
-      // ponytail: a result over 600 W (world-class) is stored as 600, the settings cap
-      row.AddChild(Ui.Button("Save new FTP", () => { Save?.Invoke(Math.Min(_r.FtpW, MaxFtpW)); QueueFree(); }, primary: true, minW: 220, minH: 56));
+      if (ftp < _r.FtpW) col.AddChild(Ui.Label($"Capped at {MaxFtpW} W, the highest FTP OpenBike stores (estimate {_r.FtpW} W)", "Unit", Ui.Warn));
+      row.AddChild(Ui.Button("Save new FTP", () => { Save?.Invoke(ftp); QueueFree(); }, primary: true, minW: 220, minH: 56));
       row.AddChild(Ui.Button($"Keep {_oldW} W", QueueFree, minW: 200, minH: 56));
     }
     col.AddChild(row);

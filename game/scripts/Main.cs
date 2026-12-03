@@ -515,6 +515,15 @@ public partial class Main : Control {
     if (!nd.Contains("Not enough data to estimate FTP") || !nd.Contains("[OK]") || nd.Contains("Save")) { Fail("no-data dialog wording"); return; }
     Press(_rampDialog!, "OK"); await Frames(3);
     Log($"OK closes it={_rampDialog is null}; settings.json FtpW still {SettingsStore.Load(App.I.SettingsPath).Profile.FtpW}");
+
+    // 4. a result over the 600 W settings cap: the dialog shows the number Save would store
+    ShowRampResult(new RampResult(880, 660)); await Frames(4);
+    ShotW("m2-ramp-capped.png");
+    var cap = Texts(_rampDialog!);
+    Log("capped dialog: " + cap);
+    if (!cap.Contains("New FTP 600 W (was 120 W)") || !cap.Contains("Capped at 600 W") || cap.Contains("New FTP 660")) { Fail("capped dialog shows a value Save wouldn't store"); return; }
+    Press(_rampDialog!, "Keep 120 W"); await Frames(3);
+    Log($"Keep closes it={_rampDialog is null}; settings.json FtpW still {SettingsStore.Load(App.I.SettingsPath).Profile.FtpW}");
     Log("OK"); GetTree().Quit();
   }
 }
