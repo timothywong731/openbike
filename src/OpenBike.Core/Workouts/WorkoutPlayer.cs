@@ -21,14 +21,15 @@ public sealed class WorkoutPlayer {
       if (cadenceRpm > 0) { _pedalled = true; _zeroS = 0; }
       else if (_pedalled) _zeroS += dtS;
       var stopped = _zeroS > PauseAfterS;
-      _paused = !Workout.IsRampTest && (!_pedalled || stopped);
+      var steps = InRampSteps();
+      _paused = !steps && (!_pedalled || stopped);
       if (_pedalled && !_paused) {
         _elapsed += dtS;
-        if (Workout.IsRampTest) {
+        if (steps) {
           _sampleAcc += dtS;
           for (; _sampleAcc >= 1; _sampleAcc -= 1) _samples.Add(powerW);
         }
-        if (_elapsed >= Workout.DurationS || (Workout.IsRampTest && stopped)) Finish();
+        if (_elapsed >= Workout.DurationS || (steps && stopped)) Finish();
       }
     }
     return State();
@@ -38,13 +39,19 @@ public sealed class WorkoutPlayer {
     if (_complete) return;
     var i = Index();
     var s = Workout.Segments[i];
+    if (InRampSteps()) { Finish(); return; }
     _elapsed = s.StartS + s.DurationS;
-    if (Workout.IsRampTest || i == Workout.Segments.Count - 1) Finish();
+    if (i == Workout.Segments.Count - 1) Finish();
   }
 
   public void Nudge(int deltaPct) {
     if (!Workout.IsRampTest) _intensity = Math.Clamp(_intensity + deltaPct, 50, 150);
   }
+
+  public void End() { if (!_complete) Finish(); }
+
+  // A ramp test's warm-up is a Free segment and behaves like a normal workout; the Erg steps after it never pause.
+  bool InRampSteps() => Workout.IsRampTest && Workout.Segments[Index()].Kind == SegmentKind.Erg;
 
   void Finish() {
     _complete = true;

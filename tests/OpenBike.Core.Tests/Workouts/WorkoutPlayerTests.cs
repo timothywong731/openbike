@@ -100,4 +100,13 @@ public class WorkoutPlayerTests {
     Assert.True(s.Complete);
     Assert.Null(s.TargetW);
   }
+
+  [Theory] [InlineData(0)] [InlineData(-1)] [InlineData(double.NaN)] [InlineData(double.PositiveInfinity)]
+  public void BadDt_AdvancesNoTime(double dt) {
+    var p = Player(Erg(0, 600, 1, 1));
+    Run(p, 5);
+    var s = p.Tick(dt, 85, 0);
+    Assert.Equal(5, s.ElapsedS);
+    Assert.False(s.Paused);
+  }
 }
