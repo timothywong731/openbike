@@ -2,19 +2,35 @@ using System.Globalization;
 using Godot;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Rides;
+using OpenBike.Core.Sync;
 using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
 /// <summary>Shown after a ride: the workout name (or "Free ride", or the race line) and how it ended, distance, time, average power and HR, TSS,
 /// a scrollable per-interval table for workouts (target, average, stars) or lap table for free rides and races (time, ghost or PB, delta, rank badge),
-/// the FIT path, Open folder, Back to menu.</summary>
+/// the FIT path, Open folder, Back to menu. Beside it, for a saved ride, the uploads card: the editable title, one status row per service
+/// (or why the ride isn't uploaded) and [Upload to Strava manually]. The ride's uploads wait for this screen (UploadHold): Back to menu
+/// gives them the edited title and starts them.</summary>
 public partial class RideSummary : CanvasLayer {
   static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
   public event Action? BackToMenu;
+  /// <summary>A row's [Connections]: open the Connections panel (above the summary).</summary>
+  public event Action? OpenConnections;
   FinishedRide? _ride; RideScene.RideStats? _stats;
+  /// <summary>The upload queue's ride id: the FIT file's stem.</summary>
+  public string RideId { get; private set; } = "";
+  LineEdit? _title; VBoxContainer? _uploads; string _shown = "";
+  volatile bool _dirty; double _sinceRefresh, _sinceHold;
 
-  public void Setup(FinishedRide ride, RideScene.RideStats? stats) { _ride = ride; _stats = stats; }
+  public void Setup(FinishedRide ride, RideScene.RideStats? stats) { _ride = ride; _stats = stats; RideId = System.IO.Path.GetFileNameWithoutExtension(ride.FitPath); }
+
+  /// <summary>The upload title before any edit: "OpenBike – [workout on |Ghost race · n laps on ]route".</summary>
+  public static string DefaultTitle(RideScene.RideStats s) => RideTitle.For(s.RouteName, s.WorkoutName, s.Race?.Laps);
+
+  /// <summary>Why the ride isn't uploaded (UploadRules), else null. The dev --allow-sim-uploads lets a simulated ride through.</summary>
+  static string? NoUploadReason(RideScene.RideStats s) => s.Simulated && !App.I.AllowSimUploads ? "Simulated ride — not uploaded"
+    : !UploadRules.ShouldUpload(s.Elapsed.TotalSeconds, s.DistanceM, false) ? "Too short to upload" : null;
 
   public override void _Ready() {
     Layer = 20;
@@ -53,11 +69,101 @@ public partial class RideSummary : CanvasLayer {
     col.AddChild(Ui.Label(saved ? _ride!.FitPath : "Too short to save (no samples recorded).", "Unit", wrap: true));
     var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
     if (saved) row.AddChild(Ui.Button("Open folder", () => OS.ShellOpen(System.IO.Path.GetDirectoryName(_ride!.FitPath)!), minW: 180));
-    row.AddChild(Ui.Button("Back to menu", () => BackToMenu?.Invoke(), primary: true, minW: 220));
+    row.AddChild(Ui.Button("Back to menu", Close, primary: true, minW: 220));
     col.AddChild(row);
+    var cards = new HBoxContainer(); cards.AddThemeConstantOverride("separation", 16); // side by side: the 720 px screen has no room below
+    cards.AddChild(Ui.Card(col));
+    if (saved && _stats is { } st) cards.AddChild(Ui.Card(UploadCard(st)));
     var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-    center.AddChild(Ui.Card(col)); root.AddChild(center); AddChild(root);
+    center.AddChild(cards); root.AddChild(center); AddChild(root);
+    App.I.Sync.Changed += OnSyncChanged;
   }
+
+  public override void _ExitTree() => App.I.Sync.Changed -= OnSyncChanged;
+  void OnSyncChanged() => _dirty = true; // background thread: no Godot calls here
+
+  public override void _Process(double delta) { // on a change, and each second ("Uploading…" turns to "Queued…" by the clock)
+    if ((_sinceHold += delta) >= 60) { _sinceHold = 0; App.I.RenewUploadHold(RideId); } // the title can still change: keep the hold
+    if (!_dirty && (_sinceRefresh += delta) < 1) return;
+    _dirty = false; _sinceRefresh = 0; RefreshUploads();
+  }
+
+  /// <summary>How long a saved ride's uploads wait for the summary to close (title first, then upload); renewed each minute while it is
+  /// open. A safety net: after a crash or force-quit with the summary open they still go, once this runs out.</summary>
+  public static readonly TimeSpan UploadHold = TimeSpan.FromMinutes(10);
+
+  void Close() { ReleaseUploads(); BackToMenu?.Invoke(); }
+
+  /// <summary>Leaving the summary (or quitting from it): the title as it stands goes to the waiting uploads, which start now.</summary>
+  public void ReleaseUploads() { if (_title is not null) App.I.ReleaseUploads(RideId, Title()); }
+
+  string Title() => _title!.Text.Trim() is { Length: > 0 } t ? t : DefaultTitle(_stats!);
+
+  Control UploadCard(RideScene.RideStats s) {
+    var v = new VBoxContainer { CustomMinimumSize = new Vector2(400, 0) }; v.AddThemeConstantOverride("separation", 10);
+    v.AddChild(Ui.Label("UPLOADS", "Cap"));
+    var tl = Ui.Label("Title"); tl.VerticalAlignment = VerticalAlignment.Center;
+    _title = new LineEdit { Text = DefaultTitle(s), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap) };
+    var th = new HBoxContainer(); th.AddThemeConstantOverride("separation", 12); th.AddChild(tl); th.AddChild(_title); v.AddChild(th);
+    _uploads = new VBoxContainer(); _uploads.AddThemeConstantOverride("separation", 6); v.AddChild(_uploads);
+    v.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+    v.AddChild(Ui.Button("Upload to Strava manually", UploadManually)); // always: works with no API app, or when the API fails
+    RefreshUploads();
+    return v;
+  }
+
+  void UploadManually() { OS.ShellOpen("https://www.strava.com/upload/select"); Platform.RevealFile(_ride!.FitPath); }
+
+  void UploadNow() {
+    var s = _stats!;
+    App.I.RideSaved(RideId, _ride!.FitPath, Title(), s.Elapsed.TotalSeconds, s.DistanceM, s.Simulated, force: true);
+    RefreshUploads();
+  }
+
+  /// <summary>One row per service from the queue, rebuilt only when a row's text changes (a rebuild under a finger would drop the tap).</summary>
+  void RefreshUploads() {
+    if (_uploads is null || _stats is not { } s) return;
+    var rows = new List<(string Text, Color Color, string? Btn, Action? Act)>();
+    var entries = App.I.Uploads.Entries.Where(e => e.RideId == RideId).ToList();
+    var targets = new[] { SyncTarget.Strava, SyncTarget.Intervals };
+    if (NoUploadReason(s) is { } why) rows.Add((why, Colors.White, null, null));
+    else if (entries.Count == 0 && !App.I.Settings.AutoUpload && targets.Any(App.I.Connected))
+      rows.Add(("Auto-upload is off — upload from Connections", Colors.White, "Upload now", UploadNow));
+    else foreach (var t in targets) {
+      var (text, color, btn, act) = Status(t, entries.FirstOrDefault(e => e.Target == t));
+      rows.Add(($"{(t == SyncTarget.Strava ? "Strava" : "intervals.icu")}: {text}", color, btn, act));
+    }
+    var key = string.Join("\n", rows.Select(r => r.Text + r.Btn));
+    if (key == _shown) return;
+    _shown = key;
+    foreach (var c in _uploads.GetChildren()) { _uploads.RemoveChild(c); c.QueueFree(); }
+    foreach (var (text, color, btn, act) in rows) {
+      var l = Ui.Label(text, color: color, wrap: true); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.VerticalAlignment = VerticalAlignment.Center;
+      var h = new HBoxContainer { CustomMinimumSize = new Vector2(0, Ui.MinTap) }; h.AddThemeConstantOverride("separation", 12); h.AddChild(l);
+      if (btn is not null) h.AddChild(Ui.Button(btn, act!, minW: 110));
+      _uploads.AddChild(h);
+    }
+  }
+
+  (string Text, Color Color, string? Btn, Action? Act) Status(SyncTarget t, UploadEntry? e) {
+    var on = App.I.Connected(t);
+    switch (e?.State) {
+      case null: return on ? ("Not uploaded", Colors.White, "Upload now", UploadNow) : ("Not connected", Colors.White, null, null);
+      case UploadState.Done:
+        var url = e.RemoteId is not { } id ? null : t == SyncTarget.Strava ? $"https://www.strava.com/activities/{id}" : $"https://intervals.icu/activities/{id}";
+        return ("Uploaded ✓", Ui.Ok, url is null ? null : "View", url is null ? null : () => OS.ShellOpen(url));
+      case UploadState.Failed: return ($"Failed: {e.LastError}", Ui.Bad, "Retry", () => Retry(e));
+      case UploadState.NeedsAuth:
+        return (t == SyncTarget.Strava ? "Reconnect Strava" : "Check your intervals.icu API key", Ui.Warn, "Connections", () => OpenConnections?.Invoke());
+      default: // Pending: sync skips a service that isn't connected (it waits); held until this screen closes; a retry waits out its backoff ([Retry]: now)
+        return !on ? ("Not connected", Colors.White, null, null)
+          : e.NextAttemptUtc <= DateTime.UtcNow ? ("Uploading…", Colors.White, null, null)
+          : e.Attempts == 0 ? ("Uploads when you leave this screen", Colors.White, null, null) // never tried and not due: the UploadHold
+          : ("Queued — will upload when online", Colors.White, "Retry", () => Retry(e));
+    }
+  }
+
+  void Retry(UploadEntry e) { App.I.RetryUpload(e.RideId, e.Target); RefreshUploads(); }
 
   /// <summary>"Race: 2 laps · 12:41.2 · won by 8.4 s" (lost by; just the time without an opponent), or "Race: 2 laps · not finished".</summary>
   static string RaceLine(RaceState r) {
