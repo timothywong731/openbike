@@ -76,7 +76,8 @@ class _Route:
         return [_dense(ring)[:-1]]   # resample repeats the first point; a closed ring's last point connects back to it
 
 
-def _footpaths(osm, route, dtm, bbox):
+def osm_paths(osm, dtm, bbox):
+    """OSM footways/paths/pedestrian ways clipped to bbox, pieces >= 20 m, 2 m dense, z from the DTM."""
     clip = box(*bbox)
     paths = []
     for tags, p, i in osmmod.lines(osm):
@@ -87,6 +88,11 @@ def _footpaths(osm, route, dtm, bbox):
                 continue
             xy = _dense(piece.coords)
             paths.append({"id": f"osm-{i}", "kind": "osm", "closed": False, "points": _pts(xy, _z(dtm, xy))})
+    return paths
+
+
+def _footpaths(osm, route, dtm, bbox):
+    paths = osm_paths(osm, dtm, bbox)
     for side, d in (("left", PAVEMENT_M), ("right", -PAVEMENT_M)):
         for k, xy in enumerate(route.offset(d)):
             paths.append({"id": f"pavement-{side}" + (f"-{k}" if k else ""), "kind": "pavement", "closed": route.closed,
@@ -156,9 +162,8 @@ def _fallback_bays(route):
     return out
 
 
-def _lanes(osm, route, dtm, bbox, names):
-    cars = max(route.offset(ONCOMING_M), key=len)[::-1]   # cars travel against the ride direction
-    bays = _tagged_bays(osm, route, names) or _fallback_bays(route)
+def ambient_roads(osm, dtm, bbox):
+    """AMBIENT_NAMES roads clipped to bbox, merged per name, pieces >= 20 m, 2 m dense."""
     clip, ambient, merged = box(*bbox), [], {}
     for tags, p, i in osmmod.lines(osm):
         if tags.get("name") in AMBIENT_NAMES and len(p) >= 2:
@@ -168,7 +173,13 @@ def _lanes(osm, route, dtm, bbox, names):
             if piece.length >= MIN_PATH_M:
                 xy = _dense(piece.coords)
                 ambient.append({"name": name, "points": _pts(xy, _z(dtm, xy))})
-    return {"oncoming": {"offset_m": ONCOMING_M, "points": _pts(cars, route.z(cars))}, "bays": bays, "ambient_roads": ambient}
+    return ambient
+
+
+def _lanes(osm, route, dtm, bbox, names):
+    cars = max(route.offset(ONCOMING_M), key=len)[::-1]   # cars travel against the ride direction
+    bays = _tagged_bays(osm, route, names) or _fallback_bays(route)
+    return {"oncoming": {"offset_m": ONCOMING_M, "points": _pts(cars, route.z(cars))}, "bays": bays, "ambient_roads": ambient_roads(osm, dtm, bbox)}
 
 
 def _poi(route, start_offset_m, water, trees):

@@ -60,3 +60,10 @@ def rotate_to_nearest(pts, target):
     a = np.asarray(pts, dtype=float)
     i = int(np.argmin(np.hypot(a[:, 0] - target[0], a[:, 1] - target[1])))
     return list(pts[i:]) + list(pts[:i])
+
+
+def start_near(pts, near):
+    """Loop pts rotated to start where they come closest to any of `near` (M1: the Outer Circle starts at York Gate)."""
+    a, b = np.asarray(pts), np.asarray(near)
+    target = tuple(b[np.argmin(np.hypot(*(a[:, None, :] - b[None, :, :]).transpose(2, 0, 1)).min(axis=0))])
+    return rotate_to_nearest(pts, target)

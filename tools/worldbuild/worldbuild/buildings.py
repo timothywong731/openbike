@@ -52,13 +52,14 @@ def _footprint_samples(poly, step=2.0):
     return np.vstack([np.array(poly.exterior.coords), np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])])
 
 
-def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=None) -> list:
+def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=None, near=None) -> list:
     """Buildings fully inside bbox, not touching `exclude` (road buffer).
-    With `loop` (centreline pts): keep those within 300 m of it plus any >= 50 m tall, and style
-    non-office buildings just outside the loop (<= 60 m) as nash_stucco."""
+    With `loop` (centreline pts): keep those within 300 m of it (or of `near`, any shapely geometry, when given) plus any
+    >= 50 m tall, and style non-office buildings just outside the loop (<= 60 m) as nash_stucco."""
     zoo = unary_union([g for t, g, _ in osmmod.polygons(osm) if t.get("tourism") == "zoo"] or [Polygon()])
     ring = Polygon(loop) if loop else None
     line = LineString(loop) if loop else None
+    near = line if near is None else near
     out = []
     for tags, geom, wid in osmmod.polygons(osm):
         if "building" not in tags:
@@ -82,7 +83,7 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
             c = (elevation.sample(dsm_paths, ip) - idtm)
             c = c[~np.isnan(c)]
             height = building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
-            if line and d > NEAR_M and height < TALL_M:
+            if near is not None and near.distance(poly) > NEAR_M and height < TALL_M:
                 continue
             zone = bool(ring) and not ring.intersects(poly.representative_point()) and d <= NASH_BAND_M and not zoo.contains(poly.representative_point())  # zoo keeps its own style
             fp = orient(Polygon(poly.exterior), 1.0)  # ponytail: exterior only; courtyards are roofed over. Add a holes field to the contract to keep them.

@@ -12,7 +12,9 @@ cd tools/worldbuild
 cd ../.. && tools/worldbuild/.venv/Scripts/python -m pytest tools/worldbuild/tests -q
 ```
 
-Inputs are downloaded on first run and cached under `tools/worldbuild/data/raw/` (delete a file to refetch). `test_output_regents_park.py` skips if the output has not been built.
+Inputs are downloaded on first run and cached under `tools/worldbuild/data/raw/` (delete a file to refetch). `test_output_regents_park.py` skips if the output has not been built; `test_legacy_build.py` rebuilds regents_park into a temp dir and pins its output hashes.
+
+Network area (M5b): `.venv/Scripts/python -m worldbuild.build_area london_p1 --out ../../game/world_data/london_p1` (`test_output_london_p1.py` checks it once built).
 
 ## Inputs (fetched 2026-12-03)
 
@@ -28,3 +30,28 @@ Inputs are downloaded on first run and cached under `tools/worldbuild/data/raw/`
 - Heights: DTM bilinear, median + 15 m moving average. The terrain grid is sampled at nodes `e0 + i*cell_m` and the road is burned in (half width + 2 m).
 - Non-rideable roads are every other OSM highway except footways/paths/steps, resampled every 4 m.
 - World life (`life.py`): `footpaths.json`, `lanes.json`, `poi.json` beside `world.json` (BNG e,n,z; lateral offsets positive to the left of travel, so the oncoming lane is -2.5 m; parked bays are left kerb only, +2.6 m, since a right-hand bay would overlap the oncoming lane). Read as optional files by `OpenBike.Core.World.LifeData`.
+
+## Network areas (`[network]` in the area TOML, e.g. `areas/london_p1.toml`)
+
+- **Roads** (`[[roads]]`): `osm_names` ("" = unnamed ways), optional `highways`, `from`/`to` (BNG). The centreline is the shortest chain of those ways between the two points, ridden either way (oneway ignored; way ends within 8 m are joined), then eased horizontally (moving average of +-10 m, twice, mirrored through its pinned ends) so no 2 m step kinks the camera. `closed = true` roads are M1's loop (largest face, smoothed, clockwise; not eased further) and `start_near_osm_name` adds a pass-through node at M1's start (two road ends: no junction prompt). An open road's end within 25 m of another road joins it there (at that road's end if near); roads that cross are joined too. Nothing else splits a road, and a node takes at most 4 road ends (the build fails otherwise).
+  - `cars` (default: false for cycleway-only roads, else true): car-free edges get no oncoming lane or parked bays. Exported per edge in `graph.json` (Core ignores the extra key).
+  - `fill_m` (opt-in per road): the height profile first closes DTM pits narrower than this (max then min): bridges, whose deck the DTM removes, and ramp cuts beside a road. Humps are kept, but a valley floor rises (about 0.4 m for -2 % to +2 % over 200 m at 120 m) and a real underpass would be filled, so only roads that need it opt in. london_p1: West Carriage Drive (Serpentine Bridge) and Park Lane's track (car park ramp).
+- **Routes** (`[[routes]]`): `start` (snapped to the nearest node) and `segments = [{road, dir}]`; each segment follows its road's edges until the next segment's road leaves, the last until back at the start. The build checks each route is a closed loop of legal turns (no U-turn except at a dead end), as Core's `RoadGraph` does.
+- **Heights:** DTM along each whole road (optional `fill_m`, median + 15 m average), then each node takes the mean of the road ends meeting there, ramped into each edge over 30 m.
+- **LiDAR:** only tiles meeting a 200 m buffer around the roads (`corridor_m`) are fetched; an area only ever mosaics tiles overlapping its own bbox.
+- **Outputs** in `game/world_data/<area>/`:
+  - `graph.json` `{nodes: [{id, e, n, h, lat, lon}], edges: [{id, roadName, from, to, points: [{e, n, h, lat, lon}], lengthM, widthM}]}`. Points run from -> to at 2 m and the end points sit exactly on their nodes. Edge id = road id, or `<road>-<k>` when a road has several edges.
+  - `graph.json` edges also carry `cars` (bool).
+  - `routes.json` `[{id, name, segments: [{edge, dir}], lengthM, loop: true}]` (dir 1 = from -> to). Routes start at a node.
+  - `poi.json` (M5a schema, area level, beside `graph.json` as for M1 areas): `start` is the first route's start (london_p1: regents-park-outer-circle at York Gate, M1's start line), `lakes` are water polygons centred in a chunk, `tree_clusters` come from every chunk's trees.
+  - `chunks/index.json` `{area, crs, origin, chunk_m, attribution, chunks: [{id, e0, n0, e1, n1, bytes}]}`. Chunks are the 500 m LiDAR tiles meeting the corridor; id `<cx>_<cz>` = BNG `e // 500`, `n // 500`.
+  - `chunks/` is deleted and rewritten on every build, so no orphan chunk is left for the MSI.
+  - `chunks/<id>/`: M1's per-area layers for that square: `world.json` (same schema; `roads` = the visible side streets, clipped; `routes` empty; water clipped; buildings by footprint centre, within 300 m of a road or >= 50 m tall), `terrain.r32` / `landcover.u8` (251 x 251 nodes at 2 m, so neighbours share their edge row), plus:
+    - `barriers.json` `{barriers: [{e, n, z, heading_rad, width_m, road, gate}]}`: where a side street meets the network, 12 m in along it, or further in (2 m at a time, up to 40 m) until the whole barrier (its width across the side street) stands 1 m clear of every carriageway (edge half width); a side street that never clears (one running alongside) gets none. Side streets tagged `tunnel`, `bridge` or a `layer` other than 0 never meet the network. Heading = bearing along the side street away from the junction, so the barrier lies across it.
+    - `footpaths.json` (M5a schema): OSM paths clipped to the chunk, and per-edge pavements (+/-5.5 m, relative to the edge's from -> to). Ids are `<chunk>/<k>/<osm-way | pavement-side-edge>`, unique across chunks.
+    - `lanes.json` (M5a schema plus one key): `oncoming` is null (one route lane does not fit a network); `edge_oncoming: [{edge, offset_m: -2.5, points}]` is each car edge's oncoming lane for a rider going from -> to (points run to -> from, the cars' way; mirror it for dir -1; every offset piece kept, a self-loop edge is offset as a ring); `bays` (left kerb of from -> to, with `edge`) and `ambient_roads` as M5a. Car-free edges have neither lanes nor bays.
+    - Polylines cut at chunk edges keep one point past the edge, so neighbouring pieces meet.
+
+### london_p1: Baker Street, not Gloucester Place (OSM, fetched 2026-12-03)
+
+Both are two-way for all traffic along their main length since the two-way scheme. Baker Street is the connector because it meets the Outer Circle directly at Clarence Gate (shared OSM node) and crosses Marylebone Road straight into the park; its 90 m north of Marylebone Road is one-way for motors but `oneway:bicycle=no` with an exclusive contraflow cycle lane. Gloucester Place has more painted lane (444 m both sides against Baker Street's 54 m) but stops at Park Road (A41 trunk, one-way pairs), so reaching the park would add ~200 m of trunk road and a dog-leg. Neither carries a numbered Cycleway (an unnamed local cycle route relation includes both). Baker Street is the Outer Circle's only connector, so `regents-hyde-park` rides the whole Outer Circle (Clarence Gate round to Clarence Gate) before heading south; a partial lap would need a second junction on the loop (York Gate is one-way without contraflow, so it is not one). South of Baker Street the route is Portman Square's two-way east side, Orchard Street and Oxford Street to Marble Arch, then the unnamed cycle crossings and the two-way Cumberland Gate track (C55) into Hyde Park. Park Lane and Cumberland Gate use their two-way cycle tracks because their carriageways are one-way.
