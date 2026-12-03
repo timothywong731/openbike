@@ -824,6 +824,37 @@ The output test adds:
 
 ---
 
+### Task 12b: Asset pass with pre-built models (added 2026-12-03 at the owner's request)
+
+The owner wants pre-built low-poly models for general modelling instead of code primitives. Owner-suggested sources:
+- the Poly Pizza bundles **City Kit** (https://poly.pizza/bundle/City-Kit-0CkvGrBJ0u) and **City Pack** (https://poly.pizza/bundle/City-Pack-q11onRvPoJ);
+- Poly Pizza searches for tree, bush, street light, fence, terrace house and building.
+
+**Files:**
+- Create: `game/assets/models/<source>/*.glb`.
+- Modify: `game/assets/SOURCES.md` (add one row per model: name, author, licence, URL); `game/scripts/world/SceneryBuilder.cs` (plus a small `AssetLibrary.cs` if it helps); the Credits screen, which lists CC BY authors.
+
+- [ ] **Step 1: Pick the models.**
+  - Choose CC0 or CC BY models in one consistent bright low-poly style. Prefer the two bundles; never NC or NoAI.
+  - Keep the total added size under about 30 MB.
+  - Download the GLBs and import them into Godot (commit the `.import` files and `.uid` files).
+- [ ] **Step 2: Trees and bushes.**
+  - Replace the primitive trees with 3–5 tree models, chosen by height bucket with seeded rotation and scale.
+  - Scatter bushes along the park verges inside park polygons near the road (seeded).
+  - Use one MultiMesh per 250 m tile, with visibility ranges.
+- [ ] **Step 3: Fences.** Replace the primitive railing segment with a black iron fence or railing model, instanced along the railing runs (scale before rotate).
+- [ ] **Step 4: Street lights.** One every ~35 m along the Outer Circle on the park side, 1.5 m from the kerb, facing the road; MultiMesh per tile.
+- [ ] **Step 5: Furniture.**
+  - **Benches and bins:** one of each next to every gate, plus one every ~200 m along the park side.
+  - **Barriers:** use the pack's road-barrier model for the side-street barriers if one exists.
+- [ ] **Step 6: Façade trial.** For nash_stucco buildings facing the park, try terrace-house models as frontage dressing along the footprint edge that faces the road. Capture before/after screenshots and keep the result only if it looks better; buildings stay on their real OSM footprints either way.
+- [ ] **Step 7: Visual and performance gate.**
+  - Re-capture the six Task 12 shots as `task12b-*.png`; the controller judges them.
+  - Report load time, draw calls and FPS on this PC (target ≥ 60 fps).
+- [ ] **Step 8: Commit** `git commit -m "feat: pre-built CC0/CC-BY models for trees, fences, street furniture"`, then bump the MSI version (0.1.1) and rebuild/reinstall with `build.ps1`.
+
+---
+
 ### Task 17: Acceptance ride (owner, real hardware)
 
 - [ ] **Step 1:** Install the MSI on this PC. The owner rides 2 laps of the Outer Circle on the Atom, with the Garmin watch broadcasting.
