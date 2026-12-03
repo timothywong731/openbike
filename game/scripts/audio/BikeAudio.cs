@@ -24,9 +24,7 @@ public partial class BikeAudio : Node {
 
   public override void _Ready() {
     _wind = Loop("wind_loop"); _chain = Loop("chain_loop"); _free = Loop("freewheel_loop");
-    // A sound loads from disk the first time it plays (tens of ms): the stings load now, at the ride start, not on the lap line.
-    foreach (var id in (string[])["lap", "pb_fanfare", "medal", "crowd_cheer", "go", "finish_win", "finish_lose", "interval_tone", "countdown_beep", "workout_complete", "ramp_result"])
-      AudioDirector.I?.LoadSfx(id);
+    foreach (var id in RideStings.Ids) AudioDirector.I?.LoadSfx(id); // a sound loads from disk when first played (tens of ms): now, not on the lap line
   }
 
   AudioStreamPlayer? Loop(string id) {

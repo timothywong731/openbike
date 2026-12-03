@@ -36,7 +36,16 @@ public sealed class RideRecorder : IDisposable
         Flush();
     }
 
-    void Flush() { _w.Flush(); _file.Flush(flushToDisk: true); }
+    // Every line goes to the OS at once, so an app crash loses nothing. The disk sync (for a power cut) runs on a worker, one at a time:
+    // it can block for 100+ ms on a busy disk, and Append runs on the ride's frame.
+    Task _sync = Task.CompletedTask;
+    void Flush()
+    {
+        _w.Flush(); _file.Flush(flushToDisk: false);
+        if (!_sync.IsCompleted) return; // the one in flight will carry this line too, or the next Append's will
+        var h = _file.SafeFileHandle;
+        _sync = Task.Run(() => { try { RandomAccess.FlushToDisk(h); } catch (Exception e) when (e is IOException or ObjectDisposedException) { } });
+    }
 
     public void Append(RideSample s)
     {
@@ -72,6 +81,7 @@ public sealed class RideRecorder : IDisposable
     {
         if (_done) return;
         _done = true;
+        _sync.Wait(); // the last disk sync, before the file closes
         _w.Dispose();
     }
 

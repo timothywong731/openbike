@@ -65,7 +65,7 @@ public partial class AmbientField : Node3D {
   }
 
   public override void _Ready() {
-    foreach (var id in _emitters.Select(e => e.Id).Concat(OneShotScheduler.Ambient.Select(r => r.Id)).Distinct()) AudioDirector.I?.LoadSfx(id); // now, not mid-ride (see BikeAudio)
+    foreach (var r in OneShotScheduler.Ambient) AudioDirector.I?.LoadSfx(r.Id); // at the ride start, not mid-ride when first played (tens of ms)
     for (var i = 0; i < PoolSize; i++) AddChild(_pool[i] = Player3D(null, 0, RangeM));
   }
 
@@ -75,7 +75,9 @@ public partial class AmbientField : Node3D {
   };
 
   public Emitter AddEmitter(string id, Vector3 pos, float volumeDb = 0, float rangeM = RangeM) {
-    var e = new Emitter(id, pos, volumeDb, rangeM); _emitters.Add(e); return e;
+    var e = new Emitter(id, pos, volumeDb, rangeM); _emitters.Add(e);
+    AudioDirector.I?.LoadSfx(id); // loaded now (cached per id), not when the rider first comes in range
+    return e;
   }
 
   /// <summary>One-shot at a place, freed when it ends. Loop ids are refused (they never end: use AddEmitter); a missing sound is silent.</summary>

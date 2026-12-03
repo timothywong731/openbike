@@ -32,6 +32,7 @@ public static class SceneryBuilder {
         }
         m.SurfaceSetMaterial(s, sm);
       }
+    foreach (var sm in mats.Values) sm.Dispose(); // the meshes hold them
   }
 
   internal static readonly Material KitMat = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1f };
@@ -85,7 +86,7 @@ public static class SceneryBuilder {
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
 
   static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range) {
-    var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count };
+    using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count }; // the node holds it
     for (var i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, new Transform3D(xf[i].Basis, xf[i].Origin - centre));
     parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeEnd = range, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
   }
@@ -179,7 +180,10 @@ public static class SceneryBuilder {
     }
     foreach (var (k, l) in buckets) {
       var a = MeshConvert.Arrays(MeshBuilders.Merge(l), out var centre); var name = $"B_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}";
-      steps.Add(p => p.AddChild(new MeshInstance3D { Name = name, Mesh = MeshConvert.Mesh(a, kit.Buildings[k.Item2]), Position = centre, VisibilityRangeEnd = BuildingRange }));
+      steps.Add(p => {
+        using var mesh = MeshConvert.Mesh(a, kit.Buildings[k.Item2]); a.Dispose(); // the node holds the mesh; the arrays are on the GPU
+        p.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, Position = centre, VisibilityRangeEnd = BuildingRange });
+      });
     }
 
     // Trees: round deciduous pack models chosen by height bucket; seeded yaw and +-15 % scale; one MultiMesh per tile per model.

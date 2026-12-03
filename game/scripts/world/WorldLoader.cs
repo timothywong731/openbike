@@ -13,8 +13,9 @@ public sealed class Steps : List<Action<Node3D>> {
   public void RunAll(Node3D parent) { foreach (var s in this) s(parent); }
 }
 
-/// <summary>Materials and kit models the world is built with: loaded once on the main thread; world building only reads them.</summary>
-public sealed class WorldKit {
+/// <summary>Materials and kit models the world is built with: loaded once on the main thread; world building only reads them.
+/// Dispose when the world goes: the meshes it made are then freed with the last node using them, not at some later GC.</summary>
+public sealed class WorldKit : IDisposable {
   public static readonly string[] Styles = { "nash_stucco", "brick", "modern", "civic" };
   public readonly ShaderMaterial Terrain = GD.Load<ShaderMaterial>("res://style/materials/terrain.tres");
   public readonly Material Road = GD.Load<Material>("res://style/materials/road.tres"), Water = GD.Load<Material>("res://style/materials/water.tres");
@@ -36,6 +37,11 @@ public sealed class WorldKit {
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;
     Light = AssetLibrary.Load("streetlight", height: 5.5f); LightBox = Light.GetAabb(); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);
     Bushes = new[] { "bush_a", "bush_b" }.Select(n => AssetLibrary.Load(n, width: 1.8f, tint: new Color(1.0f, 1.5f, 1.1f))).ToArray();
+  }
+
+  public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
+    foreach (var o in Trees.Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
+    Side.Dispose();
   }
 }
 
@@ -92,7 +98,9 @@ public static class WorldLoader {
   /// <summary>Adds a mesh built from <see cref="MeshConvert.Arrays"/> at its centre (main thread).</summary>
   public static MeshInstance3D Instance(Node parent, string name, Godot.Collections.Array arrays, Vector3 centre, Material? mat, float rangeEnd = 0, float rangeBegin = 0,
       float dropY = 0, bool fade = false, bool shadow = false) {
-    var mi = new MeshInstance3D { Name = name, Mesh = MeshConvert.Mesh(arrays, mat), Position = centre + new Vector3(0, dropY, 0),
+    using var mesh = MeshConvert.Mesh(arrays, mat); // the node holds the mesh: it is freed with the node, not by the GC
+    arrays.Dispose();                               // the surface data is on the GPU now: free its copy
+    var mi = new MeshInstance3D { Name = name, Mesh = mesh, Position = centre + new Vector3(0, dropY, 0),
       CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
     mi.VisibilityRangeEnd = rangeEnd;
     mi.VisibilityRangeBegin = rangeBegin;
@@ -135,7 +143,9 @@ public static class WorldLoader {
     ShaderMaterial terrainMat = null!;
     steps.Add(_ => {
       terrainMat = (ShaderMaterial)kit.Terrain.Duplicate();
-      terrainMat.SetShaderParameter("landcover", ImageTexture.CreateFromImage(Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.Rgb8, rgb)));
+      using var image = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.Rgb8, rgb);
+      using var texture = ImageTexture.CreateFromImage(image);
+      terrainMat.SetShaderParameter("landcover", texture);
       terrainMat.SetShaderParameter("lc_origin", new Vector2(north.X - half, north.Z - half));
       terrainMat.SetShaderParameter("lc_size", new Vector2(info.Cols * (float)info.CellM, info.Rows * (float)info.CellM));
     });
@@ -149,6 +159,7 @@ public static class WorldLoader {
         Mesh(steps, $"T{col0}_{row0}_L1", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 4, oe, on, Palette, SkirtM), () => terrainMat,
           rangeBegin: LodSwitchM - LodMarginM, dropY: -FarLodDropM);
       }
+    steps.Add(_ => terrainMat.Dispose()); // every tile holds it now
 
     // Roads: rideable = own mesh; the many side streets are merged per 250 m tile.
     var buckets = new Dictionary<(int, int), List<MeshData>>();
@@ -198,7 +209,7 @@ public static class WorldLoader {
     var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(dir + info.File), info);
     var landcover = Godot.FileAccess.GetFileAsBytes(dir + world.Landcover.File);
     GD.Print($"[world] data read {sw.ElapsedMilliseconds} ms; cell {info.CellM} m, grid {info.Cols}x{info.Rows}");
-    var kit = new WorldKit();
+    using var kit = new WorldKit(); // the built nodes hold what they use
 
     var root = new Node3D { Name = "World" };
     parent.AddChild(root);

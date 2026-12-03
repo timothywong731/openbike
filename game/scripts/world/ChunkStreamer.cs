@@ -6,18 +6,20 @@ namespace OpenBike.World;
 
 /// <summary>Streams a network area's 500 m chunks around the rider: those within 1.2 km load, those beyond 1.6 km unload, and between
 /// the two a chunk stays as it is (ChunkIndex.Plan). A chunk is read and its meshes built on a worker thread; its nodes are then added on
-/// the main thread a few per frame, within a 3 ms budget, nearest chunk first, so a load never hitches the ride. The ride starts only
-/// once LoadAround has built every chunk in range of the start, and at riding speed the 1.2 km lead is minutes, so the ground under
-/// the rider is always there. The network's own roads are drawn whole (WorldLoader.NetworkRoads), never waiting for a chunk.</summary>
+/// the main thread a few per frame, within a 3 ms budget, nearest chunk first. Unloading is spread the same way: at most one chunk is
+/// dropped a frame, hidden at once and freed a node at a time within 1.5 ms a frame. The ride starts only once LoadAround has built
+/// every chunk in range of the start, and at riding speed the 1.2 km lead is minutes, so the ground under the rider is always there.
+/// The network's own roads are drawn whole (WorldLoader.NetworkRoads), never waiting for a chunk.</summary>
 public partial class ChunkStreamer : Node3D {
-  const double BudgetMs = 3;
-  const int MaxBuilding = 2; // chunks read and built at once on worker threads
+  const double BudgetMs = 3, FreeBudgetMs = 1.5, RetryS = 5;
+  const int MaxBuilding = 2, MaxTries = 3; // chunks read and built at once on worker threads; builds of one chunk before giving up on it
 
   readonly ChunkIndex _ix; readonly string _dir; readonly WorldKit _kit; readonly GraphEdge[] _edges;
   readonly Dictionary<string, Node3D?> _present = new();             // loaded or on its way (null until its first step has run)
   readonly Dictionary<string, Task<Steps>> _building = new();
   readonly List<(string Id, Steps Steps, int Next)> _adding = new();   // built: their nodes go in, a few per frame
-  readonly HashSet<string> _failed = new();
+  readonly Dictionary<string, (int Tries, double RetryAtS)> _failed = new();
+  readonly Queue<Node3D> _dying = new();                              // dropped: hidden, freed a node at a time
   readonly Stopwatch _sw = new();
   double _e, _n;
 
@@ -25,17 +27,23 @@ public partial class ChunkStreamer : Node3D {
   public int Loads { get; private set; }
   public int Unloads { get; private set; }
   public double MaxStepMs { get; private set; }
-  /// <summary>This frame's main-thread work (ms) and drops: the --perf log prints them with each slow frame.</summary>
-  public double FrameMs { get; private set; }
   public double MaxFrameMs { get; private set; }
-  public int FrameDrops { get; private set; }
+  public double MaxFreeMs { get; private set; }
   /// <summary>Frames the rider spent on a chunk whose nodes weren't all in yet (a hole could show): should stay 0.</summary>
   public int Holes { get; private set; }
+  /// <summary>This frame's main-thread work (ms) and what it was, for the --perf log's slow frames.</summary>
+  public double FrameMs { get; private set; }
+  public string FrameLog { get; private set; } = "";
+  /// <summary>Loads and drops, with the wall clock: kept, not printed (a print mid-ride can block on the console pipe for milliseconds).</summary>
+  public List<string> Events { get; } = new();
+  void Event(string e) { if (Events.Count < 1000) Events.Add($"{DateTime.Now:HH:mm:ss.fff} {e}"); }
 
   public ChunkStreamer(ChunkIndex ix, RoadGraph graph, WorldKit kit) {
     Name = "Chunks"; _ix = ix; _kit = kit; _edges = [.. graph.Edges.Values];
     _dir = $"res://world_data/{ix.Area}/chunks/";
   }
+
+  static double Now => Time.GetTicksMsec() / 1000.0;
 
   /// <summary>Builds every chunk within 1.2 km of (e, n) now, blocking (the ride start, behind "Loading…").</summary>
   public void LoadAround(double e, double n) {
@@ -48,33 +56,51 @@ public partial class ChunkStreamer : Node3D {
     GD.Print($"[chunks] {tasks.Count} chunks around the start in {sw.ElapsedMilliseconds} ms");
   }
 
-  /// <summary>Call every frame with the rider's position: plans loads and unloads, and adds built chunks' nodes within the budget.</summary>
+  /// <summary>Call every frame with the rider's position: plans loads and unloads, adds built chunks' nodes and frees dropped ones,
+  /// each within its budget.</summary>
   public void Update(double e, double n) {
-    (_e, _n) = (e, n); FrameMs = 0; FrameDrops = 0;
-    var (load, unload) = _ix.Plan(_present.Keys.Concat(_failed).ToHashSet(), e, n);
-    foreach (var id in unload) Drop(id);
+    (_e, _n) = (e, n);
+    _sw.Restart();
+    // Failed chunks wait out their retry delay (or for good after MaxTries); one that falls out of range is forgotten, so riding back
+    // to it later tries afresh.
+    foreach (var id in _failed.Keys.Where(id => Chunk(id).DistanceM(e, n) > ChunkIndex.UnloadM).ToList()) _failed.Remove(id);
+    var blocked = _failed.Where(f => f.Value.Tries >= MaxTries || Now < f.Value.RetryAtS).Select(f => f.Key);
+    var (load, unload) = _ix.Plan(_present.Keys.Concat(blocked).ToHashSet(), e, n);
+    string? dropped = null; var td = _sw.Elapsed.TotalMilliseconds;
+    if (unload.Count > 0) Drop(dropped = unload[0]); // one a frame: the rest go in the next frames
+    var dropMs = _sw.Elapsed.TotalMilliseconds - td;
     foreach (var c in load) {
       if (_building.Count >= MaxBuilding) break;
       _present[c.Id] = null; _building[c.Id] = Task.Run(() => Build(c));
     }
     foreach (var (id, t) in _building.Where(b => b.Value.IsCompleted).ToList()) {
       _building.Remove(id);
-      try { Add(id, t.Result); GD.Print($"[chunks] +{id} built in {t.Result.BuildMs:0} ms on a worker ({t.Result.Count} nodes to add), {Dist(id):0} m away"); }
+      try { Add(id, t.Result); Event($"+{id} built in {t.Result.BuildMs:0} ms on a worker ({t.Result.Count} nodes to add), {Chunk(id).DistanceM(e, n):0} m away"); }
       catch (Exception ex) { Fail(id, (ex as AggregateException)?.InnerException ?? ex); }
     }
-    if (_adding.Count == 0) { CheckUnderRider(); return; }
-    _sw.Restart();
-    do { // the nearest chunk first, so the ground ahead is never behind one far away
+    int steps = 0; string slow = ""; double slowMs = 0;
+    while (_adding.Count > 0 && (steps == 0 || _sw.Elapsed.TotalMilliseconds < BudgetMs)) { // the nearest chunk first: the ground ahead never waits
       var k = 0;
-      for (var i = 1; i < _adding.Count; i++) if (Dist(_adding[i].Id) < Dist(_adding[k].Id)) k = i;
-      var (id, steps, next) = _adding[k];
-      var t0 = _sw.Elapsed.TotalMilliseconds;
-      steps[next](_present[id]!);
-      var ms = _sw.Elapsed.TotalMilliseconds - t0; MaxStepMs = Math.Max(MaxStepMs, ms);
-      if (ms > 8) GD.Print($"[chunks] slow step {id} #{next}/{steps.Count}: {ms:0.0} ms {(_present[id]!.GetChildCount() > 0 ? _present[id]!.GetChild(-1).Name : "")}");
-      if (next + 1 < steps.Count) _adding[k] = (id, steps, next + 1); else _adding.RemoveAt(k);
-    } while (_adding.Count > 0 && _sw.Elapsed.TotalMilliseconds < BudgetMs);
+      for (var i = 1; i < _adding.Count; i++) if (Chunk(_adding[i].Id).DistanceM(e, n) < Chunk(_adding[k].Id).DistanceM(e, n)) k = i;
+      var (id, list, next) = _adding[k];
+      var root = _present[id]!; var t0 = _sw.Elapsed.TotalMilliseconds;
+      try { list[next](root); }
+      catch (Exception ex) { Fail(id, ex); continue; } // a broken step: the chunk is left out, not the ride frozen
+      var ms = _sw.Elapsed.TotalMilliseconds - t0; steps++; MaxStepMs = Math.Max(MaxStepMs, ms);
+      if (ms > slowMs) { slowMs = ms; slow = $"{id}/{(root.GetChildCount() > 0 ? root.GetChild(-1).Name : "material")}"; }
+      if (next + 1 < list.Count) _adding[k] = (id, list, next + 1); else _adding.RemoveAt(k);
+    }
+    var t1 = _sw.Elapsed.TotalMilliseconds; int freed = 0; string slowFree = ""; double slowFreeMs = 0;
+    while (_dying.Count > 0 && (freed == 0 || _sw.Elapsed.TotalMilliseconds - t1 < FreeBudgetMs)) {
+      var root = _dying.Peek(); var tf = _sw.Elapsed.TotalMilliseconds; string name;
+      if (root.GetChildCount() == 0) { _dying.Dequeue(); name = root.Name; root.Free(); } // immediate frees, so they are timed here, not at the frame's end
+      else { var c = root.GetChild(0); name = $"{root.Name}/{c.Name}"; root.RemoveChild(c); c.Free(); }
+      freed++; var fms = _sw.Elapsed.TotalMilliseconds - tf; MaxFreeMs = Math.Max(MaxFreeMs, fms);
+      if (fms > slowFreeMs) (slowFreeMs, slowFree) = (fms, name);
+    }
     FrameMs = _sw.Elapsed.TotalMilliseconds; MaxFrameMs = Math.Max(MaxFrameMs, FrameMs);
+    FrameLog = steps + freed == 0 && dropped is null ? "" :
+      $"chunks {FrameMs:0.0} ms: {steps} added{(steps > 0 ? $" (slowest {slow} {slowMs:0.0} ms)" : "")}, {freed} freed ({_sw.Elapsed.TotalMilliseconds - t1:0.0} ms{(freed > 0 ? $", slowest {slowFree} {slowFreeMs:0.0} ms" : "")}){(dropped is null ? "" : $", dropped {dropped} ({dropMs:0.0} ms)")}";
     CheckUnderRider();
   }
 
@@ -85,7 +111,7 @@ public partial class ChunkStreamer : Node3D {
       }
   }
 
-  double Dist(string id) => _ix.Chunks.First(c => c.Id == id).DistanceM(_e, _n);
+  ChunkInfo Chunk(string id) => _ix.Chunks.First(c => c.Id == id);
 
   // Main thread: the chunk's root goes in (empty), then its steps: all now, or a few per frame from Update.
   void Add(string id, Steps steps, bool now = false) {
@@ -95,16 +121,20 @@ public partial class ChunkStreamer : Node3D {
   }
 
   void Drop(string id) {
-    if (_present.Remove(id, out var root)) { root?.QueueFree(); Unloads++; FrameDrops++; GD.Print($"[chunks] -{id} dropped, {Dist(id):0} m away"); }
+    if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); Unloads++; Event($"-{id} dropped, {Chunk(id).DistanceM(_e, _n):0} m away"); }
     _adding.RemoveAll(a => a.Id == id);
     _building.Remove(id); // a build still running is dropped when it ends (nothing holds its task)
   }
 
-  void Fail(string id, Exception ex) { // a broken chunk is left out (the ride goes on); never retried this ride
-    GD.PushError($"Chunk {id} failed to load: {ex}");
-    if (_present.Remove(id, out var root)) root?.QueueFree();
-    _adding.RemoveAll(a => a.Id == id); _failed.Add(id);
+  void Fail(string id, Exception ex) { // the chunk is left out (the ride goes on) and retried a little later, a few times at most
+    var tries = (_failed.TryGetValue(id, out var f) ? f.Tries : 0) + 1;
+    _failed[id] = (tries, Now + RetryS);
+    GD.PushError($"Chunk {id} failed to load (try {tries} of {MaxTries}): {ex}");
+    if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); }
+    _adding.RemoveAll(a => a.Id == id);
   }
+
+  public override void _ExitTree() => _kit.Dispose(); // the ride is over: its kit's meshes and materials go with the nodes, not at a later GC
 
   // Worker thread: reads the chunk and builds its meshes and transforms; only the node-adding steps are left for the main thread.
   Steps Build(ChunkInfo c) {

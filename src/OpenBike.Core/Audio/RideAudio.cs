@@ -74,6 +74,10 @@ public sealed class OneShotScheduler {
 public sealed class RideStings(Workout? workout) {
   int _seg = -1; double _left; bool _cue, _done; RacePhase? _phase;
 
+  /// <summary>Every sting Tick can play (the game loads them at the ride start, so none loads from disk mid-ride).</summary>
+  public static readonly IReadOnlyList<string> Ids =
+    ["lap", "pb_fanfare", "medal", "crowd_cheer", "go", "finish_win", "finish_lose", "interval_tone", "countdown_beep", "workout_complete", "ramp_result"];
+
   /// <summary>pb_fanfare for a new best lap, medal for 2nd or 3rd; lap otherwise, and for the very first lap on the route (nothing to beat).</summary>
   public static string ForLap(LapEvent e) => e.DeltaVsPbS is null ? "lap" : e.Rank switch { 1 => "pb_fanfare", 2 or 3 => "medal", _ => "lap" };
 

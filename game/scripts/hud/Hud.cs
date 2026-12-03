@@ -160,6 +160,8 @@ public partial class Hud : Control {
 
   /// <summary>Left/Up/Right/Down while a junction prompt shows: true when it picked a way.</summary>
   public bool JunctionKey(Key k) => _junction?.Press(k) == true;
+  /// <summary>Dev: the junction prompt (null off a road network).</summary>
+  internal JunctionPrompt? Junction => _junction;
 
   void UpdateNetwork(NetworkCursor c) {
     _junction!.Refresh();

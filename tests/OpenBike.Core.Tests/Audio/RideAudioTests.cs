@@ -92,6 +92,22 @@ public class RideAudioTests {
     Assert.Empty(ramp.Tick(Snap(Ws(true))));                                              // once
   }
 
+  [Fact] public void StingIds_AreExactlyWhatTheTicksPlay() { // the game preloads Ids at the ride start: none may load mid-ride
+    var heard = new HashSet<string>();
+    foreach (var (d, rank) in new (double?, int)[] { (null, 1), (-3, 1), (2, 2), (9, 4) }) heard.UnionWith(new RideStings(null).Tick(Snap(lap: new LapEvent(2, 400, d, rank))));
+    RaceState Rs(RacePhase ph, RaceResult? res = null) => new(ph, 1, 1, 0, null, null, res);
+    foreach (var res in new[] { new RaceResult(770, 790, true, 1, []), new RaceResult(800, 790, false, 3, []) }) {
+      var st = new RideStings(null); st.Tick(Snap(r: Rs(RacePhase.Waiting)));
+      heard.UnionWith(st.Tick(Snap(r: Rs(RacePhase.Racing)))); heard.UnionWith(st.Tick(Snap(r: Rs(RacePhase.Finished, res))));
+    }
+    var wk = new Workout("t", "", [new(0, 10, SegmentKind.Erg, 0.7, 0.7, TargetUnit.FtpFraction, null, []), new(10, 10, SegmentKind.Erg, 0.7, 0.7, TargetUnit.FtpFraction, null, [])]);
+    var p = new WorkoutPlayer(wk, 200); var ws = new RideStings(wk);
+    for (var i = 0; i < 300; i++) heard.UnionWith(ws.Tick(Snap(p.Tick(0.1, 90, 140))));
+    var ramp = new RideStings(RampTest.Create());
+    heard.UnionWith(ramp.Tick(Snap(new WorkoutState(1, SegmentKind.Erg, 200, 30, 600, 1200, null, null, null, false, true, 100, null, new RampResult(300, 225), []))));
+    Assert.Equal(RideStings.Ids.Order(), heard.Order());
+  }
+
   [Fact] public void Stings_RaceGoLapsFinish() {
     var st = new RideStings(null);
     RaceState Rs(RacePhase ph, RaceResult? res = null) => new(ph, 2, 1, 0, null, null, res);
