@@ -116,7 +116,7 @@ public partial class Hud : Control {
   public void Init(RouteTrack track) { _elev.Init(track); _map.Init(track); }
 
   // Last shown values: text is only rebuilt when the displayed value changes.
-  int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lWkg = -1, _lGrade = int.MinValue, _lLap = -1;
+  int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lWkg = -1, _lGrade = int.MinValue, _lLap = -1, _lDir;
   static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 
   public void Update(RideSnapshot s) {
@@ -137,9 +137,10 @@ public partial class Hud : Control {
     if (cl != _lClimb) { _lClimb = cl; _climb.Text = cl.ToString(Inv); }
     var g = (int)Math.Round(s.GradePct * 10);
     if (g != _lGrade) {
-      if ((g >= 0) != (_lGrade >= 0)) { _gradeIcon.Dir = g >= 0 ? 1 : -1; _gradeIcon.QueueRedraw(); } // sign flip; icon starts pointing up
       _lGrade = g; _grade.Text = Math.Abs(s.GradePct).ToString("0.0", Inv) + "%";
     }
+    var dir = s.GradePct < 0 ? -1 : 1; // from the unrounded grade; _lDir 0 = not yet set, so the first Update always sets it
+    if (dir != _lDir) { _lDir = dir; _gradeIcon.Dir = dir; _gradeIcon.QueueRedraw(); }
     if (s.Lap != _lLap) { _lLap = s.Lap; _route.Text = $"{s.RouteName} · lap {s.Lap}"; }
     SetDot(_bikeDot, s.BikeLink); SetDot(_hrDot, s.HrLink);
     _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position.E, s.Position.N);
