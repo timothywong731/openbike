@@ -17,6 +17,7 @@ public sealed class GhostIndex
     readonly List<Ride> _rides = [];
     readonly List<string> _errors = [];
     readonly Dictionary<(string, int, int), GhostCurve> _slices = [];
+    const double FitUnitM = 0.01 + 1e-6; // FIT distance is quantised to 1 cm; a finished lap can read just short
     readonly double _lapM;
 
     GhostIndex(double lapLengthM) => _lapM = lapLengthM;
@@ -46,7 +47,7 @@ public sealed class GhostIndex
         var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), DateTimeKind.Utc);
         GhostCurve curve;
         using (var fs = File.OpenRead(Path.ChangeExtension(jsonPath, ".fit"))) curve = GhostCurve.FromFit(fs);
-        _rides.Add(new Ride(stem, start, curve, (int)Math.Floor(curve.LengthM / _lapM)));
+        _rides.Add(new Ride(stem, start, curve, (int)Math.Floor((curve.LengthM + FitUnitM) / _lapM)));
     }
 
     // Window from lap i spanning n laps: first pedal stroke after (i-1)L to first arrival at (i-1+n)L.

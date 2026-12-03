@@ -79,4 +79,21 @@ public class GhostIndexTests : IDisposable {
     var e = ix.Efforts(1).Single(x => x.FirstLap == 2);
     Assert.Equal(295, ix.Curve(e).DurationS, 3);
   }
+  void Raw(string stem, (int T, double D)[] pts) {
+    var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", null), DateTimeKind.Utc);
+    using (var fs = File.Create(Path.Combine(_dir, stem + ".fit")))
+      FitActivityWriter.Write(fs, pts.Select(p => S(start.AddSeconds(p.T), p.D)).ToList(), []);
+    Sidecar(stem, "r", 1);
+  }
+  [Fact] public void LapEndingJustShortOfLength_StillCounts() {
+    Raw("20260101-100000", [(0, 0), (100, L - 0.01), (200, 2 * L - 0.01)]);
+    var ix = GhostIndex.Build(_dir, "r", 1, L);
+    var e = ix.Efforts(2).Single(); Assert.InRange(e.TimeS, 199.9, 200.1);
+    Assert.InRange(ix.Curve(e).DurationS, 199.9, 200.1); Assert.Equal(2, ix.Efforts(1).Count);
+  }
+  [Fact] public void Window_ExcludesStandingStartDwell() {
+    Raw("20260101-100000", [(0, 0), (30, 0), (130, L)]); // 30 s standing at the line, then a 100 s lap
+    var ix = GhostIndex.Build(_dir, "r", 1, L);
+    var e = ix.Efforts(1)[0]; Assert.Equal(100, e.TimeS, 3); Assert.Equal(e.TimeS, ix.Curve(e).DurationS, 3);
+  }
 }
