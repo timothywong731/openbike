@@ -48,9 +48,14 @@ public static partial class Ui {
   public static Button Button(string text, Action onPress, bool primary = false, int minW = 0, int minH = MinTap) {
     var b = new Button { Text = text, CustomMinimumSize = new Vector2(minW, minH), FocusMode = Control.FocusModeEnum.None };
     if (primary) b.ThemeTypeVariation = "Primary";
+    var sfx = text is "Close" or "Back to menu" or "×" ? "ui_back" : text is "ERG" ? "ui_toggle" : "ui_click";
+    b.Pressed += () => AudioDirector.I?.PlaySting(sfx, UiDb);
     b.Pressed += onPress;
     return b;
   }
+
+  /// <summary>UI sounds sit under the stings: riders find loud interface dings annoying.</summary>
+  public const float UiDb = -6;
 
   public static Label Label(string text, string variation = "", Color? color = null, bool wrap = false) {
     var l = new Label { Text = text };

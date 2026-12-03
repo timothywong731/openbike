@@ -97,7 +97,7 @@ public partial class Main : Control {
     dev.AddChild(MakeRow(_bikeRow, "Bike", () => OpenPicker(true)));
     dev.AddChild(MakeRow(_hrRow, "Heart rate", () => OpenPicker(false)));
     _simToggle = new CheckButton { Text = "Simulated bike (no hardware)", CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None, ButtonPressed = App.I.Settings.UseSimulatedBike };
-    _simToggle.Toggled += on => { App.I.SetSimulated(on); UpdateRideButton(); };
+    _simToggle.Toggled += on => { App.I.SetSimulated(on); UpdateRideButton(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
     dev.AddChild(_simToggle);
     body.AddChild(Ui.Card(dev));
 
@@ -264,7 +264,7 @@ public partial class Main : Control {
     var l = Ui.Label(text, "Num", Colors.White, wrap: true);
     var p = new PanelContainer { ThemeTypeVariation = "Card", MouseFilter = MouseFilterEnum.Ignore };
     if (error) p.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.6f, 0.12f, 0.16f, 0.95f), CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10, ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 8, ContentMarginBottom = 8 });
-    p.AddChild(l); _toasts.AddChild(p);
+    p.AddChild(l); _toasts.AddChild(p); AudioDirector.I?.PlaySting("notify", -4);
     var tw = CreateTween(); tw.TweenInterval(7); tw.TweenProperty(p, "modulate:a", 0f, 0.6); tw.TweenCallback(Callable.From(p.QueueFree));
   }
 

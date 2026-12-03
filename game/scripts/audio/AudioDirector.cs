@@ -46,19 +46,24 @@ public partial class AudioDirector : Node {
   }
 
   public void ApplySettings(AppSettings s) {
-    _musicOn = s.MusicOn;
+    _musicOn = s.MusicOn; _ambience = s.AmbienceVolume;
     SetBus("Music", _musicOn ? s.MusicVolume : 0);
     SetBus("Effects", s.EffectsVolume);
-    SetBus("Ambience", s.AmbienceVolume);
+    SetRidePaused(RidePaused);
     if (!_musicOn) StopMusic();
   }
 
-  static void SetBus(string name, double linear) {
+  double _ambience = 0.6;
+  /// <summary>The ride menu (Esc) is open: the Ambience bus ducks 12 dB and BikeAudio silences the bike loops.</summary>
+  public bool RidePaused { get; private set; }
+  public void SetRidePaused(bool on) { RidePaused = on; SetBus("Ambience", _ambience, on ? -12 : 0); }
+
+  static void SetBus(string name, double linear, float offsetDb = 0) {
     var i = AudioServer.GetBusIndex(name);
     if (i < 0) return; // layout missing: nothing to set
     var v = double.IsNaN(linear) ? 0 : Math.Clamp(linear, 0, 1);
     AudioServer.SetBusMute(i, v <= 0.001);
-    AudioServer.SetBusVolumeDb(i, v <= 0.001 ? -80f : Mathf.LinearToDb((float)v));
+    AudioServer.SetBusVolumeDb(i, v <= 0.001 ? -80f : Mathf.LinearToDb((float)v) + offsetDb);
   }
 
   public string BusLevels() {
@@ -83,9 +88,8 @@ public partial class AudioDirector : Node {
 
   static void SetLoop(AudioStream s) {
     switch (s) {
-      case AudioStreamWav w:
-        var bytes = w.Format == AudioStreamWav.FormatEnum.Format8Bits ? 1 : 2;
-        w.LoopMode = AudioStreamWav.LoopModeEnum.Forward; w.LoopBegin = 0; w.LoopEnd = w.Data.Length / (bytes * (w.Stereo ? 2 : 1));
+      case AudioStreamWav w: // LoopEnd is in frames; the sfx import compresses to QOA, so Data's byte count says nothing about it
+        w.LoopMode = AudioStreamWav.LoopModeEnum.Forward; w.LoopBegin = 0; w.LoopEnd = (int)Math.Round(w.GetLength() * w.MixRate);
         break;
       case AudioStreamMP3 m: m.Loop = true; break;
       case AudioStreamOggVorbis o: o.Loop = true; break;
