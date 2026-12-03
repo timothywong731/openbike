@@ -191,7 +191,7 @@ public partial class RideScene : Node3D {
     var id = Arg(args, "--workout");
     var wk = id is null ? null : App.I.Workouts.FirstOrDefault(e => e.Id == id)?.Workout ?? throw new ArgumentException($"No workout '{id}'");
     if (wk is null && Arg(args, "--race") is { } laps) { // race the PB over that many laps (a time trial when there is none)
-      var ix = App.BuildGhostIndex(_ridesDir, _track);
+      var ix = App.BuildGhostIndex(_ridesDir, _track, bike is SimulatedBike);
       StartRide(bike, _noHr ? null : hr, new Profile(), null, RacePicker.Resolve(ix, int.Parse(laps), "PB", null), ix);
     } else StartRide(bike, _noHr ? null : hr, new Profile(), wk);
   }
@@ -232,13 +232,14 @@ public partial class RideScene : Node3D {
     _power1Hz.Clear(); _ftpW = p.FtpW; _workoutName = workout?.Name; _rampRaised = false; _snap = null;
     GhostRace? gr = null; LapGhosts? lg = null; _raceRaised = _hadLap = false; _freeLaps.Clear();
     if (workout is null) { // ruling R3: the index is rebuilt for every ride, so a ride saved since the picker opened counts
-      var ix = ghosts ?? App.BuildGhostIndex(_ridesDir, _track);
+      var ix = ghosts ?? App.BuildGhostIndex(_ridesDir, _track, bike is SimulatedBike);
       _hadLap = ix.Best(1) is not null;
       if (race is not null) gr = new GhostRace(race.Laps, _track.LengthM, race.Opponent is { } o ? ix.Curve(o) : null, ix, race.Label);
       else lg = new LapGhosts(GhostReplays.Parse(App.I.Settings.GhostReplay), _track.LengthM, ix);
     }
     _race = gr;
-    _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg);
+    _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg,
+      simulated: bike is SimulatedBike); // ruling R8: a simulated ride is a ghost only for simulated rides
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;

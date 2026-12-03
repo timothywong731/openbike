@@ -16,20 +16,21 @@ public sealed class RideRecorder : IDisposable
 
     readonly string _stem, _routeId, _partialPath;
     readonly double _routeLengthM;
+    readonly bool _simulated;
     readonly FileStream _file;
     readonly StreamWriter _w;
     readonly List<RideSample> _samples = [];
     bool _done;
 
-    public RideRecorder(string ridesDir, string routeId, double routeLengthM, DateTime startUtc)
+    public RideRecorder(string ridesDir, string routeId, double routeLengthM, DateTime startUtc, bool simulated = false)
     {
         Directory.CreateDirectory(ridesDir);
-        _routeId = routeId; _routeLengthM = routeLengthM;
+        _routeId = routeId; _routeLengthM = routeLengthM; _simulated = simulated;
         _stem = System.IO.Path.Combine(ridesDir, startUtc.ToUniversalTime().ToString("yyyyMMdd-HHmmss", Inv));
         _partialPath = _stem + PartialExt;
         _file = new FileStream(_partialPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         _w = new StreamWriter(_file, new UTF8Encoding(false)) { NewLine = "\n" };
-        _w.WriteLine(string.Create(Inv, $"#route={routeId};length={routeLengthM:R}"));
+        _w.WriteLine(string.Create(Inv, $"#route={routeId};length={routeLengthM:R}") + (simulated ? ";simulated=true" : "")); // the header carries the flag through a crash
         Flush();
     }
 
@@ -48,7 +49,7 @@ public sealed class RideRecorder : IDisposable
         ObjectDisposedException.ThrowIf(_done, this);
         Dispose();
         if (_samples.Count == 0) { File.Delete(_partialPath); return new FinishedRide("", "", 0); }
-        return Complete(_stem, _partialPath, _routeId, _routeLengthM, _samples, recovered: false);
+        return Complete(_stem, _partialPath, _routeId, _routeLengthM, _samples, recovered: false, _simulated);
     }
 
     public void Dispose()
@@ -64,7 +65,7 @@ public sealed class RideRecorder : IDisposable
         if (!Directory.Exists(ridesDir)) return result;
         foreach (var path in Directory.GetFiles(ridesDir, "*" + PartialExt).OrderBy(p => p, StringComparer.Ordinal))
         {
-            string routeId = ""; double length = 0;
+            string routeId = ""; double length = 0; bool simulated = false;
             var samples = new List<RideSample>();
             try {
             using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -72,7 +73,7 @@ public sealed class RideRecorder : IDisposable
             {
                 for (string? line; (line = r.ReadLine()) != null;)
                 {
-                    if (line.StartsWith('#')) { ParseHeader(line, ref routeId, ref length); continue; }
+                    if (line.StartsWith('#')) { ParseHeader(line, ref routeId, ref length, ref simulated); continue; }
                     if (TryParse(line, out var s)) Add(samples, s);
                 }
             }
@@ -81,7 +82,7 @@ public sealed class RideRecorder : IDisposable
             try
             {
                 if (samples.Count == 0) { File.Delete(path); continue; }
-                result.Add(Complete(path[..^PartialExt.Length], path, routeId, length, samples, recovered: true));
+                result.Add(Complete(path[..^PartialExt.Length], path, routeId, length, samples, recovered: true, simulated));
             }
             catch (Exception e) { Report(onError, path, e); } // leave the bad partial in place and keep recovering the rest
         }
@@ -102,13 +103,13 @@ public sealed class RideRecorder : IDisposable
         onError?.Invoke(path, e);
     }
 
-    static FinishedRide Complete(string stem, string partialPath, string routeId, double lengthM, List<RideSample> samples, bool recovered)
+    static FinishedRide Complete(string stem, string partialPath, string routeId, double lengthM, List<RideSample> samples, bool recovered, bool simulated)
     {
         var laps = Laps(samples, lengthM);
         var fit = stem + ".fit"; var side = stem + ".json";
         using (var fs = new FileStream(fit, FileMode.Create, FileAccess.Write))
         { FitActivityWriter.Write(fs, samples, laps); fs.Flush(flushToDisk: true); }
-        var sidecar = new RideSidecar(routeId, samples[0].Dir, laps, PathOf(samples), recovered);
+        var sidecar = new RideSidecar(routeId, samples[0].Dir, laps, PathOf(samples), recovered, simulated);
         using (var fs = new FileStream(side, FileMode.Create, FileAccess.Write))
         {
             fs.Write(JsonSerializer.SerializeToUtf8Bytes(sidecar, Json));
@@ -150,7 +151,7 @@ public sealed class RideRecorder : IDisposable
         D(s.SpeedMps), D(s.DistanceM), D(s.AltitudeM), D(s.Lat), D(s.Lon), s.BalanceLeftPct is { } b ? D(b) : "",
         s.RoadId, D(s.RoadOffsetM), s.Dir.ToString(Inv));
 
-    static void ParseHeader(string line, ref string routeId, ref double length)
+    static void ParseHeader(string line, ref string routeId, ref double length, ref bool simulated)
     {
         foreach (var part in line.TrimStart('#').Split(';'))
         {
@@ -158,6 +159,7 @@ public sealed class RideRecorder : IDisposable
             if (kv.Length != 2) continue;
             if (kv[0] == "route") routeId = kv[1];
             else if (kv[0] == "length" && double.TryParse(kv[1], NumberStyles.Float, Inv, out var l)) length = l;
+            else if (kv[0] == "simulated") simulated = kv[1] == "true";
         }
     }
 

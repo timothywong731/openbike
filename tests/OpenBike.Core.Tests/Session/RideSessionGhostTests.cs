@@ -123,4 +123,14 @@ public class RideSessionGhostTests : IDisposable {
     var laps = r.Race!.Result!.Laps; Assert.Equal(3, evs.Count);
     for (int i = 0; i < 3; i++) { Assert.Equal(laps[i].TimeS, evs[i].TimeS); Assert.Equal(laps[i].Rank, evs[i].Rank); Assert.Equal(i + 1, evs[i].Lap); }
   }
+
+  [Fact] public void SimulatedRide_IsAGhostOnlyForSimulatedRides() {
+    var b = Bike(); var race = new GhostRace(1, _track.LengthM, null, EmptyIndex());
+    var s = new RideSession(b, null, _track, new Profile(), new PhysicsConstants(), _dir, _t, race: race, simulated: true);
+    RideSnapshot r = null!;
+    for (int i = 0; i < 20 * 300 && r?.Race?.Phase != RacePhase.Finished; i++) r = Run(b, s, 0.05);
+    Run(b, s, 3); s.Finish(); s.Dispose();
+    Assert.Null(GhostIndex.Build(_dir, _track.RouteId, 1, _track.LengthM).Best(1));
+    Assert.NotNull(GhostIndex.Build(_dir, _track.RouteId, 1, _track.LengthM, simulated: true).Best(1));
+  }
 }

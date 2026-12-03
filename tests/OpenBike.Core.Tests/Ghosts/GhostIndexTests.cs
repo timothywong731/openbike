@@ -81,4 +81,16 @@ public class GhostIndexTests : IDisposable {
     var ix = GhostIndex.Build(_dir, "r", 1, L);
     Assert.Empty(ix.Efforts(1)); Assert.StartsWith("20260102-100000", Assert.Single(ix.Errors));
   }
+  [Fact] public void Build_OnlyRidesOfTheSameMode_RealOrSimulated() {
+    SeedRides.Laps(_dir, "20260101-100000", L, [300]);
+    SeedRides.Laps(_dir, "20260102-100000", L, [200], simulated: true);
+    Assert.Equal("20260101-100000", Assert.Single(GhostIndex.Build(_dir, "r", 1, L).Efforts(1)).RideId);
+    Assert.Equal("20260102-100000", Assert.Single(GhostIndex.Build(_dir, "r", 1, L, simulated: true).Efforts(1)).RideId);
+  }
+  [Fact] public void Build_SidecarWithoutSimulatedField_IsReal() {
+    Raw("20260101-100000", [(0, 0), (100, L)]);
+    File.WriteAllText(Path.Combine(_dir, "20260101-100000.json"), """{"routeId":"r","dir":1,"laps":[],"path":[],"recovered":false}"""); // as M1/M2 wrote it
+    Assert.Single(GhostIndex.Build(_dir, "r", 1, L).Efforts(1));
+    Assert.Empty(GhostIndex.Build(_dir, "r", 1, L, simulated: true).Efforts(1));
+  }
 }

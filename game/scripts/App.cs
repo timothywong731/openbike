@@ -176,16 +176,17 @@ public partial class App : Node {
       ? null : $"{flag} saves rides: pass --rides-dir under {tmp}";
   }
 
-  /// <summary>Past efforts on the route, in the direction rides record (the start sample's). Bad files are logged here; callers toast GhostErrorText.</summary>
-  public static GhostIndex BuildGhostIndex(string ridesDir, RouteTrack t) {
+  /// <summary>Past efforts on the route, in the direction rides record (the start sample's), from rides of the same mode (real or simulated
+  /// bike, ruling R8). Bad files are logged here; callers toast GhostErrorText.</summary>
+  public static GhostIndex BuildGhostIndex(string ridesDir, RouteTrack t, bool simulated) {
     var sw = System.Diagnostics.Stopwatch.StartNew();
-    var ix = GhostIndex.Build(ridesDir, t.RouteId, t.Sample(0).Dir, t.LengthM);
+    var ix = GhostIndex.Build(ridesDir, t.RouteId, t.Sample(0).Dir, t.LengthM, simulated);
     GD.Print($"[ghosts] index built in {sw.ElapsedMilliseconds} ms: {ix.Efforts(1).Count} single-lap efforts, {ix.Errors.Count} unreadable");
     foreach (var e in ix.Errors) GD.PushWarning("Ride not used for ghosts: " + e);
     return ix;
   }
   /// <summary>Ruling R3: built when the race picker opens, at ride start and back at the menu (not at launch), off the main thread (world parse + every FIT).</summary>
-  public Task<GhostIndex> GhostIndexAsync() { var dir = RidesDir; return Task.Run(() => BuildGhostIndex(dir, Route())); }
+  public Task<GhostIndex> GhostIndexAsync() { var (dir, sim) = (RidesDir, Settings.UseSimulatedBike); return Task.Run(() => BuildGhostIndex(dir, Route(), sim)); }
   public static string? GhostErrorText(IReadOnlyList<string> errors) =>
     errors.Count is > 0 and var n ? $"{n} ride{(n == 1 ? "" : "s")} couldn't be read for ghosts" : null;
 

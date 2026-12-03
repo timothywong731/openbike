@@ -32,13 +32,13 @@ public sealed class RideSession : IDisposable {
   int _raceLapsSeen;
 
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
-      GhostRace? race = null, LapGhosts? lapGhosts = null) {
+      GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false) {
     Workout = workout; _race = race; _lapGhosts = lapGhosts;
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
     _startTs = _gridTs = time.GetTimestamp(); _gridUtc = time.GetUtcNow().UtcDateTime;
-    _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, _gridUtc);
+    _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, _gridUtc, simulated);
     _lastH = track.Sample(0).H;
 
     _onBike = r => Volatile.Write(ref _lastBike, new(r, time.GetTimestamp()));

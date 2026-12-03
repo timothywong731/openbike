@@ -62,7 +62,7 @@ public partial class Main : Control {
     toastLayer.AddChild(_toasts);
     foreach (var (text, err) in App.I.Startup) Toast(text, err);
     var args = OS.GetCmdlineUserArgs();
-    if (args.Contains("--seed-ghost-rides")) SeedGhostRides(args);
+    if (args.Contains("--seed-ghost-rides")) SeedGhostRides(args, App.I.Settings.UseSimulatedBike);
     if (App.Arg(args, "--workout") is { } wid) { if (App.I.Workouts.FirstOrDefault(e => e.Id == wid) is { } we) SetWorkout(we); else Toast($"No workout '{wid}'", true); }
     if (App.Arg(args, "--workout-xml") is { } xml)
       try { SetWorkout(new WorkoutEntry("xml", ZwoParser.Parse(System.IO.File.ReadAllText(xml)), false)); }
@@ -441,7 +441,8 @@ public partial class Main : Control {
 
   /// <summary>Dev: --seed-ghost-rides writes four rides on the route (1 Hz, constant speed within each lap) as FIT + camelCase sidecar,
   /// the shape RideRecorder writes, or the given <paramref name="rides"/> (stem, lap times). Only into an explicit --rides-dir.</summary>
-  void SeedGhostRides(string[] args, (string Stem, double[] Laps)[]? rides = null) {
+  /// <param name="simulated">The sidecar's flag: a ride is a ghost only for rides of the same mode, so it must match the run's bike.</param>
+  void SeedGhostRides(string[] args, bool simulated, (string Stem, double[] Laps)[]? rides = null) {
     if (App.DevRidesDirError(args, "--seed-ghost-rides") is { } err) { Toast(err, true); GD.PushError(err); return; }
     var t = App.I.Route(); var dir = App.I.RidesDir; System.IO.Directory.CreateDirectory(dir);
     var json = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
@@ -465,9 +466,9 @@ public partial class Main : Control {
       var path = System.IO.Path.Combine(dir, stem);
       using (var fs = System.IO.File.Create(path + ".fit")) FitActivityWriter.Write(fs, samples, splits);
       System.IO.File.WriteAllBytes(path + ".json", JsonSerializer.SerializeToUtf8Bytes(
-        new RideSidecar(t.RouteId, samples[0].Dir, splits, [new PathEntry(samples[0].RoadId, samples[0].Dir, 0)], false), json));
+        new RideSidecar(t.RouteId, samples[0].Dir, splits, [new PathEntry(samples[0].RoadId, samples[0].Dir, 0)], false, simulated), json));
     }
-    GD.Print($"[seed] {rides.Length} ghost rides on {t.RouteId} ({t.LengthM:0} m) in {dir}");
+    GD.Print($"[seed] {rides.Length} {(simulated ? "simulated" : "real")} ghost rides on {t.RouteId} ({t.LengthM:0} m) in {dir}");
   }
 
   async Task E2E(string dir) {
@@ -640,7 +641,7 @@ public partial class Main : Control {
     }
     if (System.IO.Directory.Exists(App.I.RidesDir) && System.IO.Directory.GetFiles(App.I.RidesDir, "*.fit").Length > 0) { Fail("pass an empty --rides-dir: the race is against the one seeded ride"); return; }
     const string seed = "20261101-090000"; const double seedLapS = 480; const int watts = 400; // 400 W laps in about 6:15
-    SeedGhostRides(args, [(seed, [seedLapS])]);
+    SeedGhostRides(args, simulated: true, [(seed, [seedLapS])]); // raced on the simulated bike below
     Log($"start; settings={App.I.SettingsPath} rides={App.I.RidesDir}; seeded {seed}: 1 lap in {RacePicker.LapTime(seedLapS)}");
     await Wait(1.5);
     _simToggle.ButtonPressed = true; await Wait(0.3);
@@ -701,7 +702,7 @@ public partial class Main : Control {
     // 2. the new ride is now the PB in a fresh index
     var newRides = System.IO.Directory.GetFiles(App.I.RidesDir, "*.fit").Select(System.IO.Path.GetFileNameWithoutExtension).Where(f => f != seed).ToArray();
     var t = App.I.Route();
-    var ix = GhostIndex.Build(App.I.RidesDir, t.RouteId, t.Sample(0).Dir, t.LengthM);
+    var ix = GhostIndex.Build(App.I.RidesDir, t.RouteId, t.Sample(0).Dir, t.LengthM, App.I.Settings.UseSimulatedBike);
     var best = ix.Best(1);
     Log($"index: {ix.Efforts(1).Count} single-lap efforts, {ix.Errors.Count} errors; Best(1) {best?.RideId} {(best is null ? "" : RacePicker.LapTime(best.TimeS))}; new ride [{string.Join(", ", newRides)}];"
       + $" race {RacePicker.LapTime(res.TimeS)}, read back {best?.TimeS - res.TimeS:+0.00;-0.00} s");

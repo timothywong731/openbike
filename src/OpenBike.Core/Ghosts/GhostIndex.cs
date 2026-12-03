@@ -24,7 +24,8 @@ public sealed class GhostIndex
 
     public IReadOnlyList<string> Errors => _errors;
 
-    public static GhostIndex Build(string ridesDir, string routeId, int dir, double lapLengthM)
+    /// <param name="simulated">Ruling R8: only rides of the same mode count, real against real, simulated against simulated.</param>
+    public static GhostIndex Build(string ridesDir, string routeId, int dir, double lapLengthM, bool simulated = false)
     {
         var ix = new GhostIndex(lapLengthM);
         if (lapLengthM <= 0 || !Directory.Exists(ridesDir)) return ix;
@@ -33,16 +34,16 @@ public sealed class GhostIndex
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ix._errors.Add($"{ridesDir}: {e.Message}"); return ix; }
         foreach (var json in files.OrderBy(p => p, StringComparer.Ordinal))
         {
-            try { ix.Add(json, routeId, dir); }
+            try { ix.Add(json, routeId, dir, simulated); }
             catch (Exception e) { ix._errors.Add($"{Path.GetFileName(json)}: {e.Message}"); } // never throw for a bad ride
         }
         return ix;
     }
 
-    void Add(string jsonPath, string routeId, int dir)
+    void Add(string jsonPath, string routeId, int dir, bool simulated)
     {
         var side = JsonSerializer.Deserialize<RideSidecar>(File.ReadAllBytes(jsonPath), Json) ?? throw new FormatException("empty sidecar");
-        if (side.RouteId != routeId || side.Dir != dir) return;
+        if (side.RouteId != routeId || side.Dir != dir || side.Simulated != simulated) return;
         var stem = Path.GetFileNameWithoutExtension(jsonPath);
         var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), DateTimeKind.Utc);
         GhostCurve? curve;

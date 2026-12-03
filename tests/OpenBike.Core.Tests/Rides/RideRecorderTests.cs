@@ -151,4 +151,15 @@ public sealed class RideRecorderTests : IDisposable
         Assert.Equal(3, f.Samples);
         Assert.Equal([0.0, 0.5, 9.0], Decode(f.FitPath).RecordMesgs.Select(m => Math.Round((double)m.GetDistance()!.Value, 2)));
     }
+
+    [Theory, InlineData(true), InlineData(false)]
+    public void SimulatedFlag_InSidecar_AndKeptByRecovery(bool sim)
+    {
+        FinishedRide f;
+        using (var r = new RideRecorder(_dir, "x", 1000, T0, sim)) { r.Append(S(0)); f = r.Finish(); }
+        Assert.Equal(sim, Side(f).Simulated);
+        Assert.Equal(sim, System.IO.File.ReadAllText(f.SidecarPath).Contains("\"simulated\": true"));
+        using (var r = new RideRecorder(_dir, "x", 1000, T0.AddHours(1), sim)) r.Append(S(0)); // dispose without Finish = crash
+        Assert.Equal(sim, Side(Assert.Single(RideRecorder.RecoverPartials(_dir))).Simulated);
+    }
 }
