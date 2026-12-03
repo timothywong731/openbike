@@ -150,4 +150,51 @@ public class WorkoutPlayerTests {
     Assert.Equal(2, s.Results.Count);
     Assert.Equal(new SegmentResult(1, 200, 200, 60, 2), s.Results[1]);
   }
+
+  [Fact] public async Task Tick_WithGapBetweenSegments_Terminates() {
+    var p = Player(Erg(0, 10, 1, 1), Erg(20, 10, 1, 1));   // gap of 10 s; DurationS (20) < last end (30)
+    var s = await Task.Run(() => p.Tick(100, 85, 200)).WaitAsync(TimeSpan.FromSeconds(5));
+    Assert.True(s.Complete);
+    Assert.Equal(2, s.Results.Count);
+    Assert.Equal(10, s.Results[0].RiddenS);
+    p.Skip();   // no-op after completion, must not hang either
+  }
+
+  [Fact] public void Tick_SpanningBoundary_SplitsResultsPerSegment() {
+    var p = Player(Erg(0, 60, 1, 1), Erg(60, 60, 1, 1));
+    var s = p.Tick(90, 85, 200);
+    Assert.Equal(new SegmentResult(0, 200, 200, 60, 2), s.Results.Single());
+    s = p.Tick(30, 85, 100);
+    Assert.True(s.Complete);
+    Assert.Equal(new SegmentResult(1, 200, 150, 60, 1), s.Results[1]);
+  }
+
+  [Fact] public void Results_PausedTimeNotRidden() {
+    var p = Player(Erg(0, 100, 1, 1));
+    Feed(p, 20, 200);
+    for (var i = 0; i < 3; i++) p.Tick(1, 0, 0);   // grace seconds still count
+    Assert.True(p.Tick(10, 0, 0).Paused);           // paused: not ridden
+    Feed(p, 20, 200);
+    p.End();
+    Assert.Equal(43, p.Tick(0, 85, 0).Results.Single().RiddenS);
+  }
+
+  [Fact] public void Results_RampTestStep() {
+    var p = new WorkoutPlayer(RampTest.Create(), 200);
+    p.Tick(300, 85, 0);
+    var s = p.Tick(60, 85, 100);
+    Assert.Equal(new SegmentResult(0, null, 0, 300, 0), s.Results[0]);
+    Assert.Equal(new SegmentResult(1, 100, 100, 60, 2), s.Results[1]);
+    Assert.Equal(2, s.Results.Count);
+  }
+
+  [Fact] public void End_RightAfterBoundary_AppendsEmptyNextOnly() {
+    var p = Player(Erg(0, 10, 1, 1), Erg(10, 10, 1, 1));
+    p.Tick(10, 85, 200);
+    p.End();
+    var s = p.Tick(0, 85, 0);
+    Assert.Equal(new[] { 0, 1 }, s.Results.Select(r => r.Index));
+    Assert.Equal(new SegmentResult(1, 200, null, 0, 0), s.Results[1]);
+    Assert.Equal(2, s.Results[0].Stars);
+  }
 }

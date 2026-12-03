@@ -34,15 +34,17 @@ public sealed class WorkoutPlayer {
           _sampleAcc += dtS;
           for (; _sampleAcc >= 1; _sampleAcc -= 1) _samples.Add(powerW);
         }
-        // Split dt at segment boundaries so each result only sees its own time.
+        // Split dt at segment boundaries so each result only sees its own time. Every pass either
+        // consumes time, closes a segment and moves on, or finishes, so gaps between segments can't hang it.
         for (var rem = dtS; rem > 0 && !_complete;) {
           var i = Index();
-          var end = Workout.Segments[i].StartS + Workout.Segments[i].DurationS;
-          var chunk = Math.Min(rem, end - _elapsed);
-          Accumulate(Workout.Segments[i], chunk, powerW);
+          var seg = Workout.Segments[i];
+          var left = Math.Max(seg.StartS + seg.DurationS - _elapsed, 0);
+          var chunk = Math.Min(rem, left);
+          Accumulate(seg, chunk, powerW);
           rem -= chunk;
-          if (rem > 0 || chunk >= end - _elapsed) { _elapsed = end; Close(i); } else _elapsed += chunk;
-          if (_elapsed >= Workout.DurationS) Finish();
+          if (rem > 0 || chunk >= left) EndSegment(i);
+          else _elapsed += chunk;
         }
         if (!_complete && steps && stopped) Finish();
       }
@@ -53,11 +55,17 @@ public sealed class WorkoutPlayer {
   public void Skip() {
     if (_complete) return;
     var i = Index();
-    var s = Workout.Segments[i];
     if (InRampSteps()) { Finish(); return; }
+    EndSegment(i);
+  }
+
+  // Closes segment i, then moves the clock to the next segment's start (or finishes after the last).
+  void EndSegment(int i) {
+    var segs = Workout.Segments;
     Close(i);
-    _elapsed = s.StartS + s.DurationS;
-    if (i == Workout.Segments.Count - 1) Finish();
+    _elapsed = Math.Max(_elapsed, segs[i].StartS + segs[i].DurationS);
+    if (i == segs.Count - 1) Finish();
+    else if (segs[i + 1].StartS > _elapsed) _elapsed = segs[i + 1].StartS;
   }
 
   public void Nudge(int deltaPct) {
