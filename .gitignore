@@ -14,3 +14,4 @@ tools/worldbuild/data/
 
 # owner-supplied music: local only, packed into the MSI like world_data
 game/assets/music/
+__pycache__/
