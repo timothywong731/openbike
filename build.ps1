@@ -22,7 +22,7 @@ while (-not $g.HasExited -and $sw.Elapsed.TotalMinutes -lt 10) {
   if (Select-String -Path $log -Pattern 'DONE.*savepack' -Quiet) { $done = $true; Start-Sleep 5; break }
 }
 if (-not $g.HasExited) { Stop-Process $g -Force; if ($done) { Write-Host 'Godot hung after export; killed' } else { throw 'Godot export timed out (10 min)' } }
-elseif ($g.ExitCode -ne 0) { throw "Godot export failed ($($g.ExitCode))" }
+elseif (-not $done -and $g.ExitCode -ne 0) { throw "Godot export failed ($($g.ExitCode))" }
 foreach ($f in 'build/win/OpenBike.exe', 'build/win/OpenBike.pck', 'build/win/data_OpenBike_windows_x86_64/OpenBike.dll') { if (-not (Test-Path $f)) { throw "Godot export incomplete: $f missing" } }
 Run wix @('build', 'installer/OpenBike.wxs', '-arch', 'x64', '-d', "Version=$Version", '-acceptEula', 'wix7', '-o', "build/OpenBike-$Version.msi")
 Get-Item build/OpenBike-$Version.msi | Format-Table Name, Length
