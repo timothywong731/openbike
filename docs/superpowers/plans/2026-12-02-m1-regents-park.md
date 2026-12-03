@@ -729,7 +729,7 @@ The output test adds:
 - Consumes: `RideSession`, `RideSnapshot`, `TrackSample`, `WorldFrame`.
 - Produces: `RiderAvatar.Apply(double cadenceRpm, double speedMps, double dtS)`, and `RideScene.StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p)`, which the menu (Task 15) uses.
 
-- [ ] **Step 1: `RiderAvatar` (built from primitives, the reference app-like).**
+- [ ] **Step 1: `RiderAvatar` (built from primitives, game-style).**
   - **Look:** a road bike frame, 0.67 m wheels, and a rider in an orange `#ff7a1a` jersey, black shorts and a white helmet.
   - **Cranks:** crank angle += rpm/60 × 2π × dt.
   - **Legs:** two-bone IK from hip to pedal (thigh 0.45 m, shin 0.45 m).

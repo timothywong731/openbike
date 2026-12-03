@@ -1,13 +1,13 @@
 # OpenBike: design
 
 Date: 2026-12-02 · Status: draft for approval
-Background research: [`reports/the reference app features for OpenBike.md`](../../../reports/the reference app%20features%20for%20OpenBike.md) (notes in `research_notes/`).
+Background research: the reference-app UX research (kept outside the repo).
 
 ## 1. Intent
 
-OpenBike is a personal, **fully offline** Windows app for indoor cycling on the owner's **Wattbike Atom**, in the spirit of the reference app. You ride a bright, game-style 3D world built from **real London roads**. Hills in the game change the resistance on the bike. You can follow built-in structured workouts, and you can race replays ("ghosts") of your own earlier rides, with computer-controlled riders coming later. Rides are saved locally and can be uploaded to Strava when you choose.
+OpenBike is a personal, **fully offline** Windows app for indoor cycling on the owner's **Wattbike Atom**, in the spirit of commercial indoor-cycling apps. You ride a bright, game-style 3D world built from **real London roads**. Hills in the game change the resistance on the bike. You can follow built-in structured workouts, and you can race replays ("ghosts") of your own earlier rides, with computer-controlled riders coming later. Rides are saved locally and can be uploaded to Strava when you choose.
 
-Why: the owner wants their own local, offline version of the reference app for 3D racing and exercise. It must not depend on a subscription, a server, or other riders being online.
+Why: the owner wants their own local, offline version of a commercial indoor-cycling app for 3D racing and exercise. It must not depend on a subscription, a server, or other riders being online.
 
 ## 2. Goals, non-goals, anti-goals
 
@@ -15,7 +15,7 @@ Why: the owner wants their own local, offline version of the reference app for 3
 - Connect to the Atom and to a heart-rate source (chest strap, or a Garmin watch in "Broadcast HR" mode). Reconnect automatically.
 - Ride a connected network of real London roads at true gradients. At junctions you choose which way to go, as in the reference app.
 - Free ride in SIM mode (the road gradient drives resistance), workouts in ERG mode (the bike holds the target watts), and ghost races.
-- A the reference app-like in-ride screen: layout A (see §6.6).
+- A game-style in-ride screen: layout A (see §6.6).
 - Save every ride as a `.FIT` file. Optional upload to Strava and intervals.icu. Export routes as GPX.
 - Install from an **MSI**.
 
@@ -23,7 +23,7 @@ Why: the owner wants their own local, offline version of the reference app for 3
 - Computer riders (milestone 6), the Android tablet build (v2), and Box Hill (needs ~25 km of real RideLondon road).
 - Multiplayer, accounts, servers, events, racing scores.
 - XP, levels, currency, badges, PowerUps, avatar/bike customisation.
-- Weather and day/night cycles, traffic, ANT+, the reference app Play/Click controllers, virtual gearing (the Atom shifts internally), a Garmin Connect API, and a generator that turns any GPX file into a world.
+- Weather and day/night cycles, traffic, ANT+, the reference app's proprietary controllers, virtual gearing (the Atom shifts internally), a Garmin Connect API, and a generator that turns any GPX file into a world.
 - iPad (no Mac in the house).
 
 **Anti-goals (failure even if it "works")**
@@ -31,7 +31,7 @@ Why: the owner wants their own local, offline version of the reference app for 3
 - Invented roads. Every road in the world is a real road at its real position, length and gradient.
 - Climbs that don't feel like the real climb, for example from a wrong gradient scale or noisy elevation.
 - Losing a ride. A crash or disconnect mid-ride must not lose what was recorded.
-- Copying the reference app assets, names (Watopia and so on) or branding. The style may be *similar*; the content is ours.
+- Copying the reference app's assets, names (its world names and so on) or branding. The style may be *similar*; the content is ours.
 - Windows-only shortcuts that block the Android port (§5).
 
 ## 3. Constraints and known facts
@@ -107,7 +107,7 @@ OpenBike.sln
 
 ### 6.1 Devices
 - **Heart rate:** the owner rides with a **Garmin watch** using "Broadcast Heart Rate". OpenBike reads it over **BLE** (`0x180D`). Before M1 starts, confirm the watch shows up in a BLE scan. If the model only broadcasts over ANT+, stop and ask: the options are a BLE chest strap, or adding ANT+ (a USB stick plus an `IHeartRateConnector` implementation).
-- **Holding on to the owner's devices** (owner requirement, 2026-12-02: "ensure connectivity, no jumping to other devices"). The watch and the Atom each accept only one Bluetooth app at a time. If OpenBike lets go, a phone app (Garmin Connect, the reference app Companion, Wattbike Hub) grabs the device. So:
+- **Holding on to the owner's devices** (owner requirement, 2026-12-02: "ensure connectivity, no jumping to other devices"). The watch and the Atom each accept only one Bluetooth app at a time. If OpenBike lets go, a phone app (Garmin Connect, Wattbike Hub) grabs the device. So:
   - **Connect by saved address only:** OpenBike only ever connects to the saved device and never switches to another one on its own.
   - **Connect early, hold for the app's lifetime:** connect at app launch, keep the link for the whole time the app is open (not just during a ride), and never disconnect between rides.
   - **On a drop, Windows reconnects by itself:** keep the Windows GATT session (`MaintainConnection`) alive across drops, so Windows reconnects the moment the device advertises again. On reconnect, re-subscribe, and for the bike re-request control.
@@ -176,7 +176,7 @@ OpenBike.sln
 ### 6.4 World look and content
 - **Style (the owner's standing requirement):** the whole 3D world is in **game-style**. That means bright, saturated colours, simple clean materials, soft sunny daytime lighting, stylised trees and buildings, and a clean cartoon-ish rider. Not photoreal.
   - **Generated content too:** this applies to the generated buildings, the facade kits, the trees and the restyled landmark models alike.
-  - **What to compare against:** the reference app's London and Richmond worlds are the reference for look and feel only. Never copy their assets.
+  - **What to compare against:** Commercial indoor-cycling apps' worlds are a reference for look and feel only. Never copy their assets.
 - **Pipeline (`tools/worldbuild`, Python + Blender):** the road graph and road meshes use real widths. Terrain comes from the DTM. Generic buildings are extruded from OSM footprints, with heights from DSM−DTM or OSM tags and a small set of stylised facade kits. Trees come from OSM and the DSM. Everything is exported as glTF chunks with LODs, streamed by distance.
 - **"Hand-polished" (*my call*)** means three layers, so hand edits survive regenerating the city:
   1. **Generated base:** terrain, roads and generic buildings from the pipeline, rebuilt at will.
@@ -211,7 +211,7 @@ The mockup is at [`assets/ride-hud-mockup.html`](assets/ride-hud-mockup.html).
 - **Rider:** a 3D cyclist whose pedalling follows your real cadence.
 
 ### 6.7 Workouts
-- **Format:** the reference app `.zwo` XML. Power is a fraction of FTP. Supported elements: warm-up, cooldown, steady, ramp, intervals, free ride, and text events.
+- **Format:** `.zwo` workout XML. Power is a fraction of FTP. Supported elements: warm-up, cooldown, steady, ramp, intervals, free ride, and text events.
 - **Library:** **15–20 original built-in workouts** (ramp test, endurance, tempo, sweet spot, threshold, VO2max, sprints, recovery), plus importing `.zwo` files from intervals.icu, TrainerRoad and similar.
 - **Pausing and stopping:** pause automatically when cadence is 0 for more than 3 s and resume when pedalling restarts. Hotkeys skip a block or nudge intensity ±5%.
 

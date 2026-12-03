@@ -1,6 +1,6 @@
 namespace OpenBike.Core.Workouts;
 
-/// <summary>the reference app's six power zones, by fraction of FTP.</summary>
+/// <summary>The six power zones, by fraction of FTP.</summary>
 public static class PowerZones {
   static readonly string[] Names = ["Recovery", "Endurance", "Tempo", "Threshold", "VO2 Max", "Anaerobic"];
 

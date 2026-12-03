@@ -3,7 +3,7 @@ using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
-/// <summary>Full-screen workout library (the reference app's pick-then-ride pattern): categories on the left, a duration filter on top,
+/// <summary>Full-screen workout library (pick-then-ride pattern): categories on the left, a duration filter on top,
 /// workout cards in the centre and the selected workout's detail on the right. Imports .zwo files into App.WorkoutsDir.</summary>
 public partial class WorkoutLibraryView : Control {
   static readonly string[] Categories = ["All", "Tests", "Recovery", "Endurance", "Tempo", "Sweet Spot", "Threshold", "VO2 Max", "Anaerobic", "Sprint", "Mixed", "Custom"];

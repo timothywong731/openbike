@@ -14,7 +14,7 @@ namespace OpenBike;
 //   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
 public partial class Main : Control {
-  public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect, the reference app…). Close that app or turn off the phone's Bluetooth.";
+  public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
   sealed class DeviceRow {
     public Ui.StatusDot Dot = null!; public Label Name = null!, Status = null!, Hint = null!; public Button Scan = null!;
@@ -102,7 +102,7 @@ public partial class Main : Control {
     prof.AddChild(Ui.Label("0 = flat feel everywhere, 100 = full resistance on climbs.", "Unit", wrap: true));
     body.AddChild(Ui.Card(prof));
 
-    // ride type (the reference app: pick the workout first, then ride)
+    // ride type (pick the workout first, then ride)
     var type = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; type.AddThemeConstantOverride("separation", 12);
     _freeBtn = Ui.Button("Free ride", () => SetWorkout(null), minW: 160, minH: 56); _freeBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_freeBtn);
     _workoutsBtn = Ui.Button("Workouts", () => _library.Open(_workout?.Id), minW: 160, minH: 56); _workoutsBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_workoutsBtn);
