@@ -1,61 +1,302 @@
-using System.Collections.Concurrent;
+using System.Globalization;
+using System.Text.Json;
 using Godot;
-using OpenBike.Ble.Windows;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Rides;
+using OpenBike.Core.Session;
 
 namespace OpenBike;
 
-// Temporary sensor readout (replaced in Task 15). Scan = real WinRT; live values = SimulatedBike.
+// Start screen: devices, profile, ride button, credits; owns the ride flow (ride -> pause -> summary -> back).
+// Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --sim, see App).
 public partial class Main : Control {
-  Label _label = null!;
-  readonly ConcurrentDictionary<ulong, string> _found = new();
-  volatile string _scanState = "scanning...";
-  BikeReading? _last; // ponytail: struct write may tear across threads; fine for a readout
-  SimulatedBike _bike = new(TimeProvider.System);
-  string? _shotPath;
-  double _t;
-  bool _pressed;
+  public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect, the reference app…). Close that app or turn off the phone's Bluetooth.";
+
+  sealed class DeviceRow {
+    public Ui.StatusDot Dot = null!; public Label Name = null!, Status = null!, Hint = null!; public Button Scan = null!;
+  }
+
+  Control _menu = null!, _toasts = null!, _picker = null!;
+  Button _rideBtn = null!;
+  readonly DeviceRow _bikeRow = new(), _hrRow = new();
+  CheckButton _simToggle = null!;
+  SpinBox _weight = null!, _height = null!, _ftp = null!;
+  HSlider _diff = null!; Label _diffVal = null!;
+
+  // picker
+  Label _pickTitle = null!, _pickStatus = null!; VBoxContainer _pickList = null!;
+  CancellationTokenSource? _scanCts; bool _pickingBike;
+  readonly Dictionary<ulong, DiscoveredDevice> _found = new();
+
+  // ride flow
+  RideScene? _ride; PauseMenu? _pause; RideSummary? _summary;
 
   public override void _Ready() {
-    _label = GetNode<Label>("Label");
+    Theme = Ui.Theme;
+    BuildMenu();
+    BuildPicker();
+    _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(700, 0) };
+    _toasts.SetAnchorsPreset(LayoutPreset.CenterTop); _toasts.Position = new Vector2(-350, 12);
+    AddChild(_toasts);
+    foreach (var (text, err) in App.I.Startup) Toast(text, err);
     var args = OS.GetCmdlineUserArgs();
-    var i = Array.IndexOf(args, "--screenshot");
-    if (i >= 0 && i + 1 < args.Length) _shotPath = args[i + 1];
-    _bike.Reading += r => _last = r;
-    _bike.Watts = 150;
-    _ = _bike.ConnectAsync(default);
-    _ = ScanAsync();
+    if (Array.IndexOf(args, "--menu-shot") is var j and >= 0 && j + 1 < args.Length) _ = MenuShot(args[j + 1]);
+    if (Array.IndexOf(args, "--e2e") is var i and >= 0 && i + 1 < args.Length) _ = E2E(args[i + 1]);
   }
 
-  async Task ScanAsync() {
+  // ---------- layout ----------
+  void BuildMenu() {
+    _menu = new Control(); _menu.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_menu);
+    _menu.AddChild(Ui.Background());
+    var margin = new MarginContainer(); margin.SetAnchorsPreset(LayoutPreset.FullRect);
+    foreach (var s in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride("margin_" + s, 32);
+    _menu.AddChild(margin);
+    var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 18); margin.AddChild(page);
+
+    var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 16);
+    head.AddChild(Ui.Label("OpenBike", "Big", Ui.Navy));
+    var tag = Ui.Label("Indoor cycling for your Wattbike Atom", "Num", Ui.Navy); tag.SizeFlagsVertical = SizeFlags.ShrinkEnd; head.AddChild(tag);
+    head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+    head.AddChild(Ui.Button("Credits", ShowCredits, minW: 140));
+    page.AddChild(head);
+
+    var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 24); page.AddChild(body);
+
+    var dev = new VBoxContainer { CustomMinimumSize = new Vector2(600, 0) }; dev.AddThemeConstantOverride("separation", 14);
+    dev.AddChild(Ui.Label("DEVICES", "Cap"));
+    dev.AddChild(MakeRow(_bikeRow, "Bike", () => OpenPicker(true)));
+    dev.AddChild(MakeRow(_hrRow, "Heart rate", () => OpenPicker(false)));
+    _simToggle = new CheckButton { Text = "Simulated bike (no hardware)", CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None, ButtonPressed = App.I.Settings.UseSimulatedBike };
+    _simToggle.Toggled += on => { App.I.SetSimulated(on); UpdateRideButton(); };
+    dev.AddChild(_simToggle);
+    body.AddChild(Ui.Card(dev));
+
+    var prof = new VBoxContainer { CustomMinimumSize = new Vector2(540, 0) }; prof.AddThemeConstantOverride("separation", 14);
+    prof.AddChild(Ui.Label("PROFILE", "Cap"));
+    var p = App.I.Settings.Profile;
+    _weight = Spin(prof, "Weight (kg)", 30, 200, 0.5, p.WeightKg);
+    _height = Spin(prof, "Height (cm)", 100, 230, 1, p.HeightCm);
+    _ftp = Spin(prof, "FTP (W)", 50, 600, 1, p.FtpW);
+    var dr = new HBoxContainer(); dr.AddThemeConstantOverride("separation", 12);
+    dr.AddChild(Ui_Label("Trainer difficulty", 180));
+    _diff = new HSlider { MinValue = 0, MaxValue = 100, Step = 1, Value = p.TrainerDifficultyPct, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap) };
+    _diffVal = Ui.Label($"{p.TrainerDifficultyPct:0}%"); _diffVal.CustomMinimumSize = new Vector2(52, 0); _diffVal.HorizontalAlignment = HorizontalAlignment.Right;
+    _diff.ValueChanged += _ => ProfileChanged();
+    dr.AddChild(_diff); dr.AddChild(_diffVal);
+    prof.AddChild(dr);
+    prof.AddChild(Ui.Label("0 = flat feel everywhere, 100 = full resistance on climbs.", "Unit", wrap: true));
+    body.AddChild(Ui.Card(prof));
+
+    _rideBtn = Ui.Button("Ride Regent's Park Outer Circle", StartRide, primary: true, minW: 520, minH: 64);
+    _rideBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+    page.AddChild(_rideBtn);
+    UpdateRideButton();
+  }
+
+  static Label Ui_Label(string t, int minW) { var l = Ui.Label(t); l.CustomMinimumSize = new Vector2(minW, 0); return l; }
+
+  SpinBox Spin(Control parent, string label, double min, double max, double step, double val) {
+    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
+    row.AddChild(Ui_Label(label, 180));
+    var s = new SpinBox { MinValue = min, MaxValue = max, Step = step, Value = val, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap) };
+    s.ValueChanged += _ => ProfileChanged();
+    row.AddChild(s); parent.AddChild(row); return s;
+  }
+
+  void ProfileChanged() {
+    _diffVal.Text = $"{_diff.Value:0}%";
+    App.I.SetProfile(new Profile(_weight.Value, _height.Value, (int)_ftp.Value, _diff.Value));
+  }
+
+  Control MakeRow(DeviceRow r, string title, Action scan) {
+    var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 4);
+    var h = new HBoxContainer(); h.AddThemeConstantOverride("separation", 12); v.AddChild(h);
+    r.Dot = new Ui.StatusDot(); h.AddChild(r.Dot);
+    var names = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; h.AddChild(names);
+    names.AddChild(Ui.Label(title.ToUpperInvariant(), "Cap"));
+    r.Name = Ui.Label(""); names.AddChild(r.Name);
+    r.Status = Ui.Label("", "Unit"); names.AddChild(r.Status);
+    r.Scan = Ui.Button("Scan", scan, minW: 110); h.AddChild(r.Scan);
+    r.Hint = Ui.Label(NotFoundText, "Unit", Ui.Warn, wrap: true); r.Hint.Visible = false; v.AddChild(r.Hint);
+    return v;
+  }
+
+  void BuildPicker() {
+    _picker = new Control { Visible = false }; _picker.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_picker);
+    _picker.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(680, 0) }; col.AddThemeConstantOverride("separation", 10);
+    _pickTitle = Ui.Label("", "Mid"); col.AddChild(_pickTitle);
+    _pickStatus = Ui.Label("", "Unit"); col.AddChild(_pickStatus);
+    var sc = new ScrollContainer { CustomMinimumSize = new Vector2(0, 340), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    _pickList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _pickList.AddThemeConstantOverride("separation", 8);
+    sc.AddChild(_pickList); col.AddChild(sc);
+    col.AddChild(Ui.Button("Close", ClosePicker, minW: 160));
+    var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect);
+    center.AddChild(Ui.Card(col)); _picker.AddChild(center);
+  }
+
+  // ---------- device picker ----------
+  async void OpenPicker(bool bike) {
+    _scanCts?.Cancel(); _scanCts?.Dispose();
+    var cts = _scanCts = new CancellationTokenSource();
+    _pickingBike = bike; _found.Clear(); RebuildPickList();
+    _pickTitle.Text = bike ? "Choose your bike" : "Choose your heart-rate sensor";
+    _pickStatus.Text = "Scanning for 8 seconds… tap a device to use it."; _picker.Visible = true;
     try {
-      await foreach (var d in new WinBleScanner().ScanAsync(TimeSpan.FromSeconds(10), default))
-        _found[d.Address] = $"{d.Name} ({d.Rssi} dBm)";
-      _scanState = "scan done";
-    } catch (Exception e) { _scanState = "scan failed: " + e.Message; }
+      await foreach (var d in App.I.Scanner.ScanAsync(TimeSpan.FromSeconds(8), cts.Token)) { _found[d.Address] = d; RebuildPickList(); }
+      if (!cts.IsCancellationRequested) _pickStatus.Text = _found.Count == 0 ? "Scan finished: nothing found. Is the device awake and not connected elsewhere?" : "Scan finished. Tap a device to use it.";
+    } catch (OperationCanceledException) { }
+    catch (Exception e) when (!cts.IsCancellationRequested) { _pickStatus.Text = "Scan failed: " + e.Message; }
   }
 
-  public override void _UnhandledInput(InputEvent e) {
-    if (e is InputEventKey { Pressed: true } k) {
-      if (k.Keycode == Key.Up) _bike.Watts += 10;
-      else if (k.Keycode == Key.Down) _bike.Watts = Math.Max(0, _bike.Watts - 10);
+  void RebuildPickList() {
+    foreach (var c in _pickList.GetChildren()) { _pickList.RemoveChild(c); c.QueueFree(); }
+    var preferred = (DiscoveredDevice d) => _pickingBike ? d.AdvertisesFtms : d.AdvertisesHeartRate;
+    foreach (var d in _found.Values.OrderByDescending(preferred).ThenByDescending(d => d.Rssi)) {
+      var tags = (d.AdvertisesFtms ? " · FTMS bike" : "") + (d.AdvertisesHeartRate ? " · Heart rate" : "");
+      var b = Ui.Button($"{d.Name}{tags}    {d.Rssi} dBm", () => Choose(d), minH: 52);
+      b.Alignment = HorizontalAlignment.Left; _pickList.AddChild(b);
     }
   }
 
+  void Choose(DiscoveredDevice d) { // explicit pick only
+    if (_pickingBike) App.I.SetBike(d.Address, d.Name); else App.I.SetHr(d.Address, d.Name);
+    ClosePicker(); UpdateRideButton();
+  }
+
+  void ClosePicker() { _scanCts?.Cancel(); _picker.Visible = false; }
+
+  // ---------- per-frame status ----------
   public override void _Process(double delta) {
-    var r = _last;
-    var names = string.Join("\n", _found.Values.Order());
-    _label.Text = $"SIM  {(r?.PowerW.ToString() ?? "--")} W {(r?.CadenceRpm.ToString("0") ?? "--")} rpm  (Up/Down = +/-10 W)\n\nBLE {_scanState}\n{names}";
-    _t += delta;
-    // Screenshot mode: inject 3x Up once (proves input path), then capture after the 10 s scan.
-    if (_shotPath is not null && !_pressed && _t > 1) {
-      _pressed = true;
-      for (var n = 0; n < 3; n++) Input.ParseInputEvent(new InputEventKey { Keycode = Key.Up, Pressed = true });
+    var s = App.I.Settings;
+    UpdateRow(_bikeRow, s.BikeName, App.I.BikeSlot, "No bike chosen");
+    UpdateRow(_hrRow, s.HrName, App.I.HrSlot, "No heart-rate sensor chosen");
+    UpdateRideButton();
+  }
+
+  void UpdateRow(DeviceRow r, string? name, App.Slot? slot, string none) {
+    if (slot is null) { r.Name.Text = none; r.Status.Text = "Tap Scan to pick one"; r.Dot.Set(Ui.Idle); r.Hint.Visible = false; return; }
+    r.Name.Text = string.IsNullOrEmpty(name) ? $"{slot.Address:X12}" : name;
+    var st = slot.State;
+    r.Status.Text = st switch { LinkState.Connected => "Connected", LinkState.Connecting => "Connecting…", _ => "Not connected — retrying" };
+    r.Dot.Set(Ui.LinkColor(st));
+    r.Hint.Visible = st != LinkState.Connected && slot.NotFound;
+  }
+
+  void UpdateRideButton() {
+    if (_ride is not null || _rideBtn.Text == "Loading…") return;
+    _rideBtn.Disabled = !App.I.CanRide;
+    _rideBtn.TooltipText = App.I.CanRide ? "" : "Choose a bike or turn on Simulated bike";
+  }
+
+  // ---------- toasts ----------
+  void Toast(string text, bool error = false) {
+    var l = Ui.Label(text, "Num", Colors.White, wrap: true);
+    var p = new PanelContainer { ThemeTypeVariation = "Card", MouseFilter = MouseFilterEnum.Ignore };
+    if (error) p.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.6f, 0.12f, 0.16f, 0.95f), CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10, ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 8, ContentMarginBottom = 8 });
+    p.AddChild(l); _toasts.AddChild(p);
+    var tw = CreateTween(); tw.TweenInterval(7); tw.TweenProperty(p, "modulate:a", 0f, 0.6); tw.TweenCallback(Callable.From(p.QueueFree));
+  }
+
+  // ---------- credits ----------
+  void ShowCredits() {
+    var lines = new List<string>();
+    try {
+      using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://world_data/regents_park/world.json"));
+      if (doc.RootElement.TryGetProperty("attribution", out var a)) foreach (var x in a.EnumerateArray()) lines.Add(x.GetString() ?? "");
+    } catch (Exception e) { lines.Add("(world attribution unavailable: " + e.Message + ")"); }
+    var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md");
+    var layer = new Control { Theme = Ui.Theme }; layer.SetAnchorsPreset(LayoutPreset.FullRect);
+    layer.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(820, 0) }; col.AddThemeConstantOverride("separation", 10);
+    col.AddChild(Ui.Label("Credits", "Mid"));
+    var sc = new ScrollContainer { CustomMinimumSize = new Vector2(0, 430), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    var lab = Ui.Label(text, "", wrap: true); lab.SizeFlagsHorizontal = SizeFlags.ExpandFill; sc.AddChild(lab); col.AddChild(sc);
+    col.AddChild(Ui.Button("Close", layer.QueueFree, minW: 160));
+    var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(Ui.Card(col)); layer.AddChild(center);
+    AddChild(layer);
+  }
+
+  // ---------- ride flow ----------
+  async void StartRide() {
+    if (_ride is not null || !App.I.CanRide) return;
+    _rideBtn.Disabled = true; _rideBtn.Text = "Loading…";
+    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    try {
+      var rs = GD.Load<PackedScene>("res://scenes/Ride.tscn").Instantiate<RideScene>();
+      rs.ManualStart = true;
+      rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished;
+      AddChild(rs); // _Ready builds the world
+      _ride = rs;
+      var (bike, hr) = App.I.RideDevices();
+      rs.StartRide(bike, hr, App.I.Settings.Profile); // right after _Ready
+      _menu.Visible = false;
+    } catch (Exception e) {
+      GD.PushError($"Ride failed to start: {e}");
+      _ride?.QueueFree(); _ride = null; Toast("Could not start the ride: " + e.Message, true);
     }
-    if (_shotPath is not null && _t > 12) {
-      GetViewport().GetTexture().GetImage().SavePng(_shotPath);
-      _shotPath = null;
-      GetTree().Quit();
+    _rideBtn.Text = "Ride Regent's Park Outer Circle"; UpdateRideButton();
+  }
+
+  void ShowPause() {
+    if (_pause is not null || _ride is null) return;
+    _pause = GD.Load<PackedScene>("res://scenes/PauseMenu.tscn").Instantiate<PauseMenu>();
+    _pause.Resume += ClosePause; _pause.EndRide += () => { ClosePause(); _ride?.FinishRide(); };
+    AddChild(_pause);
+  }
+
+  void ClosePause() { _pause?.QueueFree(); _pause = null; }
+
+  void OnRideFinished(FinishedRide fin) {
+    var rs = _ride; _ride = null;
+    var stats = rs?.LastStats;
+    rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
+    _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
+    _summary.Setup(fin, stats);
+    _summary.BackToMenu += () => { _summary?.QueueFree(); _summary = null; _menu.Visible = true; UpdateRideButton(); };
+    AddChild(_summary);
+  }
+
+  // ---------- scripted run ----------
+  void Shot(string dir, string name) {
+    System.IO.Directory.CreateDirectory(dir);
+    GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(dir, name));
+    GD.Print("[e2e] screenshot " + name);
+  }
+
+  async Task Wait(double s) => await ToSignal(GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+
+  async Task MenuShot(string png) { // dev: --menu-shot <png> saves the menu after 13 s (device-not-found hint) and quits
+    await Wait(13); Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+  }
+
+  async Task E2E(string dir) {
+    dir = System.IO.Path.GetFullPath(dir);
+    GD.Print($"[e2e] start; settings={App.I.SettingsPath} rides={App.I.RidesDir} sim={App.I.Settings.UseSimulatedBike}");
+    await Wait(1.5); Shot(dir, "task15-start.png");
+    _bikeRow.Scan.EmitSignal(BaseButton.SignalName.Pressed); await Wait(9.5); Shot(dir, "task15-scan.png");
+    GD.Print($"[e2e] scan found {_found.Count} named devices; saved bike after scan = {App.I.Settings.BikeAddress?.ToString() ?? "none"} (must be none)");
+    ClosePicker(); _simToggle.ButtonPressed = true; await Wait(0.3);
+    var devices = (App.I.Bike, App.I.Hr);
+    for (var n = 1; n <= 2; n++) {
+      GD.Print($"[e2e] ride {n}: nodes before = {GetTree().GetNodeCount()} objs={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+      StartRide(); await Wait(6);
+      if (_ride is null) { GD.Print("[e2e] FAIL ride did not start"); GetTree().Quit(1); return; }
+      await Wait(n == 1 ? 6 : 2);
+      Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, Pressed = true }); await Wait(0.6);
+      if (n == 1) Shot(dir, "task15-pause.png");
+      await Wait(n == 1 ? 8 : 0); // first ride ~20 s in total
+      GD.Print($"[e2e] pause open={_pause is not null}");
+      _pause?.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "End ride").EmitSignal(BaseButton.SignalName.Pressed);
+      await Wait(1.0);
+      if (_summary is null) { GD.Print("[e2e] FAIL no summary"); GetTree().Quit(1); return; }
+      var texts = string.Join(" | ", _summary.FindChildren("*", "Label", true, false).OfType<Label>().Select(l => l.Text));
+      GD.Print($"[e2e] summary: {texts}");
+      if (n == 1) Shot(dir, "task15-summary.png");
+      _summary.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Back to menu").EmitSignal(BaseButton.SignalName.Pressed);
+      await Wait(1.0);
+      GD.Print($"[e2e] ride {n} done: menu visible={_menu.Visible} connectors unchanged={ReferenceEquals(devices.Bike, App.I.Bike) && ReferenceEquals(devices.Hr, App.I.Hr)} nodes after = {GetTree().GetNodeCount()} objs={Performance.GetMonitor(Performance.Monitor.ObjectCount)} orphans={Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
     }
+    GD.Print("[e2e] OK"); GetTree().Quit();
   }
 }

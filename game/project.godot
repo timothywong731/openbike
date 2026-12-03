@@ -6,9 +6,18 @@ config/name="OpenBike"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Mobile")
 
+[autoload]
+
+App="*res://scripts/App.cs"
+
 [dotnet]
 
 project/assembly_name="OpenBike"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
 
 [rendering]
 

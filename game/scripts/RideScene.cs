@@ -1,5 +1,4 @@
 using Godot;
-using OpenBike.Ble.Windows;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Physics;
 using OpenBike.Core.Rides;
@@ -12,6 +11,7 @@ namespace OpenBike;
 // Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
 // Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] [--rides-dir d]
 //   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
+//   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a mid-lap frame of the HUD and quit.
 // Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
@@ -26,8 +26,9 @@ public partial class RideScene : Node3D {
   const string Evidence = "res://../.superpowers/sdd/2026-12-02-m1-regents-park/evidence";
   WorldData _world = null!; RouteTrack _track = null!;
   RideSession? _session; RiderAvatar? _rider; Hud? _hud; CanvasLayer? _hudLayer;
-  SimulatedBike? _sim; readonly List<IDisposable> _loops = new(); readonly List<IAsyncDisposable> _owned = new();
-  string _ridesDir = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
+  SimulatedBike? _sim; readonly List<IAsyncDisposable> _owned = new();
+  double _sumPW, _sumHrS, _sumT, _sumHrT, _lastDist; TimeSpan _lastElapsed;
+  string _ridesDir = "";
   bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
@@ -49,7 +50,7 @@ public partial class RideScene : Node3D {
     var (world, hm) = WorldLoader.Load(this, "regents_park");
     _world = world;
     var track = _track = RouteTrack.Build(world, world.Routes[0].Id);
-    _ridesDir = Arg(args, "--rides-dir") ?? _ridesDir;
+    _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
     if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
@@ -136,15 +137,10 @@ public partial class RideScene : Node3D {
 
   void Harness(string[] args) {
     var time = TimeProvider.System;
-    IBikeConnector bike; IHeartRateConnector hr;
+    IBikeConnector bike; IHeartRateConnector? hr;
     if (args.Contains("--real")) {
-      var rb = new WinFtmsBike(0xDCDA0E0AD3C1); var rh = new WinHeartRate(0xF7DB0827FEFD);
-      var bikeLoop = new ReconnectLoop(rb.ConnectAsync, time); var hrLoop = new ReconnectLoop(rh.ConnectAsync, time);
-      rb.StateChanged += bikeLoop.OnStateChanged; rh.StateChanged += hrLoop.OnStateChanged;
-      rb.StateChanged += s => GD.Print($"[bike] {s}"); rh.StateChanged += s => GD.Print($"[hr] {s}");
-      bikeLoop.OnStateChanged(LinkState.Disconnected); hrLoop.OnStateChanged(LinkState.Disconnected); // kick: first attempt after 1 s
-      _loops.Add(bikeLoop); _loops.Add(hrLoop); _owned.Add(rb); _owned.Add(rh);
-      bike = rb; hr = rh;
+      bike = App.I.Bike ?? throw new InvalidOperationException("--real needs a saved bike or --bike-addr");
+      hr = App.I.Hr;
     } else {
       var sim = _sim = new SimulatedBike(time);
       sim.Watts = int.Parse(Arg(args, "--sim-watts") ?? "150");
@@ -156,8 +152,12 @@ public partial class RideScene : Node3D {
     StartRide(bike, _noHr ? null : hr, new Profile());
   }
 
-  /// <summary>Raised by FinishRide with the saved ride.</summary>
+  /// <summary>Raised by FinishRide with the saved ride (LastStats is already set).</summary>
   public event Action<FinishedRide>? RideFinished;
+  /// <summary>ManualStart only: Esc was pressed during a ride.</summary>
+  public event Action? PauseRequested;
+  public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr);
+  public RideStats? LastStats { get; private set; }
 
   /// <summary>Starts riding. Call after _Ready (node in the tree). A second call while a ride is running is ignored (warning logged).
   /// Does not take ownership of the connectors.</summary>
@@ -165,6 +165,8 @@ public partial class RideScene : Node3D {
     if (_track is null || _cam is null) throw new InvalidOperationException("StartRide called before RideScene._Ready; add the node to the tree first.");
     if (_session is not null) { GD.PushWarning("StartRide ignored: a ride is already running."); return; }
     var pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
+    _sim = bike as SimulatedBike; // Up/Down adjusts it
+    _sumPW = _sumHrS = _sumT = _sumHrT = _lastDist = 0; _lastElapsed = TimeSpan.Zero;
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System);
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
@@ -179,6 +181,7 @@ public partial class RideScene : Node3D {
   public FinishedRide? FinishRide() {
     if (_session is null) return null;
     var fin = _session.Finish(); _session.Dispose(); _session = null;
+    LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null);
     if (_cam.Target == _rider) _cam.Target = null;
     _rider?.QueueFree(); _rider = null;
     _hudLayer?.QueueFree(); _hudLayer = null; _hud = null;
@@ -193,7 +196,6 @@ public partial class RideScene : Node3D {
 
   public override void _ExitTree() {
     try { _session?.Dispose(); } catch { }
-    foreach (var l in _loops) l.Dispose();
     foreach (var o in _owned) try { o.DisposeAsync().AsTask().Wait(3000); } catch { }
   }
 
@@ -202,6 +204,8 @@ public partial class RideScene : Node3D {
     // ponytail: with --time-scale (dev only) delta is scaled, so FIT durations (wall clock) are out of sync with distance.
     var snap = _session!.Tick(delta);
     _simTime += delta;
+    _sumPW += snap.PowerW * delta; _sumT += delta; _lastDist = snap.DistanceM; _lastElapsed = snap.Elapsed;
+    if (snap.HeartRate is { } bpm) { _sumHrS += bpm * delta; _sumHrT += delta; }
     PlaceRider(snap.Position, snap.GradePct);
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     _cam.Follow(delta);
@@ -231,7 +235,7 @@ public partial class RideScene : Node3D {
   public override void _UnhandledInput(InputEvent e) {
     if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
       var step = k.ShiftPressed ? 50 : 10;
-      if (k.Keycode == Key.Escape && !ManualStart) DevFinish();
+      if (k.Keycode == Key.Escape) { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }
       else if (_sim is not null && k.Keycode == Key.Up) _sim.Watts += step;
       else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
     }

@@ -1,0 +1,128 @@
+using Godot;
+using OpenBike.Core.Devices;
+using OpenBike.Core.Rides;
+using OpenBike.Core.Session;
+
+namespace OpenBike;
+
+/// <summary>Autoload. Owns settings and the device connectors for the whole app lifetime (spec 6.1): one ReconnectLoop per connector,
+/// connecting directly by saved address (never needs a scan hit). Rides reuse these; only app quit disposes them.</summary>
+public partial class App : Node {
+  public const double NotFoundAfterS = 10;
+  public static App I { get; private set; } = null!;
+
+  /// <summary>One device slot: connector + its reconnect loop + how long it has been down.</summary>
+  public sealed class Slot {
+    internal IAsyncDisposable Device = null!; internal ReconnectLoop Loop = null!; internal Action Unsubscribe = null!; internal Func<LinkState> GetState = null!;
+    public double DownS; public ulong Address;
+    public LinkState State => GetState();
+    public bool NotFound => DownS >= NotFoundAfterS;
+  }
+
+  static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+
+  public AppSettings Settings { get; private set; } = new();
+  public string SettingsPath { get; private set; } = "";
+  public string RidesDir { get; private set; } = "";
+  public IDeviceScanner Scanner { get; } = Platform.CreateScanner();
+  public IBikeConnector? Bike { get; private set; }
+  public IHeartRateConnector? Hr { get; private set; }
+  public Slot? BikeSlot { get; private set; }
+  public Slot? HrSlot { get; private set; }
+  /// <summary>Launch messages (recovered rides, skipped files); the start screen shows them as toasts.</summary>
+  public List<(string Text, bool Error)> Startup { get; } = new();
+  SimulatedBike? _sim; SimulatedHeartRate? _simHr;
+  bool _disposed;
+
+  public override void _EnterTree() => I = this;
+
+  public override void _Ready() {
+    var args = OS.GetCmdlineUserArgs();
+    SettingsPath = Arg(args, "--settings-path") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenBike", "settings.json");
+    RidesDir = Arg(args, "--rides-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
+    Settings = SettingsStore.Load(SettingsPath);
+    if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true };
+    // Dev overrides (hex, not saved): --bike-addr / --hr-addr
+    var bikeAddr = Arg(args, "--bike-addr") is { } b ? Convert.ToUInt64(b, 16) : Settings.BikeAddress;
+    var hrAddr = Arg(args, "--hr-addr") is { } h ? Convert.ToUInt64(h, 16) : Settings.HrAddress;
+
+    try {
+      foreach (var r in RideRecorder.RecoverPartials(RidesDir, (path, e) => Startup.Add(($"Could not recover {System.IO.Path.GetFileName(path)}: {e.Message}", true)))) {
+        var stem = System.IO.Path.GetFileNameWithoutExtension(r.FitPath);
+        var date = DateTime.TryParseExact(stem, "yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture,
+          System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var d)
+          ? d.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : stem;
+        Startup.Add(($"Recovered ride {date} → saved", false));
+      }
+    } catch (Exception e) { Startup.Add(($"Ride recovery failed: {e.Message}", true)); }
+
+    if (bikeAddr is { } ba) AttachBike(ba);
+    if (hrAddr is { } ha) AttachHr(ha);
+  }
+
+  public override void _Process(double delta) {
+    foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) s.DownS = s.State == LinkState.Connected ? 0 : s.DownS + delta;
+  }
+
+  static Slot MakeSlot(IAsyncDisposable dev, Func<CancellationToken, Task> connect, Func<LinkState> state, Action<Action<LinkState>> sub, Action<Action<LinkState>> unsub) {
+    var s = new Slot { Device = dev, GetState = state, Loop = new ReconnectLoop(connect, TimeProvider.System) };
+    sub(s.Loop.OnStateChanged); s.Unsubscribe = () => unsub(s.Loop.OnStateChanged);
+    s.Loop.OnStateChanged(state()); // kick: the first attempt runs after 1 s, by address
+    return s;
+  }
+
+  static void Release(Slot? s) {
+    if (s is null) return;
+    s.Unsubscribe(); s.Loop.Dispose();
+    _ = s.Device.DisposeAsync().AsTask().ContinueWith(t => GD.PushWarning($"Device dispose failed: {t.Exception?.GetBaseException().Message}"), TaskContinuationOptions.OnlyOnFaulted);
+  }
+
+  void AttachBike(ulong addr) {
+    var c = Platform.CreateBike(addr); Bike = c;
+    BikeSlot = MakeSlot(c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); BikeSlot.Address = addr;
+  }
+  void AttachHr(ulong addr) {
+    var c = Platform.CreateHeartRate(addr); Hr = c;
+    HrSlot = MakeSlot(c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); HrSlot.Address = addr;
+  }
+
+  /// <summary>Explicit user pick: saves it and swaps the connector (the old one is disposed).</summary>
+  public void SetBike(ulong addr, string name) {
+    Release(BikeSlot); Bike = null; BikeSlot = null;
+    Settings = Settings with { BikeAddress = addr, BikeName = name }; Save();
+    AttachBike(addr);
+  }
+  public void SetHr(ulong addr, string name) {
+    Release(HrSlot); Hr = null; HrSlot = null;
+    Settings = Settings with { HrAddress = addr, HrName = name }; Save();
+    AttachHr(addr);
+  }
+  public void SetProfile(Profile p) { Settings = Settings with { Profile = p }; Save(); }
+  public void SetSimulated(bool on) { Settings = Settings with { UseSimulatedBike = on }; Save(); }
+
+  void Save() { try { SettingsStore.Save(SettingsPath, Settings); } catch (Exception e) { GD.PushError($"Saving settings failed: {e.Message}"); } }
+
+  public bool CanRide => Settings.UseSimulatedBike || Bike is not null;
+
+  /// <summary>Connectors for a ride: the simulated pair when the toggle is on (Up/Down = watts), else the saved devices.</summary>
+  public (IBikeConnector Bike, IHeartRateConnector? Hr) RideDevices() {
+    if (Settings.UseSimulatedBike) {
+      if (_sim is null) {
+        _sim = new SimulatedBike(TimeProvider.System) { Watts = 150 }; _simHr = new SimulatedHeartRate(_sim, TimeProvider.System);
+        _sim.ConnectAsync(default).GetAwaiter().GetResult(); _simHr.ConnectAsync(default).GetAwaiter().GetResult();
+      }
+      return (_sim, _simHr);
+    }
+    return (Bike ?? throw new InvalidOperationException("No bike selected"), Hr);
+  }
+
+  public override void _Notification(int what) { if (what == NotificationWMCloseRequest) Shutdown(); }
+  public override void _ExitTree() => Shutdown();
+
+  void Shutdown() {
+    if (_disposed) return;
+    _disposed = true;
+    foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) { s.Unsubscribe(); s.Loop.Dispose(); try { s.Device.DisposeAsync().AsTask().Wait(3000); } catch { } }
+    foreach (var d in new IAsyncDisposable?[] { _sim, _simHr }) try { d?.DisposeAsync().AsTask().Wait(1000); } catch { }
+  }
+}

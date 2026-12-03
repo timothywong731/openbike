@@ -1,0 +1,70 @@
+using Godot;
+using OpenBike.Core.Devices;
+
+namespace OpenBike;
+
+/// <summary>Shared look for the menu screens: HUD theme (Nunito, navy panels) plus buttons, on a bright sky background.</summary>
+public static partial class Ui {
+  public static readonly Color Orange = new("ff8a2a"), Navy = new("0b1626"), Ok = new("3ddc84"), Warn = new("ffc23d"), Bad = new("ff4d5e"), Idle = new("8a93a3");
+  public const int MinTap = 48; // >= 44 px touch target
+
+  static Theme? _theme;
+  public static Theme Theme => _theme ??= Build();
+
+  static StyleBoxFlat Box(Color c) => new() {
+    BgColor = c, CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
+    ContentMarginLeft = 20, ContentMarginRight = 20, ContentMarginTop = 10, ContentMarginBottom = 10,
+  };
+
+  static Theme Build() {
+    var t = (Theme)GD.Load<Theme>("res://style/hud_theme.tres").Duplicate();
+    void Btn(string type, Color n, Color h, Color p) {
+      t.SetStylebox("normal", type, Box(n)); t.SetStylebox("hover", type, Box(h)); t.SetStylebox("pressed", type, Box(p));
+      t.SetStylebox("disabled", type, Box(new Color(0.35f, 0.4f, 0.48f, 0.6f))); t.SetStylebox("focus", type, new StyleBoxEmpty());
+      foreach (var c in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" }) t.SetColor(c, type, Colors.White);
+      t.SetColor("font_disabled_color", type, new Color(1, 1, 1, 0.55f));
+    }
+    Btn("Button", new Color("24456e"), new Color("2f5a90"), new Color("1a3354"));
+    t.AddType("Primary"); t.SetTypeVariation("Primary", "Button");
+    Btn("Primary", Orange, new Color("ff9d4d"), new Color("e0741a"));
+    t.SetStylebox("panel", "Card", Box(new Color(0.047f, 0.086f, 0.149f, 0.88f)));
+    t.AddType("Card"); t.SetTypeVariation("Card", "PanelContainer");
+    return t;
+  }
+
+  /// <summary>Full-rect sky gradient.</summary>
+  public static Control Background() {
+    var g = new Gradient { Colors = [new Color("4fb8f0"), new Color("d8f0ff")], Offsets = [0f, 1f] };
+    var tex = new GradientTexture2D { Gradient = g, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 256 };
+    var r = new TextureRect { Texture = tex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Stop };
+    r.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+    return r;
+  }
+
+  public static Button Button(string text, Action onPress, bool primary = false, int minW = 0, int minH = MinTap) {
+    var b = new Button { Text = text, CustomMinimumSize = new Vector2(minW, minH), FocusMode = Control.FocusModeEnum.None };
+    if (primary) b.ThemeTypeVariation = "Primary";
+    b.Pressed += onPress;
+    return b;
+  }
+
+  public static Label Label(string text, string variation = "", Color? color = null, bool wrap = false) {
+    var l = new Label { Text = text };
+    if (variation != "") l.ThemeTypeVariation = variation;
+    if (color is { } c) l.AddThemeColorOverride("font_color", c);
+    if (wrap) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.CustomMinimumSize = new Vector2(10, 0); }
+    return l;
+  }
+
+  public static PanelContainer Card(Control child) { var p = new PanelContainer { ThemeTypeVariation = "Card" }; p.AddChild(child); return p; }
+
+  public static Color LinkColor(LinkState s) => s switch { LinkState.Connected => Ok, LinkState.Connecting => Warn, _ => Bad };
+
+  /// <summary>Round status dot drawn as geometry.</summary>
+  public partial class StatusDot : Control {
+    public Color Color = Idle;
+    public StatusDot() { CustomMinimumSize = new Vector2(18, 18); SizeFlagsVertical = SizeFlags.ShrinkCenter; }
+    public void Set(Color c) { if (c != Color) { Color = c; QueueRedraw(); } }
+    public override void _Draw() => DrawCircle(Size / 2, Size.X / 2, Color);
+  }
+}
