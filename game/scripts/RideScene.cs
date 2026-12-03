@@ -1,17 +1,32 @@
 using Godot;
+using OpenBike.Ble.Windows;
+using OpenBike.Core.Devices;
+using OpenBike.Core.Physics;
+using OpenBike.Core.Session;
 using OpenBike.Core.World;
 using OpenBike.World;
 
 namespace OpenBike;
 
-// World + free-fly debug camera (WASD/QE, right-mouse look, Shift = fast). Task 13+ replaces the camera.
-// Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline
+// Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
+// Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] [--rides-dir d]
+//   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
+// Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
-  Camera3D _cam = null!;
+  ChaseCamera _cam = null!;
   WorldEnvironment _env = null!;
   string? _shotPath, _shot;
   int _frames;
   float _yaw, _pitch;
+
+  /// <summary>Set before adding to the tree when a menu calls StartRide itself; disables the dev harness.</summary>
+  public bool ManualStart;
+  const string Evidence = "res://../.superpowers/sdd/2026-12-02-m1-regents-park/evidence";
+  WorldData _world = null!; RouteTrack _track = null!;
+  RideSession? _session; RiderAvatar? _rider; Label? _hud;
+  SimulatedBike? _sim; readonly List<IDisposable> _loops = new(); readonly List<IAsyncDisposable> _owned = new();
+  string _ridesDir = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
+  bool _autoLap; double _simTime; int _lapShots;
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -26,11 +41,19 @@ public partial class RideScene : Node3D {
       LightColor = new Color("fff4e0"), LightEnergy = 1.2f, ShadowEnabled = true,
       DirectionalShadowMaxDistance = 250f, RotationDegrees = new Vector3(-50, 215, 0),
     });
-    _cam = new Camera3D { Near = 0.2f, Far = 6000f, Fov = 70f };
+    _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
     var (world, hm) = WorldLoader.Load(this, "regents_park");
-    var track = RouteTrack.Build(world, world.Routes[0].Id);
+    _world = world;
+    var track = _track = RouteTrack.Build(world, world.Routes[0].Id);
+    _ridesDir = Arg(args, "--rides-dir") ?? _ridesDir;
+    if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
+    _autoLap = args.Contains("--auto-lap");
+    if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
+      if (!ManualStart) Harness(args);
+      return;
+    }
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, world.Origin.E, world.Origin.N); return new Vector3(v.X, v.Y, v.Z); }
 
     switch (_shot) {
@@ -81,6 +104,15 @@ public partial class RideScene : Node3D {
         Look(p, new Vector3(t.X, 100, t.Z));
         break;
       }
+      case "rider-close": { // static rider at the start line, mid pedal stroke, 3/4 front view
+        var s = track.Sample(0);
+        _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
+        AddChild(_rider);
+        for (var i = 0; i < 8; i++) _rider.Apply(90, 8, 0.05); // 0.4 s of pedalling
+        PlaceRider(s, track.GradeAheadPct(0));
+        Look(_rider.GlobalPosition + _rider.GlobalTransform.Basis * new Vector3(-1.9f, 1.2f, -2.3f), _rider.GlobalPosition + Vector3.Up * 0.85f);
+        break;
+      }
       default: {
         _cam.Near = 5f; _cam.Far = 20000f;
         _env.Environment = (Godot.Environment)_env.Environment.Duplicate();
@@ -92,6 +124,80 @@ public partial class RideScene : Node3D {
     }
   }
 
+  // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. Rides 1.5 m left of the centreline (UK).
+  void PlaceRider(TrackSample s, double gradePct) {
+    var e = s.E - Math.Cos(s.HeadingRad) * 1.5; var n = s.N + Math.Sin(s.HeadingRad) * 1.5;
+    var v = WorldFrame.ToLocal(e, n, s.H, _world.Origin.E, _world.Origin.N);
+    _rider!.Position = new Vector3(v.X, v.Y, v.Z);
+    _rider.Rotation = new Vector3((float)Math.Atan(gradePct / 100), (float)-s.HeadingRad, 0);
+  }
+
+  void Harness(string[] args) {
+    var time = TimeProvider.System;
+    IBikeConnector bike; IHeartRateConnector hr;
+    if (args.Contains("--real")) {
+      var rb = new WinFtmsBike(0xDCDA0E0AD3C1); var rh = new WinHeartRate(0xF7DB0827FEFD);
+      var bikeLoop = new ReconnectLoop(rb.ConnectAsync, time); var hrLoop = new ReconnectLoop(rh.ConnectAsync, time);
+      rb.StateChanged += bikeLoop.OnStateChanged; rh.StateChanged += hrLoop.OnStateChanged;
+      rb.StateChanged += s => GD.Print($"[bike] {s}"); rh.StateChanged += s => GD.Print($"[hr] {s}");
+      bikeLoop.OnStateChanged(LinkState.Disconnected); hrLoop.OnStateChanged(LinkState.Disconnected); // kick: first attempt after 1 s
+      _loops.Add(bikeLoop); _loops.Add(hrLoop); _owned.Add(rb); _owned.Add(rh);
+      bike = rb; hr = rh;
+    } else {
+      var sim = _sim = new SimulatedBike(time);
+      sim.Watts = int.Parse(Arg(args, "--sim-watts") ?? "150");
+      var shr = new SimulatedHeartRate(sim, time);
+      sim.ConnectAsync(default).GetAwaiter().GetResult(); shr.ConnectAsync(default).GetAwaiter().GetResult();
+      _owned.Add(sim); _owned.Add(shr);
+      bike = sim; hr = shr;
+    }
+    StartRide(bike, hr, new Profile());
+  }
+
+  /// <summary>Starts riding. Does not take ownership of the connectors.</summary>
+  public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p) {
+    var pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
+    _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System);
+    _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
+    AddChild(_rider);
+    _cam.Target = _rider;
+    var layer = new CanvasLayer(); _hud = new Label { Position = new Vector2(16, 12) };
+    _hud.AddThemeFontSizeOverride("font_size", 26); _hud.AddThemeColorOverride("font_outline_color", Colors.Black); _hud.AddThemeConstantOverride("outline_size", 6);
+    layer.AddChild(_hud); AddChild(layer);
+  }
+
+  void FinishRide() {
+    if (_session is null) return;
+    var fin = _session.Finish(); _session.Dispose(); _session = null;
+    GD.Print($"FIT: {fin.FitPath}");
+    GetTree().Quit();
+  }
+
+  public override void _ExitTree() {
+    try { _session?.Dispose(); } catch { }
+    foreach (var l in _loops) l.Dispose();
+    foreach (var o in _owned) try { o.DisposeAsync().AsTask().Wait(3000); } catch { }
+  }
+
+  void RideFrame(double delta) {
+    var snap = _session!.Tick(delta);
+    _simTime += delta;
+    PlaceRider(snap.Position, snap.GradePct);
+    _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
+    _cam.Follow(delta);
+    _hud!.Text = $"{snap.PowerW} W   {snap.SpeedKmh:0.0} km/h   {snap.CadenceRpm:0} rpm   {snap.GradePct:0.0} %   lap {snap.Lap} {snap.LapFraction:P0}\nbike {snap.BikeLink}  hr {(snap.HeartRate?.ToString() ?? "--")} {snap.HrLink}";
+    if (!_autoLap) return;
+    if (snap.Lap == 1 && snap.LapFraction >= _lapShots * 0.2) {
+      var dir = ProjectSettings.GlobalizePath(Evidence);
+      System.IO.Directory.CreateDirectory(dir);
+      GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(dir, $"task13-lap-{++_lapShots}.png"));
+    }
+    if (snap.Lap > 1) {
+      GD.Print($"LAP1 sim time {_simTime:0.0} s ({_simTime / 60:0.00} min), length {_track.LengthM:0} m, avg {_track.LengthM / _simTime * 3.6:0.0} km/h, power {snap.PowerW} W");
+      FinishRide();
+    }
+  }
+
   void Look(Vector3 from, Vector3 at) {
     _cam.Position = from;
     _cam.LookAt(at, Vector3.Up);
@@ -99,6 +205,12 @@ public partial class RideScene : Node3D {
   }
 
   public override void _UnhandledInput(InputEvent e) {
+    if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
+      var step = k.ShiftPressed ? 50 : 10;
+      if (k.Keycode == Key.Escape) FinishRide();
+      else if (_sim is not null && k.Keycode == Key.Up) _sim.Watts += step;
+      else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
+    }
     if (e is InputEventMouseMotion m && Input.IsMouseButtonPressed(MouseButton.Right)) {
       _yaw -= m.Relative.X * 0.003f;
       _pitch = Mathf.Clamp(_pitch - m.Relative.Y * 0.003f, -1.5f, 1.5f);
@@ -107,6 +219,7 @@ public partial class RideScene : Node3D {
   }
 
   public override void _Process(double delta) {
+    if (_session is not null) { RideFrame(delta); return; }
     var v = Vector3.Zero;
     if (Input.IsKeyPressed(Key.W)) v.Z -= 1;
     if (Input.IsKeyPressed(Key.S)) v.Z += 1;

@@ -1,0 +1,114 @@
+using Godot;
+
+namespace OpenBike;
+
+// Road bike + rider from primitives. Local -Z is forward, origin at ground level under the bottom bracket.
+public partial class RiderAvatar : Node3D {
+  const float WheelR = 0.335f, CrankLen = 0.17f, Thigh = 0.45f, Shin = 0.45f, Upper = 0.30f, Fore = 0.30f, SideX = 0.10f;
+  static readonly Vector3 Bb = new(0, 0.28f, 0), RearAxle = new(0, WheelR, 0.42f), FrontAxle = new(0, WheelR, -0.60f),
+    Hip = new(0, 1.02f, 0.12f), Shoulder = new(0, 1.42f, -0.20f), Hand = new(0, 0.96f, -0.50f);
+  static readonly Color Jersey = new("ff7a1a"), Shorts = new("1a1a1a"), Helmet = new("ffffff"), Skin = new("e0ac8a"), Frame = new("2b2f36"), Tyre = new("222222"), Metal = new("9aa0a6");
+
+  readonly Dictionary<Color, StandardMaterial3D> _mats = new();
+  Node3D _rearWheel = null!, _frontWheel = null!;
+  readonly MeshInstance3D[] _crank = new MeshInstance3D[2], _foot = new MeshInstance3D[2], _thigh = new MeshInstance3D[2], _shin = new MeshInstance3D[2], _upper = new MeshInstance3D[2], _fore = new MeshInstance3D[2];
+  double _crankAngle, _wheelAngle; // crank 0 = right pedal at top, increasing = forward then down
+
+  public override void _Ready() {
+    foreach (var (a, b, r) in new[] { (Bb, new Vector3(0, 0.88f, 0.12f), 0.018f), (new Vector3(0, 0.88f, 0.12f), new Vector3(0, 0.90f, -0.42f), 0.016f),
+        (Bb, new Vector3(0, 0.64f, -0.45f), 0.022f), (Bb, RearAxle, 0.012f), (new Vector3(0, 0.88f, 0.12f), RearAxle, 0.010f),
+        (new Vector3(0, 0.92f, -0.44f), new Vector3(0, 0.58f, -0.46f), 0.020f), (new Vector3(0, 0.62f, -0.46f), FrontAxle, 0.014f),
+        (new Vector3(0, 0.92f, -0.44f), new Vector3(0, 0.96f, -0.50f), 0.016f) })
+      Tube(this, a, b, r, Mat(Frame));
+    Box(this, new Vector3(0.42f, 0.025f, 0.025f), new Vector3(0, 0.96f, -0.50f), Frame);
+    Box(this, new Vector3(0.12f, 0.04f, 0.26f), new Vector3(0, 0.90f, 0.14f), Frame);
+    Tube(this, new Vector3(0, 0.88f, 0.12f), new Vector3(0, 0.92f, 0.12f), 0.010f, Mat(Metal));
+
+    _rearWheel = Wheel(RearAxle); _frontWheel = Wheel(FrontAxle);
+
+    for (var i = 0; i < 2; i++) {
+      _crank[i] = Part(new CylinderMesh { TopRadius = 0.012f, BottomRadius = 0.012f, Height = CrankLen }, Metal);
+      _foot[i] = Box(this, new Vector3(0.09f, 0.06f, 0.26f), Vector3.Zero, Shorts);
+      _thigh[i] = Part(new CapsuleMesh { Radius = 0.068f, Height = Thigh + 0.1f }, Shorts);
+      _shin[i] = Part(new CapsuleMesh { Radius = 0.048f, Height = Shin + 0.08f }, Skin);
+      _upper[i] = Part(new CapsuleMesh { Radius = 0.045f, Height = Upper + 0.08f }, Jersey);
+      _fore[i] = Part(new CapsuleMesh { Radius = 0.036f, Height = Fore + 0.08f }, Skin);
+    }
+    Part(new CapsuleMesh { Radius = 0.15f, Height = (Shoulder - Hip).Length() + 0.24f }, Jersey, (Hip + Shoulder) / 2, (Shoulder - Hip).Normalized());
+    Part(new SphereMesh { Radius = 0.10f, Height = 0.20f }, Skin, Shoulder + new Vector3(0, 0.12f, -0.08f));
+    var helmet = Part(new SphereMesh { Radius = 0.115f, Height = 0.23f }, Helmet, Shoulder + new Vector3(0, 0.17f, -0.08f));
+    helmet.Scale = new Vector3(1, 0.85f, 1.35f);
+    Apply(0, 0, 0);
+  }
+
+  public void Apply(double cadenceRpm, double speedMps, double dtS) {
+    _crankAngle = (_crankAngle + cadenceRpm / 60 * Mathf.Tau * dtS) % Mathf.Tau;
+    _wheelAngle = (_wheelAngle + speedMps / WheelR * dtS) % Mathf.Tau;
+    _rearWheel.Rotation = _frontWheel.Rotation = new Vector3(-(float)_wheelAngle, 0, 0); // top of wheel moves toward -Z
+    for (var i = 0; i < 2; i++) {
+      var side = i == 0 ? 1 : -1; // 0 = right (+X), 1 = left
+      var a = (float)_crankAngle + i * Mathf.Pi;
+      var pedal = Bb + new Vector3(side * SideX, CrankLen * Mathf.Cos(a), -CrankLen * Mathf.Sin(a));
+      var ankle = pedal + new Vector3(0, 0.09f, 0.07f);
+      var hip = new Vector3(side * SideX, Hip.Y, Hip.Z);
+      var knee = Knee(hip, ankle, Thigh, Shin, 1);
+      Limb(_crank[i], Bb + new Vector3(side * SideX, 0, 0), pedal);
+      _foot[i].Position = pedal + new Vector3(0, 0.05f, -0.04f);
+      Limb(_thigh[i], hip, knee); Limb(_shin[i], knee, ankle);
+      var sh = new Vector3(side * 0.17f, Shoulder.Y, Shoulder.Z); var hand = new Vector3(side * 0.20f, Hand.Y, Hand.Z);
+      var elbow = Knee(sh, hand, Upper, Fore, -1);
+      Limb(_upper[i], sh, elbow); Limb(_fore[i], elbow, hand);
+    }
+  }
+
+  // Two-bone IK in the YZ plane (x is equal at both ends). Unreachable targets stretch the chain straight.
+  static Vector3 Knee(Vector3 root, Vector3 target, float a, float b, int bend) {
+    var d = target - root; d.X = 0;
+    var len = Mathf.Min(d.Length(), a + b - 0.001f);
+    var dir = d.Normalized();
+    var x = (len * len + a * a - b * b) / (2 * len); // distance along dir to the knee's foot-of-perpendicular
+    var h = Mathf.Sqrt(Mathf.Max(a * a - x * x, 0));
+    var perp = new Vector3(0, -dir.Z, dir.Y) * bend;
+    return root + dir * x + perp * h;
+  }
+
+  static void Limb(MeshInstance3D m, Vector3 a, Vector3 b) {
+    m.Position = (a + b) / 2;
+    m.Basis = new Basis(new Quaternion(Vector3.Up, (b - a).Normalized()));
+  }
+
+  StandardMaterial3D Mat(Color c) {
+    if (!_mats.TryGetValue(c, out var m)) _mats[c] = m = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.7f };
+    return m;
+  }
+
+  MeshInstance3D Part(PrimitiveMesh mesh, Color c, Vector3? at = null, Vector3? up = null) {
+    mesh.Material = Mat(c);
+    var m = new MeshInstance3D { Mesh = mesh, Position = at ?? Vector3.Zero };
+    if (up is { } u) m.Basis = new Basis(new Quaternion(Vector3.Up, u));
+    AddChild(m);
+    return m;
+  }
+
+  MeshInstance3D Box(Node parent, Vector3 size, Vector3 at, Color c) {
+    var m = new MeshInstance3D { Mesh = new BoxMesh { Size = size, Material = Mat(c) }, Position = at };
+    parent.AddChild(m);
+    return m;
+  }
+
+  static void Tube(Node parent, Vector3 a, Vector3 b, float r, Material mat) {
+    var m = new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = r, BottomRadius = r, Height = (b - a).Length(), Material = mat, RadialSegments = 8 } };
+    parent.AddChild(m);
+    Limb(m, a, b);
+  }
+
+  Node3D Wheel(Vector3 axle) {
+    var w = new Node3D { Position = axle };
+    AddChild(w);
+    var tyre = new MeshInstance3D { Mesh = new TorusMesh { InnerRadius = 0.275f, OuterRadius = WheelR, Material = Mat(Tyre), Rings = 24, RingSegments = 8 }, RotationDegrees = new Vector3(0, 0, 90) };
+    w.AddChild(tyre);
+    for (var i = 0; i < 3; i++)
+      w.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.01f, 0.55f, 0.012f), Material = Mat(Metal) }, RotationDegrees = new Vector3(i * 60, 0, 0) });
+    return w;
+  }
+}
