@@ -86,7 +86,7 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
       Set(LinkState.Connecting);
       var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset();
       try {
-        WinGatt.EnsureLinkParams(_dev, ref _linkReq, _tag); // before discovery: the attach itself benefits
+        WinGatt.RequestLinkParams(_dev, ref _linkReq, _tag); // per link, before discovery: the attach itself benefits
         _stale = false;
         var cached = _attachedOnce;
         Detach(); // fresh objects: a CCCD write through an unchanged subscription may never reach the radio

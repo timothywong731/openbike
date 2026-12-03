@@ -79,7 +79,7 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
       Set(LinkState.Connecting);
       var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset();
       try {
-        WinGatt.EnsureLinkParams(_dev, ref _linkReq, _tag); // before discovery: the attach itself benefits
+        WinGatt.RequestLinkParams(_dev, ref _linkReq, _tag); // per link, before discovery: the attach itself benefits
         _stale = false;
         Detach(); // fresh objects: a CCCD write through an unchanged subscription may never reach the radio
         _svc = await WinGatt.GetServiceAsync(_dev, GattIds.HeartRate, _attachedOnce, ct, _tag) ?? throw new IOException("Heart Rate service not found.");

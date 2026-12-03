@@ -110,19 +110,20 @@ internal static class WinGatt {
   }
 
   /// <summary>
-  /// Asks Windows to prefer the Balanced preset (30-60 ms interval, latency 0, 4 s supervision timeout) unless a request already succeeded;
-  /// <paramref name="req"/> holds it until the caller disposes it on teardown. Windows 11 presets: Balanced 30-60 ms / 4 s,
+  /// Asks Windows to prefer the Balanced preset (30-60 ms interval, latency 0, 4 s supervision timeout) for the current link. Called on every
+  /// attach because the request is per connection (it reports DeviceNotAvailable without one): the new request is made before the old one is
+  /// disposed so the preference never lapses; <paramref name="req"/> holds it until teardown. Windows 11 presets: Balanced 30-60 ms / 4 s,
   /// PowerOptimized 90-180 ms / 6 s, ThroughputOptimized 15 ms / 2 s, all latency 0. Balanced for both devices (task-17a report):
   /// the watch gets the longest timeout with an interval <= 100 ms, and latency 0 means ~80 link-layer chances per timeout instead of ~11
   /// at the negotiated latency 10; the Atom's commands no longer wait up to 550 ms for a latency-10 wake-up. The device may refuse: logged, carry on.
   /// </summary>
-  public static void EnsureLinkParams(BluetoothLEDevice dev, ref BluetoothLEPreferredConnectionParametersRequest? req, string tag) {
-    if (!HasLinkParams || req?.Status == BluetoothLEPreferredConnectionParametersRequestStatus.Success) return;
+  public static void RequestLinkParams(BluetoothLEDevice dev, ref BluetoothLEPreferredConnectionParametersRequest? req, string tag) {
+    if (!HasLinkParams) return;
     try {
-      req?.Dispose();
-      req = dev.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters.Balanced);
-      DiagLog.Write($"{tag} requested Balanced link params: {req.Status}");
-    } catch (Exception e) { req = null; DiagLog.Write($"{tag} requesting Balanced link params failed: {e.GetType().Name} {e.Message}"); }
+      var next = dev.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters.Balanced);
+      DiagLog.Write($"{tag} requested Balanced link params: {next.Status}");
+      req?.Dispose(); req = next;
+    } catch (Exception e) { DiagLog.Write($"{tag} requesting Balanced link params failed: {e.GetType().Name} {e.Message}"); }
   }
 
   public static LinkState Map(BluetoothConnectionStatus s) => s == BluetoothConnectionStatus.Connected ? LinkState.Connected : LinkState.Disconnected;
