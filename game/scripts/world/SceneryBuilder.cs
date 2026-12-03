@@ -6,7 +6,8 @@ namespace OpenBike.World;
 
 /// <summary>Buildings (merged per 250 m tile per style), trees and railings (MultiMesh per tile), landmark dressing and junction barriers.</summary>
 public static class SceneryBuilder {
-  const float TileM = 250f, SinkM = 1.5f;
+  const float TileM = 250f;
+  const float SinkM = 1.5f;   // walls start this far below base_h; pushed to building.gdshader as sink_m so the window grid stays aligned
   const float BuildingRange = 1500, TreeRange = 800, RailRange = 400, BarrierRange = 500;
 
   static readonly string[] Styles = { "nash_stucco", "brick", "modern", "civic" };
@@ -71,6 +72,13 @@ public static class SceneryBuilder {
     return k.Build(KitMat);
   }
 
+  static ArrayMesh GatePiersMesh(float width) {
+    var k = new Kit(); var stone = new Color("e6dcc6"); var cap = new Color("cfc4ab");
+    foreach (var x in new[] { -width / 2 - 0.9f, width / 2 + 0.9f })
+      k.Box(new(0.9f, 3f, 0.9f), new(x, 1.5f, 0), stone).Box(new(1.2f, 0.3f, 1.2f), new(x, 3.15f, 0), cap).Box(new(0.6f, 0.4f, 0.6f), new(x, 3.5f, 0), stone);
+    return k.Build(KitMat);
+  }
+
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
 
@@ -104,6 +112,7 @@ public static class SceneryBuilder {
       l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM));
     }
     var mats = Styles.ToDictionary(s => s, s => GD.Load<Material>($"res://style/materials/building_{s}.tres"));
+    foreach (var m in mats.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SinkM);
     foreach (var (k, l) in buckets) {
       var mesh = MeshConvert.ToArrayMesh(MeshBuilders.Merge(l), mats[k.Item2], out var centre);
       buildings.AddChild(new MeshInstance3D { Name = $"B_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}", Mesh = mesh, Position = centre, VisibilityRangeEnd = BuildingRange });
@@ -137,13 +146,13 @@ public static class SceneryBuilder {
       for (var i = 0; i + 1 < pts.Count; i++) {
         var a = pts[i]; var d = pts[i + 1] - a; var len = new Vector3(d.X, 0, d.Z).Length();
         if (len < 0.1f) continue;
-        var basis = Basis.FromEuler(new Vector3(0, MathF.Atan2(-d.Z, d.X), 0));
+        var yaw = Basis.FromEuler(new Vector3(0, MathF.Atan2(-d.Z, d.X), 0));
         var count = Math.Max(1, (int)MathF.Round(len / 2f));
         for (var s = 0; s < count; s++) {
           var pos = a + d * ((s + 0.5f) / count);
           var key = Tile(pos.X, pos.Z);
           if (!rb.TryGetValue(key, out var l)) rb[key] = l = new();
-          l.Add(new Transform3D(basis.Scaled(new Vector3(len / count / 2f, 1, 1)), pos)); nRail++;   // stretch so the run has no gaps
+          l.Add(new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, 1, 1)), pos)); nRail++;   // stretch so the run has no gaps
         }
       }
     }
@@ -153,26 +162,45 @@ public static class SceneryBuilder {
     // Junction barriers: non-rideable road ends within 10 m of the Outer Circle get a striped barrier set back across the side road.
     var barriers = new Node3D { Name = "Barriers" };
     scenery.AddChild(barriers);
-    var loops = world.Roads.Where(r => r.Rideable).Select(r => r.Points.Select(p => L(p[0], p[1], p[2])).ToList()).ToList();
-    float DistToLoop(Vector3 p) {
-      var best = float.MaxValue;
-      var q = new Vector2(p.X, p.Z);
-      foreach (var pts in loops)
-        for (var i = 0; i + 1 < pts.Count; i++) {
-          var a = new Vector2(pts[i].X, pts[i].Z); var ab = new Vector2(pts[i + 1].X, pts[i + 1].Z) - a;
-          var t = ab.LengthSquared() < 1e-6f ? 0 : Mathf.Clamp((q - a).Dot(ab) / ab.LengthSquared(), 0, 1);
-          best = Math.Min(best, q.DistanceTo(a + ab * t));
-        }
-      return best;
-    }
-    var bxf = new Dictionary<float, List<Transform3D>>();   // keyed by road width
-    foreach (var r in world.Roads.Where(r => !r.Rideable)) {
+    // Loop segments in a 25 m spatial hash (each segment registered in every cell its bbox touches).
+    const float Cell = 25f;
+    var segs = new List<(Vector2 a, Vector2 b)>();
+    var hash = new Dictionary<(int, int), List<int>>();
+    foreach (var r in world.Roads.Where(r => r.Rideable)) {
       var pts = r.Points.Select(p => L(p[0], p[1], p[2])).ToList();
-      if (pts.Count < 2) continue;
+      for (var i = 0; i + 1 < pts.Count; i++) {
+        var a = new Vector2(pts[i].X, pts[i].Z); var b = new Vector2(pts[i + 1].X, pts[i + 1].Z);
+        var idx = segs.Count; segs.Add((a, b));
+        for (var cx = (int)MathF.Floor(Math.Min(a.X, b.X) / Cell); cx <= (int)MathF.Floor(Math.Max(a.X, b.X) / Cell); cx++)
+          for (var cz = (int)MathF.Floor(Math.Min(a.Y, b.Y) / Cell); cz <= (int)MathF.Floor(Math.Max(a.Y, b.Y) / Cell); cz++) {
+            if (!hash.TryGetValue((cx, cz), out var l)) hash[(cx, cz)] = l = new();
+            l.Add(idx);
+          }
+      }
+    }
+    bool NearLoop(Vector3 p, float radius = 10f) {
+      var q = new Vector2(p.X, p.Z); int cx = (int)MathF.Floor(q.X / Cell), cz = (int)MathF.Floor(q.Y / Cell);
+      for (var dx = -1; dx <= 1; dx++)
+        for (var dz = -1; dz <= 1; dz++)
+          if (hash.TryGetValue((cx + dx, cz + dz), out var l))
+            foreach (var i in l) {
+              var (a, b) = segs[i]; var ab = b - a;
+              var t = ab.LengthSquared() < 1e-6f ? 0 : Mathf.Clamp((q - a).Dot(ab) / ab.LengthSquared(), 0, 1);
+              if (q.DistanceTo(a + ab * t) <= radius) return true;
+            }
+      return false;
+    }
+    var bxf = new Dictionary<((int, int), float), List<Transform3D>>();   // per tile per road width
+    var gxf = new Dictionary<((int, int), float), List<Transform3D>>();   // gate piers, same keys
+    foreach (var r in world.Roads.Where(r => !r.Rideable)) {
+      if (r.Points.Length < 2) continue;
       var w = MathF.Round((float)(r.WidthM > 0 ? r.WidthM : 6));
+      var isGate = (r.Name ?? "").EndsWith(" Gate");
       for (var end = 0; end < 2; end++) {
-        var seq = end == 0 ? pts : Enumerable.Reverse(pts).ToList();
-        if (DistToLoop(seq[0]) > 10f) continue;
+        var e0 = r.Points[end == 0 ? 0 : ^1];
+        if (!NearLoop(L(e0[0], e0[1], e0[2]))) continue;   // lazy: only the endpoint is converted before the test
+        var seq = r.Points.Select(p => L(p[0], p[1], p[2])).ToList();
+        if (end == 1) seq.Reverse();
         var want = 12f; var pos = seq[^1]; var dir = seq[^1] - seq[^2];   // walk 12 m in from the junction
         for (var i = 0; i + 1 < seq.Count; i++) {
           var seg = seq[i + 1] - seq[i]; var sl = seg.Length(); dir = seg;
@@ -180,17 +208,25 @@ public static class SceneryBuilder {
           if (want <= sl) { pos = seq[i] + seg / sl * want; break; }
           want -= sl; pos = seq[i + 1];
         }
+        if (NearLoop(pos, 4f)) continue;   // road runs along the loop (parallel path): not a junction
         var yaw = MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2;   // length axis across the road
-        if (!bxf.TryGetValue(w, out var l)) bxf[w] = l = new();
-        l.Add(new Transform3D(Basis.FromEuler(new Vector3(0, yaw, 0)), new Vector3(pos.X, pos.Y + 0.1f, pos.Z)));
+        var xf = new Transform3D(Basis.FromEuler(new Vector3(0, yaw, 0)), new Vector3(pos.X, pos.Y + 0.1f, pos.Z));
+        var key = (Tile(pos.X, pos.Z), w);
+        if (!bxf.TryGetValue(key, out var bl)) bxf[key] = bl = new();
+        bl.Add(xf);
+        if (isGate) { if (!gxf.TryGetValue(key, out var gl)) gxf[key] = gl = new(); gl.Add(xf); }
       }
     }
-    var nb = 0;
-    foreach (var (w, l) in bxf) {
-      Multi(barriers, $"Barrier_w{w}", BarrierMesh(w), l, new Vector3(l.Average(t => t.Origin.X), 0, l.Average(t => t.Origin.Z)), BarrierRange);
-      nb += l.Count;
+    var barrierMeshes = new Dictionary<float, ArrayMesh>(); var gateMeshes = new Dictionary<float, ArrayMesh>();
+    foreach (var (k, l) in bxf) {
+      if (!barrierMeshes.TryGetValue(k.Item2, out var bm)) barrierMeshes[k.Item2] = bm = BarrierMesh(k.Item2);
+      Multi(barriers, $"Barrier_{k.Item1.Item1}_{k.Item1.Item2}_w{k.Item2}", bm, l, TileCentre(k.Item1), BarrierRange);
     }
-    GD.Print($"[scenery] barriers {sw.ElapsedMilliseconds} ms ({nb})");
+    foreach (var (k, l) in gxf) {
+      if (!gateMeshes.TryGetValue(k.Item2, out var gm)) gateMeshes[k.Item2] = gm = GatePiersMesh(k.Item2);
+      Multi(barriers, $"Gate_{k.Item1.Item1}_{k.Item1.Item2}_w{k.Item2}", gm, l, TileCentre(k.Item1), BarrierRange);
+    }
+    GD.Print($"[scenery] barriers {sw.ElapsedMilliseconds} ms ({bxf.Values.Sum(l => l.Count)} barriers, {gxf.Values.Sum(l => l.Count)} gates)");
 
     // Landmark dressing.
     var dressing = new Node3D { Name = "Dressing" };
@@ -198,6 +234,8 @@ public static class SceneryBuilder {
     if (mosque is not null) Mosque(dressing, mosque, L);
     if (tower is not null) BtTower(dressing, tower, L);
     Aviary(dressing, hm, L);
+    // Hand-placed props: drop them into this scene without touching code.
+    if (ResourceLoader.Exists("res://world/regents_park/Dressing.tscn")) dressing.AddChild(GD.Load<PackedScene>("res://world/regents_park/Dressing.tscn").Instantiate());
     GD.Print($"[scenery] complete {sw.ElapsedMilliseconds} ms");
   }
 
@@ -248,8 +286,8 @@ public static class SceneryBuilder {
   }
 
   static void Aviary(Node parent, Heightmap hm, Func<double, double, double, Vector3> L) {
-    // ponytail: no Snowdon Aviary feature in the OSM extract; fixed BNG fallback.
-    const double e = 527930, n = 183700;
+    // ponytail: no Snowdon Aviary in OSM (Overpass nwr[name~Snowdon Aviary] checked once, empty); fixed BNG inside London Zoo, north bank of the canal.
+    const double e = 527985, n = 183645;
     var node = Landmark(parent, "SnowdonAviary", e, n, hm.HeightAt(e, n), L);
     var grey = new Color("aab2bd"); var dark = new Color("6b737e");
     var k = new Kit()

@@ -54,20 +54,18 @@ public partial class RideScene : Node3D {
         Look(p, L(m.Average(q => q[0]), m.Average(q => q[1]), best.H + 14));
         break;
       }
-      case "north": { // aviary from the nearest point of the loop
-        var a = L(527930, 183700, 0); var h = (float)hm.HeightAt(527930, 183700);
-        TrackSample best = track.Sample(0); var bd = double.MaxValue;
-        for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); var q = L(s.E, s.N, 0); var dd = new Vector2(q.X - a.X, q.Z - a.Z).Length(); if (dd < bd) { bd = dd; best = s; } }
-        var q0 = L(best.E, best.N, 0); var dir = new Vector3(q0.X - a.X, 0, q0.Z - a.Z).Normalized();
-        var p = new Vector3(a.X, h + 12, a.Z) + dir * 70;
-        Look(p, new Vector3(a.X, h + 6, a.Z));
+      case "north": { // aviary inside London Zoo, seen from the north-east
+        var a = L(527985, 183645, 0); var h = (float)hm.HeightAt(527985, 183645);
+        Look(new Vector3(a.X + 50, h + 9, a.Z - 14), new Vector3(a.X, h + 6, a.Z));
         break;
       }
-      case "park-crescent": { // south-east of the loop, looking at the stucco terraces
-        TrackSample best = track.Sample(0);
-        for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); if (s.E - s.N > best.E - best.N) best = s; }
-        var p = L(best.E, best.N, best.H + 1.6);
-        Look(p, p + new Vector3(-30, 6, 50));
+      case "park-crescent": { // Park Crescent (~BNG 528760,182315): aim at the nearest nash_stucco building from the closest loop point
+        var c = L(528760, 182315, 0);
+        var bld = world.Buildings.Where(x => x.Style == "nash_stucco").OrderBy(x => { var q = L(x.Footprint.Average(f => f[0]), x.Footprint.Average(f => f[1]), 0); return new Vector2(q.X - c.X, q.Z - c.Z).Length(); }).First();
+        var t = L(bld.Footprint.Average(f => f[0]), bld.Footprint.Average(f => f[1]), bld.BaseH + bld.HeightM * 0.5);
+        TrackSample best = track.Sample(0); var bd = double.MaxValue;
+        for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); var q = L(s.E, s.N, 0); var dd = new Vector2(q.X - t.X, q.Z - t.Z).Length(); if (dd < bd) { bd = dd; best = s; } }
+        Look(L(best.E, best.N, best.H + 1.6), t);
         break;
       }
       case "skyline": { // BT Tower from the loop's southern side, fog pushed back
