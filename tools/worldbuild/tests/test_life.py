@@ -77,12 +77,29 @@ def test_poi_start_heading_matches_route_direction():
 
 
 def test_tagged_parking_side_follows_route_not_way_direction():
-    # way digitised southwards; parking:left is the way's left = east = the route's right (route heads north)
-    w = way(1, [(100, 400), (100, 100)], highway="residential", name="Outer Circle", **{"parking:left": "lane", "parking:right": "no"})
+    # way digitised southwards; parking:right is the way's right = west = the route's left (route heads north)
+    w = way(1, [(100, 400), (100, 100)], highway="residential", name="Outer Circle", **{"parking:left": "no", "parking:right": "lane"})
     _, lanes, _ = build([w])
     bays = [b for b in lanes["bays"] if b["source"] == "osm"]
-    assert bays and all(b["side"] == "right" for b in bays)
-    assert all(np.allclose(np.array(b["points"])[:, 0] - (SHIFT[0] + 100), 2.6, atol=0.01) for b in bays)  # east side
+    assert bays and all(b["side"] == "left" for b in bays)
+    assert all(np.allclose(np.array(b["points"])[:, 0] - (SHIFT[0] + 100), -2.6, atol=0.01) for b in bays)  # west side
+
+
+def test_right_hand_parking_never_emitted():
+    # parking:left on a southward way = east = the route's right: no bay, the fallback straights are used instead
+    w = way(1, [(100, 400), (100, 100)], highway="residential", name="Outer Circle", **{"parking:left": "lane", "parking:right": "no"})
+    _, lanes, _ = build([w])
+    assert lanes["bays"] and all(b["source"] == "fallback" and b["side"] == "left" for b in lanes["bays"])
+    for b in lanes["bays"]:
+        assert (np.array(b["points"])[:, 0] - (SHIFT[0] + 100) < 0).all()   # never a negative (right-hand) offset
+
+
+def test_non_finite_points_are_dropped_and_json_refuses_nan():
+    import json
+    pts = life._pts([(1.0, 2.0), (float("nan"), 3.0), (4.0, 5.0)], [1.0, 1.0, float("nan")])
+    assert pts == [[1.0, 2.0, 1.0]]
+    with pytest.raises(ValueError):
+        json.dumps({"p": [[float("nan")]]}, allow_nan=False)
 
 
 def test_no_parking_tags_falls_back_to_straights():
@@ -121,6 +138,7 @@ def test_closed_loop_offsets_keep_ride_direction_and_one_ring():
     fp, lanes, _ = build([], route=pts, closed=True)
     pav = {p["id"]: p for p in fp["paths"] if p["kind"] == "pavement"}
     assert set(pav) == {"pavement-left", "pavement-right"} and all(p["closed"] for p in pav.values())
+    assert all(math.dist(p["points"][0][:2], p["points"][-1][:2]) > 0.5 for p in pav.values())   # last point is not a repeat of the first
     cx, cy = s[0] + o + 100, s[1] + 300
     d = lambda q: max(abs(q[0] - cx), abs(q[1] - cy))  # square-extent distance from the centre
     assert min(map(d, pav["pavement-left"]["points"])) > max(map(d, pav["pavement-right"]["points"]))  # left = outside

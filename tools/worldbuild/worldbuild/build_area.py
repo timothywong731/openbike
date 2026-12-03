@@ -156,7 +156,7 @@ def build(area, out_dir):
              "attribution": ATTRIBUTION}
     (out / "world.json").write_text(json.dumps(world, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     for name, data in (("footpaths", fp), ("lanes", lanes), ("poi", poi)):
-        (out / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+        (out / f"{name}.json").write_text(json.dumps(data, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     return world
 
 

@@ -45,4 +45,13 @@ public class LifeDataTests
         Assert.Null(d.Lanes.Oncoming); Assert.Empty(d.Lanes.Bays);
         Assert.Empty(d.Pois.Lakes);
     }
+
+    [Fact] public void Parse_EntriesMissingPoints_AreSkipped()
+    {
+        var d = LifeData.Parse("""{"paths":[{"id":"a","kind":"osm","closed":false},null,{"id":"b","kind":"osm","closed":false,"points":[[0,0,0],[2,0,0]]}]}""",
+            """{"oncoming":{"offset_m":-2.5},"bays":[{"side":"left","source":"osm"},null],"ambient_roads":[{"name":"x"}]}""", null);
+        Assert.Equal("b", Assert.Single(d.Footpaths).Id);
+        Assert.Null(d.Lanes.Oncoming); Assert.Empty(d.Lanes.Bays); Assert.Empty(d.Lanes.AmbientRoads);
+        Assert.All(d.Footpaths, f => Assert.NotNull(f.Points));
+    }
 }

@@ -34,7 +34,8 @@ def _z(dtm, xy):
 
 
 def _pts(xy, z):
-    return [[round(float(x), 2), round(float(y), 2), round(float(h), 3)] for (x, y), h in zip(xy, z)]
+    """[e, n, z] rows; non-finite points are dropped (a bare NaN in the JSON would make the consumer reject the whole file)."""
+    return [[round(float(x), 2), round(float(y), 2), round(float(h), 3)] for (x, y), h in zip(xy, z) if np.isfinite([x, y, h]).all()]
 
 
 def _dense(coords):
@@ -72,7 +73,7 @@ class _Route:
         ring = list(g.exterior.coords)
         if (signed_area(ring[:-1]) < 0) != cw:
             ring.reverse()
-        return [_dense(ring)]
+        return [_dense(ring)[:-1]]   # resample repeats the first point; a closed ring's last point connects back to it
 
 
 def _footpaths(osm, route, dtm, bbox):
@@ -122,6 +123,8 @@ def _tagged_bays(osm, route, names):
             same = way.project(Point(piece.coords[-1])) >= way.project(Point(piece.coords[0]))
             for s in sides:
                 side = s if same else ("right" if s == "left" else "left")
+                if side != "left":
+                    continue   # right bays would sit on the oncoming lane: parked cars use the left kerb only
                 xy = _bay(piece, side)
                 if xy is not None:
                     out.append({"side": side, "source": "osm", "points": _pts(xy, route.z(xy))})
