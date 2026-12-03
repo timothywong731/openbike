@@ -311,11 +311,10 @@ public partial class Main : Control {
   async Task CreditsShot(string png) { // dev: --credits-shot <png> opens Credits, saves a screenshot and quits
     await Wait(1.5); ShowCredits(); await Wait(1);
     GD.Print($"[credits] chars={_creditsText.Length} godot={_creditsText.Contains("GODOT ENGINE")} ofl={_creditsText.Contains("SIL OPEN FONT LICENSE")} thirdparty={_creditsText.Contains("THIRD-PARTY LICENCE TEXTS")}");
-    var png2 = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, "finalfix-credits-godot.png");
-    var sc = _creditsScroll!; var lab = (Control)sc.GetChild(0);
-    sc.ScrollVertical = (int)(lab.Size.Y * _creditsText.IndexOf("GODOT ENGINE", StringComparison.Ordinal) / _creditsText.Length); await Wait(0.5);
-    Shot(System.IO.Path.GetDirectoryName(png2)!, System.IO.Path.GetFileName(png2));
-    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+    var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!;
+    Shot(dir, System.IO.Path.GetFileName(png));
+    _creditsScroll!.ScrollVertical = 1_000_000; await Wait(0.5); // clamps to the end
+    Shot(dir, "finalfix-credits-end.png"); GetTree().Quit();
   }
 
   async Task MenuShot(string png) { // dev: --menu-shot <png> saves the menu after 13 s (device-not-found hint) and quits
