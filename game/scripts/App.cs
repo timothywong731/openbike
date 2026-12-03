@@ -1,5 +1,6 @@
 using Godot;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Diagnostics;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 
@@ -14,7 +15,7 @@ public partial class App : Node {
   /// <summary>One device slot: connector + its reconnect loop + how long it has been down.</summary>
   public sealed class Slot {
     internal IAsyncDisposable Device = null!; internal ReconnectLoop Loop = null!; internal Action Unsubscribe = null!; internal Func<LinkState> GetState = null!;
-    public double DownS; public ulong Address;
+    public double DownS; public ulong Address; public string Name = ""; internal LinkState? Logged; internal bool NotFoundLogged;
     public LinkState State => GetState();
     public bool NotFound => DownS >= NotFoundAfterS;
   }
@@ -36,8 +37,23 @@ public partial class App : Node {
 
   public override void _EnterTree() => I = this;
 
+  /// <summary>One file per run in %APPDATA%\OpenBike\logs (last 10 kept); --ble-log-console mirrors lines to GD.Print.</summary>
+  static void InitDiagLog(bool console) {
+    try {
+      var dir = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenBike", "logs");
+      System.IO.Directory.CreateDirectory(dir);
+      foreach (var old in System.IO.Directory.GetFiles(dir, "ble-*.log").OrderByDescending(f => f).Skip(9)) try { System.IO.File.Delete(old); } catch { }
+      var path = System.IO.Path.Combine(dir, $"ble-{DateTime.Now:yyyyMMdd-HHmmss}.log");
+      var w = new System.IO.StreamWriter(new System.IO.FileStream(path, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.ReadWrite)) { AutoFlush = true };
+      DiagLog.Sink = line => { w.WriteLine(line); if (console) GD.Print("[ble] " + line); }; // DiagLog serializes calls
+      LogPath = path;
+    } catch (Exception e) { GD.PushWarning($"Diagnostics log unavailable: {e.Message}"); }
+  }
+  public static string? LogPath { get; private set; }
+
   public override void _Ready() {
     var args = OS.GetCmdlineUserArgs();
+    InitDiagLog(args.Contains("--ble-log-console"));
     SettingsPath = Arg(args, "--settings-path") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenBike", "settings.json");
     RidesDir = Arg(args, "--rides-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
     Settings = SettingsStore.Load(SettingsPath, out var reset);
@@ -52,6 +68,7 @@ public partial class App : Node {
     }
     var bikeAddr = Addr("--bike-addr", Settings.BikeAddress);
     var hrAddr = Addr("--hr-addr", Settings.HrAddress);
+    DiagLog.Write($"App launch args=[{string.Join(' ', args)}] sim={Settings.UseSimulatedBike} bike={(bikeAddr is { } x1 ? x1.ToString("X12") : "none")} '{Settings.BikeName}' hr={(hrAddr is { } x2 ? x2.ToString("X12") : "none")} '{Settings.HrName}' log={LogPath}");
 
     try {
       foreach (var r in RideRecorder.RecoverPartials(RidesDir, (path, e) => Startup.Add(($"Could not recover {System.IO.Path.GetFileName(path)}: {e.Message}", true)))) {
@@ -68,11 +85,16 @@ public partial class App : Node {
   }
 
   public override void _Process(double delta) {
-    foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) s.DownS = s.State == LinkState.Connected ? 0 : s.DownS + delta;
+    foreach (var (s, n) in new[] { (BikeSlot, "bike"), (HrSlot, "hr") }) if (s is not null) {
+      var st = s.State; s.DownS = st == LinkState.Connected ? 0 : s.DownS + delta;
+      if (s.Logged != st) { DiagLog.Write($"Slot[{n} {s.Address:X12}] state {s.Logged?.ToString() ?? "(initial)"} -> {st}"); s.Logged = st; }
+      if (s.NotFound && !s.NotFoundLogged) { s.NotFoundLogged = true; DiagLog.Write($"Slot[{n} {s.Address:X12}] not found for {NotFoundAfterS}s (down {s.DownS:F1}s)"); }
+      else if (!s.NotFound) s.NotFoundLogged = false;
+    }
   }
 
-  static Slot MakeSlot(IAsyncDisposable dev, Func<CancellationToken, Task> connect, Func<LinkState> state, Action<Action<LinkState>> sub, Action<Action<LinkState>> unsub) {
-    var s = new Slot { Device = dev, GetState = state, Loop = new ReconnectLoop(connect, TimeProvider.System) };
+  static Slot MakeSlot(string name, IAsyncDisposable dev, Func<CancellationToken, Task> connect, Func<LinkState> state, Action<Action<LinkState>> sub, Action<Action<LinkState>> unsub) {
+    var s = new Slot { Device = dev, GetState = state, Loop = new ReconnectLoop(connect, TimeProvider.System, name) };
     sub(s.Loop.OnStateChanged); s.Unsubscribe = () => unsub(s.Loop.OnStateChanged);
     s.Loop.OnStateChanged(state()); // kick: the first attempt runs after 1 s, by address
     return s;
@@ -86,11 +108,11 @@ public partial class App : Node {
 
   void AttachBike(ulong addr) {
     var c = Platform.CreateBike(addr); Bike = c;
-    BikeSlot = MakeSlot(c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); BikeSlot.Address = addr;
+    BikeSlot = MakeSlot("bike " + addr.ToString("X12"), c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); BikeSlot.Address = addr;
   }
   void AttachHr(ulong addr) {
     var c = Platform.CreateHeartRate(addr); Hr = c;
-    HrSlot = MakeSlot(c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); HrSlot.Address = addr;
+    HrSlot = MakeSlot("hr " + addr.ToString("X12"), c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); HrSlot.Address = addr;
   }
 
   /// <summary>Explicit user pick: saves it and swaps the connector (the old one is disposed).</summary>

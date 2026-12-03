@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Diagnostics;
 using OpenBike.Core.Sensors;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
@@ -23,6 +24,8 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
   volatile bool _stale = true; // subscriptions don't reflect the current link
   volatile bool _disposed;
   LinkState _state;
+  readonly string _tag = $"[HR {address:X12}]";
+  readonly DiagLog.GapWatch _gap = new($"[HR {address:X12}]");
 
   public LinkState State { get { lock (_stateLock) return _state; } }
   public event Action<HeartRateReading>? Reading;
@@ -30,14 +33,15 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
 
   /// <summary>Atomic with the drop handler: publishes Connected only if no drop landed since the attach began.</summary>
   bool TryPublishConnected() {
-    lock (_stateLock) { if (_stale) return false; _state = LinkState.Connected; }
-    StateChanged?.Invoke(LinkState.Connected); return true;
+    lock (_stateLock) { if (_stale) { DiagLog.Write($"{_tag} publish Connected refused: link dropped during attach"); return false; } _state = LinkState.Connected; }
+    DiagLog.Write($"{_tag} state -> Connected"); StateChanged?.Invoke(LinkState.Connected); return true;
   }
 
-  void Set(LinkState s) { lock (_stateLock) { if (_state == s) return; _state = s; } StateChanged?.Invoke(s); }
+  void Set(LinkState s) { lock (_stateLock) { if (_state == s) return; _state = s; } DiagLog.Write($"{_tag} state -> {s}"); StateChanged?.Invoke(s); }
 
   public async Task ConnectAsync(CancellationToken callerCt) {
     ObjectDisposedException.ThrowIf(_disposed, this);
+    DiagLog.Write($"{_tag} ConnectAsync called (state={State}, deviceCreated={_dev is not null})");
     using var linked = CancellationTokenSource.CreateLinkedTokenSource(callerCt, _life.Token);
     var ct = linked.Token;
     BluetoothLEDevice dev;
@@ -47,8 +51,8 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
       if (_dev is null) {
         Set(LinkState.Connecting);
         try {
-          _dev = await WinGatt.OpenAsync(address);
-          _session = await WinGatt.OpenSessionAsync(_dev);
+          _dev = await WinGatt.OpenAsync(address, _tag);
+          _session = await WinGatt.OpenSessionAsync(_dev, _tag);
           _dev.ConnectionStatusChanged += OnConnectionStatus;
         } catch { Teardown(); Set(LinkState.Disconnected); throw; }
       }
@@ -56,9 +60,9 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
     } finally { _gate.Release(); }
 
     try {
-      await WinGatt.WaitConnectedAsync(dev, ConnectWait, ct);
+      await WinGatt.WaitConnectedAsync(dev, ConnectWait, ct, _tag);
       await EnsureAttachedAsync(ct);
-    } catch { if (State == LinkState.Connecting) Set(LinkState.Disconnected); throw; }
+    } catch (Exception ex) { DiagLog.Write($"{_tag} ConnectAsync failed: {ex.GetType().Name} {ex.Message}"); if (State == LinkState.Connecting) Set(LinkState.Disconnected); throw; }
   }
 
   async Task EnsureAttachedAsync(CancellationToken callerCt) {
@@ -69,30 +73,35 @@ public sealed class WinHeartRate(ulong address) : IHeartRateConnector {
       if (_disposed || _dev is null) throw new ObjectDisposedException(nameof(WinHeartRate));
       if (State == LinkState.Connected && !_stale) return;
       Set(LinkState.Connecting);
+      var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset();
       try {
         _stale = false;
         Detach();
-        _svc = await WinGatt.GetServiceAsync(_dev, GattIds.HeartRate, ct) ?? throw new IOException("Heart Rate service not found.");
+        _svc = await WinGatt.GetServiceAsync(_dev, GattIds.HeartRate, ct, _tag) ?? throw new IOException("Heart Rate service not found.");
         _hr = await WinGatt.GetCharAsync(_svc, GattIds.HeartRateMeasurement) ?? throw new IOException("Heart Rate Measurement not found.");
         _hr.ValueChanged += OnHr;
-        await WinGatt.SubscribeAsync(_hr, indicate: false);
+        await WinGatt.SubscribeAsync(_hr, indicate: false, _tag);
         if (!TryPublishConnected()) throw new IOException("Link dropped during attach.");
-      } catch { _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
+        DiagLog.Write($"{_tag} attach success in {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms");
+      } catch (Exception ex) { DiagLog.Write($"{_tag} attach FAILED after {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms: {ex.GetType().Name} {ex.Message}"); _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
     } finally { _gate.Release(); }
   }
 
   void OnConnectionStatus(BluetoothLEDevice d, object _) {
+    DiagLog.Write($"{_tag} BluetoothLEDevice.ConnectionStatusChanged -> {d.ConnectionStatus} (disposed={_disposed}, state={State})");
     if (_disposed) return;
     if (WinGatt.Map(d.ConnectionStatus) == LinkState.Disconnected) {
       bool wasConnected;
       lock (_stateLock) { _stale = true; wasConnected = _state == LinkState.Connected; if (wasConnected) _state = LinkState.Disconnected; }
+      DiagLog.Write($"{_tag} link dropped (wasConnected={wasConnected})");
       if (wasConnected) StateChanged?.Invoke(LinkState.Disconnected); // the OS keeps retrying; objects are kept
     } else {
-      _ = Task.Run(async () => { try { await EnsureAttachedAsync(CancellationToken.None); } catch (Exception e) { Debug.WriteLine($"HR re-attach failed: {e.Message}"); } });
+      _ = Task.Run(async () => { try { await EnsureAttachedAsync(CancellationToken.None); } catch (Exception e) { DiagLog.Write($"{_tag} re-attach (from status event) failed: {e.GetType().Name} {e.Message}"); } });
     }
   }
 
   void OnHr(GattCharacteristic sender, GattValueChangedEventArgs e) {
+    _gap.Tick();
     try { Reading?.Invoke(new(DateTime.UtcNow, HeartRateCodec.Parse(WinGatt.Bytes(e.CharacteristicValue)).Bpm)); }
     catch (FormatException ex) { Debug.WriteLine($"HR frame skipped: {ex.Message}"); }
   }
