@@ -71,3 +71,33 @@ def test_landcover_and_route(world):
     assert lc.size == t["cols"] * t["rows"] and lc.max() <= 4
     assert world["routes"][0]["segments"] == [{"road": "outer-circle", "dir": 1}]
     assert any(not r["rideable"] for r in world["roads"]) and world["water"]
+
+
+def test_no_kinks_over_6m(loop):
+    d = np.roll(loop[:, :2], -1, axis=0) - loop[:, :2]
+    a = np.arctan2(d[:, 1], d[:, 0])
+    turn = np.degrees(np.abs(np.angle(np.exp(1j * (np.roll(a, -3) - a)))))  # 3 points = 6 m
+    assert turn.max() <= 45
+
+
+def test_loop_is_the_carriageway(loop):
+    from shapely.geometry import Point, Polygon
+
+    from worldbuild import osm
+    cache = Path(__file__).resolve().parents[1] / "data" / "raw" / "osm_regents_park.json"
+    if not cache.exists():
+        pytest.skip("OSM cache missing")
+    o = json.loads(cache.read_text(encoding="utf-8"))
+    inner = np.array([q for t, p, _ in osm.lines(o) if t.get("name") == "Inner Circle" for q in p])
+    assert len(inner) and Polygon(loop[:, :2]).contains(Point(inner.mean(axis=0)))
+    closed = np.vstack([loop, loop[:1]])
+    assert 4300 <= np.hypot(*np.diff(closed[:, :2], axis=0).T).sum() <= 4600
+
+
+def test_all_road_points_inside_terrain(world):
+    t = world["terrain"]
+    e1, n1 = t["e0"] + (t["cols"] - 1) * t["cell_m"], t["n0"] + (t["rows"] - 1) * t["cell_m"]
+    for r in world["roads"]:
+        p = np.array(r["points"])
+        assert (p[:, 0] >= t["e0"] - 0.01).all() and (p[:, 0] <= e1 + 0.01).all(), r["id"]
+        assert (p[:, 1] >= t["n0"] - 0.01).all() and (p[:, 1] <= n1 + 0.01).all(), r["id"]

@@ -2,10 +2,10 @@ import json
 from pathlib import Path
 
 import numpy as np
-import requests
 from shapely.geometry import LineString, Polygon
 from shapely.ops import linemerge, polygonize, unary_union
 
+from . import net
 from .geo import bng_to_wgs84, wgs84_to_bng
 
 URL = "https://overpass-api.de/api/interpreter"
@@ -21,8 +21,7 @@ def fetch(bbox_bng, cache_path) -> dict:
     bb = f"{min(p[0] for p in ll)},{min(p[1] for p in ll)},{max(p[0] for p in ll)},{max(p[1] for p in ll)}"
     sel = ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
     q = "[out:json][timeout:180];(" + "".join(f"{s}({bb});" for s in sel) + ");out geom;"
-    r = requests.post(URL, data={"data": q}, headers={"User-Agent": "OpenBike-worldbuild/0.1"}, timeout=240)
-    r.raise_for_status()
+    r = net.request("POST", URL, data={"data": q})
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(r.text, encoding="utf-8")
     return r.json()

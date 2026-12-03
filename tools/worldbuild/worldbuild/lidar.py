@@ -3,7 +3,7 @@ import math
 import time
 from pathlib import Path
 
-import requests
+from . import net
 
 TILE_M = 500
 SOURCES = {
@@ -18,18 +18,12 @@ def _get_tile(kind, e, n, dest: Path):
     url, cid = SOURCES[kind]
     params = [("service", "WCS"), ("version", "2.0.1"), ("request", "GetCoverage"), ("CoverageId", cid),
               ("subset", f"E({e},{e + TILE_M})"), ("subset", f"N({n},{n + TILE_M})"), ("format", "image/tiff")]
-    for attempt in range(6):
-        try:
-            r = requests.get(url, params=params, headers={"User-Agent": "OpenBike-worldbuild/0.1"}, timeout=120)
-            r.raise_for_status()
-            if r.content[:4] not in (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"):
-                raise RuntimeError(f"not a TIFF: {r.text[:300]}")
-            dest.write_bytes(r.content)
-            return
-        except (requests.RequestException, RuntimeError):
-            if attempt == 5:
-                raise
-            time.sleep(10 * (attempt + 1))  # EA WCS answers 429 when hammered
+    r = net.request("GET", url, params=params, timeout=120)
+    if r.content[:4] not in (b"II*\x00", b"MM\x00*", b"II+\x00", b"MM\x00+"):
+        raise RuntimeError(f"not a TIFF: {r.text[:300]}")
+    tmp = dest.with_suffix(".part")  # atomic: an interrupted download is never mistaken for a cached tile
+    tmp.write_bytes(r.content)
+    tmp.replace(dest)
 
 
 def ensure(bbox, out_dir, kind):

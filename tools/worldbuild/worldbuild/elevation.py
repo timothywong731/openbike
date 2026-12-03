@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import rasterio
 from numpy.lib.stride_tricks import sliding_window_view
@@ -68,7 +70,13 @@ def grid(raster_paths, bbox, cell_m=2.0) -> np.ndarray:
     n = info["n0"] + np.arange(info["rows"]) * cell_m
     ee, nn = np.meshgrid(e, n)
     g = sample(raster_paths, np.column_stack([ee.ravel(), nn.ravel()])).reshape(ee.shape)
-    g[np.isnan(g)] = np.nanmedian(g)
+    bad = np.isnan(g)
+    if bad.any():
+        pct = 100 * bad.mean()
+        if pct > 5:
+            raise RuntimeError(f"{pct:.1f}% of terrain cells have no LiDAR data")
+        warnings.warn(f"{bad.sum()} terrain cells ({pct:.2f}%) have no LiDAR data; filled with the median height")
+        g[bad] = np.nanmedian(g)
     return g.astype(np.float32)
 
 

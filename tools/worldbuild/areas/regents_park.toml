@@ -15,6 +15,9 @@ closed = true
 start_near_osm_name = "York Gate"
 # OSM names the loop is tagged with besides osm_name (the south-east stretch is tagged Ulster Terrace)
 also_osm_names = ["Ulster Terrace"]
+# build guards: the loop must enclose the Inner Circle and have a sane perimeter
+must_enclose_osm_name = "Inner Circle"
+length_m = [4300, 4600]
 
 [[routes]]
 id = "regents-park-outer-circle"

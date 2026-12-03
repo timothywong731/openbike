@@ -1,7 +1,7 @@
 import re
 
 import numpy as np
-from shapely.geometry import LineString
+from shapely.geometry import LineString, Polygon
 from shapely.ops import polygonize, unary_union
 
 # Default full widths (m) when OSM has no `width` tag; used for landcover buffers and non-rideable road output.
@@ -36,6 +36,15 @@ def chain_loop(ways):
     if not faces:
         raise ValueError("ways do not form a closed loop")
     return [tuple(p) for p in max(faces, key=lambda f: f.area).exterior.coords[:-1]]
+
+
+def smooth_loop(pts, r=10.0):
+    """Morphological open then close of the loop polygon: removes spurs/bulges narrower than 2r (junction
+    slip-road cells) and fills notches, leaving the smooth carriageway. Returns the exterior without the repeat point."""
+    g = Polygon(pts).buffer(-r).buffer(r).buffer(r).buffer(-r)
+    if g.geom_type == "MultiPolygon":
+        g = max(g.geoms, key=lambda x: x.area)
+    return [tuple(p) for p in g.simplify(0.2).exterior.coords[:-1]]
 
 
 def resample(pts, step_m, closed):

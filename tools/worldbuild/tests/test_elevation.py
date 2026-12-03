@@ -51,3 +51,16 @@ def test_burn_road_sets_terrain_to_road_height():
                 assert abs(g[r, c] - (10.0 + 0.02 * e)) <= 0.05
             if abs(n - 50) > 12:
                 assert g[r, c] == 50.0
+
+
+def test_grid_warns_on_small_gap_and_raises_on_large(tmp_path):
+    import pytest
+    arr = np.tile(np.arange(100, dtype="float32"), (100, 1))
+    arr[:3, :3] = -3.4028e38
+    _tif(tmp_path / "a.tif", 0, 100, arr)
+    with pytest.warns(UserWarning, match="no LiDAR"):
+        grid([str(tmp_path / "a.tif")], (0, 0, 99, 99), 1.0)  # corner nodes see only nodata
+    arr[:, :50] = -3.4028e38
+    _tif(tmp_path / "b.tif", 0, 100, arr)
+    with pytest.raises(RuntimeError, match="no LiDAR"):
+        grid([str(tmp_path / "b.tif")], (0, 0, 99, 99), 1.0)

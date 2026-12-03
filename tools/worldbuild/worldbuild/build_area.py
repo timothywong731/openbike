@@ -7,10 +7,11 @@ from pathlib import Path
 
 import numpy as np
 from shapely import contains_xy
+from shapely.geometry import LineString, Point, Polygon, box
 
 from . import elevation, landcover, lidar, osm as osmmod
 from .geo import bng_to_wgs84
-from .roads import NON_ROAD, chain_loop, highway_width, orient_clockwise, resample, rotate_to_nearest
+from .roads import NON_ROAD, chain_loop, highway_width, orient_clockwise, resample, rotate_to_nearest, smooth_loop
 
 ROOT = Path(__file__).resolve().parents[1]
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
@@ -32,6 +33,21 @@ def _road_points(pts, h):
     lat, lon = bng_to_wgs84(a[:, 0], a[:, 1])
     return [[round(float(e), 2), round(float(n), 2), round(float(z), 3), round(float(la), 7), round(float(lo), 7)]
             for (e, n), z, la, lo in zip(a, h, lat, lon)]
+
+
+def _check_loop(rc, pts, enclosed_pts):
+    """Guard: the chosen face must be the carriageway, not a fragment or an outer ring."""
+    if not rc["closed"]:
+        return
+    a = np.asarray(pts + pts[:1])
+    perim = float(np.hypot(*np.diff(a, axis=0).T).sum())
+    lo, hi = rc.get("length_m", [0, 1e9])
+    if not lo <= perim <= hi:
+        raise RuntimeError(f"road {rc['id']}: loop perimeter {perim:.0f} m outside {lo}-{hi} m; wrong OSM face chosen")
+    if enclosed_pts:
+        c = np.mean(enclosed_pts, axis=0)
+        if not Polygon(pts).contains(Point(c)):
+            raise RuntimeError(f"road {rc['id']}: loop does not enclose '{rc['must_enclose_osm_name']}'; wrong OSM face chosen")
 
 
 def _water(osm, dtm, bbox):
@@ -69,12 +85,14 @@ def build(area, out_dir):
     lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
 
     roads, burn, rideable_names = [], [], set()
+    extent = box(*bbox)
     for rc in cfg["roads"]:
         rideable_names.add(rc["osm_name"])
         rideable_names.update(rc.get("also_osm_names", []))
         names = {rc["osm_name"], *rc.get("also_osm_names", [])}
-        loop = orient_clockwise(chain_loop([p for t, p, _ in lines if t.get("name") in names]))
+        loop = orient_clockwise(smooth_loop(chain_loop([p for t, p, _ in lines if t.get("name") in names])))
         pts = resample(loop, 2.0, closed=rc["closed"])
+        _check_loop(rc, pts, [q for t, p, _ in osmmod.lines(osm) if t.get("name") == rc.get("must_enclose_osm_name") for q in p])
         near = [q for t, p, _ in lines if t.get("name") == rc["start_near_osm_name"] for q in p]
         a, b = np.asarray(pts), np.asarray(near)
         target = tuple(b[np.argmin(np.hypot(*(a[:, None, :] - b[None, :, :]).transpose(2, 0, 1)).min(axis=0))])
@@ -87,9 +105,14 @@ def build(area, out_dir):
     for t, p, i in lines:  # side streets, drawn but not rideable
         if t.get("name") in rideable_names or len(p) < 2:
             continue
-        pts = resample(p, 4.0, closed=False)
-        roads.append({"id": f"osm-{i}", "name": t.get("name", ""), "rideable": False, "closed": False,
-                      "width_m": highway_width(t), "points": _road_points(pts, _heights(dtm, pts, False, 15.0, 4.0))})
+        clipped = LineString(p).intersection(extent)  # Overpass returns whole ways; the DTM only covers the bbox
+        for k, piece in enumerate(getattr(clipped, "geoms", [clipped])):
+            if piece.geom_type != "LineString" or piece.length < 4:
+                continue
+            pts = resample(list(piece.coords), 4.0, closed=False)
+            roads.append({"id": f"osm-{i}" + (f"-{k}" if k else ""), "name": t.get("name", ""), "rideable": False,
+                          "closed": False, "width_m": highway_width(t),
+                          "points": _road_points(pts, _heights(dtm, pts, False, 15.0, 4.0))})
 
     terrain = elevation.grid_info(bbox, 2.0)
     g = elevation.grid(dtm, bbox, 2.0)
