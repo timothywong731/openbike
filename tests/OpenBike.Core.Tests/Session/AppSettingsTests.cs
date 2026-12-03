@@ -1,3 +1,4 @@
+using OpenBike.Core.Devices;
 using OpenBike.Core.Session;
 
 namespace OpenBike.Core.Tests.Session;
@@ -12,6 +13,20 @@ public class AppSettingsTests : IDisposable {
     SettingsStore.Save(P, s);
     Assert.Equal(s, SettingsStore.Load(P));
   }
+
+  [Fact] public void HrLinkPreset_DefaultsToNone_WhenAbsent_AndRoundTrips() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, "{\"Profile\":{},\"HrAddress\":1}"); // a settings.json written before the field existed
+    Assert.Equal("None", SettingsStore.Load(P).HrLinkPreset);
+    SettingsStore.Save(P, new AppSettings() with { HrLinkPreset = "PowerOptimized" });
+    Assert.Equal("PowerOptimized", SettingsStore.Load(P).HrLinkPreset);
+  }
+
+  [Theory]
+  [InlineData("Balanced", LinkPreset.Balanced)] [InlineData(" poweroptimized ", LinkPreset.PowerOptimized)] [InlineData("THROUGHPUTOPTIMIZED", LinkPreset.ThroughputOptimized)]
+  [InlineData("None", LinkPreset.None)] [InlineData(null, LinkPreset.None)] [InlineData("", LinkPreset.None)] [InlineData("bogus", LinkPreset.None)]
+  [InlineData("2", LinkPreset.None)] [InlineData("+1", LinkPreset.None)] [InlineData("7", LinkPreset.None)]
+  public void LinkPreset_ParsesLeniently(string? s, LinkPreset expected) => Assert.Equal(expected, LinkPresets.Parse(s));
 
   [Fact] public void MissingFile_GivesDefaults() => Assert.Equal(new AppSettings(), SettingsStore.Load(P));
 
