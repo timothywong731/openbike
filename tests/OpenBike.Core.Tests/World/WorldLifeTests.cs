@@ -8,14 +8,14 @@ namespace OpenBike.Core.Tests.World;
 
 public class WorldLifeTests {
   [Theory]
-  [InlineData("High", 40, 5, true, 40, 40)]
-  [InlineData("Medium", 25, 3, true, 25, 24)]
-  [InlineData("Low", 15, 1, false, 12, 12)]
-  [InlineData(" low ", 15, 1, false, 12, 12)]
-  [InlineData("bogus", 40, 5, true, 40, 40)] // unknown: the default, High
-  [InlineData(null, 40, 5, true, 40, 40)]
-  public void DetailCounts(string? setting, int clouds, int flocks, bool banners, int walkers, int spectators) =>
-    Assert.Equal(new WorldDetailLevel(clouds, flocks, banners, walkers, spectators), WorldDetailLevel.For(setting));
+  [InlineData("High", 40, 5, true, 40, 40, 8, 12, 20)]
+  [InlineData("Medium", 25, 3, true, 25, 24, 5, 9, 15)]
+  [InlineData("Low", 15, 1, false, 12, 12, 3, 6, 10)]
+  [InlineData(" low ", 15, 1, false, 12, 12, 3, 6, 10)]
+  [InlineData("bogus", 40, 5, true, 40, 40, 8, 12, 20)] // unknown: the default, High
+  [InlineData(null, 40, 5, true, 40, 40, 8, 12, 20)]
+  public void DetailCounts(string? setting, int clouds, int flocks, bool banners, int walkers, int spectators, int oncoming, int parked, int distant) =>
+    Assert.Equal(new WorldDetailLevel(clouds, flocks, banners, walkers, spectators, oncoming, parked, distant), WorldDetailLevel.For(setting));
 
   [Fact] public void CloudWrap_DriftsAndWrapsRoundTheCamera() {
     Assert.Equal(-1400, CloudDrift.Wrap(1600, 0), 6);  // out past one edge, back in at the other

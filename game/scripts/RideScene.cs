@@ -29,7 +29,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 //   --input-check: through the input pipeline, clicks [ERG] (ramp: [End test]), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
 //   prints the state after each, saves the --hud-shot if given, quits.
 //   Workout hotkeys: Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
-// Screenshots: -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|east-side|verge|north|park-crescent|skyline|rider-close
+// Screenshots: -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|traffic|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
   WorldEnvironment _env = null!;
@@ -52,7 +52,7 @@ public partial class RideScene : Node3D {
   GhostRace? _race; bool _hadLap, _raceRaised; readonly List<LapRow> _freeLaps = new(); // results panel and summary: laps and ranks
   AmbientField? _ambient; BikeAudio? _bikeAudio; // the ride's sound: world emitters and one-shots; bike loops and gameplay stings
   LifeData _life = LifeData.Empty; Gantry? _gantry; double _hudFrac; // world-life data, read once per ride; the start/finish gantry
-  Walkers? _walkers; Crowd? _crowd; // people on the footpaths; the crowd at the gantry
+  Walkers? _walkers; Crowd? _crowd; Traffic? _traffic; // people on the footpaths; the crowd at the gantry; cars
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -81,6 +81,7 @@ public partial class RideScene : Node3D {
       AddChild(new SkyLife(_life, world, home, detail));
       if ((_walkers = Walkers.Build(_life, world, hm, benches, detail.Walkers, home)) is not null) AddChild(_walkers);
     }
+    if ((_traffic = Traffic.Build(_life, world, track, detail)) is not null) AddChild(_traffic);
     if ((_gantry = Gantry.Build(_life, world)) is not null) {
       AddChild(_gantry);
       if ((_crowd = Crowd.Build(_life, world, track, hm, detail.Spectators)) is not null) AddChild(_crowd);
@@ -125,6 +126,15 @@ public partial class RideScene : Node3D {
         at.Y = (float)hm.HeightAt(at.X + world.Origin.E, world.Origin.N - at.Z);
         var front = new Vector3(pair.First().Facing.X, 0, pair.First().Facing.Y).Rotated(Vector3.Up, 0.6f) * 12; // a little to one side
         Look(at + front + Vector3.Up * 2.5f, at + Vector3.Up * 1.0f);
+        break;
+      }
+      case "traffic": { // the parked car with most others just ahead of it, from 14 m behind it on the rider's line: oncoming cars come up on the right
+        var parked = _traffic?.Parked ?? [];
+        if (parked.Count == 0) { var s = track.Sample(0); Look(L(s.E, s.N, s.H + 2), L(s.E + Math.Sin(s.HeadingRad) * 50, s.N + Math.Cos(s.HeadingRad) * 50, s.H + 1)); break; }
+        var (p, f) = parked.MaxBy(a => parked.Count(b => System.Numerics.Vector2.Dot(new(b.Pos.X - a.Pos.X, b.Pos.Z - a.Pos.Z), a.Fwd) is > 0 and < 60));
+        var fwd = new Vector3(f.X, 0, f.Y); var left = new Vector3(f.Y, 0, -f.X);
+        var rider = new Vector3(p.X, p.Y, p.Z) - left * (TrafficPlan.ParkM - TrafficPlan.RiderLeftM);
+        Look(rider - fwd * 14 + Vector3.Up * 2.2f, rider + fwd * 40 - left * 1.5f + Vector3.Up * 1.2f);
         break;
       }
       case "lake": { // the biggest lake (the water shader) from 6 m above its shore point nearest the route start, looking in and down
@@ -197,8 +207,9 @@ public partial class RideScene : Node3D {
     }
   }
 
-  // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. The rider rides 1.5 m left of the centreline (UK).
-  void PlaceRider(TrackSample s, double gradePct) => Place(_rider!, s, gradePct, 1.5);
+  // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. The rider rides 1.5 m left of the centreline (UK); parked cars
+  // keep clear of that line (TrafficPlan).
+  void PlaceRider(TrackSample s, double gradePct) => Place(_rider!, s, gradePct, TrafficPlan.RiderLeftM);
   void Place(Node3D r, TrackSample s, double gradePct, double leftM) {
     var e = s.E - Math.Cos(s.HeadingRad) * leftM; var n = s.N + Math.Sin(s.HeadingRad) * leftM;
     var v = WorldFrame.ToLocal(e, n, s.H, _world.Origin.E, _world.Origin.N);
@@ -306,6 +317,7 @@ public partial class RideScene : Node3D {
     AddChild(_ambient = AmbientField.Build(_life, _world)); AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
     if (_gantry is not null) _ambient.AddEmitter("flag_flap_loop", _gantry.FlagSound, -6);
     _walkers?.Chatter(_ambient);
+    if (_traffic is not null) _traffic.Ambient = _ambient;
     _bikeAudio.Cheered += () => _crowd?.Cheer();
   }
 

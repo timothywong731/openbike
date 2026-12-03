@@ -7,11 +7,14 @@ namespace OpenBike.Core.World;
 /// <summary>How much sky, route dressing and people a World detail setting (AppSettings.WorldDetail) draws.</summary>
 /// <param name="Walkers">People on the footpaths (pairs count two).</param>
 /// <param name="Spectators">The crowd at the start/finish gantry.</param>
-public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int Walkers, int Spectators) {
+/// <param name="Oncoming">Cars driving the oncoming lane round the rider.</param>
+/// <param name="Parked">Cars parked at the left kerb.</param>
+/// <param name="Distant">Cars on the distant roads (Marylebone Road, Park Road).</param>
+public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int Walkers, int Spectators, int Oncoming, int Parked, int Distant) {
   public static WorldDetailLevel For(string? setting) => setting?.Trim().ToLowerInvariant() switch {
-    "low" => new(15, 1, false, 12, 12),
-    "medium" => new(25, 3, true, 25, 24),
-    _ => new(40, 5, true, 40, 40), // "High", the default (an unknown value too)
+    "low" => new(15, 1, false, 12, 12, 3, 6, 10),
+    "medium" => new(25, 3, true, 25, 24, 5, 9, 15),
+    _ => new(40, 5, true, 40, 40, 8, 12, 20), // "High", the default (an unknown value too)
   };
 }
 
