@@ -1,0 +1,93 @@
+using System.Numerics;
+using OpenBike.Core.World;
+
+namespace OpenBike.Core.Tests.World;
+
+public class MeshBuildersTests
+{
+    // n points on a square of side 100 m, clockwise seen from above (north = -Z): east along the north edge first.
+    static List<Vector3> Square(int n, bool clockwise = true)
+    {
+        var pts = new List<Vector3>();
+        int per = n / 4;
+        for (int i = 0; i < n; i++)
+        {
+            int side = i / per; float t = (i % per) * 100f / per;
+            var (x, z) = side switch { 0 => (t, 0f), 1 => (100f, t), 2 => (100f - t, 100f), _ => (0f, 100f - t) };
+            pts.Add(new Vector3(x, 0, z));
+        }
+        if (!clockwise) pts.Reverse();
+        return pts;
+    }
+
+    static float Dist(MeshData m, int a, int b)
+    {
+        Vector3 P(int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+        return Vector3.Distance(P(a), P(b));
+    }
+
+    static IEnumerable<float> FaceNormalYs(MeshData m)
+    {
+        Vector3 P(int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+        for (int t = 0; t < m.Indices.Length; t += 3)
+        {
+            Vector3 a = P(m.Indices[t]), b = P(m.Indices[t + 1]), c = P(m.Indices[t + 2]);
+            // Godot front face = clockwise, so the visible normal is cross(c-a, b-a).
+            yield return Vector3.Normalize(Vector3.Cross(c - a, b - a)).Y;
+        }
+    }
+
+    [Fact]
+    public void RoadRibbon_Closed_HasTwoVertsPerPoint_AndWidth()
+    {
+        var m = MeshBuilders.RoadRibbon(Square(200), 7f, true);
+        Assert.Equal(200 * 2 * 3, m.Positions.Length);
+        Assert.InRange(Dist(m, 0, 1), 6.99f, 7.01f);
+        Assert.Equal(200 * 6, m.Indices.Length);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RoadRibbon_FacesPointUp_ForEitherWinding(bool clockwise)
+    {
+        var m = MeshBuilders.RoadRibbon(Square(200, clockwise), 7f, true);
+        Assert.All(FaceNormalYs(m), y => Assert.True(y > 0.99f));
+    }
+
+    static MeshData Tile(int size, int stride)
+    {
+        var info = new TerrainInfo("t.r32", 1000, 2000, 2, 40, 40);
+        var bytes = new byte[40 * 40 * 4];
+        for (int i = 0; i < 40 * 40; i++) BitConverter.TryWriteBytes(bytes.AsSpan(i * 4), (i % 40) * 0.1f);
+        var hm = Heightmap.FromBytes(bytes, info);
+        return MeshBuilders.TerrainTile(hm, new byte[40 * 40], info, 0, 0, size, stride, 1000, 2080, _ => (0.4f, 0.7f, 0.3f));
+    }
+
+    [Fact]
+    public void TerrainTile_Stride_ReducesVerts()
+    {
+        Assert.Equal(17 * 17 * 3, Tile(16, 1).Positions.Length);
+        Assert.Equal(5 * 5 * 3, Tile(16, 4).Positions.Length);
+    }
+
+    [Fact]
+    public void TerrainTile_FacesPointUp() => Assert.All(FaceNormalYs(Tile(16, 1)), y => Assert.True(y > 0.9f));
+
+    static List<Vector2> Rect(float w, float d) => new() { new(0, 0), new(w, 0), new(w, d), new(0, d) };
+
+    [Fact]
+    public void Extrude_ClosedWithRoof()
+    {
+        var m = MeshBuilders.Extrude(Rect(10, 20), 0, 9);
+        Assert.Equal(4 * 6 + 2 * 3, m.Indices.Length);
+    }
+
+    [Fact]
+    public void Extrude_NonConvexRoof_EarClips()
+    {
+        var l = new List<Vector2> { new(0, 0), new(20, 0), new(20, 10), new(10, 10), new(10, 20), new(0, 20) };
+        var m = MeshBuilders.Extrude(l, 0, 5);
+        Assert.Equal(6 * 6 + 4 * 3, m.Indices.Length);
+    }
+}

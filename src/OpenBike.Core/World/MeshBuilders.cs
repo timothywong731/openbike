@@ -1,0 +1,179 @@
+using System.Numerics;
+
+namespace OpenBike.Core.World;
+
+/// <summary>Plain arrays: Positions/Normals xyz, Colors rgba, Uvs xy per vertex. Triangles wound for Godot (clockwise = front).</summary>
+public sealed record MeshData(float[] Positions, float[] Normals, float[] Colors, float[] Uvs, int[] Indices);
+
+public static class MeshBuilders
+{
+    sealed class Builder
+    {
+        public readonly List<float> P = new(), N = new(), C = new(), U = new();
+        public readonly List<int> I = new();
+        public int Vert(Vector3 p, Vector3 n, float r, float g, float b, float u, float v)
+        {
+            P.Add(p.X); P.Add(p.Y); P.Add(p.Z); N.Add(n.X); N.Add(n.Y); N.Add(n.Z);
+            C.Add(r); C.Add(g); C.Add(b); C.Add(1); U.Add(u); U.Add(v);
+            return P.Count / 3 - 1;
+        }
+        // Emit the triangle so its (Godot, clockwise-front) face points along 'want'.
+        public void Tri(int a, int b, int c, Vector3 want)
+        {
+            Vector3 V(int i) => new(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]);
+            var cross = Vector3.Cross(V(c) - V(a), V(b) - V(a));
+            if (Vector3.Dot(cross, want) >= 0) { I.Add(a); I.Add(b); I.Add(c); } else { I.Add(a); I.Add(c); I.Add(b); }
+        }
+        public MeshData Build() => new(P.ToArray(), N.ToArray(), C.ToArray(), U.ToArray(), I.ToArray());
+    }
+
+    public static MeshData Merge(IEnumerable<MeshData> parts)
+    {
+        var b = new Builder();
+        foreach (var m in parts)
+        {
+            int off = b.P.Count / 3;
+            b.P.AddRange(m.Positions); b.N.AddRange(m.Normals); b.C.AddRange(m.Colors); b.U.AddRange(m.Uvs);
+            foreach (var i in m.Indices) b.I.Add(i + off);
+        }
+        return b.Build();
+    }
+
+    public static MeshData RoadRibbon(IReadOnlyList<Vector3> centre, float width, bool closed, float lift = 0.05f)
+    {
+        var b = new Builder();
+        int n = centre.Count;
+        float along = 0, half = width / 2;
+        for (int i = 0; i < n; i++)
+        {
+            var prev = centre[closed ? (i + n - 1) % n : Math.Max(i - 1, 0)];
+            var next = centre[closed ? (i + 1) % n : Math.Min(i + 1, n - 1)];
+            var t = new Vector2(next.X - prev.X, next.Z - prev.Z);
+            t = t.LengthSquared() > 1e-12f ? Vector2.Normalize(t) : new Vector2(0, -1);
+            var right = new Vector3(-t.Y, 0, t.X); // heading north (-Z) -> east (+X)
+            if (i > 0) along += Vector3.Distance(centre[i - 1], centre[i]);
+            var p = centre[i] + new Vector3(0, lift, 0);
+            b.Vert(p - right * half, Vector3.UnitY, 1, 1, 1, 0, along);
+            b.Vert(p + right * half, Vector3.UnitY, 1, 1, 1, 1, along);
+        }
+        int quads = closed ? n : n - 1;
+        for (int i = 0; i < quads; i++)
+        {
+            int l = i * 2, r = l + 1, l2 = (i + 1) % n * 2, r2 = l2 + 1;
+            b.Tri(l, l2, r, Vector3.UnitY);
+            b.Tri(r, l2, r2, Vector3.UnitY);
+        }
+        return b.Build();
+    }
+
+    public static MeshData TerrainTile(Heightmap hm, byte[] landcover, TerrainInfo info, int col0, int row0, int size, int stride,
+        double originE, double originN, Func<byte, (float r, float g, float b)> palette)
+    {
+        var b = new Builder();
+        int steps = (size + stride - 1) / stride;
+        int V(int k) => Math.Min(k * stride, size);
+        double H(int c, int r) => hm.HeightAt(info.E0 + c * info.CellM, info.N0 + r * info.CellM);
+        for (int j = 0; j <= steps; j++)
+            for (int i = 0; i <= steps; i++)
+            {
+                int c = Math.Min(col0 + V(i), info.Cols - 1), r = Math.Min(row0 + V(j), info.Rows - 1);
+                double e = info.E0 + c * info.CellM, nn = info.N0 + r * info.CellM;
+                var pos = WorldFrame.ToLocal(e, nn, H(c, r), originE, originN);
+                // central-difference normal over +-stride cells (north is -Z)
+                int c1 = Math.Min(c + stride, info.Cols - 1), c0 = Math.Max(c - stride, 0);
+                int r1 = Math.Min(r + stride, info.Rows - 1), r0 = Math.Max(r - stride, 0);
+                double dx = (H(c1, r) - H(c0, r)) / Math.Max((c1 - c0) * info.CellM, 1e-6);
+                double dn = (H(c, r1) - H(c, r0)) / Math.Max((r1 - r0) * info.CellM, 1e-6);
+                var nrm = Vector3.Normalize(new Vector3((float)-dx, 1, (float)dn));
+                var (cr, cg, cb) = palette(landcover[r * info.Cols + c]);
+                b.Vert(pos, nrm, cr, cg, cb, (float)(e - originE), (float)-(nn - originN));
+            }
+        int w = steps + 1;
+        for (int j = 0; j < steps; j++)
+            for (int i = 0; i < steps; i++)
+            {
+                int a = j * w + i, bb = a + 1, c2 = a + w, d = c2 + 1;
+                b.Tri(a, c2, bb, Vector3.UnitY);
+                b.Tri(bb, c2, d, Vector3.UnitY);
+            }
+        return b.Build();
+    }
+
+    /// <summary>Flat polygon facing up at height y (ear clipping; any winding).</summary>
+    public static MeshData FlatPolygon(IReadOnlyList<Vector2> pts, float y)
+    {
+        var b = new Builder();
+        foreach (var p in pts) b.Vert(new Vector3(p.X, y, p.Y), Vector3.UnitY, 1, 1, 1, p.X, p.Y);
+        foreach (var (x, yy, z) in Triangulate(pts)) b.Tri(x, yy, z, Vector3.UnitY);
+        return b.Build();
+    }
+
+    public static MeshData Extrude(IReadOnlyList<Vector2> footprintLocal, float baseY, float height)
+    {
+        var b = new Builder();
+        int n = footprintLocal.Count;
+        float top = baseY + height;
+        float flip = SignedArea(footprintLocal) < 0 ? -1 : 1;
+        for (int i = 0; i < n; i++)
+        {
+            var p = footprintLocal[i]; var q = footprintLocal[(i + 1) % n];
+            var d = q - p;
+            if (d.LengthSquared() < 1e-12f) continue;
+            var out2 = Vector2.Normalize(new Vector2(d.Y, -d.X)) * flip;
+            var nrm = new Vector3(out2.X, 0, out2.Y);
+            float len = d.Length();
+            int a = b.Vert(new Vector3(p.X, baseY, p.Y), nrm, 1, 1, 1, 0, 0);
+            int c = b.Vert(new Vector3(q.X, baseY, q.Y), nrm, 1, 1, 1, len, 0);
+            int e = b.Vert(new Vector3(p.X, top, p.Y), nrm, 1, 1, 1, 0, height);
+            int f = b.Vert(new Vector3(q.X, top, q.Y), nrm, 1, 1, 1, len, height);
+            b.Tri(a, c, e, nrm);
+            b.Tri(c, f, e, nrm);
+        }
+        int r0 = b.P.Count / 3;
+        foreach (var p in footprintLocal) b.Vert(new Vector3(p.X, top, p.Y), Vector3.UnitY, 1, 1, 1, p.X, p.Y);
+        foreach (var (x, y, z) in Triangulate(footprintLocal)) b.Tri(r0 + x, r0 + y, r0 + z, Vector3.UnitY);
+        return b.Build();
+    }
+
+    static float SignedArea(IReadOnlyList<Vector2> p)
+    {
+        float a = 0;
+        for (int i = 0; i < p.Count; i++) { var u = p[i]; var v = p[(i + 1) % p.Count]; a += u.X * v.Y - v.X * u.Y; }
+        return a / 2;
+    }
+
+    // ponytail: O(n^2) ear clipping, simple polygons only (no holes); degenerate input falls back to a fan.
+    static List<(int, int, int)> Triangulate(IReadOnlyList<Vector2> p)
+    {
+        var res = new List<(int, int, int)>();
+        var idx = Enumerable.Range(0, p.Count).ToList();
+        if (idx.Count > 1 && p[0] == p[^1]) idx.RemoveAt(idx.Count - 1); // closed ring
+        if (idx.Count < 3) return res;
+        float sign = SignedArea(idx.Select(i => p[i]).ToArray()) >= 0 ? 1 : -1;
+        float Cr(Vector2 a, Vector2 b, Vector2 c) => ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) * sign;
+        int guard = idx.Count * idx.Count + 8;
+        while (idx.Count > 3 && guard-- > 0)
+        {
+            bool clipped = false;
+            for (int k = 0; k < idx.Count; k++)
+            {
+                int i0 = idx[(k + idx.Count - 1) % idx.Count], i1 = idx[k], i2 = idx[(k + 1) % idx.Count];
+                Vector2 a = p[i0], b = p[i1], c = p[i2];
+                if (Cr(a, b, c) <= 1e-9f) continue; // reflex or degenerate
+                bool inside = false;
+                foreach (var j in idx)
+                {
+                    if (j == i0 || j == i1 || j == i2) continue;
+                    var q = p[j];
+                    if (Cr(a, b, q) >= 0 && Cr(b, c, q) >= 0 && Cr(c, a, q) >= 0) { inside = true; break; }
+                }
+                if (inside) continue;
+                res.Add((i0, i1, i2)); idx.RemoveAt(k); clipped = true; break;
+            }
+            if (!clipped) break;
+        }
+        if (idx.Count >= 3)
+            for (int k = 1; k + 1 < idx.Count; k++) res.Add((idx[0], idx[k], idx[k + 1]));
+        return res;
+    }
+}
