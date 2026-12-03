@@ -3,6 +3,7 @@ An area with a [network] table (london_p1) builds a road graph, preset routes an
 import argparse
 import glob
 import json
+import shutil
 import time
 import tomllib
 from pathlib import Path
@@ -14,7 +15,7 @@ from shapely.ops import unary_union
 
 from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, scatter
 from .geo import road_points
-from .roads import NON_ROAD, chain_loop, orient_clockwise, resample, rotate_to_nearest, smooth_loop
+from .roads import NON_ROAD, chain_loop, orient_clockwise, resample, smooth_loop, start_near
 
 ROOT = Path(__file__).resolve().parents[1]
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
@@ -100,10 +101,7 @@ def build(area, out_dir):
         loop = orient_clockwise(smooth_loop(chain_loop([p for t, p, _ in lines if t.get("name") in names])))
         pts = resample(loop, 2.0, closed=rc["closed"])
         _check_loop(rc, pts, [q for t, p, _ in osmmod.lines(osm) if t.get("name") == rc.get("must_enclose_osm_name") for q in p])
-        near = [q for t, p, _ in lines if t.get("name") == rc["start_near_osm_name"] for q in p]
-        a, b = np.asarray(pts), np.asarray(near)
-        target = tuple(b[np.argmin(np.hypot(*(a[:, None, :] - b[None, :, :]).transpose(2, 0, 1)).min(axis=0))])
-        pts = rotate_to_nearest(pts, target)
+        pts = start_near(pts, [q for t, p, _ in lines if t.get("name") == rc["start_near_osm_name"] for q in p])
         h = elevation.profile(dtm, pts, rc["closed"])
         roads.append({"id": rc["id"], "name": rc["osm_name"], "rideable": True, "closed": rc["closed"],
                       "width_m": rc["width_m"], "points": road_points(pts, h)})
@@ -168,8 +166,7 @@ def _build_network(area, cfg, out):
     print(f"lidar: fetched {fetched} corridor tiles in {t2 - t1:.0f} s")
     dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
     dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
-    fill = cfg["network"].get("fill_m", 0.0)
-    nodes, edges = network.graph(roads, lambda pts, closed: elevation.profile(dtm, pts, closed, fill_m=fill))
+    nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m))
     routes = network.routes(cfg["routes"], nodes, edges)
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
@@ -189,13 +186,26 @@ def _build_network(area, cfg, out):
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": unary_union([LineString([q[:2] for q in p]).buffer(e["widthM"] / 2) for p, e in zip(xyz, edges)]),
         "net": net, "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
-        "barriers": chunks.barriers(side, net, lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
+        "barriers": chunks.barriers(side, net, unary_union([LineString([q[:2] for q in p]).buffer(e["widthM"] / 2 + chunks.CLEAR_M)
+                                                            for p, e in zip(xyz, edges)]),
+                                    lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
     }
     ids = chunks.tiles(corridor)
-    index = []
+    shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
+    index, trees = [], []
     for k, cid in enumerate(ids):
-        index.append(chunks.write(out / "chunks", cid, shared))
-        print(f"chunk {cid} ({k + 1}/{len(ids)}) {index[-1]['bytes'] / 1e6:.1f} MB")
+        entry, world = chunks.write(out / "chunks", cid, shared)
+        index.append(entry)
+        trees += world["trees"]
+        print(f"chunk {cid} ({k + 1}/{len(ids)}) {entry['bytes'] / 1e6:.1f} MB")
+    # area poi.json (M5a schema) beside graph.json: the start line is the first route's start, as M1's; lakes inside the chunks
+    by = {e["id"]: e for e in edges}
+    ring = []
+    for st in routes[0]["segments"]:
+        q = [(p["e"], p["n"], p["h"]) for p in by[st["edge"]]["points"]][::st["dir"]]
+        ring += q if not ring else q[1:]
+    lakes = [w for w in shared["water"] if any(box(*chunks.bounds(cid)).contains(Polygon(w["polygon"]).centroid) for cid in ids)]
+    chunks.dump(out / "poi.json", life._poi(life._Route(ring[:-1], True), 0.0, lakes, trees))
     for e in edges:
         del e["_road"]
     chunks.dump(out / "graph.json", {"nodes": nodes, "edges": edges})

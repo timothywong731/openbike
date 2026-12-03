@@ -19,7 +19,7 @@ def road(rid, name, a=None, b=None, **kw):
     return r
 
 
-def flat(pts, closed):
+def flat(pts, closed, fill_m=0.0):
     return np.full(len(pts), 10.0)
 
 
@@ -88,11 +88,11 @@ def test_path_takes_one_carriageway_any_direction_and_bridges_small_gaps():
     assert all(abs(p["n"] - Y0) < 0.01 for p in edges[0]["points"])
 
 
-def test_highway_filter_keeps_the_carriageway_not_the_cycle_track():
+def test_highway_filter_limits_the_path_to_those_way_types():
     lines = [way(1, "Alpha Road", [(0, 0), (200, 0), (400, 0)]),
              way(2, "Alpha Road", [(0, 0), (200, -30), (400, 0)], hw="cycleway")]   # a detour in the cycle track
     nodes, edges = build(lines, [road("alpha", "Alpha Road", (0, 0), (400, 0), highways=["cycleway"])])
-    assert min(p["n"] for p in edges[0]["points"]) == pytest.approx(Y0 - 30, abs=0.5)   # rode the cycle track's detour
+    assert min(p["n"] for p in edges[0]["points"]) < Y0 - 20   # rode the cycle track's detour (apex eased from 30 m)
 
 
 def test_closed_road_is_a_clockwise_self_loop_at_its_one_junction():
@@ -111,7 +111,7 @@ def test_closed_road_is_a_clockwise_self_loop_at_its_one_junction():
 def test_heights_are_continuous_at_junctions():
     sq = [(0, 0), (0, 400), (400, 400), (400, 0), (0, 0)]
     lines = [way(1, "Ring Road", sq), way(3, "Beta Street", [(200, -150), (200, 0)])]
-    steep = lambda pts, closed: np.array([0.01 * (x - X0) + (5.0 if closed else 0.0) for x, y in pts])   # 5 m step between the roads
+    steep = lambda pts, closed, fill_m: np.array([0.01 * (x - X0) + (5.0 if closed else 0.0) for x, y in pts])   # 5 m step between the roads
     nodes, edges = build(lines, [road("ring", "Ring Road", closed=True), road("beta", "Beta Street", (200, -150), (200, 0))], steep)
     assert_contract(nodes, edges)
     for e in edges:
@@ -161,3 +161,55 @@ def test_route_walker_reports_a_road_that_does_not_continue():
     nodes, edges = lollipop()
     with pytest.raises(ValueError, match="beta"):
         network.routes([{"id": "z", "name": "z", "start": [X0 + 200, Y0], "segments": [{"road": "beta", "dir": 1}]}], nodes, edges)
+
+
+def turn_per_m(pts):
+    a = np.array([(p["e"], p["n"]) for p in pts])
+    d = np.diff(a, axis=0)
+    hd = np.arctan2(d[:, 0], d[:, 1])
+    turn = np.abs(np.angle(np.exp(1j * np.diff(hd))))
+    return np.degrees(turn / ((np.hypot(*d[:-1].T) + np.hypot(*d[1:].T)) / 2)).max()
+
+
+def test_closed_road_gets_a_pass_through_node_at_its_m1_start():
+    """M1 starts the loop at the loop point nearest the start_near_osm_name road; the network puts a node there so the
+    route can start at the same place (a two-ended node: no junction prompt)."""
+    from worldbuild.roads import chain_loop, orient_clockwise, resample, smooth_loop, start_near
+    sq = [(0, 0), (0, 400), (400, 400), (400, 0), (0, 0)]
+    lines = [way(1, "Ring Road", sq), way(2, "Beta Street", [(200, -150), (200, 0)]), way(3, "Gate Way", [(460, 300), (406, 300)])]
+    nodes, edges = build(lines, [road("ring", "Ring Road", closed=True, start_near_osm_name="Gate Way"),
+                                 road("beta", "Beta Street", (200, -150), (200, 0))])
+    loop = orient_clockwise(smooth_loop(chain_loop([lines[0][1]])))
+    m1 = start_near(resample(loop, 2.0, closed=True), lines[2][1])[0]
+    s = min(nodes, key=lambda n: math.dist((n["e"], n["n"]), m1))
+    assert math.dist((s["e"], s["n"]), m1) < 0.01 and ends(nodes, edges)[s["id"]] == 2
+    assert sorted(e["id"] for e in edges) == ["beta", "ring-1", "ring-2"]
+    assert next(e for e in edges if e["id"] == "ring-1")["from"] == s["id"]   # the ring's edges start from its M1 start
+    r = network.routes([{"id": "lap", "name": "Lap", "start": list(m1), "segments": [{"road": "ring", "dir": 1}]}], nodes, edges)[0]
+    assert r["segments"] == [{"edge": "ring-1", "dir": 1}, {"edge": "ring-2", "dir": 1}]
+    assert_contract(nodes, edges)
+
+
+def test_open_edges_are_smoothed_without_moving_their_ends():
+    lines = [way(1, "Alpha Road", [(0, 0), (100, 0)]), way(2, "Alpha Road", [(100, 6), (300, 6)])]   # a 6 m jog over the gap
+    nodes, edges = build(lines, [road("alpha", "Alpha Road", (0, 0), (300, 6))])
+    p = edges[0]["points"]
+    assert (p[0]["e"], p[0]["n"]) == (X0, Y0) and (p[-1]["e"], p[-1]["n"]) == (X0 + 300, Y0 + 6)
+    assert turn_per_m(p) < 5.0   # degrees per metre: the jog is eased, not a 60 degree step
+    assert_contract(nodes, edges)
+
+
+def test_cars_flag_is_off_for_cycle_tracks_or_when_set():
+    lines = [way(1, "Alpha Road", [(0, 0), (400, 0)]), way(2, "Track", [(0, 100), (400, 100)], hw="cycleway"),
+             way(3, "Lane", [(0, 200), (400, 200)])]
+    nodes, edges = build(lines, [road("alpha", "Alpha Road", (0, 0), (400, 0)), road("track", "Track", (0, 100), (400, 100), highways=["cycleway"]),
+                                 road("lane", "Lane", (0, 200), (400, 200), cars=False)])
+    assert {e["id"]: e["cars"] for e in edges} == {"alpha": True, "track": False, "lane": False}
+
+
+def test_fill_is_asked_for_per_road():
+    lines = [way(1, "Alpha Road", [(0, 0), (400, 0)]), way(2, "Beta Street", [(200, 300), (200, 0)])]
+    asked = []
+    h = lambda pts, closed, fill_m: asked.append(fill_m) or np.full(len(pts), 10.0)
+    build(lines, [road("alpha", "Alpha Road", (0, 0), (400, 0), fill_m=120), road("beta", "Beta Street", (200, 300), (200, 0))], h)
+    assert asked == [120, 0.0]

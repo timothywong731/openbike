@@ -16,7 +16,6 @@ style_overrides = [
 
 [network]
 corridor_m = 200   # LiDAR tiles and 500 m chunks are fetched/written where they meet this buffer around the roads
-fill_m = 120       # road profiles bridge DTM pits narrower than this: the Serpentine Bridge (deck not in the DTM), the Park Lane car park ramp
 
 [lidar]
 dtm = "data/raw/lidar/dtm/*.tif"
@@ -24,8 +23,10 @@ dsm = "data/raw/lidar/dsm/*.tif"
 
 # Roads: `osm_names` are chained (any direction; oneway ignored) along the shortest path of their ways from `from` to `to`
 # (BNG e, n); "" matches unnamed ways. `highways` limits the OSM highway types (default: all but footways/paths/steps).
-# Closed roads are M1's loop: the largest face of their ways, smoothed, clockwise. Two roads meet where an end comes
-# within 25 m of another road, or where they cross; nothing else splits a road.
+# Closed roads are M1's loop: the largest face of their ways, smoothed, clockwise; `start_near_osm_name` puts a
+# pass-through node at M1's start. Two roads meet where an end comes within 25 m of another road, or where they cross;
+# nothing else splits a road. `cars = false` (the default for cycleway-only roads): no traffic lanes or parked cars.
+# `fill_m`: the road's height profile bridges DTM pits narrower than this (opt-in; it can lift a valley floor ~0.5 m).
 
 [[roads]]
 id = "outer-circle"
@@ -34,6 +35,7 @@ osm_names = ["Outer Circle", "Ulster Terrace"]   # the south-east stretch is tag
 width_m = 7.0
 closed = true
 length_m = [4300, 4600]
+start_near_osm_name = "York Gate"   # M1's start: regents-park-outer-circle starts here, so M1 ghosts and PBs line up
 
 # Connector: Baker Street, not Gloucester Place (see README). Baker Street meets the Outer Circle at Clarence Gate
 # (a shared OSM node) and runs straight across Marylebone Road; it is two-way along its length (the 90 m north of
@@ -98,6 +100,7 @@ highways = ["unclassified"]
 from = [526937, 180778]
 to = [526798, 179717]     # Alexandra Gate
 width_m = 7.0
+fill_m = 120              # the Serpentine Bridge: the DTM has no deck, so the raw profile drops to the water (24 %)
 
 [[roads]]
 id = "south-carriage-drive"
@@ -115,6 +118,7 @@ osm_names = ["Serpentine Road"]   # its east end: the stub joining South Carriag
 from = [528282, 179960]
 to = [528319, 179951]
 width_m = 5.0
+cars = false              # a park service road, private for motors
 
 [[roads]]
 id = "the-broadwalk"
@@ -133,13 +137,14 @@ highways = ["cycleway"]   # Park Lane's carriageways are one-way dual carriagewa
 from = [527868, 180891]   # Marble Arch
 to = [528319, 179951]     # Hyde Park Corner
 width_m = 4.0
+fill_m = 120              # the track passes the Park Lane car park ramp cut (16.6 % dip in the raw DTM)
 
 # Routes start at the node nearest `start`; each segment follows its road's edges in `dir` (1 = from -> to, closed
 # roads clockwise) until the next segment's road leaves from there, the last one until back at the start.
 [[routes]]
 id = "regents-park-outer-circle"
 name = "Regent's Park Outer Circle"
-start = [527831, 182270]
+start = [528238, 182185]   # York Gate: M1's start (the Outer Circle's pass-through node)
 segments = [{ road = "outer-circle", dir = 1 }]
 
 [[routes]]
@@ -151,6 +156,7 @@ segments = [
   { road = "south-carriage-drive", dir = 1 }, { road = "serpentine-road", dir = -1 }, { road = "the-broadwalk", dir = 1 },
 ]
 
+# The whole Outer Circle (Baker Street is its only connector), then Hyde Park and back.
 [[routes]]
 id = "regents-hyde-park"
 name = "Regent's Park to Hyde Park"

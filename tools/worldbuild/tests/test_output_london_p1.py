@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from shapely.geometry import MultiLineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from worldbuild import network
@@ -39,7 +39,7 @@ def test_every_edge_runs_from_its_from_node_to_its_to_node(graph):
     assert len(nodes) == len(graph["nodes"]) and len({e["id"] for e in graph["edges"]}) == len(graph["edges"])
     for e in graph["edges"]:
         p = e["points"]
-        assert len(p) >= 2 and set(e) == {"id", "roadName", "from", "to", "points", "lengthM", "widthM"}
+        assert len(p) >= 2 and set(e) == {"id", "roadName", "from", "to", "points", "lengthM", "widthM", "cars"}
         for q, nid in ((p[0], e["from"]), (p[-1], e["to"])):
             assert math.hypot(q["e"] - nodes[nid]["e"], q["n"] - nodes[nid]["n"]) <= 0.5, e["id"]
             assert q["h"] == pytest.approx(nodes[nid]["h"], abs=1e-3), e["id"]
@@ -111,9 +111,68 @@ def test_terrain_meets_the_road_heights(graph, index):
             assert abs(h - q["h"]) <= 0.1, (e["id"], q)
 
 
-def test_barriers_sit_on_side_streets_off_the_network(graph, index):
-    net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in graph["edges"]])
-    bs = [b for c in index["chunks"] for b in json.loads((OUT / "chunks" / c["id"] / "barriers.json").read_text(encoding="utf-8"))["barriers"]]
+def chunk_json(index, name):
+    return {c["id"]: json.loads((OUT / "chunks" / c["id"] / name).read_text(encoding="utf-8")) for c in index["chunks"]}
+
+
+def test_barriers_stand_clear_of_every_edge(graph, index):
+    """Each barrier, as a segment across its side street, stays outside every edge's carriageway."""
+    bs = [b for c in chunk_json(index, "barriers.json").values() for b in c["barriers"]]
     assert len(bs) >= 20
+    roads = [(LineString([(q["e"], q["n"]) for q in e["points"]]), e["widthM"] / 2) for e in graph["edges"]]
     for b in bs:
-        assert 4.0 < net.distance(Point(b["e"], b["n"])) <= 22.5, b   # 12 m in from a junction up to 10 m off the road
+        dx, dy = math.cos(b["heading_rad"]) * b["width_m"] / 2, -math.sin(b["heading_rad"]) * b["width_m"] / 2
+        seg = LineString([(b["e"] - dx, b["n"] - dy), (b["e"] + dx, b["n"] + dy)])
+        assert all(line.distance(seg) >= half for line, half in roads), b
+
+
+def test_outer_circle_route_starts_where_m1_does(graph, routes):
+    legacy = OUT.parent / "regents_park" / "world.json"
+    if not legacy.exists():
+        pytest.skip("regents_park not built")
+    w = json.loads(legacy.read_text(encoding="utf-8"))
+    assert next(r for r in w["routes"] if r["id"] == "regents-park-outer-circle")["start_offset_m"] == 0
+    m1 = next(r for r in w["roads"] if r["id"] == "outer-circle")["points"][0]
+    s = next(r for r in routes if r["id"] == "regents-park-outer-circle")["segments"][0]
+    e = next(e for e in graph["edges"] if e["id"] == s["edge"])
+    start = e["points"][0] if s["dir"] == 1 else e["points"][-1]
+    assert math.hypot(start["e"] - m1[0], start["n"] - m1[1]) <= 0.5
+
+
+def test_area_poi_has_the_m5a_schema_and_the_m1_start():
+    poi = load("poi.json")
+    assert set(poi) == {"start", "lakes", "tree_clusters"} and poi["lakes"] and poi["tree_clusters"]
+    legacy = OUT.parent / "regents_park" / "poi.json"
+    if legacy.exists():
+        m1 = json.loads(legacy.read_text(encoding="utf-8"))["start"]
+        assert math.hypot(poi["start"]["e"] - m1["e"], poi["start"]["n"] - m1["n"]) <= 0.5
+        assert poi["start"]["heading_rad"] == pytest.approx(m1["heading_rad"], abs=0.05)
+
+
+def test_oncoming_lanes_cover_every_car_edge_and_none_on_cycle_tracks(graph, index):
+    lanes = chunk_json(index, "lanes.json").values()
+    for e in graph["edges"]:
+        got = sum(LineString([q[:2] for q in x["points"]]).length for c in lanes for x in c["edge_oncoming"] if x["edge"] == e["id"])
+        bays = [b for c in lanes for b in c["bays"] if b["edge"] == e["id"]]
+        if e["cars"]:
+            assert got == pytest.approx(e["lengthM"], rel=0.02), e["id"]   # chunk pieces overlap one 2 m step at each seam
+        else:
+            assert got == 0 and not bays, e["id"]
+    assert {e["id"] for e in graph["edges"] if not e["cars"]} == {"park-lane", "cumberland-gate", "the-broadwalk", "marble-arch", "serpentine-road"}
+
+
+def test_edges_turn_gently(graph):
+    """No sudden kinks inside an edge (they would jerk the rider's camera). The Outer Circle is M1's loop, unchanged (its
+    Park Square corner peaks at 8.2 degrees/m in M1 too); every other edge is eased."""
+    for e in graph["edges"]:
+        bound = 8.5 if e["roadName"] == "Outer Circle" else 5.0
+        a = np.array([(q["e"], q["n"]) for q in e["points"]])
+        d = np.diff(a, axis=0)
+        turn = np.abs(np.angle(np.exp(1j * np.diff(np.arctan2(d[:, 0], d[:, 1])))))
+        per_m = np.degrees(turn / ((np.hypot(*d[:-1].T) + np.hypot(*d[1:].T)) / 2))
+        assert per_m.max() < bound, (e["id"], per_m.max())
+
+
+def test_life_ids_are_unique_across_chunks(graph, index):
+    ids = [p["id"] for c in chunk_json(index, "footpaths.json").values() for p in c["paths"]]
+    assert len(ids) == len(set(ids)) and not set(ids) & {e["id"] for e in graph["edges"]}

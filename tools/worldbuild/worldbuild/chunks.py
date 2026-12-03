@@ -14,9 +14,10 @@ from .geo import road_points, wgs84_to_bng
 from .roads import highway_width, resample
 
 SIZE = lidar.TILE_M
-BARRIER_IN_M = 12.0   # set back along the side street from the junction, as M1's game placed them
+BARRIER_IN_M = 12.0   # set back along the side street from the junction, as M1's game placed them...
+BARRIER_MAX_M = 40.0  # ...or further in, 2 m at a time, until it stands clear; a side street alongside never does
+CLEAR_M = 1.0         # a barrier keeps this far off every network carriageway (edge half width + this)
 JOIN_M = 10.0         # a side street ending this close to the network meets it
-PARALLEL_M = 4.0      # ...unless 12 m in it is still this close: it runs alongside, not a junction
 
 
 def bounds(cid):
@@ -47,16 +48,29 @@ def runs(pts, bbox):
     return [r for r in out if len(r) >= 2]
 
 
-def barriers(lines, net, z):
-    """Where a side street (lines: (tags, [(e, n)], id)) meets the network (shapely lines), a barrier 12 m in along it.
+def _grade_separated(t):
+    return t.get("tunnel", "no") != "no" or t.get("bridge", "no") != "no" or t.get("layer", "0") != "0"
+
+
+def _across(q, heading, width):
+    """A barrier: the segment of `width` across a side street at point q whose bearing is `heading`."""
+    dx, dy = math.cos(heading) * width / 2, -math.sin(heading) * width / 2
+    return LineString([(q.x - dx, q.y - dy), (q.x + dx, q.y + dy)])
+
+
+def barriers(lines, net, clear, z):
+    """Where a side street (lines: (tags, [(e, n)], id)) meets the network (shapely lines), a barrier 12 m in along it, or
+    further in until the whole barrier stands outside `clear` (the carriageways plus a margin). Side streets on a bridge,
+    in a tunnel or on another layer never meet the network.
     -> [{e, n, z, heading_rad, width_m, road, gate}]; heading is the bearing along the side street away from the junction
     (as TrackSample.HeadingRad), so the barrier lies across it."""
     near = net.buffer(JOIN_M)
     prepare(near)
+    prepare(clear)
     found = []
     for t, p, i in lines:
         g = LineString(p)
-        if len(p) < 2 or not near.intersects(g):
+        if len(p) < 2 or _grade_separated(t) or not near.intersects(g):
             continue
         x = g.intersection(net)
         at = [q.coords[0] for q in getattr(x, "geoms", [x]) if q.geom_type == "Point"]
@@ -66,14 +80,16 @@ def barriers(lines, net, z):
         for a in at:
             s = g.project(Point(a))
             for sign in (-1, 1):
-                d = s + sign * BARRIER_IN_M
-                if not 0 <= d <= g.length:
-                    continue
-                q = g.interpolate(d)
-                if net.distance(q) <= PARALLEL_M:
-                    continue
-                u, v = g.interpolate(max(0.0, d - 0.5)), g.interpolate(min(g.length, d + 0.5))
-                found.append((q.x, q.y, math.atan2(sign * (v.x - u.x), sign * (v.y - u.y)), t))
+                for step in np.arange(BARRIER_IN_M, BARRIER_MAX_M + 1e-9, 2.0):
+                    d = s + sign * step
+                    if not 0 <= d <= g.length:
+                        break
+                    q = g.interpolate(d)
+                    u, v = g.interpolate(max(0.0, d - 0.5)), g.interpolate(min(g.length, d + 0.5))
+                    heading = math.atan2(sign * (v.x - u.x), sign * (v.y - u.y))
+                    if not clear.intersects(_across(q, heading, highway_width(t))):
+                        found.append((q.x, q.y, heading, t))
+                        break
     zs = z(np.array([(e, n) for e, n, _, _ in found]).reshape(-1, 2))
     return [{"e": round(e, 2), "n": round(n, 2), "z": round(float(h), 3), "heading_rad": round(hd, 6), "width_m": highway_width(t),
              "road": t.get("name", ""), "gate": t.get("name", "").endswith(" Gate")} for (e, n, hd, t), h in zip(found, zs)]
@@ -97,18 +113,20 @@ def side_streets(lines, skip, extent, dtm):
 
 
 def edge_life(osm, edges, names):
-    """M5a's route life per edge, with the edge's From->To as the ride direction: pavements both sides, the oncoming lane
-    (-2.5 m; points run To->From, the cars' way) and left-kerb parking bays (OSM-tagged on the edge's road, else fallback).
+    """M5a's route life per edge, with the edge's From->To as the ride direction: pavements both sides and, unless the edge
+    is car-free (cars false), the oncoming lane (-2.5 m; points run To->From, the cars' way) and left-kerb parking bays
+    (OSM-tagged on the edge's road, else fallback). A self-loop edge is a closed route. Every offset piece is kept.
     names: road id -> its OSM names. -> (pavements [(edge, side, pts)], oncoming [(edge, pts)], bays [(edge, bay)])."""
     pav, onc, bays = [], [], []
     for e in edges:
-        route = life._Route([(p["e"], p["n"], p["h"]) for p in e["points"]], False)
+        pts = [(p["e"], p["n"], p["h"]) for p in e["points"]]
+        closed = e["from"] == e["to"]
+        route = life._Route(pts[:-1] if closed else pts, closed)
         for side, d in (("left", life.PAVEMENT_M), ("right", -life.PAVEMENT_M)):
             pav += [(e["id"], side, life._pts(xy, route.z(xy))) for xy in route.offset(d)]
-        lanes = route.offset(life.ONCOMING_M)
-        if lanes:
-            cars = max(lanes, key=len)[::-1]
-            onc.append((e["id"], life._pts(cars, route.z(cars))))
+        if not e["cars"]:
+            continue
+        onc += [(e["id"], life._pts(xy[::-1], route.z(xy[::-1]))) for xy in route.offset(life.ONCOMING_M)]
         bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]]) or life._fallback_bays(route)]
     return pav, onc, bays
 
@@ -131,7 +149,8 @@ def dump(path, data):
 
 
 def write(out, cid, c):
-    """Writes chunk cid into out/cid. c: the area's shared data (built once in build_area._build_network)."""
+    """Writes chunk cid into out/cid. c: the area's shared data (built once in build_area._build_network).
+    -> (its chunks/index.json entry, its world.json data)."""
     bb = bounds(cid)
     clip = box(*bb)
     meets = lambda b, m=0.0: b[0] <= bb[2] + m and b[2] >= bb[0] - m and b[1] <= bb[3] + m and b[3] >= bb[1] - m
@@ -168,8 +187,10 @@ def write(out, cid, c):
              "attribution": c["attribution"]}
 
     fp = life.osm_paths(sub, dtm, bb) + [
-        {"id": f"pavement-{side}-{edge}" + (f"-{k}" if k else ""), "kind": "pavement", "closed": False, "points": r}
-        for edge, side, pts in c["pavements"] for k, r in enumerate(runs(pts, bb))]
+        {"id": f"pavement-{side}-{edge}", "kind": "pavement", "closed": False, "points": r}
+        for edge, side, pts in c["pavements"] for r in runs(pts, bb)]
+    for k, f in enumerate(fp):   # unique across chunks, ways cut into pieces, and edge ids
+        f["id"] = f"{cid}/{k}/{f['id']}"
     lanes = {"oncoming": None,   # M5a's single route lane; a network has one per edge (edge_oncoming)
              "bays": [{**b, "points": r, "edge": edge} for edge, b in c["bays"] for r in runs(b["points"], bb)],
              "ambient_roads": life.ambient_roads(sub, dtm, bb),
@@ -183,5 +204,4 @@ def write(out, cid, c):
     dump(d / "footpaths.json", {"paths": fp})
     dump(d / "lanes.json", lanes)
     dump(d / "barriers.json", {"barriers": [b for b in c["barriers"] if bb[0] <= b["e"] < bb[2] and bb[1] <= b["n"] < bb[3]]})
-    return {"id": cid, "e0": bb[0], "n0": bb[1], "e1": bb[2], "n1": bb[3],
-            "bytes": sum(f.stat().st_size for f in d.iterdir())}
+    return {"id": cid, "e0": bb[0], "n0": bb[1], "e1": bb[2], "n1": bb[3], "bytes": sum(f.stat().st_size for f in d.iterdir())}, world

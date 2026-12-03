@@ -49,8 +49,9 @@ def sample(raster_paths, pts) -> np.ndarray:
 
 def profile(dtm, pts, closed, smooth_window=15.0, step=2.0, fill_m=0.0) -> np.ndarray:
     """Smoothed DTM heights along a road's points; gaps in the LiDAR are interpolated along the road. fill_m > 0 first
-    closes (max then min over fill_m) pits narrower than fill_m: bridges, whose deck the DTM removes, and ramp or
-    underpass cuts beside the road. Humps are untouched; a gentle valley floor rises by a few cm."""
+    closes (max then min over fill_m) pits narrower than fill_m: bridges, whose deck the DTM removes, and ramp cuts beside
+    the road. Humps are untouched, but a valley floor rises (about 0.4 m for -2 % to +2 % over 200 m at 120 m) and a real
+    underpass would be filled, so roads opt in."""
     h = sample(dtm, pts)
     bad = np.isnan(h)
     if bad.all():

@@ -35,7 +35,7 @@ def test_barriers_sit_on_side_streets_12m_in_from_the_network():
              side(4, [(100, 200), (300, 200)], "Far Street"),             # never meets the network
              side(5, [(390, 0), (395, -6)], "Stub")]                      # too short to set a barrier back 12 m
     z = lambda xy: np.full(len(xy), 20.0)
-    bs = chunks.barriers(lines, net, z)
+    bs = chunks.barriers(lines, net, net.buffer(3.5 + chunks.CLEAR_M), z)
     got = sorted((round(b["e"] - X0), round(b["n"] - Y0), b["road"]) for b in bs)
     assert got == [(100, -12, "Tee Mews"), (300, -12, "Cross Street"), (300, 12, "Cross Street")]
     for b in bs:
@@ -43,6 +43,55 @@ def test_barriers_sit_on_side_streets_12m_in_from_the_network():
         assert b["z"] == 20.0 and b["width_m"] == 6.0 and b["gate"] is False
     tee = next(b for b in bs if b["road"] == "Tee Mews")
     assert tee["heading_rad"] == pytest.approx(math.pi, abs=1e-6)   # bearing along the side street, away from the junction (south)
+
+
+def across(b):
+    """The barrier as a segment across its side street."""
+    dx, dy = math.cos(b["heading_rad"]) * b["width_m"] / 2, -math.sin(b["heading_rad"]) * b["width_m"] / 2   # perpendicular to the bearing
+    return LineString([(b["e"] - dx, b["n"] - dy), (b["e"] + dx, b["n"] + dy)])
+
+
+def test_barrier_walks_further_in_until_it_clears_the_road():
+    net = LineString([(X0, Y0), (X0 + 400, Y0)])
+    clear = net.buffer(3.5 + chunks.CLEAR_M)
+    a = math.radians(30)   # a side street leaving at a shallow angle: 12 m in, its far kerb still reaches the road
+    bs = chunks.barriers([side(1, [(100, 0), (100 + 100 * math.cos(a), -100 * math.sin(a))], "Slant Road")], net, clear, lambda xy: np.zeros(len(xy)))
+    assert len(bs) == 1
+    s = math.hypot(bs[0]["e"] - X0 - 100, bs[0]["n"] - Y0)
+    assert 12 < s <= 20 and not across(bs[0]).intersects(clear)
+
+
+def test_grade_separated_side_streets_get_no_barriers():
+    net = LineString([(X0, Y0), (X0 + 400, Y0)])
+    lines = [({"highway": "residential", "name": "Under", "tunnel": "yes"}, [(X0 + 100, Y0 - 100), (X0 + 100, Y0 + 100)], 1),
+             ({"highway": "residential", "name": "Over", "bridge": "yes", "layer": "1"}, [(X0 + 200, Y0 - 100), (X0 + 200, Y0 + 100)], 2),
+             ({"highway": "residential", "name": "Raised", "layer": "1"}, [(X0 + 250, Y0 - 100), (X0 + 250, Y0)], 3),
+             ({"highway": "residential", "name": "Level", "layer": "0"}, [(X0 + 300, Y0 - 100), (X0 + 300, Y0)], 4)]
+    bs = chunks.barriers(lines, net, net.buffer(4.5), lambda xy: np.zeros(len(xy)))
+    assert [b["road"] for b in bs] == ["Level"]
+
+
+def edge(eid, xy, closed=False, cars=True):
+    pts = [{"e": X0 + x, "n": Y0 + y, "h": 10.0} for x, y in xy]
+    return {"id": eid, "from": "a", "to": "a" if closed else "b", "points": pts, "cars": cars, "_road": eid}
+
+
+def lane_length(onc, eid):
+    return sum(LineString([q[:2] for q in pts]).length for e, pts in onc if e == eid)
+
+
+def test_edge_lanes_cover_closed_curvy_and_skip_car_free_edges():
+    t = np.linspace(0, 2 * np.pi, 943)                               # r = 300 m circle, 2 m steps, clockwise, first == last
+    ring = [(300 * math.sin(a), 300 * math.cos(a)) for a in t]
+    s_curve = [(x, 60 * math.sin(x / 40)) for x in np.arange(0, 600, 2.0)]
+    edges = [edge("ring", ring, closed=True), edge("wiggle", s_curve), edge("track", [(0, -500), (400, -500)], cars=False)]
+    for e in edges:
+        e["lengthM"] = LineString([(q["e"], q["n"]) for q in e["points"]]).length
+    pav, onc, bays = chunks.edge_life({"elements": []}, edges, {e["id"]: set() for e in edges})
+    for e in edges[:2]:
+        assert lane_length(onc, e["id"]) == pytest.approx(e["lengthM"], rel=0.02), e["id"]
+    assert lane_length(onc, "track") == 0 and not [b for eid, b in bays if eid == "track"]
+    assert {(eid, side) for eid, side, _ in pav} >= {("track", "left"), ("track", "right")}   # walkers still get pavements
 
 
 def test_runs_split_a_polyline_by_chunk_with_one_point_of_overlap():

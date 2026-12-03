@@ -9,13 +9,14 @@ from shapely.geometry import LineString, Point
 from shapely.ops import substring
 
 from .geo import bng_to_wgs84
-from .roads import chain_loop, orient_clockwise, resample, signed_area, smooth_loop
+from .roads import chain_loop, orient_clockwise, resample, signed_area, smooth_loop, start_near
 
 SNAP_M = 25.0     # an open road's end this close to another road joins it there
 MERGE_M = 8.0     # junction points this close are one node
 GAP_M = 8.0       # an OSM way ending this close to another way is joined to it (crossings and cycle tracks often leave gaps)
 STEP_M = 2.0
 RAMP_M = 30.0     # height steps between roads at a node are ramped in over this distance
+EASE_PTS = 5      # open edges are eased by a moving average of +-5 points (10 m), twice, ends pinned: no kinks in the camera
 MAX_ENDS = 4      # the junction prompt offers left/straight/right/back: a crossroads at most
 
 
@@ -87,12 +88,32 @@ def centrelines(lines, roads):
             raise ValueError(f"road {rc['id']}: {e}") from None
         legs = {frozenset(uv) for uv in zip(line, line[1:])}
         used = {i for p, i in ways if rc.get("closed") or any(frozenset((_key(u), _key(v))) in legs for u, v in zip(p, p[1:]))}
-        out.append({**rc, "line": [tuple(map(float, p)) for p in line], "ways": used})
+        r = {**rc, "line": [tuple(map(float, p)) for p in line], "ways": used}
+        if rc.get("start_near_osm_name"):   # M1's loop start, so a route can start exactly where M1's did
+            r["start_pt"] = start_near(resample(line, STEP_M, closed=True),
+                                       [q for t, p, _ in lines if t.get("name") == rc["start_near_osm_name"] for q in p])[0]
+        out.append(r)
     return out
 
 
+def _ease(pts, h):
+    """Moving average (twice) of an open polyline, mirrored through each end so the ends stay pinned yet the metres next
+    to them are eased too; resampled back to 2 m."""
+    a = np.asarray(pts, dtype=float)
+    k = min(EASE_PTS, len(a) - 1)
+    for _ in range(2):
+        m = np.vstack([2 * a[0] - a[k:0:-1], a, 2 * a[-1] - a[-2:-k - 2:-1]])
+        c = np.vstack([[0.0, 0.0], np.cumsum(m, axis=0)])
+        a = (c[2 * k + 1:] - c[:-2 * k - 1]) / (2 * k + 1)
+    s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))])
+    out = resample([tuple(p) for p in a], STEP_M, closed=False)
+    t = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.asarray(out), axis=0).T))])
+    return out, np.interp(t * s[-1] / t[-1], s, h)
+
+
 def graph(roads, heights):
-    """roads: centrelines(); heights(pts, closed) -> smoothed heights along pts. -> (nodes, edges) as graph.json writes them."""
+    """roads: centrelines(); heights(pts, closed, fill_m) -> smoothed heights along pts. -> (nodes, edges) as graph.json
+    writes them."""
     roads = [dict(r) for r in roads]   # ends are trimmed/extended below; the caller's centrelines stay as they were
     nodes, cuts = [], {r["id"]: [] for r in roads}
 
@@ -143,16 +164,18 @@ def graph(roads, heights):
     raw = []
     for r in roads:
         closed = bool(r.get("closed"))
-        if closed and not cuts[r["id"]]:
-            cuts[r["id"]].append(node_at(r["line"][0]))
+        first = None
+        if closed and (r.get("start_pt") or not cuts[r["id"]]):   # a pass-through node at M1's start, or anywhere if unjoined
+            first = node_at(r.get("start_pt") or r["line"][0])
+            cuts[r["id"]].append(first)
         line = LineString(r["line"] + ([r["line"][0]] if closed else []))
         at = sorted({(round(line.project(Point(nodes[k])), 3), k) for k in set(cuts[r["id"]])})
-        if closed:   # restart the ring at its first node, so every piece runs node to node
-            t0 = at[0][0]
+        if closed:   # restart the ring at its start node (else its first), so every piece runs node to node
+            t0, k0 = next((t, k) for t, k in at if first is None or k == first)
             line = LineString(list(substring(line, t0, line.length).coords) + list(substring(line, 0, t0).coords)[1:])
-            at = [(round((t - t0) % line.length, 3), k) for t, k in at] + [(round(line.length, 3), at[0][1])]
+            at = sorted((round((t - t0) % line.length, 3), k) for t, k in at) + [(round(line.length, 3), k0)]
         base = resample(list(line.coords), STEP_M, closed=False)
-        hb = np.asarray(heights(base[:-1] if closed else base, closed), dtype=float)
+        hb = np.asarray(heights(base[:-1] if closed else base, closed, r.get("fill_m", 0.0)), dtype=float)
         hb = np.append(hb, hb[0]) if closed else hb
         cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.asarray(base), axis=0).T))])
         pieces = [(a, b) for a, b in zip(at, at[1:]) if b[0] - a[0] > 0.5]
@@ -160,8 +183,11 @@ def graph(roads, heights):
             pts = resample(list(substring(line, ta, tb).coords), STEP_M, closed=False)
             pts[0], pts[-1] = nodes[ka], nodes[kb]
             d = ta + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.asarray(pts), axis=0).T))])
-            raw.append({"id": r["id"] if len(pieces) == 1 else f"{r['id']}-{j + 1}", "road": r, "from": ka, "to": kb,
-                        "xy": pts, "h": np.interp(d, cum, hb)})
+            h = np.interp(d, cum, hb)
+            if not closed:   # closed roads are already M1's smoothed loop
+                pts, h = _ease(pts, h)
+                pts[0], pts[-1] = nodes[ka], nodes[kb]
+            raw.append({"id": r["id"] if len(pieces) == 1 else f"{r['id']}-{j + 1}", "road": r, "from": ka, "to": kb, "xy": pts, "h": h})
     # 4. node heights: mean of the road ends meeting there, ramped into each edge
     ends = {}
     for e in raw:
@@ -190,7 +216,8 @@ def graph(roads, heights):
                for (x, y), z, la, lo in zip(a, h, lat, lon)]
         length = sum(math.hypot(q["e"] - p["e"], q["n"] - p["n"]) for p, q in zip(pts, pts[1:]))
         edges.append({"id": e["id"], "roadName": e["road"]["name"], "from": nid[e["from"]], "to": nid[e["to"]],
-                      "points": pts, "lengthM": round(length, 2), "widthM": e["road"]["width_m"], "_road": e["road"]["id"]})
+                      "points": pts, "lengthM": round(length, 2), "widthM": e["road"]["width_m"],
+                      "cars": e["road"].get("cars", set(e["road"].get("highways", [])) != {"cycleway"}), "_road": e["road"]["id"]})
     return out_nodes, edges
 
 
