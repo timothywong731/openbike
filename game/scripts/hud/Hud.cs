@@ -1,12 +1,14 @@
 using Godot;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Session;
+using OpenBike.Core.Workouts;
 using OpenBike.Core.World;
 
 namespace OpenBike;
 
 /// <summary>In-ride HUD, layout A (docs/superpowers/specs/assets/ride-hud-mockup.html). Designed at 1280x720 and scaled to the viewport height.
-/// Init(track) once, then Update(snapshot) every frame.</summary>
+/// Init(track[, workout]) once, then Update(snapshot) every frame. With a workout it adds the workout box, interval list, workout graph
+/// (in place of the elevation strip), coaching messages, banners and the action bar; 5 s after the workout completes it reverts to the free-ride HUD.</summary>
 public partial class Hud : Control {
   const float DesignH = 720;
   static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), HrHeld = new("8a93a3"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
@@ -14,7 +16,11 @@ public partial class Hud : Control {
 
   Label _pw = null!, _wkg = null!, _hr = null!, _cad = null!, _spd = null!, _km = null!, _time = null!, _climb = null!, _grade = null!, _route = null!, _you = null!;
   Dot _bikeDot = null!, _hrDot = null!, _gradeIcon = null!;
-  ElevationStrip _elev = null!; MiniMap _map = null!;
+  ElevationStrip _elev = null!; MiniMap _map = null!; PanelContainer _elevPanel = null!;
+
+  /// <summary>Action bar buttons (the hotkeys are handled by RideScene).</summary>
+  public event Action? Skip, ToggleErg, EndWorkout;
+  public event Action<int>? Nudge;
 
   /// <summary>Round dot or triangle drawn as geometry (the font has no such glyphs).</summary>
   partial class Dot : Control {
@@ -27,17 +33,17 @@ public partial class Hud : Control {
     }
   }
 
-  static Label Lbl(string text, string variation = "", Color? color = null, int minW = 0, HorizontalAlignment al = HorizontalAlignment.Left) {
+  internal static Label Lbl(string text, string variation = "", Color? color = null, int minW = 0, HorizontalAlignment al = HorizontalAlignment.Left) {
     var l = new Label { Text = text, HorizontalAlignment = al, CustomMinimumSize = new Vector2(minW, 0) };
     if (variation != "") l.ThemeTypeVariation = variation;
     if (color is { } c) l.AddThemeColorOverride("font_color", c);
     return l;
   }
-  static HBoxContainer Row(int sep = 6, BoxContainer.AlignmentMode a = BoxContainer.AlignmentMode.Begin) { var h = new HBoxContainer { Alignment = a }; h.AddThemeConstantOverride("separation", sep); return h; }
-  static PanelContainer Panel(Control child) { var p = new PanelContainer { ThemeTypeVariation = "HudPanel", MouseFilter = MouseFilterEnum.Ignore }; p.AddChild(child); return p; }
-  static Label UnitLbl(string unit, int minW = 0) { var u = Lbl(unit, "Unit", minW: minW); u.SizeFlagsVertical = SizeFlags.ShrinkEnd; return u; }
-  static HBoxContainer Val(Label v, string unit, int unitW = 0) { var h = Row(4); h.AddChild(v); h.AddChild(UnitLbl(unit, unitW)); return h; }
-  static VBoxContainer Col(params Control[] c) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", -2); foreach (var x in c) v.AddChild(x); return v; }
+  internal static HBoxContainer Row(int sep = 6, BoxContainer.AlignmentMode a = BoxContainer.AlignmentMode.Begin) { var h = new HBoxContainer { Alignment = a }; h.AddThemeConstantOverride("separation", sep); return h; }
+  internal static PanelContainer Panel(Control child) { var p = new PanelContainer { ThemeTypeVariation = "HudPanel", MouseFilter = MouseFilterEnum.Ignore }; p.AddChild(child); return p; }
+  internal static Label UnitLbl(string unit, int minW = 0) { var u = Lbl(unit, "Unit", minW: minW); u.SizeFlagsVertical = SizeFlags.ShrinkEnd; return u; }
+  internal static HBoxContainer Val(Label v, string unit, int unitW = 0) { var h = Row(4); h.AddChild(v); h.AddChild(UnitLbl(unit, unitW)); return h; }
+  internal static VBoxContainer Col(params Control[] c) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", -2); foreach (var x in c) v.AddChild(x); return v; }
 
   // Corner-anchored placement on the 1280x720 design canvas (the root is resized to the scaled viewport).
   static T Place<T>(T c, float x, float y, bool right = false, bool bottom = false) where T : Control {
@@ -45,6 +51,19 @@ public partial class Hud : Control {
     c.OffsetLeft = right ? -x : x; c.OffsetTop = bottom ? -y : y; c.OffsetRight = c.OffsetLeft; c.OffsetBottom = c.OffsetTop;
     c.GrowHorizontal = right ? GrowDirection.Begin : GrowDirection.End; c.GrowVertical = bottom ? GrowDirection.Begin : GrowDirection.End;
     return c;
+  }
+  static T Centre<T>(T c, float y, bool bottom = false) where T : Control {
+    c.AnchorLeft = c.AnchorRight = 0.5f; c.AnchorTop = c.AnchorBottom = bottom ? 1 : 0;
+    c.OffsetLeft = c.OffsetRight = 0; c.OffsetTop = c.OffsetBottom = bottom ? -y : y;
+    c.GrowHorizontal = GrowDirection.Both; c.GrowVertical = bottom ? GrowDirection.Begin : GrowDirection.End;
+    return c;
+  }
+  // The bottom strip left of the minimap: the elevation strip, or the workout graph in its place.
+  static PanelContainer BottomStrip(Control c) {
+    var p = Panel(c);
+    p.AnchorLeft = 0; p.AnchorRight = 1; p.AnchorTop = p.AnchorBottom = 1;
+    p.OffsetLeft = 24; p.OffsetRight = -24 - 192 - 12; p.OffsetBottom = -22; p.OffsetTop = -22 - 80; p.GrowVertical = GrowDirection.Begin;
+    return p;
   }
 
   public override void _Ready() {
@@ -92,10 +111,7 @@ public partial class Hud : Control {
 
     // bottom: elevation strip (left) and minimap (right)
     _elev = new ElevationStrip { CustomMinimumSize = new Vector2(0, 56) };
-    var ep = Panel(_elev);
-    ep.AnchorLeft = 0; ep.AnchorRight = 1; ep.AnchorTop = ep.AnchorBottom = 1;
-    ep.OffsetLeft = 24; ep.OffsetRight = -24 - 192 - 12; ep.OffsetBottom = -22; ep.OffsetTop = -22 - 80; ep.GrowVertical = GrowDirection.Begin;
-    AddChild(ep);
+    AddChild(_elevPanel = BottomStrip(_elev));
     _map = new MiniMap { CustomMinimumSize = new Vector2(164, 164) };
     AddChild(Place(Panel(_map), 24, 22, right: true, bottom: true));
 
@@ -113,7 +129,80 @@ public partial class Hud : Control {
 
   public override void _ExitTree() { GetViewport().SizeChanged -= Fit; }
 
-  public void Init(RouteTrack track) { _elev.Init(track); _map.Init(track); }
+  // ---------- workout mode ----------
+  const double FadeS = 0.4, CompleteS = 5;
+  bool _wkMode;
+  WorkoutPanel _box = null!; IntervalList _list = null!; WorkoutGraph _graph = null!; Control _graphPanel = null!, _bar = null!;
+  PanelContainer _msgPanel = null!, _banner = null!; Label _msg = null!, _bannerTitle = null!, _bannerSub = null!;
+  Button? _ergBtn; Button _endBtn = null!; string _endText = "";
+  double _doneS, _endArmS; int _lBanner; bool? _lErgBtn;
+
+  public void Init(RouteTrack track, Workout? workout = null, int ftpW = 200) {
+    _elev.Init(track); _map.Init(track);
+    if (workout is null) return;
+    _wkMode = true;
+    _graph = new WorkoutGraph { CustomMinimumSize = new Vector2(0, 56) }; _graph.SetWorkout(workout, ftpW);
+    AddChild(_graphPanel = BottomStrip(_graph)); _elevPanel.Visible = false;
+    AddChild(_box = Centre(new WorkoutPanel(workout), 172));
+    AddChild(_list = Place(new IntervalList(workout, ftpW), 24, 130));
+    // mid-screen: coaching message (above the action bar) and the paused / complete banner (over the rider)
+    _msg = Lbl("", "Num", al: HorizontalAlignment.Center); _msg.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+    AddChild(_msgPanel = Centre(Panel(_msg), 22 + 80 + 12 + 48 + 14, bottom: true)); Fade(_msgPanel, false, FadeS);
+    _bannerTitle = Lbl("", "Mid", al: HorizontalAlignment.Center); _bannerSub = Lbl("Resistance released", "Small", al: HorizontalAlignment.Center);
+    var bv = Col(_bannerTitle, _bannerSub); bv.AddThemeConstantOverride("separation", 2);
+    AddChild(_banner = Centre(Panel(bv), 330)); Fade(_banner, false, FadeS);
+    IgnoreMouse(this);
+
+    // bottom-centre action bar, above the graph; added after IgnoreMouse so its buttons take clicks and touches
+    var bar = Row(10); bar.Theme = Ui.Theme; bar.MouseFilter = MouseFilterEnum.Ignore;
+    _endText = workout.IsRampTest ? "End test" : "End workout";
+    if (!workout.IsRampTest) {
+      bar.AddChild(Ui.Button("−5 %", () => Nudge?.Invoke(-5), minW: 80)); bar.AddChild(Ui.Button("+5 %", () => Nudge?.Invoke(5), minW: 80));
+      bar.AddChild(_ergBtn = Ui.Button("ERG", () => ToggleErg?.Invoke(), minW: 80)); bar.AddChild(Ui.Button("Skip ▶", () => Skip?.Invoke(), minW: 96));
+    }
+    bar.AddChild(_endBtn = Ui.Button(_endText, OnEnd, minW: 170));
+    AddChild(_bar = Centre(bar, 22 + 80 + 12, bottom: true));
+  }
+
+  // End needs a second tap within 3 s: a stray tap must not throw away the workout.
+  void OnEnd() {
+    if (_endArmS > 0) { _endArmS = 0; _endBtn.Text = _endText; EndWorkout?.Invoke(); }
+    else { _endArmS = 3; _endBtn.Text = "Tap again to end"; }
+  }
+
+  void UpdateWorkout(RideSnapshot s, WorkoutState ws) {
+    var dt = GetProcessDeltaTime();
+    _box.Update(s, ws, dt); _list.Update(ws);
+    _graph.Progress = ws.TotalS > 0 ? Math.Clamp(ws.ElapsedS / ws.TotalS, 0, 1) : 0; // gapped workouts can run past TotalS
+    if (_ergBtn is not null && s.ErgEnabled != _lErgBtn) { _lErgBtn = s.ErgEnabled; Ui.Mark(_ergBtn, s.ErgEnabled); }
+    if (_endArmS > 0 && (_endArmS -= dt) <= 0) _endBtn.Text = _endText;
+
+    // coaching message: fades in, stays for its 10 s window, fades out (keeping its text); hidden while paused
+    if (ws.Message is { } m && m != _msg.Text) {
+      _msg.Text = m;
+      var w = _msg.GetThemeFont("font").GetStringSize(m, HorizontalAlignment.Left, -1, _msg.GetThemeFontSize("font_size")).X;
+      _msg.CustomMinimumSize = new Vector2(Math.Min(w + 2, 720), 0); // one line up to 720 px, then wrap
+    }
+    Fade(_msgPanel, ws.Message is not null && !ws.Paused, dt);
+
+    if (ws.Complete) _doneS += dt;
+    var banner = ws.Complete ? 2 : ws.Paused ? 1 : 0;
+    if (banner != 0 && banner != _lBanner) {
+      _lBanner = banner; _bannerTitle.Text = banner == 1 ? "Workout paused — pedal to resume" : "Workout complete!"; _bannerSub.Visible = banner == 1;
+    }
+    Fade(_banner, banner != 0, dt);
+    if (_doneS >= CompleteS) { // back to the free-ride HUD
+      _wkMode = false;
+      foreach (var c in new[] { _box, _list, _graphPanel, _bar, _msgPanel, _banner }) c.Visible = false;
+      _elevPanel.Visible = true;
+    }
+  }
+
+  static void Fade(Control c, bool on, double dt) {
+    var a = Mathf.MoveToward(c.Modulate.A, on ? 1f : 0f, (float)(dt / FadeS));
+    if (a != c.Modulate.A) c.Modulate = new Color(1, 1, 1, a);
+    if (c.Visible != a > 0) c.Visible = a > 0;
+  }
 
   // Last shown values: text is only rebuilt when the displayed value changes.
   bool _lHrHeld;
@@ -145,6 +234,7 @@ public partial class Hud : Control {
     if (s.Lap != _lLap) { _lLap = s.Lap; _route.Text = $"{s.RouteName} · lap {s.Lap}"; }
     SetDot(_bikeDot, s.BikeLink); SetDot(_hrDot, s.HrLink);
     _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position.E, s.Position.N);
+    if (_wkMode && s.Workout is { } ws) UpdateWorkout(s, ws);
   }
 
   static void SetDot(Dot d, LinkState l) { var c = l == LinkState.Connected ? Ok : Bad; if (d.Color != c) { d.Color = c; d.QueueRedraw(); } }

@@ -14,6 +14,11 @@ namespace OpenBike;
 //   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a mid-lap frame of the HUD and quit.
+//   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires 1.5 s after workout time
+//   --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
+//   --input-check: sends Tab, Page Down, -, Page Up, = (x2) and a click on [ERG] through the input pipeline, prints the state after each,
+//   saves the --hud-shot (intensity 110 %, ERG off) if given, quits.
+//   Workout hotkeys (the reference app's): Tab = skip block, Page Up/Down or +/- = intensity +/-5 %.
 // Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -31,6 +36,7 @@ public partial class RideScene : Node3D {
   double _sumPW, _sumHrS, _sumT, _sumHrT, _lastDist; TimeSpan _lastElapsed;
   string _ridesDir = "";
   bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
+  double _hudAt, _shotWait; bool _hudPause, _inputCheck; RideSnapshot? _snap;
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -55,6 +61,8 @@ public partial class RideScene : Node3D {
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
+    _hudAt = double.Parse(Arg(args, "--hud-at") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
+    _hudPause = args.Contains("--hud-pause"); _inputCheck = args.Contains("--input-check");
     if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -151,7 +159,9 @@ public partial class RideScene : Node3D {
       _owned.Add(sim); _owned.Add(shr);
       bike = sim; hr = shr;
     }
-    StartRide(bike, _noHr ? null : hr, new Profile());
+    var id = Arg(args, "--workout");
+    var wk = id is null ? null : App.I.Workouts.FirstOrDefault(e => e.Id == id)?.Workout ?? throw new ArgumentException($"No workout '{id}'");
+    StartRide(bike, _noHr ? null : hr, new Profile(), wk);
   }
 
   /// <summary>Raised by FinishRide with the saved ride (LastStats is already set).</summary>
@@ -176,7 +186,9 @@ public partial class RideScene : Node3D {
     _hudLayer = new CanvasLayer();
     _hud = GD.Load<PackedScene>("res://scenes/Hud.tscn").Instantiate<Hud>();
     _hudLayer.AddChild(_hud); AddChild(_hudLayer);
-    _hud.Init(_track); // after entering the tree so the HUD's children exist
+    _hud.Init(_track, workout, p.FtpW); // after entering the tree so the HUD's children exist
+    _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
+    _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
     if (ManualStart) { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse
       var pb = Ui.Button("Menu", () => PauseRequested?.Invoke(), minW: 88, minH: 48);
       pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
@@ -209,7 +221,7 @@ public partial class RideScene : Node3D {
   void RideFrame(double delta) {
     delta = Math.Min(delta, 0.1); // a hitch must not teleport the rider
     // ponytail: with --time-scale (dev only) delta is scaled, so FIT durations (wall clock) are out of sync with distance.
-    var snap = _session!.Tick(delta);
+    var snap = _snap = _session!.Tick(delta);
     _simTime += delta;
     _sumPW += snap.PowerW * delta; _sumT += delta; _lastDist = snap.DistanceM; _lastElapsed = snap.Elapsed;
     if (snap.HeartRate is { } bpm) { _sumHrS += bpm * delta; _sumHrT += delta; }
@@ -217,10 +229,8 @@ public partial class RideScene : Node3D {
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     _cam.Follow(delta);
     _hud!.Update(snap);
-    if (_hudShot is not null && snap.LapFraction >= 0.3) { // dev: --hud-shot <png> saves one mid-lap frame and quits
-      System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_hudShot))!);
-      GetViewport().GetTexture().GetImage().SavePng(_hudShot); DevFinish(); return;
-    }
+    if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }
+    else if (_hudShot is not null && HudShotDue(snap, delta)) { SaveShot(_hudShot); DevFinish(); return; } // dev: --hud-shot <png> (see the header)
     if (!_autoLap) return;
     if (snap.Lap == 1 && snap.LapFraction >= _lapShots * 0.2) {
       var dir = ProjectSettings.GlobalizePath(Evidence);
@@ -231,6 +241,35 @@ public partial class RideScene : Node3D {
       GD.Print($"LAP1 sim time {_simTime:0.0} s ({_simTime / 60:0.00} min), length {_track.LengthM:0} m, avg {_track.LengthM / _simTime * 3.6:0.0} km/h, power {snap.PowerW} W");
       DevFinish();
     }
+  }
+
+  void SaveShot(string png) {
+    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!);
+    GetViewport().GetTexture().GetImage().SavePng(png);
+  }
+
+  bool HudShotDue(RideSnapshot s, double dt) {
+    if (s.Workout is not { } w) return s.LapFraction >= 0.3;
+    if (w.ElapsedS < _hudAt) return false;
+    if (_hudPause) { if (_sim is not null) _sim.Watts = 0; if (!w.Paused) return false; }
+    return (_shotWait += dt) >= 1.5; // let the message / banner fade in
+  }
+
+  async void InputCheck() {
+    async Task Send(InputEvent e) { Input.ParseInputEvent(e); for (var i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+    var shot = _hudShot; _hudShot = null;
+    string State() => _snap?.Workout is { } w ? $"seg={w.SegmentIndex} intensity={w.IntensityPct} erg={_snap.ErgEnabled}" : "no workout";
+    GD.Print("[input] start: " + State());
+    foreach (var k in new[] { Key.Tab, Key.Pagedown, Key.Minus, Key.Pageup, Key.Equal, Key.Pageup, Key.Equal }) {
+      await Send(new InputEventKey { Keycode = k, Pressed = true }); await Send(new InputEventKey { Keycode = k, Pressed = false });
+      GD.Print($"[input] {k}: {State()}");
+    }
+    var erg = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "ERG");
+    var at = erg.GetGlobalRect().GetCenter();
+    foreach (var down in new[] { true, false }) await Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at });
+    GD.Print($"[input] click ERG at {at}: {State()}");
+    if (shot is not null) SaveShot(shot);
+    DevFinish();
   }
 
   void Look(Vector3 from, Vector3 at) {
@@ -245,11 +284,21 @@ public partial class RideScene : Node3D {
       if (k.Keycode == Key.Escape) { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }
       else if (_sim is not null && k.Keycode == Key.Up) _sim.Watts += step;
       else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
+      else if (_session.Workout is not null && WorkoutKey(k.Keycode)) GetViewport().SetInputAsHandled();
     }
     if (e is InputEventMouseMotion m && Input.IsMouseButtonPressed(MouseButton.Right)) {
       _yaw -= m.Relative.X * 0.003f;
       _pitch = Mathf.Clamp(_pitch - m.Relative.Y * 0.003f, -1.5f, 1.5f);
       _cam.Rotation = new Vector3(_pitch, _yaw, 0);
+    }
+  }
+
+  bool WorkoutKey(Key k) {
+    switch (k) {
+      case Key.Tab: _session!.SkipBlock(); return true;
+      case Key.Pageup or Key.Plus or Key.Equal or Key.KpAdd: _session!.NudgeIntensity(5); return true; // "+" is Shift+= on UK/US keyboards
+      case Key.Pagedown or Key.Minus or Key.KpSubtract: _session!.NudgeIntensity(-5); return true;
+      default: return false;
     }
   }
 
