@@ -53,4 +53,8 @@ public class TrainerControllerTests {
     var t = new FakeTimeProvider(); var b = new FailingBike { Cancel = true }; var c = new TrainerController(b, t);
     await Assert.ThrowsAsync<OperationCanceledException>(() => c.UpdateSimAsync(4, default)); Assert.Null(c.LastSentPct);
     t.Advance(TimeSpan.FromMilliseconds(500)); b.Cancel = false; b.Ok = true; await c.UpdateSimAsync(4, default); Assert.Equal(2.0, c.LastSentPct); }
+  [Fact] public async Task Dispose_StopsReconnectResend() { var (t, b, c) = Make();
+    await c.UpdateSimAsync(4, default); t.Advance(TimeSpan.FromSeconds(1)); c.Dispose();
+    b.SimulateLink(LinkState.Disconnected); b.SimulateLink(LinkState.Connected);
+    await c.UpdateSimAsync(4, default); Assert.Equal(1, b.GradeCommands); }
 }

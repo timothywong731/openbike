@@ -39,10 +39,42 @@ public class RideSessionTests : IDisposable {
   [Fact] public void Disconnect_KeepsRiding_AtZeroWatts() {
     var (t, b, _, s) = Make(); b.Watts = 200; Run(t, b, s, 40);
     b.SimulateLink(LinkState.Disconnected);
-    var r = Run(t, b, s, 10); // < 1 s: the reconnect loop has not retried yet
+    var r = Run(t, b, s, 40);
     Assert.Equal(0, r.PowerW); Assert.Equal(LinkState.Disconnected, r.BikeLink);
-    Run(t, b, s, 30); Assert.Equal(LinkState.Connected, s.Tick(0.05).BikeLink); // reconnect loop restored it
-    Assert.Equal(4, Lines());
+    Assert.Equal(4, (int)r.Elapsed.TotalSeconds); Assert.Equal(4, Lines());
+    b.SimulateLink(LinkState.Connected);
+    r = Run(t, b, s, 1);
+    Assert.Equal(LinkState.Connected, r.BikeLink); Assert.Equal(200, r.PowerW);
+  }
+  [Fact] public void Finish_DoesNotTouchBike() {
+    var (t, b, _, s) = Make(); b.Watts = 200; Run(t, b, s, 40);
+    var f = s.Finish();
+    Assert.True(f.Samples > 0); Assert.Equal(LinkState.Connected, b.State);
+    var cmds = b.GradeCommands; var snap = s.Tick(0.05);
+    b.Emit(); b.SimulateLink(LinkState.Disconnected);
+    Assert.Equal(snap, s.Tick(0.05)); Assert.Equal(cmds, b.GradeCommands);
+  }
+  [Fact] public void Dispose_DoesNotTouchBike_AndTickReturnsLast() {
+    var (t, b, _, s) = Make(); b.Watts = 200; var last = Run(t, b, s, 40);
+    s.Dispose();
+    Assert.Equal(LinkState.Connected, b.State);
+    b.Emit(); b.SimulateLink(LinkState.Disconnected);
+    Assert.Equal(last, s.Tick(0.05));
+  }
+  sealed class FakeHr(TimeProvider t) : IHeartRateConnector {
+    public LinkState State { get; private set; } = LinkState.Connected;
+    public event Action<HeartRateReading>? Reading; public event Action<LinkState>? StateChanged;
+    public void Emit() => Reading?.Invoke(new(t.GetUtcNow().UtcDateTime, 120));
+    public void Link(LinkState s) { State = s; StateChanged?.Invoke(s); }
+    public Task ConnectAsync(CancellationToken ct) => Task.CompletedTask;
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+  }
+  [Fact] public void HrDisconnected_HeartRateNull() {
+    var (t, b, _, _) = Make(); var hr = new FakeHr(t);
+    var s = new RideSession(b, hr, RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r"), new Profile(), new PhysicsConstants(), _dir, t);
+    hr.Emit(); Assert.Equal(120, s.Tick(0.05).HeartRate);
+    hr.Link(LinkState.Disconnected);
+    var r = s.Tick(0.05); Assert.Null(r.HeartRate); Assert.Equal(LinkState.Disconnected, r.HrLink);
   }
   [Fact] public void StaleBikeReading_ZeroAfter3s() {
     var (t, b, _, s) = Make(); b.Watts = 200; b.Emit();

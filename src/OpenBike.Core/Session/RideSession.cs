@@ -5,7 +5,7 @@ using OpenBike.Core.World;
 
 namespace OpenBike.Core.Session;
 
-/// <summary>Per-frame ride orchestrator. Does not own the connectors: Finish/Dispose only unsubscribe.</summary>
+/// <summary>Per-frame ride orchestrator. Does not own the connectors (or their reconnection): Finish/Dispose only unsubscribe.</summary>
 public sealed class RideSession : IDisposable {
   static readonly TimeSpan BikeStale = TimeSpan.FromSeconds(3), HrStale = TimeSpan.FromSeconds(5);
   sealed record Stamped<T>(T Value, long Ts);
@@ -13,12 +13,12 @@ public sealed class RideSession : IDisposable {
   readonly IBikeConnector _bike; readonly IHeartRateConnector? _hr;
   readonly RouteTrack _track; readonly Profile _profile; readonly TimeProvider _time;
   readonly RiderPhysics _physics; readonly TrainerController _trainer; readonly RideRecorder _recorder;
-  readonly ReconnectLoop _bikeLoop; readonly ReconnectLoop? _hrLoop;
   readonly Action<BikeReading> _onBike; readonly Action<LinkState> _onBikeState;
   readonly Action<HeartRateReading>? _onHr; readonly Action<LinkState>? _onHrState;
   readonly long _startTs;
   Stamped<BikeReading>? _lastBike; Stamped<HeartRateReading>? _lastHr; // immutable swaps, written on connector threads
   int _bikeLink, _hrLink;
+  RideSnapshot? _last;
   double _distance, _climbed, _lastH; int _recordedS; bool _done;
 
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time) {
@@ -29,23 +29,21 @@ public sealed class RideSession : IDisposable {
     _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, time.GetUtcNow().UtcDateTime);
     _lastH = track.Sample(0).H;
 
-    _bikeLink = (int)bike.State;
-    _bikeLoop = new ReconnectLoop(ct => bike.ConnectAsync(ct), time);
     _onBike = r => Volatile.Write(ref _lastBike, new(r, time.GetTimestamp()));
-    _onBikeState = s => { Volatile.Write(ref _bikeLink, (int)s); _bikeLoop.OnStateChanged(s); };
+    _onBikeState = s => Volatile.Write(ref _bikeLink, (int)s);
     bike.Reading += _onBike; bike.StateChanged += _onBikeState;
+    _bikeLink = (int)bike.State; // read after subscribing: closes the startup race
 
     if (hr != null) {
-      _hrLink = (int)hr.State;
-      _hrLoop = new ReconnectLoop(ct => hr.ConnectAsync(ct), time);
       _onHr = r => Volatile.Write(ref _lastHr, new(r, time.GetTimestamp()));
-      _onHrState = s => { Volatile.Write(ref _hrLink, (int)s); _hrLoop.OnStateChanged(s); };
+      _onHrState = s => Volatile.Write(ref _hrLink, (int)s);
       hr.Reading += _onHr; hr.StateChanged += _onHrState;
+      _hrLink = (int)hr.State;
     }
   }
 
   public RideSnapshot Tick(double dtS) {
-    ObjectDisposedException.ThrowIf(_done, this);
+    if (_done) return _last ?? throw new InvalidOperationException("session ended before first Tick");
     var bikeLink = (LinkState)Volatile.Read(ref _bikeLink); var hrLink = (LinkState)Volatile.Read(ref _hrLink);
     var b = Volatile.Read(ref _lastBike);
     var live = bikeLink == LinkState.Connected && b != null && _time.GetElapsedTime(b.Ts) <= BikeStale;
@@ -74,7 +72,7 @@ public sealed class RideSession : IDisposable {
     }
 
     var len = _track.LengthM;
-    return new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
+    return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
       _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink);
   }
 
@@ -91,6 +89,6 @@ public sealed class RideSession : IDisposable {
     _done = true;
     _bike.Reading -= _onBike; _bike.StateChanged -= _onBikeState;
     if (_hr != null) { _hr.Reading -= _onHr!; _hr.StateChanged -= _onHrState!; }
-    _bikeLoop.Dispose(); _hrLoop?.Dispose();
+    _trainer.Dispose();
   }
 }

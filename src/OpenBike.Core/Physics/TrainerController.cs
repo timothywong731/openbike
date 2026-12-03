@@ -3,15 +3,18 @@ using OpenBike.Core.Devices;
 namespace OpenBike.Core.Physics;
 
 /// <summary>Turns road gradient into rate-limited SIM-mode grade commands.</summary>
-public sealed class TrainerController {
+public sealed class TrainerController : IDisposable {
   static readonly long MinIntervalMs = 500;
-  readonly IBikeConnector _bike; readonly TimeProvider _time;
+  readonly IBikeConnector _bike; readonly TimeProvider _time; readonly Action<LinkState> _onState;
   long _lastTs; bool _resend; int _force = 1; // 1 = next call must send (first call, or after a reconnect)
 
   public TrainerController(IBikeConnector bike, TimeProvider time) {
     _bike = bike; _time = time;
-    bike.StateChanged += s => { if (s == LinkState.Connected) Interlocked.Exchange(ref _force, 1); };
+    _onState = s => { if (s == LinkState.Connected) Interlocked.Exchange(ref _force, 1); };
+    bike.StateChanged += _onState;
   }
+
+  public void Dispose() => _bike.StateChanged -= _onState;
 
   public double DifficultyPct { get; set; } = 50;
   public double? LastSentPct { get; private set; }
