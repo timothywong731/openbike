@@ -26,7 +26,7 @@ public partial class RideScene : Node3D {
       LightColor = new Color("fff4e0"), LightEnergy = 1.2f, ShadowEnabled = true,
       DirectionalShadowMaxDistance = 250f, RotationDegrees = new Vector3(-50, 215, 0),
     });
-    _cam = new Camera3D { Far = 6000f, Fov = 70f };
+    _cam = new Camera3D { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
     var (world, _) = WorldLoader.Load(this, "regents_park");
@@ -36,19 +36,27 @@ public partial class RideScene : Node3D {
     switch (_shot) {
       case "york-gate": {
         var s = track.Sample(0);
-        Look(L(s.E, s.N, s.H + 1.6), L(s.E + Math.Sin(s.HeadingRad) * 50, s.N + Math.Cos(s.HeadingRad) * 50, s.H + 1.6));
+        Look(L(s.E, s.N, s.H + 1.6), L(s.E + Math.Sin(s.HeadingRad) * 50, s.N + Math.Cos(s.HeadingRad) * 50, s.H + 6));
         break;
       }
       case "east-side": {
         TrackSample best = track.Sample(0);
         for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); if (s.E > best.E) best = s; }
         var p = L(best.E, best.N, best.H + 1.6);
-        Look(p, p + new Vector3(0, 0, -50));
+        Look(p, p + new Vector3(0, 8, -50));
+        break;
+      }
+      case "verge": { // westernmost point of the loop; clockwise travel heads north there, park on the right
+        TrackSample best = track.Sample(0);
+        for (double d = 0; d < track.LengthM; d += 5) { var s = track.Sample(d); if (s.E < best.E) best = s; }
+        var p = L(best.E, best.N, best.H + 1.6);
+        Look(p, L(best.E + Math.Sin(best.HeadingRad) * 50, best.N + Math.Cos(best.HeadingRad) * 50, best.H + 6));
         break;
       }
       default: {
+        _cam.Near = 5f; _cam.Far = 20000f;
         _env.Environment = (Godot.Environment)_env.Environment.Duplicate();
-        _env.Environment.FogEnabled = false;
+        _env.Environment.FogDepthBegin = 2500; _env.Environment.FogDepthEnd = 9000;
         var c = L(528000, 183200, 30);
         Look(c + new Vector3(0, 1100, 1300), c);
         break;

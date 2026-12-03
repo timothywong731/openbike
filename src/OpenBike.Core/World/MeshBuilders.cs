@@ -44,22 +44,23 @@ public static class MeshBuilders
         var b = new Builder();
         int n = centre.Count;
         float along = 0, half = width / 2;
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i <= (closed ? n : n - 1); i++)
         {
-            var prev = centre[closed ? (i + n - 1) % n : Math.Max(i - 1, 0)];
-            var next = centre[closed ? (i + 1) % n : Math.Min(i + 1, n - 1)];
+            int k = i % n; // closed: emit a duplicate of point 0 at the end so v runs to the full length (no UV wrap)
+            var prev = centre[closed ? (k + n - 1) % n : Math.Max(i - 1, 0)];
+            var next = centre[closed ? (k + 1) % n : Math.Min(i + 1, n - 1)];
             var t = new Vector2(next.X - prev.X, next.Z - prev.Z);
             t = t.LengthSquared() > 1e-12f ? Vector2.Normalize(t) : new Vector2(0, -1);
             var right = new Vector3(-t.Y, 0, t.X); // heading north (-Z) -> east (+X)
-            if (i > 0) along += Vector3.Distance(centre[i - 1], centre[i]);
-            var p = centre[i] + new Vector3(0, lift, 0);
+            if (i > 0) along += Vector3.Distance(centre[(i - 1) % n], centre[k]);
+            var p = centre[k] + new Vector3(0, lift, 0);
             b.Vert(p - right * half, Vector3.UnitY, 1, 1, 1, 0, along);
             b.Vert(p + right * half, Vector3.UnitY, 1, 1, 1, 1, along);
         }
         int quads = closed ? n : n - 1;
         for (int i = 0; i < quads; i++)
         {
-            int l = i * 2, r = l + 1, l2 = (i + 1) % n * 2, r2 = l2 + 1;
+            int l = i * 2, r = l + 1, l2 = l + 2, r2 = l2 + 1;
             b.Tri(l, l2, r, Vector3.UnitY);
             b.Tri(r, l2, r2, Vector3.UnitY);
         }
@@ -67,7 +68,7 @@ public static class MeshBuilders
     }
 
     public static MeshData TerrainTile(Heightmap hm, byte[] landcover, TerrainInfo info, int col0, int row0, int size, int stride,
-        double originE, double originN, Func<byte, (float r, float g, float b)> palette)
+        double originE, double originN, Func<byte, (float r, float g, float b)> palette, float skirt = 0f)
     {
         var b = new Builder();
         int steps = (size + stride - 1) / stride;
@@ -96,6 +97,26 @@ public static class MeshBuilders
                 b.Tri(a, c2, bb, Vector3.UnitY);
                 b.Tri(bb, c2, d, Vector3.UnitY);
             }
+        if (skirt > 0)
+        {
+            // vertical strip dropping from every border edge hides LOD/tile cracks
+            void Edge(IEnumerable<int> run, Vector3 outward)
+            {
+                int prev = -1, prevS = -1;
+                foreach (int v in run)
+                {
+                    var p = new Vector3(b.P[v * 3], b.P[v * 3 + 1], b.P[v * 3 + 2]);
+                    int sv = b.Vert(p - new Vector3(0, skirt, 0), outward, b.C[v * 4], b.C[v * 4 + 1], b.C[v * 4 + 2], b.U[v * 2], b.U[v * 2 + 1]);
+                    if (prev >= 0) { b.Tri(prev, v, prevS, outward); b.Tri(v, sv, prevS, outward); }
+                    prev = v; prevS = sv;
+                }
+            }
+            var r = Enumerable.Range(0, w);
+            Edge(r, Vector3.UnitZ);                                     // row0 = south
+            Edge(r.Select(i => steps * w + i), -Vector3.UnitZ);         // north
+            Edge(r.Select(j => j * w), -Vector3.UnitX);                 // west
+            Edge(r.Select(j => j * w + steps), Vector3.UnitX);          // east
+        }
         return b.Build();
     }
 
@@ -142,38 +163,50 @@ public static class MeshBuilders
         return a / 2;
     }
 
-    // ponytail: O(n^2) ear clipping, simple polygons only (no holes); degenerate input falls back to a fan.
+    // ponytail: O(n^2) ear clipping, simple polygons only (no holes). Inputs must be local (small) coordinates.
+    // Duplicate and collinear points are dropped up front; if no ear is found the least significant vertex is dropped.
     static List<(int, int, int)> Triangulate(IReadOnlyList<Vector2> p)
     {
+        const float Eps = 1e-3f; // m^2-ish; fine for local metres
         var res = new List<(int, int, int)>();
-        var idx = Enumerable.Range(0, p.Count).ToList();
-        if (idx.Count > 1 && p[0] == p[^1]) idx.RemoveAt(idx.Count - 1); // closed ring
+        var idx = new List<int>();
+        for (int i = 0; i < p.Count; i++)
+            if (idx.Count == 0 || Vector2.DistanceSquared(p[idx[^1]], p[i]) > 1e-8f) idx.Add(i);
+        while (idx.Count > 1 && Vector2.DistanceSquared(p[idx[0]], p[idx[^1]]) <= 1e-8f) idx.RemoveAt(idx.Count - 1);
         if (idx.Count < 3) return res;
         float sign = SignedArea(idx.Select(i => p[i]).ToArray()) >= 0 ? 1 : -1;
         float Cr(Vector2 a, Vector2 b, Vector2 c) => ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) * sign;
-        int guard = idx.Count * idx.Count + 8;
-        while (idx.Count > 3 && guard-- > 0)
+        float CrAt(int k) => Cr(p[idx[(k + idx.Count - 1) % idx.Count]], p[idx[k]], p[idx[(k + 1) % idx.Count]]);
+        for (bool dropped = true; dropped && idx.Count > 3;) // collinear points
+        {
+            dropped = false;
+            for (int k = 0; k < idx.Count && idx.Count > 3; k++)
+                if (Math.Abs(CrAt(k)) <= Eps) { idx.RemoveAt(k); dropped = true; k--; }
+        }
+        while (idx.Count > 3)
         {
             bool clipped = false;
-            for (int k = 0; k < idx.Count; k++)
+            for (int k = 0; k < idx.Count && !clipped; k++)
             {
                 int i0 = idx[(k + idx.Count - 1) % idx.Count], i1 = idx[k], i2 = idx[(k + 1) % idx.Count];
                 Vector2 a = p[i0], b = p[i1], c = p[i2];
-                if (Cr(a, b, c) <= 1e-9f) continue; // reflex or degenerate
+                if (Cr(a, b, c) <= Eps) continue; // reflex or degenerate
                 bool inside = false;
                 foreach (var j in idx)
                 {
-                    if (j == i0 || j == i1 || j == i2) continue;
                     var q = p[j];
+                    if (j == i0 || j == i1 || j == i2 || q == a || q == b || q == c) continue;
                     if (Cr(a, b, q) >= 0 && Cr(b, c, q) >= 0 && Cr(c, a, q) >= 0) { inside = true; break; }
                 }
                 if (inside) continue;
-                res.Add((i0, i1, i2)); idx.RemoveAt(k); clipped = true; break;
+                res.Add((i0, i1, i2)); idx.RemoveAt(k); clipped = true;
             }
-            if (!clipped) break;
+            if (clipped) continue;
+            int worst = 0; // stuck (self-touching input): drop the vertex that contributes least
+            for (int k = 1; k < idx.Count; k++) if (Math.Abs(CrAt(k)) < Math.Abs(CrAt(worst))) worst = k;
+            idx.RemoveAt(worst);
         }
-        if (idx.Count >= 3)
-            for (int k = 1; k + 1 < idx.Count; k++) res.Add((idx[0], idx[k], idx[k + 1]));
+        if (idx.Count == 3 && CrAt(0) > 0) res.Add((idx[0], idx[1], idx[2]));
         return res;
     }
 }

@@ -121,10 +121,13 @@ def build(area, out_dir):
     g = elevation.grid(dtm, bbox, 2.0)
     for pts, h, width in burn:
         elevation.burn_road(g, terrain, [(x, y, z) for (x, y), z in zip(pts, h)], width / 2)
+    water = _water(osm, dtm, bbox)
+    landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in water])
     lc = landcover.rasterize(osm, terrain)
 
     oc = next(r for r in roads if r["id"] == "outer-circle")
     centre = [(p[0], p[1]) for p in oc["points"]]
+    landcover.park_side_to_grass(lc, terrain, centre)
     road_buf = LineString(centre).buffer(oc["width_m"] / 2)
     parks = [g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
     bld = buildings.extract(osm, dtm, dsm, cfg.get("style_overrides", []), bbox, road_buf, centre)
@@ -141,7 +144,7 @@ def build(area, out_dir):
                         for r in cfg["routes"]],
              "terrain": terrain,
              "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
-             "water": _water(osm, dtm, bbox), "buildings": bld, "trees": tr, "railings": rl,
+             "water": water, "buildings": bld, "trees": tr, "railings": rl,
              "attribution": ATTRIBUTION}
     (out / "world.json").write_text(json.dumps(world, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     return world

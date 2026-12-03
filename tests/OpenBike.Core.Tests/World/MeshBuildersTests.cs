@@ -41,9 +41,43 @@ public class MeshBuildersTests
     public void RoadRibbon_Closed_HasTwoVertsPerPoint_AndWidth()
     {
         var m = MeshBuilders.RoadRibbon(Square(200), 7f, true);
-        Assert.Equal(200 * 2 * 3, m.Positions.Length);
+        Assert.Equal(201 * 2 * 3, m.Positions.Length); // closed loops carry a duplicate end pair so v does not wrap
         Assert.InRange(Dist(m, 0, 1), 6.99f, 7.01f);
         Assert.Equal(200 * 6, m.Indices.Length);
+    }
+
+    [Fact]
+    public void RoadRibbon_Closed_VIsMonotonicToFullLength()
+    {
+        var m = MeshBuilders.RoadRibbon(Square(200), 7f, true);
+        for (int i = 1; i < m.Uvs.Length / 4; i++) Assert.True(m.Uvs[i * 4 + 1] >= m.Uvs[(i - 1) * 4 + 1]);
+        Assert.InRange(m.Uvs[^1], 399f, 401f);
+        Assert.Equal(m.Positions[0], m.Positions[^6], 3); // end pair coincides with the start pair
+    }
+
+    [Fact]
+    public void FlatPolygon_ConcaveWithDuplicateAndCollinear_AreaMatches()
+    {
+        var l = new List<Vector2> { new(0, 0), new(10, 0), new(20, 0), new(20, 10), new(20, 10), new(10, 10), new(10, 20), new(0, 20) };
+        var m = MeshBuilders.FlatPolygon(l, 0);
+        float area = 0;
+        Vector2 P(int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 2]);
+        for (int t = 0; t < m.Indices.Length; t += 3)
+        {
+            Vector2 a = P(m.Indices[t]), b = P(m.Indices[t + 1]), c = P(m.Indices[t + 2]);
+            area += Math.Abs((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) / 2;
+        }
+        Assert.Equal(300f, area, 1); // L shape: 20x10 + 10x10
+        Assert.All(FaceNormalYs(m), y => Assert.True(y > 0.99f));
+    }
+
+    [Fact]
+    public void TerrainTile_Skirt_AddsDownwardEdgeVerts()
+    {
+        var info = new TerrainInfo("t.r32", 1000, 2000, 2, 40, 40);
+        var hm = Heightmap.FromBytes(new byte[40 * 40 * 4], info);
+        var m = MeshBuilders.TerrainTile(hm, new byte[40 * 40], info, 0, 0, 16, 4, 1000, 2080, _ => (0, 0, 0), 2f);
+        Assert.Equal((25 + 4 * 5) * 3, m.Positions.Length);
     }
 
     [Theory]

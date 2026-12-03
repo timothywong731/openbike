@@ -1,7 +1,19 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[sub_resource type="Shader" id="Shader_terrain"]
+code = "shader_type spatial;
+render_mode cull_disabled;
+// Landcover baked to a texture (one texel per 2 m cell) so class edges stay crisp; UV = local metres.
+uniform sampler2D landcover : source_color, filter_linear, repeat_disable;
+uniform vec2 lc_origin;
+uniform vec2 lc_size = vec2(1.0);
+void fragment() {
+	ALBEDO = texture(landcover, (UV - lc_origin) / lc_size).rgb;
+	ROUGHNESS = 1.0;
+}
+"
 
 [resource]
-cull_mode = 2
-vertex_color_use_as_albedo = true
-vertex_color_is_srgb = true
-roughness = 1.0
+shader = SubResource("Shader_terrain")
+shader_parameter/lc_origin = Vector2(0, 0)
+shader_parameter/lc_size = Vector2(1, 1)
