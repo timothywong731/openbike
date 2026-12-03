@@ -26,7 +26,7 @@ public sealed class RideSession : IDisposable {
   double _distance, _climbed, _lastH; int _recordedS; bool _done;
   readonly GhostRace? _race; readonly LapGhosts? _lapGhosts;
   double _rideT; // sum of tick dts: the ghost clock
-  int _raceLapsSeen; readonly List<double> _raceLapTimes = new();
+  int _raceLapsSeen;
 
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
       GhostRace? race = null, LapGhosts? lapGhosts = null) {
@@ -103,8 +103,8 @@ public sealed class RideSession : IDisposable {
     if (Workout == null && _race != null) {
       rs = _race.Tick(dtS, _distance, cadence);
       ghosts = rs.Phase == RacePhase.Racing && rs.GhostDistanceM is double gd ? [new GhostView(_race.GhostLabel, gd, rs.GapS)] : [];
-      lap = RaceLap(rs);
-      lapElapsed = rs.Phase == RacePhase.Finished ? 0 : rs.ElapsedS - _raceLapTimes.Sum();
+      lap = RaceLap();
+      lapElapsed = rs.Phase == RacePhase.Finished ? 0 : rs.ElapsedS - _race.CompletedLaps.Sum(l => l.TimeS);
     } else if (Workout == null && _lapGhosts != null) {
       if (dtS > 0 && double.IsFinite(dtS)) _rideT += dtS;
       (ghosts, lap, lapElapsed) = _lapGhosts.Tick(_rideT, _distance, cadence);
@@ -116,15 +116,12 @@ public sealed class RideSession : IDisposable {
       rs, ghosts, lap, lapElapsed);
   }
 
-  /// <summary>Race laps are only itemised in the final result; while racing a completion shows as Lap increasing, so its time is the
-  /// race clock at that frame (within one frame of the exact crossing). The finishing lap uses the exact result.</summary>
-  LapEvent? RaceLap(RaceState rs) {
-    int done = rs.Phase == RacePhase.Finished ? rs.Laps : rs.Lap - 1;
-    LapEvent? ev = null;
-    while (_raceLapsSeen < done) {
-      double t = rs.Result is { } r ? r.Laps[_raceLapsSeen].TimeS : rs.ElapsedS - _raceLapTimes.Sum();
-      ev = GhostReplays.MakeEvent(++_raceLapsSeen, t, _race!.Index, _raceLapTimes.ToList());
-      _raceLapTimes.Add(t);
+  /// <summary>Lap events for laps the race has newly completed, using its exact crossing times.</summary>
+  LapEvent? RaceLap() {
+    var laps = _race!.CompletedLaps; LapEvent? ev = null;
+    while (_raceLapsSeen < laps.Count) {
+      int i = _raceLapsSeen++;
+      ev = GhostReplays.MakeEvent(i + 1, laps[i].TimeS, _race.Index, laps.Take(i).Select(l => l.TimeS).ToList());
     }
     return ev;
   }

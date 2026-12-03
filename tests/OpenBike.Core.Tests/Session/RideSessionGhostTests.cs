@@ -75,4 +75,15 @@ public class RideSessionGhostTests : IDisposable {
     var best = GhostIndex.Build(_dir, _track.RouteId, 1, _track.LengthM).Best(1);
     Assert.NotNull(best); Assert.Equal(r.Race!.Result!.TimeS, best!.TimeS, 0.5);
   }
+
+  [Fact] public void Session_Race_LapEventsMatchResultLaps() {
+    var b = Bike(); var race = new GhostRace(3, _track.LengthM, null, EmptyIndex());
+    using var s = new RideSession(b, null, _track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
+    var evs = new List<LapEvent>(); RideSnapshot r = null!;
+    for (int i = 0; i < 20 * 600 && r?.Race?.Phase != RacePhase.Finished; i++) {
+      r = Run(b, s, 0.05, watts: 150 + i % 200); if (r.LapCompleted != null) evs.Add(r.LapCompleted);
+    }
+    var laps = r.Race!.Result!.Laps; Assert.Equal(3, evs.Count);
+    for (int i = 0; i < 3; i++) { Assert.Equal(laps[i].TimeS, evs[i].TimeS); Assert.Equal(laps[i].Rank, evs[i].Rank); Assert.Equal(i + 1, evs[i].Lap); }
+  }
 }

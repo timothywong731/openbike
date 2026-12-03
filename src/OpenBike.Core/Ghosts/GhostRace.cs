@@ -15,6 +15,8 @@ public sealed class GhostRace {
 
   public string GhostLabel { get; }
   public GhostIndex Index => _index;
+  /// <summary>Laps completed so far, with the exact interpolated crossing times.</summary>
+  public IReadOnlyList<LapResult> CompletedLaps => _results;
 
   public GhostRace(int laps, double lapLengthM, GhostCurve? ghost, GhostIndex index, string ghostLabel = "PB") {
     if (laps < 1) throw new ArgumentOutOfRangeException(nameof(laps));

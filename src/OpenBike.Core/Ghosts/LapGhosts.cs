@@ -55,7 +55,7 @@ public sealed class LapGhosts {
       double tc = t0 + (k * _lapM - d0) / (d1 - d0) * (t1 - t0), lapT = tc - _lapStart;
       done = GhostReplays.MakeEvent(k, lapT, _index, _laps.Select(l => l.TimeS).ToList());
       GhostCurve? c = null;
-      try { c = new GhostCurve(_t, _d).Slice((k - 1) * _lapM, k * _lapM); } catch (ArgumentException) { } // ponytail: rebuilt once per lap; fine for hour-long rides
+      try { c = new GhostCurve(_t, _d).Slice((k - 1) * _lapM, k * _lapM); } catch (ArgumentException ex) { DiagLog.Write($"lap {k} ghost curve dropped: {ex.Message}"); } // ponytail: rebuilt once per lap; fine for hour-long rides
       _laps.Add((lapT, c)); _lapStart = tc;
     }
     if (done != null) Refresh();
@@ -65,7 +65,8 @@ public sealed class LapGhosts {
   void Refresh() {
     _pb = _idxPb;
     foreach (var (time, c) in _laps) if (c != null && (_pb is null || time < _pb.Value.TimeS)) _pb = (time, c);
-    _prev = _laps.Count > 0 ? _laps[^1].Curve : _index.MostRecent(1) is { } m ? _index.Curve(m) : null;
+    _prev = _laps.Count > 0 ? _laps[^1].Curve : null;
+    if (_prev is null && _index.MostRecent(1) is { } m) _prev = _index.Curve(m);
   }
 
   IReadOnlyList<GhostView> Views(double elapsed, double distance) {
