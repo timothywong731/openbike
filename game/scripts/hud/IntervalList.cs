@@ -38,14 +38,16 @@ public partial class IntervalList : PanelContainer {
     h.AddChild(Hud.Lbl(Clock(s.DurationS), minW: 48, al: HorizontalAlignment.Right));
     var w = Hud.Lbl(r is null ? Target(s, pct) : r.AvgPowerW is { } a ? $"{a} W avg" : ""); w.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     h.AddChild(w);
-    if (r is { } res && s.Kind == SegmentKind.Erg) h.AddChild(Hud.Lbl(res.Stars switch { 2 => "★", 1 => "½", _ => "☆" }, color: res.Stars > 0 ? Ui.Warn : null));
+    if (r is { } res && s.Kind == SegmentKind.Erg) h.AddChild(Hud.Lbl(Stars(res.Stars), color: res.Stars > 0 ? Ui.Warn : null));
     var p = new PanelContainer { Modulate = new Color(1, 1, 1, r is null ? 1 : 0.75f) };
     p.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = current ? CurBg : Colors.Transparent, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6, ContentMarginLeft = 6, ContentMarginRight = 8, ContentMarginTop = 2, ContentMarginBottom = 2 });
     p.AddChild(h);
     return p;
   }
 
-  static string Clock(double s) { var n = (int)Math.Round(s); return $"{n / 60}:{n % 60:00}"; }
+  /// <summary>An interval's 0-2 stars as one glyph: full, half or empty star (also used by the ride summary).</summary>
+  internal static string Stars(int n) => n switch { 2 => "★", 1 => "½", _ => "☆" };
+  internal static string Clock(double s) { var n = (int)Math.Round(s); return $"{n / 60}:{n % 60:00}"; }
 
   double Frac(double v, TargetUnit u) => u == TargetUnit.Watts ? v / _ftpW : v;
   Color Zone(WorkoutSegment s) => s.Kind == SegmentKind.Free ? FreeC : Ui.ZoneColor(PowerZones.Of(Frac((s.StartTarget + s.EndTarget) / 2, s.Unit)));

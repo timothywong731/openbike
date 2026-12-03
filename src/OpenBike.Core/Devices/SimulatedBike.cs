@@ -10,6 +10,8 @@ public sealed class SimulatedBike(TimeProvider time) : IBikeConnector {
   public int GradeCommands { get; private set; }
   public int? LastTargetPowerW { get; private set; }
   public int PowerCommands { get; private set; }
+  /// <summary>Opt-in (e2e): each ERG target also becomes <see cref="Watts"/>, as a rider holding ERG would.</summary>
+  public bool FollowTarget { get; set; }
   public event Action<BikeReading>? Reading;
   public event Action<LinkState>? StateChanged;
 
@@ -24,7 +26,11 @@ public sealed class SimulatedBike(TimeProvider time) : IBikeConnector {
   }
 
   public Task<bool> SetGradeAsync(double gradePct, CancellationToken ct) { LastGradePct = gradePct; GradeCommands++; return Task.FromResult(true); }
-  public Task<bool> SetTargetPowerAsync(int watts, CancellationToken ct) { LastTargetPowerW = watts; PowerCommands++; return Task.FromResult(true); }
+  public Task<bool> SetTargetPowerAsync(int watts, CancellationToken ct) {
+    LastTargetPowerW = watts; PowerCommands++;
+    if (FollowTarget) Watts = watts;
+    return Task.FromResult(true);
+  }
 
   public ValueTask DisposeAsync() { _timer?.Dispose(); return ValueTask.CompletedTask; }
 }

@@ -17,6 +17,12 @@ public class SimulatedBikeTests {
     Assert.True(await b.SetTargetPowerAsync(150, default)); Assert.Equal(150, b.LastTargetPowerW);
   }
 
+  [Fact] public async Task Simulated_FollowTarget_EmitsErgTarget() {
+    var b = new SimulatedBike(new FakeTimeProvider()) { Watts = 150 }; BikeReading? r = null; b.Reading += x => r = x;
+    await b.SetTargetPowerAsync(200, default); b.Emit(); Assert.Equal(150, r!.Value.PowerW); // off by default: unchanged
+    b.FollowTarget = true; await b.SetTargetPowerAsync(220, default); b.Emit(); Assert.Equal(220, r.Value.PowerW);
+  }
+
   [Fact] public void SimulatedHr_FollowsWatts() {
     var t = new FakeTimeProvider(); var b = new SimulatedBike(t) { Watts = 200 };
     var h = new SimulatedHeartRate(b, t); int bpm = 0; h.Reading += x => bpm = x.Bpm; h.Emit();

@@ -37,6 +37,7 @@ public partial class RideScene : Node3D {
   string _ridesDir = "";
   bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
   double _hudAt, _hudWait, _shotWait; bool _hudPause, _inputCheck; RideSnapshot? _snap;
+  readonly List<int> _power1Hz = new(); double _secAcc; int _ftpW; string? _workoutName; bool _rampRaised; // summary: TSS, workout
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -169,8 +170,14 @@ public partial class RideScene : Node3D {
   public event Action<FinishedRide>? RideFinished;
   /// <summary>ManualStart only: Esc was pressed during a ride.</summary>
   public event Action? PauseRequested;
-  public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr);
+  /// <summary>A ramp test produced its result (once per ride: mid-ride, or at FinishRide if the ride ended first). The ride carries on in free ride.</summary>
+  public event Action<RampResult>? RampTestFinished;
+  /// <param name="Tss">From the ride's per-second power at the profile's FTP; null under 30 s.</param>
+  /// <param name="Workout">The workout's final state (ended with the ride), null for a free ride.</param>
+  public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr, int? Tss = null, string? WorkoutName = null, WorkoutState? Workout = null);
   public RideStats? LastStats { get; private set; }
+  /// <summary>The latest frame's snapshot (null before the first frame).</summary>
+  public RideSnapshot? Snapshot => _snap;
 
   /// <summary>Starts riding. Call after _Ready (node in the tree). A second call while a ride is running is ignored (warning logged).
   /// Does not take ownership of the connectors. With a workout, the session plays it at the profile's FTP.</summary>
@@ -179,7 +186,8 @@ public partial class RideScene : Node3D {
     if (_session is not null) { GD.PushWarning("StartRide ignored: a ride is already running."); return; }
     var pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
     _sim = bike as SimulatedBike; // Up/Down adjusts it
-    _sumPW = _sumHrS = _sumT = _sumHrT = _lastDist = 0; _lastElapsed = TimeSpan.Zero;
+    _sumPW = _sumHrS = _sumT = _sumHrT = _lastDist = _secAcc = 0; _lastElapsed = TimeSpan.Zero;
+    _power1Hz.Clear(); _ftpW = p.FtpW; _workoutName = workout?.Name; _rampRaised = false; _snap = null;
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW));
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
@@ -200,14 +208,19 @@ public partial class RideScene : Node3D {
   /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>
   public FinishedRide? FinishRide() {
     if (_session is null) return null;
+    var wp = _session.Workout; wp?.End(); var ws = wp?.Tick(0, 0, 0); // the workout ends with the ride: closes the current interval
     var fin = _session.Finish(); _session.Dispose(); _session = null;
-    LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null);
+    LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null,
+      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws);
+    if (ws?.Ramp is { } r) RaiseRamp(r); // ended the ride mid-test: the result must not be lost
     if (_cam.Target == _rider) _cam.Target = null;
     _rider?.QueueFree(); _rider = null;
     _hudLayer?.QueueFree(); _hudLayer = null; _hud = null;
     RideFinished?.Invoke(fin);
     return fin;
   }
+
+  void RaiseRamp(RampResult r) { if (!_rampRaised) { _rampRaised = true; RampTestFinished?.Invoke(r); } }
 
   void DevFinish() { // dev harness only: print the FIT path and quit
     if (FinishRide() is { } fin) GD.Print($"FIT: {fin.FitPath}");
@@ -225,11 +238,13 @@ public partial class RideScene : Node3D {
     var snap = _snap = _session!.Tick(delta);
     _simTime += delta;
     _sumPW += snap.PowerW * delta; _sumT += delta; _lastDist = snap.DistanceM; _lastElapsed = snap.Elapsed;
+    for (_secAcc += delta; _secAcc >= 1; _secAcc -= 1) _power1Hz.Add(snap.PowerW); // ride seconds, as the workout clock counts them
     if (snap.HeartRate is { } bpm) { _sumHrS += bpm * delta; _sumHrT += delta; }
     PlaceRider(snap.Position, snap.GradePct);
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     _cam.Follow(delta);
     _hud!.Update(snap);
+    if (snap.Workout?.Ramp is { } ramp) RaiseRamp(ramp);
     if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }
     else if (_hudShot is not null && HudShotDue(snap, delta)) { SaveShot(_hudShot); DevFinish(); return; } // dev: --hud-shot <png> (see the header)
     if (!_autoLap) return;

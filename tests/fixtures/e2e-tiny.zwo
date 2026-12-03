@@ -1,0 +1,13 @@
+<workout_file>
+  <author>OpenBike</author>
+  <name>E2E tiny workout</name>
+  <description>Two-minute scripted check for --e2e-workout: ramps, intervals, a free block.</description>
+  <sportType>bike</sportType>
+  <workout>
+    <Warmup Duration="20" PowerLow="0.50" PowerHigh="0.70"/>
+    <IntervalsT Repeat="2" OnDuration="15" OnPower="1.00" OffDuration="15" OffPower="0.55"/>
+    <FreeRide Duration="15"/>
+    <SteadyState Duration="20" Power="0.80"/>
+    <Cooldown Duration="15" PowerLow="0.60" PowerHigh="0.45"/>
+  </workout>
+</workout_file>

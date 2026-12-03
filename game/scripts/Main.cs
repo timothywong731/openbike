@@ -10,7 +10,9 @@ namespace OpenBike;
 
 // Start screen: devices, profile, ride button, credits; owns the ride flow (ride -> pause -> summary -> back).
 // Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
-//   --workout <id> preselects a workout. --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
+//   --workout <id> preselects a workout; --workout-xml <file.zwo> preselects one from a file without importing it.
+//   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
+//   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect, the reference app…). Close that app or turn off the phone's Bluetooth.";
 
@@ -35,7 +37,7 @@ public partial class Main : Control {
   Button _freeBtn = null!, _workoutsBtn = null!; Control _chip = null!; WorkoutGraph _chipGraph = null!; Label _chipName = null!, _chipMeta = null!;
 
   // ride flow
-  RideScene? _ride; PauseMenu? _pause; RideSummary? _summary;
+  RideScene? _ride; PauseMenu? _pause; RideSummary? _summary; RampResultDialog? _rampDialog;
 
   public override void _Ready() {
     Theme = Ui.Theme;
@@ -48,9 +50,13 @@ public partial class Main : Control {
     foreach (var (text, err) in App.I.Startup) Toast(text, err);
     var args = OS.GetCmdlineUserArgs();
     if (App.Arg(args, "--workout") is { } wid) { if (App.I.Workouts.FirstOrDefault(e => e.Id == wid) is { } we) SetWorkout(we); else Toast($"No workout '{wid}'", true); }
+    if (App.Arg(args, "--workout-xml") is { } xml)
+      try { SetWorkout(new WorkoutEntry("xml", ZwoParser.Parse(System.IO.File.ReadAllText(xml)), false)); }
+      catch (Exception e) { Toast($"Couldn't read {xml}: {e.Message}", true); }
     if (Array.IndexOf(args, "--menu-shot") is var j and >= 0 && j + 1 < args.Length) _ = MenuShot(args[j + 1], args);
     if (Array.IndexOf(args, "--credits-shot") is var k and >= 0 && k + 1 < args.Length) _ = CreditsShot(args[k + 1]);
     if (Array.IndexOf(args, "--e2e") is var i and >= 0 && i + 1 < args.Length) _ = E2E(args[i + 1]);
+    if (App.Arg(args, "--e2e-workout") is { } ew) _ = E2EWorkout(ew, args);
   }
 
   // ---------- layout ----------
@@ -290,7 +296,7 @@ public partial class Main : Control {
     try {
       var rs = GD.Load<PackedScene>("res://scenes/Ride.tscn").Instantiate<RideScene>();
       rs.ManualStart = true;
-      rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished;
+      rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished; rs.RampTestFinished += ShowRampResult;
       AddChild(rs); // _Ready builds the world
       _ride = rs;
       var (bike, hr) = App.I.RideDevices();
@@ -321,6 +327,16 @@ public partial class Main : Control {
   }
 
   void ClosePause() { _pause?.QueueFree(); _pause = null; }
+
+  void ShowRampResult(RampResult r) {
+    var d = _rampDialog = new RampResultDialog(r, App.I.Settings.Profile.FtpW);
+    d.Save += ftp => {
+      App.I.SetProfile(App.I.Settings.Profile with { FtpW = ftp });
+      _ftp.SetValueNoSignal(ftp); SetWorkout(_workout); // the menu's FTP field and the chip graph follow
+    };
+    d.TreeExited += () => { if (_rampDialog == d) _rampDialog = null; };
+    AddChild(d);
+  }
 
   void OnRideFinished(FinishedRide fin) {
     var rs = _ride; _ride = null;
@@ -387,5 +403,118 @@ public partial class Main : Control {
       GD.Print($"[e2e] ride {n} done: menu visible={_menu.Visible} connectors unchanged={ReferenceEquals(devices.Bike, App.I.Bike) && ReferenceEquals(devices.Hr, App.I.Hr)} nodes after = {GetTree().GetNodeCount()} objs={Performance.GetMonitor(Performance.Monitor.ObjectCount)} orphans={Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
     }
     GD.Print("[e2e] OK"); GetTree().Quit();
+  }
+
+  async Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+
+  /// <summary>Waits until done() (true) or timeoutS of game time (false), emitting a sim reading every frame before the ride ticks.</summary>
+  async Task<bool> Until(Func<bool> done, double timeoutS, SimulatedBike sim) {
+    for (double t = 0; t <= timeoutS; t += GetProcessDeltaTime()) {
+      sim.Emit(); // ponytail: the sim's own 500 ms wall-clock timer lags whole seconds of ride time under --time-scale
+      if (done()) return true;
+      await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+    return done();
+  }
+
+  static bool Press(Node root, string text) {
+    var b = root.FindChildren("*", "Button", true, false).OfType<Button>().FirstOrDefault(b => b.Text == text);
+    b?.EmitSignal(BaseButton.SignalName.Pressed);
+    return b is not null;
+  }
+
+  static string Texts(Node root) => string.Join(" | ", root.FindChildren("*", "Control", true, false).Select(n => n switch {
+    Button b => $"[{b.Text}]", Label l => l.Text, RichTextLabel r => r.GetParsedText(), _ => null }).OfType<string>());
+
+  /// <summary>Esc menu → End ride; the summary's texts, or null if it didn't open.</summary>
+  async Task<string?> EndRideToSummary(SimulatedBike sim) {
+    ShowPause(); await Frames(2);
+    if (_pause is null || !Press(_pause, "End ride") || !await Until(() => _summary is not null, 10, sim)) return null;
+    await Frames(4); // rendered before a screenshot
+    return Texts(_summary!);
+  }
+
+  // --e2e-workout <evidence-dir> --workout-xml <tiny.zwo> --settings-path <scratch> --rides-dir <scratch> [--time-scale 6]:
+  // 1. rides the tiny workout to completion (sim power follows the ERG target) and checks the summary;
+  // 2. ramp test: Tab skips the warm-up, the rider stops 4 min into the steps (100/120/140/160 W) → best minute 160, FTP 120;
+  //    checks the dialog, presses [Save new FTP] and checks settings.json, the ride carrying on in free ride;
+  // 3. the "Not enough data" variant. Screenshots go to the evidence dir.
+  async Task E2EWorkout(string dir, string[] args) {
+    dir = System.IO.Path.GetFullPath(dir);
+    static void Log(string s) => GD.Print("[e2e-workout] " + s);
+    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void ShotW(string name) { Shot(dir, name); Log("screenshot " + name); }
+    if (App.Arg(args, "--settings-path") is null || App.Arg(args, "--rides-dir") is null) { Fail("pass scratch --settings-path and --rides-dir: it saves an FTP and rides"); return; }
+    if (_workout is not { } tinyEntry) { Fail("pass --workout-xml <tiny .zwo>"); return; }
+    Log($"start; settings={App.I.SettingsPath} rides={App.I.RidesDir}");
+    await Wait(1.5);
+    _simToggle.ButtonPressed = true; await Wait(0.3);
+    var sim = (SimulatedBike)App.I.RideDevices().Bike;
+    var ftp0 = SettingsStore.Load(App.I.SettingsPath).Profile.FtpW;
+    WorkoutState? W() => _ride?.Snapshot?.Workout;
+    static string Res(WorkoutState w) => string.Join(" ", w.Results.Where(r => r.RiddenS > 0).Select(r => $"#{r.Index + 1}:{r.TargetW?.ToString() ?? "Free"}/{r.AvgPowerW}W/{r.Stars}*"));
+
+    // 1. tiny workout
+    var tiny = tinyEntry.Workout;
+    sim.FollowTarget = true;
+    StartRide();
+    if (!await Until(() => _ride is not null, 10, sim)) { Fail("ride 1 did not start"); return; }
+    Log($"ride 1: '{tiny.Name}', {tiny.Segments.Count} blocks, {tiny.DurationS:0} s, FTP {ftp0} W, time scale {Engine.TimeScale}");
+    if (!await Until(() => W() is { Complete: true }, tiny.DurationS * 3 + 60, sim)) { Fail($"tiny workout did not complete (elapsed {W()?.ElapsedS:0.0} s)"); return; }
+    var ws = W()!;
+    Log($"tiny workout completed: elapsed {ws.ElapsedS:0.0} / {ws.TotalS:0} s; results {Res(ws)}");
+    await Until(() => false, 4, sim); // free ride after the workout
+    Log($"after completion: ERG target {_ride!.Snapshot!.ErgTargetW?.ToString() ?? "none"} (SIM free ride)");
+    if (await EndRideToSummary(sim) is not { } sum1) { Fail("no summary after ride 1"); return; }
+    Log("summary 1: " + sum1);
+    if (!sum1.Contains(tiny.Name) || !sum1.Contains("Workout completed") || !sum1.Contains("| Free |") || !sum1.Contains("TSS")) { Fail("summary 1 lacks the name, 'Workout completed', a Free row or TSS"); return; }
+    ShotW("m2-summary-workout.png");
+    Press(_summary!, "Back to menu"); await Frames(3);
+
+    // 2. ramp test
+    var rampW = App.I.Workouts.First(e => e.Workout.IsRampTest);
+    SetWorkout(rampW);
+    sim.FollowTarget = true;
+    StartRide();
+    if (!await Until(() => W() is { Paused: false, ElapsedS: > 6 }, 60, sim)) { Fail("ramp test did not start"); return; }
+    foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = Key.Tab, Pressed = down });
+    if (!await Until(() => W() is { SegmentIndex: 1 }, 5, sim)) { Fail($"Tab did not skip the warm-up (segment {W()?.SegmentIndex})"); return; }
+    var stepsAt = rampW.Workout.Segments[1].StartS;
+    Log($"ramp: Tab skipped the warm-up; steps from {stepsAt:0} s, target {W()!.TargetW} W");
+    if (!await Until(() => W()?.ElapsedS >= stepsAt + 240, 900, sim)) { Fail($"ramp steps stalled at {W()?.ElapsedS:0.0} s"); return; }
+    sim.FollowTarget = false; sim.Watts = 0;
+    Log($"ramp: stopped pedalling at {W()!.ElapsedS:0.0} s, 4 min into the steps (last ERG {sim.LastTargetPowerW} W)");
+    if (!await Until(() => _rampDialog is not null, 30, sim)) { Fail("no ramp dialog"); return; }
+    var ramp = W()!.Ramp!;
+    Log($"ramp result: best minute {ramp.BestMinuteW} W, FTP {ramp.FtpW} W; results {Res(W()!)}");
+    await Frames(4);
+    ShotW("m2-ramp-dialog.png");
+    var dlg = Texts(_rampDialog!);
+    Log("dialog: " + dlg);
+    if (!dlg.Contains("Ramp test complete") || !dlg.Contains($"Best minute 160 W · New FTP 120 W (was {ftp0} W)") || !dlg.Contains("[Save new FTP]") || !dlg.Contains($"[Keep {ftp0} W]")) { Fail("dialog wording/values"); return; }
+    if (ftp0 == 120) { Fail("scratch settings already have FTP 120 W; can't prove Save"); return; }
+    Press(_rampDialog!, "Save new FTP"); await Frames(3);
+    var ftp1 = SettingsStore.Load(App.I.SettingsPath).Profile.FtpW;
+    Log($"Save: settings.json FtpW {ftp0} -> {ftp1}; menu FTP field {_ftp.Value}; dialog closed={_rampDialog is null}");
+    if (ftp1 != 120 || _ftp.Value != 120 || _rampDialog is not null) { Fail("FTP not saved"); return; }
+    sim.Watts = 180;
+    await Until(() => false, 5, sim);
+    var snap = _ride?.Snapshot;
+    Log($"ride continues: running={_ride is not null} power {snap?.PowerW} W speed {snap?.SpeedKmh:0.0} km/h ERG target {snap?.ErgTargetW?.ToString() ?? "none"} (SIM free ride)");
+    if (snap is null || snap.ErgTargetW is not null || snap.SpeedKmh <= 0) { Fail("not back in SIM free ride"); return; }
+    if (await EndRideToSummary(sim) is not { } sum2) { Fail("no summary after the ramp test"); return; }
+    Log("summary 2: " + sum2);
+    ShotW("m2-summary-ramp.png");
+    Press(_summary!, "Back to menu"); await Frames(3);
+
+    // 3. no step samples (e.g. End during the warm-up)
+    ShowRampResult(new RampResult(0, 0)); await Frames(4);
+    ShotW("m2-ramp-nodata.png");
+    var nd = Texts(_rampDialog!);
+    Log("no-data dialog: " + nd);
+    if (!nd.Contains("Not enough data to estimate FTP") || !nd.Contains("[OK]") || nd.Contains("Save")) { Fail("no-data dialog wording"); return; }
+    Press(_rampDialog!, "OK"); await Frames(3);
+    Log($"OK closes it={_rampDialog is null}; settings.json FtpW still {SettingsStore.Load(App.I.SettingsPath).Profile.FtpW}");
+    Log("OK"); GetTree().Quit();
   }
 }
