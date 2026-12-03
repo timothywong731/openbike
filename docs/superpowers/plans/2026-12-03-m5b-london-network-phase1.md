@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the network engine, which turns the single Regent's Park loop into a real road graph. Then prove it with a first slice: **Regent's Park, a real connector south to Marble Arch, and the Hyde Park loop**. The slice needs to deliver:
+**Goal:** Build the network engine, which turns the single Regent's Park loop into a real road graph. Then prove it with a first slice: **Regent's Park, a real connector south to Marble Arch, the Hyde Park loop, and (owner request 2026-12-03) Hyde Park Corner through Wellington Arch, along Green Park to Buckingham Palace, down The Mall through Admiralty Arch to Trafalgar Square and Charing Cross**. The slice needs to deliver:
 - junction choices 200 m ahead;
 - off-route handling;
 - chunked world streaming;
@@ -133,6 +133,46 @@ Later phases reuse the engine to add the rest of London:
 
 ---
 
+### Task 1b: Royal parks extension — Wellington Arch to Charing Cross (owner request 2026-12-03)
+
+The owner asked: "Hyde Park - make sure add wellington arch entrance (riders can go through the arch). Path connects to Green Park, Buckingham palace, the mall, Trafalgar Square, Charing Cross."
+
+**Files:**
+- Modify `tools/worldbuild/areas/london_p1.toml`, `network.py` and `chunks.py` as needed.
+- Add tests in `tools/worldbuild/tests/`.
+
+**Roads:**
+- Hyde Park Corner (the existing Hyde Park loop / Park Lane node) → **through Wellington Arch** across the Hyde Park Corner island.
+- Constitution Hill, along Green Park, with its two-way cycle track.
+- Queen Victoria Memorial roundabout, in front of Buckingham Palace.
+- The Mall → **through Admiralty Arch**.
+- Trafalgar Square (south side) → Charing Cross, the junction of the Strand, Whitehall and Cockspur St.
+
+**Connectors:**
+- Use real OSM ways, including highway=cycleway/path where that is the real cycle route.
+- The Wellington Arch passage: if OSM has no way through the arch, build one straight connector across the island, through the arch's central opening, between the nearest real road nodes.
+  - Record this as the one deliberate owner-requested exception to "real roads only".
+- Nodes must still have at most 4 road ends. Split busy junctions (Hyde Park Corner, Queen Victoria Memorial, Trafalgar Square) into nodes a few metres apart if needed.
+
+**Arches (ride-through buildings):**
+- Any OSM building footprint that an OpenBike edge passes through (Wellington Arch, Admiralty Arch) must NOT be extruded as a solid block.
+- Export it instead as an `arches` entry: `{name, footprint, heading, clearOpeningWidthM, heightM}`, from OSM tags with sensible defaults.
+- The game renders it as an arch with an opening over the road (Task 5).
+- Add a test that no extruded building intersects any edge's 3.5 m half-width corridor.
+
+**New preset route:** `hyde-park-corner-charing-cross`, "Hyde Park Corner ⇄ Charing Cross".
+- It goes out through Wellington Arch, Constitution Hill and The Mall to Charing Cross, then back.
+- A U-turn node (`"uTurn": true`) at Charing Cross closes it as a legal loop.
+
+**Steps:**
+- [ ] **Step 1:** write failing tests: the arch carve-out, the corridor test, the route closing via the U-turn, and the extension's endpoints contract. Run them red, implement, then run them green.
+- [ ] **Step 2:** rebuild `london_p1`.
+  - Record the new route length (≈ 2.6 km each way), the chunk count and the size.
+  - Update the overview PNG, with arches marked.
+- [ ] **Step 3:** commit: `git commit -m "feat(worldbuild): Wellington Arch, Constitution Hill, The Mall and Trafalgar Square extension"`.
+
+---
+
 ### Task 2: Core road graph and network cursor
 
 **Files:**
@@ -243,7 +283,8 @@ public sealed class NetworkCursor {
 
 ### Task 5: Dressing, barriers, credits, release
 
-- [ ] **Per-route dressing:** add per-route dressing scenes for Hyde Park and the connector (railings, gates and street furniture, reusing the M1 CC0 kit). These are never overwritten by regeneration.
+- [ ] **Ride-through arches (owner request):** render each `arches` entry (Wellington Arch, Admiralty Arch) as a bright, low-poly arch built procedurally from its footprint. The road passes through the opening with clearance; nothing blocks the rider or the camera. Screenshot riding under each one.
+- [ ] **Per-route dressing:** add per-route dressing scenes for Hyde Park, the connector and the Mall extension (railings, gates and street furniture, reusing the M1 CC0 kit). These are never overwritten by regeneration.
 - [ ] **Credits and size:** the Credits screen shows the OSM and EA attribution for all areas. Record the MSI size.
 - [ ] **Release:** merge with M5a, run the final whole-branch review, then MSI 0.5.0. Merge and push under the standing authorization.
 
@@ -251,6 +292,6 @@ public sealed class NetworkCursor {
 
 ## Later phases (separate plans, same engine)
 
-- **Phase 2:** Mall, Buckingham Palace, Westminster, Embankment, Strand, Fleet St, St Paul's, Tower Hill, CS3, Limehouse, Isle of Dogs (routes: Westminster loop, Isle of Dogs loop).
+- **Phase 2:** Westminster, Embankment, Strand, Fleet St, St Paul's, Tower Hill, CS3, Limehouse, Isle of Dogs (routes: Westminster loop, Isle of Dogs loop).
 - **Phase 3:** Ealing, Uxbridge Rd, Shepherd's Bush, Bayswater Rd, South Ealing Rd, Kew Bridge, Richmond Park loop, Highgate Rd, Swain's Lane (routes: Richmond Park loop, Highgate Climb, Ealing ⇄ St Paul's, London Grand Tour).
 - **Phase 4:** landmarks, using CC0 or CC BY models only, restyled and with LODs, recorded in `content/landmarks/SOURCES.md`: St Paul's, Tower Bridge, the Tower of London, One Canada Square, Elizabeth Tower and Parliament, Buckingham Palace, the Victoria Memorial, Admiralty Arch, Nelson's Column, the Royal Courts of Justice, Marble Arch and the London Eye.
