@@ -23,14 +23,14 @@ public sealed class GhostRace {
 
   public RaceState Tick(double dtS, double distanceM, double cadenceRpm) {
     if (_phase == RacePhase.Waiting) {
-      if (cadenceRpm > 0) { _phase = RacePhase.Racing; _prevD = distanceM; }
+      if (cadenceRpm > 0) { _phase = RacePhase.Racing; _prevD = double.IsFinite(distanceM) ? distanceM : 0; }
     } else if (_phase == RacePhase.Racing) {
       double dt = double.IsFinite(dtS) && dtS > 0 ? dtS : 0;
       double d0 = _prevD, d1 = double.IsFinite(distanceM) ? Math.Max(distanceM, d0) : d0;
       double t0 = _elapsed;
       _elapsed = t0 + dt; _prevD = d1;
       for (int k = _results.Count + 1; k <= _laps && k * _lapM <= d1; k++) {
-        double tc = d1 > d0 ? t0 + (k * _lapM - d0) / (d1 - d0) * dt : t0;
+        double tc = d1 > d0 ? Math.Max(t0, t0 + (k * _lapM - d0) / (d1 - d0) * dt) : t0;
         RecordLap(k, tc);
       }
       if (_results.Count == _laps) {
@@ -39,7 +39,7 @@ public sealed class GhostRace {
         _final = Finish();
       }
     }
-    return Snapshot(distanceM);
+    return Snapshot();
   }
 
   double? GhostTimeTo(double dM) => _ghost != null && _ghost.LengthM >= dM ? _ghost.TimeAt(dM) : null;
@@ -58,9 +58,9 @@ public sealed class GhostRace {
     return new RaceResult(t, GhostTimeTo(_laps * _lapM), best == null || t < best.TimeS, _index.Rank(_laps, t), _results.ToArray());
   }
 
-  RaceState Snapshot(double distanceM) {
+  RaceState Snapshot() {
     if (_phase == RacePhase.Waiting) return new RaceState(_phase, _laps, 1, 0, null, 0, null);
-    double? gap = _phase == RacePhase.Racing && _ghost != null ? _elapsed - _ghost.TimeAt(distanceM) : null;
+    double? gap = _phase == RacePhase.Racing && _ghost != null ? _elapsed - _ghost.TimeAt(_prevD) : null;
     double? gd = _ghost?.DistanceAt(_elapsed);
     int lap = _phase == RacePhase.Finished ? _laps : _results.Count + 1;
     return new RaceState(_phase, _laps, lap, _elapsed, gap, gd, _final);
