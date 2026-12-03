@@ -6,12 +6,14 @@ using OpenBike.Core.Ghosts;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
+using OpenBike.World;
 
 namespace OpenBike;
 
 // Start screen: devices, profile, ride button, credits; owns the ride flow (ride -> pause -> summary -> back).
 // Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
 //   --workout <id> preselects a workout; --workout-xml <file.zwo> preselects one from a file without importing it.
+//   Flags that save rides (--e2e, --e2e-workout, --ride, --seed-ghost-rides) refuse to run without a --rides-dir under the temp folder.
 //   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu).
 //     --lap-ghosts: the menu with the Lap ghosts dropdown open. --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
@@ -53,9 +55,10 @@ public partial class Main : Control {
     BuildPicker();
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker);
-    _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(700, 0) };
+    var toastLayer = new CanvasLayer { Layer = 10 }; AddChild(toastLayer); // above the ride HUD's layer, so a ride-start toast is readable
+    _toasts = new VBoxContainer { Theme = Ui.Theme, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(700, 0) };
     _toasts.SetAnchorsPreset(LayoutPreset.CenterTop); _toasts.Position = new Vector2(-350, 12);
-    AddChild(_toasts);
+    toastLayer.AddChild(_toasts);
     foreach (var (text, err) in App.I.Startup) Toast(text, err);
     var args = OS.GetCmdlineUserArgs();
     if (args.Contains("--seed-ghost-rides")) SeedGhostRides(args);
@@ -295,7 +298,7 @@ public partial class Main : Control {
   void ShowCredits() {
     var lines = new List<string>();
     try {
-      using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://world_data/regents_park/world.json"));
+      using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString($"res://world_data/{WorldLoader.RideArea}/world.json"));
       if (doc.RootElement.TryGetProperty("attribution", out var a)) foreach (var x in a.EnumerateArray()) lines.Add(x.GetString() ?? "");
     } catch (Exception e) { lines.Add("(world attribution unavailable: " + e.Message + ")"); }
     var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
@@ -317,6 +320,8 @@ public partial class Main : Control {
   async void StartRide() {
     if (_ride is not null || !App.I.CanRide) return;
     _rideBtn.Disabled = true; _rideBtn.Text = "Loading…";
+    var (workout, cur) = (_workout?.Workout, _race);
+    var ghosts = workout is null ? App.I.GhostIndexAsync() : null; // R3: rebuilt for every ride, off the main thread while the world loads
     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     try {
       var rs = GD.Load<PackedScene>("res://scenes/Ride.tscn").Instantiate<RideScene>();
@@ -325,9 +330,13 @@ public partial class Main : Control {
       AddChild(rs); // _Ready builds the world
       _ride = rs;
       var (bike, hr) = App.I.RideDevices();
-      rs.StartRide(bike, hr, App.I.Settings.Profile, _workout?.Workout, _race); // right after _Ready
+      var ix = ghosts is null ? null : await ghosts;
+      var lost = false; var race = ix is not null && cur is not null ? RacePicker.AtStart(ix, cur, out lost) : null;
+      rs.StartRide(bike, hr, App.I.Settings.Profile, workout, race, ix);
+      if (race is not null) GD.Print($"[ride] race {race}");
       _menu.Visible = false;
-      if (_race is null && App.GhostErrorText(rs.GhostErrors) is { } ge) Toast(ge, true); // a race already reported them in the picker
+      if (lost) Toast("That ride is no longer available — racing as a time trial", true);
+      if (race is null && ix is not null && App.GhostErrorText(ix.Errors) is { } ge) Toast(ge, true); // a race already reported them in the picker
     } catch (Exception e) {
       GD.PushError($"Ride failed to start: {e}");
       _ride?.QueueFree(); _ride = null; Toast("Could not start the ride: " + e.Message, true);
@@ -410,7 +419,9 @@ public partial class Main : Control {
     await Wait(lib >= 0 || race >= 0 || args.Contains("--workout") || args.Contains("--lap-ghosts") ? 2 : 13);
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
     if (race >= 0) GD.Print($"[menu-shot] picker: {Texts(_racePicker)}\n[menu-shot] ride button: [{_rideBtn.Text}]");
-    if (App.Arg(args, "--ride") is { } rideS) {
+    var rideS = App.Arg(args, "--ride");
+    if (rideS is not null && App.DevRidesDirError(args, "--ride") is { } err) GD.PushError(err);
+    else if (rideS is not null) {
       StartRide(); await Wait(double.Parse(rideS, CultureInfo.InvariantCulture));
       var sn = _ride?.Snapshot;
       GD.Print($"[menu-shot] ride: running={sn is not null} race={sn?.Race} ghosts=[{string.Join(", ", sn?.Ghosts ?? [])}] lapElapsed={sn?.LapElapsedS:0.0}");
@@ -421,7 +432,7 @@ public partial class Main : Control {
   /// <summary>Dev: --seed-ghost-rides writes four rides on the route (1 Hz, constant speed within each lap) as FIT + camelCase sidecar,
   /// the shape RideRecorder writes. Only into an explicit --rides-dir.</summary>
   void SeedGhostRides(string[] args) {
-    if (App.Arg(args, "--rides-dir") is null) { Toast("--seed-ghost-rides needs an explicit --rides-dir", true); return; }
+    if (App.DevRidesDirError(args, "--seed-ghost-rides") is { } err) { Toast(err, true); GD.PushError(err); return; }
     var t = App.I.Route(); var dir = App.I.RidesDir; System.IO.Directory.CreateDirectory(dir);
     var json = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
     (string Stem, double[] Laps)[] rides = [
@@ -450,6 +461,7 @@ public partial class Main : Control {
   }
 
   async Task E2E(string dir) {
+    if (App.DevRidesDirError(OS.GetCmdlineUserArgs(), "--e2e") is { } err) { GD.Print("[e2e] FAIL " + err); GetTree().Quit(1); return; }
     dir = System.IO.Path.GetFullPath(dir);
     GD.Print($"[e2e] start; settings={App.I.SettingsPath} rides={App.I.RidesDir} sim={App.I.Settings.UseSimulatedBike}");
     await Wait(1.5); Shot(dir, "task15-start.png");
@@ -520,7 +532,7 @@ public partial class Main : Control {
     static void Log(string s) => GD.Print("[e2e-workout] " + s);
     void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
     void ShotW(string name) { Shot(dir, name); Log("screenshot " + name); }
-    if (App.Arg(args, "--settings-path") is null || App.Arg(args, "--rides-dir") is null) { Fail("pass scratch --settings-path and --rides-dir: it saves an FTP and rides"); return; }
+    if (App.Arg(args, "--settings-path") is null || App.DevRidesDirError(args, "--e2e-workout") is not null) { Fail("pass scratch --settings-path and a --rides-dir under the temp folder: it saves an FTP and rides"); return; }
     if (_workout is not { } tinyEntry) { Fail("pass --workout-xml <tiny .zwo>"); return; }
     Log($"start; settings={App.I.SettingsPath} rides={App.I.RidesDir}");
     await Wait(1.5);

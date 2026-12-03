@@ -5,6 +5,13 @@ using OpenBike.Core.World;
 namespace OpenBike.World;
 
 public static class WorldLoader {
+  /// <summary>The world rides take place in.</summary>
+  public const string RideArea = "regents_park";
+  /// <summary>The route rides follow in a world: its first route.</summary>
+  public static RouteTrack RideRoute(WorldData w) => RouteTrack.Build(w, w.Routes[0].Id);
+  /// <summary>The world data only (no scene); fine off the main thread.</summary>
+  public static WorldData Read(string area) => WorldData.Parse(Godot.FileAccess.GetFileAsString($"res://world_data/{area}/world.json"));
+
   const int TileCells = 125;       // 250 m at 2 m cells
   const float LodSwitchM = 600f, LodMarginM = 40f;
   const float FarLodDropM = 0.5f;   // far LOD sits below the near LOD and the roads, so chords can never poke through
@@ -46,7 +53,7 @@ public static class WorldLoader {
   public static (WorldData world, Heightmap hm) Load(Node3D parent, string area) {
     var sw = Stopwatch.StartNew();
     var dir = $"res://world_data/{area}/";
-    var world = WorldData.Parse(Godot.FileAccess.GetFileAsString(dir + "world.json"));
+    var world = Read(area);
     var info = world.Terrain;
     var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(dir + info.File), info);
     var landcover = Godot.FileAccess.GetFileAsBytes(dir + world.Landcover.File);

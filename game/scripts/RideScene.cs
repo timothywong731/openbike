@@ -16,7 +16,8 @@ namespace OpenBike;
 public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 
 // Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
-// Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] [--rides-dir d]
+// Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] --rides-dir d
+//   (required, under the temp folder: ride mode saves the ride)
 //   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a mid-lap frame of the HUD and quit.
@@ -62,9 +63,9 @@ public partial class RideScene : Node3D {
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
-    var (world, hm) = WorldLoader.Load(this, "regents_park");
+    var (world, hm) = WorldLoader.Load(this, WorldLoader.RideArea);
     _world = world;
-    var track = _track = RouteTrack.Build(world, world.Routes[0].Id);
+    var track = _track = WorldLoader.RideRoute(world);
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
@@ -154,6 +155,7 @@ public partial class RideScene : Node3D {
   }
 
   void Harness(string[] args) {
+    if (App.DevRidesDirError(args, "Ride.tscn ride mode") is { } err) { GD.PushError(err); GetTree().Quit(1); return; } // it saves the ride
     var time = TimeProvider.System;
     IBikeConnector bike; IHeartRateConnector? hr;
     if (args.Contains("--real")) {
@@ -185,13 +187,12 @@ public partial class RideScene : Node3D {
   /// <summary>The latest frame's snapshot (null before the first frame).</summary>
   public RideSnapshot? Snapshot => _snap;
 
-  /// <summary>Rides that couldn't be read when this ride built its ghost index (already logged).</summary>
-  public IReadOnlyList<string> GhostErrors { get; private set; } = [];
-
   /// <summary>Starts riding. Call after _Ready (node in the tree). A second call while a ride is running is ignored (warning logged).
   /// Does not take ownership of the connectors. With a workout, the session plays it at the profile's FTP and there are no ghosts;
   /// with a race, the rider races its opponent; a free ride gets the lap ghosts from the settings.</summary>
-  public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p, Workout? workout = null, RaceSetup? race = null) {
+  /// <param name="race">Resolved against <paramref name="ghosts"/> (RacePicker.AtStart): its opponent must be in that index.</param>
+  /// <param name="ghosts">The ghost index built for this ride (Main builds it off the main thread); null builds it here (dev harness).</param>
+  public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p, Workout? workout = null, RaceSetup? race = null, GhostIndex? ghosts = null) {
     if (_track is null || _cam is null) throw new InvalidOperationException("StartRide called before RideScene._Ready; add the node to the tree first.");
     if (_session is not null) { GD.PushWarning("StartRide ignored: a ride is already running."); return; }
     var pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
@@ -199,9 +200,9 @@ public partial class RideScene : Node3D {
     _sumPW = _sumHrS = _sumT = _sumHrT = _lastDist = _secAcc = 0; _lastElapsed = TimeSpan.Zero;
     _power1Hz.Clear(); _ftpW = p.FtpW; _workoutName = workout?.Name; _rampRaised = false; _snap = null;
     GhostRace? gr = null; LapGhosts? lg = null;
-    if (workout is null) { // ruling R3: the index is rebuilt at ride start, so a ride saved since the picker opened counts
-      var ix = App.BuildGhostIndex(_ridesDir, _track); GhostErrors = ix.Errors;
-      if (race is not null) gr = new GhostRace(race.Laps, _track.LengthM, GhostOf(ix, race.Opponent), ix, race.Label);
+    if (workout is null) { // ruling R3: the index is rebuilt for every ride, so a ride saved since the picker opened counts
+      var ix = ghosts ?? App.BuildGhostIndex(_ridesDir, _track);
+      if (race is not null) gr = new GhostRace(race.Laps, _track.LengthM, race.Opponent is { } o ? ix.Curve(o) : null, ix, race.Label);
       else lg = new LapGhosts(GhostReplays.Parse(App.I.Settings.GhostReplay), _track.LengthM, ix);
     }
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg);
@@ -218,14 +219,6 @@ public partial class RideScene : Node3D {
       var pb = Ui.Button("Menu", () => PauseRequested?.Invoke(), minW: 88, minH: 48);
       pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
       _hudLayer.AddChild(pb);
-    }
-  }
-
-  static GhostCurve? GhostOf(GhostIndex ix, LapEffort? e) {
-    if (e is null) return null;
-    try { return ix.Curve(e); }
-    catch (Exception x) when (x is InvalidOperationException or ArgumentException) { // its ride was deleted or became unreadable since the pick
-      GD.PushWarning($"Ghost {e.RideId} lap {e.FirstLap}+{e.Laps} unavailable, racing without it: {x.Message}"); return null;
     }
   }
 

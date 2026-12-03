@@ -39,6 +39,15 @@ public partial class RacePicker : Control {
     return new(laps, ix.Best(laps), "PB");
   }
 
+  /// <summary>The race to ride now, against the index built at ride start: PB and PREV follow it; a picked dated effort whose ride
+  /// has gone is raced as a time trial (no opponent). <paramref name="lost"/>: there was an opponent and there is none now.</summary>
+  public static RaceSetup AtStart(GhostIndex ix, RaceSetup r, out bool lost) {
+    var f = Resolve(ix, r.Laps, r.Label, r.Opponent);
+    if (r.Label is not ("PB" or "PREV") && f.Label != r.Label) f = r with { Opponent = null }; // the picked ride has gone: race the clock, not a PB the button didn't name
+    lost = r.Opponent is not null && f.Opponent is null;
+    return f;
+  }
+
   public override void _Ready() {
     Visible = false; SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     AddChild(Ui.Background());
@@ -95,7 +104,7 @@ public partial class RacePicker : Control {
     if (_rows.FirstOrDefault(r => r.R == _sel).B is { } b && IsInstanceValid(b)) _scroll.EnsureControlVisible(b);
   }
 
-  public void Close() => Visible = false;
+  public void Close() { Visible = false; _gen++; } // a load still running is dropped
 
   public override void _UnhandledInput(InputEvent e) {
     if (Visible && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { Close(); GetViewport().SetInputAsHandled(); }

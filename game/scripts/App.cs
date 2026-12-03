@@ -6,6 +6,7 @@ using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
 using OpenBike.Core.World;
+using OpenBike.World;
 
 namespace OpenBike;
 
@@ -163,12 +164,16 @@ public partial class App : Node {
 
   void Save() { try { SettingsStore.Save(SettingsPath, Settings with { UseSimulatedBike = _simPersisted }); } catch (Exception e) { GD.PushError($"Saving settings failed: {e.Message}"); } }
 
-  RouteTrack? _route;
-  /// <summary>The route RideScene rides (same world and route), read from the world data once; safe off the main thread.</summary>
-  public RouteTrack Route() => _route ??= LoadRoute();
-  static RouteTrack LoadRoute() {
-    var w = WorldData.Parse(Godot.FileAccess.GetFileAsString("res://world_data/regents_park/world.json"));
-    return RouteTrack.Build(w, w.Routes[0].Id);
+  readonly Lazy<RouteTrack> _route = new(() => WorldLoader.RideRoute(WorldLoader.Read(WorldLoader.RideArea))); // thread-safe, read once
+  /// <summary>The route RideScene rides, from the world data only; safe off the main thread.</summary>
+  public RouteTrack Route() => _route.Value;
+
+  /// <summary>Dev flags that save rides need an explicit --rides-dir under the temp folder, so they never write into the real Rides
+  /// folder. Null when allowed, else the reason.</summary>
+  public static string? DevRidesDirError(string[] args, string flag) {
+    var tmp = System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(System.IO.Path.GetTempPath())) + System.IO.Path.DirectorySeparatorChar;
+    return Arg(args, "--rides-dir") is { } d && System.IO.Path.GetFullPath(d).StartsWith(tmp, StringComparison.OrdinalIgnoreCase)
+      ? null : $"{flag} saves rides: pass --rides-dir under {tmp}";
   }
 
   /// <summary>Past efforts on the route, in the direction rides record (the start sample's). Bad files are logged here; callers toast GhostErrorText.</summary>
@@ -179,7 +184,7 @@ public partial class App : Node {
     foreach (var e in ix.Errors) GD.PushWarning("Ride not used for ghosts: " + e);
     return ix;
   }
-  /// <summary>Ruling R3: built when the race picker opens and back at the menu (not at launch), off the main thread (world parse + every FIT).</summary>
+  /// <summary>Ruling R3: built when the race picker opens, at ride start and back at the menu (not at launch), off the main thread (world parse + every FIT).</summary>
   public Task<GhostIndex> GhostIndexAsync() { var dir = RidesDir; return Task.Run(() => BuildGhostIndex(dir, Route())); }
   public static string? GhostErrorText(IReadOnlyList<string> errors) =>
     errors.Count is > 0 and var n ? $"{n} ride{(n == 1 ? "" : "s")} couldn't be read for ghosts" : null;
