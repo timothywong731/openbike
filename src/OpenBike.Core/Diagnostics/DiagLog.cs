@@ -18,13 +18,14 @@ public static class DiagLog {
 
   /// <summary>
   /// Logs a gap when events arrive more than <c>thresholdS</c> apart, and the first event after <see cref="Reset"/> with how long it took
-  /// since the OS reported the link up (<see cref="OsConnected"/>) and since the first drop (<see cref="Dropped"/>: "reattach total").
+  /// since the OS reported the link up (the timestamp passed to Reset by an attach that actually runs) and since the first drop
+  /// (<see cref="Dropped"/>: "reattach total").
   /// </summary>
   public sealed class GapWatch(string tag, double thresholdS = 3) {
     long _last, _drop, _up; // 0 = none since reset / since the last first-notification
-    public void Reset() => Interlocked.Exchange(ref _last, 0);
+    /// <param name="osConnectedTs">Stopwatch timestamp of the OS Connected event that led to this attach; 0 = none (no "after OS Connected" figure).</param>
+    public void Reset(long osConnectedTs = 0) { Interlocked.Exchange(ref _up, osConnectedTs); Interlocked.Exchange(ref _last, 0); }
     public void Dropped() => Interlocked.CompareExchange(ref _drop, Stopwatch.GetTimestamp(), 0); // keeps the first drop of a flapping link
-    public void OsConnected() => Interlocked.Exchange(ref _up, Stopwatch.GetTimestamp());
     public void Tick() {
       var now = Stopwatch.GetTimestamp(); var prev = Interlocked.Exchange(ref _last, now);
       if (prev == 0) {

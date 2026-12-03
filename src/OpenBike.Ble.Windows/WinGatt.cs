@@ -24,9 +24,11 @@ internal static class WinGatt {
   /// </summary>
   public static async Task<GattDeviceService?> GetServiceAsync(BluetoothLEDevice dev, Guid id, bool cachedFirst, CancellationToken ct, string tag) {
     if (cachedFirst) {
-      var c = await dev.GetGattServicesForUuidAsync(id, BluetoothCacheMode.Cached);
-      DiagLog.Write($"{tag} service {id} cached discovery: status={c.Status} count={c.Services.Count}");
-      if (c.Status == GattCommunicationStatus.Success && c.Services.Count > 0) return c.Services[0];
+      try {
+        var c = await dev.GetGattServicesForUuidAsync(id, BluetoothCacheMode.Cached);
+        DiagLog.Write($"{tag} service {id} cached discovery: status={c.Status} count={c.Services.Count}");
+        if (c.Status == GattCommunicationStatus.Success && c.Services.Count > 0) return c.Services[0];
+      } catch (Exception e) { DiagLog.Write($"{tag} service {id} cached discovery threw {e.GetType().Name} {e.Message}; going uncached"); }
     }
     for (var attempt = 0; attempt < 3; attempt++) {
       ct.ThrowIfCancellationRequested();
@@ -40,7 +42,10 @@ internal static class WinGatt {
 
   public static async Task<GattCharacteristic?> GetCharAsync(GattDeviceService svc, Guid id, string tag, bool cachedFirst = false) {
     static GattCharacteristic? First(GattCharacteristicsResult r) => r.Status == GattCommunicationStatus.Success && r.Characteristics.Count > 0 ? r.Characteristics[0] : null;
-    if (cachedFirst && First(await svc.GetCharacteristicsForUuidAsync(id, BluetoothCacheMode.Cached)) is { } c) return c;
+    if (cachedFirst) {
+      try { if (First(await svc.GetCharacteristicsForUuidAsync(id, BluetoothCacheMode.Cached)) is { } c) return c; }
+      catch (Exception e) { DiagLog.Write($"{tag} characteristic {id} cached lookup threw {e.GetType().Name} {e.Message}; going uncached"); }
+    }
     var r = await svc.GetCharacteristicsForUuidAsync(id, BluetoothCacheMode.Uncached);
     if (First(r) is null) DiagLog.Write($"{tag} characteristic {id} not available: status={r.Status} count={r.Characteristics.Count} protocolError={r.ProtocolError}{(r.Status == GattCommunicationStatus.AccessDenied ? " (another app/process holds the service)" : "")}");
     return First(r);
@@ -110,20 +115,26 @@ internal static class WinGatt {
   }
 
   /// <summary>
-  /// Asks Windows to prefer the Balanced preset (30-60 ms interval, latency 0, 4 s supervision timeout) for the current link. Called on every
-  /// attach because the request is per connection (it reports DeviceNotAvailable without one): the new request is made before the old one is
-  /// disposed so the preference never lapses; <paramref name="req"/> holds it until teardown. Windows 11 presets: Balanced 30-60 ms / 4 s,
-  /// PowerOptimized 90-180 ms / 6 s, ThroughputOptimized 15 ms / 2 s, all latency 0. Balanced for both devices (task-17a report):
-  /// the watch gets the longest timeout with an interval <= 100 ms, and latency 0 means ~80 link-layer chances per timeout instead of ~11
-  /// at the negotiated latency 10; the Atom's commands no longer wait up to 550 ms for a latency-10 wake-up. The device may refuse: logged, carry on.
+  /// Logs the link's parameters (baseline), then, unless <paramref name="preset"/> is None, asks Windows to prefer that preset and logs the
+  /// request status and the parameters right after (the change itself lands a few seconds later and is logged by ConnectionParametersChanged).
+  /// Called on every attach: the request is per connection (DeviceNotAvailable without one). The new request is made before the old one is
+  /// disposed so the preference never lapses; <paramref name="req"/> holds it until teardown. Never throws: a refusal is logged, the attach goes on.
+  /// Windows 11 presets (logged once per run): Balanced 30-60 ms / latency 0 / 4 s, PowerOptimized 90-180 ms / 0 / 6 s, ThroughputOptimized 15 ms / 0 / 2 s.
   /// </summary>
-  public static void RequestLinkParams(BluetoothLEDevice dev, ref BluetoothLEPreferredConnectionParametersRequest? req, string tag) {
+  public static void RequestLinkParams(BluetoothLEDevice dev, LinkPreset preset, ref BluetoothLEPreferredConnectionParametersRequest? req, string tag) {
     if (!HasLinkParams) return;
+    LogLinkParams(dev, tag, preset == LinkPreset.None ? "baseline; preset None, no request" : $"baseline, before {preset} request");
+    if (preset == LinkPreset.None) return;
     try {
-      var next = dev.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters.Balanced);
-      DiagLog.Write($"{tag} requested Balanced link params: {next.Status}");
+      var next = dev.RequestPreferredConnectionParameters(preset switch {
+        LinkPreset.Balanced => BluetoothLEPreferredConnectionParameters.Balanced,
+        LinkPreset.PowerOptimized => BluetoothLEPreferredConnectionParameters.PowerOptimized,
+        _ => BluetoothLEPreferredConnectionParameters.ThroughputOptimized,
+      });
+      DiagLog.Write($"{tag} requested {preset} link params: {next.Status}");
       req?.Dispose(); req = next;
-    } catch (Exception e) { DiagLog.Write($"{tag} requesting Balanced link params failed: {e.GetType().Name} {e.Message}"); }
+      LogLinkParams(dev, tag, $"right after {preset} request");
+    } catch (Exception e) { DiagLog.Write($"{tag} requesting {preset} link params failed: {e.GetType().Name} {e.Message}"); }
   }
 
   public static LinkState Map(BluetoothConnectionStatus s) => s == BluetoothConnectionStatus.Connected ? LinkState.Connected : LinkState.Disconnected;

@@ -4,6 +4,7 @@ using OpenBike.Core.Diagnostics;
 
 // Usage: dotnet run --project tools/BleProbe -- [--seconds 15] [--scan 15] [--hr <name substring>] [--grade-steps "8:15,0:5"] [--hold <seconds>]
 //   [--bike-addr <hex>] [--hr-addr <hex>]: connect by address like the game does (a device held by another app doesn't advertise)
+//   [--hr-preset None|Balanced|PowerOptimized|ThroughputOptimized]: link preset for the HR (default None, like the game's HrLinkPreset)
 string? Arg(string name) { var i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
 var seconds = int.Parse(Arg("--seconds") ?? "15");
 var scanSeconds = int.Parse(Arg("--scan") ?? "15");
@@ -34,7 +35,7 @@ BikeReading? lastBike = null; bike.Reading += r => lastBike = r;
 try { await bike.ConnectAsync(default); } catch (Exception e) { Console.WriteLine($"Bike connect failed (the loop keeps trying): {e.Message}"); }
 Console.WriteLine($"Limits: {bike.Limits}");
 
-await using var hr = new WinHeartRate(hrAddr ?? 0);
+await using var hr = new WinHeartRate(hrAddr ?? 0, LinkPresets.Parse(Arg("--hr-preset")));
 HeartRateReading? lastHr = null;
 using var hrLoop = new ReconnectLoop(hr.ConnectAsync, TimeProvider.System, $"hr {hrAddr ?? 0:X12}");
 if (hrAddr is not null) {

@@ -7,7 +7,9 @@ using Windows.Devices.Bluetooth.GenericAttributeProfile;
 
 namespace OpenBike.Ble.Windows;
 
-public sealed class WinFtmsBike(ulong address) : IBikeConnector {
+/// <param name="linkPreset">BLE link parameters to request on every attach. Balanced: measured on the Atom, 50 ms / latency 10 / 6 s -> 60 ms / 0 / 4 s,
+/// so commands no longer wait for a latency-10 wake-up (task-17a report).</param>
+public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPreset.Balanced) : IBikeConnector {
   static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(2);
 
   static readonly TimeSpan ConnectWait = TimeSpan.FromSeconds(10);
@@ -26,7 +28,8 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
   byte[]? _lastTarget;          // last grade / target-power command, resent after a re-attach
   BluetoothLEPreferredConnectionParametersRequest? _linkReq; // held while connected; disposed on teardown
   volatile bool _stale = true;  // subscriptions don't reflect the current link
-  bool _attachedOnce;           // services known: re-attach may use the Windows GATT cache
+  long _osUpTs;                 // OS Connected event not yet consumed by an attach (Stopwatch ticks, 0 = none)
+  bool _useCache;           // services known and the cache hasn't failed: re-attach may use the Windows GATT cache
   volatile bool _disposed;
   LinkState _state;
   readonly string _tag = $"[FTMS {address:X12}]";
@@ -84,11 +87,11 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
       if (_disposed || _dev is null) throw new ObjectDisposedException(nameof(WinFtmsBike));
       if (State == LinkState.Connected && !_stale) return;
       Set(LinkState.Connecting);
-      var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset();
+      var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset(Interlocked.Exchange(ref _osUpTs, 0));
       try {
-        WinGatt.RequestLinkParams(_dev, ref _linkReq, _tag); // per link, before discovery: the attach itself benefits
-        _stale = false;
-        var cached = _attachedOnce;
+        _stale = false; // first: a drop during anything below is seen by TryPublishConnected
+        WinGatt.RequestLinkParams(_dev, linkPreset, ref _linkReq, _tag); // per link, before discovery: the attach itself benefits
+        var cached = _useCache;
         Detach(); // fresh objects: a CCCD write through an unchanged subscription may never reach the radio
         _ftms = await WinGatt.GetServiceAsync(_dev, GattIds.Ftms, cached, ct, _tag) ?? throw new IOException("FTMS service not found.");
         _data = await WinGatt.GetCharAsync(_ftms, GattIds.IndoorBikeData, _tag, cached) ?? throw new IOException("Indoor Bike Data not found.");
@@ -111,10 +114,13 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
 
         await TakeControlAsync(ct); // also resends the last grade / target power
         if (!TryPublishConnected()) throw new IOException("Link dropped during attach.");
-        _attachedOnce = true;
+        _useCache = true;
         DiagLog.Write($"{_tag} attach success in {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms");
         WinGatt.LogLinkParams(_dev, _tag, "after attach");
-      } catch (Exception ex) { DiagLog.Write($"{_tag} attach FAILED after {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms: {ex.GetType().Name} {ex.Message}"); _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
+      } catch (Exception ex) {
+        DiagLog.Write($"{_tag} attach FAILED after {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms: {ex.GetType().Name} {ex.Message}");
+        if (!_stale && _useCache) { _useCache = false; DiagLog.Write($"{_tag} failed on a live link: next attach discovers uncached"); } // e.g. a stale GATT cache
+        _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
     } finally { _gate.Release(); }
   }
 
@@ -197,11 +203,12 @@ public sealed class WinFtmsBike(ulong address) : IBikeConnector {
     if (WinGatt.Map(d.ConnectionStatus) == LinkState.Disconnected) {
       bool wasConnected;
       lock (_stateLock) { _stale = true; wasConnected = _state == LinkState.Connected; if (wasConnected) _state = LinkState.Disconnected; }
-      _gap.Dropped();
+      _gap.Dropped(); Interlocked.Exchange(ref _osUpTs, 0);
       DiagLog.Write($"{_tag} link dropped (wasConnected={wasConnected})");
       if (wasConnected) StateChanged?.Invoke(LinkState.Disconnected); // the OS keeps retrying; objects are kept
     } else {
-      _gap.OsConnected(); // attach right away: the OS-maintained session is already back, no need to wait for the ReconnectLoop tick
+      Interlocked.Exchange(ref _osUpTs, Stopwatch.GetTimestamp()); // consumed only by an attach that actually runs
+      // attach right away: the OS-maintained session is already back, no need to wait for the ReconnectLoop tick
       _ = Task.Run(async () => { try { await EnsureAttachedAsync(CancellationToken.None); } catch (Exception e) { DiagLog.Write($"{_tag} re-attach (from status event) failed: {e.GetType().Name} {e.Message}"); } });
     }
   }

@@ -7,5 +7,5 @@ namespace OpenBike;
 public static class Platform {
   public static IDeviceScanner CreateScanner() => new WinBleScanner();
   public static IBikeConnector CreateBike(ulong address) => new WinFtmsBike(address);
-  public static IHeartRateConnector CreateHeartRate(ulong address) => new WinHeartRate(address);
+  public static IHeartRateConnector CreateHeartRate(ulong address, LinkPreset linkPreset) => new WinHeartRate(address, linkPreset);
 }
