@@ -1,9 +1,11 @@
 using Godot;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Diagnostics;
+using OpenBike.Core.Ghosts;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
+using OpenBike.Core.World;
 
 namespace OpenBike;
 
@@ -157,8 +159,30 @@ public partial class App : Node {
   }
   public void SetProfile(Profile p) { Settings = Settings with { Profile = p }; Save(); }
   public void SetSimulated(bool on) { Settings = Settings with { UseSimulatedBike = on }; _simPersisted = on; Save(); }
+  public void SetGhostReplay(GhostReplay r) { Settings = Settings with { GhostReplay = r.ToString() }; Save(); }
 
   void Save() { try { SettingsStore.Save(SettingsPath, Settings with { UseSimulatedBike = _simPersisted }); } catch (Exception e) { GD.PushError($"Saving settings failed: {e.Message}"); } }
+
+  RouteTrack? _route;
+  /// <summary>The route RideScene rides (same world and route), read from the world data once; safe off the main thread.</summary>
+  public RouteTrack Route() => _route ??= LoadRoute();
+  static RouteTrack LoadRoute() {
+    var w = WorldData.Parse(Godot.FileAccess.GetFileAsString("res://world_data/regents_park/world.json"));
+    return RouteTrack.Build(w, w.Routes[0].Id);
+  }
+
+  /// <summary>Past efforts on the route, in the direction rides record (the start sample's). Bad files are logged here; callers toast GhostErrorText.</summary>
+  public static GhostIndex BuildGhostIndex(string ridesDir, RouteTrack t) {
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    var ix = GhostIndex.Build(ridesDir, t.RouteId, t.Sample(0).Dir, t.LengthM);
+    GD.Print($"[ghosts] index built in {sw.ElapsedMilliseconds} ms: {ix.Efforts(1).Count} single-lap efforts, {ix.Errors.Count} unreadable");
+    foreach (var e in ix.Errors) GD.PushWarning("Ride not used for ghosts: " + e);
+    return ix;
+  }
+  /// <summary>Ruling R3: built when the race picker opens and back at the menu (not at launch), off the main thread (world parse + every FIT).</summary>
+  public Task<GhostIndex> GhostIndexAsync() { var dir = RidesDir; return Task.Run(() => BuildGhostIndex(dir, Route())); }
+  public static string? GhostErrorText(IReadOnlyList<string> errors) =>
+    errors.Count is > 0 and var n ? $"{n} ride{(n == 1 ? "" : "s")} couldn't be read for ghosts" : null;
 
   public bool CanRide => Settings.UseSimulatedBike || Bike is not null;
 

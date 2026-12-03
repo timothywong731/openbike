@@ -1,5 +1,6 @@
 using Godot;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Ghosts;
 using OpenBike.Core.Physics;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
@@ -8,6 +9,11 @@ using OpenBike.Core.World;
 using OpenBike.World;
 
 namespace OpenBike;
+
+/// <summary>A ghost race chosen on the start screen.</summary>
+/// <param name="Opponent">The past effort to race; null when there is none yet (ride the laps to set a PB).</param>
+/// <param name="Label">The ghost's tag: "PB", "PREV" (most recent) or the effort's short date, e.g. "4 Dec".</param>
+public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 
 // Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
 // Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] [--rides-dir d]
@@ -179,16 +185,26 @@ public partial class RideScene : Node3D {
   /// <summary>The latest frame's snapshot (null before the first frame).</summary>
   public RideSnapshot? Snapshot => _snap;
 
+  /// <summary>Rides that couldn't be read when this ride built its ghost index (already logged).</summary>
+  public IReadOnlyList<string> GhostErrors { get; private set; } = [];
+
   /// <summary>Starts riding. Call after _Ready (node in the tree). A second call while a ride is running is ignored (warning logged).
-  /// Does not take ownership of the connectors. With a workout, the session plays it at the profile's FTP.</summary>
-  public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p, Workout? workout = null) {
+  /// Does not take ownership of the connectors. With a workout, the session plays it at the profile's FTP and there are no ghosts;
+  /// with a race, the rider races its opponent; a free ride gets the lap ghosts from the settings.</summary>
+  public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p, Workout? workout = null, RaceSetup? race = null) {
     if (_track is null || _cam is null) throw new InvalidOperationException("StartRide called before RideScene._Ready; add the node to the tree first.");
     if (_session is not null) { GD.PushWarning("StartRide ignored: a ride is already running."); return; }
     var pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
     _sim = bike as SimulatedBike; // Up/Down adjusts it
     _sumPW = _sumHrS = _sumT = _sumHrT = _lastDist = _secAcc = 0; _lastElapsed = TimeSpan.Zero;
     _power1Hz.Clear(); _ftpW = p.FtpW; _workoutName = workout?.Name; _rampRaised = false; _snap = null;
-    _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW));
+    GhostRace? gr = null; LapGhosts? lg = null;
+    if (workout is null) { // ruling R3: the index is rebuilt at ride start, so a ride saved since the picker opened counts
+      var ix = App.BuildGhostIndex(_ridesDir, _track); GhostErrors = ix.Errors;
+      if (race is not null) gr = new GhostRace(race.Laps, _track.LengthM, GhostOf(ix, race.Opponent), ix, race.Label);
+      else lg = new LapGhosts(GhostReplays.Parse(App.I.Settings.GhostReplay), _track.LengthM, ix);
+    }
+    _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg);
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;
@@ -202,6 +218,14 @@ public partial class RideScene : Node3D {
       var pb = Ui.Button("Menu", () => PauseRequested?.Invoke(), minW: 88, minH: 48);
       pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
       _hudLayer.AddChild(pb);
+    }
+  }
+
+  static GhostCurve? GhostOf(GhostIndex ix, LapEffort? e) {
+    if (e is null) return null;
+    try { return ix.Curve(e); }
+    catch (Exception x) when (x is InvalidOperationException or ArgumentException) { // its ride was deleted or became unreadable since the pick
+      GD.PushWarning($"Ghost {e.RideId} lap {e.FirstLap}+{e.Laps} unavailable, racing without it: {x.Message}"); return null;
     }
   }
 

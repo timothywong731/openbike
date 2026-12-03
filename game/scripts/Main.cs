@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Godot;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Ghosts;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
@@ -12,6 +13,9 @@ namespace OpenBike;
 // Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
 //   --workout <id> preselects a workout; --workout-xml <file.zwo> preselects one from a file without importing it.
 //   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
+//     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu).
+//     --lap-ghosts: the menu with the Lap ghosts dropdown open. --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
+//   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
@@ -26,6 +30,7 @@ public partial class Main : Control {
   CheckButton _simToggle = null!;
   SpinBox _weight = null!, _height = null!, _ftp = null!;
   HSlider _diff = null!; Label _diffVal = null!;
+  OptionButton _lapGhosts = null!;
 
   // picker
   Label _pickTitle = null!, _pickStatus = null!; VBoxContainer _pickList = null!;
@@ -34,7 +39,10 @@ public partial class Main : Control {
 
   // workouts
   WorkoutLibraryView _library = null!; WorkoutEntry? _workout;
-  Button _freeBtn = null!, _workoutsBtn = null!; Control _chip = null!; WorkoutGraph _chipGraph = null!; Label _chipName = null!, _chipMeta = null!;
+  Button _freeBtn = null!, _workoutsBtn = null!, _raceBtn = null!; Control _chip = null!; WorkoutGraph _chipGraph = null!; Label _chipName = null!, _chipMeta = null!;
+
+  // ghost race (excludes a workout)
+  RacePicker _racePicker = null!; RaceSetup? _race;
 
   // ride flow
   RideScene? _ride; PauseMenu? _pause; RideSummary? _summary; RampResultDialog? _rampDialog;
@@ -44,11 +52,13 @@ public partial class Main : Control {
     BuildMenu();
     BuildPicker();
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
+    _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker);
     _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(700, 0) };
     _toasts.SetAnchorsPreset(LayoutPreset.CenterTop); _toasts.Position = new Vector2(-350, 12);
     AddChild(_toasts);
     foreach (var (text, err) in App.I.Startup) Toast(text, err);
     var args = OS.GetCmdlineUserArgs();
+    if (args.Contains("--seed-ghost-rides")) SeedGhostRides(args);
     if (App.Arg(args, "--workout") is { } wid) { if (App.I.Workouts.FirstOrDefault(e => e.Id == wid) is { } we) SetWorkout(we); else Toast($"No workout '{wid}'", true); }
     if (App.Arg(args, "--workout-xml") is { } xml)
       try { SetWorkout(new WorkoutEntry("xml", ZwoParser.Parse(System.IO.File.ReadAllText(xml)), false)); }
@@ -100,12 +110,21 @@ public partial class Main : Control {
     dr.AddChild(_diff); dr.AddChild(_diffVal);
     prof.AddChild(dr);
     prof.AddChild(Ui.Label("0 = flat feel everywhere, 100 = full resistance on climbs.", "Unit", wrap: true));
+    var lg = new HBoxContainer(); lg.AddThemeConstantOverride("separation", 12);
+    lg.AddChild(Ui_Label("Lap ghosts", 180));
+    _lapGhosts = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
+    foreach (var name in new[] { "Personal best", "Most recent", "Both", "Off" }) _lapGhosts.AddItem(name); // GhostReplay order
+    _lapGhosts.Selected = (int)GhostReplays.Parse(App.I.Settings.GhostReplay);
+    _lapGhosts.ItemSelected += i => App.I.SetGhostReplay((GhostReplay)(int)i);
+    lg.AddChild(_lapGhosts);
+    prof.AddChild(lg);
     body.AddChild(Ui.Card(prof));
 
     // ride type (pick the workout first, then ride)
     var type = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; type.AddThemeConstantOverride("separation", 12);
     _freeBtn = Ui.Button("Free ride", () => SetWorkout(null), minW: 160, minH: 56); _freeBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_freeBtn);
     _workoutsBtn = Ui.Button("Workouts", () => _library.Open(_workout?.Id), minW: 160, minH: 56); _workoutsBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_workoutsBtn);
+    _raceBtn = Ui.Button("Ghost race", () => _racePicker.Open(_race), minW: 160, minH: 56); _raceBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_raceBtn);
     var chip = new HBoxContainer(); chip.AddThemeConstantOverride("separation", 14);
     _chipGraph = new WorkoutGraph { CustomMinimumSize = new Vector2(150, 44), SizeFlagsVertical = SizeFlags.ShrinkCenter }; chip.AddChild(_chipGraph);
     var cv = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; chip.AddChild(cv);
@@ -122,12 +141,18 @@ public partial class Main : Control {
     UpdateRideButton();
   }
 
-  string RideText() => _workout is not { Workout: var w } ? "Ride Regent's Park Outer Circle" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
+  string RideText() => _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? "Ride Regent's Park Outer Circle" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
+  static string RaceText(RaceSetup r) => r.Opponent is not { } o ? $"Ride {RacePicker.Laps(r.Laps)} to set a PB"
+    : r.Label == "PB" ? $"Race your PB · {RacePicker.Laps(r.Laps)}" : $"Race {RacePicker.Day(o.StartUtc)} ride · {RacePicker.Laps(r.Laps)}";
 
-  /// <summary>Chooses the workout for the next ride (null = free ride) and updates the chip and ride button.</summary>
-  void SetWorkout(WorkoutEntry? e) {
-    _workout = e;
-    Ui.Mark(_freeBtn, e is null); Ui.Mark(_workoutsBtn, e is not null);
+  /// <summary>Chooses the workout for the next ride (null = free ride) and updates the chip and ride button. Clears a ghost race.</summary>
+  void SetWorkout(WorkoutEntry? e) => SetRide(e, null);
+  /// <summary>Chooses a ghost race for the next ride (null = free ride). Clears a workout.</summary>
+  void SetRace(RaceSetup? r) => SetRide(null, r);
+
+  void SetRide(WorkoutEntry? e, RaceSetup? race) {
+    _workout = e; _race = e is null ? race : null;
+    Ui.Mark(_freeBtn, e is null && _race is null); Ui.Mark(_workoutsBtn, e is not null); Ui.Mark(_raceBtn, _race is not null);
     _chip.Visible = e is not null;
     if (e is not null) { _chipGraph.SetWorkout(e.Workout, App.I.Settings.Profile.FtpW); _chipName.Text = e.Workout.Name; _chipMeta.Text = WorkoutLibraryView.Minutes(e.Workout); }
     if (_ride is null) _rideBtn.Text = RideText();
@@ -300,8 +325,9 @@ public partial class Main : Control {
       AddChild(rs); // _Ready builds the world
       _ride = rs;
       var (bike, hr) = App.I.RideDevices();
-      rs.StartRide(bike, hr, App.I.Settings.Profile, _workout?.Workout); // right after _Ready
+      rs.StartRide(bike, hr, App.I.Settings.Profile, _workout?.Workout, _race); // right after _Ready
       _menu.Visible = false;
+      if (_race is null && App.GhostErrorText(rs.GhostErrors) is { } ge) Toast(ge, true); // a race already reported them in the picker
     } catch (Exception e) {
       GD.PushError($"Ride failed to start: {e}");
       _ride?.QueueFree(); _ride = null; Toast("Could not start the ride: " + e.Message, true);
@@ -344,8 +370,16 @@ public partial class Main : Control {
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
     _summary.Setup(fin, stats);
-    _summary.BackToMenu += () => { _summary?.QueueFree(); _summary = null; _menu.Visible = true; UpdateRideButton(); };
+    _summary.BackToMenu += () => { _summary?.QueueFree(); _summary = null; _menu.Visible = true; UpdateRideButton(); if (_race is not null) RefreshRace(); };
     AddChild(_summary);
+  }
+
+  /// <summary>Back at the menu after a ride: the PB or most recent may have changed with the ride just saved, so re-resolve the race.</summary>
+  async void RefreshRace() {
+    try {
+      var ix = await App.I.GhostIndexAsync();
+      if (_race is { } r && _ride is null) SetRace(RacePicker.Resolve(ix, r.Laps, r.Label, r.Opponent));
+    } catch (Exception e) { GD.PushError($"Ghost index failed: {e}"); } // the ride start rebuilds it anyway
   }
 
   // ---------- scripted run ----------
@@ -366,11 +400,53 @@ public partial class Main : Control {
     Shot(dir, "finalfix-credits-end.png"); GetTree().Quit();
   }
 
-  async Task MenuShot(string png, string[] args) { // dev: saves the menu after 13 s (device-not-found hint), or the library after 2 s, and quits
+  async Task MenuShot(string png, string[] args) { // dev: saves the menu after 13 s (device-not-found hint), or the library / race picker after 2 s, and quits
     var lib = Array.IndexOf(args, "--library");
     if (lib >= 0) _library.Open(lib + 1 < args.Length && !args[lib + 1].StartsWith("--") ? args[lib + 1] : null);
     if (App.Arg(args, "--import-zwo") is { } zwo) _library.Import(zwo);
-    await Wait(lib >= 0 || args.Contains("--workout") ? 2 : 13); Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+    var race = Array.IndexOf(args, "--race");
+    if (race >= 0) _racePicker.Open(new RaceSetup(race + 1 < args.Length && int.TryParse(args[race + 1], out var n) ? n : 1, null, "PB"));
+    if (args.Contains("--lap-ghosts")) { await Wait(1); _lapGhosts.ShowPopup(); }
+    await Wait(lib >= 0 || race >= 0 || args.Contains("--workout") || args.Contains("--lap-ghosts") ? 2 : 13);
+    if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
+    if (race >= 0) GD.Print($"[menu-shot] picker: {Texts(_racePicker)}\n[menu-shot] ride button: [{_rideBtn.Text}]");
+    if (App.Arg(args, "--ride") is { } rideS) {
+      StartRide(); await Wait(double.Parse(rideS, CultureInfo.InvariantCulture));
+      var sn = _ride?.Snapshot;
+      GD.Print($"[menu-shot] ride: running={sn is not null} race={sn?.Race} ghosts=[{string.Join(", ", sn?.Ghosts ?? [])}] lapElapsed={sn?.LapElapsedS:0.0}");
+    }
+    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+  }
+
+  /// <summary>Dev: --seed-ghost-rides writes four rides on the route (1 Hz, constant speed within each lap) as FIT + camelCase sidecar,
+  /// the shape RideRecorder writes. Only into an explicit --rides-dir.</summary>
+  void SeedGhostRides(string[] args) {
+    if (App.Arg(args, "--rides-dir") is null) { Toast("--seed-ghost-rides needs an explicit --rides-dir", true); return; }
+    var t = App.I.Route(); var dir = App.I.RidesDir; System.IO.Directory.CreateDirectory(dir);
+    var json = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
+    (string Stem, double[] Laps)[] rides = [
+      ("20261128-171500", [401.3, 396.8, 405.1]), ("20261201-074000", [388.2, 391.5]),
+      ("20261202-181000", [372.4, 380.9, 384.2]), ("20261203-141500", [401.0, 390.1])];
+    foreach (var (stem, laps) in rides) {
+      var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture), DateTimeKind.Utc);
+      double DistAt(double s) { // constant speed within each lap, then 20 s more at the last lap's pace (a part lap, as a real ride ends)
+        double t0 = 0; var k = 0;
+        for (; k < laps.Length - 1 && s >= t0 + laps[k]; k++) t0 += laps[k];
+        return (k + (s - t0) / laps[k]) * t.LengthM;
+      }
+      var samples = new List<RideSample>();
+      for (var s = 0; s <= (int)laps.Sum() + 20; s++) {
+        var d = DistAt(s); var p = t.Sample(d);
+        samples.Add(new RideSample(start.AddSeconds(s), 220, 88, 142, (DistAt(s + 1) - d), d, p.H, p.Lat, p.Lon, null, p.RoadId, p.RoadOffsetM, p.Dir));
+      }
+      var splits = new List<LapSplit>(); double at = 0;
+      foreach (var l in laps) { splits.Add(new LapSplit(at, at + l)); at += l; }
+      var path = System.IO.Path.Combine(dir, stem);
+      using (var fs = System.IO.File.Create(path + ".fit")) FitActivityWriter.Write(fs, samples, splits);
+      System.IO.File.WriteAllBytes(path + ".json", JsonSerializer.SerializeToUtf8Bytes(
+        new RideSidecar(t.RouteId, samples[0].Dir, splits, [new PathEntry(samples[0].RoadId, samples[0].Dir, 0)], false), json));
+    }
+    GD.Print($"[seed] {rides.Length} ghost rides on {t.RouteId} ({t.LengthM:0} m) in {dir}");
   }
 
   async Task E2E(string dir) {

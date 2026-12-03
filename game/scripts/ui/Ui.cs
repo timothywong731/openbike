@@ -27,6 +27,10 @@ public static partial class Ui {
     Btn("Button", new Color("24456e"), new Color("2f5a90"), new Color("1a3354"));
     t.AddType("Primary"); t.SetTypeVariation("Primary", "Button");
     Btn("Primary", Orange, new Color("ff9d4d"), new Color("e0741a"));
+    Btn("OptionButton", new Color("24456e"), new Color("2f5a90"), new Color("1a3354"));
+    t.SetStylebox("panel", "PopupMenu", Box(new Color("0f2038"))); t.SetStylebox("hover", "PopupMenu", Box(new Color("2f5a90")));
+    t.SetColor("font_color", "PopupMenu", Colors.White); t.SetColor("font_hover_color", "PopupMenu", Colors.White);
+    t.SetConstant("v_separation", "PopupMenu", 24); // dropdown items >= 44 px for touch
     t.SetStylebox("panel", "Card", Box(new Color(0.047f, 0.086f, 0.149f, 0.88f)));
     t.AddType("Card"); t.SetTypeVariation("Card", "PanelContainer");
     return t;
