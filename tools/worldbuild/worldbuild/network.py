@@ -18,6 +18,7 @@ STEP_M = 2.0
 RAMP_M = 30.0     # height steps between roads at a node are ramped in over this distance
 EASE_PTS = 5      # open edges are eased by a moving average of +-5 points (10 m), twice, ends pinned: no kinks in the camera
 MAX_ENDS = 4      # the junction prompt offers left/straight/right/back: a crossroads at most
+BIKES_IN = {"yes", "designated", "permissive"}   # bicycle=* values that open an access=no way to riders
 
 
 def _key(p):
@@ -66,12 +67,14 @@ def _path(ways, a, b):
 def centrelines(lines, roads):
     """lines: (tags, [(e, n)], way_id) highways. -> one dict per configured road with its centreline `line` and the `ways` used.
     Closed roads are the largest face of their ways, smoothed and clockwise (M1's loop); open roads are the shortest
-    chain of their ways between the `from` and `to` points."""
+    chain of their ways between the `from` and `to` points. Ways closed to all traffic (access=no, bicycles not let in) are
+    never ridden."""
     out = []
     for rc in roads:
         names = set(rc["osm_names"])
         hw = set(rc.get("highways", []))
-        ways = [(p, i) for t, p, i in lines if t.get("name", "") in names and (not hw or t["highway"] in hw) and len(p) >= 2]
+        ways = [(p, i) for t, p, i in lines if t.get("name", "") in names and (not hw or t["highway"] in hw) and len(p) >= 2
+                and (t.get("access") != "no" or t.get("bicycle") in BIKES_IN)]
         if not ways:
             raise ValueError(f"road {rc['id']}: no OSM ways named {sorted(names)}")
         try:
@@ -223,6 +226,15 @@ def graph(roads, heights):
 
 def _nearest_node(nodes, p):
     return min(nodes, key=lambda n: math.dist((n["e"], n["n"]), p))["id"]
+
+
+def mark_uturns(nodes, pts):
+    """Marks the node at each point (within SNAP_M) `uTurn`: riders may turn back there, so an out-and-back route closes."""
+    for p in pts:
+        n = min(nodes, key=lambda n: math.dist((n["e"], n["n"]), p))
+        if math.dist((n["e"], n["n"]), p) > SNAP_M:
+            raise ValueError(f"uturn at {tuple(round(c) for c in p)}: no node within {SNAP_M:.0f} m")
+        n["uTurn"] = True
 
 
 def routes(cfg, nodes, edges):

@@ -167,6 +167,7 @@ def _build_network(area, cfg, out):
     dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
     dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
     nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m))
+    network.mark_uturns(nodes, cfg["network"].get("uturn", []))
     routes = network.routes(cfg["routes"], nodes, edges)
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
@@ -178,16 +179,16 @@ def _build_network(area, cfg, out):
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
     xyz = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
     parking = {"elements": [el for el in osm["elements"] if el["type"] == "way" and any(k.startswith("parking") for k in el.get("tags", {}))]}
-    pav, onc, bays = chunks.edge_life(parking, edges, names)
+    pav, onc, bays = chunks.edge_life(parking, edges, names, {r["id"] for r in cfg["roads"] if not r.get("parking", True)})
+    centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
     shared = {
         "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
         "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": _water(osm, dtm, bbox),
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
-        "road_buf": unary_union([LineString([q[:2] for q in p]).buffer(e["widthM"] / 2) for p, e in zip(xyz, edges)]),
+        "road_buf": chunks.corridor(centres), "edges": centres,
         "net": net, "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
-        "barriers": chunks.barriers(side, net, unary_union([LineString([q[:2] for q in p]).buffer(e["widthM"] / 2 + chunks.CLEAR_M)
-                                                            for p, e in zip(xyz, edges)]),
+        "barriers": chunks.barriers(side, net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
     }
     ids = chunks.tiles(corridor)

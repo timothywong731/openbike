@@ -1,6 +1,7 @@
 name = "london_p1"
-# OSM fetch extent (Regent's Park to Hyde Park). LiDAR and chunks cover only the road corridors inside it.
-bbox_bng = [525400, 179200, 529400, 184500]
+# OSM fetch extent (Regent's Park and Hyde Park to Charing Cross). LiDAR and chunks cover only the road corridors inside
+# it. The OSM cache is keyed by area, not bbox: delete data/raw/osm_london_p1*.json after changing this.
+bbox_bng = [525400, 179200, 530500, 184500]
 origin = [528000, 183200]   # regents_park's origin, so M1 dressing placed in the local frame still lines up
 
 style_overrides = [
@@ -16,6 +17,9 @@ style_overrides = [
 
 [network]
 corridor_m = 200   # LiDAR tiles and 500 m chunks are fetched/written where they meet this buffer around the roads
+# Nodes where riders may turn back (`uTurn`), so the out-and-back hyde-park-corner-charing-cross closes as a loop of
+# legal turns: Hyde Park Corner (where the arch path leaves South Carriage Drive) and Charing Cross (its dead end).
+uturn = [[528303, 179900], [530034, 180399]]
 
 [lidar]
 dtm = "data/raw/lidar/dtm/*.tif"
@@ -27,6 +31,8 @@ dsm = "data/raw/lidar/dsm/*.tif"
 # pass-through node at M1's start. Two roads meet where an end comes within 25 m of another road, or where they cross;
 # nothing else splits a road. `cars = false` (the default for cycleway-only roads): no traffic lanes or parked cars.
 # `fill_m`: the road's height profile bridges DTM pits narrower than this (opt-in; it can lift a valley floor ~0.5 m).
+# `parking = false`: no parked cars (by default a car road without OSM parking tags gets M5a's fallback bays).
+# Ways tagged access=no (bicycles not let in) are never ridden. A building an edge runs through is exported as an arch.
 
 [[roads]]
 id = "outer-circle"
@@ -139,6 +145,47 @@ to = [528319, 179951]     # Hyde Park Corner
 width_m = 4.0
 fill_m = 120              # the track passes the Park Lane car park ramp cut (16.6 % dip in the raw DTM)
 
+# Royal parks extension (owner request): Hyde Park Corner through Wellington Arch, Constitution Hill, The Mall through
+# Admiralty Arch to Charing Cross, on the ways a cyclist uses (OSM evidence in the README). Every edge is a real OSM way:
+# OSM has the passage through Wellington Arch (Apsley Way, way 198950992, tunnel=building_passage), so no connector was built.
+[[roads]]
+id = "wellington-arch"
+name = "Wellington Arch"
+osm_names = ["Apsley Way", ""]   # the cycle crossing off South Carriage Drive, through the west end of Apsley Gate, across the
+highways = ["cycleway"]          # island on Apsley Way through Wellington Arch, then the crossing to the Constitution Hill track
+from = [528303, 179900]   # South Carriage Drive at Rotten Row: the crossing to the Hyde Park Corner island
+to = [528522, 179812]     # the Constitution Hill track's west end
+width_m = 4.0
+
+[[roads]]
+id = "constitution-hill"
+name = "Constitution Hill"
+osm_names = ["Constitution Hill", "Queens Gardens"]   # the two-way segregated track along Green Park, then the
+highways = ["cycleway"]   # Queens Gardens track round the north of the Queen Victoria Memorial to The Mall
+from = [528522, 179812]
+to = [529197, 179767]     # The Mall's west end, in front of Buckingham Palace
+width_m = 4.0
+
+[[roads]]
+id = "the-mall"
+name = "The Mall"
+osm_names = ["The Mall"]
+highways = ["tertiary"]   # the two-way carriageway; through Admiralty Arch's north arch (the centre and south arches are access=no)
+from = [529197, 179767]
+to = [530015, 180366]     # Charing Cross, where the north arch's lane meets the roundabout
+width_m = 9.0
+parking = false           # no kerbside parking on The Mall
+
+[[roads]]
+id = "charing-cross"
+name = "Charing Cross"
+osm_names = ["Charing Cross"]
+highways = ["primary"]    # the Charing Cross gyratory's north side, along Trafalgar Square, to the Strand exit
+from = [530015, 180366]
+to = [530034, 180399]     # dead end: riders turn back here (uturn)
+width_m = 9.0
+parking = false
+
 # Routes start at the node nearest `start`; each segment follows its road's edges in `dir` (1 = from -> to, closed
 # roads clockwise) until the next segment's road leaves from there, the last one until back at the start.
 [[routes]]
@@ -168,4 +215,15 @@ segments = [
   { road = "south-carriage-drive", dir = 1 }, { road = "serpentine-road", dir = -1 }, { road = "the-broadwalk", dir = 1 },
   { road = "cumberland-gate", dir = -1 }, { road = "marble-arch", dir = -1 }, { road = "oxford-street", dir = -1 },
   { road = "orchard-street", dir = -1 }, { road = "baker-street", dir = -1 },
+]
+
+# Out and back: a U-turn at Charing Cross, and another at Hyde Park Corner to start the next lap.
+[[routes]]
+id = "hyde-park-corner-charing-cross"
+name = "Hyde Park Corner ⇄ Charing Cross"
+start = [528303, 179900]
+segments = [
+  { road = "wellington-arch", dir = 1 }, { road = "constitution-hill", dir = 1 }, { road = "the-mall", dir = 1 },
+  { road = "charing-cross", dir = 1 }, { road = "charing-cross", dir = -1 }, { road = "the-mall", dir = -1 },
+  { road = "constitution-hill", dir = -1 }, { road = "wellington-arch", dir = -1 },
 ]

@@ -213,3 +213,36 @@ def test_fill_is_asked_for_per_road():
     h = lambda pts, closed, fill_m: asked.append(fill_m) or np.full(len(pts), 10.0)
     build(lines, [road("alpha", "Alpha Road", (0, 0), (400, 0), fill_m=120), road("beta", "Beta Street", (200, 300), (200, 0))], h)
     assert asked == [120, 0.0]
+
+
+def test_ways_closed_to_all_traffic_are_not_ridden():
+    """A way tagged access=no (Admiralty Arch's ceremonial centre and closed south arch) is never part of a road, even when
+    it is the shortest; one that lets bicycles in still is."""
+    def lines(**closed):
+        return [way(1, "Alpha Road", [(0, 0), (100, 0)]), way(2, "Alpha Road", [(100, 0), (200, 0)], **closed),
+                way(3, "Alpha Road", [(100, 0), (150, 30), (200, 0)]), way(4, "Alpha Road", [(200, 0), (300, 0)])]
+    alpha = [road("alpha", "Alpha Road", (0, 0), (300, 0))]
+    _, edges = build(lines(access="no"), alpha)
+    assert max(p["n"] for p in edges[0]["points"]) > Y0 + 20   # went round
+    _, edges = build(lines(access="no", bicycle="yes"), alpha)
+    assert max(p["n"] for p in edges[0]["points"]) < Y0 + 1    # straight through
+
+
+def tee():
+    lines = [way(1, "Alpha Road", [(0, 0), (400, 0)]), way(2, "Beta Street", [(200, 0), (200, 300)])]
+    return build(lines, [road("alpha", "Alpha Road", (0, 0), (400, 0)), road("beta", "Beta Street", (200, 0), (200, 300))])
+
+
+def test_out_and_back_route_closes_through_u_turn_nodes():
+    """Out along a spur and back closes the lap with a U-turn where it started: legal only at a node marked uTurn."""
+    nodes, edges = tee()
+    cfg = [{"id": "spur", "name": "Spur", "start": [X0 + 200, Y0], "segments": [{"road": "beta", "dir": 1}, {"road": "beta", "dir": -1}]}]
+    with pytest.raises(ValueError, match="U-turn"):
+        network.routes(cfg, nodes, edges)
+    network.mark_uturns(nodes, [[X0 + 203, Y0 + 1], [X0 + 200, Y0 + 296]])   # the junction and the spur's far end
+    assert {n["id"] for n in nodes if n.get("uTurn")} == {at(nodes, 200, 0)["id"], at(nodes, 200, 300)["id"]}
+    r = network.routes(cfg, nodes, edges)[0]
+    assert r["segments"] == [{"edge": "beta", "dir": 1}, {"edge": "beta", "dir": -1}]
+    network.check_route(r, nodes, edges)
+    with pytest.raises(ValueError, match="no node"):
+        network.mark_uturns(nodes, [[X0 + 600, Y0]])   # a misplaced turn-around point is an error, not the nearest node

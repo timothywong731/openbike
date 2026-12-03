@@ -1,6 +1,6 @@
 """500 m world chunks for [network] areas, on the LiDAR tile grid (chunk "<cx>_<cz>" = BNG e // 500, n // 500). Each chunk
-directory holds M1's per-area layers (world.json with side streets, water, buildings, trees, railings; terrain.r32;
-landcover.u8), barriers.json, and its share of M5a's footpaths.json and lanes.json."""
+directory holds M1's per-area layers (world.json with side streets, water, buildings, trees, railings, plus the arches the
+network rides through; terrain.r32; landcover.u8), barriers.json, and its share of M5a's footpaths.json and lanes.json."""
 import json
 import math
 from pathlib import Path
@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from shapely import prepare
 from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import unary_union
 
 from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter
 from .geo import road_points, wgs84_to_bng
@@ -18,6 +19,7 @@ BARRIER_IN_M = 12.0   # set back along the side street from the junction, as M1'
 BARRIER_MAX_M = 40.0  # ...or further in, 2 m at a time, until it stands clear; a side street alongside never does
 CLEAR_M = 1.0         # a barrier keeps this far off every network carriageway (edge half width + this)
 JOIN_M = 10.0         # a side street ending this close to the network meets it
+CORRIDOR_M = 3.5      # no building is extruded within an edge's half width, nor this close to a narrow track's centreline
 
 
 def bounds(cid):
@@ -46,6 +48,12 @@ def runs(pts, bbox):
         out.append(list(pts[max(0, i - 1):j + 2]))
         i = j + 1
     return [r for r in out if len(r) >= 2]
+
+
+def corridor(edges):
+    """The no-build zone along the network: each edge ([(centreline LineString, width_m)]) buffered by its half width, at
+    least CORRIDOR_M. A building meeting it is never extruded (the ones an edge runs through become arches)."""
+    return unary_union([g.buffer(max(w / 2, CORRIDOR_M)) for g, w in edges])
 
 
 def _grade_separated(t):
@@ -112,11 +120,11 @@ def side_streets(lines, skip, extent, dtm):
     return out
 
 
-def edge_life(osm, edges, names):
+def edge_life(osm, edges, names, no_parking=()):
     """M5a's route life per edge, with the edge's From->To as the ride direction: pavements both sides and, unless the edge
     is car-free (cars false), the oncoming lane (-2.5 m; points run To->From, the cars' way) and left-kerb parking bays
-    (OSM-tagged on the edge's road, else fallback). A self-loop edge is a closed route. Every offset piece is kept.
-    names: road id -> its OSM names. -> (pavements [(edge, side, pts)], oncoming [(edge, pts)], bays [(edge, bay)])."""
+    (OSM-tagged on the edge's road, else fallback; none on roads in no_parking). A self-loop edge is a closed route. Every
+    offset piece is kept. names: road id -> its OSM names. -> (pavements [(edge, side, pts)], oncoming [(edge, pts)], bays [(edge, bay)])."""
     pav, onc, bays = [], [], []
     for e in edges:
         pts = [(p["e"], p["n"], p["h"]) for p in e["points"]]
@@ -127,7 +135,8 @@ def edge_life(osm, edges, names):
         if not e["cars"]:
             continue
         onc += [(e["id"], life._pts(xy[::-1], route.z(xy[::-1]))) for xy in route.offset(life.ONCOMING_M)]
-        bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]]) or life._fallback_bays(route)]
+        if e["_road"] not in no_parking:
+            bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]]) or life._fallback_bays(route)]
     return pav, onc, bays
 
 
@@ -182,6 +191,7 @@ def write(out, cid, c):
              "routes": [], "terrain": terrain, "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
              "water": water,
              "buildings": buildings.extract(mine, dtm, dsm, c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
+             "arches": buildings.arches(mine, c["edges"], dtm, dsm),
              "trees": scatter.trees(sub, c["net"], parks, dtm, dsm, bbox=bb),
              "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb),
              "attribution": c["attribution"]}
