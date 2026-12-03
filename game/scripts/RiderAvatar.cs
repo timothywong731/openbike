@@ -7,7 +7,8 @@ public partial class RiderAvatar : Node3D {
   const float WheelR = 0.335f, CrankLen = 0.17f, Thigh = 0.45f, Shin = 0.45f, Upper = 0.30f, Fore = 0.30f, SideX = 0.10f;
   static readonly Vector3 Bb = new(0, 0.28f, 0), RearAxle = new(0, WheelR, 0.42f), FrontAxle = new(0, WheelR, -0.60f),
     Hip = new(0, 1.02f, 0.12f), Shoulder = new(0, 1.42f, -0.20f), Hand = new(0, 0.96f, -0.50f);
-  static readonly Color Jersey = new("ff7a1a"), Shorts = new("1a1a1a"), Helmet = new("ffffff"), Skin = new("e0ac8a"), Frame = new("2b2f36"), Tyre = new("222222"), Metal = new("9aa0a6");
+  static readonly Color Jersey = new("ff7a1a"), Shorts = new("1a1a1a"), Helmet = new("ffffff"), Skin = new("e0ac8a");
+  protected static readonly Color Frame = new("2b2f36"), Tyre = new("222222"), Metal = new("9aa0a6"); // the bike's colours
 
   readonly Dictionary<Color, StandardMaterial3D> _mats = new();
   Node3D _rearWheel = null!, _frontWheel = null!;
@@ -78,9 +79,12 @@ public partial class RiderAvatar : Node3D {
   }
 
   StandardMaterial3D Mat(Color c) {
-    if (!_mats.TryGetValue(c, out var m)) _mats[c] = m = new StandardMaterial3D { AlbedoColor = c, Roughness = 0.7f };
+    if (!_mats.TryGetValue(c, out var m)) _mats[c] = m = NewMat(c);
     return m;
   }
+
+  /// <summary>The material for one part colour (called once per colour, while _Ready builds the model).</summary>
+  protected virtual StandardMaterial3D NewMat(Color c) => new() { AlbedoColor = c, Roughness = 0.7f };
 
   MeshInstance3D Part(PrimitiveMesh mesh, Color c, Vector3? at = null, Vector3? up = null) {
     mesh.Material = Mat(c);

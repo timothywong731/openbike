@@ -20,7 +20,9 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 //   (required, under the temp folder: ride mode saves the ride)
 //   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
-//   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a mid-lap frame of the HUD and quit.
+//   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a mid-lap frame of the HUD and quit; with --hud-lap, --hud-wait <s>
+//   after the first lap completes instead. --race <laps>: race the PB from --rides-dir (Main's --seed-ghost-rides writes some).
+//   Lap ghosts follow the settings (--settings-path).
 //   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires --hud-wait <s> (default 1.5,
 //   for fades) after workout time --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
 //   --input-check: through the input pipeline, clicks [ERG] (ramp: [End test]), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
@@ -39,11 +41,12 @@ public partial class RideScene : Node3D {
   const string Evidence = "res://../.superpowers/sdd/2026-12-02-m1-regents-park/evidence";
   WorldData _world = null!; RouteTrack _track = null!;
   RideSession? _session; RiderAvatar? _rider; Hud? _hud; CanvasLayer? _hudLayer;
+  readonly Dictionary<string, GhostRider> _ghostRiders = new();
   SimulatedBike? _sim; readonly List<IAsyncDisposable> _owned = new();
   double _sumPW, _sumHrS, _sumT, _sumHrT, _lastDist; TimeSpan _lastElapsed;
   string _ridesDir = "";
   bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
-  double _hudAt, _hudWait, _shotWait; bool _hudPause, _inputCheck; RideSnapshot? _snap;
+  double _hudAt, _hudWait, _shotWait; bool _hudPause, _inputCheck, _hudLap, _lapSeen; RideSnapshot? _snap;
   readonly List<int> _power1Hz = new(); double _secAcc; int _ftpW; string? _workoutName; bool _rampRaised; // summary: TSS, workout
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
@@ -71,7 +74,7 @@ public partial class RideScene : Node3D {
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
     _hudAt = double.Parse(Arg(args, "--hud-at") ?? "0", System.Globalization.CultureInfo.InvariantCulture);
     _hudWait = double.Parse(Arg(args, "--hud-wait") ?? "1.5", System.Globalization.CultureInfo.InvariantCulture);
-    _hudPause = args.Contains("--hud-pause"); _inputCheck = args.Contains("--input-check");
+    _hudPause = args.Contains("--hud-pause"); _inputCheck = args.Contains("--input-check"); _hudLap = args.Contains("--hud-lap");
     if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -146,12 +149,27 @@ public partial class RideScene : Node3D {
     }
   }
 
-  // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. Rides 1.5 m left of the centreline (UK).
-  void PlaceRider(TrackSample s, double gradePct) {
-    var e = s.E - Math.Cos(s.HeadingRad) * 1.5; var n = s.N + Math.Sin(s.HeadingRad) * 1.5;
+  // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. The rider rides 1.5 m left of the centreline (UK).
+  void PlaceRider(TrackSample s, double gradePct) => Place(_rider!, s, gradePct, 1.5);
+  void Place(Node3D r, TrackSample s, double gradePct, double leftM) {
+    var e = s.E - Math.Cos(s.HeadingRad) * leftM; var n = s.N + Math.Sin(s.HeadingRad) * leftM;
     var v = WorldFrame.ToLocal(e, n, s.H, _world.Origin.E, _world.Origin.N);
-    _rider!.Position = new Vector3(v.X, v.Y, v.Z);
-    _rider.Rotation = new Vector3((float)Math.Atan(gradePct / 100), (float)-s.HeadingRad, 0);
+    r.Position = new Vector3(v.X, v.Y, v.Z);
+    r.Rotation = new Vector3((float)Math.Atan(gradePct / 100), (float)-s.HeadingRad, 0);
+  }
+
+  // One GhostRider per GhostView label, placed by its distance like the rider; despawned when its view leaves the snapshot.
+  // Ghosts ride 1.2 m either side of the rider's line (PREV nearer the kerb): an even ghost doesn't sit inside the rider or the other ghost,
+  // and a ghost ~10 m ahead isn't hidden behind the rider in the chase camera.
+  void SyncGhosts(IReadOnlyList<GhostView>? views, double dt) {
+    views ??= [];
+    foreach (var g in views) {
+      if (!_ghostRiders.TryGetValue(g.Label, out var gr)) { AddChild(gr = new GhostRider { Tag = g.Label }); _ghostRiders[g.Label] = gr; }
+      Place(gr, _track.Sample(g.DistanceM), _track.GradeAheadPct(g.DistanceM), g.Label == "PREV" ? 2.7 : 0.3);
+      gr.Advance(g.DistanceM, dt);
+    }
+    if (_ghostRiders.Count != views.Count) // labels are unique, so some ghost has left the snapshot
+      foreach (var tag in _ghostRiders.Keys.Where(t => !views.Any(g => g.Label == t)).ToList()) { _ghostRiders[tag].QueueFree(); _ghostRiders.Remove(tag); }
   }
 
   void Harness(string[] args) {
@@ -171,7 +189,10 @@ public partial class RideScene : Node3D {
     }
     var id = Arg(args, "--workout");
     var wk = id is null ? null : App.I.Workouts.FirstOrDefault(e => e.Id == id)?.Workout ?? throw new ArgumentException($"No workout '{id}'");
-    StartRide(bike, _noHr ? null : hr, new Profile(), wk);
+    if (wk is null && Arg(args, "--race") is { } laps) { // race the PB over that many laps (a time trial when there is none)
+      var ix = App.BuildGhostIndex(_ridesDir, _track);
+      StartRide(bike, _noHr ? null : hr, new Profile(), null, RacePicker.Resolve(ix, int.Parse(laps), "PB", null), ix);
+    } else StartRide(bike, _noHr ? null : hr, new Profile(), wk);
   }
 
   /// <summary>Raised by FinishRide with the saved ride (LastStats is already set).</summary>
@@ -215,8 +236,8 @@ public partial class RideScene : Node3D {
     _hud.Init(_track, workout, p.FtpW); // after entering the tree so the HUD's children exist
     _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
     _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
-    if (ManualStart) { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse
-      var pb = Ui.Button("Menu", () => PauseRequested?.Invoke(), minW: 88, minH: 48);
+    { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse. The dev harness shows it too (it finishes the ride), so HUD shots match the app.
+      var pb = Ui.Button("Menu", () => { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }, minW: 88, minH: 48);
       pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
       _hudLayer.AddChild(pb);
     }
@@ -232,6 +253,7 @@ public partial class RideScene : Node3D {
     if (ws?.Ramp is { } r) RaiseRamp(r); // ended the ride mid-test: the result must not be lost
     if (_cam.Target == _rider) _cam.Target = null;
     _rider?.QueueFree(); _rider = null;
+    SyncGhosts(null, 0);
     _hudLayer?.QueueFree(); _hudLayer = null; _hud = null;
     RideFinished?.Invoke(fin);
     return fin;
@@ -259,6 +281,7 @@ public partial class RideScene : Node3D {
     if (snap.HeartRate is { } bpm) { _sumHrS += bpm * delta; _sumHrT += delta; }
     PlaceRider(snap.Position, snap.GradePct);
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
+    SyncGhosts(snap.Ghosts, delta);
     _cam.Follow(delta);
     _hud!.Update(snap);
     if (snap.Workout?.Ramp is { } ramp) RaiseRamp(ramp);
@@ -282,7 +305,11 @@ public partial class RideScene : Node3D {
   }
 
   bool HudShotDue(RideSnapshot s, double dt) {
-    if (s.Workout is not { } w) return s.LapFraction >= 0.3;
+    if (s.Workout is not { } w) {
+      if (!_hudLap) return s.LapFraction >= 0.3;
+      _lapSeen |= s.LapCompleted is not null;
+      return _lapSeen && (_shotWait += dt) >= _hudWait;
+    }
     if (w.ElapsedS < _hudAt) return false;
     if (_hudPause) { if (_sim is not null) _sim.Watts = 0; if (!w.Paused) return false; }
     return (_shotWait += dt) >= _hudWait;

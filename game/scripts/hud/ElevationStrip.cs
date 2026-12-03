@@ -1,19 +1,21 @@
 using Godot;
+using OpenBike.Core.Ghosts;
 using OpenBike.Core.World;
 
 namespace OpenBike;
 
-/// <summary>Whole-lap altitude profile, filled, with a marker at the lap fraction.</summary>
+/// <summary>Whole-lap altitude profile, filled, with a marker at the lap fraction and a smaller one per ghost.</summary>
 public partial class ElevationStrip : Control {
-  static readonly Color Orange = new("ff8a2a"), Fill = new(1, 0.541f, 0.165f, 0.35f);
+  static readonly Color Orange = new("ff8a2a"), Fill = new(1, 0.541f, 0.165f, 0.35f), Outline = new(0.047f, 0.086f, 0.149f, 0.9f);
   Vector2[] _pts = [];   // x = lap fraction 0..1, y = 0..1 (1 = highest)
   Vector2[] _line = [], _poly = []; // screen space, rebuilt on Init/Resized only
-  float _frac, _drawnX = -10;
+  float _frac, _drawnX = -10; double _lapM = 1;
+  readonly List<(float F, Color C)> _ghosts = new(), _ghostsDrawn = new();
 
   public ElevationStrip() { MouseFilter = MouseFilterEnum.Ignore; }
 
   public void Init(RouteTrack t) {
-    var p = t.Profile(Math.Max(5, t.LengthM / 300));
+    _lapM = t.LengthM; var p = t.Profile(Math.Max(5, t.LengthM / 300));
     double lo = p.Min(x => x.H), hi = p.Max(x => x.H), span = Math.Max(hi - lo, 10); // flat laps stay flat
     _pts = p.Select(x => new Vector2((float)(x.DistanceM / t.LengthM), (float)((x.H - lo) / span))).ToArray();
     Rebuild();
@@ -36,16 +38,31 @@ public partial class ElevationStrip : Control {
     if (Math.Abs(_frac * Size.X - _drawnX) >= 1) QueueRedraw(); // redraw only when the marker moved a pixel
   }
 
+  /// <summary>A marker per ghost at its lap fraction, in its colour (redrawn only when one moved a pixel).</summary>
+  public void SetGhosts(IReadOnlyList<GhostView> gs) {
+    var dirty = gs.Count != _ghostsDrawn.Count;
+    _ghosts.Clear();
+    for (var i = 0; i < gs.Count; i++) {
+      var g = ((float)(gs[i].DistanceM % _lapM / _lapM), GhostRider.TintFor(gs[i].Label)); _ghosts.Add(g);
+      dirty |= !dirty && (_ghostsDrawn[i].C != g.Item2 || Math.Abs((g.Item1 - _ghostsDrawn[i].F) * Size.X) >= 1);
+    }
+    if (dirty) QueueRedraw();
+  }
+
   Vector2 P(Vector2 v) => new(v.X * Size.X, Size.Y - 8 - v.Y * (Size.Y - 18));
+  float Y(float frac) { // the profile line's height at a lap fraction, between samples
+    var k = frac * (_pts.Length - 1); var i = Math.Clamp((int)k, 0, _pts.Length - 2);
+    return Mathf.Lerp(_line[i].Y, _line[i + 1].Y, Math.Clamp(k - i, 0, 1));
+  }
 
   public override void _Draw() {
     if (_line.Length < 2) return;
     DrawColoredPolygon(_poly, Fill);
     DrawPolyline(_line, Orange, 2.5f, true);
+    _ghostsDrawn.Clear(); _ghostsDrawn.AddRange(_ghosts);
+    foreach (var (f, c) in _ghosts) { var p = new Vector2(f * Size.X, Y(f)); DrawCircle(p, 6.5f, Outline); DrawCircle(p, 5, c); } // under "you"
     var x = _frac * Size.X; _drawnX = x;
-    var k = _frac * (_pts.Length - 1); var i = Math.Clamp((int)k, 0, _pts.Length - 2);
-    var y = Mathf.Lerp(_line[i].Y, _line[i + 1].Y, Math.Clamp(k - i, 0, 1)); // interpolate between samples
     DrawLine(new Vector2(x, 0), new Vector2(x, Size.Y), Colors.White, 2);
-    DrawCircle(new Vector2(x, y), 6, Colors.White);
+    DrawCircle(new Vector2(x, Y(_frac)), 6, Colors.White);
   }
 }

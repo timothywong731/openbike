@@ -1,5 +1,6 @@
 using Godot;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Ghosts;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
 using OpenBike.Core.World;
@@ -8,7 +9,8 @@ namespace OpenBike;
 
 /// <summary>In-ride HUD, layout A (docs/superpowers/specs/assets/ride-hud-mockup.html). Designed at 1280x720 and scaled to the viewport height.
 /// Init(track[, workout]) once, then Update(snapshot) every frame. With a workout it adds the workout box, interval list, workout graph
-/// (in place of the elevation strip), coaching messages, banners and the action bar; 5 s after the workout completes it reverts to the free-ride HUD.</summary>
+/// (in place of the elevation strip), coaching messages, banners and the action bar; 5 s after the workout completes it reverts to the free-ride HUD.
+/// Free rides and races add the ghosts: the gap readout, ghost rows in the rider list, elevation-strip markers, the lap timer and lap / race banners.</summary>
 public partial class Hud : Control {
   const float DesignH = 720;
   static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), HrHeld = new("8a93a3"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
@@ -83,13 +85,16 @@ public partial class Hud : Control {
     topPanel.AnchorLeft = topPanel.AnchorRight = 0.5f; topPanel.OffsetLeft = topPanel.OffsetRight = 0; topPanel.OffsetTop = 16; topPanel.GrowHorizontal = GrowDirection.Both;
     AddChild(topPanel);
 
-    // top left: sensors (the ghost chip is hidden in M1)
+    // top left: sensors; under them (and RideScene's Menu button at y 72) the gap to the race ghost or the PB ghost
     _bikeDot = new Dot(12); _hrDot = new Dot(12);
     var sens = Row(16);
     var bk = Row(6); bk.AddChild(_bikeDot); bk.AddChild(Lbl("Atom", "Small"));
     var hk = Row(6); hk.AddChild(_hrDot); hk.AddChild(Lbl("HR", "Small"));
     sens.AddChild(bk); sens.AddChild(hk);
     AddChild(Place(Panel(sens), 24, 16));
+    _gapCap = Lbl("", "Cap"); _gapVal = Lbl("", "Mid", minW: 116, al: HorizontalAlignment.Right); _gapWord = Lbl("", "Small"); _gapWord.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+    var gv = Row(4); gv.AddChild(_gapVal); gv.AddChild(_gapWord);
+    AddChild(_gapPanel = Place(Panel(Col(_gapCap, gv)), 24, 130)); _gapPanel.Visible = false;
 
     // top right: grade chip, then route and lap
     _gradeIcon = new Dot(16) { Dir = 1 }; _grade = Lbl("0.0%", "Chip", minW: 62);
@@ -98,14 +103,14 @@ public partial class Hud : Control {
     _route = Lbl("", "Small", al: HorizontalAlignment.Right);
     AddChild(Place(Panel(_route), 24, 72, right: true));
 
-    // right: rider list (M1: only you)
+    // right: rider list, you (highlighted) and a row per ghost, leader on top
     _you = Lbl("0.0 w/kg", "Small", al: HorizontalAlignment.Right);
     var name = Lbl("You", "Small"); name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     var me = Row(12); me.AddChild(name); me.AddChild(_you);
-    var meBox = new PanelContainer { CustomMinimumSize = new Vector2(220, 0) };
-    meBox.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(1, 0.541f, 0.165f, 0.25f), ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 6 });
+    var meBox = _meRow = RiderRow(new Color(1, 0.541f, 0.165f, 0.25f));
     meBox.AddChild(me);
-    var riders = Panel(meBox);
+    _riders = new VBoxContainer(); _riders.AddThemeConstantOverride("separation", 0); _riders.AddChild(meBox);
+    var riders = Panel(_riders);
     riders.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = PanelBg, CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10, ContentMarginTop = 4, ContentMarginBottom = 4 });
     AddChild(Place(riders, 24, 130, right: true));
 
@@ -114,6 +119,12 @@ public partial class Hud : Control {
     AddChild(_elevPanel = BottomStrip(_elev));
     _map = new MiniMap { CustomMinimumSize = new Vector2(164, 164) };
     AddChild(Place(Panel(_map), 24, 22, right: true, bottom: true));
+
+    // centre, under the top panel: lap and race banners (a workout's box sits here, but workouts have no ghosts)
+    _bTitle = Lbl("", "Mid", al: HorizontalAlignment.Center); _bText = Lbl("", "Num"); _bDelta = Lbl("", "Num");
+    var line = Row(0, BoxContainer.AlignmentMode.Center); line.AddChild(_bText); line.AddChild(_bDelta);
+    var bc = Col(_bTitle, line); bc.AddThemeConstantOverride("separation", 2);
+    AddChild(_gBanner = Centre(Panel(bc), 172)); Fade(_gBanner, false, FadeS);
 
     IgnoreMouse(this);
     GetViewport().SizeChanged += Fit; Fit();
@@ -207,7 +218,7 @@ public partial class Hud : Control {
 
   // Last shown values: text is only rebuilt when the displayed value changes.
   bool _lHrHeld;
-  int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lWkg = -1, _lGrade = int.MinValue, _lLap = -1, _lDir;
+  int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lWkg = -1, _lGrade = int.MinValue, _lLap = -1, _lLapSec = -2, _lDir;
   static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 
   public void Update(RideSnapshot s) {
@@ -232,10 +243,118 @@ public partial class Hud : Control {
     }
     var dir = s.GradePct < 0 ? -1 : 1; // from the unrounded grade; _lDir 0 = not yet set, so the first Update always sets it
     if (dir != _lDir) { _lDir = dir; _gradeIcon.Dir = dir; _gradeIcon.QueueRedraw(); }
-    if (s.Lap != _lLap) { _lLap = s.Lap; _route.Text = $"{s.RouteName} · lap {s.Lap}"; }
+    var timed = s.Workout is null && s.Race?.Phase != RacePhase.Finished; // the lap timer; a workout (and a finished race) keeps "lap N"
+    var lap = timed ? s.Race?.Lap ?? s.Lap : s.Lap; var lapSec = timed ? (int)s.LapElapsedS : -1;
+    if (lap != _lLap || lapSec != _lLapSec) {
+      _lLap = lap; _lLapSec = lapSec;
+      _route.Text = !timed ? $"{s.RouteName} · lap {lap}" : $"{s.RouteName} · Lap {lap}{(s.Race is { } r ? "/" + r.Laps.ToString(Inv) : "")} · {lapSec / 60}:{lapSec % 60:00}";
+    }
     SetDot(_bikeDot, s.BikeLink); SetDot(_hrDot, s.HrLink);
     _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position.E, s.Position.N);
     if (_wkMode && s.Workout is { } ws) UpdateWorkout(s, ws);
+    else if (s.Workout is null) UpdateGhosts(s);
+  }
+
+  // ---------- ghosts (free ride and race) ----------
+  static readonly Color Behind = new("ff6b6b"), ChipBg = new(0.541f, 0.576f, 0.639f, 0.3f);
+  PanelContainer _gapPanel = null!, _gBanner = null!; Label _gapCap = null!, _gapVal = null!, _gapWord = null!, _bTitle = null!, _bText = null!, _bDelta = null!;
+  VBoxContainer _riders = null!; Control _meRow = null!;
+  sealed class GhostRow { public Control Row = null!; public Label Gap = null!; public int K = int.MinValue; }
+  readonly Dictionary<string, GhostRow> _ghostRows = new();
+  readonly List<(double D, Control Row)> _order = new();
+  double _bannerS; RacePhase? _lPhase; int _lGapK = int.MinValue; string? _lGapTag;
+
+  /// <summary>"4.2 s" (tenths) under a minute, then "1:05".</summary>
+  static string Mag(double s) {
+    var a = Math.Round(Math.Abs(s), 1, MidpointRounding.AwayFromZero);
+    if (a < 60) return a.ToString("0.0", Inv) + " s";
+    var t = (int)Math.Round(a, MidpointRounding.AwayFromZero); return $"{t / 60}:{t % 60:00}";
+  }
+  /// <summary>"+4.2 s" behind or slower, "−3.1 s" ahead or faster (a real minus sign), "0.0 s" even.</summary>
+  static string Signed(double s) { var m = Mag(s); return (m == "0.0 s" ? "" : s > 0 ? "+" : "−") + m; }
+  static Color GapColor(double s) => Math.Abs(s) <= 0.5 ? Colors.White : s > 0 ? Behind : Ok;
+  static int Tenths(double s) => (int)Math.Round(s * 10, MidpointRounding.AwayFromZero);
+
+  static PanelContainer RiderRow(Color bg) {
+    var p = new PanelContainer { CustomMinimumSize = new Vector2(220, 0) };
+    p.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = bg, ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 6 });
+    return p;
+  }
+
+  GhostRow NewGhostRow(string tag) {
+    var chip = new PanelContainer();
+    chip.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = ChipBg, CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6, CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6, ContentMarginLeft = 8, ContentMarginRight = 8 });
+    chip.AddChild(Lbl(tag, "Small", GhostRider.TintFor(tag)));
+    var gap = Lbl("", "Small", al: HorizontalAlignment.Right); gap.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+    var r = Row(12); r.AddChild(chip); r.AddChild(gap);
+    var box = RiderRow(Colors.Transparent); box.AddChild(r);
+    box.MouseFilter = MouseFilterEnum.Ignore; IgnoreMouse(box);
+    _riders.AddChild(box);
+    return new GhostRow { Row = box, Gap = gap };
+  }
+
+  void Banner(string title, Color titleColor, string text = "", string delta = "", Color deltaColor = default, double seconds = 5, bool big = false) {
+    _bTitle.Text = title; _bTitle.Visible = title != ""; _bTitle.ThemeTypeVariation = big ? "Big" : "Mid"; _bTitle.AddThemeColorOverride("font_color", titleColor);
+    _bText.Text = text; _bText.Visible = text != ""; _bDelta.Text = delta; _bDelta.Visible = delta != ""; _bDelta.AddThemeColorOverride("font_color", deltaColor);
+    _bannerS = seconds;
+  }
+
+  void UpdateGhosts(RideSnapshot s) {
+    var dt = GetProcessDeltaTime();
+    var gs = s.Ghosts ?? [];
+
+    // gap readout: the race ghost, else the PB ghost, else the only one; hidden without one
+    GhostView? g = null;
+    foreach (var x in gs) if (g is null || x.Label == "PB") g = x;
+    var on = g?.GapS is not null;
+    if (_gapPanel.Visible != on) _gapPanel.Visible = on;
+    if (on) {
+      var v = g!.GapS!.Value; var k = Tenths(v);
+      if (k != _lGapK) {
+        _lGapK = k; var m = Signed(v); var c = GapColor(v);
+        _gapVal.Text = m; _gapWord.Text = m[0] == '+' ? "behind" : m[0] == '−' ? "ahead" : "even";
+        _gapVal.AddThemeColorOverride("font_color", c); _gapWord.AddThemeColorOverride("font_color", c);
+      }
+      if (g.Label != _lGapTag) { _lGapTag = g.Label; _gapCap.Text = "GAP TO " + g.Label.ToUpperInvariant(); _gapCap.AddThemeColorOverride("font_color", GhostRider.TintFor(g.Label)); }
+    }
+
+    // rider list: a row per ghost, with you, ordered by distance
+    foreach (var x in gs) if (!_ghostRows.ContainsKey(x.Label)) _ghostRows[x.Label] = NewGhostRow(x.Label);
+    if (_ghostRows.Count != gs.Count) // labels are unique, so some row's ghost has gone
+      foreach (var tag in _ghostRows.Keys.ToList()) {
+        var found = false; foreach (var x in gs) found |= x.Label == tag;
+        if (!found) { var row = _ghostRows[tag].Row; _riders.RemoveChild(row); row.QueueFree(); _ghostRows.Remove(tag); }
+      }
+    _order.Clear(); _order.Add((s.DistanceM, _meRow));
+    foreach (var x in gs) {
+      var r = _ghostRows[x.Label]; _order.Add((x.DistanceM, r.Row));
+      var k = x.GapS is { } v ? Tenths(v) : int.MinValue + 1;
+      if (k != r.K) { r.K = k; r.Gap.Text = x.GapS is { } w ? Signed(w) : ""; r.Gap.AddThemeColorOverride("font_color", x.GapS is { } c ? GapColor(c) : Colors.White); }
+    }
+    _order.Sort((a, b) => b.D.CompareTo(a.D));
+    for (var i = 0; i < _order.Count; i++) if (_order[i].Row.GetIndex() != i) _riders.MoveChild(_order[i].Row, i);
+
+    _elev.SetGhosts(gs);
+
+    // lap and race banners; a race's last lap and its finish arrive on the same frame, and the finish wins
+    if (s.LapCompleted is { } e) {
+      var rank = e.DeltaVsPbS is null ? "" : e.Rank switch { 1 => "New PB!", 2 => "2nd best", 3 => "3rd best", _ => "" }; // no rank on the very first lap
+      var lapText = $"Lap {e.Lap.ToString(Inv)} · {RacePicker.LapTime(e.TimeS)}";
+      if (e.DeltaVsPbS is { } d) Banner(rank, Ok, lapText + " · ", $"{Signed(d)} vs PB", d <= 0 ? Ok : Behind);
+      else Banner(rank, Ok, lapText);
+    }
+    var ph = s.Race?.Phase;
+    if (ph != _lPhase) {
+      _lPhase = ph;
+      if (ph == RacePhase.Waiting) Banner("Pedal to start the race", Colors.White, seconds: double.PositiveInfinity);
+      else if (ph == RacePhase.Racing) Banner("GO!", Ok, seconds: 1.5, big: true);
+      else if (ph == RacePhase.Finished && s.Race!.Result is { } res) {
+        var head = res.GhostTimeS is not { } gt ? $"Finished in {RacePicker.LapTime(res.TimeS)}"
+          : gt >= res.TimeS ? $"You win by {Mag(gt - res.TimeS)}!" : $"Ghost wins by {Mag(res.TimeS - gt)}";
+        Banner(head, res.GhostTimeS is { } t && t >= res.TimeS ? Ok : Colors.White, "", res.NewPb ? "New personal best!" : "", Ok);
+      }
+    }
+    Fade(_gBanner, (_bannerS -= dt) > 0, dt);
   }
 
   static void SetDot(Dot d, LinkState l) { var c = l == LinkState.Connected ? Ok : Bad; if (d.Color != c) { d.Color = c; d.QueueRedraw(); } }
