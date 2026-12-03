@@ -162,6 +162,68 @@ public sealed class UploadQueueTests : IDisposable
         Assert.Equal(UploadState.NeedsAuth, Get(q, "r1", SyncTarget.Intervals).State);
     }
 
+    [Fact] public void Hold_DelaysOnlyThatRidesPending_KeepsAttempts_HoldUntilNowReleases()
+    {
+        var q = UploadQueue.Load(P, _t);
+        q.Enqueue("r1", "a.fit", SyncTarget.Strava, "T", null);
+        q.Enqueue("r1", "a.fit", SyncTarget.Intervals, "T", null);
+        q.MarkDone("r1", SyncTarget.Intervals, "7");
+        q.Enqueue("r2", "b.fit", SyncTarget.Strava, "T", null);
+        q.MarkRetry("r2", SyncTarget.Strava, "503"); // attempts 1, due in 1 min
+        var now = _t.GetUtcNow().UtcDateTime; var done = Get(q, "r1", SyncTarget.Intervals);
+        q.Hold("r1", now.AddMinutes(10));
+        q.Hold("r2", now.AddMinutes(10));
+        Assert.Equal(now.AddMinutes(10), Get(q, "r1", SyncTarget.Strava).NextAttemptUtc);
+        Assert.Equal(done, Get(q, "r1", SyncTarget.Intervals)); // Done: untouched
+        Assert.Equal((1, "503"), (Get(q, "r2", SyncTarget.Strava).Attempts, Get(q, "r2", SyncTarget.Strava).LastError));
+        _t.Advance(TimeSpan.FromMinutes(5));
+        Assert.Empty(q.Due());
+        q.Hold("r1", _t.GetUtcNow().UtcDateTime); // release
+        var d = Assert.Single(q.Due());
+        Assert.Equal(("r1", SyncTarget.Strava, 0), (d.RideId, d.Target, d.Attempts));
+        _t.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(2, q.Due().Count); // r2's hold ran out
+    }
+
+    [Fact] public void FallbackSecretStore_InnerFails_KeepsWorkingFromMemory_NotifiesOnce()
+    {
+        var inner = new ThrowingStore();
+        var fails = new List<Exception>();
+        var s = new FallbackSecretStore(() => inner, fails.Add);
+        s.Set("a", "1");
+        Assert.Equal("1", inner.D["a"]);
+        inner.D["b"] = "2";
+        Assert.Equal("2", s.Get("b"));      // read through before any failure
+        inner.Throw = true;
+        s.Set("c", "3");                     // inner throws: kept in memory, no exception
+        Assert.True(s.Failed);
+        Assert.Equal(("1", "2", "3"), (s.Get("a"), s.Get("b"), s.Get("c")));
+        s.Set("a", null); s.Set("d", "4");   // no more inner calls, no more notices
+        Assert.Equal((null, "4"), (s.Get("a"), s.Get("d")));
+        Assert.Equal(1, inner.SetsAfterThrow);
+        Assert.Single(fails);
+        Assert.Null(s.Get("never-read"));
+
+        var opened = new List<Exception>();
+        var none = new FallbackSecretStore(() => throw new PlatformNotSupportedException("no DPAPI"), opened.Add);
+        none.Set("k", "v");
+        Assert.Equal("v", none.Get("k"));
+        Assert.True(none.Failed);
+        Assert.IsType<PlatformNotSupportedException>(Assert.Single(opened));
+    }
+
+    sealed class ThrowingStore : ISecretStore
+    {
+        public readonly Dictionary<string, string> D = new();
+        public bool Throw; public int SetsAfterThrow;
+        public string? Get(string key) => Throw ? throw new IOException("locked") : D.GetValueOrDefault(key);
+        public void Set(string key, string? value)
+        {
+            if (Throw) { SetsAfterThrow++; throw new IOException("locked"); }
+            if (value is null) D.Remove(key); else D[key] = value;
+        }
+    }
+
     [Fact] public async Task MemorySecretStore_SetGetDelete()
     {
         var s = new MemorySecretStore();

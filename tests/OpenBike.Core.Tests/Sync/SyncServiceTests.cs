@@ -33,6 +33,20 @@ public sealed class SyncServiceTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_dir, "q.json")));
     }
 
+    [Fact] public async Task RideSaved_WithHold_UploadsOnlyAfterTheHold()
+    {
+        var q = Q();
+        var up = new Fake((_, _) => Task.FromResult(Ok()));
+        using var s = new SyncService(q, _ => up, _t);
+        s.RideSaved("r1", "a.fit", "T", 600, 5000, false, Both, TimeSpan.FromMinutes(10));
+        await s.RunOnceAsync(default);
+        Assert.Equal(0, up.Calls);
+        Assert.Equal(_t.GetUtcNow().UtcDateTime.AddMinutes(10), E(q, SyncTarget.Strava).NextAttemptUtc);
+        _t.Advance(TimeSpan.FromMinutes(10));   // the safety net: uploads even if nobody releases it
+        await s.RunOnceAsync(default);
+        Assert.Equal(2, up.Calls);
+    }
+
     [Fact] public async Task Offline_ThenOnline_UploadsOnce()
     {
         var q = Q();

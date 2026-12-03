@@ -27,10 +27,13 @@ public sealed class SyncService : IDisposable
 
     public void Kick() => Volatile.Read(ref _kick).TrySetResult();
 
-    public void RideSaved(string rideId, string fitPath, string title, double durationS, double distanceM, bool simulated, IEnumerable<SyncTarget> enabled)
+    /// <param name="hold">Not due before now + hold (UploadQueue.Hold): the title can still change; null uploads at once.</param>
+    public void RideSaved(string rideId, string fitPath, string title, double durationS, double distanceM, bool simulated, IEnumerable<SyncTarget> enabled,
+        TimeSpan? hold = null)
     {
         if (!UploadRules.ShouldUpload(durationS, distanceM, simulated)) return;
         foreach (var t in enabled.Distinct()) _q.Enqueue(rideId, fitPath, t, title, null);
+        if (hold is { } h) _q.Hold(rideId, _time.GetUtcNow().UtcDateTime + h);
         TrySave();
         RaiseChanged();
         Kick();

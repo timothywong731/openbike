@@ -64,6 +64,15 @@ public sealed class UploadQueue
                 if (_e[i].RideId == rideId && _e[i].State == UploadState.Pending) _e[i] = _e[i] with { Title = title };
     }
 
+    /// <summary>The ride's Pending entries aren't due before <paramref name="untilUtc"/> (held while its title can still change; a hold
+    /// until now releases them). Attempts are kept.</summary>
+    public void Hold(string rideId, DateTime untilUtc)
+    {
+        lock (_l)
+            for (var i = 0; i < _e.Count; i++)
+                if (_e[i].RideId == rideId && _e[i].State == UploadState.Pending) _e[i] = _e[i] with { NextAttemptUtc = untilUtc };
+    }
+
     public IReadOnlyList<UploadEntry> Due()
     {
         lock (_l) { var n = Now; return [.. _e.Where(x => x.State == UploadState.Pending && x.NextAttemptUtc <= n)]; }

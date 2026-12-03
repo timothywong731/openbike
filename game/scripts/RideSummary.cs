@@ -10,7 +10,8 @@ namespace OpenBike;
 /// <summary>Shown after a ride: the workout name (or "Free ride", or the race line) and how it ended, distance, time, average power and HR, TSS,
 /// a scrollable per-interval table for workouts (target, average, stars) or lap table for free rides and races (time, ghost or PB, delta, rank badge),
 /// the FIT path, Open folder, Back to menu. Beside it, for a saved ride, the uploads card: the editable title, one status row per service
-/// (or why the ride isn't uploaded) and [Upload to Strava manually]. Back to menu gives the edited title to uploads not started yet.</summary>
+/// (or why the ride isn't uploaded) and [Upload to Strava manually]. The ride's uploads wait for this screen (UploadHold): Back to menu
+/// gives them the edited title and starts them.</summary>
 public partial class RideSummary : CanvasLayer {
   static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
   public event Action? BackToMenu;
@@ -85,10 +86,14 @@ public partial class RideSummary : CanvasLayer {
     _dirty = false; _sinceRefresh = 0; RefreshUploads();
   }
 
-  void Close() {
-    if (_title is not null) App.I.SetUploadTitle(RideId, Title());
-    BackToMenu?.Invoke();
-  }
+  /// <summary>How long a saved ride's uploads wait for the summary to close (title first, then upload). A safety net: after a crash or
+  /// force-quit with the summary open they still go, once this runs out.</summary>
+  public static readonly TimeSpan UploadHold = TimeSpan.FromMinutes(10);
+
+  void Close() { ReleaseUploads(); BackToMenu?.Invoke(); }
+
+  /// <summary>Leaving the summary (or quitting from it): the title as it stands goes to the waiting uploads, which start now.</summary>
+  public void ReleaseUploads() { if (_title is not null) App.I.ReleaseUploads(RideId, Title()); }
 
   string Title() => _title!.Text.Trim() is { Length: > 0 } t ? t : DefaultTitle(_stats!);
 
@@ -148,9 +153,11 @@ public partial class RideSummary : CanvasLayer {
       case UploadState.Failed: return ($"Failed: {e.LastError}", Ui.Bad, "Retry", () => { App.I.RetryUpload(e.RideId, t); RefreshUploads(); });
       case UploadState.NeedsAuth:
         return (t == SyncTarget.Strava ? "Reconnect Strava" : "Check your intervals.icu API key", Ui.Warn, "Connections", () => OpenConnections?.Invoke());
-      default: // Pending: sync skips a service that isn't connected (it waits); a retry waits out its backoff
+      default: // Pending: sync skips a service that isn't connected (it waits); held until this screen closes; a retry waits out its backoff
         return !on ? ("Not connected", Colors.White, null, null)
-          : e.NextAttemptUtc <= DateTime.UtcNow ? ("Uploading…", Colors.White, null, null) : ("Queued — will upload when online", Colors.White, null, null);
+          : e.NextAttemptUtc <= DateTime.UtcNow ? ("Uploading…", Colors.White, null, null)
+          : e.Attempts == 0 ? ("Uploads when you leave this screen", Colors.White, null, null) // never tried and not due: the UploadHold
+          : ("Queued — will upload when online", Colors.White, null, null);
     }
   }
 

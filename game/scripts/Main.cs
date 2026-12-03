@@ -256,6 +256,7 @@ public partial class Main : Control {
 
   // ---------- per-frame status ----------
   public override void _Process(double delta) {
+    while (App.I.Notices.TryDequeue(out var n)) Toast(n.Text, n.Error);
     var s = App.I.Settings;
     UpdateRow(_bikeRow, s.BikeName, App.I.BikeSlot, "No bike chosen");
     UpdateRow(_hrRow, s.HrName, App.I.HrSlot, "No heart-rate sensor chosen");
@@ -310,7 +311,9 @@ public partial class Main : Control {
   }
 
   public override void _Notification(int what) {
-    if (what != NotificationWMCloseRequest || _ride is null) return;
+    if (what != NotificationWMCloseRequest) return;
+    _summary?.ReleaseUploads(); // quitting from the summary: its title is kept, and the uploads are due at the next launch
+    if (_ride is null) return;
     try { _ride.FinishRide(); } catch (Exception e) { GD.PushError($"Saving ride on close failed: {e}"); } // App still disposes devices (bounded 2 s)
   }
 
@@ -413,9 +416,10 @@ public partial class Main : Control {
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
     _summary.Setup(fin, stats);
-    // queued at save with the default title; the summary's edit reaches the uploads not started yet (crash-recovered rides: Connections later)
+    // queued at save with the default title, held until the summary closes with the final title (crash-recovered rides aren't queued)
     if (fin.Samples > 0 && stats is not null)
-      App.I.RideSaved(_summary.RideId, fin.FitPath, RideSummary.DefaultTitle(stats), stats.Elapsed.TotalSeconds, stats.DistanceM, stats.Simulated);
+      App.I.RideSaved(_summary.RideId, fin.FitPath, RideSummary.DefaultTitle(stats), stats.Elapsed.TotalSeconds, stats.DistanceM, stats.Simulated,
+        hold: RideSummary.UploadHold);
     _summary.BackToMenu += () => { _summary?.QueueFree(); _summary = null; _menu.Visible = true; UpdateRideButton(); if (_race is not null) RefreshRace(); };
     _summary.OpenConnections += _connections.Open;
     AddChild(_summary);
@@ -440,12 +444,14 @@ public partial class Main : Control {
 
   /// <summary>Writes the route as a GPX 1.1 track (a point every 5 m) and toasts where it went.</summary>
   async Task SaveGpx(string path) {
-    path = System.IO.Path.GetFullPath(path); // Godot's dialog gives C:/…; show the Windows form
-    if (!path.EndsWith(".gpx", StringComparison.OrdinalIgnoreCase)) path += ".gpx";
     try {
+      path = System.IO.Path.GetFullPath(path); // Godot's dialog gives C:/…; show the Windows form
+      if (!path.EndsWith(".gpx", StringComparison.OrdinalIgnoreCase)) path += ".gpx";
       await Task.Run(() => {
         var t = App.I.Route(); var pts = new List<(double Lat, double Lon, double EleM)>();
-        for (double d = 0; d < t.LengthM; d += 5) { var s = t.Sample(d); pts.Add((s.Lat, s.Lon, s.H)); }
+        void Add(double d) { var s = t.Sample(d); pts.Add((s.Lat, s.Lon, s.H)); }
+        for (double d = 0; d < t.LengthM; d += 5) Add(d);
+        Add(t.LengthM); // the loop's end (GpxExporter drops it when it repeats the first point)
         using var fs = System.IO.File.Create(path);
         GpxExporter.Write(fs, t.Name, pts);
       });
@@ -807,11 +813,12 @@ public partial class Main : Control {
   // --e2e-sync <evidence-dir> --sync-base http://127.0.0.1:<port>/ --allow-sim-uploads --settings-path <temp> --rides-dir <temp> --workouts-dir <temp>:
   // a SyncStub on the --sync-base port stands in for Strava and intervals.icu.
   // 1. connects Strava through the real loopback callback (a rejected token exchange first: the readable message), and the intervals.icu key;
-  // 2. rides 90 s on the simulated bike: both uploads reach Done, with VirtualRide, no trainer field, the external_id, Basic API_KEY auth
-  //    and the type-guard PUT; the summary shows both Uploaded ✓;
-  // 3. a second queue pass uploads nothing; 4. the server down: the next ride's uploads stay Pending with a backoff; a rejected key
-  //    (401 on Retry) gives the NeedsAuth row, whose [Connections] opens the panel above the summary; the edited title reaches the
-  //    upload still Pending on Back to menu; 5. exports the route GPX to temp and validates it.
+  // 2. rides 90 s on the simulated bike: the uploads wait while the summary is open ("Uploads when you leave this screen"); the title is
+  //    edited and Back to menu starts them: both reach Done with the edited title, VirtualRide, no trainer field, the external_id, Basic
+  //    API_KEY auth and the type-guard PUT; 3. a second queue pass uploads nothing;
+  // 4. auto-upload off and the server down: the next ride's [Upload now] leaves both Pending with a backoff; a rejected key (401 on Retry)
+  //    gives the NeedsAuth row, whose [Connections] opens the panel above the summary, where [Save & test] recovers it; with the server
+  //    back both rows read Uploaded ✓; 5. exports the route GPX to temp and validates it.
   async Task E2ESync(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-sync] " + s);
@@ -845,7 +852,7 @@ public partial class Main : Control {
     }
     _connections.Close();
 
-    // 2. a 90 s ride uploads to both
+    // 2. a 90 s ride: held while the summary is open, then uploaded to both with the edited title
     sim.Watts = 200;
     StartRide();
     if (!await Until(() => _ride?.Snapshot is not null, 15, sim)) { Fail("ride 1 did not start"); return; }
@@ -853,14 +860,21 @@ public partial class Main : Control {
     if (await EndRideToSummary(sim) is null) { Fail("no summary after ride 1"); return; }
     var stem = _summary!.RideId;
     bool All(string id, Func<UploadEntry, bool> f) => App.I.Uploads.Entries.Where(e => e.RideId == id).ToList() is { Count: 2 } l && l.All(f);
-    if (!await Until(() => All(stem, e => e.State == UploadState.Done), 30, sim)) { Fail("uploads not Done: " + Q(stem)); return; }
-    Log("ride 1 queue: " + Q(stem));
-    await Frames(4);
+    await Until(() => false, 3, sim); // the summary stays open: nothing goes up
+    var held = DateTime.UtcNow.AddMinutes(9);
     var sum = Texts(_summary!);
-    Log("summary 1: " + sum);
-    if (!sum.Contains("Strava: Uploaded ✓ | [View]") || !sum.Contains("intervals.icu: Uploaded ✓ | [View]") || !sum.Contains("[Upload to Strava manually]")) { Fail("summary rows"); return; }
-    Shot(dir, "m4-summary-uploads.png"); Log("screenshot m4-summary-uploads.png");
-    var title = RideTitle.For(App.I.Route().Name, null, null); // a free ride's default
+    Log($"summary 1 (open 3 s): {sum}; queue {Q(stem)}; stub saw {Seen("POST", "/api/v3/uploads").Count + Seen("POST", "/api/v1/athlete/0/activities").Count} uploads");
+    if (!All(stem, e => e is { State: UploadState.Pending, Attempts: 0 } && e.NextAttemptUtc > held) || stub.Requests.Any(r => r.Path.Contains("uploads") || r.Path.EndsWith("/activities"))
+      || !sum.Contains("Strava: Uploads when you leave this screen") || !sum.Contains("intervals.icu: Uploads when you leave this screen") || !sum.Contains("[Upload to Strava manually]")) {
+      Fail("uploads must wait for the summary to close"); return;
+    }
+    const string title = "Rainy lunch loop";
+    _summary!.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().Single().Text = title;
+    await Frames(2);
+    Shot(dir, "m4-summary-held.png"); Log("screenshot m4-summary-held.png");
+    Press(_summary!, "Back to menu"); await Frames(3);
+    if (!await Until(() => All(stem, e => e.State == UploadState.Done), 30, sim)) { Fail("uploads not Done after Back to menu: " + Q(stem)); return; }
+    Log("ride 1 queue after Back to menu: " + Q(stem));
     var up = Seen("POST", "/api/v3/uploads"); var iv = Seen("POST", "/api/v1/athlete/0/activities");
     var strava = App.I.Uploads.Entries.First(e => e.RideId == stem && e.Target == SyncTarget.Strava);
     var put = Seen("PUT", $"/api/v3/activities/{strava.RemoteId}");
@@ -871,7 +885,7 @@ public partial class Main : Control {
     Log($"intervals.icu upload: {iv.Count} POST{iv.FirstOrDefault()?.Query}, auth '{iv.FirstOrDefault()?.Auth}', file part {iv.FirstOrDefault()?.Fields.ContainsKey("file")}");
     if (up.Count != 1 || f.GetValueOrDefault("sport_type") != "VirtualRide" || f.ContainsKey("trainer") || f.GetValueOrDefault("external_id") != "openbike-" + stem
       || f.GetValueOrDefault("data_type") != "fit" || f.GetValueOrDefault("name") != title || up[0].Auth != "Bearer stub-access") { Fail("Strava upload fields"); return; }
-    if (put.Count != 1 || !put[0].Body.Contains("\"sport_type\":\"VirtualRide\"")) { Fail("no type-guard PUT"); return; }
+    if (put.Count != 1 || !put[0].Body.Contains("\"sport_type\":\"VirtualRide\"") || !put[0].Body.Contains($"\"name\":\"{title}\"")) { Fail("no type-guard PUT"); return; }
     if (iv.Count != 1 || iv[0].Auth != basic || iv[0].Fields.ContainsKey("file") != true || !iv[0].Query.Contains("name=" + Uri.EscapeDataString(title))) { Fail("intervals.icu upload"); return; }
 
     // 3. another pass: nothing to do
@@ -880,15 +894,17 @@ public partial class Main : Control {
     App.I.Sync.Kick(); await Until(() => false, 2, sim);
     Log($"second pass: {stub.Requests.Count - n0} requests; queue {Q(stem)}");
     if (stub.Requests.Count != n0 || !All(stem, e => e.State == UploadState.Done)) { Fail("a second pass uploaded again"); return; }
-    Press(_summary!, "Back to menu"); await Frames(3);
 
-    // 4. server down: Pending with a backoff; a rejected key: NeedsAuth and [Connections]; the edited title goes to the waiting upload
-    stub.Status = 503;
+    // 4. auto-upload off, server down: [Upload now] → Pending with a backoff; a rejected key → NeedsAuth, [Connections], [Save & test]
+    App.I.SetAutoUpload(false); stub.Status = 503;
     StartRide();
     if (!await Until(() => _ride?.Snapshot is not null, 15, sim)) { Fail("ride 2 did not start"); return; }
     if (!await Until(() => _ride?.Snapshot?.Elapsed.TotalSeconds >= 65, 120, sim)) { Fail("ride 2 stalled"); return; }
-    if (await EndRideToSummary(sim) is null) { Fail("no summary after ride 2"); return; }
+    if (await EndRideToSummary(sim) is not { } off) { Fail("no summary after ride 2"); return; }
     var stem2 = _summary!.RideId;
+    Log("summary 2, auto-upload off: " + off);
+    if (!off.Contains("Auto-upload is off — upload from Connections | [Upload now]") || App.I.Uploads.Entries.Any(e => e.RideId == stem2)) { Fail("auto-upload off row"); return; }
+    Press(_summary!, "Upload now");
     if (!await Until(() => All(stem2, e => e.Attempts >= 1), 30, sim)) { Fail("no attempt against the 503 stub: " + Q(stem2)); return; }
     var now = DateTime.UtcNow;
     Log($"ride 2 queue (503): {Q(stem2)}; now {now:HH:mm:ss}");
@@ -898,8 +914,6 @@ public partial class Main : Control {
     Log("summary 2: " + sum2);
     if (!sum2.Contains("Strava: Queued — will upload when online") || !sum2.Contains("intervals.icu: Queued — will upload when online")) { Fail("summary 2 rows"); return; }
     Shot(dir, "m4-summary-queued.png"); Log("screenshot m4-summary-queued.png");
-    var edit = _summary!.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().Single();
-    edit.Text = "Rainy lunch loop";
     stub.Status = 401; App.I.RetryUpload(stem2, SyncTarget.Intervals); // the key is rejected now
     UploadEntry E(string id, SyncTarget t) => App.I.Uploads.Entries.First(e => e.RideId == id && e.Target == t);
     if (!await Until(() => E(stem2, SyncTarget.Intervals).State == UploadState.NeedsAuth, 30, sim)) { Fail("no NeedsAuth after a 401: " + Q(stem2)); return; }
@@ -911,11 +925,17 @@ public partial class Main : Control {
     Press(_summary!, "Connections"); await Frames(3);
     Log($"[Connections] from the summary: panel open={_connections.Visible} above the summary={_connections.GetParent<CanvasLayer>().Layer > _summary!.Layer}");
     if (!_connections.Visible || _connections.GetParent<CanvasLayer>().Layer <= _summary!.Layer) { Fail("Connections didn't open above the summary"); return; }
-    _connections.Close(); stub.Status = 503;
+    stub.Status = 0; // back up: the key tests fine again, and Strava's backoff runs out
+    App.I.RetryUpload(stem2, SyncTarget.Strava);
+    Press(_connections, "Save & test");
+    if (!await Until(() => All(stem2, e => e.State == UploadState.Done), 30, sim)) { Fail("not recovered: " + Q(stem2)); return; }
+    _connections.Close(); await Until(() => false, 1.2, sim);
+    var sum4 = Texts(_summary!);
+    Log($"recovered: {Q(stem2)}; summary: {sum4}");
+    if (!sum4.Contains("Strava: Uploaded ✓ | [View]") || !sum4.Contains("intervals.icu: Uploaded ✓ | [View]")) { Fail("summary Uploaded rows"); return; }
+    Shot(dir, "m4-summary-uploads.png"); Log("screenshot m4-summary-uploads.png");
     Press(_summary!, "Back to menu"); await Frames(3);
-    var onDisk = System.IO.File.ReadAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(App.I.SettingsPath)!, "uploads.json"));
-    Log($"after Back to menu: {Q(stem2)}; uploads.json has the title: {onDisk.Contains("Rainy lunch loop")}");
-    if (E(stem2, SyncTarget.Strava) is not { State: UploadState.Pending, Title: "Rainy lunch loop" } || !onDisk.Contains("Rainy lunch loop")) { Fail("edited title not applied"); return; }
+    App.I.SetAutoUpload(true);
 
     // 5. GPX
     var gpx = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(App.I.SettingsPath)!, App.I.Route().Name + ".gpx");

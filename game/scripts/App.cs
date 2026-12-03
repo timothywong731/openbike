@@ -41,6 +41,8 @@ public partial class App : Node {
   public Slot? HrSlot { get; private set; }
   /// <summary>Launch messages (recovered rides, skipped files); the start screen shows them as toasts.</summary>
   public List<(string Text, bool Error)> Startup { get; } = new();
+  /// <summary>Toasts raised later, from any thread (the start screen shows them each frame).</summary>
+  public System.Collections.Concurrent.ConcurrentQueue<(string Text, bool Error)> Notices { get; } = new();
   SimulatedBike? _sim; SimulatedHeartRate? _simHr;
   bool _disposed, _simPersisted;
 
@@ -125,14 +127,12 @@ public partial class App : Node {
     if (args.Contains("--allow-sim-uploads")) { // dev: only ever against a stub
       if (SyncBase is not null) AllowSimUploads = true; else Startup.Add(("Ignoring --allow-sim-uploads: it needs --sync-base", true));
     }
-    try {
-      _secrets = Platform.CreateSecretStore(System.IO.Path.Combine(dir, "secrets.bin"), out var warn);
-      if (warn is not null) Startup.Add((warn, true));
-    } catch (Exception e) { // e.g. DPAPI or its assembly unavailable: ride on, just without remembered connections
+    string? warn = null; // opening it, or any later read or write, failing (e.g. DPAPI or its assembly missing): memory only from then on
+    _secrets = new FallbackSecretStore(() => Platform.CreateSecretStore(System.IO.Path.Combine(dir, "secrets.bin"), out warn), e => {
       GD.PushError($"Secret store unavailable: {e}");
-      _secrets = new MemorySecretStore();
-      Startup.Add(("Couldn't open secure storage — connections won't be remembered this session", true));
-    }
+      Notices.Enqueue(("Couldn't open secure storage — connections won't be remembered this session", true));
+    });
+    if (warn is not null) Startup.Add((warn, true));
     var qPath = System.IO.Path.Combine(dir, "uploads.json");
     try { Uploads = UploadQueue.Load(qPath, TimeProvider.System); }
     catch (Exception e) { // e.g. locked by antivirus: never save an empty queue over it
@@ -185,10 +185,11 @@ public partial class App : Node {
   }
   public void SetAutoUpload(bool on) { Settings = Settings with { AutoUpload = on }; Save(); }
   public void RetryUpload(string rideId, SyncTarget t) { Uploads.Requeue(rideId, t); SaveQueue(); Sync.Kick(); }
-  /// <summary>The summary's edited title, for the ride's uploads that haven't started yet (Pending).</summary>
-  public void SetUploadTitle(string rideId, string title) {
+  /// <summary>The summary closed: its title goes to the ride's uploads not started yet (Pending), and they are due now (the hold from
+  /// RideSaved ends). Failed and Needs-reconnect entries keep their state.</summary>
+  public void ReleaseUploads(string rideId, string title) {
     if (!Uploads.Entries.Any(e => e.RideId == rideId && e.State == UploadState.Pending)) return;
-    Uploads.SetTitle(rideId, title); SaveQueue(); Sync.Kick();
+    Uploads.SetTitle(rideId, title); Uploads.Hold(rideId, DateTime.UtcNow); SaveQueue(); Sync.Kick();
   }
   void SaveQueue() { try { Uploads.Save(); } catch (Exception e) { GD.PushWarning($"Saving the upload list failed: {e.Message}"); } }
   /// <summary>Connected and switched on: sync uploads to it (otherwise its entries wait as Pending).</summary>
@@ -196,13 +197,14 @@ public partial class App : Node {
 
   /// <summary>The ride-save path: queues the ride for every enabled service when "Upload rides automatically" is on (or
   /// <paramref name="force"/>: the summary's [Upload now]), and kicks sync. SyncService skips short and simulated rides. Never throws.</summary>
-  public void RideSaved(string rideId, string fitPath, string title, double durationS, double distanceM, bool simulated, bool force = false) {
+  /// <param name="hold">Not due before now + hold (the summary releases it on close: title first, then upload); null: at once.</param>
+  public void RideSaved(string rideId, string fitPath, string title, double durationS, double distanceM, bool simulated, bool force = false, TimeSpan? hold = null) {
     var s = Settings;
     if (!s.AutoUpload && !force) return;
     var on = new List<SyncTarget>();
     if (s.StravaEnabled) on.Add(SyncTarget.Strava);
     if (s.IntervalsEnabled) on.Add(SyncTarget.Intervals);
-    try { Sync.RideSaved(rideId, fitPath, title, durationS, distanceM, simulated && !AllowSimUploads, on); }
+    try { Sync.RideSaved(rideId, fitPath, title, durationS, distanceM, simulated && !AllowSimUploads, on, hold); }
     catch (Exception e) { GD.PushError($"Queueing the ride for upload failed: {e}"); }
   }
 
