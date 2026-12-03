@@ -347,7 +347,7 @@ public partial class Main : Control {
   }
 
   void ShowPause() {
-    if (_pause is not null || _ride is null) return;
+    if (_pause is not null || _ride is null || _raceDialog is not null || _rampDialog is not null) return; // not hidden under a result dialog
     _pause = GD.Load<PackedScene>("res://scenes/PauseMenu.tscn").Instantiate<PauseMenu>();
     _pause.Resume += ClosePause; _pause.EndRide += EndRide;
     AddChild(_pause);
@@ -677,6 +677,10 @@ public partial class Main : Control {
     Log("results panel: " + panel);
     if (!panel.StartsWith("Race complete") || !panel.Contains($"You win by {Hud.Mag(gt - res.TimeS)}!") || !panel.Contains("New personal best!")
       || !panel.Contains("LAP | TIME | GHOST | Δ | RANK | " + lapRow) || !panel.Contains("[Keep riding]") || !panel.Contains("[End ride]")) { Fail("results panel wording/values"); return; }
+    foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, Pressed = down });
+    await Frames(2);
+    Log($"Esc over the panel: ride menu open={_pause is not null}");
+    if (_pause is not null) { Fail("Esc opened the ride menu under the results panel"); return; }
     Press(_raceDialog!, "Keep riding");
     var d0 = S()!.DistanceM;
     await Until(() => false, 5, sim);
@@ -699,9 +703,10 @@ public partial class Main : Control {
     var t = App.I.Route();
     var ix = GhostIndex.Build(App.I.RidesDir, t.RouteId, t.Sample(0).Dir, t.LengthM);
     var best = ix.Best(1);
-    Log($"index: {ix.Efforts(1).Count} single-lap efforts, {ix.Errors.Count} errors; Best(1) {best?.RideId} {(best is null ? "" : RacePicker.LapTime(best.TimeS))}; new ride [{string.Join(", ", newRides)}]"
-      + " (the FIT clock is wall time under --time-scale)");
+    Log($"index: {ix.Efforts(1).Count} single-lap efforts, {ix.Errors.Count} errors; Best(1) {best?.RideId} {(best is null ? "" : RacePicker.LapTime(best.TimeS))}; new ride [{string.Join(", ", newRides)}];"
+      + $" race {RacePicker.LapTime(res.TimeS)}, read back {best?.TimeS - res.TimeS:+0.00;-0.00} s");
     if (newRides.Length != 1 || best?.RideId != newRides[0]) { Fail("the new ride is not Best(1)"); return; }
+    if (!(Math.Abs(best!.TimeS - res.TimeS) < 1.5)) { Fail("the race time differs from the lap read back from the saved FIT"); return; } // both wall clock, at any --time-scale
 
     // 3. free ride, Lap ghosts on Both, one lap
     _freeBtn.EmitSignal(BaseButton.SignalName.Pressed);

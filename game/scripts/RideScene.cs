@@ -290,7 +290,8 @@ public partial class RideScene : Node3D {
 
   void RideFrame(double delta) {
     delta = Math.Min(delta, 0.1); // a hitch must not teleport the rider
-    // ponytail: with --time-scale (dev only) delta is scaled, so FIT durations (wall clock) are out of sync with distance.
+    // Physics and distance use this capped, scaled delta; the race / lap clocks and the FIT use the wall clock (RideSession), so lap times
+    // always match the saved ride. ponytail: with --time-scale (dev only) the rider covers distance k times faster than the clocks run.
     var snap = _snap = _session!.Tick(delta);
     _simTime += delta;
     _sumPW += snap.PowerW * delta; _sumT += delta; _lastDist = snap.DistanceM; _lastElapsed = snap.Elapsed;

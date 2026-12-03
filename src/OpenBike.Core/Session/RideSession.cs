@@ -25,7 +25,8 @@ public sealed class RideSession : IDisposable {
   double _pedalS; bool _rearm = true; // bailout: neutral SIM until 5 s of pedalling after a pause (and at the start)
   double _distance, _climbed, _lastH; int _recordedS; bool _done;
   readonly GhostRace? _race; readonly LapGhosts? _lapGhosts;
-  double _rideT; // sum of tick dts: the ghost clock
+  double _rideT; // the lap-ghost clock: wall time, as the race clock and the FIT
+  long? _lastTickTs;
   int _raceLapsSeen;
 
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
@@ -57,8 +58,14 @@ public sealed class RideSession : IDisposable {
   public void NudgeIntensity(int deltaPct) => Workout?.Nudge(deltaPct);
   public void EndWorkout() => Workout?.End();
 
+  /// <param name="dtS">Frame time for physics and distance (the caller may cap it so a hitch doesn't teleport the rider). The race and
+  /// lap-ghost clocks run on the wall clock instead, as the FIT does, so a lap shown in the ride equals the lap read back from the FIT.</param>
   public RideSnapshot Tick(double dtS) {
     if (_done) return _last ?? throw new InvalidOperationException("session ended before first Tick");
+    var now = _time.GetTimestamp();
+    var wallDt = _lastTickTs is long prev ? _time.GetElapsedTime(prev, now).TotalSeconds : dtS; // the first tick has no previous one: as before
+    _lastTickTs = now;
+    if (!double.IsFinite(wallDt) || wallDt < 0) wallDt = 0;
     var bikeLink = (LinkState)Volatile.Read(ref _bikeLink); var hrLink = (LinkState)Volatile.Read(ref _hrLink);
     var b = Volatile.Read(ref _lastBike);
     var live = bikeLink == LinkState.Connected && b != null && _time.GetElapsedTime(b.Ts) <= BikeStale;
@@ -101,12 +108,12 @@ public sealed class RideSession : IDisposable {
     // Ghosts: none in a workout; a race shows its single ghost; otherwise the free-ride lap ghosts.
     RaceState? rs = null; IReadOnlyList<GhostView>? ghosts = null; LapEvent? lap = null; double lapElapsed = 0;
     if (Workout == null && _race != null) {
-      rs = _race.Tick(dtS, _distance, cadence);
+      rs = _race.Tick(wallDt, _distance, cadence);
       ghosts = rs.Phase == RacePhase.Racing && rs.GhostDistanceM is double gd ? [new GhostView(_race.GhostLabel, gd, rs.GapS)] : [];
       lap = RaceLap();
       lapElapsed = rs.Phase == RacePhase.Finished ? 0 : rs.ElapsedS - _race.CompletedLaps.Sum(l => l.TimeS);
     } else if (Workout == null && _lapGhosts != null) {
-      if (dtS > 0 && double.IsFinite(dtS)) _rideT += dtS;
+      _rideT += wallDt;
       (ghosts, lap, lapElapsed) = _lapGhosts.Tick(_rideT, _distance, cadence);
     }
 

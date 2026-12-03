@@ -76,6 +76,36 @@ public class RideSessionGhostTests : IDisposable {
     Assert.NotNull(best); Assert.Equal(r.Race!.Result!.TimeS, best!.TimeS, 0.5);
   }
 
+  // A frame longer than the game's 0.1 s cap: the wall clock moves 0.5 s, the session gets dt 0.1 (as RideScene passes it).
+  RideSnapshot Hitch(SimulatedBike b, RideSession s) { _t.Advance(TimeSpan.FromMilliseconds(500)); b.Emit(); return s.Tick(0.1); }
+
+  [Fact] public void LongFrame_RaceClockFollowsWallTime() {
+    var b = Bike(); var race = new GhostRace(1, _track.LengthM, Ghost, EmptyIndex());
+    using var s = new RideSession(b, null, _track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
+    var before = Run(b, s, 2).Race!.ElapsedS;
+    var after = Hitch(b, s).Race!.ElapsedS;
+    Assert.Equal(0.5, after - before, 6);
+  }
+
+  [Fact] public void LongFrame_LapClockFollowsWallTime() {
+    var b = Bike(); var lg = new LapGhosts(GhostReplay.PersonalBest, _track.LengthM, EmptyIndex());
+    using var s = new RideSession(b, null, _track, new Profile(), new PhysicsConstants(), _dir, _t, lapGhosts: lg);
+    var before = Run(b, s, 2).LapElapsedS;
+    Assert.Equal(0.5, Hitch(b, s).LapElapsedS - before, 6);
+  }
+
+  [Fact] public void RaceResult_MatchesIndexAfterSave_WithHitches() {
+    var b = Bike(); var race = new GhostRace(1, _track.LengthM, Ghost, EmptyIndex());
+    var s = new RideSession(b, null, _track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
+    Run(b, s, 1, watts: 0);
+    RideSnapshot r = null!;
+    for (int i = 0; i < 20 * 300 && r?.Race?.Phase != RacePhase.Finished; i++) r = i % 10 == 9 ? Hitch(b, s) : Run(b, s, 0.05); // a hitch every 0.95 s
+    Run(b, s, 3);
+    s.Finish(); s.Dispose();
+    var best = GhostIndex.Build(_dir, _track.RouteId, 1, _track.LengthM).Best(1);
+    Assert.NotNull(best); Assert.Equal(r.Race!.Result!.TimeS, best!.TimeS, 0.5);
+  }
+
   [Fact] public void Session_Race_LapEventsMatchResultLaps() {
     var b = Bike(); var race = new GhostRace(3, _track.LengthM, null, EmptyIndex());
     using var s = new RideSession(b, null, _track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
