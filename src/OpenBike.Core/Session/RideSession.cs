@@ -1,4 +1,5 @@
 using OpenBike.Core.Devices;
+using OpenBike.Core.Ghosts;
 using OpenBike.Core.Physics;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Workouts;
@@ -23,9 +24,13 @@ public sealed class RideSession : IDisposable {
   RideSnapshot? _last;
   double _pedalS; bool _rearm = true; // bailout: neutral SIM until 5 s of pedalling after a pause (and at the start)
   double _distance, _climbed, _lastH; int _recordedS; bool _done;
+  readonly GhostRace? _race; readonly LapGhosts? _lapGhosts;
+  double _rideT; // sum of tick dts: the ghost clock
+  int _raceLapsSeen; readonly List<double> _raceLapTimes = new();
 
-  public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null) {
-    Workout = workout;
+  public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
+      GhostRace? race = null, LapGhosts? lapGhosts = null) {
+    Workout = workout; _race = race; _lapGhosts = lapGhosts;
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
@@ -93,9 +98,35 @@ public sealed class RideSession : IDisposable {
         pos.Lat, pos.Lon, live ? b!.Value.BalanceLeftPct : null, pos.RoadId, pos.RoadOffsetM, pos.Dir));
     }
 
+    // Ghosts: none in a workout; a race shows its single ghost; otherwise the free-ride lap ghosts.
+    RaceState? rs = null; IReadOnlyList<GhostView>? ghosts = null; LapEvent? lap = null; double lapElapsed = 0;
+    if (Workout == null && _race != null) {
+      rs = _race.Tick(dtS, _distance, cadence);
+      ghosts = rs.Phase == RacePhase.Racing && rs.GhostDistanceM is double gd ? [new GhostView(_race.GhostLabel, gd, rs.GapS)] : [];
+      lap = RaceLap(rs);
+      lapElapsed = rs.Phase == RacePhase.Finished ? 0 : rs.ElapsedS - _raceLapTimes.Sum();
+    } else if (Workout == null && _lapGhosts != null) {
+      if (dtS > 0 && double.IsFinite(dtS)) _rideT += dtS;
+      (ghosts, lap, lapElapsed) = _lapGhosts.Tick(_rideT, _distance, cadence);
+    }
+
     var len = _track.LengthM;
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
-      _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled);
+      _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
+      rs, ghosts, lap, lapElapsed);
+  }
+
+  /// <summary>Race laps are only itemised in the final result; while racing a completion shows as Lap increasing, so its time is the
+  /// race clock at that frame (within one frame of the exact crossing). The finishing lap uses the exact result.</summary>
+  LapEvent? RaceLap(RaceState rs) {
+    int done = rs.Phase == RacePhase.Finished ? rs.Laps : rs.Lap - 1;
+    LapEvent? ev = null;
+    while (_raceLapsSeen < done) {
+      double t = rs.Result is { } r ? r.Laps[_raceLapsSeen].TimeS : rs.ElapsedS - _raceLapTimes.Sum();
+      ev = GhostReplays.MakeEvent(++_raceLapsSeen, t, _race!.Index, _raceLapTimes.ToList());
+      _raceLapTimes.Add(t);
+    }
+    return ev;
   }
 
   public FinishedRide Finish() {

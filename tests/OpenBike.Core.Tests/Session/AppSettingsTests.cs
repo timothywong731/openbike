@@ -67,4 +67,16 @@ public class AppSettingsTests : IDisposable {
     SettingsStore.Load(P);
     Assert.Equal("xx", File.ReadAllText(P + ".bad"));
   }
+
+  [Fact] public void Settings_GhostReplay_ParsesWithFallback() {
+    Assert.Equal("PersonalBest", new AppSettings().GhostReplay);
+    Assert.Equal(OpenBike.Core.Ghosts.GhostReplay.PersonalBest, OpenBike.Core.Ghosts.GhostReplays.Parse(new AppSettings().GhostReplay));
+    Assert.Equal(OpenBike.Core.Ghosts.GhostReplay.Both, OpenBike.Core.Ghosts.GhostReplays.Parse(" both "));
+    Assert.Equal(OpenBike.Core.Ghosts.GhostReplay.Off, OpenBike.Core.Ghosts.GhostReplays.Parse("bogus", OpenBike.Core.Ghosts.GhostReplay.Off));
+    Assert.Equal(OpenBike.Core.Ghosts.GhostReplay.PersonalBest, OpenBike.Core.Ghosts.GhostReplays.Parse(null));
+    SettingsStore.Save(P, new AppSettings() with { GhostReplay = "Off" });
+    Assert.Equal("Off", SettingsStore.Load(P).GhostReplay);
+    File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // old file, no field
+    Assert.Equal("PersonalBest", SettingsStore.Load(P, out var reset).GhostReplay); Assert.False(reset);
+  }
 }

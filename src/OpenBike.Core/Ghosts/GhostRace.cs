@@ -14,6 +14,7 @@ public sealed class GhostRace {
   RaceResult? _final;
 
   public string GhostLabel { get; }
+  public GhostIndex Index => _index;
 
   public GhostRace(int laps, double lapLengthM, GhostCurve? ghost, GhostIndex index, string ghostLabel = "PB") {
     if (laps < 1) throw new ArgumentOutOfRangeException(nameof(laps));
