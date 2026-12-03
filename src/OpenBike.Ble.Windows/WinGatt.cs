@@ -114,28 +114,66 @@ internal static class WinGatt {
     } catch (Exception e) { DiagLog.Write($"{tag} link params ({when}) unavailable: {e.GetType().Name} {e.Message}"); }
   }
 
-  /// <summary>
-  /// Logs the link's parameters (baseline), then, unless <paramref name="preset"/> is None, asks Windows to prefer that preset and logs the
-  /// request status and the parameters right after (the change itself lands a few seconds later and is logged by ConnectionParametersChanged).
-  /// Called on every attach: the request is per connection (DeviceNotAvailable without one). The new request is made before the old one is
-  /// disposed so the preference never lapses; <paramref name="req"/> holds it until teardown. Never throws: a refusal is logged, the attach goes on.
-  /// Windows 11 presets (logged once per run): Balanced 30-60 ms / latency 0 / 4 s, PowerOptimized 90-180 ms / 0 / 6 s, ThroughputOptimized 15 ms / 0 / 2 s.
-  /// </summary>
-  public static void RequestLinkParams(BluetoothLEDevice dev, LinkPreset preset, ref BluetoothLEPreferredConnectionParametersRequest? req, string tag) {
-    if (!HasLinkParams) return;
-    LogLinkParams(dev, tag, preset == LinkPreset.None ? "baseline; preset None, no request" : $"baseline, before {preset} request");
-    if (preset == LinkPreset.None) return;
-    try {
-      var next = dev.RequestPreferredConnectionParameters(preset switch {
-        LinkPreset.Balanced => BluetoothLEPreferredConnectionParameters.Balanced,
-        LinkPreset.PowerOptimized => BluetoothLEPreferredConnectionParameters.PowerOptimized,
-        _ => BluetoothLEPreferredConnectionParameters.ThroughputOptimized,
-      });
-      DiagLog.Write($"{tag} requested {preset} link params: {next.Status}");
-      req?.Dispose(); req = next;
-      LogLinkParams(dev, tag, $"right after {preset} request");
-    } catch (Exception e) { DiagLog.Write($"{tag} requesting {preset} link params failed: {e.GetType().Name} {e.Message}"); }
+  public static LinkState Map(BluetoothConnectionStatus s) => s == BluetoothConnectionStatus.Connected ? LinkState.Connected : LinkState.Disconnected;
+}
+
+/// <summary>
+/// One connector's preferred-link-parameters request (Windows 11; presets logged once per run: Balanced 30-60 ms / latency 0 / 4 s,
+/// PowerOptimized 90-180 ms / 0 / 6 s, ThroughputOptimized 15 ms / 0 / 2 s). <see cref="Request"/> runs on every attach: the request is per
+/// connection (DeviceNotAvailable without one), and the new one is made before the old is disposed so the preference never lapses.
+/// <see cref="OnChanged"/> re-issues it when the device moves the interval above the preset's max (the Instinct goes to 480 ms ~10 s after
+/// connecting when nothing holds it), at most once per 10 s. Never throws: a refusal is logged and the connector carries on.
+/// Locked: attach runs under the connector's gate, ConnectionParametersChanged doesn't.
+/// </summary>
+internal sealed class LinkPrefs(LinkPreset preset, string tag) {
+  static readonly TimeSpan ReissueEvery = TimeSpan.FromSeconds(10);
+  readonly object _lock = new();
+  BluetoothLEPreferredConnectionParametersRequest? _req;
+  long _lastReissue; // Stopwatch ticks, 0 = never
+
+  static BluetoothLEPreferredConnectionParameters? Params(LinkPreset p) => p switch {
+    LinkPreset.Balanced => BluetoothLEPreferredConnectionParameters.Balanced,
+    LinkPreset.PowerOptimized => BluetoothLEPreferredConnectionParameters.PowerOptimized,
+    LinkPreset.ThroughputOptimized => BluetoothLEPreferredConnectionParameters.ThroughputOptimized,
+    _ => null,
+  };
+
+  /// <summary>Logs the baseline parameters, requests the preset (unless None), logs the status and the parameters right after.</summary>
+  public void Request(BluetoothLEDevice dev) {
+    if (!WinGatt.HasLinkParams) return;
+    WinGatt.LogLinkParams(dev, tag, preset == LinkPreset.None ? "baseline; preset None, no request" : $"baseline, before {preset} request");
+    if (Params(preset) is not { } p) return;
+    lock (_lock) Issue(dev, p, releaseFirst: false, "requested");
+    WinGatt.LogLinkParams(dev, tag, $"right after {preset} request");
   }
 
-  public static LinkState Map(BluetoothConnectionStatus s) => s == BluetoothConnectionStatus.Connected ? LinkState.Connected : LinkState.Disconnected;
+  /// <summary>ConnectionParametersChanged: logs, and re-issues the request (rate-limited) when the interval went above the preset's max.</summary>
+  public void OnChanged(BluetoothLEDevice dev) {
+    WinGatt.LogLinkParams(dev, tag, "changed");
+    if (!WinGatt.HasLinkParams || Params(preset) is not { } p) return;
+    try {
+      var interval = dev.GetConnectionParameters().ConnectionInterval;
+      if (interval <= p.MaxConnectionInterval) return;
+      var what = $"interval {interval * 1.25:0.##}ms > {preset} max {p.MaxConnectionInterval * 1.25:0.##}ms";
+      lock (_lock) {
+        if (_lastReissue != 0 && Stopwatch.GetElapsedTime(_lastReissue) < ReissueEvery) {
+          DiagLog.Write($"{tag} {what}: not re-requesting, last re-request {Stopwatch.GetElapsedTime(_lastReissue).TotalSeconds:F1}s ago"); return;
+        }
+        _lastReissue = Stopwatch.GetTimestamp();
+        DiagLog.Write($"{tag} {what}: the device renegotiated, re-requesting");
+        Issue(dev, p, releaseFirst: true, "re-requested"); // a fresh preference rather than a duplicate of the one just overridden
+      }
+    } catch (Exception e) { DiagLog.Write($"{tag} link params check failed: {e.GetType().Name} {e.Message}"); }
+  }
+
+  void Issue(BluetoothLEDevice dev, BluetoothLEPreferredConnectionParameters p, bool releaseFirst, string verb) { // under _lock
+    try {
+      if (releaseFirst) { _req?.Dispose(); _req = null; }
+      var next = dev.RequestPreferredConnectionParameters(p);
+      DiagLog.Write($"{tag} {verb} {preset} link params: {next.Status}");
+      _req?.Dispose(); _req = next;
+    } catch (Exception e) { DiagLog.Write($"{tag} {verb} {preset} link params failed: {e.GetType().Name} {e.Message}"); }
+  }
+
+  public void Release() { lock (_lock) { _req?.Dispose(); _req = null; } }
 }

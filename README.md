@@ -9,3 +9,7 @@ Godot 4.7.2 .NET (mono, win64) is expected at `tools/godot/Godot_v4.7.2-stable_m
 - Installer: `./build.ps1` (runs `dotnet test`, exports with Godot, builds `build/OpenBike-0.1.0.msi` with WiX; add `-World` to rebuild the Regent's Park world data first). Needs WiX (`dotnet tool install --global wix`, EULA accepted via `-acceptEula wix7`, which `build.ps1` passes) and `game/world_data/regents_park/`.
 - The MSI is per-user and unsigned (SmartScreen may warn): installs to `%LOCALAPPDATA%\Programs\OpenBike` with a Start-menu shortcut. Uninstall never touches `Documents\OpenBike\Rides`.
 - Godot 4.7.2's console exe often hangs after "savepack DONE"; `build.ps1` waits for the "DONE savepack" log line plus 5 s (10-minute timeout), then kills it and checks the export output.
+
+## Troubleshooting
+
+- **Heart-rate watch keeps dropping out.** Some watches in Broadcast-HR mode (seen on a Garmin Instinct) renegotiate the Bluetooth link to a long connection interval (480 ms) a few seconds after connecting, and then the link drops every few minutes. OpenBike holds the HR link to Windows' `PowerOptimized` preset (90–180 ms interval, 6 s timeout) and asks again if the watch renegotiates. To change this, close OpenBike and set `"HrLinkPreset"` in `%APPDATA%\OpenBike\settings.json` to `PowerOptimized` (the default), `Balanced`, `ThroughputOptimized`, or `None` (leave the link as the watch sets it). The diagnostics log in `%APPDATA%\OpenBike\logs` shows the link parameters on every connect and change.

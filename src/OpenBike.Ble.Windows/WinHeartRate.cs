@@ -12,8 +12,9 @@ namespace OpenBike.Ble.Windows;
 /// A drop only marks the link stale; the moment Windows reports the link up again the service is re-read from the Windows GATT cache
 /// (uncached fallback) and the CCCD rewritten (unbonded devices forget subscriptions).
 /// </summary>
-/// <param name="linkPreset">BLE link parameters to request on every attach; None (default) leaves the negotiated ones (settings HrLinkPreset, for A/B rides).</param>
-public sealed class WinHeartRate(ulong address, LinkPreset linkPreset = LinkPreset.None) : IHeartRateConnector {
+/// <param name="linkPreset">BLE link parameters held on the watch (settings HrLinkPreset; None = leave what the watch negotiates).
+/// Default PowerOptimized: see <see cref="LinkPresets.HrDefault"/>.</param>
+public sealed class WinHeartRate(ulong address, LinkPreset linkPreset = LinkPresets.HrDefault) : IHeartRateConnector {
   static readonly TimeSpan ConnectWait = TimeSpan.FromSeconds(10);
 
   readonly SemaphoreSlim _gate = new(1, 1); // serializes create / attach / dispose
@@ -23,7 +24,7 @@ public sealed class WinHeartRate(ulong address, LinkPreset linkPreset = LinkPres
   GattSession? _session;
   GattDeviceService? _svc;
   GattCharacteristic? _hr;
-  BluetoothLEPreferredConnectionParametersRequest? _linkReq; // held while connected; disposed on teardown
+  readonly LinkPrefs _link = new(linkPreset, $"[HR {address:X12}]"); // preferred link parameters, held while connected
   volatile bool _stale = true; // subscriptions don't reflect the current link
   long _osUpTs; // OS Connected event not yet consumed by an attach (Stopwatch ticks, 0 = none)
   bool _useCache; // services known and the cache hasn't failed: re-attach may use the Windows GATT cache
@@ -82,7 +83,7 @@ public sealed class WinHeartRate(ulong address, LinkPreset linkPreset = LinkPres
       var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset(Interlocked.Exchange(ref _osUpTs, 0));
       try {
         _stale = false; // first: a drop during anything below is seen by TryPublishConnected
-        WinGatt.RequestLinkParams(_dev, linkPreset, ref _linkReq, _tag); // per link, before discovery: the attach itself benefits
+        _link.Request(_dev); // per link, before discovery: the attach itself benefits
         Detach(); // fresh objects: a CCCD write through an unchanged subscription may never reach the radio
         _svc = await WinGatt.GetServiceAsync(_dev, GattIds.HeartRate, _useCache, ct, _tag) ?? throw new IOException("Heart Rate service not found.");
         _hr = await WinGatt.GetCharAsync(_svc, GattIds.HeartRateMeasurement, _tag, _useCache) ?? throw new IOException("Heart Rate Measurement not found.");
@@ -99,7 +100,7 @@ public sealed class WinHeartRate(ulong address, LinkPreset linkPreset = LinkPres
     } finally { _gate.Release(); }
   }
 
-  void OnLinkParams(BluetoothLEDevice d, object _) => WinGatt.LogLinkParams(d, _tag, "changed");
+  void OnLinkParams(BluetoothLEDevice d, object _) => _link.OnChanged(d);
 
   void OnConnectionStatus(BluetoothLEDevice d, object _) {
     DiagLog.Write($"{_tag} BluetoothLEDevice.ConnectionStatusChanged -> {d.ConnectionStatus} (disposed={_disposed}, state={State})");
@@ -133,7 +134,7 @@ public sealed class WinHeartRate(ulong address, LinkPreset linkPreset = LinkPres
   void Teardown() {
     Detach();
     if (_dev is not null) { _dev.ConnectionStatusChanged -= OnConnectionStatus; if (WinGatt.HasLinkParams) _dev.ConnectionParametersChanged -= OnLinkParams; }
-    _linkReq?.Dispose(); _linkReq = null;
+    _link.Release();
     _session?.Dispose(); _session = null;
     _dev?.Dispose(); _dev = null;
   }

@@ -68,7 +68,7 @@ public partial class App : Node {
     }
     var bikeAddr = Addr("--bike-addr", Settings.BikeAddress);
     var hrAddr = Addr("--hr-addr", Settings.HrAddress);
-    DiagLog.Write($"App launch args=[{string.Join(' ', args)}] sim={Settings.UseSimulatedBike} bike={(bikeAddr is { } x1 ? x1.ToString("X12") : "none")} '{Settings.BikeName}' hr={(hrAddr is { } x2 ? x2.ToString("X12") : "none")} '{Settings.HrName}' hrLinkPreset={LinkPresets.Parse(Settings.HrLinkPreset)} ('{Settings.HrLinkPreset}') log={LogPath}");
+    DiagLog.Write($"App launch args=[{string.Join(' ', args)}] sim={Settings.UseSimulatedBike} bike={(bikeAddr is { } x1 ? x1.ToString("X12") : "none")} '{Settings.BikeName}' hr={(hrAddr is { } x2 ? x2.ToString("X12") : "none")} '{Settings.HrName}' hrLinkPreset='{Settings.HrLinkPreset}' log={LogPath}");
 
     try {
       foreach (var r in RideRecorder.RecoverPartials(RidesDir, (path, e) => Startup.Add(($"Could not recover {System.IO.Path.GetFileName(path)}: {e.Message}", true)))) {
@@ -111,7 +111,7 @@ public partial class App : Node {
     BikeSlot = MakeSlot("bike " + addr.ToString("X12"), c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); BikeSlot.Address = addr;
   }
   void AttachHr(ulong addr) {
-    var c = Platform.CreateHeartRate(addr, LinkPresets.Parse(Settings.HrLinkPreset)); Hr = c;
+    var c = Platform.CreateHeartRate(addr, LinkPresets.Parse(Settings.HrLinkPreset, LinkPresets.HrDefault)); Hr = c;
     HrSlot = MakeSlot("hr " + addr.ToString("X12"), c, c.ConnectAsync, () => c.State, a => c.StateChanged += a, a => c.StateChanged -= a); HrSlot.Address = addr;
   }
 

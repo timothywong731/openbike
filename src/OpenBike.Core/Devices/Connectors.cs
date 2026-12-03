@@ -1,3 +1,5 @@
+using OpenBike.Core.Diagnostics;
+
 namespace OpenBike.Core.Devices;
 
 public enum LinkState { Disconnected, Connecting, Connected }
@@ -8,9 +10,19 @@ public sealed record BikeLimits(int MinPowerW = 40, int MaxPowerW = 2000, double
 public enum LinkPreset { None, Balanced, PowerOptimized, ThroughputOptimized }
 
 public static class LinkPresets {
-  /// <summary>Lenient: case-insensitive name only; null, empty, numeric or unknown values give None.</summary>
-  public static LinkPreset Parse(string? s) =>
-    Enum.GetValues<LinkPreset>().FirstOrDefault(p => p.ToString().Equals(s?.Trim(), StringComparison.OrdinalIgnoreCase));
+  /// <summary>
+  /// HR default (task-17a A/B rides): with no request the Instinct renegotiated to a 480 ms interval ~10 s after connecting and dropped 10x
+  /// in ~4.75 min; with PowerOptimized it held 180 ms / 6 s with no gaps.
+  /// </summary>
+  public const LinkPreset HrDefault = LinkPreset.PowerOptimized;
+
+  /// <summary>Case-insensitive name ("None" = no request). Null/blank gives <paramref name="fallback"/>; anything else unknown (incl. numbers) too, with a logged warning.</summary>
+  public static LinkPreset Parse(string? s, LinkPreset fallback) {
+    if (string.IsNullOrWhiteSpace(s)) return fallback;
+    foreach (var p in Enum.GetValues<LinkPreset>()) if (p.ToString().Equals(s.Trim(), StringComparison.OrdinalIgnoreCase)) return p;
+    DiagLog.Write($"unknown link preset '{s}', using {fallback}");
+    return fallback;
+  }
 }
 
 public sealed record DiscoveredDevice(ulong Address, string Name, bool AdvertisesFtms, bool AdvertisesHeartRate, short Rssi);

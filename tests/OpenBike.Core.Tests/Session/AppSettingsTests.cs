@@ -14,19 +14,21 @@ public class AppSettingsTests : IDisposable {
     Assert.Equal(s, SettingsStore.Load(P));
   }
 
-  [Fact] public void HrLinkPreset_DefaultsToNone_WhenAbsent_AndRoundTrips() {
+  [Fact] public void HrLinkPreset_DefaultsToPowerOptimized_WhenAbsent_AndRoundTrips() {
+    Assert.Equal(LinkPresets.HrDefault, LinkPresets.Parse(new AppSettings().HrLinkPreset, LinkPreset.None)); // the default string is the HR default
     Directory.CreateDirectory(Path.GetDirectoryName(P)!);
     File.WriteAllText(P, "{\"Profile\":{},\"HrAddress\":1}"); // a settings.json written before the field existed
-    Assert.Equal("None", SettingsStore.Load(P).HrLinkPreset);
-    SettingsStore.Save(P, new AppSettings() with { HrLinkPreset = "PowerOptimized" });
     Assert.Equal("PowerOptimized", SettingsStore.Load(P).HrLinkPreset);
+    SettingsStore.Save(P, new AppSettings() with { HrLinkPreset = "None" });
+    Assert.Equal("None", SettingsStore.Load(P).HrLinkPreset);
   }
 
   [Theory]
   [InlineData("Balanced", LinkPreset.Balanced)] [InlineData(" poweroptimized ", LinkPreset.PowerOptimized)] [InlineData("THROUGHPUTOPTIMIZED", LinkPreset.ThroughputOptimized)]
-  [InlineData("None", LinkPreset.None)] [InlineData(null, LinkPreset.None)] [InlineData("", LinkPreset.None)] [InlineData("bogus", LinkPreset.None)]
-  [InlineData("2", LinkPreset.None)] [InlineData("+1", LinkPreset.None)] [InlineData("7", LinkPreset.None)]
-  public void LinkPreset_ParsesLeniently(string? s, LinkPreset expected) => Assert.Equal(expected, LinkPresets.Parse(s));
+  [InlineData("None", LinkPreset.None)] [InlineData("none", LinkPreset.None)]                         // explicit None: no request
+  [InlineData(null, LinkPreset.PowerOptimized)] [InlineData("", LinkPreset.PowerOptimized)] [InlineData("  ", LinkPreset.PowerOptimized)] // missing: default
+  [InlineData("bogus", LinkPreset.PowerOptimized)] [InlineData("2", LinkPreset.PowerOptimized)] [InlineData("+1", LinkPreset.PowerOptimized)] // unknown: default (warned)
+  public void LinkPreset_Parse_HrRules(string? s, LinkPreset expected) => Assert.Equal(expected, LinkPresets.Parse(s, LinkPresets.HrDefault));
 
   [Fact] public void MissingFile_GivesDefaults() => Assert.Equal(new AppSettings(), SettingsStore.Load(P));
 

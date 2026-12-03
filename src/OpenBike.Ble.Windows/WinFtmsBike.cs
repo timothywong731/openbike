@@ -26,7 +26,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
   byte _pendingOp;
   double _balance = double.NaN; // latest CPS left-balance %, NaN = none
   byte[]? _lastTarget;          // last grade / target-power command, resent after a re-attach
-  BluetoothLEPreferredConnectionParametersRequest? _linkReq; // held while connected; disposed on teardown
+  readonly LinkPrefs _link = new(linkPreset, $"[FTMS {address:X12}]"); // preferred link parameters, held while connected
   volatile bool _stale = true;  // subscriptions don't reflect the current link
   long _osUpTs;                 // OS Connected event not yet consumed by an attach (Stopwatch ticks, 0 = none)
   bool _useCache;           // services known and the cache hasn't failed: re-attach may use the Windows GATT cache
@@ -90,7 +90,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
       var t0 = Stopwatch.GetTimestamp(); DiagLog.Write($"{_tag} attach start (osStatus={_dev.ConnectionStatus})"); _gap.Reset(Interlocked.Exchange(ref _osUpTs, 0));
       try {
         _stale = false; // first: a drop during anything below is seen by TryPublishConnected
-        WinGatt.RequestLinkParams(_dev, linkPreset, ref _linkReq, _tag); // per link, before discovery: the attach itself benefits
+        _link.Request(_dev); // per link, before discovery: the attach itself benefits
         var cached = _useCache;
         Detach(); // fresh objects: a CCCD write through an unchanged subscription may never reach the radio
         _ftms = await WinGatt.GetServiceAsync(_dev, GattIds.Ftms, cached, ct, _tag) ?? throw new IOException("FTMS service not found.");
@@ -195,7 +195,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
     _ = Task.Run(async () => { try { await TakeControlAsync(CancellationToken.None); } catch (Exception ex) { Debug.WriteLine($"Re-take control failed: {ex.Message}"); } });
   }
 
-  void OnLinkParams(BluetoothLEDevice d, object _) => WinGatt.LogLinkParams(d, _tag, "changed");
+  void OnLinkParams(BluetoothLEDevice d, object _) => _link.OnChanged(d);
 
   void OnConnectionStatus(BluetoothLEDevice d, object _) {
     DiagLog.Write($"{_tag} BluetoothLEDevice.ConnectionStatusChanged -> {d.ConnectionStatus} (disposed={_disposed}, state={State})");
@@ -227,7 +227,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
   void Teardown() {
     Detach();
     if (_dev is not null) { _dev.ConnectionStatusChanged -= OnConnectionStatus; if (WinGatt.HasLinkParams) _dev.ConnectionParametersChanged -= OnLinkParams; }
-    _linkReq?.Dispose(); _linkReq = null;
+    _link.Release();
     _session?.Dispose(); _session = null;
     _dev?.Dispose(); _dev = null;
   }

@@ -1,9 +1,12 @@
 using System.Text.Json;
+using OpenBike.Core.Devices;
 
 namespace OpenBike.Core.Session;
 
-/// <param name="HrLinkPreset">Hidden A/B knob (not in the UI): BLE link preset requested for the HR device, parsed with LinkPresets.Parse (unknown = None).</param>
-public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? BikeName, ulong? HrAddress, string? HrName, bool UseSimulatedBike, string? HrLinkPreset = "None") {
+/// <param name="HrLinkPreset">Hidden knob (not in the UI): BLE link preset requested for the HR device, parsed with LinkPresets.Parse
+/// (missing/unknown = LinkPresets.HrDefault, "None" = no request).</param>
+public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? BikeName, ulong? HrAddress, string? HrName, bool UseSimulatedBike,
+    string? HrLinkPreset = nameof(LinkPreset.PowerOptimized)) { // = LinkPresets.HrDefault
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 
