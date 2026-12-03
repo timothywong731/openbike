@@ -3,6 +3,7 @@ using OpenBike.Core.Devices;
 using OpenBike.Core.Diagnostics;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
+using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
@@ -20,11 +21,14 @@ public partial class App : Node {
     public bool NotFound => DownS >= NotFoundAfterS;
   }
 
-  static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
+  internal static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
   public AppSettings Settings { get; private set; } = new();
   public string SettingsPath { get; private set; } = "";
   public string RidesDir { get; private set; } = "";
+  public string WorkoutsDir { get; private set; } = "";
+  /// <summary>The ramp test, then built-in and imported workouts (see LoadWorkouts).</summary>
+  public IReadOnlyList<WorkoutEntry> Workouts { get; private set; } = [];
   public IDeviceScanner Scanner { get; } = Platform.CreateScanner();
   public IBikeConnector? Bike { get; private set; }
   public IHeartRateConnector? Hr { get; private set; }
@@ -56,6 +60,8 @@ public partial class App : Node {
     InitDiagLog(args.Contains("--ble-log-console"));
     SettingsPath = Arg(args, "--settings-path") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData), "OpenBike", "settings.json");
     RidesDir = Arg(args, "--rides-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
+    WorkoutsDir = Arg(args, "--workouts-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Workouts");
+    if (LoadWorkouts() is { Count: > 0 and var n }) Startup.Add(($"{n} workout{(n == 1 ? "" : "s")} couldn't be read", true));
     Settings = SettingsStore.Load(SettingsPath, out var reset);
     if (reset) Startup.Add(("Settings were reset (couldn't read settings.json)", true));
     _simPersisted = Settings.UseSimulatedBike;
@@ -82,6 +88,25 @@ public partial class App : Node {
 
     if (bikeAddr is { } ba) AttachBike(ba);
     if (hrAddr is { } ha) AttachHr(ha);
+  }
+
+  /// <summary>(Re)loads the library: built-ins from res://workouts, imported files from WorkoutsDir (id "custom/&lt;file stem&gt;"),
+  /// plus the ramp test. Returns what couldn't be read; each is also logged.</summary>
+  public IReadOnlyList<string> LoadWorkouts() {
+    var src = new List<WorkoutSource>(); var errors = new List<string>();
+    foreach (var f in DirAccess.GetFilesAt("res://workouts").Where(f => f.EndsWith(".zwo", StringComparison.OrdinalIgnoreCase)))
+      src.Add(new(System.IO.Path.GetFileNameWithoutExtension(f), Godot.FileAccess.GetFileAsString("res://workouts/" + f), true));
+    try {
+      if (System.IO.Directory.Exists(WorkoutsDir))
+        foreach (var f in System.IO.Directory.GetFiles(WorkoutsDir, "*.zwo").Order())
+          try { src.Add(new("custom/" + System.IO.Path.GetFileNameWithoutExtension(f), System.IO.File.ReadAllText(f), false)); }
+          catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { errors.Add($"{System.IO.Path.GetFileName(f)}: {e.Message}"); }
+    } catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { errors.Add($"{WorkoutsDir}: {e.Message}"); }
+    var (entries, bad) = WorkoutLibrary.Load(src);
+    errors.AddRange(bad);
+    Workouts = [new WorkoutEntry("ramp-test", RampTest.Create(), true), .. entries];
+    foreach (var e in errors) GD.PushWarning("Workout not loaded: " + e);
+    return errors;
   }
 
   public override void _Process(double delta) {

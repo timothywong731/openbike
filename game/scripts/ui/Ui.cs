@@ -58,6 +58,17 @@ public static partial class Ui {
 
   public static PanelContainer Card(Control child) { var p = new PanelContainer { ThemeTypeVariation = "Card" }; p.AddChild(child); return p; }
 
+  static readonly Color[] Zones = [new("8C96A0"), new("3A86FF"), new("2EC27E"), new("F6C343"), new("FF8A3D"), new("E5484D")];
+  /// <summary>OpenBike's power-zone colours, Z1..Z6 (grey, blue, green, yellow, orange, red).</summary>
+  public static Color ZoneColor(int zone) => Zones[Math.Clamp(zone, 1, 6) - 1];
+
+  static StyleBoxFlat? _marked;
+  /// <summary>Marks a button as the current choice (orange outline), or clears the mark.</summary>
+  public static void Mark(Button b, bool on) {
+    if (_marked is null) { _marked = Box(new Color("2f5a90")); _marked.SetBorderWidthAll(3); _marked.BorderColor = Orange; }
+    foreach (var s in new[] { "normal", "hover", "pressed" }) if (on) b.AddThemeStyleboxOverride(s, _marked); else b.RemoveThemeStyleboxOverride(s);
+  }
+
   public static Color LinkColor(LinkState s) => s switch { LinkState.Connected => Ok, LinkState.Connecting => Warn, _ => Bad };
 
   /// <summary>Round status dot drawn as geometry.</summary>

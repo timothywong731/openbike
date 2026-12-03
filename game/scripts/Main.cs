@@ -4,11 +4,13 @@ using Godot;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
+using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
 // Start screen: devices, profile, ride button, credits; owns the ride flow (ride -> pause -> summary -> back).
-// Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --sim, see App).
+// Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
+//   --workout <id> preselects a workout. --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect, the reference app…). Close that app or turn off the phone's Bluetooth.";
 
@@ -28,6 +30,10 @@ public partial class Main : Control {
   CancellationTokenSource? _scanCts; bool _pickingBike;
   readonly Dictionary<ulong, DiscoveredDevice> _found = new();
 
+  // workouts
+  WorkoutLibraryView _library = null!; WorkoutEntry? _workout;
+  Button _freeBtn = null!, _workoutsBtn = null!; Control _chip = null!; WorkoutGraph _chipGraph = null!; Label _chipName = null!, _chipMeta = null!;
+
   // ride flow
   RideScene? _ride; PauseMenu? _pause; RideSummary? _summary;
 
@@ -35,12 +41,14 @@ public partial class Main : Control {
     Theme = Ui.Theme;
     BuildMenu();
     BuildPicker();
+    _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
     _toasts = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(700, 0) };
     _toasts.SetAnchorsPreset(LayoutPreset.CenterTop); _toasts.Position = new Vector2(-350, 12);
     AddChild(_toasts);
     foreach (var (text, err) in App.I.Startup) Toast(text, err);
     var args = OS.GetCmdlineUserArgs();
-    if (Array.IndexOf(args, "--menu-shot") is var j and >= 0 && j + 1 < args.Length) _ = MenuShot(args[j + 1]);
+    if (App.Arg(args, "--workout") is { } wid) { if (App.I.Workouts.FirstOrDefault(e => e.Id == wid) is { } we) SetWorkout(we); else Toast($"No workout '{wid}'", true); }
+    if (Array.IndexOf(args, "--menu-shot") is var j and >= 0 && j + 1 < args.Length) _ = MenuShot(args[j + 1], args);
     if (Array.IndexOf(args, "--credits-shot") is var k and >= 0 && k + 1 < args.Length) _ = CreditsShot(args[k + 1]);
     if (Array.IndexOf(args, "--e2e") is var i and >= 0 && i + 1 < args.Length) _ = E2E(args[i + 1]);
   }
@@ -88,10 +96,35 @@ public partial class Main : Control {
     prof.AddChild(Ui.Label("0 = flat feel everywhere, 100 = full resistance on climbs.", "Unit", wrap: true));
     body.AddChild(Ui.Card(prof));
 
-    _rideBtn = Ui.Button("Ride Regent's Park Outer Circle", StartRide, primary: true, minW: 520, minH: 64);
+    // ride type (the reference app: pick the workout first, then ride)
+    var type = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; type.AddThemeConstantOverride("separation", 12);
+    _freeBtn = Ui.Button("Free ride", () => SetWorkout(null), minW: 160, minH: 56); _freeBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_freeBtn);
+    _workoutsBtn = Ui.Button("Workouts", () => _library.Open(_workout?.Id), minW: 160, minH: 56); _workoutsBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_workoutsBtn);
+    var chip = new HBoxContainer(); chip.AddThemeConstantOverride("separation", 14);
+    _chipGraph = new WorkoutGraph { CustomMinimumSize = new Vector2(150, 44), SizeFlagsVertical = SizeFlags.ShrinkCenter }; chip.AddChild(_chipGraph);
+    var cv = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; chip.AddChild(cv);
+    _chipName = Ui.Label(""); cv.AddChild(_chipName);
+    _chipMeta = Ui.Label("", "Unit"); cv.AddChild(_chipMeta);
+    var clear = Ui.Button("×", () => SetWorkout(null), minW: Ui.MinTap); clear.TooltipText = "Clear workout (free ride)"; chip.AddChild(clear);
+    _chip = Ui.Card(chip); _chip.Visible = false; type.AddChild(_chip);
+    page.AddChild(type);
+
+    _rideBtn = Ui.Button(RideText(), StartRide, primary: true, minW: 520, minH: 64);
     _rideBtn.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
     page.AddChild(_rideBtn);
+    Ui.Mark(_freeBtn, true);
     UpdateRideButton();
+  }
+
+  string RideText() => _workout is not { Workout: var w } ? "Ride Regent's Park Outer Circle" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
+
+  /// <summary>Chooses the workout for the next ride (null = free ride) and updates the chip and ride button.</summary>
+  void SetWorkout(WorkoutEntry? e) {
+    _workout = e;
+    Ui.Mark(_freeBtn, e is null); Ui.Mark(_workoutsBtn, e is not null);
+    _chip.Visible = e is not null;
+    if (e is not null) { _chipGraph.SetWorkout(e.Workout, App.I.Settings.Profile.FtpW); _chipName.Text = e.Workout.Name; _chipMeta.Text = WorkoutLibraryView.Minutes(e.Workout); }
+    if (_ride is null) _rideBtn.Text = RideText();
   }
 
   static Label Ui_Label(string t, int minW) { var l = Ui.Label(t); l.CustomMinimumSize = new Vector2(minW, 0); return l; }
@@ -261,13 +294,13 @@ public partial class Main : Control {
       AddChild(rs); // _Ready builds the world
       _ride = rs;
       var (bike, hr) = App.I.RideDevices();
-      rs.StartRide(bike, hr, App.I.Settings.Profile); // right after _Ready
+      rs.StartRide(bike, hr, App.I.Settings.Profile, _workout?.Workout); // right after _Ready
       _menu.Visible = false;
     } catch (Exception e) {
       GD.PushError($"Ride failed to start: {e}");
       _ride?.QueueFree(); _ride = null; Toast("Could not start the ride: " + e.Message, true);
     }
-    _rideBtn.Text = "Ride Regent's Park Outer Circle"; UpdateRideButton();
+    _rideBtn.Text = RideText(); UpdateRideButton();
   }
 
   void ShowPause() {
@@ -317,8 +350,11 @@ public partial class Main : Control {
     Shot(dir, "finalfix-credits-end.png"); GetTree().Quit();
   }
 
-  async Task MenuShot(string png) { // dev: --menu-shot <png> saves the menu after 13 s (device-not-found hint) and quits
-    await Wait(13); Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+  async Task MenuShot(string png, string[] args) { // dev: saves the menu after 13 s (device-not-found hint), or the library after 2 s, and quits
+    var lib = Array.IndexOf(args, "--library");
+    if (lib >= 0) _library.Open(lib + 1 < args.Length && !args[lib + 1].StartsWith("--") ? args[lib + 1] : null);
+    if (App.Arg(args, "--import-zwo") is { } zwo) _library.Import(zwo);
+    await Wait(lib >= 0 || args.Contains("--workout") ? 2 : 13); Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
   }
 
   async Task E2E(string dir) {

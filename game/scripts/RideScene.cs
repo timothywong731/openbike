@@ -3,6 +3,7 @@ using OpenBike.Core.Devices;
 using OpenBike.Core.Physics;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
+using OpenBike.Core.Workouts;
 using OpenBike.Core.World;
 using OpenBike.World;
 
@@ -161,14 +162,14 @@ public partial class RideScene : Node3D {
   public RideStats? LastStats { get; private set; }
 
   /// <summary>Starts riding. Call after _Ready (node in the tree). A second call while a ride is running is ignored (warning logged).
-  /// Does not take ownership of the connectors.</summary>
-  public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p) {
+  /// Does not take ownership of the connectors. With a workout, the session plays it at the profile's FTP.</summary>
+  public void StartRide(IBikeConnector bike, IHeartRateConnector? hr, Profile p, Workout? workout = null) {
     if (_track is null || _cam is null) throw new InvalidOperationException("StartRide called before RideScene._Ready; add the node to the tree first.");
     if (_session is not null) { GD.PushWarning("StartRide ignored: a ride is already running."); return; }
     var pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
     _sim = bike as SimulatedBike; // Up/Down adjusts it
     _sumPW = _sumHrS = _sumT = _sumHrT = _lastDist = 0; _lastElapsed = TimeSpan.Zero;
-    _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System);
+    _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW));
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;
