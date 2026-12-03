@@ -199,13 +199,42 @@ public partial class Main : Control {
   }
 
   // ---------- credits ----------
+  static string GodotCopyrights() {
+    var sb = new System.Text.StringBuilder();
+    try {
+      foreach (var comp in Engine.GetCopyrightInfo()) {
+        sb.Append('\n').Append((string)comp["name"]).Append('\n');
+        foreach (var part in (Godot.Collections.Array)comp["parts"]) {
+          var d = (Godot.Collections.Dictionary)part;
+          foreach (var c in (Godot.Collections.Array)d["copyright"]) sb.Append("  (c) ").Append((string)c).Append('\n');
+          sb.Append("  Licence: ").Append((string)d["license"]).Append('\n');
+        }
+      }
+    } catch (Exception e) { sb.Append("(unavailable: ").Append(e.Message).Append(')'); }
+    return sb.ToString();
+  }
+
+  static string GodotLicenses() {
+    var sb = new System.Text.StringBuilder();
+    try { foreach (var kv in Engine.GetLicenseInfo()) sb.Append("\n== ").Append(kv.Key.AsString()).Append(" ==\n").Append(kv.Value.AsString()).Append('\n'); }
+    catch (Exception e) { sb.Append("(unavailable: ").Append(e.Message).Append(')'); }
+    return sb.ToString();
+  }
+
+  public override void _Notification(int what) {
+    if (what != NotificationWMCloseRequest || _ride is null) return;
+    try { _ride.FinishRide(); } catch (Exception e) { GD.PushError($"Saving ride on close failed: {e}"); } // App still disposes devices (bounded 2 s)
+  }
+
   void ShowCredits() {
     var lines = new List<string>();
     try {
       using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString("res://world_data/regents_park/world.json"));
       if (doc.RootElement.TryGetProperty("attribution", out var a)) foreach (var x in a.EnumerateArray()) lines.Add(x.GetString() ?? "");
     } catch (Exception e) { lines.Add("(world attribution unavailable: " + e.Message + ")"); }
-    var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md");
+    var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
+      + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
+      + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
     var layer = new Control { Theme = Ui.Theme }; layer.SetAnchorsPreset(LayoutPreset.FullRect);
     layer.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(820, 0) }; col.AddThemeConstantOverride("separation", 10);
