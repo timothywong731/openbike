@@ -15,7 +15,7 @@ from .roads import NON_ROAD, chain_loop, highway_width, orient_clockwise, resamp
 
 ROOT = Path(__file__).resolve().parents[1]
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
-               "Contains Environment Agency information © Environment Agency and database right"]
+               "Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0"]
 
 
 def _heights(dtm, pts, closed, smooth_window=15.0, step=2.0):
