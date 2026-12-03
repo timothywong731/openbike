@@ -56,7 +56,8 @@ public static class WorldLoader {
   }
 
   /// <param name="banners">Lamp-post banners along the route (World detail Medium and High).</param>
-  public static (WorldData world, Heightmap hm) Load(Node3D parent, string area, bool banners = true) {
+  /// <returns>The world, its heightmap and where the benches stand (local).</returns>
+  public static (WorldData world, Heightmap hm, List<Vector3> benches) Load(Node3D parent, string area, bool banners = true) {
     var sw = Stopwatch.StartNew();
     var dir = $"res://world_data/{area}/";
     var world = Read(area);
@@ -133,8 +134,8 @@ public static class WorldLoader {
       if (poly.Count < 3) continue;
       Instance(water, "Water" + wi++, MeshBuilders.FlatPolygon(poly, (float)w.H + WaterLift), waterMat, rangeEnd: 2500);
     }
-    SceneryBuilder.Build(root, world, hm, banners);
+    var benches = SceneryBuilder.Build(root, world, hm, banners);
     GD.Print($"[world] load complete {sw.ElapsedMilliseconds} ms");
-    return (world, hm);
+    return (world, hm, benches);
   }
 }

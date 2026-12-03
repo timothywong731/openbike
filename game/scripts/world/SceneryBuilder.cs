@@ -93,7 +93,8 @@ public static class SceneryBuilder {
   static (double e, double n) Centroid(double[][] ring) => (ring.Average(p => p[0]), ring.Average(p => p[1]));
 
   /// <param name="banners">Lamp-post banners (World detail Medium and High).</param>
-  public static void Build(Node3D root, WorldData world, Heightmap hm, bool banners = true) {
+  /// <returns>Where the benches stand (local): walkers stop at some of them.</returns>
+  public static List<Vector3> Build(Node3D root, WorldData world, Heightmap hm, bool banners = true) {
     var sw = Stopwatch.StartNew();
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
@@ -327,6 +328,7 @@ public static class SceneryBuilder {
     // Hand-placed props: drop them into this scene without touching code.
     if (ResourceLoader.Exists("res://world/regents_park/Dressing.tscn")) dressing.AddChild(GD.Load<PackedScene>("res://world/regents_park/Dressing.tscn").Instantiate());
     GD.Print($"[scenery] complete {sw.ElapsedMilliseconds} ms");
+    return benches.Values.SelectMany(l => l).Select(x => x.Origin).ToList();
   }
 
   static Node3D Landmark(Node parent, string name, double e, double n, double h, Func<double, double, double, Vector3> L) {

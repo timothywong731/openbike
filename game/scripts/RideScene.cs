@@ -29,7 +29,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 //   --input-check: through the input pipeline, clicks [ERG] (ramp: [End test]), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
 //   prints the state after each, saves the --hud-shot if given, quits.
 //   Workout hotkeys: Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
-// Screenshots: -- --screenshot <png> --shot overview|york-gate|sky|lake|east-side|verge|north|park-crescent|skyline|rider-close
+// Screenshots: -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
   WorldEnvironment _env = null!;
@@ -52,6 +52,7 @@ public partial class RideScene : Node3D {
   GhostRace? _race; bool _hadLap, _raceRaised; readonly List<LapRow> _freeLaps = new(); // results panel and summary: laps and ranks
   AmbientField? _ambient; BikeAudio? _bikeAudio; // the ride's sound: world emitters and one-shots; bike loops and gameplay stings
   LifeData _life = LifeData.Empty; Gantry? _gantry; double _hudFrac; // world-life data, read once per ride; the start/finish gantry
+  Walkers? _walkers; Crowd? _crowd; // people on the footpaths; the crowd at the gantry
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -71,12 +72,19 @@ public partial class RideScene : Node3D {
     AddChild(_cam);
 
     var detail = WorldDetailLevel.For(App.I.Settings.WorldDetail);
-    var (world, hm) = WorldLoader.Load(this, WorldLoader.RideArea, detail.Banners);
+    var (world, hm, benches) = WorldLoader.Load(this, WorldLoader.RideArea, detail.Banners);
     _world = world;
     var track = _track = WorldLoader.RideRoute(world);
-    _life = WorldLoader.ReadLife(WorldLoader.RideArea); // once per ride: the sky, the gantry and the ambient field share it
-    { var s0 = track.Sample(0); var h = WorldFrame.ToLocal(s0.E, s0.N, s0.H, world.Origin.E, world.Origin.N); AddChild(new SkyLife(_life, world, new Vector3(h.X, h.Y, h.Z), detail)); }
-    if ((_gantry = Gantry.Build(_life, world)) is not null) AddChild(_gantry);
+    _life = WorldLoader.ReadLife(WorldLoader.RideArea); // once per ride: the sky, the gantry, the people and the ambient field share it
+    {
+      var s0 = track.Sample(0); var h = WorldFrame.ToLocal(s0.E, s0.N, s0.H, world.Origin.E, world.Origin.N); var home = new Vector3(h.X, h.Y, h.Z);
+      AddChild(new SkyLife(_life, world, home, detail));
+      if ((_walkers = Walkers.Build(_life, world, hm, benches, detail.Walkers, home)) is not null) AddChild(_walkers);
+    }
+    if ((_gantry = Gantry.Build(_life, world)) is not null) {
+      AddChild(_gantry);
+      if ((_crowd = Crowd.Build(_life, world, track, hm, detail.Spectators)) is not null) AddChild(_crowd);
+    }
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
@@ -99,6 +107,24 @@ public partial class RideScene : Node3D {
       case "sky": { // from the start line, up into the sky ahead (clouds, the flocks round the nearby tree clusters)
         var s = track.Sample(0);
         Look(L(s.E, s.N, s.H + 1.6), L(s.E + Math.Sin(s.HeadingRad) * 100, s.N + Math.Cos(s.HeadingRad) * 100, s.H + 45));
+        break;
+      }
+      case "crowd": { // the gantry and its crowd from the rider's line 25 m out, the crowd cheering (as when the rider crosses the line)
+        var s = track.Sample(-28); var a = track.Sample(-3);
+        Look(L(s.E - Math.Cos(s.HeadingRad) * 1.5, s.N + Math.Sin(s.HeadingRad) * 1.5, s.H + 1.7), L(a.E, a.N, a.H + 2.2));
+        _crowd?.Cheer();
+        break;
+      }
+      case "walkers": { // the pair nearest the start that is on a park path (over 20 m from the road), from 12 m away and 2.5 m up
+        var road = Enumerable.Range(0, (int)(track.LengthM / 5)).Select(i => { var q = track.Sample(i * 5.0); return L(q.E, q.N, q.H); }).ToArray();
+        var s0 = road[0];
+        var pair = _walkers?.Figures.Where(f => road.Min(r => new Vector2(r.X - f.Position.X, r.Z - f.Position.Y).Length()) > 20)
+          .GroupBy(f => f.Walker).Where(g => g.Count() == 2).MinBy(g => new Vector2(g.First().Position.X - s0.X, g.First().Position.Y - s0.Z).Length());
+        if (pair is null) { Look(s0 + Vector3.Up * 3, s0 + new Vector3(30, 0, 30)); break; }
+        var at = new Vector3((pair.First().Position.X + pair.Last().Position.X) / 2, 0, (pair.First().Position.Y + pair.Last().Position.Y) / 2);
+        at.Y = (float)hm.HeightAt(at.X + world.Origin.E, world.Origin.N - at.Z);
+        var front = new Vector3(pair.First().Facing.X, 0, pair.First().Facing.Y).Rotated(Vector3.Up, 0.6f) * 12; // a little to one side
+        Look(at + front + Vector3.Up * 2.5f, at + Vector3.Up * 1.0f);
         break;
       }
       case "lake": { // the biggest lake (the water shader) from 6 m above its shore point nearest the route start, looking in and down
@@ -279,6 +305,8 @@ public partial class RideScene : Node3D {
     }
     AddChild(_ambient = AmbientField.Build(_life, _world)); AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
     if (_gantry is not null) _ambient.AddEmitter("flag_flap_loop", _gantry.FlagSound, -6);
+    _walkers?.Chatter(_ambient);
+    _bikeAudio.Cheered += () => _crowd?.Cheer();
   }
 
   /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>

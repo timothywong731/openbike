@@ -4,12 +4,14 @@ using OpenBike.Core.Session;
 
 namespace OpenBike.Core.World;
 
-/// <summary>How much sky and route dressing a World detail setting (AppSettings.WorldDetail) draws.</summary>
-public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners) {
+/// <summary>How much sky, route dressing and people a World detail setting (AppSettings.WorldDetail) draws.</summary>
+/// <param name="Walkers">People on the footpaths (pairs count two).</param>
+/// <param name="Spectators">The crowd at the start/finish gantry.</param>
+public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int Walkers, int Spectators) {
   public static WorldDetailLevel For(string? setting) => setting?.Trim().ToLowerInvariant() switch {
-    "low" => new(15, 1, false),
-    "medium" => new(25, 3, true),
-    _ => new(40, 5, true), // "High", the default (an unknown value too)
+    "low" => new(15, 1, false, 12, 12),
+    "medium" => new(25, 3, true, 25, 24),
+    _ => new(40, 5, true, 40, 40), // "High", the default (an unknown value too)
   };
 }
 

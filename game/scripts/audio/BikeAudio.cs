@@ -17,6 +17,9 @@ public partial class BikeAudio : Node {
   AudioStreamPlayer? _wind, _chain, _free;
   float _w, _c, _f; double _t, _logAt = 1;
 
+  /// <summary>The crowd_cheer sting fired (a lap or the finish, crossing the line at the gantry): the crowd there cheers along.</summary>
+  public event Action? Cheered;
+
   public BikeAudio(Workout? workout, AmbientField? ambient) { Name = "BikeAudio"; _stings = new RideStings(workout); _ambient = ambient; }
 
   public override void _Ready() { _wind = Loop("wind_loop"); _chain = Loop("chain_loop"); _free = Loop("freewheel_loop"); }
@@ -36,6 +39,7 @@ public partial class BikeAudio : Node {
     foreach (var id in _stings.Tick(s)) {
       if (id == "crowd_cheer" && _ambient?.StartLine is { } at) _ambient.PlayAt(id, at, -6); // laps and finishes are at the gantry: the crowd is there
       else AudioDirector.I?.PlaySting(id, id == "crowd_cheer" ? -6 : 0);
+      if (id == "crowd_cheer") Cheered?.Invoke();
       if (_log) _fired.Add(id);
     }
     if (!_log || (_t += dt) < _logAt) return;

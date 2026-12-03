@@ -1,0 +1,136 @@
+using Godot;
+using OpenBike.Core.World;
+using V2 = System.Numerics.Vector2;
+
+namespace OpenBike.World;
+
+/// <summary>The six people (tools/assets/people.py, from Kenney's Animated Characters, CC0): a body and a skin each. Walkers and the
+/// gantry crowd both use them.</summary>
+static class People {
+  public const string Dir = "res://assets/models/people/";
+  public static readonly (string Body, string Skin)[] Variants = [
+    ("large", "criminal-masculine"), ("large", "adventurer"), ("feminine", "skater-feminine"),
+    ("feminine", "skater-feminine-b"), ("large", "adventurer-b"), ("small", "skater-masculine"),
+  ];
+  public static Texture2D Skin(int variant) => GD.Load<Texture2D>($"{Dir}skin-{Variants[variant].Skin}.png");
+}
+
+/// <summary>People walking the footpaths and pavements round the camera (Pedestrians: pairs chat at benches and lake viewpoints), the
+/// count from the World detail setting. Each is an instance of a skinned body in one of the People variants; the instances of a body
+/// share its imported AnimationLibrary (walk, idle). Within AnimatedM they run their AnimationPlayer (the walk clip at the pace they walk,
+/// idle while they stand) and cast shadows; out to VisibleM they hold a frozen frame; beyond that they are hidden. Each pair gives a
+/// chatter_loop emitter its position. Sits at the scene origin: local positions are world positions.</summary>
+public partial class Walkers : Node3D {
+  public const float VisibleM = 180, AnimatedM = 60;
+  const float TurnRadS = 4, MaxAnimSpeed = 2.5f, ChatterDb = -10, ChatterRangeM = 30;
+  // How fast each body's walk clip moves over the ground at speed 1 (printed by tools/assets/people.py). The child's short legs would
+  // need 3-4x to keep up with an adult, so MaxAnimSpeed caps it and its feet slide a little.
+  static readonly Dictionary<string, float> StrideMps = new() { ["large"] = 1.17f, ["feminine"] = 1.05f, ["small"] = 0.41f };
+
+  enum Mode { Hidden, Frozen, Walk, Idle }
+  sealed class Person(Node3D node, AnimationPlayer anim, GeometryInstance3D mesh, float stride) {
+    public readonly Node3D Node = node; public readonly AnimationPlayer Anim = anim; public readonly GeometryInstance3D Mesh = mesh;
+    public readonly float Stride = stride;
+    public Mode Mode = Mode.Hidden; public float Yaw;
+  }
+
+  readonly Pedestrians _sim;
+  readonly Person[] _people;
+  readonly Heightmap _hm;
+  readonly double _oe, _on;
+  readonly Random _rng;
+  readonly List<(int Walker, AmbientField.Emitter Sound)> _chatter = [];
+
+  Walkers(Pedestrians sim, Heightmap hm, double oe, double on, Random rng) {
+    Name = "Walkers"; _sim = sim; _hm = hm; _oe = oe; _on = on;
+    var skins = Enumerable.Range(0, People.Variants.Length).Select(v => new StandardMaterial3D {
+      AlbedoTexture = People.Skin(v), Roughness = 1, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps }).ToArray();
+    _people = new Person[sim.Figures.Count];
+    for (var i = 0; i < _people.Length; i++) {
+      var v = rng.Next(People.Variants.Length);
+      var body = People.Variants[v].Body;
+      var node = GD.Load<PackedScene>($"{People.Dir}walker-{body}.glb").Instantiate<Node3D>();
+      node.Visible = false;
+      AddChild(node);
+      var anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().First();
+      var mesh = node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First();
+      mesh.MaterialOverride = skins[v];
+      mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+      _people[i] = new Person(node, anim, mesh, StrideMps[body]);
+    }
+    _rng = rng;
+  }
+
+  public override void _Ready() {
+    foreach (var p in _people) {
+      foreach (var lib in p.Anim.GetAnimationLibraryList()) // the library is shared by every instance of the body: looping is the same for all
+        foreach (var a in p.Anim.GetAnimationLibrary(lib).GetAnimationList()) p.Anim.GetAnimationLibrary(lib).GetAnimation(a).LoopMode = Animation.LoopModeEnum.Linear;
+      p.Anim.Play("walk");
+      p.Anim.Seek(_rng.NextDouble() * p.Anim.CurrentAnimationLength, true); // out of step with each other
+      p.Anim.Pause();
+    }
+  }
+
+  /// <summary>Null when there are no footpaths near the route (footpaths.json missing: an older pipeline run) or the count is 0.</summary>
+  /// <param name="benches">Bench positions (SceneryBuilder): walkers sometimes stop at them, as at a lake's nearest path point.</param>
+  /// <param name="near">The start line (local): walkers start round it.</param>
+  public static Walkers? Build(LifeData life, WorldData world, Heightmap hm, IEnumerable<Vector3> benches, int count, Vector3 near) {
+    var road = world.Roads.FirstOrDefault(r => r.Rideable && r.Closed);
+    if (road is null || count <= 0) return null;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    double oe = world.Origin.E, on = world.Origin.N;
+    V2 Flat(double e, double n) { var v = WorldFrame.ToLocal(e, n, 0, oe, on); return new(v.X, v.Z); }
+    var stops = benches.Select(b => (new V2(b.X, b.Z), 3f))
+      .Concat(life.Pois.Lakes.Select(l => (Flat(l.E, l.N), (float)Math.Sqrt(l.AreaM2 / Math.PI) + 40))); // the path point nearest the lake
+    var net = FootpathNet.Build(life.Footpaths, road.Points, road.Closed, oe, on, stops);
+    var rng = new Random();
+    var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng);
+    GD.Print($"[walkers] {sim.Figures.Count} people ({sim.Walkers.Count(w => w.Pair)} pairs) on {net.Count} paths near the route ({life.Footpaths.Length} in footpaths.json), {sw.ElapsedMilliseconds} ms");
+    return sim.Figures.Count == 0 ? null : new Walkers(sim, hm, oe, on, rng);
+  }
+
+  /// <summary>Where everyone is (local x, z) and which way they face.</summary>
+  public IReadOnlyList<Pedestrians.Figure> Figures => _sim.Figures;
+
+  /// <summary>Each pair chats (chatter_loop, quiet and short-range) as it walks and while it stands.</summary>
+  public void Chatter(AmbientField ambient) {
+    _chatter.Clear();
+    for (var k = 0; k < _sim.Walkers.Count; k++)
+      if (_sim.Walkers[k].Pair) _chatter.Add((k, ambient.AddEmitter("chatter_loop", Vector3.Zero, ChatterDb, ChatterRangeM)));
+  }
+
+  public override void _Process(double delta) {
+    if (GetViewport().GetCamera3D() is not { } cam) return;
+    var c = cam.GlobalPosition; var f = -cam.GlobalBasis.Z;
+    var fwd = new V2(f.X, f.Z);
+    _sim.Tick((float)delta, new V2(c.X, c.Z), fwd.LengthSquared() > 1e-6f ? V2.Normalize(fwd) : V2.Zero);
+    var figures = _sim.Figures;
+    for (var i = 0; i < _people.Length; i++) {
+      var (fig, p) = (figures[i], _people[i]);
+      var d = new Vector2(fig.Position.X - c.X, fig.Position.Y - c.Z).Length();
+      var mode = d > VisibleM ? Mode.Hidden : d > AnimatedM ? Mode.Frozen : fig.Walking ? Mode.Walk : Mode.Idle;
+      if (mode == Mode.Hidden) {
+        if (p.Mode != Mode.Hidden) { p.Node.Visible = false; p.Anim.Pause(); p.Mode = Mode.Hidden; }
+        continue;
+      }
+      var yaw = Mathf.Atan2(fig.Facing.X, fig.Facing.Y); // the bodies face +Z
+      p.Yaw = p.Mode == Mode.Hidden ? yaw : p.Yaw + Mathf.Clamp(Mathf.AngleDifference(p.Yaw, yaw), -TurnRadS * (float)delta, TurnRadS * (float)delta);
+      p.Node.Position = new Vector3(fig.Position.X, (float)_hm.HeightAt(fig.Position.X + _oe, _on - fig.Position.Y), fig.Position.Y);
+      p.Node.Rotation = new Vector3(0, p.Yaw, 0);
+      if (mode == Mode.Walk) p.Anim.SpeedScale = Math.Min(_sim.Walkers[fig.Walker].Speed / p.Stride, MaxAnimSpeed);
+      if (mode == p.Mode) continue;
+      if (p.Mode == Mode.Hidden) p.Node.Visible = true;
+      switch (mode) {
+        case Mode.Frozen: p.Anim.Pause(); break;
+        case Mode.Walk: p.Anim.Play("walk", 0.25); break;
+        case Mode.Idle: p.Anim.Play("idle", 0.4); p.Anim.SpeedScale = 1; break;
+      }
+      p.Mesh.CastShadow = mode == Mode.Frozen ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On;
+      p.Mode = mode;
+    }
+    foreach (var (k, s) in _chatter) {
+      var w = _sim.Walkers[k].Position;
+      s.Position = new Vector3(w.X, (float)_hm.HeightAt(w.X + _oe, _on - w.Y) + 1.5f, w.Y);
+    }
+  }
+}
