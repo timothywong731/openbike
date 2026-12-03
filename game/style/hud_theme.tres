@@ -1,0 +1,42 @@
+[gd_resource type="Theme" load_steps=4 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/Nunito.ttf" id="1"]
+
+[sub_resource type="FontVariation" id="2"]
+base_font = ExtResource("1")
+variation_opentype = { 2003265652: 700.0 }
+
+[sub_resource type="StyleBoxFlat" id="3"]
+bg_color = Color(0.047, 0.086, 0.149, 0.72)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+shadow_color = Color(0, 0, 0, 0.25)
+shadow_size = 6
+
+[resource]
+default_font = SubResource("2")
+default_font_size = 18
+Big/base_type = &"Label"
+Big/font_sizes/font_size = 56
+Mid/base_type = &"Label"
+Mid/font_sizes/font_size = 34
+Num/base_type = &"Label"
+Num/font_sizes/font_size = 22
+Chip/base_type = &"Label"
+Chip/font_sizes/font_size = 22
+Small/base_type = &"Label"
+Small/font_sizes/font_size = 15
+Unit/base_type = &"Label"
+Unit/font_sizes/font_size = 14
+Unit/colors/font_color = Color(1, 1, 1, 0.75)
+Cap/base_type = &"Label"
+Cap/font_sizes/font_size = 12
+Cap/colors/font_color = Color(1, 1, 1, 0.65)
+HudPanel/base_type = &"PanelContainer"
+HudPanel/styles/panel = SubResource("3")

@@ -12,6 +12,7 @@ namespace OpenBike;
 // Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
 // Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] [--rides-dir d]
 //   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
+//   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a mid-lap frame of the HUD and quit.
 // Screenshots: -- --screenshot <png> --shot overview|york-gate|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -24,10 +25,10 @@ public partial class RideScene : Node3D {
   public bool ManualStart;
   const string Evidence = "res://../.superpowers/sdd/2026-12-02-m1-regents-park/evidence";
   WorldData _world = null!; RouteTrack _track = null!;
-  RideSession? _session; RiderAvatar? _rider; Label? _hud; CanvasLayer? _hudLayer;
+  RideSession? _session; RiderAvatar? _rider; Hud? _hud; CanvasLayer? _hudLayer;
   SimulatedBike? _sim; readonly List<IDisposable> _loops = new(); readonly List<IAsyncDisposable> _owned = new();
   string _ridesDir = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
-  bool _autoLap; double _simTime; int _lapShots;
+  bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -50,7 +51,7 @@ public partial class RideScene : Node3D {
     var track = _track = RouteTrack.Build(world, world.Routes[0].Id);
     _ridesDir = Arg(args, "--rides-dir") ?? _ridesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
-    _autoLap = args.Contains("--auto-lap");
+    _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
     if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -152,7 +153,7 @@ public partial class RideScene : Node3D {
       _owned.Add(sim); _owned.Add(shr);
       bike = sim; hr = shr;
     }
-    StartRide(bike, hr, new Profile());
+    StartRide(bike, _noHr ? null : hr, new Profile());
   }
 
   /// <summary>Raised by FinishRide with the saved ride.</summary>
@@ -168,9 +169,10 @@ public partial class RideScene : Node3D {
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;
-    var layer = _hudLayer = new CanvasLayer(); _hud = new Label { Position = new Vector2(16, 12) };
-    _hud.AddThemeFontSizeOverride("font_size", 26); _hud.AddThemeColorOverride("font_outline_color", Colors.Black); _hud.AddThemeConstantOverride("outline_size", 6);
-    layer.AddChild(_hud); AddChild(layer);
+    _hudLayer = new CanvasLayer();
+    _hud = GD.Load<PackedScene>("res://scenes/Hud.tscn").Instantiate<Hud>();
+    _hudLayer.AddChild(_hud); AddChild(_hudLayer);
+    _hud.Init(_track); // after entering the tree so the HUD's children exist
   }
 
   /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>
@@ -203,7 +205,11 @@ public partial class RideScene : Node3D {
     PlaceRider(snap.Position, snap.GradePct);
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     _cam.Follow(delta);
-    _hud!.Text = $"{snap.PowerW} W   {snap.SpeedKmh:0.0} km/h   {snap.CadenceRpm:0} rpm   {snap.GradePct:0.0} %   lap {snap.Lap} {snap.LapFraction:P0}\nbike {snap.BikeLink}  hr {(snap.HeartRate?.ToString() ?? "--")} {snap.HrLink}";
+    _hud!.Update(snap);
+    if (_hudShot is not null && snap.LapFraction >= 0.3) { // dev: --hud-shot <png> saves one mid-lap frame and quits
+      System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_hudShot))!);
+      GetViewport().GetTexture().GetImage().SavePng(_hudShot); DevFinish(); return;
+    }
     if (!_autoLap) return;
     if (snap.Lap == 1 && snap.LapFraction >= _lapShots * 0.2) {
       var dir = ProjectSettings.GlobalizePath(Evidence);
