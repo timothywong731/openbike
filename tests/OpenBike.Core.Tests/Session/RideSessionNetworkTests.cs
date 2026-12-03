@@ -165,7 +165,7 @@ public class RideSessionNetworkTests : IDisposable {
 
   // Pinned on the M1–M4 session (commit 14d1ddb) before the network refactor: every snapshot of a free ride with lap ghosts and of a
   // 2-lap race on the single loop, then the saved FIT (bytes) and the sidecar's laps and path. Any change in distance, laps, grade,
-  // position or the race / lap clocks changes the hash.
+  // position or the race / lap clocks changes the hash. After a deliberate change, run this test and paste the hash its failure prints.
   [Fact] public void LegacyLoop_SessionUnchanged() {
     var sb = new StringBuilder();
     void D(double v) => sb.Append(v.ToString("R", CultureInfo.InvariantCulture)).Append(',');
@@ -197,6 +197,7 @@ public class RideSessionNetworkTests : IDisposable {
     }
     Ride((len, ix) => (null, new LapGhosts(GhostReplay.Both, len, ix)), 3600);
     Ride((len, ix) => (new GhostRace(2, len, new GhostCurve([0, 100], [0, 800]), ix, "RIVAL"), null), 2400);
-    Assert.Equal("6E413B15DF2FE5CA82700B2B39CCB8AD9D96DDC440A71F0F863BAB48224981AF", Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString()))));
+    var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
+    Assert.True(hash == "6E413B15DF2FE5CA82700B2B39CCB8AD9D96DDC440A71F0F863BAB48224981AF", $"the legacy session changed: its hash is now {hash}");
   }
 }
