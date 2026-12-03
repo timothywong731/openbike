@@ -48,11 +48,11 @@ public sealed class GhostCurve {
   public GhostCurve Slice(double fromM, double toM) {
     double t0 = DepartAt(fromM), t1 = TimeAt(toM);
     if (!(t1 > t0)) throw new ArgumentException("Empty slice");
-    double d0 = DistanceAt(t0);
-    var ts = new List<double> { 0 }; var ds = new List<double> { 0 };
+    // Rebased on fromM, not on DistanceAt(t0): a ride whose first record is already moving (or float error) must not leave the slice short.
+    var ts = new List<double> { 0 }; var ds = new List<double> { Math.Max(0, DistanceAt(t0) - fromM) };
     for (int i = 0; i < _t.Length; i++)
-      if (_t[i] > t0 && _t[i] < t1) { ts.Add(_t[i] - t0); ds.Add(_d[i] - d0); }
-    ts.Add(t1 - t0); ds.Add(Math.Max(ds[^1], DistanceAt(t1) - d0));
+      if (_t[i] > t0 && _t[i] < t1) { ts.Add(_t[i] - t0); ds.Add(Math.Max(ds[^1], _d[i] - fromM)); }
+    ts.Add(t1 - t0); ds.Add(Math.Max(ds[^1], DistanceAt(t1) - fromM));
     return new GhostCurve(ts, ds);
   }
 

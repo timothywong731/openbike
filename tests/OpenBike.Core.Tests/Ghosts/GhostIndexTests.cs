@@ -1,6 +1,4 @@
-using System.Text.Json;
 using OpenBike.Core.Ghosts;
-using OpenBike.Core.Rides;
 
 namespace OpenBike.Core.Tests.Ghosts;
 
@@ -9,23 +7,9 @@ public class GhostIndexTests : IDisposable {
   readonly string _dir = Directory.CreateTempSubdirectory("ghostidx").FullName;
   public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
-  static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
-  void Sidecar(string stem, string route, int dir) =>
-    File.WriteAllBytes(Path.Combine(_dir, stem + ".json"),
-      JsonSerializer.SerializeToUtf8Bytes(new RideSidecar(route, dir, [], [], false), Json));
-
-  /// <summary>One sample per second; lap k is ridden at constant speed over lapSecs[k] seconds.</summary>
-  void Ride(string stem, int[] lapSecs, string route = "r", int dir = 1) {
-    var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", null), DateTimeKind.Utc);
-    var samples = new List<RideSample>(); int t = 0;
-    samples.Add(S(start, 0));
-    for (int k = 0; k < lapSecs.Length; k++)
-      for (int i = 1; i <= lapSecs[k]; i++) { t++; samples.Add(S(start.AddSeconds(t), k * L + L * i / lapSecs[k])); }
-    using (var fs = File.Create(Path.Combine(_dir, stem + ".fit"))) FitActivityWriter.Write(fs, samples, []);
-    Sidecar(stem, route, dir);
-  }
-  static RideSample S(DateTime utc, double d) => new(utc, 200, 90, null, 10, d, 0, 51.5, -0.1, null, "road", d, 1);
+  void Sidecar(string stem, string route, int dir) => SeedRides.Sidecar(_dir, stem, route, dir);
+  void Ride(string stem, int[] lapSecs, string route = "r", int dir = 1) => SeedRides.Laps(_dir, stem, L, lapSecs, route, dir);
+  void Raw(string stem, (int T, double D)[] pts) => SeedRides.Raw(_dir, stem, pts);
 
   [Fact] public void Efforts_FastestFirst_AllWindows() {
     Ride("20260101-100000", [300, 290, 310]); Ride("20260102-100000", [280, 295]);
@@ -78,12 +62,6 @@ public class GhostIndexTests : IDisposable {
     var ix = GhostIndex.Build(_dir, "r", 1, L);
     var e = ix.Efforts(1).Single(x => x.FirstLap == 2);
     Assert.Equal(295, ix.Curve(e).DurationS, 3);
-  }
-  void Raw(string stem, (int T, double D)[] pts) {
-    var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", null), DateTimeKind.Utc);
-    using (var fs = File.Create(Path.Combine(_dir, stem + ".fit")))
-      FitActivityWriter.Write(fs, pts.Select(p => S(start.AddSeconds(p.T), p.D)).ToList(), []);
-    Sidecar(stem, "r", 1);
   }
   [Fact] public void LapEndingJustShortOfLength_StillCounts() {
     Raw("20260101-100000", [(0, 0), (100, L - 0.01), (200, 2 * L - 0.01)]);

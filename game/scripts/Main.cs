@@ -453,7 +453,7 @@ public partial class Main : Control {
       double DistAt(double s) { // constant speed within each lap, then 20 s more at the last lap's pace (a part lap, as a real ride ends)
         double t0 = 0; var k = 0;
         for (; k < laps.Length - 1 && s >= t0 + laps[k]; k++) t0 += laps[k];
-        return (k + (s - t0) / laps[k]) * t.LengthM;
+        return 3 + (k + (s - t0) / laps[k]) * t.LengthM; // already moving at the first record (3 m), as M1/M2 rides were saved
       }
       var samples = new List<RideSample>();
       for (var s = 0; s <= (int)laps.Sum() + 20; s++) {

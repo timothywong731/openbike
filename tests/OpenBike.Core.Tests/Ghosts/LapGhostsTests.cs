@@ -1,5 +1,4 @@
 using OpenBike.Core.Ghosts;
-using OpenBike.Core.Rides;
 
 namespace OpenBike.Core.Tests.Ghosts;
 
@@ -9,21 +8,10 @@ public class LapGhostsTests : IDisposable {
   public void Dispose() { foreach (var d in _dirs) try { Directory.Delete(d, true); } catch { } }
   string NewDir() { var d = Directory.CreateTempSubdirectory("lapghosts").FullName; _dirs.Add(d); return d; }
 
-  static readonly System.Text.Json.JsonSerializerOptions Json = new() { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
-  static RideSample S(DateTime utc, double d) => new(utc, 200, 90, null, 10, d, 0, 51.5, -0.1, null, "road", d, 1);
   /// <summary>Index seeded with one past ride, lap k ridden over lapSecs[k] seconds; no args = empty index.</summary>
   GhostIndex Index(params int[] lapSecs) {
     var dir = NewDir();
-    if (lapSecs.Length > 0) {
-      const string stem = "20260101-100000";
-      var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", null), DateTimeKind.Utc);
-      var samples = new List<RideSample> { S(start, 0) }; int t = 0;
-      for (int k = 0; k < lapSecs.Length; k++)
-        for (int i = 1; i <= lapSecs[k]; i++) { t++; samples.Add(S(start.AddSeconds(t), k * L + L * i / lapSecs[k])); }
-      using (var fs = File.Create(Path.Combine(dir, stem + ".fit"))) FitActivityWriter.Write(fs, samples, []);
-      File.WriteAllBytes(Path.Combine(dir, stem + ".json"),
-        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new RideSidecar("r", 1, [], [], false), Json));
-    }
+    if (lapSecs.Length > 0) SeedRides.Laps(dir, "20260101-100000", L, lapSecs);
     return GhostIndex.Build(dir, "r", 1, L);
   }
 

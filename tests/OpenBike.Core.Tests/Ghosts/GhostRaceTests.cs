@@ -9,18 +9,9 @@ public class GhostRaceTests : IDisposable {
   string NewDir() { var d = Directory.CreateTempSubdirectory("ghostrace").FullName; _dirs.Add(d); return d; }
   GhostIndex EmptyIndex() => GhostIndex.Build(NewDir(), "r", 1, 1000);
 
-  static readonly System.Text.Json.JsonSerializerOptions Json = new() { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
-  static OpenBike.Core.Rides.RideSample S(DateTime utc, double d) => new(utc, 200, 90, null, 10, d, 0, 51.5, -0.1, null, "road", d, 1);
   /// <summary>Seeds a ride, one sample per second, lap k ridden over lapSecs[k] seconds.</summary>
   GhostIndex SeededIndex(string stem, int[] lapSecs) {
-    var dir = NewDir();
-    var start = DateTime.SpecifyKind(DateTime.ParseExact(stem, "yyyyMMdd-HHmmss", null), DateTimeKind.Utc);
-    var samples = new List<OpenBike.Core.Rides.RideSample> { S(start, 0) }; int t = 0;
-    for (int k = 0; k < lapSecs.Length; k++)
-      for (int i = 1; i <= lapSecs[k]; i++) { t++; samples.Add(S(start.AddSeconds(t), k * 1000.0 + 1000.0 * i / lapSecs[k])); }
-    using (var fs = File.Create(Path.Combine(dir, stem + ".fit"))) OpenBike.Core.Rides.FitActivityWriter.Write(fs, samples, []);
-    File.WriteAllBytes(Path.Combine(dir, stem + ".json"),
-      System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new OpenBike.Core.Rides.RideSidecar("r", 1, [], [], false), Json));
+    var dir = NewDir(); SeedRides.Laps(dir, stem, 1000, lapSecs);
     return GhostIndex.Build(dir, "r", 1, 1000);
   }
   // constant-speed ghost: v m/s for 4000 m
@@ -166,5 +157,30 @@ public class GhostRaceTests : IDisposable {
     var s = r.Tick(100, 2000, 80);
     Assert.Equal(100, s.Result!.Laps[0].GhostTimeS!.Value, 6);
     Assert.Null(s.Result.Laps[1].GhostTimeS); Assert.Null(s.Result.GhostTimeS);
+  }
+
+  /// <summary>Races one lap of <paramref name="lapM"/> against the index's curve for <paramref name="e"/>; returns the result.</summary>
+  static RaceResult RaceAgainst(GhostIndex ix, LapEffort e, double lapM) {
+    var r = new GhostRace(e.Laps, lapM, ix.Curve(e), ix);
+    r.Tick(1, 0, 80);
+    return r.Tick(10_000, (e.Laps + 1) * lapM, 80).Result!;
+  }
+
+  [Theory, InlineData(1000.0), InlineData(3870.27), InlineData(4417.83)]
+  public void IndexGhost_LaterLapWindow_HasGhostTime(double lapM) {
+    var dir = NewDir(); SeedRides.Laps(dir, "20260101-100000", lapM, [300, 290, 310, 305]);
+    var ix = GhostIndex.Build(dir, "r", 1, lapM);
+    var e = ix.Efforts(1).Single(x => x.FirstLap == 3);
+    var res = RaceAgainst(ix, e, lapM);
+    Assert.NotNull(res.GhostTimeS); Assert.Equal(e.TimeS, res.GhostTimeS!.Value, 1e-6);
+    Assert.Equal(e.TimeS, res.Laps.Single().GhostTimeS!.Value, 1e-6);
+  }
+
+  [Fact] public void IndexGhost_MovingStartLapOne_HasGhostTime() {
+    var dir = NewDir(); SeedRides.Raw(dir, "20260101-100000", [(0, 3.41), (1, 10), (100, 1000), (110, 1100)]); // first record already moving
+    var ix = GhostIndex.Build(dir, "r", 1, 1000);
+    var e = ix.Efforts(1).Single();
+    var res = RaceAgainst(ix, e, 1000);
+    Assert.NotNull(res.GhostTimeS); Assert.Equal(e.TimeS, res.GhostTimeS!.Value, 1e-6);
   }
 }

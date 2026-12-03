@@ -45,7 +45,8 @@ public sealed class GhostRace {
     return Snapshot();
   }
 
-  double? GhostTimeTo(double dM) => _ghost != null && _ghost.LengthM >= dM ? _ghost.TimeAt(dM) : null;
+  // 1 cm slack: float error and the FIT's 1 cm distance resolution (TimeAt clamps to the curve's end).
+  double? GhostTimeTo(double dM) => _ghost != null && _ghost.LengthM >= dM - 0.01 ? _ghost.TimeAt(dM) : null;
 
   void RecordLap(int k, double tc) {
     double lapT = tc - _lastLapT;

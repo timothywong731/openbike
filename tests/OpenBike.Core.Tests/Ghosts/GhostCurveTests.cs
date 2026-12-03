@@ -34,4 +34,9 @@ public class GhostCurveTests {
   [Fact] public void Slice_ToPastEnd_ClampsToEnd() {
     var s = Plateau().Slice(100, 999); Assert.Equal(10, s.DurationS, 6); Assert.Equal(100, s.LengthM, 6);
   }
+  [Fact] public void Slice_FirstRecordPastStart_KeepsFullLength() {
+    var c = C(new double[] { 0, 1, 2, 3 }, new double[] { 3, 10, 20, 30 }); // the first record is already moving
+    var s = c.Slice(0, 30);
+    Assert.Equal(30, s.LengthM, 9); Assert.Equal(3, s.DistanceAt(0), 9); Assert.Equal(3, s.TimeAt(30), 9);
+  }
 }
