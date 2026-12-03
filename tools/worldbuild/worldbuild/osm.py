@@ -1,0 +1,61 @@
+import json
+from pathlib import Path
+
+import numpy as np
+import requests
+from shapely.geometry import LineString, Polygon
+from shapely.ops import linemerge, polygonize, unary_union
+
+from .geo import bng_to_wgs84, wgs84_to_bng
+
+URL = "https://overpass-api.de/api/interpreter"
+_SELECTORS = ['["natural"~"^(water|wood|scrub)$"]', '["leisure"~"^(park|garden)$"]', '["landuse"="grass"]']
+
+
+def fetch(bbox_bng, cache_path) -> dict:
+    cache = Path(cache_path)
+    if cache.exists():
+        return json.loads(cache.read_text(encoding="utf-8"))
+    e0, n0, e1, n1 = bbox_bng
+    ll = [bng_to_wgs84(e, n) for e in (e0, e1) for n in (n0, n1)]
+    bb = f"{min(p[0] for p in ll)},{min(p[1] for p in ll)},{max(p[0] for p in ll)},{max(p[1] for p in ll)}"
+    sel = ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
+    q = "[out:json][timeout:180];(" + "".join(f"{s}({bb});" for s in sel) + ");out geom;"
+    r = requests.post(URL, data={"data": q}, headers={"User-Agent": "OpenBike-worldbuild/0.1"}, timeout=240)
+    r.raise_for_status()
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(r.text, encoding="utf-8")
+    return r.json()
+
+
+def _bng(geom):
+    e, n = wgs84_to_bng(np.array([g["lat"] for g in geom]), np.array([g["lon"] for g in geom]))
+    return list(zip(map(float, e), map(float, n)))
+
+
+def lines(osm):
+    """Yield (tags, [(e,n),...], way_id) for highway ways, in BNG."""
+    for el in osm["elements"]:
+        if el["type"] == "way" and "highway" in el.get("tags", {}):
+            yield el["tags"], _bng(el["geometry"]), el["id"]
+
+
+def _rings(members):
+    segs = [LineString(_bng(m["geometry"])) for m in members if len(m.get("geometry", [])) > 1]
+    return list(polygonize(linemerge(segs))) if segs else []
+
+
+def polygons(osm):
+    """Yield (tags, shapely geometry, id) for closed ways and multipolygon relations, in BNG."""
+    for el in osm["elements"]:
+        t = el.get("tags", {})
+        if "highway" in t:
+            continue
+        if el["type"] == "way" and len(el["geometry"]) >= 4 and el["geometry"][0] == el["geometry"][-1]:
+            yield t, Polygon(_bng(el["geometry"])), el["id"]
+        elif el["type"] == "relation":
+            outer = unary_union(_rings([m for m in el["members"] if m["role"] == "outer"]))
+            inner = unary_union(_rings([m for m in el["members"] if m["role"] == "inner"]))
+            g = outer.difference(inner)
+            if not g.is_empty:
+                yield t, g, el["id"]

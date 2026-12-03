@@ -1,0 +1,53 @@
+import numpy as np
+import rasterio
+from rasterio.transform import from_origin
+
+from worldbuild.elevation import burn_road, grid, sample, smooth
+
+
+def _tif(path, e0, n1, arr):  # top-left (e0, n1), 1 m cells
+    with rasterio.open(path, "w", driver="GTiff", height=arr.shape[0], width=arr.shape[1], count=1,
+                       dtype="float32", crs="EPSG:27700", transform=from_origin(e0, n1, 1, 1), nodata=-3.4028e38) as d:
+        d.write(arr.astype("float32"), 1)
+
+
+def test_smooth_removes_spike_keeps_trend():
+    h = np.linspace(0, 10, 500)
+    h[250] += 5
+    s = smooth(h, 2.0, 15.0, closed=False)
+    assert abs(s[250] - h[249]) < 0.5 and abs(s[100] - h[100]) < 0.1
+
+
+def test_smooth_closed_wraps():
+    h = np.r_[np.zeros(50), np.full(50, 4.0)]
+    s = smooth(h, 2.0, 15.0, closed=True)
+    assert 0 < s[0] < 4 and 0 < s[99] < 4 and abs(s[25]) < 1e-9  # edge at index 0/99 blends across the wrap
+
+
+def test_sample_and_grid_across_tiles_with_nodata(tmp_path):
+    # two 10x10 tiles side by side; h = e - 100 (so linear in easting), one nodata cell
+    for name, e0 in (("a", 100), ("b", 110)):
+        arr = np.tile(np.arange(e0, e0 + 10, dtype="float32") + 0.5 - 100, (10, 1))
+        if name == "a":
+            arr[0, 0] = -3.4028e38
+        _tif(tmp_path / f"{name}.tif", e0, 210, arr)
+    paths = [str(tmp_path / "a.tif"), str(tmp_path / "b.tif")]
+    h = sample(paths, [(105.0, 205.0), (112.0, 203.0)])
+    assert np.allclose(h, [5.0, 12.0], atol=1e-4)
+    g = grid(paths, (102, 202, 116, 208), cell_m=2.0)
+    assert g.dtype == np.float32 and g.shape == (4, 8)  # rows (n), cols (e): 202..208 / 102..116
+    assert np.allclose(g[0], np.arange(102, 118, 2) - 100, atol=1e-4)
+
+
+def test_burn_road_sets_terrain_to_road_height():
+    info = dict(e0=0.0, n0=0.0, cell_m=2.0, cols=51, rows=51)
+    g = np.full((51, 51), 50.0, dtype=np.float32)
+    road = [(x, 50.0, 10.0 + 0.02 * x) for x in np.arange(10, 91, 2.0)]
+    burn_road(g, info, road, 3.5)
+    for r in range(51):
+        for c in range(51):
+            e, n = c * 2.0, r * 2.0
+            if 14 <= e <= 86 and abs(n - 50) <= 5.5:
+                assert abs(g[r, c] - (10.0 + 0.02 * e)) <= 0.05
+            if abs(n - 50) > 12:
+                assert g[r, c] == 50.0

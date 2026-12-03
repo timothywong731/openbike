@@ -1,0 +1,95 @@
+import numpy as np
+import rasterio
+from numpy.lib.stride_tricks import sliding_window_view
+from rasterio.merge import merge
+
+_mosaics = {}
+
+
+def _mosaic(paths):
+    key = tuple(map(str, paths))
+    if key not in _mosaics:
+        srcs = [rasterio.open(p) for p in key]
+        try:
+            arr, tf = merge(srcs, nodata=np.nan, dtype="float32")
+        finally:
+            for s in srcs:
+                s.close()
+        arr = arr[0]
+        arr[arr < -1e30] = np.nan  # EA nodata is -3.4028e38
+        _mosaics[key] = (arr, tf)
+    return _mosaics[key]
+
+
+def _bilinear(arr, tf, e, n):
+    """Bilinear at (e, n); NaN neighbours are skipped (weights renormalised). Out-of-extent clamps to the edge."""
+    h, w = arr.shape
+    c = np.clip((e - tf.c) / tf.a - 0.5, 0, w - 1.000001)
+    r = np.clip((tf.f - n) / -tf.e - 0.5, 0, h - 1.000001)
+    c0, r0 = c.astype(int), r.astype(int)
+    fc, fr = c - c0, r - r0
+    num = np.zeros(e.shape)
+    den = np.zeros(e.shape)
+    for dr, dc, wt in ((0, 0, (1 - fr) * (1 - fc)), (0, 1, (1 - fr) * fc), (1, 0, fr * (1 - fc)), (1, 1, fr * fc)):
+        v = arr[r0 + dr, c0 + dc]
+        ok = ~np.isnan(v)
+        num += np.where(ok, v * wt, 0)
+        den += np.where(ok, wt, 0)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.where(den > 0, num / den, np.nan)
+
+
+def sample(raster_paths, pts) -> np.ndarray:
+    arr, tf = _mosaic(raster_paths)
+    p = np.asarray(pts, dtype=float).reshape(-1, 2)
+    return _bilinear(arr, tf, p[:, 0], p[:, 1])
+
+
+def smooth(h, step_m, window_m=15.0, closed=True) -> np.ndarray:
+    """Median (kills spikes) then moving average over window_m."""
+    h = np.asarray(h, dtype=float)
+    k = max(3, int(round(window_m / step_m)) | 1)
+    pad = k // 2
+    mode = "wrap" if closed else "edge"
+    med = np.median(sliding_window_view(np.pad(h, pad, mode=mode), k), axis=1)
+    return sliding_window_view(np.pad(med, pad, mode=mode), k).mean(axis=1)
+
+
+def grid_info(bbox, cell_m=2.0, file="terrain.r32") -> dict:
+    e0, n0, e1, n1 = bbox
+    return dict(file=file, e0=e0, n0=n0, cell_m=cell_m,
+                cols=int((e1 - e0) // cell_m) + 1, rows=int((n1 - n0) // cell_m) + 1)
+
+
+def grid(raster_paths, bbox, cell_m=2.0) -> np.ndarray:
+    """float32 [rows, cols]; row 0 = south (n0), col 0 = west (e0); samples at nodes e0 + i*cell_m."""
+    info = grid_info(bbox, cell_m)
+    e = info["e0"] + np.arange(info["cols"]) * cell_m
+    n = info["n0"] + np.arange(info["rows"]) * cell_m
+    ee, nn = np.meshgrid(e, n)
+    g = sample(raster_paths, np.column_stack([ee.ravel(), nn.ravel()])).reshape(ee.shape)
+    g[np.isnan(g)] = np.nanmedian(g)
+    return g.astype(np.float32)
+
+
+def burn_road(grid, info, road_pts_h, half_width_m):
+    """Set cells within half_width_m+2 of the polyline to the height interpolated along it (nearest segment wins)."""
+    reach = half_width_m + 2.0
+    c, e0, n0 = info["cell_m"], info["e0"], info["n0"]
+    best = np.full(grid.shape, np.inf)
+    p = np.asarray(road_pts_h, dtype=float)
+    for a, b in zip(p[:-1], p[1:]):
+        c_lo = max(0, int(np.floor((min(a[0], b[0]) - reach - e0) / c)))
+        c_hi = min(grid.shape[1] - 1, int(np.ceil((max(a[0], b[0]) + reach - e0) / c)))
+        r_lo = max(0, int(np.floor((min(a[1], b[1]) - reach - n0) / c)))
+        r_hi = min(grid.shape[0] - 1, int(np.ceil((max(a[1], b[1]) + reach - n0) / c)))
+        if c_lo > c_hi or r_lo > r_hi:
+            continue
+        ee, nn = np.meshgrid(e0 + np.arange(c_lo, c_hi + 1) * c, n0 + np.arange(r_lo, r_hi + 1) * c)
+        d = b[:2] - a[:2]
+        t = np.clip(((ee - a[0]) * d[0] + (nn - a[1]) * d[1]) / max(d @ d, 1e-12), 0, 1)
+        dist = np.hypot(ee - (a[0] + t * d[0]), nn - (a[1] + t * d[1]))
+        win = (slice(r_lo, r_hi + 1), slice(c_lo, c_hi + 1))
+        hit = (dist <= reach) & (dist < best[win])
+        grid[win] = np.where(hit, a[2] + t * (b[2] - a[2]), grid[win])
+        best[win] = np.where(hit, dist, best[win])

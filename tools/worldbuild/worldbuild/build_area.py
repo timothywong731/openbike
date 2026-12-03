@@ -1,0 +1,122 @@
+"""python -m worldbuild.build_area regents_park --out ../../game/world_data/regents_park  (run from tools/worldbuild)"""
+import argparse
+import glob
+import json
+import tomllib
+from pathlib import Path
+
+import numpy as np
+from shapely import contains_xy
+
+from . import elevation, landcover, lidar, osm as osmmod
+from .geo import bng_to_wgs84
+from .roads import NON_ROAD, chain_loop, highway_width, orient_clockwise, resample, rotate_to_nearest
+
+ROOT = Path(__file__).resolve().parents[1]
+ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
+               "Contains Environment Agency information © Environment Agency and database right"]
+
+
+def _heights(dtm, pts, closed, smooth_window=15.0, step=2.0):
+    h = elevation.sample(dtm, pts)
+    bad = np.isnan(h)
+    if bad.all():
+        raise RuntimeError("no DTM coverage under road")
+    if bad.any():
+        h[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), h[~bad])
+    return elevation.smooth(h, step, smooth_window, closed=closed)
+
+
+def _road_points(pts, h):
+    a = np.asarray(pts)
+    lat, lon = bng_to_wgs84(a[:, 0], a[:, 1])
+    return [[round(float(e), 2), round(float(n), 2), round(float(z), 3), round(float(la), 7), round(float(lo), 7)]
+            for (e, n), z, la, lo in zip(a, h, lat, lon)]
+
+
+def _water(osm, dtm, bbox):
+    out = []
+    e0, n0, e1, n1 = bbox
+    for tags, geom, _ in osmmod.polygons(osm):
+        if tags.get("natural") != "water":
+            continue
+        for poly in getattr(geom, "geoms", [geom]):
+            minx, miny, maxx, maxy = poly.bounds
+            if maxx < e0 or minx > e1 or maxy < n0 or miny > n1:
+                continue
+            xs, ys = np.meshgrid(np.arange(minx, maxx + 4, 4.0), np.arange(miny, maxy + 4, 4.0))
+            inside = contains_xy(poly, xs.ravel(), ys.ravel())
+            pts = np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])
+            if not len(pts):
+                pts = np.array([[poly.centroid.x, poly.centroid.y]])
+            h = elevation.sample(dtm, pts)
+            if np.isnan(h).all():
+                continue
+            out.append({"polygon": [[round(x, 2), round(y, 2)] for x, y in poly.exterior.coords[:-1]],
+                        "h": round(float(np.nanpercentile(h, 10)), 3)})
+    return out
+
+
+def build(area, out_dir):
+    cfg = tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))
+    bbox = tuple(cfg["bbox_bng"])
+    for kind in ("dtm", "dsm"):
+        pattern = str(ROOT / cfg["lidar"][kind])
+        if not glob.glob(pattern):
+            lidar.ensure(bbox, Path(pattern).parent, kind)
+    dtm = sorted(glob.glob(str(ROOT / cfg["lidar"]["dtm"])))
+    osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
+    lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
+
+    roads, burn, rideable_names = [], [], set()
+    for rc in cfg["roads"]:
+        rideable_names.add(rc["osm_name"])
+        rideable_names.update(rc.get("also_osm_names", []))
+        names = {rc["osm_name"], *rc.get("also_osm_names", [])}
+        loop = orient_clockwise(chain_loop([p for t, p, _ in lines if t.get("name") in names]))
+        pts = resample(loop, 2.0, closed=rc["closed"])
+        near = [q for t, p, _ in lines if t.get("name") == rc["start_near_osm_name"] for q in p]
+        a, b = np.asarray(pts), np.asarray(near)
+        target = tuple(b[np.argmin(np.hypot(*(a[:, None, :] - b[None, :, :]).transpose(2, 0, 1)).min(axis=0))])
+        pts = rotate_to_nearest(pts, target)
+        h = _heights(dtm, pts, rc["closed"])
+        roads.append({"id": rc["id"], "name": rc["osm_name"], "rideable": True, "closed": rc["closed"],
+                      "width_m": rc["width_m"], "points": _road_points(pts, h)})
+        burn.append((pts + ([pts[0]] if rc["closed"] else []), list(h) + ([h[0]] if rc["closed"] else []), rc["width_m"]))
+
+    for t, p, i in lines:  # side streets, drawn but not rideable
+        if t.get("name") in rideable_names or len(p) < 2:
+            continue
+        pts = resample(p, 4.0, closed=False)
+        roads.append({"id": f"osm-{i}", "name": t.get("name", ""), "rideable": False, "closed": False,
+                      "width_m": highway_width(t), "points": _road_points(pts, _heights(dtm, pts, False, 15.0, 4.0))})
+
+    terrain = elevation.grid_info(bbox, 2.0)
+    g = elevation.grid(dtm, bbox, 2.0)
+    for pts, h, width in burn:
+        elevation.burn_road(g, terrain, [(x, y, z) for (x, y), z in zip(pts, h)], width / 2)
+    lc = landcover.rasterize(osm, terrain)
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / terrain["file"]).write_bytes(g.astype("<f4").tobytes())
+    (out / "landcover.u8").write_bytes(lc.tobytes())
+    world = {"area": area, "crs": "EPSG:27700", "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]},
+             "roads": roads,
+             "routes": [{"id": r["id"], "name": r["name"], "segments": r["segments"], "start_offset_m": r["start_offset_m"]}
+                        for r in cfg["routes"]],
+             "terrain": terrain,
+             "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
+             "water": _water(osm, dtm, bbox), "buildings": [], "trees": [], "railings": [],
+             "attribution": ATTRIBUTION}
+    (out / "world.json").write_text(json.dumps(world, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    return world
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("area")
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+    w = build(args.area, args.out)
+    print(f"wrote {args.out}: {len(w['roads'])} roads, {len(w['water'])} water bodies, terrain {w['terrain']['cols']}x{w['terrain']['rows']}")
