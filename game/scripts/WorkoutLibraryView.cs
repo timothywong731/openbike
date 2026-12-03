@@ -86,7 +86,7 @@ public partial class WorkoutLibraryView : Control {
 
     _dialog = new FileDialog {
       FileMode = FileDialog.FileModeEnum.OpenFile, Access = FileDialog.AccessEnum.Filesystem, UseNativeDialog = true,
-      Filters = ["*.zwo ; the reference app workout"], Title = "Import a .zwo workout",
+      Filters = ["*.zwo ; Workout file"], Title = "Import a .zwo workout",
     };
     _dialog.FileSelected += Import;
     AddChild(_dialog);
@@ -204,7 +204,7 @@ public partial class WorkoutLibraryView : Control {
       _cat = "Custom"; _dur = 0; _selId = "custom/" + System.IO.Path.GetFileNameWithoutExtension(dest);
       Refresh(); ScrollToSelected();
       Message?.Invoke($"Imported {file}", false);
-    } catch (Exception e) when (e is FormatException or System.IO.IOException or UnauthorizedAccessException) {
+    } catch (Exception e) { // UI signal handler: never crash (bad paths throw Argument/NotSupported/Security too)
       Message?.Invoke($"Couldn't import {file}: {e.Message}", true);
     }
   }

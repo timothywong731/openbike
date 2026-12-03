@@ -62,6 +62,10 @@ public partial class App : Node {
     RidesDir = Arg(args, "--rides-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
     WorkoutsDir = Arg(args, "--workouts-dir") ?? System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Workouts");
     if (LoadWorkouts() is { Count: > 0 and var n }) Startup.Add(($"{n} workout{(n == 1 ? "" : "s")} couldn't be read", true));
+    if (!Workouts.Any(e => e.BuiltIn && !e.Workout.IsRampTest)) { // e.g. workouts/* missing from the export include_filter
+      GD.PushWarning("No built-in workouts found in res://workouts");
+      Startup.Add(("Built-in workouts are missing from this build", true));
+    }
     Settings = SettingsStore.Load(SettingsPath, out var reset);
     if (reset) Startup.Add(("Settings were reset (couldn't read settings.json)", true));
     _simPersisted = Settings.UseSimulatedBike;
