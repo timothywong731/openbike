@@ -2,6 +2,18 @@ name = "regents_park"
 bbox_bng = [526600, 181900, 529400, 184500]
 origin = [528000, 183200]
 
+# Used by Task 9 (buildings)
+style_overrides = [
+  { osm_name = "Park Crescent", style = "nash_stucco" },
+  { osm_name = "Cumberland Terrace", style = "nash_stucco" },
+  { osm_name = "Chester Terrace", style = "nash_stucco" },
+  { osm_name = "York Terrace", style = "nash_stucco" },
+  { osm_name = "Hanover Terrace", style = "nash_stucco" },
+  { osm_name = "Sussex Place", style = "nash_stucco" },
+  { osm_name = "Cornwall Terrace", style = "nash_stucco" },
+  { osm_name = "Clarence Terrace", style = "nash_stucco" },
+]
+
 # globs relative to tools/worldbuild; lidar.py fills them from the EA WCS when empty
 [lidar]
 dtm = "data/raw/lidar/dtm/*.tif"
@@ -24,15 +36,3 @@ id = "regents-park-outer-circle"
 name = "Regent's Park Outer Circle"
 start_offset_m = 0.0
 segments = [{ road = "outer-circle", dir = 1 }]
-
-# Used by Task 9 (buildings)
-style_overrides = [
-  { osm_name = "Park Crescent", style = "nash_stucco" },
-  { osm_name = "Cumberland Terrace", style = "nash_stucco" },
-  { osm_name = "Chester Terrace", style = "nash_stucco" },
-  { osm_name = "York Terrace", style = "nash_stucco" },
-  { osm_name = "Hanover Terrace", style = "nash_stucco" },
-  { osm_name = "Sussex Place", style = "nash_stucco" },
-  { osm_name = "Cornwall Terrace", style = "nash_stucco" },
-  { osm_name = "Clarence Terrace", style = "nash_stucco" },
-]

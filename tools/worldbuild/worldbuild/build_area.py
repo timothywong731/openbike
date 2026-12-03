@@ -9,7 +9,7 @@ import numpy as np
 from shapely import contains_xy
 from shapely.geometry import LineString, Point, Polygon, box
 
-from . import elevation, landcover, lidar, osm as osmmod
+from . import buildings, elevation, landcover, lidar, osm as osmmod, scatter
 from .geo import bng_to_wgs84
 from .roads import NON_ROAD, chain_loop, highway_width, orient_clockwise, resample, rotate_to_nearest, smooth_loop
 
@@ -81,7 +81,10 @@ def build(area, out_dir):
         if not glob.glob(pattern):
             lidar.ensure(bbox, Path(pattern).parent, kind)
     dtm = sorted(glob.glob(str(ROOT / cfg["lidar"]["dtm"])))
+    dsm = sorted(glob.glob(str(ROOT / cfg["lidar"]["dsm"])))
     osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
+    feats = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
+    osm = {"elements": osm["elements"] + feats["elements"]}
     lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
 
     roads, burn, rideable_names = [], [], set()
@@ -120,6 +123,14 @@ def build(area, out_dir):
         elevation.burn_road(g, terrain, [(x, y, z) for (x, y), z in zip(pts, h)], width / 2)
     lc = landcover.rasterize(osm, terrain)
 
+    oc = next(r for r in roads if r["id"] == "outer-circle")
+    centre = [(p[0], p[1]) for p in oc["points"]]
+    road_buf = LineString(centre).buffer(oc["width_m"] / 2)
+    parks = [g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
+    bld = buildings.extract(osm, dtm, dsm, cfg.get("style_overrides", []), bbox, road_buf)
+    tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox)
+    rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox)
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / terrain["file"]).write_bytes(g.astype("<f4").tobytes())
@@ -130,7 +141,7 @@ def build(area, out_dir):
                         for r in cfg["routes"]],
              "terrain": terrain,
              "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
-             "water": _water(osm, dtm, bbox), "buildings": [], "trees": [], "railings": [],
+             "water": _water(osm, dtm, bbox), "buildings": bld, "trees": tr, "railings": rl,
              "attribution": ATTRIBUTION}
     (out / "world.json").write_text(json.dumps(world, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
     return world
@@ -142,4 +153,4 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     w = build(args.area, args.out)
-    print(f"wrote {args.out}: {len(w['roads'])} roads, {len(w['water'])} water bodies, terrain {w['terrain']['cols']}x{w['terrain']['rows']}")
+    print(f"wrote {args.out}: {len(w['roads'])} roads, {len(w['water'])} water bodies, {len(w['buildings'])} buildings, {len(w['trees'])} trees, {len(w['railings'])} railings, terrain {w['terrain']['cols']}x{w['terrain']['rows']}")

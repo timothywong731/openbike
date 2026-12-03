@@ -101,3 +101,20 @@ def test_all_road_points_inside_terrain(world):
         p = np.array(r["points"])
         assert (p[:, 0] >= t["e0"] - 0.01).all() and (p[:, 0] <= e1 + 0.01).all(), r["id"]
         assert (p[:, 1] >= t["n0"] - 0.01).all() and (p[:, 1] <= n1 + 0.01).all(), r["id"]
+
+
+def test_features_counts_and_inside_terrain(world):
+    t = world["terrain"]
+    e1, n1 = t["e0"] + (t["cols"] - 1) * t["cell_m"], t["n0"] + (t["rows"] - 1) * t["cell_m"]
+    inside = lambda a: (a[:, 0] >= t["e0"]).all() and (a[:, 0] <= e1).all() and (a[:, 1] >= t["n0"]).all() and (a[:, 1] <= n1).all()
+    assert len(world["buildings"]) >= 50 and len(world["trees"]) >= 300 and len(world["railings"]) >= 1
+    assert all(inside(np.array(b["footprint"])) for b in world["buildings"])
+    assert {b["style"] for b in world["buildings"]} <= {"nash_stucco", "brick", "modern", "civic"}
+    assert inside(np.array(world["trees"])[:, :2])
+    assert all(inside(np.array(r)[:, :2]) for r in world["railings"])
+
+
+def test_no_building_on_outer_circle(world, loop):
+    from shapely.geometry import LineString, Polygon
+    buf = LineString(loop[:, :2]).buffer(3.5)
+    assert not any(Polygon(b["footprint"]).intersects(buf) for b in world["buildings"])

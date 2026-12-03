@@ -12,14 +12,17 @@ URL = "https://overpass-api.de/api/interpreter"
 _SELECTORS = ['["natural"~"^(water|wood|scrub)$"]', '["leisure"~"^(park|garden)$"]', '["landuse"="grass"]']
 
 
-def fetch(bbox_bng, cache_path) -> dict:
+FEATURE_QUERY = ['way["building"]', 'relation["building"]', 'node["natural"="tree"]', 'way["barrier"~"^(fence|railing|wall)$"]']
+
+
+def fetch(bbox_bng, cache_path, selectors=None) -> dict:
     cache = Path(cache_path)
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))
     e0, n0, e1, n1 = bbox_bng
     ll = [bng_to_wgs84(e, n) for e in (e0, e1) for n in (n0, n1)]
     bb = f"{min(p[0] for p in ll)},{min(p[1] for p in ll)},{max(p[0] for p in ll)},{max(p[1] for p in ll)}"
-    sel = ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
+    sel = selectors or ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
     q = "[out:json][timeout:180];(" + "".join(f"{s}({bb});" for s in sel) + ");out geom;"
     r = net.request("POST", URL, data={"data": q})
     cache.parent.mkdir(parents=True, exist_ok=True)
