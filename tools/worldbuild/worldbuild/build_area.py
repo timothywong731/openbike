@@ -127,7 +127,7 @@ def build(area, out_dir):
     centre = [(p[0], p[1]) for p in oc["points"]]
     road_buf = LineString(centre).buffer(oc["width_m"] / 2)
     parks = [g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
-    bld = buildings.extract(osm, dtm, dsm, cfg.get("style_overrides", []), bbox, road_buf)
+    bld = buildings.extract(osm, dtm, dsm, cfg.get("style_overrides", []), bbox, road_buf, centre)
     tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox)
     rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox)
 

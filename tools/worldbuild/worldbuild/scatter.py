@@ -6,13 +6,20 @@ from . import elevation, osm as osmmod
 from .roads import resample
 
 BAND_M = 60.0  # scatter only this close to the road
-HEIGHT_FLOOR_M, HEIGHT_DEFAULT_M = 3.0, 10.0
+HEIGHT_FLOOR_M = 3.0
+
+
+def default_height(e, n):
+    """Deterministic 8-14 m from position (so rebuilds are stable)."""
+    return 8.0 + 6.0 * ((np.sin(e * 12.9898 + n * 78.233) * 43758.5453) % 1.0)
 
 
 def _heights(dtm, dsm, xy):
     g = elevation.sample(dtm, xy)
     ch = elevation.sample(dsm, xy) - g
-    ch = np.where(np.isnan(ch) | (ch <= HEIGHT_FLOOR_M), HEIGHT_DEFAULT_M, ch)
+    dflt = np.isnan(ch) | (ch <= HEIGHT_FLOOR_M)
+    print(f"trees: {dflt.mean():.0%} use the seeded default height (LiDAR canopy <= 3 m)")
+    ch = np.where(dflt, default_height(xy[:, 0], xy[:, 1]), ch)
     return np.where(np.isnan(g), 0.0, g), ch
 
 

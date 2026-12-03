@@ -2,11 +2,15 @@ import re
 
 import numpy as np
 from shapely import contains_xy
+from shapely.geometry import LineString, Polygon
+from shapely.geometry.polygon import orient
 
 from . import elevation, osm as osmmod
 
 CIVIC = {"civic", "public", "church", "mosque", "museum"}
 MODERN = {"office", "commercial", "retail"}
+KEEP_STYLE = MODERN | {"industrial", "hospital", "university"}  # never restyled by the Nash proximity rule
+NASH_BAND_M, NEAR_M, TALL_M, H_MIN, H_MAX = 60.0, 300.0, 50.0, 3.0, 60.0
 
 
 def _num(v):
@@ -14,25 +18,29 @@ def _num(v):
     return float(m.group(1)) if m else None
 
 
-def building_height(tags, dsm_dtm_p90) -> float:
-    """OSM height > building:levels*3.2 > DSM-DTM p90 (if plausible, >= 3 m) > 10.0."""
+def building_height(tags, dsm_dtm_p) -> float:
+    """OSM height > building:levels*3.2 (both trusted) > DSM-DTM p75 clamped to 3-60 m > 10.0."""
     h = _num(tags.get("height", ""))
     if h:
         return h
     lv = _num(tags.get("building:levels", ""))
     if lv:
         return round(lv * 3.2, 2)
-    if dsm_dtm_p90 is not None and dsm_dtm_p90 >= 3.0:  # below 3 m the DSM is just noise/trees
-        return float(dsm_dtm_p90)
+    if dsm_dtm_p is not None and dsm_dtm_p >= H_MIN:  # below 3 m the DSM is just noise/trees
+        return float(min(dsm_dtm_p, H_MAX))
     return 10.0
 
 
-def style_for(tags, overrides) -> str:
+def style_for(tags, overrides, nash_zone=False) -> str:
     for o in overrides:
-        if o["osm_name"] in (tags.get("name"), tags.get("addr:street")):  # terraces are often only tagged via addr:street
+        if tags.get("name") == o["osm_name"]:
             return o["style"]
     b = tags.get("building", "yes")
-    return "modern" if b in MODERN else "civic" if b in CIVIC else "brick"
+    if b in KEEP_STYLE:
+        return "modern" if b in MODERN else "brick"
+    if b in CIVIC:
+        return "civic"
+    return "nash_stucco" if nash_zone else "brick"
 
 
 def _footprint_samples(poly, step=2.0):
@@ -42,8 +50,12 @@ def _footprint_samples(poly, step=2.0):
     return np.vstack([np.array(poly.exterior.coords), np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])])
 
 
-def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None) -> list:
-    """Buildings fully inside bbox and not touching `exclude` (e.g. the road buffer)."""
+def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=None) -> list:
+    """Buildings fully inside bbox, not touching `exclude` (road buffer).
+    With `loop` (centreline pts): keep those within 300 m of it plus any >= 50 m tall, and style
+    non-office buildings just outside the loop (<= 60 m) as nash_stucco."""
+    ring = Polygon(loop) if loop else None
+    line = LineString(loop) if loop else None
     out = []
     for tags, geom, wid in osmmod.polygons(osm):
         if "building" not in tags:
@@ -56,16 +68,24 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None) -> li
                 continue
             if exclude is not None and poly.intersects(exclude):
                 continue
+            d = line.distance(poly) if line else 0.0
             pts = _footprint_samples(poly)
             dtm = elevation.sample(dtm_paths, pts)
             if np.isnan(dtm).all():
                 continue
-            dsm = elevation.sample(dsm_paths, pts)
-            d = (dsm - dtm)[~np.isnan(dsm - dtm)]
-            p90 = float(np.percentile(d, 90)) if len(d) else None
+            inner = poly.buffer(-1.5)  # exterior samples pick up trees and neighbours
+            ip = _footprint_samples(inner) if not inner.is_empty and inner.geom_type == "Polygon" else pts
+            idtm = elevation.sample(dtm_paths, ip)
+            c = (elevation.sample(dsm_paths, ip) - idtm)
+            c = c[~np.isnan(c)]
+            height = building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
+            if line and d > NEAR_M and height < TALL_M:
+                continue
+            zone = bool(ring) and not ring.intersects(poly.representative_point()) and d <= NASH_BAND_M
+            fp = orient(Polygon(poly.exterior), 1.0)  # ponytail: exterior only; courtyards are roofed over. Add a holes field to the contract to keep them.
             out.append({"id": f"osm-{wid}" + (f"-{k}" if k else ""), "name": tags.get("name", ""),
-                        "footprint": [[round(x, 2), round(y, 2)] for x, y in poly.exterior.coords[:-1]],
+                        "footprint": [[round(x, 2), round(y, 2)] for x, y in fp.exterior.coords[:-1]],
                         "base_h": round(float(np.nanmin(dtm)), 3),
-                        "height_m": round(building_height(tags, p90), 2),
-                        "style": style_for(tags, overrides)})
+                        "height_m": round(height, 2),
+                        "style": style_for(tags, overrides, zone)})
     return out

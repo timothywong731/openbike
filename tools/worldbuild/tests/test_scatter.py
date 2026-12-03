@@ -28,3 +28,10 @@ def test_railings_near_road_only(monkeypatch):
     road = [(527990.0, 183000.0 + y) for y in range(0, 101, 2)]
     r = scatter.railings(osm, road, max_dist_m=30, dtm="dtm")
     assert len(r) == 1 and all(p[2] == 7.0 for p in r[0])
+
+
+def test_default_tree_height_deterministic_and_varied():
+    e = np.linspace(528000, 528500, 200)
+    h = scatter.default_height(e, e * 0.5)
+    assert (h >= 8).all() and (h <= 14).all() and h.std() > 1.0
+    assert (h == scatter.default_height(e, e * 0.5)).all()

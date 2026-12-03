@@ -118,3 +118,23 @@ def test_no_building_on_outer_circle(world, loop):
     from shapely.geometry import LineString, Polygon
     buf = LineString(loop[:, :2]).buffer(3.5)
     assert not any(Polygon(b["footprint"]).intersects(buf) for b in world["buildings"])
+
+
+def test_nash_distribution_and_winding(world, loop):
+    b = world["buildings"]
+    nash = [x for x in b if x["style"] == "nash_stucco"]
+    assert len(nash) >= 40
+    c0 = loop[:, :2].mean(axis=0)
+    cen = np.array([np.array(x["footprint"]).mean(axis=0) - c0 for x in nash])
+    assert (cen[:, 0] > 0).sum() >= 5 and (cen[:, 1] < 0).sum() >= 5 and (cen[:, 0] < 0).sum() >= 5
+    for x in b:
+        f = np.array(x["footprint"])
+        assert not (f[0] == f[-1]).all()
+        assert 0.5 * np.sum(f[:, 0] * np.roll(f[:, 1], -1) - np.roll(f[:, 0], -1) * f[:, 1]) > 0, x["id"]  # CCW
+
+
+def test_buildings_near_loop_or_tall(world, loop):
+    from shapely.geometry import LineString, Polygon
+    line = LineString(loop[:, :2])
+    for x in world["buildings"]:
+        assert x["height_m"] >= 50 or line.distance(Polygon(x["footprint"])) <= 300, x["id"]
