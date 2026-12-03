@@ -90,7 +90,16 @@ public sealed class UploadQueue
     }
 
     public void Requeue(string rideId, SyncTarget t) =>
-        Update(rideId, t, x => x with { State = UploadState.Pending, Attempts = 0, NextAttemptUtc = Now });
+        Update(rideId, t, x => x.State == UploadState.Done ? x : x with { State = UploadState.Pending, Attempts = 0, NextAttemptUtc = Now, LastError = null });
+
+    /// <summary>After a reconnect: every NeedsAuth entry of the target goes back to Pending, due now.</summary>
+    public void RequeueNeedsAuth(SyncTarget t)
+    {
+        lock (_l)
+            for (var i = 0; i < _e.Count; i++)
+                if (_e[i].Target == t && _e[i].State == UploadState.NeedsAuth)
+                    _e[i] = _e[i] with { State = UploadState.Pending, Attempts = 0, NextAttemptUtc = Now, LastError = null };
+    }
 
     public void Save()
     {

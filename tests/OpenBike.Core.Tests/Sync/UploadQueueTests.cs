@@ -130,6 +130,38 @@ public sealed class UploadQueueTests : IDisposable
         Assert.True(UploadRules.ShouldUpload(60, 100, false));
     }
 
+    [Fact] public void Requeue_IgnoresDone_ClearsLastError()
+    {
+        var q = UploadQueue.Load(P, _t);
+        q.Enqueue("r1", "a.fit", SyncTarget.Strava, "T", null);
+        q.MarkDone("r1", SyncTarget.Strava, "9");
+        q.Requeue("r1", SyncTarget.Strava);
+        Assert.Equal(UploadState.Done, Get(q, "r1", SyncTarget.Strava).State);
+        q.Enqueue("r2", "b.fit", SyncTarget.Strava, "T", null);
+        q.MarkFailed("r2", SyncTarget.Strava, "bad");
+        q.Requeue("r2", SyncTarget.Strava);
+        var e = Get(q, "r2", SyncTarget.Strava);
+        Assert.Equal(UploadState.Pending, e.State);
+        Assert.Null(e.LastError);
+    }
+
+    [Fact] public void RequeueNeedsAuth_OnlyThatTarget_ResetsAttempts()
+    {
+        var q = UploadQueue.Load(P, _t);
+        q.Enqueue("r1", "a.fit", SyncTarget.Strava, "T", null);
+        q.Enqueue("r1", "a.fit", SyncTarget.Intervals, "T", null);
+        q.MarkRetry("r1", SyncTarget.Strava, "x");
+        q.MarkNeedsAuth(SyncTarget.Strava, "401");
+        q.MarkNeedsAuth(SyncTarget.Intervals, "401");
+        q.RequeueNeedsAuth(SyncTarget.Strava);
+        var s = Get(q, "r1", SyncTarget.Strava);
+        Assert.Equal(UploadState.Pending, s.State);
+        Assert.Equal(0, s.Attempts);
+        Assert.Null(s.LastError);
+        Assert.Equal(_t.GetUtcNow().UtcDateTime, s.NextAttemptUtc);
+        Assert.Equal(UploadState.NeedsAuth, Get(q, "r1", SyncTarget.Intervals).State);
+    }
+
     [Fact] public async Task MemorySecretStore_SetGetDelete()
     {
         var s = new MemorySecretStore();
