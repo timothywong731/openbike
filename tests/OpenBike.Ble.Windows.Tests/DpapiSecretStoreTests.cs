@@ -44,4 +44,28 @@ public sealed class DpapiSecretStoreTests : IDisposable
         s.Set("k", "v");
         Assert.Equal("v", new DpapiSecretStore(P).Get("k"));
     }
+
+    [Fact]
+    public void Dpapi_LockedFile_Throws_LeavesFileIntact_NoBad()
+    {
+        new DpapiSecretStore(P).Set("k", "v");
+        var before = File.ReadAllBytes(P);
+        using (new FileStream(P, FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => new DpapiSecretStore(P));
+        Assert.Equal(before, File.ReadAllBytes(P));
+        Assert.False(File.Exists(P + ".bad"));
+        Assert.Equal("v", new DpapiSecretStore(P).Get("k")); // the next launch reads it
+    }
+
+    [Fact]
+    public void Dpapi_CorruptFile_RenameFails_WarningSaysSo()
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllBytes(P, [1, 2, 3, 4, 5]);
+        DpapiSecretStore s;
+        using (new FileStream(P, FileMode.Open, FileAccess.Read, FileShare.Read)) s = new DpapiSecretStore(P); // readable, not movable
+        Assert.Contains("couldn't be moved aside", s.LoadWarning);
+        Assert.DoesNotContain(".bad", s.LoadWarning);
+        Assert.False(File.Exists(P + ".bad"));
+    }
 }

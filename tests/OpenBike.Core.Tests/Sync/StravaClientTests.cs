@@ -32,6 +32,7 @@ public class StravaClientTests : IDisposable
     static HttpResponseMessage Json(HttpStatusCode c, string json) =>
         new(c) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     static HttpResponseMessage Ok(string json) => Json(HttpStatusCode.OK, json);
+    static (UploadOutcome, TimeSpan?) Pair(UploadResult r) => (r.Outcome, r.RetryAfter);
     static string Tok(string a, string r, long exp) =>
         $$$"""{"access_token":"{{{a}}}","refresh_token":"{{{r}}}","expires_at":{{{exp}}},"expires_in":21600,"athlete":{"firstname":"Ada","lastname":"Lovelace"}}""";
 
@@ -266,11 +267,14 @@ public class StravaClientTests : IDisposable
     [Fact]
     public async Task ServerError_And_NetworkError_Retry_MissingFile_Failed()
     {
-        SeedTokens();
+        SeedTokens(); // ruling R7: transient errors leave RetryAfter null, so the queue's 1m/5m/30m/2h/6h backoff applies
         _h.On("POST /api/v3/uploads", () => Json(HttpStatusCode.BadGateway, "{}"));
-        Assert.Equal(UploadOutcome.Retry, (await Client().UploadAsync(_fit, "e", "T", null, default)).Outcome);
+        Assert.Equal((UploadOutcome.Retry, (TimeSpan?)null), Pair(await Client().UploadAsync(_fit, "e", "T", null, default)));
         _h.On("POST /api/v3/uploads", () => throw new HttpRequestException("down"));
-        Assert.Equal(UploadOutcome.Retry, (await Client().UploadAsync(_fit, "e", "T", null, default)).Outcome);
+        Assert.Equal((UploadOutcome.Retry, (TimeSpan?)null), Pair(await Client().UploadAsync(_fit, "e", "T", null, default)));
+        SeedTokens(exp: Now + 10); // a refresh that fails transiently (5xx)
+        _h.On("POST /oauth/token", () => Json(HttpStatusCode.ServiceUnavailable, "{}"));
+        Assert.Equal((UploadOutcome.Retry, (TimeSpan?)null), Pair(await Client().UploadAsync(_fit, "e", "T", null, default)));
         var gone = await Client().UploadAsync(_fit + ".nope", "e", "T", null, default);
         Assert.Equal(UploadOutcome.Failed, gone.Outcome);
         Assert.Equal("Ride file not found", gone.Error);

@@ -89,8 +89,12 @@ public partial class App : Node {
     DiagLog.Write($"App launch args=[{string.Join(' ', args)}] sim={Settings.UseSimulatedBike} bike={(bikeAddr is { } x1 ? x1.ToString("X12") : "none")} '{Settings.BikeName}' hr={(hrAddr is { } x2 ? x2.ToString("X12") : "none")} '{Settings.HrName}' hrLinkPreset='{Settings.HrLinkPreset}' log={LogPath}");
 
     try {
+      string? route = null; // the world parse (for the upload title) only when a ride was recovered
       foreach (var r in RideRecorder.RecoverPartials(RidesDir, (path, e) => Startup.Add(($"Could not recover {System.IO.Path.GetFileName(path)}: {e.Message}", true)))) {
-        Startup.Add(($"Recovered ride {RideDate(System.IO.Path.GetFileNameWithoutExtension(r.FitPath))} → saved", false));
+        var stem = System.IO.Path.GetFileNameWithoutExtension(r.FitPath);
+        Startup.Add(($"Recovered ride {RideDate(stem)} → saved", false));
+        // ruling R6: queued like a normal ride (not when short or simulated; idempotent), with no hold: there is no summary to wait for
+        RideSaved(stem, r.FitPath, RideTitle.For(route ??= Route().Name, null, null), r.DurationS, r.DistanceM, r.Simulated);
       }
     } catch (Exception e) { Startup.Add(($"Ride recovery failed: {e.Message}", true)); }
 
@@ -127,10 +131,12 @@ public partial class App : Node {
     if (args.Contains("--allow-sim-uploads")) { // dev: only ever against a stub
       if (SyncBase is not null) AllowSimUploads = true; else Startup.Add(("Ignoring --allow-sim-uploads: it needs --sync-base", true));
     }
-    string? warn = null; // opening it, or any later read or write, failing (e.g. DPAPI or its assembly missing): memory only from then on
+    // Not opening (locked file, DPAPI or its assembly missing): memory only this session, and the file is read again next launch.
+    // A failed write: memory keeps the value, and the next write tries the file again. One toast either way.
+    string? warn = null;
     _secrets = new FallbackSecretStore(() => Platform.CreateSecretStore(System.IO.Path.Combine(dir, "secrets.bin"), out warn), e => {
       GD.PushError($"Secret store unavailable: {e}");
-      Notices.Enqueue(("Couldn't open secure storage — connections won't be remembered this session", true));
+      Notices.Enqueue(("Couldn't use secure storage — connections may not be remembered after you quit", true));
     });
     if (warn is not null) Startup.Add((warn, true));
     var qPath = System.IO.Path.Combine(dir, "uploads.json");
@@ -145,8 +151,12 @@ public partial class App : Node {
     if (_secrets.Get(IntervalsKey) is { Length: > 0 } key) Intervals = new IntervalsClient(_http, key, SyncBase);
     Sync = new SyncService(Uploads, Uploader, TimeProvider.System);
     Sync.Start(TimeSpan.FromMinutes(5));
+    System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
     DiagLog.Write($"Sync: queue {Uploads.Entries.Count} entries, strava={(Strava?.Tokens is null ? "no" : "yes")}/{Settings.StravaEnabled}, intervals={(Intervals is null ? "no" : "yes")}/{Settings.IntervalsEnabled}, base={SyncBase?.ToString() ?? "live"}");
   }
+
+  /// <summary>Back online (raised on a pool thread; Kick is thread-safe): a sync pass now rather than at the next 5-min poll.</summary>
+  void OnNetworkChanged(object? sender, System.Net.NetworkInformation.NetworkAvailabilityEventArgs e) { if (e.IsAvailable) Sync.Kick(); }
 
   /// <summary>SyncService's factory, called on its background thread: the client only when the service is configured and enabled;
   /// null leaves the entry Pending.</summary>
@@ -185,12 +195,14 @@ public partial class App : Node {
   }
   public void SetAutoUpload(bool on) { Settings = Settings with { AutoUpload = on }; Save(); }
   public void RetryUpload(string rideId, SyncTarget t) { Uploads.Requeue(rideId, t); SaveQueue(); Sync.Kick(); }
-  /// <summary>The summary closed: its title goes to the ride's uploads not started yet (Pending), and they are due now (the hold from
-  /// RideSaved ends). Failed and Needs-reconnect entries keep their state.</summary>
+  /// <summary>The summary closed: its title goes to the ride's uploads not done yet (Pending, Failed, Needs reconnect), and the Pending
+  /// ones are due now (the hold from RideSaved ends). Failed and Needs-reconnect entries keep their state.</summary>
   public void ReleaseUploads(string rideId, string title) {
-    if (!Uploads.Entries.Any(e => e.RideId == rideId && e.State == UploadState.Pending)) return;
+    if (!Uploads.Entries.Any(e => e.RideId == rideId && e.State != UploadState.Done)) return;
     Uploads.SetTitle(rideId, title); Uploads.Hold(rideId, DateTime.UtcNow); SaveQueue(); Sync.Kick();
   }
+  /// <summary>Each minute while the summary is open: its held uploads stay held, so UploadHold only runs out after a crash.</summary>
+  public void RenewUploadHold(string rideId) { if (Uploads.RenewHold(rideId, DateTime.UtcNow + RideSummary.UploadHold)) SaveQueue(); }
   void SaveQueue() { try { Uploads.Save(); } catch (Exception e) { GD.PushWarning($"Saving the upload list failed: {e.Message}"); } }
   /// <summary>Connected and switched on: sync uploads to it (otherwise its entries wait as Pending).</summary>
   public bool Connected(SyncTarget t) => Uploader(t) is not null;
@@ -335,6 +347,7 @@ public partial class App : Node {
     _disposed = true;
     var all = new List<IAsyncDisposable?> { _sim, _simHr };
     foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) { s.Unsubscribe(); s.Loop.Dispose(); all.Add(s.Device); }
+    System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
     Sync?.Dispose(); // cancels an upload in flight (it stays Pending) and waits up to 2 s for the loop
     _http.Dispose();
     DisposeAll(all);

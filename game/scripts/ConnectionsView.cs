@@ -4,7 +4,7 @@ using OpenBike.Core.Sync;
 namespace OpenBike;
 
 /// <summary>Full-screen Connections overlay (same pattern as RacePicker): set up Strava (the owner's own API app, loopback OAuth in the
-/// system browser) and intervals.icu (API key) once, then rides upload automatically. Lists the last 20 uploads, with Retry on failures.
+/// system browser) and intervals.icu (API key) once, then rides upload automatically. Lists the last 20 uploads, with Retry on failures and on retries waiting out their backoff.
 /// SyncService.Changed arrives on a background thread and only sets a flag; _Process redraws on the main thread.</summary>
 public partial class ConnectionsView : Control {
   const string StravaApiSettings = "https://www.strava.com/settings/api";
@@ -163,7 +163,8 @@ public partial class ConnectionsView : Control {
     var state = Ui.Label(text, color: color, wrap: true); state.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     var row = Row(date, target, state); row.CustomMinimumSize = new Vector2(0, Ui.MinTap);
     foreach (var l in new[] { date, target, state }) l.VerticalAlignment = VerticalAlignment.Center;
-    if (e.State == UploadState.Failed) row.AddChild(Ui.Button("Retry", () => { App.I.RetryUpload(e.RideId, e.Target); Refresh(); }, minW: 110));
+    if (e is { State: UploadState.Failed } or { State: UploadState.Pending, Attempts: > 0 }) // a pending retry: now, not after its backoff
+      row.AddChild(Ui.Button("Retry", () => { App.I.RetryUpload(e.RideId, e.Target); Refresh(); }, minW: 110));
     return row;
   }
 

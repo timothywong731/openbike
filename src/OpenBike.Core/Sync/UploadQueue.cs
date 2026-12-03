@@ -57,11 +57,26 @@ public sealed class UploadQueue
             if (Find(rideId, t) < 0) _e.Add(new(rideId, fitPath, t, UploadState.Pending, title, description, 0, Now, null, null));
     }
 
+    /// <summary>Every entry of the ride not yet Done (Pending, Failed, NeedsAuth): a held upload pushed to NeedsAuth keeps the edited title.</summary>
     public void SetTitle(string rideId, string title)
     {
         lock (_l)
             for (var i = 0; i < _e.Count; i++)
-                if (_e[i].RideId == rideId && _e[i].State == UploadState.Pending) _e[i] = _e[i] with { Title = title };
+                if (_e[i].RideId == rideId && _e[i].State != UploadState.Done) _e[i] = _e[i] with { Title = title };
+    }
+
+    /// <summary>A hold that hasn't run out moves to <paramref name="untilUtc"/>: only the ride's held entries (Pending, never tried, not yet
+    /// due). True when one changed.</summary>
+    public bool RenewHold(string rideId, DateTime untilUtc)
+    {
+        lock (_l)
+        {
+            var (n, changed) = (Now, false);
+            for (var i = 0; i < _e.Count; i++)
+                if (_e[i] is { State: UploadState.Pending, Attempts: 0 } x && x.RideId == rideId && x.NextAttemptUtc > n)
+                { _e[i] = x with { NextAttemptUtc = untilUtc }; changed = true; }
+            return changed;
+        }
     }
 
     /// <summary>The ride's Pending entries aren't due before <paramref name="untilUtc"/> (held while its title can still change; a hold
@@ -116,7 +131,11 @@ public sealed class UploadQueue
         {
             if (Path.GetDirectoryName(_path) is { Length: > 0 } d) Directory.CreateDirectory(d);
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(_e, Json));
+            using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+            {
+                JsonSerializer.Serialize(fs, _e, Json);
+                fs.Flush(flushToDisk: true); // on disk before the move (a power cut must not leave an empty queue)
+            }
             File.Move(tmp, _path, true);
         }
     }

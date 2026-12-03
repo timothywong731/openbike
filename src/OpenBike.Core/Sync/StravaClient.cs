@@ -115,7 +115,7 @@ public sealed partial class StravaClient : IUploader
         try
         {
             if (tokens.ExpiresAtUtc <= _time.GetUtcNow().UtcDateTime.AddMinutes(5) && await RefreshAsync(tokens, ct) is var rf && rf != Refresh.Ok)
-                return rf == Refresh.Revoked ? NeedsAuth() : Retry("Couldn't refresh Strava token", TimeSpan.FromMinutes(5));
+                return rf == Refresh.Revoked ? NeedsAuth() : Retry("Couldn't refresh Strava token");
             tokens = Tokens!;
 
             var up = await PostUpload(tokens);
@@ -123,7 +123,7 @@ public sealed partial class StravaClient : IUploader
             {
                 up.Dispose();
                 if (await RefreshAsync(tokens, ct) is var r2 && r2 != Refresh.Ok)
-                    return r2 == Refresh.Revoked ? NeedsAuth() : Retry("Couldn't refresh Strava token", TimeSpan.FromMinutes(5));
+                    return r2 == Refresh.Revoked ? NeedsAuth() : Retry("Couldn't refresh Strava token");
                 tokens = Tokens!;
                 up = await PostUpload(tokens);
                 if (up.StatusCode == HttpStatusCode.Unauthorized) { up.Dispose(); return NeedsAuth(); }
@@ -138,7 +138,7 @@ public sealed partial class StravaClient : IUploader
         catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException
                                    || ex is TaskCanceledException && !ct.IsCancellationRequested)
         {
-            return Retry(ex.Message, TimeSpan.FromMinutes(5));
+            return Retry(ex.Message);
         }
 
         async Task<HttpResponseMessage> PostUpload(StravaTokens t)
@@ -206,7 +206,7 @@ public sealed partial class StravaClient : IUploader
         if (r.IsSuccessStatusCode) return null;
         var code = (int)r.StatusCode;
         if (code == 429) return Retry("Strava rate limit", NextQuarterHour());
-        if (code >= 500) return Retry($"Strava error {code}", TimeSpan.FromMinutes(5));
+        if (code >= 500) return Retry($"Strava error {code}");
         if (code == 401) return NeedsAuth();
         return new(UploadOutcome.Failed, null, $"Strava rejected the upload ({code})", null);
     }
@@ -220,7 +220,8 @@ public sealed partial class StravaClient : IUploader
     }
 
     static UploadResult NeedsAuth() => new(UploadOutcome.NeedsAuth, null, Reconnect, null);
-    static UploadResult Retry(string why, TimeSpan after) => new(UploadOutcome.Retry, null, why, after);
+    /// <summary>No <paramref name="after"/>: the queue's backoff (1m, 5m, 30m, 2h, 6h; ruling R7).</summary>
+    static UploadResult Retry(string why, TimeSpan? after = null) => new(UploadOutcome.Retry, null, why, after);
 
     public async Task DisconnectAsync(CancellationToken ct)
     {

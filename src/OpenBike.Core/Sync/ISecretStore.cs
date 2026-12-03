@@ -13,15 +13,17 @@ public interface IUploader { Task<UploadResult> UploadAsync(UploadEntry e, Cance
 /// <summary>Null value deletes.</summary>
 public interface ISecretStore { string? Get(string key); void Set(string key, string? value); }
 
-/// <summary>Wraps the persistent store (opened by <c>open</c>). Values read or written through it are kept in memory; the first
-/// exception from the inner store (opening it included) switches to that copy for the rest of the session: nothing throws, nothing more
-/// is persisted, and <c>onFail</c> runs once (on the failing call's thread).</summary>
+/// <summary>Wraps the persistent store (opened by <c>open</c>). Values read or written through it are kept in memory, and memory is the
+/// source of truth: nothing throws. Failing to open the store makes it memory-only for the session. A failed Get or Set keeps the store:
+/// the next Set tries it again (the DPAPI store writes its whole file, so a later successful write heals it). <c>onFail</c> runs once,
+/// on the first failure (on the failing call's thread).</summary>
 public sealed class FallbackSecretStore : ISecretStore
 {
     readonly object _l = new();
     readonly Dictionary<string, string?> _copy = new();
     readonly Action<Exception> _onFail;
-    ISecretStore? _inner;
+    readonly ISecretStore? _inner;
+    bool _failed, _notified;
 
     public FallbackSecretStore(Func<ISecretStore> open, Action<Exception> onFail)
     {
@@ -29,15 +31,15 @@ public sealed class FallbackSecretStore : ISecretStore
         try { _inner = open(); } catch (Exception e) { Fail(e); }
     }
 
-    /// <summary>True once the inner store has failed (memory only from then on).</summary>
-    public bool Failed { get { lock (_l) return _inner is null; } }
+    /// <summary>True when the store couldn't be opened, or its last call failed (until a Set succeeds): memory holds what it may not.</summary>
+    public bool Failed { get { lock (_l) return _inner is null || _failed; } }
 
     public string? Get(string key)
     {
         lock (_l)
         {
             if (_copy.TryGetValue(key, out var v)) return v;
-            try { v = _inner?.Get(key); } catch (Exception e) { Fail(e); } // ponytail: a key first read after a failure reads as missing
+            try { v = _inner?.Get(key); } catch (Exception e) { Fail(e); return null; } // not cached: a later Get reads it again
             _copy[key] = v;
             return v;
         }
@@ -48,13 +50,17 @@ public sealed class FallbackSecretStore : ISecretStore
         lock (_l)
         {
             _copy[key] = value;
-            try { _inner?.Set(key, value); } catch (Exception e) { Fail(e); }
+            if (_inner is null) return;
+            // ponytail: earlier failed keys aren't replayed; the DPAPI store already holds them and writes them with this one
+            try { _inner.Set(key, value); _failed = false; } catch (Exception e) { Fail(e); }
         }
     }
 
-    void Fail(Exception e) // once: only a live inner store (or opening it) can throw
+    void Fail(Exception e)
     {
-        _inner = null;
+        _failed = true;
+        if (_notified) return;
+        _notified = true;
         try { _onFail(e); } catch { } // a broken handler must not break the store
     }
 }

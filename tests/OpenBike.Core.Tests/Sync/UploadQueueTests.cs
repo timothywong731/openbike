@@ -98,7 +98,7 @@ public sealed class UploadQueueTests : IDisposable
         Assert.Empty(q.Due());
     }
 
-    [Fact] public void SetTitle_OnlyPending()
+    [Fact] public void SetTitle_EveryEntryButDone()
     {
         var q = UploadQueue.Load(P, _t);
         q.Enqueue("r1", "a.fit", SyncTarget.Strava, "T", null);
@@ -107,6 +107,32 @@ public sealed class UploadQueueTests : IDisposable
         q.SetTitle("r1", "New");
         Assert.Equal("T", Get(q, "r1", SyncTarget.Strava).Title);
         Assert.Equal("New", Get(q, "r1", SyncTarget.Intervals).Title);
+        q.Enqueue("r2", "b.fit", SyncTarget.Strava, "T", null); q.MarkNeedsAuth(SyncTarget.Strava, "401"); // a held upload pushed to NeedsAuth
+        q.Enqueue("r2", "b.fit", SyncTarget.Intervals, "T", null); q.MarkFailed("r2", SyncTarget.Intervals, "400");
+        q.SetTitle("r2", "Edited");
+        Assert.Equal((UploadState.NeedsAuth, "Edited"), (Get(q, "r2", SyncTarget.Strava).State, Get(q, "r2", SyncTarget.Strava).Title));
+        Assert.Equal((UploadState.Failed, "Edited"), (Get(q, "r2", SyncTarget.Intervals).State, Get(q, "r2", SyncTarget.Intervals).Title));
+    }
+
+    [Fact] public void RenewHold_MovesOnlyHeldEntries()
+    {
+        var q = UploadQueue.Load(P, _t);
+        var now = _t.GetUtcNow().UtcDateTime;
+        q.Enqueue("r1", "a.fit", SyncTarget.Strava, "T", null);
+        q.Enqueue("r1", "a.fit", SyncTarget.Intervals, "T", null);
+        q.Hold("r1", now.AddMinutes(10));
+        q.MarkRetry("r1", SyncTarget.Intervals, "503");   // tried: waits out its backoff, not the hold
+        var retry = Get(q, "r1", SyncTarget.Intervals);
+        q.Enqueue("r2", "b.fit", SyncTarget.Strava, "T", null); // not held: due now
+        _t.Advance(TimeSpan.FromMinutes(9));
+        Assert.True(q.RenewHold("r1", _t.GetUtcNow().UtcDateTime.AddMinutes(10)));
+        Assert.False(q.RenewHold("r2", _t.GetUtcNow().UtcDateTime.AddMinutes(10)));
+        Assert.Equal(now.AddMinutes(19), Get(q, "r1", SyncTarget.Strava).NextAttemptUtc);
+        Assert.Equal(retry, Get(q, "r1", SyncTarget.Intervals));
+        _t.Advance(TimeSpan.FromMinutes(5));                // past the first hold: still held
+        Assert.DoesNotContain(q.Due(), e => e.RideId == "r1" && e.Target == SyncTarget.Strava);
+        q.Hold("r1", _t.GetUtcNow().UtcDateTime);          // released
+        Assert.False(q.RenewHold("r1", _t.GetUtcNow().UtcDateTime.AddMinutes(10)));
     }
 
     [Fact] public void Entries_IsSnapshot_AndThreadSafe()
@@ -198,11 +224,11 @@ public sealed class UploadQueueTests : IDisposable
         s.Set("c", "3");                     // inner throws: kept in memory, no exception
         Assert.True(s.Failed);
         Assert.Equal(("1", "2", "3"), (s.Get("a"), s.Get("b"), s.Get("c")));
-        s.Set("a", null); s.Set("d", "4");   // no more inner calls, no more notices
+        s.Set("a", null); s.Set("d", "4");   // still tried (failing again): no more notices
         Assert.Equal((null, "4"), (s.Get("a"), s.Get("d")));
-        Assert.Equal(1, inner.SetsAfterThrow);
+        Assert.Equal(3, inner.SetsAfterThrow);
+        Assert.Null(s.Get("never-read"));    // the inner Get throws: missing
         Assert.Single(fails);
-        Assert.Null(s.Get("never-read"));
 
         var opened = new List<Exception>();
         var none = new FallbackSecretStore(() => throw new PlatformNotSupportedException("no DPAPI"), opened.Add);
@@ -210,6 +236,24 @@ public sealed class UploadQueueTests : IDisposable
         Assert.Equal("v", none.Get("k"));
         Assert.True(none.Failed);
         Assert.IsType<PlatformNotSupportedException>(Assert.Single(opened));
+    }
+
+    [Fact] public void FallbackSecretStore_SetFailsOnce_NextSetHealsTheInnerStore()
+    {
+        var inner = new ThrowingStore { Throw = true };
+        var fails = new List<Exception>();
+        var s = new FallbackSecretStore(() => inner, fails.Add);
+        s.Set("k", "old");                   // throws (e.g. antivirus holding the file)
+        Assert.True(s.Failed);
+        Assert.False(inner.D.ContainsKey("k"));
+        inner.Throw = false;
+        s.Set("k", "new");                   // tried again: reaches the inner store
+        Assert.Equal("new", inner.D["k"]);
+        Assert.False(s.Failed);
+        Assert.Equal("new", s.Get("k"));
+        inner.Throw = true; s.Set("k", "newer"); // fails again: still one notice
+        Assert.Equal("newer", s.Get("k"));
+        Assert.Single(fails);
     }
 
     sealed class ThrowingStore : ISecretStore

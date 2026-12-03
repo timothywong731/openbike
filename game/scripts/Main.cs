@@ -416,7 +416,7 @@ public partial class Main : Control {
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
     _summary.Setup(fin, stats);
-    // queued at save with the default title, held until the summary closes with the final title (crash-recovered rides aren't queued)
+    // queued at save with the default title, held until the summary closes with the final title (crash-recovered rides are queued by App at launch, with no hold)
     if (fin.Samples > 0 && stats is not null)
       App.I.RideSaved(_summary.RideId, fin.FitPath, RideSummary.DefaultTitle(stats), stats.Elapsed.TotalSeconds, stats.DistanceM, stats.Simulated,
         hold: RideSummary.UploadHold);
@@ -816,9 +816,10 @@ public partial class Main : Control {
   // 2. rides 90 s on the simulated bike: the uploads wait while the summary is open ("Uploads when you leave this screen"); the title is
   //    edited and Back to menu starts them: both reach Done with the edited title, VirtualRide, no trainer field, the external_id, Basic
   //    API_KEY auth and the type-guard PUT; 3. a second queue pass uploads nothing;
-  // 4. auto-upload off and the server down: the next ride's [Upload now] leaves both Pending with a backoff; a rejected key (401 on Retry)
-  //    gives the NeedsAuth row, whose [Connections] opens the panel above the summary, where [Save & test] recovers it; with the server
-  //    back both rows read Uploaded ✓; 5. exports the route GPX to temp and validates it.
+  // 4. auto-upload off and the server down: the next ride's [Upload now] leaves both Pending with a backoff and a [Retry]; a rejected key
+  //    (401 on Retry) gives the NeedsAuth row, whose [Connections] opens the panel above the summary (Strava's row there has [Retry] too),
+  //    where [Save & test] recovers it and the summary's [Retry] sends Strava; with the server back both rows read Uploaded ✓;
+  //    5. exports the route GPX to temp and validates it.
   async Task E2ESync(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-sync] " + s);
@@ -912,7 +913,7 @@ public partial class Main : Control {
     await Until(() => false, 1.2, sim); // the once-a-second refresh
     var sum2 = Texts(_summary!);
     Log("summary 2: " + sum2);
-    if (!sum2.Contains("Strava: Queued — will upload when online") || !sum2.Contains("intervals.icu: Queued — will upload when online")) { Fail("summary 2 rows"); return; }
+    if (!sum2.Contains("Strava: Queued — will upload when online | [Retry]") || !sum2.Contains("intervals.icu: Queued — will upload when online | [Retry]")) { Fail("summary 2 rows"); return; }
     Shot(dir, "m4-summary-queued.png"); Log("screenshot m4-summary-queued.png");
     stub.Status = 401; App.I.RetryUpload(stem2, SyncTarget.Intervals); // the key is rejected now
     UploadEntry E(string id, SyncTarget t) => App.I.Uploads.Entries.First(e => e.RideId == id && e.Target == t);
@@ -923,10 +924,12 @@ public partial class Main : Control {
     if (!sum3.Contains("intervals.icu: Check your intervals.icu API key | [Connections]") || !sum3.Contains("Strava: Queued — will upload when online")) { Fail("NeedsAuth row"); return; }
     Shot(dir, "m4-summary-needsauth.png"); Log("screenshot m4-summary-needsauth.png");
     Press(_summary!, "Connections"); await Frames(3);
-    Log($"[Connections] from the summary: panel open={_connections.Visible} above the summary={_connections.GetParent<CanvasLayer>().Layer > _summary!.Layer}");
+    var conn = Texts(_connections);
+    Log($"[Connections] from the summary: panel open={_connections.Visible} above the summary={_connections.GetParent<CanvasLayer>().Layer > _summary!.Layer}; {conn}");
     if (!_connections.Visible || _connections.GetParent<CanvasLayer>().Layer <= _summary!.Layer) { Fail("Connections didn't open above the summary"); return; }
-    stub.Status = 0; // back up: the key tests fine again, and Strava's backoff runs out
-    App.I.RetryUpload(stem2, SyncTarget.Strava);
+    if (!conn.Contains("Strava | Pending | [Retry]")) { Fail("no [Retry] on the Connections row of a pending retry"); return; }
+    stub.Status = 0; // back up: the key tests fine again; the summary's [Retry] skips Strava's backoff
+    if (!Press(_summary!, "Retry")) { Fail("no [Retry] on the summary's queued Strava row"); return; }
     Press(_connections, "Save & test");
     if (!await Until(() => All(stem2, e => e.State == UploadState.Done), 30, sim)) { Fail("not recovered: " + Q(stem2)); return; }
     _connections.Close(); await Until(() => false, 1.2, sim);

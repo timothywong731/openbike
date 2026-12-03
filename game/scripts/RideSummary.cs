@@ -21,7 +21,7 @@ public partial class RideSummary : CanvasLayer {
   /// <summary>The upload queue's ride id: the FIT file's stem.</summary>
   public string RideId { get; private set; } = "";
   LineEdit? _title; VBoxContainer? _uploads; string _shown = "";
-  volatile bool _dirty; double _sinceRefresh;
+  volatile bool _dirty; double _sinceRefresh, _sinceHold;
 
   public void Setup(FinishedRide ride, RideScene.RideStats? stats) { _ride = ride; _stats = stats; RideId = System.IO.Path.GetFileNameWithoutExtension(ride.FitPath); }
 
@@ -82,12 +82,13 @@ public partial class RideSummary : CanvasLayer {
   void OnSyncChanged() => _dirty = true; // background thread: no Godot calls here
 
   public override void _Process(double delta) { // on a change, and each second ("Uploading…" turns to "Queued…" by the clock)
+    if ((_sinceHold += delta) >= 60) { _sinceHold = 0; App.I.RenewUploadHold(RideId); } // the title can still change: keep the hold
     if (!_dirty && (_sinceRefresh += delta) < 1) return;
     _dirty = false; _sinceRefresh = 0; RefreshUploads();
   }
 
-  /// <summary>How long a saved ride's uploads wait for the summary to close (title first, then upload). A safety net: after a crash or
-  /// force-quit with the summary open they still go, once this runs out.</summary>
+  /// <summary>How long a saved ride's uploads wait for the summary to close (title first, then upload); renewed each minute while it is
+  /// open. A safety net: after a crash or force-quit with the summary open they still go, once this runs out.</summary>
   public static readonly TimeSpan UploadHold = TimeSpan.FromMinutes(10);
 
   void Close() { ReleaseUploads(); BackToMenu?.Invoke(); }
@@ -150,16 +151,18 @@ public partial class RideSummary : CanvasLayer {
       case UploadState.Done:
         var url = e.RemoteId is not { } id ? null : t == SyncTarget.Strava ? $"https://www.strava.com/activities/{id}" : $"https://intervals.icu/activities/{id}";
         return ("Uploaded ✓", Ui.Ok, url is null ? null : "View", url is null ? null : () => OS.ShellOpen(url));
-      case UploadState.Failed: return ($"Failed: {e.LastError}", Ui.Bad, "Retry", () => { App.I.RetryUpload(e.RideId, t); RefreshUploads(); });
+      case UploadState.Failed: return ($"Failed: {e.LastError}", Ui.Bad, "Retry", () => Retry(e));
       case UploadState.NeedsAuth:
         return (t == SyncTarget.Strava ? "Reconnect Strava" : "Check your intervals.icu API key", Ui.Warn, "Connections", () => OpenConnections?.Invoke());
-      default: // Pending: sync skips a service that isn't connected (it waits); held until this screen closes; a retry waits out its backoff
+      default: // Pending: sync skips a service that isn't connected (it waits); held until this screen closes; a retry waits out its backoff ([Retry]: now)
         return !on ? ("Not connected", Colors.White, null, null)
           : e.NextAttemptUtc <= DateTime.UtcNow ? ("Uploading…", Colors.White, null, null)
           : e.Attempts == 0 ? ("Uploads when you leave this screen", Colors.White, null, null) // never tried and not due: the UploadHold
-          : ("Queued — will upload when online", Colors.White, null, null);
+          : ("Queued — will upload when online", Colors.White, "Retry", () => Retry(e));
     }
   }
+
+  void Retry(UploadEntry e) { App.I.RetryUpload(e.RideId, e.Target); RefreshUploads(); }
 
   /// <summary>"Race: 2 laps · 12:41.2 · won by 8.4 s" (lost by; just the time without an opponent), or "Race: 2 laps · not finished".</summary>
   static string RaceLine(RaceState r) {

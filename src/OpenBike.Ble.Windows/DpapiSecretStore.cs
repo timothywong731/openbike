@@ -5,7 +5,8 @@ using OpenBike.Core.Sync;
 
 namespace OpenBike.Ble.Windows;
 
-/// <summary>Secrets in one DPAPI (CurrentUser) encrypted JSON blob. A bad file yields an empty store, is renamed *.bad, and sets <see cref="LoadWarning"/>. Never throws on load.</summary>
+/// <summary>Secrets in one DPAPI (CurrentUser) encrypted JSON blob. A bad file (undecryptable or not JSON) yields an empty store, is renamed
+/// *.bad, and sets <see cref="LoadWarning"/>. The constructor throws on an IO or access error, leaving the file untouched.</summary>
 public sealed class DpapiSecretStore : ISecretStore
 {
     static readonly byte[] Entropy = Encoding.UTF8.GetBytes("OpenBike.secrets.v1");
@@ -40,10 +41,14 @@ public sealed class DpapiSecretStore : ISecretStore
             var plain = ProtectedData.Unprotect(File.ReadAllBytes(_path), Entropy, DataProtectionScope.CurrentUser);
             return JsonSerializer.Deserialize<Dictionary<string, string>>(plain) ?? throw new JsonException("null");
         }
-        catch (Exception e) when (e is CryptographicException or JsonException or IOException or UnauthorizedAccessException)
+        // Only a file that can't be decrypted or parsed is bad. An IO or access error (locked, antivirus, DPAPI's assembly missing) throws:
+        // the file stays as it is, FallbackSecretStore keeps this session in memory, and the next launch reads it again.
+        catch (Exception e) when (e is CryptographicException or JsonException)
         {
-            LoadWarning = $"Secrets file unreadable ({e.GetType().Name}); starting empty. Old file kept as {_path}.bad";
-            try { File.Move(_path, _path + ".bad", overwrite: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            var kept = $"Old file kept as {_path}.bad";
+            try { File.Move(_path, _path + ".bad", overwrite: true); }
+            catch (Exception m) when (m is IOException or UnauthorizedAccessException) { kept = $"It couldn't be moved aside ({m.GetType().Name}) and will be replaced on the next save"; }
+            LoadWarning = $"Secrets file unreadable ({e.GetType().Name}); starting empty. {kept}";
             return new();
         }
     }

@@ -116,7 +116,7 @@ public sealed class RideRecorder : IDisposable
             fs.Flush(flushToDisk: true);
         }
         File.Delete(partialPath); // only after FIT + sidecar are safely written
-        return new FinishedRide(fit, side, samples.Count);
+        return new FinishedRide(fit, side, samples.Count, (samples[^1].Utc - samples[0].Utc).TotalSeconds, samples[^1].DistanceM, simulated);
     }
 
     /// <summary>Complete laps only: one split each time DistanceM crosses k x lengthM.</summary>
