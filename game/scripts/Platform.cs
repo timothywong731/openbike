@@ -1,5 +1,6 @@
 using OpenBike.Ble.Windows;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Sync;
 
 namespace OpenBike;
 
@@ -8,4 +9,6 @@ public static class Platform {
   public static IDeviceScanner CreateScanner() => new WinBleScanner();
   public static IBikeConnector CreateBike(ulong address) => new WinFtmsBike(address);
   public static IHeartRateConnector CreateHeartRate(ulong address, LinkPreset linkPreset) => new WinHeartRate(address, linkPreset);
+  /// <summary>DPAPI (CurrentUser) secrets file; <paramref name="warning"/> is set when an unreadable file was moved aside and the store starts empty.</summary>
+  public static ISecretStore CreateSecretStore(string path, out string? warning) { var s = new DpapiSecretStore(path); warning = s.LoadWarning; return s; }
 }

@@ -20,6 +20,8 @@ namespace OpenBike;
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
 //   --e2e-race <evidence-dir>: scripted ghost race + free-ride lap run (see E2ERace).
+//   --connections-shot <png>: screenshot of the Connections panel, then quit. With --sync-base <loopback url> (needs a --settings-path under
+//     the temp folder; secrets and uploads live beside it) it first connects Strava and intervals.icu to that stub with dummy credentials.
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -47,6 +49,8 @@ public partial class Main : Control {
   // ghost race (excludes a workout)
   RacePicker _racePicker = null!; RaceSetup? _race;
 
+  ConnectionsView _connections = null!;
+
   // ride flow
   RideScene? _ride; PauseMenu? _pause; RideSummary? _summary; RampResultDialog? _rampDialog; RaceResultDialog? _raceDialog;
 
@@ -56,6 +60,7 @@ public partial class Main : Control {
     BuildPicker();
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker);
+    _connections = new ConnectionsView(); _connections.Message += Toast; AddChild(_connections);
     var toastLayer = new CanvasLayer { Layer = 10 }; AddChild(toastLayer); // above the ride HUD's layer, so a ride-start toast is readable
     _toasts = new VBoxContainer { Theme = Ui.Theme, MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(700, 0) };
     _toasts.SetAnchorsPreset(LayoutPreset.CenterTop); _toasts.Position = new Vector2(-350, 12);
@@ -69,6 +74,7 @@ public partial class Main : Control {
       catch (Exception e) { Toast($"Couldn't read {xml}: {e.Message}", true); }
     if (Array.IndexOf(args, "--menu-shot") is var j and >= 0 && j + 1 < args.Length) _ = MenuShot(args[j + 1], args);
     if (Array.IndexOf(args, "--credits-shot") is var k and >= 0 && k + 1 < args.Length) _ = CreditsShot(args[k + 1]);
+    if (App.Arg(args, "--connections-shot") is { } cs) _ = ConnectionsShot(cs);
     if (Array.IndexOf(args, "--e2e") is var i and >= 0 && i + 1 < args.Length) _ = E2E(args[i + 1]);
     if (App.Arg(args, "--e2e-workout") is { } ew) _ = E2EWorkout(ew, args);
     if (App.Arg(args, "--e2e-race") is { } er) _ = E2ERace(er, args);
@@ -87,6 +93,7 @@ public partial class Main : Control {
     head.AddChild(Ui.Label("OpenBike", "Big", Ui.Navy));
     var tag = Ui.Label("Indoor cycling for your Wattbike Atom", "Num", Ui.Navy); tag.SizeFlagsVertical = SizeFlags.ShrinkEnd; head.AddChild(tag);
     head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+    head.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 170));
     head.AddChild(Ui.Button("Credits", ShowCredits, minW: 140));
     page.AddChild(head);
 
@@ -423,6 +430,14 @@ public partial class Main : Control {
     Shot(dir, System.IO.Path.GetFileName(png));
     _creditsScroll!.ScrollVertical = 1_000_000; await Wait(0.5); // clamps to the end
     Shot(dir, "finalfix-credits-end.png"); GetTree().Quit();
+  }
+
+  async Task ConnectionsShot(string png) {
+    await Wait(1); _connections.Open();
+    if (App.I.SyncBase is not null) { using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) }; await _connections.DevConnect(http); }
+    await Wait(1.5);
+    GD.Print("[connections] " + Texts(_connections));
+    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
   }
 
   async Task MenuShot(string png, string[] args) { // dev: saves the menu after 13 s (device-not-found hint), or the library / race picker after 2 s, and quits

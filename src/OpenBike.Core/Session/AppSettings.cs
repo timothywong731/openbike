@@ -7,9 +7,13 @@ namespace OpenBike.Core.Session;
 /// <param name="HrLinkPreset">Hidden knob (not in the UI): BLE link preset requested for the HR device, parsed with LinkPresets.Parse
 /// (missing/unknown = LinkPresets.HrDefault, "None" = no request).</param>
 /// <param name="GhostReplay">Free-ride lap ghosts, parsed with GhostReplays.Parse (missing/unknown = PersonalBest).</param>
+/// <param name="AutoUpload">Queue each saved ride for the enabled services. Flags only: credentials live in the secret store, never here.</param>
+/// <param name="StravaEnabled">Set by a successful Strava connect, cleared by Disconnect.</param>
+/// <param name="IntervalsEnabled">Set by a passing intervals.icu key test, cleared by Remove.</param>
 public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? BikeName, ulong? HrAddress, string? HrName, bool UseSimulatedBike,
     string? HrLinkPreset = nameof(LinkPreset.PowerOptimized),
-    string? GhostReplay = nameof(Ghosts.GhostReplay.PersonalBest)) { // = LinkPresets.HrDefault
+    string? GhostReplay = nameof(Ghosts.GhostReplay.PersonalBest), // = LinkPresets.HrDefault
+    bool AutoUpload = true, bool StravaEnabled = false, bool IntervalsEnabled = false) {
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 
