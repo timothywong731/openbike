@@ -12,7 +12,8 @@ public static class ZwoParser {
 
   public static Workout Parse(string xml, out int skippedElements) {
     XDocument doc;
-    try { doc = XDocument.Parse(xml); }
+    // untrusted input: no DTDs, so no entity-expansion bombs
+    try { doc = XDocument.Load(XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit })); }
     catch (XmlException e) { throw new FormatException($"Not a valid .zwo file: {e.Message}", e); }
 
     var root = doc.Root ?? throw new FormatException("Not a valid .zwo file: no root element");

@@ -55,6 +55,10 @@ public class ZwoParserTests {
   [Fact] public void Malformed_Throws_FormatException() =>
     Assert.Throws<FormatException>(() => ZwoParser.Parse("<workout_file><workout>"));
 
+  [Fact] public void Doctype_Rejected() =>
+    Assert.Throws<FormatException>(() => ZwoParser.Parse(
+      "<!DOCTYPE w [<!ENTITY a \"aaaa\">]>" + Wrap("<SteadyState Duration=\"60\" Power=\"0.5\"/>").Replace("<name>T", "<name>&a;")));
+
   [Fact] public void RunWorkout_Rejected() {
     var ex = Assert.Throws<FormatException>(() => ZwoParser.Parse(Wrap("""<SteadyState Duration="60" Power="0.5"/>""", "<sportType>run</sportType>")));
     Assert.Contains("Not a cycling workout", ex.Message);
