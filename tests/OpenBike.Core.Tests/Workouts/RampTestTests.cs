@@ -88,6 +88,15 @@ public class RampTestTests {
     Assert.Equal(100, s.TargetW);
   }
 
+  [Fact] public void RampTest_WarmupPowerNotSampled() {
+    var p = Fresh();
+    p.Tick(10, 85, 500);
+    p.Skip();
+    p.Tick(30, 85, 150);
+    p.Skip();
+    Assert.Equal(150, p.Tick(0, 85, 0).Ramp!.BestMinuteW);
+  }
+
   [Fact] public void FromPowerSamples_BestRolling60s() {
     var samples = Enumerable.Repeat(100, 30).Concat(Enumerable.Repeat(300, 60)).Concat(Enumerable.Repeat(100, 30)).ToList();
     var r = RampTest.FromPowerSamples(samples);

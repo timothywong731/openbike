@@ -109,4 +109,45 @@ public class WorkoutPlayerTests {
     Assert.Equal(5, s.ElapsedS);
     Assert.False(s.Paused);
   }
+
+  static WorkoutState Feed(WorkoutPlayer p, int seconds, int power) {
+    var s = p.Tick(0, 85, power);
+    for (var i = 0; i < seconds; i++) s = p.Tick(1, 85, power);
+    return s;
+  }
+
+  [Fact] public void Results_StarsAndAverages() {
+    var p = Player(Erg(0, 60, 1, 1), Erg(60, 60, 1, 1), new WorkoutSegment(120, 60, SegmentKind.Free, 0, 0, TargetUnit.FtpFraction, null, []));
+    Feed(p, 60, 200);
+    Feed(p, 60, 150);
+    var s = Feed(p, 60, 120);
+    Assert.True(s.Complete);
+    Assert.Equal(3, s.Results.Count);
+    Assert.Equal(new SegmentResult(0, 200, 200, 60, 2), s.Results[0]);
+    Assert.Equal(new SegmentResult(1, 200, 150, 60, 0), s.Results[1]);
+    Assert.Equal(new SegmentResult(2, null, 120, 60, 0), s.Results[2]);
+  }
+
+  [Fact] public void Results_HalfStar_WhenInTargetBetween50And80Pct() {
+    var p = Player(Erg(0, 60, 1, 1));
+    Feed(p, 40, 200);
+    var s = Feed(p, 20, 100);
+    Assert.Equal(1, s.Results.Single().Stars);
+    Assert.Equal(167, s.Results.Single().AvgPowerW);
+  }
+
+  [Fact] public void Results_SkippedEarly_ZeroStars_AndEndAppendsCurrent() {
+    var p = Player(Erg(0, 100, 1, 1), Erg(100, 100, 1, 1));
+    Feed(p, 40, 200);
+    p.Skip();
+    var s = p.Tick(0, 85, 0);
+    Assert.Equal(0, s.Results.Single().Stars);
+    Assert.Equal(40, s.Results.Single().RiddenS);
+    Feed(p, 60, 200);
+    p.End();
+    s = p.Tick(0, 85, 0);
+    Assert.True(s.Complete);
+    Assert.Equal(2, s.Results.Count);
+    Assert.Equal(new SegmentResult(1, 200, 200, 60, 2), s.Results[1]);
+  }
 }
