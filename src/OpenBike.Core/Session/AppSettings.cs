@@ -6,10 +6,12 @@ namespace OpenBike.Core.Session;
 
 /// <param name="HrLinkPreset">Hidden knob (not in the UI): BLE link preset requested for the HR device, parsed with LinkPresets.Parse
 /// (missing/unknown = LinkPresets.HrDefault, "None" = no request).</param>
+/// <param name="WorldDetail">"High" | "Medium" | "Low" (later tasks scale world life by it); volumes are linear 0..1.</param>
 /// <param name="GhostReplay">Free-ride lap ghosts, parsed with GhostReplays.Parse (missing/unknown = PersonalBest).</param>
 public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? BikeName, ulong? HrAddress, string? HrName, bool UseSimulatedBike,
     string? HrLinkPreset = nameof(LinkPreset.PowerOptimized),
-    string? GhostReplay = nameof(Ghosts.GhostReplay.PersonalBest)) { // = LinkPresets.HrDefault
+    string? GhostReplay = nameof(Ghosts.GhostReplay.PersonalBest),
+    bool MusicOn = true, double MusicVolume = 0.6, double EffectsVolume = 0.8, double AmbienceVolume = 0.6, string WorldDetail = "High") { // = LinkPresets.HrDefault
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 

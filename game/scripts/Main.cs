@@ -52,7 +52,7 @@ public partial class Main : Control {
 
   public override void _Ready() {
     Theme = Ui.Theme;
-    BuildMenu();
+    BuildMenu(); AudioDirector.I?.SetMusicContext(MusicContext.Menu);
     BuildPicker();
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker);
@@ -342,12 +342,13 @@ public partial class Main : Control {
         }
       var lost = false; var race = ix is not null && cur is not null ? RacePicker.AtStart(ix, cur, out lost) : null;
       rs.StartRide(bike, hr, App.I.Settings.Profile, workout, race, ix);
+      AudioDirector.I?.SetMusicContext(MusicContext.Ride);
       if (race is not null) GD.Print($"[ride] race {race}");
       if (lost) Toast("That ride is no longer available — racing as a time trial", true);
       if (race is null && ix is not null && App.GhostErrorText(ix.Errors) is { } ge) Toast(ge, true); // a race already reported them in the picker
     } catch (Exception e) {
       GD.PushError($"Ride failed to start: {e}");
-      _ride?.QueueFree(); _ride = null; _menu.Visible = true; Toast("Could not start the ride: " + e.Message, true);
+      AudioDirector.I?.SetMusicContext(MusicContext.Menu); _ride?.QueueFree(); _ride = null; _menu.Visible = true; Toast("Could not start the ride: " + e.Message, true);
     }
     _rideBtn.Text = RideText(); UpdateRideButton();
   }
@@ -364,7 +365,7 @@ public partial class Main : Control {
     try { _ride?.FinishRide(); }
     catch (Exception e) {
       GD.PushError($"End ride failed: {e}");
-      _ride?.QueueFree(); _ride = null; _menu.Visible = true; UpdateRideButton();
+      AudioDirector.I?.SetMusicContext(MusicContext.Menu); _ride?.QueueFree(); _ride = null; _menu.Visible = true; UpdateRideButton();
       Toast("Could not save the ride: " + e.Message, true);
     }
   }
@@ -395,7 +396,7 @@ public partial class Main : Control {
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
     _summary.Setup(fin, stats);
-    _summary.BackToMenu += () => { _summary?.QueueFree(); _summary = null; _menu.Visible = true; UpdateRideButton(); if (_race is not null) RefreshRace(); };
+    _summary.BackToMenu += () => { _summary?.QueueFree(); AudioDirector.I?.SetMusicContext(MusicContext.Menu); _summary = null; _menu.Visible = true; UpdateRideButton(); if (_race is not null) RefreshRace(); };
     AddChild(_summary);
   }
 
