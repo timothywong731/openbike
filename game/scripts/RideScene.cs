@@ -24,7 +24,7 @@ public partial class RideScene : Node3D {
   public bool ManualStart;
   const string Evidence = "res://../.superpowers/sdd/2026-12-02-m1-regents-park/evidence";
   WorldData _world = null!; RouteTrack _track = null!;
-  RideSession? _session; RiderAvatar? _rider; Label? _hud;
+  RideSession? _session; RiderAvatar? _rider; Label? _hud; CanvasLayer? _hudLayer;
   SimulatedBike? _sim; readonly List<IDisposable> _loops = new(); readonly List<IAsyncDisposable> _owned = new();
   string _ridesDir = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyDocuments), "OpenBike", "Rides");
   bool _autoLap; double _simTime; int _lapShots;
@@ -168,7 +168,7 @@ public partial class RideScene : Node3D {
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;
-    var layer = new CanvasLayer(); _hud = new Label { Position = new Vector2(16, 12) };
+    var layer = _hudLayer = new CanvasLayer(); _hud = new Label { Position = new Vector2(16, 12) };
     _hud.AddThemeFontSizeOverride("font_size", 26); _hud.AddThemeColorOverride("font_outline_color", Colors.Black); _hud.AddThemeConstantOverride("outline_size", 6);
     layer.AddChild(_hud); AddChild(layer);
   }
@@ -177,6 +177,9 @@ public partial class RideScene : Node3D {
   public FinishedRide? FinishRide() {
     if (_session is null) return null;
     var fin = _session.Finish(); _session.Dispose(); _session = null;
+    if (_cam.Target == _rider) _cam.Target = null;
+    _rider?.QueueFree(); _rider = null;
+    _hudLayer?.QueueFree(); _hudLayer = null; _hud = null;
     RideFinished?.Invoke(fin);
     return fin;
   }
