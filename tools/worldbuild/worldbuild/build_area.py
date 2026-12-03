@@ -9,7 +9,7 @@ import numpy as np
 from shapely import contains_xy
 from shapely.geometry import LineString, Point, Polygon, box
 
-from . import buildings, elevation, landcover, lidar, osm as osmmod, scatter
+from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter
 from .geo import bng_to_wgs84
 from .roads import NON_ROAD, chain_loop, highway_width, orient_clockwise, resample, rotate_to_nearest, smooth_loop
 
@@ -134,6 +134,14 @@ def build(area, out_dir):
     tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox)
     rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox)
 
+    route = cfg["routes"][0]  # life data follows the ride route (first route; one closed road segment)
+    seg = route["segments"][0]
+    ride = next(r for r in roads if r["id"] == seg["road"])
+    rpts = [(p[0], p[1], p[2]) for p in ride["points"]][::seg["dir"]]
+    rcfg = next(r for r in cfg["roads"] if r["id"] == seg["road"])
+    names = {rcfg["osm_name"], *rcfg.get("also_osm_names", [])}
+    fp, lanes, poi = life.build(osm, rpts, ride["closed"], route["start_offset_m"], names, water, tr, dtm, bbox)
+
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / terrain["file"]).write_bytes(g.astype("<f4").tobytes())
@@ -147,6 +155,8 @@ def build(area, out_dir):
              "water": water, "buildings": bld, "trees": tr, "railings": rl,
              "attribution": ATTRIBUTION}
     (out / "world.json").write_text(json.dumps(world, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+    for name, data in (("footpaths", fp), ("lanes", lanes), ("poi", poi)):
+        (out / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     return world
 
 

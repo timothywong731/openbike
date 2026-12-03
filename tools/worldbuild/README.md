@@ -27,3 +27,4 @@ Inputs are downloaded on first run and cached under `tools/worldbuild/data/raw/`
 - The loop is the largest face enclosed by the OSM ways named `osm_name` (+ `also_osm_names`), so junction slip roads are ignored. The Regent's Park south-east stretch is tagged `Ulster Terrace` in OSM, hence `also_osm_names`.
 - Heights: DTM bilinear, median + 15 m moving average. The terrain grid is sampled at nodes `e0 + i*cell_m` and the road is burned in (half width + 2 m).
 - Non-rideable roads are every other OSM highway except footways/paths/steps, resampled every 4 m.
+- World life (`life.py`): `footpaths.json`, `lanes.json`, `poi.json` beside `world.json` (BNG e,n,z; lateral offsets positive to the left of travel, so the oncoming lane is -2.5 m). Read as optional files by `OpenBike.Core.World.LifeData`.
