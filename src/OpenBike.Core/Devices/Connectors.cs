@@ -5,7 +5,7 @@ namespace OpenBike.Core.Devices;
 public enum LinkState { Disconnected, Connecting, Connected }
 public readonly record struct BikeReading(DateTime Utc, int PowerW, double CadenceRpm, double? BalanceLeftPct);
 public readonly record struct HeartRateReading(DateTime Utc, int Bpm);
-public sealed record BikeLimits(int MinPowerW = 40, int MaxPowerW = 2000, double MinGradePct = -10, double MaxGradePct = 25);
+public sealed record BikeLimits(int MinPowerW = 40, int MaxPowerW = 2000, double MinGradePct = -10, double MaxGradePct = 25, int PowerStepW = 5);
 /// <summary>Windows 11 preferred BLE link parameters a connector requests; None = leave the link as Windows and the device negotiated it.</summary>
 public enum LinkPreset { None, Balanced, PowerOptimized, ThroughputOptimized }
 

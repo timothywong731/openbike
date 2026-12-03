@@ -1,6 +1,7 @@
 using OpenBike.Core.Devices;
 using OpenBike.Core.Physics;
 using OpenBike.Core.Rides;
+using OpenBike.Core.Workouts;
 using OpenBike.Core.World;
 
 namespace OpenBike.Core.Session;
@@ -18,10 +19,13 @@ public sealed class RideSession : IDisposable {
   readonly long _startTs;
   Stamped<BikeReading>? _lastBike; Stamped<HeartRateReading>? _lastHr; // immutable swaps, written on connector threads
   int _bikeLink, _hrLink;
+  static readonly double ErgRearmS = 5;
   RideSnapshot? _last;
+  double _pedalS; bool _rearm = true; // bailout: neutral SIM until 5 s of pedalling after a pause (and at the start)
   double _distance, _climbed, _lastH; int _recordedS; bool _done;
 
-  public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time) {
+  public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null) {
+    Workout = workout;
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
@@ -42,6 +46,12 @@ public sealed class RideSession : IDisposable {
     }
   }
 
+  public WorkoutPlayer? Workout { get; }
+  public bool ErgEnabled { get; set; } = true;
+  public void SkipBlock() => Workout?.Skip();
+  public void NudgeIntensity(int deltaPct) => Workout?.Nudge(deltaPct);
+  public void EndWorkout() => Workout?.End();
+
   public RideSnapshot Tick(double dtS) {
     if (_done) return _last ?? throw new InvalidOperationException("session ended before first Tick");
     var bikeLink = (LinkState)Volatile.Read(ref _bikeLink); var hrLink = (LinkState)Volatile.Read(ref _hrLink);
@@ -61,8 +71,19 @@ public sealed class RideSession : IDisposable {
     if (pos.H > _lastH) _climbed += pos.H - _lastH;
     _lastH = pos.H;
 
-    if (bikeLink == LinkState.Connected) _trainer.UpdateSimAsync(grade, default).ContinueWith(
-      t => System.Diagnostics.Debug.WriteLine($"UpdateSim failed: {t.Exception?.GetBaseException().Message}"),
+    WorkoutState? ws = null;
+    var ergW = (int?)null; var simGrade = grade;
+    if (Workout != null) {
+      ws = Workout.Tick(dtS, cadence, power);
+      if (ws.Paused) _rearm = true;
+      if (ws.Paused || cadence <= 0) _pedalS = 0;
+      else if ((_pedalS += dtS) >= ErgRearmS) _rearm = false;
+      if (ws.Kind == SegmentKind.Erg && !ws.Complete && ws.TargetW is int w && ErgEnabled) {
+        if (_rearm) simGrade = 0; else ergW = w;
+      }
+    }
+    if (bikeLink == LinkState.Connected) (ergW is int e ? _trainer.UpdateErgAsync(e, default) : _trainer.UpdateSimAsync(simGrade, default)).ContinueWith(
+      t => System.Diagnostics.Debug.WriteLine($"Trainer update failed: {t.Exception?.GetBaseException().Message}"),
       TaskContinuationOptions.OnlyOnFaulted);
 
     var elapsed = _time.GetElapsedTime(_startTs);
@@ -74,7 +95,7 @@ public sealed class RideSession : IDisposable {
 
     var len = _track.LengthM;
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
-      _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink, heldBpm);
+      _track.Name, (int)(_distance / len) + 1, _distance % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled);
   }
 
   public FinishedRide Finish() {

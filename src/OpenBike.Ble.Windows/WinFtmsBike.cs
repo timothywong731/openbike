@@ -128,7 +128,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
     var l = new BikeLimits();
     try {
       if (await WinGatt.GetCharAsync(ftms, GattIds.SupportedPowerRange, _tag) is { } p && await WinGatt.ReadAsync(p) is { } pb) {
-        var (min, max, _) = FtmsCodec.ParseSupportedPowerRange(pb); l = l with { MinPowerW = min, MaxPowerW = max };
+        var (min, max, step) = FtmsCodec.ParseSupportedPowerRange(pb); l = l with { MinPowerW = min, MaxPowerW = max, PowerStepW = step > 0 ? step : l.PowerStepW };
       }
       if (await WinGatt.GetCharAsync(ftms, GattIds.SupportedInclinationRange, _tag) is { } i && await WinGatt.ReadAsync(i) is { } ib) {
         var (min, max, _) = FtmsCodec.ParseSupportedInclinationRange(ib); l = l with { MinGradePct = min, MaxGradePct = max };
