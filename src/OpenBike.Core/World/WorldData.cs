@@ -20,7 +20,8 @@ public sealed record GraphData(GraphNode[] Nodes, GraphEdgeData[] Edges);
 public sealed record RouteStep(string Edge, int Dir);
 public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments);
 
-/// <summary>An area's world.json, plus its road network when it has one (absent: the M1 single-loop world).</summary>
+/// <summary>An area's world.json, plus its road network when it has one (absent: the M1 single-loop world). A network chunk's
+/// world.json also lists the buildings a road runs through as Arches (M5b; absent elsewhere).</summary>
 public sealed record WorldData(
     string Area, string Crs, Origin Origin,
     Road[] Roads, Route[] Routes,
@@ -28,7 +29,7 @@ public sealed record WorldData(
     WaterBody[] Water, Building[] Buildings,
     double[][] Trees, double[][][] Railings,
     string[] Attribution,
-    GraphData? Graph = null, NetworkRoute[]? NetworkRoutes = null)
+    GraphData? Graph = null, NetworkRoute[]? NetworkRoutes = null, Arch[]? Arches = null)
 {
     static readonly JsonSerializerOptions Options = new()
     {

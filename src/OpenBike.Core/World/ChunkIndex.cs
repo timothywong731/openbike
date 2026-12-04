@@ -13,9 +13,17 @@ public sealed record ChunkInfo(string Id, double E0, double N0, double E1, doubl
 /// from the junction (TrackSample convention); Gate: a park gate, so it gets stone piers too.</summary>
 public sealed record ChunkBarrier(double E, double N, double Z, double HeadingRad, double WidthM, string Road, bool Gate);
 
+/// <summary>A coarse heightmap (row 0 = south) and landcover (u8, as the chunks') under and around a network area's chunks, drawn whole:
+/// it never rises above a chunk's ground, and carries on past the chunks so the view beyond them reads as ground.</summary>
+public sealed record FarGround(string File, string Landcover, double E0, double N0, double CellM, int Cols, int Rows)
+{
+    public TerrainInfo Terrain => new(File, E0, N0, CellM, Cols, Rows);
+}
+
 /// <summary>A network area's chunks/index.json: its frame, attribution and the chunks the world streams in. Each chunk folder holds
-/// M1's single-area layers (world.json, terrain, landcover) for its square, plus barriers.json; unknown files and keys are ignored.</summary>
-public sealed record ChunkIndex(string Area, string Crs, Origin Origin, double ChunkM, string[] Attribution, ChunkInfo[] Chunks)
+/// M1's single-area layers (world.json, terrain, landcover) for its square, plus barriers.json; unknown files and keys are ignored.
+/// Far: the far ground (absent from older builds).</summary>
+public sealed record ChunkIndex(string Area, string Crs, Origin Origin, double ChunkM, string[] Attribution, ChunkInfo[] Chunks, FarGround? Far = null)
 {
     /// <summary>Chunks load within LoadM of the rider and unload beyond UnloadM; between the two they stay as they are, so a rider
     /// riding along the edge doesn't load and drop the same chunk over and over. Fog is total at 1600 m, so a dropped chunk is unseen.</summary>

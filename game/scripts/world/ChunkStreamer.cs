@@ -9,18 +9,21 @@ namespace OpenBike.World;
 /// the main thread a few per frame, within a 3 ms budget, nearest chunk first. Unloading is spread the same way: at most one chunk is
 /// dropped a frame, hidden at once and freed a node at a time within 1.5 ms a frame. The ride starts only once LoadAround has built
 /// every chunk in range of the start, and at riding speed the 1.2 km lead is minutes, so the ground under the rider is always there.
-/// The network's own roads are drawn whole (WorldLoader.NetworkRoads), never waiting for a chunk.</summary>
+/// The network's own roads are drawn whole (WorldLoader.NetworkRoads), never waiting for a chunk; so are the area's landmarks, each shown
+/// while it is in view (Landmarks.InView), whether or not a chunk covers it, and the far ground (WorldLoader.Far) under and past them.</summary>
 public partial class ChunkStreamer : Node3D {
   const double BudgetMs = 3, FreeBudgetMs = 1.5, RetryS = 5;
   const int MaxBuilding = 2, MaxTries = 3; // chunks read and built at once on worker threads; builds of one chunk before giving up on it
 
   readonly ChunkIndex _ix; readonly string _dir; readonly WorldKit _kit; readonly GraphEdge[] _edges;
+  readonly bool _banners = WorldDetailLevel.For(App.I.Settings.WorldDetail).Banners; // lamp-post banners, as the single loop's
   readonly Dictionary<string, Node3D?> _present = new();             // loaded or on its way (null until its first step has run)
   readonly Dictionary<string, Task<Steps>> _building = new();
   readonly List<(string Id, Steps Steps, int Next)> _adding = new();   // built: their nodes go in, a few per frame
   readonly Dictionary<string, (int Tries, double RetryAtS)> _failed = new();
   readonly Queue<Node3D> _dying = new();                              // dropped: hidden, freed a node at a time
   readonly Stopwatch _sw = new();
+  readonly List<(Landmark Mark, Node3D Node)> _landmarks;
   double _e, _n;
 
   /// <summary>Chunks added and dropped so far, and the longest single main-thread step (ms): the --perf log prints them.</summary>
@@ -41,14 +44,23 @@ public partial class ChunkStreamer : Node3D {
   public ChunkStreamer(ChunkIndex ix, RoadGraph graph, WorldKit kit) {
     Name = "Chunks"; _ix = ix; _kit = kit; _edges = [.. graph.Edges.Values];
     _dir = $"res://world_data/{ix.Area}/chunks/";
+    if (ix.Far is not null)
+      try { WorldLoader.Far(this, ix); } catch (ArgumentException ex) { GD.PushError($"Far ground failed to load: {ex.Message}"); } // the ride goes on without it
+    var lm = new Node3D { Name = "Landmarks" }; AddChild(lm);
+    _landmarks = SceneryBuilder.AreaLandmarks(lm, ix.Origin, kit);
+    // Hand-placed dressing, one scene per route (game/world/<area>/*.tscn, local frame): the pipeline never writes there.
+    foreach (var f in ResourceLoader.ListDirectory($"res://world/{ix.Area}/").Where(f => f.EndsWith(".tscn")))
+      AddChild(GD.Load<PackedScene>($"res://world/{ix.Area}/{f}").Instantiate());
   }
+
+  void ShowLandmarks() { foreach (var (l, node) in _landmarks) node.Visible = Landmarks.InView(l, _e, _n); }
 
   static double Now => Time.GetTicksMsec() / 1000.0;
 
   /// <summary>Builds every chunk within 1.2 km of (e, n) now, blocking (the ride start, behind "Loading…").</summary>
   public void LoadAround(double e, double n) {
     var sw = Stopwatch.StartNew();
-    (_e, _n) = (e, n);
+    (_e, _n) = (e, n); ShowLandmarks();
     var plan = _ix.Plan(_present.Keys.ToHashSet(), e, n);
     var tasks = plan.Load.Select(c => (c.Id, Task: Task.Run(() => Build(c)))).ToList();
     foreach (var (id, t) in tasks)
@@ -60,7 +72,7 @@ public partial class ChunkStreamer : Node3D {
   /// each within its budget.</summary>
   public void Update(double e, double n) {
     (_e, _n) = (e, n);
-    _sw.Restart();
+    _sw.Restart(); ShowLandmarks();
     // Failed chunks wait out their retry delay (or for good after MaxTries); one that falls out of range is forgotten, so riding back
     // to it later tries afresh.
     foreach (var id in _failed.Keys.Where(id => Chunk(id).DistanceM(e, n) > ChunkIndex.UnloadM).ToList()) _failed.Remove(id);
@@ -88,6 +100,7 @@ public partial class ChunkStreamer : Node3D {
       catch (Exception ex) { Fail(id, ex); continue; } // a broken step: the chunk is left out, not the ride frozen
       var ms = _sw.Elapsed.TotalMilliseconds - t0; steps++; MaxStepMs = Math.Max(MaxStepMs, ms);
       if (ms > slowMs) { slowMs = ms; slow = $"{id}/{(root.GetChildCount() > 0 ? root.GetChild(-1).Name : "material")}"; }
+      if (ms > 5) Event($"slow step {id}/{(root.GetChildCount() > 0 ? root.GetChild(-1).Name : "material")} {ms:0.0} ms");
       if (next + 1 < list.Count) _adding[k] = (id, list, next + 1); else _adding.RemoveAt(k);
     }
     var t1 = _sw.Elapsed.TotalMilliseconds; int freed = 0; string slowFree = ""; double slowFreeMs = 0;
@@ -147,7 +160,7 @@ public partial class ChunkStreamer : Node3D {
     var barriers = ChunkIndex.Barriers(Godot.FileAccess.FileExists(d + "barriers.json") ? Godot.FileAccess.GetFileAsString(d + "barriers.json") : null);
     var steps = new Steps();
     WorldLoader.Ground(steps, w, hm, lc, _kit);
-    SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit);
+    SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners);
     steps.BuildMs = sw.Elapsed.TotalMilliseconds;
     return steps;
   }

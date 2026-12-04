@@ -25,6 +25,7 @@ public sealed class WorldKit : IDisposable {
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
   public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
+  public readonly QuadMesh Banner = SceneryBuilder.BannerCloth(); // the lamp-post banners' cloth: a streamed chunk's first one took ~17 ms to make
   public readonly float BarrierW;
   public readonly Aabb LightBox; // read on the main thread once: banners hang from the post (workers build chunks)
 
@@ -41,6 +42,7 @@ public sealed class WorldKit : IDisposable {
 
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
     foreach (var o in Trees.Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
+    Banner.Dispose();
     Side.Dispose();
   }
 }
@@ -81,6 +83,21 @@ public static class WorldLoader {
       }
     var lw = Read(LegacyArea);
     return new RideWorld(LegacyArea, lw, [RideRoute(lw)], null);
+  }
+
+  /// <summary>The Credits' world data: the areas the game ships and their attribution lines (OSM and EA), each line once.</summary>
+  public static List<string> Attribution() {
+    var areas = new List<string>(); var lines = new List<string>();
+    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json") }) {
+      var f = $"res://world_data/{area}/{file}";
+      if (!Godot.FileAccess.FileExists(f)) continue;
+      try {
+        using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString(f));
+        if (doc.RootElement.TryGetProperty("attribution", out var a)) lines.AddRange(a.EnumerateArray().Select(x => x.GetString() ?? ""));
+        areas.Add(area);
+      } catch (JsonException e) { lines.Add($"({area} attribution unavailable: {e.Message})"); }
+    }
+    return [$"Areas: {string.Join(", ", areas)}", .. lines.Distinct()];
   }
 
   const int TileCells = 125;       // 250 m at 2 m cells
@@ -227,6 +244,17 @@ public static class WorldLoader {
     var benches = SceneryBuilder.Build(root, world, hm, landcover, kit, banners);
     GD.Print($"[world] load complete {sw.ElapsedMilliseconds} ms");
     return (world, hm, benches);
+  }
+
+  /// <summary>A network area's far ground (ChunkIndex.Far), one mesh drawn whole: under the chunks' ground where they are in, the
+  /// ground itself past them and past the corridor's edge (main thread, at load).</summary>
+  public static void Far(Node parent, ChunkIndex ix) {
+    var dir = $"res://world_data/{ix.Area}/chunks/"; var info = ix.Far!.Terrain;
+    var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(dir + info.File), info);
+    var lc = Godot.FileAccess.GetFileAsBytes(dir + ix.Far.Landcover);
+    if (lc.Length != info.Cols * info.Rows) throw new ArgumentException($"far landcover is {lc.Length} bytes, not {info.Cols}x{info.Rows}");
+    var a = MeshConvert.Arrays(MeshBuilders.TerrainTile(hm, lc, info, 0, 0, Math.Min(info.Cols, info.Rows) - 1, 1, ix.Origin.E, ix.Origin.N, Palette), out var c);
+    Instance(parent, "FarGround", a, c, SceneryBuilder.KitMat);
   }
 
   /// <summary>Ground beyond the world's edge at height <paramref name="h"/>, so the horizon never shows void.</summary>

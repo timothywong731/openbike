@@ -20,6 +20,10 @@ BARRIER_MAX_M = 40.0  # ...or further in, 2 m at a time, until it stands clear; 
 CLEAR_M = 1.0         # a barrier keeps this far off every network carriageway (edge half width + this)
 JOIN_M = 10.0         # a side street ending this close to the network meets it
 CORRIDOR_M = 3.5      # no building is extruded within an edge's half width, nor this close to a narrow track's centreline
+FAR_M = 50.0          # the far ground's vertex spacing (a multiple of the chunks' 2 m cells)...
+FAR_REACH_M = 2000.0  # ...out this far past the chunks (the fog is total at 1.6 km)
+FAR_BELOW_M = 1.5     # under the lowest chunk ground near each vertex (the game's far terrain LOD is 0.5 m down): never above it
+FAR_DROP_M = 0.25     # past the chunks, each step out is this much lower than the ground it carries on from
 
 
 def bounds(cid):
@@ -215,3 +219,39 @@ def write(out, cid, c):
     dump(d / "lanes.json", lanes)
     dump(d / "barriers.json", {"barriers": [b for b in c["barriers"] if bb[0] <= b["e"] < bb[2] and bb[1] <= b["n"] < bb[3]]})
     return {"id": cid, "e0": bb[0], "n0": bb[1], "e1": bb[2], "n1": bb[3], "bytes": sum(f.stat().st_size for f in d.iterdir())}, world
+
+
+def far(chunks_dir, ids, osm):
+    """The far ground (M5b): a coarse heightmap and landcover under and around the chunks, drawn whole by the game so the view
+    past the loaded chunks, and past the corridor's edge, reads as ground. Inside the chunks each vertex is FAR_BELOW_M under the
+    lowest chunk ground within one step (plus the far LOD's 8 m) of it, so no triangle rises above a chunk's ground; past them
+    the heights carry on outward from the known ones, FAR_DROP_M lower a step. Writes far.r32 and far.u8 into chunks_dir.
+    -> the index.json "far" entry (grid info + landcover file)."""
+    b = [bounds(c) for c in ids]
+    e0, n0 = min(x[0] for x in b) - FAR_REACH_M, min(x[1] for x in b) - FAR_REACH_M
+    side = max(max(x[2] for x in b) + FAR_REACH_M - e0, max(x[3] for x in b) + FAR_REACH_M - n0)  # square: the game tiles it so
+    info = elevation.grid_info((e0, n0, e0 + side, n0 + side), FAR_M, file="far.r32")
+    h = np.full((info["rows"], info["cols"]), np.nan)
+    step = int(FAR_M / 2.0)
+    r = step + 4   # cells: one far step, plus the far terrain LOD's 8 m cells, which can reach past it
+    for cid in ids:
+        g = np.fromfile(Path(chunks_dir) / cid / "terrain.r32", dtype="<f4").reshape(SIZE // 2 + 1, SIZE // 2 + 1).astype(float)
+        lo = np.pad(g, r, constant_values=np.inf)   # separable min over a (2r+1)^2 window, the chunk only
+        lo = np.lib.stride_tricks.sliding_window_view(lo, 2 * r + 1, axis=1).min(axis=-1)
+        lo = np.lib.stride_tricks.sliding_window_view(lo, 2 * r + 1, axis=0).min(axis=-1)
+        c0, r0 = round((bounds(cid)[0] - e0) / FAR_M), round((bounds(cid)[1] - n0) / FAR_M)
+        k = SIZE // int(FAR_M) + 1
+        h[r0:r0 + k, c0:c0 + k] = np.fmin(h[r0:r0 + k, c0:c0 + k], lo[::step, ::step] - FAR_BELOW_M)
+    while np.isnan(h).any():   # outward, a ring a pass: the mean of the known neighbours, a step lower
+        p = np.pad(h, 1, constant_values=np.nan)
+        nb = np.stack([p[1 + dr:p.shape[0] - 1 + dr, 1 + dc:p.shape[1] - 1 + dc] for dr in (-1, 0, 1) for dc in (-1, 0, 1) if dr or dc])
+        known = ~np.isnan(nb)
+        mean = np.where(known.any(0), np.where(known, nb, 0).sum(0) / np.maximum(known.sum(0), 1), np.nan)
+        fill = np.isnan(h) & ~np.isnan(mean)
+        h[fill] = mean[fill] - FAR_DROP_M
+    lc = landcover.rasterize(osm, info)
+    lc[lc == landcover.ROAD] = landcover.URBAN   # a 50 m vertex on a road would be a grey speck: ground is ground out there
+    (Path(chunks_dir) / "far.r32").write_bytes(h.astype("<f4").tobytes())
+    (Path(chunks_dir) / "far.u8").write_bytes(lc.tobytes())
+    return {**info, "landcover": "far.u8"}
+

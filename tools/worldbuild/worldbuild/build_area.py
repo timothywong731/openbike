@@ -212,7 +212,8 @@ def _build_network(area, cfg, out):
     chunks.dump(out / "graph.json", {"nodes": nodes, "edges": edges})
     chunks.dump(out / "routes.json", routes)
     chunks.dump(out / "chunks" / "index.json", {"area": area, "crs": "EPSG:27700", "origin": shared["origin"],
-                                                 "chunk_m": chunks.SIZE, "attribution": ATTRIBUTION, "chunks": index})
+                                                 "chunk_m": chunks.SIZE, "attribution": ATTRIBUTION, "chunks": index,
+                                                 "far": chunks.far(out / "chunks", ids, osm)})
     stats = {"nodes": len(nodes), "edges": len(edges), "routes": {r["id"]: r["lengthM"] for r in routes},
              "chunks": len(index), "chunk_mb": round(sum(c["bytes"] for c in index) / 1e6, 1),
              "barriers": len(shared["barriers"]), "lidar_fetched": fetched, "lidar_s": round(t2 - t1),

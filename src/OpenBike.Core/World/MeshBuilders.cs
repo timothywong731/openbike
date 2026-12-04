@@ -129,7 +129,8 @@ public static class MeshBuilders
         return b.Build();
     }
 
-    public static MeshData Extrude(IReadOnlyList<Vector2> footprintLocal, float baseY, float height)
+    /// <param name="bottom">Also cap it below, facing down (a block over an opening).</param>
+    public static MeshData Extrude(IReadOnlyList<Vector2> footprintLocal, float baseY, float height, bool bottom = false)
     {
         var b = new Builder();
         int n = footprintLocal.Count;
@@ -152,7 +153,14 @@ public static class MeshBuilders
         }
         int r0 = b.P.Count / 3;
         foreach (var p in footprintLocal) b.Vert(new Vector3(p.X, top, p.Y), Vector3.UnitY, 1, 1, 1, p.X, p.Y);
-        foreach (var (x, y, z) in Triangulate(footprintLocal)) b.Tri(r0 + x, r0 + y, r0 + z, Vector3.UnitY);
+        var tris = Triangulate(footprintLocal);
+        foreach (var (x, y, z) in tris) b.Tri(r0 + x, r0 + y, r0 + z, Vector3.UnitY);
+        if (bottom)
+        {
+            int r1 = b.P.Count / 3;
+            foreach (var p in footprintLocal) b.Vert(new Vector3(p.X, baseY, p.Y), -Vector3.UnitY, 1, 1, 1, p.X, p.Y);
+            foreach (var (x, y, z) in tris) b.Tri(r1 + x, r1 + y, r1 + z, -Vector3.UnitY);
+        }
         return b.Build();
     }
 

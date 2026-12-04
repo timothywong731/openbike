@@ -250,3 +250,19 @@ def test_no_extruded_building_meets_an_edge_corridor(graph, index):
     prepare(zone)
     hits = [b["id"] for w in chunk_json(index, "world.json").values() for b in w["buildings"] if zone.intersects(Polygon(b["footprint"]))]
     assert hits == []
+
+
+def test_far_ground_lies_under_every_chunk_and_reaches_past_them(index):
+    f = index["far"]
+    h = np.fromfile(OUT / "chunks" / f["file"], dtype="<f4").reshape(f["rows"], f["cols"])
+    assert f["cols"] == f["rows"] and not np.isnan(h).any() and (OUT / "chunks" / f["landcover"]).stat().st_size == h.size
+    e1, n1 = f["e0"] + (f["cols"] - 1) * f["cell_m"], f["n0"] + (f["rows"] - 1) * f["cell_m"]
+    for c in index["chunks"]:   # 1.5 km of it past every chunk (the fog is total at 1.6 km)
+        assert f["e0"] <= c["e0"] - 1500 and f["n0"] <= c["n0"] - 1500 and e1 >= c["e1"] + 1500 and n1 >= c["n1"] + 1500
+        g = np.fromfile(OUT / "chunks" / c["id"] / "terrain.r32", dtype="<f4").reshape(251, 251)
+        # every corner of the far quad round each chunk node is under that node: no far triangle rises above the chunk's ground
+        rr, cc = np.mgrid[0:251, 0:251]
+        fc, fr = (c["e0"] + 2 * cc - f["e0"]) / f["cell_m"], (c["n0"] + 2 * rr - f["n0"]) / f["cell_m"]
+        top = np.maximum.reduce([h[np.floor(fr).astype(int), np.floor(fc).astype(int)], h[np.ceil(fr).astype(int), np.floor(fc).astype(int)],
+                                 h[np.floor(fr).astype(int), np.ceil(fc).astype(int)], h[np.ceil(fr).astype(int), np.ceil(fc).astype(int)]])
+        assert (top <= g - 1.0).all(), c["id"]

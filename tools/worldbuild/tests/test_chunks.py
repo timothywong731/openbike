@@ -102,3 +102,33 @@ def test_runs_split_a_polyline_by_chunk_with_one_point_of_overlap():
     assert a[0][0][0] == X0 + 490 and a[0][-1][0] == X0 + 500       # one point past the edge, so pieces meet
     assert b[0][0][0] == X0 + 499 and b[0][-1][0] == X0 + 510
     assert chunks.runs(pts, (X0 + 2000, Y0, X0 + 2500, Y0 + 500)) == []
+
+
+def test_far_ground_stays_under_every_chunk_and_carries_on_past_them(tmp_path):
+    ids = ["1000_400", "1001_400"]   # two chunks side by side: a slope, a pit and a ridge
+    n = chunks.SIZE // 2 + 1
+    for cid in ids:
+        e0, n0, _, _ = chunks.bounds(cid)
+        ee, nn = np.meshgrid(e0 + np.arange(n) * 2.0, n0 + np.arange(n) * 2.0)
+        g = 20 + 0.02 * (ee - 500000) + 3 * np.sin(nn / 37.0) - 8 * (np.hypot(ee - 500700, nn - 200210) < 10)
+        (tmp_path / cid).mkdir()
+        (tmp_path / cid / "terrain.r32").write_bytes(g.astype("<f4").tobytes())
+    info = chunks.far(tmp_path, ids, {"elements": []})
+    h = np.fromfile(tmp_path / "far.r32", dtype="<f4").reshape(info["rows"], info["cols"])
+    lc = np.fromfile(tmp_path / "far.u8", dtype=np.uint8)
+    assert info["cols"] == info["rows"] and lc.size == h.size and info["landcover"] == "far.u8" and not np.isnan(h).any()
+    assert info["e0"] <= 500000 - chunks.FAR_REACH_M and info["n0"] <= 200000 - chunks.FAR_REACH_M
+    assert info["e0"] + (info["cols"] - 1) * chunks.FAR_M >= 501000 + chunks.FAR_REACH_M
+    # every chunk node lies in a far quad whose four corners are all FAR_BELOW_M or more under it: so is any triangle of it
+    for cid in ids:
+        e0, n0, _, _ = chunks.bounds(cid)
+        g = np.fromfile(tmp_path / cid / "terrain.r32", dtype="<f4").reshape(n, n)
+        for r in range(n):
+            for c in range(n):
+                fc, fr = (e0 + 2 * c - info["e0"]) / chunks.FAR_M, (n0 + 2 * r - info["n0"]) / chunks.FAR_M
+                corners = h[int(fr):int(math.ceil(fr)) + 1, int(fc):int(math.ceil(fc)) + 1]
+                assert corners.max() <= g[r, c] - chunks.FAR_BELOW_M + 1e-4, (cid, r, c)
+    # past the chunks it carries on lower: 1 km east of them, under the ground at their east edge
+    row = round((200250 - info["n0"]) / chunks.FAR_M)
+    edge, out = round((501000 - info["e0"]) / chunks.FAR_M), round((502000 - info["e0"]) / chunks.FAR_M)
+    assert h[row, edge] - h[row, out] == pytest.approx(20 * chunks.FAR_DROP_M, abs=1.5)

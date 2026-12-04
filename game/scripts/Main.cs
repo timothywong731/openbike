@@ -331,7 +331,7 @@ public partial class Main : Control {
 
   string _creditsText = ""; ScrollContainer? _creditsScroll;
   void ShowCredits() {
-    var lines = App.I.World.World.Attribution.ToList(); // the ride world's: world.json, or a network's chunks/index.json
+    var lines = WorldLoader.Attribution(); // every shipped area's (Regent's Park and the London network), not only the ride world's
     var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
