@@ -30,6 +30,11 @@ The **game** side has three pieces:
 
 **Owner decisions requested at plan review** (defaults shown, marked in the plan as rulings until answered): (1) draft feel on the trainer in SIM: **on at 100%** (realistic) vs off (the reference app's convention); (2) bots during workouts: **allowed** (company and pace groups; ERG unaffected) vs not; (3) "Race the bots" with attacks and sprints **in M6** vs deferred.
 
+**Owner decisions requested at plan review.** Defaults are shown; they stand as rulings until answered.
+1. Draft feel on the trainer in SIM: **on at 100%** (realistic), or off (the reference app's convention).
+2. Bots during workouts: **allowed** (company and pace groups; ERG unaffected), or not.
+3. "Race the bots" with attacks and sprints: **in M6**, or deferred.
+
 **Spec:** `docs/superpowers/specs/2026-12-02-openbike-design.md`:
 - §6.2: "Drafting arrives with computer riders (Blocken-style ~25–27% saving behind one rider)".
 - §6.6: the rider list ("later the computer riders").
@@ -73,7 +78,7 @@ The **game** side has three pieces:
   - "Race the bots" is its own mode.
   - Workouts allow the company and pace-group modes. In ERG, draft only adds speed.
 - **Performance budget:** at most 24 bots alive. High holds a median of at least 60 fps on the full regents-hyde-park lap.
-  - Full rigs near the camera: High 10, Medium 6, Low 3.
+  - Full rigs near the camera: High 6, Medium 4, Low 2. The rider avatar is about 34 meshes, so full rigs are expensive.
   - All other visible bots are instanced.
   - No per-frame allocation in the bot tick (allocation test).
 - **Determinism.** A seed fixes the cast and every random choice. Core tests run headless and fast: a 60-minute simulated ride must finish in under 2 s.
@@ -246,8 +251,8 @@ public sealed record BotView(int Id, string Name, int Jersey, double ProgressM, 
 - Test: `tests/OpenBike.Core.Tests/Riders/BotDirectorTests.cs`
 
 **Pace group** (the reference app's convention, with our own names):
-- **Levels:** 1.5, 2.0, 2.5, 3.0, 3.5, 4.0 W/kg. Each group is a leader plus 5 riders of the same level. All weigh 75 kg, so target watts = level × 75.
-- **Pacing:** the dynamic pacing table on hills. The group holds formation: pulls rotate, and nobody attacks.
+- **Levels:** 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0 W/kg. Each group is a pacer plus 5 riders of the same level. All weigh 75 kg, so target watts = level × 75.
+- **Pacing:** the pacer rides level × 75 W through the dynamic pacing table and ignores draft, so its label stays honest. The five followers hold the wheel. Nobody attacks.
 - **Joining:** the human starts 10 m behind the group's last rider.
 - **Range:** "in range" means within 50 m along the route of any group rider. The panel shows one of three states:
   - **"With the group"**, with a range bar;
@@ -294,13 +299,13 @@ public sealed record BotView(int Id, string Name, int Jersey, double ProgressM, 
 **Files:**
 - Create:
   - `game/scripts/world/BotRiders.cs`
-  - `game/scripts/world/RiderPoses.cs`, for baking 4 crank poses
+  - `game/scripts/world/RiderPoses.cs`, for baking 8 crank poses
 - Modify:
   - `GhostRider.cs`: extract the shared rider rig builder with per-instance jersey colour and pedal phase.
 - Dev harness: `--bots-shot <n>` fakes `BotView`s (a test pack on the route) so this task doesn't wait for Core.
 
 **Rendering:**
-- **Full rigs:** the nearest N bots get full rigs (High 10, Medium 6, Low 3). Each pedals at its cadence with its own phase, using the same rider model and animation as the human with jersey colours.
+- **Full rigs:** the nearest N bots get full rigs (High 6, Medium 4, Low 2). Each pedals at its cadence with its own phase, using the same rider model and animation as the human with jersey colours.
 - **Instanced bots:** the others are MultiMesh-instanced in 8 baked crank poses (every 45°), chosen by cadence phase. Check the poses advance in the **pedalling direction** (OpenRadlr's far riders appear to pedal backwards). Each instance gets a colour.
 - **Swapping between the two:** use hysteresis (10 m), so riders don't flicker.
 - **Movement:** lateral moves are smoothed with weight `1 − e^(−k·dt)`, with a slight yaw into lane changes.
