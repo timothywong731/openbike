@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Godot;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Ghosts;
@@ -16,6 +17,7 @@ public partial class Main {
   // 2. Ride with → None; Race → Race the bots, 5 riders, 1 lap: READY on the gantry board until the first pedal stroke, then GO; the
   //    results panel lists the field with places, filling in as they cross the line; [End ride]: the summary's standings; sidecar "race".
   // 3. Ride with → the pace group again, but a ghost race: no computer riders (ghost races are ridden alone); sidecar "off".
+  // 4. Ride with → Company, a free ride: bots out on the road from the start, about a minute; sidecar "company".
   async Task E2EBots(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-bots] " + s);
@@ -71,6 +73,14 @@ public partial class Main {
     var names = s1.Bots!.Select(b => RiderList.ShortName(b.Name)).ToList();
     if (!hud.Contains("PACE GROUP · 2.5 W/KG") || !hud.Contains("With the group") || !hud.Contains("DRAFT ") || names.Any(x => !hud.Contains(x))) {
       Fail("the HUD lacks the group panel, the draft bar or a group rider's row"); return;
+    }
+    // The pacer's row: its short name, the gap the HUD's rider list works out from this snapshot, and its W/kg near the level.
+    var rows = new List<RiderRow>(); RiderList.Fill(rows, s1.RouteProgressM, s1.Ghosts ?? [], s1.Bots, App.I.Route().LengthM);
+    var pacer = rows.First(r => r.Kind == RiderKind.Bot && s1.Bots![r.Index].Name == g1.Name);
+    var rowText = Regex.Match(hud, Regex.Escape($"{RiderList.ShortName(g1.Name)} | {Hud.Signed(pacer.GapS!.Value)} | ") + @"(\d+\.\d) w/kg");
+    Log($"pacer's row: [{rowText.Value}] (gap {pacer.GapS:0.00} s, {pacer.AheadM:0.0} m ahead)");
+    if (!rowText.Success || Math.Abs(double.Parse(rowText.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) - 2.5) > 0.4) {
+      Fail("the pacer's row lacks its gap or a W/kg near its level"); return;
     }
     ShotB("m6-hud-group.png");
     sim.Watts = 0; // drop back
@@ -142,6 +152,26 @@ public partial class Main {
     if (await EndRideToSummary(sim) is null) { Fail("no summary after the ghost race"); return; }
     Log($"ghost race sidecar bots \"{Sidecar()}\"");
     if (Sidecar() != "off") { Fail("the ghost race's sidecar must say off"); return; }
+    Press(_summary!, "Back to menu"); await Frames(3);
+
+    // 4. company, a minute
+    SetRace(null); RideWith(_rideWith.ItemCount - 1);
+    Log($"company: Ride with [{_rideWith.Text}], settings.json BotMode {SettingsStore.Load(App.I.SettingsPath).BotMode}; [{_rideBtn.Text}]");
+    sim.Watts = 150;
+    StartRide();
+    if (!await Until(() => S() is not null, 15, sim)) { Fail("company ride did not start"); return; }
+    var most = 0; double near = double.MaxValue;
+    await Until(() => {
+      var s = S()!; most = Math.Max(most, s.Bots?.Count ?? 0);
+      foreach (var b in s.Bots ?? []) near = Math.Min(near, Math.Abs(b.ProgressM - s.RouteProgressM));
+      return false;
+    }, 60, sim);
+    var c = S()!;
+    Log($"company after {c.DistanceM:0} m: {c.Bots?.Count.ToString() ?? "no"} bots alive (at most {most}), nearest {near:0} m along the route, draft {c.DraftSaving:0.00}, pace group {c.PaceGroup?.ToString() ?? "none"}");
+    if (c.Bots is not { Count: > 0 } || c.PaceGroup is not null) { Fail("no company on the road"); return; }
+    if (await EndRideToSummary(sim) is null) { Fail("no summary after the company ride"); return; }
+    Log($"company sidecar bots \"{Sidecar()}\"");
+    if (Sidecar() != "company") { Fail("the company ride's sidecar must say company"); return; }
     Press(_summary!, "Back to menu"); await Frames(3);
     Log("OK"); GetTree().Quit();
   }

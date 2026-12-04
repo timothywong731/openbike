@@ -274,7 +274,7 @@ public partial class RideScene : Node3D {
     foreach (var g in views) {
       var gr = GhostFor(g.Label); gr.Visible = true;
       Place(gr, _track.Sample(g.DistanceM), _track.GradeAheadPct(g.DistanceM), g.Label == "PREV" ? TrafficPlan.PrevGhostLeftM : TrafficPlan.GhostLeftM);
-      gr.Advance(g.DistanceM, dt);
+      gr.Advance(g.DistanceM, dt); gr.FadeTo(RidesThrough(g) ? GhostThroughK : 1, dt); // never with bots off (RideSceneBots)
     }
     foreach (var (tag, gr) in _ghostRiders) if (gr.Visible && !views.Any(g => g.Label == tag)) gr.Visible = false;
   }

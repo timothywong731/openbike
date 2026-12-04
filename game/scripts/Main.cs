@@ -440,7 +440,8 @@ public partial class Main : Control {
         try { ix = await ghosts; }
         catch (Exception e) { // ride anyway, without ghosts (a free ride: there is nothing to race)
           GD.PushError($"Ghost index failed: {e}");
-          ix = GhostIndex.Empty(); cur = null; Toast("Past rides couldn't be loaded — no ghosts this ride", true);
+          ix = GhostIndex.Empty(); if (cur is not { Bots: > 0 }) cur = null; // Race the bots needs no past rides
+          Toast("Past rides couldn't be loaded — no ghosts this ride", true);
         }
       var lost = false; var race = ix is not null && cur is not null ? RacePicker.AtStart(ix, cur, out lost) : null;
       rs.StartRide(bike, hr, App.I.Settings.Profile, workout, race, ix);

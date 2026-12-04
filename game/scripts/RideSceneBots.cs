@@ -1,4 +1,5 @@
 using Godot;
+using OpenBike.Core.Ghosts;
 using OpenBike.Core.Riders;
 using OpenBike.Core.Session;
 using OpenBike.Core.World;
@@ -51,6 +52,13 @@ public partial class RideScene {
       _chatter.Position = At(_track.Sample(m.ProgressM), 0, m.LateralM, _world.Origin).Origin + Vector3.Up * 1.5f;
     }
   }
+
+  // Ghosts keep their lines (+0.4 / -0.4 m), but the pack can steer the rider to +0.75 m or 0: a ghost whose body overlaps the rider's
+  // fades to a quarter of itself (its body to 0.1 alpha) while it does. With bots off the rider is always at 1.5 m: 1.1 m or more from
+  // either ghost, so this never fires.
+  const float GhostThroughK = 0.25f;
+  bool RidesThrough(GhostView g) => _snap is { } s && _session!.Cursor.OnRoute && Math.Abs(g.DistanceM - s.RouteProgressM) < DraftModel.BikeLengthM
+    && Math.Abs((g.Label == "PREV" ? TrafficPlan.PrevGhostLeftM : TrafficPlan.GhostLeftM) - _humanLeftM) < 2 * TrafficPlan.RiderHalfM;
 
   void EndBots() { _bots?.QueueFree(); _bots = null; _director = null; _chatter = null; _humanLeftM = TrafficPlan.RiderLeftM; _humanYaw = 0; }
 }
