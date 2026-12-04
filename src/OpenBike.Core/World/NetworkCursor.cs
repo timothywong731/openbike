@@ -87,6 +87,15 @@ public sealed class NetworkCursor
         return l;
     }
 
+    /// <summary>The edges the cursor will ride, from the one it is on, until <paramref name="metres"/> past the rider (as AheadProfile).</summary>
+    public IReadOnlyList<(GraphEdge Edge, int Dir)> EdgesAhead(double metres)
+    {
+        var st = _st;
+        var l = new List<(GraphEdge, int)> { (st.Edge, st.Dir) };
+        for (double d = st.Edge.LengthM - st.S; d < metres; d += st.Edge.LengthM) { Cross(ref st); l.Add((st.Edge, st.Dir)); }
+        return l;
+    }
+
     void Move(ref State st, double ds)
     {
         st.S += ds;
@@ -166,7 +175,7 @@ public sealed class NetworkCursor
     }
 
     /// <summary>The point <paramref name="s"/> metres along <paramref name="e"/> travelling in <paramref name="dir"/>.</summary>
-    static TrackSample Sample(GraphEdge e, int dir, double s)
+    public static TrackSample Sample(GraphEdge e, int dir, double s)
     {
         var p = e.Points;
         double along = dir == 1 ? s : e.LengthM - s;
