@@ -50,6 +50,22 @@ public class PackRenderTests {
     Assert.Equal(-PackRender.MaxYawRad, PackRender.YawInto(-1, 0));    // standing still: no sideways spin
   }
 
+  // A bot crossing DrawM must not pop: it shrinks to nothing over the fade band, with no step anywhere.
+  [Fact] public void FadeScale_ContinuousThroughTheBand_ZeroAtDrawM() {
+    Assert.InRange(PackRender.DrawM - PackRender.FadeStartM, 50, 100);
+    Assert.Equal(1, PackRender.FadeScale(0));
+    Assert.Equal(1, PackRender.FadeScale(PackRender.FadeStartM));
+    Assert.Equal(0.5, PackRender.FadeScale((PackRender.FadeStartM + PackRender.DrawM) / 2), 9);
+    Assert.Equal(0, PackRender.FadeScale(PackRender.DrawM));
+    Assert.Equal(0, PackRender.FadeScale(PackRender.DrawM + 50));
+    var last = 1.0;
+    for (var d = PackRender.FadeStartM - 10; d <= PackRender.DrawM + 10; d += 0.1) { // never jumps, never grows
+      var s = PackRender.FadeScale(d);
+      Assert.InRange(last - s, 0, 0.002);
+      last = s;
+    }
+  }
+
   [Fact] public void PickNearest_TheNNearestInRange() {
     double[] d = [50, 5, 700, double.NaN, 30, 12, 599];
     var c = new bool[d.Length];

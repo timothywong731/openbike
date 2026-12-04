@@ -5,21 +5,23 @@ using OpenBike.Core.World;
 namespace OpenBike.World;
 
 /// <summary>The computer riders on the road, drawn from a BotView list each ride frame (Show), after the camera has moved. The nearest
-/// WorldDetailLevel.BotRigs get the full rider rig (RiderAvatar, built up front and pooled: a rig takes ~25 ms to build) in their jersey,
-/// pedalling at their own crank angle. Every other bot within PackRender.DrawM of the camera is an instance of the rider baked at one of
-/// PackRender.Poses crank angles (RiderPoses; one MultiMesh per pose, the jersey painted per instance) over a blob shadow; beyond DrawM
-/// a bot is not drawn. Swaps between rig and instance go through PackRender.PickNearest's hysteresis. Bots stand where the human would
-/// (RideScene.At) at their route progress and lane, the lane eased in (PackRender.Smooth) with a slight yaw into the change. Name tags
-/// (a 2D overlay under the HUD) float over the PackRender.Tags nearest within PackRender.TagM, hidden behind the camera. Sits at the
-/// scene origin.</summary>
+/// WorldDetailLevel.BotRigs within PackRender.FadeStartM get the full rider rig (RiderAvatar, built up front and pooled: a rig takes
+/// ~25 ms to build) in their jersey, pedalling at their own crank angle. Every other bot within PackRender.DrawM of the camera is an
+/// instance of the rider baked at one of PackRender.Poses crank angles (RiderPoses; one MultiMesh per pose, the jersey painted per
+/// instance), shrinking to nothing from FadeStartM to DrawM (PackRender.FadeScale) so none pops; beyond DrawM a bot is not drawn. Bots
+/// cast no real shadow (only the human does): each has a blob, so a swap between rig and instance (PickNearest's hysteresis) changes
+/// nothing under it. The crank snaps by up to half a pose (22.5 degrees) at a swap. Bots stand where the human would (RideScene.At) at
+/// their route progress and lane, the lane eased in (PackRender.Smooth) with a slight yaw into the change. Name tags (a 2D overlay
+/// under the HUD) float over the PackRender.Tags nearest within PackRender.TagM, hidden behind the camera. Sits at the scene origin.</summary>
 public partial class BotRiders : Node3D {
   static readonly Color[] Jerseys = [new("e63946"), new("3a86ff"), new("2ec27e"), new("ffd23f"), new("b23fd6"), new("f2f2f2"), new("1d2b4f"), new("ff5fa2")];
   /// <summary>A BotView.Jersey's colour: 8 kits, none the human's orange or a ghost's cyan or lilac.</summary>
   public static Color Jersey(int i) => Jerseys[(i % Jerseys.Length + Jerseys.Length) % Jerseys.Length];
 
-  const int Capacity = 32; // instances per pose, and blobs; ponytail: the director keeps at most 24 bots alive, more are not drawn
+  const int Capacity = 32; // bots drawn (the nearest): instances per pose, and blobs; ponytail: the director keeps at most 24 alive
   const float TagW = 240, HeadM = 2.05f;
-  static readonly Transform3D BlobAt = new(Basis.Identity, new Vector3(0, 0.03f, -0.09f)); // 3 cm up, between the wheels
+  // between the wheels, 3-5 cm over the road surface (lifted off the track's height: WorldLoader.RideableLift, network edges up to 1.5 cm more)
+  static readonly Transform3D BlobAt = new(Basis.Identity, new Vector3(0, WorldLoader.RideableLift + 0.05f, -0.09f));
 
   const string RiderShader = """
     shader_type spatial;
@@ -31,11 +33,12 @@ public partial class BotRiders : Node3D {
   const string BlobShader = """
     shader_type spatial;
     render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-    void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.3 * (1.0 - smoothstep(0.3, 1.0, length(UV * 2.0 - 1.0))); }
+    void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.6 * (1.0 - smoothstep(0.45, 1.0, length(UV * 2.0 - 1.0))); }
     """;
 
   sealed class Bot {
-    public double Lateral, Yaw, Crank; public RiderAvatar? Rig; public bool Full, Tagged; public int Seen; public Transform3D At; public BotView View = null!;
+    public double Lateral, Yaw, Crank; public RiderAvatar? Rig; public bool Drawn, Full, Tagged, TagShown; public int Seen; public Transform3D At;
+    public BotView View = null!;
     public string? TagName; public float TagW; // the name as last measured for its tag
   }
 
@@ -60,7 +63,7 @@ public partial class BotRiders : Node3D {
       _poses[k] = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = baked[k], InstanceCount = Capacity, VisibleInstanceCount = 0 };
       AddChild(new MultiMeshInstance3D { Name = $"Pose{k}", Multimesh = _poses[k], MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
-    _blobs = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.55f, 1.9f) }, InstanceCount = Capacity, VisibleInstanceCount = 0 };
+    _blobs = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.7f, 2.0f) }, InstanceCount = Capacity, VisibleInstanceCount = 0 };
     AddChild(new MultiMeshInstance3D { Name = "Blobs", Multimesh = _blobs, MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = BlobShader } },
       CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     var layer = new CanvasLayer { Layer = 0 }; AddChild(layer); // under the HUD's
@@ -69,10 +72,12 @@ public partial class BotRiders : Node3D {
       l.AddThemeColorOverride("font_outline_color", Ui.Navy);
       layer.AddChild(l);
     }
-    GD.Print($"[bots] {rigs} full rigs and {PackRender.Poses} baked poses ready in {sw.ElapsedMilliseconds} ms");
+    GD.Print($"[bots] {rigs} full rigs pooled, {PackRender.Poses} poses baked in {sw.ElapsedMilliseconds} ms");
   }
 
-  public override void _Ready() { // the tags scale with the viewport, as the HUD does
+  public override void _Ready() {
+    foreach (var r in _free) foreach (var n in r.FindChildren("*", "MeshInstance3D", true, false)) ((MeshInstance3D)n).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+    // the tags scale with the viewport, as the HUD does
     var s = GetViewport().GetVisibleRect().Size.Y / 720f; _fontPx = (int)Math.Round(17 * s);
     foreach (var l in _tags) { l.AddThemeFontSizeOverride("font_size", _fontPx); l.AddThemeConstantOverride("outline_size", (int)Math.Round(6 * s)); }
   }
@@ -89,50 +94,57 @@ public partial class BotRiders : Node3D {
       b.Yaw = PackRender.Smooth(b.Yaw, PackRender.YawInto(dt > 0 ? (lat - b.Lateral) / dt : 0, v.SpeedMps), PackRender.LateralK, dt);
       b.Lateral = lat; b.Crank = PackRender.Advance(b.Crank, v.CadenceRpm, dt); b.View = v; b.Seen = _frame;
       b.At = RideScene.At(_track.Sample(v.ProgressM), _track.GradeAheadPct(v.ProgressM), lat, _o, b.Yaw);
-      _order[i] = b; _dist[i] = b.At.Origin.DistanceTo(c); _pick[i] = b.Full;
+      _order[i] = b; _dist[i] = b.At.Origin.DistanceTo(c); _pick[i] = b.Drawn;
     }
     foreach (var (id, b) in _bots) if (b.Seen != _frame) { Release(b); _bots.Remove(id); }
 
-    PackRender.PickNearest(_dist.AsSpan(0, n), _pick.AsSpan(0, n), _rigs);
-    for (var i = 0; i < n; i++) if (!(_order[i].Full = _pick[i])) Release(_order[i]); // free the rigs first, then hand them out
+    var dist = _dist.AsSpan(0, n); var pick = _pick.AsSpan(0, n);
+    PackRender.PickNearest(dist, pick, Capacity); // drawn: the nearest within DrawM, as many as fit
+    for (var i = 0; i < n; i++) { _order[i].Drawn = pick[i]; pick[i] = _order[i].Full; }
+    PackRender.PickNearest(dist, pick, _rigs, maxM: PackRender.FadeStartM); // full rigs: the nearest, short of the fade
+    for (var i = 0; i < n; i++) if (!(_order[i].Full = pick[i] && _order[i].Drawn)) Release(_order[i]); // free the rigs first, then hand them out
     Array.Clear(_count); var blobs = 0;
     for (var i = 0; i < n; i++) {
       var b = _order[i];
+      if (!b.Drawn) continue;
+      var s = (float)PackRender.FadeScale(_dist[i]); var at = s < 1 ? b.At.ScaledLocal(new Vector3(s, s, s)) : b.At;
       if (b.Full) {
         if (b.Rig is null) { b.Rig = _free.Pop(); b.Rig.SetJersey(Jersey(b.View.Jersey)); b.Rig.Visible = true; }
-        b.Rig.Transform = b.At; b.Rig.Pose(b.Crank, b.View.SpeedMps, dt);
-      } else if (_dist[i] < PackRender.DrawM && blobs < Capacity) {
+        b.Rig.Transform = at; b.Rig.Pose(b.Crank, b.View.SpeedMps, dt);
+      } else {
         var p = PackRender.PoseFor(b.Crank);
-        _poses[p].SetInstanceTransform(_count[p], b.At); _poses[p].SetInstanceCustomData(_count[p]++, Jersey(b.View.Jersey).SrgbToLinear());
-        _blobs.SetInstanceTransform(blobs++, b.At * BlobAt);
+        _poses[p].SetInstanceTransform(_count[p], at); _poses[p].SetInstanceCustomData(_count[p]++, Jersey(b.View.Jersey).SrgbToLinear());
       }
+      _blobs.SetInstanceTransform(blobs++, at * BlobAt);
     }
     for (var k = 0; k < _poses.Length; k++) _poses[k].VisibleInstanceCount = _count[k];
     _blobs.VisibleInstanceCount = blobs;
     Tags(cam, n);
   }
 
-  // The nearest few get their name over their head, nearest first, fading out toward TagM; one that would overlap a nearer one's is left out.
+  // The nearest few get their name over their head, nearest first, fading out toward TagM; one that would overlap a nearer one's is left
+  // out. Both with hysteresis, so tags don't flicker: a shown tag counts as SwapHysteresisM nearer, and a hidden one needs half a tag's
+  // height clear all round to come back.
   void Tags(Camera3D cam, int n) {
     for (var i = 0; i < n; i++) _pick[i] = _order[i].Tagged;
     PackRender.PickNearest(_dist.AsSpan(0, n), _pick.AsSpan(0, n), PackRender.Tags, maxM: PackRender.TagM);
     var m = 0;
     for (var i = 0; i < n; i++) { // the tagged, nearest first
-      if (!(_order[i].Tagged = _pick[i])) continue;
+      if (!(_order[i].Tagged = _pick[i])) { _order[i].TagShown = false; continue; }
       var j = m++;
-      for (; j > 0 && _dist[_near[j - 1]] > _dist[i]; j--) _near[j] = _near[j - 1];
+      for (; j > 0 && TagKey(_near[j - 1]) > TagKey(i); j--) _near[j] = _near[j - 1];
       _near[j] = i;
     }
     var t = 0; var h = _tags[0].Size.Y;
     for (var q = 0; q < m; q++) {
-      var b = _order[_near[q]];
+      var b = _order[_near[q]]; var shown = b.TagShown; b.TagShown = false;
       var head = b.At * new Vector3(0, HeadM, 0);
       if (cam.IsPositionBehind(head)) continue;
       if (b.TagName != b.View.Name) { b.TagName = b.View.Name; b.TagW = Ui.Theme.DefaultFont.GetStringSize(b.TagName, fontSize: _fontPx).X; }
-      var at = cam.UnprojectPosition(head); var box = new Rect2(at.X - b.TagW / 2, at.Y - h, b.TagW, h);
-      var clear = true; for (var k = 0; k < t && clear; k++) clear = !_placed[k].Intersects(box);
+      var at = cam.UnprojectPosition(head); var box = new Rect2(at.X - b.TagW / 2, at.Y - h, b.TagW, h); var test = shown ? box : box.Grow(h / 2);
+      var clear = true; for (var k = 0; k < t && clear; k++) clear = !_placed[k].Intersects(test);
       if (!clear) continue;
-      var l = _tags[t]; _placed[t] = box;
+      var l = _tags[t]; _placed[t] = box; b.TagShown = true;
       if (_tagText[t] != b.TagName) l.Text = _tagText[t] = b.TagName;
       l.Position = new Vector2(at.X - TagW / 2, at.Y - h);
       l.Modulate = new Color(1, 1, 1, (float)Math.Clamp((PackRender.TagM - _dist[_near[q]]) / 20, 0, 1));
@@ -140,6 +152,8 @@ public partial class BotRiders : Node3D {
     }
     for (; t < _tags.Length; t++) _tags[t].Visible = false;
   }
+
+  double TagKey(int i) => _dist[i] - (_order[i].TagShown ? PackRender.SwapHysteresisM : 0);
 
   void Release(Bot b) {
     if (b.Rig is not { } r) return;

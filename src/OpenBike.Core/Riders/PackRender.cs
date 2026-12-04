@@ -6,8 +6,12 @@ namespace OpenBike.Core.Riders;
 public static class PackRender {
   /// <summary>Instanced riders are baked at this many crank angles, PoseAngle(k), every 45 degrees.</summary>
   public const int Poses = 8;
-  /// <summary>Bots further than this from the camera are not drawn; spawns and despawns happen beyond it.</summary>
+  /// <summary>Bots are drawn up to this distance from the camera, shrinking to nothing from FadeStartM (FadeScale), so none pops in or
+  /// out of view as it crosses it. Nothing is drawn beyond it.</summary>
   public const double DrawM = 600;
+  /// <summary>Where the fade toward DrawM starts. Full rigs stay inside it; past it a bot is an instance, shrinking. The bot director must
+  /// spawn and despawn a bot only where it is invisible: more than DrawM from the camera in a straight line, or behind the camera.</summary>
+  public const double FadeStartM = 540;
   /// <summary>A rider swapping between full rig and instanced, or gaining a name tag, must be this much nearer than the one it displaces.</summary>
   public const double SwapHysteresisM = 10;
   /// <summary>Name tags: the nearest this many bots within TagM.</summary>
@@ -17,6 +21,9 @@ public static class PackRender {
   public const double LateralK = 3;
   /// <summary>The most a lane change turns the rider off the road's heading.</summary>
   public const double MaxYawRad = 0.12;
+
+  /// <summary>A drawn bot's scale at distM from the camera: 1 up to FadeStartM, falling linearly to 0 at DrawM, 0 beyond.</summary>
+  public static double FadeScale(double distM) => Math.Clamp((DrawM - distM) / (DrawM - FadeStartM), 0, 1);
 
   /// <summary>The crank angle in [0, 2π) after dtS at cadenceRpm.</summary>
   public static double Advance(double crankRad, double cadenceRpm, double dtS) => Wrap(crankRad + cadenceRpm / 60 * Math.Tau * dtS);
