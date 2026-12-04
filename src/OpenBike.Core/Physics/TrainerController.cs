@@ -19,6 +19,10 @@ public sealed class TrainerController : IDisposable {
   public double DifficultyPct { get; set; } = 50;
   public double? LastSentPct { get; private set; }
 
+  /// <summary>SIM draft feel: percent grade taken off the sent grade after Difficulty, then clamped and rate-limited like grade. The
+  /// caller smooths it (DraftModel.SmoothFelt). ERG never uses it.</summary>
+  public double DraftOffsetPct { get; set; }
+
   /// <summary>Last ERG target the bike accepted; null once the controller is back in SIM mode.</summary>
   public int? LastSentW { get; private set; }
 
@@ -61,7 +65,7 @@ public sealed class TrainerController : IDisposable {
 
   async Task SendIfDueAsync(double roadGradePct, CancellationToken ct) {
     var l = _bike.Limits;
-    var sent = Math.Clamp(Math.Round(roadGradePct * DifficultyPct / 100, 1), l.MinGradePct, l.MaxGradePct);
+    var sent = Math.Clamp(Math.Round(roadGradePct * DifficultyPct / 100 - DraftOffsetPct, 1), l.MinGradePct, l.MaxGradePct);
     if (!double.IsFinite(sent)) return;
     var force = Volatile.Read(ref _force) == 1;
     if (!force) {

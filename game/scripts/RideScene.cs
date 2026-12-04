@@ -2,6 +2,7 @@ using Godot;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Physics;
+using OpenBike.Core.Riders;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
@@ -12,8 +13,9 @@ namespace OpenBike;
 
 /// <summary>A ghost race chosen on the start screen.</summary>
 /// <param name="Opponent">The past effort to race; null when there is none yet (ride the laps to set a PB).</param>
-/// <param name="Label">The ghost's tag: "PB", "PREV" (most recent) or the effort's short date, e.g. "4 Dec".</param>
-public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
+/// <param name="Label">The ghost's tag: "PB", "PREV" (most recent) or the effort's short date, e.g. "4 Dec"; "BOTS" racing the bots.</param>
+/// <param name="Bots">Race the bots: the field's size (BotRace.FieldSizes), with no ghost; 0 = a ghost race (ridden alone, no bots).</param>
+public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int Bots = 0);
 
 // Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
 // Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] --rides-dir d
@@ -34,6 +36,8 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 //   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 //   --junction-check: at the first junction prompt, presses Left, taps the straight-on button, taps Left's button and presses Up, all
 //   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits.
+//   --bots-shot <n>: n made-up computer riders round the rider (BotRiders.Fake), drawn by BotRiders; with --hud-shot or --perf.
+//   Computer riders follow the settings' Ride with (--settings-path; RideSceneBots.cs).
 // Screenshots (M1's single-loop world): -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|traffic|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -250,12 +254,14 @@ public partial class RideScene : Node3D {
 
   // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. The rider rides 1.5 m left of the centreline (UK).
   // parked cars keep clear of that line (TrafficPlan).
-  void PlaceRider(TrackSample s, double gradePct) => Place(_rider!, s, gradePct, TrafficPlan.RiderLeftM);
-  void Place(Node3D r, TrackSample s, double gradePct, double leftM) {
+  // With computer riders the pack steers the rider across the road (RideSceneBots: _humanLeftM, _humanYaw).
+  void PlaceRider(TrackSample s, double gradePct) => _rider!.Transform = At(s, gradePct, _humanLeftM, _world.Origin, _humanYaw);
+  void Place(Node3D r, TrackSample s, double gradePct, double leftM) => r.Transform = At(s, gradePct, leftM, _world.Origin);
+  /// <summary>A rider leftM left of the centreline at s, facing along the road (turned yawRad left of it), pitched to the grade.</summary>
+  public static Transform3D At(TrackSample s, double gradePct, double leftM, Origin o, double yawRad = 0) {
     var e = s.E - Math.Cos(s.HeadingRad) * leftM; var n = s.N + Math.Sin(s.HeadingRad) * leftM;
-    var v = WorldFrame.ToLocal(e, n, s.H, _world.Origin.E, _world.Origin.N);
-    r.Position = new Vector3(v.X, v.Y, v.Z);
-    r.Rotation = new Vector3((float)Math.Atan(gradePct / 100), (float)-s.HeadingRad, 0);
+    var v = WorldFrame.ToLocal(e, n, s.H, o.E, o.N);
+    return new Transform3D(Basis.FromEuler(new Vector3((float)Math.Atan(gradePct / 100), (float)(yawRad - s.HeadingRad), 0)), new Vector3(v.X, v.Y, v.Z));
   }
 
   // One GhostRider per GhostView label, placed by its distance like the rider; hidden while its view is out of the snapshot. The riders a
@@ -268,7 +274,7 @@ public partial class RideScene : Node3D {
     foreach (var g in views) {
       var gr = GhostFor(g.Label); gr.Visible = true;
       Place(gr, _track.Sample(g.DistanceM), _track.GradeAheadPct(g.DistanceM), g.Label == "PREV" ? TrafficPlan.PrevGhostLeftM : TrafficPlan.GhostLeftM);
-      gr.Advance(g.DistanceM, dt);
+      gr.Advance(g.DistanceM, dt); gr.FadeTo(RidesThrough(g) ? GhostThroughK : 1, dt); // never with bots off (RideSceneBots)
     }
     foreach (var (tag, gr) in _ghostRiders) if (gr.Visible && !views.Any(g => g.Label == tag)) gr.Visible = false;
   }
@@ -315,8 +321,9 @@ public partial class RideScene : Node3D {
   /// <param name="Race">The race's final state, null when the ride wasn't a race.</param>
   /// <param name="RouteName">The route ridden (the upload title).</param>
   /// <param name="Simulated">Ridden on the simulated bike (never uploaded).</param>
+  /// <param name="Standings">Racing the bots: everyone in place order when the ride ended; null otherwise.</param>
   public sealed record RideStats(double DistanceM, TimeSpan Elapsed, double AvgPowerW, double? AvgHr, int? Tss = null, string? WorkoutName = null, WorkoutState? Workout = null,
-    IReadOnlyList<LapRow>? Laps = null, RaceState? Race = null, string RouteName = "", bool Simulated = false);
+    IReadOnlyList<LapRow>? Laps = null, RaceState? Race = null, string RouteName = "", bool Simulated = false, IReadOnlyList<RaceEntry>? Standings = null);
   /// <summary>One completed lap for the results panel and the summary.</summary>
   /// <param name="VsS">What the lap was up against: the race ghost's lap, or in a free ride the PB lap that stood before it; null when none.</param>
   /// <param name="Rank">Among all single laps on the route: 1 = PB, 2nd, 3rd…; 0 = no badge (the very first lap, as the HUD banner).</param>
@@ -345,9 +352,10 @@ public partial class RideScene : Node3D {
       else lg = new LapGhosts(GhostReplays.Parse(App.I.Settings.GhostReplay), _track.LengthM, ix);
     }
     _race = gr;
-    if (gr is not null) GhostFor(race!.Label); else if (lg is not null) { GhostFor("PB"); GhostFor("PREV"); } // built now (see SyncGhosts)
+    if (gr is not null && race!.Bots == 0) GhostFor(race.Label); else if (lg is not null) { GhostFor("PB"); GhostFor("PREV"); } // built now (see SyncGhosts)
+    var bots = Director(workout is null ? race : null);
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg,
-      simulated: bike is SimulatedBike); // ruling R8: a simulated ride is a ghost only for simulated rides
+      simulated: bike is SimulatedBike, bots: bots) { DraftFeelPct = App.I.Settings.DraftFeelPct }; // ruling R8: a simulated ride is a ghost only for simulated rides
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;
@@ -356,6 +364,7 @@ public partial class RideScene : Node3D {
     _hudLayer.AddChild(_hud); AddChild(_hudLayer);
     _hud.Init(_track, workout, p.FtpW); // after entering the tree so the HUD's children exist
     if (_streamer is not null) _hud.InitNetwork(_session.Cursor, _track);
+    if (bots is not null) _hud.InitBots();
     _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
     _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
     { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse. The dev harness shows it too (it finishes the ride), so HUD shots match the app.
@@ -368,6 +377,7 @@ public partial class RideScene : Node3D {
     _walkers?.Chatter(_ambient);
     if (_traffic is not null) _traffic.Ambient = _ambient;
     _bikeAudio.Cheered += () => _crowd?.Cheer();
+    StartBots(bots); // after the HUD and the ambient field
   }
 
   /// <summary>Finishes and saves the current ride (null if none), raises RideFinished. Does not quit.</summary>
@@ -376,10 +386,11 @@ public partial class RideScene : Node3D {
     var wp = _session.Workout; wp?.End(); var ws = wp?.Tick(0, 0, 0); // the workout ends with the ride: closes the current interval
     var fin = _session.Finish(); _session.Dispose(); _session = null;
     LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null,
-      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race, _track.Name, _sim is not null); // StartRide set _sim from this ride's bike
+      TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race, _track.Name, _sim is not null, // StartRide set _sim from this ride's bike
+      _snap?.RaceStandings?.ToArray());
     if (ws?.Ramp is { } r) RaiseRamp(r); // ended the ride mid-test: the result must not be lost
     if (_cam.Target == _rider) _cam.Target = null;
-    _rider?.QueueFree(); _rider = null;
+    _rider?.QueueFree(); _rider = null; EndBots();
     SyncGhosts(null, 0);
     _hudLayer?.QueueFree(); _hudLayer = null; _hud = null;
     _ambient?.QueueFree(); _ambient = null; _bikeAudio?.QueueFree(); _bikeAudio = null;
@@ -418,10 +429,12 @@ public partial class RideScene : Node3D {
     var t2 = Time.GetTicksUsec(); _streamer?.Update(snap.Position.E, snap.Position.N); var t3 = Time.GetTicksUsec();
     if (_netLife is not null) _traffic?.Ride(_session!.Cursor, snap.DistanceM); // the cars are placed against the rider's way in Traffic's frame
     if (_hudTurn is { } turn) _session!.Cursor.Choose(turn);
+    SteerRider(delta);
     PlaceRider(snap.Position, snap.GradePct);
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     SyncGhosts(snap.Ghosts, delta);
     _cam.Follow(delta);
+    ShowBots(snap, delta);
     var t4 = Time.GetTicksUsec();
     _hud!.Update(snap);
     _gantry?.SetText(GantryBoard.Text(snap));
@@ -554,6 +567,7 @@ public partial class RideScene : Node3D {
     _perfDt.Sort(); _perfEd.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
     GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps (engine delta {1 / _perfEd[(int)(_perfEd.Count * 0.99)]:0.0} fps), max frame {_perfDt[^1] * 1000:0.0} ms,"
       + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
+    if (_botsFrames > 0) GD.Print($"[perf] bots: {_botsSum / _botsFrames:0.0} alive on average, at most {_botsMax}");
     if (_streamer is { } st) GD.Print($"[perf] chunks: {st.Loads} loaded, {st.Unloads} unloaded, {st.GetChildCount()} nodes under the streamer, longest step {st.MaxStepMs:0.0} ms, most chunk work in a frame {st.MaxFrameMs:0.0} ms, longest free {st.MaxFreeMs:0.0} ms, frames on an unbuilt chunk {st.Holes}; objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
     GetTree().Quit();
   }

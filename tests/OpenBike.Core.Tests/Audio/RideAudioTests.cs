@@ -24,6 +24,15 @@ public class RideAudioTests {
     Assert.Equal(new BikeLoopLevels(0, 0.9, 0, 0), BikeLoops.For(double.NaN, 90, false));
   }
 
+  [Fact] public void Wind_DropsInTheDraft() {
+    Assert.Equal(0, BikeLoops.DraftWindDb(0));
+    Assert.Equal(-4, BikeLoops.DraftWindDb(0.2), 9);
+    Assert.Equal(-8, BikeLoops.DraftWindDb(0.4), 9);       // -8 dB at a 40 % saving
+    Assert.Equal(-8, BikeLoops.DraftWindDb(0.46), 9);      // and no further (the group cap)
+    Assert.Equal(0, BikeLoops.DraftWindDb(-0.1));
+    Assert.Equal(0, BikeLoops.DraftWindDb(double.NaN));
+  }
+
   // ---------- ambient one-shots ----------
   static List<(double T, string Id)> Ride(OneShotScheduler s, double seconds, Func<string, bool>? eligible = null) {
     var plays = new List<(double, string)>();

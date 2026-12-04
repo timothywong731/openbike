@@ -98,4 +98,13 @@ public class AppSettingsTests : IDisposable {
     var r = SettingsStore.Load(P);
     Assert.False(r.AutoUpload); Assert.True(r.StravaEnabled); Assert.True(r.IntervalsEnabled);
   }
+  [Fact] public void RideWith_DefaultsForOldFiles_AndRoundTrips() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before M6
+    var s = SettingsStore.Load(P, out var reset);
+    Assert.False(reset); Assert.Equal("Off", s.BotMode); Assert.Equal(2.5, s.GroupLevelWkg); Assert.Equal(100, s.DraftFeelPct);
+    SettingsStore.Save(P, s with { BotMode = "Group", GroupLevelWkg = 3.5, DraftFeelPct = 40 });
+    var r = SettingsStore.Load(P);
+    Assert.Equal("Group", r.BotMode); Assert.Equal(3.5, r.GroupLevelWkg); Assert.Equal(40, r.DraftFeelPct);
+  }
 }

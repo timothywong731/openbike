@@ -20,7 +20,8 @@ namespace OpenBike;
 //   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit. --audio-world: with the
 //     Audio & world card open (with --ride: opened from the ride menu); --audio-world mute then turns Music off and Effects to 0 with the
 //     card's own controls and prints the bus levels before and after.
-//     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu).
+//     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu);
+//     --race-field <n> taps Race the bots with n riders and [Select]. --sim-watts <w>: the simulated bike's power (0: wait on the line).
 //     --lap-ghosts: the menu with the Lap ghosts dropdown open. --routes: the route picker open (--route-row <i>: then taps route i). --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
@@ -29,6 +30,7 @@ namespace OpenBike;
 //     the temp folder; secrets and uploads live beside it) it first connects Strava and intervals.icu to that stub with dummy credentials.
 //   --e2e-sync <evidence-dir>: scripted connect + upload + offline + GPX run against a built-in stub (see E2ESync). --allow-sim-uploads
 //     (App; only with --sync-base) lets simulated rides upload.
+//   --e2e-bots <evidence-dir>: scripted pace group + Race the bots run (see MainBots.cs).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -55,6 +57,7 @@ public partial class Main : Control {
 
   // ghost race (excludes a workout)
   RacePicker _racePicker = null!; RaceSetup? _race;
+  BotPicker _rideWith = null!; // free rides and workouts: none, a pace group or company
 
   // the route every ride type rides
   RoutePicker _routePicker = null!; Button _routeBtn = null!;
@@ -91,6 +94,7 @@ public partial class Main : Control {
     if (App.Arg(args, "--e2e-workout") is { } ew) _ = E2EWorkout(ew, args);
     if (App.Arg(args, "--e2e-race") is { } er) _ = E2ERace(er, args);
     if (App.Arg(args, "--e2e-sync") is { } es) _ = E2ESync(es, args);
+    if (App.Arg(args, "--e2e-bots") is { } eb) _ = E2EBots(eb, args);
   }
 
   // ---------- layout ----------
@@ -151,7 +155,9 @@ public partial class Main : Control {
     var type = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; type.AddThemeConstantOverride("separation", 12);
     _freeBtn = Ui.Button("Free ride", () => SetWorkout(null), minW: 160, minH: 56); _freeBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_freeBtn);
     _workoutsBtn = Ui.Button("Workouts", () => _library.Open(_workout?.Id), minW: 160, minH: 56); _workoutsBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_workoutsBtn);
-    _raceBtn = Ui.Button("Ghost race", () => _racePicker.Open(_race), minW: 160, minH: 56); _raceBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_raceBtn);
+    _raceBtn = Ui.Button("Race", () => _racePicker.Open(_race), minW: 160, minH: 56); _raceBtn.SizeFlagsVertical = SizeFlags.ShrinkCenter; type.AddChild(_raceBtn);
+    var rw = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; rw.AddThemeConstantOverride("separation", 0);
+    rw.AddChild(Ui.Label("RIDE WITH", "Cap", Ui.Navy)); rw.AddChild(_rideWith = new BotPicker()); type.AddChild(rw);
     var chip = new HBoxContainer(); chip.AddThemeConstantOverride("separation", 14);
     _chipGraph = new WorkoutGraph { CustomMinimumSize = new Vector2(150, 44), SizeFlagsVertical = SizeFlags.ShrinkCenter }; chip.AddChild(_chipGraph);
     var cv = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; chip.AddChild(cv);
@@ -181,7 +187,7 @@ public partial class Main : Control {
     if (_ride is null) _rideBtn.Text = RideText();
     if (_race is not null) RefreshRace();
   }
-  static string RaceText(RaceSetup r) => r.Opponent is not { } o ? $"Ride {RacePicker.Laps(r.Laps)} to set a PB"
+  static string RaceText(RaceSetup r) => r.Bots > 0 ? RacePicker.BotsText(r) : r.Opponent is not { } o ? $"Ride {RacePicker.Laps(r.Laps)} to set a PB"
     : r.Label == "PB" ? $"Race your PB · {RacePicker.Laps(r.Laps)}" : $"Race {RacePicker.Day(o.StartUtc)} ride · {RacePicker.Laps(r.Laps)}";
 
   /// <summary>Chooses the workout for the next ride (null = free ride) and updates the chip and ride button. Clears a ghost race.</summary>
@@ -193,6 +199,8 @@ public partial class Main : Control {
     _workout = e; _race = e is null ? race : null;
     Ui.Mark(_freeBtn, e is null && _race is null); Ui.Mark(_workoutsBtn, e is not null); Ui.Mark(_raceBtn, _race is not null);
     _chip.Visible = e is not null;
+    _rideWith.Disabled = _race is not null; // a ghost race is ridden alone; Race the bots brings its own field
+    _rideWith.TooltipText = _race is null ? "" : "Races ride without it: a ghost race alone, Race the bots with its own field";
     if (e is not null) { _chipGraph.SetWorkout(e.Workout, App.I.Settings.Profile.FtpW); _chipName.Text = e.Workout.Name; _chipMeta.Text = WorkoutLibraryView.Minutes(e.Workout); }
     if (_ride is null) _rideBtn.Text = RideText();
   }
@@ -338,14 +346,17 @@ public partial class Main : Control {
     det.Selected = WorldDetailLevel.IndexOf(s.WorldDetail);
     dr.AddChild(det); col.AddChild(dr);
     col.AddChild(Ui.Label("Low and Medium draw fewer people, cars and clouds, for slower PCs. (restart ride to apply)", "Unit", wrap: true));
+    var feel = Volume("Draft feel on trainer", s.DraftFeelPct / 100);
+    col.AddChild(Ui.Label("In a draft the trainer gets easier, like the road (SIM mode; ERG never changes). 0 = speed only.", "Unit", wrap: true));
     void Dim() { mv.Editable = music.ButtonPressed; mv.Modulate = new Color(1, 1, 1, music.ButtonPressed ? 1 : 0.45f); } // music off: its volume rests
     void Changed() {
       Dim();
       App.I.SetAudioWorld(App.I.Settings with { MusicOn = music.ButtonPressed, MusicVolume = mv.Value, EffectsVolume = fx.Value, AmbienceVolume = amb.Value,
-        WorldDetail = WorldDetailLevel.Names[det.Selected] });
+        WorldDetail = WorldDetailLevel.Names[det.Selected], DraftFeelPct = Math.Round(feel.Value * 100) });
     }
     music.Toggled += _ => { Changed(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
     mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed();
+    feel.ValueChanged += _ => Changed();
     fx.DragEnded += _ => AudioDirector.I?.PlaySting("notify", -4); // hear the new effects level, as a toast plays it
     Dim();
     col.AddChild(Ui.Button("Close", CloseAudioWorld, minW: 160));
@@ -430,7 +441,8 @@ public partial class Main : Control {
         try { ix = await ghosts; }
         catch (Exception e) { // ride anyway, without ghosts (a free ride: there is nothing to race)
           GD.PushError($"Ghost index failed: {e}");
-          ix = GhostIndex.Empty(); cur = null; Toast("Past rides couldn't be loaded — no ghosts this ride", true);
+          ix = GhostIndex.Empty(); if (cur is not { Bots: > 0 }) cur = null; // Race the bots needs no past rides
+          Toast("Past rides couldn't be loaded — no ghosts this ride", true);
         }
       var lost = false; var race = ix is not null && cur is not null ? RacePicker.AtStart(ix, cur, out lost) : null;
       rs.StartRide(bike, hr, App.I.Settings.Profile, workout, race, ix);
@@ -475,7 +487,7 @@ public partial class Main : Control {
   }
 
   void ShowRaceResult(RaceResult r, string ghostLabel, IReadOnlyList<RideScene.LapRow> laps) {
-    var d = _raceDialog = new RaceResultDialog(r, ghostLabel, laps);
+    var d = _raceDialog = new RaceResultDialog(r, ghostLabel, laps, _ride?.Snapshot?.RaceStandings is null ? null : () => _ride?.Snapshot?.RaceStandings); // the bots: live
     d.EndRide += EndRide;
     d.TreeExited += () => { if (_raceDialog == d) _raceDialog = null; };
     AddChild(d);
@@ -535,7 +547,7 @@ public partial class Main : Control {
   async void RefreshRace() {
     try {
       var ix = await App.I.GhostIndexAsync();
-      if (_race is { } r && _ride is null) SetRace(RacePicker.Resolve(ix, r.Laps, r.Label, r.Opponent));
+      if (_race is { } r && _ride is null) SetRace(RacePicker.Resolve(ix, r.Laps, r.Label, r.Opponent, r.Bots));
     } catch (Exception e) { GD.PushError($"Ghost index failed: {e}"); } // the ride start rebuilds it anyway
   }
 
@@ -586,6 +598,8 @@ public partial class Main : Control {
     await Wait(lib >= 0 || race >= 0 || aw || args.Contains("--workout") || args.Contains("--lap-ghosts") || args.Contains("--routes") ? 2 : 13);
     GD.Print($"[menu-shot] start screen needs {_menu.GetChild<Control>(1).GetCombinedMinimumSize()} of {GetViewportRect().Size}");
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
+    if (App.Arg(args, "--race-field") is { } field) { _racePicker.PickField(int.Parse(field, CultureInfo.InvariantCulture)); await Frames(2); Press(_racePicker, "Select"); await Wait(0.5); } // Race the bots
+    if (App.Arg(args, "--sim-watts") is { } sw && App.I.RideDevices().Bike is SimulatedBike sb) sb.Watts = int.Parse(sw, CultureInfo.InvariantCulture); // 0: wait on the line
     if (race >= 0) GD.Print($"[menu-shot] picker: {Texts(_racePicker)}\n[menu-shot] ride button: [{_rideBtn.Text}]");
     if (args.Contains("--routes")) GD.Print($"[menu-shot] routes: {Texts(_routePicker)}");
     if (App.Arg(args, "--route-row") is { } rr) {

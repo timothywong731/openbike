@@ -12,6 +12,8 @@ public partial class GhostRider : RiderAvatar {
   public string Tag = "PB";
   Color _tint;
   double _lastD = double.NaN, _speed;
+  readonly List<(StandardMaterial3D M, float A)> _looks = []; // each material with its own alpha (the body 0.4, the bike solid)
+  float _shown = 1;
 
   public override void _Ready() {
     _tint = TintFor(Tag);
@@ -23,10 +25,29 @@ public partial class GhostRider : RiderAvatar {
     });
   }
 
-  protected override StandardMaterial3D NewMat(Color c) => c == Frame || c == Tyre || c == Metal ? base.NewMat(c) : new() {
-    AlbedoColor = new Color(_tint, 0.4f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always,
-    EmissionEnabled = true, Emission = _tint, EmissionEnergyMultiplier = 0.5f, Roughness = 0.7f,
-  };
+  protected override StandardMaterial3D NewMat(Color c) {
+    var m = c == Frame || c == Tyre || c == Metal ? base.NewMat(c) : new() {
+      AlbedoColor = new Color(_tint, 0.4f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always,
+      EmissionEnabled = true, Emission = _tint, EmissionEnergyMultiplier = 0.5f, Roughness = 0.7f,
+    };
+    _looks.Add((m, m.AlbedoColor.A));
+    return m;
+  }
+
+  /// <summary>Eases the whole ghost toward <paramref name="target"/> of its own opacity (1 = as built) over about 0.3 s. While it stays
+  /// as built nothing is touched. The computer riders can steer the rider across the road onto a ghost's line (RideScene).</summary>
+  public void FadeTo(float target, double dtS) {
+    var f = Mathf.MoveToward(_shown, target, (float)dtS / 0.3f);
+    if (f == _shown) return;
+    _shown = f;
+    foreach (var (m, a) in _looks) {
+      if (a >= 1) { // the solid bike goes see-through only while faded
+        m.Transparency = f < 1 ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled;
+        m.DepthDrawMode = f < 1 ? BaseMaterial3D.DepthDrawModeEnum.Always : BaseMaterial3D.DepthDrawModeEnum.OpaqueOnly;
+      }
+      m.AlbedoColor = m.AlbedoColor with { A = a * f };
+    }
+  }
 
   /// <summary>Pedals and turns the wheels at the speed implied by the ghost's distance change since the last frame.</summary>
   public void Advance(double distanceM, double dtS) {

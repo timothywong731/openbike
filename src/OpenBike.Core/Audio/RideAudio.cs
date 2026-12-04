@@ -17,6 +17,10 @@ public static class BikeLoops {
     var t = Math.Clamp((speedKmh - WindFromKmh) / (WindFullKmh - WindFromKmh), 0, 1);
     return new(t, 0.9 + 0.2 * t, cadenceRpm > 0 ? 1 : 0, cadenceRpm <= 0 && speedKmh > FreewheelFromKmh ? 1 : 0);
   }
+
+  public const double DraftWindDropDb = -8, DraftWindFullSaving = 0.4;
+  /// <summary>The wind loop's drop in a draft (dB): linear from 0 at no saving to −8 dB at a 40 % saving, and no further.</summary>
+  public static double DraftWindDb(double saving) => double.IsFinite(saving) ? DraftWindDropDb * Math.Clamp(saving / DraftWindFullSaving, 0, 1) : 0;
 }
 
 /// <param name="Auto">Plays on its own when due; otherwise only on an event (TryFire, e.g. a car passing).</param>

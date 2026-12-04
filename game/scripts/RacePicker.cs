@@ -4,9 +4,9 @@ using OpenBike.Core.Ghosts;
 
 namespace OpenBike;
 
-/// <summary>Full-screen ghost race picker (same pattern as WorkoutLibraryView): a lap count on the left, then the opponent from your own
-/// past efforts over that many laps (PB by default, most recent, or any effort, fastest first). The ghost index is built when it opens
-/// (ruling R3), off the main thread.</summary>
+/// <summary>Full-screen race picker (same pattern as WorkoutLibraryView): a lap count on the left, then the opponent: a field of computer
+/// riders (Race the bots: 5, 7 or 9 from a mass start), or a ghost from your own past efforts over that many laps (PB by default, most
+/// recent, or any effort, fastest first), ridden alone. The ghost index is built when it opens (ruling R3), off the main thread.</summary>
 public partial class RacePicker : Control {
   public const int MaxLaps = 10;
 
@@ -17,6 +17,8 @@ public partial class RacePicker : Control {
 
   GhostIndex? _ix; int _laps = 1, _gen; RaceSetup? _sel;
   readonly List<(Button B, RaceSetup R)> _rows = new();
+  readonly List<(Button B, int Field)> _fields = new(); // Race the bots
+  public const string BotsLabel = "BOTS";
   Label _lapsVal = null!, _dist = null!;
   Button _minus = null!, _plus = null!, _selectBtn = null!;
   VBoxContainer _list = null!; ScrollContainer _scroll = null!;
@@ -30,10 +32,14 @@ public partial class RacePicker : Control {
   /// <summary>Short local date, "4 Dec" (with the year when it isn't this year).</summary>
   public static string Day(DateTime utc) { var l = utc.ToLocalTime(); return l.ToString(l.Year == DateTime.Now.Year ? "d MMM" : "d MMM yyyy", Inv); }
   public static string Laps(int n) => $"{n} lap{(n == 1 ? "" : "s")}";
+  /// <summary>"Race the bots · 7 riders · 2 laps".</summary>
+  public static string BotsText(RaceSetup r) => $"Race the bots · {r.Bots} riders · {Laps(r.Laps)}";
 
-  /// <summary>The race for <paramref name="laps"/> against this index: the most recent when <paramref name="label"/> is "PREV", the picked
-  /// effort while it is still in the index, else the PB (no opponent when there is none yet).</summary>
-  public static RaceSetup Resolve(GhostIndex ix, int laps, string label, LapEffort? pick) {
+  /// <summary>The race for <paramref name="laps"/> against this index: the bots when <paramref name="bots"/> is a field size, the most
+  /// recent when <paramref name="label"/> is "PREV", the picked effort while it is still in the index, else the PB (no opponent when there
+  /// is none yet).</summary>
+  public static RaceSetup Resolve(GhostIndex ix, int laps, string label, LapEffort? pick, int bots = 0) {
+    if (bots > 0) return new(laps, null, BotsLabel, bots);
     if (label == "PREV" && ix.MostRecent(laps) is { } m) return new(laps, m, "PREV");
     if (label is not ("PB" or "PREV") && pick is not null && ix.Efforts(laps).Contains(pick)) return new(laps, pick, label);
     return new(laps, ix.Best(laps), "PB");
@@ -42,7 +48,7 @@ public partial class RacePicker : Control {
   /// <summary>The race to ride now, against the index built at ride start: PB and PREV follow it; a picked dated effort whose ride
   /// has gone is raced as a time trial (no opponent). <paramref name="lost"/>: there was an opponent and there is none now.</summary>
   public static RaceSetup AtStart(GhostIndex ix, RaceSetup r, out bool lost) {
-    var f = Resolve(ix, r.Laps, r.Label, r.Opponent);
+    var f = Resolve(ix, r.Laps, r.Label, r.Opponent, r.Bots);
     if (r.Label is not ("PB" or "PREV") && f.Label != r.Label) f = r with { Opponent = null }; // the picked ride has gone: race the clock, not a PB the button didn't name
     lost = r.Opponent is not null && f.Opponent is null;
     return f;
@@ -57,7 +63,7 @@ public partial class RacePicker : Control {
     var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 12); margin.AddChild(page);
 
     var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); page.AddChild(top);
-    top.AddChild(Ui.Label("Ghost race", "Mid", Ui.Navy));
+    top.AddChild(Ui.Label("Race", "Mid", Ui.Navy));
     top.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
     top.AddChild(Ui.Button("Close", Close, minW: 140));
 
@@ -71,11 +77,18 @@ public partial class RacePicker : Control {
     _plus = Ui.Button("+", () => SetLaps(_laps + 1), minW: 72, minH: 72); _plus.SizeFlagsVertical = SizeFlags.ShrinkCenter; step.AddChild(_plus);
     foreach (var b in new[] { _minus, _plus }) b.AddThemeFontSizeOverride("font_size", 34);
     _dist = Ui.Label("", "Num"); _dist.HorizontalAlignment = HorizontalAlignment.Center; laps.AddChild(_dist);
-    laps.AddChild(Ui.Label("Race a ghost of one of your own rides over the same laps. Both clocks start when you start pedalling.", "Unit", wrap: true));
+    laps.AddChild(Ui.Label("Race the bots: a field of computer riders from a mass start, drafting allowed. Or race a ghost of one of your own rides"
+      + " over the same laps, ridden alone (no computer riders). The clocks start when you start pedalling.", "Unit", wrap: true));
     body.AddChild(Ui.Card(laps));
 
     var opp = new VBoxContainer(); opp.AddThemeConstantOverride("separation", 8);
-    opp.AddChild(Ui.Label("OPPONENT", "Cap"));
+    opp.AddChild(Ui.Label("RACE THE BOTS", "Cap"));
+    var field = new HBoxContainer(); field.AddThemeConstantOverride("separation", 8); opp.AddChild(field);
+    foreach (var n in OpenBike.Core.Riders.BotRace.FieldSizes) {
+      var b = Ui.Button($"{n} riders", () => { _sel = new(_laps, null, BotsLabel, n); Mark(); }, minW: 150, minH: 52);
+      _fields.Add((b, n)); field.AddChild(b);
+    }
+    opp.AddChild(Ui.Label("OR A GHOST · RIDDEN ALONE, NO COMPUTER RIDERS", "Cap"));
     _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _list.AddThemeConstantOverride("separation", 8);
     _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; _scroll.AddChild(_list); opp.AddChild(_scroll);
     var foot = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; opp.AddChild(foot);
@@ -137,7 +150,7 @@ public partial class RacePicker : Control {
         Row($"{Day(e.StartUtc)} {e.StartUtc.ToLocalTime().ToString("HH:mm", Inv)} · {LapTime(e.TimeS)} · #{rank}", new(_laps, e, Day(e.StartUtc)));
       }
     }
-    _sel = Resolve(ix, _laps, _sel?.Label ?? "PB", _sel?.Opponent);
+    _sel = Resolve(ix, _laps, _sel?.Label ?? "PB", _sel?.Opponent, _sel?.Bots ?? 0);
     Mark();
   }
 
@@ -147,5 +160,11 @@ public partial class RacePicker : Control {
     _rows.Add((b, r)); _list.AddChild(b);
   }
 
-  void Mark() { foreach (var (b, r) in _rows) Ui.Mark(b, r == _sel); }
+  void Mark() {
+    foreach (var (b, r) in _rows) Ui.Mark(b, r == _sel);
+    foreach (var (b, n) in _fields) Ui.Mark(b, _sel?.Bots == n);
+  }
+
+  /// <summary>Dev harness: taps Race the bots with a field of <paramref name="n"/>.</summary>
+  internal void PickField(int n) { foreach (var (b, f) in _fields) if (f == n) b.EmitSignal(BaseButton.SignalName.Pressed); }
 }

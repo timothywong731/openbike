@@ -1,19 +1,36 @@
 using Godot;
+using OpenBike.Core.Riders;
 
 namespace OpenBike;
 
-// Road bike + rider from primitives. Local -Z is forward, origin at ground level under the bottom bracket.
+// Road bike + rider from primitives. Local -Z is forward, origin at ground level under the bottom bracket. The human's, a ghost's
+// (GhostRider) and a computer rider's (BotRiders: the jersey in its colour, the cranks at its own angle; RiderPoses bakes it).
 public partial class RiderAvatar : Node3D {
   const float WheelR = 0.335f, CrankLen = 0.17f, Thigh = 0.45f, Shin = 0.45f, Upper = 0.30f, Fore = 0.30f, SideX = 0.10f;
   static readonly Vector3 Bb = new(0, 0.28f, 0), RearAxle = new(0, WheelR, 0.42f), FrontAxle = new(0, WheelR, -0.60f),
     Hip = new(0, 1.02f, 0.12f), Shoulder = new(0, 1.42f, -0.20f), Hand = new(0, 0.96f, -0.50f);
-  static readonly Color Jersey = new("ff7a1a"), Shorts = new("1a1a1a"), Helmet = new("ffffff"), Skin = new("e0ac8a");
+  internal static readonly Color Jersey = new("ff7a1a");
+  static readonly Color Shorts = new("1a1a1a"), Helmet = new("ffffff"), Skin = new("e0ac8a");
   protected static readonly Color Frame = new("2b2f36"), Tyre = new("222222"), Metal = new("9aa0a6"); // the bike's colours
 
   readonly Dictionary<Color, StandardMaterial3D> _mats = new();
   Node3D _rearWheel = null!, _frontWheel = null!;
   readonly MeshInstance3D[] _crank = new MeshInstance3D[2], _foot = new MeshInstance3D[2], _thigh = new MeshInstance3D[2], _shin = new MeshInstance3D[2], _upper = new MeshInstance3D[2], _fore = new MeshInstance3D[2];
-  double _crankAngle, _wheelAngle; // crank 0 = right pedal at top, increasing = forward then down
+  double _crankAngle, _wheelAngle; // crank 0 = right pedal at top, increasing = forward then down (PackRender's angles)
+
+  /// <summary>The jersey's colour: set before adding to the tree, or later with SetJersey.</summary>
+  public Color JerseyColor = Jersey;
+  public void SetJersey(Color c) { JerseyColor = c; Mat(Jersey).AlbedoColor = c; }
+
+  /// <summary>Makes the whole rider see-through, 0 (solid, as built) to 1: a computer rider near the chase camera (BotRiders). Through its
+  /// materials: the Mobile renderer ignores GeometryInstance3D.Transparency.</summary>
+  public void SeeThrough(float t) {
+    foreach (var m in _mats.Values) {
+      m.Transparency = t > 0 ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled;
+      m.DepthDrawMode = t > 0 ? BaseMaterial3D.DepthDrawModeEnum.Always : BaseMaterial3D.DepthDrawModeEnum.OpaqueOnly; // its own parts still hide each other
+      m.AlbedoColor = m.AlbedoColor with { A = 1 - t };
+    }
+  }
 
   public override void _Ready() {
     foreach (var (a, b, r) in new[] { (Bb, new Vector3(0, 0.88f, 0.12f), 0.018f), (new Vector3(0, 0.88f, 0.12f), new Vector3(0, 0.90f, -0.42f), 0.016f),
@@ -42,8 +59,12 @@ public partial class RiderAvatar : Node3D {
     Apply(0, 0, 0);
   }
 
-  public void Apply(double cadenceRpm, double speedMps, double dtS) {
-    _crankAngle = (_crankAngle + cadenceRpm / 60 * Mathf.Tau * dtS) % Mathf.Tau;
+  /// <summary>Pedals at cadenceRpm and rolls at speedMps for dtS.</summary>
+  public void Apply(double cadenceRpm, double speedMps, double dtS) => Pose(PackRender.Advance(_crankAngle, cadenceRpm, dtS), speedMps, dtS);
+
+  /// <summary>Sets the cranks at crankRad and rolls the wheels at speedMps for dtS.</summary>
+  public void Pose(double crankRad, double speedMps, double dtS) {
+    _crankAngle = crankRad;
     _wheelAngle = (_wheelAngle + speedMps / WheelR * dtS) % Mathf.Tau;
     _rearWheel.Rotation = _frontWheel.Rotation = new Vector3(-(float)_wheelAngle, 0, 0); // top of wheel moves toward -Z
     for (var i = 0; i < 2; i++) {
@@ -79,7 +100,7 @@ public partial class RiderAvatar : Node3D {
   }
 
   StandardMaterial3D Mat(Color c) {
-    if (!_mats.TryGetValue(c, out var m)) _mats[c] = m = NewMat(c);
+    if (!_mats.TryGetValue(c, out var m)) _mats[c] = m = NewMat(c == Jersey ? JerseyColor : c);
     return m;
   }
 

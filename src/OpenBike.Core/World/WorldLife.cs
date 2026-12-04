@@ -10,7 +10,8 @@ namespace OpenBike.Core.World;
 /// <param name="Oncoming">Cars driving the oncoming lane round the rider.</param>
 /// <param name="Parked">Cars parked at the left kerb.</param>
 /// <param name="Distant">Cars on the distant roads (Marylebone Road, Park Road).</param>
-public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int Walkers, int Spectators, int Oncoming, int Parked, int Distant) {
+/// <param name="BotRigs">Computer riders drawn with the full rider rig (the nearest); the rest are instanced (BotRiders).</param>
+public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int Walkers, int Spectators, int Oncoming, int Parked, int Distant, int BotRigs) {
   /// <summary>The setting's values, in the menu's order.</summary>
   public static readonly string[] Names = ["Low", "Medium", "High"];
 
@@ -21,9 +22,9 @@ public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int 
   }
 
   public static WorldDetailLevel For(string? setting) => IndexOf(setting) switch {
-    0 => new(15, 1, false, 12, 12, 3, 6, 10),
-    1 => new(25, 3, true, 25, 24, 5, 9, 15),
-    _ => new(40, 5, true, 40, 40, 8, 12, 20),
+    0 => new(15, 1, false, 12, 12, 3, 6, 10, 2),
+    1 => new(25, 3, true, 25, 24, 5, 9, 15, 4),
+    _ => new(40, 5, true, 40, 40, 8, 12, 20, 6),
   };
 }
 
