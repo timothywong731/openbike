@@ -71,10 +71,12 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
   static BotRider Last(BotDirector d) { var l = d.Pack.Bots[0]; foreach (var b in d.Pack.Bots) if (b.ProgressM < l.ProgressM) l = b; return l; }
   static BotRider Front(BotDirector d) { var f = d.Pack.Bots[0]; foreach (var b in d.Pack.Bots) if (b.ProgressM > f.ProgressM) f = b; return f; }
 
-  // The human sits in at the back of the group: a hold on the last rider's wheel, about 3 m back.
+  static double Wrap(double d, double loopM) => d - loopM * Math.Floor(d / loopM + 0.5); // the nearer way round the loop
+
+  // The human sits in at the back of the group: a hold on the last rider's wheel, about 3 m back (the nearer way round the loop).
   static double SitIn(BotDirector d, Human h, double levelW) {
-    var last = Last(d);
-    return Math.Clamp(0.75 * levelW + 25 * (last.ProgressM - h.ProgressM - Bike - 3) + 120 * (last.SpeedMps - h.SpeedMps), 0, 3 * levelW);
+    var L = d.Pack.LoopLengthM; var last = d.Pack.Bots.MinBy(b => Wrap(b.ProgressM - h.ProgressM, L))!;
+    return Math.Clamp(0.75 * levelW + 25 * (Wrap(last.ProgressM - h.ProgressM, L) - Bike - 3) + 120 * (last.SpeedMps - h.SpeedMps), 0, 3 * levelW);
   }
 
   // An endurance ride: 70 % of FTP (or as given), with a minute at 95 % every ten minutes.
@@ -140,8 +142,20 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     Assert.True(wide > 100, "nobody was out of the line"); // the case this pins
   }
 
-  [LondonData] public void PaceGroup_StaysTogether_OnHydePark() {
-    var t = London.Track("hyde-park-loop");
+  [Theory, InlineData(0.5), InlineData(0.8)] public void PaceGroup_FollowersKeepTheirOrder(double x) {
+    // The human cuts in behind the pacer and eases: riders go round the human, but no rider of the group goes round another.
+    var t = Flat.Value; var d = new BotDirector(BotMode.Group, 6, groupLevelWkg: 3.0); d.Start(t, new Profile(), new PhysicsConstants());
+    var g = d.Group!; var h = new Human(75, new());
+    for (int i = 0; i < 1200; i++) Tick(d, t, h, SitIn(d, h, 225));
+    var order = d.Pack.Bots.OrderByDescending(b => b.ProgressM).Select(b => b.Id).ToArray();
+    h.ProgressM = Front(d).ProgressM - Bike - 1;
+    for (int i = 0; i < 2400; i++) { Tick(d, t, h, x * 225); Assert.Equal(order, d.Pack.Bots.OrderByDescending(b => b.ProgressM).Select(b => b.Id)); }
+  }
+
+  [Fact] public void PaceGroup_StaysTogether_OnAHill() => StaysTogether(Hill.Value); // 30 m up and down, up to 4.7 %
+  [LondonData] public void PaceGroup_StaysTogether_OnHydePark() => StaysTogether(London.Track("hyde-park-loop"));
+
+  void StaysTogether(RouteTrack t) {
     foreach (var level in new[] { 1.5, 2.5, 3.5, 5.0 }) {
       var d = new BotDirector(BotMode.Group, 5, groupLevelWkg: level); d.Start(t, new Profile(), new PhysicsConstants());
       var h = new Human(75, new()); var pacer = d.Group!.Pacer; var start = pacer.ProgressM;
@@ -219,54 +233,88 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     Assert.Equal(levelW, g.Pacer.PowerW, 9);
   }
 
-  // ---- Company ----
-
-  [Theory, InlineData(0.55), InlineData(0.70), InlineData(0.85)] // an easy ride, an endurance ride, a tempo ride
-  public void Company_TimeAlone_Under10Pct(double effort) {
-    var t = Block.Value; var me = new Profile(75, 178, 220);
-    var d = new BotDirector(BotMode.Company, 11); d.Start(t, me, new PhysicsConstants());
-    var h = new Human(75, new()); var names = new HashSet<string>(); var ids = new HashSet<int>();
-    const int ticks = 90 * 1200; int alone = 0, most = 0, longest = 0, run = 0; double near = 0;
-    var sw = Stopwatch.StartNew();
-    for (int i = 0; i < ticks; i++) {
-      Tick(d, t, h, Endurance(i, me.FtpW, effort));
-      int within = 0;
-      foreach (var b in d.Pack.Bots) { if (ids.Add(b.Id)) names.Add(b.Spec.Name); if (Math.Abs(b.ProgressM - h.ProgressM) <= 200) within++; }
-      if (within == 0) { alone++; longest = Math.Max(longest, ++run); } else run = 0;
-      near += within; most = Math.Max(most, d.Pack.Bots.Count);
+  [Fact] public void PaceGroup_LapsAStoppedHuman_AndTakesThemBack() {
+    // The human stops until the group (waiting, then riding on) comes all the way round the 4 km loop to them; then sits in again.
+    var t = Flat.Value; var d = new BotDirector(BotMode.Group, 2, groupLevelWkg: 3.0); d.Start(t, new Profile(), new PhysicsConstants());
+    var g = d.Group!; const double levelW = 225; var h = new Human(75, new());
+    for (int i = 0; i < 1200; i++) Tick(d, t, h, SitIn(d, h, levelW));
+    bool waited = false, gone = false; int n = 0;
+    for (; !(gone && g.State.Range == GroupRange.WithTheGroup); n++) {
+      Tick(d, t, h, 0);
+      Assert.True(n < 40_000, "the group never came round");
+      waited |= g.State.Waiting; gone |= g.State.RangeFraction == 0;
     }
-    output.WriteLine($"90 min at {effort:P0} of FTP: alone (no bot within 200 m) {(double)alone / ticks:P1}, longest {longest * Dt:0} s; mean within 200 m {near / ticks:0.0};" +
-      $" {ids.Count} bots in all ({names.Count} names), at most {most} at once; {h.ProgressM / 1000:0.0} km in {sw.ElapsedMilliseconds} ms");
-    Assert.True(alone < 0.10 * ticks, $"alone {(double)alone / ticks:P1} of the ride");
-    Assert.True(names.Count >= 20 && names.Count >= 0.9 * ids.Count, "the cast varies");
-    Assert.True(most <= BotPack.MaxBots);
+    Assert.True(waited, "it never waited");
+    Assert.InRange(Last(d).ProgressM - h.ProgressM, t.LengthM - 100, t.LengthM + 100); // a lap up on them, by route progress
+    Assert.False(g.State.Waiting);
+    var with = g.State.TimeWithGroupS;
+    for (int i = 0; i < 1200; i++) Tick(d, t, h, SitIn(d, h, levelW));
+    Assert.Equal(GroupRange.WithTheGroup, g.State.Range); Assert.False(g.State.Waiting);
+    Assert.InRange(g.State.TimeWithGroupS - with, 59, 60.01); // counting again
+    Assert.Equal(levelW, g.Pacer.PowerW, 9);
   }
+
+  // ---- Company ----
 
   readonly record struct Event(bool Came, double PathM, double StraightM, double ClearM);
 
-  /// <summary>A company ride: every bot that came or went after the start, with where it was against the human (along the route and in a
-  /// straight line) and, for one that came, how far along the route the nearest rider already there (and staying) was.</summary>
-  static List<Event> CompanyEvents(RouteTrack t, double minutes, int seed, double effort = 0.70, double stopAfterS = double.PositiveInfinity) {
+  /// <param name="Events">Every bot that came or went after the start: where it was against the human, along the route and in a straight
+  /// line, and for one that came, how far along the route the nearest rider already there (and staying) was.</param>
+  /// <param name="Alone">The share of the ride with no bot within 200 m along the route.</param>
+  /// <param name="Ahead">The share with a bot within 200 m ahead (in view); <paramref name="BehindOnly"/>, with company only behind.</param>
+  /// <param name="GroupSize">The mean size of the groups that came after the start.</param>
+  sealed record CompanyRide(List<Event> Events, double Alone, double Ahead, double BehindOnly, double LongestAloneS, double MeanNear, int Bots,
+      int Names, int Most, double Km, double GroupSize) {
+    public override string ToString() => $"alone {Alone:P1} (longest {LongestAloneS:0} s), a bot within 200 m ahead {Ahead:P0}, company only behind" +
+      $" {BehindOnly:P0}; mean within 200 m {MeanNear:0.0}; {Bots} bots in all ({Names} names) in groups of {GroupSize:0.0}, at most {Most} at once; {Km:0.0} km";
+  }
+
+  /// <summary>A company ride for a 75 kg, 220 W FTP human at <paramref name="effort"/> (a minute at 95 % every 10 minutes), stopping after
+  /// <paramref name="stopAfterS"/>. Every tick: a bot on its way never rides over 0.95 FTP nor into its W'; ahead, at 0.6 x its pace
+  /// rising smoothly to 1 from 300 m to 50 m, behind at 1.35 x; a group meets the human as one; and nobody's pace scale changes faster
+  /// than 5 % a second.</summary>
+  static CompanyRide RideWithCompany(RouteTrack t, double minutes, int seed, double effort = 0.70, double stopAfterS = double.PositiveInfinity) {
     var d = new BotDirector(BotMode.Company, seed); d.Start(t, new Profile(75, 178, 220), new PhysicsConstants());
-    var h = new Human(75, new()); var events = new List<Event>();
-    var was = d.Pack.Bots.ToDictionary(b => b.Id, b => b.ProgressM); // where each bot was at the end of the last tick
-    for (int i = 0; i < minutes * 1200; i++) {
+    var h = new Human(75, new()); var events = new List<Event>(); var ids = new HashSet<int>(); var names = new HashSet<string>();
+    var was = d.Pack.Bots.ToDictionary(b => b.Id, b => b.ProgressM); var scale = d.Pack.Bots.ToDictionary(b => b.Id, b => b.PaceScale);
+    int ticks = (int)(minutes * 1200), alone = 0, ahead = 0, behind = 0, most = 0, run = 0, longest = 0, groups = 0; double near = 0;
+    var groupOf = new Dictionary<int, int>(); // after the start at most one group comes a tick: the bots new in a tick came together
+    for (int i = 0; i < ticks; i++) {
       Tick(d, t, h, i * Dt < stopAfterS ? Endurance(i, 220, effort) : 0);
       var me = t.Sample(h.ProgressM);
       double Straight(double p) { var s = t.Sample(p); return Math.Sqrt((s.E - me.E) * (s.E - me.E) + (s.N - me.N) * (s.N - me.N)); }
+      bool inFront = false, behindIt = false;
+      foreach (var b in d.Pack.Bots) {
+        if (ids.Add(b.Id)) names.Add(b.Spec.Name);
+        var gap = b.ProgressM - h.ProgressM;
+        if (gap is > 0 and <= 200) inFront = true; else if (gap is >= -200 and <= 0) behindIt = true;
+        if (Math.Abs(gap) <= 200) near++;
+        if (b.Arriving) {
+          Assert.True(b.PowerW <= 0.95 * b.Spec.FtpW + 1e-9, $"a bot on its way rode {b.PowerW / b.Spec.FtpW:P0} of FTP");
+          Assert.Equal(b.WPrime.CapacityJ, b.WPrime.BalanceJ);
+          if (gap > 0) Assert.Equal(0.6 + 0.4 * Math.Clamp((300 - gap) / 250, 0, 1), b.PaceScale, 3); // ahead: 0.6 from 300 m, 1 at 50 m
+          else Assert.Equal(1.35, b.PaceScale, 9);
+        }
+        if (scale.TryGetValue(b.Id, out var s0)) Assert.True(Math.Abs(b.PaceScale - s0) <= 0.05 * Dt + 1e-12, $"pace scale {s0:0.000} to {b.PaceScale:0.000} in a tick");
+      }
+      foreach (var together in d.Pack.Bots.Where(b => groupOf.ContainsKey(b.Id)).GroupBy(b => groupOf[b.Id]))
+        Assert.Single(together.Select(b => b.Arriving).Distinct()); // a group meets the human as one
+      if (inFront) ahead++; else if (behindIt) behind++;
+      if (!inFront && !behindIt) { alone++; longest = Math.Max(longest, ++run); } else run = 0;
+      most = Math.Max(most, d.Pack.Bots.Count);
       var now = d.Pack.Bots.ToDictionary(b => b.Id, b => b.ProgressM);
       var stayed = now.Where(kv => was.ContainsKey(kv.Key)).Select(kv => kv.Value).ToList(); // the riders already there (and still there)
+      if (now.Keys.Any(id => !was.ContainsKey(id))) groups++;
       foreach (var (id, p) in now)
-        if (!was.ContainsKey(id)) events.Add(new(true, p - h.ProgressM, Straight(p), stayed.Count == 0 ? double.PositiveInfinity : stayed.Min(o => Math.Abs(o - p))));
+        if (!was.ContainsKey(id) && groupOf.TryAdd(id, groups)) events.Add(new(true, p - h.ProgressM, Straight(p), stayed.Count == 0 ? double.PositiveInfinity : stayed.Min(o => Math.Abs(o - p))));
       foreach (var (id, p) in was) if (!now.ContainsKey(id)) events.Add(new(false, p - h.ProgressM, Straight(p), 0));
-      was = now;
+      was = now; scale = d.Pack.Bots.ToDictionary(b => b.Id, b => b.PaceScale);
     }
-    return events;
+    return new(events, (double)alone / ticks, (double)ahead / ticks, (double)behind / ticks, longest * Dt, near / ticks, ids.Count, names.Count, most,
+      h.ProgressM / 1000, groups == 0 ? 0 : (double)groupOf.Count / groups);
   }
-  // An hour on the strip, then 20 minutes with the human stopped: company keeps coming and going past them.
-  static readonly Lazy<List<Event>> StripEvents = new(() => [.. CompanyEvents(Strip.Value, 60, 21), .. CompanyEvents(Strip.Value, 20, 22, stopAfterS: 60)]);
 
-  static void AssertCameOutOfSight(IReadOnlyList<Event> events, string where) {
+  static void AssertCameOutOfSight(IEnumerable<Event> events, string where) {
     var came = events.Where(e => e.Came).ToList();
     Assert.True(came.Count >= 10, $"{where}: only {came.Count} bots came");
     foreach (var e in came) {
@@ -275,19 +323,66 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
       Assert.True(e.ClearM >= 30, $"{where}: a bot appeared {e.ClearM:0.0} m from another"); // no stacking
     }
   }
-  static void AssertWentOutOfSight(IReadOnlyList<Event> events, string where) {
+  static void AssertWentOutOfSight(IEnumerable<Event> events, string where) {
     var gone = events.Where(e => !e.Came).ToList();
     Assert.True(gone.Count >= 5, $"{where}: only {gone.Count} bots went");
     foreach (var e in gone) Assert.True(e.StraightM > 639, $"{where}: a bot vanished {e.StraightM:0} m away in a straight line"); // it moved < 1 m since
   }
+  static void AssertGoodCompany(CompanyRide r, string where, double aloneBelow = 0.10) {
+    Assert.True(r.Alone < aloneBelow, $"{where}: alone {r.Alone:P1} of the ride");
+    Assert.True(r.Ahead > 0.5, $"{where}: a bot in view ahead only {r.Ahead:P0} of the ride"); // at least half the ride
+    Assert.True(r.Names >= 20 && r.Names >= 0.9 * r.Bots, $"{where}: the cast doesn't vary");
+    Assert.InRange(r.GroupSize, 2.3, 3.7); // groups of 2-5, a fifth of them alone: 3 on average
+    Assert.True(r.Most <= BotPack.MaxBots);
+  }
 
-  [Fact] public void Spawn_NeverInView() => AssertCameOutOfSight(StripEvents.Value, "strip");
-  [Fact] public void Despawn_NeverInView() => AssertWentOutOfSight(StripEvents.Value, "strip");
+  // The 90-minute company rides run in their own classes, so alongside the rest.
+  public class Company(ITestOutputHelper output) {
+    // On the 10 km block. Below about 60 % of FTP the human is slower than the groups ahead once they ride their own pace, and the
+    // road is emptier: an easy ride is held to 15 %.
+    [Theory, InlineData(0.55, 0.15), InlineData(0.70, 0.10), InlineData(0.85, 0.10)] // an easy ride, an endurance ride, a tempo ride
+    public void Company_TimeAlone_Under10Pct(double effort, double aloneBelow) {
+      var r = RideWithCompany(Block.Value, 90, 11, effort);
+      output.WriteLine($"block, 90 min at {effort:P0} of FTP: {r}");
+      AssertGoodCompany(r, $"block at {effort:P0}", aloneBelow);
+    }
 
-  [LondonData] public void SpawnAndDespawn_NeverInView_RegentsHydePark() {
-    var events = CompanyEvents(London.Track("regents-hyde-park"), 60, 4, effort: 0.85); // a harder ride passes more groups
-    output.WriteLine($"regents-hyde-park, 60 min: {events.Count(e => e.Came)} came, {events.Count(e => !e.Came)} went");
-    AssertCameOutOfSight(events, "regents-hyde-park"); AssertWentOutOfSight(events, "regents-hyde-park");
+    // A very easy ride (45 % of FTP): groups ahead, easing as they come into view, end up no faster than the human and would hang there
+    // on their way for ever. None stays on its way within 300 m for over 8 minutes: after 3 net minutes of nobody closing, it rides as it
+    // likes (331 s at most here).
+    [Fact] public void Company_NoGroupHangsInView() {
+      var t = Block.Value; var d = new BotDirector(BotMode.Company, 3); d.Start(t, new Profile(75, 178, 220), new PhysicsConstants());
+      var h = new Human(75, new()); var inView = new Dictionary<int, double>(); double longest = 0;
+      for (int i = 0; i < 45 * 1200; i++) {
+        Tick(d, t, h, 0.45 * 220);
+        foreach (var b in d.Pack.Bots)
+          if (b.Arriving && Math.Abs(b.ProgressM - h.ProgressM) <= 300) longest = Math.Max(longest, inView[b.Id] = inView.GetValueOrDefault(b.Id) + Dt);
+      }
+      output.WriteLine($"the longest a group stayed on its way within 300 m: {longest:0} s");
+      Assert.True(longest < 480, $"a group hung in view on its way for {longest:0} s");
+    }
+
+    // On the strip the far side is in sight across it: an endurance ride for each of two seeds, then 20 minutes with the human stopped.
+    static readonly Lazy<CompanyRide[]> Strip = new(() =>
+      [RideWithCompany(BotDirectorTests.Strip.Value, 90, 21, 0.70), RideWithCompany(BotDirectorTests.Strip.Value, 90, 23, 0.70),
+       RideWithCompany(BotDirectorTests.Strip.Value, 20, 22, stopAfterS: 60)]);
+
+    [Fact] public void Company_TimeAlone_Strip() {
+      foreach (var (r, i) in Strip.Value.Take(2).Select((r, i) => (r, i))) { output.WriteLine($"strip, seed {21 + 2 * i}: {r}"); AssertGoodCompany(r, "strip"); }
+    }
+    [Fact] public void Spawn_NeverInView() => AssertCameOutOfSight(Strip.Value.SelectMany(r => r.Events), "strip");
+    [Fact] public void Despawn_NeverInView() => AssertWentOutOfSight(Strip.Value.SelectMany(r => r.Events), "strip");
+  }
+
+  public class CompanyInLondon(ITestOutputHelper output) {
+    [LondonData] public void Company_RegentsHydePark_NeverInView_RarelyAlone() {
+      var t = London.Track("regents-hyde-park");
+      foreach (var (seed, effort) in new[] { (4, 0.70), (5, 0.70) }) { // an endurance ride; the sweep in the report has the rest
+        var r = RideWithCompany(t, 90, seed, effort); var where = $"regents-hyde-park, seed {seed} at {effort:P0}";
+        output.WriteLine($"{where}: {r}; {r.Events.Count(e => e.Came)} came, {r.Events.Count(e => !e.Came)} went");
+        AssertCameOutOfSight(r.Events, where); AssertWentOutOfSight(r.Events, where); AssertGoodCompany(r, where);
+      }
+    }
   }
 
   // ---- Sessions: off route, races, bots off ----
@@ -372,14 +467,14 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     Ride(b, s, r => r.RouteProgressM >= 850);
     s.Cursor.Choose(TurnChoice.Straight); // ignored: a race locks the turns
     Assert.True(s.Cursor.Prompt!.Locked);
-    // On to the finish, with a hitch now and then (physics takes 0.1 s, the wall clock 0.5 s): the bots are timed on the race's wall clock,
-    // as the human is, so each crosses the line between the clock's last reading and this one.
+    // On to the finish, with a hitch now and then (physics takes 0.1 s, the wall clock 0.5 s) and a frame that moves nobody: the bots are
+    // timed on the race's wall clock, as the human is, so each crosses the line between the clock's last reading and this one.
     var go = _t.GetUtcNow() - TimeSpan.FromSeconds(s.Tick(0).Race!.ElapsedS); double was = 0; var timed = new HashSet<int>();
     RideSnapshot? fin = null;
     for (int n = 0; fin is null; n++) {
       Assert.True(n < 100_000, "the race never finished");
       _t.Advance(TimeSpan.FromMilliseconds(n % 50 == 49 ? 500 : 100)); b.Emit();
-      var r = s.Tick(0.1); var clock = (_t.GetUtcNow() - go).TotalSeconds;
+      var r = s.Tick(n % 37 == 36 ? 0 : 0.1); var clock = (_t.GetUtcNow() - go).TotalSeconds; // now and then a frame that moves nobody
       Assert.True(s.Cursor.OnRoute);
       foreach (var e in r.RaceStandings!) if (!e.IsHuman && e.FinishS is double f && timed.Add(e.Id)) Assert.InRange(f, was - 1e-6, clock + 1e-6);
       was = clock;
@@ -404,6 +499,8 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
       Assert.Equal(9, ftp.Count);
       Assert.InRange(ftp.Values.Min(), 0.85 * me.FtpW - 1e-9, 0.85 * me.FtpW + 1e-9); Assert.InRange(ftp.Values.Max(), 1.15 * me.FtpW - 1e-9, 1.15 * me.FtpW + 1e-9);
       Assert.True(d.Pack.Bots.Select(b => b.Spec.Type).Distinct().Count() >= 4, "a mixed field");
+      Assert.All(d.Pack.Bots, b => Assert.InRange(b.ProgressM, -10, 0));                          // on the grid, behind the line
+      Assert.DoesNotContain(d.Pack.Bots, b => b.LateralM == 1.5 && b.ProgressM > -6);            // and none between the camera and the human
       for (int i = 0; d.Race!.Standings.Any(e => e.FinishS is null); i++) {
         Assert.True(i < 60_000, "the race never finished");
         h.Ride(0.95 * me.FtpW, t.GradeAheadPct(h.ProgressM), d.Pack.HumanSaving);
@@ -452,8 +549,24 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, bots: new BotDirector(BotMode.Group, 1, groupLevelWkg: 2.0));
     Ride(b, s, r => r.Elapsed.TotalSeconds >= 30, r => { Assert.Equal(6, r.Bots!.Count); Assert.NotNull(r.PaceGroup); Assert.Null(r.RaceStandings); });
     s.Dispose(); // a crash: no Finish
-    var side = JsonSerializer.Deserialize<RideSidecar>(File.ReadAllBytes(RideRecorder.RecoverPartials(_dir).Single().SidecarPath), Camel)!;
-    Assert.Equal("group", side.Bots);
+    var partial = Directory.GetFiles(_dir, "*.partial.csv").Single(); var lines = File.ReadAllLines(partial);
+    Assert.EndsWith(";bots=group", lines[0]);
+    // Whatever the header says, the recovered flag is one of the four: "RACE" reads "race", anything unknown "off".
+    foreach (var (header, flag) in new[] { ("group", "group"), ("RACE", "race"), ("nonsense", "off") }) {
+      var dir = Directory.CreateDirectory(Path.Combine(_dir, header)).FullName;
+      File.WriteAllLines(Path.Combine(dir, Path.GetFileName(partial)), [lines[0].Replace("bots=group", "bots=" + header), .. lines.Skip(1)]);
+      var side = JsonSerializer.Deserialize<RideSidecar>(File.ReadAllBytes(RideRecorder.RecoverPartials(dir).Single().SidecarPath), Camel)!;
+      Assert.Equal(flag, side.Bots);
+    }
+  }
+
+  [Fact] public void Session_ReusedDirector_OpensNothing() {
+    // A director runs one ride: a second session with it throws before it opens anything.
+    var track = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r"); var d = new BotDirector(BotMode.Company, 1);
+    using (new RideSession(NewBike(), null, track, new Profile(), new PhysicsConstants(), Path.Combine(_dir, "first"), _t, bots: d)) { }
+    var again = Path.Combine(_dir, "again");
+    Assert.Throws<InvalidOperationException>(() => new RideSession(NewBike(), null, track, new Profile(), new PhysicsConstants(), again, _t, bots: d));
+    Assert.False(Directory.Exists(again)); // no partial left open
   }
 
   [Fact] public void BotMode_ParsesDefensively() {

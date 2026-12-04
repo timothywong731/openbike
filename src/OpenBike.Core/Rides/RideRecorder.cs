@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using OpenBike.Core.Riders;
 
 namespace OpenBike.Core.Rides;
 
@@ -29,7 +30,7 @@ public sealed class RideRecorder : IDisposable
     public RideRecorder(string ridesDir, string routeId, double routeLengthM, DateTime startUtc, bool simulated = false, string bots = "off")
     {
         Directory.CreateDirectory(ridesDir);
-        _routeId = routeId; _routeLengthM = routeLengthM; _simulated = simulated; _bots = bots;
+        _routeId = routeId; _routeLengthM = routeLengthM; _simulated = simulated; _bots = bots = Flag(bots);
         _stem = System.IO.Path.Combine(ridesDir, startUtc.ToUniversalTime().ToString("yyyyMMdd-HHmmss", Inv));
         _partialPath = _stem + PartialExt;
         _file = new FileStream(_partialPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
@@ -200,6 +201,7 @@ public sealed class RideRecorder : IDisposable
     }
 
     static string D(double v) => v.ToString("R", Inv);
+    static string Flag(string bots) => BotModes.Flag(BotModes.Parse(bots)); // "off" | "group" | "company" | "race", whatever came in
 
     // ponytail: RoadId is assumed to contain no commas or newlines (CSV is not quoted).
     static string ToCsv(RideSample s) => string.Join(',',
@@ -217,7 +219,7 @@ public sealed class RideRecorder : IDisposable
             if (kv[0] == "route") routeId = kv[1];
             else if (kv[0] == "length" && double.TryParse(kv[1], N, Inv, out var l)) length = l;
             else if (kv[0] == "simulated") simulated = kv[1] == "true";
-            else if (kv[0] == "bots") bots = kv[1];
+            else if (kv[0] == "bots") bots = Flag(kv[1]);
             else if (kv[0] == "leave" && double.TryParse(kv[1], N, Inv, out var at)) turns.Add((at, null));
             else if (kv[0] == "rejoin" && kv[1].Split(',') is [var a, var b]
                 && double.TryParse(a, N, Inv, out var ride) && double.TryParse(b, N, Inv, out var route)) turns.Add((ride, route));

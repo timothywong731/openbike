@@ -16,7 +16,8 @@ public readonly record struct RaceEntry(int Id, string Name, double? FinishS, do
 /// move (attacks, answers, the sprint from 300 m out), and are timed across the line on the race's clock.</summary>
 public sealed class BotRace {
   public static readonly int[] FieldSizes = [5, 7, 9];
-  const double LowX = 0.85, HighX = 1.15, GridRowM = 2.5;
+  const double LowX = 0.85, HighX = 1.15, GridRowM = 2.5, ClearBehindM = 6; // nobody on the main line within 6 m behind the human: the
+                                                                             // chase camera sits there
   static readonly BotType[] Mix = [Rouleur, Sprinter, Climber, Attacker, Tourer, Rouleur, Sprinter, Climber, Attacker];
   static readonly Comparison<RaceEntry> ByPlace = static (a, b) =>
     a.FinishS is double x ? b.FinishS is double y ? x.CompareTo(y) : -1 : b.FinishS is null ? b.ProgressM.CompareTo(a.ProgressM) : 1;
@@ -39,11 +40,15 @@ public sealed class BotRace {
     var x = new double[_size];
     for (int i = 0; i < _size; i++) x[i] = LowX + (HighX - LowX) * i / (_size - 1);
     rng.Shuffle(x); // strength and type mixed
+    // Rows 2.5 m apart behind the line, the human in the main line of the front row: the rows within 6 m of them leave the main line free.
+    var slots = new List<(int Row, int Lane)>();
+    for (int row = 0; slots.Count < _size; row++)
+      for (int lane = row * GridRowM >= ClearBehindM ? 0 : 1; lane <= 2 && slots.Count < _size; lane++) slots.Add((row, lane));
     for (int i = 0; i < _size; i++) {
       var spec = BotDirector.Draw(pack, rng, 1);
       for (int tries = 0; spec.Type != Mix[i] && tries < 1000; tries++) spec = BotDirector.Draw(pack, rng, 1);
-      int slot = i + 1; // rows of three across the lanes, the human in the main line of the front row
-      pack.Add(spec with { FtpW = x[i] * human.FtpW }, humanProgressM - slot / 3 * GridRowM, slot % 3).Role = BotRole.Racer;
+      var (row, lane) = slots[i];
+      pack.Add(spec with { FtpW = x[i] * human.FtpW }, humanProgressM - row * GridRowM, lane).Role = BotRole.Racer;
     }
     _finishS = new double[_size]; Array.Fill(_finishS, double.NaN);
     _wasM = new double[_size]; for (int i = 0; i < _size; i++) _wasM[i] = pack.Bots[i].ProgressM;

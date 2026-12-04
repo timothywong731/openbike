@@ -39,16 +39,19 @@ public sealed class BotDirector {
   const double SpawnFromM = 650, SpawnAheadToM = 1500, SpawnBehindToM = 900, StartFromM = 30; // at the start nothing is in view yet
   const double RowM = 4, ClearM = 30, SpawnMps = 8; // a group in single file 4 m apart, 30 m clear of anyone, rolling at 8 m/s
   // On its way. Riding at the human's sort of effort, a group 10 % weaker closes at a few tenths of a m/s: from 650 m that is half an hour.
-  // So a new group rides steady (no moves, no digging in for a wheel) until the human is within 50 m of it: ahead, at 0.6 x its pace, so
-  // they come up to it; behind, at 1.35 x (no more than 0.95 FTP), so it comes up to them. Then the whole group rides as it likes.
-  const double MeetM = 50, ArriveAheadX = 0.6, ArriveBehindX = 1.35;
-  // After that it keeps the human company while it is within 200 m ahead (in view) or 100 m behind (the camera looks forward); once it
-  // isn't, another comes, and it goes as soon as it is out of sight.
-  const double WithAheadM = 200, WithBehindM = 100;
+  // So a new group rides steady (no moves, no digging in for a wheel, never into its W'): ahead, at 0.6 x its pace, rising smoothly to
+  // its own pace as the human comes from 300 m to 50 m of it; behind, at 1.35 x (no more than 0.95 FTP), so it comes up to them. Once
+  // the human is within 50 m, or it has spent 3 minutes within 300 m without them gaining on it (so a group they can't catch doesn't
+  // hang there), the whole group rides as it likes. Its pace never changes faster than 5 % a second.
+  const double MeetM = 50, RampFromM = 300, StallMeetS = 180, ArriveAheadX = 0.6, ArriveBehindX = 1.35, GlidePerS = 0.05;
+  // After that it keeps the human company while it is within 200 m ahead (in view) or 100 m behind (the camera looks forward), and not
+  // on its way out: drawing apart (smoothed over 20 s) fast enough to be gone within 2 minutes. Once it isn't, another comes, so the next
+  // group is on its way while this one is still near; and it goes as soon as it is out of sight.
+  const double WithAheadM = 200, WithBehindM = 100, LeavingS = 120, ApartTauS = 20;
 
   readonly Random _rng;
   BotPack? _pack; RouteTrack _track = null!; Func<double, double> _grade = null!;
-  double _levelWkg; bool _rolling; int _squads;
+  double _levelWkg; bool _rolling; int _squads; (int Size, bool Ahead) _next;
 
   /// <param name="seed">Fixes the cast and every choice.</param>
   /// <param name="groupLevelWkg">Group: one of <see cref="PaceGroup.Levels"/>.</param>
@@ -77,7 +80,7 @@ public sealed class BotDirector {
     else {
       var at = track.Sample(0); var me = new RiderState(0, 0, 0, 0, 1);
       for (int i = 0; i < 100 && Company(me) < Keep; i++) Spawn(me, at.E, at.N, StartFromM, sight: false);
-      KeepCompany(me, at.E, at.N); // any already within 50 m have met the human
+      KeepCompany(me, at.E, at.N, 0); // any already within 50 m have met the human
     }
   }
 
@@ -88,19 +91,18 @@ public sealed class BotDirector {
   /// <param name="wallDtS">The wall-clock time of the tick, as the race clock runs (null: <paramref name="dtS"/>).</param>
   public void Step(double dtS, in RiderState human, double humanE, double humanN, RaceState? race = null, double? wallDtS = null) {
     var pack = Pack;
-    if (!(dtS > 0) || !double.IsFinite(dtS)) return;
+    var dt = dtS > 0 && double.IsFinite(dtS) ? dtS : 0; // a frame that moves nobody still runs the race's wall clock
     _rolling = _rolling || Mode switch { BotMode.Group => human.SpeedMps > 0, BotMode.Race => race is { Phase: not RacePhase.Waiting }, _ => true };
-    if (_rolling) {
-      if (race is not null && Race is not null) BotRace.Begin(pack, race);
-      pack.Step(dtS, human, _grade);
-    }
-    if (Group is { } g) g.Step(pack, human, dtS, _rolling);
-    else if (Race is { } r) { if (race is not null) r.Step(pack, human, race, wallDtS ?? dtS); }
-    else KeepCompany(human, humanE, humanN);
+    if (_rolling && race is not null && Race is not null) BotRace.Begin(pack, race);
+    if (_rolling && dt > 0) pack.Step(dt, human, _grade);
+    if (Group is { } g) g.Step(pack, human, dt, _rolling);
+    else if (Race is { } r) { if (race is not null) r.Step(pack, human, race, wallDtS ?? dt); }
+    else KeepCompany(human, humanE, humanN, dt);
   }
 
-  // Keeping the human company: on its way to them from where it came, or with them.
-  bool Keeps(BotRider b, in RiderState h) => Gap(b, h) is var d && (b.Arriving ? d is >= -SpawnBehindToM and <= SpawnAheadToM : d is >= -WithBehindM and <= WithAheadM);
+  // Keeping the human company: on its way to them from where it came, or with them and staying a while.
+  bool Keeps(BotRider b, in RiderState h) => Gap(b, h) is var d && (b.Arriving ? d is >= -SpawnBehindToM and <= SpawnAheadToM
+    : d is >= -WithBehindM and <= WithAheadM && (d >= 0 ? WithAheadM - d : d + WithBehindM) >= LeavingS * b.ApartMps);
   // Ahead of the human along the route (behind if negative), the nearer way round the loop.
   double Gap(BotRider b, in RiderState h) { var L = Pack.LoopLengthM; var d = b.ProgressM - h.ProgressM; return d - L * Math.Floor(d / L + 0.5); }
 
@@ -110,22 +112,35 @@ public sealed class BotDirector {
     return n;
   }
 
-  void KeepCompany(in RiderState h, double e, double n) {
+  // The pace a bot is heading for, x its own: on its way from ahead, 0.6 rising to 1 from 300 m to 50 m; from behind, 1.35; then its own.
+  double Target(BotRider b, in RiderState h) => !b.Arriving ? 1 : Gap(b, h) is var d && d < 0 ? ArriveBehindX
+    : ArriveAheadX + (1 - ArriveAheadX) * Math.Clamp((RampFromM - d) / (RampFromM - MeetM), 0, 1);
+
+  void KeepCompany(in RiderState h, double e, double n, double dtS) {
     var bots = Pack.Bots;
-    for (int i = 0; i < bots.Count; i++) // the human has reached a group on its way: all of it rides as it likes from here
-      if (bots[i].Arriving && h.Dir == 1 && Math.Abs(Gap(bots[i], h)) <= MeetM)
-        for (int j = 0; j < bots.Count; j++) if (bots[j].Squad == bots[i].Squad) { bots[j].Arriving = false; bots[j].PaceScale = 1; }
+    for (int i = 0; i < bots.Count; i++) { // the human has reached a group on its way, or it theirs: all of it rides as it likes from here
+      var b = bots[i];
+      if (!b.Arriving || h.Dir != 1) continue;
+      var g = Gap(b, h); var d = Math.Abs(g);
+      if (d <= RampFromM && (g > 0 ? h.SpeedMps <= b.SpeedMps : b.SpeedMps <= h.SpeedMps)) b.StalledS += dtS; // in view, not closing
+      if (d <= MeetM || b.StalledS > StallMeetS) for (int j = 0; j < bots.Count; j++) if (bots[j].Squad == b.Squad) bots[j].Arriving = false;
+    }
+    for (int i = 0; i < bots.Count; i++) {
+      var b = bots[i]; b.PaceScale += Math.Clamp(Target(b, h) - b.PaceScale, -GlidePerS * dtS, GlidePerS * dtS);
+      var apart = (b.SpeedMps - h.SpeedMps) * Math.Sign(Gap(b, h)); b.ApartMps += (apart - b.ApartMps) * Math.Min(1, dtS / ApartTauS);
+    }
     for (int i = bots.Count - 1; i >= 0; i--) // a bot that no longer keeps them company goes, once out of sight
       if (!Keeps(bots[i], h) && Straight(bots[i].ProgressM, e, n) > UnseenM) Pack.Remove(bots[i].Id);
     if (h.Dir == 1 && Company(h) < Keep) Spawn(h, e, n, SpawnFromM, sight: true); // off the route nobody new comes
   }
 
-  // One try at a group: a spot in the band ahead or behind, the whole group in it, out of sight and clear of everyone. If the spot won't
-  // do, nothing comes this tick.
+  // One try at the next group: a spot in the band ahead or behind, the whole group in it, out of sight and clear of everyone. If the spot
+  // won't do, nothing comes this tick, and the same group tries again (so bigger groups, and groups from ahead, aren't the ones that lose
+  // out). A group comes whole, however many are missing: riders leave one by one.
   void Spawn(in RiderState h, double e, double n, double fromM, bool sight) {
-    var size = Math.Min(_rng.NextDouble() < SingleShare ? 1 : 2 + _rng.Next(4), Keep - Company(h));
-    if (size < 1 || Pack.Bots.Count + size > BotPack.MaxBots) return;
-    var ahead = _rng.NextDouble() < AheadShare; var len = (size - 1) * RowM;
+    if (_next.Size == 0) _next = (_rng.NextDouble() < SingleShare ? 1 : 2 + _rng.Next(4), _rng.NextDouble() < AheadShare);
+    var (size, ahead) = _next; var len = (size - 1) * RowM;
+    if (Pack.Bots.Count + size > BotPack.MaxBots) return;
     var (lo, hi) = ahead ? (h.ProgressM + fromM + len, h.ProgressM + SpawnAheadToM) : (h.ProgressM - SpawnBehindToM + len, h.ProgressM - fromM);
     var lead = lo + (hi - lo) * _rng.NextDouble();
     var x = (ahead ? 0.85 + 0.10 * _rng.NextDouble() : 1.05 + 0.10 * _rng.NextDouble()) * _levelWkg;
@@ -135,10 +150,10 @@ public sealed class BotDirector {
       var d = Pack.Bots[i].ProgressM - lead; d -= L * Math.Floor(d / L + 0.5);
       if (d > -len - ClearM && d < ClearM) return;
     }
-    _squads++;
+    _squads++; _next = default;
     for (int k = 0; k < size; k++) {
       var b = Pack.Add(Draw(Pack, _rng, x), lead - k * RowM, 0, SpawnMps);
-      b.Arriving = true; b.Squad = _squads; b.PaceScale = ahead ? ArriveAheadX : ArriveBehindX;
+      b.Arriving = true; b.Squad = _squads; b.PaceScale = Target(b, h);
     }
   }
 

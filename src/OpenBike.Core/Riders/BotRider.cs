@@ -99,9 +99,14 @@ public sealed class BotRider {
   public WPrimeBalance WPrime { get; }
   public BotRole Role { get; internal set; }
   internal double LevelW;        // a pace group's level, W: the pace of its pacer and followers
-  internal double PaceScale = 1; // the director's hand on its pace: a pace group waiting, or company on its way to the human
-  internal bool Arriving;        // company not yet met the human: it rides steady (no moves) at its pace x PaceScale
+  /// <summary>The director's hand on its pace (x it): a pace group rolling out or waiting, company on its way to the human.</summary>
+  public double PaceScale { get; internal set; } = 1;
+  /// <summary>Company on its way to the human, not yet met: it rides steady (no moves) at its pace x the director's scale, never into
+  /// its W'.</summary>
+  public bool Arriving { get; internal set; }
   internal int Squad;            // the company group it came with (0: none)
+  internal double StalledS;      // on its way: time within 300 m of the human with neither closing on the other
+  internal double ApartMps;      // how fast it and the human draw apart (smoothed; negative while closing)
 
   internal int FromLane, LeftLane;   // the lane it is moving from; the lane it swung off from
   internal double LaneSinceS = 1e9, RejoiningS; // since its last lane change; rejoining: just swung off, slotting in behind the line
@@ -158,6 +163,7 @@ public sealed class BotRider {
     var sigma = !group && Move is Ride or Pull or SwingOff or Recover ? _t.NoiseSigma : 0;
     var want = x * (1 + sigma * Math.Clamp(_noise, -NoiseClip, NoiseClip));
     var cap = Move == Recover ? x : x * (1 + NoiseClip * sigma);
+    if (Arriving) cap = Math.Min(cap, ArriveMaxX * ftp); // its noise included
     want = Move == Pull ? Math.Max(want, PullFloorX * ftp) : Math.Min(want, cap);
     if (Move == Ride && leadGap <= HoldWindowM) { // on a wheel: the power that holds it
       if ((leadBot || _latchedS > 0) && !Arriving) cap = HoldX * ftp; // on its way, it keeps to its own pace

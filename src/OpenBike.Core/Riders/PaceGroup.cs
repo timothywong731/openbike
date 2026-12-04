@@ -12,7 +12,8 @@ public readonly record struct PaceGroupState(string Name, double LevelWkg, Group
 
 /// <summary>A pace group: a pacer and five riders at one level, all 75 kg, so the level's watts are level x 75. The pacer rides those watts
 /// through the dynamic pacing table and ignores the draft; the five sit on its wheel. Nobody attacks. The human starts 10 m behind the
-/// last rider; the group rolls out when they do. In range means within 50 m of any group rider along the route.</summary>
+/// last rider; the group rolls out when they do. In range means within 50 m of any group rider along the route, the nearer way round the
+/// loop (a group that has lapped a stopped human comes up behind them).</summary>
 public sealed class PaceGroup {
   public static readonly double[] Levels = [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0];
   public const double RiderKg = 75;
@@ -47,8 +48,11 @@ public sealed class PaceGroup {
 
   /// <summary>After the bots have moved: the human's range, the time with the group, and whether it waits for them.</summary>
   internal void Step(BotPack pack, in RiderState human, double dtS, bool rolling) {
-    double front = double.NegativeInfinity, nearest = double.PositiveInfinity;
-    for (int i = 0; i < pack.Bots.Count; i++) { var b = pack.Bots[i]; var d = b.ProgressM - human.ProgressM; front = Math.Max(front, d); nearest = Math.Min(nearest, Math.Abs(d)); }
+    double front = double.NegativeInfinity, nearest = double.PositiveInfinity, L = pack.LoopLengthM;
+    for (int i = 0; i < pack.Bots.Count; i++) {
+      var d = pack.Bots[i].ProgressM - human.ProgressM; d -= L * Math.Floor(d / L + 0.5); // the nearer way round
+      front = Math.Max(front, d); nearest = Math.Min(nearest, Math.Abs(d));
+    }
     var on = human.Dir == 1; var inRange = on && nearest <= RangeM;
     var range = on && front < -AheadM ? GroupRange.LetThemCatchUp : inRange ? GroupRange.WithTheGroup : GroupRange.CatchUp;
     if (rolling) { _rolledS += dtS; if (inRange) { _withS += dtS; _outS = 0; } else _outS += dtS; }

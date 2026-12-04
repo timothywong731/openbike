@@ -44,6 +44,7 @@ public sealed class RideSession : IDisposable {
       GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false, Func<double>? draft = null, BotDirector? bots = null) {
     if (bots is not null && (bots.Mode == BotMode.Race) != (race is not null && workout is null)) // the race counts unless in a workout
       throw new ArgumentException(bots.Mode == BotMode.Race ? "racing the bots takes the session's race, and no workout" : "a ghost race runs without bots", nameof(bots));
+    bots?.Start(track, profile, pc); // before anything is opened: a director already used elsewhere throws here
     Workout = workout; _race = race; _lapGhosts = lapGhosts; _pc = pc; _bots = bots;
     _draft = draft ?? (bots is null ? null : () => bots.Pack.HumanSaving);
     Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null); // a race locks the turns
@@ -53,7 +54,6 @@ public sealed class RideSession : IDisposable {
     _startTs = _gridTs = time.GetTimestamp(); _gridUtc = time.GetUtcNow().UtcDateTime;
     _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, _gridUtc, simulated, BotModes.Flag(bots?.Mode ?? BotMode.Off));
     _lastH = track.Sample(0).H;
-    bots?.Start(track, profile, pc);
 
     _onBike = r => Volatile.Write(ref _lastBike, new(r, time.GetTimestamp()));
     _onBikeState = s => Volatile.Write(ref _bikeLink, (int)s);
