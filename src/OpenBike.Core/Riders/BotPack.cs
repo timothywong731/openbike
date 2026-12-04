@@ -17,10 +17,12 @@ public sealed class BotPack {
   const double ClampGapM = 0.1;    // the last resort between bots in a line, wheel to wheel
   const double MergeAheadM = 0.5, MergeBehindS = 2, MergeClosingS = 20; // slotting in: room ahead and behind, and not onto a slower wheel
   // The human: out round a rider only when about to reach it (inside 0.5 m plus 2 s of the closing speed), into a lane with 6 m clear
-  // ahead plus 2 s of closing on anyone slower. Back towards the main line with no wheel within 10 m, and only where they would not
-  // reach anyone within 8 s (settling in, then out again, would take about that): so they pass a strung-out line in one go. At least
-  // 1 s between changes, 3 s before heading back in.
+  // ahead plus 2 s of closing on anyone slower. Back towards the main line with no wheel within 10 m in their own, slotting in behind a
+  // wheel with 0.5 m of room plus 8 s of any closing speed (settling in, then out again, would take about that): so they pass a
+  // strung-out line in one go, and sit back in behind a group they came up on too fast. At least 1 s between changes, 3 s before heading
+  // back in.
   const double HumanRoomM = 0.5, HumanReachS = 2, HumanClearM = 6, HumanBackClosingS = 8, HumanOnWheelM = 10, HumanSteerS = 1, HumanSettleS = 3;
+  const double HumanMovingMps = 1; // slower (stopped at the roadside), the human stays where they are across the road
   const double LookAheadM = 100, LookBehindM = 50; // nothing further away matters to a bot this tick (a 2 m/s2 stop from 20 m/s is 100 m)
   static double Bike => DraftModel.BikeLengthM;
   static readonly string[] MoveNames = ["ride", "pull", "swing-off", "attack", "answer", "sprint", "recover"];
@@ -30,6 +32,9 @@ public sealed class BotPack {
   readonly RiderState[] _near = new RiderState[MaxBots + 1]; // the riders within draft range ahead of the bot looking
   readonly double[] _toY = new double[MaxBots + 1];          // where each rider is heading across the road
   readonly double[] _at = new double[MaxBots + 1];           // each rider's progress on the loop, in [0, loop length)
+  // Everyone as they were at the start of the tick: what bots see. Seeing a wheel after it has moved this tick would put that frame's
+  // length into the gap, and every millisecond of frame jitter into the follower's speed and power.
+  readonly RiderState[] _start = new RiderState[MaxBots + 1]; readonly double[] _atStart = new double[MaxBots + 1];
   readonly int[] _order = new int[MaxBots + 1]; int _orderCount; // riders in order along the loop: kept from tick to tick
   readonly List<BotView> _views = new(MaxBots);
   readonly Random _rng; readonly PhysicsConstants _pc;
@@ -85,6 +90,7 @@ public sealed class BotPack {
     _work[n] = human with { LateralM = HumanLateralM }; _at[n] = Mod(human.ProgressM);
     SteerHuman(n, dtS);
     _work[n] = _human = human with { LateralM = HumanLateralM }; _toY[n] = LaneOffsetM(_humanLane);
+    Array.Copy(_work, _start, n + 1); Array.Copy(_at, _atStart, n + 1);
     for (int i = 0; i < n; i++) StepBot(i, n, dtS, gradeAt);
     HumanSaving = DraftModel.Saving(_work.AsSpan(0, n + 1), _human, LoopLengthM);
 
@@ -133,23 +139,28 @@ public sealed class BotPack {
     Sync(i, b);
   }
 
-  // What bot i sees: one pass over the riders (bots already stepped this tick are where they now are).
+  // What bot i sees: one pass over the riders as they were at the start of the tick. Only the last-resort clamp looks at where the bots
+  // already stepped this tick now are.
   void Look(int i, int n, BotRider b, double grade) {
-    ref readonly var me = ref _work[i];
-    double L = LoopLengthM, half = L / 2, at = _at[i], y = me.LateralM, reach = Bike + DraftModel.RangeM;
+    ref readonly var me = ref _start[i];
+    double L = LoopLengthM, half = L / 2, at = _atStart[i], y = me.LateralM, reach = Bike + DraftModel.RangeM;
     var rejoining = b.RejoiningS > 0 && b.Lane > 0 && y == LaneOffsetM(b.Lane);
     var kerbY = LaneOffsetM(b.Lane - 1); var leftY = b.Move == BotMove.SwingOff ? LaneOffsetM(b.LeftLane) : double.NaN;
     double line = double.PositiveInfinity, lineV = 0, behind = double.PositiveInfinity, left = double.PositiveInfinity, botAhead = double.PositiveInfinity;
     double back = double.PositiveInfinity, backV = 0; bool lineBot = false, backBot = false; int k = 0;
     for (int j = 0; j <= n; j++) {
       if (j == i || j == n && !_humanOn) continue;
-      var d = _at[j] - at; if (d >= half) d -= L; else if (d < -half) d += L; // the nearer way round the loop
+      var d = _atStart[j] - at; if (d >= half) d -= L; else if (d < -half) d += L; // the nearer way round the loop
       if (d > LookAheadM || d < -LookBehindM) continue;
-      ref readonly var o = ref _work[j];
+      ref readonly var o = ref _start[j];
+      if (j < n && Math.Abs(_work[j].LateralM - y) < BodyM) { // the bot ahead in its line, where it is now
+        var now = _at[j] - at; if (now >= half) now -= L; else if (now < -half) now += L;
+        if (now > 0 && now < botAhead) botAhead = now;
+      }
       if (d > 0 && d < reach) _near[k++] = o;
       var dy = Math.Abs(o.LateralM - y);
       if (dy < BodyM) {
-        if (d > 0) { if (d < line) { line = d; lineV = o.SpeedMps; lineBot = j < n; } if (j < n && d < botAhead) botAhead = d; }
+        if (d > 0) { if (d < line) { line = d; lineV = o.SpeedMps; lineBot = j < n; } }
         else if (-d < behind) behind = -d;
       } else if (d > 0 && d < line && j < n && b.Role == BotRole.Follower && _bots[j].Role == BotRole.Pacer) {
         line = d; lineV = o.SpeedMps; lineBot = true; // a pace-group rider stays behind its pacer, whichever lane either is in
@@ -228,6 +239,7 @@ public sealed class BotPack {
     _humanSinceS += dtS;
     ref readonly var h = ref _work[n];
     if (!_humanOn) _humanLane = 0;
+    else if (h.SpeedMps <= HumanMovingMps) return; // stopped: no steering, no sliding back
     else if (HumanLateralM == LaneOffsetM(_humanLane)) {
       double ahead = double.PositiveInfinity, aheadV = 0;
       for (int j = 0; j < n; j++) {
@@ -240,7 +252,7 @@ public sealed class BotPack {
         if (_humanSinceS >= HumanSteerS && FirstClear(n, n, _humanLane + 1, _humanLane - 1, HumanClearM, BotRider.WheelGapM, HumanReachS) is var to and >= 0) {
           _humanLane = to; _humanSinceS = 0;
         }
-      } else if (_humanLane > 0 && gap > HumanOnWheelM && _humanSinceS >= HumanSettleS && Clear(n, n, _humanLane - 1, HumanClearM, BotRider.WheelGapM, HumanBackClosingS)) {
+      } else if (_humanLane > 0 && gap > HumanOnWheelM && _humanSinceS >= HumanSettleS && Clear(n, n, _humanLane - 1, MergeAheadM, BotRider.WheelGapM, HumanBackClosingS)) {
         _humanLane--; _humanSinceS = 0;
       }
     }

@@ -285,6 +285,34 @@ public class BotTests(ITestOutputHelper output) {
     Assert.True(minSaving > 0.2); Assert.True(faster > 600);
   }
 
+  [Fact] public void Human_SitsBackIn_BehindAWheel() {
+    // Coming up on a rider too fast steers the human out; settling 3 m behind it, they slot back in on the main line, in its draft.
+    var pack = new BotPack(Plan, Loop, 3);
+    var bot = pack.Add(Spec(Tourer, 75, 150), 30, 0, 7);
+    double p = 0, minLat = 1.5;
+    for (int i = 0; i < 1200; i++) {
+      var gap = bot.ProgressM - p - Bike;
+      var v = gap > 4 ? 9 : bot.SpeedMps + 0.3 * (gap - 3);
+      pack.Step(Dt, new RiderState(0, p, pack.HumanLateralM, v, 1), Flat); p += v * Dt;
+      minLat = Math.Min(minLat, pack.HumanLateralM);
+      if (i >= 800) { Assert.Equal(1.5, pack.HumanLateralM); Assert.True(pack.HumanSaving > 0.2); }
+    }
+    Assert.Equal(0.75, minLat); // it did steer them out
+  }
+
+  [Fact] public void Human_StaysPut_WhenStopped() {
+    // Out a lane round a slower rider, the human stops at the roadside before heading back in: they stay where they are across the road
+    // until they ride on, and then head back to the main line.
+    var pack = new BotPack(Plan, Loop, 3);
+    var bot = pack.Add(Spec(Tourer, 75, 150), 30, 0, 7);
+    double p = 0;
+    for (int i = 0; p < bot.ProgressM + 3; i++) { Assert.True(i < 1000); pack.Step(Dt, new RiderState(0, p, pack.HumanLateralM, 10, 1), Flat); p += 10 * Dt; }
+    Assert.Equal(0.75, pack.HumanLateralM);
+    for (int i = 0; i < 300; i++) { pack.Step(Dt, new RiderState(0, p, pack.HumanLateralM, 0, 1), Flat); Assert.Equal(0.75, pack.HumanLateralM); }
+    for (int i = 0; i < 300; i++) { pack.Step(Dt, new RiderState(0, p, pack.HumanLateralM, 10, 1), Flat); p += 10 * Dt; }
+    Assert.Equal(1.5, pack.HumanLateralM);
+  }
+
   [Fact] public void Human_PassesALine_WithoutWeaving() {
     // Four slower riders strung out along the main line: the human goes out once, passes them all, and comes back in once.
     var pack = new BotPack(Plan, Loop, 8);
@@ -347,6 +375,23 @@ public class BotTests(ITestOutputHelper output) {
     var behind = pack.Add(Spec(Tourer, 75, 200), human.ProgressM - Bike - 2, 0, 8);
     pack.Step(Dt, human, Flat);
     Assert.True(behind.Saving > 0.2);
+  }
+
+  [Fact] public void HoldingAWheel_UnderFrameJitter_KeepsWPrime() {
+    // A company bot on a stronger one's wheel (one it can't pass, so it holds it), through ten minutes of uneven frames (1/60 s +-1 ms,
+    // a 1/10 s hitch every 2 s): a steady effort under CP, so its W' stays full and its power moves under 0.1 FTP frame to frame.
+    var pack = new BotPack(Plan, Loop, 12); var rng = new Random(12);
+    var follower = pack.Add(Spec(Tourer, 75, 200), 0, 0, 8); var leader = pack.Add(Spec(Tourer, 75, 300), Bike + 2, 0, 8);
+    double clock = 0, worst = 0, last = double.NaN;
+    for (int i = 0; clock < 600; i++) {
+      var dt = i % 120 == 119 ? 0.1 : 1 / 60.0 + (rng.NextDouble() * 2 - 1) * 0.001;
+      pack.Step(dt, OffRoute, Flat); clock += dt;
+      if (clock > 10 && !double.IsNaN(last)) worst = Math.Max(worst, Math.Abs(follower.PowerW - last) / follower.Spec.FtpW);
+      last = follower.PowerW;
+      Assert.InRange(leader.ProgressM - follower.ProgressM - Bike, 0.4, 6);
+    }
+    output.WriteLine($"largest change in power from one frame to the next: {worst:P1} of FTP; W' left {follower.WPrime.Fraction:P1}");
+    Assert.True(worst <= 0.1, $"{worst:P1} of FTP in a frame"); Assert.True(follower.WPrime.Fraction >= 0.95);
   }
 
   [Fact] public void Pack_Step_AllocatesNothing() {

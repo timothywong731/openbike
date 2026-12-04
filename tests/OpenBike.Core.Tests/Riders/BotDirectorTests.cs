@@ -58,15 +58,19 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     public double ProgressM; public int Dir = 1;
     public double SpeedMps => _p.SpeedMps;
     public RiderState State => new(0, ProgressM, 0, _p.SpeedMps, Dir);
-    public void Ride(double watts, double gradePct, double saving) { _p.Step(watts, gradePct, Dt, 1 - saving); ProgressM += _p.SpeedMps * Dt; }
+    public void Ride(double watts, double gradePct, double saving, double dt = Dt) { _p.Step(watts, gradePct, dt, 1 - saving); ProgressM += _p.SpeedMps * dt; }
   }
 
   // One tick in RideSession's order: the human rides with the draft the pack gave them last tick, then the bots step.
-  static void Tick(BotDirector d, RouteTrack t, Human h, double watts, RaceState? race = null) {
-    h.Ride(watts, t.GradeAheadPct(h.ProgressM), d.Pack.HumanSaving);
+  static void Tick(BotDirector d, RouteTrack t, Human h, double watts, RaceState? race = null, double dt = Dt) {
+    h.Ride(watts, t.GradeAheadPct(h.ProgressM), d.Pack.HumanSaving, dt);
     var at = t.Sample(h.ProgressM);
-    d.Step(Dt, h.State, at.E, at.N, race);
+    d.Step(dt, h.State, at.E, at.N, race);
   }
+
+  // Frames as the game gets them: 1/60 s with +-1 ms of jitter and now and then a 1/10 s hitch; or slow frames, 1/10 s +-5 ms.
+  static double Frame(Random rng, int i, bool slow) =>
+    slow ? 0.1 + (rng.NextDouble() * 2 - 1) * 0.005 : i % 120 == 119 ? 0.1 : 1 / 60.0 + (rng.NextDouble() * 2 - 1) * 0.001;
 
   static BotRider Last(BotDirector d) { var l = d.Pack.Bots[0]; foreach (var b in d.Pack.Bots) if (b.ProgressM < l.ProgressM) l = b; return l; }
   static BotRider Front(BotDirector d) { var f = d.Pack.Bots[0]; foreach (var b in d.Pack.Bots) if (b.ProgressM > f.ProgressM) f = b; return f; }
@@ -127,15 +131,15 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
   }
 
   [Fact] public void PaceGroup_NobodyPassesThePacer() {
-    // The human drops in on the pacer's wheel, where its first rider was, and rides the group's level: that rider moves out a lane, beside
-    // the next one with no room to slot back in, and the human rides on through. Out there, in the pacer's draft, it never passes it.
+    // The human drops in on the pacer's wheel, just ahead of its first rider, and rides under the group's level: that rider goes round
+    // them, out of the line, with no room to slot back in. Out there, in the pacer's draft, it never passes it.
     var t = Flat.Value; var d = new BotDirector(BotMode.Group, 6, groupLevelWkg: 3.0); d.Start(t, new Profile(), new PhysicsConstants());
     var g = d.Group!; var h = new Human(75, new());
     for (int i = 0; i < 1200; i++) Tick(d, t, h, SitIn(d, h, 225));
-    h.ProgressM = g.Pacer.ProgressM - Bike - 2;
+    h.ProgressM = g.Pacer.ProgressM - Bike - 1.5;
     int wide = 0;
     for (int i = 0; i < 1800; i++) {
-      Tick(d, t, h, 225);
+      Tick(d, t, h, 0.6 * 225);
       Assert.Same(g.Pacer, Front(d));
       if (d.Pack.Bots.Any(b => b.LateralM < 1.5)) wide++;
     }
@@ -150,6 +154,27 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     var order = d.Pack.Bots.OrderByDescending(b => b.ProgressM).Select(b => b.Id).ToArray();
     h.ProgressM = Front(d).ProgressM - Bike - 1;
     for (int i = 0; i < 2400; i++) { Tick(d, t, h, x * 225); Assert.Equal(order, d.Pack.Bots.OrderByDescending(b => b.ProgressM).Select(b => b.Id)); }
+  }
+
+  [Theory, InlineData(false), InlineData(true)] public void PaceGroup_Followers_RideSmoothly_UnderFrameJitter(bool slowFrames) {
+    // Frames are never quite even. Holding the wheel stays a steady effort all the same: from one frame to the next a follower's power
+    // moves by under 0.1 FTP, and after ten minutes on the flat it has used none of its W' (the group's promise).
+    var t = Flat.Value; var d = new BotDirector(BotMode.Group, 2, groupLevelWkg: 2.5); d.Start(t, new Profile(), new PhysicsConstants());
+    var pacer = d.Group!.Pacer; var h = new Human(75, new()); var rng = new Random(42);
+    var last = d.Pack.Bots.ToDictionary(b => b.Id, _ => double.NaN); double worst = 0, clock = 0;
+    for (int i = 0; clock < 600; i++) {
+      var dt = Frame(rng, i, slowFrames);
+      Tick(d, t, h, SitIn(d, h, 187.5), dt: dt); clock += dt;
+      foreach (var b in d.Pack.Bots) {
+        if (b == pacer) continue;
+        if (clock > 40 && !double.IsNaN(last[b.Id])) worst = Math.Max(worst, Math.Abs(b.PowerW - last[b.Id]) / b.Spec.FtpW); // rolled out
+        last[b.Id] = b.PowerW;
+      }
+    }
+    output.WriteLine($"largest change in a follower's power from one frame to the next: {worst:P1} of FTP; W' left: " +
+      string.Join(", ", d.Pack.Bots.Where(b => b != pacer).Select(b => $"{b.WPrime.Fraction:P0}")));
+    Assert.True(worst <= 0.1, $"{worst:P1} of FTP in a frame");
+    Assert.All(d.Pack.Bots, b => Assert.True(b.WPrime.Fraction >= 0.95, $"{b.Spec.Name}: W' {b.WPrime.Fraction:P0}"));
   }
 
   [Fact] public void PaceGroup_StaysTogether_OnAHill() => StaysTogether(Hill.Value); // 30 m up and down, up to 4.7 %

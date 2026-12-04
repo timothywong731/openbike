@@ -39,9 +39,11 @@ public sealed class BotRider {
   // Pace noise: Ornstein-Uhlenbeck with an 8 s time constant, clipped at 2 sigma so its mean holds.
   const double NoiseTauS = 8, NoiseClip = 2;
   // Following: the speed to hold behind a wheel is its speed + (gap - 2 m) / 0.5 s, no more than a 1.5 m/s2 stop takes off from further
-  // back, and no less than 0.5 m/s under its speed when too close. Bots brake at most 2 m/s2 and close on a wheel at up to 1 m/s2.
+  // back, and no less than 0.5 m/s under its speed when too close. A bot heads for that speed with a 0.25 s time constant (with the
+  // 0.5 s gap time the gap settles damped at about 0.7), braking at most 2 m/s2 and closing on a wheel at up to 1 m/s2. Reaching it in
+  // one frame instead would turn every mm/s of difference into m v / dt of power: about 40 W at 60 frames a second.
   internal const double WheelGapM = 2, HoldWindowM = 6, OvertakeClearM = 8;
-  const double GapTimeS = 0.5, StopMps2 = 1.5, EaseBackMps = 0.5, MaxBrakeMps2 = 2, CloseUpMps2 = 1;
+  const double GapTimeS = 0.5, StopMps2 = 1.5, EaseBackMps = 0.5, MaxBrakeMps2 = 2, CloseUpMps2 = 1, FollowTauS = 0.25;
   // Overtaking: its pace against the clear-air power at the speed of the rider ahead, averaged over 5 s; out when 8 W to spare.
   const double SpareOverW = 8, SpareTauS = 5, SpareClampW = 40;
   const double RacePaceX = 0.9; // racing: the flat pace, x FTP, in place of the type's (the climb add and the pacing table stay)
@@ -74,7 +76,7 @@ public sealed class BotRider {
   readonly RiderPhysics _phys; readonly BotCast.Traits _t;
   double _inMoveS, _moveLengthS, _towS, _breakClockS, _breakWaitS, _breakSpentAt, _latchedS, _spareW;
   bool _chase, _breakDue, _turnDue, _humanWasBehind;
-  double _noise, _spare = double.NaN, _decayDtS, _decay;
+  double _noise, _spare = double.NaN, _decayDtS, _decay, _follow; // _decay and _follow: per-frame factors, kept while dt holds
 
   internal BotRider(int id, BotSpec spec, double progressM, double lateralM, int lane, double speedMps, PhysicsConstants pc, Random rng) {
     Id = id; Spec = spec; ProgressM = progressM; LateralM = lateralM; Lane = FromLane = lane; _t = BotCast.Of(spec.Type);
@@ -143,7 +145,7 @@ public sealed class BotRider {
         if ((rule.From & M(Move)) != 0 && rule.When(this, s)) { Enter(rule.To, rng); break; }
     }
 
-    if (dtS != _decayDtS) { _decay = Math.Exp(-dtS / NoiseTauS); _decayDtS = dtS; }
+    if (dtS != _decayDtS) { _decay = Math.Exp(-dtS / NoiseTauS); _follow = 1 - Math.Exp(-dtS / FollowTauS); _decayDtS = dtS; }
     _noise = _noise * _decay + Math.Sqrt(1 - _decay * _decay) * Gaussian(rng);
     var pace = group ? LevelW * PacingFactor(s.GradePct) * PaceScale
       : (Role == BotRole.Racer && s.ToFinishM > 0 ? PaceX(RacePaceX, _t.ClimbAdd, s.GradePct) : PaceX(_t, s.GradePct)) * ftp * PaceScale;
@@ -167,12 +169,13 @@ public sealed class BotRider {
     want = Move == Pull ? Math.Max(want, PullFloorX * ftp) : Math.Min(want, cap);
     if (Move == Ride && leadGap <= HoldWindowM) { // on a wheel: the power that holds it
       if ((leadBot || _latchedS > 0) && !Arriving) cap = HoldX * ftp; // on its way, it keeps to its own pace
-      want = _phys.PowerFor(v0, Math.Max(0, Math.Clamp(vFollow, v0 - MaxBrakeMps2 * dtS, v0 + CloseUpMps2 * dtS)), s.GradePct, dtS, cda);
+      want = _phys.PowerFor(v0, Math.Max(0, v0 + Math.Clamp((vFollow - v0) * _follow, -MaxBrakeMps2 * dtS, CloseUpMps2 * dtS)), s.GradePct, dtS, cda);
     }
     MoveCapW = cap;
     var p = Math.Min(want, Math.Min(cap, WPrime.MaxPowerW(dtS)));
-    // Never faster than the following speed, braking at most 2 m/s2: negative power is the brakes.
-    if (vFollow < double.PositiveInfinity) p = Math.Min(p, _phys.PowerFor(v0, Math.Max(vFollow, v0 - MaxBrakeMps2 * dtS), s.GradePct, dtS, cda));
+    // Never faster than heading for the following speed allows, braking at most 2 m/s2: negative power is the brakes.
+    if (vFollow < double.PositiveInfinity)
+      p = Math.Min(p, _phys.PowerFor(v0, Math.Max(0, v0 + Math.Max((vFollow - v0) * _follow, -MaxBrakeMps2 * dtS)), s.GradePct, dtS, cda));
     _phys.Step(p, s.GradePct, dtS, cda);
     PowerW = Math.Max(p, 0); WPrime.Step(PowerW, dtS); Saving = s.Saving;
     CadenceRpm = PowerW < 0.05 * ftp ? 0 : Math.Clamp(86 + 10 * (PowerW / ftp - 0.7) - 1.5 * s.GradePct, 65, 110);
