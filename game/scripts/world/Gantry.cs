@@ -19,12 +19,13 @@ public partial class Gantry : Node3D {
   public Vector3 FlagSound => Transform * new Vector3(0, ClearM + BeamH + PoleM, 0);
 
   /// <summary>Null when the world data has no start line (an older pipeline run).</summary>
-  public static Gantry? Build(LifeData life, WorldData world) {
+  /// <param name="widthM">The road's width at the line (a network route's first edge); the M1 loop's road when null.</param>
+  public static Gantry? Build(LifeData life, WorldData world, double? widthM = null) {
     if (life.Pois.Start is not { } s) return null;
     var road = world.Roads.FirstOrDefault(r => r.Rideable && r.Closed);
     var p = WorldFrame.ToLocal(s.E - Math.Sin(s.HeadingRad) * BehindM, s.N - Math.Cos(s.HeadingRad) * BehindM, s.Z, world.Origin.E, world.Origin.N);
     var g = new Gantry { Name = "Gantry", Position = new Vector3(p.X, p.Y, p.Z), Rotation = new Vector3(0, (float)-s.HeadingRad, 0) };
-    g.Dress((float)(road?.WidthM > 0 ? road.WidthM : 7) / 2 + 1f);
+    g.Dress((float)(widthM ?? (road?.WidthM > 0 ? road.WidthM : 7)) / 2 + 1f);
     return g;
   }
 

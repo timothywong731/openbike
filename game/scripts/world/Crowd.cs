@@ -19,13 +19,15 @@ public partial class Crowd : Node3D {
   double _level = 1;
 
   /// <summary>Null without a start line in the world data (no gantry) or with a count of 0.</summary>
-  public static Crowd? Build(LifeData life, WorldData world, RouteTrack track, Heightmap hm, int count) {
+  /// <param name="heightAt">Ground height at BNG (e, n): the M1 heightmap, or the network's loaded chunks.</param>
+  /// <param name="widthM">The road's width at the line (a network route's first edge); the M1 loop's road when null.</param>
+  public static Crowd? Build(LifeData life, WorldData world, RouteTrack track, Func<double, double, double> heightAt, int count, double? widthM = null) {
     if (life.Pois.Start is null || count <= 0) return null;
     var road = world.Roads.FirstOrDefault(r => r.Rideable && r.Closed);
-    var kerb = road?.WidthM > 0 ? road.WidthM / 2 : 3.5;
+    var kerb = widthM / 2 ?? (road?.WidthM > 0 ? road.WidthM / 2 : 3.5);
     var crowd = new Crowd { Name = "Crowd" };
     var rng = new Random(11);
-    Vector3 L(double e, double n) { var v = WorldFrame.ToLocal(e, n, hm.HeightAt(e, n), world.Origin.E, world.Origin.N); return new(v.X, v.Y, v.Z); }
+    Vector3 L(double e, double n) { var v = WorldFrame.ToLocal(e, n, heightAt(e, n), world.Origin.E, world.Origin.N); return new(v.X, v.Y, v.Z); }
     // A point `lat` metres to the side (left of travel +1, right -1) of the road `a` metres past the arch, and the road's heading there.
     (double E, double N, double H) At(double a, double lat, int side) {
       var s = track.Sample(-ArchM + a);

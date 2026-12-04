@@ -36,6 +36,13 @@ public partial class ChunkStreamer : Node3D {
   public string FrameLog { get; private set; } = "";
   /// <summary>Loads and drops, with the wall clock: kept, not printed (a print mid-ride can block on the console pipe for milliseconds).</summary>
   public List<string> Events { get; } = new();
+  /// <summary>Optional per-chunk work on the build worker, given the chunk and its world.json text (so it must be thread-safe: world
+  /// life reads the chunk's footpaths and bays here); its result comes with Added.</summary>
+  public Func<ChunkInfo, string, object?>? BuildLife;
+  /// <summary>Main thread: a chunk's nodes start going in, with its heights and BuildLife's result; Dropped: a chunk that was Added has gone.</summary>
+  public event Action<ChunkInfo, Heightmap, object?>? Added;
+  public event Action<ChunkInfo>? Dropped;
+  readonly System.Collections.Concurrent.ConcurrentDictionary<string, (Heightmap Hm, object? Life)> _life = new(); // built, not yet added
   void Event(string e) { if (Events.Count < 1000) Events.Add($"{DateTime.Now:HH:mm:ss.fff} {e}"); }
 
   public ChunkStreamer(ChunkIndex ix, RoadGraph graph, WorldKit kit) {
@@ -117,11 +124,12 @@ public partial class ChunkStreamer : Node3D {
   void Add(string id, Steps steps, bool now = false) {
     var root = new Node3D { Name = id };
     AddChild(root); _present[id] = root; Loads++;
+    if (_life.TryRemove(id, out var life)) Added?.Invoke(Chunk(id), life.Hm, life.Life);
     if (now) steps.RunAll(root); else _adding.Add((id, steps, 0));
   }
 
   void Drop(string id) {
-    if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); Unloads++; Event($"-{id} dropped, {Chunk(id).DistanceM(_e, _n):0} m away"); }
+    if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); Unloads++; Event($"-{id} dropped, {Chunk(id).DistanceM(_e, _n):0} m away"); Dropped?.Invoke(Chunk(id)); }
     _adding.RemoveAll(a => a.Id == id);
     _building.Remove(id); // a build still running is dropped when it ends (nothing holds its task)
   }
@@ -130,7 +138,7 @@ public partial class ChunkStreamer : Node3D {
     var tries = (_failed.TryGetValue(id, out var f) ? f.Tries : 0) + 1;
     _failed[id] = (tries, Now + RetryS);
     GD.PushError($"Chunk {id} failed to load (try {tries} of {MaxTries}): {ex}");
-    if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); }
+    if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); Dropped?.Invoke(Chunk(id)); }
     _adding.RemoveAll(a => a.Id == id);
   }
 
@@ -140,7 +148,8 @@ public partial class ChunkStreamer : Node3D {
   Steps Build(ChunkInfo c) {
     var sw = Stopwatch.StartNew();
     var d = _dir + c.Id + "/";
-    var w = WorldData.Parse(Godot.FileAccess.GetFileAsString(d + "world.json"));
+    var json = Godot.FileAccess.GetFileAsString(d + "world.json");
+    var w = WorldData.Parse(json);
     var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(d + w.Terrain.File), w.Terrain);
     var lc = Godot.FileAccess.GetFileAsBytes(d + w.Landcover.File);
     if (lc.Length != w.Terrain.Cols * w.Terrain.Rows) throw new ArgumentException($"landcover is {lc.Length} bytes, not {w.Terrain.Cols}x{w.Terrain.Rows}");
@@ -148,6 +157,7 @@ public partial class ChunkStreamer : Node3D {
     var steps = new Steps();
     WorldLoader.Ground(steps, w, hm, lc, _kit);
     SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit);
+    _life[c.Id] = (hm, BuildLife?.Invoke(c, json)); // ponytail: a build that ends after its chunk was dropped leaves this until the chunk's next load
     steps.BuildMs = sw.Elapsed.TotalMilliseconds;
     return steps;
   }

@@ -36,13 +36,14 @@ public partial class Walkers : Node3D {
 
   readonly Pedestrians _sim;
   readonly Person[] _people;
-  readonly Heightmap _hm;
+  readonly Func<double, double, double> _height; // ground height at BNG (e, n)
   readonly double _oe, _on;
+  V2 _cam, _fwd;
   readonly Random _rng;
   readonly List<(int Walker, AmbientField.Emitter Sound)> _chatter = [];
 
-  Walkers(Pedestrians sim, Heightmap hm, double oe, double on, Random rng) {
-    Name = "Walkers"; _sim = sim; _hm = hm; _oe = oe; _on = on;
+  Walkers(Pedestrians sim, Func<double, double, double> height, double oe, double on, Random rng) {
+    Name = "Walkers"; _sim = sim; _height = height; _oe = oe; _on = on;
     var skins = Enumerable.Range(0, People.Variants.Length).Select(v => new StandardMaterial3D {
       AlbedoTexture = People.Skin(v), Roughness = 1, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps }).ToArray();
     _people = new Person[sim.Figures.Count];
@@ -86,8 +87,21 @@ public partial class Walkers : Node3D {
     var rng = new Random();
     var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng);
     GD.Print($"[walkers] {sim.Figures.Count} people ({sim.Walkers.Count(w => w.Pair)} pairs) on {net.Count} paths near the route ({life.Footpaths.Length} in footpaths.json), {sw.ElapsedMilliseconds} ms");
-    return sim.Figures.Count == 0 ? null : new Walkers(sim, hm, oe, on, rng);
+    return sim.Figures.Count == 0 ? null : new Walkers(sim, hm.HeightAt, oe, on, rng);
   }
+
+  /// <summary>Network mode: walkers on the paths of the chunks loaded now (NetworkLife; Rebind as they change), heights from the chunks.
+  /// Null when there are no paths near the start or the count is 0.</summary>
+  public static Walkers? Network(FootpathNet net, Func<double, double, double> height, Origin o, int count, Vector3 near) {
+    if (count <= 0) return null;
+    var rng = new Random();
+    var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng);
+    GD.Print($"[walkers] {sim.Figures.Count} people ({sim.Walkers.Count(w => w.Pair)} pairs) on {net.Count} streamed paths near the start");
+    return sim.Figures.Count == 0 ? null : new Walkers(sim, height, o.E, o.N, rng);
+  }
+
+  /// <summary>The streamed chunks changed: everyone carries on where they are on the new net (Pedestrians.Rebind).</summary>
+  public void Rebind(FootpathNet net) => _sim.Rebind(net, _cam, _fwd);
 
   /// <summary>Where everyone is (local x, z) and which way they face.</summary>
   public IReadOnlyList<Pedestrians.Figure> Figures => _sim.Figures;
@@ -103,7 +117,8 @@ public partial class Walkers : Node3D {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var c = cam.GlobalPosition; var f = -cam.GlobalBasis.Z;
     var fwd = new V2(f.X, f.Z);
-    _sim.Tick((float)delta, new V2(c.X, c.Z), fwd.LengthSquared() > 1e-6f ? V2.Normalize(fwd) : V2.Zero);
+    (_cam, _fwd) = (new V2(c.X, c.Z), fwd.LengthSquared() > 1e-6f ? V2.Normalize(fwd) : V2.Zero);
+    _sim.Tick((float)delta, _cam, _fwd);
     var figures = _sim.Figures;
     for (var i = 0; i < _people.Length; i++) {
       var (fig, p) = (figures[i], _people[i]);
@@ -115,7 +130,7 @@ public partial class Walkers : Node3D {
       }
       var yaw = Mathf.Atan2(fig.Facing.X, fig.Facing.Y); // the bodies face +Z
       p.Yaw = p.Mode == Mode.Hidden ? yaw : p.Yaw + Mathf.Clamp(Mathf.AngleDifference(p.Yaw, yaw), -TurnRadS * (float)delta, TurnRadS * (float)delta);
-      p.Node.Position = new Vector3(fig.Position.X, (float)_hm.HeightAt(fig.Position.X + _oe, _on - fig.Position.Y), fig.Position.Y);
+      p.Node.Position = new Vector3(fig.Position.X, (float)_height(fig.Position.X + _oe, _on - fig.Position.Y), fig.Position.Y);
       p.Node.Rotation = new Vector3(0, p.Yaw, 0);
       if (mode == Mode.Walk) p.Anim.SpeedScale = Math.Min(_sim.Walkers[fig.Walker].Speed / p.Stride, MaxAnimSpeed);
       if (mode == p.Mode) continue;
@@ -130,7 +145,7 @@ public partial class Walkers : Node3D {
     }
     foreach (var (k, s) in _chatter) {
       var w = _sim.Walkers[k].Position;
-      s.Position = new Vector3(w.X, (float)_hm.HeightAt(w.X + _oe, _on - w.Y) + 1.5f, w.Y);
+      s.Position = new Vector3(w.X, (float)_height(w.X + _oe, _on - w.Y) + 1.5f, w.Y);
     }
   }
 }

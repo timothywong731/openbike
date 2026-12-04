@@ -6,16 +6,18 @@ namespace OpenBike.Core.World;
 /// A place is a ride distance: the rider's DistanceM when they reach that spot, which holds still while the way ahead stays the same.
 /// When the way changes (a pick at a junction, a U-turn), every car on a stretch that is no longer on it is hidden at once, so no car is
 /// ever on the rider's half of the road; hidden cars respawn later out of sight. Cars keep to car edges and out of arch passages. A
-/// moving car spawns SpawnMinM-SpawnMaxM ahead on the run of car road the rider is on, which ends at a car-free stretch or at a right turn
-/// sharper than SharpRad (a car would cut that corner), and is hidden PassedM after passing the rider, out of the chase camera's view.
+/// moving car spawns SpawnMinM-SpawnMaxM ahead on the run of car road the rider is on, which ends at a car-free stretch or at a junction
+/// turning more than SharpRad either way (round a sharp right turn a car would cut the corner; round a hairpin left one, such as Clarence
+/// Gate's 130 degrees, the two carriageways overlap at the mouth), and is hidden PassedM after passing the rider, out of the chase
+/// camera's view.
 /// Pure: a seeded Random, time advanced by Tick; BNG metres in and out.</summary>
 public sealed class RiderTraffic {
   /// <summary>The oncoming lane right of the centreline (lanes.json edge_oncoming offset_m).</summary>
   public const double LaneM = 2.5;
   public const double SpawnMinM = 280, SpawnMaxM = 520, AheadM = 600, PassedM = 4;
-  /// <summary>Right turns sharper than this end the car road: a car turning there on the inside would cut the corner.</summary>
+  /// <summary>Turns sharper than this, either way, end the car road (see the class summary).</summary>
   public const double SharpRad = Math.PI / 4;
-  /// <summary>No parking this near a node (junction mouths stay clear); no moving car this near a sharp right turn.</summary>
+  /// <summary>No parking this near a node (junction mouths stay clear); no moving car this near a sharp turn.</summary>
   public const double NodeClearM = 15, CornerM = 8;
   /// <summary>Parked cars stand on the way within these distances of the rider; KerbGapM from the kerb on wider roads.</summary>
   public const double ParkBehindM = 20, ParkAheadM = 400, KerbGapM = 0.2;
@@ -130,12 +132,12 @@ public sealed class RiderTraffic {
 
   static bool Same(Seg a, Seg b) => ReferenceEquals(a.Edge, b.Edge) && a.Dir == b.Dir && Math.Abs(a.D0 - b.D0) < MatchM;
 
-  // Ride distances of the nodes where the way turns right by more than SharpRad (the junction headings, as the cursor reads them).
+  // Ride distances of the nodes where the way turns by more than SharpRad (the junction headings, as the cursor reads them).
   static List<double> Sharp(List<Seg> way) {
     var l = new List<double>();
     for (var i = 0; i + 1 < way.Count; i++) {
       double a = Bearing(way[i].Edge, way[i].Dir, true), b = Bearing(way[i + 1].Edge, way[i + 1].Dir, false);
-      if (Math.IEEERemainder(b - a, 2 * Math.PI) > SharpRad) l.Add(way[i].End);
+      if (Math.Abs(Math.IEEERemainder(b - a, 2 * Math.PI)) > SharpRad) l.Add(way[i].End);
     }
     return l;
   }

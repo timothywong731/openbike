@@ -98,7 +98,7 @@ public class NetworkLifeTests {
 
   // NetworkCursorTests' network: the square A-B-C-D-J1-J2-A (4000 m, ridden anticlockwise, so it turns left at every corner), a U-turn
   // node at D, the North Spur from C to the dead end G, the junctions J1 and J2 100 m apart. Cars everywhere but the West Spur and the
-  // East Lane (cycle tracks); C-D is 9 m wide.
+  // East Lane (cycle tracks); C-D, Up Rd and Back Rd are 9 m wide. Here Back Rd leaves X2 (the top of Up Rd) 150 degrees right, a hairpin, to its dead end Z2.
   const string Routes = """
     [{"id":"square","name":"Square","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cd","dir":1},
       {"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}],"lengthM":4000,"loop":true}]
@@ -109,8 +109,11 @@ public class NetworkLifeTests {
     var json = JsonNode.Parse(NetworkCursorTests.Graph())!;
     foreach (var e in json["edges"]!.AsArray()) {
       e!["cars"] = !CarFree.Contains((string)e["id"]!);
-      if ((string)e["id"]! == "cd") e["widthM"] = 9.0;
+      if ((string)e["id"]! is "cd" or "x2b" or "w2n") e["widthM"] = 9.0;
+      if ((string)e["id"]! == "x2b") { e["points"]![1]!["e"] = -100.0; e["points"]![1]!["n"] = 653.6; }
     }
+    var z2 = json["nodes"]!.AsArray().Single(n => (string)n!["id"]! == "Z2")!;
+    (z2["e"], z2["n"]) = (-100.0, 653.6); // 400 m, clear of the other roads
     var w = WorldData.Parse(WorldFixture.Json()).WithNetwork(json.ToJsonString(), Routes);
     var g = RoadGraph.Load(w);
     var t = new RiderTraffic(g, w.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id), oncoming, parked, new Random(seed));
@@ -166,24 +169,28 @@ public class NetworkLifeTests {
 
   [Fact] public void Traffic_NeverOnTheRidersHalf_BothWays_UTurns_Junctions() {
     // Twenty minutes at 9 m/s at 10 Hz: a lap anticlockwise, then a U-turn at D, the North Spur to its dead end and back (a forced
-    // U-turn), down Park Rd and along A-B the wrong way round (sharp right turns, cars on the inside), through the close junctions J2 and
-    // J1, and on. Picks come 150 m before their junction, when cars may already be beyond it. Every tick, no moving car's body is on the
+    // U-turn), down Park Rd and along A-B the wrong way round (sharp right turns, cars on the inside), up to J2, west to W2 and up Up Rd,
+    // then Back Rd at X2 (a 150 degree right turn) to its dead end and back (a 150 degree hairpin left, where the two carriageways overlap
+    // at the mouth). Picks come 150 m before their junction, when cars may already be beyond it. Every tick, no moving car's body is on the
     // rider's half of their road, or of the roads they will ride in the next 250 m; parked cars stand at the rider's left kerb, wholly
     // beyond the riding line; cars keep to car roads; every car that appears does so out of sight ahead; and none jumps: a car on a
     // stretch the rider no longer rides is hidden, never moved onto the new way.
     var (g, t, c) = Traffic();
-    var script = new Queue<(string Node, TurnChoice Pick)>([
-      ("B", TurnChoice.Left), ("C", TurnChoice.Left), ("D", TurnChoice.UTurn), ("C", TurnChoice.Left), ("C", TurnChoice.Straight),
-      ("B", TurnChoice.Right), ("J2", TurnChoice.Straight), ("J1", TurnChoice.Straight), ("D", TurnChoice.Right)]);
+    var script = new Queue<(string Node, TurnChoice Pick, double WithinM)>([
+      ("B", TurnChoice.Left, 150), ("C", TurnChoice.Left, 150), ("D", TurnChoice.UTurn, 150), ("C", TurnChoice.Left, 150), ("C", TurnChoice.Straight, 150),
+      ("B", TurnChoice.Right, 150), ("J2", TurnChoice.Left, 150), ("W2", TurnChoice.Right, 150), ("X2", TurnChoice.Right, 150),
+      ("X2", TurnChoice.Left, 200)]); // as soon as it shows: cars come round the hairpin toward the rider for longer
     const double Dt = 0.1, V = 9; const int Ticks = 20 * 60 * 10;
-    double r = 0;
+    double r = 0, pickedAt = double.MinValue;
     int shownTicks = 0, uTurns = 0, appeared = 0, worstParked = 0;
     var dirs = new HashSet<(string, int)>();
     var was = new bool[t.Count]; var seq = new List<string>(); var prev = new RiderTraffic.Spot[t.Count]; var prevD = new double[t.Count];
     (string, int) last = ("ab", 1);
     for (var tick = 0; tick < Ticks; tick++) {
       c.Advance(V * Dt); r += V * Dt;
-      if (script.TryPeek(out var next) && c.Prompt is { } p && p.NodeId == next.Node && p.DistanceM < 150) { c.Choose(next.Pick); script.Dequeue(); }
+      if (script.TryPeek(out var next) && c.Prompt is { } p && p.NodeId == next.Node && p.DistanceM < next.WithinM && r > pickedAt + 210) { // once a visit
+        c.Choose(next.Pick); script.Dequeue(); pickedAt = r;
+      }
       t.Tick(Dt, c, r);
       var now = (c.EdgeId, c.Dir); dirs.Add(now); if (now != last) seq.Add($"{now} @{r:0}");
       if (now.EdgeId == last.Item1 && now.Dir == -last.Item2) uTurns++;
@@ -222,7 +229,8 @@ public class NetworkLifeTests {
     }
     Assert.True(script.Count == 0, string.Join(" ", seq) + " | left " + string.Join(",", script));
     Assert.True(uTurns >= 2, $"{uTurns} U-turns");
-    foreach (var e in new[] { "ab", "bc", "cd" }) { Assert.Contains((e, 1), dirs); Assert.Contains((e, -1), dirs); } // both ways
+    foreach (var e in new[] { "ab", "bc", "cd", "x2b" }) { Assert.Contains((e, 1), dirs); Assert.Contains((e, -1), dirs); } // both ways
+    Assert.Contains(("w2n", -1), dirs);
     Assert.True(shownTicks > Ticks * 2, $"cars shown {(double)shownTicks / Ticks:0.0} on average");
     Assert.True(appeared > 20, $"{appeared} cars appeared");
     Assert.InRange(worstParked, 1, 12);
