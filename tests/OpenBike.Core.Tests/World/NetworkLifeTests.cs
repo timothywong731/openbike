@@ -125,7 +125,7 @@ public class NetworkLifeTests {
   }
 
   // p's place along e ridden in dir (0..L) and its offset, + left of that direction; Inside: it lies beside the edge, not past its ends.
-  static (double S, double Lat, bool Inside) Project(GraphEdge e, int dir, double pe, double pn) {
+  internal static (double S, double Lat, bool Inside) Project(GraphEdge e, int dir, double pe, double pn) {
     var (best, s, lat) = (double.MaxValue, 0.0, 0.0);
     for (var i = 0; i + 1 < e.Points.Count; i++) {
       TrackSample a = e.Points[i], b = e.Points[i + 1];
@@ -138,11 +138,57 @@ public class NetworkLifeTests {
     return (s, lat, s > 0.01 && s < e.LengthM - 0.01);
   }
 
+  // Project, onto the stretch from..to (metres along e ridden in dir) only: Inside when p lies beside that stretch.
+  internal static (double S, double Lat, bool Inside) Project(GraphEdge e, int dir, double pe, double pn, double from, double to) {
+    double lo = dir == 1 ? from : e.LengthM - to, hi = dir == 1 ? to : e.LengthM - from;
+    int a = 0, b = e.Points.Count - 2;
+    while (a < b) { var m = (a + b + 1) / 2; if (e.Points[m].RoadOffsetM <= lo) a = m; else b = m - 1; }
+    var (best, s, lat) = (double.MaxValue, 0.0, 0.0);
+    for (var i = a; i + 1 < e.Points.Count && e.Points[i].RoadOffsetM <= hi; i++) {
+      TrackSample p = e.Points[i], q = e.Points[i + 1];
+      double dx = q.E - p.E, dn = q.N - p.N, len = Math.Sqrt(dx * dx + dn * dn);
+      if (len == 0) continue;
+      var t = Math.Clamp(((pe - p.E) * dx + (pn - p.N) * dn) / (len * len), 0, 1);
+      double m = double.Hypot(p.E + dx * t - pe, p.N + dn * t - pn);
+      if (m < best) (best, s, lat) = (m, p.RoadOffsetM + t * len, ((pe - p.E) * -dn + (pn - p.N) * dx) / len);
+    }
+    if (dir == -1) (s, lat) = (e.LengthM - s, -lat);
+    return (s, lat, s > from + 0.01 && s < to - 0.01);
+  }
+
   // A car's body: its corners (2 m either way along it, 0.9 m either side) and centre.
-  static IEnumerable<(double E, double N)> Body(RiderTraffic.Spot c) {
+  internal static IEnumerable<(double E, double N)> Body(RiderTraffic.Spot c) {
     double fe = Math.Sin(c.HeadingRad), fn = Math.Cos(c.HeadingRad);
     yield return (c.E, c.N);
     foreach (var a in new[] { -2.0, 2.0 }) foreach (var s in new[] { -TrafficPlan.CarHalfM, TrafficPlan.CarHalfM }) yield return (c.E + fe * a + fn * s, c.N + fn * a - fe * s);
+  }
+
+  // The stretches of road whose left half is the rider's over the next 250 m (and the 10 m behind them): along their road and the
+  // cursor's way on, up to a road the way already has the other way round (a U-turn or a loop back): beyond that it is the other half,
+  // the rider's only once they have turned. Each is (edge, direction, from, to), in metres along the edge in that direction.
+  internal static List<(GraphEdge Edge, int Dir, double From, double To)> Strips(NetworkCursor c) {
+    var l = new List<(GraphEdge Edge, int Dir, double From, double To)>();
+    var s = c.Position.RoadOffsetM; var left = 250.0;
+    foreach (var (e, d) in c.EdgesAhead(250)) {
+      if (left <= 0 || l.Exists(x => x.Edge == e && x.Dir == -d)) break;
+      var from = l.Count == 0 ? Math.Max(0, s - 10) : 0; var start = l.Count == 0 ? s : 0;
+      l.Add((e, d, from, Math.Min(e.LengthM, start + left)));
+      left -= e.LengthM - start;
+    }
+    return l;
+  }
+
+  // The first moving car whose body is on the rider's half of the road over the next 250 m (Strips), or null.
+  internal static string? Intrusion(RiderTraffic t, NetworkCursor c, double riderD) {
+    var strips = Strips(c);
+    for (var i = 0; i < t.Count; i++) {
+      if (!t.Shown(i)) continue;
+      foreach (var (e, n) in Body(t.Car(i)))
+        foreach (var (edge, dir, from, to) in strips)
+          if (Project(edge, dir, e, n, from, to) is { Inside: true, Lat: > 0 } p && p.Lat <= edge.WidthM / 2)
+            return $"a car {t.D(i) - riderD:0} m ahead is {p.Lat:0.00} m into the rider's half of {edge.Id} ({dir}), {p.S:0} m along; rider on {c.EdgeId} ({c.Dir})";
+    }
+    return null;
   }
 
   [Fact] public void Lane_FlipsWithTheRidersDirection() {
@@ -172,7 +218,7 @@ public class NetworkLifeTests {
     // U-turn), down Park Rd and along A-B the wrong way round (sharp right turns, cars on the inside), up to J2, west to W2 and up Up Rd,
     // then Back Rd at X2 (a 150 degree right turn) to its dead end and back (a 150 degree hairpin left, where the two carriageways overlap
     // at the mouth). Picks come 150 m before their junction, when cars may already be beyond it. Every tick, no moving car's body is on the
-    // rider's half of their road, or of the roads they will ride in the next 250 m; parked cars stand at the rider's left kerb, wholly
+    // rider's half of the road over the next 250 m (theirs and the roads they will ride); parked cars stand at the rider's left kerb, wholly
     // beyond the riding line; cars keep to car roads; every car that appears does so out of sight ahead; and none jumps: a car on a
     // stretch the rider no longer rides is hidden, never moved onto the new way.
     var (g, t, c) = Traffic();
@@ -196,9 +242,7 @@ public class NetworkLifeTests {
       if (now.EdgeId == last.Item1 && now.Dir == -last.Item2) uTurns++;
       last = now;
 
-      var ahead = c.EdgesAhead(250); // up to a U-turn: beyond it is this road's other half, the rider's only once they have turned
-      var turn = Enumerable.Range(1, ahead.Count - 1).FirstOrDefault(k => ahead[k].Edge == ahead[k - 1].Edge && ahead[k].Dir == -ahead[k - 1].Dir);
-      var strips = (turn > 0 ? ahead.Take(turn) : ahead).ToList();
+      var strips = Strips(c);
       for (var i = 0; i < t.Count; i++) {
         if (!t.Shown(i)) { was[i] = false; continue; }
         shownTicks++;
@@ -213,9 +257,9 @@ public class NetworkLifeTests {
         var seg = t.Way.Single(s => t.D(i) >= s.D0 && t.D(i) <= s.End);
         Assert.DoesNotContain(seg.Edge.Id, CarFree);
         foreach (var (e, n) in Body(car))
-          foreach (var (edge, dir) in strips) {
+          foreach (var (edge, dir, from, to) in strips) {
             var (s, lat, inside) = Project(edge, dir, e, n);
-            Assert.False(inside && lat > 0 && lat <= edge.WidthM / 2,
+            Assert.False(inside && lat > 0 && lat <= edge.WidthM / 2 && s >= from && s <= to,
               $"tick {tick}: a car at {t.D(i) - r:0} m is {lat:0.00} m into the rider's half of {edge.Id} ({dir}), {s:0} m along; rider on {c.EdgeId} ({c.Dir})");
           }
       }
@@ -254,7 +298,118 @@ public class NetworkLifeTests {
     Assert.Empty(none.Parked);
   }
 
+  [Fact] public void Traffic_SteadyRiding_AllocatesNothing() {
+    // Riding on along A-B with nothing about the way changing (no new edge, pick or turn): 1000 ticks allocate nothing, the moving cars
+    // and the parked cars (re-placed every 20 m) included.
+    var (_, t, c) = Traffic();
+    double r = 0;
+    void Step(double m) { c.Advance(m); r += m; t.Tick(0.1, c, r); for (var i = 0; i < t.Count; i++) if (t.Shown(i)) _ = t.Car(i); }
+    for (var i = 0; i < 60; i++) Step(0.9);   // to 54 m: the way is A-B (B is 946 m on), cars are out, parked cars stand at A-B's bay
+    Assert.True(t.Parked.Count > 0 && Enumerable.Range(0, t.Count).Any(t.Shown));
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    for (var i = 0; i < 1000; i++) Step(0.33); // to 384 m: the way's end (B) stays over AheadM ahead, so nothing about the way changes
+    Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    Assert.Equal(("ab", 1), (c.EdgeId, c.Dir));
+  }
+
+  [Fact] public void Traffic_WayStopsWhereItComesBackAlongARoad() {
+    // X runs east from the dead end P to Q, where a smooth 306 m teardrop loop leaves 30 degrees left and comes back onto X 30 degrees
+    // left again, now westbound: no sharp turn anywhere, so car road runs from X eastbound round the loop onto X westbound, whose lane is
+    // the rider's half of X. The way stops before an edge it already has the other way round, so no car is ever there.
+    // Out from Q on bearing 60 to the tangent point (360, 34.64), clockwise round (380, 0) at 40 m from 120 to -120 degrees, then in from
+    // (360, -34.64) on bearing 300 back to Q: points under 2 m apart, so no kink in the edge.
+    var loop = new List<(double E, double N)>();
+    for (var k = 0; k < 35; k++) loop.Add((300 + 60.0 * k / 35, 34.641 * k / 35));
+    for (var k = 0; k < 84; k++) { var a = (120 - 240.0 * k / 84) * Math.PI / 180; loop.Add((380 + 40 * Math.Cos(a), 40 * Math.Sin(a))); }
+    for (var k = 0; k < 35; k++) loop.Add((360 - 60.0 * k / 35, -34.641 + 34.641 * k / 35));
+    string Pt((double E, double N) p) => FormattableString.Invariant($"{{\"e\":{p.E},\"n\":{p.N},\"h\":0,\"lat\":51.5,\"lon\":-0.15}}");
+    var graph = $$"""
+      {"nodes":[{"id":"P","e":0,"n":0,"h":0,"lat":51.5,"lon":-0.15},{"id":"Q","e":300,"n":0,"h":0,"lat":51.5,"lon":-0.15}],
+       "edges":[{"id":"x","roadName":"X Rd","from":"P","to":"Q","widthM":7.0,"cars":true,"points":[{{Pt((0, 0))}},{{Pt((300, 0))}}]},
+                {"id":"l","roadName":"Loop Rd","from":"Q","to":"Q","widthM":7.0,"cars":true,"points":[{{string.Join(",", loop.Append((300, 0)).Select(Pt))}}]}]}
+      """;
+    var w = WorldData.Parse(WorldFixture.Json()).WithNetwork(graph, """[{"id":"r","name":"R","segments":[{"edge":"x","dir":1},{"edge":"l","dir":1},{"edge":"x","dir":-1}]}]""");
+    var g = RoadGraph.Load(w);
+    var t = new RiderTraffic(g, ["x", "l"], 8, 0, new Random(4));
+    var c = new NetworkCursor(g, g.Route("r"), false);
+    double r = 0; var shown = 0;
+    for (var i = 0; i < 4000; i++) {
+      c.Advance(0.9); r += 0.9; t.Tick(0.1, c, r);
+      Assert.True(Intrusion(t, c, r) is null, $"tick {i}: {Intrusion(t, c, r)}");
+      Assert.False(t.Way.Any(a => t.Way.Any(b => a.Edge == b.Edge && a.Dir == -b.Dir)), "the way has a road both ways");
+      shown += Enumerable.Range(0, t.Count).Count(t.Shown);
+    }
+    Assert.True(shown > 1000, $"{shown} car-ticks");
+  }
+
+  // ---- world life of a chunk --------------------------------------------------------------------------------------------------------
+
+  [Fact] public void ChunkLife_DamagedFiles_GiveNoneOfThatPart_NeverThrow() {
+    var roads = Clearances();
+    var none = ChunkLife.Parse(null, null, null, roads, 0, 0);
+    Assert.Equal((0, 0, 0, 0), (none.Paths.Count, none.Bays.Length, none.Arches.Length, none.Errors.Length));
+    var bad = ChunkLife.Parse("{not json", "{\"bays\": 7", "{\"arches\":[{\"e\":1", roads, 0, 0);   // damaged, all three
+    Assert.Equal((0, 0, 0), (bad.Paths.Count, bad.Bays.Length, bad.Arches.Length));
+    Assert.Contains(bad.Errors, e => e.StartsWith("arches"));
+    // Good parts are kept beside damaged ones: a path, one good bay of three, one good arch of two.
+    var footpaths = """{"paths":[{"id":"p","kind":"osm","closed":false,"points":[[0,50,30],[200,50,30]]}]}""";
+    var lanes = """
+      {"oncoming":null,"ambient_roads":[],"bays":[{"side":"left","source":"osm","edge":"x","points":[[0,2.6,0],[100,2.6,0]]},
+        {"side":"left","source":"osm","edge":"x","points":[[0,2.6,0],null]},{"side":"left","source":"osm","edge":"x","points":[[0,2.6],[5]]}]}
+      """;
+    var world = """{"arches":[{"e":100,"n":0,"heading_rad":1.5707963,"footprint":[[90,-20],[110,-20],[110,20],[90,20]]},{"e":5,"n":5}]}""";
+    var some = ChunkLife.Parse(footpaths, lanes, world, roads, 0, 0);
+    Assert.Single(some.Paths);
+    Assert.Single(some.Bays);
+    var (ae, an, ar) = Assert.Single(some.Arches);
+    Assert.Equal((100, 0, 13), (Math.Round(ae, 3), Math.Round(an, 3), Math.Round(ar, 3))); // half its 20 m depth along the road + 3 m
+    Assert.Single(some.Errors, e => e.StartsWith("an arch"));
+  }
+
   // ---- gantry -----------------------------------------------------------------------------------------------------------------------
+
+  // Every pillar of the arch keeps every road's carriageway + the pillar's half-width; returns the smallest margin over that.
+  internal static double PillarMargin(GantryPlacement.Arch a, RoadGraph g) {
+    var m = double.MaxValue;
+    foreach (var side in new[] { 1, -1 }) {
+      var (pe, pn) = a.At(0, a.HalfSpanM * side);
+      foreach (var e in g.Edges.Values)
+        for (var i = 0; i + 1 < e.Points.Count; i++) {
+          TrackSample p = e.Points[i], q = e.Points[i + 1];
+          double dx = q.E - p.E, dn = q.N - p.N, l2 = dx * dx + dn * dn;
+          var t = l2 > 0 ? Math.Clamp(((pe - p.E) * dx + (pn - p.N) * dn) / l2, 0, 1) : 0;
+          m = Math.Min(m, double.Hypot(p.E + dx * t - pe, p.N + dn * t - pn) - (e.WidthM / 2 + GantryPlacement.PillarHalfM));
+        }
+    }
+    return m;
+  }
+
+  [Fact] public void Gantry_ClearOfEveryRoad_AtAJunctionStart_AndAnOutAndBack() {
+    // The square route starts at A, coming in down J2-A (south) and leaving along A-B (east), 7 m roads. 3 m back up J2-A the east pillar
+    // (4.5 m out) would stand 3 m from A-B's centreline, on its carriageway: the arch steps back to 4 m, where both pillars are clear.
+    var w = WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), Routes);
+    var sq = RouteTrack.Build(w, "square");
+    var a = GantryPlacement.For(sq)!.Value;
+    Assert.Equal((0, 4, Math.Round(Math.PI, 6), 4.5, 7), (Math.Round(a.E, 6), Math.Round(a.N, 6), Math.Round(Math.Abs(a.HeadingRad), 6), a.HalfSpanM, a.RoadWidthM));
+    Assert.Equal(4, a.BackM);
+    Assert.True(PillarMargin(a, sq.Graph) >= 0);
+    // An out-and-back route from the U-turn node D up the North Spur and back: it comes in on C-D (ridden west), so the arch stands over
+    // C-D east of D, facing the finish, clear of D-J1 that leaves D south. The crowd's two sides (along the arch's line) stay either side
+    // of C-D: they never cross over, as they did along the track, which turns back at the line.
+    var oab = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), """
+      [{"id":"spur","name":"Spur","segments":[{"edge":"cd","dir":-1},{"edge":"cg","dir":1},{"edge":"cg","dir":-1},{"edge":"cd","dir":1}]}]
+      """), "spur");
+    var b = GantryPlacement.For(oab)!.Value;
+    Assert.Equal(1000, b.N, 6);
+    Assert.InRange(b.E, 3.9, 60);
+    Assert.Equal(-Math.PI / 2, b.HeadingRad, 6);  // west, toward the line at D
+    Assert.True(PillarMargin(b, oab.Graph) >= 0);
+    foreach (var side in new[] { 1, -1 })
+      for (var along = -7.0; along <= 7; along += 1) {
+        var (pe, pn) = b.At(along, side * (b.RoadWidthM / 2 + 3.6));
+        Assert.Equal(side, Math.Sign(Project(oab.Graph.Edges["cd"], 1, pe, pn).Lat)); // left of the arch's way is left of C-D ridden west
+      }
+  }
 
   [Fact] public void Gantry_StandsAtTheChosenRoutesStart() {
     // The M1 loop: its start (the start offset applied: York Gate on Regent's Park). A network route: its first edge's start, facing it.

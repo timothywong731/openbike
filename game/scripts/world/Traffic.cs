@@ -30,8 +30,14 @@ public partial class Traffic : Node3D {
   readonly MeshInstance3D[][] _distant;
   float _at = float.NaN;
   readonly Origin _o = new(0, 0);
-  readonly List<MeshInstance3D> _parkedCars = [];
+  // Network mode's parked cars: a mesh per car, keyed by its slot so a car that stays put is left alone.
+  sealed class ParkedMesh(MeshInstance3D mi) {
+    public readonly MeshInstance3D Mi = mi; public string? Edge; public int Slot; public Vector3 At; public bool Leaving; public Tween? Fade;
+  }
+  readonly List<ParkedMesh> _parkedCars = [];
+  readonly bool[] _kept = new bool[64];
   NetworkCursor? _cursor; double _riderD; int _parkedVersion = -1;
+  const float FadeS = 0.5f;
 
   /// <summary>Network mode's traffic model (null on the M1 loop).</summary>
   public RiderTraffic? Rider { get; }
@@ -131,16 +137,48 @@ public partial class Traffic : Node3D {
       _cars[i].Visible = true;
       Drive(i, At(s), Fwd(s), (float)rt.SpeedMps(i), dt, cam);
     }
-    if (rt.ParkedVersion == _parkedVersion) return;
+    if (rt.ParkedVersion != _parkedVersion) Park(rt, cam, first: _parkedVersion < 0);
+  }
+
+  // The parked list changed: a car whose slot stays where it was is left alone; one whose slot went, or now stands at the other kerb (the
+  // rider turned back), fades out where the camera can see it (within VisibleM, ahead) and vanishes where it can't; a new one fades in
+  // where it can be seen. So no parked car jumps kerbs, or pops, in view.
+  void Park(RiderTraffic rt, Vector3 cam, bool first) {
     _parkedVersion = rt.ParkedVersion;
-    for (var j = 0; j < rt.Parked.Count; j++) {
-      if (j == _parkedCars.Count) { var m = Car(_merged[0], true); _parkedCars.Add(m); AddChild(m); }
-      var (car, (spot, seed)) = (_parkedCars[j], rt.Parked[j]);
-      car.Mesh = _merged[seed % _merged.Length];
-      Put(car, At(spot), Fwd(spot));
-      car.Visible = true;
+    var fwd = -GetViewport().GetCamera3D().GlobalBasis.Z;
+    bool Seen(Vector3 p) => !first && p.DistanceTo(cam) < VisibleM && (p - cam).Dot(fwd) > 0;
+    var n = Math.Min(rt.Parked.Count, _kept.Length);
+    Array.Clear(_kept, 0, n);
+    foreach (var pm in _parkedCars) {
+      if (pm.Edge is null || pm.Leaving) continue;
+      var j = 0;
+      while (j < n && !(rt.Parked[j].Edge == pm.Edge && rt.Parked[j].Slot == pm.Slot && At(rt.Parked[j].At).DistanceTo(pm.At) < 0.05f)) j++;
+      if (j < n) { _kept[j] = true; continue; }
+      pm.Edge = null;
+      if (!Seen(pm.At)) { pm.Fade?.Kill(); pm.Mi.Visible = false; continue; }
+      pm.Leaving = true;
+      Fade(pm, 1).TweenCallback(Callable.From(() => { pm.Mi.Visible = false; pm.Leaving = false; }));
     }
-    for (var j = rt.Parked.Count; j < _parkedCars.Count; j++) _parkedCars[j].Visible = false;
+    for (var j = 0; j < n; j++) {
+      if (_kept[j]) continue;
+      var pm = _parkedCars.Find(x => x.Edge is null && !x.Leaving);
+      if (pm is null) { _parkedCars.Add(pm = new ParkedMesh(Car(_merged[0], true))); AddChild(pm.Mi); }
+      var (spot, seed, edge, slot) = rt.Parked[j];
+      (pm.Edge, pm.Slot, pm.At) = (edge, slot, At(spot));
+      pm.Mi.Mesh = _merged[seed % _merged.Length];
+      Put(pm.Mi, pm.At, Fwd(spot));
+      pm.Fade?.Kill();
+      pm.Mi.Transparency = Seen(pm.At) ? 1 : 0;
+      pm.Mi.Visible = true;
+      if (pm.Mi.Transparency > 0) Fade(pm, 0);
+    }
+  }
+
+  Tween Fade(ParkedMesh pm, float to) {
+    pm.Fade?.Kill();
+    var tw = pm.Fade = pm.Mi.CreateTween();
+    tw.TweenProperty(pm.Mi, "transparency", to, FadeS);
+    return tw;
   }
 
   Vector3 At(RiderTraffic.Spot s) { var v = WorldFrame.ToLocal(s.E, s.N, s.H, _o.E, _o.N); return new(v.X, v.Y, v.Z); }

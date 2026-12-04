@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Godot;
 using OpenBike.Core.World;
 using V2 = System.Numerics.Vector2;
@@ -8,10 +7,9 @@ namespace OpenBike.World;
 /// <summary>Network mode's world life, fed by the streamed chunks (ChunkStreamer.BuildLife/Added/Dropped). On each chunk's build worker:
 /// its footpaths, cut clear of every network road by that road's own width (FootpathNet.Cut), its parking bays and its arch passages.
 /// On the main thread: its heights (HeightAt, for walkers and the crowd). When the chunks change, the walkers get a new net joined on a
-/// worker (they keep their places on it) and the traffic gets the bays and arches of the chunks now loaded.</summary>
+/// worker (they keep their places on it) and the traffic gets the bays and arches of the chunks now loaded. A chunk whose life files are
+/// damaged loads without that part (ChunkLife.Parse never throws), never without its ground.</summary>
 public partial class NetworkLife : Node {
-  sealed record ChunkLife(List<(V2[] Points, bool Closed)> Paths, ParkingBay[] Bays, (double E, double N, double R)[] Arches);
-
   readonly Dictionary<(int, int), Heightmap> _heights = [];
   readonly Dictionary<string, ChunkLife> _chunks = [];
   readonly double _chunkM;
@@ -33,7 +31,9 @@ public partial class NetworkLife : Node {
     streamer.BuildLife = (c, json) => Read(dir + c.Id + "/", json, roads, _o);
     streamer.Added += (c, hm, life) => {
       _heights[Key(c.E0, c.N0)] = hm;
-      if (life is ChunkLife l) { _chunks[c.Id] = l; _netDirty = true; _trafficDirty |= l.Bays.Length + l.Arches.Length > 0; }
+      if (life is not ChunkLife l) return;
+      if (l.Errors.Length > 0) GD.PushWarning($"[life] chunk {c.Id} loaded without part of its world life: {string.Join("; ", l.Errors)}");
+      _chunks[c.Id] = l; _netDirty = true; _trafficDirty |= l.Bays.Length + l.Arches.Length > 0;
     };
     streamer.Dropped += c => {
       _heights.Remove(Key(c.E0, c.N0));
@@ -87,23 +87,11 @@ public partial class NetworkLife : Node {
     }
   }
 
-  // Worker: the chunk's footpaths (cut), bays and arch passages. A missing or damaged file gives none (LifeData).
+  // Worker: the chunk's footpaths (cut), bays and arch passages (ChunkLife.Parse). Whatever fails, the chunk still loads.
   static ChunkLife Read(string dir, string worldJson, FootpathNet.Roads roads, Origin o) {
-    string? Opt(string f) => Godot.FileAccess.FileExists(dir + f) ? Godot.FileAccess.GetFileAsString(dir + f) : null;
-    var life = LifeData.Parse(Opt("footpaths.json"), Opt("lanes.json"), null);
-    return new(FootpathNet.Cut(life.Footpaths, roads, o.E, o.N), life.Lanes.Bays, Arches(worldJson));
-  }
-
-  // Each arch an edge runs through (world.json "arches"): a circle over its passage, the footprint's depth along the road plus 3 m.
-  static (double E, double N, double R)[] Arches(string json) {
-    if (!json.Contains("\"arches\"", StringComparison.Ordinal) || json.Contains("\"arches\":[]", StringComparison.Ordinal)) return []; // 39 of 41 chunks: no parse
-    using var doc = JsonDocument.Parse(json);
-    if (!doc.RootElement.TryGetProperty("arches", out var arches) || arches.ValueKind != JsonValueKind.Array) return [];
-    return [.. arches.EnumerateArray().Select(a => {
-      double e = a.GetProperty("e").GetDouble(), n = a.GetProperty("n").GetDouble(), h = a.GetProperty("heading_rad").GetDouble();
-      var along = a.GetProperty("footprint").EnumerateArray().Select(p => (p[0].GetDouble() - e) * Math.Sin(h) + (p[1].GetDouble() - n) * Math.Cos(h)).ToArray();
-      double lo = along.Min(), hi = along.Max();
-      return (e + Math.Sin(h) * (lo + hi) / 2, n + Math.Cos(h) * (lo + hi) / 2, (hi - lo) / 2 + 3);
-    })];
+    try {
+      string? Opt(string f) => Godot.FileAccess.FileExists(dir + f) ? Godot.FileAccess.GetFileAsString(dir + f) : null;
+      return ChunkLife.Parse(Opt("footpaths.json"), Opt("lanes.json"), worldJson, roads, o.E, o.N);
+    } catch (Exception e) { return ChunkLife.Empty with { Errors = [$"reading {dir}: {e.Message}"] }; }
   }
 }

@@ -88,13 +88,18 @@ public sealed class NetworkCursor
     }
 
     /// <summary>The edges the cursor will ride, from the one it is on, until <paramref name="metres"/> past the rider (as AheadProfile).</summary>
-    public IReadOnlyList<(GraphEdge Edge, int Dir)> EdgesAhead(double metres)
+    public IReadOnlyList<(GraphEdge Edge, int Dir)> EdgesAhead(double metres) { var l = new List<(GraphEdge, int)>(); EdgesAhead(metres, l); return l; }
+
+    /// <summary>EdgesAhead into a list the caller keeps (cleared first).</summary>
+    public void EdgesAhead(double metres, List<(GraphEdge Edge, int Dir)> into)
     {
         var st = _st;
-        var l = new List<(GraphEdge, int)> { (st.Edge, st.Dir) };
-        for (double d = st.Edge.LengthM - st.S; d < metres; d += st.Edge.LengthM) { Cross(ref st); l.Add((st.Edge, st.Dir)); }
-        return l;
+        into.Clear(); into.Add((st.Edge, st.Dir));
+        for (double d = st.Edge.LengthM - st.S; d < metres; d += st.Edge.LengthM) { Cross(ref st); into.Add((st.Edge, st.Dir)); }
     }
+
+    /// <summary>The way picked at the next junction (Choose), or null: with the edge and direction, all the way ahead depends on.</summary>
+    public (TurnChoice Choice, string Node)? Chosen => _st.Pick is { } c ? (c, _st.PickNode!) : null;
 
     void Move(ref State st, double ds)
     {

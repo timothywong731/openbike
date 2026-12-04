@@ -9,8 +9,8 @@ namespace OpenBike.Core.World;
 /// moving car spawns SpawnMinM-SpawnMaxM ahead on the run of car road the rider is on, which ends at a car-free stretch or at a junction
 /// turning more than SharpRad either way (round a sharp right turn a car would cut the corner; round a hairpin left one, such as Clarence
 /// Gate's 130 degrees, the two carriageways overlap at the mouth), and is hidden PassedM after passing the rider, out of the chase
-/// camera's view.
-/// Pure: a seeded Random, time advanced by Tick; BNG metres in and out.</summary>
+/// camera's view. The way is worked out again only when the rider's edge, direction or pick changes or its end comes within AheadM, and
+/// steady riding allocates nothing. Pure: a seeded Random, time advanced by Tick; BNG metres in and out.</summary>
 public sealed class RiderTraffic {
   /// <summary>The oncoming lane right of the centreline (lanes.json edge_oncoming offset_m).</summary>
   public const double LaneM = 2.5;
@@ -29,23 +29,26 @@ public sealed class RiderTraffic {
   public readonly record struct Seg(GraphEdge Edge, int Dir, double D0) { public double End => D0 + Edge.LengthM; }
   /// <summary>A car's place (BNG, H the road's height) and the way it faces (bearing, as TrackSample.HeadingRad).</summary>
   public readonly record struct Spot(double E, double N, double H, double HeadingRad);
-  /// <summary>A parked car: its spot and a number fixed for its slot (the game picks its model by it).</summary>
-  public readonly record struct ParkedCar(Spot At, int Seed);
+  /// <summary>A parked car: its spot, a number fixed for its slot (the game picks its model by it) and its slot (edge and index along it,
+  /// from the edge's From): the same slot whichever way the rider rides the edge, standing at whichever kerb is then their left.</summary>
+  public readonly record struct ParkedCar(Spot At, int Seed, string Edge, int Slot);
 
   readonly RoadGraph _g;
   readonly HashSet<string> _cars;
-  readonly int _parkedMax;
+  readonly int _parkedMax, _seed;
   readonly Random _rng;
   readonly double[] _d, _v, _want;
   readonly bool[] _shown;
   readonly int[] _lead;
   readonly Dictionary<string, double[]> _slots = [];
-  readonly Dictionary<(string, int), int> _taken = []; // slot -> its seed, or -1: a free slot (decided once, the first time it is seen)
   readonly List<ParkedCar> _parked = [];
+  readonly List<(double Dist, ParkedCar Car)> _found = [];
+  readonly List<(GraphEdge Edge, int Dir)> _ahead = [];
+  readonly List<double> _sharp = [];
   (double E, double N, double R)[] _carFree = [];
-  List<Seg> _way = [];
-  List<double> _sharp = [];
-  double _r = double.NaN, _parkR = double.NaN;
+  List<Seg> _way = [], _spare = [];
+  string? _wayEdge; int _wayDir; (TurnChoice, string)? _wayPick; bool _wayCut;
+  double _r = double.NaN, _parkR = double.NaN, _runFrom = double.NaN, _runEnd = double.NaN;
   int _next;
 
   public int Count => _d.Length;
@@ -61,7 +64,7 @@ public sealed class RiderTraffic {
   /// <param name="oncoming">Moving cars (WorldDetailLevel.Oncoming).</param>
   /// <param name="parked">At most this many parked cars at once (WorldDetailLevel.Parked); it sets the share of slots taken too.</param>
   public RiderTraffic(RoadGraph graph, IEnumerable<string> carEdges, int oncoming, int parked, Random rng) {
-    _g = graph; _cars = [.. carEdges]; _parkedMax = Math.Max(0, parked); _rng = rng;
+    _g = graph; _cars = [.. carEdges]; _parkedMax = Math.Max(0, parked); _rng = rng; _seed = rng.Next();
     var n = Math.Max(0, oncoming);
     _d = new double[n]; _v = new double[n]; _want = new double[n]; _shown = new bool[n]; _lead = new int[n];
     for (var i = 0; i < n; i++) _want[i] = _v[i] = (LaneTraffic.MinKmh + rng.NextDouble() * (LaneTraffic.MaxKmh - LaneTraffic.MinKmh)) / 3.6;
@@ -89,18 +92,11 @@ public sealed class RiderTraffic {
   }
 
   /// <summary>Arch passages (centre and radius, BNG): no car drives through or parks in one.</summary>
-  public void SetCarFree(IEnumerable<(double E, double N, double R)> zones) { _carFree = [.. zones]; _parkR = double.NaN; }
+  public void SetCarFree(IEnumerable<(double E, double N, double R)> zones) { _carFree = [.. zones]; _parkR = _runFrom = _runEnd = double.NaN; }
 
   /// <summary>Moves the cars on by dt with the rider at <paramref name="riderD"/> (their DistanceM) on <paramref name="cursor"/>.</summary>
   public void Tick(double dt, NetworkCursor cursor, double riderD) {
-    var way = WayAhead(cursor, riderD);
-    var changed = way.Count != _way.Count;
-    for (var i = 0; i < way.Count && !changed; i++) changed = !Same(way[i], _way[i]);
-    if (changed) {
-      for (var i = 0; i < Count; i++) // re-resolve: a car on a stretch the rider will no longer ride goes now
-        if (_shown[i] && (Find(_way, _d[i]) is var k && (k < 0 || !way.Exists(s => Same(s, _way[k]))))) _shown[i] = false;
-      (_way, _sharp) = (way, Sharp(way));
-    }
+    var changed = WayStale(cursor, riderD) && Rebuild(cursor, riderD);
     var jumped = !(Math.Abs(riderD - _r) < JumpM);
     _r = riderD;
     if (jumped) { Array.Fill(_shown, false); Spread(); }
@@ -117,30 +113,50 @@ public sealed class RiderTraffic {
     return new(c.E + Math.Cos(h) * LaneM, c.N - Math.Sin(h) * LaneM, c.H, h + Math.PI);
   }
 
+  // The way ahead depends on the rider's edge, direction and pick (the route state changes only at a node, with the edge); it runs out
+  // when its end comes within AheadM, unless it ends where it turns back.
+  bool WayStale(NetworkCursor cursor, double riderD) =>
+    _way.Count == 0 || cursor.EdgeId != _wayEdge || cursor.Dir != _wayDir || cursor.Chosen != _wayPick || !_wayCut && _way[^1].End - riderD < AheadM;
+
   // The way: the edge before the rider's (when they rode on into this one, not when they turned back), theirs, and the cursor's way on
-  // until AheadM, stopping where it turns back (beyond a U-turn the lane would be on the rider's side of the same road).
-  List<Seg> WayAhead(NetworkCursor cursor, double riderD) {
-    var ahead = cursor.EdgesAhead(AheadM);
-    var cur = new Seg(ahead[0].Edge, ahead[0].Dir, riderD - cursor.Position.RoadOffsetM);
-    var w = new List<Seg>();
-    var k = _way.FindIndex(s => Same(s, cur));
+  // until AheadM, stopping before an edge the way already has the other way round (a U-turn, or a loop back along a road it took): there
+  // the lane would be on the rider's half of that road. Built into the spare list; when it differs from the current way the two swap and
+  // a car on a stretch the rider will no longer ride goes now. True when it changed.
+  bool Rebuild(NetworkCursor cursor, double riderD) {
+    cursor.EdgesAhead(AheadM, _ahead);
+    var cur = new Seg(_ahead[0].Edge, _ahead[0].Dir, riderD - cursor.Position.RoadOffsetM);
+    var w = _spare; w.Clear();
+    var k = -1;
+    for (var i = 0; i < _way.Count && k < 0; i++) if (Same(_way[i], cur)) k = i;
     if (k > 0) w.Add(_way[k - 1]);
     w.Add(cur);
-    for (var i = 1; i < ahead.Count && !(ReferenceEquals(ahead[i].Edge, w[^1].Edge) && ahead[i].Dir == -w[^1].Dir); i++) w.Add(new(ahead[i].Edge, ahead[i].Dir, w[^1].End));
-    return w;
+    _wayCut = false;
+    for (var i = 1; i < _ahead.Count && !_wayCut; i++) {
+      var (e, d) = _ahead[i];
+      for (var j = 0; j < w.Count && !_wayCut; j++) _wayCut = ReferenceEquals(w[j].Edge, e) && w[j].Dir == -d;
+      if (!_wayCut) w.Add(new(e, d, w[^1].End));
+    }
+    (_wayEdge, _wayDir, _wayPick) = (cur.Edge.Id, cur.Dir, cursor.Chosen);
+    var changed = w.Count != _way.Count;
+    for (var i = 0; i < w.Count && !changed; i++) changed = !Same(w[i], _way[i]);
+    if (!changed) return false; // the same way: keep its ride distances as they were
+    for (var i = 0; i < Count; i++) {
+      if (!_shown[i]) continue;
+      var s = Find(_way, _d[i]);
+      var kept = false;
+      for (var j = 0; s >= 0 && j < w.Count && !kept; j++) kept = Same(w[j], _way[s]);
+      if (!kept) _shown[i] = false;
+    }
+    (_way, _spare) = (w, _way);
+    _sharp.Clear();
+    for (var i = 0; i + 1 < _way.Count; i++) // the junctions it turns more than SharpRad at (their headings, as the cursor reads them)
+      if (Math.Abs(Math.IEEERemainder(Bearing(_way[i + 1].Edge, _way[i + 1].Dir, false) - Bearing(_way[i].Edge, _way[i].Dir, true), 2 * Math.PI)) > SharpRad)
+        _sharp.Add(_way[i].End);
+    _runFrom = _runEnd = double.NaN;
+    return true;
   }
 
   static bool Same(Seg a, Seg b) => ReferenceEquals(a.Edge, b.Edge) && a.Dir == b.Dir && Math.Abs(a.D0 - b.D0) < MatchM;
-
-  // Ride distances of the nodes where the way turns by more than SharpRad (the junction headings, as the cursor reads them).
-  static List<double> Sharp(List<Seg> way) {
-    var l = new List<double>();
-    for (var i = 0; i + 1 < way.Count; i++) {
-      double a = Bearing(way[i].Edge, way[i].Dir, true), b = Bearing(way[i + 1].Edge, way[i + 1].Dir, false);
-      if (Math.Abs(Math.IEEERemainder(b - a, 2 * Math.PI)) > SharpRad) l.Add(way[i].End);
-    }
-    return l;
-  }
 
   static double Bearing(GraphEdge e, int dir, bool arriving) {
     double w = Math.Min(HeadingWindowM, e.LengthM), s = arriving ? e.LengthM - w : 0;
@@ -164,16 +180,26 @@ public sealed class RiderTraffic {
 
   bool CarAt(double d) {
     var i = Find(_way, d);
-    if (i < 0 || !_cars.Contains(_way[i].Edge.Id) || _sharp.Exists(x => Math.Abs(x - d) < CornerM)) return false;
+    if (i < 0 || !_cars.Contains(_way[i].Edge.Id)) return false;
+    foreach (var x in _sharp) if (Math.Abs(x - d) < CornerM) return false;
     if (_carFree.Length == 0) return true;
     var p = Point(d);
-    return !Array.Exists(_carFree, z => (p.E - z.E) * (p.E - z.E) + (p.N - z.N) * (p.N - z.N) < z.R * z.R);
+    return !InCarFree(p.E, p.N);
   }
 
-  // Car road all the way from the rider to d (and a car's length past it).
-  bool CarRun(double from, double to) {
-    for (var x = from; x < to + 2 + StepM; x += StepM) if (!CarAt(Math.Min(x, to + 2))) return false;
-    return true;
+  bool InCarFree(double e, double n) {
+    foreach (var z in _carFree) if ((e - z.E) * (e - z.E) + (n - z.N) * (n - z.N) < z.R * z.R) return true;
+    return false;
+  }
+
+  // Car road all the way from the rider to d and a car's length past it: within the run of car road the rider is on, worked out again
+  // only when they leave it or the way changes.
+  bool CarRun(double d) {
+    if (!(_r >= _runFrom && _r < _runEnd)) {
+      _runFrom = _runEnd = _r;
+      if (CarAt(_r)) { var x = _r; while (x < _way[^1].End && CarAt(x + StepM)) x += StepM; _runEnd = x; }
+    }
+    return d + 2 <= _runEnd;
   }
 
   bool Free(double d) { for (var k = 0; k < Count; k++) if (_shown[k] && Math.Abs(_d[k] - d) < LaneTraffic.FollowM) return false; return true; }
@@ -184,7 +210,7 @@ public sealed class RiderTraffic {
     var step = Math.Max((SpawnMaxM - 30) / Count, LaneTraffic.FollowM);
     for (var i = 0; i < Count; i++) {
       var d = _r + 30 + i * step + _rng.NextDouble() * (step - LaneTraffic.FollowM);
-      if (CarRun(_r, d)) { _shown[i] = true; _d[i] = d; _v[i] = _want[i]; }
+      if (CarRun(d)) { _shown[i] = true; _d[i] = d; _v[i] = _want[i]; }
     }
   }
 
@@ -194,7 +220,7 @@ public sealed class RiderTraffic {
     var i = _next = (_next + 1) % Count;
     if (_shown[i]) return;
     var d = _r + SpawnMinM + _rng.NextDouble() * (SpawnMaxM - SpawnMinM);
-    if (Free(d) && CarRun(_r, d)) { _shown[i] = true; _d[i] = d; _v[i] = _want[i]; }
+    if (Free(d) && CarRun(d)) { _shown[i] = true; _d[i] = d; _v[i] = _want[i]; }
   }
 
   // LaneTraffic's follow law, toward lower ride distance: aim FollowM behind the car ahead, never braking harder than BrakeMps2.
@@ -217,7 +243,7 @@ public sealed class RiderTraffic {
   // facing their way; the nearest _parkedMax.
   void Park() {
     _parkR = _r; ParkedVersion++;
-    var found = new List<(double Dist, ParkedCar Car)>();
+    _found.Clear();
     foreach (var seg in _way) {
       if (!_slots.TryGetValue(seg.Edge.Id, out var slots)) continue;
       var e = seg.Edge;
@@ -225,22 +251,30 @@ public sealed class RiderTraffic {
       foreach (var s in slots) {
         var along = seg.Dir == 1 ? s : e.LengthM - s;
         var d = seg.D0 + along;
-        if (d < _r - ParkBehindM || d > _r + ParkAheadM || Taken(e.Id, s) is not { } seed) continue;
+        var k = (int)(s / TrafficPlan.SlotM);
+        if (d < _r - ParkBehindM || d > _r + ParkAheadM || Taken(e.Id, k) is not { } seed) continue;
         var c = NetworkCursor.Sample(e, seg.Dir, along);
         TrackSample a = NetworkCursor.Sample(e, seg.Dir, Math.Max(0, along - ChordM)), b = NetworkCursor.Sample(e, seg.Dir, Math.Min(e.LengthM, along + ChordM));
         var h = Math.Atan2(b.E - a.E, b.N - a.N);
         var at = new Spot(c.E - Math.Cos(h) * off, c.N + Math.Sin(h) * off, c.H, h);
-        if (!Array.Exists(_carFree, z => (at.E - z.E) * (at.E - z.E) + (at.N - z.N) * (at.N - z.N) < z.R * z.R)) found.Add((Math.Abs(d - _r), new(at, seed)));
+        if (!InCarFree(at.E, at.N)) _found.Add((Math.Abs(d - _r), new(at, seed, e.Id, k)));
       }
     }
+    _found.Sort(static (x, y) => x.Dist.CompareTo(y.Dist));
     _parked.Clear();
-    _parked.AddRange(found.OrderBy(x => x.Dist).Take(_parkedMax).Select(x => x.Car));
+    for (var i = 0; i < _found.Count && i < _parkedMax; i++) _parked.Add(_found[i].Car);
   }
 
-  int? Taken(string edge, double s) {
-    var key = (edge, (int)(s / TrafficPlan.SlotM));
-    if (!_taken.TryGetValue(key, out var seed)) _taken[key] = seed = _rng.NextDouble() * SlotsPerCar * 12 < _parkedMax ? _rng.Next(int.MaxValue) : -1;
-    return seed < 0 ? null : seed;
+  // Whether slot k of an edge is taken (one in SlotsPerCar x 12 / parked), and its model's number: a hash with the ride's seed, so a slot
+  // is the same each time the rider comes by and nothing is stored.
+  int? Taken(string edge, int k) =>
+    Hash(edge, k, _seed) % 10000 < _parkedMax * 10000 / (SlotsPerCar * 12) ? (int)(Hash(edge, k, ~_seed) >> 1) : null;
+
+  static uint Hash(string s, int k, int seed) { // FNV-1a over the edge id, the slot and the seed
+    var h = 2166136261u ^ (uint)seed;
+    foreach (var c in s) h = (h ^ c) * 16777619u;
+    h = (h ^ (uint)k) * 16777619u;
+    return h ^ (h >> 15);
   }
 
   // How far along e (from its From) the point nearest p lies.

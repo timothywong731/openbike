@@ -88,10 +88,13 @@ public partial class RideScene : Node3D {
     // Once per ride: the sky, the gantry, the people and the ambient field share it. In a network area the start line is the chosen
     // route's (poi.json's is the first route's), and the walkers, traffic and ground heights come from the streamed chunks (NetworkLife).
     _life = WorldLoader.ReadLife(_netLife is null ? WorldLoader.LegacyArea : App.I.World.Area);
-    double? startW = null; Func<double, double, double> heightAt = _netLife is null ? hm.HeightAt : _netLife.HeightAt;
-    if (_netLife is not null) { // the road under the arch, which stands just before the line on the road the rider comes in on
-      _life = _life with { Pois = _life.Pois with { Start = GantryBoard.Line(track) } };
-      startW = track.Graph.Edges[track.Sample(-Gantry.BehindM).RoadId].WidthM;
+    Func<double, double, double> heightAt = _netLife is null ? hm.HeightAt : _netLife.HeightAt;
+    GantryPlacement.Arch? arch = null;
+    if (_netLife is not null) { // the arch across the road the rider comes in on, clear of every road; the crowd and its sounds stand there
+      arch = GantryPlacement.For(track);
+      _life = _life with { Pois = _life.Pois with { Start = arch is { } a ? new StartLine(a.E, a.N, a.H, a.HeadingRad) : null } };
+      GD.Print(arch is { } g ? $"[gantry] {g.BackM:0} m back from the line, pillars {g.HalfSpanM:0.0} m out across a {g.RoadWidthM:0} m road"
+        : "[gantry] no place near the line keeps both pillars off the roads: no gantry");
     }
     {
       var s0 = track.Sample(0); var h = WorldFrame.ToLocal(s0.E, s0.N, s0.H, world.Origin.E, world.Origin.N); var home = new Vector3(h.X, h.Y, h.Z);
@@ -99,9 +102,9 @@ public partial class RideScene : Node3D {
       if ((_walkers = _netLife is null ? Walkers.Build(_life, world, hm, benches, detail.Walkers, home) : _netLife.MakeWalkers(detail.Walkers, home, _life.Pois.Lakes)) is not null) AddChild(_walkers);
     }
     if ((_traffic = _netLife is null ? Traffic.Build(_life, world, track, detail) : _netLife.MakeTraffic(detail)) is not null) AddChild(_traffic);
-    if ((_gantry = Gantry.Build(_life, world, startW, _netLife is null ? null : track)) is not null) {
+    if ((_gantry = arch is { } ga ? Gantry.Build(ga, world) : _netLife is null ? Gantry.Build(_life, world) : null) is not null) {
       AddChild(_gantry);
-      if ((_crowd = Crowd.Build(_life, world, track, heightAt, detail.Spectators, startW, _netLife is null ? null : _netLife.Standable)) is not null) AddChild(_crowd);
+      if ((_crowd = Crowd.Build(_life, world, track, heightAt, detail.Spectators, arch, _netLife is null ? null : _netLife.Standable)) is not null) AddChild(_crowd);
     }
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);

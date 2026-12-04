@@ -20,19 +20,21 @@ public partial class Crowd : Node3D {
 
   /// <summary>Null without a start line in the world data (no gantry) or with a count of 0.</summary>
   /// <param name="heightAt">Ground height at BNG (e, n): the M1 heightmap, or the network's loaded chunks.</param>
-  /// <param name="widthM">The road's width under the arch; the M1 loop's road when null.</param>
+  /// <param name="arch">A network route's arch (GantryPlacement): the crowd stands along its straight line, across the road under it, so its
+  /// two sides never cross over (an out-and-back route's track turns back at its line). Null on the M1 loop: along the track.</param>
   /// <param name="standable">A network: whether a person or barrier may stand at BNG (e, n). A route starts at a junction, where another
   /// road can pass beside the crowd; nobody stands on it. Null on the M1 loop.</param>
-  public static Crowd? Build(LifeData life, WorldData world, RouteTrack track, Func<double, double, double> heightAt, int count, double? widthM = null,
+  public static Crowd? Build(LifeData life, WorldData world, RouteTrack track, Func<double, double, double> heightAt, int count, GantryPlacement.Arch? arch = null,
       Func<double, double, bool>? standable = null) {
     if (life.Pois.Start is null || count <= 0) return null;
     var road = world.Roads.FirstOrDefault(r => r.Rideable && r.Closed);
-    var kerb = widthM / 2 ?? (road?.WidthM > 0 ? road.WidthM / 2 : 3.5);
+    var kerb = arch?.RoadWidthM / 2 ?? (road?.WidthM > 0 ? road.WidthM / 2 : 3.5);
     var crowd = new Crowd { Name = "Crowd" };
     var rng = new Random(11);
     Vector3 L(double e, double n) { var v = WorldFrame.ToLocal(e, n, heightAt(e, n), world.Origin.E, world.Origin.N); return new(v.X, v.Y, v.Z); }
     // A point `lat` metres to the side (left of travel +1, right -1) of the road `a` metres past the arch, and the road's heading there.
     (double E, double N, double H) At(double a, double lat, int side) {
+      if (arch is { } g) { var (ge, gn) = g.At(a, lat * side); return (ge, gn, g.HeadingRad); }
       var s = track.Sample(-ArchM + a);
       return (s.E - Math.Cos(s.HeadingRad) * lat * side, s.N + Math.Sin(s.HeadingRad) * lat * side, s.HeadingRad);
     }

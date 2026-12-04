@@ -188,3 +188,48 @@ public static class GantryBoard {
   /// the network's Outer Circle that is York Gate; an out-and-back route's is its start (the far end is a U-turn, not the line).</summary>
   public static StartLine Line(RouteTrack track) { var s = track.Sample(0); return new(s.E, s.N, s.H, s.HeadingRad); }
 }
+
+/// <summary>Where a network route's start/finish gantry stands. A network route starts at a junction: the road the rider comes in on can
+/// arrive from another way, and other roads pass beside the line. So the arch stands BackM back along the route, across the road the
+/// rider comes in on, its pillars' centres PillarOutM outside that road's kerbs (as M5a's); while a pillar would stand on any network
+/// road's carriageway (within its half-width + PillarHalfM of its centreline), it narrows to TightOutM, then steps back StepM at a time,
+/// up to MaxBackM. An out-and-back route comes in on its first road, ridden back, so its arch stands over the road it starts on, facing
+/// the finish. The crowd stands along the arch's straight line (At), so its two sides never cross over. Null when nowhere fits.</summary>
+public static class GantryPlacement {
+  public const double BackM = 3, StepM = 1, MaxBackM = 60, PillarOutM = 1, TightOutM = 0.4, PillarHalfM = 0.35;
+
+  /// <summary>The arch: its centre (BNG, H the road's height), the way riders come through it (bearing), from its centre to each pillar's
+  /// centre, the width of the road under it, and how far back along the route from the line it stands.</summary>
+  public readonly record struct Arch(double E, double N, double H, double HeadingRad, double HalfSpanM, double RoadWidthM, double BackM) {
+    /// <summary>The point <paramref name="along"/> metres ahead (in HeadingRad) and <paramref name="left"/> metres to the left of the centre.</summary>
+    public (double E, double N) At(double along, double left) =>
+      (E + Math.Sin(HeadingRad) * along - Math.Cos(HeadingRad) * left, N + Math.Cos(HeadingRad) * along + Math.Sin(HeadingRad) * left);
+  }
+
+  public static Arch? For(RouteTrack track) {
+    var line = track.Sample(0);
+    var near = new List<(double Ae, double An, double Be, double Bn, double Clear)>(); // the network's segments near the line
+    foreach (var e in track.Graph.Edges.Values)
+      for (var i = 0; i + 1 < e.Points.Count; i++) {
+        TrackSample a = e.Points[i], b = e.Points[i + 1];
+        if (Math.Min(double.Hypot(a.E - line.E, a.N - line.N), double.Hypot(b.E - line.E, b.N - line.N)) < MaxBackM + 50)
+          near.Add((a.E, a.N, b.E, b.N, e.WidthM / 2 + PillarHalfM));
+      }
+    bool Clear((double E, double N) p) => near.TrueForAll(s => Dist(p.E, p.N, s.Ae, s.An, s.Be, s.Bn) >= s.Clear);
+    for (var back = BackM; back <= MaxBackM; back += StepM) {
+      var s = track.Sample(-back);
+      var w = track.Graph.Edges[s.RoadId].WidthM;
+      foreach (var outM in (ReadOnlySpan<double>)[PillarOutM, TightOutM]) {
+        var arch = new Arch(s.E, s.N, s.H, s.HeadingRad, w / 2 + outM, w, back);
+        if (Clear(arch.At(0, arch.HalfSpanM)) && Clear(arch.At(0, -arch.HalfSpanM))) return arch;
+      }
+    }
+    return null;
+  }
+
+  static double Dist(double pe, double pn, double ae, double an, double be, double bn) {
+    double dx = be - ae, dn = bn - an, len2 = dx * dx + dn * dn;
+    var t = len2 > 0 ? Math.Clamp(((pe - ae) * dx + (pn - an) * dn) / len2, 0, 1) : 0;
+    return double.Hypot(ae + dx * t - pe, an + dn * t - pn);
+  }
+}

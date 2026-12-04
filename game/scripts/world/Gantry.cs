@@ -11,25 +11,30 @@ namespace OpenBike.World;
 /// approaching rider.</summary>
 public partial class Gantry : Node3D {
   const float ClearM = 5.4f, BeamH = 1.2f, Pillar = 0.7f, PoleM = 2.6f;
-  public const double BehindM = 3;
+  const double BehindM = 3;
   static readonly Color Navy = new("0b1626"), Orange = new("ff8a2a"), Led = new("ffc23d"), Board = new("101317");
   readonly List<Label3D> _board = [];
 
   /// <summary>Where the flags' flapping sound sits (parent space, which is world space: the ride scene is at the origin).</summary>
   public Vector3 FlagSound => Transform * new Vector3(0, ClearM + BeamH + PoleM, 0);
 
-  /// <summary>Null when the world data has no start line (an older pipeline run).</summary>
-  /// <param name="widthM">The road's width under the arch; the M1 loop's road when null.</param>
-  /// <param name="track">A network route: the arch stands BehindM back along it, across the road the rider comes in on (its start is a
-  /// junction, where that road can arrive from another way). Null on the M1 loop: straight back from the line, as M5a placed it.</param>
-  public static Gantry? Build(LifeData life, WorldData world, double? widthM = null, RouteTrack? track = null) {
+  /// <summary>Null when the world data has no start line (an older pipeline run). M1's loop: BehindM straight back from the line, across
+  /// its road, as M5a placed it.</summary>
+  public static Gantry? Build(LifeData life, WorldData world) {
     if (life.Pois.Start is not { } s) return null;
     var road = world.Roads.FirstOrDefault(r => r.Rideable && r.Closed);
-    var (e, n, z, h) = track?.Sample(-BehindM) is { } b ? (b.E, b.N, b.H, b.HeadingRad)
-      : (s.E - Math.Sin(s.HeadingRad) * BehindM, s.N - Math.Cos(s.HeadingRad) * BehindM, s.Z, s.HeadingRad);
-    var p = WorldFrame.ToLocal(e, n, z, world.Origin.E, world.Origin.N);
-    var g = new Gantry { Name = "Gantry", Position = new Vector3(p.X, p.Y, p.Z), Rotation = new Vector3(0, (float)-h, 0) };
-    g.Dress((float)(widthM ?? (road?.WidthM > 0 ? road.WidthM : 7)) / 2 + 1f);
+    var p = WorldFrame.ToLocal(s.E - Math.Sin(s.HeadingRad) * BehindM, s.N - Math.Cos(s.HeadingRad) * BehindM, s.Z, world.Origin.E, world.Origin.N);
+    var g = new Gantry { Name = "Gantry", Position = new Vector3(p.X, p.Y, p.Z), Rotation = new Vector3(0, (float)-s.HeadingRad, 0) };
+    g.Dress((float)(road?.WidthM > 0 ? road.WidthM : 7) / 2 + 1f);
+    return g;
+  }
+
+  /// <summary>A network route's gantry, where GantryPlacement put it: across the road the rider comes in on, both pillars clear of every
+  /// road.</summary>
+  public static Gantry Build(GantryPlacement.Arch a, WorldData world) {
+    var p = WorldFrame.ToLocal(a.E, a.N, a.H, world.Origin.E, world.Origin.N);
+    var g = new Gantry { Name = "Gantry", Position = new Vector3(p.X, p.Y, p.Z), Rotation = new Vector3(0, (float)-a.HeadingRad, 0) };
+    g.Dress((float)a.HalfSpanM);
     return g;
   }
 

@@ -157,7 +157,10 @@ public partial class ChunkStreamer : Node3D {
     var steps = new Steps();
     WorldLoader.Ground(steps, w, hm, lc, _kit);
     SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit);
-    _life[c.Id] = (hm, BuildLife?.Invoke(c, json)); // ponytail: a build that ends after its chunk was dropped leaves this until the chunk's next load
+    object? life = null;
+    try { life = BuildLife?.Invoke(c, json); }
+    catch (Exception e) { GD.PushError($"Chunk {c.Id}: its world life failed; the chunk loads without it: {e}"); } // never the ground's fault
+    _life[c.Id] = (hm, life); // ponytail: a build that ends after its chunk was dropped leaves this until the chunk's next load
     steps.BuildMs = sw.Elapsed.TotalMilliseconds;
     return steps;
   }
