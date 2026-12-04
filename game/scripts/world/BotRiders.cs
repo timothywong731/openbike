@@ -11,7 +11,8 @@ namespace OpenBike.World;
 /// instance), shrinking to nothing from FadeStartM to DrawM (PackRender.FadeScale) so none pops; beyond DrawM a bot is not drawn. Bots
 /// cast no real shadow (only the human does): each has a blob, so a swap between rig and instance (PickNearest's hysteresis) changes
 /// nothing under it. The crank snaps by up to half a pose (22.5 degrees) at a swap. Bots stand where the human would (RideScene.At) at
-/// their route progress and lane, the lane eased in (PackRender.Smooth) with a slight yaw into the change. Name tags (a 2D overlay
+/// their route progress and lane, the lane eased in (PackRender.Smooth) with a slight yaw into the change; one riding the rider's way the
+/// other way (an out-and-back, a U-turn) is drawn between the centreline and the oncoming cars (PackRender.Oncoming). Name tags (a 2D overlay
 /// under the HUD) float over the PackRender.Tags nearest within PackRender.TagM, hidden behind the camera. A full rig nearer the camera than the rider fades
 /// (PackRender.NearTransparency) when it is near the camera-to-rider line, so a bot on the rider's wheel doesn't hide the rider from the
 /// chase camera; a faded rig has no tag. Sits at the scene origin.</summary>
@@ -90,20 +91,24 @@ public partial class BotRiders : Node3D {
 
   /// <summary>Draws these bots this frame (dt: the ride frame's seconds). A bot missing from the list is gone (its rig goes back to the pool).</summary>
   /// <param name="rider">Where the rider is: a rig nearer the camera than them fades (PackRender.NearTransparency); null fades none.</param>
-  public void Show(IReadOnlyList<BotView> views, double dt, Vector3? rider = null) {
+  /// <param name="cursor">The rider on the roads: a bot riding their way the other way is drawn clear of the oncoming cars
+  /// (PackRender.Oncoming); null: none is.</param>
+  public void Show(IReadOnlyList<BotView> views, double dt, Vector3? rider = null, NetworkCursor? cursor = null) {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var c = cam.GlobalPosition; var n = views.Count; _frame++;
+    if (cursor is null) _way.Clear(); else Way(cursor);
     var look = -cam.GlobalBasis.Z; var riderDepth = rider is { } rp ? (rp - c).Dot(look) : double.NegativeInfinity;
     var line = rider is { } rl ? new Vector2(rl.X - c.X, rl.Z - c.Z).Normalized() : Vector2.Zero; // the camera-to-rider line, across the ground
     Prewarm(c, look);
     if (_dist.Length < n) { _order = new Bot[n]; _dist = new double[n]; _tagDist = new double[n]; _pick = new bool[n]; }
     for (var i = 0; i < n; i++) {
-      var v = views[i];
-      if (!_bots.TryGetValue(v.Id, out var b)) _bots[v.Id] = b = new Bot { Lateral = v.LateralM, Crank = PackRender.PhaseFor(v.Id) };
-      var lat = PackRender.Smooth(b.Lateral, v.LateralM, PackRender.LateralK, dt);
+      var v = views[i]; var at = _track.Sample(v.ProgressM);
+      var y = _way.Count > 0 && PackRender.Oncoming(at.RoadId, at.Dir, _way) ? PackRender.OncomingLeftM(v.LateralM) : v.LateralM;
+      if (!_bots.TryGetValue(v.Id, out var b)) _bots[v.Id] = b = new Bot { Lateral = y, Crank = PackRender.PhaseFor(v.Id) };
+      var lat = PackRender.Smooth(b.Lateral, y, PackRender.LateralK, dt);
       b.Yaw = PackRender.Smooth(b.Yaw, PackRender.YawInto(dt > 0 ? (lat - b.Lateral) / dt : 0, v.SpeedMps), PackRender.LateralK, dt);
       b.Lateral = lat; b.Crank = PackRender.Advance(b.Crank, v.CadenceRpm, dt); b.View = v; b.Seen = _frame;
-      b.At = RideScene.At(_track.Sample(v.ProgressM), _track.GradeAheadPct(v.ProgressM), lat, _o, b.Yaw);
+      b.At = RideScene.At(at, _track.GradeAheadPct(v.ProgressM), lat, _o, b.Yaw);
       _order[i] = b; _dist[i] = b.At.Origin.DistanceTo(c); _pick[i] = b.Drawn;
     }
     foreach (var (id, b) in _bots) if (b.Seen != _frame) { Release(b); _bots.Remove(id); }
@@ -168,6 +173,15 @@ public partial class BotRiders : Node3D {
   }
 
   double TagKey(int i) => _dist[i] - (_order[i].TagShown ? PackRender.SwapHysteresisM : 0);
+
+  // The rider's way ahead, over the draw distance from anywhere on their edge: worked out again only when their edge, direction or pick
+  // at the next junction changes (as RiderTraffic's), so steady riding allocates nothing.
+  readonly List<(GraphEdge Edge, int Dir)> _way = []; string? _wayEdge; int _wayDir; (TurnChoice, string)? _wayPick;
+  void Way(NetworkCursor cursor) {
+    if (_way.Count > 0 && cursor.EdgeId == _wayEdge && cursor.Dir == _wayDir && cursor.Chosen == _wayPick) return;
+    (_wayEdge, _wayDir, _wayPick) = (cursor.EdgeId, cursor.Dir, cursor.Chosen);
+    cursor.EdgesAhead(PackRender.DrawM + _track.Graph.Edges[cursor.EdgeId].LengthM, _way);
+  }
 
   void Release(Bot b) {
     b.SeenThrough = -1; // an instance is never faded

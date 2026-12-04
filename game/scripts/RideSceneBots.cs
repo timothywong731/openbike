@@ -45,7 +45,7 @@ public partial class RideScene {
     if (_bots is null) return;
     if (_fakeBots > 0) { BotRiders.Fake(_fake, _fakeBots, snap.RouteProgressM, snap.SpeedKmh / 3.6, _simTime); _bots.Show(_fake, dt); return; }
     var views = snap.Bots ?? []; // read once a frame: the pack refills it on the next tick
-    _bots.Show(views, dt, _rider!.GlobalPosition);
+    _bots.Show(views, dt, _rider!.GlobalPosition, _session!.Cursor); // a bot coming the other way rides clear of the oncoming cars
     if (_perf) { _botsFrames++; _botsSum += views.Count; _botsMax = Math.Max(_botsMax, views.Count); }
     if (_chatter is not null && views.Count > 0) { // the middle of the group (the pack keeps them in the order the group was placed)
       var m = views[views.Count / 2];

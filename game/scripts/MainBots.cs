@@ -17,7 +17,7 @@ public partial class Main {
   // 2. Ride with → None; Race → Race the bots, 5 riders, 1 lap: READY on the gantry board until the first pedal stroke, then GO; the
   //    results panel lists the field with places, filling in as they cross the line; [End ride]: the summary's standings; sidecar "race".
   // 3. Ride with → the pace group again, but a ghost race: no computer riders (ghost races are ridden alone); sidecar "off".
-  // 4. Ride with → Company, a free ride: bots out on the road from the start, about a minute; sidecar "company".
+  // 4. Ride with → Company, a free ride: bots out on the road from the start (one group within 250 m), about a minute; sidecar "company".
   async Task E2EBots(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-bots] " + s);
@@ -110,7 +110,9 @@ public partial class Main {
     await Until(() => false, 2, sim);
     var w = S()!;
     Log($"at the line: board {GantryBoard.Text(w)}, phase {w.Race!.Phase}, {w.Bots!.Count} bots from {w.Bots.Min(b => b.ProgressM):0.0} to {w.Bots.Max(b => b.ProgressM):0.0} m, standings {w.RaceStandings!.Count}, ghosts {w.Ghosts?.Count}");
-    if (GantryBoard.Text(w) != "READY" || w.Race.Phase != RacePhase.Waiting || w.Bots.Count != 5 || w.Bots.Any(b => b.ProgressM > 0) || w.Ghosts is not { Count: 0 }) { Fail("the field must wait on the grid"); return; }
+    // On the grid: behind the line, or (where the road behind it turns back, as on an out-and-back) ahead of it
+    if (GantryBoard.Text(w) != "READY" || w.Race.Phase != RacePhase.Waiting || w.Bots.Count != 5 || !(w.Bots.All(b => b.ProgressM is >= -10 and <= 0) || w.Bots.All(b => b.ProgressM is >= 0 and <= 10))
+      || w.Ghosts is not { Count: 0 }) { Fail("the field must wait on the grid"); return; }
     sim.Watts = 230;
     if (!await Until(() => S()?.Race?.Phase == RacePhase.Racing, 5, sim)) { Fail("pedalling did not start the race"); return; }
     Log($"GO: board {GantryBoard.Text(S()!)}; HUD {Shown()}");
@@ -169,6 +171,7 @@ public partial class Main {
     var c = S()!;
     Log($"company after {c.DistanceM:0} m: {c.Bots?.Count.ToString() ?? "no"} bots alive (at most {most}), nearest {near:0} m along the route, draft {c.DraftSaving:0.00}, pace group {c.PaceGroup?.ToString() ?? "none"}");
     if (c.Bots is not { Count: > 0 } || c.PaceGroup is not null) { Fail("no company on the road"); return; }
+    if (near > 250) { Fail("nobody in sight at the start: the first group rides 40-200 m up the road"); return; }
     if (await EndRideToSummary(sim) is null) { Fail("no summary after the company ride"); return; }
     Log($"company sidecar bots \"{Sidecar()}\"");
     if (Sidecar() != "company") { Fail("the company ride's sidecar must say company"); return; }
