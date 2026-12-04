@@ -30,7 +30,7 @@ The **game** side has three pieces:
 
 **Owner decisions requested at plan review** (defaults shown, marked in the plan as rulings until answered): (1) draft feel on the trainer in SIM: **on at 100%** (realistic) vs off (the reference app's convention); (2) bots during workouts: **allowed** (company and pace groups; ERG unaffected) vs not; (3) "Race the bots" with attacks and sprints **in M6** vs deferred.
 
-**Owner decisions requested at plan review.** Defaults are shown; they stand as rulings until answered.
+**Owner decisions (2026-12-04, all as proposed).**
 1. Draft feel on the trainer in SIM: **on at 100%** (realistic), or off (the reference app's convention).
 2. Bots during workouts: **allowed** (company and pace groups; ERG unaffected), or not.
 3. "Race the bots" with attacks and sprints: **in M6**, or deferred.
