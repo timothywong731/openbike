@@ -61,6 +61,14 @@ public static class WorldLoader {
     string? Opt(string f) { var p = $"res://world_data/{area}/{f}"; return Godot.FileAccess.FileExists(p) ? Godot.FileAccess.GetFileAsString(p) : null; }
     return LifeData.Parse(Opt("footpaths.json"), Opt("lanes.json"), Opt("poi.json"));
   }
+  /// <summary>The area's overview.json, the route map's context (water, parks, main roads, place names); empty when the area has none
+  /// (older data, the single-loop world) or it can't be read, and the map then shows the network's roads alone.</summary>
+  public static MapOverview ReadOverview(string area) {
+    var f = $"res://world_data/{area}/overview.json";
+    if (!Godot.FileAccess.FileExists(f)) return MapOverview.Empty;
+    try { return MapOverview.Parse(Godot.FileAccess.GetFileAsString(f)); }
+    catch (Exception e) { GD.PushError($"{f} unreadable, the route map goes without it: {e.Message}"); return MapOverview.Empty; }
+  }
 
   /// <summary>A network area's ambient roads (distant traffic and its hum, ruling R16): every chunk's lanes.json pieces, joined back into
   /// whole roads (TrafficPlan.JoinPieces). A chunk without the file adds none. Read once, at the ride's start (about 0.3 MB in all).</summary>

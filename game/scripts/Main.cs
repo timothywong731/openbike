@@ -22,7 +22,8 @@ namespace OpenBike;
 //     card's own controls and prints the bus levels before and after.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu);
 //     --race-field <n> taps Race the bots with n riders and [Select]. --sim-watts <w>: the simulated bike's power (0: wait on the line).
-//     --lap-ghosts: the menu with the Lap ghosts dropdown open. --routes: the route picker open (--route-row <i>: then taps route i). --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
+//     --lap-ghosts: the menu with the Lap ghosts dropdown open. --routes: the route picker open, printing how long it took (--route-row <i>: then taps route i: the shot is the map with it picked;
+//     --route-map-input: then drives the map with input events, see RouteMapInput). --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
 //   --e2e-race <evidence-dir>: scripted ghost race + free-ride lap run (see E2ERace).
@@ -543,13 +544,16 @@ public partial class Main : Control {
     } catch (Exception e) { Toast("Couldn't save the route: " + e.Message, true); }
   }
 
-  /// <summary>Back at the menu after a ride: the PB or most recent may have changed with the ride just saved, so re-resolve the race.</summary>
+  /// <summary>Back at the menu after a ride, or the route changed: the PB or most recent may have changed, so re-resolve the race. Only
+  /// the latest call applies its result (_raceGen): picks in quick succession build indexes that can finish out of order.</summary>
   async void RefreshRace() {
+    var gen = ++_raceGen;
     try {
       var ix = await App.I.GhostIndexAsync();
-      if (_race is { } r && _ride is null) SetRace(RacePicker.Resolve(ix, r.Laps, r.Label, r.Opponent, r.Bots));
+      if (gen == _raceGen && _race is { } r && _ride is null) SetRace(RacePicker.Resolve(ix, r.Laps, r.Label, r.Opponent, r.Bots));
     } catch (Exception e) { GD.PushError($"Ghost index failed: {e}"); } // the ride start rebuilds it anyway
   }
+  int _raceGen;
 
   // ---------- scripted run ----------
   void Shot(string dir, string name) {
@@ -586,7 +590,11 @@ public partial class Main : Control {
     var race = Array.IndexOf(args, "--race");
     if (race >= 0) _racePicker.Open(new RaceSetup(race + 1 < args.Length && int.TryParse(args[race + 1], out var n) ? n : 1, null, "PB"));
     if (args.Contains("--lap-ghosts")) { await Wait(1); _lapGhosts.ShowPopup(); }
-    if (args.Contains("--routes")) _routePicker.Open();
+    if (args.Contains("--routes")) { // the open time, to the first frame drawn with the picker up (after startup has settled)
+      await Wait(1); var open = System.Diagnostics.Stopwatch.StartNew(); _routePicker.Open();
+      await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+      GD.Print($"[menu-shot] route picker: Open {_routePicker.OpenMs:0.0} ms, drawn {open.Elapsed.TotalMilliseconds:0.0} ms after (map layers {_routePicker.Map.CacheDrawMs:0.0} ms)");
+    }
     var aw = args.Contains("--audio-world");
     if (aw && !args.Contains("--ride")) { await Wait(1); ShowAudioWorld(); }
     if (aw && App.Arg(args, "--audio-world") == "mute") {
@@ -606,6 +614,7 @@ public partial class Main : Control {
       _routePicker.PickRow(int.Parse(rr, CultureInfo.InvariantCulture)); await Wait(0.5);
       GD.Print($"[menu-shot] picked: settings.json RouteId {SettingsStore.Load(App.I.SettingsPath).RouteId}; [{_routeBtn.Text}] [{_rideBtn.Text}]");
     }
+    if (args.Contains("--route-map-input")) await RouteMapInput();
     var rideS = App.Arg(args, "--ride");
     if (rideS is not null && App.DevRidesDirError(args, "--ride") is { } err) GD.PushError(err);
     else if (rideS is not null) {
@@ -615,6 +624,40 @@ public partial class Main : Control {
       if (aw) { ShowPause(); await Frames(2); GD.Print($"[menu-shot] ride menu Audio & world pressed={_pause is not null && Press(_pause, "Audio & world")}"); await Wait(0.5); }
     }
     Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+  }
+
+  /// <summary>Dev --route-map-input (with --routes): drives the open route map with input events as the OS would send them (hover, three
+  /// taps on route 1's first road, a double tap there, the wheel, a drag, a two-finger pinch, a part wheel notch and its rest, a double
+  /// click, a finger lifted while the picker is hidden, then Down and Enter), printing the map's state after each, and times a second Open.</summary>
+  async Task RouteMapInput() {
+    var m = _routePicker.Map; var p = m.DevPoint(Math.Min(1, App.I.World.Routes.Count - 1));
+    void Log(string what) => GD.Print($"[route-map] {what}: {m.DevState()} card lit={_routePicker.DevHoverCard} route={App.I.Route().RouteId}");
+    async Task Send(params InputEvent[] es) { foreach (var e in es) { Input.ParseInputEvent(e); await Frames(2); } }
+    InputEventMouseButton Btn(Vector2 at, bool down, MouseButton b = MouseButton.Left, bool dbl = false) =>
+      new() { ButtonIndex = b, Pressed = down, Position = at, GlobalPosition = at, DoubleClick = dbl, Factor = 1, ButtonMask = down && b == MouseButton.Left ? MouseButtonMask.Left : 0 };
+    Log("start");
+    await Send(new InputEventMouseMotion { Position = p, GlobalPosition = p }); Log("hover");
+    for (var i = 1; i <= 3; i++) { await Send(Btn(p, true), Btn(p, false)); await Wait(0.6); Log($"tap {i}"); }
+    await Send(Btn(p, true), Btn(p, false), Btn(p, true, dbl: true), Btn(p, false)); await Wait(0.5); Log("double tap on the shared road (route kept)");
+    for (var i = 0; i < 3; i++) await Send(Btn(p, true, MouseButton.WheelUp), Btn(p, false, MouseButton.WheelUp));
+    Log("wheel up x3");
+    var to = p + new Vector2(60, 40);
+    await Send(Btn(p, true), new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - p, ButtonMask = MouseButtonMask.Left }, Btn(to, false)); Log("drag 60,40");
+    await Send(new InputEventScreenTouch { Index = 0, Pressed = true, Position = p }, new InputEventScreenTouch { Index = 1, Pressed = true, Position = p + new Vector2(80, 0) },
+      new InputEventScreenDrag { Index = 1, Position = p + new Vector2(120, 0), Relative = new Vector2(40, 0) },
+      new InputEventScreenTouch { Index = 1, Pressed = false, Position = p + new Vector2(120, 0) }, new InputEventScreenTouch { Index = 0, Pressed = false, Position = p });
+    Log("pinch 80 to 120 px");
+    var smooth = Btn(p, true, MouseButton.WheelUp); smooth.Factor = 0.4f; // a smooth-scrolling wheel's part notch: 1.2^0.4, about x1.075
+    await Send(smooth); Log("part wheel notch (layer stretched)");
+    await Wait(0.4); Log("at rest (redrawn true)");
+    await Send(Btn(p, true), Btn(p, false), Btn(p, true, dbl: true), Btn(p, false)); await Wait(0.5); Log("double click");
+    await Send(new InputEventScreenTouch { Index = 0, Pressed = true, Position = p }); _routePicker.Close(); // a finger down as it hides
+    await Send(new InputEventScreenTouch { Index = 0, Pressed = false, Position = p }); Log("finger lifted while hidden");
+    _routePicker.Open(); await Frames(2); Log("reopened");
+    await Send(new InputEventKey { Keycode = Key.Down, Pressed = true }, new InputEventKey { Keycode = Key.Down, Pressed = false }); await Wait(0.5); Log("key Down");
+    await Send(new InputEventKey { Keycode = Key.Enter, Pressed = true }, new InputEventKey { Keycode = Key.Enter, Pressed = false });
+    GD.Print($"[route-map] key Enter: picker open={_routePicker.Visible}; route button [{_routeBtn.Text}]");
+    _routePicker.Open(); GD.Print($"[route-map] reopened in {_routePicker.OpenMs:0.0} ms");
   }
 
   /// <summary>Dev: --seed-ghost-rides writes four rides on the route (1 Hz, constant speed within each lap) as FIT + camelCase sidecar,
