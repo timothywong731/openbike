@@ -98,6 +98,7 @@ public sealed class RideSession : IDisposable {
 
     var grade = Grade();
     var saving = _draft?.Invoke() ?? 0;
+    saving = double.IsFinite(saving) ? Math.Clamp(saving, 0, DraftModel.GroupCap) : 0; // a provider can't push the drag area out of range
     _physics.Step(power, grade, dtS, 1 - saving);
     if (dtS > 0 && double.IsFinite(dtS)) Move(_physics.SpeedMps * dtS);
 
@@ -117,10 +118,10 @@ public sealed class RideSession : IDisposable {
         if (_rearm) simGrade = 0; else ergW = w;
       }
     }
-    // SIM draft feel, smoothed: it eases to nothing in an ERG block (its neutral bailout grade included) and back after.
+    // SIM draft feel, smoothed: it eases to nothing in an ERG block and back after. The block's bailout grade is neutral at once, exactly 0.
     if (_draft != null) {
       var felt = ergBlock ? 0 : Math.Clamp(DraftFeelPct, 0, 100) / 100 * DraftModel.FeltGradePct(saving, _physics.SpeedMps, _profile.WeightKg + _pc.BikeMassKg, _pc);
-      _trainer.DraftOffsetPct = _feltPct = DraftModel.SmoothFelt(_feltPct, felt, dtS);
+      _trainer.DraftOffsetPct = _feltPct = ergBlock && _rearm ? 0 : DraftModel.SmoothFelt(_feltPct, felt, dtS);
     }
     if (bikeLink == LinkState.Connected) (ergW is int e ? _trainer.UpdateErgAsync(e, default) : _trainer.UpdateSimAsync(simGrade, default)).ContinueWith(
       t => System.Diagnostics.Debug.WriteLine($"Trainer update failed: {t.Exception?.GetBaseException().Message}"),

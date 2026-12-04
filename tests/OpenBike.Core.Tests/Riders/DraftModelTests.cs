@@ -42,6 +42,17 @@ public class DraftModelTests : IDisposable {
     Assert.True(DraftModel.Saving(twoLanesOver, me, 0) < 0.01); // a line 1.5 m to the side is no shelter
   }
 
+  [Fact] public void Saving_Group_ContinuousAtRangeEdge() {
+    var me = R(0, 0); var wheel = R(1, Bike + 1.5);
+    double With(double gapM) => DraftModel.Saving([wheel, R(2, Bike + gapM)], me, 0); // the wheel at 1.5 m and a second rider at gapM
+    var alone = DraftModel.Saving([wheel], me, 0);
+    Assert.Equal(alone, With(DraftModel.RangeM + 0.01), 12);                 // beyond 20 m: just the wheel
+    Assert.InRange(With(DraftModel.RangeM - 0.01) - alone, 0, 1e-3);          // a rider entering at 20 m doesn't step the saving
+    double prev = With(DraftModel.RangeM + 1);
+    for (var g = DraftModel.RangeM + 1; g >= 0; g -= 0.01) { var s = With(g); Assert.True(Math.Abs(s - prev) < 2e-3, $"step at {g:F2} m"); prev = s; }
+    Assert.Equal(0.46 - (0.46 - DraftModel.Saving(1.5, 0)) * 0.6, With(10), 12); // well inside the range it counts in full
+  }
+
   [Fact] public void Saving_WrapsLoop() {
     const double loop = 1000;
     var me = R(0, 2995); // lap 3, 5 m before the line
@@ -97,14 +108,15 @@ public class DraftModelTests : IDisposable {
   }
 
   /// <summary>A ride on the test square at a varying effort; every snapshot with the grade last sent to the bike.</summary>
-  List<(RideSnapshot R, double? Sent, int? ErgW)> Ride(Func<double>? draft, double feelPct = 100, int ticks = 1200, WorkoutPlayer? workout = null) {
+  List<(RideSnapshot R, double? Sent, int? ErgW)> Ride(Func<double>? draft, double feelPct = 100, int ticks = 1200, WorkoutPlayer? workout = null,
+      Func<int, int>? watts = null) {
     var t = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
     var b = new SimulatedBike(t); b.SimulateLink(LinkState.Connected);
     var track = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r");
     using var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), Path.Combine(_dir, Guid.NewGuid().ToString("N")), t, workout, draft: draft) { DraftFeelPct = feelPct };
     var list = new List<(RideSnapshot, double?, int?)>();
     for (int i = 0; i < ticks; i++) {
-      b.Watts = i < 30 ? 0 : 220 + i * 7 % 160;
+      b.Watts = watts?.Invoke(i) ?? (i < 30 ? 0 : 220 + i * 7 % 160);
       t.Advance(TimeSpan.FromMilliseconds(50)); b.Emit();
       list.Add((s.Tick(0.05), b.LastGradePct, b.LastTargetPowerW));
     }
@@ -129,6 +141,27 @@ public class DraftModelTests : IDisposable {
     var ride = Ride(() => 0.3, ticks: 400, workout: Erg());
     Assert.All(ride.Where(x => x.ErgW == null), x => Assert.Equal(0, x.Sent ?? 0)); // the neutral grade before ERG takes over
     Assert.All(ride.Where(x => x.ErgW != null), x => Assert.Equal(100, x.ErgW));    // then the target, whatever the draft
+  }
+
+  [Fact] public void Erg_Bailout_IsNeutral_AfterSimDraft() {
+    // A free (SIM) block builds the draft feel up. The rider stops at 36 s on the workout clock (it pauses at 39 s, which re-arms the
+    // bailout) and restarts 5 s later; a second on, the ERG block starts on its neutral bailout grade: exactly 0, none of the feel left.
+    WorkoutPlayer W() => new(new Workout("w", "", [new(0, 40, SegmentKind.Free, 0, 0, TargetUnit.FtpFraction, null, []),
+      new(40, 600, SegmentKind.Erg, 0.5, 0.5, TargetUnit.FtpFraction, null, [])]), 200);
+    var ride = Ride(() => 0.3, ticks: 1100, workout: W(), watts: i => i < 30 || i is >= 750 and < 850 ? 0 : 250);
+    Assert.True(ride[740].Sent <= -0.2, $"the feel built up in SIM: {ride[740].Sent}");
+    double? prev = null; var bailoutSends = 0;
+    foreach (var (r, sent, erg) in ride) {
+      if (sent != prev && r.Workout is { Kind: SegmentKind.Erg, Complete: false } && erg == null) { Assert.Equal(0, sent); bailoutSends++; }
+      prev = sent;
+    }
+    Assert.True(bailoutSends > 0, "the bailout grade was sent");
+  }
+
+  [Fact] public void Session_ClampsProviderSaving() {
+    Assert.Equal(Ride(() => DraftModel.GroupCap), Ride(() => 0.9));
+    Assert.Equal(Ride(() => 0), Ride(() => -0.5));
+    Assert.Equal(Ride(() => 0), Ride(() => double.NaN));
   }
 
   [Fact] public void Settings_OldFilesLoad() {
