@@ -96,6 +96,7 @@ public partial class NetworkLife : Node {
 
   // Each arch an edge runs through (world.json "arches"): a circle over its passage, the footprint's depth along the road plus 3 m.
   static (double E, double N, double R)[] Arches(string json) {
+    if (!json.Contains("\"arches\"", StringComparison.Ordinal) || json.Contains("\"arches\":[]", StringComparison.Ordinal)) return []; // 39 of 41 chunks: no parse
     using var doc = JsonDocument.Parse(json);
     if (!doc.RootElement.TryGetProperty("arches", out var arches) || arches.ValueKind != JsonValueKind.Array) return [];
     return [.. arches.EnumerateArray().Select(a => {
