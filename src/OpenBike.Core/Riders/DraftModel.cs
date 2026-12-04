@@ -34,7 +34,7 @@ public static class DraftModel {
       var d = (o.ProgressM - me.ProgressM) * me.Dir;
       if (loopLengthM > 0) d -= loopLengthM * Math.Floor(d / loopLengthM);
       var gap = d - BikeLengthM; var dy = o.LateralM - me.LateralM;
-      if (gap is >= 0 and < RangeM) { s1 = Math.Max(s1, Saving(gap, dy)); n += Lateral(dy) * Math.Min(1, (RangeM - gap) / CountTaperM); }
+      if (gap is >= 0 and < RangeM) { var lat = Lateral(dy); s1 = Math.Max(s1, MaxSaving * Math.Exp(-gap / DecayM) * lat); n += lat * Math.Min(1, (RangeM - gap) / CountTaperM); }
     }
     return n <= 1 ? s1 : GroupCap - (GroupCap - s1) * Math.Pow(GroupRatio, n - 1);
   }
