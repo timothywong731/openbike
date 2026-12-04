@@ -83,7 +83,8 @@ public sealed class FootpathNet {
       }
     }
 
-    internal bool Clear(Vector2 p) => !_segs.TryGetValue(CellOf(p, RoadCell), out var l) || l.TrueForAll(s => DistToSeg(p, s.A, s.B) >= s.Clear);
+    /// <summary>Whether p (local x, z) keeps every road's clearance: a walker may stand there.</summary>
+    public bool Clear(Vector2 p) => !_segs.TryGetValue(CellOf(p, RoadCell), out var l) || l.TrueForAll(s => DistToSeg(p, s.A, s.B) >= s.Clear);
     internal bool Near(Vector2 p) => _near.Contains(CellOf(p, NearCell));
   }
 

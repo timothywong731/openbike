@@ -11,7 +11,7 @@ namespace OpenBike.World;
 /// approaching rider.</summary>
 public partial class Gantry : Node3D {
   const float ClearM = 5.4f, BeamH = 1.2f, Pillar = 0.7f, PoleM = 2.6f;
-  const double BehindM = 3;
+  public const double BehindM = 3;
   static readonly Color Navy = new("0b1626"), Orange = new("ff8a2a"), Led = new("ffc23d"), Board = new("101317");
   readonly List<Label3D> _board = [];
 
@@ -19,12 +19,16 @@ public partial class Gantry : Node3D {
   public Vector3 FlagSound => Transform * new Vector3(0, ClearM + BeamH + PoleM, 0);
 
   /// <summary>Null when the world data has no start line (an older pipeline run).</summary>
-  /// <param name="widthM">The road's width at the line (a network route's first edge); the M1 loop's road when null.</param>
-  public static Gantry? Build(LifeData life, WorldData world, double? widthM = null) {
+  /// <param name="widthM">The road's width under the arch; the M1 loop's road when null.</param>
+  /// <param name="track">A network route: the arch stands BehindM back along it, across the road the rider comes in on (its start is a
+  /// junction, where that road can arrive from another way). Null on the M1 loop: straight back from the line, as M5a placed it.</param>
+  public static Gantry? Build(LifeData life, WorldData world, double? widthM = null, RouteTrack? track = null) {
     if (life.Pois.Start is not { } s) return null;
     var road = world.Roads.FirstOrDefault(r => r.Rideable && r.Closed);
-    var p = WorldFrame.ToLocal(s.E - Math.Sin(s.HeadingRad) * BehindM, s.N - Math.Cos(s.HeadingRad) * BehindM, s.Z, world.Origin.E, world.Origin.N);
-    var g = new Gantry { Name = "Gantry", Position = new Vector3(p.X, p.Y, p.Z), Rotation = new Vector3(0, (float)-s.HeadingRad, 0) };
+    var (e, n, z, h) = track?.Sample(-BehindM) is { } b ? (b.E, b.N, b.H, b.HeadingRad)
+      : (s.E - Math.Sin(s.HeadingRad) * BehindM, s.N - Math.Cos(s.HeadingRad) * BehindM, s.Z, s.HeadingRad);
+    var p = WorldFrame.ToLocal(e, n, z, world.Origin.E, world.Origin.N);
+    var g = new Gantry { Name = "Gantry", Position = new Vector3(p.X, p.Y, p.Z), Rotation = new Vector3(0, (float)-h, 0) };
     g.Dress((float)(widthM ?? (road?.WidthM > 0 ? road.WidthM : 7)) / 2 + 1f);
     return g;
   }

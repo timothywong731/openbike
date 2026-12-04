@@ -18,6 +18,7 @@ public partial class NetworkLife : Node {
   readonly Origin _o;
   readonly RoadGraph _g;
   readonly string[] _carEdges;
+  readonly FootpathNet.Roads _roads;
   (V2 At, float WithinM)[] _stops = [];
   Walkers? _walkers; Traffic? _traffic;
   Task<FootpathNet>? _joining;
@@ -27,20 +28,26 @@ public partial class NetworkLife : Node {
   public NetworkLife(ChunkStreamer streamer, ChunkIndex ix, WorldData world, RoadGraph graph) {
     Name = "NetworkLife"; _chunkM = ix.ChunkM; _o = world.Origin; _g = graph;
     _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
-    var roads = new FootpathNet.Roads(graph.Edges.Values.Select(e => (e.Points.Select(p => new[] { p.E, p.N }).ToArray(), false, (float)(e.WidthM / 2) + FootpathNet.PadM)), _o.E, _o.N);
+    var roads = _roads = new FootpathNet.Roads(graph.Edges.Values.Select(e => (e.Points.Select(p => new[] { p.E, p.N }).ToArray(), false, (float)(e.WidthM / 2) + FootpathNet.PadM)), _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";
     streamer.BuildLife = (c, json) => Read(dir + c.Id + "/", json, roads, _o);
     streamer.Added += (c, hm, life) => {
       _heights[Key(c.E0, c.N0)] = hm;
-      if (life is ChunkLife l) { _chunks[c.Id] = l; _netDirty = _trafficDirty = true; }
+      if (life is ChunkLife l) { _chunks[c.Id] = l; _netDirty = true; _trafficDirty |= l.Bays.Length + l.Arches.Length > 0; }
     };
-    streamer.Dropped += c => { _heights.Remove(Key(c.E0, c.N0)); if (_chunks.Remove(c.Id)) _netDirty = _trafficDirty = true; };
+    streamer.Dropped += c => {
+      _heights.Remove(Key(c.E0, c.N0));
+      if (_chunks.Remove(c.Id, out var l)) { _netDirty = true; _trafficDirty |= l.Bays.Length + l.Arches.Length > 0; }
+    };
   }
 
   (int, int) Key(double e, double n) => ((int)Math.Floor(e / _chunkM), (int)Math.Floor(n / _chunkM));
 
   /// <summary>The ground height from the loaded chunk under (e, n); 0 off the loaded chunks (only far, hidden walkers ask there).</summary>
   public double HeightAt(double e, double n) => _heights.TryGetValue(Key(e, n), out var hm) ? hm.HeightAt(e, n) : 0;
+
+  /// <summary>Whether a person may stand at BNG (e, n): clear of every network road as a walker keeps (its half-width + PadM).</summary>
+  public bool Standable(double e, double n) { var v = WorldFrame.ToLocal(e, n, 0, _o.E, _o.N); return _roads.Clear(new V2(v.X, v.Z)); }
 
   /// <summary>The walkers, on the paths of the chunks loaded now (round the route's start, at the ride's start). They pause at the
   /// lakes' nearest path points (the area's poi.json), as on the M1 loop; the network has no bench list.</summary>

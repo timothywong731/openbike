@@ -20,8 +20,11 @@ public partial class Crowd : Node3D {
 
   /// <summary>Null without a start line in the world data (no gantry) or with a count of 0.</summary>
   /// <param name="heightAt">Ground height at BNG (e, n): the M1 heightmap, or the network's loaded chunks.</param>
-  /// <param name="widthM">The road's width at the line (a network route's first edge); the M1 loop's road when null.</param>
-  public static Crowd? Build(LifeData life, WorldData world, RouteTrack track, Func<double, double, double> heightAt, int count, double? widthM = null) {
+  /// <param name="widthM">The road's width under the arch; the M1 loop's road when null.</param>
+  /// <param name="standable">A network: whether a person or barrier may stand at BNG (e, n). A route starts at a junction, where another
+  /// road can pass beside the crowd; nobody stands on it. Null on the M1 loop.</param>
+  public static Crowd? Build(LifeData life, WorldData world, RouteTrack track, Func<double, double, double> heightAt, int count, double? widthM = null,
+      Func<double, double, bool>? standable = null) {
     if (life.Pois.Start is null || count <= 0) return null;
     var road = world.Roads.FirstOrDefault(r => r.Rideable && r.Closed);
     var kerb = widthM / 2 ?? (road?.WidthM > 0 ? road.WidthM / 2 : 3.5);
@@ -51,8 +54,10 @@ public partial class Crowd : Node3D {
         var face = (toRoad + toRider * 0.45f).Normalized().Rotated((float)(rng.NextDouble() - 0.5) * 0.5f);
         var basis = Basis.LookingAt(new Vector3(face.X, 0, face.Y), Vector3.Up, true).Scaled(Vector3.One * (0.94f + 0.12f * (float)rng.NextDouble()));
         var v = rng.Next(People.Variants.Length);
+        var c = new Color((float)rng.NextDouble(), (float)rng.NextDouble(), rng.Next(2), 0); // phase, tempo, clapper or waver
+        if (standable?.Invoke(e, nn) == false) continue;
         places[v].Add(new Transform3D(basis, L(e, nn)));
-        custom[v].Add(new Color((float)rng.NextDouble(), (float)rng.NextDouble(), rng.Next(2), 0)); // phase, tempo, clapper or waver
+        custom[v].Add(c);
       }
     }
     var shader = GD.Load<Shader>("res://style/shaders/crowd.gdshader");
@@ -80,12 +85,13 @@ public partial class Crowd : Node3D {
     foreach (var side in new[] { 1, -1 })
       for (var u = 0; u < units; u++) {
         var (e, nn, h) = At(-units * UnitM / 2 + (u + 0.5) * UnitM, kerb + BarrierM, side);
+        if (standable?.Invoke(e, nn) == false) continue;
         bars.Add(new Transform3D(Basis.FromEuler(new Vector3(0, (float)-h, 0)), L(e, nn)));
       }
     var bm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = unit, InstanceCount = bars.Count };
     for (var i = 0; i < bars.Count; i++) bm.SetInstanceTransform(i, bars[i]);
     crowd.AddChild(new MultiMeshInstance3D { Name = "Barriers", Multimesh = bm, VisibilityRangeEnd = RangeM, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-    GD.Print($"[crowd] {count} spectators, {bars.Count} barrier panels at the gantry");
+    GD.Print($"[crowd] {places.Sum(p => p.Count)} spectators, {bars.Count} barrier panels at the gantry");
     return crowd;
   }
 
