@@ -1,0 +1,197 @@
+namespace OpenBike.Core.World;
+
+public enum TurnChoice { Left, Straight, Right, UTurn }
+
+/// <summary>The next junction ahead. Options run left to right, a U-turn last. Default is the way the cursor will take there:
+/// the rider's pick, else the route's way (off route: rejoining at the leave point), else the way closest to straight ahead.</summary>
+public sealed record JunctionPrompt(string NodeId, double DistanceM, IReadOnlyList<(TurnChoice Choice, string RoadName, bool IsRoute)> Options, TurnChoice Default, bool Locked);
+
+/// <summary>A rider on the road network, riding a route plan. Leaving the route at a junction freezes route progress; taking the
+/// route's way again at that same junction resumes it. Progress counts on across laps (laps = progress / route length).</summary>
+public sealed class NetworkCursor
+{
+    const double PromptM = 200, ProfileStepM = 10;
+    const double StraightRad = Math.PI / 6;  // within 30 degrees either side is straight on
+    const double HeadingWindowM = 20;        // junction headings: the chord over the road's 20 m at the node, not one (maybe tiny) leg
+
+    sealed record Way(GraphEdge Edge, int Dir, TurnChoice Choice, double Angle);
+
+    struct State
+    {
+        public GraphEdge Edge; public int Dir; public double S; // S: metres along Edge in the direction of travel
+        public bool OnRoute; public int Seg; public double Progress; // Progress: route progress at the start of Edge (on route) or frozen
+        public int RejoinSeg; // off route: the segment that leaves the leave point, so it can only be taken there
+        public TurnChoice? Pick; public string? PickNode;
+    }
+
+    readonly RoadGraph _g;
+    readonly IReadOnlyList<(string Edge, int Dir)> _route;
+    readonly bool _locked;
+    State _st;
+
+    public NetworkCursor(RoadGraph g, RoutePlan route, bool turnsLocked)
+    {
+        (_g, _route, _locked) = (g, route.Segments, turnsLocked);
+        _st = new State { Edge = g.Edges[route.Segments[0].Edge], Dir = route.Segments[0].Dir, OnRoute = true };
+    }
+
+    public TrackSample Position => Sample(_st.Edge, _st.Dir, _st.S);
+    public string EdgeId => _st.Edge.Id;
+    public int Dir => _st.Dir;
+    public bool OnRoute => _st.OnRoute;
+    public double RouteProgressM => _st.OnRoute ? _st.Progress + _st.S : _st.Progress;
+    /// <summary>Off route: the road the route goes on along from where it was left (null on route).</summary>
+    public string? RejoinRoadName => _st.OnRoute ? null : _g.Edges[_route[_st.RejoinSeg].Edge].RoadName;
+
+    public void Advance(double ds) { if (ds > 0 && double.IsFinite(ds)) Move(ref _st, ds); }
+
+    /// <summary>Picks the way at the next junction, if one is within 200 m, offers <paramref name="c"/> and turns aren't locked.</summary>
+    public void Choose(TurnChoice c)
+    {
+        if (_locked || Prompt is not { } p || !p.Options.Any(o => o.Choice == c)) return;
+        (_st.Pick, _st.PickNode) = (c, p.NodeId);
+    }
+
+    public JunctionPrompt? Prompt
+    {
+        get
+        {
+            var st = _st;
+            for (double d = st.Edge.LengthM - st.S; d <= PromptM; d += st.Edge.LengthM)
+            {
+                var node = EndNode(st);
+                var ways = Ways(st, node);
+                if (ways.Count > 1)
+                {
+                    var route = RouteWay(st);
+                    return new JunctionPrompt(node, d, [.. ways.Select(w => (w.Choice, w.Edge.RoadName, Is(w, route)))],
+                        Pick(st, node, ways).Choice, _locked);
+                }
+                Cross(ref st); // a pass-through or dead end: the only way on
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Samples every 10 m from the rider over <paramref name="metres"/>, along the way the cursor will go.</summary>
+    public IReadOnlyList<TrackSample> AheadProfile(double metres)
+    {
+        if (!(metres > 0) || !double.IsFinite(metres)) return [];
+        var st = _st;
+        var l = new List<TrackSample> { Position };
+        for (double d = ProfileStepM; d <= metres + 1e-9; d += ProfileStepM)
+        {
+            Move(ref st, ProfileStepM);
+            l.Add(Sample(st.Edge, st.Dir, st.S));
+        }
+        return l;
+    }
+
+    /// <summary>The edges the cursor will ride, from the one it is on, until <paramref name="metres"/> past the rider (as AheadProfile).</summary>
+    public IReadOnlyList<(GraphEdge Edge, int Dir)> EdgesAhead(double metres) { var l = new List<(GraphEdge, int)>(); EdgesAhead(metres, l); return l; }
+
+    /// <summary>EdgesAhead into a list the caller keeps (cleared first).</summary>
+    public void EdgesAhead(double metres, List<(GraphEdge Edge, int Dir)> into)
+    {
+        var st = _st;
+        into.Clear(); into.Add((st.Edge, st.Dir));
+        for (double d = st.Edge.LengthM - st.S; d < metres; d += st.Edge.LengthM) { Cross(ref st); into.Add((st.Edge, st.Dir)); }
+    }
+
+    /// <summary>The way picked at the next junction (Choose), or null: with the edge and direction, all the way ahead depends on.</summary>
+    public (TurnChoice Choice, string Node)? Chosen => _st.Pick is { } c ? (c, _st.PickNode!) : null;
+
+    void Move(ref State st, double ds)
+    {
+        st.S += ds;
+        while (st.S >= st.Edge.LengthM) { st.S -= st.Edge.LengthM; Cross(ref st); }
+    }
+
+    void Cross(ref State st)
+    {
+        var node = EndNode(st);
+        var ways = Ways(st, node);
+        var w = Pick(st, node, ways);
+        if (ways.Count > 1) st.Pick = null; // a pick is for one junction: the next
+        if (st.OnRoute)
+        {
+            st.Progress += st.Edge.LengthM;
+            int next = (st.Seg + 1) % _route.Count;
+            if (Is(w, _route[next])) st.Seg = next;
+            else (st.OnRoute, st.RejoinSeg) = (false, next);
+        }
+        else if (Is(w, _route[st.RejoinSeg])) (st.OnRoute, st.Seg) = (true, st.RejoinSeg);
+        (st.Edge, st.Dir) = (w.Edge, w.Dir);
+    }
+
+    Way Pick(State st, string node, List<Way> ways) =>
+        ways.Count == 1 ? ways[0]
+        : (st.Pick is { } c && st.PickNode == node ? ways.Find(w => w.Choice == c) : null)
+          ?? ways.Find(w => Is(w, RouteWay(st))) // on route its way; off it, the rejoin, which only the leave point offers
+          ?? ways.Where(w => w.Choice != TurnChoice.UTurn).MinBy(w => Math.Abs(w.Angle))!;
+
+    /// <summary>The route's way on at the next node: the next segment on route; off it, the rejoin (only offered at the leave point).</summary>
+    (string Edge, int Dir) RouteWay(State st) => _route[st.OnRoute ? (st.Seg + 1) % _route.Count : st.RejoinSeg];
+
+    List<Way> Ways(State st, string node)
+    {
+        double arrive = Bearing(st.Edge, st.Dir, arriving: true);
+        var turns = new List<Way>(); Way? back = null;
+        foreach (var (e, d) in _g.Exits(node, st.Edge, st.Dir))
+            if (e.Id == st.Edge.Id && d == -st.Dir) back = new Way(e, d, TurnChoice.UTurn, Math.PI);
+            else turns.Add(new Way(e, d, TurnChoice.Straight, Math.IEEERemainder(Bearing(e, d, arriving: false) - arrive, 2 * Math.PI)));
+        turns.Sort((a, b) => a.Angle.CompareTo(b.Angle));
+        var keys = Keys([.. turns.Select(t => t.Angle)]);
+        var ways = turns.Select((t, i) => t with { Choice = keys[i] }).ToList();
+        if (back is not null) ways.Add(back);
+        return ways;
+    }
+
+    // Ways sorted left to right take keys in the same order (Left, Straight, Right), so the arrows sit like the roads. Of those orders,
+    // the one moving fewest ways out of their 30-degree class wins; on a tie the way with the smaller angle keeps its class.
+    static TurnChoice[] Keys(double[] angles)
+    {
+        TurnChoice[] best = [], cur = new TurnChoice[angles.Length];
+        double bestCost = double.MaxValue;
+        void Try(int i, int k, double cost)
+        {
+            if (i == angles.Length) { if (cost < bestCost) (bestCost, best) = (cost, [.. cur]); return; }
+            var a = angles[i];
+            int natural = (int)(Math.Abs(a) <= StraightRad ? TurnChoice.Straight : a < 0 ? TurnChoice.Left : TurnChoice.Right);
+            for (; k <= (int)TurnChoice.Right; k++)
+            {
+                cur[i] = (TurnChoice)k;
+                Try(i + 1, k + 1, cost + Math.Abs(k - natural) * (10 + Math.PI - Math.Abs(a)));
+            }
+        }
+        Try(0, (int)TurnChoice.Left, 0);
+        return best;
+    }
+
+    static string EndNode(State st) => st.Dir == 1 ? st.Edge.To : st.Edge.From;
+    static bool Is(Way w, (string Edge, int Dir) seg) => w.Edge.Id == seg.Edge && w.Dir == seg.Dir;
+
+    /// <summary>Heading of the edge's first (leaving) or last (arriving) 20 m in the direction of travel.</summary>
+    static double Bearing(GraphEdge e, int dir, bool arriving)
+    {
+        double w = Math.Min(HeadingWindowM, e.LengthM), s = arriving ? e.LengthM - w : 0;
+        TrackSample a = Sample(e, dir, s), b = Sample(e, dir, s + w);
+        return Math.Atan2(b.E - a.E, b.N - a.N);
+    }
+
+    /// <summary>The point <paramref name="s"/> metres along <paramref name="e"/> travelling in <paramref name="dir"/>.</summary>
+    public static TrackSample Sample(GraphEdge e, int dir, double s)
+    {
+        var p = e.Points;
+        double along = dir == 1 ? s : e.LengthM - s;
+        int lo = 0, hi = p.Count - 2; // the leg holding `along`: the last one starting at or before it
+        while (lo < hi) { int mid = (lo + hi + 1) / 2; if (p[mid].RoadOffsetM <= along) lo = mid; else hi = mid - 1; }
+        if (dir == -1 && lo > 0 && p[lo].RoadOffsetM == along) lo--; // travelling back, a vertex belongs to the leg ahead, as forwards
+        TrackSample a = p[lo], b = p[lo + 1];
+        double seg = b.RoadOffsetM - a.RoadOffsetM, t = seg > 0 ? (along - a.RoadOffsetM) / seg : 0;
+        double Lerp(double x, double y) => x + (y - x) * t;
+        var (from, to) = dir == 1 ? (a, b) : (b, a);
+        return new TrackSample(Lerp(a.E, b.E), Lerp(a.N, b.N), Lerp(a.H, b.H), Lerp(a.Lat, b.Lat), Lerp(a.Lon, b.Lon),
+            Math.Atan2(to.E - from.E, to.N - from.N), e.Id, s, dir);
+    }
+}

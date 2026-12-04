@@ -1,0 +1,103 @@
+namespace OpenBike.Core.World;
+
+/// <summary>A junction (or road end). UTurn marks a node where riders may turn back; a dead end always forces it.</summary>
+public sealed record GraphNode(string Id, double E, double N, double H, double Lat, double Lon, bool UTurn = false);
+
+/// <summary>A road between two nodes. Points run From to To; each point's RoadOffsetM is its distance from From.</summary>
+public sealed record GraphEdge(string Id, string RoadName, string From, string To, IReadOnlyList<TrackSample> Points, double LengthM, double WidthM);
+
+/// <summary>The rideable road network. Every edge rides both ways (Dir 1 = From to To, -1 = back). A single-loop world
+/// (M1, no graph.json) loads as one edge per rideable road, a closed road being a self-loop at its first point.</summary>
+public sealed class RoadGraph
+{
+    const double EndToleranceM = 0.5; // an edge's end points sit on its nodes: the cursor steps from one edge's end to the next's start
+    readonly Dictionary<string, List<(GraphEdge Edge, int Dir)>> _leaving = [];
+    readonly Dictionary<string, RoutePlan> _routes = [];
+
+    public IReadOnlyDictionary<string, GraphNode> Nodes { get; }
+    public IReadOnlyDictionary<string, GraphEdge> Edges { get; }
+
+    RoadGraph(IEnumerable<GraphNode> nodes, IEnumerable<GraphEdge> edges, IEnumerable<(string Id, string Name, (string Edge, int Dir)[] Segments)> routes)
+    {
+        var ns = new Dictionary<string, GraphNode>();
+        foreach (var n in nodes) { ns.Add(n.Id, n); _leaving[n.Id] = []; }
+        var es = new Dictionary<string, GraphEdge>();
+        foreach (var e in edges)
+        {
+            if (!ns.TryGetValue(e.From, out var f) || !ns.TryGetValue(e.To, out var t))
+                throw new ArgumentException($"edge '{e.Id}' joins an unknown node ('{e.From}', '{e.To}')");
+            if (double.Hypot(e.Points[0].E - f.E, e.Points[0].N - f.N) > EndToleranceM || double.Hypot(e.Points[^1].E - t.E, e.Points[^1].N - t.N) > EndToleranceM)
+                throw new ArgumentException($"edge '{e.Id}' must run from node '{e.From}' to node '{e.To}': its end points are over 0.5 m off them");
+            // Snapped onto the nodes (and re-measured): the route's track joins edges at their points, the cursor at the nodes, and the
+            // two must agree on every length. A single-loop world's nodes are its roads' own end points: there this changes nothing.
+            var p = e.Points.Select(x => (x.E, x.N, x.H, x.Lat, x.Lon)).ToArray();
+            (p[0].E, p[0].N, p[^1].E, p[^1].N) = (f.E, f.N, t.E, t.N);
+            var se = MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p);
+            es.Add(e.Id, se);
+            _leaving[e.From].Add((se, 1)); _leaving[e.To].Add((se, -1));
+        }
+        (Nodes, Edges) = (ns, es);
+        // ponytail: the prompt has left/straight/right, so a crossroads at most; the pipeline splits a bigger junction into nodes.
+        foreach (var (id, ends) in _leaving)
+            if (ends.Count > 4) throw new ArgumentException($"node '{id}' joins {ends.Count} road ends; a junction takes at most 4");
+
+        foreach (var (id, name, segs) in routes)
+        {
+            if (segs.Length == 0) throw new ArgumentException($"route '{id}' has no segments");
+            for (int i = 0; i < segs.Length; i++)
+            {
+                var (a, ad) = segs[i]; var (b, bd) = segs[(i + 1) % segs.Length];
+                if (!es.TryGetValue(a, out var e) || ad is not (1 or -1)) throw new ArgumentException($"route '{id}' has a bad segment ('{a}', {ad})");
+                var node = ad == 1 ? e.To : e.From;
+                if (!Exits(node, e, ad).Any(x => x.Edge.Id == b && x.Dir == bd))
+                    throw new ArgumentException($"route '{id}' can't go from '{a}' to '{b}' at '{node}': a route is a closed loop of legal turns");
+            }
+            _routes.Add(id, new RoutePlan(id, name, segs, segs.Sum(s => es[s.Edge].LengthM)));
+        }
+    }
+
+    public static RoadGraph Load(WorldData w)
+    {
+        if (w.Graph is { } g)
+            return new(g.Nodes,
+                g.Edges.Select(e => MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, e.Points.Select(p => (p.E, p.N, p.H, p.Lat, p.Lon)).ToArray())),
+                (w.NetworkRoutes ?? []).Select(r => (r.Id, r.Name, r.Segments.Select(s => (s.Edge, s.Dir)).ToArray())));
+
+        var nodes = new List<GraphNode>(); var edges = new List<GraphEdge>();
+        foreach (var r in w.Roads.Where(r => r.Rideable))
+        {
+            GraphNode End(string end, double[] p) => new($"{r.Id}:{end}", p[0], p[1], p[2], p[3], p[4]);
+            var a = End("a", r.Points[0]); var b = r.Closed ? a : End("b", r.Points[^1]);
+            nodes.Add(a); if (!r.Closed) nodes.Add(b);
+            var pts = r.Closed ? [.. r.Points, r.Points[0]] : r.Points;
+            edges.Add(MakeEdge(r.Id, r.Name, a.Id, b.Id, r.WidthM, pts.Select(p => (p[0], p[1], p[2], p[3], p[4])).ToArray()));
+        }
+        return new(nodes, edges, w.Routes.Select(r => (r.Id, r.Name, r.Segments.Select(s => (s.Road, s.Dir == -1 ? -1 : 1)).ToArray())));
+    }
+
+    public RoutePlan Route(string id) => _routes.TryGetValue(id, out var r) ? r : throw new ArgumentException($"unknown route '{id}'", nameof(id));
+
+    /// <summary>The ways on from <paramref name="nodeId"/> for a rider arriving along <paramref name="from"/> in <paramref name="dir"/>:
+    /// every road end there except straight back, which is offered only at a node marked for U-turns, and forced at a dead end.</summary>
+    public IReadOnlyList<(GraphEdge Edge, int Dir)> Exits(string nodeId, GraphEdge from, int dir)
+    {
+        var all = _leaving[nodeId];
+        var on = all.FindAll(x => x.Edge.Id != from.Id || x.Dir != -dir);
+        return on.Count == 0 || Nodes[nodeId].UTurn ? all : on;
+    }
+
+    static GraphEdge MakeEdge(string id, string road, string from, string to, double widthM, (double E, double N, double H, double Lat, double Lon)[] p)
+    {
+        if (p.Length < 2) throw new ArgumentException($"edge '{id}' needs at least 2 points");
+        var s = new TrackSample[p.Length];
+        double off = 0;
+        for (int i = 0; i < p.Length; i++)
+        {
+            if (i > 0) off += Math.Sqrt(Math.Pow(p[i].E - p[i - 1].E, 2) + Math.Pow(p[i].N - p[i - 1].N, 2)); // as M1's RouteTrack, to the bit
+            var (a, b) = i + 1 < p.Length ? (p[i], p[i + 1]) : (p[i - 1], p[i]);
+            s[i] = new TrackSample(p[i].E, p[i].N, p[i].H, p[i].Lat, p[i].Lon, Math.Atan2(b.E - a.E, b.N - a.N), id, off, 1);
+        }
+        if (!(off > 0)) throw new ArgumentException($"edge '{id}' has no length");
+        return new GraphEdge(id, road, from, to, s, off, widthM);
+    }
+}

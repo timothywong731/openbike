@@ -87,6 +87,24 @@ public class GhostIndexTests : IDisposable {
     Assert.Equal("20260101-100000", Assert.Single(GhostIndex.Build(_dir, "r", 1, L).Efforts(1)).RideId);
     Assert.Equal("20260102-100000", Assert.Single(GhostIndex.Build(_dir, "r", 1, L, simulated: true).Efforts(1)).RideId);
   }
+  // A sidecar without routeSpans (M1–M4) is one span over the whole ride: every metre was on the loop. Written out, that span
+  // gives the same laps; spans that leave a stretch out drop the distance ridden off the route.
+  [Fact] public void LegacySidecar_IsOneSpan() {
+    Ride("20260101-100000", [300, 290, 310]);
+    var path = Path.Combine(_dir, "20260101-100000.json");
+    File.WriteAllText(path, """{"routeId":"r","dir":1,"laps":[],"path":[],"recovered":false}"""); // as M1–M4 wrote it
+    var legacy = GhostIndex.Build(_dir, "r", 1, L).Efforts(1).Select(e => (e.FirstLap, e.TimeS)).ToList();
+    Assert.Equal(new double[] { 290, 300, 310 }, legacy.Select(e => Math.Round(e.TimeS, 3)));
+    File.WriteAllText(path, """{"routeId":"r","dir":1,"laps":[],"path":[],"recovered":false,"routeSpans":[{"rideStartM":0,"rideEndM":3000,"routeStartM":0}]}""");
+    Assert.Equal(legacy, GhostIndex.Build(_dir, "r", 1, L).Efforts(1).Select(e => (e.FirstLap, e.TimeS)));
+    // Off route for the ride's middle 1000 m, from the lap-1 line and back to it: two laps of route progress, the second timed from
+    // when the rider set off from the line again (a two-lap window still holds the 290 s off route between them).
+    File.WriteAllText(path, """{"routeId":"r","dir":1,"laps":[],"path":[],"recovered":false,"routeSpans":[{"rideStartM":0,"rideEndM":1000,"routeStartM":0},{"rideStartM":2000,"rideEndM":3000,"routeStartM":1000}]}""");
+    var ix = GhostIndex.Build(_dir, "r", 1, L);
+    Assert.Equal(new double[] { 300, 310 }, ix.Efforts(1).OrderBy(x => x.FirstLap).Select(x => Math.Round(x.TimeS, 3)));
+    Assert.Equal(900, Assert.Single(ix.Efforts(2)).TimeS, 3);
+  }
+
   [Fact] public void Build_SidecarWithoutSimulatedField_IsReal() {
     Raw("20260101-100000", [(0, 0), (100, L)]);
     File.WriteAllText(Path.Combine(_dir, "20260101-100000.json"), """{"routeId":"r","dir":1,"laps":[],"path":[],"recovered":false}"""); // as M1/M2 wrote it

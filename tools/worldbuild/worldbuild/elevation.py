@@ -47,6 +47,25 @@ def sample(raster_paths, pts) -> np.ndarray:
     return _bilinear(arr, tf, p[:, 0], p[:, 1])
 
 
+def profile(dtm, pts, closed, smooth_window=15.0, step=2.0, fill_m=0.0) -> np.ndarray:
+    """Smoothed DTM heights along a road's points; gaps in the LiDAR are interpolated along the road. fill_m > 0 first
+    closes (max then min over fill_m) pits narrower than fill_m: bridges, whose deck the DTM removes, and ramp cuts beside
+    the road. Humps are untouched, but a valley floor rises (about 0.4 m for -2 % to +2 % over 200 m at 120 m) and a real
+    underpass would be filled, so roads opt in."""
+    h = sample(dtm, pts)
+    bad = np.isnan(h)
+    if bad.all():
+        raise RuntimeError("no DTM coverage under road")
+    if bad.any():
+        h[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), h[~bad])
+    if fill_m:
+        k = max(3, int(round(fill_m / step)) | 1)
+        h = np.pad(h, k - 1, mode="wrap" if closed else "edge")   # padded once, so the second pass sees true dilations
+        for op in (np.max, np.min):
+            h = op(sliding_window_view(h, k), axis=1)
+    return smooth(h, step, smooth_window, closed=closed)
+
+
 def smooth(h, step_m, window_m=15.0, closed=True) -> np.ndarray:
     """Median (kills spikes) then moving average over window_m."""
     h = np.asarray(h, dtype=float)

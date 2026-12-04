@@ -1,3 +1,4 @@
+import math
 import re
 
 import numpy as np
@@ -12,6 +13,7 @@ CIVIC = {"civic", "public", "church", "mosque", "museum"}
 MODERN = {"office", "commercial", "retail"}
 KEEP_STYLE = MODERN | {"industrial", "hospital", "university"}  # never restyled by the Nash proximity rule
 NASH_BAND_M, NEAR_M, TALL_M, H_MIN, H_MAX = 60.0, 300.0, 50.0, 3.0, 60.0
+ARCH_OPENING_M = 8.0  # an arch's clear opening: OSM tags none (Admiralty Arch's openings are about 8 m); never under the road width
 
 
 def _num(v):
@@ -52,13 +54,33 @@ def _footprint_samples(poly, step=2.0):
     return np.vstack([np.array(poly.exterior.coords), np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])])
 
 
-def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=None) -> list:
+def _measure(tags, poly, dtm_paths, dsm_paths):
+    """(lowest DTM on the footprint, building height), or None off the DTM."""
+    pts = _footprint_samples(poly)
+    dtm = elevation.sample(dtm_paths, pts)
+    if np.isnan(dtm).all():
+        return None
+    inner = poly.buffer(-1.5)  # exterior samples pick up trees and neighbours
+    ip = _footprint_samples(inner) if not inner.is_empty and inner.geom_type == "Polygon" else pts
+    idtm = elevation.sample(dtm_paths, ip)
+    c = (elevation.sample(dsm_paths, ip) - idtm)
+    c = c[~np.isnan(c)]
+    return float(np.nanmin(dtm)), building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
+
+
+def _footprint(poly):
+    fp = orient(Polygon(poly.exterior), 1.0)  # ponytail: exterior only; courtyards are roofed over. Add a holes field to the contract to keep them.
+    return [[round(x, 2), round(y, 2)] for x, y in fp.exterior.coords[:-1]]
+
+
+def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=None, near=None) -> list:
     """Buildings fully inside bbox, not touching `exclude` (road buffer).
-    With `loop` (centreline pts): keep those within 300 m of it plus any >= 50 m tall, and style
-    non-office buildings just outside the loop (<= 60 m) as nash_stucco."""
+    With `loop` (centreline pts): keep those within 300 m of it (or of `near`, any shapely geometry, when given) plus any
+    >= 50 m tall, and style non-office buildings just outside the loop (<= 60 m) as nash_stucco."""
     zoo = unary_union([g for t, g, _ in osmmod.polygons(osm) if t.get("tourism") == "zoo"] or [Polygon()])
     ring = Polygon(loop) if loop else None
     line = LineString(loop) if loop else None
+    near = line if near is None else near
     out = []
     for tags, geom, wid in osmmod.polygons(osm):
         if "building" not in tags:
@@ -72,23 +94,42 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
             if exclude is not None and poly.intersects(exclude):
                 continue
             d = line.distance(poly) if line else 0.0
-            pts = _footprint_samples(poly)
-            dtm = elevation.sample(dtm_paths, pts)
-            if np.isnan(dtm).all():
+            m = _measure(tags, poly, dtm_paths, dsm_paths)
+            if m is None:
                 continue
-            inner = poly.buffer(-1.5)  # exterior samples pick up trees and neighbours
-            ip = _footprint_samples(inner) if not inner.is_empty and inner.geom_type == "Polygon" else pts
-            idtm = elevation.sample(dtm_paths, ip)
-            c = (elevation.sample(dsm_paths, ip) - idtm)
-            c = c[~np.isnan(c)]
-            height = building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
-            if line and d > NEAR_M and height < TALL_M:
+            base, height = m
+            if near is not None and near.distance(poly) > NEAR_M and height < TALL_M:
                 continue
             zone = bool(ring) and not ring.intersects(poly.representative_point()) and d <= NASH_BAND_M and not zoo.contains(poly.representative_point())  # zoo keeps its own style
-            fp = orient(Polygon(poly.exterior), 1.0)  # ponytail: exterior only; courtyards are roofed over. Add a holes field to the contract to keep them.
             out.append({"id": f"osm-{wid}" + (f"-{k}" if k else ""), "name": tags.get("name", ""),
-                        "footprint": [[round(x, 2), round(y, 2)] for x, y in fp.exterior.coords[:-1]],
-                        "base_h": round(float(np.nanmin(dtm)), 3),
+                        "footprint": _footprint(poly),
+                        "base_h": round(base, 3),
                         "height_m": round(height, 2),
                         "style": style_for(tags, overrides, zone)})
+    return out
+
+
+def arches(osm, edges, dtm_paths, dsm_paths) -> list:
+    """Buildings a network edge runs through (Wellington Arch, Admiralty Arch): extract() never extrudes them (they meet the
+    edge corridor); the game builds an arch with an opening over the road instead. edges: [(centreline LineString, width_m)].
+    -> [{id, name, footprint, base_h, height_m, e, n, heading_rad, clear_opening_width_m}]: (e, n) is the middle of the
+    longest passage through the footprint and heading_rad the edge's bearing there (from -> to, as TrackSample.HeadingRad)."""
+    out = []
+    for tags, geom, wid in osmmod.polygons(osm):
+        if "building" not in tags:
+            continue
+        for k, poly in enumerate(getattr(geom, "geoms", [geom])):
+            if poly.is_empty or poly.area < 10:
+                continue
+            runs = [(g, w) for x, w in ((line.intersection(poly), w) for line, w in edges)
+                    for g in getattr(x, "geoms", [x]) if g.geom_type == "LineString" and g.length > 0]
+            m = _measure(tags, poly, dtm_paths, dsm_paths) if runs else None
+            if m is None:
+                continue
+            run, width = max(runs, key=lambda r: r[0].length)
+            mid, (a, b) = run.interpolate(0.5, normalized=True), (run.coords[0], run.coords[-1])
+            out.append({"id": f"osm-{wid}" + (f"-{k}" if k else ""), "name": tags.get("name", ""), "footprint": _footprint(poly),
+                        "base_h": round(m[0], 3), "height_m": round(m[1], 2), "e": round(mid.x, 2), "n": round(mid.y, 2),
+                        "heading_rad": round(math.atan2(b[0] - a[0], b[1] - a[1]), 6),
+                        "clear_opening_width_m": max(ARCH_OPENING_M, width)})
     return out

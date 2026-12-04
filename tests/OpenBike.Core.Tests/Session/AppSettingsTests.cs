@@ -80,6 +80,15 @@ public class AppSettingsTests : IDisposable {
     Assert.Equal("PersonalBest", SettingsStore.Load(P, out var reset).GhostReplay); Assert.False(reset);
   }
 
+  [Fact] public void RouteId_NullForOldFiles_AndRoundTrips() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before M5b
+    var s = SettingsStore.Load(P, out var reset);
+    Assert.False(reset); Assert.Null(s.RouteId); // null: the default route (RouteList.Pick)
+    SettingsStore.Save(P, s with { RouteId = "hyde-park-loop" });
+    Assert.Equal("hyde-park-loop", SettingsStore.Load(P).RouteId);
+  }
+
   [Fact] public void SyncFlags_DefaultForOldFiles_AndRoundTrip() {
     Directory.CreateDirectory(Path.GetDirectoryName(P)!);
     File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before M4

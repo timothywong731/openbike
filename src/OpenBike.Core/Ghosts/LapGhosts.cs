@@ -25,7 +25,8 @@ public static class GhostReplays {
   }
 }
 
-/// <summary>Free-ride lap ghosts: each lap replays the PB lap and/or the previous lap, and completing a lap yields a LapEvent.</summary>
+/// <summary>Free-ride lap ghosts: each lap replays the PB lap and/or the previous lap, and completing a lap yields a LapEvent.
+/// Distances are route progress: off the route it waits where the rider left, so a lap with a detour in it ends back on the route.</summary>
 public sealed class LapGhosts {
   readonly GhostReplay _mode; readonly double _lapM; readonly GhostIndex _index;
   readonly List<double> _t = new(), _d = new();            // this ride's trace since departure
@@ -58,6 +59,8 @@ public sealed class LapGhosts {
       try { c = new GhostCurve(_t, _d).Slice((k - 1) * _lapM, k * _lapM); } catch (ArgumentException ex) { DiagLog.Write($"lap {k} ghost curve dropped: {ex.Message}"); } // ponytail: rebuilt once per lap; fine for hour-long rides
       _laps.Add((lapT, c)); _lapStart = tc;
     }
+    // Waiting on a lap line (off route: the rider left there): the lap starts when they set off from it, as GhostIndex times it.
+    if (_laps.Count > 0 && d1 == _laps.Count * _lapM) _lapStart = t1;
     if (done != null) Refresh();
     return (Views(t1 - _lapStart, d1), done, t1 - _lapStart);
   }

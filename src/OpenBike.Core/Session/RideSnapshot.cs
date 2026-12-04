@@ -10,4 +10,4 @@ namespace OpenBike.Core.Session;
 public sealed record RideSnapshot(int PowerW, double WattsPerKg, int? HeartRate, double CadenceRpm, double SpeedKmh, double DistanceM,
     TimeSpan Elapsed, double ClimbedM, double GradePct, string RouteName, int Lap, double LapFraction, TrackSample Position,
     LinkState BikeLink, LinkState HrLink, int? HeldHeartRate = null, WorkoutState? Workout = null, int? ErgTargetW = null, bool ErgEnabled = true,
-    RaceState? Race = null, IReadOnlyList<GhostView>? Ghosts = null, LapEvent? LapCompleted = null, double LapElapsedS = 0);
+    RaceState? Race = null, IReadOnlyList<GhostView>? Ghosts = null, LapEvent? LapCompleted = null, double LapElapsedS = 0, double RouteProgressM = 0);

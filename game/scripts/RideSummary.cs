@@ -34,6 +34,7 @@ public partial class RideSummary : CanvasLayer {
 
   public override void _Ready() {
     Layer = 20;
+    AudioDirector.I?.SetMusicContext(MusicContext.Summary);
     var root = new Control { Theme = Ui.Theme };
     root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
     root.AddChild(Ui.Background());

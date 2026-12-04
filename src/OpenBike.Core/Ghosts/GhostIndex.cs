@@ -7,7 +7,8 @@ namespace OpenBike.Core.Ghosts;
 /// <param name="RideId">File stem "yyyyMMdd-HHmmss".</param>
 public sealed record LapEffort(string RideId, DateTime StartUtc, int FirstLap, int Laps, double TimeS);
 
-/// <summary>Every window of consecutive complete laps ridden on one route and direction, timed from the FIT curves.</summary>
+/// <summary>Every window of consecutive complete laps ridden on one route and direction, timed from the FIT curves as route progress
+/// (the sidecar's route spans; none, as M1–M4 rides, is one span over the whole ride): distance ridden off the route never makes a lap.</summary>
 public sealed class GhostIndex
 {
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -52,6 +53,7 @@ public sealed class GhostIndex
         GhostCurve? curve;
         using (var fs = File.OpenRead(Path.ChangeExtension(jsonPath, ".fit"))) curve = GhostCurve.FromFit(fs);
         if (curve is null) return; // too short for a lap: nothing to race, and not an error
+        if (side.RouteSpans is { } spans) curve = curve.OnRoute(spans, _lapM);
         _rides.Add(new Ride(stem, start, curve, (int)Math.Floor((curve.LengthM + FitUnitM) / _lapM)));
     }
 

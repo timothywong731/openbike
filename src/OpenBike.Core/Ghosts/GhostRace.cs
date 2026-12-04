@@ -5,7 +5,8 @@ public sealed record LapResult(int Lap, double TimeS, double? GhostTimeS, int Ra
 public sealed record RaceResult(double TimeS, double? GhostTimeS, bool NewPb, int Rank, IReadOnlyList<LapResult> Laps);
 public sealed record RaceState(RacePhase Phase, int Laps, int Lap, double ElapsedS, double? GapS, double? GhostDistanceM, RaceResult? Result);
 
-/// <summary>Pure race logic: rider vs. a ghost curve over N laps of a looping route.</summary>
+/// <summary>Pure race logic: rider vs. a ghost curve over N laps of a looping route. Distances are route progress (a race locks the
+/// turns, so it is the ride distance).</summary>
 public sealed class GhostRace {
   readonly int _laps; readonly double _lapM; readonly GhostCurve? _ghost; readonly GhostIndex _index;
   readonly List<LapResult> _results = new();

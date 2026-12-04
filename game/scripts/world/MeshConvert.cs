@@ -6,7 +6,10 @@ namespace OpenBike.World;
 public static class MeshConvert {
   /// <summary>Vertices are re-centred on their bounding-box centre (returned) so the node can sit there:
   /// visibility ranges and culling then measure from the tile, not from the world origin.</summary>
-  public static ArrayMesh ToArrayMesh(MeshData m, Material? material, out Vector3 centre) {
+  public static ArrayMesh ToArrayMesh(MeshData m, Material? material, out Vector3 centre) => Mesh(Arrays(m, out centre), material);
+
+  /// <summary>The surface arrays only: plain data, so a chunk streaming in builds them off the main thread.</summary>
+  public static Godot.Collections.Array Arrays(MeshData m, out Vector3 centre) {
     Vector3 lo = new(float.MaxValue, float.MaxValue, float.MaxValue), hi = -lo;
     for (var i = 0; i < m.Positions.Length; i += 3) {
       var p = new Vector3(m.Positions[i], m.Positions[i + 1], m.Positions[i + 2]);
@@ -25,14 +28,19 @@ public static class MeshConvert {
       uv[i] = new Vector2(m.Uvs[i * 2], m.Uvs[i * 2 + 1]);
     }
     var arrays = new Godot.Collections.Array();
-    arrays.Resize((int)Mesh.ArrayType.Max);
-    arrays[(int)Mesh.ArrayType.Vertex] = v;
-    arrays[(int)Mesh.ArrayType.Normal] = n;
-    arrays[(int)Mesh.ArrayType.Color] = c;
-    arrays[(int)Mesh.ArrayType.TexUV] = uv;
-    arrays[(int)Mesh.ArrayType.Index] = m.Indices;
+    arrays.Resize((int)Godot.Mesh.ArrayType.Max);
+    arrays[(int)Godot.Mesh.ArrayType.Vertex] = v;
+    arrays[(int)Godot.Mesh.ArrayType.Normal] = n;
+    arrays[(int)Godot.Mesh.ArrayType.Color] = c;
+    arrays[(int)Godot.Mesh.ArrayType.TexUV] = uv;
+    arrays[(int)Godot.Mesh.ArrayType.Index] = m.Indices;
+    return arrays;
+  }
+
+  /// <summary>The mesh from <see cref="Arrays"/> (on the main thread: it uploads to the GPU).</summary>
+  public static ArrayMesh Mesh(Godot.Collections.Array arrays, Material? material) {
     var mesh = new ArrayMesh();
-    mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+    mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
     if (material is not null) mesh.SurfaceSetMaterial(0, material);
     return mesh;
   }

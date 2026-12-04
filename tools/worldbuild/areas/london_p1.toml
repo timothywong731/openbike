@@ -1,0 +1,229 @@
+name = "london_p1"
+# OSM fetch extent (Regent's Park and Hyde Park to Charing Cross). LiDAR and chunks cover only the road corridors inside
+# it. The OSM cache is keyed by area, not bbox: delete data/raw/osm_london_p1*.json after changing this.
+bbox_bng = [525400, 179200, 530500, 184500]
+origin = [528000, 183200]   # regents_park's origin, so M1 dressing placed in the local frame still lines up
+
+style_overrides = [
+  { osm_name = "Park Crescent", style = "nash_stucco", match_addr = true },
+  { osm_name = "Cumberland Terrace", style = "nash_stucco" },
+  { osm_name = "Chester Terrace", style = "nash_stucco" },
+  { osm_name = "York Terrace", style = "nash_stucco" },
+  { osm_name = "Hanover Terrace", style = "nash_stucco" },
+  { osm_name = "Sussex Place", style = "nash_stucco" },
+  { osm_name = "Cornwall Terrace", style = "nash_stucco" },
+  { osm_name = "Clarence Terrace", style = "nash_stucco" },
+]
+
+[network]
+corridor_m = 200   # LiDAR tiles and 500 m chunks are fetched/written where they meet this buffer around the roads
+# Nodes where riders may turn back (`uTurn`), so the out-and-back hyde-park-corner-charing-cross closes as a loop of
+# legal turns: Hyde Park Corner (where the arch path leaves South Carriage Drive) and Charing Cross (its dead end).
+uturn = [[528303, 179900], [530034, 180399]]
+
+[lidar]
+dtm = "data/raw/lidar/dtm/*.tif"
+dsm = "data/raw/lidar/dsm/*.tif"
+
+# Roads: `osm_names` are chained (any direction; oneway ignored) along the shortest path of their ways from `from` to `to`
+# (BNG e, n); "" matches unnamed ways. `highways` limits the OSM highway types (default: all but footways/paths/steps).
+# Closed roads are M1's loop: the largest face of their ways, smoothed, clockwise; `start_near_osm_name` puts a
+# pass-through node at M1's start. Two roads meet where an end comes within 25 m of another road, or where they cross;
+# nothing else splits a road. `cars = false` (the default for cycleway-only roads): no traffic lanes or parked cars.
+# `fill_m`: the road's height profile bridges DTM pits narrower than this (opt-in; it can lift a valley floor ~0.5 m).
+# `parking = false`: no parked cars (by default a car road without OSM parking tags gets M5a's fallback bays).
+# Ways tagged access=no (bicycles not let in) are never ridden. A building an edge runs through is exported as an arch.
+
+[[roads]]
+id = "outer-circle"
+name = "Outer Circle"
+osm_names = ["Outer Circle", "Ulster Terrace"]   # the south-east stretch is tagged Ulster Terrace
+width_m = 7.0
+closed = true
+length_m = [4300, 4600]
+start_near_osm_name = "York Gate"   # M1's start: regents-park-outer-circle starts here, so M1 ghosts and PBs line up
+
+# Connector: Baker Street, not Gloucester Place (see README). Baker Street meets the Outer Circle at Clarence Gate
+# (a shared OSM node) and runs straight across Marylebone Road; it is two-way along its length (the 90 m north of
+# Marylebone Road is one-way for motors with oneway:bicycle=no and an exclusive contraflow cycle lane).
+[[roads]]
+id = "baker-street"
+name = "Baker Street"
+osm_names = ["Baker Street"]
+from = [527831, 182270]   # Clarence Gate, on the Outer Circle
+to = [528123, 181329]     # Portman Square, north-east corner
+width_m = 9.0
+
+[[roads]]
+id = "orchard-street"
+name = "Orchard Street"
+osm_names = ["Portman Square", "Orchard Street"]   # Portman Square's two-way east side, then Orchard Street
+from = [528123, 181329]
+to = [528206, 181056]     # Oxford Street
+width_m = 9.0
+
+[[roads]]
+id = "oxford-street"
+name = "Oxford Street"
+osm_names = ["Oxford Street"]
+highways = ["primary"]
+from = [528206, 181056]
+to = [527866, 180990]     # Marble Arch
+width_m = 10.0
+
+[[roads]]
+id = "marble-arch"
+name = "Marble Arch"
+osm_names = [""]          # the unnamed cycle crossings from Oxford Street to Hyde Park's Cumberland Gate track
+highways = ["cycleway"]
+from = [527861, 180989]
+to = [527866, 180890]
+width_m = 4.0
+
+[[roads]]
+id = "cumberland-gate"
+name = "Cumberland Gate"
+osm_names = ["Cumberland Gate"]
+highways = ["cycleway"]   # the two-way cycle track (C55); the carriageway is the one-way Marble Arch gyratory
+from = [527868, 180891]
+to = [527719, 180862]     # North Carriage Drive, east end
+width_m = 4.0
+
+[[roads]]
+id = "north-carriage-drive"
+name = "North Carriage Drive"
+osm_names = ["North Carriage Drive"]
+highways = ["unclassified", "service"]
+from = [527713, 180866]
+to = [526937, 180778]     # Victoria Gate
+width_m = 7.0
+
+[[roads]]
+id = "west-carriage-drive"
+name = "West Carriage Drive"
+osm_names = ["West Carriage Drive", "Serpentine Bridge"]   # the carriageway over the water is tagged Serpentine Bridge
+highways = ["unclassified"]
+from = [526937, 180778]
+to = [526798, 179717]     # Alexandra Gate
+width_m = 7.0
+fill_m = 120              # the Serpentine Bridge: the DTM has no deck, so the raw profile drops to the water (24 %)
+
+[[roads]]
+id = "south-carriage-drive"
+name = "South Carriage Drive"
+osm_names = ["South Carriage Drive"]
+highways = ["unclassified", "residential", "service"]
+from = [526798, 179717]
+to = [528319, 179951]     # Hyde Park Corner, at the Serpentine Road stub
+width_m = 7.0
+
+[[roads]]
+id = "serpentine-road"
+name = "Serpentine Road"
+osm_names = ["Serpentine Road"]   # its east end: the stub joining South Carriage Drive to the Broadwalk
+from = [528282, 179960]
+to = [528319, 179951]
+width_m = 5.0
+cars = false              # a park service road, private for motors
+
+[[roads]]
+id = "the-broadwalk"
+name = "The Broadwalk"
+osm_names = ["The Broadwalk", ""]   # Hyde Park's east-side cycle track, plus the unnamed 20 m link up to North Carriage Drive
+highways = ["cycleway"]
+from = [528282, 179960]
+to = [527719, 180862]
+width_m = 4.0
+
+[[roads]]
+id = "park-lane"
+name = "Park Lane"
+osm_names = ["Park Lane", "South Carriage Drive"]   # the two-way Park Lane cycle track (C55), then South Carriage Drive's track bits
+highways = ["cycleway"]   # Park Lane's carriageways are one-way dual carriageway
+from = [527868, 180891]   # Marble Arch
+to = [528319, 179951]     # Hyde Park Corner
+width_m = 4.0
+fill_m = 120              # the track passes the Park Lane car park ramp cut (16.6 % dip in the raw DTM)
+
+# Royal parks extension (owner request): Hyde Park Corner through Wellington Arch, Constitution Hill, The Mall through
+# Admiralty Arch to Charing Cross, on the ways a cyclist uses (OSM evidence in the README). Every edge is a real OSM way:
+# OSM has the passage through Wellington Arch (Apsley Way, way 198950992, tunnel=building_passage), so no connector was built.
+[[roads]]
+id = "wellington-arch"
+name = "Wellington Arch"
+osm_names = ["Apsley Way", ""]   # the cycle crossing off South Carriage Drive, through the west end of Apsley Gate, across the
+highways = ["cycleway"]          # island on Apsley Way through Wellington Arch, then the crossing to the Constitution Hill track
+from = [528303, 179900]   # South Carriage Drive at Rotten Row: the crossing to the Hyde Park Corner island
+to = [528522, 179812]     # the Constitution Hill track's west end
+width_m = 4.0
+
+[[roads]]
+id = "constitution-hill"
+name = "Constitution Hill"
+osm_names = ["Constitution Hill", "Queens Gardens"]   # the two-way segregated track along Green Park, then the
+highways = ["cycleway"]   # Queens Gardens track round the north of the Queen Victoria Memorial to The Mall
+from = [528522, 179812]
+to = [529197, 179767]     # The Mall's west end, in front of Buckingham Palace
+width_m = 4.0
+
+[[roads]]
+id = "the-mall"
+name = "The Mall"
+osm_names = ["The Mall"]
+highways = ["tertiary"]   # the two-way carriageway; through Admiralty Arch's north arch (the centre and south arches are access=no)
+from = [529197, 179767]
+to = [530015, 180366]     # Charing Cross, where the north arch's lane meets the roundabout
+width_m = 9.0
+parking = false           # no kerbside parking on The Mall
+
+[[roads]]
+id = "charing-cross"
+name = "Charing Cross"
+osm_names = ["Charing Cross"]
+highways = ["primary"]    # the Charing Cross gyratory's north side, along Trafalgar Square, to the Strand exit
+from = [530015, 180366]
+to = [530034, 180399]     # dead end: riders turn back here (uturn)
+width_m = 9.0
+parking = false
+
+# Routes start at the node nearest `start`; each segment follows its road's edges in `dir` (1 = from -> to, closed
+# roads clockwise) until the next segment's road leaves from there, the last one until back at the start.
+[[routes]]
+id = "regents-park-outer-circle"
+name = "Regent's Park Outer Circle"
+start = [528238, 182185]   # York Gate: M1's start (the Outer Circle's pass-through node)
+segments = [{ road = "outer-circle", dir = 1 }]
+
+[[routes]]
+id = "hyde-park-loop"
+name = "Hyde Park loop"
+start = [527719, 180862]
+segments = [
+  { road = "north-carriage-drive", dir = 1 }, { road = "west-carriage-drive", dir = 1 },
+  { road = "south-carriage-drive", dir = 1 }, { road = "serpentine-road", dir = -1 }, { road = "the-broadwalk", dir = 1 },
+]
+
+# The whole Outer Circle (Baker Street is its only connector), then Hyde Park and back.
+[[routes]]
+id = "regents-hyde-park"
+name = "Regent's Park to Hyde Park"
+start = [527831, 182270]
+segments = [
+  { road = "outer-circle", dir = 1 }, { road = "baker-street", dir = 1 }, { road = "orchard-street", dir = 1 },
+  { road = "oxford-street", dir = 1 }, { road = "marble-arch", dir = 1 }, { road = "cumberland-gate", dir = 1 },
+  { road = "north-carriage-drive", dir = 1 }, { road = "west-carriage-drive", dir = 1 },
+  { road = "south-carriage-drive", dir = 1 }, { road = "serpentine-road", dir = -1 }, { road = "the-broadwalk", dir = 1 },
+  { road = "cumberland-gate", dir = -1 }, { road = "marble-arch", dir = -1 }, { road = "oxford-street", dir = -1 },
+  { road = "orchard-street", dir = -1 }, { road = "baker-street", dir = -1 },
+]
+
+# Out and back: a U-turn at Charing Cross, and another at Hyde Park Corner to start the next lap.
+[[routes]]
+id = "hyde-park-corner-charing-cross"
+name = "Hyde Park Corner ⇄ Charing Cross"
+start = [528303, 179900]
+segments = [
+  { road = "wellington-arch", dir = 1 }, { road = "constitution-hill", dir = 1 }, { road = "the-mall", dir = 1 },
+  { road = "charing-cross", dir = 1 }, { road = "charing-cross", dir = -1 }, { road = "the-mall", dir = -1 },
+  { road = "constitution-hill", dir = -1 }, { road = "wellington-arch", dir = -1 },
+]
