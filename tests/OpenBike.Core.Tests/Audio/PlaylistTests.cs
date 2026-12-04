@@ -41,6 +41,22 @@ public class PlaylistTests {
     Assert.Equal(3, found.Count); Assert.DoesNotContain("readme.txt", found); Assert.Contains("Get Moving.mp3", found);
   }
 
+  [Theory]
+  [InlineData(1.0, 0f, false, 0f)]
+  [InlineData(0.5, 0f, false, -6.02f)]
+  [InlineData(0.6, 0f, false, -4.44f)]      // the Music and Ambience default
+  [InlineData(0.8, 0f, false, -1.94f)]      // the Effects default
+  [InlineData(0.6, -12f, false, -16.44f)]   // the Esc menu's ambience duck on top
+  [InlineData(1.5, 0f, false, 0f)]          // clamped
+  [InlineData(0.0, 0f, true, -80f)]         // 0 mutes the bus
+  [InlineData(0.0005, -12f, true, -80f)]
+  [InlineData(-1.0, 0f, true, -80f)]
+  [InlineData(double.NaN, 0f, true, -80f)]  // a damaged settings value is silent, never loud
+  public void BusLevel_MapsVolume_MutesAtZero(double volume, float offsetDb, bool mute, float db) {
+    var (m, d) = AudioLevels.Bus(volume, offsetDb);
+    Assert.Equal(mute, m); Assert.Equal(db, d, 2);
+  }
+
   [Fact] public void Settings_AudioDefaults_AndOldFilesLoad() {
     var d = new AppSettings();
     Assert.True(d.MusicOn); Assert.Equal(0.6, d.MusicVolume); Assert.Equal(0.8, d.EffectsVolume); Assert.Equal(0.6, d.AmbienceVolume); Assert.Equal("High", d.WorldDetail);

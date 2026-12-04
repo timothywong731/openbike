@@ -50,6 +50,7 @@ public sealed class FootpathNet {
 
   readonly List<Path> _paths = [];
   readonly Dictionary<(int, int), List<(int Path, int I)>> _grid = [];
+  readonly List<(int Path, int I)> _near = [], _ahead = [], _any = []; // Around's and Pick's: reused, as Pick runs during the ride
 
   public IReadOnlyList<Path> Paths => _paths;
   public int Count => _paths.Count;
@@ -149,25 +150,28 @@ public sealed class FootpathNet {
 
   /// <summary>A random path point between minM and maxM from c: one ahead of it (along fwd) if there is any. Null when there is none.</summary>
   public (int Path, float D)? Pick(Random rng, Vector2 c, float minM, float maxM, Vector2 fwd) {
-    List<(int Path, int I)> ahead = [], any = [];
+    _ahead.Clear(); _any.Clear();
     foreach (var g in Around(c, maxM)) {
       var p = _paths[g.Path].Points[g.I];
       var d = Vector2.Distance(p, c);
       if (d < minM || d > maxM) continue;
-      any.Add(g);
-      if (Vector2.Dot(p - c, fwd) > 0) ahead.Add(g);
+      _any.Add(g);
+      if (Vector2.Dot(p - c, fwd) > 0) _ahead.Add(g);
     }
-    var from = ahead.Count > 0 ? ahead : any;
+    var from = _ahead.Count > 0 ? _ahead : _any;
     if (from.Count == 0) return null;
     var (q, i) = from[rng.Next(from.Count)];
     return (q, _paths[q].Cum[i]);
   }
 
-  IEnumerable<(int Path, int I)> Around(Vector2 c, float r) {
+  /// <summary>The path points in the grid cells round c (within about r). The list is reused: use it before the next call.</summary>
+  List<(int Path, int I)> Around(Vector2 c, float r) {
+    _near.Clear();
     var (lo, hi) = (CellOf(c - new Vector2(r), Cell), CellOf(c + new Vector2(r), Cell));
     for (var x = lo.Item1; x <= hi.Item1; x++)
       for (var z = lo.Item2; z <= hi.Item2; z++)
-        if (_grid.TryGetValue((x, z), out var l)) foreach (var g in l) yield return g;
+        if (_grid.TryGetValue((x, z), out var l)) _near.AddRange(l);
+    return _near;
   }
 
   static (int, int) CellOf(Vector2 p, float cell) => ((int)MathF.Floor(p.X / cell), (int)MathF.Floor(p.Y / cell));

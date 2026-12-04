@@ -114,6 +114,19 @@ public class PeopleTests {
     Assert.True(chats > 0);
   }
 
+  [Fact] public void Pedestrians_TickAndPick_AllocateNothing() {
+    var net = Net([P(false, Enumerable.Range(0, 201).Select(i => (i * 2.0, 20.0)).ToArray())], (new Vector2(200, -21), 3));
+    var people = new Pedestrians(net, 12, new Vector2(200, 0), new Random(2));
+    var rng = new Random(1);
+    for (var i = 0; i < 100; i++) { people.Tick(0.1f, new Vector2(i * 4, 0), Vector2.UnitX); net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX); } // warm up
+    var before = GC.GetAllocatedBytesForCurrentThread();
+    for (var i = 0; i < 1000; i++) { // the camera rides away, so walkers are recycled (one Pick a tick) as in the game
+      people.Tick(0.1f, new Vector2(i * 4 % 800, 0), Vector2.UnitX);
+      Assert.NotNull(net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX));
+    }
+    Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+  }
+
   [Fact] public void CrowdExcitement_RisesFor4sThenSettles() {
     var c = new CrowdExcitement();
     Assert.Equal(1, c.Tick(0.1));

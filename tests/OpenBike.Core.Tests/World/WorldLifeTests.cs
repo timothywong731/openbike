@@ -17,6 +17,18 @@ public class WorldLifeTests {
   public void DetailCounts(string? setting, int clouds, int flocks, bool banners, int walkers, int spectators, int oncoming, int parked, int distant) =>
     Assert.Equal(new WorldDetailLevel(clouds, flocks, banners, walkers, spectators, oncoming, parked, distant), WorldDetailLevel.For(setting));
 
+  [Theory]
+  [InlineData("Low", 0)]
+  [InlineData(" medium ", 1)]
+  [InlineData("HIGH", 2)]
+  [InlineData("bogus", 2)] // unknown or missing: High, the default, as For
+  [InlineData(null, 2)]
+  public void DetailSelection_MenuIndex(string? setting, int index) {
+    Assert.Equal(["Low", "Medium", "High"], WorldDetailLevel.Names);
+    Assert.Equal(index, WorldDetailLevel.IndexOf(setting));
+    Assert.Equal(WorldDetailLevel.For(setting), WorldDetailLevel.For(WorldDetailLevel.Names[index])); // the menu shows what For draws
+  }
+
   [Fact] public void CloudWrap_DriftsAndWrapsRoundTheCamera() {
     Assert.Equal(-1400, CloudDrift.Wrap(1600, 0), 6);  // out past one edge, back in at the other
     Assert.Equal(1400, CloudDrift.Wrap(-1600, 0), 6);
@@ -82,5 +94,6 @@ public class WorldLifeTests {
     Assert.Equal("GO", GantryBoard.Text(Snap(1, new RaceState(RacePhase.Racing, 3, 1, 1.2, null, 0, null))));          // the HUD's GO! banner
     Assert.Equal("LAP 2/3", GantryBoard.Text(Snap(2, new RaceState(RacePhase.Racing, 3, 2, 400, null, 0, null))));
     Assert.Equal("FINISH", GantryBoard.Text(Snap(4, new RaceState(RacePhase.Finished, 3, 3, 1200, null, 0, null))));
+    Assert.Same(GantryBoard.Text(Snap(5)), GantryBoard.Text(Snap(5))); // called every frame: the same string while the lap is unchanged
   }
 }

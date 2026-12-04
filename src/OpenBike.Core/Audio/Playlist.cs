@@ -19,6 +19,17 @@ public sealed class Playlist(IReadOnlyList<string> tracks, Random rng) {
   }
 }
 
+/// <summary>Bus volume from a settings slider (linear 0..1, AppSettings' Music/Effects/Ambience volumes) plus an offset (the Esc menu's
+/// ambience duck): 20 log10 of the volume, clamped to 0..1. At 0 (or below 0.001, or NaN from a damaged file) the bus is muted.</summary>
+public static class AudioLevels {
+  public const float MuteDb = -80;
+
+  public static (bool Mute, float Db) Bus(double volume, float offsetDb = 0) {
+    var v = double.IsNaN(volume) ? 0 : Math.Clamp(volume, 0, 1);
+    return v <= 0.001 ? (true, MuteDb) : (false, (float)(20 * Math.Log10(v)) + offsetDb);
+  }
+}
+
 /// <summary>Pure file-name rules for the audio director (kept out of Godot types so they can be tested).</summary>
 public static class AudioFiles {
   static readonly string[] SfxExts = [".wav", ".mp3", ".ogg"];

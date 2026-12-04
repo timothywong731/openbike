@@ -11,10 +11,19 @@ namespace OpenBike.Core.World;
 /// <param name="Parked">Cars parked at the left kerb.</param>
 /// <param name="Distant">Cars on the distant roads (Marylebone Road, Park Road).</param>
 public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int Walkers, int Spectators, int Oncoming, int Parked, int Distant) {
-  public static WorldDetailLevel For(string? setting) => setting?.Trim().ToLowerInvariant() switch {
-    "low" => new(15, 1, false, 12, 12, 3, 6, 10),
-    "medium" => new(25, 3, true, 25, 24, 5, 9, 15),
-    _ => new(40, 5, true, 40, 40, 8, 12, 20), // "High", the default (an unknown value too)
+  /// <summary>The setting's values, in the menu's order.</summary>
+  public static readonly string[] Names = ["Low", "Medium", "High"];
+
+  /// <summary>Index into Names of a setting (trimmed, any case); unknown or missing is High, the default.</summary>
+  public static int IndexOf(string? setting) {
+    var i = Array.FindIndex(Names, n => string.Equals(n, setting?.Trim(), StringComparison.OrdinalIgnoreCase));
+    return i < 0 ? Names.Length - 1 : i;
+  }
+
+  public static WorldDetailLevel For(string? setting) => IndexOf(setting) switch {
+    0 => new(15, 1, false, 12, 12, 3, 6, 10),
+    1 => new(25, 3, true, 25, 24, 5, 9, 15),
+    _ => new(40, 5, true, 40, 40, 8, 12, 20),
   };
 }
 
@@ -175,12 +184,21 @@ public sealed class Polyline {
 /// countdown), GO as it starts (the HUD's "GO!" banner), LAP n/N in a race or LAP n otherwise, and FINISH once the race is over.</summary>
 public static class GantryBoard {
   const double GoS = 3;
+  sealed record Lap(int N, int Of, string Text);
+  static Lap _lap = new(0, 0, "");
 
+  /// <summary>Called every frame: the lap text is made only when the lap changes (one reference swap, safe across threads).</summary>
   public static string Text(RideSnapshot s) => s.Race switch {
     { Phase: RacePhase.Waiting } => "READY",
     { Phase: RacePhase.Finished } => "FINISH",
     { ElapsedS: < GoS } => "GO",
-    { } r => $"LAP {r.Lap}/{r.Laps}",
-    null => $"LAP {s.Lap}",
+    { } r => LapText(r.Lap, r.Laps),
+    null => LapText(s.Lap, 0),
   };
+
+  static string LapText(int n, int of) {
+    var l = _lap;
+    if (l.N != n || l.Of != of) _lap = l = new(n, of, of > 0 ? $"LAP {n}/{of}" : $"LAP {n}");
+    return l.Text;
+  }
 }
