@@ -87,6 +87,20 @@ public sealed class NetworkCursor
         return l;
     }
 
+    /// <summary>The edges the cursor will ride, from the one it is on, until <paramref name="metres"/> past the rider (as AheadProfile).</summary>
+    public IReadOnlyList<(GraphEdge Edge, int Dir)> EdgesAhead(double metres) { var l = new List<(GraphEdge, int)>(); EdgesAhead(metres, l); return l; }
+
+    /// <summary>EdgesAhead into a list the caller keeps (cleared first).</summary>
+    public void EdgesAhead(double metres, List<(GraphEdge Edge, int Dir)> into)
+    {
+        var st = _st;
+        into.Clear(); into.Add((st.Edge, st.Dir));
+        for (double d = st.Edge.LengthM - st.S; d < metres; d += st.Edge.LengthM) { Cross(ref st); into.Add((st.Edge, st.Dir)); }
+    }
+
+    /// <summary>The way picked at the next junction (Choose), or null: with the edge and direction, all the way ahead depends on.</summary>
+    public (TurnChoice Choice, string Node)? Chosen => _st.Pick is { } c ? (c, _st.PickNode!) : null;
+
     void Move(ref State st, double ds)
     {
         st.S += ds;
@@ -166,7 +180,7 @@ public sealed class NetworkCursor
     }
 
     /// <summary>The point <paramref name="s"/> metres along <paramref name="e"/> travelling in <paramref name="dir"/>.</summary>
-    static TrackSample Sample(GraphEdge e, int dir, double s)
+    public static TrackSample Sample(GraphEdge e, int dir, double s)
     {
         var p = e.Points;
         double along = dir == 1 ? s : e.LengthM - s;

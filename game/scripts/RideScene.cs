@@ -59,6 +59,7 @@ public partial class RideScene : Node3D {
   ChunkStreamer? _streamer; double? _hudAtM; TurnChoice? _hudTurn; // network mode; dev shots
   LifeData _life = LifeData.Empty; Gantry? _gantry; double _hudFrac; // world-life data, read once per ride; the start/finish gantry
   Walkers? _walkers; Crowd? _crowd; Traffic? _traffic; // people on the footpaths; the crowd at the gantry; cars
+  NetworkLife? _netLife; // network mode: walkers, traffic and heights from the streamed chunks
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -85,20 +86,26 @@ public partial class RideScene : Node3D {
     else world = LoadNetwork();
     _world = world;
     var track = _track = shots ? WorldLoader.RideRoute(world) : App.I.Route();
-    // Once per ride: the sky, the gantry, the people and the ambient field share it. A network area has the sky only so far: its walkers,
-    // gantry and crowd need per-chunk footpaths, a heightmap and a start line per route (M5b Task 5), so its start line is left out here
-    // (no gantry crowd sounds without a gantry).
-    _life = WorldLoader.ReadLife(_streamer is null ? WorldLoader.LegacyArea : App.I.World.Area);
-    if (_streamer is not null) _life = _life with { Pois = _life.Pois with { Start = null } };
+    // Once per ride: the sky, the gantry, the people and the ambient field share it. In a network area the start line is the chosen
+    // route's (poi.json's is the first route's), and the walkers, traffic and ground heights come from the streamed chunks (NetworkLife).
+    _life = WorldLoader.ReadLife(_netLife is null ? WorldLoader.LegacyArea : App.I.World.Area);
+    Func<double, double, double> heightAt = _netLife is null ? hm.HeightAt : _netLife.HeightAt;
+    GantryPlacement.Arch? arch = null;
+    if (_netLife is not null) { // the arch across the road the rider comes in on, clear of every road; the crowd and its sounds stand there
+      arch = GantryPlacement.For(track);
+      _life = _life with { Pois = _life.Pois with { Start = arch is { } a ? new StartLine(a.E, a.N, a.H, a.HeadingRad) : null } };
+      GD.Print(arch is { } g ? $"[gantry] {g.BackM:0} m back from the line, pillars {g.HalfSpanM:0.0} m out across a {g.RoadWidthM:0} m road"
+        : "[gantry] no place near the line keeps both pillars off the roads: no gantry");
+    }
     {
       var s0 = track.Sample(0); var h = WorldFrame.ToLocal(s0.E, s0.N, s0.H, world.Origin.E, world.Origin.N); var home = new Vector3(h.X, h.Y, h.Z);
       AddChild(new SkyLife(_life, world, home, detail));
-      if (_streamer is null && (_walkers = Walkers.Build(_life, world, hm, benches, detail.Walkers, home)) is not null) AddChild(_walkers);
+      if ((_walkers = _netLife is null ? Walkers.Build(_life, world, hm, benches, detail.Walkers, home) : _netLife.MakeWalkers(detail.Walkers, home, _life.Pois.Lakes)) is not null) AddChild(_walkers);
     }
-    if (_streamer is null && (_traffic = Traffic.Build(_life, world, track, detail)) is not null) AddChild(_traffic); // network traffic: M5b Task 5
-    if (_streamer is null && (_gantry = Gantry.Build(_life, world)) is not null) {
+    if ((_traffic = _netLife is null ? Traffic.Build(_life, world, track, detail) : _netLife.MakeTraffic(detail)) is not null) AddChild(_traffic);
+    if ((_gantry = arch is { } ga ? Gantry.Build(ga, world) : _netLife is null ? Gantry.Build(_life, world) : null) is not null) {
       AddChild(_gantry);
-      if ((_crowd = Crowd.Build(_life, world, track, hm, detail.Spectators)) is not null) AddChild(_crowd);
+      if ((_crowd = Crowd.Build(_life, world, track, heightAt, detail.Spectators, arch, _netLife is null ? null : _netLife.Standable)) is not null) AddChild(_crowd);
     }
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
@@ -233,6 +240,7 @@ public partial class RideScene : Node3D {
     WorldLoader.NetworkRoads(root, g, rw.World.Origin, kit);
     root.AddChild(WorldLoader.Beyond(g.Nodes.Values.Min(n => n.H) - 30)); // below every pit and pond: past the chunks the haze shows, not a floor over the ground
     root.AddChild(_streamer = new ChunkStreamer(rw.Chunks!, g, kit));
+    AddChild(_netLife = new NetworkLife(_streamer, rw.Chunks!, rw.World, g)); // before LoadAround: the start's chunks' life comes through it too
     var s = App.I.Route().Sample(0); _streamer.LoadAround(s.E, s.N);
     if (ResourceLoader.Exists("res://world/regents_park/Dressing.tscn")) root.AddChild(GD.Load<PackedScene>("res://world/regents_park/Dressing.tscn").Instantiate()); // same frame as M1
     GD.Print($"[world] network {rw.Area} ready in {sw.ElapsedMilliseconds} ms ({g.Edges.Count} roads, {rw.Chunks!.Chunks.Length} chunks)");
@@ -407,6 +415,7 @@ public partial class RideScene : Node3D {
     for (_secAcc += delta; _secAcc >= 1; _secAcc -= 1) _power1Hz.Add(snap.PowerW); // ride seconds, as the workout clock counts them
     if (snap.HeartRate is { } bpm) { _sumHrS += bpm * delta; _sumHrT += delta; }
     var t2 = Time.GetTicksUsec(); _streamer?.Update(snap.Position.E, snap.Position.N); var t3 = Time.GetTicksUsec();
+    if (_netLife is not null) _traffic?.Ride(_session!.Cursor, snap.DistanceM); // the cars are placed against the rider's way in Traffic's frame
     if (_hudTurn is { } turn) _session!.Cursor.Choose(turn);
     PlaceRider(snap.Position, snap.GradePct);
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
