@@ -22,6 +22,16 @@ public static class PackRender {
   /// <summary>The most a lane change turns the rider off the road's heading.</summary>
   public const double MaxYawRad = 0.12;
 
+  /// <summary>The chase camera looks at the rider from behind, so a bot on the rider's wheel sits between them: a full rig nearer the
+  /// camera than the rider (along the camera's view) fades, from NearFadeM nearer to NearSeeThroughM nearer, and stays at its most
+  /// see-through nearer than that (RiderAvatar.SeeThrough). Bots alongside or ahead stay solid.</summary>
+  public const double NearFadeM = 1, NearSeeThroughM = 2.5, NearMaxTransparency = 0.8;
+
+  /// <summary>A full rig's transparency when it is <paramref name="nearerM"/> nearer the camera than the rider, along the camera's view:
+  /// 0 up to NearFadeM, rising linearly to NearMaxTransparency at NearSeeThroughM, in steps of 0.05 (so it is only set when it changes).</summary>
+  public static float NearTransparency(double nearerM) =>
+    (float)(Math.Round(Math.Clamp((nearerM - NearFadeM) / (NearSeeThroughM - NearFadeM), 0, 1) * NearMaxTransparency * 20) / 20);
+
   /// <summary>A drawn bot's scale at distM from the camera: 1 up to FadeStartM, falling linearly to 0 at DrawM, 0 beyond.</summary>
   public static double FadeScale(double distM) => Math.Clamp((DrawM - distM) / (DrawM - FadeStartM), 0, 1);
 

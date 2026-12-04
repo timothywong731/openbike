@@ -96,4 +96,12 @@ public class PackRenderTests {
     for (var i = 0; i < 100; i++) { PackRender.PickNearest(d, c, 6); PackRender.PickNearest(d, c, PackRender.Tags, maxM: PackRender.TagM); }
     Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
   }
+  [Fact] public void NearTransparency_FadesBotsBetweenTheCameraAndTheRider() {
+    Assert.Equal(0f, PackRender.NearTransparency(-30));  // ahead of the rider
+    Assert.Equal(0f, PackRender.NearTransparency(0));    // alongside
+    Assert.Equal(0f, PackRender.NearTransparency(PackRender.NearFadeM));
+    Assert.Equal(0.4f, PackRender.NearTransparency(1.75), 3); // half way
+    Assert.Equal(0.8f, PackRender.NearTransparency(3.8), 3);  // on the rider's wheel (1.8 m bike + 2 m gap)
+    for (double d = -2; d < 6; d += 0.01) { var t = PackRender.NearTransparency(d) * 20.0; Assert.True(Math.Abs(t - Math.Round(t)) < 1e-4, $"{d}: {t / 20}"); } // 0.05 steps
+  }
 }

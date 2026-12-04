@@ -289,11 +289,15 @@ public partial class App : Node {
   public void SetProfile(Profile p) { Settings = Settings with { Profile = p }; Save(); }
   public void SetSimulated(bool on) { Settings = Settings with { UseSimulatedBike = on }; _simPersisted = on; Save(); }
   public void SetGhostReplay(GhostReplay r) { Settings = Settings with { GhostReplay = r.ToString() }; Save(); }
-  /// <summary>Audio & world: saved, and the audio applies at once; the detail applies when the next ride builds its world.</summary>
+  /// <summary>Audio & world: saved, and the audio applies at once; the detail applies when the next ride builds its world; the draft
+  /// feel at once (a ride reads it every frame).</summary>
   public void SetAudioWorld(AppSettings s) {
-    Settings = Settings with { MusicOn = s.MusicOn, MusicVolume = s.MusicVolume, EffectsVolume = s.EffectsVolume, AmbienceVolume = s.AmbienceVolume, WorldDetail = s.WorldDetail };
+    Settings = Settings with { MusicOn = s.MusicOn, MusicVolume = s.MusicVolume, EffectsVolume = s.EffectsVolume, AmbienceVolume = s.AmbienceVolume, WorldDetail = s.WorldDetail,
+      DraftFeelPct = s.DraftFeelPct };
     Save(); AudioDirector.I?.ApplySettings(Settings);
   }
+  /// <summary>"Ride with" (BotPicker): "Off" | "Group" | "Company", and the pace group's level.</summary>
+  public void SetRideWith(string botMode, double groupLevelWkg) { Settings = Settings with { BotMode = botMode, GroupLevelWkg = groupLevelWkg }; Save(); }
 
   void Save() { try { SettingsStore.Save(SettingsPath, Settings with { UseSimulatedBike = _simPersisted }); } catch (Exception e) { GD.PushError($"Saving settings failed: {e.Message}"); } }
 

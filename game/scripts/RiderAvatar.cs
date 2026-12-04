@@ -22,6 +22,16 @@ public partial class RiderAvatar : Node3D {
   public Color JerseyColor = Jersey;
   public void SetJersey(Color c) { JerseyColor = c; Mat(Jersey).AlbedoColor = c; }
 
+  /// <summary>Makes the whole rider see-through, 0 (solid, as built) to 1: a computer rider near the chase camera (BotRiders). Through its
+  /// materials: the Mobile renderer ignores GeometryInstance3D.Transparency.</summary>
+  public void SeeThrough(float t) {
+    foreach (var m in _mats.Values) {
+      m.Transparency = t > 0 ? BaseMaterial3D.TransparencyEnum.Alpha : BaseMaterial3D.TransparencyEnum.Disabled;
+      m.DepthDrawMode = t > 0 ? BaseMaterial3D.DepthDrawModeEnum.Always : BaseMaterial3D.DepthDrawModeEnum.OpaqueOnly; // its own parts still hide each other
+      m.AlbedoColor = m.AlbedoColor with { A = 1 - t };
+    }
+  }
+
   public override void _Ready() {
     foreach (var (a, b, r) in new[] { (Bb, new Vector3(0, 0.88f, 0.12f), 0.018f), (new Vector3(0, 0.88f, 0.12f), new Vector3(0, 0.90f, -0.42f), 0.016f),
         (Bb, new Vector3(0, 0.64f, -0.45f), 0.022f), (Bb, RearAxle, 0.012f), (new Vector3(0, 0.88f, 0.12f), RearAxle, 0.010f),

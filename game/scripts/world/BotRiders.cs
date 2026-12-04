@@ -12,7 +12,8 @@ namespace OpenBike.World;
 /// cast no real shadow (only the human does): each has a blob, so a swap between rig and instance (PickNearest's hysteresis) changes
 /// nothing under it. The crank snaps by up to half a pose (22.5 degrees) at a swap. Bots stand where the human would (RideScene.At) at
 /// their route progress and lane, the lane eased in (PackRender.Smooth) with a slight yaw into the change. Name tags (a 2D overlay
-/// under the HUD) float over the PackRender.Tags nearest within PackRender.TagM, hidden behind the camera. Sits at the scene origin.</summary>
+/// under the HUD) float over the PackRender.Tags nearest within PackRender.TagM, hidden behind the camera. A full rig nearer the camera than the rider fades
+/// (PackRender.NearTransparency), so a bot on the rider's wheel doesn't hide the rider from the chase camera. Sits at the scene origin.</summary>
 public partial class BotRiders : Node3D {
   static readonly Color[] Jerseys = [new("e63946"), new("3a86ff"), new("2ec27e"), new("ffd23f"), new("b23fd6"), new("f2f2f2"), new("1d2b4f"), new("ff5fa2")];
   /// <summary>A BotView.Jersey's colour: 8 kits, none the human's orange or a ghost's cyan or lilac.</summary>
@@ -20,6 +21,7 @@ public partial class BotRiders : Node3D {
 
   const int Capacity = 32; // bots drawn (the nearest): instances per pose, and blobs; ponytail: the director keeps at most 24 alive
   const float TagW = 240, HeadM = 2.05f;
+  const double CadenceK = 1; // 1/s: the drawn cadence eases over about a second
   // between the wheels, 3-5 cm over the road surface (lifted off the track's height: WorldLoader.RideableLift, network edges up to 1.5 cm more)
   static readonly Transform3D BlobAt = new(Basis.Identity, new Vector3(0, WorldLoader.RideableLift + 0.05f, -0.09f));
 
@@ -37,7 +39,7 @@ public partial class BotRiders : Node3D {
     """;
 
   sealed class Bot {
-    public double Lateral, Yaw, Crank; public RiderAvatar? Rig; public bool Drawn, Full, Tagged, TagShown; public int Seen; public Transform3D At;
+    public double Lateral, Yaw, Crank, Cadence; public RiderAvatar? Rig; public float SeenThrough = -1; public bool Drawn, Full, Tagged, TagShown; public int Seen; public Transform3D At;
     public BotView View = null!;
     public string? TagName; public float TagW; // the name as last measured for its tag
   }
@@ -83,16 +85,19 @@ public partial class BotRiders : Node3D {
   }
 
   /// <summary>Draws these bots this frame (dt: the ride frame's seconds). A bot missing from the list is gone (its rig goes back to the pool).</summary>
-  public void Show(IReadOnlyList<BotView> views, double dt) {
+  /// <param name="rider">Where the rider is: a rig nearer the camera than them fades (PackRender.NearTransparency); null fades none.</param>
+  public void Show(IReadOnlyList<BotView> views, double dt, Vector3? rider = null) {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var c = cam.GlobalPosition; var n = views.Count; _frame++;
+    var look = -cam.GlobalBasis.Z; var riderDepth = rider is { } rp ? (rp - c).Dot(look) : double.NegativeInfinity;
     if (_dist.Length < n) { _order = new Bot[n]; _dist = new double[n]; _pick = new bool[n]; }
     for (var i = 0; i < n; i++) {
       var v = views[i];
-      if (!_bots.TryGetValue(v.Id, out var b)) _bots[v.Id] = b = new Bot { Lateral = v.LateralM, Crank = PackRender.PhaseFor(v.Id) };
+      if (!_bots.TryGetValue(v.Id, out var b)) _bots[v.Id] = b = new Bot { Lateral = v.LateralM, Crank = PackRender.PhaseFor(v.Id), Cadence = v.CadenceRpm };
       var lat = PackRender.Smooth(b.Lateral, v.LateralM, PackRender.LateralK, dt);
       b.Yaw = PackRender.Smooth(b.Yaw, PackRender.YawInto(dt > 0 ? (lat - b.Lateral) / dt : 0, v.SpeedMps), PackRender.LateralK, dt);
-      b.Lateral = lat; b.Crank = PackRender.Advance(b.Crank, v.CadenceRpm, dt); b.View = v; b.Seen = _frame;
+      b.Cadence = PackRender.Smooth(b.Cadence, v.CadenceRpm, CadenceK, dt); // on a wheel a bot's power comes in bursts: the legs don't stutter
+      b.Lateral = lat; b.Crank = PackRender.Advance(b.Crank, b.Cadence, dt); b.View = v; b.Seen = _frame;
       b.At = RideScene.At(_track.Sample(v.ProgressM), _track.GradeAheadPct(v.ProgressM), lat, _o, b.Yaw);
       _order[i] = b; _dist[i] = b.At.Origin.DistanceTo(c); _pick[i] = b.Drawn;
     }
@@ -109,8 +114,10 @@ public partial class BotRiders : Node3D {
       if (!b.Drawn) continue;
       var s = (float)PackRender.FadeScale(_dist[i]); var at = s < 1 ? b.At.ScaledLocal(new Vector3(s, s, s)) : b.At;
       if (b.Full) {
-        if (b.Rig is null) { b.Rig = _free.Pop(); b.Rig.SetJersey(Jersey(b.View.Jersey)); b.Rig.Visible = true; }
+        if (b.Rig is null) { b.Rig = _free.Pop(); b.Rig.SetJersey(Jersey(b.View.Jersey)); b.Rig.Visible = true; b.SeenThrough = -1; }
         b.Rig.Transform = at; b.Rig.Pose(b.Crank, b.View.SpeedMps, dt);
+        var see = PackRender.NearTransparency(riderDepth - (b.At.Origin - c).Dot(look)); // on the rider's wheel it sits between the camera and the rider
+        if (see != b.SeenThrough) { b.SeenThrough = see; b.Rig.SeeThrough(see); }
       } else {
         var p = PackRender.PoseFor(b.Crank);
         _poses[p].SetInstanceTransform(_count[p], at); _poses[p].SetInstanceCustomData(_count[p]++, Jersey(b.View.Jersey).SrgbToLinear());

@@ -1,6 +1,7 @@
 using Godot;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Ghosts;
+using OpenBike.Core.Riders;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
 using OpenBike.Core.World;
@@ -10,7 +11,8 @@ namespace OpenBike;
 /// <summary>In-ride HUD, layout A (docs/superpowers/specs/assets/ride-hud-mockup.html). Designed at 1280x720 and scaled to the viewport height.
 /// Init(track[, workout]) once, then Update(snapshot) every frame. With a workout it adds the workout box, interval list, workout graph
 /// (in place of the elevation strip), coaching messages, banners and the action bar; 5 s after the workout completes it reverts to the free-ride HUD.
-/// Free rides and races add the ghosts: the gap readout, ghost rows in the rider list, elevation-strip markers, the lap timer and lap / race banners.</summary>
+/// Free rides and races add the ghosts: the gap readout, ghost rows in the rider list, elevation-strip markers, the lap timer and lap / race banners.
+/// With computer riders (InitBots) the rider list adds the nearest bots, the power figure a draft bar, and a pace group its panel.</summary>
 public partial class Hud : Control {
   const float DesignH = 720;
   static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), HrHeld = new("8a93a3"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
@@ -18,7 +20,7 @@ public partial class Hud : Control {
 
   Label _pw = null!, _wkg = null!, _hr = null!, _cad = null!, _spd = null!, _km = null!, _time = null!, _climb = null!, _grade = null!, _route = null!, _you = null!;
   Dot _bikeDot = null!, _hrDot = null!, _gradeIcon = null!;
-  ElevationStrip _elev = null!; MiniMap _map = null!; PanelContainer _elevPanel = null!;
+  ElevationStrip _elev = null!; MiniMap _map = null!; PanelContainer _elevPanel = null!; VBoxContainer _pwrCol = null!;
 
   /// <summary>Action bar buttons (the hotkeys are handled by RideScene).</summary>
   public event Action? Skip, ToggleErg, EndWorkout;
@@ -75,7 +77,7 @@ public partial class Hud : Control {
     _hr = Lbl("--", "Mid", HrC, 62, HorizontalAlignment.Right); _cad = Lbl("0", "Mid", Cad, 62, HorizontalAlignment.Right);
     var pwrBox = Row(4); pwrBox.AddChild(_pw); pwrBox.AddChild(UnitLbl("W")); pwrBox.AddChild(_wkg); pwrBox.AddChild(UnitLbl("w/kg"));
     var top = Row(28, BoxContainer.AlignmentMode.Center);
-    top.AddChild(Col(Lbl("POWER", "Cap"), pwrBox)); top.AddChild(Col(Lbl("HEART", "Cap"), Val(_hr, "bpm", 28))); top.AddChild(Col(Lbl("CADENCE", "Cap"), Val(_cad, "rpm", 28)));
+    top.AddChild(_pwrCol = Col(Lbl("POWER", "Cap"), pwrBox)); top.AddChild(Col(Lbl("HEART", "Cap"), Val(_hr, "bpm", 28))); top.AddChild(Col(Lbl("CADENCE", "Cap"), Val(_cad, "rpm", 28)));
     _spd = Lbl("0.0", "Num", minW: 56, al: HorizontalAlignment.Right); _km = Lbl("0.00", "Num", minW: 56, al: HorizontalAlignment.Right);
     _time = Lbl("0:00:00", "Num", minW: 90, al: HorizontalAlignment.Right); _climb = Lbl("0", "Num", minW: 40, al: HorizontalAlignment.Right);
     var sub = Row(22, BoxContainer.AlignmentMode.Center);
@@ -173,7 +175,7 @@ public partial class Hud : Control {
   }
 
   public void Init(RouteTrack track, Workout? workout = null, int ftpW = 200) {
-    _elev.Init(track); _map.Init(track);
+    _elev.Init(track); _map.Init(track); _loopM = track.LengthM;
     if (workout is null) return;
     _wkMode = true;
     _graph = new WorkoutGraph { CustomMinimumSize = new Vector2(0, 56) }; _graph.SetWorkout(workout, ftpW);
@@ -278,6 +280,8 @@ public partial class Hud : Control {
     if (_cursor is { } c) UpdateNetwork(c);
     if (_wkMode && s.Workout is { } ws) UpdateWorkout(s, ws);
     else if (s.Workout is null) UpdateGhosts(s);
+    UpdateRiders(s, s.Workout is null ? s.Ghosts ?? [] : []);
+    if (_draft is not null) UpdateBots(s);
   }
 
   // ---------- ghosts (free ride and race) ----------
@@ -287,7 +291,6 @@ public partial class Hud : Control {
   VBoxContainer _riders = null!; Control _meRow = null!;
   sealed class GhostRow { public Control Row = null!; public Label Gap = null!; public int K = int.MinValue; }
   readonly Dictionary<string, GhostRow> _ghostRows = new();
-  readonly List<(double D, Control Row)> _order = new();
   double _bannerS; RacePhase? _lPhase; int _lGapK = int.MinValue; string? _lGapTag;
 
   /// <summary>"4.2 s" (tenths) under a minute, then "1:05".</summary>
@@ -317,6 +320,7 @@ public partial class Hud : Control {
     chip.AddChild(Lbl(tag, "Small", GhostRider.TintFor(tag)));
     var gap = Lbl("", "Small", al: HorizontalAlignment.Right); gap.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     var r = Row(12); r.AddChild(chip); r.AddChild(gap);
+    if (_botRows.Length > 0) r.AddChild(new Control { CustomMinimumSize = new Vector2(WkgW, 0) }); // in line with the bots' gaps
     var box = RiderRow(Colors.Transparent); box.AddChild(r);
     box.MouseFilter = MouseFilterEnum.Ignore; IgnoreMouse(box);
     _riders.AddChild(box);
@@ -348,22 +352,6 @@ public partial class Hud : Control {
       if (g.Label != _lGapTag) { _lGapTag = g.Label; _gapCap.Text = "GAP TO " + g.Label.ToUpperInvariant(); _gapCap.AddThemeColorOverride("font_color", GhostRider.TintFor(g.Label)); }
     }
 
-    // rider list: a row per ghost, with you, ordered by distance
-    foreach (var x in gs) if (!_ghostRows.ContainsKey(x.Label)) _ghostRows[x.Label] = NewGhostRow(x.Label);
-    if (_ghostRows.Count != gs.Count) // labels are unique, so some row's ghost has gone
-      foreach (var tag in _ghostRows.Keys.ToList()) {
-        var found = false; foreach (var x in gs) found |= x.Label == tag;
-        if (!found) { var row = _ghostRows[tag].Row; _riders.RemoveChild(row); row.QueueFree(); _ghostRows.Remove(tag); }
-      }
-    _order.Clear(); _order.Add((s.RouteProgressM, _meRow)); // ghosts ride route progress (on the single loop it is the ride distance)
-    foreach (var x in gs) {
-      var r = _ghostRows[x.Label]; _order.Add((x.DistanceM, r.Row));
-      var k = x.GapS is { } v ? Tenths(v) : int.MinValue + 1;
-      if (k != r.K) { r.K = k; r.Gap.Text = x.GapS is { } w ? Signed(w) : ""; r.Gap.AddThemeColorOverride("font_color", x.GapS is { } c ? GapColor(c) : Colors.White); }
-    }
-    _order.Sort((a, b) => b.D.CompareTo(a.D));
-    for (var i = 0; i < _order.Count; i++) if (_order[i].Row.GetIndex() != i) _riders.MoveChild(_order[i].Row, i);
-
     _elev.SetGhosts(gs);
 
     // lap and race banners; a race's last lap and its finish arrive on the same frame, and the finish wins
@@ -378,9 +366,105 @@ public partial class Hud : Control {
       _lPhase = ph;
       if (ph == RacePhase.Waiting) Banner("Pedal to start the race", Colors.White, seconds: double.PositiveInfinity);
       else if (ph == RacePhase.Racing) Banner("GO!", Ok, seconds: 1.5, big: true);
-      else if (ph == RacePhase.Finished && s.Race!.Result is { } res) Banner(FinishText(res), Won(res) ? Ok : Colors.White, "", res.NewPb ? "New personal best!" : "", Ok);
+      else if (ph == RacePhase.Finished && s.Race!.Result is { } res && s.RaceStandings is { } st) { // the bots: the place
+        var place = RiderList.Place(st);
+        Banner($"You finished {RiderList.Ordinal(place)} of {st.Count}", place == 1 ? Ok : Colors.White, "", res.NewPb ? "New personal best!" : "", Ok);
+      } else if (ph == RacePhase.Finished && s.Race!.Result is { } r) Banner(FinishText(r), Won(r) ? Ok : Colors.White, "", r.NewPb ? "New personal best!" : "", Ok);
     }
     Fade(_gBanner, (_bannerS -= dt) > 0, dt);
+  }
+
+  // ---------- rider list: you, the ghosts and the nearest bots, leader on top ----------
+  const int WkgW = 64; const double WkgEaseS = 3; // a bot's W/kg as a power meter's 3 s average: holding a wheel its power comes in bursts
+  // A bot keeps its row while it stays among the nearest (rows are reordered, not rebound), so its name isn't rebuilt and its W/kg eases.
+  sealed class BotRow { public PanelContainer Row = null!; public StyleBoxFlat Bg = null!; public Dot Dot = null!; public Label Name = null!, Gap = null!, Wkg = null!;
+    public int Id = -1, K, W; public double Shown; public bool Used; }
+  BotRow[] _botRows = [];
+  readonly List<RiderRow> _rows = new();
+  double _loopM;
+  DraftBar? _draft; PaceGroupPanel? _group;
+
+  /// <summary>A ride with computer riders: call after Init. Adds the draft bar, the pace group panel (shown with a group) and the bot rows.</summary>
+  public void InitBots() {
+    // Under the power figure, in the space above the speed row, taking no room: the top panel stays the size the workout box, the
+    // junction prompt and the banners below it are placed for (the column's -2 separation and the holder's 2 px cancel out).
+    var holder = new Control { CustomMinimumSize = new Vector2(0, 2) }; _pwrCol.AddChild(holder);
+    holder.AddChild(_draft = new DraftBar { Position = new Vector2(0, -6) }); // below the W and w/kg units, above the speed row
+    AddChild(_group = Place(new PaceGroupPanel(), 24, 130)); _group.Visible = false;
+    _botRows = new BotRow[RiderList.NearestBots];
+    for (var i = 0; i < _botRows.Length; i++) _botRows[i] = NewBotRow();
+    IgnoreMouse(_pwrCol); IgnoreMouse(_group);
+  }
+
+  BotRow NewBotRow() {
+    var bg = new StyleBoxFlat { BgColor = Colors.Transparent, ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 6, ContentMarginBottom = 6 };
+    var r = new BotRow { Row = new PanelContainer { Visible = false, MouseFilter = MouseFilterEnum.Ignore }, Bg = bg, Dot = new Dot(10),
+      Name = Lbl("", "Small", minW: 104), Gap = Lbl("", "Small", minW: 60, al: HorizontalAlignment.Right), Wkg = Lbl("", "Small", minW: WkgW, al: HorizontalAlignment.Right) };
+    r.Row.AddThemeStyleboxOverride("panel", bg);
+    r.Name.SizeFlagsHorizontal = SizeFlags.ExpandFill; r.Name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+    var h = Row(8); h.AddChild(r.Dot); h.AddChild(r.Name); h.AddChild(r.Gap); h.AddChild(r.Wkg); r.Row.AddChild(h);
+    IgnoreMouse(r.Row); _riders.AddChild(r.Row);
+    return r;
+  }
+
+  void UpdateRiders(RideSnapshot s, IReadOnlyList<GhostView> gs) {
+    foreach (var x in gs) if (!_ghostRows.ContainsKey(x.Label)) _ghostRows[x.Label] = NewGhostRow(x.Label);
+    if (_ghostRows.Count != gs.Count) // labels are unique, so some row's ghost has gone
+      foreach (var tag in _ghostRows.Keys.ToList()) {
+        var found = false; foreach (var x in gs) found |= x.Label == tag;
+        if (!found) { var row = _ghostRows[tag].Row; _riders.RemoveChild(row); row.QueueFree(); _ghostRows.Remove(tag); }
+      }
+    var bots = _botRows.Length > 0 ? s.Bots : null; Color? group = s.PaceGroup is { } pg ? PaceGroupPanel.Band(pg.LevelWkg) : null; // a group's riders: its colour
+    RiderList.Fill(_rows, s.RouteProgressM, gs, bots, _loopM); // ghosts ride route progress (on the single loop it is the ride distance)
+    foreach (var br in _botRows) br.Used = false;
+    foreach (var r in _rows) if (r.Kind == RiderKind.Bot) foreach (var br in _botRows) br.Used |= br.Id == bots![r.Index].Id;
+    var dt = GetProcessDeltaTime();
+    for (var i = 0; i < _rows.Count; i++) {
+      var r = _rows[i];
+      var row = r.Kind == RiderKind.You ? _meRow : r.Kind == RiderKind.Ghost ? GhostGap(_ghostRows[gs[r.Index].Label], gs[r.Index].GapS)
+        : BindBot(RowFor(bots![r.Index].Id), bots[r.Index], r.GapS!.Value, group, dt);
+      if (row.GetIndex() != i) _riders.MoveChild(row, i);
+    }
+    foreach (var br in _botRows) if (!br.Used && br.Row.Visible) { br.Row.Visible = false; br.Id = -1; }
+  }
+
+  // The bot's own row, else one no bot shown this frame has.
+  BotRow RowFor(int id) {
+    BotRow? free = null;
+    foreach (var br in _botRows) { if (br.Id == id) return br; if (free is null && !br.Used) free = br; }
+    free!.Used = true; return free;
+  }
+
+  static Control GhostGap(GhostRow r, double? gap) {
+    var k = gap is { } v ? Tenths(v) : int.MinValue + 1;
+    if (k != r.K) { r.K = k; r.Gap.Text = gap is { } w ? Signed(w) : ""; r.Gap.AddThemeColorOverride("font_color", gap is { } c ? GapColor(c) : Colors.White); }
+    return r.Row;
+  }
+
+  static Control BindBot(BotRow r, BotView v, double gap, Color? group, double dt) {
+    if (r.Id != v.Id) {
+      r.Id = v.Id; r.Name.Text = RiderList.ShortName(v.Name); r.Dot.Color = OpenBike.World.BotRiders.Jersey(v.Jersey); r.Dot.QueueRedraw();
+      r.K = int.MinValue; r.W = -1; r.Shown = v.WattsPerKg;
+    } else r.Shown += (v.WattsPerKg - r.Shown) * (1 - Math.Exp(-dt / WkgEaseS));
+    var k = Tenths(gap);
+    if (k != r.K) { r.K = k; r.Gap.Text = Signed(gap); r.Gap.AddThemeColorOverride("font_color", GapColor(gap)); }
+    var w = (int)Math.Round(r.Shown * 10);
+    if (w != r.W) { r.W = w; r.Wkg.Text = (w / 10.0).ToString("0.0", Inv) + " w/kg"; }
+    var bg = group is { } c ? c with { A = 0.3f } : Colors.Transparent;
+    if (r.Bg.BgColor != bg) r.Bg.BgColor = bg;
+    if (!r.Row.Visible) r.Row.Visible = true;
+    return r.Row;
+  }
+
+  // The draft bar, and the pace group's panel under the ghost gap (or a workout's interval list).
+  void UpdateBots(RideSnapshot s) {
+    _draft!.Set(s.DraftSaving, GetProcessDeltaTime());
+    var on = s.PaceGroup is not null;
+    if (_group!.Visible != on) _group.Visible = on;
+    if (s.PaceGroup is not { } g) return;
+    _group.Set(g);
+    var y = _wkMode && _list.Visible ? 130 + _list.Size.Y + 10 : _gapPanel.Visible ? 130 + _gapPanel.Size.Y + 10 : 130;
+    if (_group.OffsetTop != y) _group.OffsetTop = _group.OffsetBottom = y;
   }
 
   static void SetDot(Dot d, LinkState l) { var c = l == LinkState.Connected ? Ok : Bad; if (d.Color != c) { d.Color = c; d.QueueRedraw(); } }
