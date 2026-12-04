@@ -81,7 +81,8 @@ The **game** side has three pieces:
   - Full rigs near the camera: High 6, Medium 4, Low 2. The rider avatar is about 34 meshes, so full rigs are expensive.
   - All other visible bots are instanced.
   - No per-frame allocation in the bot tick (allocation test).
-- **Determinism.** A seed fixes the cast and every random choice. Core tests run headless and fast: a 60-minute simulated ride must finish in under 2 s.
+- **Determinism.** A seed fixes the cast and every random choice. Core tests run headless and fast: a 60-minute simulated ride must finish in under 5 s in Debug (about 1.5 s measured).
+  - Note (final review): the guard `Sim60Min_Under5s` was loosened from the first draft's 2 s so a loaded test machine doesn't fail it; the measured time is 1.2–1.5 s.
 - **Unchanged.** M1–M5 behaviour with bots Off is byte-identical, pinned by the existing legacy session pin and the e2e runs. Only `Platform.cs` touches Windows types. TreatWarningsAsErrors applies. UI targets are at least 44 px.
 
 ## Review Focus
@@ -228,7 +229,7 @@ public sealed record BotView(int Id, string Name, int Jersey, double ProgressM, 
   - `Bots_DraftEachOther`.
   - `Pack_Step_AllocatesNothing`: a warm-up ride first, then assert 0 bytes, using thread-local bytes.
   - `Deterministic_ForSeed`.
-  - `Sim60Min_Under2s`.
+  - `Sim60Min_Under5s` (see Determinism in Global Constraints).
 
   Run them red, implement, then run them green.
 - [ ] **Step 2: Commit.**

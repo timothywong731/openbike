@@ -107,6 +107,7 @@ public sealed class BotRider {
   /// its W'.</summary>
   public bool Arriving { get; internal set; }
   internal int Squad;            // the company group it came with (0: none)
+  internal double GridAheadM;    // racing from a grid slot ahead of the start line: it races that much further (BotRace)
   internal double StalledS;      // on its way: time within 300 m of the human with neither closing on the other
   internal double ApartMps;      // how fast it and the human draw apart (smoothed; negative while closing)
 

@@ -6,13 +6,14 @@ namespace OpenBike.Core.Riders;
 
 /// <summary>A rider in "Race the bots": a bot, or the human (<see cref="Id"/> 0, no name).</summary>
 /// <param name="FinishS">On the race clock (the human's is their race result); null until they cross the line.</param>
-/// <param name="ProgressM">Route progress, laps included.</param>
+/// <param name="ProgressM">How far they have raced: route progress, laps included (a bot that started ahead of the line, less that).</param>
 public readonly record struct RaceEntry(int Id, string Name, double? FinishS, double ProgressM) {
   public bool IsHuman => Id == 0;
 }
 
 /// <summary>"Race the bots": a field of 5, 7 or 9 bots with FTPs spread over 0.85-1.15 x the human's and mixed types, on a grid at the
-/// start line with the human on the front row. They go at the race's GO (the human's first pedal stroke), race at race pace with every
+/// start line with the human on the front row (where the road behind the line turns back, the grid is ahead of it, the human on its back
+/// row). They go at the race's GO (the human's first pedal stroke), race at race pace with every
 /// move (attacks, answers, the sprint from 300 m out), and are timed across the line on the race's clock.</summary>
 public sealed class BotRace {
   public static readonly int[] FieldSizes = [5, 7, 9];
@@ -44,16 +45,30 @@ public sealed class BotRace {
     var slots = new List<(int Row, int Lane)>();
     for (int row = 0; slots.Count < _size; row++)
       for (int lane = row * GridRowM >= ClearBehindM ? 0 : 1; lane <= 2 && slots.Count < _size; lane++) slots.Add((row, lane));
+    // Where the road just behind the line runs the other way (an out-and-back ends where it starts, coming back up its first road), a grid
+    // there would stand across the turn, facing the human: it goes the same way ahead of the line instead, and each bot races that much
+    // further, so nobody gains on the grid.
+    var ahead = false;
+    if (pack.HeadingAt is { } heading) {
+      var h0 = heading(Mod(humanProgressM, pack.LoopLengthM));
+      for (int row = 1; row <= slots[^1].Row && !ahead; row++)
+        ahead = Math.Cos(heading(Mod(humanProgressM - row * GridRowM, pack.LoopLengthM)) - h0) < 0;
+    }
     for (int i = 0; i < _size; i++) {
       var spec = BotDirector.Draw(pack, rng, 1);
       for (int tries = 0; spec.Type != Mix[i] && tries < 1000; tries++) spec = BotDirector.Draw(pack, rng, 1);
       var (row, lane) = slots[i];
-      pack.Add(spec with { FtpW = x[i] * human.FtpW }, humanProgressM - row * GridRowM, lane).Role = BotRole.Racer;
+      var b = pack.Add(spec with { FtpW = x[i] * human.FtpW }, humanProgressM + (ahead ? 1 : -1) * row * GridRowM, lane);
+      b.Role = BotRole.Racer; b.GridAheadM = ahead ? row * GridRowM : 0;
     }
     _finishS = new double[_size]; Array.Fill(_finishS, double.NaN);
-    _wasM = new double[_size]; for (int i = 0; i < _size; i++) _wasM[i] = pack.Bots[i].ProgressM;
+    _wasM = new double[_size]; for (int i = 0; i < _size; i++) _wasM[i] = Raced(pack.Bots[i]);
     Rank(pack, humanProgressM, null);
   }
+
+  static double Mod(double p, double loopM) => p - loopM * Math.Floor(p / loopM);
+  // How far a bot has raced: its progress, less its start ahead of the line.
+  static double Raced(BotRider b) => b.ProgressM - b.GridAheadM;
 
   /// <summary>The line for the bots' sprint, set as the race starts (the race's laps x the lap).</summary>
   internal static void Begin(BotPack pack, RaceState race) => pack.RaceFinishM ??= race.Laps * pack.LoopLengthM;
@@ -65,7 +80,7 @@ public sealed class BotRace {
     if (_started) _clockS += double.IsFinite(wallDtS) && wallDtS > 0 ? wallDtS : 0; else _started = true;
     var line = pack.RaceFinishM ?? double.PositiveInfinity;
     for (int i = 0; i < _size; i++) {
-      var p = pack.Bots[i].ProgressM;
+      var p = Raced(pack.Bots[i]);
       if (double.IsNaN(_finishS[i]) && p >= line)
         _finishS[i] = p > _wasM[i] ? Math.Clamp(_wasClockS + (line - _wasM[i]) / (p - _wasM[i]) * (_clockS - _wasClockS), _wasClockS, _clockS) : _clockS;
       _wasM[i] = p;
@@ -79,7 +94,7 @@ public sealed class BotRace {
     _standings.Add(new(0, "", humanFinishS, humanProgressM));
     for (int i = 0; i < _size; i++) {
       var b = pack.Bots[i];
-      _standings.Add(new(b.Id, b.Spec.Name, double.IsNaN(_finishS[i]) ? null : _finishS[i], b.ProgressM));
+      _standings.Add(new(b.Id, b.Spec.Name, double.IsNaN(_finishS[i]) ? null : _finishS[i], Raced(b)));
     }
     _standings.Sort(ByPlace);
   }

@@ -1,4 +1,5 @@
 using OpenBike.Core.Riders;
+using OpenBike.Core.World;
 
 namespace OpenBike.Core.Tests.Riders;
 
@@ -103,5 +104,33 @@ public class PackRenderTests {
     Assert.Equal(0.4f, PackRender.NearTransparency(1.75), 3); // half way
     Assert.Equal(0.8f, PackRender.NearTransparency(3.8), 3);  // on the rider's wheel (1.8 m bike + 2 m gap)
     for (double d = -2; d < 6; d += 0.01) { var t = PackRender.NearTransparency(d) * 20.0; Assert.True(Math.Abs(t - Math.Round(t)) < 1e-4, $"{d}: {t / 20}"); } // 0.05 steps
+  }
+
+  // A bot coming the other way is on the rider's right: it rides clear of the oncoming cars (inner edge 2.5 - 0.9 = 1.6 m right of the
+  // centreline) and of a rider on the 0.0 m lane, from any lane, in its lanes' order.
+  [Fact] public void Oncoming_DrawnClearOfCarsAndRider() {
+    double cars = RiderTraffic.LaneM - TrafficPlan.CarHalfM, half = TrafficPlan.RiderHalfM, was = 0;
+    foreach (var lane in new[] { 0.0, 0.75, 1.5 }) {
+      var y = PackRender.OncomingLeftM(lane); // right of the centreline, seen by the rider
+      Assert.InRange(y, PackRender.OncomingMinM, PackRender.OncomingMaxM);
+      Assert.True(y + half <= cars - 0.05, $"lane {lane}: drawn {y} m over, into the cars");
+      Assert.True(y - half >= half + 0.1, $"lane {lane}: drawn {y} m over, into a rider on the 0.0 m lane");
+      Assert.True(y >= was); was = y;
+    }
+  }
+
+  // Which bots come towards the rider: those on a road of their way ahead, the other way, up to where the way turns back on itself.
+  [Fact] public void Oncoming_ByTheRidersWay() {
+    static GraphEdge E(string id) => new(id, id + " Rd", "x", "y", [], 100, 7);
+    GraphEdge a = E("a"), b = E("b"), c = E("c");
+    var way = new List<(GraphEdge, int)> { (a, 1), (b, -1), (c, 1) }; // b ridden backwards (against its From-To)
+    Assert.True(PackRender.Oncoming("a", -1, way)); Assert.True(PackRender.Oncoming("b", 1, way)); Assert.True(PackRender.Oncoming("c", -1, way));
+    Assert.False(PackRender.Oncoming("a", 1, way)); Assert.False(PackRender.Oncoming("b", -1, way)); // their way, their direction
+    Assert.False(PackRender.Oncoming("z", -1, way)); Assert.False(PackRender.Oncoming("a", -1, []));
+    // A hairpin in view (an out-and-back's far end): a, b, then back down b and a. Past the turn it is the bots' way: the ones still
+    // riding out with the rider aren't oncoming, those coming back are.
+    var hairpin = new List<(GraphEdge, int)> { (a, 1), (b, 1), (b, -1), (a, -1) };
+    Assert.False(PackRender.Oncoming("b", 1, hairpin)); Assert.False(PackRender.Oncoming("a", 1, hairpin));
+    Assert.True(PackRender.Oncoming("b", -1, hairpin)); Assert.True(PackRender.Oncoming("a", -1, hairpin));
   }
 }

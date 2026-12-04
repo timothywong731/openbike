@@ -35,6 +35,7 @@ public sealed class BotPack {
   // Everyone as they were at the start of the tick: what bots see. Seeing a wheel after it has moved this tick would put that frame's
   // length into the gap, and every millisecond of frame jitter into the follower's speed and power.
   readonly RiderState[] _start = new RiderState[MaxBots + 1]; readonly double[] _atStart = new double[MaxBots + 1];
+  readonly double[] _heading = new double[MaxBots + 1]; // each rider's route heading at the start of the tick (HeadingAt)
   readonly int[] _order = new int[MaxBots + 1]; int _orderCount; // riders in order along the loop: kept from tick to tick
   readonly List<BotView> _views = new(MaxBots);
   readonly Random _rng; readonly PhysicsConstants _pc;
@@ -50,7 +51,12 @@ public sealed class BotPack {
 
   public RoutePlan Route { get; }
   public double LoopLengthM { get; }
-  /// <summary>The race finish as route progress (laps included), or null when not racing: bots sprint for it from 300 m out.</summary>
+  /// <summary>The route's heading (rad, as RouteTrack.Sample's) at a route progress in [0, loop length). Two riders whose headings differ
+  /// by more than 90 degrees are either side of a hairpin, across the road from each other: neither drafts the other, and neither steers
+  /// the human. Null: the whole route runs one way.</summary>
+  public Func<double, double>? HeadingAt { get; init; }
+  /// <summary>The race finish as route progress (laps included), or null when not racing: bots sprint for it from 300 m out. A bot that
+  /// started ahead of the line has its finish that much further on (BotRace).</summary>
   public double? RaceFinishM { get; set; }
   public IReadOnlyList<BotRider> Bots => _bots;
   /// <summary>Bots and the human as of the last <see cref="Step"/>, in order along the loop (for <see cref="DraftModel"/>).</summary>
@@ -88,11 +94,14 @@ public sealed class BotPack {
     for (int i = 0; i < n; i++) Sync(i, _bots[i]);
     _humanOn = human.Dir == 1;
     _work[n] = human with { LateralM = HumanLateralM }; _at[n] = Mod(human.ProgressM);
+    if (HeadingAt is { } heading) for (int i = 0; i <= n; i++) _heading[i] = heading(_at[i]);
     SteerHuman(n, dtS);
     _work[n] = _human = human with { LateralM = HumanLateralM }; _toY[n] = LaneOffsetM(_humanLane);
     Array.Copy(_work, _start, n + 1); Array.Copy(_at, _atStart, n + 1);
     for (int i = 0; i < n; i++) StepBot(i, n, dtS, gradeAt);
-    HumanSaving = DraftModel.Saving(_work.AsSpan(0, n + 1), _human, LoopLengthM);
+    int k = 0; // the human's draft: from the bots going their way
+    for (int j = 0; j < n; j++) if (!Apart(n, j)) _near[k++] = _work[j];
+    HumanSaving = DraftModel.Saving(_near.AsSpan(0, k), _human, LoopLengthM);
 
     _stateCount = n + 1;
     if (_orderCount != _stateCount) { for (int i = 0; i < _stateCount; i++) _order[i] = i; _orderCount = _stateCount; }
@@ -125,6 +134,9 @@ public sealed class BotPack {
   double Mod(double p) => p - LoopLengthM * Math.Floor(p / LoopLengthM);
   // How far rider j is ahead of rider i (behind if negative), the nearer way round the loop.
   double Ahead(int j, int i) { var d = _at[j] - _at[i]; return d >= LoopLengthM / 2 ? d - LoopLengthM : d < -LoopLengthM / 2 ? d + LoopLengthM : d; }
+  // Riders i and j heading more than 90 degrees apart (HeadingAt): either side of a hairpin, so no draft and no steering between them. A
+  // square corner is not one, whatever the rounding (cos 270 degrees is -2e-16).
+  bool Apart(int i, int j) => HeadingAt is not null && Math.Cos(_heading[i] - _heading[j]) < -1e-9;
 
   void StepBot(int i, int n, double dtS, Func<double, double> gradeAt) {
     var b = _bots[i];
@@ -157,7 +169,7 @@ public sealed class BotPack {
         var now = _at[j] - at; if (now >= half) now -= L; else if (now < -half) now += L;
         if (now > 0 && now < botAhead) botAhead = now;
       }
-      if (d > 0 && d < reach) _near[k++] = o;
+      if (d > 0 && d < reach && !Apart(i, j)) _near[k++] = o;
       var dy = Math.Abs(o.LateralM - y);
       if (dy < BodyM) {
         if (d > 0) { if (d < line) { line = d; lineV = o.SpeedMps; lineBot = j < n; } }
@@ -177,7 +189,7 @@ public sealed class BotPack {
     _sight.BackGapM = back - Bike; _sight.BackSpeedMps = backV; _sight.BackIsBot = backBot;
     _sight.BehindGapM = behind - Bike; _sight.LeftLineBehindM = left - Bike;
     _sight.HumanAheadM = _humanOn ? Ahead(n, i) : double.NaN; _sight.HumanSpeedMps = _human.SpeedMps;
-    _sight.ToFinishM = RaceFinishM is double f ? f - b.ProgressM : double.PositiveInfinity;
+    _sight.ToFinishM = RaceFinishM is double f ? f + b.GridAheadM - b.ProgressM : double.PositiveInfinity;
     _botAheadM = botAhead;
   }
 
@@ -211,7 +223,7 @@ public sealed class BotPack {
     if (lane is < 0 or > 2) return false;
     ref readonly var me = ref _work[i]; var y = LaneOffsetM(lane);
     for (int j = 0; j <= n; j++) {
-      if (j == i || j == n && !_humanOn) continue;
+      if (j == i || j == n && !_humanOn || i == n && Apart(i, j)) continue; // the human isn't steered by a rider across a hairpin
       ref readonly var o = ref _work[j];
       if (Math.Max(o.LateralM, _toY[j]) <= y - BodyM || Math.Min(o.LateralM, _toY[j]) >= y + BodyM) continue; // not in it, not crossing it
       var d = Ahead(j, i);
@@ -244,7 +256,7 @@ public sealed class BotPack {
       double ahead = double.PositiveInfinity, aheadV = 0;
       for (int j = 0; j < n; j++) {
         var d = Ahead(j, n);
-        if (d > 0 && d < ahead && Math.Abs(_work[j].LateralM - h.LateralM) < BodyM) { ahead = d; aheadV = _work[j].SpeedMps; }
+        if (d > 0 && d < ahead && Math.Abs(_work[j].LateralM - h.LateralM) < BodyM && !Apart(n, j)) { ahead = d; aheadV = _work[j].SpeedMps; }
       }
       // On a wheel the speeds wobble about each other, and the gap with them: that is drafting. Only a real closing steers them out.
       var gap = ahead - Bike; var closing = h.SpeedMps - aheadV;

@@ -1,3 +1,5 @@
+using OpenBike.Core.World;
+
 namespace OpenBike.Core.Riders;
 
 /// <summary>The pure logic behind drawing the bots (the game's BotRiders): which ones get the full rider rig, which baked crank pose an
@@ -31,6 +33,27 @@ public static class PackRender {
   /// 0 up to NearFadeM, rising linearly to NearMaxTransparency at NearSeeThroughM, in steps of 0.05 (so it is only set when it changes).</summary>
   public static float NearTransparency(double nearerM) =>
     (float)(Math.Round(Math.Clamp((nearerM - NearFadeM) / (NearSeeThroughM - NearFadeM), 0, 1) * NearMaxTransparency * 20) / 20);
+
+  /// <summary>A bot riding the rider's road the other way comes towards them on their right, where the oncoming cars drive (RiderTraffic:
+  /// 2.5 m right of the centreline, 0.9 m half-width, so from 1.6 m). It is drawn OncomingMinM-OncomingMaxM left of its own heading
+  /// (OncomingLeftM): clear of those cars and of a rider on the 0.0 m lane, its body (0.3 m half-width) 0.5-1.5 m right of the centreline.</summary>
+  public const double OncomingMinM = 0.8, OncomingMaxM = 1.2;
+
+  /// <summary>Where an oncoming bot in a lane laneLeftM left of the centreline (1.5, 0.75 or 0.0) is drawn: its lanes squeezed into
+  /// OncomingMinM-OncomingMaxM, in their order across the road. ponytail: two oncoming bots side by side overlap a little; there is only
+  /// one body's width between the human's lane and the cars.</summary>
+  public static double OncomingLeftM(double laneLeftM) => OncomingMinM + (OncomingMaxM - OncomingMinM) * Math.Clamp(laneLeftM / 1.5, 0, 1);
+
+  /// <summary>Whether a bot on road (graph edge) <paramref name="road"/>, riding it in <paramref name="dir"/>, comes towards the rider: the
+  /// rider's way ahead (NetworkCursor.EdgesAhead, from their edge) rides that road the other way. The way counts only up to where it first
+  /// turns back along a road it has already taken (a hairpin in view): past that it is the bots' way, not the rider's. Allocates nothing.</summary>
+  public static bool Oncoming(string road, int dir, IReadOnlyList<(GraphEdge Edge, int Dir)> way) {
+    for (var i = 0; i < way.Count; i++) {
+      for (var j = 0; j < i; j++) if (way[j].Dir == -way[i].Dir && way[j].Edge.Id == way[i].Edge.Id) return false;
+      if (way[i].Dir == -dir && way[i].Edge.Id == road) return true;
+    }
+    return false;
+  }
 
   /// <summary>A drawn bot's scale at distM from the camera: 1 up to FadeStartM, falling linearly to 0 at DrawM, 0 beyond.</summary>
   public static double FadeScale(double distM) => Math.Clamp((DrawM - distM) / (DrawM - FadeStartM), 0, 1);

@@ -37,6 +37,7 @@ public sealed class BotDirector {
   // human's level, 30 % from behind at 1.05-1.15 x, out of sight 650-1,500 m ahead or 650-900 m behind along the route (ruling R4).
   const int Keep = 6; const double SingleShare = 0.2, AheadShare = 0.7;
   const double SpawnFromM = 650, SpawnAheadToM = 1500, SpawnBehindToM = 900, StartFromM = 30; // at the start nothing is in view yet
+  const double FirstFromM = 40, FirstToM = 200; // the first group of all: up the road, in view
   const double RowM = 4, ClearM = 30, SpawnMps = 8; // a group in single file 4 m apart, 30 m clear of anyone, rolling at 8 m/s
   // On its way. Riding at the human's sort of effort, a group 10 % weaker closes at a few tenths of a m/s: from 650 m that is half an hour.
   // So a new group rides steady (no moves, no digging in for a wheel, never into its W'): ahead, at 0.6 x its pace, rising smoothly to
@@ -69,17 +70,20 @@ public sealed class BotDirector {
   public BotRace? Race { get; }
 
   /// <summary>Places the riders before the ride's first frame, the human at the start line (route progress 0): the pace group or the race
-  /// field on the line, the first company out on the road. RideSession calls it with its route, rider and physics.</summary>
+  /// field on the line, the first company out on the road (one group 40-200 m up the road, in view, the rest anywhere in the bands from
+  /// 30 m). RideSession calls it with its route, rider and physics.</summary>
   public void Start(RouteTrack track, Profile human, PhysicsConstants pc) {
     if (_pack is not null) throw new InvalidOperationException("the director has already started");
     _track = track; _grade = p => track.GradeAheadPct(p);
-    _pack = new BotPack(track.Plan, track.LengthM, _rng.Next(), pc);
+    _pack = new BotPack(track.Plan, track.LengthM, _rng.Next(), pc) { HeadingAt = p => track.Sample(p).HeadingRad };
     _levelWkg = human.FtpW / human.WeightKg;
     if (Group is { } g) g.Place(_pack, 0, _rng);
     else if (Race is { } r) r.Place(_pack, human, 0, _rng);
     else {
       var at = track.Sample(0); var me = new RiderState(0, 0, 0, 0, 1);
-      for (int i = 0; i < 100 && Company(me) < Keep; i++) Spawn(me, at.E, at.N, StartFromM, sight: false);
+      _next = (GroupSize(), true); // the first group up the road in view, so the ride doesn't open alone (ruling R5)
+      Spawn(me, at.E, at.N, FirstFromM, FirstToM, sight: false);
+      for (int i = 0; i < 100 && Company(me) < Keep; i++) Spawn(me, at.E, at.N, StartFromM, SpawnAheadToM, sight: false);
       KeepCompany(me, at.E, at.N, 0); // any already within 50 m have met the human
     }
   }
@@ -131,17 +135,19 @@ public sealed class BotDirector {
     }
     for (int i = bots.Count - 1; i >= 0; i--) // a bot that no longer keeps them company goes, once out of sight
       if (!Keeps(bots[i], h) && Straight(bots[i].ProgressM, e, n) > UnseenM) Pack.Remove(bots[i].Id);
-    if (h.Dir == 1 && Company(h) < Keep) Spawn(h, e, n, SpawnFromM, sight: true); // off the route nobody new comes
+    if (h.Dir == 1 && Company(h) < Keep) Spawn(h, e, n, SpawnFromM, SpawnAheadToM, sight: true); // off the route nobody new comes
   }
+
+  int GroupSize() => _rng.NextDouble() < SingleShare ? 1 : 2 + _rng.Next(4);
 
   // One try at the next group: a spot in the band ahead or behind, the whole group in it, out of sight and clear of everyone. If the spot
   // won't do, nothing comes this tick, and the same group tries again (so bigger groups, and groups from ahead, aren't the ones that lose
   // out). A group comes whole, however many are missing: riders leave one by one.
-  void Spawn(in RiderState h, double e, double n, double fromM, bool sight) {
-    if (_next.Size == 0) _next = (_rng.NextDouble() < SingleShare ? 1 : 2 + _rng.Next(4), _rng.NextDouble() < AheadShare);
+  void Spawn(in RiderState h, double e, double n, double fromM, double aheadToM, bool sight) {
+    if (_next.Size == 0) _next = (GroupSize(), _rng.NextDouble() < AheadShare);
     var (size, ahead) = _next; var len = (size - 1) * RowM;
     if (Pack.Bots.Count + size > BotPack.MaxBots) return;
-    var (lo, hi) = ahead ? (h.ProgressM + fromM + len, h.ProgressM + SpawnAheadToM) : (h.ProgressM - SpawnBehindToM + len, h.ProgressM - fromM);
+    var (lo, hi) = ahead ? (h.ProgressM + fromM + len, h.ProgressM + aheadToM) : (h.ProgressM - SpawnBehindToM + len, h.ProgressM - fromM);
     var lead = lo + (hi - lo) * _rng.NextDouble();
     var x = (ahead ? 0.85 + 0.10 * _rng.NextDouble() : 1.05 + 0.10 * _rng.NextDouble()) * _levelWkg;
     if (sight) for (int k = 0; k < size; k++) if (Straight(lead - k * RowM, e, n) <= UnseenM) return;

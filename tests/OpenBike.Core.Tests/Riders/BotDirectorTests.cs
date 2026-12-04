@@ -48,6 +48,9 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
   static readonly Lazy<RouteTrack> Block = new(() => Loop(10000, Rect(3500, 1500), Rolling(25, 2500)));
   // 10 km round a 4.5 km x 500 m strip: the far side is in sight across it, so the road folds back within the draw distance.
   static readonly Lazy<RouteTrack> Strip = new(() => Loop(10000, Rect(4500, 500), Rolling(10, 2000)));
+  // An out-and-back: 2 km out along a straight road, round at its end and back down it to the start, so the road just behind the line
+  // comes back the other way (the shape of hyde-park-corner-charing-cross).
+  static readonly Lazy<RouteTrack> OutAndBack = new(() => Loop(4000, s => (s <= 2000 ? s : 4000 - s, 0), _ => 0));
   // 5 km round a 1.5 x 1 km block with one hill: 30 m up over 1 km (3 %) and down again.
   static readonly Lazy<RouteTrack> Hill = new(() => Loop(5000, Rect(1500, 1000), s => s is > 1500 and < 3500 ? 30 * Math.Sin(Math.PI * (s - 1500) / 2000) : 0));
 
@@ -361,15 +364,42 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     Assert.True(r.Most <= BotPack.MaxBots);
   }
 
+  // A company ride opens with someone in sight: the first group stands 40-200 m up the road (placed before the first frame, ruling R5),
+  // and the human rides up to it. Before, the groups were spread over the whole band and most rides opened with nobody within 250 m.
+  [Fact] public void Company_OpensWithAGroupInSight() {
+    double sum = 0;
+    for (int seed = 1; seed <= 50; seed++) {
+      var t = seed % 2 == 0 ? Block.Value : Strip.Value; var d = new BotDirector(BotMode.Company, seed); d.Start(t, new Profile(75, 178, 220), new PhysicsConstants());
+      var nearest = d.Pack.Bots.Where(b => b.ProgressM > 0).Min(b => b.ProgressM); sum += nearest;
+      Assert.True(nearest <= 250, $"seed {seed}: the nearest bot ahead is {nearest:0} m up the road");
+      Assert.True(d.Pack.Bots.Count(b => b.ProgressM is > 0 and <= 250) >= 1);
+      var h = new Human(75, new()); double within = 0; // and the first two minutes of an endurance ride: company in sight most of it
+      for (int i = 0; i < 2400; i++) { Tick(d, t, h, Endurance(i, 220)); if (d.Pack.Bots.Any(b => Math.Abs(b.ProgressM - h.ProgressM) <= 250)) within++; }
+      Assert.True(within / 2400 > 0.9, $"seed {seed}: someone within 250 m only {within / 2400:P0} of the first two minutes");
+    }
+    output.WriteLine($"the nearest bot ahead at the start: {sum / 50:0} m on average");
+  }
+
   // The 90-minute company rides run in their own classes, so alongside the rest.
   public class Company(ITestOutputHelper output) {
-    // On the 10 km block. Below about 60 % of FTP the human is slower than the groups ahead once they ride their own pace, and the
-    // road is emptier: an easy ride is held to 15 %.
-    [Theory, InlineData(0.55, 0.15), InlineData(0.70, 0.10), InlineData(0.85, 0.10)] // an easy ride, an endurance ride, a tempo ride
+    // On the 10 km block.
+    [Theory, InlineData(0.70, 0.10), InlineData(0.85, 0.10)] // an endurance ride, a tempo ride
     public void Company_TimeAlone_Under10Pct(double effort, double aloneBelow) {
       var r = RideWithCompany(Block.Value, 90, 11, effort);
       output.WriteLine($"block, 90 min at {effort:P0} of FTP: {r}");
       AssertGoodCompany(r, $"block at {effort:P0}", aloneBelow);
+    }
+
+    // An easy ride is emptier: below about 60 % of FTP the human is slower than the groups ahead once they ride their own pace. One seed's
+    // alone time swings widely (any change to the opening reshuffles every group after it: 1-30 % over seeds, about 13 % on average
+    // over 144), so it is held over 32 seeds: under 15 % on average, and no ride over the 32 % ruling R7 accepted.
+    [Fact] public void Company_EasyRide_Under15PctOnAverage() {
+      var rides = new CompanyRide[32];
+      Parallel.For(0, rides.Length, i => rides[i] = RideWithCompany(Block.Value, 90, 1 + i, 0.55));
+      for (int i = 0; i < rides.Length; i++) { output.WriteLine($"block, 90 min at 55% of FTP, seed {1 + i}: {rides[i]}"); AssertGoodCompany(rides[i], $"easy, seed {1 + i}", 0.32); }
+      var mean = rides.Average(r => r.Alone);
+      output.WriteLine($"alone {mean:P1} on average");
+      Assert.True(mean < 0.15, $"an easy ride is alone {mean:P1} of the time on average");
     }
 
     // A very easy ride (45 % of FTP): groups ahead, easing as they come into view, end up no faster than the human and would hang there
@@ -550,6 +580,70 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     Assert.True(strongBeatsWeak >= races - 1, $"the strongest beat the weakest in only {strongBeatsWeak} of {races}");
     Assert.True(strongTopThird >= races * 2 / 3, $"the winner was in the top third by FTP in only {strongTopThird} of {races}");
     Assert.True(beatTheHuman >= races - 1, $"the bots beat a steady 95 % FTP ride in only {beatTheHuman} of {races}");
+  }
+
+  // On an out-and-back the road behind the start line is the way back in: a grid there would stand across the turn, facing the human. It
+  // goes ahead of the line, the same way as the human, the main line clear in front of them; everyone is level on race distance, and each
+  // bot finishes only once it has ridden the race's distance from its own slot.
+  [Fact] public void Race_Grid_OutAndBack_AheadOfTheLine_AndFair() {
+    var t = OutAndBack.Value; var me = new Profile(75, 178, 240); var h0 = t.Sample(0).HeadingRad;
+    foreach (var size in BotRace.FieldSizes) {
+      var d = new BotDirector(BotMode.Race, size, fieldSize: size); d.Start(t, me, new PhysicsConstants());
+      Assert.All(d.Pack.Bots, b => Assert.InRange(b.ProgressM, 0, 10));                                       // ahead of the line
+      Assert.All(d.Pack.Bots, b => Assert.True(Math.Cos(t.Sample(b.ProgressM).HeadingRad - h0) > 0.99));    // facing the human's way
+      Assert.DoesNotContain(d.Pack.Bots, b => b.LateralM == 1.5 && b.ProgressM is > -6 and < 6);              // nobody in front of or behind the human in their line
+      Assert.Contains(d.Pack.Bots, b => b.ProgressM > 0);
+      Assert.All(d.Race!.Standings, e => Assert.Equal(0, e.ProgressM));                                        // level on race distance
+    }
+    { // a 9-rider race to the line: each bot crosses its own finish, the lap plus its start ahead
+      var d = new BotDirector(BotMode.Race, 9, fieldSize: 9); d.Start(t, me, new PhysicsConstants());
+      var race = new GhostRace(1, t.LengthM, null, GhostIndex.Empty(), "BOTS"); var h = new Human(75, new());
+      var start = d.Pack.Bots.ToDictionary(b => b.Id, b => b.ProgressM); var was = new Dictionary<int, double>(start); var done = new HashSet<int>();
+      for (int i = 0; d.Race!.Standings.Any(e => e.FinishS is null); i++) {
+        Assert.True(i < 60_000, "the race never finished");
+        h.Ride(0.95 * me.FtpW, t.GradeAheadPct(h.ProgressM), d.Pack.HumanSaving);
+        var rs = race.Tick(Dt, h.ProgressM, 90); var at = t.Sample(h.ProgressM);
+        d.Step(Dt, h.State, at.E, at.N, rs);
+        foreach (var e in d.Race!.Standings.Where(e => !e.IsHuman && e.FinishS is not null && done.Add(e.Id))) {
+          var p = d.Pack.Bots.Single(b => b.Id == e.Id).ProgressM; var line = t.LengthM + start[e.Id];
+          Assert.True(was[e.Id] < line && p >= line, $"{e.Name} started {start[e.Id]:0.0} m up and was timed between {was[e.Id]:0.0} and {p:0.0} m");
+        }
+        foreach (var b in d.Pack.Bots) was[b.Id] = b.ProgressM;
+      }
+    }
+  }
+
+  // The real routes: only the out-and-back (hyde-park-corner-charing-cross ends coming back up Wellington Arch) has its grid ahead.
+  [LondonData] public void Race_Grid_OnTheLondonRoutes() {
+    foreach (var id in new[] { "regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park", "hyde-park-corner-charing-cross" }) {
+      var t = London.Track(id); var d = new BotDirector(BotMode.Race, 1, fieldSize: 9); d.Start(t, new Profile(), new PhysicsConstants());
+      var ahead = id == "hyde-park-corner-charing-cross";
+      Assert.All(d.Pack.Bots, b => Assert.InRange(b.ProgressM, ahead ? 0 : -10, ahead ? 10 : 0));
+    }
+  }
+
+  // Either side of a hairpin (the out-and-back's far end, 2 km in) riders are across the road from each other: a bot 4 m round the turn
+  // gives a bot or the human coming up to it no draft, and doesn't steer the human out, though it is just ahead along the route. Without
+  // the route's headings, it would.
+  [Fact] public void Hairpin_NoDraftNoSteer_AcrossTheTurn() {
+    var t = OutAndBack.Value; var rng = new Random(1);
+    foreach (var headings in new[] { true, false }) {
+      var pack = new BotPack(t.Plan, t.LengthM, 1) { HeadingAt = headings ? p => t.Sample(p).HeadingRad : null };
+      pack.Add(BotCast.Make(rng, 3), 2004, 0, 8); // round the turn, coming back
+      pack.Step(Dt, new RiderState(0, 1999, 1.5, 10, 1), _ => 0); // the human 1 m short of the turn, closing at 2 m/s
+      Assert.Equal(headings, pack.HumanSaving == 0); Assert.Equal(headings, pack.HumanLateralM == 1.5);
+      var bots = new BotPack(t.Plan, t.LengthM, 1) { HeadingAt = headings ? p => t.Sample(p).HeadingRad : null };
+      bots.Add(BotCast.Make(rng, 3), 2004, 0, 8); var up = bots.Add(BotCast.Make(rng, 3), 1999, 0, 8);
+      bots.Step(Dt, new RiderState(0, 0, 1.5, 0, 0), _ => 0); // the human away off the route
+      Assert.Equal(headings, up.Saving == 0);
+      // Coming up on a slower wheel short of the turn, the human steers out into the next lane: a bot in it round the turn doesn't block it.
+      var round = new BotPack(t.Plan, t.LengthM, 1) { HeadingAt = headings ? p => t.Sample(p).HeadingRad : null };
+      round.Add(BotCast.Make(rng, 3), 1994, 0, 8); round.Add(BotCast.Make(rng, 3), 2001, 1, 8);
+      round.Step(Dt, new RiderState(0, 1990, 1.5, 10, 1), _ => 0);
+      Assert.Equal(headings, round.HumanLateralM < 1.5);
+      output.WriteLine($"headings {headings}: the human's saving {pack.HumanSaving:0.00}, steered to {pack.HumanLateralM:0.000} m; the bot's saving {up.Saving:0.00};" +
+        $" out round a wheel to {round.HumanLateralM:0.000} m");
+    }
   }
 
   static readonly JsonSerializerOptions Camel = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
