@@ -2,6 +2,7 @@ using Godot;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Physics;
+using OpenBike.Core.Riders;
 using OpenBike.Core.Rides;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
@@ -34,6 +35,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 //   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 //   --junction-check: at the first junction prompt, presses Left, taps the straight-on button, taps Left's button and presses Up, all
 //   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits.
+//   --bots-shot <n>: n made-up computer riders round the rider (BotRiders.Fake), drawn by BotRiders; with --hud-shot or --perf.
 // Screenshots (M1's single-loop world): -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|traffic|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -60,6 +62,7 @@ public partial class RideScene : Node3D {
   LifeData _life = LifeData.Empty; Gantry? _gantry; double _hudFrac; // world-life data, read once per ride; the start/finish gantry
   Walkers? _walkers; Crowd? _crowd; Traffic? _traffic; // people on the footpaths; the crowd at the gantry; cars
   NetworkLife? _netLife; // network mode: walkers, traffic and heights from the streamed chunks
+  BotRiders? _bots; int _fakeBots; readonly List<BotView> _fake = []; // dev --bots-shot <n>: n made-up computer riders
 
   static string? Arg(string[] a, string k) { var i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; }
 
@@ -251,11 +254,12 @@ public partial class RideScene : Node3D {
   // Heading is clockwise from north; Godot -Z is north, so yaw = -heading. The rider rides 1.5 m left of the centreline (UK).
   // parked cars keep clear of that line (TrafficPlan).
   void PlaceRider(TrackSample s, double gradePct) => Place(_rider!, s, gradePct, TrafficPlan.RiderLeftM);
-  void Place(Node3D r, TrackSample s, double gradePct, double leftM) {
+  void Place(Node3D r, TrackSample s, double gradePct, double leftM) => r.Transform = At(s, gradePct, leftM, _world.Origin);
+  /// <summary>A rider leftM left of the centreline at s, facing along the road (turned yawRad left of it), pitched to the grade.</summary>
+  public static Transform3D At(TrackSample s, double gradePct, double leftM, Origin o, double yawRad = 0) {
     var e = s.E - Math.Cos(s.HeadingRad) * leftM; var n = s.N + Math.Sin(s.HeadingRad) * leftM;
-    var v = WorldFrame.ToLocal(e, n, s.H, _world.Origin.E, _world.Origin.N);
-    r.Position = new Vector3(v.X, v.Y, v.Z);
-    r.Rotation = new Vector3((float)Math.Atan(gradePct / 100), (float)-s.HeadingRad, 0);
+    var v = WorldFrame.ToLocal(e, n, s.H, o.E, o.N);
+    return new Transform3D(Basis.FromEuler(new Vector3((float)Math.Atan(gradePct / 100), (float)(yawRad - s.HeadingRad), 0)), new Vector3(v.X, v.Y, v.Z));
   }
 
   // One GhostRider per GhostView label, placed by its distance like the rider; hidden while its view is out of the snapshot. The riders a
@@ -351,6 +355,7 @@ public partial class RideScene : Node3D {
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;
+    if (Arg(OS.GetCmdlineUserArgs(), "--bots-shot") is { } nb) { _fakeBots = int.Parse(nb); AddChild(_bots = new BotRiders(_track, _world.Origin, WorldDetailLevel.For(App.I.Settings.WorldDetail).BotRigs)); }
     _hudLayer = new CanvasLayer();
     _hud = GD.Load<PackedScene>("res://scenes/Hud.tscn").Instantiate<Hud>();
     _hudLayer.AddChild(_hud); AddChild(_hudLayer);
@@ -379,7 +384,7 @@ public partial class RideScene : Node3D {
       TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race, _track.Name, _sim is not null); // StartRide set _sim from this ride's bike
     if (ws?.Ramp is { } r) RaiseRamp(r); // ended the ride mid-test: the result must not be lost
     if (_cam.Target == _rider) _cam.Target = null;
-    _rider?.QueueFree(); _rider = null;
+    _rider?.QueueFree(); _rider = null; _bots?.QueueFree(); _bots = null;
     SyncGhosts(null, 0);
     _hudLayer?.QueueFree(); _hudLayer = null; _hud = null;
     _ambient?.QueueFree(); _ambient = null; _bikeAudio?.QueueFree(); _bikeAudio = null;
@@ -422,6 +427,7 @@ public partial class RideScene : Node3D {
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     SyncGhosts(snap.Ghosts, delta);
     _cam.Follow(delta);
+    if (_bots is not null) { BotRiders.Fake(_fake, _fakeBots, snap.RouteProgressM, snap.SpeedKmh / 3.6, _simTime); _bots.Show(_fake, delta); } // Task 5: the director's views
     var t4 = Time.GetTicksUsec();
     _hud!.Update(snap);
     _gantry?.SetText(GantryBoard.Text(snap));

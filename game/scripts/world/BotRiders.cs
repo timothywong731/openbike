@@ -1,0 +1,166 @@
+using Godot;
+using OpenBike.Core.Riders;
+using OpenBike.Core.World;
+
+namespace OpenBike.World;
+
+/// <summary>The computer riders on the road, drawn from a BotView list each ride frame (Show), after the camera has moved. The nearest
+/// WorldDetailLevel.BotRigs get the full rider rig (RiderAvatar, built up front and pooled: a rig takes ~25 ms to build) in their jersey,
+/// pedalling at their own crank angle. Every other bot within PackRender.DrawM of the camera is an instance of the rider baked at one of
+/// PackRender.Poses crank angles (RiderPoses; one MultiMesh per pose, the jersey painted per instance) over a blob shadow; beyond DrawM
+/// a bot is not drawn. Swaps between rig and instance go through PackRender.PickNearest's hysteresis. Bots stand where the human would
+/// (RideScene.At) at their route progress and lane, the lane eased in (PackRender.Smooth) with a slight yaw into the change. Name tags
+/// (a 2D overlay under the HUD) float over the PackRender.Tags nearest within PackRender.TagM, hidden behind the camera. Sits at the
+/// scene origin.</summary>
+public partial class BotRiders : Node3D {
+  static readonly Color[] Jerseys = [new("e63946"), new("3a86ff"), new("2ec27e"), new("ffd23f"), new("b23fd6"), new("f2f2f2"), new("1d2b4f"), new("ff5fa2")];
+  /// <summary>A BotView.Jersey's colour: 8 kits, none the human's orange or a ghost's cyan or lilac.</summary>
+  public static Color Jersey(int i) => Jerseys[(i % Jerseys.Length + Jerseys.Length) % Jerseys.Length];
+
+  const int Capacity = 32; // instances per pose, and blobs; ponytail: the director keeps at most 24 bots alive, more are not drawn
+  const float TagW = 240, HeadM = 2.05f;
+  static readonly Transform3D BlobAt = new(Basis.Identity, new Vector3(0, 0.03f, -0.09f)); // 3 cm up, between the wheels
+
+  const string RiderShader = """
+    shader_type spatial;
+    // A baked rider (RiderPoses): COLOR.rgb = the part's colour (linear), COLOR.a = 1 on the jersey, painted INSTANCE_CUSTOM.rgb.
+    varying vec3 col;
+    void vertex() { col = mix(COLOR.rgb, INSTANCE_CUSTOM.rgb, COLOR.a); }
+    void fragment() { ALBEDO = col; ROUGHNESS = 0.7; }
+    """;
+  const string BlobShader = """
+    shader_type spatial;
+    render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+    void fragment() { ALBEDO = vec3(0.0); ALPHA = 0.3 * (1.0 - smoothstep(0.3, 1.0, length(UV * 2.0 - 1.0))); }
+    """;
+
+  sealed class Bot {
+    public double Lateral, Yaw, Crank; public RiderAvatar? Rig; public bool Full, Tagged; public int Seen; public Transform3D At; public BotView View = null!;
+    public string? TagName; public float TagW; // the name as last measured for its tag
+  }
+
+  readonly RouteTrack _track; readonly Origin _o;
+  readonly Stack<RiderAvatar> _free = new();
+  readonly MultiMesh[] _poses = new MultiMesh[PackRender.Poses]; readonly MultiMesh _blobs;
+  readonly int[] _count = new int[PackRender.Poses];
+  readonly Dictionary<int, Bot> _bots = [];
+  Bot[] _order = []; double[] _dist = []; bool[] _pick = [];
+  readonly Label[] _tags = new Label[PackRender.Tags]; readonly string[] _tagText = new string[PackRender.Tags];
+  readonly int[] _near = new int[PackRender.Tags]; readonly Rect2[] _placed = new Rect2[PackRender.Tags];
+  readonly int _rigs; int _frame, _fontPx = 17;
+
+  /// <param name="rigs">Full rigs (WorldDetailLevel.BotRigs).</param>
+  public BotRiders(RouteTrack track, Origin o, int rigs) {
+    Name = "BotRiders"; _track = track; _o = o; _rigs = rigs;
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    for (var i = 0; i < rigs; i++) { var r = new RiderAvatar { Visible = false }; AddChild(r); _free.Push(r); }
+    var mat = new ShaderMaterial { Shader = new Shader { Code = RiderShader } };
+    var baked = RiderPoses.Bake();
+    for (var k = 0; k < _poses.Length; k++) {
+      _poses[k] = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = baked[k], InstanceCount = Capacity, VisibleInstanceCount = 0 };
+      AddChild(new MultiMeshInstance3D { Name = $"Pose{k}", Multimesh = _poses[k], MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    }
+    _blobs = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new PlaneMesh { Size = new Vector2(0.55f, 1.9f) }, InstanceCount = Capacity, VisibleInstanceCount = 0 };
+    AddChild(new MultiMeshInstance3D { Name = "Blobs", Multimesh = _blobs, MaterialOverride = new ShaderMaterial { Shader = new Shader { Code = BlobShader } },
+      CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    var layer = new CanvasLayer { Layer = 0 }; AddChild(layer); // under the HUD's
+    for (var i = 0; i < _tags.Length; i++) {
+      var l = _tags[i] = new Label { Theme = Ui.Theme, Visible = false, HorizontalAlignment = HorizontalAlignment.Center, CustomMinimumSize = new Vector2(TagW, 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+      l.AddThemeColorOverride("font_outline_color", Ui.Navy);
+      layer.AddChild(l);
+    }
+    GD.Print($"[bots] {rigs} full rigs and {PackRender.Poses} baked poses ready in {sw.ElapsedMilliseconds} ms");
+  }
+
+  public override void _Ready() { // the tags scale with the viewport, as the HUD does
+    var s = GetViewport().GetVisibleRect().Size.Y / 720f; _fontPx = (int)Math.Round(17 * s);
+    foreach (var l in _tags) { l.AddThemeFontSizeOverride("font_size", _fontPx); l.AddThemeConstantOverride("outline_size", (int)Math.Round(6 * s)); }
+  }
+
+  /// <summary>Draws these bots this frame (dt: the ride frame's seconds). A bot missing from the list is gone (its rig goes back to the pool).</summary>
+  public void Show(IReadOnlyList<BotView> views, double dt) {
+    if (GetViewport().GetCamera3D() is not { } cam) return;
+    var c = cam.GlobalPosition; var n = views.Count; _frame++;
+    if (_dist.Length < n) { _order = new Bot[n]; _dist = new double[n]; _pick = new bool[n]; }
+    for (var i = 0; i < n; i++) {
+      var v = views[i];
+      if (!_bots.TryGetValue(v.Id, out var b)) _bots[v.Id] = b = new Bot { Lateral = v.LateralM, Crank = PackRender.PhaseFor(v.Id) };
+      var lat = PackRender.Smooth(b.Lateral, v.LateralM, PackRender.LateralK, dt);
+      b.Yaw = PackRender.Smooth(b.Yaw, PackRender.YawInto(dt > 0 ? (lat - b.Lateral) / dt : 0, v.SpeedMps), PackRender.LateralK, dt);
+      b.Lateral = lat; b.Crank = PackRender.Advance(b.Crank, v.CadenceRpm, dt); b.View = v; b.Seen = _frame;
+      b.At = RideScene.At(_track.Sample(v.ProgressM), _track.GradeAheadPct(v.ProgressM), lat, _o, b.Yaw);
+      _order[i] = b; _dist[i] = b.At.Origin.DistanceTo(c); _pick[i] = b.Full;
+    }
+    foreach (var (id, b) in _bots) if (b.Seen != _frame) { Release(b); _bots.Remove(id); }
+
+    PackRender.PickNearest(_dist.AsSpan(0, n), _pick.AsSpan(0, n), _rigs);
+    for (var i = 0; i < n; i++) if (!(_order[i].Full = _pick[i])) Release(_order[i]); // free the rigs first, then hand them out
+    Array.Clear(_count); var blobs = 0;
+    for (var i = 0; i < n; i++) {
+      var b = _order[i];
+      if (b.Full) {
+        if (b.Rig is null) { b.Rig = _free.Pop(); b.Rig.SetJersey(Jersey(b.View.Jersey)); b.Rig.Visible = true; }
+        b.Rig.Transform = b.At; b.Rig.Pose(b.Crank, b.View.SpeedMps, dt);
+      } else if (_dist[i] < PackRender.DrawM && blobs < Capacity) {
+        var p = PackRender.PoseFor(b.Crank);
+        _poses[p].SetInstanceTransform(_count[p], b.At); _poses[p].SetInstanceCustomData(_count[p]++, Jersey(b.View.Jersey).SrgbToLinear());
+        _blobs.SetInstanceTransform(blobs++, b.At * BlobAt);
+      }
+    }
+    for (var k = 0; k < _poses.Length; k++) _poses[k].VisibleInstanceCount = _count[k];
+    _blobs.VisibleInstanceCount = blobs;
+    Tags(cam, n);
+  }
+
+  // The nearest few get their name over their head, nearest first, fading out toward TagM; one that would overlap a nearer one's is left out.
+  void Tags(Camera3D cam, int n) {
+    for (var i = 0; i < n; i++) _pick[i] = _order[i].Tagged;
+    PackRender.PickNearest(_dist.AsSpan(0, n), _pick.AsSpan(0, n), PackRender.Tags, maxM: PackRender.TagM);
+    var m = 0;
+    for (var i = 0; i < n; i++) { // the tagged, nearest first
+      if (!(_order[i].Tagged = _pick[i])) continue;
+      var j = m++;
+      for (; j > 0 && _dist[_near[j - 1]] > _dist[i]; j--) _near[j] = _near[j - 1];
+      _near[j] = i;
+    }
+    var t = 0; var h = _tags[0].Size.Y;
+    for (var q = 0; q < m; q++) {
+      var b = _order[_near[q]];
+      var head = b.At * new Vector3(0, HeadM, 0);
+      if (cam.IsPositionBehind(head)) continue;
+      if (b.TagName != b.View.Name) { b.TagName = b.View.Name; b.TagW = Ui.Theme.DefaultFont.GetStringSize(b.TagName, fontSize: _fontPx).X; }
+      var at = cam.UnprojectPosition(head); var box = new Rect2(at.X - b.TagW / 2, at.Y - h, b.TagW, h);
+      var clear = true; for (var k = 0; k < t && clear; k++) clear = !_placed[k].Intersects(box);
+      if (!clear) continue;
+      var l = _tags[t]; _placed[t] = box;
+      if (_tagText[t] != b.TagName) l.Text = _tagText[t] = b.TagName;
+      l.Position = new Vector2(at.X - TagW / 2, at.Y - h);
+      l.Modulate = new Color(1, 1, 1, (float)Math.Clamp((PackRender.TagM - _dist[_near[q]]) / 20, 0, 1));
+      l.Visible = true; t++;
+    }
+    for (; t < _tags.Length; t++) _tags[t].Visible = false;
+  }
+
+  void Release(Bot b) {
+    if (b.Rig is not { } r) return;
+    r.Visible = false; _free.Push(r); b.Rig = null;
+  }
+
+  /// <summary>Dev (--bots-shot n): n made-up bots round the rider at route progress riderM, for shots and --perf. Past 18, up to six ride
+  /// in pairs beside and just ahead of the rider, in the two lanes right of the rider's (the third ahead on the inside swings over to the
+  /// rider's lane now and then); then three ride behind, and the rest in a line every 40 m ahead (the 15th of them in and out of DrawM).
+  /// Each surges back and forth a little.</summary>
+  public static void Fake(List<BotView> into, int n, double riderM, double riderMps, double t) {
+    into.Clear();
+    var g = Math.Clamp(n - 18, 0, 6);
+    for (var i = 0; i < n; i++) {
+      double off, lane, amp = i < g ? 0.4 : 6, w = 0.25 + 0.05 * (i % 5);
+      if (i < g) { off = -1 + 2.8 * (i / 2); lane = i % 2 == 0 ? 0.75 : 0; if (i == 4 && (int)(t / 6) % 2 == 1) lane = 1.5; }
+      else if (i < g + 3) { off = -14 - 16 * (i - g); lane = i % 2 == 0 ? 1.5 : 0.75; }
+      else { off = 30 + 40 * (i - g - 3); lane = 1.5; }
+      into.Add(new BotView(i, FakeNames[i % FakeNames.Length], i, riderM + off + amp * Math.Sin(w * t + i), lane,
+        Math.Max(0, riderMps + amp * w * Math.Cos(w * t + i)), 82 + 4 * (i % 4), 2.5 + 0.1 * (i % 8), "ride"));
+    }
+  }
+  static readonly string[] FakeNames = Enumerable.Range(0, 32).Select(i => $"{"Ada Bea Cal Dev Eli Fen Gus Hal Ivy Jo Kit Lou".Split(' ')[i % 12]} {(char)('A' + i * 7 % 26)}.").ToArray();
+}
