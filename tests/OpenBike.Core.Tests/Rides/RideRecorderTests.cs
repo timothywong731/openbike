@@ -62,6 +62,18 @@ public sealed class RideRecorderTests : IDisposable
         Assert.Equal("#route=x;length=1000", lines[0]);
     }
 
+    [Fact] public void Dispose_SyncsAndClosesBothHandles() // the partial's own and the disk sync's: nothing holds the file after the ride
+    {
+        var r = new RideRecorder(_dir, "x", 1000, T0);
+        for (int i = 0; i < 50; i++) r.Append(S(i)); // each Append starts a sync if none is in flight: one usually is, by the end
+        r.Dispose();
+        var path = Path.Combine(_dir, "20261202-100000.partial.csv");
+        using (var fs = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) // exclusive: fails while any handle is open
+            Assert.Equal(51, new StreamReader(fs).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Length);
+        r.Dispose(); // twice is fine
+        Assert.Single(RideRecorder.RecoverPartials(_dir)); // the partial left by a ride that never finished recovers whole
+    }
+
     [Fact] public void RecoverPartials_TruncatedLastLine()
     {
         Directory.CreateDirectory(_dir);

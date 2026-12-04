@@ -99,7 +99,7 @@ public class NetworkLifeTests {
   // NetworkCursorTests' network: the square A-B-C-D-J1-J2-A (4000 m, ridden anticlockwise, so it turns left at every corner), a U-turn
   // node at D, the North Spur from C to the dead end G, the junctions J1 and J2 100 m apart. Cars everywhere but the West Spur and the
   // East Lane (cycle tracks); C-D, Up Rd and Back Rd are 9 m wide. Here Back Rd leaves X2 (the top of Up Rd) 150 degrees right, a hairpin, to its dead end Z2.
-  const string Routes = """
+  internal const string Routes = """
     [{"id":"square","name":"Square","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cd","dir":1},
       {"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}],"lengthM":4000,"loop":true}]
     """;
@@ -300,16 +300,22 @@ public class NetworkLifeTests {
 
   [Fact] public void Traffic_SteadyRiding_AllocatesNothing() {
     // Riding on along A-B with nothing about the way changing (no new edge, pick or turn): 1000 ticks allocate nothing, the moving cars
-    // and the parked cars (re-placed every 20 m) included.
-    var (_, t, c) = Traffic();
-    double r = 0;
-    void Step(double m) { c.Advance(m); r += m; t.Tick(0.1, c, r); for (var i = 0; i < t.Count; i++) if (t.Shown(i)) _ = t.Car(i); }
-    for (var i = 0; i < 60; i++) Step(0.9);   // to 54 m: the way is A-B (B is 946 m on), cars are out, parked cars stand at A-B's bay
-    Assert.True(t.Parked.Count > 0 && Enumerable.Range(0, t.Count).Any(t.Shown));
-    var before = GC.GetAllocatedBytesForCurrentThread();
-    for (var i = 0; i < 1000; i++) Step(0.33); // to 384 m: the way's end (B) stays over AheadM ahead, so nothing about the way changes
-    Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
-    Assert.Equal(("ab", 1), (c.EdgeId, c.Dir));
+    // and the parked cars (re-placed every 20 m) included. A real allocation shows in every ride; the runtime, busy with the tests running
+    // beside this one, can put a few KB on this thread once (seen at the run's start, under the London tests' load), so a ride that shows
+    // any is ridden again, afresh, up to twice.
+    long bytes = 0;
+    for (var ride = 0; ride < 3 && (ride == 0 || bytes != 0); ride++) {
+      var (_, t, c) = Traffic();
+      double r = 0;
+      void Step(double m) { c.Advance(m); r += m; t.Tick(0.1, c, r); for (var i = 0; i < t.Count; i++) if (t.Shown(i)) _ = t.Car(i); }
+      for (var i = 0; i < 60; i++) Step(0.9);   // to 54 m: the way is A-B (B is 946 m on), cars are out, parked cars stand at A-B's bay
+      Assert.True(t.Parked.Count > 0 && Enumerable.Range(0, t.Count).Any(t.Shown));
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      for (var i = 0; i < 1000; i++) Step(0.33); // to 384 m: the way's end (B) stays over AheadM ahead, so nothing about the way changes
+      bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+      Assert.Equal(("ab", 1), (c.EdgeId, c.Dir));
+    }
+    Assert.Equal(0, bytes);
   }
 
   [Fact] public void Traffic_WayStopsWhereItComesBackAlongARoad() {
@@ -346,9 +352,10 @@ public class NetworkLifeTests {
 
   [Fact] public void ChunkLife_DamagedFiles_GiveNoneOfThatPart_NeverThrow() {
     var roads = Clearances();
-    var none = ChunkLife.Parse(null, null, null, roads, 0, 0);
+    static Footpath[] Paths(string? json) => LifeData.Parse(json, null, null).Footpaths; // as the streamer parses footpaths.json
+    var none = ChunkLife.Parse(Paths(null), null, null, roads, 0, 0);
     Assert.Equal((0, 0, 0, 0), (none.Paths.Count, none.Bays.Length, none.Arches.Length, none.Errors.Length));
-    var bad = ChunkLife.Parse("{not json", "{\"bays\": 7", "{\"arches\":[{\"e\":1", roads, 0, 0);   // damaged, all three
+    var bad = ChunkLife.Parse(Paths("{not json"), "{\"bays\": 7", "{\"arches\":[{\"e\":1", roads, 0, 0);   // damaged, all three
     Assert.Equal((0, 0, 0), (bad.Paths.Count, bad.Bays.Length, bad.Arches.Length));
     Assert.Contains(bad.Errors, e => e.StartsWith("arches"));
     // Good parts are kept beside damaged ones: a path, one good bay of three, one good arch of two.
@@ -358,7 +365,7 @@ public class NetworkLifeTests {
         {"side":"left","source":"osm","edge":"x","points":[[0,2.6,0],null]},{"side":"left","source":"osm","edge":"x","points":[[0,2.6],[5]]}]}
       """;
     var world = """{"arches":[{"e":100,"n":0,"heading_rad":1.5707963,"footprint":[[90,-20],[110,-20],[110,20],[90,20]]},{"e":5,"n":5}]}""";
-    var some = ChunkLife.Parse(footpaths, lanes, world, roads, 0, 0);
+    var some = ChunkLife.Parse(Paths(footpaths), lanes, world, roads, 0, 0);
     Assert.Single(some.Paths);
     Assert.Single(some.Bays);
     var (ae, an, ar) = Assert.Single(some.Arches);
@@ -412,18 +419,19 @@ public class NetworkLifeTests {
   }
 
   [Fact] public void Gantry_StandsAtTheChosenRoutesStart() {
-    // The M1 loop: its start (the start offset applied: York Gate on Regent's Park). A network route: its first edge's start, facing it.
-    var m1 = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r");
-    Assert.Equal((0, 100, 0, Math.PI / 2), (GantryBoard.Line(m1).E, GantryBoard.Line(m1).N, GantryBoard.Line(m1).Z, GantryBoard.Line(m1).HeadingRad));
-    var sq = GantryBoard.Line(RouteTrack.Build(WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), Routes), "square"));
-    Assert.Equal((0, 0, 0), (sq.E, sq.N, sq.Z));
+    // The line GantryPlacement steps back from is the track's distance 0. The M1 loop: its start (the start offset applied: York Gate on
+    // Regent's Park). A network route: its first edge's start, facing it.
+    var m1 = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r").Sample(0);
+    Assert.Equal((0, 100, 0, Math.PI / 2), (m1.E, m1.N, m1.H, m1.HeadingRad));
+    var sq = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), Routes), "square").Sample(0);
+    Assert.Equal((0, 0, 0), (sq.E, sq.N, sq.H));
     Assert.Equal(Math.PI / 2, sq.HeadingRad, 9);
     // An out-and-back route (from the U-turn node D to the dead end G and back): the line is at its start, D, facing C, not at G.
     var oab = WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), """
       [{"id":"spur","name":"Spur","segments":[{"edge":"cd","dir":-1},{"edge":"cg","dir":1},{"edge":"cg","dir":-1},{"edge":"cd","dir":1}],"lengthM":3000,"loop":true}]
       """);
-    var spur = GantryBoard.Line(RouteTrack.Build(oab, "spur"));
-    Assert.Equal((0, 1000, 0), (spur.E, spur.N, spur.Z));
+    var spur = RouteTrack.Build(oab, "spur").Sample(0);
+    Assert.Equal((0, 1000, 0), (spur.E, spur.N, spur.H));
     Assert.Equal(Math.PI / 2, spur.HeadingRad, 9);  // east, toward C
   }
 }

@@ -174,6 +174,9 @@ public sealed class TrafficPlan {
   /// of the loop are not used.</summary>
   public const float DistantLeftM = 1.5f, MinRoadM = 500, ClearM = 10;
   const int CheckEvery = 5; // lane points checked against the loop: they are 2 m apart
+  /// <summary>JoinPieces: piece ends this close touch; a gap up to JoinGapM (the pipeline drops a piece under 20 m) may be bridged; two pieces
+  /// join only where they run on within JoinDeg of each other's way (and of the gap's), measured over their last TangentM.</summary>
+  public const double TouchM = 0.05, JoinGapM = 20, JoinDeg = 30, TangentM = 10;
 
   public LaneTraffic? Oncoming { get; }
   /// <summary>Position (local, y = road height) and unit direction (x, z) the car faces: the ride direction, as UK cars park.</summary>
@@ -216,15 +219,109 @@ public sealed class TrafficPlan {
     return [.. slots.OrderBy(_ => rng.Next()).Take(count)];
   }
 
-  static List<LaneTraffic> Roads(IEnumerable<AmbientRoad> roads, IReadOnlyList<Vector2> route, double oe, double on, int count, Random rng) {
-    var lanes = new List<Lane>();
+  static List<LaneTraffic> Roads(IEnumerable<AmbientRoad> roads, IReadOnlyList<Vector2> route, double oe, double on, int count, Random rng) =>
+    Cars(roads.Select(r => r.Points).Where(p => Lane.From(p, oe, on) is { LengthM: >= MinRoadM } line && !Near(line, route)), oe, on, count, rng);
+
+  static bool Near(Lane line, IReadOnlyList<Vector2> route) {
+    for (var d = 0f; d < line.LengthM; d += CheckEvery * 2) if (Math.Abs(Nearest(route, Lane.Flat(line.At(d))).Lateral) < ClearM) return true;
+    return false;
+  }
+
+  /// <summary>Network mode's distant cars (ruling R16): the area's ambient roads (JoinPieces) with every stretch within ClearM of a network
+  /// road's carriageway cut out (its half-width + ClearM from its centreline: Marylebone Road and Park Road meet Baker Street), so no car
+  /// ever touches a road the rider can ride; each stretch left of MinRoadM or more is driven both ways, as on the M1 loop.</summary>
+  public static List<LaneTraffic> NetworkDistant(IEnumerable<AmbientRoad> roads, RoadGraph graph, double originE, double originN, int count, Random rng) {
+    if (count <= 0) return [];
+    var edges = graph.Edges.Values.Select(e => (e.Points, Clear: e.WidthM / 2 + ClearM,
+      Box: (E0: e.Points.Min(p => p.E), N0: e.Points.Min(p => p.N), E1: e.Points.Max(p => p.E), N1: e.Points.Max(p => p.N)))).ToArray();
+    bool OnNetwork(double[] q) {
+      foreach (var (pts, clear, b) in edges) {
+        if (q[0] < b.E0 - clear || q[0] > b.E1 + clear || q[1] < b.N0 - clear || q[1] > b.N1 + clear) continue;
+        for (var i = 1; i < pts.Count; i++) if (SegmentM(q[0], q[1], pts[i - 1].E, pts[i - 1].N, pts[i].E, pts[i].N) < clear) return true;
+      }
+      return false;
+    }
+    var stretches = new List<double[][]>();
     foreach (var r in roads) {
-      if (Lane.From(r.Points, oe, on) is not { LengthM: >= MinRoadM } line) continue;
-      var near = false;
-      for (var d = 0f; d < line.LengthM && !near; d += CheckEvery * 2) near = Math.Abs(Nearest(route, Lane.Flat(line.At(d))).Lateral) < ClearM;
-      if (near) continue;
-      lanes.Add(Lane.From(r.Points, oe, on, DistantLeftM)!);
-      lanes.Add(Lane.From(r.Points, oe, on, DistantLeftM, reverse: true)!);
+      var run = new List<double[]>();
+      foreach (var q in r.Points.Append<double[]?>(null)) // null: the road's end closes the last stretch
+        if (q is { Length: >= 2 } && !OnNetwork(q)) run.Add(q);
+        else if (run.Count > 0) { if (Lane.From([.. run], originE, originN) is { LengthM: >= MinRoadM }) stretches.Add([.. run]); run.Clear(); }
+    }
+    return Cars(stretches, originE, originN, count, rng);
+  }
+
+  static double SegmentM(double e, double n, double ae, double an, double be, double bn) {
+    double de = be - ae, dn = bn - an, l2 = de * de + dn * dn;
+    var t = l2 > 0 ? Math.Clamp(((e - ae) * de + (n - an) * dn) / l2, 0, 1) : 0;
+    return double.Hypot(e - ae - t * de, n - an - t * dn);
+  }
+
+  /// <summary>A network area's ambient roads, whole again as the pipeline's line merge made them for the M1 loop: its chunks cut them at
+  /// their edges (chunkM), and the pipeline drops a piece under 20 m, so where a road clips a chunk's corner a gap is left. Pieces of one road
+  /// (same name) join end to end where exactly two piece ends touch (within TouchM), or across a gap up to JoinGapM between two free ends that
+  /// both lie on chunk edges; either way only where the two run on within JoinDeg of each other (and of the gap). So a junction of three, or
+  /// a fork left when a short piece was dropped, stays apart, and a dual carriageway's other side, 10-20 m across, never joins as a U-turn.
+  /// Pieces may run either way round.</summary>
+  public static AmbientRoad[] JoinPieces(IEnumerable<AmbientRoad> pieces, double chunkM) {
+    var open = pieces.Select(p => (p.Name, Pts: p.Points.Where(q => q is { Length: >= 2 } && double.IsFinite(q[0]) && double.IsFinite(q[1])).ToList()))
+      .Where(p => p.Pts.Count >= 2).ToList();
+    var ends = open.SelectMany(p => new[] { (p.Name, P: p.Pts[0]), (p.Name, P: p.Pts[^1]) }).ToArray();
+    int Degree(string name, double[] at) => ends.Count(x => x.Name == name && Dist(x.P, at) < TouchM);
+    bool OnEdge(double[] p) => Math.Abs(Math.IEEERemainder(p[0], chunkM)) < TouchM || Math.Abs(Math.IEEERemainder(p[1], chunkM)) < TouchM;
+    var joined = new List<AmbientRoad>();
+    while (open.Count > 0) {
+      var (name, pts) = open[^1]; open.RemoveAt(open.Count - 1);
+      for (var side = 0; side < 2; side++) { // its end, then (reversed) its start
+        for (var (k, rev) = Follower(open, name, pts, Degree, OnEdge); k >= 0; (k, rev) = Follower(open, name, pts, Degree, OnEdge)) {
+          var q = open[k].Pts; open.RemoveAt(k);
+          if (rev) q.Reverse();
+          pts.AddRange(Dist(q[0], pts[^1]) < TouchM ? q.Skip(1) : q);
+        }
+        pts.Reverse();
+      }
+      joined.Add(new(name, [.. pts]));
+    }
+    return [.. joined];
+  }
+
+  // The open piece that carries on from pts' end, and whether it runs the other way round; K = -1 when none does.
+  static (int K, bool Rev) Follower(List<(string Name, List<double[]> Pts)> open, string name, List<double[]> pts, Func<string, double[], int> degree,
+      Func<double[], bool> onEdge) {
+    var end = pts[^1]; var (best, at) = (JoinGapM, (-1, false));
+    var (deg, cos) = (degree(name, end), Math.Cos(JoinDeg * Math.PI / 180));
+    var gapFrom = deg == 1 && onEdge(end);
+    var (te, tn) = Way(pts, atEnd: true);
+    for (var k = 0; k < open.Count; k++) {
+      if (open[k].Name != name) continue;
+      foreach (var rev in new[] { false, true }) {
+        var q = open[k].Pts; var b0 = rev ? q[^1] : q[0];
+        var d = Dist(end, b0);
+        if (d >= best || (d < TouchM ? deg != 2 : !gapFrom || degree(name, b0) != 1 || !onEdge(b0))) continue;
+        var (be, bn) = Way(q, atEnd: rev); if (rev) (be, bn) = (-be, -bn); // the way it runs on from b0
+        var (ge, gn) = d < TouchM ? (te, tn) : ((b0[0] - end[0]) / d, (b0[1] - end[1]) / d);
+        if (te * ge + tn * gn > cos && ge * be + gn * bn > cos) (best, at) = (d, (k, rev));
+      }
+    }
+    return at;
+  }
+
+  // The unit way a polyline runs at its end (out of it) or its start (into it), over its last TangentM.
+  static (double E, double N) Way(List<double[]> p, bool atEnd) {
+    var (a, i) = atEnd ? (p[^1], p.Count - 2) : (p[0], 1);
+    while (i > 0 && i < p.Count - 1 && Dist(p[i], a) < TangentM) i += atEnd ? -1 : 1;
+    var b = p[i]; var l = Math.Max(Dist(a, b), 1e-9);
+    return atEnd ? ((a[0] - b[0]) / l, (a[1] - b[1]) / l) : ((b[0] - a[0]) / l, (b[1] - a[1]) / l);
+  }
+
+  static double Dist(double[] a, double[] b) => double.Hypot(a[0] - b[0], a[1] - b[1]);
+
+  // Each road both ways, 1.5 m left of its line; the cars shared out by length.
+  static List<LaneTraffic> Cars(IEnumerable<double[][]> roads, double oe, double on, int count, Random rng) {
+    var lanes = new List<Lane>();
+    foreach (var p in roads) {
+      lanes.Add(Lane.From(p, oe, on, DistantLeftM)!);
+      lanes.Add(Lane.From(p, oe, on, DistantLeftM, reverse: true)!);
     }
     var (total, along, given, cars) = (lanes.Sum(l => l.LengthM), 0f, 0, new List<LaneTraffic>());
     foreach (var l in lanes) { // by length, rounding the running total so the counts add up to `count`

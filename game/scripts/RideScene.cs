@@ -93,7 +93,9 @@ public partial class RideScene : Node3D {
     GantryPlacement.Arch? arch = null;
     if (_netLife is not null) { // the arch across the road the rider comes in on, clear of every road; the crowd and its sounds stand there
       arch = GantryPlacement.For(track);
-      _life = _life with { Pois = _life.Pois with { Start = arch is { } a ? new StartLine(a.E, a.N, a.H, a.HeadingRad) : null } };
+      // the ambient roads (distant cars, the far traffic hum and the horn) come from the chunks: the area has no lanes.json of its own
+      _life = _life with { Pois = _life.Pois with { Start = arch is { } a ? new StartLine(a.E, a.N, a.H, a.HeadingRad) : null },
+        Lanes = _life.Lanes with { AmbientRoads = WorldLoader.NetworkAmbientRoads(App.I.World.Chunks!) } };
       GD.Print(arch is { } g ? $"[gantry] {g.BackM:0} m back from the line, pillars {g.HalfSpanM:0.0} m out across a {g.RoadWidthM:0} m road"
         : "[gantry] no place near the line keeps both pillars off the roads: no gantry");
     }
@@ -102,7 +104,7 @@ public partial class RideScene : Node3D {
       AddChild(new SkyLife(_life, world, home, detail));
       if ((_walkers = _netLife is null ? Walkers.Build(_life, world, hm, benches, detail.Walkers, home) : _netLife.MakeWalkers(detail.Walkers, home, _life.Pois.Lakes)) is not null) AddChild(_walkers);
     }
-    if ((_traffic = _netLife is null ? Traffic.Build(_life, world, track, detail) : _netLife.MakeTraffic(detail)) is not null) AddChild(_traffic);
+    if ((_traffic = _netLife is null ? Traffic.Build(_life, world, track, detail) : _netLife.MakeTraffic(detail, _life.Lanes.AmbientRoads)) is not null) AddChild(_traffic);
     if ((_gantry = arch is { } ga ? Gantry.Build(ga, world) : _netLife is null ? Gantry.Build(_life, world) : null) is not null) {
       AddChild(_gantry);
       if ((_crowd = Crowd.Build(_life, world, track, heightAt, detail.Spectators, arch, _netLife is null ? null : _netLife.Standable)) is not null) AddChild(_crowd);
@@ -117,7 +119,6 @@ public partial class RideScene : Node3D {
     _junctionCheck = args.Contains("--junction-check");
     if (Arg(args, "--hud-at-m") is { } am) _hudAtM = double.Parse(am, System.Globalization.CultureInfo.InvariantCulture);
     if (Arg(args, "--hud-turn") is { } ht) _hudTurn = Enum.Parse<TurnChoice>(ht);
-    _perfLap = args.Contains("--perf-lap");
     if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -528,8 +529,6 @@ public partial class RideScene : Node3D {
     }
   }
 
-  // dev: --perf prints mean, median, 1 % low and the longest frame, and the draw calls, over seconds 4-12 of a ride (--perf-lap: from
-  // second 4 to the end of lap 1), then quits. Frame times are wall clock, so a --time-scale run measures the frames as drawn.
   // dev: --perf prints mean, median, 1 % low, the longest frame, GPU time and draw calls over seconds 4-12 of a ride (--perf-lap: to the
   // end of lap 1), then quits. Wall-clock frame times; the engine delta's 1 % low (smoothed to whole VSync intervals) is printed beside it.
   void Perf(double delta) {
@@ -543,7 +542,9 @@ public partial class RideScene : Node3D {
     var chunks = _streamer?.FrameLog ?? "";
     if (_perfT > 4 && dt > 1 / 30.0) // kept and printed at the end: a print here would land in the next frame's time
       _perfLines.Add($"[perf] slow frame {dt * 1000:0.0} ms at {_perfT:0.0} s, {DateTime.Now:HH:mm:ss.fff}: ride frame {_rideMs:0.0} ms ({_split})"
-        + $"{(chunks == "" ? "" : "; this frame " + chunks)}{(_prevChunks == "" ? "" : "; previous frame " + _prevChunks)}; GPU {gpu:0.0} ms; GCs {gcs}");
+        + $"{(chunks == "" ? "" : "; this frame " + chunks)}{(_prevChunks == "" ? "" : "; previous frame " + _prevChunks)}"
+        + $"; all _Process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.0} ms"
+        + $", render CPU {RenderingServer.ViewportGetMeasuredRenderTimeCpu(GetViewport().GetViewportRid()):0.0} ms; GPU {gpu:0.0} ms; GCs {gcs}");
     _prevChunks = chunks;
     if (_perfLap ? (_snap?.Lap ?? 1) <= 1 : _perfT <= 12) return;
     _perf = false; // once: the quit lands at the frame's end

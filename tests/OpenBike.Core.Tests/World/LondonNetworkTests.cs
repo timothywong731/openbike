@@ -22,12 +22,15 @@ static class London {
     var ix = ChunkIndex.Parse(File.ReadAllText(Path.Combine(Dir, "chunks", "index.json")));
     var w = ix.World(File.ReadAllText(Path.Combine(Dir, "graph.json")), File.ReadAllText(Path.Combine(Dir, "routes.json")));
     var none = new FootpathNet.Roads([], 0, 0);
-    var life = ix.Chunks.Select(c => Path.Combine(Dir, "chunks", c.Id)).Select(d => ChunkLife.Parse(null,
+    var life = ix.Chunks.Select(c => Path.Combine(Dir, "chunks", c.Id)).Select(d => ChunkLife.Parse([],
       File.ReadAllText(Path.Combine(d, "lanes.json")), File.ReadAllText(Path.Combine(d, "world.json")), none, 0, 0)).ToArray();
     return (w, life.SelectMany(l => l.Bays).ToArray(), life.SelectMany(l => l.Arches).ToArray());
   });
 
   public static RouteTrack Track(string route) => RouteTrack.Build(Data.Value.World, route);
+  /// <summary>Every chunk's lanes.json ambient-road pieces, as the game reads them (WorldLoader.NetworkAmbientRoads joins them).</summary>
+  public static AmbientRoad[] AmbientPieces => [.. Directory.GetFiles(Path.Combine(Dir, "chunks"), "lanes.json", SearchOption.AllDirectories)
+    .SelectMany(f => LifeData.Parse(null, File.ReadAllText(f), null).Lanes.AmbientRoads)];
   public static string[] CarEdges => [.. Data.Value.World.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
 }
 
@@ -77,5 +80,26 @@ public class LondonNetworkTests {
       Assert.True(picked, $"{route}: never reached {pick.Node}");
       Assert.True(shown > 0, $"{route}: no cars");
     }
+  }
+
+  [LondonData] public void DistantTraffic_MaryleboneRoadWhole_NeverOnANetworkRoad() {
+    // Ruling R16: the chunks' 63 ambient-road pieces join back into whole roads. Marylebone Road's two carriageways come out at M1's lengths
+    // (its lanes.json: 1192 and 1153 m, in a smaller box) and Park Road stays in pieces under MinRoadM, as on the M1 loop.
+    var pieces = London.AmbientPieces;
+    Assert.Equal(63, pieces.Length);
+    var roads = TrafficPlan.JoinPieces(pieces, ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json"))).ChunkM);
+    double Len(AmbientRoad r) => Lane.From(r.Points, 0, 0)?.LengthM ?? 0;
+    var mary = roads.Where(r => r.Name == "Marylebone Road").Select(Len).OrderDescending().ToArray();
+    Assert.InRange(mary[0], 1150, 1250); Assert.InRange(mary[1], 1100, 1250);
+    Assert.True(mary[2] < TrafficPlan.MinRoadM, $"{mary[2]:0} m");
+    Assert.All(roads.Where(r => r.Name == "Park Road"), r => Assert.True(Len(r) < TrafficPlan.MinRoadM, $"Park Road {Len(r):0} m"));
+    // Both carriageways cross Baker Street (the network's connector): cut there, the long stretches east of it are driven both ways, and no
+    // part of any car ever touches a network road's carriageway: along every lane, and over 2 minutes of driving.
+    var w = London.Data.Value.World; var g = London.Track(w.NetworkRoutes![0].Id).Graph;
+    var lanes = TrafficPlan.NetworkDistant(roads, g, w.Origin.E, w.Origin.N, 20, new Random(3));
+    Assert.Equal(4, lanes.Count);
+    Assert.All(lanes, l => Assert.InRange(l.Lane.LengthM, TrafficPlan.MinRoadM, 1250));
+    Assert.Equal(20, lanes.Sum(l => l.Count));
+    TrafficTests.AssertClear(lanes, TrafficTests.Clearance(g, w.Origin.E, w.Origin.N));
   }
 }

@@ -28,7 +28,7 @@ public partial class NetworkLife : Node {
     _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
     var roads = _roads = new FootpathNet.Roads(graph.Edges.Values.Select(e => (e.Points.Select(p => new[] { p.E, p.N }).ToArray(), false, (float)(e.WidthM / 2) + FootpathNet.PadM)), _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";
-    streamer.BuildLife = (c, json) => Read(dir + c.Id + "/", json, roads, _o);
+    streamer.BuildLife = (c, json, paths) => Read(dir + c.Id + "/", json, paths, roads, _o);
     streamer.Added += (c, hm, life) => {
       _heights[Key(c.E0, c.N0)] = hm;
       if (life is not ChunkLife l) return;
@@ -58,12 +58,16 @@ public partial class NetworkLife : Node {
     return _walkers = Walkers.Network(FootpathNet.Join(_chunks.Values.SelectMany(c => c.Paths), _stops), HeightAt, _o, count, near);
   }
 
-  /// <summary>The traffic round the rider (RiderTraffic), with the bays and arches of the chunks loaded now.</summary>
-  public Traffic? MakeTraffic(WorldDetailLevel detail) {
-    var rt = new RiderTraffic(_g, _carEdges, detail.Oncoming, detail.Parked, new Random());
+  /// <summary>The traffic round the rider (RiderTraffic), with the bays and arches of the chunks loaded now, and the distant cars on the
+  /// area's ambient roads (WorldLoader.NetworkAmbientRoads), clear of every network road (TrafficPlan.NetworkDistant).</summary>
+  public Traffic? MakeTraffic(WorldDetailLevel detail, IEnumerable<AmbientRoad> ambientRoads) {
+    var rng = new Random();
+    var rt = new RiderTraffic(_g, _carEdges, detail.Oncoming, detail.Parked, rng);
+    var distant = TrafficPlan.NetworkDistant(ambientRoads, _g, _o.E, _o.N, detail.Distant, rng);
     _trafficDirty = true; Feed(rt);
-    GD.Print($"[traffic] network: {rt.Count} moving, up to {detail.Parked} parked, on {_carEdges.Length} car roads of {_g.Edges.Count}");
-    return _traffic = rt.Count == 0 && detail.Parked == 0 ? null : Traffic.Network(rt, _o);
+    GD.Print($"[traffic] network: {rt.Count} moving, up to {detail.Parked} parked, on {_carEdges.Length} car roads of {_g.Edges.Count}; "
+      + $"{distant.Sum(l => l.Count)} distant on {distant.Count} lanes ({distant.Sum(l => l.Lane.LengthM) / 2:0} m of road)");
+    return _traffic = rt.Count == 0 && detail.Parked == 0 && distant.Count == 0 ? null : Traffic.Network(rt, _o, distant, rng);
   }
 
   void Feed(RiderTraffic rt) {
@@ -88,10 +92,10 @@ public partial class NetworkLife : Node {
   }
 
   // Worker: the chunk's footpaths (cut), bays and arch passages (ChunkLife.Parse). Whatever fails, the chunk still loads.
-  static ChunkLife Read(string dir, string worldJson, FootpathNet.Roads roads, Origin o) {
+  static ChunkLife Read(string dir, string worldJson, Footpath[] paths, FootpathNet.Roads roads, Origin o) {
     try {
-      string? Opt(string f) => Godot.FileAccess.FileExists(dir + f) ? Godot.FileAccess.GetFileAsString(dir + f) : null;
-      return ChunkLife.Parse(Opt("footpaths.json"), Opt("lanes.json"), worldJson, roads, o.E, o.N);
+      var lanes = dir + "lanes.json";
+      return ChunkLife.Parse(paths, Godot.FileAccess.FileExists(lanes) ? Godot.FileAccess.GetFileAsString(lanes) : null, worldJson, roads, o.E, o.N);
     } catch (Exception e) { return ChunkLife.Empty with { Errors = [$"reading {dir}: {e.Message}"] }; }
   }
 }

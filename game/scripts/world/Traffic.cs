@@ -11,9 +11,11 @@ namespace OpenBike.World;
 /// parked and distant cars are one merged mesh each. Every car is drawn within VisibleM. An oncoming car coming within PassM of the
 /// camera plays car_pass (AmbientField cools it down; the far traffic hum and the horn are its emitters already). Sits at the scene
 /// origin: local positions are world positions. Network mode (Network): RiderTraffic places the same pooled oncoming cars and a pool of
-/// parked ones round the rider each frame (Ride gives it the rider's cursor and distance); no distant cars.</summary>
+/// parked ones round the rider each frame (Ride gives it the rider's cursor and distance); the distant cars drive the area's ambient roads
+/// (TrafficPlan.NetworkDistant), cut short where they meet a network road, so there a car fades out within EndFadeM of its road's end, and
+/// in again at its start, instead of popping.</summary>
 public partial class Traffic : Node3D {
-  public const float VisibleM = 250, PassM = 15;
+  public const float VisibleM = 250, PassM = 15, EndFadeM = 40;
   const string Dir = "res://assets/models/cars/";
   const float CarScale = TrafficPlan.CarHalfM * 2 / 1.5f;   // the kit's cars are 1.5 units wide (sports cars 1.3)
   const float WheelR = 0.3f * CarScale, SpawnMinM = 280, SpawnMaxM = 520, BehindM = 260;
@@ -28,6 +30,7 @@ public partial class Traffic : Node3D {
   readonly float[] _roll;
   readonly bool[] _near;
   readonly MeshInstance3D[][] _distant;
+  readonly IReadOnlyList<LaneTraffic> _distantLanes;
   float _at = float.NaN;
   readonly Origin _o = new(0, 0);
   // Network mode's parked cars: a mesh per car, keyed by its slot so a car that stays put is left alone.
@@ -48,13 +51,19 @@ public partial class Traffic : Node3D {
   Traffic(TrafficPlan plan, Random rng) : this(plan.Oncoming?.Count ?? 0, rng) {
     _plan = plan;
     foreach (var (p, f) in plan.Parked) AddChild(Car(_merged[rng.Next(_merged.Length)], true, p, f));
-    _distant = plan.Distant.Select(l => Enumerable.Range(0, l.Count).Select(_ => Car(_merged[rng.Next(_merged.Length)], false)).ToArray()).ToArray();
-    foreach (var c in _distant.SelectMany(c => c)) AddChild(c);
+    (_distantLanes, _distant) = (plan.Distant, DistantCars(plan.Distant, rng));
   }
 
-  Traffic(RiderTraffic rt, Origin o, Random rng) : this(rt.Count, rng) {
-    Rider = rt; _o = o; _distant = [];
+  Traffic(RiderTraffic rt, Origin o, IReadOnlyList<LaneTraffic> distant, Random rng) : this(rt.Count, rng) {
+    Rider = rt; _o = o;
     foreach (var car in _cars) car.Visible = false;
+    (_distantLanes, _distant) = (distant, DistantCars(distant, rng));
+  }
+
+  MeshInstance3D[][] DistantCars(IReadOnlyList<LaneTraffic> lanes, Random rng) {
+    var cars = lanes.Select(l => Enumerable.Range(0, l.Count).Select(_ => Car(_merged[rng.Next(_merged.Length)], false)).ToArray()).ToArray();
+    foreach (var c in cars.SelectMany(c => c)) AddChild(c);
+    return cars;
   }
 
   // The pooled oncoming cars (instances of their GLB, wheels turning) and every model merged to one mesh (parked and distant cars).
@@ -73,7 +82,7 @@ public partial class Traffic : Node3D {
       _wheels[i] = wheels;
       AddChild(car);
     }
-    _distant = [];
+    (_distantLanes, _distant) = ([], []);
   }
 
   /// <summary>Null when lanes.json is missing (an older pipeline run) or its lanes give no cars.</summary>
@@ -88,8 +97,9 @@ public partial class Traffic : Node3D {
     return plan.IsEmpty ? null : new Traffic(plan, rng);
   }
 
-  /// <summary>Network mode: cars round the rider from RiderTraffic (NetworkLife feeds it the streamed chunks' bays and arches).</summary>
-  public static Traffic Network(RiderTraffic rt, Origin o) => new(rt, o, new Random());
+  /// <summary>Network mode: cars round the rider from RiderTraffic (NetworkLife feeds it the streamed chunks' bays and arches), and the
+  /// distant cars on <paramref name="distant"/> (TrafficPlan.NetworkDistant).</summary>
+  public static Traffic Network(RiderTraffic rt, Origin o, IReadOnlyList<LaneTraffic> distant, Random rng) => new(rt, o, distant, rng);
 
   /// <summary>Network mode, each ride frame: the rider's cursor and ride distance (RiderTraffic resolves the lanes against them).</summary>
   public void Ride(NetworkCursor cursor, double riderD) { _cursor = cursor; _riderD = riderD; }
@@ -98,8 +108,8 @@ public partial class Traffic : Node3D {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var dt = (float)Math.Min(delta, 0.1);
     var c = cam.GlobalPosition;
-    if (Rider is { } rt) { Network(rt, dt, c); return; }
-    if (_plan!.Oncoming is { } on) {
+    if (Rider is { } rt) Network(rt, dt, c);
+    else if (_plan!.Oncoming is { } on) {
       var at = on.Lane.Project(new V2(c.X, c.Z));
       // a new camera place (the first frame, a ride starting, a dev shot): spread the cars along the road ahead of it, a few behind
       if (!(Math.Abs(on.Lane.Signed(at, _at)) < SpawnMaxM)) on.Spread(at - SpawnMaxM, SpawnMaxM + 100);
@@ -109,9 +119,16 @@ public partial class Traffic : Node3D {
       for (var i = 0; i < on.Count; i++) Drive(i, ToG(on.Position(i)), on.Forward(i), on.SpeedMps(i), dt, c);
     }
     for (var l = 0; l < _distant.Length; l++) {
-      var lane = _plan.Distant[l];
+      var lane = _distantLanes[l];
       lane.Tick(dt);
-      for (var i = 0; i < lane.Count; i++) Put(_distant[l][i], ToG(lane.Position(i)), lane.Forward(i));
+      var fade = Rider is not null && !lane.Lane.Closed; // network mode: its road ends where it meets a network road (the M1 loop's are out of the way)
+      for (var i = 0; i < lane.Count; i++) {
+        var car = _distant[l][i];
+        Put(car, ToG(lane.Position(i)), lane.Forward(i));
+        if (!fade) continue;
+        var t = Math.Clamp(1 - Math.Min(lane.D(i), lane.Lane.LengthM - lane.D(i)) / EndFadeM, 0, 1);
+        if (car.Transparency != t) car.Transparency = t;
+      }
     }
   }
 

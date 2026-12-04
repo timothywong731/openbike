@@ -62,11 +62,19 @@ public static class WorldLoader {
     return LifeData.Parse(Opt("footpaths.json"), Opt("lanes.json"), Opt("poi.json"));
   }
 
+  /// <summary>A network area's ambient roads (distant traffic and its hum, ruling R16): every chunk's lanes.json pieces, joined back into
+  /// whole roads (TrafficPlan.JoinPieces). A chunk without the file adds none. Read once, at the ride's start (about 0.3 MB in all).</summary>
+  public static AmbientRoad[] NetworkAmbientRoads(ChunkIndex ix) => TrafficPlan.JoinPieces(ix.Chunks.SelectMany(c => {
+    var f = $"res://world_data/{ix.Area}/chunks/{c.Id}/lanes.json";
+    return Godot.FileAccess.FileExists(f) ? LifeData.Parse(null, Godot.FileAccess.GetFileAsString(f), null).Lanes.AmbientRoads : [];
+  }), ix.ChunkM);
+
   /// <summary>The world rides take place in and its routes. Area is the folder; Chunks is set for a network world.</summary>
   public sealed record RideWorld(string Area, WorldData World, IReadOnlyList<RouteTrack> Routes, ChunkIndex? Chunks);
 
   /// <summary>The network area when it exists and loads (every route built), else the single loop. <paramref name="error"/> says why a
-  /// network that exists didn't load (broken graph or JSON).</summary>
+  /// network that exists didn't load (broken graph or JSON, or anything else: a null element in graph.json throws a NullReferenceException,
+  /// and startup must still reach the menu).</summary>
   public static RideWorld ReadRideWorld(bool legacyOnly, out string? error) {
     error = null;
     var dir = $"res://world_data/{NetworkArea}/";
@@ -77,7 +85,7 @@ public static class WorldLoader {
         var routes = w.NetworkRoutes!.Select(r => RouteTrack.Build(w, r.Id)).ToArray();
         if (routes.Length == 0) throw new ArgumentException("routes.json has no routes");
         return new RideWorld(NetworkArea, w, routes, ix);
-      } catch (Exception e) when (e is ArgumentException or JsonException) {
+      } catch (Exception e) {
         GD.PushError($"London network failed to load: {e}");
         error = $"The London map couldn't be loaded ({e.Message}) — riding Regent's Park";
       }

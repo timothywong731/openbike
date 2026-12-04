@@ -149,4 +149,96 @@ public class TrafficTests {
     none.Tick(0.1f); none.Spread(0, 100);
     Assert.Equal(-1, none.Recycle(0, 260, 280, 520));
   }
+
+  // ---- network mode's distant roads (ruling R16) --------------------------------------------------------------------------------------
+
+  static double[][] Line(double e0, double n0, double e1, double n1) { // 2 m points, as the pipeline writes them
+    var k = (int)Math.Ceiling(Math.Sqrt(Math.Pow(e1 - e0, 2) + Math.Pow(n1 - n0, 2)) / 2);
+    return [.. Enumerable.Range(0, k + 1).Select(i => new[] { e0 + (e1 - e0) * i / k, n0 + (n1 - n0) * i / k, 25.0 })];
+  }
+
+  [Fact] public void JoinPieces_RejoinsChunkCuts_NeverAJunctionAForkOrTheOtherCarriageway() {
+    // 500 m chunks. Long Rd eastbound climbs 1 in 50 (n = f(e)) over 0-2000 m, cut at the chunk edges e = 500, n = 500 (at e = 990) and
+    // e = 1000: the 10 m it runs in the corner chunk is missing (the pipeline drops a piece under 20 m), and the second piece runs the other
+    // way round (the line merge may turn one). Its westbound carriageway, 12 m north (g), is cut at its four chunk edges. Spur Rd's three
+    // pieces meet at one point (a junction); Fork Rd's two start at one point and part (a fork whose third piece was dropped); Other Rd
+    // touches Long Rd's end (another road); Gap Rd's pieces are 10 m apart but not at a chunk edge (a gap the M1 loop's line merge left too).
+    static double F(double e) => 500 + 0.02 * (e - 990);
+    static double G(double e) => F(e) + 12;
+    AmbientRoad[] pieces = [
+      new("Long Rd", Line(0, F(0), 500, F(500))), new("Long Rd", [.. Line(500, F(500), 990, 500).Reverse()]), new("Long Rd", Line(1000, F(1000), 2000, F(2000))),
+      new("Long Rd", Line(2000, G(2000), 1000, G(1000))), new("Long Rd", Line(1000, G(1000), 500, G(500))),
+      new("Long Rd", Line(500, G(500), 390, 500)), new("Long Rd", Line(390, 500, 0, G(0))),
+      new("Spur Rd", Line(0, 1200, 300, 1200)), new("Spur Rd", Line(300, 1200, 600, 1200)), new("Spur Rd", Line(300, 1200, 300, 1400)),
+      new("Fork Rd", Line(0, 1700, 100, 1700)), new("Fork Rd", Line(0, 1700, 100, 1760)),
+      new("Other Rd", Line(2000, F(2000), 2600, F(2000))),
+      new("Gap Rd", Line(0, 1900, 200, 1900)), new("Gap Rd", Line(210, 1900, 400, 1900)),
+    ];
+    var roads = TrafficPlan.JoinPieces(pieces, 500);
+    var lng = roads.Where(r => r.Name == "Long Rd").ToArray();
+    Assert.Equal(2, lng.Length);
+    var e = Assert.Single(lng, r => Math.Abs(r.Points[0][1] - F(r.Points[0][0])) < 0.01);
+    Assert.All(e.Points, p => Assert.Equal(F(p[0]), p[1], 6));      // eastbound, never joined to the westbound
+    Assert.Equal((0, 2000), (e.Points.Min(p => p[0]), e.Points.Max(p => p[0]))); // whole: across the corner's gap
+    var dir = Math.Sign(e.Points[^1][0] - e.Points[0][0]);
+    for (var i = 1; i < e.Points.Length; i++) Assert.True(dir * (e.Points[i][0] - e.Points[i - 1][0]) > 0, $"point {i} doubles back");
+    var w = Assert.Single(lng, r => r != e);
+    Assert.All(w.Points, p => Assert.Equal(G(p[0]), p[1], 6));
+    Assert.Equal((0, 2000), (w.Points.Min(p => p[0]), w.Points.Max(p => p[0])));
+    Assert.Equal(w.Points.Length, w.Points.Select(p => p[0]).Distinct().Count()); // the shared end points once
+    Assert.Equal(3, roads.Count(r => r.Name == "Spur Rd"));
+    Assert.Equal(2, roads.Count(r => r.Name == "Fork Rd"));
+    Assert.Equal(2, roads.Count(r => r.Name == "Gap Rd"));
+    Assert.Single(roads, r => r.Name == "Other Rd");
+    Assert.Empty(TrafficPlan.JoinPieces([new AmbientRoad("x", [[1, 2, 3]]), new AmbientRoad("y", [[double.NaN, 0, 0], [5, 5, 5]])], 500)); // no line
+  }
+
+  [Fact] public void NetworkDistant_NeverTouchesANetworkRoad_LongStretchesOnly() {
+    // The synthetic network (NetworkCursorTests: a 1 km square A(0,0)-B(1000,0)-C-D with spurs, 7 m roads). South Rd runs 300 m south of it,
+    // clear: driven both ways, whole. Cross Rd runs north up e = 500 and crosses A-B at n = 0: cut there (half-width + ClearM each side),
+    // its 786 m south of the cut is driven, the 286 m north of it (under MinRoadM: cars would pop every few seconds) is not.
+    var g = RoadGraph.Load(WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), NetworkLifeTests.Routes));
+    AmbientRoad[] roads = [new("South Rd", Line(-500, -300, 1500, -300)), new("Cross Rd", Line(500, -800, 500, 300))];
+    var lanes = TrafficPlan.NetworkDistant(roads, g, 0, 0, 20, new Random(3));
+    Assert.Equal(4, lanes.Count);
+    Assert.Equal(20, lanes.Sum(l => l.Count));
+    Assert.Equal([2000, 2000, 786, 786], lanes.Select(l => Math.Round(l.Lane.LengthM, 1)).Order().Reverse()); // its 2 m points from n = -14
+    Assert.Empty(TrafficPlan.NetworkDistant(roads, g, 0, 0, 0, new Random(3)));
+    // Any part of a car (CarReachM of its centre) stays off every network road's carriageway: along the lanes and over 2 minutes of driving.
+    AssertClear(lanes, Clearance(g));
+  }
+
+  /// <summary>Along every lane (each metre), and every car over 2 minutes of driving (each second), no car is on a network road.</summary>
+  internal static void AssertClear(IEnumerable<LaneTraffic> lanes, Func<Vector3, double> clearance) {
+    foreach (var lane in lanes)
+      for (var d = 0f; d < lane.Lane.LengthM; d += 1) Assert.True(clearance(lane.Lane.At(d)) > 0, $"{d:0} m along a lane: {clearance(lane.Lane.At(d)):0.00} m");
+    for (var t = 0; t < 1200; t++)
+      foreach (var lane in lanes) {
+        lane.Tick(0.1f);
+        if (t % 10 == 0) for (var i = 0; i < lane.Count; i++) Assert.True(clearance(lane.Position(i)) > 0, $"a car at {t / 10} s");
+      }
+  }
+
+  /// <summary>Half a car's length and a little: no part of a car is further than this from its centre.</summary>
+  internal const double CarReachM = 3;
+
+  /// <summary>How far a car centred at local p keeps off the nearest network carriageway (its half-width from its centreline), CarReachM
+  /// allowed for the car itself: negative when part of it is on a road the rider can ride; FarM when no road is within FarM.</summary>
+  internal static Func<Vector3, double> Clearance(RoadGraph g, double originE = 0, double originN = 0) {
+    const double FarM = 50;
+    var edges = g.Edges.Values.Select(x => (Edge: x, Pad: x.WidthM / 2 + CarReachM,
+      E0: x.Points.Min(p => p.E), N0: x.Points.Min(p => p.N), E1: x.Points.Max(p => p.E), N1: x.Points.Max(p => p.N))).ToArray();
+    return p => {
+      double e = p.X + originE, n = -p.Z + originN, best = FarM;
+      foreach (var (edge, pad, e0, n0, e1, n1) in edges) {
+        if (e < e0 - pad - FarM || e > e1 + pad + FarM || n < n0 - pad - FarM || n > n1 + pad + FarM) continue;
+        for (var i = 1; i < edge.Points.Count; i++) {
+          TrackSample a = edge.Points[i - 1], b = edge.Points[i];
+          double de = b.E - a.E, dn = b.N - a.N, l2 = de * de + dn * dn, s = l2 > 0 ? Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / l2, 0, 1) : 0;
+          best = Math.Min(best, double.Hypot(e - a.E - s * de, n - a.N - s * dn) - pad);
+        }
+      }
+      return best;
+    };
+  }
 }

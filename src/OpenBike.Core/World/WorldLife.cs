@@ -201,10 +201,6 @@ public static class GantryBoard {
     if (l.N != n || l.Of != of) _lap = l = new(n, of, of > 0 ? $"LAP {n}/{of}" : $"LAP {n}");
     return l.Text;
   }
-
-  /// <summary>Where a route's gantry, crowd and cheer stand: its start line, the track's distance 0 and heading there. On the M1 loop and
-  /// the network's Outer Circle that is York Gate; an out-and-back route's is its start (the far end is a U-turn, not the line).</summary>
-  public static StartLine Line(RouteTrack track) { var s = track.Sample(0); return new(s.E, s.N, s.H, s.HeadingRad); }
 }
 
 /// <summary>Where a network route's start/finish gantry stands. A network route starts at a junction: the road the rider comes in on can

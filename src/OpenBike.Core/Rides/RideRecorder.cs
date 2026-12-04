@@ -20,6 +20,7 @@ public sealed class RideRecorder : IDisposable
     readonly bool _simulated;
     readonly FileStream _file;
     readonly StreamWriter _w;
+    readonly Microsoft.Win32.SafeHandles.SafeFileHandle _syncHandle; // the disk sync's own handle (see Flush)
     readonly List<RideSample> _samples = [];
     readonly List<(double RideM, double? RouteM)> _turns = []; // left the route at RideM (RouteM null), or rejoined it at progress RouteM
     bool _done;
@@ -32,19 +33,28 @@ public sealed class RideRecorder : IDisposable
         _partialPath = _stem + PartialExt;
         _file = new FileStream(_partialPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         _w = new StreamWriter(_file, new UTF8Encoding(false)) { NewLine = "\n" };
+        _syncHandle = File.OpenHandle(_partialPath, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         _w.WriteLine(string.Create(Inv, $"#route={routeId};length={routeLengthM:R}") + (simulated ? ";simulated=true" : "")); // the header carries the flag through a crash
         Flush();
     }
 
     // Every line goes to the OS at once, so an app crash loses nothing. The disk sync (for a power cut) runs on a worker, one at a time:
-    // it can block for 100+ ms on a busy disk, and Append runs on the ride's frame.
+    // it can block for 100+ ms on a busy disk, and Append runs on the ride's frame. It flushes through a second handle: the partial's own
+    // handle is synchronous, so its next WriteFile would queue behind a FlushFileBuffers on it and stall the frame for the whole flush.
+    // FlushFileBuffers through any handle syncs the whole file, so the lines written through _file are synced all the same.
     Task _sync = Task.CompletedTask;
+    int _syncFailed; // logged once: a failing sync never reaches Append, Finish or Dispose
     void Flush()
     {
         _w.Flush(); _file.Flush(flushToDisk: false);
         if (!_sync.IsCompleted) return; // the one in flight will carry this line too, or the next Append's will
-        var h = _file.SafeFileHandle;
-        _sync = Task.Run(() => { try { RandomAccess.FlushToDisk(h); } catch (Exception e) when (e is IOException or ObjectDisposedException) { } });
+        _sync = Task.Run(Sync);
+    }
+
+    void Sync()
+    {
+        try { RandomAccess.FlushToDisk(_syncHandle); }
+        catch (Exception e) { if (Interlocked.Exchange(ref _syncFailed, 1) == 0) System.Diagnostics.Trace.TraceWarning($"Ride partial disk sync failed: {e.Message}"); }
     }
 
     public void Append(RideSample s)
@@ -81,8 +91,10 @@ public sealed class RideRecorder : IDisposable
     {
         if (_done) return;
         _done = true;
-        _sync.Wait(); // the last disk sync, before the file closes
+        _sync.Wait(); // the one in flight (Sync never throws), before the handles close
         _w.Dispose();
+        Sync();       // and the lines written since it started
+        _syncHandle.Dispose();
     }
 
     public static IReadOnlyList<FinishedRide> RecoverPartials(string ridesDir, Action<string, Exception>? onError = null)

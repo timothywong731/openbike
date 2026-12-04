@@ -54,18 +54,9 @@ public class DressingTests
         Assert.All(blocks.Where(b => !b.Overhead), b => Assert.Equal(a.BaseH - 1.5, b.Bottom, 9)); // the piers stand on the ground
     }
 
-    /// <summary>The built london_p1 data (game/world_data, built locally and gitignored), if this checkout has it.</summary>
-    static string? LondonData()
+    [LondonData] public void Arch_TheRealRoadsRunClearThroughEveryArch() // the built london_p1 data (gitignored): skipped, visibly, without it
     {
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
-            if (File.Exists(Path.Combine(d.FullName, "OpenBike.sln")))
-                return Directory.Exists(Path.Combine(d.FullName, "game", "world_data", "london_p1", "chunks")) ? Path.Combine(d.FullName, "game", "world_data", "london_p1") : null;
-        return null;
-    }
-
-    [Fact] public void Arch_TheRealRoadsRunClearThroughEveryArch()
-    {
-        if (LondonData() is not { } dir) return; // ponytail: no built world here (CI); as the pipeline's built-output tests, it checks what's built
+        var dir = London.Dir;
         var graph = ChunkIndex.Parse(File.ReadAllText(Path.Combine(dir, "chunks", "index.json")))
             .World(File.ReadAllText(Path.Combine(dir, "graph.json")), File.ReadAllText(Path.Combine(dir, "routes.json"))).Graph!;
         var arches = Directory.GetFiles(Path.Combine(dir, "chunks"), "world.json", SearchOption.AllDirectories).Select(File.ReadAllText)

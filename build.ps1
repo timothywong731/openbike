@@ -1,16 +1,21 @@
-# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-Version x.y.z]  (-World rebuilds regents_park world data first)
+# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1 world data first)
 param([switch]$World, [string]$Version = '0.1.0')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
 function Run($exe, [string[]]$a) { & $exe @a; if ($LASTEXITCODE -ne 0) { throw "$exe failed ($LASTEXITCODE)" } }
 
-Run dotnet @('test')
-if ($World) {
+if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 needs its OSM + LiDAR cache in tools/worldbuild/data
   Push-Location tools/worldbuild
-  try { Run '.venv/Scripts/python' @('-m', 'worldbuild.build_area', 'regents_park', '--out', '../../game/world_data/regents_park') } finally { Pop-Location }
+  try { foreach ($a in 'regents_park', 'london_p1') { Run '.venv/Scripts/python' @('-m', 'worldbuild.build_area', $a, '--out', "../../game/world_data/$a") } } finally { Pop-Location }
 }
-if (-not (Test-Path game/world_data/regents_park/world.json)) { throw 'world data missing; run ./build.ps1 -World' }
+# game/world_data and game/assets/music are gitignored: a checkout without them would export a game that silently falls back to the
+# single loop (no London) with no world life, so a missing file stops the build.
+$missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_park/lanes.json', 'regents_park/poi.json',
+  'london_p1/graph.json', 'london_p1/routes.json', 'london_p1/chunks/index.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
+if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
+if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
+Run dotnet @('test')
 Remove-Item build -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory build/win -Force | Out-Null
 # Godot 4.7.2's console exe often hangs after the export finishes: wait for the completion line, then kill; fail on timeout/error.
