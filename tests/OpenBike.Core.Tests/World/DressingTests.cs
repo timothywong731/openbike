@@ -54,6 +54,49 @@ public class DressingTests
         Assert.All(blocks.Where(b => !b.Overhead), b => Assert.Equal(a.BaseH - 1.5, b.Bottom, 9)); // the piers stand on the ground
     }
 
+    /// <summary>The built london_p1 data (game/world_data, built locally and gitignored), if this checkout has it.</summary>
+    static string? LondonData()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+            if (File.Exists(Path.Combine(d.FullName, "OpenBike.sln")))
+                return Directory.Exists(Path.Combine(d.FullName, "game", "world_data", "london_p1", "chunks")) ? Path.Combine(d.FullName, "game", "world_data", "london_p1") : null;
+        return null;
+    }
+
+    [Fact] public void Arch_TheRealRoadsRunClearThroughEveryArch()
+    {
+        if (LondonData() is not { } dir) return; // ponytail: no built world here (CI); as the pipeline's built-output tests, it checks what's built
+        var graph = ChunkIndex.Parse(File.ReadAllText(Path.Combine(dir, "chunks", "index.json")))
+            .World(File.ReadAllText(Path.Combine(dir, "graph.json")), File.ReadAllText(Path.Combine(dir, "routes.json"))).Graph!;
+        var arches = Directory.GetFiles(Path.Combine(dir, "chunks"), "world.json", SearchOption.AllDirectories).Select(File.ReadAllText)
+            .Where(j => j.Contains("\"arches\":[{")).SelectMany(j => WorldData.Parse(j).Arches!).ToList();
+        Assert.Equal(["Admiralty Arch", "Apsley Gate", "Wellington Arch"], arches.Select(a => a.Name).Order());
+        foreach (var a in arches)
+        {
+            // the edge through it, and its points either side of the passage
+            var edge = graph.Edges.MinBy(e => e.Points.Min(p => double.Hypot(p.E - a.E, p.N - a.N)))!;
+            var pts = edge.Points.Where(p => double.Hypot(p.E - a.E, p.N - a.N) < 40).ToList();
+            var roadH = pts.MinBy(p => double.Hypot(p.E - a.E, p.N - a.N))!.H + 0.15; // the road ribbon's lift, as the game builds it
+            var half = ArchGeometry.OpeningHalfM(a, edge.Points.Select(p => (p.E, p.N)), edge.WidthM); // as the game cuts it
+            Assert.InRange(half, a.ClearOpeningWidthM / 2, a.ClearOpeningWidthM / 2 + 1); // the road strays little off the axis (Admiralty: +0.92 m)
+            var blocks = ArchGeometry.Blocks(a, roadH, 1.5, half);
+            for (var i = 0; i + 1 < pts.Count; i++)
+                foreach (var dir1 in new[] { 1, -1 })   // ridden both ways: the rider 1.5 m left of the centreline, the camera 4.5 m behind, 1.8 m up
+                {
+                    var (p, q) = dir1 > 0 ? (pts[i], pts[i + 1]) : (pts[i + 1], pts[i]);
+                    var len = double.Hypot(q.E - p.E, q.N - p.N); if (len < 1e-6) continue;
+                    double fe = (q.E - p.E) / len, fn = (q.N - p.N) / len, le = -fn, ln = fe; // forward, and left of it
+                    double re = p.E + le * TrafficPlan.RiderLeftM, rn = p.N + ln * TrafficPlan.RiderLeftM, rh = p.H + 0.15;
+                    double ce = re - fe * 4.5, cn = rn - fn * 4.5, ch = rh + 1.8;
+                    foreach (var up in new[] { 0.1, 1.0, 1.9 }) Assert.False(Solid(blocks, re, rn, rh + up), $"{a.Name}: the rider is blocked at {re:0.0},{rn:0.0}");
+                    for (var t = 0.0; t <= 1; t += 0.1)   // the camera and its line of sight to the rider
+                        Assert.False(Solid(blocks, ce + (re - ce) * t, cn + (rn - cn) * t, ch + (rh + 1 - ch) * t), $"{a.Name}: the camera's view is blocked ({t:0.0})");
+                    for (var w = -edge.WidthM / 2 + 0.1; w <= edge.WidthM / 2 - 0.1; w += 0.5)   // the road's full width runs through, 2 m up
+                        Assert.False(Solid(blocks, p.E + le * w, p.N + ln * w, rh + 2), $"{a.Name}: the road is blocked {w:0.0} m off its centre");
+                }
+        }
+    }
+
     [Fact] public void Arch_TallEnough_GetsARoundHead_AShortOneASquareOpening()
     {
         var w = Parse(Wellington); var spring = 14.25 + ArchGeometry.ClearanceM;
@@ -99,6 +142,58 @@ public class DressingTests
         Assert.True(Landmarks.InView(mosque, 527837.98, 182274.19));     // from Clarence Gate, 690 m
         Assert.False(Landmarks.InView(mosque, 528302.57, 179900.42));    // not from Hyde Park Corner, 3 km
         Assert.Equal(["BTTower", "LondonCentralMosque", "SnowdonAviary"], Landmarks.London.Select(l => l.Name));
+    }
+
+    [Fact] public void Landmarks_StandOnTheirChunkGround_OrOnTheFarGroundWhereNoChunkIs()
+    {
+        var mosque = Landmarks.London.Single(l => l.Name == "LondonCentralMosque");
+        var bt = Landmarks.London.Single(l => l.Name == "BTTower");
+        ChunkInfo[] chunks = [new("1054_365", 527000, 182500, 527500, 183000)];        // the mosque's chunk; none covers the BT Tower
+        double Far(double e, double n) => 22 + (e - bt.E) * 0.1;                        // a far ground sloping down to the west
+        Assert.Equal(mosque.H, Landmarks.Base(mosque, chunks, Far));                    // its chunk's ground is there: its own base
+        Assert.Equal(22 - 0.6, Landmarks.Base(bt, chunks, Far), 9);                     // on the far ground's lowest point under it, not 4 m over it
+        Assert.Equal(bt.H, Landmarks.Base(bt, chunks, null));                           // no far ground (an older build): its own base
+    }
+
+    static double Dist(double[][] line, double e, double n) => Enumerable.Range(0, line.Length - 1).Min(i =>
+    {
+        double[] a = line[i], b = line[i + 1]; double de = b[0] - a[0], dn = b[1] - a[1];
+        var t = Math.Clamp(((e - a[0]) * de + (n - a[1]) * dn) / (de * de + dn * dn), 0, 1);
+        return double.Hypot(e - a[0] - de * t, n - a[1] - dn * t);
+    });
+
+    [Fact] public void KerbRailings_LeaveAGapAtEveryFootpath()
+    {
+        var road = Enumerable.Range(0, 101).Select(i => new[] { i * 2.0, 0 }).ToArray(); // a 7 m drive, 200 m east; the kerb rail 4.5 m out
+        double[][][] paths =
+        [
+            [[60, -30], [60, 30]],                    // crosses at right angles
+            [[110, -17.32], [140, 0], [170, 17.32]],  // crosses at 30°
+            [[80, -20], [80, -4.5]],                  // meets the right-hand kerb line and stops there
+        ];
+        var ix = new LineIndex(); foreach (var p in paths) ix.Add(p, 0);
+        foreach (var s in new[] { 1, -1 })
+        {
+            var sec = KerbRailings.Sections(road, 4.5, s, (_, _) => true, ix).ToList();
+            foreach (var (e, n, te, tn) in sec)          // every point of every 2 m section keeps 1.5 m off every path
+                for (var t = -KerbRailings.SectionM / 2; t <= KerbRailings.SectionM / 2 + 1e-9; t += 0.05)
+                    foreach (var p in paths) Assert.True(Dist(p, e + te * t, n + tn * t) >= KerbRailings.GapM - 1e-9, $"side {s}: section at {e:0.0} is {Dist(p, e, n):0.00} m from a path");
+            Assert.Contains(sec, x => x.E is > 50 and < 58); Assert.Contains(sec, x => x.E is > 62 and < 70);   // the railing runs on up to each gap
+            Assert.Equal(s < 0, sec.Any(x => Math.Abs(x.E - 80) < 1.1));                                       // the path that stops at the right kerb
+        }
+        Assert.Equal(85, KerbRailings.Sections(road, 4.5, 1, (_, _) => true, null).Count()); // no paths: unbroken from 15 m in to 15 m short of the end
+    }
+
+    [Fact] public void LineIndex_LampsStayOutOfOtherCarriageways()
+    {
+        // A 10 m main road (Oxford Street) with a 9 m street joining it from the south at e = 50.
+        var roads = new LineIndex().Add([[0, 0], [100, 0]], 5, 0).Add([[50, 0], [50, -100]], 4.5, 1);
+        Assert.True(roads.Near(70, -4.7, 0.5, except: 1));   // the reviewer's lamp, 0.3 m inside the main road
+        Assert.False(roads.Near(70, -5.6, 0.5, except: 1));  // 0.6 m beyond its kerb
+        // the side street's kerb lamps (4.5 + 0.6 m out) stand in the main road's mouth near the junction: skipped there, kept further down
+        for (var n = 0.0; n >= -60; n -= 2) Assert.Equal(n > -5.5, roads.Near(55.1, n, 0.5, except: 1));
+        Assert.True(roads.Near(54, -50, 0.5));               // its own road counts unless excepted...
+        Assert.False(roads.Near(54, -50, 0.5, except: 1));   // ...and is skipped when it is (a road's own lamps)
     }
 
     [Fact] public void RoadDressing_PerRoute()

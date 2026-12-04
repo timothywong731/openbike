@@ -44,10 +44,11 @@ public partial class ChunkStreamer : Node3D {
   public ChunkStreamer(ChunkIndex ix, RoadGraph graph, WorldKit kit) {
     Name = "Chunks"; _ix = ix; _kit = kit; _edges = [.. graph.Edges.Values];
     _dir = $"res://world_data/{ix.Area}/chunks/";
+    Heightmap? far = null;
     if (ix.Far is not null)
-      try { WorldLoader.Far(this, ix); } catch (ArgumentException ex) { GD.PushError($"Far ground failed to load: {ex.Message}"); } // the ride goes on without it
+      try { far = WorldLoader.Far(this, ix); } catch (ArgumentException ex) { GD.PushError($"Far ground failed to load: {ex.Message}"); } // the ride goes on without it
     var lm = new Node3D { Name = "Landmarks" }; AddChild(lm);
-    _landmarks = SceneryBuilder.AreaLandmarks(lm, ix.Origin, kit);
+    _landmarks = SceneryBuilder.AreaLandmarks(lm, ix, kit, far);
     // Hand-placed dressing, one scene per route (game/world/<area>/*.tscn, local frame): the pipeline never writes there.
     foreach (var f in ResourceLoader.ListDirectory($"res://world/{ix.Area}/").Where(f => f.EndsWith(".tscn")))
       AddChild(GD.Load<PackedScene>($"res://world/{ix.Area}/{f}").Instantiate());
@@ -160,7 +161,8 @@ public partial class ChunkStreamer : Node3D {
     var barriers = ChunkIndex.Barriers(Godot.FileAccess.FileExists(d + "barriers.json") ? Godot.FileAccess.GetFileAsString(d + "barriers.json") : null);
     var steps = new Steps();
     WorldLoader.Ground(steps, w, hm, lc, _kit);
-    SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners);
+    var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
+    SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths);
     steps.BuildMs = sw.Elapsed.TotalMilliseconds;
     return steps;
   }

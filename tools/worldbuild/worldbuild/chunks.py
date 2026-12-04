@@ -20,10 +20,11 @@ BARRIER_MAX_M = 40.0  # ...or further in, 2 m at a time, until it stands clear; 
 CLEAR_M = 1.0         # a barrier keeps this far off every network carriageway (edge half width + this)
 JOIN_M = 10.0         # a side street ending this close to the network meets it
 CORRIDOR_M = 3.5      # no building is extruded within an edge's half width, nor this close to a narrow track's centreline
+PAVEMENT_OUT_M = 2.0  # a network pavement runs this far beyond its edge's kerb (M1's 5.5 m on a 7 m road), clear of walkers' road margin
 FAR_M = 50.0          # the far ground's vertex spacing (a multiple of the chunks' 2 m cells)...
 FAR_REACH_M = 2000.0  # ...out this far past the chunks (the fog is total at 1.6 km)
 FAR_BELOW_M = 1.5     # under the lowest chunk ground near each vertex (the game's far terrain LOD is 0.5 m down): never above it
-FAR_DROP_M = 0.25     # past the chunks, each step out is this much lower than the ground it carries on from
+FAR_DROP_M = 0.5      # past the chunks the ground carries on this much lower (once, not per step: far landmarks stay on it)
 
 
 def bounds(cid):
@@ -125,7 +126,8 @@ def side_streets(lines, skip, extent, dtm):
 
 
 def edge_life(osm, edges, names, no_parking=()):
-    """M5a's route life per edge, with the edge's From->To as the ride direction: pavements both sides and, unless the edge
+    """M5a's route life per edge, with the edge's From->To as the ride direction: pavements both sides (PAVEMENT_OUT_M beyond the
+    edge's kerb, so a wide road's are not inside it) and, unless the edge
     is car-free (cars false), the oncoming lane (-2.5 m; points run To->From, the cars' way) and left-kerb parking bays
     (OSM-tagged on the edge's road, else fallback; none on roads in no_parking). A self-loop edge is a closed route. Every
     offset piece is kept. names: road id -> its OSM names. -> (pavements [(edge, side, pts)], oncoming [(edge, pts)], bays [(edge, bay)])."""
@@ -134,7 +136,8 @@ def edge_life(osm, edges, names, no_parking=()):
         pts = [(p["e"], p["n"], p["h"]) for p in e["points"]]
         closed = e["from"] == e["to"]
         route = life._Route(pts[:-1] if closed else pts, closed)
-        for side, d in (("left", life.PAVEMENT_M), ("right", -life.PAVEMENT_M)):
+        off = e["widthM"] / 2 + PAVEMENT_OUT_M
+        for side, d in (("left", off), ("right", -off)):
             pav += [(e["id"], side, life._pts(xy, route.z(xy))) for xy in route.offset(d)]
         if not e["cars"]:
             continue
@@ -225,7 +228,7 @@ def far(chunks_dir, ids, osm):
     """The far ground (M5b): a coarse heightmap and landcover under and around the chunks, drawn whole by the game so the view
     past the loaded chunks, and past the corridor's edge, reads as ground. Inside the chunks each vertex is FAR_BELOW_M under the
     lowest chunk ground within one step (plus the far LOD's 8 m) of it, so no triangle rises above a chunk's ground; past them
-    the heights carry on outward from the known ones, FAR_DROP_M lower a step. Writes far.r32 and far.u8 into chunks_dir.
+    the heights carry on outward from the known ones, FAR_DROP_M lower. Writes far.r32 and far.u8 into chunks_dir.
     -> the index.json "far" entry (grid info + landcover file)."""
     b = [bounds(c) for c in ids]
     e0, n0 = min(x[0] for x in b) - FAR_REACH_M, min(x[1] for x in b) - FAR_REACH_M
@@ -242,13 +245,15 @@ def far(chunks_dir, ids, osm):
         c0, r0 = round((bounds(cid)[0] - e0) / FAR_M), round((bounds(cid)[1] - n0) / FAR_M)
         k = SIZE // int(FAR_M) + 1
         h[r0:r0 + k, c0:c0 + k] = np.fmin(h[r0:r0 + k, c0:c0 + k], lo[::step, ::step] - FAR_BELOW_M)
-    while np.isnan(h).any():   # outward, a ring a pass: the mean of the known neighbours, a step lower
+    outside = np.isnan(h)
+    while np.isnan(h).any():   # outward, a ring a pass: the mean of the known neighbours
         p = np.pad(h, 1, constant_values=np.nan)
         nb = np.stack([p[1 + dr:p.shape[0] - 1 + dr, 1 + dc:p.shape[1] - 1 + dc] for dr in (-1, 0, 1) for dc in (-1, 0, 1) if dr or dc])
         known = ~np.isnan(nb)
         mean = np.where(known.any(0), np.where(known, nb, 0).sum(0) / np.maximum(known.sum(0), 1), np.nan)
         fill = np.isnan(h) & ~np.isnan(mean)
-        h[fill] = mean[fill] - FAR_DROP_M
+        h[fill] = mean[fill]
+    h[outside] -= FAR_DROP_M
     lc = landcover.rasterize(osm, info)
     lc[lc == landcover.ROAD] = landcover.URBAN   # a 50 m vertex on a road would be a grey speck: ground is ground out there
     (Path(chunks_dir) / "far.r32").write_bytes(h.astype("<f4").tobytes())

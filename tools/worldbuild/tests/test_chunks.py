@@ -71,9 +71,9 @@ def test_grade_separated_side_streets_get_no_barriers():
     assert [b["road"] for b in bs] == ["Level"]
 
 
-def edge(eid, xy, closed=False, cars=True):
+def edge(eid, xy, closed=False, cars=True, width=7.0):
     pts = [{"e": X0 + x, "n": Y0 + y, "h": 10.0} for x, y in xy]
-    return {"id": eid, "from": "a", "to": "a" if closed else "b", "points": pts, "cars": cars, "_road": eid}
+    return {"id": eid, "from": "a", "to": "a" if closed else "b", "points": pts, "cars": cars, "_road": eid, "widthM": width}
 
 
 def lane_length(onc, eid):
@@ -128,7 +128,22 @@ def test_far_ground_stays_under_every_chunk_and_carries_on_past_them(tmp_path):
                 fc, fr = (e0 + 2 * c - info["e0"]) / chunks.FAR_M, (n0 + 2 * r - info["n0"]) / chunks.FAR_M
                 corners = h[int(fr):int(math.ceil(fr)) + 1, int(fc):int(math.ceil(fc)) + 1]
                 assert corners.max() <= g[r, c] - chunks.FAR_BELOW_M + 1e-4, (cid, r, c)
-    # past the chunks it carries on lower: 1 km east of them, under the ground at their east edge
-    row = round((200250 - info["n0"]) / chunks.FAR_M)
-    edge, out = round((501000 - info["e0"]) / chunks.FAR_M), round((502000 - info["e0"]) / chunks.FAR_M)
-    assert h[row, edge] - h[row, out] == pytest.approx(20 * chunks.FAR_DROP_M, abs=1.5)
+    # past the chunks it carries on FAR_DROP_M under the known heights, however far out (no drop that adds up a step at a time)
+    inside = np.zeros(h.shape, bool)
+    inside[round((200000 - info["n0"]) / chunks.FAR_M):round((200500 - info["n0"]) / chunks.FAR_M) + 1,
+           round((500000 - info["e0"]) / chunks.FAR_M):round((501000 - info["e0"]) / chunks.FAR_M) + 1] = True
+    known = h[inside]
+    assert h[~inside].min() >= known.min() - chunks.FAR_DROP_M - 1e-4 and h[~inside].max() <= known.max() - chunks.FAR_DROP_M + 1e-4
+
+
+def test_pavements_run_two_metres_beyond_each_edges_kerb():
+    # M1's 5.5 m on a 7 m road; a 10 m road's are wider out, a 4 m track's nearer in: never inside the road's walker margin
+    edges = [edge("drive", [(x, 0) for x in range(0, 300, 2)]), edge("street", [(x, 100) for x in range(0, 300, 2)], width=10.0),
+             edge("track", [(x, 200) for x in range(0, 300, 2)], cars=False, width=4.0)]
+    pav, _, _ = chunks.edge_life({"elements": []}, edges, {e["id"]: set() for e in edges})
+    for e in edges:
+        line = LineString([(q["e"], q["n"]) for q in e["points"]])
+        for side in ("left", "right"):
+            d = [line.distance(Point(q[:2])) for eid, s, pts in pav if eid == e["id"] and s == side for q in pts]
+            assert d and min(d) == pytest.approx(e["widthM"] / 2 + chunks.PAVEMENT_OUT_M, abs=0.01), (e["id"], side)
+

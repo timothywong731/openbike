@@ -17,11 +17,12 @@ public static class ArchGeometry
 
     /// <param name="roadH">The road's height at the passage.</param>
     /// <param name="sinkM">How far below the base the piers start (as buildings do, so a sloping street never shows a gap).</param>
-    public static List<ArchBlock> Blocks(Arch a, double roadH, double sinkM)
+    /// <param name="halfM">The opening's half width when wider than the arch's own (OpeningHalfM).</param>
+    public static List<ArchBlock> Blocks(Arch a, double roadH, double sinkM, double halfM = 0)
     {
         var fp = a.Footprint.Select(p => (p[0], p[1])).ToList();
         (double, double) c = (a.E, a.N), left = (-Math.Cos(a.HeadingRad), Math.Sin(a.HeadingRad));
-        double half = a.ClearOpeningWidthM / 2, bottom = a.BaseH - sinkM, spring = roadH + ClearanceM;
+        double half = Math.Max(a.ClearOpeningWidthM / 2, halfM), bottom = a.BaseH - sinkM, spring = roadH + ClearanceM;
         double top = Math.Max(a.BaseH + a.HeightM, spring + LintelM);
         var crown = Math.Min(spring + half, top - LintelM); // a round head where there is room for one (a metre or more)
         if (crown < spring + 1) crown = spring;
@@ -45,6 +46,34 @@ public static class ArchGeometry
             }
         }
         return blocks;
+    }
+
+    /// <summary>The opening's half width for a road <paramref name="roadWidthM"/> wide along <paramref name="road"/>: the arch's own, or
+    /// wider where the centreline strays off the passage's axis inside the footprint (or within half the road's width of it), so the road's
+    /// whole width, and 0.1 m, runs through.</summary>
+    public static double OpeningHalfM(Arch a, IEnumerable<(double E, double N)> road, double roadWidthM)
+    {
+        var fp = a.Footprint.Select(p => (p[0], p[1])).ToList();
+        double le = -Math.Cos(a.HeadingRad), ln = Math.Sin(a.HeadingRad), half = a.ClearOpeningWidthM / 2;
+        foreach (var (e, n) in road)
+            if (Inside(fp, e, n) || Enumerable.Range(0, fp.Count).Min(i => SegDist(fp[i], fp[(i + 1) % fp.Count], e, n)) < roadWidthM / 2)
+                half = Math.Max(half, Math.Abs((e - a.E) * le + (n - a.N) * ln) + roadWidthM / 2 + 0.1);
+        return half;
+    }
+
+    static bool Inside(List<(double E, double N)> poly, double e, double n)
+    {
+        var inside = false;
+        for (int i = 0, j = poly.Count - 1; i < poly.Count; j = i++)
+            if (poly[i].N > n != poly[j].N > n && e < (poly[j].E - poly[i].E) * (n - poly[i].N) / (poly[j].N - poly[i].N) + poly[i].E) inside = !inside;
+        return inside;
+    }
+
+    static double SegDist((double E, double N) a, (double E, double N) b, double e, double n)
+    {
+        double de = b.E - a.E, dn = b.N - a.N, len2 = de * de + dn * dn;
+        var t = len2 < 1e-12 ? 0 : Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / len2, 0, 1);
+        return double.Hypot(e - a.E - de * t, n - a.N - dn * t);
     }
 
     /// <summary>The parts of a simple polygon on the far side of the line <paramref name="off"/> m from <paramref name="c"/> along the
@@ -110,6 +139,12 @@ public static class Landmarks
 
     /// <summary>Is it within its view range of a rider at (e, n)?</summary>
     public static bool InView(Landmark l, double e, double n) => double.Hypot(l.E - e, l.N - n) <= l.RangeM;
+
+    /// <summary>The height a landmark stands at: its own base where a chunk covers it (that chunk's ground is there when it is near), else
+    /// on the far ground (<paramref name="farHeight"/>): the lowest of it under the landmark's middle and 6 m round, so it never floats.</summary>
+    public static double Base(Landmark l, IEnumerable<ChunkInfo> chunks, Func<double, double, double>? farHeight) =>
+        farHeight is null || chunks.Any(c => c.DistanceM(l.E, l.N) == 0) ? l.H
+            : new[] { (0, 0), (6, 0), (-6, 0), (0, 6), (0, -6) }.Min(d => farHeight(l.E + d.Item1, l.N + d.Item2));
 }
 
 /// <summary>How the street beside a network road is dressed (SceneryBuilder): Loop = M1's Outer Circle (park side only, as in M1);
@@ -127,4 +162,83 @@ public static class RoadDressings
         "The Mall" => RoadDressing.Mall,
         _ => RoadDressing.Park, // the Hyde Park drives and tracks, Wellington Arch, Constitution Hill: grass only, so a town road stays bare
     };
+}
+
+/// <summary>Polylines (BNG e, n) each with a reach (a carriageway's half width; a footpath's 0), hashed in 10 m cells: is a point within a
+/// line's reach plus a margin? Lines carry a tag, so a road's own furniture can skip its own road. Built off the main thread, read after.</summary>
+public sealed class LineIndex
+{
+    const double Cell = 10;
+    readonly List<(double Ae, double An, double Be, double Bn, double Reach, int Tag)> _segs = [];
+    readonly Dictionary<(int, int), List<int>> _cells = [];
+    double _maxReach;
+
+    static int Key(double v) => (int)Math.Floor(v / Cell);
+
+    public LineIndex Add(IReadOnlyList<double[]> pts, double reachM, int tag = -1)
+    {
+        for (var i = 0; i + 1 < pts.Count; i++)
+        {
+            double[] a = pts[i], b = pts[i + 1];
+            var k = _segs.Count; _segs.Add((a[0], a[1], b[0], b[1], reachM, tag));
+            for (var x = Key(Math.Min(a[0], b[0])); x <= Key(Math.Max(a[0], b[0])); x++)
+                for (var y = Key(Math.Min(a[1], b[1])); y <= Key(Math.Max(a[1], b[1])); y++)
+                {
+                    if (!_cells.TryGetValue((x, y), out var l)) _cells[(x, y)] = l = [];
+                    l.Add(k);
+                }
+        }
+        _maxReach = Math.Max(_maxReach, reachM);
+        return this;
+    }
+
+    /// <summary>Is (e, n) within some line's reach plus <paramref name="marginM"/>, other than the lines tagged <paramref name="except"/>?</summary>
+    public bool Near(double e, double n, double marginM, int except = int.MinValue)
+    {
+        var r = (int)Math.Ceiling((_maxReach + marginM) / Cell);
+        int cx = Key(e), cy = Key(n);
+        for (var dx = -r; dx <= r; dx++)
+            for (var dy = -r; dy <= r; dy++)
+                if (_cells.TryGetValue((cx + dx, cy + dy), out var l))
+                    foreach (var k in l)
+                    {
+                        var (ae, an, be, bn, reach, tag) = _segs[k];
+                        if (tag == except) continue;
+                        double de = be - ae, dn = bn - an, len2 = de * de + dn * dn;
+                        var t = len2 < 1e-12 ? 0 : Math.Clamp(((e - ae) * de + (n - an) * dn) / len2, 0, 1);
+                        if (double.Hypot(e - ae - de * t, n - an - dn * t) <= reach + marginM) return true;
+                    }
+        return false;
+    }
+}
+
+/// <summary>Railings along a park road's kerb, in SectionM sections, clear of the road's ends (its junctions) by EndM, and with a gap of
+/// GapM or more either side of every footpath that meets or crosses the kerb line, so walkers on the paths never walk through one.</summary>
+public static class KerbRailings
+{
+    public const double SectionM = 2, EndM = 15, GapM = 1.5;
+
+    /// <summary>The section centres (and the road's direction there) of a railing <paramref name="offM"/> to side <paramref name="side"/>
+    /// (1 = right of the points' order) of a road, where <paramref name="ok"/>(e, n) holds (grass, no OSM railing near...) and no
+    /// <paramref name="paths"/> line comes within GapM of the section.</summary>
+    public static IEnumerable<(double E, double N, double Te, double Tn)> Sections(double[][] pts, double offM, int side, Func<double, double, bool> ok, LineIndex? paths)
+    {
+        double len = 0;
+        for (var i = 0; i + 1 < pts.Length; i++) len += double.Hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
+        double dist = 0, next = EndM;
+        for (var i = 0; i + 1 < pts.Length; i++)
+        {
+            double[] a = pts[i], b = pts[i + 1];
+            var seg = double.Hypot(b[0] - a[0], b[1] - a[1]);
+            if (seg < 1e-4) continue;
+            double te = (b[0] - a[0]) / seg, tn = (b[1] - a[1]) / seg;
+            for (; next < Math.Min(dist + seg, len - EndM); next += SectionM)
+            {
+                var f = next - dist;
+                double e = a[0] + te * f + tn * (side * offM), n = a[1] + tn * f - te * (side * offM);
+                if (ok(e, n) && paths?.Near(e, n, GapM + SectionM / 2) != true) yield return (e, n, te, tn); // a section reaches 1 m each way
+            }
+            dist += seg;
+        }
+    }
 }

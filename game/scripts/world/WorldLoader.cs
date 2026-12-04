@@ -248,13 +248,15 @@ public static class WorldLoader {
 
   /// <summary>A network area's far ground (ChunkIndex.Far), one mesh drawn whole: under the chunks' ground where they are in, the
   /// ground itself past them and past the corridor's edge (main thread, at load).</summary>
-  public static void Far(Node parent, ChunkIndex ix) {
+  /// <returns>Its heightmap (landmarks no chunk covers stand on it).</returns>
+  public static Heightmap Far(Node parent, ChunkIndex ix) {
     var dir = $"res://world_data/{ix.Area}/chunks/"; var info = ix.Far!.Terrain;
     var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(dir + info.File), info);
     var lc = Godot.FileAccess.GetFileAsBytes(dir + ix.Far.Landcover);
     if (lc.Length != info.Cols * info.Rows) throw new ArgumentException($"far landcover is {lc.Length} bytes, not {info.Cols}x{info.Rows}");
     var a = MeshConvert.Arrays(MeshBuilders.TerrainTile(hm, lc, info, 0, 0, Math.Min(info.Cols, info.Rows) - 1, 1, ix.Origin.E, ix.Origin.N, Palette), out var c);
     Instance(parent, "FarGround", a, c, SceneryBuilder.KitMat);
+    return hm;
   }
 
   /// <summary>Ground beyond the world's edge at height <paramref name="h"/>, so the horizon never shows void.</summary>

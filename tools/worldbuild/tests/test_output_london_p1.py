@@ -266,3 +266,18 @@ def test_far_ground_lies_under_every_chunk_and_reaches_past_them(index):
         top = np.maximum.reduce([h[np.floor(fr).astype(int), np.floor(fc).astype(int)], h[np.ceil(fr).astype(int), np.floor(fc).astype(int)],
                                  h[np.floor(fr).astype(int), np.ceil(fc).astype(int)], h[np.ceil(fr).astype(int), np.ceil(fc).astype(int)]])
         assert (top <= g - 1.0).all(), c["id"]
+
+
+def test_pavements_stand_clear_of_their_edges_walker_margin(graph, index):
+    lines = {e["id"]: (LineString([(q["e"], q["n"]) for q in e["points"]]), e["widthM"]) for e in graph["edges"]}
+    seen = set()
+    for c in index["chunks"]:
+        for p in json.loads((OUT / "chunks" / c["id"] / "footpaths.json").read_text(encoding="utf-8"))["paths"]:
+            if p["kind"] != "pavement":
+                continue
+            eid = p["id"].split("/")[-1].split("-", 2)[2]   # <chunk>/<k>/pavement-<side>-<edge>
+            line, w = lines[eid]
+            seen.add(eid)
+            assert min(line.distance(Point(q[0], q[1])) for q in p["points"]) >= w / 2 + 1.9, p["id"]
+    assert seen == set(lines)   # every edge has its pavements
+
