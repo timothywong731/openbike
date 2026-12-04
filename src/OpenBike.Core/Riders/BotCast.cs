@@ -43,7 +43,7 @@ public static class BotCast {
   public static Traits Of(BotType type) => Table[(int)type];
 
   /// <summary>A rider drawn from the cast at <paramref name="ftpWkg"/> (the mode sets it: a level, or from the human's FTP).</summary>
-  // ponytail: names can repeat among live riders (1 in 1,600 per pair); the director can redraw if that ever shows.
+  // Names can repeat (1 in 1,600 per pair): BotDirector.Draw redraws one already riding.
   public static BotSpec Make(Random rng, double ftpWkg) {
     var name = FirstNames[rng.Next(FirstNames.Length)] + " " + Surnames[rng.Next(Surnames.Length)];
     var type = TypeOf(name); var t = Of(type);

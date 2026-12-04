@@ -32,14 +32,15 @@ public sealed class BotPack {
   readonly double[] _at = new double[MaxBots + 1];           // each rider's progress on the loop, in [0, loop length)
   readonly int[] _order = new int[MaxBots + 1]; int _orderCount; // riders in order along the loop: kept from tick to tick
   readonly List<BotView> _views = new(MaxBots);
-  readonly Random _rng; readonly PhysicsConstants _pc = new();
+  readonly Random _rng; readonly PhysicsConstants _pc;
   BotSight _sight; double _botAheadM;
   RiderState _human; bool _humanOn; int _humanLane; double _humanSinceS = 1e9;
   int _nextId = 1, _stateCount, _version, _viewsVersion = -1;
 
-  public BotPack(RoutePlan route, double loopLengthM, int seed) {
+  /// <param name="pc">The ride's physics (the human's); null = the defaults.</param>
+  public BotPack(RoutePlan route, double loopLengthM, int seed, PhysicsConstants? pc = null) {
     if (!(loopLengthM > 0) || !double.IsFinite(loopLengthM)) throw new ArgumentOutOfRangeException(nameof(loopLengthM));
-    Route = route; LoopLengthM = loopLengthM; _rng = new Random(seed);
+    Route = route; LoopLengthM = loopLengthM; _rng = new Random(seed); _pc = pc ?? new();
   }
 
   public RoutePlan Route { get; }
@@ -150,6 +151,8 @@ public sealed class BotPack {
       if (dy < BodyM) {
         if (d > 0) { if (d < line) { line = d; lineV = o.SpeedMps; lineBot = j < n; } if (j < n && d < botAhead) botAhead = d; }
         else if (-d < behind) behind = -d;
+      } else if (d > 0 && d < line && j < n && b.Role == BotRole.Follower && _bots[j].Role == BotRole.Pacer) {
+        line = d; lineV = o.SpeedMps; lineBot = true; // a pace-group rider stays behind its pacer, whichever lane either is in
       }
       if (d <= 0 && Math.Abs(o.LateralM - leftY) < BodyM && -d < left) left = -d; // still behind it in the line it swung off
       // Rejoining: the rearmost rider of the line beside, from just behind to a little ahead, is the wheel to slot in behind.

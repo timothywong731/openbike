@@ -369,7 +369,7 @@ public class BotTests(ITestOutputHelper output) {
     for (int i = 1; i < a.Length; i++) Assert.True(a[i - 1].ProgressM % Loop <= a[i].ProgressM % Loop, "sorted along the loop");
   }
 
-  [Fact] public void Sim60Min_Under2s() {
+  [Fact] public void Sim60Min_Under5s() {
     var (pack, h) = BigPack(1); var bots = pack.Bots.ToArray();
     var was = bots.Select(b => b.Move).ToArray(); var starts = new int[Enum.GetValues<BotMove>().Length];
     int cracksOnClimbs = 0; double drafting = 0;

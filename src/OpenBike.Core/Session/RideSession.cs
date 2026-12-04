@@ -34,18 +34,26 @@ public sealed class RideSession : IDisposable {
   long? _lastTickTs;
   int _raceLapsSeen;
   readonly PhysicsConstants _pc; readonly Func<double>? _draft; double _feltPct;
+  readonly BotDirector? _bots;
 
   /// <param name="draft">The rider's current draft saving (0..0.46), read each tick; null (no computer riders) rides as before drafting.</param>
+  /// <param name="bots">Computer riders, started here (before the first frame) on this route, rider and physics; their pack gives the
+  /// draft (unless <paramref name="draft"/> is given). Racing them needs <paramref name="race"/> (its clock, laps and locked turns) and
+  /// no workout; a ghost race has no other bots. Null rides as before computer riders.</param>
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
-      GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false, Func<double>? draft = null) {
-    Workout = workout; _race = race; _lapGhosts = lapGhosts; _pc = pc; _draft = draft;
+      GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false, Func<double>? draft = null, BotDirector? bots = null) {
+    if (bots is not null && (bots.Mode == BotMode.Race) != (race is not null && workout is null)) // the race counts unless in a workout
+      throw new ArgumentException(bots.Mode == BotMode.Race ? "racing the bots takes the session's race, and no workout" : "a ghost race runs without bots", nameof(bots));
+    Workout = workout; _race = race; _lapGhosts = lapGhosts; _pc = pc; _bots = bots;
+    _draft = draft ?? (bots is null ? null : () => bots.Pack.HumanSaving);
     Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null); // a race locks the turns
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
     _startTs = _gridTs = time.GetTimestamp(); _gridUtc = time.GetUtcNow().UtcDateTime;
-    _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, _gridUtc, simulated);
+    _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, _gridUtc, simulated, BotModes.Flag(bots?.Mode ?? BotMode.Off));
     _lastH = track.Sample(0).H;
+    bots?.Start(track, profile, pc);
 
     _onBike = r => Volatile.Write(ref _lastBike, new(r, time.GetTimestamp()));
     _onBikeState = s => Volatile.Write(ref _bikeLink, (int)s);
@@ -142,12 +150,19 @@ public sealed class RideSession : IDisposable {
       (ghosts, lap, lapElapsed) = _lapGhosts.Tick(_rideT, _progress, cadence);
     }
 
+    // The bots after the rider: they see where the rider now is (off the route: no draft, nobody new), and the race's clock.
+    IReadOnlyList<BotView>? views = null;
+    if (_bots is not null) {
+      _bots.Step(dtS, new RiderState(0, _progress, 0, _physics.SpeedMps, Cursor.OnRoute ? 1 : 0), pos.E, pos.N, rs, wallDt);
+      views = _bots.Pack.Views;
+    }
+
     var len = _track.LengthM;
     int laps = (int)(_progress / len);
     if ((laps + 1) * len <= _progress) laps++; // waiting on a lap line k x L, progress / L can round just below k
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
       _track.Name, laps + 1, laps * len == _progress ? 0 : _progress % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
-      rs, ghosts, lap, lapElapsed, _progress);
+      rs, ghosts, lap, lapElapsed, _progress, views, saving, _bots?.Group?.State, _bots?.Race?.Standings);
   }
 
   /// <summary>Moves the rider <paramref name="ds"/> metres. On the route, progress moves with the ride distance (on the M1 loop it is
