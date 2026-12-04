@@ -9,42 +9,69 @@ public enum BotMove { Ride, Pull, SwingOff, Attack, Answer, Sprint, Recover }
 /// <summary>What a bot sees this tick; <see cref="BotPack"/> fills it in. Gaps are wheel to wheel, +inf when nobody is there.</summary>
 internal struct BotSight {
   public double GradePct, Saving;
-  public double LeadGapM, LeadSpeedMps; public bool LeadIsBot; // the wheel it follows: ahead in its line, or the one it rejoins behind
-  public double LineGapM, LineSpeedMps;  // the rider ahead in its own line
-  public double WheelBehindGapM;         // the rider behind in its own line
-  public double NearBehindGapM;          // the nearest rider behind in its line or the one beside it (the line it swung off)
-  public double HumanAheadM;             // the human's progress less its own, wrapped on the loop; NaN with the human off the route
+  public double LineGapM, LineSpeedMps; public bool LineIsBot; // the rider ahead in its own line
+  public double BackGapM, BackSpeedMps; public bool BackIsBot; // rejoining: the rearmost rider of the line beside it, to slot in behind
+  public double BehindGapM;              // the rider behind in its own line
+  public double LeftLineBehindM;         // swinging off: the nearest rider still behind it in the line it left
+  public double HumanAheadM;             // the human's progress less its own, the nearer way round; NaN with the human off the route
   public double HumanSpeedMps;
   public double ToFinishM;               // to the race finish; +inf when not racing
 }
 
-/// <summary>One computer rider: its physics, W' balance, pace noise and moves, after OpenRadlr's design (re-implemented). Where it is
-/// and which lane it rides in are <see cref="BotPack"/>'s business.</summary>
+/// <summary>One computer rider: its physics, W' balance, pace noise and moves. Where it is and which lane it rides in are
+/// <see cref="BotPack"/>'s business.</summary>
 public sealed class BotRider {
-  // The tunables, in one place. Powers are x FTP; W' thresholds are fractions of the store.
-  const double PullX = 0.85, SwingOffX = 0.60, AttackX = 1.5, AnswerX = 1.25, SprintX = 1.5, SprinterSprintX = 1.9, RecoverX = 0.55;
-  const double HoldX = 1.3; // the most a riding bot puts out to stay on a bot's wheel: its W' says for how long
-  const double LatchS = 300; // having answered the human, it hangs on to their wheel like that until it cracks, or for 5 min
-  const double CrackAt = 0.15, RecoveredAt = 0.70, AttackFrom = 0.60, AnswerFrom = 0.50, AnswerQuitAt = 0.30;
-  const double NoiseTauS = 8, NoiseClip = 2; // the pace wanders with an 8 s time constant, clipped at 2 sigma so its mean holds
-  const double HumanNearM = 80, PassedWithinM = 8, PassedGainMps = 0.8, OnTheWheelM = 5, AnswerCooldownS = 20, AnswerS = 25;
-  const double WheelBehindM = 4, WheelForPullS = 10, ClearToPullM = 15, PullBelowGradePct = 2, SwingOffS = 20, LineGoneM = 4, RejoinS = 30;
-  const double SprintM = 300, AttackEveryS = 240, ClimberAttacksFromPct = 4;
-  // Spacing: behind a wheel the speed cap is its speed + (gap - 2 m) / 0.5 s, but no more than a 1.5 m/s2 stop can take off from
-  // further back, and no less than 0.5 m/s under its speed when too close. Bots brake at most 2 m/s2; they close on a wheel at 1 m/s2.
-  internal const double GapM = 2, HoldWindowM = 6, PassLookM = 8;
-  const double CloseS = 0.5, EnvelopeMps2 = 1.5, DropBackMps = 0.5, BrakeMps2 = 2, AccelMps2 = 1;
-  const double PassUrgeW = 8, UrgeTauS = 5, UrgeClampW = 40, EscapeM = 10; // pull out when 8 W stronger in clear air, over 5 s
+  // Move powers, x FTP (the plan's move table).
+  const double PullFloorX = 0.85, EaseX = 0.60, BreakX = 1.5, ChaseX = 1.25, KickX = 1.5, SprinterKickX = 1.9, SitUpX = 0.55;
+  // Move lengths, s: the plan's ranges, drawn from a triangular distribution across them.
+  const double TurnMinS = 30, TurnMaxS = 60, EaseS = 20, ChaseLimitS = 25, SitUpMinS = 30, SitUpMaxS = 60, BreakLimitS = 40;
+  // W', as fractions of the store.
+  const double CrackedBelow = 0.15, FreshAbove = 0.70, EffortsAbove = 0.60, BreakSpendMin = 0.25, BreakSpendMax = 0.45;
+  const double HoldX = 1.3, LatchS = 300; // a bot's wheel is worth 1.3 FTP of W' to hold; the human's too for 5 min after a chase
+  // Tactics.
+  const double TacticsRangeM = 80, PassWithinM = 8, PassGainMps = 0.8, CaughtM = 5, KickFromM = 300, BreakMeanWaitS = 240;
+  const double TowGapM = 4, TowForS = 10, FrontClearM = 15, TurnsBelowGradePct = 2, LineGoneM = 4, RejoinS = 30;
+  // Pace noise: Ornstein-Uhlenbeck with an 8 s time constant, clipped at 2 sigma so its mean holds.
+  const double NoiseTauS = 8, NoiseClip = 2;
+  // Following: the speed to hold behind a wheel is its speed + (gap - 2 m) / 0.5 s, no more than a 1.5 m/s2 stop takes off from further
+  // back, and no less than 0.5 m/s under its speed when too close. Bots brake at most 2 m/s2 and close on a wheel at up to 1 m/s2.
+  internal const double WheelGapM = 2, HoldWindowM = 6, OvertakeClearM = 8;
+  const double GapTimeS = 0.5, StopMps2 = 1.5, EaseBackMps = 0.5, MaxBrakeMps2 = 2, CloseUpMps2 = 1;
+  // Overtaking: its pace against the clear-air power at the speed of the rider ahead, averaged over 5 s; out when 8 W to spare.
+  const double SpareOverW = 8, SpareTauS = 5, SpareClampW = 40;
 
   // The dynamic pacing table: power x this over the grade, straight lines between the points, flat beyond.
   static readonly double[] TableGradePct = [-3, -2, -1, 0, 1, 2, 6], TableX = [0.80, 0.88, 0.94, 1, 1.03, 1.06, 1.10];
 
-  readonly RiderPhysics _phys; readonly BotCast.Traits _t;
-  double _noise, _leftS, _answerCooldownS, _wheelS, _urgeW, _latchedS, _spare = double.NaN, _decayDtS, _decay;
+  // How a bot changes move. Each tick it first takes in the road (Perceive: its clocks, and any decision that needs the dice), then
+  // these rules are read in order: the first that is open to its current move and whose condition holds takes it into that move.
+  delegate bool Holds(BotRider b, in BotSight s);
+  readonly record struct Rule(int From, BotMove To, Holds When);
+  static int M(BotMove m) => 1 << (int)m;
+  static readonly Rule[] Rules = [
+    new(~M(Sprint), Sprint, static (BotRider b, in BotSight s) => s.ToFinishM is > 0 and <= KickFromM),
+    new(M(Sprint), Recover, static (BotRider b, in BotSight s) => !(s.ToFinishM > 0)),
+    new(M(Ride) | M(Pull) | M(Attack) | M(Answer), Recover, static (BotRider b, in BotSight s) => b.WPrime.Fraction < CrackedBelow),
+    new(M(Attack), Recover, static (BotRider b, in BotSight s) => b.WPrime.Fraction < b._breakSpentAt || b._inMoveS >= BreakLimitS),
+    new(M(Answer), Ride, static (BotRider b, in BotSight s) => !s.LineIsBot && s.LineGapM <= CaughtM), // on the human's wheel
+    new(M(Answer), Recover, static (BotRider b, in BotSight s) => b._inMoveS >= ChaseLimitS),
+    new(M(Pull), Ride, static (BotRider b, in BotSight s) => s.LineGapM < FrontClearM),
+    new(M(Pull), SwingOff, static (BotRider b, in BotSight s) => b._inMoveS >= b._moveLengthS),
+    new(M(SwingOff), Ride, static (BotRider b, in BotSight s) => b._inMoveS >= EaseS || b._inMoveS >= 2 && s.LeftLineBehindM > LineGoneM),
+    new(M(Recover), Ride, static (BotRider b, in BotSight s) => b.WPrime.Fraction > FreshAbove || b._inMoveS >= b._moveLengthS),
+    new(M(Ride), Answer, static (BotRider b, in BotSight s) => b._chase),
+    new(M(Ride), Attack, static (BotRider b, in BotSight s) => b._breakDue),
+    new(M(Ride), Pull, static (BotRider b, in BotSight s) => b._turnDue),
+  ];
 
-  internal BotRider(int id, BotSpec spec, double progressM, double lateralM, int lane, double speedMps, PhysicsConstants pc) {
+  readonly RiderPhysics _phys; readonly BotCast.Traits _t;
+  double _inMoveS, _moveLengthS, _towS, _breakClockS, _breakWaitS, _breakSpentAt, _latchedS, _spareW;
+  bool _chase, _breakDue, _turnDue, _humanWasBehind;
+  double _noise, _spare = double.NaN, _decayDtS, _decay;
+
+  internal BotRider(int id, BotSpec spec, double progressM, double lateralM, int lane, double speedMps, PhysicsConstants pc, Random rng) {
     Id = id; Spec = spec; ProgressM = progressM; LateralM = lateralM; Lane = FromLane = lane; _t = BotCast.Of(spec.Type);
-    _phys = RiderPhysics.WithSpeed(spec.WeightKg, pc, speedMps); WPrime = new(spec.FtpW, _t.WPrimeJ);
+    _phys = RiderPhysics.WithSpeed(spec.WeightKg, pc, speedMps); WPrime = new(spec.FtpW, _t.WPrimeJ); _breakWaitS = BreakWait(rng);
   }
 
   public int Id { get; }
@@ -59,14 +86,14 @@ public sealed class BotRider {
   public double PowerW { get; private set; }
   public double CadenceRpm { get; private set; }
   public double Saving { get; private set; }
-  /// <summary>This tick's power ceiling for its move: the move's power for efforts, the pace and its noise for steady riding, and
-  /// 1.3 FTP holding a bot's wheel (or the human's, having answered them).</summary>
+  /// <summary>This tick's power ceiling for its move: the move's power for efforts, the pace and its noise for steady riding (0.55 FTP
+  /// recovering), and 1.3 FTP holding a bot's wheel (or the human's, having chased them down).</summary>
   public double MoveCapW { get; private set; }
   public WPrimeBalance WPrime { get; }
 
-  internal int FromLane, SwingFromLane;
-  internal double LaneCooldownS, RejoiningS; // rejoining: just swung off, looking to slot in at the back of the line it left
-  internal bool WantsPast { get; private set; }
+  internal int FromLane, LeftLane;   // the lane it is moving from; the lane it swung off from
+  internal double LaneSinceS = 1e9, RejoiningS; // since its last lane change; rejoining: just swung off, slotting in behind the line
+  internal bool WantsOut { get; private set; } // to pass the rider ahead, or out of its way in an effort
 
   /// <summary>The dynamic pacing table: (-3 %, 0.80) (-2, 0.88) (-1, 0.94) (0, 1) (1, 1.03) (2, 1.06) (6, 1.10).</summary>
   public static double PacingFactor(double gradePct) {
@@ -81,90 +108,93 @@ public sealed class BotRider {
   public static double PaceX(BotType type, double gradePct) => PaceX(BotCast.Of(type), gradePct);
   static double PaceX(in BotCast.Traits t, double gradePct) => t.FlatPace * PacingFactor(gradePct) + t.ClimbAdd * Math.Clamp((gradePct - 2) / 2, 0, 1);
 
-  /// <summary>The speed cap behind a wheel <paramref name="gapM"/> ahead going <paramref name="leadMps"/>; +inf with no wheel.</summary>
-  internal static double SpeedCap(double gapM, double leadMps) {
+  /// <summary>The speed to hold behind a wheel <paramref name="gapM"/> ahead going <paramref name="leadMps"/>; +inf with no wheel.</summary>
+  internal static double FollowSpeed(double gapM, double leadMps) {
     if (!(gapM < double.PositiveInfinity)) return double.PositiveInfinity;
-    var x = gapM - GapM;
-    return Math.Max(0, leadMps + (x >= 0 ? Math.Min(x / CloseS, Math.Sqrt(2 * EnvelopeMps2 * x)) : Math.Max(x / CloseS, -DropBackMps)));
+    var x = gapM - WheelGapM;
+    return Math.Max(0, leadMps + (x >= 0 ? Math.Min(x / GapTimeS, Math.Sqrt(2 * StopMps2 * x)) : Math.Max(x / GapTimeS, -EaseBackMps)));
   }
 
   internal void Step(in BotSight s, double dtS, Random rng) {
     var ftp = Spec.FtpW; var v0 = _phys.SpeedMps; var cda = 1 - s.Saving;
-    RejoiningS = Math.Max(0, RejoiningS - dtS); _latchedS = Math.Max(0, _latchedS - dtS);
-    Decide(s, dtS, rng);
-    if (dtS != _decayDtS) { _decay = Math.Exp(-dtS / NoiseTauS); _decayDtS = dtS; } // Ornstein-Uhlenbeck, unit variance
+    RejoiningS = Math.Max(0, RejoiningS - dtS); _latchedS = Math.Max(0, _latchedS - dtS); LaneSinceS += dtS;
+    Perceive(s, dtS, rng);
+    foreach (var rule in Rules)
+      if ((rule.From & M(Move)) != 0 && rule.When(this, s)) { Enter(rule.To, rng); break; }
+
+    if (dtS != _decayDtS) { _decay = Math.Exp(-dtS / NoiseTauS); _decayDtS = dtS; }
     _noise = _noise * _decay + Math.Sqrt(1 - _decay * _decay) * Gaussian(rng);
     var pace = PaceX(_t, s.GradePct) * ftp;
-    var vCap = SpeedCap(s.LeadGapM, s.LeadSpeedMps);
+    // The wheel it follows: the rider ahead in its line, or, rejoining, the one it is slotting in behind if that asks for less speed.
+    double leadGap = s.LineGapM, leadV = s.LineSpeedMps; var leadBot = s.LineIsBot;
+    if (Move == Ride && RejoiningS > 0 && FollowSpeed(s.BackGapM, s.BackSpeedMps) < FollowSpeed(leadGap, leadV)) {
+      leadGap = s.BackGapM; leadV = s.BackSpeedMps; leadBot = s.BackIsBot;
+    }
+    var vFollow = FollowSpeed(leadGap, leadV);
 
-    double want, cap;
-    var steady = Move is Ride or Pull or SwingOff or Recover; // efforts go flat out; steady riding wanders with the noise
+    // The move's power. Steady riding wanders with the noise, within its bounds (a pull never under 0.85 FTP, recovering never over
+    // 0.55); efforts go flat out.
     var x = Move switch {
-      Pull => Math.Max(pace, PullX * ftp), SwingOff => SwingOffX * ftp, Recover => RecoverX * ftp, Attack => AttackX * ftp,
-      Answer => AnswerX * ftp, Sprint => (Spec.Type == BotType.Sprinter ? SprinterSprintX : SprintX) * ftp, _ => pace };
-    var sigma = steady ? _t.NoiseSigma : 0;
-    cap = x * (1 + NoiseClip * sigma);
-    want = x * (1 + sigma * Math.Clamp(_noise, -NoiseClip, NoiseClip));
-    if (Move == Ride && s.LeadGapM <= HoldWindowM) {
-      // On a wheel: the power that holds it. A bot's wheel is worth digging into W' for; the human's only at the bot's own pace,
-      // unless it has answered them.
-      if (s.LeadIsBot || _latchedS > 0) cap = HoldX * ftp;
-      want = _phys.PowerFor(v0, Math.Max(0, Math.Clamp(vCap, v0 - BrakeMps2 * dtS, v0 + AccelMps2 * dtS)), s.GradePct, dtS, cda);
+      Pull => Math.Max(pace, PullFloorX * ftp), SwingOff => EaseX * ftp, Recover => SitUpX * ftp, Attack => BreakX * ftp,
+      Answer => ChaseX * ftp, Sprint => (Spec.Type == BotType.Sprinter ? SprinterKickX : KickX) * ftp, _ => pace };
+    var sigma = Move is Ride or Pull or SwingOff or Recover ? _t.NoiseSigma : 0;
+    var want = x * (1 + sigma * Math.Clamp(_noise, -NoiseClip, NoiseClip));
+    var cap = Move == Recover ? x : x * (1 + NoiseClip * sigma);
+    want = Move == Pull ? Math.Max(want, PullFloorX * ftp) : Math.Min(want, cap);
+    if (Move == Ride && leadGap <= HoldWindowM) { // on a wheel: the power that holds it
+      if (leadBot || _latchedS > 0) cap = HoldX * ftp;
+      want = _phys.PowerFor(v0, Math.Max(0, Math.Clamp(vFollow, v0 - MaxBrakeMps2 * dtS, v0 + CloseUpMps2 * dtS)), s.GradePct, dtS, cda);
     }
     MoveCapW = cap;
     var p = Math.Min(want, Math.Min(cap, WPrime.MaxPowerW(dtS)));
-    // Never faster than the cap behind the wheel, braking at most 2 m/s2: negative power is the brakes.
-    if (vCap < double.PositiveInfinity) p = Math.Min(p, _phys.PowerFor(v0, Math.Max(vCap, v0 - BrakeMps2 * dtS), s.GradePct, dtS, cda));
+    // Never faster than the following speed, braking at most 2 m/s2: negative power is the brakes.
+    if (vFollow < double.PositiveInfinity) p = Math.Min(p, _phys.PowerFor(v0, Math.Max(vFollow, v0 - MaxBrakeMps2 * dtS), s.GradePct, dtS, cda));
     _phys.Step(p, s.GradePct, dtS, cda);
     PowerW = Math.Max(p, 0); WPrime.Step(PowerW, dtS); Saving = s.Saving;
     CadenceRpm = PowerW < 0.05 * ftp ? 0 : Math.Clamp(86 + 10 * (PowerW / ftp - 0.7) - 1.5 * s.GradePct, 65, 110);
 
-    // Wanting past the rider ahead: its own pace against the clear-air power at that rider's speed, averaged over 5 s.
-    if (s.LineGapM < PassLookM)
-      _urgeW += (Math.Clamp(pace - _phys.PowerFor(s.LineSpeedMps, s.LineSpeedMps, s.GradePct, dtS), -UrgeClampW, UrgeClampW) - _urgeW) * dtS / UrgeTauS;
-    else _urgeW = 0;
-    WantsPast = Move is Attack or Sprint ? s.LineGapM < EscapeM : Move == Ride && _urgeW > PassUrgeW;
+    if (s.LineGapM < OvertakeClearM)
+      _spareW += (Math.Clamp(pace - _phys.PowerFor(s.LineSpeedMps, s.LineSpeedMps, s.GradePct, dtS), -SpareClampW, SpareClampW) - _spareW) * dtS / SpareTauS;
+    else _spareW = 0;
+    WantsOut = Move is Attack or Sprint ? s.LineGapM < OvertakeClearM : Move == Ride && _spareW > SpareOverW;
   }
 
-  // The moves: a state machine. Moves start only from riding; attacks need the human within 80 m.
-  void Decide(in BotSight s, double dtS, Random rng) {
-    _leftS -= dtS; _answerCooldownS = Math.Max(0, _answerCooldownS - dtS);
-    var f = WPrime.Fraction; var type = Spec.Type;
-    switch (Move) {
-      case Pull:
-        if (s.LineGapM < ClearToPullM) Start(Ride, 0);
-        else if (_leftS <= 0) { Start(SwingOff, SwingOffS); SwingFromLane = Lane; }
-        return;
-      case SwingOff: // once aside (2 s), until the line has gone by, or 20 s; then it rejoins at the back
-        if (_leftS <= 0 || _leftS < SwingOffS - 2 && s.NearBehindGapM > LineGoneM) { Start(Ride, 0); RejoiningS = RejoinS; }
-        return;
-      case Attack: if (_leftS <= 0 || f < CrackAt) SitUp(rng); return;
-      case Answer:
-        if (s.LineGapM <= OnTheWheelM) { Start(Ride, 0); _latchedS = LatchS; }
-        else if (_leftS <= 0 || f < AnswerQuitAt) SitUp(rng);
-        return;
-      case Sprint: if (!(s.ToFinishM > 0)) SitUp(rng); return;
-      case Recover: if (_leftS <= 0 || f > RecoveredAt) Start(Ride, 0); return;
-    }
-    if (f < CrackAt) { SitUp(rng); return; } // cracked holding a wheel
-    if (s.ToFinishM is > 0 and <= SprintM) { Start(Sprint, 0); return; }
-    if (type == BotType.Tourer) return;      // tourers make no moves
-    if (s.HumanAheadM - DraftModel.BikeLengthM is > 0 and <= PassedWithinM && s.HumanSpeedMps >= SpeedMps + PassedGainMps
-        && _answerCooldownS <= 0 && f > AnswerFrom) { // the human has just come past
-      _answerCooldownS = AnswerCooldownS;           // one roll per pass
-      if (rng.NextDouble() < (type == BotType.Attacker ? 0.7 : type == BotType.Climber && s.GradePct > 2 ? 0.6 : 0.3)) { Start(Answer, AnswerS); return; }
-    }
-    if (Math.Abs(s.HumanAheadM) <= HumanNearM && f > AttackFrom
-        && (type == BotType.Attacker || type == BotType.Climber && s.GradePct >= ClimberAttacksFromPct) && rng.NextDouble() < dtS / AttackEveryS) {
-      Start(Attack, 20 + 25 * rng.NextDouble()); return;
-    }
-    // A wheel sat on for 10 s with clear road ahead: a rouleur always comes through, others 3 times in 10. Not on climbs.
-    _wheelS = s.WheelBehindGapM <= WheelBehindM && s.LineGapM > ClearToPullM && s.GradePct < PullBelowGradePct ? _wheelS + dtS : 0;
-    if (_wheelS >= WheelForPullS) { _wheelS = 0; if (type == BotType.Rouleur || rng.NextDouble() < 0.3) Start(Pull, 30 + 30 * rng.NextDouble()); }
+  void Perceive(in BotSight s, double dtS, Random rng) {
+    _inMoveS += dtS;
+    var f = WPrime.Fraction;
+    // The human coming past (behind it last tick, now just ahead and clearly faster): one decision, there and then, whether to chase.
+    _chase = _humanWasBehind && s.HumanAheadM is > 0 and <= PassWithinM && s.HumanSpeedMps >= SpeedMps + PassGainMps && f > EffortsAbove
+      && rng.NextDouble() < (s.GradePct > 2 ? _t.ClimbChaseShare : _t.ChaseShare);
+    _humanWasBehind = s.HumanAheadM <= 0;
+    // A break comes after a random wait (exponential, mean 240 s) counted only while one makes sense: riding on its kind of road, fresh,
+    // with the human within 80 m.
+    var breakable = Move == Ride && s.GradePct >= _t.BreaksFromGradePct && Math.Abs(s.HumanAheadM) <= TacticsRangeM && f > EffortsAbove;
+    if (breakable) _breakClockS += dtS;
+    _breakDue = breakable && _breakClockS >= _breakWaitS;
+    // A turn on the front: after towing a wheel (one within 4 m behind) for 10 s with the road clear ahead, off the climbs, one roll.
+    _towS = Move == Ride && s.BehindGapM <= TowGapM && s.LineGapM > FrontClearM && s.GradePct < TurnsBelowGradePct ? _towS + dtS : 0;
+    _turnDue = _towS >= TowForS && rng.NextDouble() < _t.TurnShare;
+    if (_towS >= TowForS) _towS = 0;
   }
 
-  void Start(BotMove move, double forS) { Move = move; _leftS = forS; _wheelS = 0; }
-  void SitUp(Random rng) { Start(Recover, 30 + 30 * rng.NextDouble()); _latchedS = 0; }
+  void Enter(BotMove to, Random rng) {
+    var from = Move; Move = to; _inMoveS = 0; _towS = 0; RejoiningS = 0;
+    switch (to) {
+      case Pull: _moveLengthS = Triangular(rng, TurnMinS, TurnMaxS); break;
+      case SwingOff: LeftLane = Lane; break;
+      case Recover: _moveLengthS = Triangular(rng, SitUpMinS, SitUpMaxS); _latchedS = 0; break;
+      case Attack: // it goes until it has spent its share of W' (25-45 %), or 40 s; the next break waits afresh
+        _breakSpentAt = WPrime.Fraction - (BreakSpendMin + (BreakSpendMax - BreakSpendMin) * rng.NextDouble());
+        _breakClockS = 0; _breakWaitS = BreakWait(rng); break;
+      case Ride:
+        if (from == Answer) _latchedS = LatchS;   // caught the human: it hangs on
+        if (from == SwingOff) RejoiningS = RejoinS; // back down the line to its tail
+        break;
+    }
+  }
+
+  static double Triangular(Random rng, double min, double max) => min + (max - min) * (rng.NextDouble() + rng.NextDouble()) / 2;
+  static double BreakWait(Random rng) => -BreakMeanWaitS * Math.Log(1 - rng.NextDouble());
 
   // Box-Muller: two standard normals per pair of draws; the second is kept for the next call.
   double Gaussian(Random rng) {
