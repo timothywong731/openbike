@@ -17,7 +17,9 @@ namespace OpenBike;
 // Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
 //   --workout <id> preselects a workout; --workout-xml <file.zwo> preselects one from a file without importing it.
 //   Flags that save rides (--e2e, --e2e-workout, --e2e-race, --ride, --seed-ghost-rides) refuse to run without a --rides-dir under the temp folder.
-//   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit.
+//   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit. --audio-world: with the
+//     Audio & world card open (with --ride: opened from the ride menu); --audio-world mute then turns Music off and Effects to 0 with the
+//     card's own controls and prints the bus levels before and after.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu).
 //     --lap-ghosts: the menu with the Lap ghosts dropdown open. --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
@@ -100,22 +102,24 @@ public partial class Main : Control {
     head.AddChild(Ui.Label("OpenBike", "Big", Ui.Navy));
     var tag = Ui.Label("Indoor cycling for your Wattbike Atom", "Num", Ui.Navy); tag.SizeFlagsVertical = SizeFlags.ShrinkEnd; head.AddChild(tag);
     head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-    head.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 170));
-    head.AddChild(Ui.Button("Credits", ShowCredits, minW: 140));
+    head.AddChild(Ui.Button("Audio & world", ShowAudioWorld, minW: 180));
+    head.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 160));
+    head.AddChild(Ui.Button("Credits", ShowCredits, minW: 120));
     page.AddChild(head);
 
     var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 24); page.AddChild(body);
 
-    var dev = new VBoxContainer { CustomMinimumSize = new Vector2(600, 0) }; dev.AddThemeConstantOverride("separation", 14);
+    // the two cards share the width left by the margins (1280 px: 1216), so the menu never runs off the right edge
+    var dev = new VBoxContainer { CustomMinimumSize = new Vector2(560, 0) }; dev.AddThemeConstantOverride("separation", 14);
     dev.AddChild(Ui.Label("DEVICES", "Cap"));
     dev.AddChild(MakeRow(_bikeRow, "Bike", () => OpenPicker(true)));
     dev.AddChild(MakeRow(_hrRow, "Heart rate", () => OpenPicker(false)));
     _simToggle = new CheckButton { Text = "Simulated bike (no hardware)", CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None, ButtonPressed = App.I.Settings.UseSimulatedBike };
     _simToggle.Toggled += on => { App.I.SetSimulated(on); UpdateRideButton(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
     dev.AddChild(_simToggle);
-    body.AddChild(Ui.Card(dev));
+    var devCard = Ui.Card(dev); devCard.SizeFlagsHorizontal = SizeFlags.ExpandFill; body.AddChild(devCard);
 
-    var prof = new VBoxContainer { CustomMinimumSize = new Vector2(540, 0) }; prof.AddThemeConstantOverride("separation", 14);
+    var prof = new VBoxContainer { CustomMinimumSize = new Vector2(520, 0) }; prof.AddThemeConstantOverride("separation", 14);
     prof.AddChild(Ui.Label("PROFILE", "Cap"));
     var p = App.I.Settings.Profile;
     _weight = Spin(prof, "Weight (kg)", 30, 200, 0.5, p.WeightKg);
@@ -137,7 +141,7 @@ public partial class Main : Control {
     _lapGhosts.ItemSelected += i => App.I.SetGhostReplay((GhostReplay)(int)i);
     lg.AddChild(_lapGhosts);
     prof.AddChild(lg);
-    body.AddChild(Ui.Card(prof));
+    var profCard = Ui.Card(prof); profCard.SizeFlagsHorizontal = SizeFlags.ExpandFill; body.AddChild(profCard);
 
     // ride type (pick the workout first, then ride)
     var type = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; type.AddThemeConstantOverride("separation", 12);
@@ -287,6 +291,58 @@ public partial class Main : Control {
     var tw = CreateTween(); tw.TweenInterval(7); tw.TweenProperty(p, "modulate:a", 0f, 0.6); tw.TweenCallback(Callable.From(p.QueueFree));
   }
 
+  // ---------- audio & world ----------
+  CanvasLayer? _audioWorld;
+
+  /// <summary>The Audio & world card, over the start screen or the ride menu. Music on/off and the three volumes apply at once
+  /// (AudioDirector.ApplySettings); World detail applies when the next ride builds its world. Every change is saved.</summary>
+  void ShowAudioWorld() {
+    if (_audioWorld is not null) return;
+    var layer = _audioWorld = new CanvasLayer { Layer = 22 }; // above the ride menu (20)
+    var root = new Control { Theme = Ui.Theme }; root.SetAnchorsPreset(LayoutPreset.FullRect); layer.AddChild(root);
+    root.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(620, 0) }; col.AddThemeConstantOverride("separation", 12);
+    col.AddChild(Ui.Label("Audio & world", "Mid"));
+    var s = App.I.Settings;
+    var music = new CheckButton { Text = "Music", ButtonPressed = s.MusicOn, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
+    col.AddChild(music);
+    HSlider Volume(string label, double v) {
+      var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
+      row.AddChild(Ui_Label(label, 180));
+      var sl = new HSlider { MinValue = 0, MaxValue = 1, Step = 0.05, Value = v, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap) };
+      var val = Ui.Label(""); val.CustomMinimumSize = new Vector2(52, 0); val.HorizontalAlignment = HorizontalAlignment.Right;
+      void Show(double x) => val.Text = x <= 0.001 ? "Off" : $"{x * 100:0}%"; // 0 mutes the bus (AudioLevels)
+      Show(v); sl.ValueChanged += Show;
+      row.AddChild(sl); row.AddChild(val); col.AddChild(row);
+      return sl;
+    }
+    var mv = Volume("Music volume", s.MusicVolume);
+    var fx = Volume("Effects", s.EffectsVolume);
+    var amb = Volume("Ambience", s.AmbienceVolume);
+    var dr = new HBoxContainer(); dr.AddThemeConstantOverride("separation", 12);
+    dr.AddChild(Ui_Label("World detail", 180));
+    var det = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
+    foreach (var n in WorldDetailLevel.Names) det.AddItem(n);
+    det.Selected = WorldDetailLevel.IndexOf(s.WorldDetail);
+    dr.AddChild(det); col.AddChild(dr);
+    col.AddChild(Ui.Label("Low and Medium draw fewer people, cars and clouds, for slower PCs. (restart ride to apply)", "Unit", wrap: true));
+    void Dim() { mv.Editable = music.ButtonPressed; mv.Modulate = new Color(1, 1, 1, music.ButtonPressed ? 1 : 0.45f); } // music off: its volume rests
+    void Changed() {
+      Dim();
+      App.I.SetAudioWorld(App.I.Settings with { MusicOn = music.ButtonPressed, MusicVolume = mv.Value, EffectsVolume = fx.Value, AmbienceVolume = amb.Value,
+        WorldDetail = WorldDetailLevel.Names[det.Selected] });
+    }
+    music.Toggled += _ => { Changed(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
+    mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed();
+    fx.DragEnded += _ => AudioDirector.I?.PlaySting("notify", -4); // hear the new effects level, as a toast plays it
+    Dim();
+    col.AddChild(Ui.Button("Close", CloseAudioWorld, minW: 160));
+    var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(Ui.Card(col)); root.AddChild(center);
+    AddChild(layer);
+  }
+
+  void CloseAudioWorld() { _audioWorld?.QueueFree(); _audioWorld = null; }
+
   // ---------- credits ----------
   static string GodotCopyrights() {
     var sb = new System.Text.StringBuilder();
@@ -324,7 +380,14 @@ public partial class Main : Control {
       using var doc = JsonDocument.Parse(Godot.FileAccess.GetFileAsString($"res://world_data/{WorldLoader.RideArea}/world.json"));
       if (doc.RootElement.TryGetProperty("attribution", out var a)) foreach (var x in a.EnumerateArray()) lines.Add(x.GetString() ?? "");
     } catch (Exception e) { lines.Add("(world attribution unavailable: " + e.Message + ")"); }
-    var text = "WORLD DATA\n" + string.Join("\n", lines) + "\n\nASSETS (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
+    var text = "WORLD DATA\n" + string.Join("\n", lines)
+      + "\n\n3D MODELS\nNo CC BY models are used. Every model is CC0 1.0 (public domain), credited with thanks:\n"
+      + "Kenney (kenney.nl): Animated Characters (walkers and the crowd) and Car Kit (traffic)\n"
+      + "Quaternius, via Poly Pizza: trees, bushes, street lights, benches, bins and traffic barriers\n"
+      + "Kay Lousberg, via Poly Pizza: iron fences\n"
+      + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike (owner's account)\n"
+      + "\nMUSIC\nSupplied by the OpenBike owner\n"
+      + "\nASSET SOURCES IN FULL (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
     _creditsText = text;
@@ -332,7 +395,7 @@ public partial class Main : Control {
     layer.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(820, 0) }; col.AddThemeConstantOverride("separation", 10);
     col.AddChild(Ui.Label("Credits", "Mid"));
-    var sc = new ScrollContainer { CustomMinimumSize = new Vector2(0, 430), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    var sc = new ScrollContainer { CustomMinimumSize = new Vector2(0, 480), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; // the summary, music included, on the first page
     var lab = Ui.Label(text, "", wrap: true); lab.SizeFlagsHorizontal = SizeFlags.ExpandFill; sc.AddChild(lab); col.AddChild(sc);
     col.AddChild(Ui.Button("Close", layer.QueueFree, minW: 160));
     var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(Ui.Card(col)); layer.AddChild(center);
@@ -377,7 +440,7 @@ public partial class Main : Control {
   void ShowPause() {
     if (_pause is not null || _ride is null || _raceDialog is not null || _rampDialog is not null) return; // not hidden under a result dialog
     _pause = GD.Load<PackedScene>("res://scenes/PauseMenu.tscn").Instantiate<PauseMenu>();
-    _pause.Resume += ClosePause; _pause.EndRide += EndRide;
+    _pause.Resume += ClosePause; _pause.EndRide += EndRide; _pause.AudioWorld += ShowAudioWorld;
     AddChild(_pause);
   }
 
@@ -391,7 +454,7 @@ public partial class Main : Control {
     }
   }
 
-  void ClosePause() { _pause?.QueueFree(); _pause = null; }
+  void ClosePause() { _pause?.QueueFree(); _pause = null; CloseAudioWorld(); }
 
   void ShowRampResult(RampResult r) {
     var d = _rampDialog = new RampResultDialog(r, App.I.Settings.Profile.FtpW);
@@ -479,7 +542,9 @@ public partial class Main : Control {
 
   async Task CreditsShot(string png) { // dev: --credits-shot <png> opens Credits, saves a screenshot and quits
     await Wait(1.5); ShowCredits(); await Wait(1);
-    GD.Print($"[credits] chars={_creditsText.Length} godot={_creditsText.Contains("GODOT ENGINE")} ofl={_creditsText.Contains("SIL OPEN FONT LICENSE")} thirdparty={_creditsText.Contains("THIRD-PARTY LICENCE TEXTS")}");
+    GD.Print($"[credits] chars={_creditsText.Length} godot={_creditsText.Contains("GODOT ENGINE")} ofl={_creditsText.Contains("SIL OPEN FONT LICENSE")} thirdparty={_creditsText.Contains("THIRD-PARTY LICENCE TEXTS")}"
+      + $" osm={_creditsText.Contains("OpenStreetMap")} ea={_creditsText.Contains("Environment Agency")} kenney={_creditsText.Contains("Kenney")}"
+      + $" elevenlabs={_creditsText.Contains("ElevenLabs Sound Effects")} music={_creditsText.Contains("Supplied by the OpenBike owner")}");
     var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!;
     Shot(dir, System.IO.Path.GetFileName(png));
     _creditsScroll!.ScrollVertical = 1_000_000; await Wait(0.5); // clamps to the end
@@ -501,7 +566,16 @@ public partial class Main : Control {
     var race = Array.IndexOf(args, "--race");
     if (race >= 0) _racePicker.Open(new RaceSetup(race + 1 < args.Length && int.TryParse(args[race + 1], out var n) ? n : 1, null, "PB"));
     if (args.Contains("--lap-ghosts")) { await Wait(1); _lapGhosts.ShowPopup(); }
-    await Wait(lib >= 0 || race >= 0 || args.Contains("--workout") || args.Contains("--lap-ghosts") ? 2 : 13);
+    var aw = args.Contains("--audio-world");
+    if (aw && !args.Contains("--ride")) { await Wait(1); ShowAudioWorld(); }
+    if (aw && App.Arg(args, "--audio-world") == "mute") {
+      GD.Print($"[menu-shot] buses before: {AudioDirector.I?.BusLevels()}");
+      _audioWorld!.FindChildren("*", "CheckButton", true, false).OfType<CheckButton>().First().ButtonPressed = false;
+      _audioWorld.FindChildren("*", "HSlider", true, false).OfType<HSlider>().ElementAt(1).Value = 0; // Effects
+      GD.Print($"[menu-shot] buses after: {AudioDirector.I?.BusLevels()}; saved: {System.IO.File.ReadAllText(App.I.SettingsPath).ReplaceLineEndings(" ")}");
+    }
+    await Wait(lib >= 0 || race >= 0 || aw || args.Contains("--workout") || args.Contains("--lap-ghosts") ? 2 : 13);
+    GD.Print($"[menu-shot] start screen needs {_menu.GetChild<Control>(1).GetCombinedMinimumSize()} of {GetViewportRect().Size}");
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
     if (race >= 0) GD.Print($"[menu-shot] picker: {Texts(_racePicker)}\n[menu-shot] ride button: [{_rideBtn.Text}]");
     var rideS = App.Arg(args, "--ride");
@@ -510,6 +584,7 @@ public partial class Main : Control {
       StartRide(); await Wait(double.Parse(rideS, CultureInfo.InvariantCulture));
       var sn = _ride?.Snapshot;
       GD.Print($"[menu-shot] ride: running={sn is not null} race={sn?.Race} ghosts=[{string.Join(", ", sn?.Ghosts ?? [])}] lapElapsed={sn?.LapElapsedS:0.0}");
+      if (aw) { ShowPause(); await Frames(2); GD.Print($"[menu-shot] ride menu Audio & world pressed={_pause is not null && Press(_pause, "Audio & world")}"); await Wait(0.5); }
     }
     Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
   }

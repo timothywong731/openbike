@@ -45,6 +45,7 @@ public partial class AudioDirector : Node {
     _ctxTarget = c switch { MusicContext.Menu => -6f, MusicContext.Summary => -3f, _ => 0f };
   }
 
+  /// <summary>Bus volumes and music on/off, live: at startup and whenever the Audio & world settings change.</summary>
   public void ApplySettings(AppSettings s) {
     _musicOn = s.MusicOn; _ambience = s.AmbienceVolume;
     SetBus("Music", _musicOn ? s.MusicVolume : 0);
@@ -61,9 +62,9 @@ public partial class AudioDirector : Node {
   static void SetBus(string name, double linear, float offsetDb = 0) {
     var i = AudioServer.GetBusIndex(name);
     if (i < 0) return; // layout missing: nothing to set
-    var v = double.IsNaN(linear) ? 0 : Math.Clamp(linear, 0, 1);
-    AudioServer.SetBusMute(i, v <= 0.001);
-    AudioServer.SetBusVolumeDb(i, v <= 0.001 ? -80f : Mathf.LinearToDb((float)v) + offsetDb);
+    var (mute, db) = AudioLevels.Bus(linear, offsetDb);
+    AudioServer.SetBusMute(i, mute);
+    AudioServer.SetBusVolumeDb(i, db);
   }
 
   public string BusLevels() {

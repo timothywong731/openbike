@@ -160,14 +160,19 @@ public sealed class TrafficPlan {
   /// <summary>The rider's line, left of the centreline (RideScene places the rider there), their half-width at the bars and shoulders,
   /// and the gap a parked car leaves them.</summary>
   public const float RiderLeftM = 1.5f, RiderHalfM = 0.3f, PassM = 0.3f;
+  /// <summary>Where the ghosts ride, left of the centreline (ruling R9): on the rider's right, towards the centreline, so they never pass
+  /// through the parked cars at the kerb; PREV a rider's width further right, so two level ghosts don't overlap. Both stay clear of the
+  /// oncoming cars (the data's lane at -2.5 m puts a car's inside edge at -1.6 m).</summary>
+  public const float GhostLeftM = 0.4f, PrevGhostLeftM = -0.4f;
   /// <summary>Where a parked car's centre sits left of the centreline: its inside edge clears the rider by PassM. That is 0.4 m further out
   /// than the bays' 2.6 m line, so on the 7 m road the outside wheels sit about 0.2 m over the kerb line (tight to the kerb).</summary>
   public const float ParkM = RiderLeftM + RiderHalfM + PassM + CarHalfM;
   /// <summary>Room for one parked car along a bay.</summary>
   public const float SlotM = 6;
-  /// <summary>Distant lanes: 1.5 m left of a road's line each way; roads shorter than MinRoadM (cars would pop at their ends every few
-  /// seconds) or that come within ClearM of the loop are not used.</summary>
-  public const float DistantLeftM = 1.5f, MinRoadM = 200, ClearM = 10;
+  /// <summary>Distant lanes: 1.5 m left of a road's line each way; roads shorter than MinRoadM (cars pop at an open road's ends: at 500 m
+  /// a car does so about once a minute, and only Marylebone Road's two carriageways qualify in Regent's Park) or that come within ClearM
+  /// of the loop are not used.</summary>
+  public const float DistantLeftM = 1.5f, MinRoadM = 500, ClearM = 10;
   const int CheckEvery = 5; // lane points checked against the loop: they are 2 m apart
 
   public LaneTraffic? Oncoming { get; }

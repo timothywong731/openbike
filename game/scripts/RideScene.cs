@@ -29,6 +29,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label);
 //   --input-check: through the input pipeline, clicks [ERG] (ramp: [End test]), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
 //   prints the state after each, saves the --hud-shot if given, quits.
 //   Workout hotkeys: Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
+//   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 // Screenshots: -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|traffic|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -60,7 +61,8 @@ public partial class RideScene : Node3D {
     var args = OS.GetCmdlineUserArgs();
     _shotPath = Arg(args, "--screenshot");
     _shot = Arg(args, "--shot") ?? "overview";
-    _perf = args.Contains("--perf");
+    _perf = args.Contains("--perf"); _perfLap = args.Contains("--perf-lap");
+    if (_perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); // the GPU's share of a frame (Perf)
 
     _env = new WorldEnvironment { Environment = GD.Load<Godot.Environment>("res://style/GameStyle.tres") };
     AddChild(_env);
@@ -218,13 +220,14 @@ public partial class RideScene : Node3D {
   }
 
   // One GhostRider per GhostView label, placed by its distance like the rider; despawned when its view leaves the snapshot.
-  // Ghosts ride 1.2 m either side of the rider's line (PREV nearer the kerb): an even ghost doesn't sit inside the rider or the other ghost,
-  // and a ghost ~10 m ahead isn't hidden behind the rider in the chase camera.
+  // Ghosts ride on the rider's right, towards the centreline (TrafficPlan.GhostLeftM, PREV a rider's width further right; ruling R9), so
+  // they never pass through parked cars at the kerb: a level ghost doesn't sit inside the rider or the other ghost, and a ghost ~10 m ahead
+  // isn't hidden behind the rider in the chase camera.
   void SyncGhosts(IReadOnlyList<GhostView>? views, double dt) {
     views ??= [];
     foreach (var g in views) {
       if (!_ghostRiders.TryGetValue(g.Label, out var gr)) { AddChild(gr = new GhostRider { Tag = g.Label }); _ghostRiders[g.Label] = gr; }
-      Place(gr, _track.Sample(g.DistanceM), _track.GradeAheadPct(g.DistanceM), g.Label == "PREV" ? 2.7 : 0.3);
+      Place(gr, _track.Sample(g.DistanceM), _track.GradeAheadPct(g.DistanceM), g.Label == "PREV" ? TrafficPlan.PrevGhostLeftM : TrafficPlan.GhostLeftM);
       gr.Advance(g.DistanceM, dt);
     }
     if (_ghostRiders.Count != views.Count) // labels are unique, so some ghost has left the snapshot
@@ -455,21 +458,31 @@ public partial class RideScene : Node3D {
     }
   }
 
-  double _perfT; int _perfN; double _perfDraw; bool _perf; readonly List<double> _perfDt = new();
+  // dev: --perf prints mean, median, 1 % low and the longest frame, and the draw calls, over seconds 4-12 of a ride (--perf-lap: from
+  // second 4 to the end of lap 1), then quits. Wall-clock frame times, so a --time-scale run still measures real frames; the 1 % low of
+  // the engine's delta (smoothed to whole VSync intervals: what earlier --perf runs printed) is printed beside it.
+  void Perf(double delta) {
+    var now = Time.GetTicksUsec(); var dt = _perfLast == 0 ? 0 : (now - _perfLast) / 1e6; _perfLast = now;
+    var gc = GC.CollectionCount(0); var gcs = gc - _perfGc; _perfGc = gc; // collections of any generation since the last frame
+    _perfT += dt;
+    var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()); // ms, a frame or two late
+    if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfDt.Add(dt); _perfEd.Add(delta / Engine.TimeScale); _perfGpu += gpu; _perfGpuMax = Math.Max(_perfGpuMax, gpu); }
+    if (_perfT > 4 && dt > 1 / 30.0) GD.Print($"[perf] slow frame {dt * 1000:0.0} ms at {_perfT:0.0} s ({_snap?.DistanceM:0} m): ride frame {_rideMs:0.0} ms, all _Process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.0} ms, render CPU {RenderingServer.ViewportGetMeasuredRenderTimeCpu(GetViewport().GetViewportRid()):0.0} ms, GPU {gpu:0.0} ms, GCs since the last frame {gcs}");
+    if (_perfLap ? (_snap?.Lap ?? 1) <= 1 : _perfT <= 12) return;
+    _perf = false; // once: the quit lands at the frame's end
+    GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame, GPU {_perfGpu / _perfN:0.0} ms/frame (longest {_perfGpuMax:0.0}), {_perfT - 4:0} s, ride {_snap?.DistanceM:0} m on {_track.RouteId}");
+    _perfDt.Sort(); _perfEd.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
+    GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps (engine delta {1 / _perfEd[(int)(_perfEd.Count * 0.99)]:0.0} fps), max frame {_perfDt[^1] * 1000:0.0} ms,"
+      + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
+    GetTree().Quit();
+  }
+
+  double _perfT, _perfDraw, _rideMs, _perfGpu, _perfGpuMax; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
 
   public override void _Process(double delta) {
     if (_session is not null) {
-      RideFrame(delta);
-      if (_perf) {   // dev: --perf prints mean, median and 1 % low frame rate and draw calls over seconds 4-12 of a ride, then quits
-        _perfT += delta;
-        if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfDt.Add(delta); }
-        if (_perfT > 12) {
-          GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame");
-          _perfDt.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
-          GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps over {_perfDt.Count} frames");
-          GetTree().Quit();
-        }
-      }
+      var t0 = Time.GetTicksUsec(); RideFrame(delta); _rideMs = (Time.GetTicksUsec() - t0) / 1000.0;
+      if (_perf) Perf(delta);
       return;
     }
     var v = Vector3.Zero;

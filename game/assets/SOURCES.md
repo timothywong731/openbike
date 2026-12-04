@@ -19,6 +19,12 @@ Models (Poly Pizza, https://poly.pizza), all CC0 1.0 (public domain, no attribut
 - Snowdon Aviary position: no OSM feature in the extract; fixed fallback at BNG 527930, 183700.
 - HUD font: Nunito (variable, wght axis), SIL Open Font License 1.1, (c) The Nunito Project Authors, https://github.com/googlefonts/nunito (file from github.com/google/fonts ofl/nunito). `game/assets/fonts/Nunito.ttf`, licence `game/assets/fonts/OFL.txt`. Digits are tabular by default (all 600 units wide). It has no triangle/dot glyphs, so the HUD draws those as shapes.
 
+No model is CC BY, so no model needs a Credits screen entry; the Credits screen thanks the CC0 authors anyway.
+
+## Music (`game/assets/music/`)
+
+Supplied by the OpenBike owner. The tracks are the owner's local files: the folder is git-ignored and packed into the installer by the export preset. Any mp3 or ogg the owner adds there joins the shuffled playlist.
+
 ## Sound effects (`game/assets/sfx/`)
 
 Generated with ElevenLabs Sound Effects for OpenBike (owner's account), 2026-12-03. Generator: `tools/sfx/generate.py`. `_loop` files are WAV (API loop mode), the rest mp3. Prompts:

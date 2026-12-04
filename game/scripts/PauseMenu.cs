@@ -2,9 +2,9 @@ using Godot;
 
 namespace OpenBike;
 
-/// <summary>In-ride overlay opened with Esc: Resume / End ride. The ride keeps recording underneath (a trainer cannot be paused).</summary>
+/// <summary>In-ride overlay opened with Esc: Resume / Audio & world / End ride. The ride keeps recording underneath (a trainer cannot be paused).</summary>
 public partial class PauseMenu : CanvasLayer {
-  public event Action? Resume, EndRide;
+  public event Action? Resume, EndRide, AudioWorld;
 
   public override void _Ready() {
     Layer = 20;
@@ -16,6 +16,7 @@ public partial class PauseMenu : CanvasLayer {
     col.AddChild(Ui.Label("Ride menu", "Mid"));
     col.AddChild(Ui.Label("Your ride keeps recording while this is open.", "Unit", wrap: true));
     col.AddChild(Ui.Button("Resume", () => Resume?.Invoke(), primary: true, minH: 56));
+    col.AddChild(Ui.Button("Audio & world", () => AudioWorld?.Invoke(), minH: 56));
     col.AddChild(Ui.Button("End ride", () => EndRide?.Invoke(), minH: 56));
     var card = Ui.Card(col);
     var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);

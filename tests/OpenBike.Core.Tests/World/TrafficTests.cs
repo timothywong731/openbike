@@ -61,6 +61,8 @@ public class TrafficTests {
         slowest = Math.Min(slowest, v);
         var lat = Lateral(on.Position(i));
         Assert.True(lat + TrafficPlan.CarHalfM <= 0, $"car {i} at {lat:0.00} m: on the rider's side of the centreline");
+        Assert.True(lat + TrafficPlan.CarHalfM <= TrafficPlan.RiderLeftM - TrafficPlan.RiderHalfM, $"car {i} at {lat:0.00} m: in the rider's line");
+        Assert.True(lat + TrafficPlan.CarHalfM < TrafficPlan.PrevGhostLeftM - TrafficPlan.RiderHalfM, $"car {i} at {lat:0.00} m: through the PREV ghost");
       }
     }
     Assert.True(moved > 50, $"recycled {moved}");
@@ -99,7 +101,7 @@ public class TrafficTests {
     AmbientRoad[] roads = [
       new("Far Road", [[-1000, -500, 25], [0, -500, 25], [1000, -500, 25]]),
       new("Through Road", [[0, -400, 25], [0, 0, 25]]),
-      new("Stub", [[2000, 0, 25], [2050, 0, 25]]), // too short to drive
+      new("Stub", [[2000, 0, 25], [2400, 0, 25]]), // under MinRoadM: cars would pop at its ends every few seconds
     ];
     var far = TrafficPlan.Build(Life(null, null, roads), Route, 0, 0, 0, 0, 20, new Random(5));
     Assert.Equal(2, far.Distant.Count);
@@ -116,6 +118,14 @@ public class TrafficTests {
           Assert.Equal(lane.Lane.Forward(lane.D(i)).X > 0 ? 500 - 1.5 : 500 + 1.5, lane.Position(i).Z, 1); // 1.5 m left of travel: eastbound north of the line
         }
       }
+  }
+
+  [Fact] public void Ghosts_RideOnTheRidersRight_ClearOfCars() {
+    const float half = TrafficPlan.RiderHalfM; // a ghost is the rider model
+    Assert.True(TrafficPlan.GhostLeftM + half <= TrafficPlan.RiderLeftM - half - 0.3f, "PB ghost inside the rider");
+    Assert.True(TrafficPlan.GhostLeftM - TrafficPlan.PrevGhostLeftM >= 2 * half + 0.1f, "PB and PREV ghosts overlap when level");
+    Assert.True(TrafficPlan.GhostLeftM + half < TrafficPlan.ParkM - TrafficPlan.CarHalfM, "a ghost through parked cars");
+    Assert.True(TrafficPlan.PrevGhostLeftM - half > Oncoming.OffsetM + TrafficPlan.CarHalfM, "a ghost through oncoming cars"); // the data's lane, -2.5 m
   }
 
   [Fact] public void MissingWorldData_Skips() {
