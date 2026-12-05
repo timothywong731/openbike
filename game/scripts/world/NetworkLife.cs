@@ -55,7 +55,8 @@ public partial class NetworkLife : Node {
     V2 Flat(double e, double n) { var v = WorldFrame.ToLocal(e, n, 0, _o.E, _o.N); return new(v.X, v.Z); }
     _stops = [.. lakes.Select(l => (Flat(l.E, l.N), (float)Math.Sqrt(l.AreaM2 / Math.PI) + 40))];
     _netDirty = false;
-    return _walkers = Walkers.Network(FootpathNet.Join(_chunks.Values.SelectMany(c => c.Paths), _stops), HeightAt, _o, count, near);
+    var visitors = PalaceDressing.Available ? PalaceSite.Visitors(count) : 0;
+    return _walkers = Walkers.Network(FootpathNet.Join(_chunks.Values.SelectMany(c => c.Paths), _stops), HeightAt, _o, count - visitors, near);
   }
 
   /// <summary>The traffic round the rider (RiderTraffic), with the bays and arches of the chunks loaded now, and the distant cars on the

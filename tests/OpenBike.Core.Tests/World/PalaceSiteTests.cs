@@ -1,0 +1,58 @@
+using OpenBike.Core.World;
+
+namespace OpenBike.Core.Tests.World;
+
+public class PalaceSiteTests
+{
+    [Fact] public void ReplacementRequiresTheExactAreaBuildingAndAvailableAssets()
+    {
+        Assert.True(PalaceSite.ReplacesBuilding("london_p1", "osm-5208404", true));
+        Assert.False(PalaceSite.ReplacesBuilding("regents_park", "osm-5208404", true));
+        Assert.False(PalaceSite.ReplacesBuilding("london_p1", "osm-other", true));
+        Assert.False(PalaceSite.ReplacesBuilding("london_p1", "osm-5208404", false));
+        foreach (var id in new[] { "osm-374945234", "osm-554703202", "osm-554703205" })
+            Assert.True(PalaceSite.ReplacesBuilding("london_p1", id, true));
+    }
+
+    [Fact] public void ForecourtAndFountainReplacementDoNotTouchThePublicRoadOrLake()
+    {
+        Assert.True(PalaceSite.InForecourt(529076, 179683));
+        Assert.False(PalaceSite.InForecourt(529197.02, 179767.27));
+        Assert.True(PalaceSite.InMemorial(529154, 179739));
+        Assert.False(PalaceSite.InMemorial(529350, 179750));
+    }
+
+    [Fact] public void FrameMatchesTheEastFrontAndTheListedMemorialAnchor()
+    {
+        var (u, v) = PalaceSite.Local(529076, 179683);
+        Assert.Equal(0, u); Assert.Equal(0, v);
+        (u, v) = PalaceSite.Local(529045.47, 179727.79);
+        Assert.InRange(u, -55, -53); Assert.InRange(v, 0, 2);
+        (u, v) = PalaceSite.Local(529154, 179739);
+        Assert.InRange(u, -2, 1); Assert.InRange(v, 95, 97);
+    }
+
+    [Fact] public void ReplacementMasksKeepTheNorthTrackAndUnrelatedScenery()
+    {
+        Assert.True(PalaceSite.ReplaceVegetation(529076, 179683));
+        Assert.True(PalaceSite.ReplaceVegetation(529154, 179739));
+        Assert.False(PalaceSite.ReplaceVegetation(528522.04, 179812.39));
+        Assert.False(PalaceSite.ReplaceVegetation(529197.02, 179767.27));
+        Assert.False(PalaceSite.ReplaceVegetation(529000, 180100));
+        Assert.False(PalaceSite.ReplaceVegetation(double.NaN, 179739));
+    }
+
+    [Theory]
+    [InlineData(0, 1)] [InlineData(250, 1)] [InlineData(275, 0.5)]
+    [InlineData(300, 0)] [InlineData(500, 0)]
+    public void MallSurfaceBlendIsContinuousAndLocal(double distance, double expected) =>
+        Assert.Equal(expected, PalaceSite.MallBlend(distance), 6);
+
+    [Theory]
+    [InlineData(12, 4)] [InlineData(25, 8)] [InlineData(40, 12)] [InlineData(0, 0)]
+    public void GateVisitorsComeFromTheExistingWalkerBudget(int walkers, int visitors)
+    {
+        Assert.Equal(visitors, PalaceSite.Visitors(walkers));
+        Assert.InRange(walkers - PalaceSite.Visitors(walkers), 0, walkers);
+    }
+}

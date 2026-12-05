@@ -184,7 +184,8 @@ public static class SceneryBuilder {
     foreach (var r in chunk.Roads) carriageways.Add(r.Points, (r.WidthM > 0 ? r.WidthM : 6) / 2);
     var paths = new LineIndex(); // the footpaths walkers follow (not the pavements beside the roads): kerb railings leave them a gap
     foreach (var f in footpaths.Where(f => f.Kind != "pavement")) paths.Add(f.Points, 0);
-    var (benches, bins) = Furniture(steps, roads, hm, Landcover(chunk.Terrain, landcover), kit, L, p => Inside(p.X + oe, on - p.Z), banners, NearOsm, carriageways, paths);
+    var (benches, bins) = Furniture(steps, roads, hm, Landcover(chunk.Terrain, landcover), kit, L,
+      p => Inside(p.X + oe, on - p.Z) && !(kit.Palace && chunk.Area == "london_p1" && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)), banners, NearOsm, carriageways, paths);
     PropSteps(steps, benches, bins, kit);
   }
 
@@ -197,6 +198,7 @@ public static class SceneryBuilder {
     // Buildings: per tile per style. Dressed landmarks are replaced by Dressing models.
     var buckets = new Dictionary<((int, int), string), List<MeshData>>();
     foreach (var b in world.Buildings) {
+      if (PalaceSite.ReplacesBuilding(world.Area, b.Id, kit.Palace)) continue;
       if (b.Name == "London Central Mosque") { if (landmarks) steps.Add(p => Mosque(p, b, L, kit)); continue; }
       if (b.Name == "BT Tower") { if (landmarks) steps.Add(p => BtTower(p, b, L, kit)); continue; }
       var fp = b.Footprint.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
@@ -217,6 +219,7 @@ public static class SceneryBuilder {
     var tb = new Dictionary<((int, int), int), List<Transform3D>>();
     foreach (var t in world.Trees) {
       if (!keep(t[0], t[1])) continue;
+      if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceVegetation(t[0], t[1])) continue;
       var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
       var seed = Hash(t[0], t[1]);
       var type = ht < 9.5f ? 0 : ht < 12.5f ? 1 : 2;
@@ -237,6 +240,7 @@ public static class SceneryBuilder {
         var count = Math.Max(1, (int)MathF.Round(len / 2f));
         for (var s = 0; s < count; s++) {
           var pos = a + d * ((s + 0.5f) / count);
+          if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceFurniture(pos.X + oe, on - pos.Z)) continue;
           Put(rb, Tile(pos.X, pos.Z), new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, 1.3f, 1)), pos));   // stretch along the run so it has no gaps
         }
       }

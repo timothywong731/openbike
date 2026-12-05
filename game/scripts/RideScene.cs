@@ -42,7 +42,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
   WorldEnvironment _env = null!;
-  string? _shotPath, _shot;
+  string? _shotPath, _shot, _palaceView;
   int _frames;
   float _yaw, _pitch;
 
@@ -71,6 +71,7 @@ public partial class RideScene : Node3D {
     var args = OS.GetCmdlineUserArgs();
     _shotPath = Arg(args, "--screenshot");
     _shot = Arg(args, "--shot") ?? "overview";
+    _palaceView = Arg(args, "--palace-view"); // fixed network cameras; --screenshot or --perf, no saved ride
     _perf = args.Contains("--perf"); _perfLap = args.Contains("--perf-lap");
     if (_perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); // the GPU's share of a frame (Perf)
 
@@ -83,7 +84,7 @@ public partial class RideScene : Node3D {
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
-    var shots = _shotPath is not null || Arg(args, "--shot") is not null; // M1's views of the single-loop world
+    var shots = _palaceView is null && (_shotPath is not null || Arg(args, "--shot") is not null); // M1's views
     var detail = WorldDetailLevel.For(App.I.Settings.WorldDetail);
     Heightmap hm = null!; WorldData world; List<Vector3> benches = [];
     if (shots || App.I.World.Chunks is null) (world, hm, benches) = WorldLoader.Load(this, WorldLoader.LegacyArea, detail.Banners);
@@ -123,11 +124,26 @@ public partial class RideScene : Node3D {
     _junctionCheck = args.Contains("--junction-check");
     if (Arg(args, "--hud-at-m") is { } am) _hudAtM = double.Parse(am, System.Globalization.CultureInfo.InvariantCulture);
     if (Arg(args, "--hud-turn") is { } ht) _hudTurn = Enum.Parse<TurnChoice>(ht);
-    if (_shotPath is null && Arg(args, "--shot") is null) { // ride mode
+    if (_palaceView is null && _shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
     }
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, world.Origin.E, world.Origin.N); return new Vector3(v.X, v.Y, v.Z); }
+
+    if (_palaceView is not null) {
+      if (_streamer is null) { GD.PushError("--palace-view requires the London network"); GetTree().Quit(1); return; }
+      Vector3 Site(double u, double v, double h) { var b = PalaceSite.Bng(u, v); return L(b.E, b.N, h); }
+      _streamer.LoadAround(529154, 179739);
+      var (from, at) = _palaceView switch {
+        "mall" => (Site(0, 285, 8.0), Site(0, 60, 12)),
+        "turn" => (Site(-47, 120, 7.5), Site(5, 65, 12)),
+        "overview" => (Site(-160, 210, 170), Site(0, 60, 5)),
+        "facade" => (Site(0, 55, 8), Site(0, 0, 15)),
+        "memorial" => (Site(-36, 133, 7.5), Site(0, 96, 14)),
+        _ => (Site(-115, 24, 8), Site(0, 15, 12)),
+      };
+      Look(from, at); return;
+    }
 
     switch (_shot) {
       case "york-gate": {
@@ -588,6 +604,7 @@ public partial class RideScene : Node3D {
   string _split = "", _prevChunks = ""; readonly List<string> _perfLines = new();
 
   public override void _Process(double delta) {
+    if (_palaceView is not null && _perf) { Perf(delta); return; }
     if (_session is not null) {
       var t0 = Time.GetTicksUsec(); RideFrame(delta); _rideMs = (Time.GetTicksUsec() - t0) / 1000.0;
       if (_perf) Perf(delta);

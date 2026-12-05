@@ -20,6 +20,8 @@ public sealed class WorldKit : IDisposable {
   public readonly ShaderMaterial Terrain = GD.Load<ShaderMaterial>("res://style/materials/terrain.tres");
   public readonly Material Road = GD.Load<Material>("res://style/materials/road.tres"), Water = GD.Load<Material>("res://style/materials/water.tres");
   public readonly ShaderMaterial Side;
+  public readonly bool Palace = PalaceDressing.Available;
+  public readonly ShaderMaterial PalaceRoad;
   public readonly Dictionary<string, Material> Buildings = Styles.ToDictionary(s => s, s => GD.Load<Material>($"res://style/materials/building_{s}.tres"));
   public readonly ArrayMesh[] Trees, Bushes;
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
@@ -31,6 +33,7 @@ public sealed class WorldKit : IDisposable {
 
   public WorldKit() {
     Side = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); Side.SetShaderParameter("dashes", 0.0f);
+    PalaceRoad = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); PalaceRoad.SetShaderParameter("palace", true);
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
     Trees = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(1.0f, 1.45f, 1.0f))).ToArray();
     SceneryBuilder.Sway(Trees); // M5a: trees sway, in both worlds
@@ -44,6 +47,7 @@ public sealed class WorldKit : IDisposable {
     foreach (var o in Trees.Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
     Banner.Dispose();
     Side.Dispose();
+    PalaceRoad.Dispose();
   }
 }
 
@@ -206,14 +210,21 @@ public static class WorldLoader {
       } else {
         var key = ((int)MathF.Floor(pts[0].X / 250f), (int)MathF.Floor(pts[0].Z / 250f));
         if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
-        l.Add(MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift));
+        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]))) {
+          for (var j = 0; j + 1 < pts.Count; j++) {
+            var a = r.Points[j]; var b = r.Points[j + 1];
+            if (!PalaceSite.InForecourt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+              l.Add(MeshBuilders.RoadRibbon([pts[j], pts[j + 1]], width, false, SideLift));
+          }
+        } else l.Add(MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift));
       }
     }
-    foreach (var (k, l) in buckets) Mesh(steps, $"Side_{k.Item1}_{k.Item2}", MeshBuilders.Merge(l), () => kit.Side, rangeEnd: 1400, fade: true);
+    foreach (var (k, l) in buckets.Where(b => b.Value.Count > 0)) Mesh(steps, $"Side_{k.Item1}_{k.Item2}", MeshBuilders.Merge(l), () => kit.Side, rangeEnd: 1400, fade: true);
 
     // Water: flat polygons at h (terrain beneath is pushed 0.5 m lower by the pipeline).
     var wi = 0;
     foreach (var w in world.Water) {
+      if (kit.Palace && world.Area == "london_p1" && w.Polygon.All(p => PalaceSite.InMemorial(p[0], p[1]))) continue;
       var poly = w.Polygon.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
       if (poly.Count < 3) continue;
       Mesh(steps, "Water" + wi++, MeshBuilders.FlatPolygon(poly, (float)w.H + WaterLift), () => kit.Water, rangeEnd: 2500);
@@ -226,8 +237,11 @@ public static class WorldLoader {
     var i = 0;
     foreach (var e in g.Edges.Values) {
       var pts = e.Points.Select(p => WorldFrame.ToLocal(p.E, p.N, p.H, o.E, o.N)).ToList();
-      var a = MeshConvert.Arrays(MeshBuilders.RoadRibbon(pts, (float)(e.WidthM > 0 ? e.WidthM : 6), false, RideableLift + 0.005f * (i++ % 4)), out var c);
-      Instance(parent, "Road_" + e.Id, a, c, kit.Road);
+      var mesh = MeshBuilders.RoadRibbon(pts, (float)(e.WidthM > 0 ? e.WidthM : 6), false, RideableLift + 0.005f * (i++ % 4));
+      var palace = kit.Palace && e.Id == "the-mall";
+      if (palace) for (var v = 0; v < mesh.Uvs.Length / 2; v++) mesh.Colors[v * 4] = (float)PalaceSite.MallBlend(mesh.Uvs[v * 2 + 1]);
+      var a = MeshConvert.Arrays(mesh, out var c);
+      Instance(parent, "Road_" + e.Id, a, c, palace ? kit.PalaceRoad : kit.Road);
     }
   }
 

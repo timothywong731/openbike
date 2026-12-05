@@ -1,0 +1,33 @@
+namespace OpenBike.Core.World;
+
+/// <summary>Measured east-front frame and the authored Palace pilot's replacement footprints (BNG metres).</summary>
+public static class PalaceSite
+{
+    public const double E = 529076, N = 179683;
+    public const double Ue = 0.573576436351046, Un = -0.8191520442889918;
+    public static (double U, double V) Local(double e, double n) =>
+        ((e - E) * Ue + (n - N) * Un, (e - E) * -Un + (n - N) * Ue);
+    public static (double E, double N) Bng(double u, double v) =>
+        (E + u * Ue - v * Un, N + u * Un + v * Ue);
+    public static bool ReplacesBuilding(string area, string id, bool available) =>
+        available && area == "london_p1" && id is "osm-5208404" or "osm-374945234" or "osm-554703202" or "osm-554703205";
+    static bool Forecourt(double u, double v) => Math.Abs(u) <= 74 && v >= 0 && v <= 51;
+    public static bool InForecourt(double e, double n) { var (u, v) = Local(e, n); return Forecourt(u, v); }
+    public static bool InMemorial(double e, double n) => double.Hypot(e - 529154, n - 179739) <= 36;
+    public static bool ReplaceVegetation(double e, double n)
+    {
+        var (u, v) = Local(e, n);
+        return Forecourt(u, v) || InMemorial(e, n) || Math.Abs(u) <= 85 && v >= 155 && v <= 440;
+    }
+    public static bool ReplaceFurniture(double e, double n)
+    {
+        var (u, v) = Local(e, n);
+        return Forecourt(u, v) || InMemorial(e, n) || Math.Abs(u) <= 14 && v >= 140 && v <= 440;
+    }
+    public static double MallBlend(double distance)
+    {
+        var t = Math.Clamp((distance - 250) / 50, 0, 1);
+        return 1 - t * t * (3 - 2 * t);
+    }
+    public static int Visitors(int walkers) => Math.Clamp(walkers / 3, 0, 12);
+}

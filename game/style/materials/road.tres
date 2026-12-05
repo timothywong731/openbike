@@ -6,11 +6,14 @@ render_mode cull_disabled;
 uniform vec3 road_color : source_color = vec3(0.357, 0.380, 0.412);
 uniform vec3 line_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform float dashes = 1.0;
+uniform bool palace = false;
+uniform vec3 palace_color : source_color = vec3(0.655, 0.369, 0.376);
 void fragment() {
 	float centre = 1.0 - smoothstep(0.012, 0.02, abs(UV.x - 0.5));
 	float dash = step(fract(UV.y / 8.0), 0.5);
 	float edge = 1.0 - smoothstep(0.02, 0.03, min(UV.x, 1.0 - UV.x));
-	vec3 c = mix(road_color, line_color, max(centre * dash * dashes, edge * 0.5 * dashes));
+	vec3 surface = palace ? mix(road_color, palace_color, COLOR.r) : road_color;
+	vec3 c = mix(surface, line_color, max(centre * dash * dashes, edge * 0.5 * dashes));
 	ALBEDO = c;
 	ROUGHNESS = 0.9;
 }

@@ -1,0 +1,47 @@
+using Godot;
+using OpenBike.Core.World;
+
+namespace OpenBike.World;
+
+/// <summary>The hand-authored Palace site; missing exports leave the generated world in place.</summary>
+public partial class PalaceDressing : Node3D {
+  const string Dir = "res://assets/models/landmarks/";
+  static readonly string[] Models = ["buckingham-palace", "victoria-memorial", "palace-furniture"];
+  public static bool Available => Models.All(n => ResourceLoader.Exists(Dir + n + ".glb"));
+
+  public override void _Ready() {
+    if (!Available) return;
+    Node3D? furniture = null;
+    foreach (var name in Models) {
+      var model = GD.Load<PackedScene>(Dir + name + ".glb").Instantiate<Node3D>();
+      AddChild(model);
+      if (name == "palace-furniture") furniture = model;
+      foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
+        mesh.VisibilityRangeEnd = name == "palace-furniture" ? 650 : 1500;
+        mesh.VisibilityRangeEndMargin = 50;
+        mesh.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
+        if (mesh.Name.ToString().EndsWith("_water")) mesh.MaterialOverride = GD.Load<Material>("res://style/materials/water.tres");
+        if (mesh.Name.ToString().Contains("_leaf") && mesh.Mesh is ArrayMesh leaves) {
+          SceneryBuilder.Sway([leaves]); // baked crowns have full leaf weight; trunks keep their static material
+          for (var s = 0; s < leaves.GetSurfaceCount(); s++)
+            ((ShaderMaterial)leaves.SurfaceGetMaterial(s)).SetShaderParameter("amplitude", 0.12f);
+        }
+      }
+    }
+    var markers = furniture?.FindChildren("Visitor_*", "Node3D", true, false).OfType<Node3D>().OrderBy(n => n.Name.ToString()).ToArray() ?? [];
+    var visitors = Math.Min(markers.Length, PalaceSite.Visitors(WorldDetailLevel.For(App.I.Settings.WorldDetail).Walkers));
+    for (var i = 0; i < visitors; i++) {
+      var (body, _) = People.Variants[i % People.Variants.Length];
+      var person = GD.Load<PackedScene>($"{People.Dir}walker-{body}.glb").Instantiate<Node3D>();
+      person.Rotation = new Vector3(0, (float)(-0.96 + (i % 3 - 1) * 0.5), 0);
+      AddChild(person);
+      person.GlobalPosition = markers[i].GlobalPosition;
+      var mesh = person.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First();
+      mesh.MaterialOverride = new StandardMaterial3D { AlbedoTexture = People.Skin(i % People.Variants.Length), Roughness = 1 };
+      mesh.VisibilityRangeEnd = Walkers.VisibleM;
+      var anim = person.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().First();
+      anim.Play("idle"); anim.Advance((i % 5) * 0.15); anim.Pause();
+    }
+    GD.Print($"[palace] 3 authored models, {visitors} gate visitors reserved from walker budget");
+  }
+}
