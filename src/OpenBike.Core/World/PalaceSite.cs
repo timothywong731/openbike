@@ -41,4 +41,19 @@ public static class PalaceSite
         var t = Math.Clamp(Math.Min(85 - Math.Abs(u), Math.Min(v - 155, 440 - v)) / 50, 0, 1);
         return t * t * (3 - 2 * t);
     }
+
+    /// <summary>Remove courtyard quads from one intact RoadRibbon, preserving its bends, closing seam and metre UVs.</summary>
+    public static MeshData ClearForecourt(MeshData road, double originE, double originN)
+    {
+        var kept = new List<int>(road.Indices.Length);
+        for (var q = 0; q < road.Indices.Length; q += 6)
+        {
+            var row = q / 3;
+            double x = 0, z = 0;
+            for (var i = 0; i < 4; i++) { x += road.Positions[(row + i) * 3]; z += road.Positions[(row + i) * 3 + 2]; }
+            if (!InForecourt(originE + x / 4, originN - z / 4))
+                for (var i = 0; i < 6; i++) kept.Add(road.Indices[q + i]);
+        }
+        return kept.Count == road.Indices.Length ? road : road with { Indices = kept.ToArray() };
+    }
 }

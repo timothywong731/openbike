@@ -50,6 +50,8 @@ PALETTE = {
     "red": "c64535", "flowerlight": "e9674c", "white": "f0e2c2",
 }
 MATERIALS = {}
+BASE_CHECKS = []
+CLEARANCE_CHECKS = []
 
 
 class Batch:
@@ -386,6 +388,7 @@ def crown(batch, u, v, z, size=.45):
 
 
 def pier(batch, u, v, h):
+    BASE_CHECKS.append(("pier",u,v,h))
     for z,w,dz,mat in [(.2,1.9,.4,"shade"),(2,1.4,3.2,"stone"),(3.65,1.8,.25,"trim"),
                         (3.97,1.5,.35,"stone"),(4.25,2,.22,"trim")]:
         batch.box((u,v,h+z),(w,w,dz),mat)
@@ -394,20 +397,24 @@ def pier(batch, u, v, h):
     batch.box((u,v+.715,h+2.3),(.75,.06,.65),"shade")
 
 
-def gate(batch, a, b, v, h, royal=False):
+def gate(batch, a, b, v, data, royal=False):
     width = b-a
+    def base(u):
+        return data.height(u,v)+.055
     for u in [a+i*.45 for i in range(int(width/.45)+1)]:
+        h=base(u)
         arch = .7*math.sin((u-a)/width*math.pi) if royal else 0
         batch.box((u,v,h+1.85+arch/2),(.055,.065,3.7+arch),"iron")
         batch.cylinder((u,v,h+3.75+arch),.095,.27,"gold",top=0,sides=5)
     for z in (.35,1.5,3.25):
-        batch.box(((a+b)/2,v,h+z),(width,.11,.11),"iron")
+        batch.beam((a,v,base(a)+z),(b,v,base(b)+z),.11,"iron")
     if royal:
         for j in range(16):
             x=a+j*width/16; y=a+(j+1)*width/16
-            batch.beam((x,v,h+3.75+.7*math.sin(j*math.pi/16)),
-                       (y,v,h+3.75+.7*math.sin((j+1)*math.pi/16)),.13,"gold")
+            batch.beam((x,v,base(x)+3.75+.7*math.sin(j*math.pi/16)),
+                       (y,v,base(y)+3.75+.7*math.sin((j+1)*math.pi/16)),.13,"gold")
         c=(a+b)/2
+        h=base(c)
         # A crowned quartered shield and flanking heraldic silhouettes read as royal ironwork at riding distance.
         batch.ellipsoid((c,v+.1,h+2.5),(.9,.09,1.05),"gold",True)
         batch.mesh([(c-.5,v+.23,h+3.1),(c+.5,v+.23,h+3.1),(c+.45,v+.23,h+2.4),
@@ -424,6 +431,7 @@ def gate(batch, a, b, v, h, royal=False):
 
 
 def lamp(batch, u, v, h):
+    BASE_CHECKS.append(("lamp",u,v,h))
     for z,w,dz in [(.15,.7,.3),(.4,.5,.25),(.7,.35,.4)]:
         batch.box((u,v,h+z),(w,w,dz),"iron")
     batch.cylinder((u,v,h+.85),.15,3.8,"iron",top=.09,sides=8)
@@ -469,7 +477,7 @@ def tree(batch, u, v, height, data):
 
 def road_edges(batch, data, edge_id, start, end):
     edge=next(e for e in data.graph["edges"] if e["id"]==edge_id)
-    pts=edge["points"]; half=edge["widthM"]/2; distance=0
+    pts=edge["points"]; half=edge["widthM"]/2; distance=0; next_drain=35
     for a,b in zip(pts,pts[1:]):
         length=math.hypot(b["e"]-a["e"],b["n"]-a["n"])
         distance+=length
@@ -478,21 +486,39 @@ def road_edges(batch, data, edge_id, start, end):
         au,av=site(a["e"],a["n"]); bu,bv=site(b["e"],b["n"])
         ru,rv=(bv-av)/length,-(bu-au)/length
         for side in (-1,1):
-            p=(au+ru*half*side,av+rv*half*side,a["h"]+.28)
-            q=(bu+ru*half*side,bv+rv*half*side,b["h"]+.28)
+            p=(au+ru*(half+.12)*side,av+rv*(half+.12)*side,a["h"]+.18)
+            q=(bu+ru*(half+.12)*side,bv+rv*(half+.12)*side,b["h"]+.18)
             # Paving band starts beyond the raised kerb, and inherits the road elevation at every segment.
             width=2.3 if edge_id=="the-mall" else 1.5
             outer=half+width
-            corners=[(au+ru*(half+.13)*side,av+rv*(half+.13)*side,a["h"]+.19),
-                     (bu+ru*(half+.13)*side,bv+rv*(half+.13)*side,b["h"]+.19),
-                     (bu+ru*outer*side,bv+rv*outer*side,b["h"]+.19),
-                     (au+ru*outer*side,av+rv*outer*side,a["h"]+.19)]
+            corners=[(au+ru*(half+.23)*side,av+rv*(half+.23)*side,a["h"]+.3),
+                     (bu+ru*(half+.23)*side,bv+rv*(half+.23)*side,b["h"]+.3),
+                     (bu+ru*outer*side,bv+rv*outer*side,b["h"]+.3),
+                     (au+ru*outer*side,av+rv*outer*side,a["h"]+.3)]
             if not all(data.clear(x,y,.05) for x,y,_ in corners):
                 continue
-            batch.beam(p,q,.22,"trim",depth=.24)
+            footprint=[(x+ru*s*.11,y+rv*s*.11) for x,y,_ in (p,q) for s in (-1,1)]
+            if not all(data.clear(x,y,0) for x,y in footprint):
+                continue
+            batch.beam(p,q,.22,"trim",depth=.28)
+            CLEARANCE_CHECKS.extend(("kerb",x,y) for x,y in footprint)
             batch.mesh(corners,[(0,1,2,3)] if side==-1 else [(3,2,1,0)],"paving")
             if int(distance/2)%4==0:
                 batch.beam(corners[0],corners[3],.025,"joint",depth=.015)
+        if edge_id=="the-mall" and distance>=next_drain:
+            next_drain+=70
+            for side in (-1,1):
+                u,v=bu+ru*(half+.65)*side,bv+rv*(half+.65)*side
+                footprint=[(u+ru*x+(bu-au)/length*y,v+rv*x+(bv-av)/length*y)
+                           for x in (-.225,.225) for y in (-.375,.375)]
+                if not all(data.clear(x,y,.05) for x,y in footprint):
+                    continue
+                yaw=math.atan2(rv,ru)
+                batch.box((u,v,b["h"]+.30),(.45,.75,.02),"iron",yaw)
+                for j in range(4):
+                    x=-.17+j*.11
+                    batch.box((u+ru*x,v+rv*x,b["h"]+.315),(.025,.68,.01),"shade",yaw)
+                CLEARANCE_CHECKS.extend(("drain",x,y) for x,y in footprint)
 
 
 def furniture(batch, data):
@@ -505,19 +531,21 @@ def furniture(batch, data):
         return
     # Continuous forecourt boundary with three ceremonial gates.
     for a,b in [(-66,-48),(-48,-39),(-39,-9),(-9,9),(9,39),(39,48),(48,66)]:
-        gate(batch,a,b,43,5.9,royal=(b-a<20))
+        gate(batch,a,b,43,data,royal=(b-a<20))
     for u in (-67,-48,-39,-9,9,39,48,67):
-        pier(batch,u,43,5.9)
+        pier(batch,u,43,data.height(u,43)+.055)
     for u in (-61,-31,31,61):
-        lamp(batch,u,48,5.9)
+        lamp(batch,u,48,data.height(u,48)+.055)
     for side in (-1,1):
         # Forecourt side returns, ending before the north cycle track.
         for j in range(18):
             v=j*2.35
-            batch.box((side*68,v,7.7),(.07,.07,3.5),"iron")
-            batch.cylinder((side*68,v,9.5),.1,.25,"gold",top=0,sides=5)
-        for z in (6.4,8.7):
-            batch.box((side*68,21,z),(.12,42,.12),"iron")
+            h=data.height(side*68,v)+.055
+            batch.box((side*68,v,h+1.75),(.07,.07,3.5),"iron")
+            batch.cylinder((side*68,v,h+3.5),.1,.25,"gold",top=0,sides=5)
+        for z in (.5,2.8):
+            batch.beam((side*68,0,data.height(side*68,0)+.055+z),
+                       (side*68,42,data.height(side*68,42)+.055+z),.12,"iron")
     # Lamps replace only the first 250 m of generated Mall furniture.
     checked=[]
     for v in range(160,441,35):
@@ -546,11 +574,14 @@ def furniture(batch, data):
             u,v=side*r*math.cos(a),147+r*math.sin(a)
             return u,v,data.height(u,v)
         for r0,r1,a0,a1,mat,lift in [(36,55,.18,1.36,"soil",.12),(38,53,.22,1.32,"red",.28)]:
-            for j in range(32):
-                a=a0+(a1-a0)*j/32; b=a0+(a1-a0)*(j+1)/32
-                corners=[bed_point(r,t) for r,t in ((r0,a),(r1,a),(r1,b),(r0,b))]
-                if all(data.clear(u,v,.3) for u,v,_ in corners):
-                    batch.mesh([(u,v,z+lift) for u,v,z in corners],[(0,1,2,3)] if side==1 else [(3,2,1,0)],mat)
+            rings=math.ceil((r1-r0)/2)
+            for k in range(rings):
+                ra=r0+(r1-r0)*k/rings; rb=r0+(r1-r0)*(k+1)/rings
+                for j in range(32):
+                    a=a0+(a1-a0)*j/32; b=a0+(a1-a0)*(j+1)/32
+                    corners=[bed_point(r,t) for r,t in ((ra,a),(rb,a),(rb,b),(ra,b))]
+                    if all(data.clear(u,v,.3) for u,v,_ in corners):
+                        batch.mesh([(u,v,z+lift) for u,v,z in corners],[(0,1,2,3)] if side==1 else [(3,2,1,0)],mat)
         for i in range(90):
             a=.24+1.06*((i*.61803398875)%1); r=39+13*((i+.5)/90)
             u,v,h=bed_point(r,a)
@@ -573,13 +604,6 @@ def furniture(batch, data):
                 u=side*75
                 if data.clear(u,v+8,2):
                     tree(batch,u,v+8,RNG.uniform(12,16),data)
-    # Small readable drains beside the kerb, not glittering texture noise across the whole road.
-    for v in (175,245,315,385):
-        for u in (-4.9,4.9):
-            h=data.height(u,v)+.2
-            batch.box((u,v,h),(.45,.75,.03),"iron")
-            for j in range(4):
-                batch.box((u-.17+j*.11,v,h+.025),(.025,.68,.01),"shade")
     assert all(data.clear(u,v,.3) for u,v in checked), "authored tree/lamp intersects a road"
 
 
@@ -638,6 +662,10 @@ def main():
     assert data.clear(*site(529154,179739),.3), "memorial centre is on a generated carriageway"
     batches=[Batch("buckingham-palace"),Batch("victoria-memorial"),Batch("palace-furniture")]
     palace(batches[0],data); memorial(batches[1],data); furniture(batches[2],data)
+    errors=[f"{kind} base {u:.1f},{v:.1f}: {h-data.height(u,v)-(.055 if abs(u)<=74 and 0<=v<=51 else 0):.2f} m"
+            for kind,u,v,h in BASE_CHECKS if abs(h-data.height(u,v)-(.055 if abs(u)<=74 and 0<=v<=51 else 0))>.08]
+    errors.extend(f"{kind} on road {u:.2f},{v:.2f}" for kind,u,v in CLEARANCE_CHECKS if not data.clear(u,v,0))
+    assert not errors, errors[:20]
     stats={b.name:b.finish() for b in batches}
     if not BLOCKOUT:
         for i in range(12):

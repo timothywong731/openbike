@@ -7,13 +7,14 @@ namespace OpenBike.World;
 public partial class PalaceDressing : Node3D {
   const string Dir = "res://assets/models/landmarks/";
   static readonly string[] Models = ["buckingham-palace", "victoria-memorial", "palace-furniture"];
-  public static bool Available => Models.All(n => ResourceLoader.Exists(Dir + n + ".glb"));
+  public static bool Available => !OS.GetCmdlineUserArgs().Contains("--palace-off") && Models.All(n => ResourceLoader.Exists(Dir + n + ".glb")); // dev A/B captures
 
   public override void _Ready() {
     if (!Available) return;
     Node3D? furniture = null;
     foreach (var name in Models) {
-      var model = GD.Load<PackedScene>(Dir + name + ".glb").Instantiate<Node3D>();
+      using var scene = GD.Load<PackedScene>(Dir + name + ".glb");
+      var model = scene.Instantiate<Node3D>();
       AddChild(model);
       if (name == "palace-furniture") furniture = model;
       foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
@@ -37,7 +38,8 @@ public partial class PalaceDressing : Node3D {
       AddChild(person);
       person.GlobalPosition = markers[i].GlobalPosition;
       var mesh = person.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First();
-      mesh.MaterialOverride = new StandardMaterial3D { AlbedoTexture = People.Skin(i % People.Variants.Length), Roughness = 1 };
+      using var skin = new StandardMaterial3D { AlbedoTexture = People.Skin(i % People.Variants.Length), Roughness = 1 };
+      mesh.MaterialOverride = skin;
       mesh.VisibilityRangeEnd = Walkers.VisibleM;
       var anim = person.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().First();
       anim.Play("idle"); anim.Advance((i % 5) * 0.15); anim.Pause();

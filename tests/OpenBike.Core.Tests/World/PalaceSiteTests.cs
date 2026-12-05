@@ -1,4 +1,5 @@
 using OpenBike.Core.World;
+using System.Numerics;
 
 namespace OpenBike.Core.Tests.World;
 
@@ -73,5 +74,18 @@ public class PalaceSiteTests
         Assert.Equal(12, PalaceSite.VisitorReserve(40, gate.E, gate.N));
         Assert.Equal(0, PalaceSite.VisitorReserve(40, 528238.4, 182184.65));
         Assert.Equal(0, PalaceSite.VisitorReserve(40, gate.E + 213, gate.N));
+    }
+
+    [Fact] public void ForecourtRoadMaskRetainsOriginalBendJoinsAndMarkingUvs()
+    {
+        Vector3 At(double u, double v) { var p = PalaceSite.Bng(u, v); return WorldFrame.ToLocal(p.E, p.N, 6, 528000, 183200); }
+        var ribbon = MeshBuilders.RoadRibbon([At(-100, 10), At(-90, 15), At(-80, 20), At(-70, 25), At(-60, 30)], 6, false);
+        var cut = PalaceSite.ClearForecourt(ribbon, 528000, 183200);
+        Assert.Same(ribbon.Positions, cut.Positions);
+        Assert.Same(ribbon.Uvs, cut.Uvs);
+        Assert.Same(ribbon.Normals, cut.Normals);
+        Assert.Equal(ribbon.Indices[..18], cut.Indices);
+        var closed = MeshBuilders.RoadRibbon([At(-100, 10), At(-90, 20), At(-100, 30)], 6, true);
+        Assert.Equal(closed.Indices, PalaceSite.ClearForecourt(closed, 528000, 183200).Indices);
     }
 }

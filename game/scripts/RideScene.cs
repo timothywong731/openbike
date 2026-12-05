@@ -478,6 +478,7 @@ public partial class RideScene : Node3D {
   void SaveShot(string png) {
     System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!);
     GetViewport().GetTexture().GetImage().SavePng(png);
+    if (_streamer is { } st) GD.Print($"[world-check] chunks {st.Loads} loaded/{st.Unloads} unloaded, holes {st.Holes}; Palace scene children {st.GetNodeOrNull<PalaceDressing>("TheMall")?.GetChildCount() ?? 0}");
   }
 
   bool HudShotDue(RideSnapshot s, double dt) {

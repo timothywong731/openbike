@@ -1,6 +1,6 @@
 # Buckingham Palace: world detail pilot
 
-**Status: direction approved by Timothy on 2026-12-05 ("go ahead"); Palace pilot in implementation.** Approval applies to this Palace pilot. Other areas require a later decision.
+**Status: direction approved by Timothy on 2026-12-05 ("go ahead"); Palace pilot implemented and awaiting visual inspection.** Approval applies to this Palace pilot. Other areas require a later decision.
 
 ## Review the direction
 

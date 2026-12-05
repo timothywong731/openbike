@@ -214,13 +214,10 @@ public static class WorldLoader {
       } else {
         var key = ((int)MathF.Floor(pts[0].X / 250f), (int)MathF.Floor(pts[0].Z / 250f));
         if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
-        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]))) {
-          for (var j = 0; j + 1 < pts.Count; j++) {
-            var a = r.Points[j]; var b = r.Points[j + 1];
-            if (!PalaceSite.InForecourt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-              l.Add(MeshBuilders.RoadRibbon([pts[j], pts[j + 1]], width, false, SideLift));
-          }
-        } else l.Add(MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift));
+        var ribbon = MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift);
+        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1])))
+          ribbon = PalaceSite.ClearForecourt(ribbon, oe, on);
+        if (ribbon.Indices.Length > 0) l.Add(ribbon);
       }
     }
     foreach (var (k, l) in buckets.Where(b => b.Value.Count > 0)) Mesh(steps, $"Side_{k.Item1}_{k.Item2}", MeshBuilders.Merge(l), () => kit.Side, rangeEnd: 1400, fade: true);

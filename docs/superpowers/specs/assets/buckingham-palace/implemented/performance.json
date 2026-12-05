@@ -1,0 +1,68 @@
+{
+  "resolution": [
+    1280,
+    720
+  ],
+  "renderer": "Godot 4.7.2 Mobile/Vulkan",
+  "gpu": "RTX 4090",
+  "warmup_s": 4,
+  "sample_s": 8,
+  "runs": {
+    "controlled-1-off": {
+      "median_fps": 59.9,
+      "low1_fps": 26.1
+    },
+    "controlled-1-on": {
+      "median_fps": 60.7,
+      "low1_fps": 29.7
+    },
+    "controlled-2-off": {
+      "median_fps": 60.0,
+      "low1_fps": 37.7
+    },
+    "controlled-2-on": {
+      "median_fps": 60.0,
+      "low1_fps": 32.7
+    },
+    "controlled-3-off": {
+      "median_fps": 60.0,
+      "low1_fps": 37.1
+    },
+    "controlled-3-on": {
+      "median_fps": 59.9,
+      "low1_fps": 32.6
+    },
+    "controlled-uncapped-off": {
+      "median_fps": 1200.5,
+      "low1_fps": 297.6
+    },
+    "controlled-uncapped-on": {
+      "median_fps": 1148.1,
+      "low1_fps": 566.9
+    },
+    "before-High": {
+      "median_fps": 59.9,
+      "low1_fps": 35.3
+    },
+    "before-Low": {
+      "median_fps": 59.9,
+      "low1_fps": 34.0
+    },
+    "before-Medium": {
+      "median_fps": 59.8,
+      "low1_fps": 36.3
+    },
+    "after-High": {
+      "median_fps": 59.4,
+      "low1_fps": 28.0
+    },
+    "after-Low": {
+      "median_fps": 59.9,
+      "low1_fps": 38.7
+    },
+    "after-Medium": {
+      "median_fps": 59.1,
+      "low1_fps": 31.1
+    }
+  }
+}
