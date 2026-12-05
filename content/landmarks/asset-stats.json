@@ -1,0 +1,12 @@
+{
+  "blockout": false,
+  "triangles": {
+    "buckingham-palace": 20960,
+    "victoria-memorial": 7140,
+    "palace-furniture": 61061
+  },
+  "anchor_bng": [
+    529076.0,
+    179683.0
+  ]
+}

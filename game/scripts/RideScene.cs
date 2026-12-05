@@ -565,7 +565,7 @@ public partial class RideScene : Node3D {
     var gc = GC.CollectionCount(0); var gcs = gc - _perfGc; _perfGc = gc; // collections of any generation since the last frame
     _perfT += dt;
     var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()); // ms, a frame or two late
-    if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfDt.Add(dt); _perfEd.Add(delta / Engine.TimeScale); _perfGpu += gpu; _perfGpuMax = Math.Max(_perfGpuMax, gpu); }
+    if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfPrimitives += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); _perfDt.Add(dt); _perfEd.Add(delta / Engine.TimeScale); _perfGpu += gpu; _perfGpuMax = Math.Max(_perfGpuMax, gpu); }
     // A frame's dt runs from the previous frame's ride code through its render (and the frees and uploads it queued) to this frame's ride
     // code: so a slow one is logged with both frames' chunk work, the ride code's split (ms), the GCs between them and the wall clock.
     var chunks = _streamer?.FrameLog ?? "";
@@ -580,6 +580,7 @@ public partial class RideScene : Node3D {
     foreach (var l in _perfLines) GD.Print(l);
     if (_streamer is { } s) foreach (var e in s.Events) GD.Print("[chunks] " + e);
     GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame, GPU {_perfGpu / _perfN:0.0} ms/frame (longest {_perfGpuMax:0.0}), {_perfT - 4:0} s, ride {_snap?.DistanceM:0} m on {_track.RouteId}");
+    GD.Print($"[perf] {_perfPrimitives / _perfN:0} rendered primitives/frame (includes render passes)");
     _perfDt.Sort(); _perfEd.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
     GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps (engine delta {1 / _perfEd[(int)(_perfEd.Count * 0.99)]:0.0} fps), max frame {_perfDt[^1] * 1000:0.0} ms,"
       + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
@@ -600,7 +601,7 @@ public partial class RideScene : Node3D {
     }
   }
 
-  double _perfT, _perfDraw, _rideMs, _perfGpu, _perfGpuMax; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
+  double _perfT, _perfDraw, _perfPrimitives, _rideMs, _perfGpu, _perfGpuMax; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
   string _split = "", _prevChunks = ""; readonly List<string> _perfLines = new();
 
   public override void _Process(double delta) {

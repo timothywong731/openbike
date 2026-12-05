@@ -7,7 +7,7 @@ uniform vec3 road_color : source_color = vec3(0.357, 0.380, 0.412);
 uniform vec3 line_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform float dashes = 1.0;
 uniform bool palace = false;
-uniform vec3 palace_color : source_color = vec3(0.655, 0.369, 0.376);
+uniform vec3 palace_color : source_color = vec3(0.44, 0.22, 0.235);
 void fragment() {
 	float centre = 1.0 - smoothstep(0.012, 0.02, abs(UV.x - 0.5));
 	float dash = step(fract(UV.y / 8.0), 0.5);

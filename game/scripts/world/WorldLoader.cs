@@ -155,12 +155,16 @@ public static class WorldLoader {
     steps.Add(p => Instance(p, name, a, c, mat(), rangeEnd, rangeBegin, dropY, fade));
   }
 
-  static byte[] LandcoverRgb(byte[] lc, TerrainInfo info) {
+  static byte[] LandcoverRgb(byte[] lc, TerrainInfo info, bool palace) {
     var rgb = new byte[info.Cols * info.Rows * 3];
     for (var y = 0; y < info.Rows; y++) {       // texture top = north = last row
       var src = (info.Rows - 1 - y) * info.Cols;
       for (var x = 0; x < info.Cols; x++) {
         var (r, g, b) = Palette(lc[src + x]);
+        if (palace && lc[src + x] is 1 or 3) {
+          var blend = (float)PalaceSite.GardenBlend(info.E0 + x * info.CellM, info.N0 + (info.Rows - 1 - y) * info.CellM);
+          r = float.Lerp(r, 0.40f, blend); g = float.Lerp(g, 0.53f, blend); b = float.Lerp(b, 0.23f, blend);
+        }
         var o = (y * info.Cols + x) * 3;
         rgb[o] = (byte)Math.Round(r * 255); rgb[o + 1] = (byte)Math.Round(g * 255); rgb[o + 2] = (byte)Math.Round(b * 255);
       }
@@ -174,7 +178,7 @@ public static class WorldLoader {
     var info = world.Terrain;
     double oe = world.Origin.E, on = world.Origin.N;
     // The terrain material carries the landcover texture: made in the first step (main thread) from the bytes made here.
-    var rgb = LandcoverRgb(landcover, info);
+    var rgb = LandcoverRgb(landcover, info, kit.Palace && world.Area == "london_p1");
     var half = (float)info.CellM / 2;
     var north = WorldFrame.ToLocal(info.E0, info.N0 + (info.Rows - 1) * info.CellM, 0, oe, on);
     ShaderMaterial terrainMat = null!;

@@ -30,4 +30,15 @@ public static class PalaceSite
         return 1 - t * t * (3 - 2 * t);
     }
     public static int Visitors(int walkers) => Math.Clamp(walkers / 3, 0, 12);
+    public static int VisitorReserve(int walkers, double e, double n)
+    {
+        var gate = Bng(0, 47);
+        return double.Hypot(e - gate.E, n - gate.N) <= 212 ? Visitors(walkers) : 0; // 180 m visibility plus the group's 32 m radius
+    }
+    public static double GardenBlend(double e, double n)
+    {
+        var (u, v) = Local(e, n);
+        var t = Math.Clamp(Math.Min(85 - Math.Abs(u), Math.Min(v - 155, 440 - v)) / 50, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
 }

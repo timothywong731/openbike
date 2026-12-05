@@ -40,6 +40,7 @@ public partial class Walkers : Node3D {
   readonly double _oe, _on;
   V2 _cam, _fwd;
   readonly Random _rng;
+  bool _palace;
   readonly List<(int Walker, AmbientField.Emitter Sound)> _chatter = [];
 
   Walkers(Pedestrians sim, Func<double, double, double> height, double oe, double on, Random rng) {
@@ -97,7 +98,7 @@ public partial class Walkers : Node3D {
     var rng = new Random();
     var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng);
     GD.Print($"[walkers] {sim.Figures.Count} people ({sim.Walkers.Count(w => w.Pair)} pairs) on {net.Count} streamed paths near the start");
-    return sim.Figures.Count == 0 ? null : new Walkers(sim, height, o.E, o.N, rng);
+    return sim.Figures.Count == 0 ? null : new Walkers(sim, height, o.E, o.N, rng) { _palace = PalaceDressing.Available };
   }
 
   /// <summary>The streamed chunks changed: everyone carries on where they are on the new net (Pedestrians.Rebind).</summary>
@@ -120,10 +121,11 @@ public partial class Walkers : Node3D {
     (_cam, _fwd) = (new V2(c.X, c.Z), fwd.LengthSquared() > 1e-6f ? V2.Normalize(fwd) : V2.Zero);
     _sim.Tick((float)delta, _cam, _fwd);
     var figures = _sim.Figures;
+    var reserved = _palace ? PalaceSite.VisitorReserve(_people.Length, c.X + _oe, _on - c.Z) : 0;
     for (var i = 0; i < _people.Length; i++) {
       var (fig, p) = (figures[i], _people[i]);
       var d = new Vector2(fig.Position.X - c.X, fig.Position.Y - c.Z).Length();
-      var mode = d > VisibleM ? Mode.Hidden : d > AnimatedM ? Mode.Frozen : fig.Walking ? Mode.Walk : Mode.Idle;
+      var mode = i >= _people.Length - reserved || d > VisibleM ? Mode.Hidden : d > AnimatedM ? Mode.Frozen : fig.Walking ? Mode.Walk : Mode.Idle;
       if (mode == Mode.Hidden) {
         if (p.Mode != Mode.Hidden) { p.Node.Visible = false; p.Anim.Pause(); p.Mode = Mode.Hidden; }
         continue;

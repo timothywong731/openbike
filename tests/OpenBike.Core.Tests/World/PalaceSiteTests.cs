@@ -55,4 +55,23 @@ public class PalaceSiteTests
         Assert.Equal(visitors, PalaceSite.Visitors(walkers));
         Assert.InRange(walkers - PalaceSite.Visitors(walkers), 0, walkers);
     }
+
+    [Fact] public void GardenColourFadesBeforeTheSiteBoundary()
+    {
+        var centre = PalaceSite.Bng(30, 240);
+        var edge = PalaceSite.Bng(80, 240);
+        var outside = PalaceSite.Bng(90, 240);
+        Assert.Equal(1, PalaceSite.GardenBlend(centre.E, centre.N), 6);
+        Assert.InRange(PalaceSite.GardenBlend(edge.E, edge.N), 0.01, 0.2);
+        Assert.Equal(0, PalaceSite.GardenBlend(outside.E, outside.N));
+        Assert.Equal(0, PalaceSite.GardenBlend(528522.04, 179812.39));
+    }
+
+    [Fact] public void GateVisitorsOnlyReserveWalkersNearThePalace()
+    {
+        var gate = PalaceSite.Bng(0, 47);
+        Assert.Equal(12, PalaceSite.VisitorReserve(40, gate.E, gate.N));
+        Assert.Equal(0, PalaceSite.VisitorReserve(40, 528238.4, 182184.65));
+        Assert.Equal(0, PalaceSite.VisitorReserve(40, gate.E + 213, gate.N));
+    }
 }

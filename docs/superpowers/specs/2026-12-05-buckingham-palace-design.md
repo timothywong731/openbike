@@ -1,6 +1,6 @@
 # Buckingham Palace: world detail pilot
 
-**Status: proposed for Timothy's inspection.** Research and visual planning only; implementation has not started. Approval applies to this Palace pilot. Other areas require a later decision.
+**Status: direction approved by Timothy on 2026-12-05 ("go ahead"); Palace pilot in implementation.** Approval applies to this Palace pilot. Other areas require a later decision.
 
 ## Review the direction
 
@@ -50,7 +50,7 @@ Street View supplies visual observation only. Do not turn its imagery into shipp
 | Approach | Gain | Limitation | Decision |
 |---|---|---|---|
 | Recolour the generated Palace and add procedural props | Smallest code/asset effort | Still flat facade and generic sculpture; unlikely to match the supplied quality | Insufficient as the final result |
-| Bespoke landmark models and one hand-dressed Palace scene, reusing current systems | Control over recognizable shapes and rich foreground detail; fits the current regeneration boundary | Requires asset work, careful placement and runtime review | **Recommended proposal; not yet approved** |
+| Bespoke landmark models and one hand-dressed Palace scene, reusing current systems | Control over recognizable shapes and rich foreground detail; fits the current regeneration boundary | Requires asset work, careful placement and runtime review | **Approved direction** |
 | Rebuild the wider London pipeline and replace all vegetation/lighting | Broad consistency eventually | Large scope, delays inspection of one successful area | Defer until the pilot is accepted |
 
 ## Art direction and asset brief

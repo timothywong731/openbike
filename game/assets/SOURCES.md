@@ -1,5 +1,9 @@
 # Asset sources
 
+## Buckingham Palace pilot
+
+Palace, Victoria Memorial, gates, lanterns, railings, fitted ground, formal flowerbeds and faceted trees in `models/landmarks/` are original OpenBike geometry (project MIT licence). Editable source: `content/landmarks/buckingham-palace.blend`; reproducible generator: `tools/assets/palace.py`. Site registration uses the existing OSM/EA data with the game's existing attribution. Gate visitors reuse the CC0 Kenney people listed below. Full provenance, observations and rebuild instructions: `content/landmarks/SOURCES.md`. No external landmark model or photographic texture was imported.
+
 Models (Poly Pizza, https://poly.pizza), all CC0 1.0 (public domain, no attribution required; credited anyway), in `game/assets/models/polypizza/`:
 - Tree (tree_a) by Quaternius, CC0 1.0, https://poly.pizza/m/1BkD9JnKrE
 - Tree (tree_b) by Quaternius, CC0 1.0, https://poly.pizza/m/b0boebSV1r
