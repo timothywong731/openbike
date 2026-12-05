@@ -1,6 +1,6 @@
 # London nearby areas: materials, shadows and landmark detail
 
-**Status: researched proposal for review.** Timothy requested expansion after inspecting the Palace pilot: Admiralty Arch, Constitution Hill, Marble Arch, Apsley Gate and a reusable British urban elements pack. His follow-up explicitly requires the concepts in `C:/Users/Timothy Wong/Downloads/examples` and improvement to overall texture and shadow quality. This document proposes the next design; no new runtime implementation has begun.
+**Status: approved by Timothy and in implementation.** Timothy requested expansion after inspecting the Palace pilot: Admiralty Arch, Constitution Hill, Marble Arch, Apsley Gate and a reusable British urban elements pack. His follow-up explicitly requires the concepts in `C:/Users/Timothy Wong/Downloads/examples` and improvement to overall texture and shadow quality. This document defines the approved design.
 
 ## The visual target
 
