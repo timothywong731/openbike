@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-05",
+  "baseline_commit": "8cb25c6",
+  "renderer": "Godot 4.7.2 Mobile/Vulkan",
+  "resolution": [
+    1280,
+    720
+  ],
+  "detail": "High",
+  "simulated_watts": 300,
+  "time_scale": 40,
+  "captures": [
+    {
+      "name": "current-apsley.png",
+      "route": "hyde-park-corner-charing-cross",
+      "distance_m": 35,
+      "shutdown_warning_objects": 20,
+      "shutdown_warning_resources": 8
+    },
+    {
+      "name": "current-constitution.png",
+      "route": "hyde-park-corner-charing-cross",
+      "distance_m": 600
+    },
+    {
+      "name": "current-admiralty.png",
+      "route": "hyde-park-corner-charing-cross",
+      "distance_m": 1900,
+      "shutdown_warning_objects": 8,
+      "shutdown_warning_resources": 4
+    },
+    {
+      "name": "current-marble.png",
+      "route": "regents-hyde-park",
+      "distance_m": 6115
+    }
+  ],
+  "note": "Baseline captures only; accelerated simulation is not an activity or performance benchmark. Proposed-direction.png is generated concept art, not a game capture. No new runtime implementation."
+}
