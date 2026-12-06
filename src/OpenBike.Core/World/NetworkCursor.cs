@@ -87,6 +87,16 @@ public sealed class NetworkCursor
         return l;
     }
 
+    /// <summary>The point <paramref name="metres"/> ahead of the rider along the way the cursor will go (as AheadProfile, one point,
+    /// no list); the rider's own position for 0 or less.</summary>
+    public TrackSample Ahead(double metres)
+    {
+        if (!(metres > 0) || !double.IsFinite(metres)) return Position;
+        var st = _st;
+        Move(ref st, metres);
+        return Sample(st.Edge, st.Dir, st.S);
+    }
+
     /// <summary>The edges the cursor will ride, from the one it is on, until <paramref name="metres"/> past the rider (as AheadProfile).</summary>
     public IReadOnlyList<(GraphEdge Edge, int Dir)> EdgesAhead(double metres) { var l = new List<(GraphEdge, int)>(); EdgesAhead(metres, l); return l; }
 
