@@ -1,6 +1,8 @@
 # London nearby areas: materials, shadows and landmark detail
 
-**Status: approved by Timothy and in implementation.** Timothy requested expansion after inspecting the Palace pilot: Admiralty Arch, Constitution Hill, Marble Arch, Apsley Gate and a reusable British urban elements pack. His follow-up explicitly requires the concepts in `C:/Users/Timothy Wong/Downloads/examples` and improvement to overall texture and shadow quality. This document defines the approved design.
+**Status: approved by Timothy and implemented for inspection.** Timothy requested Admiralty Arch, Constitution Hill, Marble Arch, Apsley Gate and a reusable British urban elements pack after inspecting the Palace pilot. The work uses the concepts in `C:/Users/Timothy Wong/Downloads/examples` as the target for texture and shadow quality.
+
+The final reference photo prompted equal sizes for the three Admiralty carriage arches and a wider Mall. The game places the four-lane art along the main avenue, ending in a three-lane transition and separately paved approaches to the arch. The [implementation report](2026-12-06-london-nearby-verification.md) records the source evidence, fit decisions and results.
 
 ## The visual target
 

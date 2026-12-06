@@ -1,0 +1,103 @@
+{
+  "route": "hyde-park-corner-charing-cross",
+  "camera_m": 600,
+  "gpu": "RTX 4090",
+  "resolution": [
+    1280,
+    720
+  ],
+  "timing_seconds": 8,
+  "warmup_seconds": 4,
+  "runs": [
+    {
+      "detail": "Low",
+      "build": "8cb25c6",
+      "median_fps": 60.0,
+      "one_percent_low_fps": 36.3,
+      "p99_ms": 27.55,
+      "gpu_ms": 1.0,
+      "draw_calls": 209,
+      "rendered_primitives": 2220800
+    },
+    {
+      "detail": "Low",
+      "build": "interim",
+      "median_fps": 59.9,
+      "one_percent_low_fps": 32.5,
+      "p99_ms": 30.77,
+      "gpu_ms": 1.5,
+      "draw_calls": 226,
+      "rendered_primitives": 2432070
+    },
+    {
+      "detail": "Low",
+      "build": "caafb4d",
+      "median_fps": 60.0,
+      "one_percent_low_fps": 42.0,
+      "p99_ms": 23.81,
+      "gpu_ms": 2.2,
+      "draw_calls": 227,
+      "rendered_primitives": 2471932
+    },
+    {
+      "detail": "Medium",
+      "build": "8cb25c6",
+      "median_fps": 60.1,
+      "one_percent_low_fps": 32.9,
+      "p99_ms": 30.4,
+      "gpu_ms": 1.3,
+      "draw_calls": 215,
+      "rendered_primitives": 2225969
+    },
+    {
+      "detail": "Medium",
+      "build": "interim",
+      "median_fps": 59.9,
+      "one_percent_low_fps": 29.9,
+      "p99_ms": 33.44,
+      "gpu_ms": 1.6,
+      "draw_calls": 261,
+      "rendered_primitives": 5263308
+    },
+    {
+      "detail": "Medium",
+      "build": "caafb4d",
+      "median_fps": 60.3,
+      "one_percent_low_fps": 39.5,
+      "p99_ms": 25.32,
+      "gpu_ms": 2.9,
+      "draw_calls": 260,
+      "rendered_primitives": 5325525
+    },
+    {
+      "detail": "High",
+      "build": "8cb25c6",
+      "median_fps": 60.0,
+      "one_percent_low_fps": 29.4,
+      "p99_ms": 34.01,
+      "gpu_ms": 1.5,
+      "draw_calls": 211,
+      "rendered_primitives": 2234983
+    },
+    {
+      "detail": "High",
+      "build": "interim",
+      "median_fps": 59.9,
+      "one_percent_low_fps": 27.0,
+      "p99_ms": 37.04,
+      "gpu_ms": 2.1,
+      "draw_calls": 268,
+      "rendered_primitives": 5564488
+    },
+    {
+      "detail": "High",
+      "build": "caafb4d",
+      "median_fps": 59.9,
+      "one_percent_low_fps": 43.9,
+      "p99_ms": 22.78,
+      "gpu_ms": 2.8,
+      "draw_calls": 266,
+      "rendered_primitives": 5650973
+    }
+  ]
+}
