@@ -22,7 +22,8 @@ public sealed class WorldKit : IDisposable {
   public readonly ShaderMaterial Side;
   internal readonly Material StreetPaving = GD.Load<Material>("res://style/materials/high_street_paving.tres");
   public readonly bool Palace = PalaceDressing.Available;
-  public readonly int Detail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
+  public readonly int Detail = Math.Min(WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail), WorldDetailLevel.High); // 0..2: Ultra dresses as High
+  public readonly float BushDensity = GraphicsPreset.For(App.I.Settings.WorldDetail).BushDensity;
   public readonly HashSet<string> Heritage;
   public readonly Dictionary<string, ArrayMesh> Urban;
   internal readonly FrontageDressing? Frontages;
