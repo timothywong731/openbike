@@ -53,22 +53,29 @@ void fragment() {
 		float mortar = smoothstep(0.454, 0.499, max(seam.x, seam.y)) * blend;
 		float grain = texture(detail, xy / 2.5).b - 0.5;
 		float patch = texture(detail, (floor(course) + 0.5) / 61.0).g - 0.5;
+		float face_tone = texture(detail, (floor(course) + vec2(37.5, 21.5)) / 19.0).r - 0.5;
+		float edge_lip = smoothstep(.39, .475, fract(course.y)) * (1.0 - mortar) * blend;
 		if (brick) {
 			c *= mix(vec3(0.79, 0.88, 1.08), vec3(1.12, 1.04, 0.83), variation.r);
-			c = mix(c, c * 0.68 + vec3(0.11, 0.09, 0.071), mortar * 0.49);
+			c *= 1.0 + (.54 * patch + .31 * face_tone) * blend - edge_lip * .13;
+			c = mix(c, c * 0.57 + vec3(0.125, 0.105, 0.08), mortar * 0.72);
 		} else {
 			c = mix(c, c * 0.81, mortar * 0.43);
 		}
-		c *= 1.0 + grain * 0.17 + patch * 0.19 * blend;
+		c *= 1.0 + grain * 0.27 + patch * 0.20 * blend;
 	} else if (finish < 0.91) {
 		ROUGHNESS = 0.33;
 		SPECULAR = 0.38;
 		if (finish > 0.76) {
 			vec3 tint = mix(vec3(0.72, 0.77, 1.1), vec3(1.12, 1.0, 0.76), variation.a);
 			c *= tint;
-			EMISSION = c * (0.25 + 0.41 * variation.a);
+			if (abs(finish - .848) < .004) {
+				float spot = exp(-7.0 * length(vec2((UV.x - .49) * 1.1, UV.y - .19)));
+				c *= .70 + .20 * (1.0 - UV.y) + spot * .28;
+			}
+			EMISSION = c * (finish > .86 ? .98 : .21 + .27 * variation.a);
 		} else {
-			c *= 0.83 + 0.30 * variation.a;
+			c = mix(c, vec3(.19, .29, .41), 0.30) * (.90 + .26 * variation.a);
 		}
 	}
 	ALBEDO = c;

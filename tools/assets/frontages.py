@@ -29,6 +29,9 @@ FINISH = {
     "glasslo": ("526b7e", .68), "display": ("dca06a", .82),
     "displayhi": ("f6cb82", .82), "displaylo": ("a47463", .82),
     "cup": ("f9d99d", .82), "bag": ("ba674d", .82),
+    "book": ("446e70", .82), "cloth": ("a84965", .82), "ochre": ("d79736", .82),
+    "green": ("708935", .82), "lamp-shade": ("d8b27f", .82), "lamp-bulb": ("ffdb9a", .89),
+    "shelf": ("856446", .82), "interior": ("d39a61", .848), "recess": ("92714d", .82),
 }
 
 
@@ -46,15 +49,15 @@ class Bay(KitMesh):
 
     def cut_glass(self, x, z, w, h, front, warm=False):
         a, b = x - w / 2, x + w / 2
-        # Broad angular studio reflections. They stay readable without noisy microdetail.
-        self.front(front, [(a,z), (b,z), (b,z+h*.41), (a,z+h*.18)],
+        # Upper windows reflect the sky gently. Active shop displays are layered into the reveal.
+        self.front(front, [(a,z), (b,z), (b,z+h*.36), (a,z+h*.26)],
                    "displaylo" if warm else "glasslo")
-        self.front(front, [(a,z+h*.18), (b,z+h*.41), (b,z+h*.72), (a,z+h*.57)],
+        self.front(front, [(a,z+h*.26), (b,z+h*.36), (b,z+h*.67), (a,z+h*.60)],
                    "display" if warm else "glass")
-        self.front(front, [(a,z+h*.57), (b,z+h*.72), (b,z+h), (a,z+h)],
+        self.front(front, [(a,z+h*.60), (b,z+h*.67), (b,z+h), (a,z+h)],
                    "displayhi" if warm else "glasshi")
 
-    def sash(self, x, z, w, h, face=.18, frame="sash", cols=2, rows=2, sill=True):
+    def sash(self, x, z, w, h, face=.18, frame="sash", cols=2, rows=2, sill=True, lintel=True):
         self.box(x, .05, z-.035, w+.12, .105, h+.07, "reveal")
         self.cut_glass(x, z, w, h, .112)
         for t in (0, 1):
@@ -66,24 +69,89 @@ class Bay(KitMesh):
             self.box(x, .15, z+h*i/rows-.019, w-.06, .048, .038, frame)
         if sill:
             self.box(x, face*.56, z-.14, w+.28, face*1.35, .105, "cream", bevel=.018)
-            self.box(x, face*.52, z+h+.045, w+.22, face*1.13, .125, "stone", bevel=.014)
+            if lintel:
+                self.box(x, face*.52, z+h+.045, w+.22, face*1.13, .125, "stone", bevel=.014)
 
-    def shop(self, w, h, fabric=None, framed=True):
-        self.box(0, .078, .27, w+.16, .155, h-.21, "reveal")
+    def arched_sash(self, x, z, w, h):
+        self.sash(x, z, w, h, face=.208, rows=2, lintel=False)
+        spring = z+h+.028
+        radius = w/2
+        arc = [(x+radius*cos, spring+radius*sin) for cos,sin in
+               [(math.cos(i*math.pi/12),math.sin(i*math.pi/12)) for i in range(13)]]
+        self.front(.106, arc, "glass")
+        for i in range(9):
+            a=math.pi*i/9
+            b=math.pi*(i+1)/9
+            points=[(x+r*math.cos(t),spring+r*math.sin(t))
+                    for r,t in ((radius-.012,a+.006),(radius+.175,a+.006),
+                                (radius+.175,b-.006),(radius-.012,b-.006))]
+            self.add([(xx,y,zz) for y in (.019,.139) for xx,zz in points],
+                     [(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],"terra")
+        for a,b in zip(arc,arc[1:]):
+            self.beam((a[0],.149,a[1]),(b[0],.149,b[1]),.033,"sash",4)
+        self.box(x,.143,spring,.04,.055,radius-.019,"sash")
+
+    def chimney(self):
+        z=self.height
+        x=self.width*.28
+        self.box(x,-.51,z-.22,.68,.87,.94,"darkbrick",bevel=.024)
+        self.box(x,-.51,z+.68,.80,.99,.14,"stone",bevel=.018)
+        for y in (-.73,-.30):
+            self.lathe(x,y,[(z+.80,.118),(z+1.11,.102),(z+1.17,.136)],"terra",8)
+
+    def shop_window(self, x, bottom, w, h, display, alternate):
+        left,right=x-w/2,x+w/2
+        top=bottom+h
+        self.front(.033, [(left,bottom),(right,bottom),(right,top),(left,top)], "interior")
+        self.front(.047, [(left,top-h*.22),(right,top-h*.22),(right,top),(left,top)], "recess")
+        self.box(x,.143,bottom-.012,w,.22,.072,"shelf")
+        self.box(x,.133,top-.106,w,.214,.10,"recess")
+        self.box(x,.125,top-.38,.025,.035,.28,"bronze")
+        self.lathe(x,.125,[(top-.53,.129),(top-.40,.061)],"lamp-shade",8)
+        self.lathe(x,.125,[(top-.557,.042),(top-.535,.059),(top-.519,.037)],"lamp-bulb",8)
+        if display == "fashion":
+            for j in range(3):
+                xx=x+(j-1)*w*.26
+                hem=bottom+h*(.12+.053*j)
+                shoulders=bottom+h*(.57+.026*((j+alternate)%3))
+                w0=min(.145,w*.107)
+                self.box(xx,.133,bottom+.032,w0*1.6,.137,.076,"shelf",bevel=.019)
+                self.beam((xx,.133,bottom+.09),(xx,.133,hem+.045),.018,"iron",4)
+                top=shoulders+.085
+                shape=[(-w0*.79,hem),(w0*.79,hem),(w0,shoulders-.20),(w0*.76,shoulders),
+                       (w0*.36,top),(-w0*.34,top),(-w0*.76,shoulders),(-w0,shoulders-.20)]
+                n=len(shape)
+                self.add([(xx+u,y,z) for y in (.072,.156) for u,z in shape],
+                         [tuple(range(n)),tuple(reversed(range(n,n*2)))]+
+                         [(k,k+n,(k+1)%n+n,(k+1)%n) for k in range(n)],
+                         ("cloth","ochre","book")[(j+alternate)%3])
+                self.box(xx,.164,shoulders-.25,w0*.82,.018,.041,"shelf")
+        else:
+            for row in range(2):
+                rise=bottom+.20+row*h*.24
+                self.box(x,.135,rise-.055,w*.93,.202,.065,"shelf")
+                for j in range(5):
+                    shade=("book","bag","ochre","cup","green")[(j+row+alternate)%5]
+                    xx=x+(j-2)*w*.167
+                    hh=.14+((j*3+row+alternate)%5)*.041
+                    if display == "produce":
+                        self.lathe(xx,.147,[(rise,.041),(rise+.05,.076),(rise+hh*.72,.055)],shade,6)
+                    else:
+                        self.box(xx,.13,rise,w*.111,.102,hh,shade,bevel=.008)
+            self.box(x,.20,bottom+.012,w*.78,.081,.075,"paint")
+
+    def shop(self, w, h, fabric=None, framed=True, display="books"):
+        self.box(0, .022, .27, w+.16, .019, h-.21, "reveal")
         panes = 3
         step = w/panes
         for i in range(panes):
             x = (i-1)*step
             door = i == 2
             bottom = .27 if door else .52
-            self.cut_glass(x, bottom, step-.072, h-bottom, .163, warm=not door)
             if not door:
-                # Shallow display silhouettes catch colour through the reflective panels.
-                self.box(x, .184, .72, step*.72, .045, .14, "displaylo")
-                for j, shade in enumerate(("cup", "bag", "displayhi")):
-                    self.box(x+(j-1)*step*.21, .182, .865, step*.14, .06,
-                             (.34, .48, .24)[j], shade, bevel=.021)
+                self.shop_window(x,bottom,step-.108,h-bottom,display,i)
             else:
+                self.cut_glass(x,bottom,step-.072,h-bottom,.163)
                 self.box(x + step*.26, .204, 1.15, .12, .08, .045, "bronze", bevel=.015)
         for i in range(panes+1):
             self.box(w*(i/panes-.5), .21, .26, .087 if i in (0,panes) else .055, .155, h-.21,
@@ -179,7 +247,7 @@ class Bay(KitMesh):
             rgb = tuple(linear(int(rgb[i:i+2],16)/255) for i in (0,2,4))
             # UVs on all planes, in metres. Only fascia faces use normalized atlas coordinates.
             points = [mesh.vertices[v].co for v in face.vertices]
-            if finish == "sign":
+            if finish in ("sign","interior"):
                 left, right = min(v.x for v in points), max(v.x for v in points)
                 low, high = min(v.z for v in points), max(v.z for v in points)
             for loop in face.loop_indices:
@@ -188,27 +256,31 @@ class Bay(KitMesh):
                 finish_uv.data[loop].uv = (mask,.5)
                 axis = max(range(3),key=lambda i: abs(face.normal[i]))
                 u, v = ((p.y,p.z),(p.x,p.z),(p.x,p.y))[axis]
-                uv.data[loop].uv = ((right-p.x)/(right-left),(p.z-low)/(high-low)) if finish == "sign" \
+                uv.data[loop].uv = ((right-p.x)/(right-left),(p.z-low)/(high-low)) if finish in ("sign","interior") \
                     else (u,v)
         mesh.update()
         mesh.calc_loop_triangles()
         assert all(t.area > 1e-8 for t in mesh.loop_triangles)
-        assert len(mesh.loop_triangles) <= 2700, (name,len(mesh.loop_triangles))
+        assert len(mesh.loop_triangles) <= 4000, (name,len(mesh.loop_triangles))
         return bpy.data.objects.new(name,mesh)
 
 
 def baker_brick():
     b=Bay(4.5,15.2,"brick")
-    b.shop(4.02,3.21,fabric=True)
+    b.shop(4.02,3.21,fabric=True,display="produce")
     b.band(4.06,.17,.24,"stone")
     for z in (4.72,7.84,10.96):
         for x in (-1.10,1.10):
-            b.sash(x,z,1.22,1.96 if z < 10 else 1.67,rows=3)
+            if z < 5:
+                b.arched_sash(x,z,1.17,1.78)
+            else:
+                b.sash(x,z,1.22,1.96 if z < 10 else 1.67,rows=3)
     b.cornice(13.45,True)
     b.band(13.97,1.23,.045,"slate")
     for x in (-1.09,1.09):
         b.sash(x,14.18,.87,.75,frame="sash",cols=2,rows=1,sill=False)
         b.box(x,.13,14.93,1.18,.30,.15,"slate",bevel=.035)
+    b.chimney()
     return b
 
 
@@ -230,7 +302,7 @@ def baker_arch():
 
 def orchard_stone():
     b=Bay(6.6,22.0,"stone")
-    b.shop(5.68,4.2,framed=False)
+    b.shop(5.68,4.2,framed=False,display="fashion")
     b.cornice(5.09,True)
     b.pilasters(5.58,13.50,.36,"cream",.71)
     for z in (6.28,10.27,14.33):
@@ -244,7 +316,7 @@ def orchard_stone():
 
 def oxford_brick():
     b=Bay(5.25,22.2,"darkbrick")
-    b.shop(4.53,4.68,framed=False)
+    b.shop(4.53,4.68,framed=False,display="fashion")
     b.band(5.50,.31,.23,"cream")
     b.pilasters(.258,5.25,.25,"stone",.35)
     for z in (6.63,10.08,13.53,16.93):
@@ -259,7 +331,7 @@ def oxford_brick():
 
 def oxford_glass():
     b=Bay(5.0,25.9,"concrete")
-    b.shop(4.69,4.74,framed=False)
+    b.shop(4.69,4.74,framed=False,display="fashion")
     for z in (5.98,9.15,12.32,15.49,18.66,21.83):
         b.sash(0,z,4.78,2.69,face=.17,frame="steel",cols=4,rows=2,sill=False)
         b.band(z-.29,.25,.205,"metal")
@@ -286,7 +358,59 @@ def marylebone():
     return b
 
 
+def projecting_bay():
+    b=Bay(4.90,15.65,"brick")
+    b.shop(4.45,3.32,display="books")
+    b.band(4.10,.14,.26,"stone")
+    for z in (4.62,7.77,10.87):
+        levels=[(z-.13,2.95,.58),(z-.03,2.85,.61),(z+2.32,2.85,.61),(z+2.45,2.98,.63)]
+        b.rectangular(0,.224,levels,"stone",bevel=.18)
+        for x in (-.87,0,.87):
+            # The central oriel face is divided into tall recessed sash panels.
+            b.box(x,.505,z+.191,.72,.07,1.869,"reveal",bevel=.025)
+            b.cut_glass(x,z+.20,.638,1.80,.547)
+            for u in (-.305,.305):
+                b.box(x+u,.560,z+.188,.05,.058,1.845,"sash")
+            for h in (.18,1.01,2.014):
+                b.box(x,.566,z+h,.575,.051,.041,"sash")
+        b.box(0,.26,z+.157,2.79,.511,.13,"cream",bevel=.07)
+        b.box(0,.275,z+2.25,2.90,.529,.14,"shadow",bevel=.06)
+    b.cornice(13.71,True)
+    b.band(14.20,1.10,.06,"slate")
+    b.sash(0,14.49,1.03,.82,sill=False)
+    b.band(15.45,.16,.16,"cream")
+    b.chimney()
+    return b
+
+
+def arcade_retail():
+    b=Bay(6.10,21.8,"stone")
+    b.shop(5.47,4.42,framed=False,display="fashion")
+    b.cornice(5.13,True)
+    b.pilasters(5.64,12.76,.49,"cream",.43)
+    for z in (6.2,10.38,14.63):
+        b.sash(-1.32,z,1.42,2.64,frame="bronze",cols=2,rows=3)
+        b.sash(1.32,z,1.42,2.64,frame="bronze",cols=2,rows=3)
+        b.sash(0,z+.05,.88,2.64,frame="bronze",cols=2,rows=3)
+        if z < 13:
+            b.balcony(z-.31,4.86)
+            for x in (-1.35,1.35):
+                y=.536
+                a=(x-.19,y,z+.2)
+                c=(x,y,z+.44)
+                d=(x+.19,y,z+.2)
+                e=(x,y,z-.015)
+                for first,last in ((a,c),(c,d),(d,e),(e,a)):
+                    b.beam(first,last,.019,"iron",4)
+    b.cornice(18.47,True)
+    for x in (-1.64,0,1.64):
+        b.sash(x,19.40,1.19,1.53,frame="bronze",cols=2,rows=2)
+    b.band(21.54,.21,.23,"cream")
+    return b
+
+
 MODELS = {
+    "baker-bay": projecting_bay, "oxford-arcade": arcade_retail,
     "baker-brick": baker_brick, "baker-arch": baker_arch, "orchard-stone": orchard_stone,
     "oxford-brick": oxford_brick, "oxford-glass": oxford_glass, "marylebone-terrace": marylebone,
 }

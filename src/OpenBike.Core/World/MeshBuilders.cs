@@ -68,6 +68,18 @@ public static class MeshBuilders
         return b.Build();
     }
 
+    public static MeshData PavementQuad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float left, float right, float from, float to)
+    {
+        var mesh = new Builder(4, 6);
+        mesh.Vert(a, Vector3.UnitY, 1, 1, 1, left, from);
+        mesh.Vert(b, Vector3.UnitY, 1, 1, 1, right, from);
+        mesh.Vert(c, Vector3.UnitY, 1, 1, 1, left, to);
+        mesh.Vert(d, Vector3.UnitY, 1, 1, 1, right, to);
+        mesh.Tri(0, 2, 1, Vector3.UnitY);
+        mesh.Tri(1, 2, 3, Vector3.UnitY);
+        return mesh.Build();
+    }
+
     public static MeshData TerrainTile(Heightmap hm, byte[] landcover, TerrainInfo info, int col0, int row0, int size, int stride,
         double originE, double originN, Func<byte, (float r, float g, float b)> palette, float skirt = 0f)
     {

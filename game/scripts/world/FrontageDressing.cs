@@ -14,6 +14,8 @@ internal sealed class FrontageDressing : IDisposable {
     (LondonBay.BrickRetail, "oxford-brick", 5.25f, 22.2f),
     (LondonBay.CurtainWall, "oxford-glass", 5f, 25.9f),
     (LondonBay.Townhouse, "marylebone-terrace", 4.42f, 13.3f),
+    (LondonBay.OrielTerrace, "baker-bay", 4.9f, 15.65f),
+    (LondonBay.BalconyRetail, "oxford-arcade", 6.1f, 21.8f),
   ];
   readonly Dictionary<LondonBay, (Mesh Mesh, float Width, float Height)> _meshes = [];
   readonly ShaderMaterial? _finish;
@@ -59,11 +61,11 @@ internal sealed class FrontageDressing : IDisposable {
         var basis = new Basis(along * (width / model.Width), Vector3.Up * ((float)height / model.Height), -normal);
         var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), wall.Bay);
         if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
-        var seed = Seed(b.Id);
+        var seed = LondonFrontages.AppearanceSeed(b.Id);
         for (var i = 0; i < wall.Count; ++i) {
           var pos = origin + along * ((i + .5f - wall.Count / 2f) * width);
           // Keep the masonry continuous across a footprint, while displays and independent shop units can differ.
-          var group = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail ? i / 3 : i;
+          var group = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail or LondonBay.BalconyRetail ? i / 3 : i;
           var sign = ((seed >> 10) + (uint)(group * 5 + wall.Index)) % 16;
           var paint = ((seed >> 20) + (uint)(group * 3)) % 8;
           var pattern = new Color((seed & 255) / 255f, (paint + .5f) / 8, (sign + .5f) / 16,
@@ -100,11 +102,6 @@ internal sealed class FrontageDressing : IDisposable {
     }
   }
 
-  static uint Seed(string id) {
-    uint hash = 2166136261;
-    foreach (var c in id) hash = unchecked((hash ^ c) * 16777619);
-    return hash;
-  }
 
   public void Dispose() {
     foreach (var model in _meshes.Values) model.Mesh.Dispose();

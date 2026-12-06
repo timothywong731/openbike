@@ -1,6 +1,6 @@
 namespace OpenBike.Core.World;
 
-public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse }
+public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail }
 
 public readonly record struct LondonWall(int Index, LondonBay Bay, double East, double North,
     double OutEast, double OutNorth, double Width, int Count);
@@ -57,6 +57,8 @@ public sealed class LondonFrontages
             var expectedWidth = bay switch
             {
                 LondonBay.DepartmentStore => 6.6,
+                LondonBay.BalconyRetail => 6.1,
+                LondonBay.OrielTerrace => 4.9,
                 LondonBay.StoneArch or LondonBay.BrickRetail => 5.2,
                 LondonBay.CurtainWall => 5,
                 _ => 4.5,
@@ -100,10 +102,19 @@ public sealed class LondonFrontages
         _ when b.Style == "modern" && b.HeightM >= 14 => LondonBay.CurtainWall,
         _ when road is "orchard-street" or "side-street" && b.Style == "civic" && b.HeightM >= 17 => LondonBay.DepartmentStore,
         _ when road == "oxford-street" && b.Style == "civic" => LondonBay.DepartmentStore,
+        _ when road == "oxford-street" && b.HeightM >= 16 && AppearanceSeed(b.Id) % 4 < 2 => LondonBay.BalconyRetail,
         _ when road == "oxford-street" => b.HeightM < 15 ? LondonBay.BrickShop : LondonBay.BrickRetail,
         _ when road == "baker-street" && north > 182085 && b.HeightM < 16 => LondonBay.Townhouse,
         _ when b.Style is "civic" or "nash_stucco" && b.HeightM >= 15 => LondonBay.StoneArch,
         _ when road == "side-street" || b.HeightM < 12.5 => LondonBay.Townhouse,
+        _ when road == "baker-street" && b.HeightM >= 14 && AppearanceSeed(b.Id) % 3 == 0 => LondonBay.OrielTerrace,
         _ => LondonBay.BrickShop,
     };
+
+    public static uint AppearanceSeed(string id)
+    {
+        uint hash = 2166136261;
+        foreach (var c in id) hash = unchecked((hash ^ c) * 16777619);
+        return hash;
+    }
 }

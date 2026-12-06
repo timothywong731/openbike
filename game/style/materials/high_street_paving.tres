@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/urban/surface-detail.png" id="1"]
+
+[sub_resource type="Shader" id="Yorkstone"]
+code = "shader_type spatial;
+uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec3 stone : source_color = vec3(0.65, 0.60, 0.53);
+void fragment() {
+	vec2 slab = UV / vec2(0.62, 0.87);
+	slab.y += mod(floor(slab.x), 2.0) * 0.5;
+	vec2 edge = abs(fract(slab) - 0.5);
+	vec2 aa = fwidth(slab);
+	float far_fade = 1.0 - smoothstep(0.12, 0.42, max(aa.x, aa.y));
+	float joint = smoothstep(0.471, 0.499, max(edge.x, edge.y)) * far_fade;
+	float grain = texture(detail, UV / 2.2).b - 0.5;
+	float shade = texture(detail, (floor(slab) + vec2(4.5, 14.5)) / 47.0).g - 0.5;
+	float kerb = smoothstep(0.00, 0.19, UV.x) - smoothstep(0.17, 0.28, UV.x);
+	ALBEDO = stone * (1.0 + grain * 0.22 + shade * .24 * far_fade - joint * .29 + kerb * .11);
+	ROUGHNESS = 0.93;
+	SPECULAR = 0.20;
+}
+"
+
+[resource]
+shader = SubResource("Yorkstone")
+shader_parameter/detail = ExtResource("1")

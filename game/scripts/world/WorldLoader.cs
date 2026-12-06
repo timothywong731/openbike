@@ -20,6 +20,7 @@ public sealed class WorldKit : IDisposable {
   public readonly ShaderMaterial Terrain = GD.Load<ShaderMaterial>("res://style/materials/terrain.tres");
   public readonly Material Road = GD.Load<Material>("res://style/materials/road.tres"), Water = GD.Load<Material>("res://style/materials/water.tres");
   public readonly ShaderMaterial Side;
+  internal readonly Material StreetPaving = GD.Load<Material>("res://style/materials/high_street_paving.tres");
   public readonly bool Palace = PalaceDressing.Available;
   public readonly int Detail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
   public readonly HashSet<string> Heritage;
@@ -264,7 +265,12 @@ public static class WorldLoader {
           mesh.Colors[k * 8 + 2] = mesh.Colors[k * 8 + 6] = right;
         }
       var a = MeshConvert.Arrays(mesh, out var c);
-      Instance(parent, "Road_" + e.Id, a, c, mall ? kit.PalaceRoad : kit.Road);
+      if (LondonFrontages.IsRoad(e.Id) && kit.Urban.Count > 0) {
+        using var material = (ShaderMaterial)kit.Road.Duplicate();
+        material.SetShaderParameter("street_width", width);
+        material.SetShaderParameter("street_length", (float)e.LengthM);
+        Instance(parent, "Road_" + e.Id, a, c, material);
+      } else Instance(parent, "Road_" + e.Id, a, c, mall ? kit.PalaceRoad : kit.Road);
     }
     if (kit.Heritage.Contains("admiralty-arch") && g.Edges.ContainsKey("the-mall")) {
       // The visual southern approach follows the secondary opening and rejoins the generated city road beyond it.

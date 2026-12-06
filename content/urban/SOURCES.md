@@ -15,7 +15,7 @@ python tools/assets/surface_detail.py
 
 ## Baker Street and Oxford Street frontages
 
-[London frontages](london-frontages.blend) contains six hand-built reusable facade bays. They adapt to mapped building widths and local pavement levels. The original footprints, upper roof lines and the existing ride network set the envelope. London clay brick, pale ashlar, bronze trim, cool upper glazing, warm display panes and striped awnings follow the supplied Oxford Street, Regent Street and Acton High Street concepts. Some bays are repeated with different brick bonds, fascia paints and lettering. Shop names are fictional.
+[London frontages](london-frontages.blend) contains eight hand-built reusable facade bays. They adapt to mapped building widths and local pavement levels. The original footprints, upper roof lines and the existing ride network set the envelope. London clay brick, pale ashlar, bronze trim, cool upper glazing, warm display panes and striped awnings follow the supplied Oxford Street, Regent Street and Acton High Street concepts. Some bays are repeated with different brick bonds, fascia paints and lettering. Shop names are fictional.
 
 The Google Street View photos were used to check the building shapes, materials and street-level details. The GLBs and sign atlas contain original artwork.
 
@@ -35,11 +35,19 @@ The GLBs each use one material and one mesh. The second UV layer stores the fini
 
 | Bay | Source width × height above pavement | Triangles |
 |---|---:|---:|
-| Baker Street brick shop | 4.50 × 15.20 m | 1,838 |
+| Baker Street brick shop | 4.50 × 15.20 m | 3,184 |
 | Baker Street stone arch | 5.20 × 17.40 m | 2,493 |
-| Orchard Street department store | 6.60 × 22.00 m | 1,762 |
-| Oxford Street brick retail | 5.25 × 22.20 m | 2,166 |
-| Oxford Street curtain wall | 5.00 × 25.90 m | 1,166 |
+| Orchard Street department store | 6.60 × 22.00 m | 2,262 |
+| Oxford Street brick retail | 5.25 × 22.20 m | 2,666 |
+| Oxford Street curtain wall | 5.00 × 25.90 m | 1,666 |
 | Marylebone townhouse | 4.42 × 13.30 m | 1,706 |
+| Baker Street projecting bay | 4.90 × 15.65 m | 2,746 |
+| Oxford Street balcony retail | 6.10 × 21.80 m | 3,926 |
 
-Blender's game asset check passed for all six bays. The modules use deliberately stacked UVs for procedural finish and retain some contacting faces beneath trim. The geometry below pavement closes the gap to sloped ground.
+Blender's game asset check passed for all eight bays. The modules use deliberately stacked UVs for procedural finish and retain some contacting faces beneath trim. The geometry below pavement closes the gap to sloped ground.
+
+## Shopfront and pavement details
+
+The second pass adds projecting bay windows and visible iron balcony rails, plus recessed windows with shelves, goods, display lights and distinct fashion silhouettes. Brick joints, upper light catches, cloth stripes and cornice depth are modelled or shaded at cycling distance. The Oxford Street ceremonial flag spans are inspired by the supplied concept. The double yellow kerb markings and bike stands use the actual street photos for reference. [Baker Street kerb view](https://www.google.com/maps/@?api=1&map_action=pano&pano=HsTR0mQQ95nesN_eDm3bCg&heading=140&pitch=-6) · [Oxford Street kerb view](https://www.google.com/maps/@?api=1&map_action=pano&pano=jezelcYOt7v4gn2tUmuSqA&heading=264&pitch=-7)
+
+[High-street kit](high-street.blend) contains a bicycle rack with two parked bikes, a planted box, a café table and chairs, and the Oxford Street flag cable. The same rack, planter and café modules are placed at staggered intervals around building edges, trees and crossing paths. Run `blender -b --factory-startup --python-exit-code 1 --python tools/assets/high_street.py` from the repository root to regenerate them. The café is an arrangement of separate ground-supported furniture, checked with a contact tolerance appropriate to the chair clearance. The pavement strips sample the existing terrain and the road markings use the existing carriageway dimensions.

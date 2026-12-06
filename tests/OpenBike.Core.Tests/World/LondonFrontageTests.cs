@@ -17,7 +17,7 @@ public class LondonFrontageTests
     {
         double[][] ring = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
         if (reverse) Array.Reverse(ring);
-        var building = new Building("shop", "", ring, 24, 15, "brick");
+        var building = new Building("osm-148011237", "", ring, 24, 15, "brick");
         var wall = Assert.Single(Site().Walls(building));
         Assert.Equal(0, wall.East);
         Assert.Equal(-2, wall.North);
@@ -32,7 +32,7 @@ public class LondonFrontageTests
     public void RetainsOriginalWallsOutsideTheSampledAreaAndNextToTheCarriageway()
     {
         double[][] ring = [[-4, -8], [3, -8], [3, 4], [-4, 4]];
-        var building = new Building("shop", "", ring, 24, 15, "brick");
+        var building = new Building("osm-148011237", "", ring, 24, 15, "brick");
         Assert.Empty(Site().Walls(building));
         Assert.Empty(Site("park-lane").Walls(building with { Footprint = [[-10, -8], [0, -8], [0, 4], [-10, 4]] }));
     }

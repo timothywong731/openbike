@@ -10,7 +10,8 @@ internal static class UrbanDressing {
     "plane-tree-1", "plane-tree-2", "plane-tree-3", "park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole",
     "iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin", "street-bin",
     "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "k6-kiosk", "hydrant-cover", "hydrant-marker",
-    "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover"
+    "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover",
+    "cycle-stands", "street-planter", "cafe-table", "flag-span"
   ];
 
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) {
@@ -78,6 +79,10 @@ internal static class UrbanDressing {
     var origin = world.Origin;
     var placements = new Dictionary<(string Name, int X, int Z), List<Transform3D>>();
     var trees = new LineIndex();
+    var paving = new HighStreetPaving(hm, origin, roads, paths);
+    var buildings = new LineIndex();
+    foreach (var b in world.Buildings)
+      if (b.Footprint.Length > 2) buildings.Add([.. b.Footprint, b.Footprint[0]], 0);
     foreach (var t in world.Trees) trees.Add([t, [t[0] + .01, t[1]]], .55);
     Vector3 At(double e, double n, double h) {
       var p = WorldFrame.ToLocal(e, n, h, origin.E, origin.N);
@@ -95,16 +100,20 @@ internal static class UrbanDressing {
     }
     foreach (var edge in edges.Where(e => Lane(e.Id))) {
       var mall = edge.Id == "the-mall";
+      var street = LondonFrontages.IsRoad(edge.Id);
+      var oxford = edge.Id == "oxford-street";
+      var pavementWidth = oxford ? 5.55f : 4.65f;
       double Half(double d) => (mall && kit.WideMall ? NearbySite.MallWidth(edge.WidthM, d) : edge.WidthM) / 2;
-      (double E, double N) KerbPoint(int index, int side) {
+      (double E, double N) KerbPoint(int index, int side, double extra = 0) {
         var here = edge.Points[index];
         var before = edge.Points[Math.Max(0, index - 1)];
         var after = edge.Points[Math.Min(edge.Points.Count - 1, index + 1)];
         var (e, n) = (after.E - before.E, after.N - before.N);
-        var offset = side * (Half(here.RoadOffsetM) + .18) / Math.Max(.001, double.Hypot(e, n));
+        var offset = side * (Half(here.RoadOffsetM) + .18 + extra) / Math.Max(.001, double.Hypot(e, n));
         return (here.E + n * offset, here.N - e * offset);
       }
-      double nextFlag = 72, nextDrain = 25, nextBollard = 27;
+      double nextFlag = 72, nextDrain = 25, nextBollard = 27, nextFurniture = 18, nextSpan = 64;
+      var furnitureRow = 0;
       for (var i = 0; i + 1 < edge.Points.Count; i++) {
         var a = edge.Points[i];
         var b = edge.Points[i + 1];
@@ -119,6 +128,8 @@ internal static class UrbanDressing {
         var flag = mall && nextFlag < b.RoadOffsetM;
         var drain = nextDrain < b.RoadOffsetM;
         var bollard = nextBollard < b.RoadOffsetM;
+        var furnish = street && nextFurniture < b.RoadOffsetM;
+        var festoon = oxford && kit.Detail > 0 && nextSpan < b.RoadOffsetM;
         foreach (var side in new[] { -1, 1 }) {
           var ne = dn * side;
           var nn = -de * side;
@@ -146,6 +157,26 @@ internal static class UrbanDressing {
               }
             }
           }
+          if (street && edgeDressed && inside(ke, kn))
+            paving.Add((ae, an), (be, bn), KerbPoint(i, side, pavementWidth),
+              KerbPoint(i + 1, side, pavementWidth), a.H, b.H, pavementWidth, (float)a.RoadOffsetM, (float)b.RoadOffsetM);
+          if (furnish && edgeDressed) {
+            var choice = (furnitureRow + (side < 0 ? 2 : 0)) % 5;
+            var model = choice switch {
+              0 => "cycle-stands", 1 or 3 => "street-planter",
+              2 when !oxford => "cafe-table", _ => "black-bollard",
+            };
+            var distance = (nextFurniture - a.RoadOffsetM) / segment;
+            var offset = Half(nextFurniture) + (model == "cafe-table" ? 2.16 : 1.08);
+            var (pe, pn) = EN(distance, offset);
+            var radius = model == "cycle-stands" ? .66 : .58;
+            if (Legal(pe, pn, radius) && !buildings.Near(pe, pn, radius + .22)) {
+              // Check the ends of wider racks along the street as well as their centre.
+              if (model != "cycle-stands" ||
+                  Legal(pe - de * 1.55, pn - dn * 1.55, .52) && Legal(pe + de * 1.08, pn + dn * 1.08, .52))
+                Add(model, At(pe, pn, hm.HeightAt(pe, pn) + .042), face);
+            }
+          }
           if (flag && kit.Urban.ContainsKey("flagpole")) {
             // Separate ceremonial poles sit behind the pavement edge. Their arms point toward the road.
             var (e, n) = EN((nextFlag - a.RoadOffsetM) / segment, Half(nextFlag) + 4.2);
@@ -165,6 +196,33 @@ internal static class UrbanDressing {
             if (Legal(e, n, .75)) Add("black-bollard", At(e, n, hm.HeightAt(e, n)), face);
           }
         }
+        if (festoon && edgeDressed && kit.UnionFlag is not null && kit.Urban.ContainsKey("flag-span")) {
+          var f = (nextSpan - a.RoadOffsetM) / segment;
+          var e = a.E + (b.E - a.E) * f;
+          var n = a.N + (b.N - a.N) * f;
+          var off = Half(nextSpan) + 2.0;
+          var le = e - dn * off; var ln = n + de * off;
+          var re = e + dn * off; var rn = n - de * off;
+          // Cross-street spans need both supports clear. The centre owns the cable even at a chunk seam.
+          bool Clear(double x, double y) => !roads.Near(x, y, .49) && !paths.Near(x, y, .8)
+            && !trees.Near(x, y, .5) && !buildings.Near(x, y, .52) && isLand(x, y, [0, 4]);
+          if (inside(e, n) && inside(le, ln) && inside(re, rn) && Clear(le, ln) && Clear(re, rn)) {
+            var axis = new Vector3((float)dn, 0, (float)de);
+            var toward = new Vector3((float)de, 0, (float)-dn);
+            var basis = Basis.LookingAt(toward, Vector3.Up);
+            Add("flagpole", At(le, ln, hm.HeightAt(le, ln)), basis.Rotated(Vector3.Up, MathF.PI / 2));
+            Add("flagpole", At(re, rn, hm.HeightAt(re, rn)), basis.Rotated(Vector3.Up, -MathF.PI / 2));
+            var h = (hm.HeightAt(le, ln) + hm.HeightAt(re, rn)) / 2 + 7.60;
+            Add("flag-span", At(e, n, h), new Basis(axis * (float)(off * 2), Vector3.Up, -toward));
+            for (var k = -2; k <= 2; k++) {
+              var x = k * 1.77;
+              var y = h - .95 + .18 * Math.Pow(x / off, 2);
+              Add("UnionFlag", At(e + dn * x, n - de * x, y), basis.Scaled(new Vector3(.84f, .65f, .7f)));
+            }
+          }
+        }
+        if (furnish) { nextFurniture += 19.5; furnitureRow++; }
+        if (festoon) nextSpan += 92;
         if (flag) nextFlag += 43;
         if (drain) nextDrain += 68;
         if (bollard) nextBollard += 14;
@@ -180,11 +238,12 @@ internal static class UrbanDressing {
           if (Legal(tactileE, tactileN, .58))
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
         }
+    paving.Emit(steps, kit.StreetPaving);
     foreach (var (key, transforms) in placements) {
       var (name, x, z) = key;
       var mesh = name == "UnionFlag" ? (Mesh)kit.UnionFlag! : kit.Urban[name];
       var centre = new Vector3((x + .5f) * 150, 0, (z + .5f) * 150);
-      var shadow = kit.Detail == 2 && name is "flagpole" or "UnionFlag";
+      var shadow = kit.Detail > 0 && name is "flagpole" or "UnionFlag" or "cycle-stands" or "street-planter" or "cafe-table";
       steps.Add(p => SceneryBuilder.Multi(p, $"Urban_{name}_{x}_{z}", mesh, transforms, centre, name is "flagpole" or "UnionFlag" ? 420 : 290, shadow));
     }
   }
