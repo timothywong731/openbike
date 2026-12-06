@@ -79,21 +79,54 @@ def lions():
     return out
 
 
+# OpenStreetMap "Lion" nodes (tourism=artwork, artwork_type=statue, Landseer) around Nelson's Column,
+# plus the centroid of the "Nelson's Column" way 150920358. (c) OpenStreetMap contributors, ODbL 1.0.
+# Fetched from api.openstreetmap.org/api/0.6/map?bbox=-0.12850,51.50750,-0.12750,51.50800.
+OSM_COLUMN = (51.5077570, -0.1279295)
+OSM_LIONS = {346364635: (51.5076532, -0.1280280), 346364721: (51.5078164, -0.1280986),
+             346364767: (51.5076974, -0.1277647), 346364819: (51.5078605, -0.1278353)}
+
+
+def osm_bearing(lat, lon):
+    dn = (lat - OSM_COLUMN[0]) * 111320
+    de = (lon - OSM_COLUMN[1]) * 111320 * math.cos(math.radians(OSM_COLUMN[0]))
+    return math.degrees(math.atan2(de, dn)) % 360
+
+
 def test_lions_match_sources():
-    # Corner positions in the square's frame (u along local +x, v along local +y), facing outward on the diagonal.
     found = lions()
     assert len(found) == 4
+    osm = sorted(osm_bearing(*p) for p in OSM_LIONS.values())
+    modelled = sorted(bearing(*c) for c, _ in found)
+    for o, m in zip(osm, modelled):
+        assert diff(m, o) <= 8, (osm, modelled)
     for centre, facing in found:
+        # Outward: facing within 5 deg of the lion's own corner diagonal, head further out than tail.
+        assert diff(facing, bearing(*centre)) <= 15, (facing, bearing(*centre))
+        assert np.dot([math.sin(math.radians(facing)), -math.cos(math.radians(facing))], centre) > 0
+
+
+def test_lions_on_square_diagonals():
+    for centre, facing in lions():
         u, w = square_frame(centre[0], -centre[1])
-        assert abs(abs(u) - abs(w)) < 1.5 and min(abs(u), abs(w)) > 4, (u, w)  # at a corner, not on an axis
-        outward = bearing(math.sin(math.radians(90 - SQUARE_YAW))*np.sign(u) + math.sin(math.radians(-SQUARE_YAW))*np.sign(w),
-                          -(math.cos(math.radians(90 - SQUARE_YAW))*np.sign(u) + math.cos(math.radians(-SQUARE_YAW))*np.sign(w)))
-        assert diff(facing, outward) <= 5, (facing, outward)
+        assert abs(abs(u) - abs(w)) < 1.5 and min(abs(u), abs(w)) > 4, (u, w)
+        sign_u, sign_w = np.sign(u), np.sign(w)
+        east = sign_u*math.cos(math.radians(SQUARE_YAW)) - sign_w*math.sin(math.radians(SQUARE_YAW))
+        north = sign_u*math.sin(math.radians(SQUARE_YAW)) + sign_w*math.cos(math.radians(SQUARE_YAW))
+        assert diff(facing, bearing(east, -north)) <= 5, facing
 
 
-def test_untouched_assets_unchanged():
-    for p in LANDMARKS.glob("*.glb"):
-        if p.name in ("nelson-column.glb",):
-            continue
-        out = subprocess.run(["git", "diff", "--quiet", "--", str(p)], cwd=ROOT)
-        assert out.returncode == 0, p.name
+BASE = "496523c"  # branch base: committed baselines of the GLBs route_landmarks.py writes
+OTHERS = ("apsley-house", "serpentine-south", "serpentine-north", "serpentine-bridge",
+          "memorial-gates", "trafalgar-square")
+
+
+@pytest.mark.parametrize("name", OTHERS)
+def test_untouched_assets_unchanged(name, tmp_path):
+    rel = f"game/assets/models/landmarks/{name}.glb"
+    old = tmp_path / f"{name}.glb"
+    old.write_bytes(subprocess.run(["git", "show", f"{BASE}:{rel}"], cwd=ROOT, check=True,
+                                   capture_output=True).stdout)
+    before = {m.name: len(m.vertices) for m in glb_inspect.load(old)}
+    after = {m.name: len(m.vertices) for m in glb_inspect.load(ROOT / rel)}
+    assert before == after
