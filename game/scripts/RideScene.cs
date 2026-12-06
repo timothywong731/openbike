@@ -509,6 +509,7 @@ public partial class RideScene : Node3D {
     if (_junctionCheck && _session!.Cursor.Prompt is { Options.Count: > 1 } && _hud.Junction is { Visible: true }) { _junctionCheck = false; JunctionCheck(); }
     if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }
     else if (_hudShot is not null && HudShotDue(snap, delta)) { SaveShot(_hudShot); DevFinish(); return; } // dev: --hud-shot <png> (see the header)
+    if (Strip(snap, delta)) return; // dev --cam-strip (RideSceneCamera.cs)
     if (!_autoLap) return;
     if (snap.Lap == 1 && snap.LapFraction >= _lapShots * 0.2) {
       var dir = ProjectSettings.GlobalizePath(Evidence);
