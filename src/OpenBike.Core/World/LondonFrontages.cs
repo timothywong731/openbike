@@ -194,7 +194,7 @@ public sealed class LondonFrontages
         _ => LondonBay.BrickShop,
     };
 
-    public static (bool Alternate, uint Paint, uint Sign, uint Display) Appearance(uint seed, LondonWall wall, int bay)
+    public static (int Variant, uint Paint, uint Sign, uint Display) Appearance(uint seed, LondonWall wall, int bay)
     {
         // Use the same frontage and signage for contiguous windows in a large shop.
         var unit = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
@@ -203,9 +203,13 @@ public sealed class LondonFrontages
         var individual = wall.Bay is LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace
             or LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
             or LondonBay.BalconyRetail or LondonBay.TerracottaRetail;
-        var unitSeed = unchecked(seed + (uint)(unit * 9283 + wall.Index * 5963));
-        var styleSeed = individual ? unitSeed : seed;
-        return ((styleSeed ^ (styleSeed >> 13)) % 7 < 3,
+        var rowSeed = unchecked(seed + (uint)wall.Index * 5963);
+        var unitSeed = unchecked(rowSeed + (uint)unit * 9283);
+        var styleSeed = individual ? rowSeed : seed;
+        var style = styleSeed ^ (styleSeed >> 13);
+        // Cycle through all four distinct elevations in a row of shops, starting at a seeded offset.
+        if (individual) style = unchecked(style + (uint)unit * ((styleSeed & 4) == 0 ? 1u : 3u));
+        return ((int)(style & 3),
             ((unitSeed >> 6) ^ unitSeed) % 12, ((unitSeed >> 15) ^ (unitSeed >> 2)) % 32,
             ((unitSeed >> 13) + (uint)(bay * 73)) & 255);
     }

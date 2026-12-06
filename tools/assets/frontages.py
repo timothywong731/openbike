@@ -20,6 +20,10 @@ SOURCE = ROOT / "content/urban/london-frontages.blend"
 
 # The second UV layer stores a finish identifier for the opaque Godot shader.
 FINISH = {
+    "honeybrick": ("ac8154", .36), "glazed-green": ("4a6b55", .45), "glazed-oyster": ("d3be96", .46),
+    "glazed-oxblood": ("873f41", .47), "tile-blue": ("3d6270", .48), "tile-inset": ("b6ac8a", .49),
+    "timber": ("926348", 1), "wine": ("8a454f", 1), "bouquet": ("bd7387", .82), "ink": ("242631", 1), "gold": ("ae854c", 1),
+    "room-pane": ("7d99a7", .72), "display-room": ("d7a375", .877), "menu": ("ebdbae", .934),
     "faience": ("7e998b", .58), "sandstone": ("cbad86", .52), "stock": ("aa885c", .28), "brick": ("ad6b52", .28), "darkbrick": ("925946", .28), "terra": ("b77451", .28),
     "stone": ("ded0b6", .52), "shadow": ("b9a58d", .52), "cream": ("eee4d0", .52),
     "concrete": ("b7b6ac", .52), "sash": ("eee5d3", 1), "bronze": ("735747", 1),
@@ -256,21 +260,23 @@ class Bay(KitMesh):
             rgb = tuple(linear(int(rgb[i:i+2],16)/255) for i in (0,2,4))
             # UVs on all planes, in metres. Only fascia faces use normalized atlas coordinates.
             points = [mesh.vertices[v].co for v in face.vertices]
-            if finish in ("sign","interior"):
+            use_local_uv = finish in ("sign","interior","room-pane","display-room","menu")
+            if use_local_uv:
                 left, right = min(v.x for v in points), max(v.x for v in points)
                 low, high = min(v.z for v in points), max(v.z for v in points)
+            phase = .5 + .47 * math.sin(left*71.1 + low*26.7) if finish == "room-pane" else .5
             for loop in face.loop_indices:
                 p = mesh.vertices[mesh.loops[loop].vertex_index].co
                 colors.data[loop].color = (*rgb,1)
-                finish_uv.data[loop].uv = (mask,.5)
+                finish_uv.data[loop].uv = (mask,phase)
                 axis = max(range(3),key=lambda i: abs(face.normal[i]))
                 u, v = ((p.y,p.z),(p.x,p.z),(p.x,p.y))[axis]
-                uv.data[loop].uv = ((right-p.x)/(right-left),(p.z-low)/(high-low)) if finish in ("sign","interior") \
+                uv.data[loop].uv = ((right-p.x)/(right-left),(p.z-low)/(high-low)) if use_local_uv \
                     else (u,v)
         mesh.update()
         mesh.calc_loop_triangles()
         assert all(t.area > 1e-8 for t in mesh.loop_triangles)
-        assert len(mesh.loop_triangles) <= 4000, (name,len(mesh.loop_triangles))
+        assert len(mesh.loop_triangles) <= (5000 if isinstance(self,DetailedBay) else 4000), (name,len(mesh.loop_triangles))
         return bpy.data.objects.new(name,mesh)
 
 
@@ -631,13 +637,15 @@ def terracotta_retail():
 
 
 
-def shopfront_variant(width, height, wall, ground, floors, roof, accent):
+def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_type=Bay):
     """Match the companion bay's footprint. Change the elevation and shop program."""
-    b=Bay(width,height,wall)
+    b=bay_type(width,height,wall)
     kind, top, detail=ground
     if kind=="shop":
         b.shop(width*.89,top,fabric=detail in ("produce","flowers","bakery"),framed=detail!="fashion",display=detail)
         b.band(top+.74,.20,.25,accent,back=.018)
+    elif kind=="premises":
+        b.premises(top,*detail,accent)
     elif kind=="entry":
         b.band(.23,top-.24,.10,"shadow",back=.015)
         b.arch(width*.50,top-.91,.54)
@@ -741,6 +749,197 @@ VARIANTS = {
 }
 
 
+
+class DetailedBay(Bay):
+    def cut_glass(self,x,z,w,h,front,warm=False):
+        if warm:
+            super().cut_glass(x,z,w,h,front,True)
+            return
+        self.front(front,[(x-w/2,z),(x+w/2,z),(x+w/2,z+h),(x-w/2,z+h)],"room-pane")
+
+    def premises(self,top,trade,layout,finish):
+        w=self.width*.91
+        door=w*(.28 if layout=="panelled" else .23)
+        if layout=="corner":
+            openings=[(-w/2,-w/2+door,True),(-w/2+door,w/2,False)]
+        else:
+            openings=[(-w/2,-door/2,False),(-door/2,door/2,True),(door/2,w/2,False)]
+        frame="bronze" if layout=="arcade" else "paint"
+        reveal=.13 if layout=="folding" else .20
+        self.box(0,.026,.26,w+.04,.032,top-.28,"ink")
+        for a,b,entry in openings:
+            x=(a+b)/2
+            span=b-a
+            seat=.48 if not entry else .11
+            head=top-.49
+            pane=span-.115
+            if entry:
+                self.box(x,.188,.18,pane,.117,.50 if layout=="panelled" else .17,frame,bevel=.014)
+                self.cut_glass(x,.73 if layout=="panelled" else .39,pane,head-(.75 if layout=="panelled" else .42),.236)
+                self.box(x+.17,.272,1.086,.034,.034,.245,"bronze",bevel=.006)
+                if layout=="panelled":
+                    self.box(x,.248,.265,pane*.76,.019,.287,"tile-inset",bevel=.013)
+            else:
+                self.box(x,.164,.19,span-.075,.32,seat-.19,finish,bevel=.017)
+                self.front(.058,[(a+.048,seat),(b-.048,seat),(b-.048,head),(a+.048,head)],"display-room")
+                self.display_fitout(x,seat,pane,head,trade)
+                if layout in ("panelled","folding"):
+                    for i in range(1,3):
+                        self.box(a+span*i/3,.285,seat+.012,.039,.096,head-seat-.008,frame)
+                if layout=="panelled":
+                    self.box(x,.281,head-.275,pane-.012,.116,.040,frame)
+                    for i in range(1,4):
+                        u=a+span*i/4
+                        self.front(.342,[(u-.10,head-.24),(u,head-.34),(u+.10,head-.24),(u,head-.14)],"gold")
+                if layout=="arcade":
+                    r=pane/2
+                    for i in range(1,7):
+                        phi=i*math.pi/7
+                        self.beam((x,.274,head-.11),(x+r*.94*math.cos(phi),.274,head-.11+r*.43*math.sin(phi)),
+                                  .014,"bronze",4)
+            self.cut_glass(x,head+.095,pane,.318,reveal+.106)
+            self.box(x,.264,head+.023,span-.064,.128,.071,frame,bevel=.009)
+        for x in [openings[0][0],*(b for a,b,entry in openings)]:
+            trimmed=layout in ("panelled","arcade")
+            body=.134 if trimmed else .076
+            self.box(x,.180,.21,body,.334,top+.036,finish if trimmed else frame,bevel=.012)
+            self.box(x,.219,.23,body+.047,.31,.16,"iron",bevel=.013)
+            self.box(x,.274,top-.106,body+.058,.255,.19,"gold" if trimmed else frame,bevel=.013)
+        for face,material in ((.312,"paint"),(.348,"sign")):
+            self.front(face,[(-w*.50,top+.13),(w*.50,top+.13),(w*.50,top+.50),(-w*.50,top+.50)],material)
+        self.box(0,.192,top+.038,w+.20,.398,.081,finish,bevel=.013)
+        self.box(0,.196,top+.521,w+.23,.430,.121,"gold" if layout=="panelled" else finish,bevel=.018)
+        if layout in ("corner","folding"):
+            z=top+.017
+            self.profile([
+                [(-w*.47,.304,z-.49),(w*.47,.304,z-.49),(w*.47,.786,z-.49),(-w*.47,.786,z-.49)],
+                [(-w*.47,.322,z-.013),(w*.47,.322,z-.013),(w*.47,.416,z-.013),(-w*.47,.416,z-.013)],
+            ],"awning")
+            self.box(0,.747,z-.586,w*.936,.067,.109,"awning")
+        if trade in ("cafe","bistro","pub","tearoom") and layout!="folding":
+            x=-w*.442
+            self.box(x,.325,.92,.238,.075,.405,"iron",bevel=.022)
+            self.front(.366,[(x-.097,.985),(x+.097,.985),(x+.097,1.279),(x-.097,1.279)],"menu")
+        self.band(top+.728,.097,.238,finish,back=.018)
+
+    def display_fitout(self,x,z,w,head,trade):
+        if trade=="tailor":
+            self.box(x,.169,head-.48,w*.91,.043,.041,"bronze")
+            for j in range(3):
+                u=x+(j-1)*w*.276
+                shoulder=head-.67-.08*(j%2)
+                hem=max(z+.28,shoulder-1.10)
+                self.beam((u,.163,head-.476),(u,.166,shoulder+.07),.011,"iron",4)
+                self.rectangular(u,.190,[(hem,w*.154,.076),(shoulder-.19,w*.187,.093),
+                    (shoulder,w*.191,.087),(shoulder+.10,w*.084,.098)],
+                    ("wine","book","ochre")[j],bevel=.032)
+            return
+        if trade in ("cafe","bistro","pub","tearoom"):
+            # Recessed table, cups and banquette sit within the facade depth.
+            warm=trade in ("bistro","pub")
+            h=z+.23*(head-z)
+            self.box(x,.087,z+.015,w*.86,.070,h-z+.18,"wine" if warm else "timber",bevel=.026)
+            self.box(x,.125,h+.186,w*.88,.100,.071,"bronze",bevel=.012)
+            self.box(x,.086,head-.95,w*.45,.041,.33,"reveal",bevel=.014)
+            for i in range(3):
+                self.box(x,.108,head-.865+i*.061,w*(.27-(i%2)*.07),.007,.014,"cup")
+            for shift in (-.24,.24):
+                u=x+w*shift
+                self.box(u,.114,z+.06,w*.357,.107,.316,"wine" if warm else "tile-inset",bevel=.028)
+                self.box(u,.195,z+.452,w*.326,.204,.043,"timber",bevel=.016)
+                self.box(u,.187,z+.136,.039,.061,.32,"bronze")
+                for k in (-1,1):
+                    cx=u+k*w*.078
+                    self.lathe(cx,.191,[(z+.495,.055),(z+.507,.055)],"cup",8)
+                    self.lathe(cx,.191,[(z+.507,.021),(z+.553,.032)],"cup",8)
+                self.lathe(u,.172,[(head-.485,.074),(head-.446,.087),(head-.345,.038)],"lamp-shade",8)
+                self.lathe(u,.172,[(head-.509,.035),(head-.481,.049)],"lamp-bulb",8)
+                self.box(u,.171,head-.35,.015,.023,.34,"bronze")
+        else:
+            for j in range(2):
+                h=z+.33+j*.577
+                self.box(x,.164,h-.042,w*.89,.182,.056,"timber",bevel=.012)
+                for k in (-1,0,1):
+                    u=x+k*w*.253
+                    if trade in ("florist","market"):
+                        self.lathe(u,.179,[(h+.016,.047),(h+.103,.066),(h+.154,.043)],
+                                   ("green","ochre","bag")[(k+j)%3],6)
+                        if trade=="florist":
+                            self.beam((u,.179,h+.145),(u+.035,.183,h+.268),.012,"green",4)
+                            self.lathe(u+.035,.183,[(h+.254,.021),(h+.289,.048),(h+.306,.023)],"bouquet",6)
+                    else:
+                        self.box(u,.177,h+.017,w*.145,.111,.154+((k+j)%3)*.06,
+                                 ("wine","book","ochre")[k+1],bevel=.009)
+
+
+# Two additional elevations per compatible family. Keep the existing wall fit and route placement.
+# name, wall finish, entrance/shop trade, storefront layout, trim, upper window sequence, roof
+DETAILED_FRONTS = (
+    ("baker-cream-bakery", (
+        ("baker-tiled-public-house","brick","pub","panelled","glazed-green",("venetian","paired","arched"),"dormer"),
+        ("baker-cafe-terrace","honeybrick","cafe","corner","tile-blue",("oriel","balcony","paired"),"pediment"))),
+    ("marylebone-venetian", (
+        ("marylebone-brasserie","cream","bistro","arcade","glazed-oyster",("triplet","balcony","arched","paired"),"parapet"),
+        ("portman-restaurant","sandstone","bistro","folding","tile-blue",("venetian","oriel","triplet","ribbon"),"parapet"))),
+    ("oxford-beaux-arts", (
+        ("oxford-strand-dining","stone","bistro","arcade","glazed-oyster",("venetian","balcony","triplet","oriel"),"parapet"),
+        ("oxford-silk-emporium","cream","tailor","panelled","glazed-oxblood",("triplet","venetian","balcony","ribbon"),"dormer"))),
+    ("oxford-polychrome-brick", (
+        ("oxford-terracotta-grill","terra","bistro","folding","tile-blue",("ribbon","venetian","triplet","arched","paired"),"parapet"),
+        ("oxford-books-arcade","honeybrick","books","panelled","glazed-green",("balcony","arched","paired","oriel","paired"),"parapet"))),
+    ("oxford-smoked-glass", (
+        ("oxford-modern-plate-glass","concrete","cafe","folding","glazed-oyster",("ribbon","triplet","ribbon","ribbon","triplet","ribbon"),"parapet"),
+        ("oxford-modernes-fin","faience","tailor","corner","glazed-green",("triplet","ribbon","oriel","ribbon","triplet","ribbon"),"parapet"))),
+    ("marylebone-stock-terrace", (
+        ("marylebone-terrace-fanlight","honeybrick","entry","","cream",("venetian","balcony","paired"),"dormer"),
+        ("marylebone-home-oriel","darkbrick","entry","","sandstone",("oriel","oriel","triplet"),"pediment"))),
+    ("baker-red-oriel", (
+        ("baker-coffee-oriel","brick","cafe","corner","glazed-green",("oriel","venetian","oriel"),"dormer"),
+        ("baker-florist-lantern","honeybrick","florist","arcade","glazed-oyster",("triplet","oriel","balcony"),"pediment"))),
+    ("oxford-iron-balconies", (
+        ("oxford-balcony-tea-room","cream","tearoom","panelled","tile-blue",("balcony","venetian","balcony","triplet"),"dormer"),
+        ("oxford-stone-market","stone","market","folding","glazed-green",("oriel","triplet","venetian","paired"),"parapet"))),
+    ("regents-stucco-pediment", (
+        ("regents-paired-terrace","cream","entry","","cream",("paired","balcony","triplet"),"dormer"),
+        ("regents-arched-terrace","stone","entry","","stone",("venetian","venetian","paired"),"parapet"))),
+    ("park-lane-oriel", (
+        ("park-lane-hotel-entry","sandstone","entry","","cream",("venetian","oriel","triplet","paired"),"pediment"),
+        ("park-lane-terrace-flower","honeybrick","entry","","cream",("balcony","arched","balcony","venetian"),"dormer"))),
+    ("carlton-ionic", (
+        ("carlton-classical-arches","stone","entry","","cream",("venetian","venetian","paired"),"pediment"),
+        ("carlton-parapet-balconies","cream","entry","","stone",("balcony","oriel","triplet"),"parapet"))),
+    ("carlton-ornate-gable", (
+        ("carlton-arched-pavilion","cream","entry","","cream",("oriel","venetian","paired"),"pediment"),
+        ("carlton-slate-pavilion","sandstone","entry","","cream",("venetian","balcony","oriel"),"dormer"))),
+    ("whitehall-red-civic", (
+        ("whitehall-terracotta-office","terra","entry","","cream",("triplet","venetian","oriel","paired"),"parapet"),
+        ("whitehall-banded-office","honeybrick","entry","","stone",("paired","balcony","triplet","venetian"),"pediment"))),
+    ("mews-coach-doors", (
+        ("mews-studio-fanlight","honeybrick","coach","","stone",("arched",),"pediment"),
+        ("mews-brick-coach-house","brick","coach","","iron",("paired",),"dormer"))),
+    ("tudor-gabled-court", (
+        ("tudor-stone-mullions","honeybrick","entry","","stone",("venetian","triplet"),"parapet"),
+        ("tudor-gabled-oriel","darkbrick","entry","","sandstone",("oriel","arched"),"pediment"))),
+    ("marylebone-florist", (
+        ("marylebone-greengrocer","honeybrick","market","corner","glazed-green",("arched","oriel","paired"),"dormer"),
+        ("marylebone-flower-rooms","brick","florist","panelled","tile-blue",("triplet","venetian","oriel"),"pediment"))),
+    ("edwardian-double-bay", (
+        ("edwardian-fanlight-terrace","honeybrick","entry","","stone",("arched","balcony","paired"),"dormer"),
+        ("edwardian-stone-oriel","brick","entry","","sandstone",("oriel","triplet","venetian"),"parapet"))),
+    ("oxford-green-faience", (
+        ("oxford-cream-tile-tearoom","glazed-oyster","tearoom","arcade","glazed-green",("venetian","triplet","balcony","oriel","paired"),"pediment"),
+        ("oxford-oxblood-tavern","brick","pub","panelled","glazed-oxblood",("oriel","venetian","ribbon","triplet","paired"),"parapet"))),
+)
+
+
+def detailed_front(companion,recipe):
+    name, wall, trade, layout, accent, forms, roof=recipe
+    width,height,_,ground,floors,_,_=VARIANTS[companion]
+    kind=trade if trade in ("entry","coach") else "premises"
+    assert len(forms)==len(floors),name
+    return shopfront_variant(width,height,wall,(kind,ground[1],(trade,layout)),
+                             [(z,pitch,form) for (z,pitch,_),form in zip(floors,forms)],roof,accent,DetailedBay)
+
 MODELS = {
     "stock-grocer": stock_grocer, "edwardian-bay": edwardian_bay, "terracotta-retail": terracotta_retail,
     "carlton-terrace": carlton_terrace, "carlton-pavilion": lambda: carlton_terrace(True),
@@ -767,6 +966,9 @@ def main():
     OUT.mkdir(parents=True,exist_ok=True)
     assert len(MODELS) == len(VARIANTS) == 18 and not set(MODELS) & set(VARIANTS)
     models = [*MODELS.items(), *((name, lambda args=args: shopfront_variant(*args)) for name,args in VARIANTS.items())]
+    models.extend((recipe[0], lambda ref=ref, recipe=recipe: detailed_front(ref, recipe))
+                  for ref, pair in DETAILED_FRONTS for recipe in pair)
+    assert len(models) == len({name for name,_ in models}) == 72
     for i,(name,model) in enumerate(models):
         bay = model()
         ob = bay.finish_object(name, material)
@@ -784,7 +986,7 @@ def main():
         assert tris == len(ob.data.loop_triangles)
         print(f"{name}: {tris} tris, {path.stat().st_size} bytes, {bay.width} m x {bay.height} m above pavement")
         ob.select_set(False)
-        ob.location = (i % 9 * 8, i // 9 * -7, 0)
+        ob.location = (i % 12 * 8, i // 12 * -8, 0)
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == "VIEW_3D":

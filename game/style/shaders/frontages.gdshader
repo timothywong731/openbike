@@ -40,19 +40,20 @@ void fragment() {
 			c = mix(c, c * 0.48 + vec3(0.34), stripe * 0.74);
 		}
 		if (finish < 0.08) {
-			float row = floor(variation.b * 32.0);
-			float ink = texture(signs, vec2(0.04 + UV.x * 0.92, (row + 0.10 + UV.y * 0.80) / 32.0)).r;
+			float row = floor(variation.b * 64.0);
+			float ink = texture(signs, vec2(0.04 + UV.x * 0.92, (row + 0.10 + UV.y * 0.80) / 64.0)).r;
 			c = mix(c, vec3(0.89, 0.76, 0.48), ink);
 		}
 	} else if (finish < 0.62) {
 		bool brick = finish < 0.40;
+		bool glazed = finish > .44 && finish < .50;
 		vec3 n = abs(normalize(world_n));
 		vec2 xy = n.y > 0.6 ? world_p.xz : vec2(n.x > n.z ? world_p.z : world_p.x, world_p.y);
 		float bond = floor(variation.r * 3.0) * 0.5;
-		vec2 scale = brick ? mix(vec2(0.235, 0.076), vec2(0.282, 0.092), bond) : vec2(1.22, 0.53);
+		vec2 scale = brick ? mix(vec2(0.235, 0.076), vec2(0.282, 0.092), bond) : glazed ? vec2(.155,.155) : vec2(1.22, 0.53);
 		vec2 course = xy / scale;
 		float row = floor(course.y);
-		course.x += mod(row, 2.0) * 0.5;
+		if (!glazed) course.x += mod(row, 2.0) * 0.5;
 		if (brick && bond > 0.74 && mod(row, 3.0) < .5) {
 			course.x *= 1.71;
 		}
@@ -67,6 +68,13 @@ void fragment() {
 			c *= mix(vec3(0.79, 0.88, 1.08), vec3(1.12, 1.04, 0.83), variation.r);
 			c *= 1.0 + (.54 * patch + .31 * face_tone) * blend - edge_lip * .13;
 			c = mix(c, c * 0.57 + vec3(0.125, 0.105, 0.08), mortar * 0.72);
+		} else if (glazed) {
+			float lip = smoothstep(.34, .47, max(seam.x, seam.y)) * blend;
+			float tint = step(.58, variation.r) * (finish < .485 ? .43 : .15);
+			c = mix(c, c * mix(vec3(.76, 1.12, .98), vec3(1.16, .91, .70), variation.r), tint);
+			c = mix(c * (1.0 + face_tone * .22 - lip * .16), c * .55, mortar * .87);
+			ROUGHNESS = .32 + .44 * mortar + grain * .15;
+			SPECULAR = .45;
 		} else {
 			c = mix(c * mix(vec3(0.92, 0.94, 1.04), vec3(1.09, 1.02, 0.91), variation.r), c * 0.81, mortar * 0.43);
 		}
@@ -74,7 +82,20 @@ void fragment() {
 	} else if (finish < 0.91) {
 		ROUGHNESS = 0.33;
 		SPECULAR = 0.38;
-		if (finish > 0.76) {
+		if (finish > .71 && finish < .73) {
+			float window_seed = fract(variation.a + UV2.y * .83);
+			float phase = TIME * .027 + window_seed * 31.0;
+			float roll = mix(.45, .90, .5 + .5 * sin(phase));
+			float sky = smoothstep(.06, .94, 1.0 - UV.y);
+			c = mix(c * .60, c * 1.12, sky);
+			float shade = 1.0 - smoothstep(roll - .026, roll + .026, UV.y);
+			float stripe = (.82 + .18 * cos(UV.y * 87.0)) * (1.0 - smoothstep(.05,.18,fwidth(UV.y)));
+			float curtains = 1.0 - smoothstep(.10,.19,min(UV.x,1.0-UV.x));
+			if (window_seed > .62) c = mix(c, mix(vec3(.12,.077,.046),vec3(.29,.26,.18),stripe),shade * .65);
+			if (window_seed < .30) c = mix(c, mix(vec3(.18,.16,.13),vec3(.28,.11,.08),variation.r),curtains * .62);
+			float warm = smoothstep(.76,.94,window_seed) * (.8 + .2 * sin(phase * 2.7));
+			EMISSION = vec3(.27,.105,.032) * warm * (.22 + .48 * shade);
+		} else if (finish > 0.76) {
 			vec3 tint = mix(vec3(0.72, 0.77, 1.1), vec3(1.12, 1.0, 0.76), variation.a);
 			c *= tint;
 			if (abs(finish - .848) < .004) {
@@ -87,7 +108,14 @@ void fragment() {
 				vec3 ink = mix(fascia(floor(variation.g * 12.0)) * 1.4, vec3(.82, .56, .26), illustration);
 				if (variation.a > .46) c = mix(c, ink, panel * .82);
 			}
-			EMISSION = c * (finish > .86 ? .98 : .21 + .27 * variation.a);
+			if (abs(finish - .877) < .004) {
+				float panel = smoothstep(.38,.47,1.0-abs(UV.x-.50)*2.0);
+				float light = .81 + .19 * sin(TIME * .20 + variation.a * 11.0);
+				c *= .61 + .22 * panel + .25 * UV.y;
+				EMISSION = c * (.30 + .18 * light + .25 * variation.a);
+			} else {
+				EMISSION = c * (finish > .86 ? .98 : .21 + .27 * variation.a);
+			}
 		} else {
 			c = mix(c, mix(vec3(.16, .26, .38), vec3(.28, .31, .34), variation.r), 0.36) * (.88 + .31 * variation.a);
 			// Broad interior tones stay visible after fine blind slats fade in the distance.
@@ -96,6 +124,11 @@ void fragment() {
 			if (variation.a > .78) c = mix(c, c * .67 + vec3(.11,.086,.061), .35 + .30 * blinds);
 			if (variation.a < .16) c *= .72;
 		}
+	} else if (abs(finish - .934) < .003) {
+		float ruled = smoothstep(.38,.44,fract(UV.y * 8.0)) * (1.0 - smoothstep(.49,.54,fract(UV.y * 8.0)));
+		float right = .78 - .19 * fract(floor(UV.y * 8.0) * .37 + variation.a);
+		float mask = smoothstep(.13,.16,UV.x) * (1.0 - smoothstep(right,right+.033,UV.x));
+		c = mix(c, vec3(.14,.08,.04),ruled * mask * .72);
 	}
 	ALBEDO = c;
 }

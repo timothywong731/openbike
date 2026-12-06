@@ -89,3 +89,13 @@ The street kit adds two streetlights, two signal heads, stone and banded bollard
 The supplied Baker Street, Oxford Street and Regent Street concepts guided materials and silhouettes. [Oxford Street reference](https://www.google.com/maps/@?api=1&map_action=pano&pano=-dsu5384fIH0q9CaSj9mLQ&heading=263&pitch=14) · [Cumberland Gate crossing reference](https://www.google.com/maps/@?api=1&map_action=pano&pano=34MGe_rU6wwF43kRSayNOg&heading=71&pitch=2)
 
 Rebuild with Blender 5.3 using `tools/assets/frontages.py` and `tools/assets/london_streets.py`. The latter writes the editable `content/urban/london-streets.blend` library. Regenerate the sign atlas with `python tools/assets/frontage_signs.py`.
+
+## London shops and window treatments
+
+The editable frontage library contains 72 elevations. Retail additions include tiled pubs, cafés, restaurants, tearooms, bookshops, florists, tailors and grocers. Residential and civic variants add fanlights, projecting oriels, balconies and gabled rooflines. The four elevation choices in each family use the same fitting dimensions. Formal terraces select a coherent architecture and independent retail units can vary by storefront.
+
+The 64-sign atlas reserves dedicated rows for food service and specialist retail. Shop identity and masonry use stable building and unit data when loading a street. Detailed windows vary their fabrics, blind coverage and room lighting independently. Tables, counters, cups and light fixtures have geometry behind the glazing. The glass uses a lightweight procedural finish.
+
+The supplied OpenBike concepts and published London architecture informed the original assets. [The Prince Regent’s terracotta frontage](https://historicengland.org.uk/listing/the-list/list-entry/1239813) · [The Red Lion’s etched glass and joinery](https://historicengland.org.uk/listing/the-list/list-entry/1066873) · [The Old Crown’s plate-glass frontage](https://historicengland.org.uk/listing/the-list/list-entry/1486033)
+
+Rebuild the library with `tools/assets/frontages.py` in Blender 5.3 and the signage with `python tools/assets/frontage_signs.py`.
