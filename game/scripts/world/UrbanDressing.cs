@@ -82,7 +82,10 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("nelson-column") && double.Hypot(e - 530018.74, n - 180419.57) < 10
     || kit.Heritage.Contains("duke-of-york-column") && double.Hypot(e - 529758.75, n - 180251.88) < 4
     || kit.Heritage.Contains("mall-artillery-memorial") && double.Hypot(e - 529809.61, n - 180158.84) < 6.5
-    || kit.Heritage.Contains("trafalgar-square") && e is > 529938 and < 530065 && n is > 180471 and < 180546;
+    || kit.Heritage.Contains("trafalgar-square") && e is > 529938 and < 530065 && n is > 180471 and < 180546
+    || kit.Heritage.Contains("horse-guards") && e is > 530076 and < 530103 && n is > 180047 and < 180134
+    || kit.Heritage.Contains("st-martin-in-the-fields") && e is > 530079 and < 530127 && n is > 180529 and < 180554
+    || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18;
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
       WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand) {

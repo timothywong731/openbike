@@ -23,6 +23,9 @@ internal sealed class FrontageDressing : IDisposable {
     (LondonBay.AdmiraltyOffice, "admiralty-office", 6f, 20.2f),
     (LondonBay.Mews, "london-mews", 4.35f, 7.4f),
     (LondonBay.TudorCourt, "tudor-court", 4.6f, 13.25f),
+    (LondonBay.StockGrocer, "stock-grocer", 5.15f, 16.9f),
+    (LondonBay.EdwardianBay, "edwardian-bay", 5.32f, 15.85f),
+    (LondonBay.TerracottaRetail, "terracotta-retail", 6.48f, 22.26f),
   ];
   readonly Dictionary<LondonBay, (Mesh Mesh, float Width, float Height)> _meshes = [];
   readonly ShaderMaterial? _finish;
@@ -74,7 +77,7 @@ internal sealed class FrontageDressing : IDisposable {
           if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
           var pos = origin + along * ((i + .5f - wall.Count / 2f) * width);
           // Keep the masonry continuous across a footprint, while displays and independent shop units can differ.
-          var group = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail or LondonBay.BalconyRetail ? i / 3 : i;
+          var group = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail or LondonBay.BalconyRetail or LondonBay.TerracottaRetail ? i / 3 : i;
           var sign = ((seed >> 10) + (uint)(group * 5 + wall.Index)) % 16;
           var paint = ((seed >> 20) + (uint)(group * 3)) % 8;
           var pattern = new Color((seed & 255) / 255f, (paint + .5f) / 8, (sign + .5f) / 16,

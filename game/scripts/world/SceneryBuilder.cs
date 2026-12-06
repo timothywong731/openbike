@@ -499,7 +499,7 @@ public static class SceneryBuilder {
   /// <summary>A network area's landmarks (Landmarks.London), placed once whatever chunks are in (main thread); the caller shows each
   /// while it is in view.</summary>
   public static List<(Landmark Mark, Node3D Node)> AreaLandmarks(Node3D parent, ChunkIndex ix, WorldKit kit, Heightmap? far) =>
-    Landmarks.London.Select(l => {
+    Landmarks.London.Where(l => l.Name != "LondonCentralMosque" || !kit.Heritage.Contains("london-central-mosque")).Select(l => {
       var h = Landmarks.Base(l, ix.Chunks, far is null ? null : far.HeightAt); // where no chunk is, on the far ground
       var node = LandmarkNode(parent, l.Name, l.E, l.N, h, (e, n, z) => { var v = WorldFrame.ToLocal(e, n, z, ix.Origin.E, ix.Origin.N); return new Vector3(v.X, v.Y, v.Z); });
       node.AddChild(new MeshInstance3D { Name = "Mesh", Mesh = l.Name switch { "BTTower" => kit.Tower, "LondonCentralMosque" => kit.Mosque, _ => kit.Aviary },

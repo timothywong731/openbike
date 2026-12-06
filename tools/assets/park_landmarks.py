@@ -487,8 +487,8 @@ def write(m, prepare=None):
         color = nodes.new("ShaderNodeVertexColor")
         color.layer_name = tint.name
         material.node_tree.links.new(color.outputs["Color"],bsdf.inputs["Base Color"])
-        bsdf.inputs["Roughness"].default_value = {"Iron":.53,"Lantern glass":.35,"Water":.24,"Fountain spray":.26}.get(part,.86)
-        bsdf.inputs["Metallic"].default_value = .25 if part == "Iron" else 0
+        bsdf.inputs["Roughness"].default_value = {"Iron":.53,"Lantern glass":.35,"Water":.24,"Fountain spray":.26,"Dome gold":.34}.get(part,.86)
+        bsdf.inputs["Metallic"].default_value = {"Iron":.25,"Dome gold":.18}.get(part,0)
         mesh.materials.append(material)
         obj = bpy.data.objects.new(part,mesh)
         scene.collection.objects.link(obj)

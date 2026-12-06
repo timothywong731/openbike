@@ -31,6 +31,9 @@ public static class NearbySite
         "osm-150920358" => models.Contains("nelson-column"),
         "osm-297204228" => models.Contains("duke-of-york-column"),
         "osm-1187551170" => models.Contains("mall-artillery-memorial"),
+        "osm-133153176" => models.Contains("horse-guards"),
+        "osm-30734422" => models.Contains("st-martin-in-the-fields"),
+        "osm-5983916" => models.Contains("london-central-mosque"),
         _ => false
     };
 

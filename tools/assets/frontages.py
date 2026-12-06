@@ -20,7 +20,7 @@ SOURCE = ROOT / "content/urban/london-frontages.blend"
 
 # The second UV layer stores a finish identifier for the opaque Godot shader.
 FINISH = {
-    "stock": ("aa885c", .28), "brick": ("ad6b52", .28), "darkbrick": ("925946", .28), "terra": ("b77451", .28),
+    "sandstone": ("cbad86", .52), "stock": ("aa885c", .28), "brick": ("ad6b52", .28), "darkbrick": ("925946", .28), "terra": ("b77451", .28),
     "stone": ("ded0b6", .52), "shadow": ("b9a58d", .52), "cream": ("eee4d0", .52),
     "concrete": ("b7b6ac", .52), "sash": ("eee5d3", 1), "bronze": ("735747", 1),
     "metal": ("717d82", 1), "steel": ("3d4952", 1), "slate": ("4e5e70", 1),
@@ -548,7 +548,81 @@ def tudor_court():
 
 
 
+def stock_grocer():
+    b=Bay(5.15,16.9,"stock")
+    b.shop(4.66,3.54,fabric=True,display="produce")
+    b.cornice(4.3,True)
+    b.pilasters(4.8,7.53,.145,"shadow",.27)
+    for x in (-1.22,1.22):
+        b.arched_sash(x,5.25,1.23,2.38)
+        b.sash(x,9.12,1.23,2.17,rows=3)
+    b.band(8.67,.14,.223,"sandstone",inset=.023,back=.018)
+    b.cornice(11.948,True)
+    b.band(12.51,3.19,.119,"slate",inset=.016,back=.021)
+    for x in (-1.32,1.32):
+        b.box(x,.042,13.092,1.31,.10,1.918,"shadow",bevel=.024)
+        b.sash(x,13.21,1.02,1.56,face=.24,rows=3)
+        b.front(.238,[(x-.737,15.10),(x+.737,15.10),(x,15.58)],"cream")
+        for a,c in (((x-.72,.234,15.07),(x,.234,15.59)),((x,.234,15.59),(x+.72,.234,15.07))):
+            b.beam(a,c,.066,"stone",4)
+    b.band(16.33,.24,.14,"cream",inset=.021,back=.017)
+    b.chimney()
+    return b
+
+
+def edwardian_bay():
+    b=Bay(5.32,15.85,"darkbrick")
+    b.band(.21,3.52,.092,"shadow",inset=.014,back=.008)
+    for z in (.72,1.25,1.78,2.31,2.84,3.37):
+        b.band(z,.044,.114,"stone",inset=.033,back=.075)
+    b.arch(1.6,2.9,.65)
+    b.cornice(3.88)
+    for z in (4.72,8.17):
+        b.rectangular(0,.292,[(z-.13,3.82,.645),(z+.23,3.72,.651),
+                              (z+2.53,3.72,.641),(z+2.69,3.92,.68)],"cream",bevel=.28)
+        for x,w in ((-1.11,.85),(0,1.16),(1.11,.85)):
+            b.box(x,.603,z+.24,w+.093,.073,2.10,"reveal",bevel=.011)
+            b.cut_glass(x,z+.30,w,1.96,.647)
+            for dx in (-w/2,0,w/2):
+                b.box(x+dx,.662,z+.255,.051,.054,2.043,"sash")
+            for h in (.28,.95,1.58,2.27):
+                b.box(x,.670,z+h,w-.03,.042,.053,"sash")
+        b.box(0,.39,z+.101,3.66,.594,.151,"stone",bevel=.074)
+        b.box(0,.412,z+2.45,3.76,.576,.117,"shadow",bevel=.083)
+    b.cornice(11.36,True)
+    for x in (-1.18,1.18):
+        b.sash(x,12.19,1.38,1.87,rows=3)
+    b.cornice(14.55)
+    b.band(15.09,.34,.19,"shadow",inset=.029,back=.017)
+    b.chimney()
+    return b
+
+
+def terracotta_retail():
+    b=Bay(6.48,22.26,"terra")
+    b.shop(5.88,4.23,framed=False,display="books")
+    b.cornice(5.02,True)
+    for z in (5.66,9.12,12.58,16.04):
+        b.rectangular(0,.151,[(z,6.451,.285),(z+.25,6.452,.383),
+                             (z+2.62,6.456,.381),(z+2.78,6.451,.303)],"terra",bevel=.095)
+        for j in range(5):
+            x=(j-2)*1.038
+            b.box(x,.316,z+.54,1.019,.090,1.76,"reveal")
+            b.cut_glass(x,z+.63,.944,1.587,.374)
+            b.box(x,.385,z+1.71,.935,.032,.052,"cream")
+            for dx in (-.475,0,.475):
+                b.box(x+dx,.386,z+.605,.043,.036,1.635,"cream")
+        b.band(z+.22,.15,.358,"shadow",inset=.019,back=.22)
+        b.band(z+2.59,.18,.373,"cream",inset=.018,back=.264)
+    b.band(19.40,.43,.288,"stone",inset=.022,back=.015)
+    for x in (-1.66,0,1.66):
+        b.sash(x,20.23,1.11,1.20,frame="bronze",rows=2)
+    b.band(21.83,.21,.23,"cream",inset=.019,back=.018)
+    return b
+
+
 MODELS = {
+    "stock-grocer": stock_grocer, "edwardian-bay": edwardian_bay, "terracotta-retail": terracotta_retail,
     "carlton-terrace": carlton_terrace, "carlton-pavilion": lambda: carlton_terrace(True),
     "admiralty-office": admiralty_office,
     "london-mews": london_mews, "tudor-court": tudor_court,

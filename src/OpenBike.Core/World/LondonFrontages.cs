@@ -1,6 +1,6 @@
 namespace OpenBike.Core.World;
 
-public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt }
+public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail }
 
 public readonly record struct LondonWall(int Index, LondonBay Bay, double East, double North,
     double OutEast, double OutNorth, double Width, int Count);
@@ -70,7 +70,7 @@ public sealed class LondonFrontages
             var bay = NamedBay(building, outNorth, width);
             if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
                 building.HeightM >= 8 && (width >= 8 || i == primaryWall))
-                bay = ResidentialBay(masonry);
+                bay = ResidentialBay(masonry, building);
             if (bay is null && building.HeightM >= 8 && road != "the-mall")
                 bay = road is null ? DistrictWall(building, east, north, width) : Pick(building, road, north);
             if (bay is null && masonry == LondonMasonry.Mews && width >= 3.8 && road == "side-street")
@@ -78,7 +78,7 @@ public sealed class LondonFrontages
             if (bay is null && i == primaryWall && !_routeViews.Near(east, north, 1.65) &&
                 _routeViews.Near(east + outEast * 13, north + outNorth * 13, 27) &&
                 (building.HeightM >= 8 || masonry == LondonMasonry.Mews && width >= 3.8))
-                bay = ResidentialBay(masonry);
+                bay = ResidentialBay(masonry, building);
             if (bay is not { } style) continue;
             var expectedWidth = style switch
             {
@@ -93,6 +93,9 @@ public sealed class LondonFrontages
                 LondonBay.AdmiraltyOffice => 6,
                 LondonBay.Mews => 4.35,
                 LondonBay.TudorCourt => 4.6,
+                LondonBay.StockGrocer => 5.15,
+                LondonBay.EdwardianBay => 5.32,
+                LondonBay.TerracottaRetail => 6.48,
                 _ => 4.5,
             };
             var count = Math.Clamp((int)Math.Round(width / expectedWidth), 1, 25);
@@ -137,7 +140,7 @@ public sealed class LondonFrontages
         _ => null,
     };
 
-    static LondonBay? ResidentialBay(LondonMasonry masonry) => masonry switch
+    static LondonBay? ResidentialBay(LondonMasonry masonry, Building building) => masonry switch
     {
         LondonMasonry.Stucco => LondonBay.NashTerrace,
         LondonMasonry.Stone => LondonBay.ParkMansion,
@@ -145,6 +148,8 @@ public sealed class LondonFrontages
         LondonMasonry.Service => null,
         LondonMasonry.Mews => LondonBay.Mews,
         LondonMasonry.Tudor => LondonBay.TudorCourt,
+        LondonMasonry.RedBrick or LondonMasonry.Georgian when building.HeightM is >= 12 and <= 21 &&
+            AppearanceSeed(building.Id) % 3 != 0 => LondonBay.EdwardianBay,
         LondonMasonry.RedBrick => LondonBay.AdmiraltyOffice,
         LondonMasonry.ModernStone => null,
         _ => LondonBay.Townhouse,
@@ -165,7 +170,8 @@ public sealed class LondonFrontages
     {
         "osm-39814415" or "osm-350425951" => LondonBay.DepartmentStore, // Selfridges and Orchard House
         "osm-148011237" => LondonBay.BrickShop, // the brick shop terrace opposite 55 Baker Street
-        "osm-350425938" or "osm-350425942" => LondonBay.BrickRetail, // terracotta block west of Orchard House
+        "osm-350425938" => LondonBay.TerracottaRetail, // banded masonry block west of Orchard Street
+        "osm-350425942" => LondonBay.BrickRetail,
         "osm-26996750" => LondonBay.CurtainWall, // Park House
         "osm-3115658" or "osm-157618056" => LondonBay.StoneArch, // northern Baker Street stone block
         _ when road is "outer-circle-1" or "outer-circle-2" => LondonBay.NashTerrace,
@@ -174,11 +180,16 @@ public sealed class LondonFrontages
         _ when b.Style == "modern" && b.HeightM >= 14 => LondonBay.CurtainWall,
         _ when road is "orchard-street" or "side-street" && b.Style == "civic" && b.HeightM >= 17 => LondonBay.DepartmentStore,
         _ when road == "oxford-street" && b.Style == "civic" => LondonBay.DepartmentStore,
+        _ when road == "oxford-street" && b.HeightM >= 16 && AppearanceSeed(b.Id) % 7 < 2 => LondonBay.TerracottaRetail,
         _ when road == "oxford-street" && b.HeightM >= 16 && AppearanceSeed(b.Id) % 4 < 2 => LondonBay.BalconyRetail,
         _ when road == "oxford-street" => b.HeightM < 15 ? LondonBay.BrickShop : LondonBay.BrickRetail,
-        _ when road == "baker-street" && north > 182085 && b.HeightM < 16 => LondonBay.Townhouse,
+        _ when road == "baker-street" && north > 182085 && b.HeightM < 17 =>
+            AppearanceSeed(b.Id) % 4 < 2 ? LondonBay.EdwardianBay : LondonBay.Townhouse,
         _ when b.Style is "civic" or "nash_stucco" && b.HeightM >= 15 => LondonBay.StoneArch,
+        _ when road == "side-street" && b.HeightM is >= 13 and <= 20 && AppearanceSeed(b.Id) % 5 < 2 => LondonBay.EdwardianBay,
         _ when road == "side-street" || b.HeightM < 12.5 => LondonBay.Townhouse,
+        _ when road is "baker-street" or "orchard-street" && b.HeightM <= 21 &&
+            AppearanceSeed(b.Id) % 5 < 2 => LondonBay.StockGrocer,
         _ when road == "baker-street" && b.HeightM >= 14 && AppearanceSeed(b.Id) % 3 == 0 => LondonBay.OrielTerrace,
         _ => LondonBay.BrickShop,
     };

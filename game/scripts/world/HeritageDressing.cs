@@ -19,6 +19,9 @@ public partial class HeritageDressing : Node3D {
     ("serpentine-bridge", 526919.5, 180172.8),
     ("duke-of-york-column", 529758.75, 180251.88),
     ("mall-artillery-memorial", 529809.61, 180158.84),
+    ("horse-guards", 530088.6, 180090),
+    ("st-martin-in-the-fields", 530102.7, 180541.3),
+    ("london-central-mosque", 527382, 182715.23),
   ];
 
   [Export] public bool Mall { get; set; }

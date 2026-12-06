@@ -41,6 +41,14 @@ public class LondonFrontageTests
     }
 
     [Fact]
+    public void SampledOxfordRetailUsesDeepRibbonWindows()
+    {
+        double[][] ring = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
+        var building = new Building("osm-350425938", "", ring, 24, 21, "brick");
+        Assert.Equal(LondonBay.TerracottaRetail, Assert.Single(Site("oxford-street").Walls(building)).Bay);
+    }
+
+    [Fact]
     public void RetainsOriginalWallsOutsideTheSampledAreaAndNextToTheCarriageway()
     {
         double[][] ring = [[-4, -8], [3, -8], [3, 4], [-4, 4]];

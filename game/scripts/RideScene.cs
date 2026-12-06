@@ -167,6 +167,9 @@ public partial class RideScene : Node3D {
         "memorial-gates" => (528527d, 179810d, 16.9d, 528568d, 179802d, 17.7d),
         "trafalgar" => (530041d, 180390d, 11.7d, 530022d, 180441d, 32d),
         "trafalgar-terrace" => (530016d, 180428d, 15.6d, 529989d, 180503d, 18.6d),
+        "horse-guards" => (530019d, 180104d, 6.7d, 530081d, 180090d, 17d),
+        "st-martin" => (530049d, 180488d, 14.4d, 530092d, 180541d, 37d),
+        "mosque" => (527443d, 182745d, 36d, 527383d, 182715d, 49d),
         _ => default,
       };
       if (nearby != default) {
