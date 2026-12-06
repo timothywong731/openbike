@@ -1,3 +1,4 @@
+using OpenBike.Core.Camera;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Session;
 
@@ -106,5 +107,21 @@ public class AppSettingsTests : IDisposable {
     SettingsStore.Save(P, s with { BotMode = "Group", GroupLevelWkg = 3.5, DraftFeelPct = 40 });
     var r = SettingsStore.Load(P);
     Assert.Equal("Group", r.BotMode); Assert.Equal(3.5, r.GroupLevelWkg); Assert.Equal(40, r.DraftFeelPct);
+  }
+  [Fact] public void CameraView_DefaultsToChase_AndRoundTrips() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before the setting
+    var s = SettingsStore.Load(P, out var reset);
+    Assert.False(reset); Assert.Equal("Chase", s.CameraView);
+    SettingsStore.Save(P, s with { CameraView = "FirstPerson" });
+    Assert.Equal("FirstPerson", SettingsStore.Load(P).CameraView);
+  }
+  [Fact] public void CameraViews_Parse_UnknownIsChase() {
+    Assert.Equal(CameraView.FirstPerson, CameraViews.Parse("FirstPerson"));
+    Assert.Equal(CameraView.FirstPerson, CameraViews.Parse(" firstperson "));
+    Assert.Equal(CameraView.Chase, CameraViews.Parse("Chase"));
+    foreach (var bad in new[] { null, "", "Drone" }) Assert.Equal(CameraView.Chase, CameraViews.Parse(bad));
+    Assert.Equal(CameraView.FirstPerson, CameraViews.Toggle(CameraView.Chase));
+    Assert.Equal(CameraView.Chase, CameraViews.Toggle(CameraView.FirstPerson));
   }
 }

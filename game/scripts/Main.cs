@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Godot;
+using OpenBike.Core.Camera;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Export;
 using OpenBike.Core.Ghosts;
@@ -347,6 +348,14 @@ public partial class Main : Control {
     det.Selected = WorldDetailLevel.IndexOf(s.WorldDetail);
     dr.AddChild(det); col.AddChild(dr);
     col.AddChild(Ui.Label("Low and Medium draw fewer people, cars and clouds, for slower PCs. (restart ride to apply)", "Unit", wrap: true));
+    var cr = new HBoxContainer(); cr.AddThemeConstantOverride("separation", 12); // the ride camera: applies at once, mid-ride too
+    cr.AddChild(Ui_Label("Camera", 180));
+    var cam = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
+    cam.AddItem("Behind the rider"); cam.AddItem("First person"); // CameraView order
+    cam.Selected = (int)CameraViews.Parse(s.CameraView);
+    cam.ItemSelected += i => App.I.SetCameraView((CameraView)(int)i);
+    cr.AddChild(cam); col.AddChild(cr);
+    col.AddChild(Ui.Label("First person: your view over the handlebars. Press C in a ride to switch.", "Unit", wrap: true));
     var feel = Volume("Draft feel on trainer", s.DraftFeelPct / 100);
     col.AddChild(Ui.Label("In a draft the trainer gets easier, like the road (SIM mode; ERG never changes). 0 = speed only.", "Unit", wrap: true));
     void Dim() { mv.Editable = music.ButtonPressed; mv.Modulate = new Color(1, 1, 1, music.ButtonPressed ? 1 : 0.45f); } // music off: its volume rests
