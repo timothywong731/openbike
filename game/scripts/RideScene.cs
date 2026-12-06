@@ -79,11 +79,11 @@ public partial class RideScene : Node3D {
     AddChild(_env);
     var shadowDetail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
     AddChild(new DirectionalLight3D {
-      LightColor = new Color("fff4e0"), LightEnergy = 1.23f, ShadowEnabled = true,
+      LightColor = new Color("fff4e0"), LightEnergy = 1.14f, ShadowEnabled = true,
       DirectionalShadowMaxDistance = shadowDetail == 0 ? 140f : 220f,
       DirectionalShadowSplit1 = 0.09f, DirectionalShadowSplit2 = 0.25f, DirectionalShadowSplit3 = 0.53f,
       DirectionalShadowBlendSplits = true,
-      ShadowBlur = shadowDetail == 2 ? 1.25f : 0.95f,
+      ShadowBlur = shadowDetail == 2 ? 1.4f : 1.1f,
       RotationDegrees = new Vector3(-44, 304, 0),
     });
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
@@ -157,6 +157,16 @@ public partial class RideScene : Node3D {
         "marble" => (527857d, 180936d, 30d, 527852d, 180968d, 33d),
         "wellington" => (528489d, 179806d, 17.4d, 528445d, 179799d, 23.8d),
         "wellington-west" => (528407d, 179807d, 17.5d, 528445d, 179799d, 23.6d),
+        "apsley-house" => (528394d, 179853d, 19.8d, 528385d, 179896d, 24.3d),
+        "serpentine-south" => (526776d, 179954d, 24.7d, 526759d, 179993d, 27d),
+        "serpentine-bridge" => (526981d, 180162d, 21.3d, 526920d, 180173d, 17.5d),
+        "regents-terrace" => (528039d, 182149d, 31.7d, 528053d, 182115d, 35.4d),
+        "green-park" => (528881d, 179796d, 10.1d, 528827d, 179804d, 15.1d),
+        "hyde-park" => (527294d, 180833d, 25.9d, 527366d, 180843d, 27.1d),
+        "serpentine-north" => (526972d, 180243d, 22.9d, 527000d, 180273d, 23.5d),
+        "memorial-gates" => (528527d, 179810d, 16.9d, 528568d, 179802d, 17.7d),
+        "trafalgar" => (530041d, 180390d, 11.7d, 530022d, 180441d, 32d),
+        "trafalgar-terrace" => (530016d, 180428d, 15.6d, 529989d, 180503d, 18.6d),
         _ => default,
       };
       if (nearby != default) {

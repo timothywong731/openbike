@@ -39,3 +39,23 @@ From the repository root, run `blender -b --factory-startup --python-exit-code 1
 [wellington-arch.blend](wellington-arch.blend) and its GLB replace the generated passage at OSM footprint `osm-24923117`. The fitted monument uses one barrel vault, fluted Corinthian columns, carved cornice bands and a faceted bronze quadriga with four horses and a winged Peace figure. The model uses the supplied Wellington Arch concept and the observed Portland stone structure. [Historic England listing](https://historicengland.org.uk/listing/the-list/list-entry/1278092) · [Google Street View, August 2022](https://www.google.com/maps/@?api=1&map_action=pano&pano=0Z6Q5HHgsc8JnCVxQf2Q4Q&heading=236&pitch=14)
 
 Rebuild using `blender -b --factory-startup --python-exit-code 1 --python tools/assets/wellington.py` with London world data present. The original geometry is anchored at BNG E528445.05, N179799.05. The generator verifies the route's full width and 6 m of clearance through the vault using the actual track elevations. It exports 11,628 triangles in two materials and rises 21.42 m above pavement. Blender’s game asset check passed. The assembly retains hidden contact faces and uses overlapping planar UVs for the procedural stone finish. The arch is on **Hyde Park Corner ⇄ Charing Cross**.
+## London park and square models
+
+The London route additions are authored low-poly meshes, fitted against the existing OpenStreetMap footprints and Environment Agency terrain. The supplied OpenBike concepts set the direction for silhouette, colours, reveal depth, materials and shadows. The landmark sources and their matching GLBs cover Apsley House, the two Serpentine galleries, Serpentine Bridge, the Commonwealth Memorial Gates, Nelson's Column and the Trafalgar Square fountains and National Gallery frontage. The facade and planting kits remain editable in `content/urban`.
+
+- Apsley House portico, sash rhythm and forecourt ironwork. [English Heritage](https://www.english-heritage.org.uk/visit/places/apsley-house/history/description/) · [Historic England forecourt listing](https://historicengland.org.uk/listing/the-list/list-entry/1265623)
+- Serpentine South tea-room massing and cupola, and the Magazine and curving canopy at Serpentine North. [Serpentine Galleries](https://www.serpentinegalleries.org/our-history/)
+- Serpentine Bridge stonework with five segmental spans and two shore footways. [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1217600)
+- Commonwealth Memorial Gates' four stone pillars and domed pavilion. [The Royal Parks](https://www.royalparks.org.uk/visit/parks/green-park/monuments) · [Imperial War Museums](https://memorials.iwm.org.uk/memorial/47929)
+- Nelson's Column, its four lions and bronze reliefs, the memorial fountains and the National Gallery portico. [Historic England column listing](https://historicengland.org.uk/listing/the-list/list-entry/1276052/) · [City Hall square plan](https://www.london.gov.uk/media/36242/download) · [Historic England gallery listing](https://historicengland.org.uk/listing/the-list/list-entry/1066236)
+- Regent's Park stucco terraces and railings. [Historic England park listing](https://historicengland.org.uk/listing/the-list/list-entry/1000246) · [Cornwall Terrace listing](https://historicengland.org.uk/listing/the-list/list-entry/1356971)
+
+With the London world data present, generate them from the repository root in Blender 5.3:
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 --python tools/assets/route_landmarks.py
+blender -b --factory-startup --python-exit-code 1 --python tools/assets/frontages.py
+blender -b --factory-startup --python-exit-code 1 --python tools/assets/high_street.py
+```
+
+The National Gallery model covers the visible south frontage and dome. Sculpture and rear elevations use simplified shapes sized for the game's cameras.

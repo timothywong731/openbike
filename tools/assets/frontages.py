@@ -409,7 +409,53 @@ def arcade_retail():
     return b
 
 
+def nash_terrace():
+    b=Bay(4.65,15.7,"cream")
+    b.band(.21,3.8,.115,"stone",inset=.014,back=.030)
+    for step in (0.28,.65,1.02,1.39,1.76,2.13,2.50,2.87,3.24,3.61):
+        b.band(step,.028,.125,"shadow",inset=.021,back=.106)
+    b.arch(1.47,2.15,.735)
+    b.sash(0,.82,1.27,1.39,face=.25,rows=3,sill=False,lintel=False)
+    b.cornice(3.83)
+    b.pilasters(4.37,7.23,.37,"cream",.38)
+    b.sash(0,4.78,1.77,3.06,face=.21,rows=3)
+    b.sash(0,8.74,1.56,2.37,rows=3)
+    b.balcony(4.51,3.38)
+    b.cornice(11.41,True)
+    b.band(12.05,2.15,.075,"stone")
+    b.sash(0,12.41,1.42,1.42,rows=2)
+    b.cornice(14.20,True)
+    b.band(14.79,.66,.14,"cream")
+    b.band(15.47,.16,.212,"stone")
+    return b
+
+
+def park_mansion():
+    b=Bay(5.3,19.4,"stone")
+    b.band(.25,4.15,.13,"shadow",inset=.013,back=.025)
+    for step in (0.52,1,1.48,1.96,2.44,2.92,3.40,3.867):
+        b.band(step,.03,.14,"stone",inset=.024,back=.117)
+    b.arch(2.4,2.9,1.2)
+    for x in (-.6,.6):
+        b.sash(x,.9,.88,2.84,face=.24,frame="bronze",rows=3)
+    b.cornice(4.46,True)
+    b.pilasters(5,9.96,.28,"cream",.42)
+    for story in (5.52,9.02,12.38):
+        for x in (-1.13,1.13):
+            b.sash(x,story,1.48,2.08,rows=3)
+        if story < 12:
+            b.balcony(story-.28,4.62)
+    b.cornice(15.07,True)
+    b.band(15.68,3.12,.10,"slate")
+    for x in (-1.1,1.1):
+        b.sash(x,16.22,1.19,1.73,frame="stone")
+    b.band(18.86,.31,.22,"cream")
+    return b
+
+
+
 MODELS = {
+    "nash-terrace": nash_terrace, "park-mansion": park_mansion,
     "baker-bay": projecting_bay, "oxford-arcade": arcade_retail,
     "baker-brick": baker_brick, "baker-arch": baker_arch, "orchard-stone": orchard_stone,
     "oxford-brick": oxford_brick, "oxford-glass": oxford_glass, "marylebone-terrace": marylebone,

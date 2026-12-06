@@ -171,7 +171,7 @@ public static class WorldLoader {
     steps.Add(p => Instance(p, name, a, c, mat(), rangeEnd, rangeBegin, dropY, fade));
   }
 
-  static byte[] LandcoverRgb(byte[] lc, TerrainInfo info, bool palace) {
+  static byte[] LandcoverRgb(byte[] lc, TerrainInfo info, bool palace, bool square) {
     var rgb = new byte[info.Cols * info.Rows * 3];
     for (var y = 0; y < info.Rows; y++) {       // texture top = north = last row
       var src = (info.Rows - 1 - y) * info.Cols;
@@ -181,6 +181,9 @@ public static class WorldLoader {
           var blend = (float)PalaceSite.GardenBlend(info.E0 + x * info.CellM, info.N0 + (info.Rows - 1 - y) * info.CellM);
           r = float.Lerp(r, 0.40f, blend); g = float.Lerp(g, 0.53f, blend); b = float.Lerp(b, 0.23f, blend);
         }
+        if (square && lc[src + x] != 2 && NearbySite.TrafalgarPrecinct(info.E0 + x * info.CellM,
+            info.N0 + (info.Rows - 1 - y) * info.CellM))
+          (r, g, b) = Hex(0xaba197);
         var o = (y * info.Cols + x) * 3;
         rgb[o] = (byte)Math.Round(r * 255); rgb[o + 1] = (byte)Math.Round(g * 255); rgb[o + 2] = (byte)Math.Round(b * 255);
       }
@@ -194,7 +197,8 @@ public static class WorldLoader {
     var info = world.Terrain;
     double oe = world.Origin.E, on = world.Origin.N;
     // The terrain material carries the landcover texture: made in the first step (main thread) from the bytes made here.
-    var rgb = LandcoverRgb(landcover, info, kit.Palace && world.Area == "london_p1");
+    var square = kit.Heritage.Contains("trafalgar-square");
+    var rgb = LandcoverRgb(landcover, info, kit.Palace && world.Area == "london_p1", square);
     var half = (float)info.CellM / 2;
     var north = WorldFrame.ToLocal(info.E0, info.N0 + (info.Rows - 1) * info.CellM, 0, oe, on);
     ShaderMaterial terrainMat = null!;
@@ -224,6 +228,8 @@ public static class WorldLoader {
       var pts = r.Points.Select(p => WorldFrame.ToLocal(p[0], p[1], p[2], oe, on)).ToList();
       if (r.Closed && pts.Count > 1 && System.Numerics.Vector3.Distance(pts[0], pts[^1]) < 0.01f) pts.RemoveAt(pts.Count - 1);
       if (pts.Count < 2) continue;
+      if (square && !r.Rideable && r.WidthM <= 4 && r.Name == "Trafalgar Square"
+          && r.Points.Any(p => NearbySite.TrafalgarPrecinct(p[0], p[1]))) continue;
       var width = (float)(r.WidthM > 0 ? r.WidthM : 6);
       if (r.Rideable) {
         Mesh(steps, "Road_" + r.Id, MeshBuilders.RoadRibbon(pts, width, r.Closed, RideableLift), () => kit.Road, rangeEnd: 2500);
@@ -242,6 +248,7 @@ public static class WorldLoader {
     var wi = 0;
     foreach (var w in world.Water) {
       if (kit.Palace && world.Area == "london_p1" && w.Polygon.All(p => PalaceSite.InMemorial(p[0], p[1]))) continue;
+      if (square && w.Polygon.Length >= 3 && w.Polygon.All(p => NearbySite.TrafalgarPrecinct(p[0], p[1]))) continue;
       var poly = w.Polygon.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
       if (poly.Count < 3) continue;
       Mesh(steps, "Water" + wi++, MeshBuilders.FlatPolygon(poly, (float)w.H + WaterLift), () => kit.Water, rangeEnd: 2500);

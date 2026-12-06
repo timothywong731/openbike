@@ -2,6 +2,7 @@
 from math import cos, sin, tau
 from pathlib import Path
 import sys
+import math
 
 import bpy
 
@@ -105,6 +106,33 @@ def cable(mesh):
     mesh.profile(rings,"iron")
 
 
+def meadow(mesh, flowering):
+    rng = mesh.rng
+    for _ in range(63):
+        x,y = rng.uniform(-1.03,1.03),rng.uniform(-.74,.74)
+        h = rng.uniform(.12,.34)
+        for k in range(3):
+            a = k * math.tau / 3 + rng.uniform(-.2,.2)
+            dx,dy = math.cos(a),math.sin(a)
+            ux,uy = -.024*dy,.024*dx
+            bx,by = .04*dx,.04*dy
+            lean = rng.uniform(.08,.15)
+            tint = rng.choice(("leaf-shade","leaf-core","leaf-green","leaf-sun"))
+            v = [(x-ux,y-uy,0),(x+ux,y+uy,0),(x+bx+ux*.69,y+by+uy*.69,h*.55),
+                 (x+dx*lean,y+dy*lean,h),(x+bx-ux*.69,y+by-uy*.69,h*.55)]
+            mesh.add(v,[(0,1,2,4),(2,3,4)],tint)
+        if flowering and rng.random() < .38:
+            height = h + rng.uniform(.09,.24)
+            mesh.beam((x,y,.0),(x+.062,y+.014,height),.012,"leaf-core",4)
+            for k in range(5):
+                a = k*math.tau/5
+                dx,dy = math.cos(a),math.sin(a)
+                px,py = x+.062+dx*.043,y+.014+dy*.043
+                mesh.add([(x+.062,y+.014,height),(px-dy*.02,py+dx*.02,height+.016),
+                          (px+dx*.012,py+dy*.012,height+.027),(px+dy*.02,py-dx*.02,height+.016)],
+                         [(3,2,1,0)],rng.choice(("white","tactile-light","yellow")))
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system="METRIC"
@@ -115,10 +143,11 @@ def main():
     for i,(name,model) in enumerate((
         ("cycle-stands",cycle_stands),("street-planter",lambda m: planters(m,shape)),
         ("cafe-table",cafe),("flag-span",cable),
+        ("park-meadow",lambda m: meadow(m,False)),("park-wildflowers",lambda m: meadow(m,True)),
     )):
         geometry=KitMesh()
         model(geometry)
-        if name in ("flag-span","cycle-stands"):
+        if name in ("flag-span","cycle-stands","park-wildflowers"):
             floor=min(p[2] for p in geometry.verts)
             geometry.verts=[(x,y,z-floor) for x,y,z in geometry.verts]
         ob=geometry.finish(name,3900)

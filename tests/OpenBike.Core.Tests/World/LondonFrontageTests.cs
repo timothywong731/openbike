@@ -28,12 +28,24 @@ public class LondonFrontageTests
         Assert.Equal(12, wall.Width);
     }
 
+    [Theory]
+    [InlineData("outer-circle-1", "nash_stucco", LondonBay.NashTerrace)]
+    [InlineData("park-lane", "civic", LondonBay.ParkMansion)]
+    public void ParkFrontagesUseResidentialBays(string road, string style, LondonBay bay)
+    {
+        double[][] ring = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
+        var building = new Building("osm-example", "", ring, 24, 16, style);
+        Assert.Equal(bay, Assert.Single(Site(road).Walls(building)).Bay);
+        if (road == "outer-circle-1")
+            Assert.Empty(Site(road).Walls(building with { Style = "brick" }));
+    }
+
     [Fact]
     public void RetainsOriginalWallsOutsideTheSampledAreaAndNextToTheCarriageway()
     {
         double[][] ring = [[-4, -8], [3, -8], [3, 4], [-4, 4]];
         var building = new Building("osm-148011237", "", ring, 24, 15, "brick");
         Assert.Empty(Site().Walls(building));
-        Assert.Empty(Site("park-lane").Walls(building with { Footprint = [[-10, -8], [0, -8], [0, 4], [-10, 4]] }));
+        Assert.Empty(Site("west-carriage-drive").Walls(building with { Footprint = [[-10, -8], [0, -8], [0, 4], [-10, 4]] }));
     }
 }

@@ -11,7 +11,7 @@ internal static class UrbanDressing {
     "iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin", "street-bin",
     "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "k6-kiosk", "hydrant-cover", "hydrant-marker",
     "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover",
-    "cycle-stands", "street-planter", "cafe-table", "flag-span"
+    "cycle-stands", "street-planter", "cafe-table", "flag-span", "park-meadow", "park-wildflowers"
   ];
 
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) {
@@ -66,12 +66,21 @@ internal static class UrbanDressing {
 
   internal static bool Lane(string id) => id is "the-mall" or "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross" or "oxford-street" or "baker-street" or "orchard-street";
 
+  internal static bool ParkEdge(string id) =>
+    id is "outer-circle-1" or "outer-circle-2" or "cumberland-gate" or "north-carriage-drive"
+      or "west-carriage-drive" or "south-carriage-drive-1" or "south-carriage-drive-2" or "serpentine-road" or "the-broadwalk";
+
   // Keep the carriage passages and stone bases free of generated lamps, railings and young trees.
   internal static bool InMonument(WorldKit kit, double e, double n) =>
     kit.Heritage.Contains("admiralty-arch") && e is >= 529930 and <= 530022 && n is >= 180265 and <= 180346
     || kit.Heritage.Contains("apsley-gate") && e is >= 528308 and <= 528370 && n >= 179861 + (e - 528310) * .364 && n <= 179870 + (e - 528310) * .364
     || kit.Heritage.Contains("marble-arch") && e is >= 527841 and <= 527866 && n is >= 180959 and <= 180978
-    || kit.Heritage.Contains("wellington-arch") && e is >= 528435 and <= 528455 && n is >= 179786 and <= 179812;
+    || kit.Heritage.Contains("wellington-arch") && e is >= 528435 and <= 528455 && n is >= 179786 and <= 179812
+    || kit.Heritage.Contains("apsley-house") && Math.Abs(e - 528381) < 20 && Math.Abs(n - 179900) < 20
+    || kit.Heritage.Contains("serpentine-south") && Math.Abs(e - 526761) < 16 && Math.Abs(n - 179994) < 17
+    || kit.Heritage.Contains("serpentine-north") && e is > 526976 and < 527026 && n is > 180251 and < 180289
+    || kit.Heritage.Contains("nelson-column") && double.Hypot(e - 530018.74, n - 180419.57) < 10
+    || kit.Heritage.Contains("trafalgar-square") && e is > 529938 and < 530065 && n is > 180471 and < 180546;
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
       WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand) {
@@ -228,6 +237,55 @@ internal static class UrbanDressing {
         if (bollard) nextBollard += 14;
       }
     }
+    foreach (var edge in edges.Where(e => ParkEdge(e.Id) || e.Id is "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross")) {
+      var outer = edge.Id.StartsWith("outer-circle-");
+      var green = edge.Id == "constitution-hill";
+      var civic = edge.Id is "marble-arch" or "wellington-arch" or "charing-cross";
+      var spacing = civic ? 24 : 14;
+      for (var i = 2; i + 2 < edge.Points.Count; i++) {
+        var p = edge.Points[i];
+        var previous = edge.Points[i - 1];
+        var row = (int)(p.RoadOffsetM / spacing);
+        if (row == (int)(previous.RoadOffsetM / spacing) || p.RoadOffsetM > edge.LengthM - 12) continue;
+        var next = edge.Points[i + 1];
+        var de = next.E - previous.E;
+        var dn = next.N - previous.N;
+        var len = double.Hypot(de, dn);
+        if (len < .01) continue;
+        de /= len;
+        dn /= len;
+        foreach (var side in new[] { -1, 1 }) {
+          // Green Park's open meadow sits on the north side of the ceremonial route.
+          if (green && side > 0) continue;
+          var normalE = dn * side;
+          var normalN = -de * side;
+          var facing = Basis.LookingAt(new Vector3((float)-normalE, 0, (float)normalN), Vector3.Up);
+          var offset = edge.WidthM * .5 + (civic ? 2.4 : 4.65);
+          var e = p.E + normalE * offset;
+          var n = p.N + normalN * offset;
+          if (!civic && kit.Detail > 0) {
+            for (var patch = 0; patch < 3; patch++) {
+              var shift = (patch - 1) * 2.4;
+              var spread = .66 * ((row * 5 + patch * 3) % 4);
+              var pe = e + de * shift + normalE * spread;
+              var pn = n + dn * shift + normalN * spread;
+              if (!Legal(pe, pn, .95, avoidTrees: false) || !isLand(pe, pn, [1]) ||
+                  buildings.Near(pe, pn, 1.5)) continue;
+              var flower = !green && (outer ? row % 5 == 2 : row % 8 == 3);
+              var size = .78f + .13f * ((row + patch * 3) % 4);
+              var rotation = new Basis(Vector3.Up, .73f * (row + patch)).Scaled(new Vector3(size, size, size));
+              Add(flower ? "park-wildflowers" : "park-meadow", At(pe, pn, hm.HeightAt(pe, pn) - .025), rotation);
+            }
+          }
+          if (row % (civic ? 2 : 5) != 0 || !Legal(e, n, 1.13) || buildings.Near(e, n, 1.45)) continue;
+          if (civic && isLand(e, n, [0, 4])) Add("street-planter", At(e, n, hm.HeightAt(e, n)), facing);
+          if (!civic && isLand(e, n, [1]) && row % 2 == 0) {
+            if (Legal(e - de * .92, n - dn * .92, .8) && Legal(e + de * .92, n + dn * .92, .8))
+              Add("park-bench", At(e, n, hm.HeightAt(e, n)), facing);
+          }
+        }
+      }
+    }
     // Fit the crossing furniture to the game's road edges after locating the island in Street View.
     if (kit.Heritage.Contains("apsley-gate"))
       foreach (var (e, n, yaw) in new[] { (528338d, 179845d, -0.75f), (528326d, 179841d, 2.4f) })
@@ -238,12 +296,16 @@ internal static class UrbanDressing {
           if (Legal(tactileE, tactileN, .58))
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
         }
+    if (kit.Heritage.Contains("trafalgar-square"))
+      foreach (var (e, n) in new[] { (529961d, 180483d), (529975d, 180486d), (530009d, 180496d), (530029d, 180502d) })
+        if (Legal(e, n, .7))
+          Add("ceremonial-lantern", At(e, n, hm.HeightAt(e, n)), Basis.Identity);
     paving.Emit(steps, kit.StreetPaving);
     foreach (var (key, transforms) in placements) {
       var (name, x, z) = key;
       var mesh = name == "UnionFlag" ? (Mesh)kit.UnionFlag! : kit.Urban[name];
       var centre = new Vector3((x + .5f) * 150, 0, (z + .5f) * 150);
-      var shadow = kit.Detail > 0 && name is "flagpole" or "UnionFlag" or "cycle-stands" or "street-planter" or "cafe-table";
+      var shadow = kit.Detail > 0 && name is "flagpole" or "UnionFlag" or "cycle-stands" or "street-planter" or "cafe-table" or "park-bench";
       steps.Add(p => SceneryBuilder.Multi(p, $"Urban_{name}_{x}_{z}", mesh, transforms, centre, name is "flagpole" or "UnionFlag" ? 420 : 290, shadow));
     }
   }

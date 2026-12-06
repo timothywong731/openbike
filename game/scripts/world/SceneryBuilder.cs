@@ -152,12 +152,16 @@ public static class SceneryBuilder {
     var district = new LineIndex();
     var districtStreets = new LineIndex();
     if (chunk.Area == "london_p1" && kit.Urban.Count > 0)
-      foreach (var e in edges.Where(e => UrbanDressing.Lane(e.Id))) {
-        var points = e.Points.Where(p => NearbySite.DressEdge(e.Id, p.RoadOffsetM, e.LengthM)).Select(p => new[] { p.E, p.N }).ToArray();
-        district.Add(points, 32);
+      foreach (var e in edges.Where(e => UrbanDressing.Lane(e.Id) || UrbanDressing.ParkEdge(e.Id))) {
+        var park = UrbanDressing.ParkEdge(e.Id);
+        var points = e.Points.Where(p => park || NearbySite.DressEdge(e.Id, p.RoadOffsetM, e.LengthM))
+          .Select(p => new[] { p.E, p.N }).ToArray();
+        district.Add(points, park ? 23 : 32);
         if (RoadDressings.For(e.RoadName) == RoadDressing.Street) districtStreets.Add(points, e.WidthM / 2 + 3);
       }
-    bool Dressed(double e, double n) => district.Near(e, n, 0);
+    bool Dressed(double e, double n) => district.Near(e, n, 0)
+      || kit.Heritage.Contains("serpentine-south") && double.Hypot(e - 526761, n - 179994) < 56
+      || kit.Heritage.Contains("serpentine-north") && double.Hypot(e - 527008, n - 180269) < 49;
     var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
       ? new FrontageDressing.Chunk(fronts, new LondonFrontages(edges, chunk.Roads), hm) : null;
     Common(steps, chunk, kit, Inside, landmarks: false, dressed: Dressed, frontages: frontages);
@@ -239,8 +243,13 @@ public static class SceneryBuilder {
 
     // Trees: round deciduous pack models chosen by height bucket; seeded yaw and +-15 % scale; one MultiMesh per tile per model.
     var tb = new Dictionary<((int, int), int, bool), List<Transform3D>>();
+    var water = world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
+      Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
+      MinN: w.Polygon.Min(p => p[1]), MaxN: w.Polygon.Max(p => p[1]))).ToArray();
     foreach (var t in world.Trees) {
       if (!keep(t[0], t[1])) continue;
+      if (water.Any(w => t[0] >= w.MinE && t[0] <= w.MaxE && t[1] >= w.MinN && t[1] <= w.MaxN
+          && InWater(w.Ring, t[0], t[1]))) continue;
       if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, t[0], t[1])) continue;
       if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceVegetation(t[0], t[1])) continue;
       var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
@@ -283,6 +292,17 @@ public static class SceneryBuilder {
     var key = Tile(xf.Origin.X, xf.Origin.Z);
     var nb = Math.Max(1, (int)MathF.Ceiling(w / barrierW));
     for (var u = 0; u < nb; u++) Put(bxf, key, xf * new Transform3D(Basis.Identity, new Vector3((u + 0.5f) / nb * w - w / 2, 0, 0)) * new Transform3D(Basis.FromScale(new Vector3(w / nb / barrierW, 1, 1)), Vector3.Zero));
+  }
+
+  static bool InWater(double[][] ring, double e, double n) {
+    var inside = false;
+    for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++) {
+      var a = ring[i];
+      var b = ring[j];
+      if ((a[1] > n) != (b[1] > n) && e < (b[0] - a[0]) * (n - a[1]) / (b[1] - a[1]) + a[0])
+        inside = !inside;
+    }
+    return inside;
   }
 
   /// <summary>Single-loop world: non-rideable road ends within 10 m of the Outer Circle get a striped barrier set back across the side

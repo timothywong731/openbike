@@ -23,8 +23,18 @@ public static class NearbySite
         "osm-185548919" => models.Contains("apsley-gate"),
         "osm-41772567" => models.Contains("marble-arch"),
         "osm-24923117" => models.Contains("wellington-arch"),
+        "osm-120316250" => models.Contains("apsley-house"),
+        "osm-27186032" => models.Contains("serpentine-south"),
+        "osm-161783824" or "osm-645526167" => models.Contains("serpentine-north"),
+        "osm-1185531228" or "osm-1185531229" or "osm-1185531230" or "osm-1185531231" => models.Contains("memorial-gates"),
+        "osm-1387097848" => models.Contains("trafalgar-square"),
+        "osm-150920358" => models.Contains("nelson-column"),
         _ => false
     };
+
+    public static bool TrafalgarPrecinct(double east, double north) =>
+        east is >= 529937 and <= 530057 &&
+        north >= 180397 + (east - 529937) * .30 && north <= 180497 + (east - 529937) * .30;
 
     public static bool DressEdge(string id, double along, double length) =>
         along >= 12 && along <= length - 12 && id switch

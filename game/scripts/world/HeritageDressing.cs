@@ -10,6 +10,13 @@ public partial class HeritageDressing : Node3D {
     ("apsley-gate", 528321.14, 179867.14),
     ("marble-arch", 527852, 180968),
     ("wellington-arch", 528445.05, 179799.05),
+    ("apsley-house", 528381, 179901),
+    ("serpentine-south", 526761, 179994),
+    ("serpentine-north", 527008.5, 180269),
+    ("memorial-gates", 528565, 179795),
+    ("nelson-column", 530018.74, 180419.57),
+    ("trafalgar-square", 529989, 180525),
+    ("serpentine-bridge", 526919.5, 180172.8),
   ];
 
   [Export] public bool Mall { get; set; }
@@ -22,7 +29,7 @@ public partial class HeritageDressing : Node3D {
     var origin = App.I.World.World.Origin;
     for (var i = 0; i < Sites.Length; i++) {
       var (model, e, n) = Sites[i];
-      if ((i == 0) != Mall || !available.Contains(model)) continue;
+      if ((model == "admiralty-arch") != Mall || !available.Contains(model)) continue;
       using var scene = GD.Load<PackedScene>(Dir + model + ".glb");
       var node = scene.Instantiate<Node3D>();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
@@ -43,7 +50,13 @@ public partial class HeritageDressing : Node3D {
       if (array.SurfaceGetMaterial(i) is not BaseMaterial3D source) continue;
       var name = source.ResourceName.ToLowerInvariant();
       var paving = name.Contains("paving") || name.Contains("slab");
-      if (!paving && !name.Contains("stone") && !name.Contains("marble") && !name.Contains("soffit")) {
+      var brick = name == "brick";
+      if (name == "water") {
+        var water = GD.Load<ShaderMaterial>("res://style/materials/water.tres");
+        mesh.SetSurfaceOverrideMaterial(i, water);
+        continue;
+      }
+      if (!brick && !paving && !name.Contains("stone") && !name.Contains("marble") && !name.Contains("soffit")) {
         if ((array.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0 && !source.VertexColorUseAsAlbedo) {
           using var coloured = (BaseMaterial3D)source.Duplicate();
           coloured.VertexColorUseAsAlbedo = true;
@@ -57,6 +70,7 @@ public partial class HeritageDressing : Node3D {
       };
       material.SetShaderParameter("stone", source.AlbedoColor);
       material.SetShaderParameter("paving", paving);
+      material.SetShaderParameter("brick", brick);
       material.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
       mesh.SetSurfaceOverrideMaterial(i, material);
     }

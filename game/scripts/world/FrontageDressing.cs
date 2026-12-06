@@ -16,6 +16,8 @@ internal sealed class FrontageDressing : IDisposable {
     (LondonBay.Townhouse, "marylebone-terrace", 4.42f, 13.3f),
     (LondonBay.OrielTerrace, "baker-bay", 4.9f, 15.65f),
     (LondonBay.BalconyRetail, "oxford-arcade", 6.1f, 21.8f),
+    (LondonBay.NashTerrace, "nash-terrace", 4.65f, 15.7f),
+    (LondonBay.ParkMansion, "park-mansion", 5.3f, 19.4f),
   ];
   readonly Dictionary<LondonBay, (Mesh Mesh, float Width, float Height)> _meshes = [];
   readonly ShaderMaterial? _finish;
