@@ -49,6 +49,7 @@ public static class RideLook {
       DirectionalShadowMaxDistance = gfx.ShadowDistanceM,
       DirectionalShadowSplit1 = 0.07f, DirectionalShadowSplit2 = 0.2f, DirectionalShadowSplit3 = 0.45f, DirectionalShadowBlendSplits = true,
       ShadowBlur = 1.5f, RotationDegrees = new Vector3(rx, ry, 0),
+      LightVolumetricFogEnergy = 2f, // the thin air glows toward the sun and through the canopies without whitening the rest
     };
     parent.AddChild(sun);
     // dev --look-tweak "env.tonemap_exposure=1.1;sky.zenith=#2f78e0;sun.light_energy=2.5": try values without a rebuild (numbers, #colours)

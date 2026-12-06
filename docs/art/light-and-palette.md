@@ -86,7 +86,7 @@ Frame: mean luma 0.556, mean saturation 0.387, contrast (luma p95 - p5) 0.658.
 | Sun disc | radius 0.022 rad, energy 30 (HDR, blooms), halo 0.5 with falloff 14 | glow on the sun |
 | Clouds | 60 % cover; lit #fff3ea, shade #c9c3dc; Voronoi facets 10 per dome unit; 3D clouds (SkyLife) tinted #fff3ea | cloud classes |
 | Haze | depth fog #d9d4cf from 80 m to 2400 m, 0.6 at the end; aerial perspective 0.3; sun scatter 0.08 | warm distance haze |
-| Air | volumetric fog 0.0006 /m, albedo #fff7eb, anisotropy 0.5, 200 m long | sun shafts without a milky foreground |
+| Air | volumetric fog 0.0006 /m, albedo #fff7eb, anisotropy 0.7, ambient inject 0.05, 200 m long; the sun scatters into it at 2x its energy | a golden glow toward the sun and through the canopies, no milky foreground |
 | Shadows | PSSM 4 splits (7 %, 20 %, 45 %), blend, blur 1.5, soft filter per preset | long, soft-edged shadows |
 | Contact | SSAO radius 1.6, intensity 1.6, power 1.6, light affect 0.2; SSIL radius 4, intensity 0.9 | contact shadowing and bounce |
 | Glow | screen blend, intensity 0.7, strength 1.1, threshold 1.4, HDR scale 2, bloom 0.04 | the sun and lit gilding bloom; pale stone mostly does not |
@@ -109,15 +109,19 @@ The ten concept viewpoints (`openbike-research/evidence/visual-gap-2026-12-06/no
 
 | | concept (18) | 0.10.0 Mobile (10) | this rig, High (10) |
 |---|---|---|---|
-| sky zenith | #62a5f9 | #319af0 | #55a5ec |
-| sky horizon | #93c8fc | #7bc0f3 | #7ab8e2 |
-| cloud | #e6e8e8 | #e1e2ea | #ded2cc |
-| foliage sunlit / shade | #a0b622 / #364a18 | #8ab256 / #3b602c | #b7b53e / #354213 |
-| road sunlit / shade | #968a90 / #3d393d | #a4aa9d / #595f6a | #777376 / #4b444c |
-| stone sunlit / shade | #fce6c8 / #a2876a | #ded5c6 / #9e9080 | #f0dac4 / #8e7862 |
-| mean luma | 0.556 | 0.533 | 0.543 |
-| mean saturation | 0.387 | 0.411 | 0.460 |
-| contrast p95 - p5 | 0.658 | 0.529 | 0.640 |
+| sky zenith | #62a5f9 | #319af0 | #52a4ec |
+| sky horizon | #93c8fc | #7bc0f3 | #7cb8e0 |
+| cloud | #e6e8e8 | #e1e2ea | #e0d6cc |
+| foliage sunlit / shade | #a0b622 / #364a18 | #8ab256 / #3b602c | #c2c448 / #3a4c17 |
+| road sunlit / shade | #968a90 / #3d393d | #a4aa9d / #595f6a | #7d7272 / #504e54 |
+| stone sunlit / shade | #fce6c8 / #a2876a | #ded5c6 / #9e9080 | #f0dac0 / #93806a |
+| mean luma | 0.556 | 0.533 | 0.558 |
+| mean saturation | 0.387 | 0.411 | 0.440 |
+| contrast p95 - p5 | 0.658 | 0.529 | 0.674 |
+
+The sky, the stone, the frame's brightness and contrast now sit on the concept's numbers; the grade measurably cools the shade and warms
+the highlights (Trafalgar Square with and without the LUT: shadows R -7, B +3; highlights B -5, in 0-255). Saturation runs a little
+over the concept's because the golden light warms everything; the warm cast is the brief's.
 
 What the light cannot fix and belongs to the surface work (B3): our road albedo is a dark blue-grey, so roads in shade read navy where
 the concept's are a mauve grey or red tarmac; the plazas' near-white albedo clips under a golden sun where the concept has jointed
