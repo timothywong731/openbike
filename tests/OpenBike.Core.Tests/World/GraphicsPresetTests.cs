@@ -50,15 +50,16 @@ public class GraphicsPresetTests {
   }
 
   [Theory]
-  [InlineData("forward_plus", "forward_plus", new string[0], null)] // already right
-  [InlineData("forward_plus", "mobile", new[] { "--rendering-method", "forward_plus" }, null)] // an explicit choice always wins, and stops a loop
-  public void RendererSwitch_NoRelaunch(string running, string wanted, string[] engineArgs, string[]? expected) =>
-    Assert.Equal(expected, RendererSwitch.RelaunchArgs(running, wanted, engineArgs, ["--sim"]));
+  [InlineData("forward_plus", "forward_plus", new[] { "--path", "game" })] // already right
+  [InlineData("forward_plus", "mobile", new[] { "--rendering-method", "forward_plus" })] // an explicit choice always wins, and stops a loop
+  [InlineData("gl_compatibility", "forward_plus", new string[0])] // Godot fell back (no Vulkan/D3D12): a relaunch cannot help
+  public void RendererSwitch_NoRelaunch(string running, string wanted, string[] args) =>
+    Assert.Null(RendererSwitch.RelaunchArgs(running, wanted, args));
 
-  [Fact] public void RendererSwitch_Relaunch_KeepsEngineThenUserArgs() =>
+  [Fact] public void RendererSwitch_Relaunch_PutsTheFlagBeforeTheUserArgs() =>
     Assert.Equal(["--path", "game", "--rendering-method", "mobile", "--", "--sim", "--route", "x"],
-      RendererSwitch.RelaunchArgs("forward_plus", "mobile", ["--path", "game"], ["--sim", "--route", "x"])!);
+      RendererSwitch.RelaunchArgs("forward_plus", "mobile", ["--path", "game", "--", "--sim", "--route", "x"])!);
 
-  [Fact] public void RendererSwitch_NoUserArgs_NoSeparator() =>
-    Assert.Equal(["--rendering-method", "forward_plus"], RendererSwitch.RelaunchArgs("mobile", "forward_plus", [], [])!);
+  [Fact] public void RendererSwitch_NoArgs_JustTheFlag() =>
+    Assert.Equal(["--rendering-method", "forward_plus"], RendererSwitch.RelaunchArgs("mobile", "forward_plus", [])!);
 }
