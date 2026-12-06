@@ -3,29 +3,41 @@ using Godot;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Riders;
 using OpenBike.Core.Rides;
+using OpenBike.Core.Session;
 using OpenBike.Core.Sync;
 using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
-/// <summary>Shown after a ride: the workout name (or "Free ride", or the race line) and how it ended, distance, time, average power and HR, TSS,
-/// a scrollable per-interval table for workouts (target, average, stars) or lap table for free rides and races (time, ghost or PB, delta, rank badge;
-/// racing the bots, the standings first),
-/// the FIT path, Open folder, Back to menu. Beside it, for a saved ride, the uploads card: the editable title, one status row per service
-/// (or why the ride isn't uploaded) and [Upload to Strava manually]. The ride's uploads wait for this screen (UploadHold): Back to menu
-/// gives them the edited title and starts them.</summary>
+/// <summary>The ride report, shown after a ride: one sheet over the blurred last frame of the ride, titled "Ride report". Under the title
+/// the ride (the workout name, "Free ride" or the race line, and how it ended) and the route, then a strip of headline numbers (average
+/// power, distance, time, kcal, TSS) and three tabs:
+/// General: NP, kJ, max power, average HR and cadence; the per-interval table for workouts (target, average, stars) or the lap table for
+/// free rides and races (time, ghost or PB, delta, rank badge; racing the bots, the standings first); [Open folder] (the FIT path as its
+/// tooltip); and, for a saved ride, the uploads column: the editable title, one status row per service (or why the ride isn't uploaded)
+/// and [Upload to Strava manually].
+/// Timeline: power, cadence and heart rate over the ride (TimelineChart). Power curve: this ride's best power for 1 s to 1 h against the
+/// all-time best of the saved rides (PowerCurveChart, loaded off the main thread) and the 5 s / 1 min / 5 min / 20 min table.
+/// The numbers beyond the ride's stats come from its saved FIT (one record a second). The ride's uploads wait for this screen (UploadHold):
+/// [Back to menu], the big button under the sheet, gives them the edited title and starts them.</summary>
 public partial class RideSummary : CanvasLayer {
   static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
   public event Action? BackToMenu;
   /// <summary>A row's [Connections]: open the Connections panel (above the summary).</summary>
   public event Action? OpenConnections;
-  FinishedRide? _ride; RideScene.RideStats? _stats;
+  FinishedRide? _ride; RideScene.RideStats? _stats; Image? _frame;
   /// <summary>The upload queue's ride id: the FIT file's stem.</summary>
   public string RideId { get; private set; } = "";
+  /// <summary>General, Timeline, Power curve.</summary>
+  public TabState Tabs { get; } = new("General", "Timeline", "Power curve");
   LineEdit? _title; VBoxContainer? _uploads; string _shown = "";
   volatile bool _dirty; double _sinceRefresh, _sinceHold;
+  RideSeries? _series; PowerCurve? _curve; Task<PowerCurve>? _bestTask; PowerCurveChart? _curveChart; readonly List<Label> _bestCells = new();
 
-  public void Setup(FinishedRide ride, RideScene.RideStats? stats) { _ride = ride; _stats = stats; RideId = System.IO.Path.GetFileNameWithoutExtension(ride.FitPath); }
+  /// <param name="lastFrame">The ride's last frame, shown blurred behind the sheet; null: the sky background.</param>
+  public void Setup(FinishedRide ride, RideScene.RideStats? stats, Image? lastFrame = null) {
+    _ride = ride; _stats = stats; _frame = lastFrame; RideId = System.IO.Path.GetFileNameWithoutExtension(ride.FitPath);
+  }
 
   /// <summary>The upload title before any edit: "OpenBike – [workout on |Ghost race · n laps on ]route".</summary>
   public static string DefaultTitle(RideScene.RideStats s) => RideTitle.For(s.RouteName, s.WorkoutName, s.Race?.Laps, s.Standings is not null);
@@ -39,14 +51,21 @@ public partial class RideSummary : CanvasLayer {
     AudioDirector.I?.SetMusicContext(MusicContext.Summary);
     var root = new Control { Theme = Ui.Theme };
     root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-    root.AddChild(Ui.Background());
-    var col = new VBoxContainer { CustomMinimumSize = new Vector2(640, 0) };
-    col.AddThemeConstantOverride("separation", 14);
+    root.AddChild(Backdrop());
     var saved = _ride is { Samples: > 0 };
-    col.AddChild(Ui.Label(saved ? "Ride saved" : "Ride ended", "Mid"));
+    if (saved) {
+      try { using var fs = System.IO.File.OpenRead(_ride!.FitPath); _series = RideSeries.FromFit(fs); _curve = PowerCurve.Of(_series.PowerW); }
+      catch (Exception e) { GD.PushWarning($"Ride report: couldn't read {_ride!.FitPath}: {e.Message}"); } // the report shows "--"
+      var (dir, sim) = (App.I.RidesDir, _ride!.Simulated);
+      if (_curve is not null) _bestTask = Task.Run(() => PowerCurve.Load(dir, sim));
+    }
+    var vp = GetViewport().GetVisibleRect().Size;
+    var pageH = Math.Clamp(vp.Y - 392, 300, 560); // the tab pages: 1280x720 leaves 328 px, 1920x1080 gets 560
+
+    var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 10);
     if (_stats is { } s) {
       var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 16);
-      var name = Ui.Label(s.Race is { } race ? RaceLine(race, s.Standings) : s.WorkoutName ?? "Free ride", "Num"); // an imported workout's long name must not widen the card off screen
+      var name = Ui.Label(s.Race is { } race ? RaceLine(race, s.Standings) : s.WorkoutName ?? "Free ride", "Num"); // an imported workout's long name must not widen the sheet
       name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
       head.AddChild(name);
       if (s.Workout is { } ws) { // a ramp test ends by design, so a result counts as completing it
@@ -54,38 +73,151 @@ public partial class RideSummary : CanvasLayer {
         head.AddChild(Ui.Label(done ? "Workout completed" : $"Workout ended at {IntervalList.Clock(ws.ElapsedS)} / {IntervalList.Clock(ws.TotalS)}", "Num", done ? Ui.Ok : Ui.Warn));
       }
       if (s.Race?.Result is { NewPb: true }) head.AddChild(Ui.Label("New personal best!", "Num", Ui.Ok));
-      col.AddChild(head);
-      var grid = new GridContainer { Columns = 5 };
-      grid.AddThemeConstantOverride("h_separation", 36);
-      void Stat(string cap, string val) { var v = new VBoxContainer(); v.AddChild(Ui.Label(cap, "Cap")); v.AddChild(Ui.Label(val, "Big")); grid.AddChild(v); }
-      var t = s.Elapsed;
-      Stat("DISTANCE km", (s.DistanceM / 1000).ToString("0.00", Inv));
-      Stat("TIME", $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}");
-      Stat("AVG POWER W", s.AvgPowerW.ToString("0", Inv));
-      Stat("AVG HR bpm", s.AvgHr is { } h ? h.ToString("0", Inv) : "--");
-      Stat("TSS", s.Tss is { } tss ? tss.ToString(Inv) : "--");
-      col.AddChild(grid);
-      if (s.Workout is { } w && w.Results.Any(r => r.RiddenS > 0)) col.AddChild(Intervals(w.Results));
-      if (s.Standings is { } field) col.AddChild(Standings(field));
-      if (s.Laps is { Count: > 0 } laps && (s.Standings is null || laps.Count > 1)) col.AddChild(Laps(laps, s.Race is not null, s.Standings is null ? 6 : 3));
+      if (s.RouteName != "") head.AddChild(Ui.Label(s.RouteName, "Unit"));
+      body.AddChild(head);
+      body.AddChild(StatStrip(s));
     }
-    col.AddChild(Ui.Label(saved ? _ride!.FitPath : "Too short to save (no samples recorded).", "Unit", wrap: true));
-    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
-    if (saved) row.AddChild(Ui.Button("Open folder", () => OS.ShellOpen(System.IO.Path.GetDirectoryName(_ride!.FitPath)!), minW: 180));
-    row.AddChild(Ui.Button("Back to menu", Close, primary: true, minW: 220));
-    col.AddChild(row);
-    var cards = new HBoxContainer(); cards.AddThemeConstantOverride("separation", 16); // side by side: the 720 px screen has no room below
-    cards.AddChild(Ui.Card(col));
-    if (saved && _stats is { } st) cards.AddChild(Ui.Card(UploadCard(st)));
+    var tabs = new CenterContainer(); tabs.AddChild(Ui.TabButtons(Tabs, pill: false, minW: 190)); body.AddChild(tabs);
+    var pages = new Control { CustomMinimumSize = new Vector2(0, pageH) };
+    Control[] pageViews = [General(saved), Timeline(), PowerCurvePage()];
+    foreach (var pv in pageViews) { pv.SetAnchorsPreset(Control.LayoutPreset.FullRect); pages.AddChild(pv); }
+    void Show(string _) { for (var i = 0; i < pageViews.Length; i++) pageViews[i].Visible = i == Tabs.Index; }
+    Show(""); Tabs.Changed += Show;
+    body.AddChild(pages);
+
+    var bar = new PanelContainer();
+    bar.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.TitleBar, CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, ContentMarginTop = 4, ContentMarginBottom = 6 });
+    var title = Ui.Label("Ride report", "Mid"); title.HorizontalAlignment = HorizontalAlignment.Center; bar.AddChild(title);
+    var margin = new MarginContainer();
+    foreach (var (side, px) in new[] { ("left", 24), ("right", 24), ("top", 12), ("bottom", 16) }) margin.AddThemeConstantOverride("margin_" + side, px);
+    margin.AddChild(body);
+    var sheetCol = new VBoxContainer(); sheetCol.AddThemeConstantOverride("separation", 0); sheetCol.AddChild(bar); sheetCol.AddChild(margin);
+    var sheet = new PanelContainer { CustomMinimumSize = new Vector2(Math.Min(vp.X - 48, Math.Max(1180, vp.X * 0.76f)), 0) };
+    sheet.AddThemeStyleboxOverride("panel", Ui.Flat(Ui.Sheet, 12)); sheet.AddChild(sheetCol);
+
+    var col = new VBoxContainer(); col.AddThemeConstantOverride("separation", 14);
+    col.AddChild(sheet);
+    var ok = new CenterContainer(); ok.AddChild(Ui.Button("Back to menu", Close, primary: true, minW: 360, minH: 60)); col.AddChild(ok);
     var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-    center.AddChild(cards); root.AddChild(center); AddChild(root);
+    center.AddChild(col); root.AddChild(center); AddChild(root);
     App.I.Sync.Changed += OnSyncChanged;
+  }
+
+  /// <summary>The ride's last frame, shrunk 16x (each halving averages 2x2 pixels) and stretched back with linear filtering: a soft blur
+  /// behind the sheet. Without one (the dev harness), the menus' sky.</summary>
+  Control Backdrop() {
+    if (_frame is not { } img || img.IsEmpty()) return Ui.Background();
+    for (var i = 0; i < 4 && img.GetWidth() >= 32; i++) img.ShrinkX2();
+    var bg = new Control { MouseFilter = Control.MouseFilterEnum.Stop }; bg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+    var r = new TextureRect { Texture = ImageTexture.CreateFromImage(img), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+      StretchMode = TextureRect.StretchModeEnum.Scale, TextureFilter = CanvasItem.TextureFilterEnum.Linear, MouseFilter = Control.MouseFilterEnum.Ignore };
+    r.SetAnchorsPreset(Control.LayoutPreset.FullRect); bg.AddChild(r);
+    var dim = new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.3f), MouseFilter = Control.MouseFilterEnum.Ignore }; dim.SetAnchorsPreset(Control.LayoutPreset.FullRect); bg.AddChild(dim);
+    return bg;
+  }
+
+  // The headline numbers in one row: a big value with a small unit after it.
+  Control StatStrip(RideScene.RideStats s) {
+    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8);
+    var t = s.Elapsed;
+    var kj = _series is { } se ? RideMetrics.Kilojoules(se.PowerW) : (double?)null;
+    (string V, string U)[] items = [
+      (s.AvgPowerW.ToString("0", Inv), "W avg"), ((s.DistanceM / 1000).ToString("0.00", Inv), "km"),
+      (t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}", "time"),
+      (kj is { } k ? RideMetrics.Kcal(k).ToString("0", Inv) : "--", "kcal"), (s.Tss is { } tss ? tss.ToString(Inv) : "--", "TSS")];
+    foreach (var (v, u) in items) {
+      var h = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center }; h.AddThemeConstantOverride("separation", 6);
+      var big = Ui.Label(v); big.AddThemeFontSizeOverride("font_size", 46); h.AddChild(big);
+      var unit = Ui.Label(u, "Num", new Color(1, 1, 1, 0.7f)); unit.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd; unit.AddThemeConstantOverride("line_spacing", 0);
+      var pad = new MarginContainer(); pad.AddThemeConstantOverride("margin_bottom", 8); pad.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd; pad.AddChild(unit); h.AddChild(pad);
+      row.AddChild(h);
+    }
+    return row;
+  }
+
+  Control General(bool saved) {
+    var page = new HBoxContainer(); page.AddThemeConstantOverride("separation", 20);
+    var left = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill }; left.AddThemeConstantOverride("separation", 12);
+    var grid = new GridContainer { Columns = 5 }; grid.AddThemeConstantOverride("h_separation", 32);
+    void Stat(string cap, string val) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 0); v.AddChild(Ui.Label(cap, "Cap")); v.AddChild(Ui.Label(val, "Mid")); grid.AddChild(v); }
+    var p = _series?.PowerW;
+    var cad = _series?.CadenceRpm.Where(c => c > 0).ToArray();
+    Stat("NP  W", p is not null && RideMetrics.NormalizedPower(p) is { } np ? np.ToString("0", Inv) : "--");
+    Stat("ENERGY  kJ", p is not null ? RideMetrics.Kilojoules(p).ToString("0", Inv) : "--");
+    Stat("MAX  W", p is { Length: > 0 } ? p.Max().ToString(Inv) : "--");
+    Stat("AVG HR  bpm", _stats?.AvgHr is { } h ? h.ToString("0", Inv) : "--");
+    Stat("CADENCE  rpm", cad is { Length: > 0 } ? cad.Average().ToString("0", Inv) : "--");
+    left.AddChild(grid);
+    if (_stats is { } s) {
+      if (s.Workout is { } w && w.Results.Any(r => r.RiddenS > 0)) left.AddChild(Intervals(w.Results));
+      if (s.Standings is { } field) left.AddChild(Standings(field));
+      if (s.Laps is { Count: > 0 } laps && (s.Standings is null || laps.Count > 1)) left.AddChild(Laps(laps, s.Race is not null, s.Standings is null ? 5 : 3));
+    }
+    left.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
+    if (saved) { var open = Ui.Button("Open folder", () => OS.ShellOpen(System.IO.Path.GetDirectoryName(_ride!.FitPath)!), minW: 170); open.TooltipText = _ride!.FitPath; row.AddChild(open); }
+    var st = Ui.Label(saved ? "Ride saved · " + System.IO.Path.GetFileName(_ride!.FitPath) : "Too short to save (no samples recorded).", "Unit");
+    st.VerticalAlignment = VerticalAlignment.Center; st.SizeFlagsVertical = Control.SizeFlags.Fill; row.AddChild(st);
+    left.AddChild(row);
+    var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+    left.SizeFlagsVertical = Control.SizeFlags.ExpandFill; scroll.AddChild(left); page.AddChild(scroll);
+    if (saved && _stats is { } st2) {
+      var up = new PanelContainer { CustomMinimumSize = new Vector2(420, 0) }; up.AddThemeStyleboxOverride("panel", Ui.Flat(new Color(1, 1, 1, 0.05f), 10, 16, 12));
+      up.AddChild(UploadCard(st2)); page.AddChild(up);
+    }
+    return page;
+  }
+
+  Control NoData() {
+    var c = new CenterContainer();
+    c.AddChild(Ui.Label(_ride is { Samples: > 0 } ? "The ride's data couldn't be read." : "Too short to save: no ride data.", "Num", new Color(1, 1, 1, 0.7f)));
+    return c;
+  }
+
+  Control Timeline() {
+    if (_series is not { PowerW.Length: > 1 } s) return NoData();
+    var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 6);
+    var chart = new TimelineChart(); chart.Set(s, App.I.Settings.Profile.FtpW); v.AddChild(chart);
+    var legend = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; legend.AddThemeConstantOverride("separation", 10);
+    foreach (var (text, color, bar) in new[] { ("Power (zone colours)", Ui.ZoneColor(3), true), ("Cadence", Ui.Cadence, false), ("Heart rate", Ui.Heart, false) }) {
+      legend.AddChild(new ColorRect { Color = color, CustomMinimumSize = new Vector2(bar ? 14 : 22, bar ? 14 : 3), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
+      legend.AddChild(Ui.Label(text, "Small")); legend.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
+    }
+    v.AddChild(legend);
+    return v;
+  }
+
+  Control PowerCurvePage() {
+    if (_curve is null) return NoData();
+    var page = new HBoxContainer(); page.AddThemeConstantOverride("separation", 20);
+    _curveChart = new PowerCurveChart(); _curveChart.Set(_curve, null); page.AddChild(_curveChart);
+    var side = new VBoxContainer { CustomMinimumSize = new Vector2(300, 0), Alignment = BoxContainer.AlignmentMode.Center }; side.AddThemeConstantOverride("separation", 8);
+    var grid = new GridContainer { Columns = 3 }; grid.AddThemeConstantOverride("h_separation", 22); grid.AddThemeConstantOverride("v_separation", 8);
+    foreach (var h in new[] { "BEST FOR", "THIS RIDE", "ALL TIME" }) grid.AddChild(Ui.Label(h, "Cap"));
+    _bestCells.Clear();
+    foreach (var d in PowerCurve.Headline) {
+      grid.AddChild(Ui.Label(d < 60 ? $"{d} s" : $"{d / 60} min", "Num"));
+      grid.AddChild(Ui.Label(_curve.At(d) is { } w ? $"{w:0} W" : "--", "Num", Ui.Orange));
+      var b = Ui.Label("…", "Num", new Color("c9d1dc")); _bestCells.Add(b); grid.AddChild(b);
+    }
+    side.AddChild(grid);
+    side.AddChild(Ui.Label("All time: your best over every saved ride" + (_ride!.Simulated ? " on the simulated bike." : "."), "Unit", wrap: true));
+    side.AddChild(Ui.Label("Drag across the chart to read any duration.", "Unit", wrap: true));
+    page.AddChild(side);
+    return page;
+  }
+
+  /// <summary>The all-time best arrived (off the main thread): fill the chart and the table.</summary>
+  void ShowBest(PowerCurve? best) {
+    _curveChart?.Set(_curve!, best);
+    for (var i = 0; i < _bestCells.Count; i++) _bestCells[i].Text = best?.At(PowerCurve.Headline[i]) is { } w ? $"{w:0} W" : "--";
   }
 
   public override void _ExitTree() => App.I.Sync.Changed -= OnSyncChanged;
   void OnSyncChanged() => _dirty = true; // background thread: no Godot calls here
 
   public override void _Process(double delta) { // on a change, and each second ("Uploading…" turns to "Queued…" by the clock)
+    if (_bestTask is { IsCompleted: true } bt) { _bestTask = null; ShowBest(bt.IsCompletedSuccessfully ? bt.Result : null); }
     if ((_sinceHold += delta) >= 60) { _sinceHold = 0; App.I.RenewUploadHold(RideId); } // the title can still change: keep the hold
     if (!_dirty && (_sinceRefresh += delta) < 1) return;
     _dirty = false; _sinceRefresh = 0; RefreshUploads();
@@ -103,7 +235,7 @@ public partial class RideSummary : CanvasLayer {
   string Title() => _title!.Text.Trim() is { Length: > 0 } t ? t : DefaultTitle(_stats!);
 
   Control UploadCard(RideScene.RideStats s) {
-    var v = new VBoxContainer { CustomMinimumSize = new Vector2(400, 0) }; v.AddThemeConstantOverride("separation", 10);
+    var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 10);
     v.AddChild(Ui.Label("UPLOADS", "Cap"));
     var tl = Ui.Label("Title"); tl.VerticalAlignment = VerticalAlignment.Center;
     _title = new LineEdit { Text = DefaultTitle(s), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap) };

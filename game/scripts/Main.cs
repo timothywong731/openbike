@@ -22,6 +22,8 @@ namespace OpenBike;
 //     card's own controls and prints the bus levels before and after.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu);
 //     --race-field <n> taps Race the bots with n riders and [Select]. --sim-watts <w>: the simulated bike's power (0: wait on the line).
+//     --ride <s> --summary <General|Timeline|Power curve|all>: rides s seconds at a varied simulated power, ends the ride and shoots that tab of the
+//     report (all: each tab as <png>-<tab>.png too).
 //     --lap-ghosts: the menu with the Lap ghosts dropdown open. --routes: the route picker open, printing how long it took (--route-row <i>: then taps route i: the shot is the map with it picked;
 //     --route-map-input: then drives the map with input events, see RouteMapInput). --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
@@ -498,9 +500,10 @@ public partial class Main : Control {
     var rs = _ride; _ride = null;
     _raceDialog?.QueueFree(); _raceDialog = null; // the summary shows the race too
     var stats = rs?.LastStats;
+    var frame = GetViewport().GetTexture().GetImage(); // the ride's last frame, blurred behind the report
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();
-    _summary.Setup(fin, stats);
+    _summary.Setup(fin, stats, frame);
     // queued at save with the default title, held until the summary closes with the final title (crash-recovered rides are queued by App at launch, with no hold)
     if (fin.Samples > 0 && stats is not null)
       App.I.RideSaved(_summary.RideId, fin.FitPath, RideSummary.DefaultTitle(stats), stats.Elapsed.TotalSeconds, stats.DistanceM, stats.Simulated,
@@ -618,10 +621,23 @@ public partial class Main : Control {
     var rideS = App.Arg(args, "--ride");
     if (rideS is not null && App.DevRidesDirError(args, "--ride") is { } err) GD.PushError(err);
     else if (rideS is not null) {
-      StartRide(); await Wait(double.Parse(rideS, CultureInfo.InvariantCulture));
+      StartRide();
+      var secs = double.Parse(rideS, CultureInfo.InvariantCulture); var summaryTab = App.Arg(args, "--summary");
+      if (summaryTab is not null && App.I.RideDevices().Bike is SimulatedBike vb) // a varied effort (a surge every 45 s), so the report's charts have shape
+        for (var t = 0; t < secs; t++) { vb.Watts = t % 45 < 6 ? 480 : 170 + (int)(50 * Math.Sin(t / 6.0)); await Wait(1); }
+      else await Wait(secs);
       var sn = _ride?.Snapshot;
       GD.Print($"[menu-shot] ride: running={sn is not null} race={sn?.Race} ghosts=[{string.Join(", ", sn?.Ghosts ?? [])}] lapElapsed={sn?.LapElapsedS:0.0}");
       if (aw) { ShowPause(); await Frames(2); GD.Print($"[menu-shot] ride menu Audio & world pressed={_pause is not null && Press(_pause, "Audio & world")}"); await Wait(0.5); }
+      if (summaryTab is not null) { // --summary <General|Timeline|Power curve>: end the ride, shoot that tab of the report
+        EndRide(); await Frames(2);
+        if (_summary is null) GD.PushError("[menu-shot] no ride report");
+        else if (summaryTab != "all") { _summary.Tabs.Select(summaryTab); await Wait(1.5); GD.Print($"[menu-shot] report ({summaryTab}): {Texts(_summary)}"); }
+        else foreach (var tab in _summary.Tabs.Tabs) { // all: one shot per tab, <png>-<tab>.png
+          _summary.Tabs.Select(tab); await Wait(1.5);
+          Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, $"{System.IO.Path.GetFileNameWithoutExtension(png)}-{tab.Replace(' ', '-').ToLowerInvariant()}.png");
+        }
+      }
     }
     Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
   }
