@@ -14,6 +14,16 @@ public static class PalaceSite
     static bool Forecourt(double u, double v) => Math.Abs(u) <= 74 && v >= 0 && v <= 51;
     public static bool InForecourt(double e, double n) { var (u, v) = Local(e, n); return Forecourt(u, v); }
     public static bool InMemorial(double e, double n) => double.Hypot(e - 529154, n - 179739) <= 36;
+    /// <summary>The memorial's lowest step and basin floor: the lowest ground on its 25.8 m rim, where palace.py seats it.
+    /// The radius is the basin lip (31.3 m) plus one terrain cell's diagonal, so no ground triangle tilts up into the water.</summary>
+    public const double MemorialBase = 4.86, MemorialGroundRadius = 34;
+    /// <summary>Terrain height to draw: inside the memorial no higher than its floor, so the heightmap's mound under the
+    /// monument never pokes through the steps or the basin. palace.py's SiteData.height mirrors it for the paving.</summary>
+    public static double MemorialGround(double e, double n, double terrainH) =>
+        double.Hypot(e - 529154, n - 179739) <= MemorialGroundRadius ? Math.Min(terrainH, MemorialBase) : terrainH;
+    /// <summary>A FootpathNet.Roads entry that keeps walkers off the memorial, which they would otherwise cross on the
+    /// heightmap, above its steps and basin.</summary>
+    public static (double[][] Points, bool Closed, float ClearM) MemorialWalkClearing => ([[529154, 179739], [529154, 179739]], false, 36f);
     public static bool ReplaceVegetation(double e, double n)
     {
         var (u, v) = Local(e, n);
@@ -42,8 +52,9 @@ public static class PalaceSite
         return t * t * (3 - 2 * t);
     }
 
-    /// <summary>Remove courtyard quads from one intact RoadRibbon, preserving its bends, closing seam and metre UVs.</summary>
-    public static MeshData ClearForecourt(MeshData road, double originE, double originN)
+    /// <summary>Remove the quads the authored forecourt or memorial replace from one intact RoadRibbon, preserving its bends,
+    /// closing seam and metre UVs.</summary>
+    public static MeshData ClearAuthoredGround(MeshData road, double originE, double originN)
     {
         var kept = new List<int>(road.Indices.Length);
         for (var q = 0; q < road.Indices.Length; q += 6)
@@ -51,7 +62,8 @@ public static class PalaceSite
             var row = q / 3;
             double x = 0, z = 0;
             for (var i = 0; i < 4; i++) { x += road.Positions[(row + i) * 3]; z += road.Positions[(row + i) * 3 + 2]; }
-            if (!InForecourt(originE + x / 4, originN - z / 4))
+            double e = originE + x / 4, n = originN - z / 4;
+            if (!InForecourt(e, n) && !InMemorial(e, n))
                 for (var i = 0; i < 6; i++) kept.Add(road.Indices[q + i]);
         }
         return kept.Count == road.Indices.Length ? road : road with { Indices = kept.ToArray() };

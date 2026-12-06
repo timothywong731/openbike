@@ -213,12 +213,14 @@ public static class WorldLoader {
     });
 
     // Terrain: 250 m tiles, LOD0 (stride 1) inside 600 m (fades out), LOD1 (stride 4) beyond, 0.5 m lower, both with skirts.
+    // The authored memorial stands on its own basin floor, not on the heightmap's mound.
+    Func<double, double, double, double>? ground = kit.Palace && world.Area == "london_p1" ? PalaceSite.MemorialGround : null;
     for (var row0 = 0; row0 < info.Rows - 1; row0 += TileCells)
       for (var col0 = 0; col0 < info.Cols - 1; col0 += TileCells) {
         var size = Math.Min(TileCells, Math.Min(info.Cols - 1 - col0, info.Rows - 1 - row0));
-        Mesh(steps, $"T{col0}_{row0}_L0", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 1, oe, on, Palette, SkirtM), () => terrainMat,
+        Mesh(steps, $"T{col0}_{row0}_L0", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 1, oe, on, Palette, SkirtM, ground), () => terrainMat,
           rangeEnd: LodSwitchM, fade: true);
-        Mesh(steps, $"T{col0}_{row0}_L1", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 4, oe, on, Palette, SkirtM), () => terrainMat,
+        Mesh(steps, $"T{col0}_{row0}_L1", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 4, oe, on, Palette, SkirtM, ground), () => terrainMat,
           rangeBegin: LodSwitchM - LodMarginM, dropY: -FarLodDropM);
       }
     steps.Add(_ => terrainMat.Dispose()); // every tile holds it now
@@ -238,8 +240,8 @@ public static class WorldLoader {
         var key = ((int)MathF.Floor(pts[0].X / 250f), (int)MathF.Floor(pts[0].Z / 250f));
         if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
         var ribbon = MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift);
-        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1])))
-          ribbon = PalaceSite.ClearForecourt(ribbon, oe, on);
+        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]) || PalaceSite.InMemorial(p[0], p[1])))
+          ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on);
         if (ribbon.Indices.Length > 0) l.Add(ribbon);
       }
     }

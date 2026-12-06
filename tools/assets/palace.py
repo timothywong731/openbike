@@ -32,6 +32,10 @@ def site(e, n):
     return (e - E0) * UE + (n - N0) * UN, -(e - E0) * UN + (n - N0) * UE
 
 
+MU, MV = site(529154, 179739)   # Victoria Memorial centre
+MEMORIAL_GROUND_R = 34          # Core.World.PalaceSite.MemorialGroundRadius: the basin lip plus one terrain cell
+
+
 def xyz(p):
     u, v, h = p
     return (u * UE - v * UN, u * UN + v * UE, h)
@@ -180,6 +184,9 @@ class SiteData:
                 for road in world["roads"]:
                     self.add_road(road["points"], road["width_m"])
         self.palace = next(b for w in self.worlds.values() for b in w["buildings"] if b["id"] == "osm-5208404")
+        # The memorial's lowest step sits on the lowest ground of its 25.8 m rim, so it never hovers (Core PalaceSite.MemorialBase).
+        self.memorial_base = min(self.terrain(MU + 25.8 * math.cos(a), MV + 25.8 * math.sin(a))
+                                 for a in (i * math.tau / 720 for i in range(720)))
 
     def add_road(self, points, width):
         for a,b in zip(points,points[1:]):
@@ -201,6 +208,11 @@ class SiteData:
         return True
 
     def height(self, u, v):
+        """Ground to build on: inside the memorial no higher than its basin floor, as Core PalaceSite.MemorialGround draws it."""
+        h = self.terrain(u, v)
+        return min(h, self.memorial_base) if math.hypot(u - MU, v - MV) <= MEMORIAL_GROUND_R else h
+
+    def terrain(self, u, v):
         e,n = bng(u,v)
         key = math.floor(e/500),math.floor(n/500)
         if key not in self.heights:
@@ -297,18 +309,24 @@ def palace(batch, data):
     batch.box((0,-7.5,26.2),(105,10,.3),"roof")
 
 
-def robed_figure(batch, p, size, material, seated=False):
+def robed_figure(batch, p, size, material, seated=False, facing=(0,1)):
+    """facing is a quarter-turn axis (fu,fv), which keeps the scaled ellipsoids axis-aligned."""
     u,v,z = p
+    fu,fv = facing
+    def at(x, y, h):  # x to the figure's right, y forward
+        return (u+x*fv+y*fu, v-x*fu+y*fv, z+h)
+    def scale(sx, sy, sz):
+        return (sx,sy,sz) if fu == 0 else (sy,sx,sz)
     batch.cylinder((u,v,z),size*.27,size*.56,material,top=size*.14,sides=7)
-    batch.ellipsoid((u,v,z+size*.62),(size*.24,size*.15,size*.25),material,True)
-    batch.ellipsoid((u,v+.03*size,z+size*.94),(size*.12,size*.105,size*.15),material,True)
+    batch.ellipsoid(at(0,0,size*.62),scale(size*.24,size*.15,size*.25),material,True)
+    batch.ellipsoid(at(0,.03*size,size*.94),scale(size*.12,size*.105,size*.15),material,True)
     for side in (-1,1):
-        hand = (u+side*size*.29,v+size*.19,z+size*(.35 if seated else .47))
-        batch.beam((u+side*size*.18,v,z+size*.71),hand,size*.105,material)
+        hand = at(side*size*.29,size*.19,size*(.35 if seated else .47))
+        batch.beam(at(side*size*.18,0,size*.71),hand,size*.105,material)
         if seated:
-            batch.ellipsoid((u+side*size*.14,v+size*.24,z+size*.3),(size*.12,size*.25,size*.12),material)
+            batch.ellipsoid(at(side*size*.14,size*.24,size*.3),scale(size*.12,size*.25,size*.12),material)
     if seated:
-        batch.box((u,v-size*.12,z+size*.4),(size*.68,size*.3,size*.8),material)
+        batch.box(at(0,-size*.12,size*.4),(size*.68,size*.3,size*.8),material,math.atan2(-fu,fv))
 
 
 def lion(batch, u, v, z, side):
@@ -326,15 +344,17 @@ def lion(batch, u, v, z, side):
 
 
 def memorial(batch, data):
-    mu,mv = site(529154,179739)
-    base = 5.9
-    for r,z,h,mat in [(25.8,0,.24,"shade"),(24.9,.24,.25,"trim"),(23.8,.49,.25,"stone"),
+    mu,mv = MU,MV
+    base = data.memorial_base  # the rim's lowest ground, which is also the basin floor
+    # The bottom step's 0.3 m skirt stays in the ground where the rim is higher than its lowest point.
+    for r,z,h,mat in [(25.8,-.3,.54,"shade"),(24.9,.24,.25,"trim"),(23.8,.49,.25,"stone"),
                       (22.5,.74,.28,"trim"),(20.8,1.02,.35,"stone"),(18.8,1.37,.35,"trim")]:
         batch.cylinder((mu,mv,base+z),r,h,mat,sides=64)
     batch.box((mu,mv,base+3.1),(10,9,2.8),"stone")
     batch.box((mu,mv,base+4.7),(8.2,7.8,.5),"trim")
     batch.box((mu,mv,base+9.5),(5.4,5.1,9.2),"stone")
-    for z,w,h in [(5.1,7.2,.5),(13.9,6.1,.45),(14.5,5.4,.45),(15.1,4.8,.5)]:
+    # The cornice collars stack flush from the shaft top (base+14.1) to the platform (base+15.35).
+    for z,w,h in [(5.1,7.2,.5),(13.9,6.1,.45),(14.425,5.4,.6),(15.0375,4.8,.625)]:
         batch.box((mu,mv,base+z),(w,w,h),"trim")
     if BLOCKOUT:
         batch.cylinder((mu,mv,base+15.4),2.3,8.1,"gold",top=.4,sides=8)
@@ -343,11 +363,18 @@ def memorial(batch, data):
     batch.box((mu,mv+2.59,base+7.7),(3.8,.07,4.8),"shade")
     robed_figure(batch,(mu,mv+3.1,base+5.0),5.2,"trim",True)
     batch.cylinder((mu,mv+3.13,base+10.9),.61,.3,"stone",top=.55,sides=10)
-    for du,dv in ((-3.15,0),(3.15,0),(0,-3)):
-        robed_figure(batch,(mu+du,mv+dv,base+5.1),3.7,"stone",True)
+    # The other three faces: a figure facing outward with its back to the shaft, on a pedestal projecting from the base.
+    # The pedestal starts at the 7.2 m slab's edge, so its top abuts the slab's top rather than z-fighting with it.
+    for fu,fv in ((-1,0),(1,0),(0,-1)):
+        face = 2.7 if fu else 2.55
+        mid, depth = (3.6+face+2.9)/2, face+2.9-3.6
+        batch.box((mu+fu*mid,mv+fv*mid,base+3.535),(depth if fu else 2.6,2.6 if fu else depth,3.63),"stone")
+        robed_figure(batch,(mu+fu*(face+1),mv+fv*(face+1),base+5.35),3.7,"stone",True,(fu,fv))
     batch.cylinder((mu,mv,base+15.35),2.5,.75,"shade",top=1.8,sides=10)
     for du in (-2.25,2.25):
         robed_figure(batch,(mu+du,mv,base+15.7),2.6,"gold",True)
+    # A drum carries the Victory from the platform up to her feet; she keeps her height for the skyline.
+    batch.cylinder((mu,mv,base+16.1),1.3,1.9,"stone",top=1.25,sides=10)
     robed_figure(batch,(mu,mv,base+18),4.3,"gold")
     # Layered swept feather solids, rather than a flat angel-shaped card.
     for side in (-1,1):
@@ -360,16 +387,30 @@ def memorial(batch, data):
     batch.beam((mu+.6,mv+.1,base+21.0),(mu+1.5,mv+.6,base+21.8),.2,"gold")
     for du in (-.23,0,.23):
         batch.beam((mu-1.15,mv+.3,base+23.45),(mu-1.15+du,mv+.3,base+24.3),.06,"gold")
-    # Four fountain quadrants around the stepped platform; water stays below the marble lips.
-    for k in range(4):
-        for j in range(12):
-            a = k*math.pi/2+.13+j*(math.pi/2-.26)/12
-            b = k*math.pi/2+.13+(j+1)*(math.pi/2-.26)/12
-            points = [(mu+r*math.cos(t),mv+r*math.sin(t),base+.45)
-                      for r,t in ((24.8,a),(31,a),(31,b),(24.8,b))]
-            batch.mesh(points,[(0,1,2,3)],"water")
-            batch.beam((mu+31*math.cos(a),mv+31*math.sin(a),base+.68),
-                       (mu+31*math.cos(b),mv+31*math.sin(b),base+.68),.6,"trim",depth=.5)
+    # A fountain ring sunk to the basin floor, the real pools' level. Core's MemorialGround lowers the ground to that floor
+    # out to 34 m, and no 2 m terrain or 4 m paving grid can follow the step at the lip. So a paved surround that follows
+    # the plaza covers the ring from 30.7 m to 36 m, with a basin wall inside and a kerb outside. The ring is continuous,
+    # because the lowered ground would leave the old quadrant gaps as pits.
+    def plaza(r, t):
+        return data.terrain(mu+r*math.cos(t), mv+r*math.sin(t)) + .1
+    for j in range(64):
+        a, b = j*math.tau/64, (j+1)*math.tau/64
+        batch.mesh([(mu+r*math.cos(t),mv+r*math.sin(t),base+.45) for r,t in ((24.8,a),(31,a),(31,b),(24.8,b))],
+                   [(0,1,2,3)],"water")
+        batch.beam((mu+31*math.cos(a),mv+31*math.sin(a),plaza(31,a)+.05),
+                   (mu+31*math.cos(b),mv+31*math.sin(b),plaza(31,b)+.05),.6,"trim",depth=.5)
+    rings, angles = (30.7,31.5,32.5,33.5,34.5,35.3,36), [j*math.tau/128 for j in range(128)]
+    n = len(rings)
+    batch.mesh([(mu+r*math.cos(t),mv+r*math.sin(t),plaza(r,t)) for t in angles for r in rings],
+               [(j*n+i,j*n+i+1,(j+1)%128*n+i+1,(j+1)%128*n+i) for j in range(128) for i in range(n-1)],"paving")
+    def wall(r, bottom, inward):
+        """A ring wall from the surround's edge at radius r down to bottom(t), facing the centre or away from it."""
+        batch.mesh([p for t in angles for p in ((mu+r*math.cos(t),mv+r*math.sin(t),plaza(r,t)),
+                                                (mu+r*math.cos(t),mv+r*math.sin(t),bottom(t)))],
+                   [(2*j,2*k,2*k+1,2*j+1) if inward else (2*j,2*j+1,2*k+1,2*k)
+                    for j in range(128) for k in [(j+1)%128]],"trim")
+    wall(30.7, lambda t: base-.05, True)       # the basin wall, down to the floor
+    wall(36, lambda t: plaza(36,t)-.4, False)  # the kerb, 0.3 m into the plaza
     for du in (-14.5,14.5):
         for dv in (-14,14):
             batch.box((mu+du,mv+dv,base+2),(5.2,6.5,2.8),"stone")

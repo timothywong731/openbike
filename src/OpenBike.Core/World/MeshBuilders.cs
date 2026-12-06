@@ -81,12 +81,17 @@ public static class MeshBuilders
     }
 
     public static MeshData TerrainTile(Heightmap hm, byte[] landcover, TerrainInfo info, int col0, int row0, int size, int stride,
-        double originE, double originN, Func<byte, (float r, float g, float b)> palette, float skirt = 0f)
+        double originE, double originN, Func<byte, (float r, float g, float b)> palette, float skirt = 0f,
+        Func<double, double, double, double>? ground = null) // (e, n, heightmap h) -> h to draw, e.g. PalaceSite.MemorialGround
     {
         int steps = (size + stride - 1) / stride;
         var b = new Builder((steps + 1) * (steps + 5), 6 * steps * (steps + 4)); // the grid plus a skirt row per edge
         int V(int k) => Math.Min(k * stride, size);
-        double H(int c, int r) => hm.HeightAt(info.E0 + c * info.CellM, info.N0 + r * info.CellM);
+        double H(int c, int r)
+        {
+            double e = info.E0 + c * info.CellM, n = info.N0 + r * info.CellM, h = hm.HeightAt(e, n);
+            return ground is null ? h : ground(e, n, h);
+        }
         for (int j = 0; j <= steps; j++)
             for (int i = 0; i <= steps; i++)
             {

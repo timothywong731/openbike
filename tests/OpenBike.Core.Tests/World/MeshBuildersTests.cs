@@ -108,6 +108,17 @@ public class MeshBuildersTests
     [Fact]
     public void TerrainTile_FacesPointUp() => Assert.All(FaceNormalYs(Tile(16, 1)), y => Assert.True(y > 0.9f));
 
+    [Fact]
+    public void TerrainTile_GroundFilterSetsTheDrawnHeight()
+    {
+        var info = new TerrainInfo("t.r32", 1000, 2000, 2, 40, 40);
+        var hm = Heightmap.FromBytes(new byte[40 * 40 * 4], info);
+        var m = MeshBuilders.TerrainTile(hm, new byte[40 * 40], info, 0, 0, 16, 1, 1000, 2080, _ => (0, 0, 0),
+            ground: (e, n, h) => e < 1010 ? h - 1 : h);   // a 10 m strip on the west edge drawn 1 m down
+        var ys = Enumerable.Range(0, m.Positions.Length / 3).Select(i => (x: m.Positions[i * 3], y: m.Positions[i * 3 + 1])).ToList();
+        Assert.All(ys, p => Assert.Equal(p.x < 10 ? -1f : 0f, p.y));
+    }
+
     static List<Vector2> Rect(float w, float d) => new() { new(0, 0), new(w, 0), new(w, d), new(0, d) };
 
     [Fact]
