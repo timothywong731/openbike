@@ -9,7 +9,7 @@ namespace OpenBike.World;
 public static class SceneryBuilder {
   const float TileM = 250f;
   public const float SinkM = 1.5f;   // walls start this far below base_h; pushed to building.gdshader as sink_m so the window grid stays aligned
-  const float BuildingRange = 1500, TreeRange = 800, TreeNearM = 320, RailRange = 400, BarrierRange = 500, PropRange = 350;
+  const float BuildingRange = 1500, TreeRange = 800, TreeNearM = 320, TreeFadeM = 40, RailRange = 400, BarrierRange = 500, PropRange = 350;
   const float BannerW = 0.7f;
 
   /// <summary>A w x h m cloth (a subdivided quad, pinned along its left edge: UV.x = 0) in the flag_wave shader; amp = wave at the free edge, m.</summary>
@@ -88,17 +88,39 @@ public static class SceneryBuilder {
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
 
-  internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false, float begin = 0) {
-    using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count }; // the node holds it
-    for (var i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, new Transform3D(xf[i].Basis, xf[i].Origin - centre));
+  internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false) =>
+    Multi(parent, name, mesh, Packed(xf, centre), centre, range, shadow);
+
+  /// <summary>A MultiMesh's instance buffer: per instance the three basis rows, each followed by its origin component, relative to
+  /// <paramref name="centre"/>. Made where the transforms are (a chunk's worker), so its step hands it over in one write.</summary>
+  internal static float[] Packed(List<Transform3D> xf, Vector3 centre) {
+    var b = new float[xf.Count * 12];
+    for (var i = 0; i < xf.Count; i++) {
+      var (m, o, k) = (xf[i].Basis, xf[i].Origin - centre, i * 12);
+      (b[k], b[k + 1], b[k + 2], b[k + 3]) = (m.X.X, m.Y.X, m.Z.X, o.X);
+      (b[k + 4], b[k + 5], b[k + 6], b[k + 7]) = (m.X.Y, m.Y.Y, m.Z.Y, o.Y);
+      (b[k + 8], b[k + 9], b[k + 10], b[k + 11]) = (m.X.Z, m.Y.Z, m.Z.Z, o.Z);
+    }
+    return b;
+  }
+
+  /// <summary>One MultiMesh node from a <see cref="Packed"/> buffer, seen from <paramref name="begin"/> to <paramref name="range"/> m
+  /// (its centre's distance); a fade cross-fades that threshold over ±fade m instead of switching at once.</summary>
+  internal static void Multi(Node parent, string name, Mesh mesh, float[] buffer, Vector3 centre, float range, bool shadow,
+      float begin = 0, float beginFade = 0, float endFade = 0) {
+    using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = buffer.Length / 12, Buffer = buffer }; // the node holds it
     parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeBegin = begin, VisibilityRangeEnd = range,
+      VisibilityRangeBeginMargin = beginFade, VisibilityRangeEndMargin = endFade,
+      VisibilityRangeFadeMode = beginFade + endFade > 0 ? GeometryInstance3D.VisibilityRangeFadeModeEnum.Self : GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
       CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
   }
 
-  /// <summary>Trees of one model: the full mesh while the batch's centre is within TreeNearM, the far LOD from there to TreeRange.</summary>
-  internal static void TreeMulti(Node parent, string name, (ArrayMesh Near, ArrayMesh Far) model, List<Transform3D> xf, Vector3 centre, bool shadow) {
-    Multi(parent, name, model.Near, xf, centre, TreeNearM, shadow);
-    Multi(parent, name + "_far", model.Far, xf, centre, TreeRange, shadow, TreeNearM);
+  /// <summary>Trees of one model as two steps, one buffer write each: the full mesh while the batch's centre is within TreeNearM, the
+  /// far LOD from there to TreeRange, the two cross-fading over ±TreeFadeM so a tile never pops. The buffer is made here, by the caller.</summary>
+  internal static Action<Node3D>[] TreeSteps(string name, (ArrayMesh Near, ArrayMesh Far) model, List<Transform3D> xf, Vector3 centre, bool shadow) {
+    var buffer = Packed(xf, centre);
+    return [p => Multi(p, name, model.Near, buffer, centre, TreeNearM, shadow, endFade: TreeFadeM),
+            p => Multi(p, name + "_far", model.Far, buffer, centre, TreeRange, shadow, TreeNearM, beginFade: TreeFadeM)];
   }
   static void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
 
@@ -271,7 +293,7 @@ public static class SceneryBuilder {
       Put(tb, (Tile(p.X, p.Z), TreeSizing.Model(species, seed)), new Transform3D(Basis.FromEuler(new Vector3(0, TreeSizing.YawRad(seed), 0)).Scaled(Vector3.One * sc), p));
     }
     foreach (var ((tile, model), l) in tb)
-      steps.Add(p => TreeMulti(p, $"Tr_{tile.Item1}_{tile.Item2}_{model}", kit.Trees[model], l, TileCentre(tile), kit.Detail > 0));
+      steps.AddRange(TreeSteps($"Tr_{tile.Item1}_{tile.Item2}_{model}", kit.Trees[model], l, TileCentre(tile), kit.Detail > 0));
 
     // Railings: a segment every ~2 m along each run, yawed to the run direction.
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();

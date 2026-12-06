@@ -8,7 +8,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from urban import COLORS, MATERIALS, OUT, ROOT, KitMesh, ico, inspect_glb, lantern, linear, make_material, pipe, post
+from urban import COLORS, MATERIALS, OUT, ROOT, KitMesh, ico, inspect_glb, lantern, linear, make_material, post
 
 COLORS.update({name: tuple(linear(int(value[i:i+2],16)/255) for i in (0,2,4)) for name,value in {
     "lime-dark":"4c632d","lime-light":"a8b94f","oak-dark":"3b5835","oak-light":"83934e",
@@ -18,6 +18,26 @@ COLORS.update({name: tuple(linear(int(value[i:i+2],16)/255) for i in (0,2,4)) fo
     "yew":"3e6043","fern":"739455","rust":"b95d36","reflector":"d9a673","birch-bark":"d7cfb6",
     "grass":"b1a86c","moss":"66754d",
 }.items()})
+
+
+def pipe(mesh, points, radii, sides, colors, rng):
+    axis = (Vector(points[-1])-Vector(points[0])).normalized()
+    u = axis.cross(Vector((0,1,0))).normalized()
+    v = axis.cross(u)
+    roots = [u*math.cos(i*math.tau/sides)+v*math.sin(i*math.tau/sides) for i in range(sides)]
+    verts = [tuple(Vector(p)+d*r*rng.uniform(.86,1.11)) for p,r in zip(points,radii) for d in roots]
+    if points[0][2] == 0:
+        verts[:sides] = [(x,y,0) for x,y,_ in verts[:sides]]
+    if .0 < points[0][2] < .1:
+        verts[:sides] = [(x,y,max(0,z)) for x,y,z in verts[:sides]]
+    end = len(verts)-sides
+    faces = [tuple(reversed(range(sides)))]
+    for offset in range(0,end,sides):
+        for j in range(sides):
+            a,b = offset+j,offset+(j+1)%sides
+            faces.extend(((a,b,b+sides),(a,b+sides,a+sides)))
+    faces.append(tuple(range(end,len(verts))))
+    mesh.add(verts,faces,rng.choices(colors,k=len(faces)))
 
 
 def swan_lamp(m, crown):

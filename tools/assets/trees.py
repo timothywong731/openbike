@@ -6,7 +6,7 @@ editable content/urban/london-trees.blend. Each tree is one mesh with one materi
 base, Blender +Z up (glTF +Y). Vertex colour RGB is the finish; alpha is the sway weight: 0 below 2 m, rising to 1 at
 the top, so foliage_sway bends the whole tree from the root and nothing slides off its branch.
 
-The skeleton is smooth (no per-vertex or radius jitter): one trunk tube, scaffold limbs, and branches that run through
+The skeleton is smooth (no per-vertex or radius jitter): one trunk tube, scaffold limbs, and twigs that end inside
 the leaf clusters. Its tubes are unioned into one closed mesh. The canopy is faceted low-poly clusters on a crown
 envelope, two-tone: yellow-green where it faces the sky, deep green underneath and inside. Node extras carry the
 metric height and the skeleton, which tools/assets/tests/test_trees.py checks.
@@ -187,7 +187,8 @@ class Plan:
             radius = rng.uniform(*s["radius"])
             self.clusters.append([envelope(phi, elev, rng.uniform(.78, .92)), radius, rng.uniform(0, math.tau)])
 
-        # Branches: each scaffold carries chains of up to three clusters, and its branch runs through every one of them.
+        # Branches: each scaffold carries chains of up to three clusters. A twig ends in every cluster (each holds a branch tip) and
+        # the next twig forks from its middle, outward to the next cluster.
         mine = {k: [] for k in scaffolds}
         for c in self.clusters:
             k = min(scaffolds, key=lambda k: (self.branches[k][0][-1] - c[0]).length)
@@ -205,9 +206,12 @@ class Plan:
             for j in range(chains):
                 chain = sorted(group[j::chains], key=lambda c: (c[0] - tip).length)
                 at = -(2 + j) if k else -(3 + j)   # chains leave their limb at different points: no overlapping tubes
-                start, rs = points[at], rads[at]
-                pts = spline([start] + [c[0] for c in chain], (back + (chain[0][0] - start).normalized()).normalized())
-                self.add(pts, taper(pts, min(.085, rs * .8), .028), 4, parent=k)
+                parent, start, rs, heading = k, points[at], rads[at], back
+                for c in chain:
+                    pts = spline([start, c[0]], (heading + (c[0] - start).normalized()).normalized())
+                    radii = taper(pts, min(.085, rs * .8), .028)
+                    self.add(pts, radii, 3, parent=parent)   # 3 cm twigs: three sides read round
+                    parent, start, rs, heading = len(self.branches) - 1, pts[1], radii[1], (pts[2] - pts[0]).normalized()
 
     def add(self, points, radii, sides, parent=None):
         self.branches.append((points, radii, sides, parent))
@@ -269,11 +273,11 @@ def bark_mesh(plan, lod):
 
 
 def leaf_mesh(plan, lod):
-    """Leaf clusters: 60-facet clumps near, 20-facet far, each its own shape, a little flattened, mild facet variety."""
+    """Leaf clusters: 56-facet clumps near, 20-facet far, each its own shape, a little flattened, mild facet variety."""
     rng = random.Random(len(plan.clusters) * 2 + lod)
     verts, faces, owner = [], [], []
     for i, (centre, radius, yaw) in enumerate(plan.clusters):
-        shape_verts, shape_faces = clump(rng, 32 if lod == 0 else 12)
+        shape_verts, shape_faces = clump(rng, 30 if lod == 0 else 12)
         turn = Matrix.Rotation(yaw, 3, "Z")
         grow = 1.0 if lod == 0 else 1.08   # the far clump's fewer facets sit inside the sphere: grow it to the same outline
         base = len(verts)

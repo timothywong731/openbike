@@ -33,7 +33,8 @@ public partial class PalaceDressing : Node3D {
                  .GroupBy(t => $"tree-{TreeSizing.Plane}-{int.Parse(t.Name.ToString()[5..]) % 3}")) {
         var xf = g.Select(t => inverse * t.GlobalTransform).ToList();
         trees += xf.Count;
-        SceneryBuilder.TreeMulti(this, "Trees_" + g.Key, kit.Trees[g.Key], xf, xf.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / xf.Count, kit.Detail > 0);
+        foreach (var step in SceneryBuilder.TreeSteps("Trees_" + g.Key, kit.Trees[g.Key], xf, xf.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / xf.Count, kit.Detail > 0))
+          step(this);
       }
     }
     var markers = furniture?.FindChildren("Visitor_*", "Node3D", true, false).OfType<Node3D>().OrderBy(n => n.Name.ToString()).ToArray() ?? [];

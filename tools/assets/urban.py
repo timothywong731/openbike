@@ -25,9 +25,8 @@ PALETTE = {
     "green": "59ca71", "green-off": "2b4237", "red": "dc4734", "red-off": "52302f", "amber-off": "584631",
     "cabinet": "6a7470", "galvanised": "94968c", "stone": "bdb4a5", "stone-light": "cec5b5",
     "stone-dark": "a99e8e", "slab": "beb8ad", "tactile": "c79971", "tactile-light": "d2a27a",
-    "bark-shade": "574935", "bark": "75644c", "bark-light": "9a8b6c", "bark-mask": "847d64",
-    "leaf-shade": "45632d", "leaf-core": "5d8034", "leaf-green": "799e3c", "leaf-sun": "98b948",
-    "leaf-tip": "adc64b",
+    "bark-shade": "574935", "bark": "75644c",   # shrub stems (london_streets.py)
+    "leaf-shade": "45632d", "leaf-core": "5d8034", "leaf-green": "799e3c", "leaf-sun": "98b948",   # planting (high_street.py, london_streets.py)
 }
 MATERIALS = {}
 
@@ -459,26 +458,6 @@ def lettering(mesh, y, z):
                 normal = Vector((-tangent.y,tangent.x))
                 outline = [a-tangent-normal,b+tangent-normal,b+tangent+normal,a-tangent+normal]
                 mesh.icon((4-i)*.060,y,z,1,outline,"ink")
-
-
-def pipe(mesh, points, radii, sides, colors, rng):
-    axis = (Vector(points[-1])-Vector(points[0])).normalized()
-    u = axis.cross(Vector((0,1,0))).normalized()
-    v = axis.cross(u)
-    roots = [u*math.cos(i*math.tau/sides)+v*math.sin(i*math.tau/sides) for i in range(sides)]
-    verts = [tuple(Vector(p)+d*r*rng.uniform(.86,1.11)) for p,r in zip(points,radii) for d in roots]
-    if points[0][2] == 0:
-        verts[:sides] = [(x,y,0) for x,y,_ in verts[:sides]]
-    if .0 < points[0][2] < .1:
-        verts[:sides] = [(x,y,max(0,z)) for x,y,z in verts[:sides]]
-    end = len(verts)-sides
-    faces = [tuple(reversed(range(sides)))]
-    for offset in range(0,end,sides):
-        for j in range(sides):
-            a,b = offset+j,offset+(j+1)%sides
-            faces.extend(((a,b,b+sides),(a,b+sides,a+sides)))
-    faces.append(tuple(range(end,len(verts))))
-    mesh.add(verts,faces,rng.choices(colors,k=len(faces)))
 
 
 def make_material(name, roughness, metallic):
