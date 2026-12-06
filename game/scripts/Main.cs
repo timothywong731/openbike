@@ -718,6 +718,11 @@ public partial class Main : Control {
         else if (summaryTab != "all") { _summary.Tabs.Select(summaryTab); await Wait(1.5); GD.Print($"[menu-shot] report ({summaryTab}): {Texts(_summary)}"); }
         else foreach (var tab in _summary.Tabs.Tabs) { // all: one shot per tab, <png>-<tab>.png
           _summary.Tabs.Select(tab); await Wait(1.5);
+          if (_summary.CurveChart is { } ch && ch.IsVisibleInTree()) { // the pointer over the chart moves its cursor
+            var at = ch.GetGlobalRect().Position + new Vector2(ch.Size.X * 0.55f, ch.Size.Y / 2);
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Frames(3);
+            GD.Print($"[menu-shot] power curve: pointer at x {at.X:0} puts the cursor on {ch.CursorS} s");
+          }
           Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, $"{System.IO.Path.GetFileNameWithoutExtension(png)}-{tab.Replace(' ', '-').ToLowerInvariant()}.png");
         }
       }

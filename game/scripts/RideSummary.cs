@@ -211,6 +211,9 @@ public partial class RideSummary : CanvasLayer {
     return page;
   }
 
+  /// <summary>Dev harness: the Power curve tab's chart (null without ride data).</summary>
+  internal PowerCurveChart? CurveChart => _curveChart;
+
   /// <summary>The all-time best arrived (off the main thread): fill the chart and the table.</summary>
   void ShowBest(PowerCurve? best) {
     _curveChart?.Set(_curve!, best);
