@@ -25,7 +25,7 @@ public static class AssetLibrary {
     var shift = new Vector3(centreXZ ? -(box.Position.X + box.Size.X / 2) : 0, -box.Position.Y, centreXZ ? -(box.Position.Z + box.Size.Z / 2) : 0);
     var fix = new Transform3D(Basis.FromScale(Vector3.One * s), shift * s);
 
-    var outMesh = new ArrayMesh();
+    var outMesh = new ArrayMesh { ResourceName = name }; // named: the lane check reports kit meshes by it
     foreach (var (m, xf) in parts) {
       var t = fix * xf; var nb = t.Basis.Inverse().Transposed();
       for (var si = 0; si < m.GetSurfaceCount(); si++) {

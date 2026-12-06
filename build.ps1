@@ -1,5 +1,6 @@
-# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1 world data first)
-param([switch]$World, [string]$Version = '0.10.0')
+# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1
+# world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.10.0')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
@@ -20,6 +21,15 @@ $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
 Run dotnet @('test')
+if (-not $NoLaneCheck) { # the owner's lane rule (game/scripts/LaneCheck.cs): nothing static in any route's lane, or no release
+  $lane = Join-Path ([IO.Path]::GetTempPath()) "openbike-lane-check-$PID"
+  New-Item -ItemType Directory $lane -Force | Out-Null; Set-Content "$lane/settings.json" '{}'
+  Run $godot @('--headless', '--path', 'game', '--import') # current imports: the check loads the models as the game will
+  # a window, not --headless: the dummy renderer keeps no mesh or MultiMesh data to test
+  & $godot --path game --disable-vsync --audio-driver Dummy -- --settings-path "$lane/settings.json" --rides-dir "$lane/rides" --workouts-dir "$lane/workouts" --lane-check "$lane/lane-check.json"
+  if ($LASTEXITCODE -ne 0) { throw "Lane check failed ($LASTEXITCODE): see $lane/lane-check.json for what stands in a route's lane, and the log above" }
+  Write-Host "Lane check: every route's lane is clear"
+}
 Remove-Item build -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory build/win -Force | Out-Null
 # Godot 4.7.2's console exe often hangs after the export finishes: wait for the completion line, then kill; fail on timeout/error.

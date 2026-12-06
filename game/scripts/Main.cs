@@ -32,6 +32,7 @@ namespace OpenBike;
 //   --e2e-sync <evidence-dir>: scripted connect + upload + offline + GPX run against a built-in stub (see E2ESync). --allow-sim-uploads
 //     (App; only with --sync-base) lets simulated rides upload.
 //   --e2e-bots <evidence-dir>: scripted pace group + Race the bots run (see MainBots.cs).
+//   --lane-check <report.json>: the lane-clear release gate (see LaneCheck); exits 1 when anything static stands in a route's lane.
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -96,6 +97,7 @@ public partial class Main : Control {
     if (App.Arg(args, "--e2e-race") is { } er) _ = E2ERace(er, args);
     if (App.Arg(args, "--e2e-sync") is { } es) _ = E2ESync(es, args);
     if (App.Arg(args, "--e2e-bots") is { } eb) _ = E2EBots(eb, args);
+    if (App.Arg(args, "--lane-check") is { } lc) _ = LaneCheck.Run(this, lc);
   }
 
   // ---------- layout ----------

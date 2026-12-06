@@ -141,7 +141,7 @@ public static class SceneryBuilder {
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
     var steps = new Steps();
     var is_ = Landcover(world.Terrain, landcover);
-    Common(steps, world, kit, (_, _) => true, (e, n) => is_(e, n, ParkCover));
+    Common(steps, world, kit, (_, _) => true, (e, n) => is_(e, n, ParkCover), ridden: Ridden(world.Roads.Where(r => r.Rideable).Select(r => (r.Points, r.WidthM))));
     var gates = LoopBarriers(steps, world, kit);
     var loop = world.Roads.First(r => r.Rideable && r.Closed);
     var (benches, bins) = Furniture(steps, [(loop.Points, loop.WidthM, RoadDressing.Loop)], hm, is_, kit, L, _ => true, banners);
@@ -193,7 +193,8 @@ public static class SceneryBuilder {
     var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
       ? new FrontageDressing.Chunk(fronts, new LondonFrontages(edges, chunk.Roads), hm) : null;
     var ground = Landcover(chunk.Terrain, landcover);
-    Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages);
+    Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages,
+      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))));
     frontages?.Add(steps);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
@@ -241,11 +242,22 @@ public static class SceneryBuilder {
 
   static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood
 
+  /// <summary>How far past a ridden road's kerb a railing section must stay (the lane rule: LaneCorridor).</summary>
+  const double RailClearM = 0.3;
+
+  /// <summary>Is BNG (e, n) on one of these carriageways, or within RailClearM of its kerb?</summary>
+  static Func<double, double, bool> Ridden(IEnumerable<(double[][] Points, double WidthM)> roads) {
+    var index = new LineIndex();
+    foreach (var (points, width) in roads) index.Add(points, (width > 0 ? width : 6) / 2 + RailClearM);
+    return (e, n) => index.Near(e, n, 0);
+  }
+
   /// <summary>Buildings, trees, railings and (with <paramref name="landmarks"/>) the dressed landmarks of a world.json, each kept where
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it). <paramref name="park"/>: is
-  /// (e, n) park ground (grass or wood), where trees are limes.</summary>
+  /// (e, n) park ground (grass or wood), where trees are limes. <paramref name="ridden"/>: is (e, n) on a road the routes ride (Ridden),
+  /// which no railing section touches.</summary>
   static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, Func<double, double, bool> park, bool landmarks = true,
-      Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null) {
+      Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null, Func<double, double, bool>? ridden = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -295,7 +307,9 @@ public static class SceneryBuilder {
     foreach (var ((tile, model), l) in tb)
       steps.AddRange(TreeSteps($"Tr_{tile.Item1}_{tile.Item2}_{model}", kit.Trees[model], l, TileCentre(tile), kit.Detail > 0));
 
-    // Railings: a segment every ~2 m along each run, yawed to the run direction.
+    // Railings: a segment every ~2 m along each run, yawed to the run direction. Where OSM draws a run across a ridden road (a park gate
+    // standing open, a crossing mapped as one line), the sections on the carriageway or its kerb are left out: the lane stays clear.
+    bool OnRoad(Vector3 p) => ridden?.Invoke(p.X + oe, on - p.Z) == true;
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();
     foreach (var run in world.Railings) {
       var pts = run.Select(p => L(p[0], p[1], p[2])).ToList();
@@ -308,8 +322,10 @@ public static class SceneryBuilder {
         if (len < 0.1f) continue;
         var yaw = Basis.FromEuler(new Vector3(0, MathF.Atan2(-d.Z, d.X), 0));
         var count = Math.Max(1, (int)MathF.Round(len / 2f));
+        var half = d * (0.5f / count); // a section's half, along the run
         for (var s = 0; s < count; s++) {
           var pos = a + d * ((s + 0.5f) / count);
+          if (OnRoad(pos) || OnRoad(pos - half) || OnRoad(pos + half)) continue;
           if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, pos.X + oe, on - pos.Z)) continue;
           if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceFurniture(pos.X + oe, on - pos.Z)) continue;
           var model = dressed?.Invoke(pos.X + oe, on - pos.Z) == true && kit.Urban.ContainsKey(fence) ? fence : "";

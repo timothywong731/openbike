@@ -342,7 +342,7 @@ public partial class RideScene : Node3D {
   }
 
   GhostRider GhostFor(string tag) {
-    if (!_ghostRiders.TryGetValue(tag, out var gr)) { AddChild(gr = new GhostRider { Tag = tag, Visible = false }); _ghostRiders[tag] = gr; }
+    if (!_ghostRiders.TryGetValue(tag, out var gr)) { AddChild(gr = new GhostRider { Name = "Ghost_" + tag, Tag = tag, Visible = false }); _ghostRiders[tag] = gr; } // named: LaneCorridor.IsDynamic
     return gr;
   }
 
