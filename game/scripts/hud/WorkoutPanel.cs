@@ -7,11 +7,12 @@ namespace OpenBike;
 
 /// <summary>The workout block at the foot of the top banner, target and actual power in one place: the target in an orange tag (its watts
 /// and the interval's length), the 3 s power large in the middle, coloured by how close it is to the target (PowerBands.Match), heart rate
-/// and cadence on the right (the cue under them); above them the interval countdown on a bar, the cadence target and the ERG and
+/// and cadence on the right, each after its sensor link dot (HR strap, bike; the power card that carries them in free ride is hidden in a
+/// workout), a held heart rate in grey, the cue under them; above them the interval countdown on a bar, the cadence target and the ERG and
 /// intensity chips. Text is set only when the shown value changes.</summary>
 public partial class WorkoutPanel : VBoxContainer {
   static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
-  static readonly Color Cad = new("3fd6c6"), HrC = new("ff4d5e"), BarFill = new(1, 1, 1, 0.38f);
+  static readonly Color Cad = new("3fd6c6"), BarFill = new(1, 1, 1, 0.38f);
   const double CueAfterS = 3;
 
   readonly Workout _w;
@@ -19,8 +20,9 @@ public partial class WorkoutPanel : VBoxContainer {
   readonly PanelContainer _intChip;
   readonly StyleBoxFlat _ergSb = Hud.Rounded(Colors.Transparent, 8, 10, 2);
   readonly Bar _bar;
+  readonly Hud.Dot _hrDot = new(10), _bikeDot = new(10);
   readonly Queue<(double T, int W)> _p3 = new(); double _t, _sum, _lowS, _highS;
-  int _lTarget = int.MinValue, _lActual = -1, _lLeft = -1, _lCadT = -1, _lInt = -1, _lSeg = -1, _lHr = -2, _lCad = -1; TargetMatch? _lMatch; string? _lCue; bool? _lErg;
+  int _lTarget = int.MinValue, _lActual = -1, _lLeft = -1, _lCadT = -1, _lInt = -1, _lSeg = -1, _lHr = -2, _lCad = -1; TargetMatch? _lMatch; string? _lCue; bool? _lErg, _lHrHeld;
 
   /// <summary>Progress strip: fills left to right; colour switches with the phase.</summary>
   partial class Bar : Control {
@@ -48,9 +50,10 @@ public partial class WorkoutPanel : VBoxContainer {
     _actual = Hud.Sized(Hud.Lbl("0", "Big", minW: 140, al: HorizontalAlignment.Right), 64);
     var unit = Hud.Lbl("W", "Mid"); unit.SizeFlagsVertical = SizeFlags.ShrinkEnd;
     var big = Hud.Row(4, BoxContainer.AlignmentMode.Center); big.SizeFlagsHorizontal = SizeFlags.ExpandFill; big.AddChild(_actual); big.AddChild(unit);
-    _hr = Hud.Lbl("--", "Num", HrC, 40, HorizontalAlignment.Right); _cad = Hud.Lbl("0", "Num", Cad, 40, HorizontalAlignment.Right);
+    _hr = Hud.Lbl("--", "Num", Hud.HrC, 40, HorizontalAlignment.Right); _cad = Hud.Lbl("0", "Num", Cad, 40, HorizontalAlignment.Right);
     _cue = Hud.Lbl("", "Small", Ui.Warn, al: HorizontalAlignment.Right);
-    var right = Hud.Col(Hud.Val(_hr, "bpm"), Hud.Val(_cad, "rpm"), _cue); right.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    HBoxContainer Linked(Hud.Dot d, Label v, string unit) { var h = Hud.Val(v, unit); h.AddChild(d); h.MoveChild(d, 0); return h; }
+    var right = Hud.Col(Linked(_hrDot, _hr, "bpm"), Linked(_bikeDot, _cad, "rpm"), _cue); right.SizeFlagsVertical = SizeFlags.ShrinkCenter;
     var top = Hud.Row(12); top.AddChild(tag); top.AddChild(big); top.AddChild(right);
 
     _bar = new Bar { CustomMinimumSize = new Vector2(0, 24), SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -82,8 +85,9 @@ public partial class WorkoutPanel : VBoxContainer {
     if (p3 != _lActual) { _lActual = p3; _actual.Text = p3.ToString(Inv); }
     var match = PowerBands.Match(p3, tgt);
     if (match != _lMatch) { _lMatch = match; _actual.AddThemeColorOverride("font_color", match switch { TargetMatch.On => Ui.Ok, TargetMatch.Near => Ui.Warn, TargetMatch.Off => Ui.Bad, _ => Colors.White }); }
-    var hr = s.HeartRate ?? s.HeldHeartRate ?? -1;
-    if (hr != _lHr) { _lHr = hr; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--"; }
+    var hr = s.HeartRate ?? s.HeldHeartRate ?? -1; var held = s.HeartRate is null && s.HeldHeartRate is not null; // held: last value, grey, while HR reconnects
+    if (hr != _lHr || held != _lHrHeld) { _lHr = hr; _lHrHeld = held; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--"; _hr.AddThemeColorOverride("font_color", held ? Hud.HrHeld : Hud.HrC); }
+    Hud.SetDot(_hrDot, s.HrLink); Hud.SetDot(_bikeDot, s.BikeLink);
     var cad = (int)Math.Round(s.CadenceRpm);
     if (cad != _lCad) { _lCad = cad; _cad.Text = cad.ToString(Inv); }
 

@@ -15,14 +15,14 @@ namespace OpenBike;
 /// edge, a large Menu pill bottom-left, the rolling power graph and the elevation strip along the bottom, an auto-hiding action bar and
 /// a lap / PB banner under the top banner. Designed at 1280x720 and scaled to the viewport height.
 /// Init(track[, workout]) once, then Update(snapshot) every frame. With a workout the banner carries the workout block (target, 3 s
-/// power, HR, cadence), the interval list takes the top-left in place of the power card and the plan graph (actual power drawn over it)
+/// power, HR, cadence), the interval list takes the top-left in place of the power card (the workout block carries the sensor link dots) and the plan graph (actual power drawn over it)
 /// takes the bottom; 5 s after the workout completes it reverts to the free-ride HUD.
 /// Free rides and races add the ghosts: the gap chip, ghost rows in the rider list, ghost dots on the progress bar and the elevation
 /// strip, the lap timer and the lap / race banners. With computer riders (InitBots) the rider list adds the nearest bots, the banner a
 /// draft chip, a pace group its panel and Race the bots the live results board.</summary>
 public partial class Hud : Control {
   const float DesignH = 720, Edge = 16, Top = 12, BottomRowH = 84;
-  static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), HrHeld = new("8a93a3"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
+  internal static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), HrHeld = new("8a93a3"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
   static readonly Color Air = new("8fd3ff"); // speed and elevation in the banner: the reference's alternate colour role, OpenBike's own blue
   static readonly Color PanelBg = new(0.047f, 0.086f, 0.149f, 0.72f);
 
@@ -45,7 +45,7 @@ public partial class Hud : Control {
   public event Action? Menu;
 
   /// <summary>Round dot or triangle drawn as geometry (the font has no such glyphs).</summary>
-  partial class Dot : Control {
+  internal partial class Dot : Control {
     public Color Color = Colors.White; public int Dir; // 0 = circle, +1 up, -1 down
     public Dot(float size) { CustomMinimumSize = new Vector2(size, size); SizeFlagsVertical = SizeFlags.ShrinkCenter; }
     public override void _Draw() {
@@ -442,5 +442,5 @@ public partial class Hud : Control {
     Fade(_gBanner, (_bannerS -= dt) > 0, dt);
   }
 
-  static void SetDot(Dot d, LinkState l) { var c = l == LinkState.Connected ? Ok : Bad; if (d.Color != c) { d.Color = c; d.QueueRedraw(); } }
+  internal static void SetDot(Dot d, LinkState l) { var c = l == LinkState.Connected ? Ok : Bad; if (d.Color != c) { d.Color = c; d.QueueRedraw(); } }
 }
