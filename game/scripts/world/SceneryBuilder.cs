@@ -9,7 +9,7 @@ namespace OpenBike.World;
 public static class SceneryBuilder {
   const float TileM = 250f;
   public const float SinkM = 1.5f;   // walls start this far below base_h; pushed to building.gdshader as sink_m so the window grid stays aligned
-  const float BuildingRange = 1500, TreeRange = 800, RailRange = 400, BarrierRange = 500, PropRange = 350;
+  const float BuildingRange = 1500, TreeRange = 800, TreeNearM = 320, TreeFadeM = 40, RailRange = 400, BarrierRange = 500, PropRange = 350;
   const float BannerW = 0.7f;
 
   /// <summary>A w x h m cloth (a subdivided quad, pinned along its left edge: UV.x = 0) in the flag_wave shader; amp = wave at the free edge, m.</summary>
@@ -22,7 +22,7 @@ public static class SceneryBuilder {
     return new QuadMesh { Size = new Vector2(w, h), SubdivideWidth = segW, SubdivideDepth = segH, Material = mat };
   }
 
-  // Trees sway: each imported surface gets the foliage_sway shader with its own albedo (the three trees share their leaf and wood colours).
+  // Trees sway: each imported surface gets the foliage_sway shader with its own albedo (every tree mesh is one white-albedo surface).
   internal static void Sway(ArrayMesh[] meshes) {
     var shader = GD.Load<Shader>("res://style/shaders/foliage_sway.gdshader");
     var mats = new Dictionary<Color, ShaderMaterial>();
@@ -82,17 +82,45 @@ public static class SceneryBuilder {
     foreach (var x in new[] { -w / 2 - 0.9f, w / 2 + 0.9f }) Put(pxf, Tile(xf.Origin.X, xf.Origin.Z), xf * new Transform3D(Basis.Identity, new Vector3(x, 0, 0)));
   }
 
-  // Deterministic position hash (replaces a Random so worlds are identical run to run).
-  static int Hash(double e, double n) { unchecked { var h = (long)(e * 131.0) * 73856093L ^ (long)(n * 131.0) * 19349663L; h ^= h >> 15; h *= 0x2c1b3c6dL; h ^= h >> 12; return (int)(h & 0x7fffffff); } }
+  // Deterministic position hash (replaces a Random so worlds are identical run to run); the trees' seed.
+  static int Hash(double e, double n) => TreeSizing.Seed(e, n);
 
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
 
-  internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false) {
-    using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count }; // the node holds it
-    for (var i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, new Transform3D(xf[i].Basis, xf[i].Origin - centre));
-    parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeEnd = range,
+  internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false) =>
+    Multi(parent, name, mesh, Packed(xf, centre), centre, range, shadow);
+
+  /// <summary>A MultiMesh's instance buffer: per instance the three basis rows, each followed by its origin component, relative to
+  /// <paramref name="centre"/>. Made where the transforms are (a chunk's worker), so its step hands it over in one write.</summary>
+  internal static float[] Packed(List<Transform3D> xf, Vector3 centre) {
+    var b = new float[xf.Count * 12];
+    for (var i = 0; i < xf.Count; i++) {
+      var (m, o, k) = (xf[i].Basis, xf[i].Origin - centre, i * 12);
+      (b[k], b[k + 1], b[k + 2], b[k + 3]) = (m.X.X, m.Y.X, m.Z.X, o.X);
+      (b[k + 4], b[k + 5], b[k + 6], b[k + 7]) = (m.X.Y, m.Y.Y, m.Z.Y, o.Y);
+      (b[k + 8], b[k + 9], b[k + 10], b[k + 11]) = (m.X.Z, m.Y.Z, m.Z.Z, o.Z);
+    }
+    return b;
+  }
+
+  /// <summary>One MultiMesh node from a <see cref="Packed"/> buffer, seen from <paramref name="begin"/> to <paramref name="range"/> m
+  /// (its centre's distance); a fade cross-fades that threshold over ±fade m instead of switching at once.</summary>
+  internal static void Multi(Node parent, string name, Mesh mesh, float[] buffer, Vector3 centre, float range, bool shadow,
+      float begin = 0, float beginFade = 0, float endFade = 0) {
+    using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = buffer.Length / 12, Buffer = buffer }; // the node holds it
+    parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeBegin = begin, VisibilityRangeEnd = range,
+      VisibilityRangeBeginMargin = beginFade, VisibilityRangeEndMargin = endFade,
+      VisibilityRangeFadeMode = beginFade + endFade > 0 ? GeometryInstance3D.VisibilityRangeFadeModeEnum.Self : GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
       CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
+  }
+
+  /// <summary>Trees of one model as two steps, one buffer write each: the full mesh while the batch's centre is within TreeNearM, the
+  /// far LOD from there to TreeRange, the two cross-fading over ±TreeFadeM so a tile never pops. The buffer is made here, by the caller.</summary>
+  internal static Action<Node3D>[] TreeSteps(string name, (ArrayMesh Near, ArrayMesh Far) model, List<Transform3D> xf, Vector3 centre, bool shadow) {
+    var buffer = Packed(xf, centre);
+    return [p => Multi(p, name, model.Near, buffer, centre, TreeNearM, shadow, endFade: TreeFadeM),
+            p => Multi(p, name + "_far", model.Far, buffer, centre, TreeRange, shadow, TreeNearM, beginFade: TreeFadeM)];
   }
   static void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
 
@@ -112,10 +140,10 @@ public static class SceneryBuilder {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
     var steps = new Steps();
-    Common(steps, world, kit, (_, _) => true);
+    var is_ = Landcover(world.Terrain, landcover);
+    Common(steps, world, kit, (_, _) => true, (e, n) => is_(e, n, ParkCover));
     var gates = LoopBarriers(steps, world, kit);
     var loop = world.Roads.First(r => r.Rideable && r.Closed);
-    var is_ = Landcover(world.Terrain, landcover);
     var (benches, bins) = Furniture(steps, [(loop.Points, loop.WidthM, RoadDressing.Loop)], hm, is_, kit, L, _ => true, banners);
     // Gates: one bench and one bin on the park side of each pier pair (the side nearer the loop's centre); bench faces the Outer Circle.
     var loopL = loop.Points.Where((_, j) => j % 3 == 0).Select(q => L(q[0], q[1], q[2])).ToList();
@@ -164,7 +192,8 @@ public static class SceneryBuilder {
       || kit.Heritage.Contains("serpentine-north") && double.Hypot(e - 527008, n - 180269) < 49;
     var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
       ? new FrontageDressing.Chunk(fronts, new LondonFrontages(edges, chunk.Roads), hm) : null;
-    Common(steps, chunk, kit, Inside, landmarks: false, dressed: Dressed, frontages: frontages);
+    var ground = Landcover(chunk.Terrain, landcover);
+    Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages);
     frontages?.Add(steps);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
@@ -202,7 +231,6 @@ public static class SceneryBuilder {
     foreach (var r in chunk.Roads) carriageways.Add(r.Points, (r.WidthM > 0 ? r.WidthM : 6) / 2);
     var paths = new LineIndex(); // the footpaths walkers follow (not the pavements beside the roads): kerb railings leave them a gap
     foreach (var f in footpaths.Where(f => f.Kind != "pavement")) paths.Add(f.Points, 0);
-    var ground = Landcover(chunk.Terrain, landcover);
     var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
       p => Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z)
           && !(kit.Palace && chunk.Area == "london_p1" && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)),
@@ -211,9 +239,12 @@ public static class SceneryBuilder {
     UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground);
   }
 
+  static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood
+
   /// <summary>Buildings, trees, railings and (with <paramref name="landmarks"/>) the dressed landmarks of a world.json, each kept where
-  /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it).</summary>
-  static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, bool landmarks = true,
+  /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it). <paramref name="park"/>: is
+  /// (e, n) park ground (grass or wood), where trees are limes.</summary>
+  static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, Func<double, double, bool> park, bool landmarks = true,
       Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
@@ -243,8 +274,9 @@ public static class SceneryBuilder {
       });
     }
 
-    // Tall trees use the local mix near dressed routes. Streamed chunks agree on each tree's model and size.
-    var tb = new Dictionary<((int, int), int, string), List<Transform3D>>();
+    // Trees, one style (TreeSizing): London planes on streets and along the dressed London routes, limes in the parks, small ornamentals
+    // (canopy under 7 m) on the lime meshes. Streamed chunks agree on each tree's model, size and yaw (all from its position).
+    var tb = new Dictionary<((int, int), string), List<Transform3D>>();
     var water = world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
       Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
       MinN: w.Polygon.Min(p => p[1]), MaxN: w.Polygon.Max(p => p[1]))).ToArray();
@@ -254,24 +286,14 @@ public static class SceneryBuilder {
           && InWater(w.Ring, t[0], t[1]))) continue;
       if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, t[0], t[1])) continue;
       if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceVegetation(t[0], t[1])) continue;
-      var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
-      var seed = Hash(t[0], t[1]);
-      var type = ht < 9.5f ? 0 : ht < 12.5f ? 1 : 2;
-      var model = "";
-      if (dressed?.Invoke(t[0], t[1]) == true) {
-        var index = ht < 7 ? 5 : (seed >> 10 & 8191) % UrbanDressing.Trees.Length;
-        var variant = UrbanDressing.Trees[index];
-        if (variant == "copper-beech" && t[1] < 182080 && t[0] > 527875) variant = "lime-tree";
-        if (kit.Urban.ContainsKey(variant)) model = variant;
-      }
-      var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
-      var sc = ht * (0.85f + 0.3f * ((seed >> 20 & 255) / 255f));
-      Put(tb, (Tile(p.X, p.Z), model.Length == 0 ? type : 0, model), new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), p));
+      var p = L(t[0], t[1], t[2]);
+      var seed = TreeSizing.Seed(t[0], t[1]);
+      var species = t[3] < 7 ? TreeSizing.Ornamental : dressed?.Invoke(t[0], t[1]) == true || !park(t[0], t[1]) ? TreeSizing.Plane : TreeSizing.Lime;
+      var sc = TreeSizing.Size(t[3], seed, species);
+      Put(tb, (Tile(p.X, p.Z), TreeSizing.Model(species, seed)), new Transform3D(Basis.FromEuler(new Vector3(0, TreeSizing.YawRad(seed), 0)).Scaled(Vector3.One * sc), p));
     }
-    foreach (var ((tile, type, model), l) in tb) {
-      var mesh = model.Length > 0 ? kit.Urban[model] : kit.Trees[type];
-      steps.Add(p => Multi(p, $"Tr_{tile.Item1}_{tile.Item2}_{type}_{model}", mesh, l, TileCentre(tile), TreeRange, shadow: kit.Detail > 0));
-    }
+    foreach (var ((tile, model), l) in tb)
+      steps.AddRange(TreeSteps($"Tr_{tile.Item1}_{tile.Item2}_{model}", kit.Trees[model], l, TileCentre(tile), kit.Detail > 0));
 
     // Railings: a segment every ~2 m along each run, yawed to the run direction.
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();

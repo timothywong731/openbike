@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bn1cf6uwxc4h0"
-path="res://.godot/imported/silver-birch.glb-2bec795801488298e2eb47abcbe5700e.scn"
+uid="uid://cgv2spugtf6yn"
+path="res://.godot/imported/tree-lime-2.glb-a771509e5cf1d0449d2af969c11773a3.scn"
 
 [deps]
 
-source_file="res://assets/models/urban/silver-birch.glb"
-dest_files=["res://.godot/imported/silver-birch.glb-2bec795801488298e2eb47abcbe5700e.scn"]
+source_file="res://assets/models/urban/tree-lime-2.glb"
+dest_files=["res://.godot/imported/tree-lime-2.glb-a771509e5cf1d0449d2af969c11773a3.scn"]
 
 [params]
 

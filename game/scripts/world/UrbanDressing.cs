@@ -6,10 +6,6 @@ namespace OpenBike.World;
 /// <summary>Reusable street meshes and fitted details on the four London approaches.</summary>
 internal static class UrbanDressing {
   internal const string Dir = "res://assets/models/urban/";
-  internal static readonly string[] Trees = [
-    "plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
-    "copper-beech", "horse-chestnut", "poplar-tree"
-  ];
   internal static readonly string[] Shrubs = [
     "laurel-shrub", "hawthorn-shrub", "rose-shrub", "lavender-shrub", "yew-shrub", "hydrangea-shrub"
   ];
@@ -17,7 +13,7 @@ internal static class UrbanDressing {
     "fern-clump", "bluebell-clump", "daisy-clump", "poppy-clump", "ornamental-grass"
   ];
   internal static readonly string[] Names = [
-    .. Trees, .. Shrubs, .. Groundcover, "park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole",
+    .. Shrubs, .. Groundcover, "park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole",
     "iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin", "street-bin",
     "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "k6-kiosk", "hydrant-cover", "hydrant-marker",
     "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover",
@@ -33,7 +29,7 @@ internal static class UrbanDressing {
       if (!all && name is "rail-end" or "rail-corner" or "iron-gate" or "keep-left-bollard" or "signal-button"
           or "pedestrian-signal" or "signal-cabinet" or "k6-kiosk" or "kerb-return" or "paving-slab" or "utility-cover") continue;
       if (ResourceLoader.Exists(Dir + name + ".glb"))
-        meshes[name] = AssetLibrary.Load(name, height: !all && Trees.Contains(name) ? 1f : 0f, centreXZ: false, urban: true);
+        meshes[name] = AssetLibrary.Load(name, centreXZ: false, urban: true);
     }
     return meshes;
   }
@@ -49,15 +45,18 @@ internal static class UrbanDressing {
       ["park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole"],
       ["iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin"],
       ["kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover"],
-      ["plane-tree-1", "plane-tree-2", "plane-tree-3"],
+      [.. TreeSizing.Models.Take(3)],
       ["swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal"],
       ["stone-bollard", "banded-bollard", "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"],
-      ["lime-tree", "oak-tree", "silver-birch", "copper-beech", "horse-chestnut", "poplar-tree"],
-      [.. Shrubs, .. Groundcover]
+      [.. TreeSizing.Models.Skip(3)],
+      [.. Shrubs, .. Groundcover],
+      [.. TreeSizing.Models.Select(m => m + "-lod1")]
     ];
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
-    var spacing = row switch { 4 or 7 => 13f, 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, _ => 2.45f };
+    if (row is 4 or 7 or 9) // the unit-height trees, at a mature 16 m
+      foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
+    var spacing = row switch { 4 or 7 or 9 => 15f, 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -74,6 +73,7 @@ internal static class UrbanDressing {
     root.AddChild(new MeshInstance3D { Position = new Vector3(0, -.008f, 0), Mesh = floor });
     return row switch {
       4 or 7 => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      9 => (new Vector3(2, 8, -110), new Vector3(0, 6, 0)), // the far LOD, from its distance
       1 or 5 => (new Vector3(2, 5, -12), new Vector3(0, 3.05f, 0)),
       8 => (new Vector3(1, 4.2f, -13), new Vector3(0, .4f, 0)),
       3 => (new Vector3(1, 5, -7.5f), new Vector3(0, 0, 0)),

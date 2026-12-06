@@ -50,12 +50,12 @@ PALETTE = {
     "glass": "526674", "glasslight": "718694", "iron": "20272a", "gold": "d8a537",
     "bronze": "4b4a3e", "roof": "777e80", "paving": "b4ac9d", "pavinglight": "bbb4a5",
     "joint": "a49c8f", "water": "4e9eaf", "soil": "5b4835", "lawn": "7f9d43",
-    "leafdark": "456b2e", "leaf": "729633", "leaflight": "a5ba43", "bark": "75644c",
     "red": "c64535", "flowerlight": "e9674c", "white": "f0e2c2",
 }
 MATERIALS = {}
 BASE_CHECKS = []
 CLEARANCE_CHECKS = []
+TREES = []
 
 
 class Batch:
@@ -505,19 +505,9 @@ def ground_patch(batch, data, bounds, inside, material, step=4, forecourt=False)
 
 
 def tree(batch, u, v, height, data):
-    h=data.height(u,v)
-    batch.cylinder((u,v,h),height*.025,height*.56,"bark",top=height*.014,sides=7)
-    for i in range(4):
-        angle=i*math.tau/4+.4
-        du,dv=math.cos(angle)*height*.2,math.sin(angle)*height*.2
-        batch.beam((u,v,h+height*.4),(u+du,v+dv,h+height*.7),height*.025,"bark")
-    for i in range(6):
-        a=i*math.tau/5
-        rr=0 if i==5 else height*.19
-        z=height*(.84 if i==5 else .65+RNG.random()*.1)
-        material=("leafdark","leaf","leaflight")[(i+int(abs(u)))%3]
-        batch.ellipsoid((u+math.cos(a)*rr,v+math.sin(a)*rr,h+z),
-                        (height*.23,height*.22,height*.22),material,True)
+    # A marker, not a mesh: the game plants the shared London plane (tools/assets/trees.py) here, so the avenue matches every
+    # other tree and sways from the root with it. Exported as an empty scaled to the tree's height.
+    TREES.append((u,v,data.height(u,v),height))
 
 
 def mall_half_width(distance):
@@ -725,6 +715,13 @@ def main():
             u,v=-29+i*5.2,47+i%2*1.4
             marker=bpy.data.objects.new(f"Visitor_{i:02}",None)
             marker.location=xyz((u,v,data.height(u,v)+.07))
+            bpy.data.collections['palace-furniture'].objects.link(marker)
+            batches[2].objects.append(marker)
+        for i,(u,v,h,height) in enumerate(TREES):
+            marker=bpy.data.objects.new(f"Tree_{i:02}",None)
+            marker.location=xyz((u,v,h))
+            marker.rotation_euler=(0,0,i*2.39996)
+            marker.scale=(height,)*3
             bpy.data.collections['palace-furniture'].objects.link(marker)
             batches[2].objects.append(marker)
     assert stats['buckingham-palace']<30000,stats

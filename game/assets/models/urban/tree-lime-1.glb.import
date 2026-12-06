@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://d2tn1exkjuohb"
-path="res://.godot/imported/plane-tree-1.glb-e7e6afefd0a9c8932b102bbb838a45e3.scn"
+uid="uid://df638ol5twqe6"
+path="res://.godot/imported/tree-lime-1.glb-ea2e4fa85a0e635465ca86c6a831c533.scn"
 
 [deps]
 
-source_file="res://assets/models/urban/plane-tree-1.glb"
-dest_files=["res://.godot/imported/plane-tree-1.glb-e7e6afefd0a9c8932b102bbb838a45e3.scn"]
+source_file="res://assets/models/urban/tree-lime-1.glb"
+dest_files=["res://.godot/imported/tree-lime-1.glb-ea2e4fa85a0e635465ca86c6a831c533.scn"]
 
 [params]
 

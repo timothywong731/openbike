@@ -6,12 +6,10 @@ angles", NGR TQ3001780419); OpenStreetMap footprints osm-1387097848 (square) and
 outward on the diagonals (Historic England; Bob Speel's Trafalgar Square lions page).
 """
 import math
-import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "assets"))
@@ -114,19 +112,3 @@ def test_lions_on_square_diagonals():
         east = sign_u*math.cos(math.radians(SQUARE_YAW)) - sign_w*math.sin(math.radians(SQUARE_YAW))
         north = sign_u*math.sin(math.radians(SQUARE_YAW)) + sign_w*math.cos(math.radians(SQUARE_YAW))
         assert diff(facing, bearing(east, -north)) <= 5, facing
-
-
-BASE = "496523c"  # branch base: committed baselines of the GLBs route_landmarks.py writes
-OTHERS = ("apsley-house", "serpentine-south", "serpentine-north", "serpentine-bridge",
-          "memorial-gates", "trafalgar-square")
-
-
-@pytest.mark.parametrize("name", OTHERS)
-def test_untouched_assets_unchanged(name, tmp_path):
-    rel = f"game/assets/models/landmarks/{name}.glb"
-    old = tmp_path / f"{name}.glb"
-    old.write_bytes(subprocess.run(["git", "show", f"{BASE}:{rel}"], cwd=ROOT, check=True,
-                                   capture_output=True).stdout)
-    before = {m.name: len(m.vertices) for m in glb_inspect.load(old)}
-    after = {m.name: len(m.vertices) for m in glb_inspect.load(ROOT / rel)}
-    assert before == after

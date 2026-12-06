@@ -1,10 +1,9 @@
-"""Victoria Memorial (palace.py memorial()): seated on its ground, nothing floating, side figures clear of the shaft, the game's
-ground clamp hidden under it, and the other Palace exports untouched. Reads the exported GLB, Core's PalaceSite constants and,
-where present, the git-ignored London heightmap (those checks skip loudly without it)."""
+"""Victoria Memorial (palace.py memorial()): seated on its ground, nothing floating, side figures clear of the shaft and the game's
+ground clamp hidden under it; test_untouched_assets.py keeps the other Palace exports as they were. Reads the exported GLB, Core's
+PalaceSite constants and, where present, the git-ignored London heightmap (those checks skip loudly without it)."""
 import json
 import math
 import re
-import subprocess
 import warnings
 from pathlib import Path
 
@@ -20,8 +19,6 @@ CENTRE_E, CENTRE_N = 529154, 179739     # the memorial, BNG
 ANCHOR_E, ANCHOR_N = 529076, 179683     # GLB origin (palace.py E0, N0)
 CENTRE_X, CENTRE_Z = CENTRE_E - ANCHOR_E, -(CENTRE_N - ANCHOR_N)   # the memorial in the GLB's Godot axes
 UE, UN = math.sin(math.radians(35)), -math.cos(math.radians(35))
-BASE_COMMIT = "496523c"                 # M7's branch point: exports are compared with it, so committing cannot hide a change
-MAY_MOVE = {"palace-furniture": {"palace-furniture_paving", "palace-furniture_pavinglight"}}  # within MemorialGroundRadius
 
 
 def core(name):
@@ -162,21 +159,3 @@ def test_palace_script_mirrors_core():
     """palace.py's paving clamp and Core's terrain clamp share one radius."""
     found = re.search(r"^MEMORIAL_GROUND_R\s*=\s*([\d.]+)", (ROOT / "tools/assets/palace.py").read_text(), re.M)
     assert found and float(found.group(1)) == core("MemorialGroundRadius")
-
-
-@pytest.mark.parametrize("name", ["buckingham-palace", "palace-furniture"])
-def test_untouched_assets_unchanged(name, tmp_path):
-    """Only the paving under the memorial may move (MemorialGround clamps it); task 3's tree meshes join MAY_MOVE at the
-    integration merge."""
-    path = f"game/assets/models/landmarks/{name}.glb"
-    base = tmp_path / "base.glb"
-    base.write_bytes(subprocess.run(["git", "show", f"{BASE_COMMIT}:{path}"], cwd=ROOT, capture_output=True, check=True).stdout)
-    before, after = ({m.name: m for m in gi.load(p)} for p in (base, ROOT / path))
-    assert sorted(after) == sorted(before)
-    for mesh, a in after.items():
-        assert len(a.vertices) == len(before[mesh].vertices), mesh
-        moved = a.vertices[np.abs(a.vertices - before[mesh].vertices).max(1) > 1e-4]
-        if len(moved):
-            assert mesh in MAY_MOVE.get(name, ()), f"{mesh}: {len(moved)} vertices moved"
-            far = np.hypot(moved[:, 0] - CENTRE_X, moved[:, 2] - CENTRE_Z).max()
-            assert far <= core("MemorialGroundRadius") + 1e-3, f"{mesh}: a vertex moved {far:.1f} m from the memorial"

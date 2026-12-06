@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://esrlcuxxntym"
-path="res://.godot/imported/horse-chestnut.glb-7984bc5ac93577659a032d9f19ec4a67.scn"
+uid="uid://cpwsb04laemj0"
+path="res://.godot/imported/tree-london-plane-2.glb-a10ab8784e8d95aacb6ab80da53ad631.scn"
 
 [deps]
 
-source_file="res://assets/models/urban/horse-chestnut.glb"
-dest_files=["res://.godot/imported/horse-chestnut.glb-7984bc5ac93577659a032d9f19ec4a67.scn"]
+source_file="res://assets/models/urban/tree-london-plane-2.glb"
+dest_files=["res://.godot/imported/tree-london-plane-2.glb-a10ab8784e8d95aacb6ab80da53ad631.scn"]
 
 [params]
 

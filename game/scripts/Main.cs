@@ -403,7 +403,7 @@ public partial class Main : Control {
     var text = "WORLD DATA\n" + string.Join("\n", lines)
       + "\n\n3D MODELS\nNo CC BY models are used. Every model is CC0 1.0 (public domain), credited with thanks:\n"
       + "Kenney (kenney.nl): Animated Characters (walkers and the crowd) and Car Kit (traffic)\n"
-      + "Quaternius, via Poly Pizza: trees, bushes, street lights, benches, bins and traffic barriers\n"
+      + "Quaternius, via Poly Pizza: bushes, street lights, benches, bins and traffic barriers\n"
       + "Kay Lousberg, via Poly Pizza: iron fences\n"
       + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike (owner's account)\n"
       + "\nMUSIC\nSupplied by the OpenBike owner\n"

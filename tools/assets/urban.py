@@ -25,9 +25,8 @@ PALETTE = {
     "green": "59ca71", "green-off": "2b4237", "red": "dc4734", "red-off": "52302f", "amber-off": "584631",
     "cabinet": "6a7470", "galvanised": "94968c", "stone": "bdb4a5", "stone-light": "cec5b5",
     "stone-dark": "a99e8e", "slab": "beb8ad", "tactile": "c79971", "tactile-light": "d2a27a",
-    "bark-shade": "574935", "bark": "75644c", "bark-light": "9a8b6c", "bark-mask": "847d64",
-    "leaf-shade": "45632d", "leaf-core": "5d8034", "leaf-green": "799e3c", "leaf-sun": "98b948",
-    "leaf-tip": "adc64b",
+    "bark-shade": "574935", "bark": "75644c",   # shrub stems (london_streets.py)
+    "leaf-shade": "45632d", "leaf-core": "5d8034", "leaf-green": "799e3c", "leaf-sun": "98b948",   # planting (high_street.py, london_streets.py)
 }
 MATERIALS = {}
 
@@ -461,74 +460,6 @@ def lettering(mesh, y, z):
                 mesh.icon((4-i)*.060,y,z,1,outline,"ink")
 
 
-def tree(mesh, variant):
-    rng = random.Random(103+variant*17)
-    height = (13.8,15.2,12.7)[variant]
-    reach = (4.7,4.25,5.1)[variant]
-    bark = ("bark-shade","bark","bark","bark-light","bark-mask")
-    bend = (-.33,.24,.36)[variant]
-    trunk = [(0,0,0),(0,0,.62),(.05,-.08,1.63),(bend*.48,-.17,2.81),(bend,-.22,4.35),
-             (bend*.88,-.08,5.66),(bend+.29,-.45,height*.62)]
-    pipe(mesh,trunk,[.51,.41,.35,.32,.28,.22,.076],9,bark,rng)
-    for a in range(0,360,90):
-        rad = math.radians(a+11+variant*13)
-        root = math.cos(rad),math.sin(rad)
-        pipe(mesh,[(root[0]*.78,root[1]*.78,.061),(.03,.02,.49)], [.079,.224],6,bark,rng)
-    crowns = []
-    for i in range(6):
-        angle = variant*.82 + i*math.tau/6 + rng.uniform(-.26,.26)
-        side = Vector((math.cos(angle),math.sin(angle),0))
-        extent = reach*rng.uniform(.62,1.07)
-        z = height*rng.uniform(.63,.82)
-        parent = Vector(trunk[(3,4,3,5,4,3)[i]])
-        fork = side*(extent*.57) + Vector((0,0,z*.76))
-        tip = side*extent + Vector((0,0,z))
-        knuckle = parent.lerp(fork,.42)+Vector((side.y*-.19,side.x*.19,.39))
-        pipe(mesh,[tuple(parent),tuple(knuckle),tuple(fork),tuple(tip)], [.218,.162,.126,.032],7,bark,rng)
-        twig = tip + Vector((-side.y,side.x,rng.uniform(.62,1.6)))
-        pipe(mesh,[tuple(fork),tuple(twig)], [.109,.024],6,bark,rng)
-        crowns.extend([tuple(tip),tuple(twig),tuple(tip*.68+Vector((0,0,height*.31))),
-                       tuple(tip*.91+Vector((side.y*1.0,-side.x*1.0,-.6)))])
-    crowns.extend([(0,0,height*.86),(.97,-.85,height*.79),(-1.32,-.54,height*.81),(-.35,1.38,height*.81)])
-    fringes = [(x*rng.uniform(.98,1.17)+rng.uniform(-1.04,1.04),y*rng.uniform(.98,1.17)+rng.uniform(-.91,.91),
-                z+rng.uniform(-1.25,1.28)) for x,y,z in crowns[:22]]
-    for i, (x,y,z) in enumerate(crowns+fringes):
-        core = i < len(crowns)
-        scale = ((rng.uniform(1.42,2.16),rng.uniform(1.32,2.02),rng.uniform(1.21,1.98)) if core else
-                 (rng.uniform(.57,1.01),rng.uniform(.56,1.22),rng.uniform(.44,.94)))
-        turn = Matrix.Rotation(rng.uniform(0,math.tau),3,"Z")
-        vertices, faces = CROWN if core else LEAF_SPRAY
-        points = [turn @ (v*rng.uniform(.69,1.20)) for v in vertices]
-        verts = [(x+v.x*scale[0],y+v.y*scale[1],z+v.z*scale[2]) for v in points]
-        colors = []
-        choices = ("leaf-shade","leaf-core","leaf-green","leaf-sun","leaf-tip")
-        for f in faces:
-            face_z = sum(points[p].z for p in f)*.33
-            value = (z/height-.6)*3.2 + face_z*.94 + rng.uniform(.14,.66) + min(i,24)*.008
-            colors.append(choices[min(4,max(0,int(value*2.18)))])
-        mesh.add(verts,faces,colors)
-
-
-def pipe(mesh, points, radii, sides, colors, rng):
-    axis = (Vector(points[-1])-Vector(points[0])).normalized()
-    u = axis.cross(Vector((0,1,0))).normalized()
-    v = axis.cross(u)
-    roots = [u*math.cos(i*math.tau/sides)+v*math.sin(i*math.tau/sides) for i in range(sides)]
-    verts = [tuple(Vector(p)+d*r*rng.uniform(.86,1.11)) for p,r in zip(points,radii) for d in roots]
-    if points[0][2] == 0:
-        verts[:sides] = [(x,y,0) for x,y,_ in verts[:sides]]
-    if .0 < points[0][2] < .1:
-        verts[:sides] = [(x,y,max(0,z)) for x,y,z in verts[:sides]]
-    end = len(verts)-sides
-    faces = [tuple(reversed(range(sides)))]
-    for offset in range(0,end,sides):
-        for j in range(sides):
-            a,b = offset+j,offset+(j+1)%sides
-            faces.extend(((a,b,b+sides),(a,b+sides,a+sides)))
-    faces.append(tuple(range(end,len(verts))))
-    mesh.add(verts,faces,rng.choices(colors,k=len(faces)))
-
-
 def make_material(name, roughness, metallic):
     material = bpy.data.materials.new(name)
     material.use_nodes = True
@@ -574,14 +505,12 @@ def ico(subdivisions):
 
 
 def main():
+    # The kit's trees come from trees.py (one style for every tree in the game).
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system = "METRIC"
     bpy.context.preferences.filepaths.save_version = 0
     MATERIALS[False] = make_material("London Finish",.81,.06)
     MATERIALS[True] = make_material("London Glazing",.33,.08)
-    global CROWN, LEAF_SPRAY
-    CROWN = ico(2)
-    LEAF_SPRAY = ico(1)
     groups = [
         ("Ground", 0, 1.95, 600, [
             ("kerb-straight",kerb,"straight"),("kerb-return",kerb,"return"),("kerb-dropped",kerb,"dropped"),
@@ -601,7 +530,6 @@ def main():
             ("road-signal",signal,False),("pedestrian-signal",signal,True),("signal-button",signal_button),
             ("signal-cabinet",cabinet),("k6-kiosk",kiosk),
         ]),
-        ("London planes", -23, 16, 3500, [(f"plane-tree-{i+1}",tree,i) for i in range(3)]),
     ]
     OUT.mkdir(parents=True,exist_ok=True)
     SOURCE.parent.mkdir(parents=True,exist_ok=True)
