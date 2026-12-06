@@ -345,9 +345,13 @@ def lion(batch, u, v, z, side):
 
 def memorial(batch, data):
     mu,mv = MU,MV
-    base = data.memorial_base  # the rim's lowest ground, which is also the basin floor
-    # The bottom step's 0.3 m skirt stays in the ground where the rim is higher than its lowest point.
-    for r,z,h,mat in [(25.8,-.3,.54,"shade"),(24.9,.24,.25,"trim"),(23.8,.49,.25,"stone"),
+    floor = data.memorial_base  # the rim's lowest ground: the pools' floor, as the terrain pipeline carves it under the water
+    base = floor + 1.04         # the raised podium's datum, so the top step meets the DTM platform (7.6-7.8 m)
+    # Three steps rise out of the pool to the podium; the lowest one's 0.3 m skirt stays in the ground where the rim is higher.
+    for i,(r,mat) in enumerate([(27.9,"stone"),(27.2,"trim"),(26.5,"stone")]):
+        z = -.3 if i == 0 else i*(base-floor)/3
+        batch.cylinder((mu,mv,floor+z),r,(i+1)*(base-floor)/3-z,mat,sides=64)
+    for r,z,h,mat in [(25.8,0,.24,"shade"),(24.9,.24,.25,"trim"),(23.8,.49,.25,"stone"),
                       (22.5,.74,.28,"trim"),(20.8,1.02,.35,"stone"),(18.8,1.37,.35,"trim")]:
         batch.cylinder((mu,mv,base+z),r,h,mat,sides=64)
     batch.box((mu,mv,base+3.1),(10,9,2.8),"stone")
@@ -387,15 +391,15 @@ def memorial(batch, data):
     batch.beam((mu+.6,mv+.1,base+21.0),(mu+1.5,mv+.6,base+21.8),.2,"gold")
     for du in (-.23,0,.23):
         batch.beam((mu-1.15,mv+.3,base+23.45),(mu-1.15+du,mv+.3,base+24.3),.06,"gold")
-    # A fountain ring sunk to the basin floor, the real pools' level. Core's MemorialGround lowers the ground to that floor
-    # out to 34 m, and no 2 m terrain or 4 m paving grid can follow the step at the lip. So a paved surround that follows
-    # the plaza covers the ring from 30.7 m to 36 m, with a basin wall inside and a kerb outside. The ring is continuous,
-    # because the lowered ground would leave the old quadrant gaps as pits.
+    # The fountain ring at the real pools' level, over the floor and the lowest step. Core's MemorialGround lowers the ground
+    # to the floor out to 34 m, and no 2 m terrain or 4 m paving grid can follow the step at the lip. So a paved surround that
+    # follows the plaza covers the ring from 30.7 m to 36 m, with a basin wall inside and a kerb outside. The ring is
+    # continuous, because the lowered ground would leave the old quadrant gaps as pits (OSM's two pools: M10 Palace rebuild).
     def plaza(r, t):
         return data.terrain(mu+r*math.cos(t), mv+r*math.sin(t)) + .1
     for j in range(64):
         a, b = j*math.tau/64, (j+1)*math.tau/64
-        batch.mesh([(mu+r*math.cos(t),mv+r*math.sin(t),base+.45) for r,t in ((24.8,a),(31,a),(31,b),(24.8,b))],
+        batch.mesh([(mu+r*math.cos(t),mv+r*math.sin(t),floor+.45) for r,t in ((27.1,a),(31,a),(31,b),(27.1,b))],
                    [(0,1,2,3)],"water")
         batch.beam((mu+31*math.cos(a),mv+31*math.sin(a),plaza(31,a)+.05),
                    (mu+31*math.cos(b),mv+31*math.sin(b),plaza(31,b)+.05),.6,"trim",depth=.5)
@@ -409,7 +413,7 @@ def memorial(batch, data):
                                                 (mu+r*math.cos(t),mv+r*math.sin(t),bottom(t)))],
                    [(2*j,2*k,2*k+1,2*j+1) if inward else (2*j,2*j+1,2*k+1,2*k)
                     for j in range(128) for k in [(j+1)%128]],"trim")
-    wall(30.7, lambda t: base-.05, True)       # the basin wall, down to the floor
+    wall(30.7, lambda t: floor-.05, True)      # the basin wall, down to the floor
     wall(36, lambda t: plaza(36,t)-.4, False)  # the kerb, 0.3 m into the plaza
     for du in (-14.5,14.5):
         for dv in (-14,14):

@@ -14,7 +14,7 @@ public static class PalaceSite
     static bool Forecourt(double u, double v) => Math.Abs(u) <= 74 && v >= 0 && v <= 51;
     public static bool InForecourt(double e, double n) { var (u, v) = Local(e, n); return Forecourt(u, v); }
     public static bool InMemorial(double e, double n) => double.Hypot(e - 529154, n - 179739) <= 36;
-    /// <summary>The memorial's lowest step and basin floor: the lowest ground on its 25.8 m rim, where palace.py seats it.
+    /// <summary>The memorial's pool floor: the lowest ground on its 25.8 m rim, where palace.py starts its steps.
     /// The radius is the basin lip (31.3 m) plus one terrain cell's diagonal, so no ground triangle tilts up into the water.</summary>
     public const double MemorialBase = 4.86, MemorialGroundRadius = 34;
     /// <summary>Terrain height to draw: inside the memorial no higher than its floor, so the heightmap's mound under the

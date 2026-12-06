@@ -1,9 +1,11 @@
-"""Victoria Memorial (palace.py memorial()): seated on its ground, nothing floating, side figures clear of the shaft, and the
-other Palace exports untouched. Reads the exported GLB, the London heightmap and Core's PalaceSite constants."""
+"""Victoria Memorial (palace.py memorial()): seated on its ground, nothing floating, side figures clear of the shaft, the game's
+ground clamp hidden under it, and the other Palace exports untouched. Reads the exported GLB, Core's PalaceSite constants and,
+where present, the git-ignored London heightmap (those checks skip loudly without it)."""
 import json
 import math
 import re
 import subprocess
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +18,10 @@ MODELS = ROOT / "game/assets/models/landmarks"
 CHUNK = ROOT / "game/world_data/london_p1/chunks/1058_359"
 CENTRE_E, CENTRE_N = 529154, 179739     # the memorial, BNG
 ANCHOR_E, ANCHOR_N = 529076, 179683     # GLB origin (palace.py E0, N0)
+CENTRE_X, CENTRE_Z = CENTRE_E - ANCHOR_E, -(CENTRE_N - ANCHOR_N)   # the memorial in the GLB's Godot axes
 UE, UN = math.sin(math.radians(35)), -math.cos(math.radians(35))
+BASE_COMMIT = "496523c"                 # M7's branch point: exports are compared with it, so committing cannot hide a change
+MAY_MOVE = {"palace-furniture": {"palace-furniture_paving", "palace-furniture_pavinglight"}}  # within MemorialGroundRadius
 
 
 def core(name):
@@ -44,7 +49,10 @@ def solids(meshes):
 @pytest.fixture(scope="module")
 def heights():
     if not (CHUNK / "world.json").exists():
-        pytest.skip("London world data (git-ignored) is not present")
+        reason = (f"London world data {CHUNK.relative_to(ROOT)} is missing (git-ignored): the ground checks did NOT run; "
+                  "the GLB-only checks did")
+        warnings.warn(reason)
+        pytest.skip(reason)
     info = json.loads((CHUNK / "world.json").read_text())["terrain"]
     grid = np.fromfile(CHUNK / info["file"], "<f4").reshape(info["rows"], info["cols"]).astype(float)
     return info, grid
@@ -78,15 +86,25 @@ def ground(heights):
     return np.concatenate([np.stack([a, b, c], -2), np.stack([b, d, c], -2)]).reshape(-1, 3, 3)
 
 
-def test_no_floating_parts(meshes, ground):
-    comps = gi.components(gi.combine(solids(meshes)))
-    floating = []
+def floating(comps, ground=None):
+    """Parts more than 5 cm above what is beneath them. Without the ground, a part with nothing beneath passes only if it
+    reaches down to the asset's lowest level (the basin floor's skirt), where the ground is."""
+    floor = min(c[..., 1].min() for c in comps)
+    out = []
     for i, comp in enumerate(comps):
-        gap = gi.lowest_gap(comp, [c for j, c in enumerate(comps) if j != i] + [ground])
-        if gap > 0.05:
-            lo = comp.reshape(-1, 3).min(0)
-            floating.append(f"{len(comp)} tris from y {lo[1]:.2f}: {gap:.2f} m up")
-    assert not floating, floating
+        gap = gi.lowest_gap(comp, [c for j, c in enumerate(comps) if j != i] + ([ground] if ground is not None else []))
+        low = comp[..., 1].min()
+        if gap > 0.05 and not (ground is None and math.isinf(gap) and low <= floor + 0.35):
+            out.append(f"{len(comp)} tris from y {low:.2f}: {gap:.2f} m up")
+    return out
+
+
+def test_no_floating_parts(meshes, ground):
+    assert not floating(gi.components(gi.combine(solids(meshes))), ground)
+
+
+def test_no_floating_parts_glb_only(meshes):
+    assert not floating(gi.components(gi.combine(solids(meshes))))
 
 
 def test_victory_seated(meshes):
@@ -96,9 +114,20 @@ def test_victory_seated(meshes):
     others = [c for c in parts if c is not victory] + [m.vertices[m.faces] for m in solids(meshes) if m is not gold]
     gap = gi.lowest_gap(victory, others)
     assert gap <= 0.05, f"Victory {gap:.2f} m above what is beneath her"
-    # The figure keeps its height above the steps (skyline): only the drum grows to meet it.
-    bottom = min(m.vertices[:, 1].min() for m in solids(meshes)) + 0.3     # lowest step, above its 0.3 m skirt
-    assert victory[..., 1].max() - bottom == pytest.approx(24.308, abs=0.01)
+    # Only the drum grew to meet her: her top keeps the skyline height it had before M7 (m AOD).
+    assert victory[..., 1].max() == pytest.approx(30.208, abs=0.01)
+
+
+def test_ground_clamp_hidden_by_steps_and_pool(meshes):
+    """Inside the basin wall the game's ground (terrain clamped to MemorialBase, paving 5.5 cm above it) is under every step
+    and the water, at every radius."""
+    tris = np.concatenate([m.vertices[m.faces] for m in meshes])
+    r, a = np.meshgrid(np.arange(0, 30.6, 0.5), np.linspace(0, math.tau, 48, endpoint=False))
+    pts = np.column_stack([CENTRE_X + (r * np.cos(a)).ravel(), np.zeros(r.size), CENTRE_Z + (r * np.sin(a)).ravel()])
+    tops = np.concatenate([np.nan_to_num(gi._vertical_hits(pts[i:i + 100], tris)[0], nan=-np.inf).max(1)
+                           for i in range(0, len(pts), 100)])
+    lowest = tops.argmin()
+    assert tops[lowest] >= core("MemorialBase") + 0.055 + 0.05, (r.ravel()[lowest], tops[lowest])
 
 
 def test_no_interpenetration_side_figures(meshes):
@@ -122,16 +151,32 @@ def test_no_interpenetration_side_figures(meshes):
 
 
 def test_seated_on_rim_low_point(meshes, heights):
+    """The basin floor is the rim's lowest ground, and Core's MemorialBase agrees (palace.py measures it from the data)."""
     rim = min(sample(heights, CENTRE_E + 25.8 * math.cos(a), CENTRE_N + 25.8 * math.sin(a))
               for a in np.linspace(0, math.tau, 720, endpoint=False))
-    assert core("MemorialBase") == pytest.approx(rim, abs=0.005)       # the game's ground agrees with the asset
+    assert core("MemorialBase") == pytest.approx(rim, abs=0.005)
     assert min(m.vertices[:, 1].min() for m in solids(meshes)) == pytest.approx(rim - 0.3, abs=0.005)
+
+
+def test_palace_script_mirrors_core():
+    """palace.py's paving clamp and Core's terrain clamp share one radius."""
+    found = re.search(r"^MEMORIAL_GROUND_R\s*=\s*([\d.]+)", (ROOT / "tools/assets/palace.py").read_text(), re.M)
+    assert found and float(found.group(1)) == core("MemorialGroundRadius")
 
 
 @pytest.mark.parametrize("name", ["buckingham-palace", "palace-furniture"])
 def test_untouched_assets_unchanged(name, tmp_path):
+    """Only the paving under the memorial may move (MemorialGround clamps it); task 3's tree meshes join MAY_MOVE at the
+    integration merge."""
     path = f"game/assets/models/landmarks/{name}.glb"
-    committed = tmp_path / f"{name}.glb"
-    committed.write_bytes(subprocess.run(["git", "show", f"HEAD:{path}"], cwd=ROOT, capture_output=True, check=True).stdout)
-    count = lambda p: sum(len(m.vertices) for m in gi.load(p))
-    assert count(ROOT / path) == count(committed)
+    base = tmp_path / "base.glb"
+    base.write_bytes(subprocess.run(["git", "show", f"{BASE_COMMIT}:{path}"], cwd=ROOT, capture_output=True, check=True).stdout)
+    before, after = ({m.name: m for m in gi.load(p)} for p in (base, ROOT / path))
+    assert sorted(after) == sorted(before)
+    for mesh, a in after.items():
+        assert len(a.vertices) == len(before[mesh].vertices), mesh
+        moved = a.vertices[np.abs(a.vertices - before[mesh].vertices).max(1) > 1e-4]
+        if len(moved):
+            assert mesh in MAY_MOVE.get(name, ()), f"{mesh}: {len(moved)} vertices moved"
+            far = np.hypot(moved[:, 0] - CENTRE_X, moved[:, 2] - CENTRE_Z).max()
+            assert far <= core("MemorialGroundRadius") + 1e-3, f"{mesh}: a vertex moved {far:.1f} m from the memorial"

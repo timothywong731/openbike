@@ -1,4 +1,4 @@
-# Vendored unchanged from blender-agent-skills (blender-asset-qa/scripts/qa_check.py, skill v1.2.0), MIT licence, (c) the blender-agent-skills authors. See content/landmarks/SOURCES.md.
+# Vendored unchanged from blender-agent-skills (blender-asset-qa/scripts/qa_check.py, skill v1.2.0). SPDX-License-Identifier: MIT. Copyright (c) the blender-agent-skills authors. See content/landmarks/SOURCES.md.
 """Mesh/asset QA: z-fighting, detached parts, normals, topology, transforms, UVs, weights, materials
 (faces on empty slots, unused slots, missing texture files, data maps set to sRGB).
 

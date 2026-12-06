@@ -1,4 +1,4 @@
-# Vendored unchanged from blender-agent-skills (blender-asset-qa/scripts/_bpyx.py, skill v1.2.0), MIT licence, (c) the blender-agent-skills authors. See content/landmarks/SOURCES.md.
+# Vendored unchanged from blender-agent-skills (blender-asset-qa/scripts/_bpyx.py, skill v1.2.0). SPDX-License-Identifier: MIT. Copyright (c) the blender-agent-skills authors. See content/landmarks/SOURCES.md.
 """_bpyx - tiny shared helpers for blender-agent-skills scripts (Blender 5.2 LTS+, verified on 5.3).
 
 Source of truth: shared/_bpyx.py. Copies in skills/*/scripts/ are synced by
