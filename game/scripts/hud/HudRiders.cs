@@ -11,7 +11,7 @@ namespace OpenBike;
 public partial class Hud {
   // ---------- rider list: two-line rows (name / gap, W/kg, km), leader on top, a window of ListRows centred on you, "+N more" ----------
   const int ListRows = 10, ListBots = 11; const double WkgEaseS = 3; // a bot's W/kg as a power meter's 3 s average: holding a wheel its power comes in bursts
-  static readonly Color MeBg = new(1, 0.541f, 0.165f, 0.92f), ZebraA = new(0.047f, 0.086f, 0.149f, 0.6f), ZebraB = new(0.13f, 0.18f, 0.26f, 0.6f), Line2 = new(1, 1, 1, 0.8f);
+  static readonly Color MeBg = new(1, 0.541f, 0.165f, 0.92f), ZebraA = new(0.047f, 0.086f, 0.149f, 0.78f), ZebraB = new(0.13f, 0.18f, 0.26f, 0.78f), Line2 = new(1, 1, 1, 0.8f);
 
   /// <summary>One row's controls and the values they show (text is set only when a value changes).</summary>
   sealed class ListRow {

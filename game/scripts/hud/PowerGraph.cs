@@ -21,7 +21,7 @@ public partial class PowerGraph : Control {
     var n = _h.Count; if (n == 0) return;
     var newest = _h[n - 1].T; var bw = Size.X / SpanS; var max = 0;
     for (var i = 0; i < n; i++) max = Math.Max(max, _h[i].PowerW);
-    var top = Math.Max(Math.Max(1, FtpW) * 1.5f, max * 1.05f);
+    var top = Math.Max(Math.Max(1, FtpW) * 2f, max * 1.1f); // FTP at half height until a harder effort raises the top
     for (var i = 0; i < n; i++) {
       var s = _h[i]; var age = newest - s.T; if (age >= SpanS) continue;
       var h = Math.Max(1, s.PowerW / top * Size.Y);
