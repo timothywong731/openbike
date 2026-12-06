@@ -148,26 +148,22 @@ public partial class RideSummary : CanvasLayer {
     Stat("AVG HR  bpm", _stats?.AvgHr is { } h ? h.ToString("0", Inv) : "--");
     Stat("CADENCE  rpm", cad is { Length: > 0 } ? cad.Average().ToString("0", Inv) : "--");
     left.AddChild(grid);
-    if (_series is { PowerW.Length: > 0 } se) {
-      left.AddChild(Ui.Label("TIME IN ZONE", "Cap"));
-      var zs = new ZoneStrip(); zs.Set(ZoneStrip.RideSeconds(se.PowerW, App.I.Settings.Profile.FtpW)); left.AddChild(zs);
-    }
     if (_stats is { } s) {
       if (s.Workout is { } w && w.Results.Any(r => r.RiddenS > 0)) left.AddChild(Intervals(w.Results));
       if (s.Standings is { } field) left.AddChild(Standings(field));
       if (s.Laps is { Count: > 0 } laps && (s.Standings is null || laps.Count > 1)) left.AddChild(Laps(laps, s.Race is not null, s.Standings is null ? 5 : 3));
     }
-    left.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
-    var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
-    if (saved) { var open = Ui.Button("Open folder", () => OS.ShellOpen(System.IO.Path.GetDirectoryName(_ride!.FitPath)!), minW: 170); open.TooltipText = _ride!.FitPath; row.AddChild(open); }
-    var st = Ui.Label(saved ? "Ride saved · " + System.IO.Path.GetFileName(_ride!.FitPath) : "Too short to save (no samples recorded).", "Unit");
-    st.VerticalAlignment = VerticalAlignment.Center; st.SizeFlagsVertical = Control.SizeFlags.Fill; row.AddChild(st);
-    left.AddChild(row);
+    if (!saved) left.AddChild(Ui.Label("Too short to save (no samples recorded).", "Num", new Color(1, 1, 1, 0.7f)));
     var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     left.SizeFlagsVertical = Control.SizeFlags.ExpandFill; scroll.AddChild(left); page.AddChild(scroll);
     if (saved && _stats is { } st2) {
       var up = new PanelContainer { CustomMinimumSize = new Vector2(420, 0) }; up.AddThemeStyleboxOverride("panel", Ui.Flat(new Color(1, 1, 1, 0.05f), 10, 16, 12));
-      up.AddChild(UploadCard(st2)); page.AddChild(up);
+      var col = UploadCard(st2); // the saved file under the uploads: [Open folder] (the full path as its tooltip)
+      var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
+      var open = Ui.Button("Open folder", () => OS.ShellOpen(System.IO.Path.GetDirectoryName(_ride!.FitPath)!), minW: 160); open.TooltipText = _ride!.FitPath; row.AddChild(open);
+      var st = Ui.Label("Saved · " + System.IO.Path.GetFileName(_ride!.FitPath), "Unit"); st.VerticalAlignment = VerticalAlignment.Center; st.SizeFlagsVertical = Control.SizeFlags.Fill; row.AddChild(st);
+      col.AddChild(row);
+      up.AddChild(col); page.AddChild(up);
     }
     return page;
   }
@@ -182,12 +178,15 @@ public partial class RideSummary : CanvasLayer {
     if (_series is not { PowerW.Length: > 1 } s) return NoData();
     var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 6);
     var chart = new TimelineChart(); chart.Set(s, App.I.Settings.Profile.FtpW); v.AddChild(chart);
-    var legend = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center }; legend.AddThemeConstantOverride("separation", 10);
+    var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 16);
+    var zv = new VBoxContainer(); zv.AddThemeConstantOverride("separation", 0); zv.AddChild(Ui.Label("TIME IN ZONE", "Cap"));
+    var zs = new ZoneStrip { CustomMinimumSize = new Vector2(560, 42) }; zs.Set(ZoneStrip.RideSeconds(s.PowerW, App.I.Settings.Profile.FtpW)); zv.AddChild(zs); foot.AddChild(zv);
+    var legend = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.End }; legend.AddThemeConstantOverride("separation", 10);
     foreach (var (text, color, bar) in new[] { ("Power (zone colours)", Ui.ZoneColor(3), true), ("Cadence", Ui.Cadence, false), ("Heart rate", Ui.Heart, false) }) {
       legend.AddChild(new ColorRect { Color = color, CustomMinimumSize = new Vector2(bar ? 14 : 22, bar ? 14 : 3), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter });
       legend.AddChild(Ui.Label(text, "Small")); legend.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
     }
-    v.AddChild(legend);
+    foot.AddChild(legend); v.AddChild(foot);
     return v;
   }
 

@@ -108,7 +108,7 @@ public partial class Main : Control {
   /// <summary>The start screen's tabs: Home, and the route, workout and race pickers as pages under the bar.</summary>
   public TabState Tabs { get; } = new("Home", "Routes", "Workouts", "Race");
   Ui.StatusDot _bikeDot = null!, _hrDot = null!; Button _profileChip = null!, _pairBtn = null!; Label _routeName = null!, _routeStats = null!;
-  RouteThumb _thumb = null!; Control _profilePanel = null!; Label _routeEta = null!, _modeInfo = null!;
+  RouteThumb _thumb = null!; Control _profilePanel = null!, _heroCard = null!; Label _routeEta = null!, _modeInfo = null!;
   static readonly string[] GhostNames = ["Personal best", "Most recent", "Both", "Off"]; // GhostReplay order
 
   /// <summary>The start screen: a top bar (wordmark, the tabs, a devices chip with the trainer's and heart-rate sensor's link dots, and a
@@ -177,7 +177,9 @@ public partial class Main : Control {
     _rideBtn = Ui.Hero(RideText(), StartRide, minW: 0, minH: 72); _rideBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     _rideBtn.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _rideBtn.ClipText = true; go.AddChild(_rideBtn);
     _pairBtn = Ui.Button("Pair devices", () => _pairing.Open(), minW: 190, minH: 72); go.AddChild(_pairBtn);
-    var heroCard = Ui.Card(hero); heroCard.SizeFlagsVertical = SizeFlags.ExpandFill; page.AddChild(heroCard);
+    _heroCard = Ui.Card(hero);
+    var heroBox = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; heroBox.AddChild(_heroCard); page.AddChild(heroBox);
+    Resized += FitHero; FitHero();
 
     var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 12);
     var tag = Ui.Label("Indoor cycling for your Wattbike Atom", "Num", Ui.Navy); tag.SizeFlagsHorizontal = SizeFlags.ExpandFill; tag.VerticalAlignment = VerticalAlignment.Center; foot.AddChild(tag);
@@ -189,6 +191,9 @@ public partial class Main : Control {
     ShowRoute(); ShowProfileChip(); ShowMode();
     UpdateRideButton();
   }
+
+  /// <summary>The next-ride card fills the page at 1280x720 and stops growing at 1440x640, centred, on a bigger screen.</summary>
+  void FitHero() => _heroCard.CustomMinimumSize = new Vector2(Math.Min(Size.X - 64, 1440), Math.Min(Size.Y - BarH - 48 - 18 - 48, 640));
 
   /// <summary>A rounded chip in the top bar (the devices and profile buttons): an HBox inside for its content, or plain text.</summary>
   static Button Chip(string text, Action onPress, int minW) {
