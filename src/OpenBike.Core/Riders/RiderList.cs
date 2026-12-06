@@ -22,17 +22,19 @@ public static class RiderList {
   /// <summary>Refills <paramref name="rows"/> (allocates nothing once it has grown).</summary>
   /// <param name="progressM">The human's route progress, laps included, as the ghosts' and bots'.</param>
   /// <param name="loopM">The loop's length, for the nearer way round to a bot; 0 = no wrap.</param>
-  public static void Fill(List<RiderRow> rows, double progressM, IReadOnlyList<GhostView>? ghosts, IReadOnlyList<BotView>? bots, double loopM) {
+  /// <param name="nearestBots">How many of the nearest bots to keep (the HUD's list windows a longer list round the human).</param>
+  public static void Fill(List<RiderRow> rows, double progressM, IReadOnlyList<GhostView>? ghosts, IReadOnlyList<BotView>? bots, double loopM,
+      int nearestBots = NearestBots) {
     rows.Clear();
     rows.Add(new(RiderKind.You, -1, 0, null));
     if (ghosts is not null) for (int i = 0; i < ghosts.Count; i++) rows.Add(new(RiderKind.Ghost, i, ghosts[i].DistanceM - progressM, ghosts[i].GapS));
-    if (bots is not null) {
+    if (bots is not null && nearestBots > 0) {
       int from = rows.Count;
       for (int i = 0; i < bots.Count; i++) {
         var d = bots[i].ProgressM - progressM; if (loopM > 0) d -= loopM * Math.Floor(d / loopM + 0.5);
         var row = new RiderRow(RiderKind.Bot, i, d, d / Math.Max(bots[i].SpeedMps, GapFloorMps));
-        if (rows.Count - from < NearestBots) { rows.Add(row); continue; }
-        int far = from; // ponytail: a linear scan for the farthest kept, 24 x 6 at most
+        if (rows.Count - from < nearestBots) { rows.Add(row); continue; }
+        int far = from; // ponytail: a linear scan for the farthest kept, 24 x 11 at most
         for (int k = from + 1; k < rows.Count; k++) if (Math.Abs(rows[k].AheadM) > Math.Abs(rows[far].AheadM)) far = k;
         if (Math.Abs(d) < Math.Abs(rows[far].AheadM)) rows[far] = row;
       }
