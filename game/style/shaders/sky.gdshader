@@ -23,7 +23,7 @@ uniform vec3 cloud_shade : source_color = vec3(0.788, 0.765, 0.863);
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.4;
 uniform float cloud_scale = 10.0;                              // facets per unit of the dome (dome())
 uniform vec2 cloud_seed = vec2(17.3, 4.1);
-uniform float ambient_desat : hint_range(0.0, 1.0) = 0.6;     // the radiance pass (ambient fill, reflections) sees a greyer sky
+uniform float ambient_desat : hint_range(0.0, 1.0) = 0.75;     // the radiance pass (ambient fill, reflections) sees a greyer sky
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
@@ -83,7 +83,7 @@ void sky() {
 			float top = dot(gn, radial), sunside = dot(gn, away); // +1: the facet faces the zenith side / the sun
 			float lit = clamp(0.55 + 0.28 * top + 0.3 * sunside + (hash(mc) - 0.5) * 0.3 - (puff(mc) - cut) * 0.6, 0.0, 1.0);
 			vec3 c = mix(cloud_shade, cloud_lit, lit);
-			c = mix(c, c * warm * 1.15, sunward * (1.0 - h) * 0.5); // warm rims on the sun's side
+			c = mix(c, c * warm * 1.15, sunward * (1.0 - h) * 0.3); // warm rims on the sun's side
 			col = mix(col, c, a);
 		}
 	}

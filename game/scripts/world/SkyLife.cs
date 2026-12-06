@@ -3,7 +3,7 @@ using OpenBike.Core.World;
 
 namespace OpenBike.World;
 
-/// <summary>Life in the sky, counts from the World detail setting, no shadows. Big faceted low-poly clouds (merged icospheres, one MultiMesh)
+/// <summary>Life in the sky, counts from the World detail setting, no shadows. Big soft low-poly clouds (merged icospheres, one MultiMesh)
 /// drift with the wind at 120-220 m and wrap round a 3 km box that follows the camera (CloudDrift). Bird flocks circle the tree clusters at
 /// 25-60 m and now and then glide to clusters near the camera (BirdFlocks; one MultiMesh, wings flapped by wing_flap.gdshader).</summary>
 public partial class SkyLife : Node3D {
@@ -26,8 +26,8 @@ public partial class SkyLife : Node3D {
       _cloud[i] = (home.X + R(-half, half), home.Y + R(120, 220), home.Z + R(-half, half), Basis.FromEuler(new Vector3(0, R(0, MathF.Tau), 0)) * Basis.FromScale(new Vector3(R(45, 80), R(40, 60), R(35, 60))));
     _clouds = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = CloudMesh(rng), InstanceCount = _cloud.Length };
     AddChild(new MultiMeshInstance3D { Name = "Clouds", Multimesh = _clouds, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-      MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        AlbedoColor = new Color(0.36f, 0.36f, 0.38f), Roughness = 1f, DisableReceiveShadows = true } }); // lit: the warm key and cool fill on each facet, about as bright as the sky shader's clouds
+      MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        AlbedoColor = Tint(LightRig.For(App.I.Settings.TimeOfDay).CloudLit) } }); // the time of day's cloud colour, as the sky shader's clouds
 
     var clusters = life.Pois.TreeClusters.Select(c => WorldFrame.ToLocal(c.E, c.N, c.Z, world.Origin.E, world.Origin.N)).ToArray();
     _flocks = new BirdFlocks(clusters, detail.Flocks, new System.Numerics.Vector3(home.X, home.Y, home.Z), rng);
@@ -60,8 +60,10 @@ public partial class SkyLife : Node3D {
     }
   }
 
-  // A cumulus about 2 x 0.9 x 1.2 units: seven flat-shaded icospheres along x, biggest in the middle, cut flat at y = 0. The sun lights the
-  // facets; vertex colours add white tops over blue-grey bellies.
+  static Color Tint(Rgb c) => new(c.R, c.G, c.B);
+
+  // A cumulus about 2 x 0.9 x 1.2 units: seven flat-shaded icospheres along x, biggest in the middle, cut flat at y = 0. Vertex colours bake
+  // the light for the unshaded material: white tops, blue-grey bellies.
   static ArrayMesh CloudMesh(Random rng) {
     var st = new SurfaceTool(); st.Begin(Mesh.PrimitiveType.Triangles);
     var ico = Icosphere();
@@ -74,10 +76,9 @@ public partial class SkyLife : Node3D {
         Vector3 pa = P(a), pb = P(b), pd = P(d);
         var n = (pb - pa).Cross(pd - pa);
         if (n.LengthSquared() < 1e-10f) continue; // squashed flat into the base
-        if (n.Dot(a + b + d) < 0) n = -n; // outward
-        var up = n.Normalized().Y; // outward normal's height, -1 (belly) .. 1 (top)
+        var up = Mathf.Abs(n.Normalized().Y) * Mathf.Sign((a + b + d).Y); // outward normal's height, -1 (belly) .. 1 (top)
         var shade = Mathf.Lerp(0.84f, 1f, up * 0.5f + 0.5f);
-        st.SetColor(new Color(shade * 0.96f, shade * 0.98f, shade)); st.SetNormal(n.Normalized()); // flat: one normal per facet
+        st.SetColor(new Color(shade * 0.96f, shade * 0.98f, shade));
         st.AddVertex(pa); st.AddVertex(pb); st.AddVertex(pd);
       }
     }
