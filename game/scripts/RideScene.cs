@@ -24,7 +24,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a frame of the HUD at --hud-frac <f> of the first lap (default 0.3;
 //   0.0001 = at the start line, as 0 fires on the first, unrendered frame) and quit; with --hud-lap, --hud-wait <s> after the first lap
-//   completes instead. --race <laps>: race the PB from --rides-dir (Main's --seed-ghost-rides writes some).
+//   completes instead. --race <laps>: race the PB from --rides-dir (Main's --seed-ghost-rides writes some); with --race-bots <5|7|9>, Race the bots.
 //   Lap ghosts follow the settings (--settings-path).
 //   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires --hud-wait <s> (default 1.5,
 //   for fades) after workout time --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
@@ -365,7 +365,8 @@ public partial class RideScene : Node3D {
     var wk = id is null ? null : App.I.Workouts.FirstOrDefault(e => e.Id == id)?.Workout ?? throw new ArgumentException($"No workout '{id}'");
     if (wk is null && Arg(args, "--race") is { } laps) { // race the PB over that many laps (a time trial when there is none)
       var ix = App.BuildGhostIndex(_ridesDir, _track, bike is SimulatedBike);
-      StartRide(bike, _noHr ? null : hr, new Profile(), null, RacePicker.Resolve(ix, int.Parse(laps), "PB", null), ix);
+      var field = Arg(args, "--race-bots") is { } nb ? int.Parse(nb) : 0; // --race-bots <5|7|9>: Race the bots instead of the PB
+      StartRide(bike, _noHr ? null : hr, new Profile(), null, field > 0 ? new RaceSetup(int.Parse(laps), null, RacePicker.BotsLabel, field) : RacePicker.Resolve(ix, int.Parse(laps), "PB", null), ix);
     } else StartRide(bike, _noHr ? null : hr, new Profile(), wk);
   }
 
@@ -429,11 +430,8 @@ public partial class RideScene : Node3D {
     if (bots is not null) _hud.InitBots();
     _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
     _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
-    { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse. The dev harness shows it too (it finishes the ride), so HUD shots match the app.
-      var pb = Ui.Button("Menu", () => { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }, minW: 88, minH: 48);
-      pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
-      _hudLayer.AddChild(pb);
-    }
+    // the HUD's Menu pill ("PauseButton"), the touch path to the ride menu; the dev harness shows it too (it finishes the ride)
+    _hud.Menu += () => { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); };
     AddChild(_ambient = AmbientField.Build(_life, _world)); AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
     if (_gantry is not null) _ambient.AddEmitter("flag_flap_loop", _gantry.FlagSound, -6);
     _walkers?.Chatter(_ambient);
