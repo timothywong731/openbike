@@ -122,9 +122,11 @@ public partial class Hud : Control {
     // top left: the power card, one hero number, cadence and heart rate under it, the sensor links in its corner
     _pw = Sized(Lbl("0", "Big", Pwr, 140, HorizontalAlignment.Right), 64);
     _bikeDot = new Dot(10); _hrDot = new Dot(10);
-    var links = Row(5); links.AddChild(_bikeDot); links.AddChild(Lbl("Atom", "Cap")); links.AddChild(_hrDot); links.AddChild(Lbl("HR", "Cap"));
+    var bike = Row(5); bike.AddChild(_bikeDot); bike.AddChild(Lbl("Atom", "Cap"));
+    var hrl = Row(5); hrl.AddChild(_hrDot); hrl.AddChild(Lbl("HR", "Cap"));
     var w = Lbl("W", "Mid"); w.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-    var side = new VBoxContainer(); side.AddChild(links); side.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); side.AddChild(w);
+    var side = new VBoxContainer(); side.AddThemeConstantOverride("separation", -2);
+    side.AddChild(bike); side.AddChild(hrl); side.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); side.AddChild(w);
     var hero = Row(6); hero.AddChild(_pw); hero.AddChild(side);
     _cad = Lbl("0", "Num", Cad, 44, HorizontalAlignment.Right); _hr = Lbl("--", "Num", HrC, 44, HorizontalAlignment.Right);
     var sub = Row(4); sub.AddChild(_cad); sub.AddChild(UnitLbl("rpm")); sub.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) }); sub.AddChild(_hr); sub.AddChild(UnitLbl("bpm"));

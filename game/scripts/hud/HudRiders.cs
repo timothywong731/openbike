@@ -21,7 +21,7 @@ public partial class Hud {
   // A bot keeps its row while it stays among the nearest (rows are reordered, not rebound), so its name isn't rebuilt and its W/kg eases.
   sealed class BotRow { public ListRow R = null!; public int Id = -1; public double Shown; public bool Used; }
 
-  VBoxContainer _riders = null!; Label _more = null!; ListRow _me = null!;
+  VBoxContainer _riders = null!; Label _more = null!; ListRow _me = null!; int _lMore;
   readonly Dictionary<string, ListRow> _ghostRows = new();
   BotRow[] _botRows = [];
   readonly List<RiderRow> _rows = new(); readonly List<ListRow> _order = new();
@@ -94,8 +94,7 @@ public partial class Hud {
       if (row.Bg.BorderWidthLeft != band) { row.Bg.BorderWidthLeft = band; row.Bg.BorderColor = row.Tint ?? Colors.Transparent; }
     }
     var more = 1 + gs.Count + (bots?.Count ?? 0) - count; // everyone riding, less the rows shown
-    if (_more.Visible != more > 0) _more.Visible = more > 0;
-    if (more > 0) { var t = $"+{more} more"; if (_more.Text != t) _more.Text = t; }
+    if (more != _lMore) { _lMore = more; _more.Visible = more > 0; _more.Text = more > 0 ? $"+{more} more" : ""; }
     if (_more.GetIndex() != _riders.GetChildCount() - 1) _riders.MoveChild(_more, -1);
   }
 
