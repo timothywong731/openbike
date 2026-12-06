@@ -1,0 +1,56 @@
+using OpenBike.Core.World;
+using System.Numerics;
+
+namespace OpenBike.Core.Tests.World;
+
+public class NearbySiteTests
+{
+    [Theory]
+    [InlineData("london_p1", "osm-17074208", "admiralty-arch", true)]
+    [InlineData("london_p1", "osm-185548919", "apsley-gate", true)]
+    [InlineData("london_p1", "osm-41772567", "marble-arch", true)]
+    [InlineData("london_p1", "osm-24923117", "apsley-gate", false)]
+    [InlineData("london_p1", "osm-185548919", "admiralty-arch", false)]
+    [InlineData("regents_park", "osm-185548919", "apsley-gate", false)]
+    public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
+    {
+        Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));
+        Assert.False(NearbySite.Replaces(area, feature, new HashSet<string>()));
+    }
+
+    [Fact]
+    public void CorridorDressingLeavesTheAlreadyAuthoredPalaceKerbsAndAllJunctionEndsToTheirOwners()
+    {
+        Assert.False(NearbySite.DressEdge("the-mall", 4, 1020));
+        Assert.True(NearbySite.DressEdge("the-mall", 700, 1020));
+        Assert.False(NearbySite.DressEdge("constitution-hill", 676, 683));
+        Assert.True(NearbySite.DressEdge("constitution-hill", 350, 683));
+        Assert.False(NearbySite.DressEdge("baker-street", 350, 683));
+        Assert.True(NearbySite.PalaceRoadEdge("the-mall", 299, true));
+        Assert.False(NearbySite.PalaceRoadEdge("the-mall", 301, true));
+        Assert.True(NearbySite.PalaceRoadEdge("constitution-hill", 501, true));
+        Assert.False(NearbySite.PalaceRoadEdge("constitution-hill", 501, false));
+    }
+
+    [Fact]
+    public void TheMallWidensAcrossTheAvenueAndReturnsToThePassageWidth()
+    {
+        Assert.Equal(9, NearbySite.MallWidth(9, 0));
+        Assert.InRange(NearbySite.MallWidth(9, 45), 9.1, 17.9);
+        Assert.Equal(18, NearbySite.MallWidth(9, 600));
+        Assert.InRange(NearbySite.MallWidth(9, 815), 9.1, 17.9);
+        Assert.Equal(9, NearbySite.MallWidth(9, 929));
+    }
+
+    [Fact]
+    public void VariableRibbonWidthKeepsTheOriginalCentreAndMarkingDistance()
+    {
+        Vector3[] points = [new(0, 0, 0), new(0, 0.1f, 10), new(0, 0.2f, 20)];
+        var original = MeshBuilders.RoadRibbon(points, 9, false);
+        var mall = MeshBuilders.RoadRibbon(points, 9, false, widths: [9, 18, 9]);
+        Assert.Equal(original.Uvs, mall.Uvs);
+        Assert.Equal(original.Indices, mall.Indices);
+        Assert.Equal(18, Math.Abs(mall.Positions[6] - mall.Positions[9]));
+        Assert.Equal(points[1].X, (mall.Positions[6] + mall.Positions[9]) / 2);
+    }
+}

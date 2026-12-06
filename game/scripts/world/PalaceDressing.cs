@@ -18,6 +18,7 @@ public partial class PalaceDressing : Node3D {
       AddChild(model);
       if (name == "palace-furniture") furniture = model;
       foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
+        HeritageDressing.StoneFinish(mesh);
         mesh.VisibilityRangeEnd = name == "palace-furniture" ? 650 : 1500;
         mesh.VisibilityRangeEndMargin = 50;
         mesh.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;

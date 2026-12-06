@@ -39,14 +39,15 @@ public static class MeshBuilders
         return b.Build();
     }
 
-    public static MeshData RoadRibbon(IReadOnlyList<Vector3> centre, float width, bool closed, float lift = 0.05f)
+    public static MeshData RoadRibbon(IReadOnlyList<Vector3> centre, float width, bool closed, float lift = 0.05f, IReadOnlyList<float>? widths = null)
     {
         var b = new Builder();
         int n = centre.Count;
-        float along = 0, half = width / 2;
+        float along = 0;
         for (int i = 0; i <= (closed ? n : n - 1); i++)
         {
             int k = i % n; // closed: emit a duplicate of point 0 at the end so v runs to the full length (no UV wrap)
+            float half = (widths?[k] ?? width) / 2;
             var prev = centre[closed ? (k + n - 1) % n : Math.Max(i - 1, 0)];
             var next = centre[closed ? (k + 1) % n : Math.Min(i + 1, n - 1)];
             var t = new Vector2(next.X - prev.X, next.Z - prev.Z);

@@ -88,10 +88,11 @@ public static class SceneryBuilder {
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
 
-  static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range) {
+  internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false) {
     using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count }; // the node holds it
     for (var i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, new Transform3D(xf[i].Basis, xf[i].Origin - centre));
-    parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeEnd = range, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+    parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeEnd = range,
+      CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
   }
   static void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
 
@@ -148,9 +149,19 @@ public static class SceneryBuilder {
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
-    Common(steps, chunk, kit, Inside, landmarks: false); // the area places them (Landmarks.London), seen whether or not their chunk is in
+    var district = new LineIndex();
+    var districtStreets = new LineIndex();
+    if (chunk.Area == "london_p1" && kit.Urban.Count > 0)
+      foreach (var e in edges.Where(e => UrbanDressing.Lane(e.Id))) {
+        var points = e.Points.Where(p => NearbySite.DressEdge(e.Id, p.RoadOffsetM, e.LengthM)).Select(p => new[] { p.E, p.N }).ToArray();
+        district.Add(points, 32);
+        if (RoadDressings.For(e.RoadName) == RoadDressing.Street) districtStreets.Add(points, e.WidthM / 2 + 3);
+      }
+    bool Dressed(double e, double n) => district.Near(e, n, 0);
+    Common(steps, chunk, kit, Inside, landmarks: false, dressed: Dressed);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
+      if (NearbySite.Replaces(chunk.Area, a.Id, kit.Heritage)) continue;
       var edge = edges.MinBy(e => e.Points.Min(p => double.Hypot(p.E - a.E, p.N - a.N)))!; // the road through it
       var roadH = edge.Points.MinBy(p => double.Hypot(p.E - a.E, p.N - a.N))!.H + WorldLoader.RideableLift;
       var half = ArchGeometry.OpeningHalfM(a, edge.Points.Select(p => (p.E, p.N)), edge.WidthM); // the road's whole width runs through
@@ -184,14 +195,19 @@ public static class SceneryBuilder {
     foreach (var r in chunk.Roads) carriageways.Add(r.Points, (r.WidthM > 0 ? r.WidthM : 6) / 2);
     var paths = new LineIndex(); // the footpaths walkers follow (not the pavements beside the roads): kerb railings leave them a gap
     foreach (var f in footpaths.Where(f => f.Kind != "pavement")) paths.Add(f.Points, 0);
-    var (benches, bins) = Furniture(steps, roads, hm, Landcover(chunk.Terrain, landcover), kit, L,
-      p => Inside(p.X + oe, on - p.Z) && !(kit.Palace && chunk.Area == "london_p1" && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)), banners, NearOsm, carriageways, paths);
-    PropSteps(steps, benches, bins, kit);
+    var ground = Landcover(chunk.Terrain, landcover);
+    var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
+      p => Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z)
+          && !(kit.Palace && chunk.Area == "london_p1" && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)),
+      banners, NearOsm, carriageways, paths, chunk.Area == "london_p1" ? Dressed : null);
+    PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
+    UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground);
   }
 
   /// <summary>Buildings, trees, railings and (with <paramref name="landmarks"/>) the dressed landmarks of a world.json, each kept where
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it).</summary>
-  static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, bool landmarks = true) {
+  static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, bool landmarks = true,
+      Func<double, double, bool>? dressed = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -199,11 +215,13 @@ public static class SceneryBuilder {
     var buckets = new Dictionary<((int, int), string), List<MeshData>>();
     foreach (var b in world.Buildings) {
       if (PalaceSite.ReplacesBuilding(world.Area, b.Id, kit.Palace)) continue;
+      if (NearbySite.Replaces(world.Area, b.Id, kit.Heritage)) continue;
       if (b.Name == "London Central Mosque") { if (landmarks) steps.Add(p => Mosque(p, b, L, kit)); continue; }
       if (b.Name == "BT Tower") { if (landmarks) steps.Add(p => BtTower(p, b, L, kit)); continue; }
       var fp = b.Footprint.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
       if (fp.Count < 3) continue;
-      var key = (Tile(fp.Average(p => p.X), fp.Average(p => p.Y)), WorldKit.Styles.Contains(b.Style) ? b.Style : "brick");
+      var style = b.Id == "osm-120316250" && kit.Heritage.Contains("apsley-gate") ? "civic" : b.Style;
+      var key = (Tile(fp.Average(p => p.X), fp.Average(p => p.Y)), WorldKit.Styles.Contains(style) ? style : "brick");
       if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
       l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM));
     }
@@ -216,21 +234,26 @@ public static class SceneryBuilder {
     }
 
     // Trees: round deciduous pack models chosen by height bucket; seeded yaw and +-15 % scale; one MultiMesh per tile per model.
-    var tb = new Dictionary<((int, int), int), List<Transform3D>>();
+    var tb = new Dictionary<((int, int), int, bool), List<Transform3D>>();
     foreach (var t in world.Trees) {
       if (!keep(t[0], t[1])) continue;
+      if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, t[0], t[1])) continue;
       if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceVegetation(t[0], t[1])) continue;
       var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
       var seed = Hash(t[0], t[1]);
       var type = ht < 9.5f ? 0 : ht < 12.5f ? 1 : 2;
+      var urban = dressed?.Invoke(t[0], t[1]) == true && ht >= 7 && kit.Urban.ContainsKey($"plane-tree-{type + 1}");
       var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
       var sc = ht * (0.85f + 0.3f * ((seed >> 20 & 255) / 255f));
-      Put(tb, (Tile(p.X, p.Z), type), new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), p));
+      Put(tb, (Tile(p.X, p.Z), type, urban), new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), p));
     }
-    foreach (var (k, l) in tb) steps.Add(p => Multi(p, $"Tr_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}", kit.Trees[k.Item2], l, TileCentre(k.Item1), TreeRange));
+    foreach (var ((tile, type, urban), l) in tb) {
+      var mesh = urban ? kit.Urban[$"plane-tree-{type + 1}"] : kit.Trees[type];
+      steps.Add(p => Multi(p, $"Tr_{tile.Item1}_{tile.Item2}_{type}_{urban}", mesh, l, TileCentre(tile), TreeRange, shadow: kit.Detail > 0));
+    }
 
     // Railings: a segment every ~2 m along each run, yawed to the run direction.
-    var rb = new Dictionary<(int, int), List<Transform3D>>();
+    var rb = new Dictionary<((int, int), bool), List<Transform3D>>();
     foreach (var run in world.Railings) {
       var pts = run.Select(p => L(p[0], p[1], p[2])).ToList();
       for (var i = 0; i + 1 < pts.Count; i++) {
@@ -240,12 +263,15 @@ public static class SceneryBuilder {
         var count = Math.Max(1, (int)MathF.Round(len / 2f));
         for (var s = 0; s < count; s++) {
           var pos = a + d * ((s + 0.5f) / count);
+          if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, pos.X + oe, on - pos.Z)) continue;
           if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceFurniture(pos.X + oe, on - pos.Z)) continue;
-          Put(rb, Tile(pos.X, pos.Z), new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, 1.3f, 1)), pos));   // stretch along the run so it has no gaps
+          var urban = dressed?.Invoke(pos.X + oe, on - pos.Z) == true && kit.Urban.ContainsKey("iron-rail");
+          Put(rb, (Tile(pos.X, pos.Z), urban), new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, urban ? 1f : 1.3f, 1)), pos));   // stretch along the run so it has no gaps
         }
       }
     }
-    foreach (var (k, l) in rb) steps.Add(p => Multi(p, $"Rail_{k.Item1}_{k.Item2}", kit.Rail, l, TileCentre(k), RailRange));
+    foreach (var ((tile, urban), l) in rb)
+      steps.Add(p => Multi(p, $"Rail_{tile.Item1}_{tile.Item2}_{urban}", urban ? kit.Urban["iron-rail"] : kit.Rail, l, TileCentre(tile), RailRange, urban && kit.Detail == 2));
   }
 
   // Pack barrier units laid side by side across a road w wide.
@@ -331,8 +357,9 @@ public static class SceneryBuilder {
   static (Dictionary<(int, int), List<Transform3D>> Benches, Dictionary<(int, int), List<Transform3D>> Bins) Furniture(Steps steps,
       IEnumerable<(double[][] Points, double WidthM, RoadDressing Style)> roads, Heightmap hm, Func<double, double, byte[], bool> isLand, WorldKit kit,
       Func<double, double, double, Vector3> L, Func<Vector3, bool> keep, bool banners, Func<double, double, bool>? osmRail = null,
-      LineIndex? carriageways = null, LineIndex? paths = null) {
+      LineIndex? carriageways = null, LineIndex? paths = null, Func<double, double, bool>? dressed = null) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
+    var urbanLights = new Dictionary<((int, int), string), List<Transform3D>>();
     var flags = new Dictionary<(int, int), List<Transform3D>>(); var rails = new Dictionary<(int, int), List<Transform3D>>();
     // A banner hangs from brackets on the post below the lamp arm: pole edge at the post (light-local z: post centre + radius), free edge
     // toward the road (+Z), face to the traffic.
@@ -352,8 +379,9 @@ public static class SceneryBuilder {
       tag++;
       var halfRoad = (float)(widthM > 0 ? widthM : 7) / 2; var line = new Polyline(pts);
       bool loop = style == RoadDressing.Loop, park = style == RoadDressing.Park, street = style == RoadDressing.Street, mall = style == RoadDressing.Mall;
+      var wide = mall && kit.WideMall && dressed is not null;
       var lightOff = street ? halfRoad + 0.6f : halfRoad + 1.5f; var lightLand = street || mall ? dry : grassWood;
-      var railOff = mall ? halfRoad + 3f : halfRoad + 1f;   // The Mall's railings stand beyond its pavements
+      var railOff = mall ? (wide ? 9f : halfRoad) + 3.1f : halfRoad + 1f;
       foreach (var s in loop ? [1] : new[] { 1, -1 }) {
         double dist = 0, nextLight = 10, nextBush = 3, nextBench = street ? 45 : 100;
         for (var i = 0; i + 1 < pts.Length; i++) {
@@ -362,14 +390,18 @@ public static class SceneryBuilder {
           if (seg < 1e-4) continue;
           double te = (b[0] - a[0]) / seg, tn = (b[1] - a[1]) / seg;
           for (; nextLight < dist + seg; nextLight += street ? 30 : 35) {
+            if (wide) lightOff = (float)NearbySite.MallWidth(widthM, nextLight) / 2 + 1.5f;
             var f = nextLight - dist; var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, lightOff, 0, s);
             double le = a[0] + te * f + tn * (s * lightOff), ln = a[1] + tn * f - te * (s * lightOff);
             if (!isLand(le, ln, lightLand) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;
             var light = new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos);   // model's arm points +Z
-            Keep(lights, Tile(pos.X, pos.Z), light);
+            var model = mall ? "ceremonial-lantern" : street ? "modern-lamp" : "park-lantern";
+            if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model))
+              Keep(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
+            else Keep(lights, Tile(pos.X, pos.Z), light);
             // banners: The Mall's flags on every post; M1's on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is
             // within 17.5 m), on straights only
-            if (banners && (mall || loop && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1)) Keep(flags, Tile(pos.X, pos.Z), light * onPost);
+            if (banners && (mall && (dressed is null || !kit.Urban.ContainsKey("flagpole")) || loop && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1)) Keep(flags, Tile(pos.X, pos.Z), light * onPost);
           }
           for (; (loop || park) && nextBush < dist + seg; nextBush += 8) {
             var f = nextBush - dist; var h = Hash(a[0] + te * f + (s < 0 ? 0.5 : 0), a[1] + tn * f); // the left side's bushes are not the right's mirrored
@@ -400,20 +432,35 @@ public static class SceneryBuilder {
         if (park || mall)
           foreach (var (re, rn, te, tn) in KerbRailings.Sections(pts, railOff, s, (e, n) => isLand(e, n, grassWood) && osmRail?.Invoke(e, n) != true, paths)) {
             var pos = L(re, rn, hm.HeightAt(re, rn));
+            if (wide && (UrbanDressing.InMonument(kit, re, rn) || carriageways?.Near(re, rn, .35, tag) == true)) continue;
             Keep(rails, Tile(pos.X, pos.Z), new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2((float)tn, (float)te), 0)), pos));
           }
       }
     }
-    foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange));
+    foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange, shadow: kit.Detail == 2));
+    foreach (var ((tile, model), l) in urbanLights)
+      steps.Add(p => Multi(p, $"Light_{tile.Item1}_{tile.Item2}_{model}", kit.Urban[model], l, TileCentre(tile), PropRange, shadow: kit.Detail == 2));
     foreach (var (k, l) in bushes) steps.Add(p => Multi(p, $"Bush_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}", kit.Bushes[k.Item2], l, TileCentre(k.Item1), PropRange));
     foreach (var (k, l) in rails) steps.Add(p => Multi(p, $"Kerb_{k.Item1}_{k.Item2}", kit.Rail, l, TileCentre(k), RailRange));
     foreach (var (k, l) in flags) steps.Add(p => Multi(p, $"Banner_{k.Item1}_{k.Item2}", kit.Banner, l, TileCentre(k), PropRange));
     return (benches, bins);
   }
 
-  static void PropSteps(Steps steps, Dictionary<(int, int), List<Transform3D>> benches, Dictionary<(int, int), List<Transform3D>> bins, WorldKit kit) {
-    foreach (var (k, l) in benches) steps.Add(p => Multi(p, $"Bench_{k.Item1}_{k.Item2}", kit.Bench, l, TileCentre(k), PropRange));
-    foreach (var (k, l) in bins) steps.Add(p => Multi(p, $"Bin_{k.Item1}_{k.Item2}", kit.Bin, l, TileCentre(k), PropRange));
+  static void PropSteps(Steps steps, Dictionary<(int, int), List<Transform3D>> benches, Dictionary<(int, int), List<Transform3D>> bins, WorldKit kit,
+      Func<double, double, bool>? dressed = null, double oe = 0, double on = 0, LineIndex? streets = null) {
+    string Model(Transform3D t, string model) {
+      var (e, n) = (t.Origin.X + oe, on - t.Origin.Z);
+      if (dressed?.Invoke(e, n) != true) return "";
+      if (model == "park-bin" && streets?.Near(e, n, 0) == true) model = "street-bin";
+      return kit.Urban.ContainsKey(model) ? model : "";
+    }
+    foreach (var (batches, name, model, fallback) in new[] { (benches, "Bench", "park-bench", kit.Bench), (bins, "Bin", "park-bin", kit.Bin) })
+      foreach (var (tile, transforms) in batches)
+        foreach (var group in transforms.GroupBy(t => Model(t, model))) {
+          var list = group.ToList();
+          var mesh = group.Key.Length > 0 ? kit.Urban[group.Key] : fallback;
+          steps.Add(p => Multi(p, $"{name}_{tile.Item1}_{tile.Item2}_{group.Key}", mesh, list, TileCentre(tile), PropRange));
+        }
   }
 
   static Node3D LandmarkNode(Node parent, string name, double e, double n, double h, Func<double, double, double, Vector3> L) {

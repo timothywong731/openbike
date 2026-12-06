@@ -7,8 +7,9 @@ public static class AssetLibrary {
   const string Dir = "res://assets/models/polypizza/";
 
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
-  public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null) {
-    var scene = GD.Load<PackedScene>(Dir + name + ".glb").Instantiate<Node3D>();
+  public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null, bool urban = false) {
+    using var packed = GD.Load<PackedScene>((urban ? UrbanDressing.Dir : Dir) + name + ".glb");
+    var scene = packed.Instantiate<Node3D>();
     var parts = new List<(Mesh mesh, Transform3D xf)>();
     void Walk(Node n, Transform3D parent) {
       var xf = parent;
@@ -17,7 +18,6 @@ public static class AssetLibrary {
       foreach (var c in n.GetChildren()) Walk(c, xf);
     }
     Walk(scene, Transform3D.Identity);
-    scene.QueueFree();
 
     Aabb box = default; var first = true;
     foreach (var (m, xf) in parts) { var b = xf * m.GetAabb(); box = first ? b : box.Merge(b); first = false; }
@@ -42,12 +42,16 @@ public static class AssetLibrary {
         outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
         var mat = m.SurfaceGetMaterial(si);
         if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.AlbedoColor *= tint ?? Colors.White;   // per-channel modulate: brightens/greens foliage
-          bm.Roughness = 1f; bm.Metallic = 0f; bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
-          if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort
-          mat = bm; }
-        outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, mat);
+          if (urban) { bm.VertexColorUseAsAlbedo = true; bm.VertexColorIsSrgb = false; }
+          else { bm.Roughness = 1f; bm.Metallic = 0f; }
+          bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
+        if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort
+          outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, bm);
+          bm.Dispose();
+        } else outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, mat);
       }
     }
+    scene.Free();
     GD.Print($"[assets] {name}: src {box.Size.X:0.##}x{box.Size.Y:0.##}x{box.Size.Z:0.##} scale {s:0.###} surfaces {outMesh.GetSurfaceCount()}");
     return outMesh;
   }

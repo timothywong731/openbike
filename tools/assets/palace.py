@@ -475,6 +475,12 @@ def tree(batch, u, v, height, data):
                         (height*.23,height*.22,height*.22),material,True)
 
 
+def mall_half_width(distance):
+    """Keep the wider surface and authored kerbs in step with Core.World.NearbySite.MallWidth."""
+    t = max(0, min(1, (distance - 18) / (72 - 18)))
+    return 4.5 + 4.5 * t * t * (3 - 2 * t)
+
+
 def road_edges(batch, data, edge_id, start, end):
     edge=next(e for e in data.graph["edges"] if e["id"]==edge_id)
     pts=edge["points"]; half=edge["widthM"]/2; distance=0; next_drain=35
@@ -485,16 +491,16 @@ def road_edges(batch, data, edge_id, start, end):
             continue
         au,av=site(a["e"],a["n"]); bu,bv=site(b["e"],b["n"])
         ru,rv=(bv-av)/length,-(bu-au)/length
+        h0,h1=(mall_half_width(distance-length),mall_half_width(distance)) if edge_id=="the-mall" else (half,half)
         for side in (-1,1):
-            p=(au+ru*(half+.12)*side,av+rv*(half+.12)*side,a["h"]+.18)
-            q=(bu+ru*(half+.12)*side,bv+rv*(half+.12)*side,b["h"]+.18)
+            p=(au+ru*(h0+.12)*side,av+rv*(h0+.12)*side,a["h"]+.18)
+            q=(bu+ru*(h1+.12)*side,bv+rv*(h1+.12)*side,b["h"]+.18)
             # Paving band starts beyond the raised kerb, and inherits the road elevation at every segment.
             width=2.3 if edge_id=="the-mall" else 1.5
-            outer=half+width
-            corners=[(au+ru*(half+.23)*side,av+rv*(half+.23)*side,a["h"]+.3),
-                     (bu+ru*(half+.23)*side,bv+rv*(half+.23)*side,b["h"]+.3),
-                     (bu+ru*outer*side,bv+rv*outer*side,b["h"]+.3),
-                     (au+ru*outer*side,av+rv*outer*side,a["h"]+.3)]
+            corners=[(au+ru*(h0+.23)*side,av+rv*(h0+.23)*side,a["h"]+.3),
+                     (bu+ru*(h1+.23)*side,bv+rv*(h1+.23)*side,b["h"]+.3),
+                     (bu+ru*(h1+width)*side,bv+rv*(h1+width)*side,b["h"]+.3),
+                     (au+ru*(h0+width)*side,av+rv*(h0+width)*side,a["h"]+.3)]
             if not all(data.clear(x,y,.05) for x,y,_ in corners):
                 continue
             footprint=[(x+ru*s*.11,y+rv*s*.11) for x,y,_ in (p,q) for s in (-1,1)]
@@ -508,7 +514,7 @@ def road_edges(batch, data, edge_id, start, end):
         if edge_id=="the-mall" and distance>=next_drain:
             next_drain+=70
             for side in (-1,1):
-                u,v=bu+ru*(half+.65)*side,bv+rv*(half+.65)*side
+                u,v=bu+ru*(h1+.65)*side,bv+rv*(h1+.65)*side
                 footprint=[(u+ru*x+(bu-au)/length*y,v+rv*x+(bv-av)/length*y)
                            for x in (-.225,.225) for y in (-.375,.375)]
                 if not all(data.clear(x,y,.05) for x,y in footprint):
@@ -549,7 +555,7 @@ def furniture(batch, data):
     # Lamps replace only the first 250 m of generated Mall furniture.
     checked=[]
     for v in range(160,441,35):
-        for u in (-7.6,7.6):
+        for u in (-11.6,11.6):
             if data.clear(u,v,.6):
                 lamp(batch,u,v,data.height(u,v))
                 checked.append((u,v))
@@ -557,7 +563,7 @@ def furniture(batch, data):
     for side in (-1,1):
         last=None
         for v in range(155,438,3):
-            u=side*10.4
+            u=side*13.1
             if not data.clear(u,v,.8):
                 last=None
                 continue
@@ -631,6 +637,8 @@ def save_and_export(batches, stats):
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/"buckingham-palace.blend"),compress=True)
     for batch in batches:
+        if "--furniture-only" in sys.argv and batch.name != "palace-furniture":
+            continue
         bpy.ops.object.select_all(action='DESELECT')
         for obj in batch.objects:
             obj.select_set(True)

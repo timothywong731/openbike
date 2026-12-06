@@ -77,12 +77,23 @@ public partial class RideScene : Node3D {
 
     _env = new WorldEnvironment { Environment = GD.Load<Godot.Environment>("res://style/GameStyle.tres") };
     AddChild(_env);
+    var shadowDetail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
     AddChild(new DirectionalLight3D {
-      LightColor = new Color("fff4e0"), LightEnergy = 1.2f, ShadowEnabled = true,
-      DirectionalShadowMaxDistance = 250f, RotationDegrees = new Vector3(-50, 215, 0),
+      LightColor = new Color("fff4e0"), LightEnergy = 1.23f, ShadowEnabled = true,
+      DirectionalShadowMaxDistance = shadowDetail == 0 ? 140f : 220f,
+      DirectionalShadowSplit1 = 0.09f, DirectionalShadowSplit2 = 0.25f, DirectionalShadowSplit3 = 0.53f,
+      DirectionalShadowBlendSplits = true,
+      ShadowBlur = shadowDetail == 2 ? 1.25f : 0.95f,
+      RotationDegrees = new Vector3(-44, 304, 0),
     });
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
+
+    if (_palaceView?.StartsWith("kit:") == true && int.TryParse(_palaceView[4..], out var row)) {
+      var (from, at) = UrbanDressing.KitView(this, row);
+      Look(from, at);
+      return;
+    }
 
     var shots = _palaceView is null && (_shotPath is not null || Arg(args, "--shot") is not null); // M1's views
     var detail = WorldDetailLevel.For(App.I.Settings.WorldDetail);
@@ -132,6 +143,26 @@ public partial class RideScene : Node3D {
 
     if (_palaceView is not null) {
       if (_streamer is null) { GD.PushError("--palace-view requires the London network"); GetTree().Quit(1); return; }
+      if (_palaceView.StartsWith("route:") && double.TryParse(_palaceView[6..], System.Globalization.CultureInfo.InvariantCulture, out var dist)) {
+        var s = track.Sample(dist);
+        var to = track.Sample(dist + 20);
+        _streamer.LoadAround(s.E, s.N);
+        Look(L(s.E, s.N, s.H + 2.45), L(to.E, to.N, to.H + 2.25));
+        return;
+      }
+      var nearby = _palaceView switch {
+        "admiralty" => (529911d, 180267d, 10d, 529971d, 180300d, 15d),
+        "admiralty-east" => (530002d, 180352d, 11d, 529984d, 180303d, 15d),
+        "apsley" => (528352d, 179838d, 18.5d, 528338d, 179873d, 19.5d),
+        "marble" => (527857d, 180936d, 30d, 527852d, 180968d, 33d),
+        _ => default,
+      };
+      if (nearby != default) {
+        var (e, n, h, te, tn, th) = nearby;
+        _streamer.LoadAround(e, n);
+        Look(L(e, n, h), L(te, tn, th));
+        return;
+      }
       Vector3 Site(double u, double v, double h) { var b = PalaceSite.Bng(u, v); return L(b.E, b.N, h); }
       _streamer.LoadAround(529154, 179739);
       var (from, at) = _palaceView switch {
@@ -256,7 +287,7 @@ public partial class RideScene : Node3D {
   // The London network: its roads, the chunks around the route's start now (behind "Loading…"), the rest streamed in as the rider goes.
   WorldData LoadNetwork() {
     var sw = System.Diagnostics.Stopwatch.StartNew();
-    var rw = App.I.World; var g = App.I.Route().Graph; var kit = new WorldKit();
+    var rw = App.I.World; var g = App.I.Route().Graph; var kit = new WorldKit(rw.Area);
     var root = new Node3D { Name = "World" }; AddChild(root);
     WorldLoader.NetworkRoads(root, g, rw.World.Origin, kit);
     root.AddChild(WorldLoader.Beyond(g.Nodes.Values.Min(n => n.H) - 30)); // below every pit and pond: past the chunks the haze shows, not a floor over the ground

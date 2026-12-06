@@ -21,7 +21,12 @@ public sealed class WorldKit : IDisposable {
   public readonly Material Road = GD.Load<Material>("res://style/materials/road.tres"), Water = GD.Load<Material>("res://style/materials/water.tres");
   public readonly ShaderMaterial Side;
   public readonly bool Palace = PalaceDressing.Available;
+  public readonly int Detail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
+  public readonly HashSet<string> Heritage;
+  public readonly Dictionary<string, ArrayMesh> Urban;
+  public readonly QuadMesh? UnionFlag;
   public readonly ShaderMaterial PalaceRoad;
+  public bool WideMall => Palace || Heritage.Contains("admiralty-arch");
   public readonly Dictionary<string, Material> Buildings = Styles.ToDictionary(s => s, s => GD.Load<Material>($"res://style/materials/building_{s}.tres"));
   public readonly ArrayMesh[] Trees, Bushes;
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
@@ -31,12 +36,17 @@ public sealed class WorldKit : IDisposable {
   public readonly float BarrierW;
   public readonly Aabb LightBox; // read on the main thread once: banners hang from the post (workers build chunks)
 
-  public WorldKit() {
+  public WorldKit(string area) {
+    Heritage = area == WorldLoader.NetworkArea ? HeritageDressing.Available() : [];
+    Urban = area == WorldLoader.NetworkArea ? UrbanDressing.Load() : [];
+    if (Urban.ContainsKey("flagpole")) UnionFlag = UrbanDressing.FlagCloth();
     Side = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); Side.SetShaderParameter("dashes", 0.0f);
     PalaceRoad = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); PalaceRoad.SetShaderParameter("palace", true);
+    PalaceRoad.SetShaderParameter("mall_lanes", WideMall);
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
-    Trees = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(1.0f, 1.45f, 1.0f))).ToArray();
+    Trees = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(0.90f, 1.10f, 0.83f))).ToArray();
     SceneryBuilder.Sway(Trees); // M5a: trees sway, in both worlds
+    SceneryBuilder.Sway(Urban.Where(m => m.Key.StartsWith("plane-tree-")).Select(m => m.Value).ToArray());
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;
     Light = AssetLibrary.Load("streetlight", height: 5.5f); LightBox = Light.GetAabb(); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);
@@ -46,6 +56,8 @@ public sealed class WorldKit : IDisposable {
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
     foreach (var o in Trees.Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
     Banner.Dispose();
+    UnionFlag?.Dispose();
+    foreach (var mesh in Urban.Values) mesh.Dispose();
     Side.Dispose();
     PalaceRoad.Dispose();
   }
@@ -129,7 +141,7 @@ public static class WorldLoader {
   static (float, float, float) Hex(int rgb) => (((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
   static (float, float, float) Palette(byte cls) => cls switch {
-    1 => Hex(0x6fbf4a), 3 => Hex(0x4f9a45), 4 => Hex(0x8a9099), 2 => Hex(0x3f9fc4), _ => Hex(0xbdb6a6),
+    1 => Hex(0x799a4b), 3 => Hex(0x577841), 4 => Hex(0x8a9099), 2 => Hex(0x3f9fc4), _ => Hex(0xbdb6a6),
   };
 
   /// <summary>Adds a mesh built from <see cref="MeshConvert.Arrays"/> at its centre (main thread).</summary>
@@ -238,11 +250,33 @@ public static class WorldLoader {
     var i = 0;
     foreach (var e in g.Edges.Values) {
       var pts = e.Points.Select(p => WorldFrame.ToLocal(p.E, p.N, p.H, o.E, o.N)).ToList();
-      var mesh = MeshBuilders.RoadRibbon(pts, (float)(e.WidthM > 0 ? e.WidthM : 6), false, RideableLift + 0.005f * (i++ % 4));
-      var palace = kit.Palace && e.Id == "the-mall";
-      if (palace) for (var v = 0; v < mesh.Uvs.Length / 2; v++) mesh.Colors[v * 4] = (float)PalaceSite.MallBlend(mesh.Uvs[v * 2 + 1]);
+      var mall = e.Id == "the-mall" && kit.WideMall;
+      var width = (float)(e.WidthM > 0 ? e.WidthM : 6);
+      var widths = mall ? e.Points.Select(p => (float)NearbySite.MallWidth(width, p.RoadOffsetM)).ToArray() : null;
+      var mesh = MeshBuilders.RoadRibbon(pts, width, false, RideableLift + 0.005f * (i++ % 4), widths);
+      if (mall)
+        for (var k = 0; k < e.Points.Count; k++) {
+          var (left, right) = NearbySite.MallLaneMarks(e.Points[k].RoadOffsetM);
+          mesh.Colors[k * 8 + 1] = mesh.Colors[k * 8 + 5] = left;
+          mesh.Colors[k * 8 + 2] = mesh.Colors[k * 8 + 6] = right;
+        }
       var a = MeshConvert.Arrays(mesh, out var c);
-      Instance(parent, "Road_" + e.Id, a, c, palace ? kit.PalaceRoad : kit.Road);
+      Instance(parent, "Road_" + e.Id, a, c, mall ? kit.PalaceRoad : kit.Road);
+    }
+    if (kit.Heritage.Contains("admiralty-arch") && g.Edges.ContainsKey("the-mall")) {
+      // The visual southern approach follows the secondary opening and rejoins the generated city road beyond it.
+      (double E, double N, double H)[] south = [
+        (529876, 180231, 7.30), (529894, 180241, 7.27), (529916, 180253, 7.29),
+        (529945, 180266, 7.34), (529972.4333, 180285.6492, 7.30), (529981.8404, 180293.301, 7.12),
+        (529991.2474, 180300.9527, 7.04), (530010.6, 180313.5, 7.43), (530024.5, 180319.3, 7.40)
+      ];
+      // Lift the adjoining fork a few millimetres above the main ribbon where they share the same red surface.
+      var ribbon = MeshBuilders.RoadRibbon(south.Select(p => WorldFrame.ToLocal(p.E, p.N, p.H, o.E, o.N)).ToList(),
+        5.5f, false, 0.184f, [1f, 4.5f, 5.5f, 5.5f, 5.5f, 5.5f, 5.5f, 5.5f, 1f]);
+      using var material = (ShaderMaterial)kit.PalaceRoad.Duplicate();
+      material.SetShaderParameter("dashes", 0f);
+      var arrays = MeshConvert.Arrays(ribbon, out var centre);
+      Instance(parent, "AdmiraltySouthApproach", arrays, centre, material);
     }
   }
 
@@ -257,7 +291,7 @@ public static class WorldLoader {
     var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(dir + info.File), info);
     var landcover = Godot.FileAccess.GetFileAsBytes(dir + world.Landcover.File);
     GD.Print($"[world] data read {sw.ElapsedMilliseconds} ms; cell {info.CellM} m, grid {info.Cols}x{info.Rows}");
-    using var kit = new WorldKit(); // the built nodes hold what they use
+    using var kit = new WorldKit(area); // the built nodes hold what they use
 
     var root = new Node3D { Name = "World" };
     parent.AddChild(root);

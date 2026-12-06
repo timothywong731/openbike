@@ -9,7 +9,7 @@ The saved Blender file uses metres and a local BNG anchor at E529076, N179683. B
 Rebuild from the repository root, with the existing London world data present:
 
 ```powershell
-& 'C:/Program Files/Blender Foundation/Blender 4.2/blender.exe' --background --factory-startup --python tools/assets/palace.py
+& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' --background --factory-startup --python-exit-code 1 --python tools/assets/palace.py
 ```
 
 The generator asserts finite geometry, the Palace frame, road clearance for placed lamps/trees, output existence and triangle ceilings. `asset-stats.json` records the resulting source counts. Godot's import presets generate mesh LODs and shadow meshes. Repeated static ornament is merged per material; the exported entire site is below 100k source triangles. The GLBs contain no external texture dependencies.
@@ -28,3 +28,8 @@ Sculptures, coats of arms, roof details and rear elevations are deliberately sim
 ## People and shaders
 
 Gate visitors reuse the existing Kenney Animated Characters models/skins and idle animation, CC0, already documented in `game/assets/SOURCES.md`. Their visible count is reserved from the existing walker budget only near the Palace. Leaves reuse OpenBike's foliage sway shader; fountain water reuses its water shader. No new asset licence or runtime service is required.
+## Nearby London landmarks
+
+Admiralty Arch, Apsley Gate and Marble Arch use original Blender meshes, with the supplied concepts and photos for visual reference and cached OpenStreetMap and Environment Agency data for fitting. The [London design](../../docs/superpowers/specs/2026-12-05-london-nearby-design.md) records the Historic England and Royal Parks references. Admiralty's widths and its southern connection were fitted to the user's follow-up photo. Its three carriage openings share a 10.30 m span and 3.28 m head rise. Gate lettering and relief are simplified. The Marble Arch southeast return tapers to fit the mapped cycle ribbon.
+
+From the repository root, run `blender -b --factory-startup --python-exit-code 1 --python tools/assets/admiralty.py` and `blender -b --factory-startup --python-exit-code 1 --python tools/assets/park_landmarks.py`. Each script saves editable sources and exports metre-scale GLBs and validates the routed passages. The Palace script accepts `-- --furniture-only` to update the fitted approaches while retaining the two existing monument exports.

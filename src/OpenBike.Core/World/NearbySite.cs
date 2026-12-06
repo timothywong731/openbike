@@ -1,0 +1,39 @@
+namespace OpenBike.Core.World;
+
+public static class NearbySite
+{
+    static double Smooth(double from, double to, double value)
+    {
+        var t = Math.Clamp((value - from) / (to - from), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    // OSM has four lanes west of 795 m, then drops a lane before the Admiralty approaches divide.
+    // Keep this visual-width profile aligned with the authored Palace kerbs in tools/assets/palace.py.
+    public static double MallWidth(double rideWidth, double along) =>
+        rideWidth + Math.Max(0, 18 - rideWidth) * Smooth(18, 72, along) * (1 - Smooth(795, 870, along));
+
+    public static (float Left, float Right) MallLaneMarks(double along) =>
+        ((float)(Smooth(38, 72, along) * (1 - Smooth(827, 870, along))),
+         (float)(Smooth(38, 72, along) * (1 - Smooth(785, 819, along))));
+
+    public static bool Replaces(string area, string feature, IReadOnlySet<string> models) => area == "london_p1" && feature switch
+    {
+        "osm-17074208" => models.Contains("admiralty-arch"),
+        "osm-185548919" => models.Contains("apsley-gate"),
+        "osm-41772567" => models.Contains("marble-arch"),
+        _ => false
+    };
+
+    public static bool DressEdge(string id, double along, double length) =>
+        along >= 12 && along <= length - 12 && id switch
+        {
+            "the-mall" or "constitution-hill" => true,
+            "marble-arch" or "wellington-arch" or "charing-cross" => true,
+            "oxford-street" => along >= length - 58,
+            _ => false
+        };
+
+    public static bool PalaceRoadEdge(string id, double along, bool palace) =>
+        palace && (id == "the-mall" && along <= 300 || id == "constitution-hill" && along >= 490);
+}

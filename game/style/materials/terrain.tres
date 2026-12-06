@@ -1,15 +1,27 @@
-[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/urban/surface-detail.png" id="1"]
 
 [sub_resource type="Shader" id="Shader_terrain"]
 code = "shader_type spatial;
 render_mode cull_disabled;
 // Landcover baked to a texture (one texel per 2 m cell) so class edges stay crisp; UV = local metres.
 uniform sampler2D landcover : source_color, filter_linear, repeat_disable;
+uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec2 lc_origin;
 uniform vec2 lc_size = vec2(1.0);
 void fragment() {
-	ALBEDO = texture(landcover, (UV - lc_origin) / lc_size).rgb;
+	vec3 base = texture(landcover, (UV - lc_origin) / lc_size).rgb;
+	float grain = texture(detail, UV / 3.2).b - 0.5;
+	float patches = texture(detail, UV / 86.0).g - 0.5;
+	vec2 slabs = UV / vec2(0.9, 0.67);
+	slabs.x += mod(floor(slabs.y), 2.0) * 0.5;
+	float joints = smoothstep(0.478, 0.5, max(abs(fract(slabs.x)-0.5), abs(fract(slabs.y)-0.5)));
+	float near_detail = 1.0 - smoothstep(0.015, 0.085, max(fwidth(slabs.x), fwidth(slabs.y)));
+	float stone = smoothstep(0.007, 0.024, base.r-base.g);
+	ALBEDO = base * (1.0 + 0.19 * grain + 0.23 * patches - joints * near_detail * stone * 0.11);
 	ROUGHNESS = 1.0;
+	SPECULAR = 0.16;
 }
 "
 
@@ -17,3 +29,4 @@ void fragment() {
 shader = SubResource("Shader_terrain")
 shader_parameter/lc_origin = Vector2(0, 0)
 shader_parameter/lc_size = Vector2(1, 1)
+shader_parameter/detail = ExtResource("1")
