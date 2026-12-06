@@ -85,6 +85,7 @@ public static class SceneryBuilder {
   // Deterministic position hash (replaces a Random so worlds are identical run to run); the trees' seed.
   static int Hash(double e, double n) => TreeSizing.Seed(e, n);
 
+  const string Bollard = "black-bollard";
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
 
@@ -213,10 +214,10 @@ public static class SceneryBuilder {
       var pos = L(b.E, b.N, b.Z); var dir = new Vector3((float)Math.Sin(b.HeadingRad), 0, (float)-Math.Cos(b.HeadingRad));
       var w = MathF.Round((float)(b.WidthM > 0 ? b.WidthM : 6));
       var xf = new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2, 0)), pos + new Vector3(0, 0.1f, 0));
-      BarrierUnits(bxf, xf, w, kit.BarrierW);
+      BarrierUnits(bxf, xf, w, kit);
       if (b.Gate) GatePiers(gxf, xf, w);
     }
-    foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Barrier, l, TileCentre(k), BarrierRange));
+    foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Urban.TryGetValue(Bollard, out var bollard) ? bollard : kit.Barrier, l, TileCentre(k), BarrierRange));
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
     // Furniture by route (RoadDressings): kerb railings keep clear of OSM's (within a 4 m cell of one, or next to it)
     var osm = new HashSet<(int, int)>();
@@ -321,9 +322,14 @@ public static class SceneryBuilder {
       steps.Add(p => Multi(p, $"Rail_{tile.Item1}_{tile.Item2}_{model}", model.Length > 0 ? kit.Urban[model] : kit.Rail, l, TileCentre(tile), RailRange, model.Length > 0 && kit.Detail == 2));
   }
 
-  // Pack barrier units laid side by side across a road w wide.
-  static void BarrierUnits(Dictionary<(int, int), List<Transform3D>> bxf, Transform3D xf, float w, float barrierW) {
+  // Close a road w wide: a row of black heritage bollards (SideStreetClosure) where the urban kit has them, else works barriers side by side.
+  static void BarrierUnits(Dictionary<(int, int), List<Transform3D>> bxf, Transform3D xf, float w, WorldKit kit) {
     var key = Tile(xf.Origin.X, xf.Origin.Z);
+    if (kit.Urban.ContainsKey(Bollard)) {
+      foreach (var o in SideStreetClosure.Bollards(w)) Put(bxf, key, xf * new Transform3D(Basis.Identity, new Vector3((float)o, -0.08f, 0)));
+      return;
+    }
+    var barrierW = kit.BarrierW;
     var nb = Math.Max(1, (int)MathF.Ceiling(w / barrierW));
     for (var u = 0; u < nb; u++) Put(bxf, key, xf * new Transform3D(Basis.Identity, new Vector3((u + 0.5f) / nb * w - w / 2, 0, 0)) * new Transform3D(Basis.FromScale(new Vector3(w / nb / barrierW, 1, 1)), Vector3.Zero));
   }
@@ -394,11 +400,11 @@ public static class SceneryBuilder {
         if (NearLoop(pos, 4f)) continue;   // road runs along the loop (parallel path): not a junction
         var yaw = MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2;   // length axis across the road
         var xf = new Transform3D(Basis.FromEuler(new Vector3(0, yaw, 0)), new Vector3(pos.X, pos.Y + 0.1f, pos.Z));
-        BarrierUnits(bxf, xf, w, kit.BarrierW);
+        BarrierUnits(bxf, xf, w, kit);
         if (isGate) { GatePiers(gxf, xf, w); gates.Add((w, xf)); }
       }
     }
-    foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Barrier, l, TileCentre(k), BarrierRange));
+    foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Urban.TryGetValue(Bollard, out var bollard) ? bollard : kit.Barrier, l, TileCentre(k), BarrierRange));
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
     return gates;
   }
