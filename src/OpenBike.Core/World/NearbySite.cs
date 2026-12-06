@@ -22,6 +22,7 @@ public static class NearbySite
         "osm-17074208" => models.Contains("admiralty-arch"),
         "osm-185548919" => models.Contains("apsley-gate"),
         "osm-41772567" => models.Contains("marble-arch"),
+        "osm-24923117" => models.Contains("wellington-arch"),
         _ => false
     };
 
@@ -30,7 +31,7 @@ public static class NearbySite
         {
             "the-mall" or "constitution-hill" => true,
             "marble-arch" or "wellington-arch" or "charing-cross" => true,
-            "oxford-street" => along >= length - 58,
+            "oxford-street" or "baker-street" or "orchard-street" => true,
             _ => false
         };
 

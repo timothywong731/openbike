@@ -155,6 +155,8 @@ public partial class RideScene : Node3D {
         "admiralty-east" => (530002d, 180352d, 11d, 529984d, 180303d, 15d),
         "apsley" => (528352d, 179838d, 18.5d, 528338d, 179873d, 19.5d),
         "marble" => (527857d, 180936d, 30d, 527852d, 180968d, 33d),
+        "wellington" => (528489d, 179806d, 17.4d, 528445d, 179799d, 23.8d),
+        "wellington-west" => (528407d, 179807d, 17.5d, 528445d, 179799d, 23.6d),
         _ => default,
       };
       if (nearby != default) {

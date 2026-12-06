@@ -63,13 +63,14 @@ internal static class UrbanDressing {
     };
   }
 
-  internal static bool Lane(string id) => id is "the-mall" or "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross" or "oxford-street";
+  internal static bool Lane(string id) => id is "the-mall" or "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross" or "oxford-street" or "baker-street" or "orchard-street";
 
   // Keep the carriage passages and stone bases free of generated lamps, railings and young trees.
   internal static bool InMonument(WorldKit kit, double e, double n) =>
     kit.Heritage.Contains("admiralty-arch") && e is >= 529930 and <= 530022 && n is >= 180265 and <= 180346
     || kit.Heritage.Contains("apsley-gate") && e is >= 528308 and <= 528370 && n >= 179861 + (e - 528310) * .364 && n <= 179870 + (e - 528310) * .364
-    || kit.Heritage.Contains("marble-arch") && e is >= 527841 and <= 527866 && n is >= 180959 and <= 180978;
+    || kit.Heritage.Contains("marble-arch") && e is >= 527841 and <= 527866 && n is >= 180959 and <= 180978
+    || kit.Heritage.Contains("wellington-arch") && e is >= 528435 and <= 528455 && n is >= 179786 and <= 179812;
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
       WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand) {

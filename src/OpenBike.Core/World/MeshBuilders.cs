@@ -131,7 +131,7 @@ public static class MeshBuilders
     }
 
     /// <param name="bottom">Also cap it below, facing down (a block over an opening).</param>
-    public static MeshData Extrude(IReadOnlyList<Vector2> footprintLocal, float baseY, float height, bool bottom = false)
+    public static MeshData Extrude(IReadOnlyList<Vector2> footprintLocal, float baseY, float height, bool bottom = false, IReadOnlySet<int>? omitWalls = null)
     {
         var b = new Builder();
         int n = footprintLocal.Count;
@@ -139,6 +139,7 @@ public static class MeshBuilders
         float flip = SignedArea(footprintLocal) < 0 ? -1 : 1;
         for (int i = 0; i < n; i++)
         {
+            if (omitWalls?.Contains(i) == true) continue;
             var p = footprintLocal[i]; var q = footprintLocal[(i + 1) % n];
             var d = q - p;
             if (d.LengthSquared() < 1e-12f) continue;

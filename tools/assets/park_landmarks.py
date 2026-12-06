@@ -464,7 +464,7 @@ def verify(m):
         assert tree.ray_cast(Vector((x,-8,top)),Vector((0,1,0)),16)[0] is not None, (m.name,x,top)
 
 
-def write(m):
+def write(m, prepare=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
@@ -493,6 +493,8 @@ def write(m):
         obj = bpy.data.objects.new(part,mesh)
         scene.collection.objects.link(obj)
         obj.select_set(True)
+        if prepare:
+            prepare(mesh)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/"content/landmarks"/f"{m.name}.blend"),compress=True)
     path = ROOT/"game/assets/models/landmarks"/f"{m.name}.glb"

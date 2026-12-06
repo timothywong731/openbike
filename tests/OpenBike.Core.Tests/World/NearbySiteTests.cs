@@ -9,6 +9,7 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-17074208", "admiralty-arch", true)]
     [InlineData("london_p1", "osm-185548919", "apsley-gate", true)]
     [InlineData("london_p1", "osm-41772567", "marble-arch", true)]
+    [InlineData("london_p1", "osm-24923117", "wellington-arch", true)]
     [InlineData("london_p1", "osm-24923117", "apsley-gate", false)]
     [InlineData("london_p1", "osm-185548919", "admiralty-arch", false)]
     [InlineData("regents_park", "osm-185548919", "apsley-gate", false)]
@@ -25,7 +26,7 @@ public class NearbySiteTests
         Assert.True(NearbySite.DressEdge("the-mall", 700, 1020));
         Assert.False(NearbySite.DressEdge("constitution-hill", 676, 683));
         Assert.True(NearbySite.DressEdge("constitution-hill", 350, 683));
-        Assert.False(NearbySite.DressEdge("baker-street", 350, 683));
+        Assert.True(NearbySite.DressEdge("baker-street", 350, 683));
         Assert.True(NearbySite.PalaceRoadEdge("the-mall", 299, true));
         Assert.False(NearbySite.PalaceRoadEdge("the-mall", 301, true));
         Assert.True(NearbySite.PalaceRoadEdge("constitution-hill", 501, true));

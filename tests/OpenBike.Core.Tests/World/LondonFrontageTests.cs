@@ -1,0 +1,39 @@
+using OpenBike.Core.World;
+using Xunit;
+
+namespace OpenBike.Core.Tests.World;
+
+public class LondonFrontageTests
+{
+    static LondonFrontages Site(string road = "baker-street") =>
+        new([new GraphEdge(road, "Baker Street", "a", "b", [
+            new(8, -8, 24, 0, 0, 0, road, 0, 1), new(8, -2, 24, 0, 0, 0, road, 6, 1), new(8, 4, 24, 0, 0, 0, road, 12, 1)
+        ], 12, 9)]);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacesOnlyTheWallFacingTheRoadRegardlessOfFootprintWinding(bool reverse)
+    {
+        double[][] ring = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
+        if (reverse) Array.Reverse(ring);
+        var building = new Building("shop", "", ring, 24, 15, "brick");
+        var wall = Assert.Single(Site().Walls(building));
+        Assert.Equal(0, wall.East);
+        Assert.Equal(-2, wall.North);
+        Assert.Equal(1, wall.OutEast);
+        Assert.Equal(0, wall.OutNorth);
+        Assert.Equal(LondonBay.BrickShop, wall.Bay);
+        Assert.Equal(3, wall.Count);
+        Assert.Equal(12, wall.Width);
+    }
+
+    [Fact]
+    public void RetainsOriginalWallsOutsideTheSampledAreaAndNextToTheCarriageway()
+    {
+        double[][] ring = [[-4, -8], [3, -8], [3, 4], [-4, 4]];
+        var building = new Building("shop", "", ring, 24, 15, "brick");
+        Assert.Empty(Site().Walls(building));
+        Assert.Empty(Site("park-lane").Walls(building with { Footprint = [[-10, -8], [0, -8], [0, 4], [-10, 4]] }));
+    }
+}

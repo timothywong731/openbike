@@ -12,3 +12,34 @@ python tools/assets/surface_detail.py
 ```
 
 `tools/assets/urban.py` checks the exported metre frame, budgets and colour attributes. The 512 px repeat tile uses a fixed seed and script-generated RGB channels for grain and broad variation. Godot imports it with mipmaps. The flag artwork and cloth deformation are in `game/style/shaders/union_flag.gdshader`. The assets and scripts are distributed under the project MIT license.
+
+## Baker Street and Oxford Street frontages
+
+[London frontages](london-frontages.blend) contains six hand-built reusable facade bays. They adapt to mapped building widths and local pavement levels. The original footprints, upper roof lines and the existing ride network set the envelope. London clay brick, pale ashlar, bronze trim, cool upper glazing, warm display panes and striped awnings follow the supplied Oxford Street, Regent Street and Acton High Street concepts. Some bays are repeated with different brick bonds, fascia paints and lettering. Shop names are fictional.
+
+The Google Street View photos were used to check the building shapes, materials and street-level details. The GLBs and sign atlas contain original artwork.
+
+- North Baker Street has broad arched openings, light stone piers and iron balcony rails. [Google Street View, September 2026](https://www.google.com/maps/@?api=1&map_action=pano&pano=BxiqLBvDvVtaWpF5nB4Q6w&heading=77&pitch=11)
+- Mid Baker Street mixes brick terraces and individual painted shops with newer office glazing. [Brick shops, October 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=HsTR0mQQ95nesN_eDm3bCg&heading=77&pitch=13)
+- Orchard Street and Portman Square have plate-glass retail, tall masonry bays and banded stone trim. [Orchard Street, October 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=MkF7_undkWI6ungDalKfNg&heading=75&pitch=13) · [Portman Square, October 2025](https://www.google.com/maps/@?api=1&map_action=pano&pano=Vh4sOdZw80V1QXu2YZl4Vw&heading=65&pitch=13)
+- Oxford Street includes full-height department-store pilasters, terracotta retail blocks and the continuous glazing of Park House. [Oxford Street north frontage, July 2024](https://www.google.com/maps/@?api=1&map_action=pano&pano=jezelcYOt7v4gn2tUmuSqA&heading=355&pitch=14) · [Oxford Street along the blocks, July 2024](https://www.google.com/maps/@?api=1&map_action=pano&pano=jezelcYOt7v4gn2tUmuSqA&heading=264&pitch=11)
+
+Rebuild from the repository root with Blender 5.3 and Python with Pillow installed.
+
+~~~powershell
+blender -b --factory-startup --python-exit-code 1 --python tools/assets/frontages.py
+python tools/assets/frontage_signs.py
+~~~
+
+The GLBs each use one material and one mesh. The second UV layer stores the finish selector. The game batches matching bays by chunk and supplies per-instance paint, lettering and masonry variation without loading separate meshes for each shop. Authored wall surfaces replace the stock front where a compatible mesh is available. The distant sides and roofs retain the mapped building shell. Use the existing **Regent's Park to Hyde Park** route to see the sample area.
+
+| Bay | Source width × height above pavement | Triangles |
+|---|---:|---:|
+| Baker Street brick shop | 4.50 × 15.20 m | 1,838 |
+| Baker Street stone arch | 5.20 × 17.40 m | 2,493 |
+| Orchard Street department store | 6.60 × 22.00 m | 1,762 |
+| Oxford Street brick retail | 5.25 × 22.20 m | 2,166 |
+| Oxford Street curtain wall | 5.00 × 25.90 m | 1,166 |
+| Marylebone townhouse | 4.42 × 13.30 m | 1,706 |
+
+Blender's game asset check passed for all six bays. The modules use deliberately stacked UVs for procedural finish and retain some contacting faces beneath trim. The geometry below pavement closes the gap to sloped ground.

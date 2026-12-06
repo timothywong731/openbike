@@ -9,6 +9,7 @@ public partial class HeritageDressing : Node3D {
     ("admiralty-arch", 529967.8, 180310.29),
     ("apsley-gate", 528321.14, 179867.14),
     ("marble-arch", 527852, 180968),
+    ("wellington-arch", 528445.05, 179799.05),
   ];
 
   [Export] public bool Mall { get; set; }

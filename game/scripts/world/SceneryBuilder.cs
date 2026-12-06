@@ -158,7 +158,10 @@ public static class SceneryBuilder {
         if (RoadDressings.For(e.RoadName) == RoadDressing.Street) districtStreets.Add(points, e.WidthM / 2 + 3);
       }
     bool Dressed(double e, double n) => district.Near(e, n, 0);
-    Common(steps, chunk, kit, Inside, landmarks: false, dressed: Dressed);
+    var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
+      ? new FrontageDressing.Chunk(fronts, new LondonFrontages(edges, chunk.Roads), hm) : null;
+    Common(steps, chunk, kit, Inside, landmarks: false, dressed: Dressed, frontages: frontages);
+    frontages?.Add(steps);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
       if (NearbySite.Replaces(chunk.Area, a.Id, kit.Heritage)) continue;
@@ -207,7 +210,7 @@ public static class SceneryBuilder {
   /// <summary>Buildings, trees, railings and (with <paramref name="landmarks"/>) the dressed landmarks of a world.json, each kept where
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it).</summary>
   static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, bool landmarks = true,
-      Func<double, double, bool>? dressed = null) {
+      Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -223,7 +226,8 @@ public static class SceneryBuilder {
       var style = b.Id == "osm-120316250" && kit.Heritage.Contains("apsley-gate") ? "civic" : b.Style;
       var key = (Tile(fp.Average(p => p.X), fp.Average(p => p.Y)), WorldKit.Styles.Contains(style) ? style : "brick");
       if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
-      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM));
+      var replacement = frontages?.Fit(b, world);
+      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM, omitWalls: replacement));
     }
     foreach (var (k, l) in buckets) {
       var a = MeshConvert.Arrays(MeshBuilders.Merge(l), out var centre); var name = $"B_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}";

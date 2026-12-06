@@ -1,0 +1,75 @@
+shader_type spatial;
+
+uniform sampler2D signs : filter_linear_mipmap, repeat_disable;
+uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
+
+varying flat vec4 variation;
+varying vec3 world_p;
+varying vec3 world_n;
+
+void vertex() {
+	variation = INSTANCE_CUSTOM;
+	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+vec3 fascia(float id) {
+	if (id < 1.0) return vec3(0.055, 0.13, 0.105);
+	if (id < 2.0) return vec3(0.25, 0.058, 0.045);
+	if (id < 3.0) return vec3(0.04, 0.10, 0.18);
+	if (id < 4.0) return vec3(0.20, 0.14, 0.082);
+	if (id < 5.0) return vec3(0.10, 0.10, 0.105);
+	if (id < 6.0) return vec3(0.16, 0.077, 0.12);
+	if (id < 7.0) return vec3(0.036, 0.125, 0.155);
+	return vec3(0.30, 0.15, 0.047);
+}
+
+void fragment() {
+	vec3 c = COLOR.rgb;
+	float finish = UV2.x;
+	ROUGHNESS = 0.83;
+	SPECULAR = 0.28;
+	if (finish < 0.17) {
+		c = fascia(floor(variation.g * 8.0));
+		if (finish > 0.145 && variation.g > 0.30) {
+			float stripe = smoothstep(0.44, 0.56, fract((UV.x + 0.08) * 2.8));
+			c = mix(c, c * 0.48 + vec3(0.34), stripe * 0.74);
+		}
+		if (finish < 0.08) {
+			float row = floor(variation.b * 16.0);
+			float ink = texture(signs, vec2(0.04 + UV.x * 0.92, (row + 0.14 + UV.y * 0.72) / 16.0)).r;
+			c = mix(c, vec3(0.89, 0.76, 0.48), ink);
+		}
+	} else if (finish < 0.62) {
+		bool brick = finish < 0.40;
+		vec3 n = abs(normalize(world_n));
+		vec2 xy = n.y > 0.6 ? world_p.xz : vec2(n.x > n.z ? world_p.z : world_p.x, world_p.y);
+		float bond = step(0.51, variation.r);
+		vec2 scale = brick ? mix(vec2(0.235, 0.076), vec2(0.282, 0.092), bond) : vec2(1.22, 0.53);
+		vec2 course = xy / scale;
+		course.x += mod(floor(course.y), 2.0) * 0.5;
+		vec2 seam = abs(fract(course) - 0.5);
+		float blend = 1.0 - smoothstep(0.08, 0.36, max(fwidth(course.x), fwidth(course.y)));
+		float mortar = smoothstep(0.454, 0.499, max(seam.x, seam.y)) * blend;
+		float grain = texture(detail, xy / 2.5).b - 0.5;
+		float patch = texture(detail, (floor(course) + 0.5) / 61.0).g - 0.5;
+		if (brick) {
+			c *= mix(vec3(0.79, 0.88, 1.08), vec3(1.12, 1.04, 0.83), variation.r);
+			c = mix(c, c * 0.68 + vec3(0.11, 0.09, 0.071), mortar * 0.49);
+		} else {
+			c = mix(c, c * 0.81, mortar * 0.43);
+		}
+		c *= 1.0 + grain * 0.17 + patch * 0.19 * blend;
+	} else if (finish < 0.91) {
+		ROUGHNESS = 0.33;
+		SPECULAR = 0.38;
+		if (finish > 0.76) {
+			vec3 tint = mix(vec3(0.72, 0.77, 1.1), vec3(1.12, 1.0, 0.76), variation.a);
+			c *= tint;
+			EMISSION = c * (0.25 + 0.41 * variation.a);
+		} else {
+			c *= 0.83 + 0.30 * variation.a;
+		}
+	}
+	ALBEDO = c;
+}

@@ -24,6 +24,7 @@ public sealed class WorldKit : IDisposable {
   public readonly int Detail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
   public readonly HashSet<string> Heritage;
   public readonly Dictionary<string, ArrayMesh> Urban;
+  internal readonly FrontageDressing? Frontages;
   public readonly QuadMesh? UnionFlag;
   public readonly ShaderMaterial PalaceRoad;
   public bool WideMall => Palace || Heritage.Contains("admiralty-arch");
@@ -39,6 +40,7 @@ public sealed class WorldKit : IDisposable {
   public WorldKit(string area) {
     Heritage = area == WorldLoader.NetworkArea ? HeritageDressing.Available() : [];
     Urban = area == WorldLoader.NetworkArea ? UrbanDressing.Load() : [];
+    if (area == WorldLoader.NetworkArea) Frontages = new();
     if (Urban.ContainsKey("flagpole")) UnionFlag = UrbanDressing.FlagCloth();
     Side = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); Side.SetShaderParameter("dashes", 0.0f);
     PalaceRoad = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); PalaceRoad.SetShaderParameter("palace", true);
@@ -57,6 +59,7 @@ public sealed class WorldKit : IDisposable {
     foreach (var o in Trees.Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
     Banner.Dispose();
     UnionFlag?.Dispose();
+    Frontages?.Dispose();
     foreach (var mesh in Urban.Values) mesh.Dispose();
     Side.Dispose();
     PalaceRoad.Dispose();
