@@ -97,7 +97,7 @@ public partial class RideSummary : CanvasLayer {
 
     var col = new VBoxContainer(); col.AddThemeConstantOverride("separation", 14);
     col.AddChild(sheet);
-    var ok = new CenterContainer(); ok.AddChild(Ui.Button("Back to menu", Close, primary: true, minW: 360, minH: 60)); col.AddChild(ok);
+    var ok = new CenterContainer(); ok.AddChild(Ui.Hero("Back to menu", Close, minW: 360, minH: 60)); col.AddChild(ok);
     var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
     center.AddChild(col); root.AddChild(center); AddChild(root);
     App.I.Sync.Changed += OnSyncChanged;

@@ -13,6 +13,13 @@ public static partial class Ui {
     return b;
   }
 
+  /// <summary>The screen's one main action: a big orange button with large text.</summary>
+  public static Button Hero(string text, Action onPress, int minW = 420, int minH = 64) {
+    var b = Button(text, onPress, primary: true, minW: minW, minH: minH);
+    b.AddThemeFontSizeOverride("font_size", 26);
+    return b;
+  }
+
   /// <summary>A row of tab buttons driven by <paramref name="state"/>: <paramref name="pill"/> = the start screen's bar (the open tab a white
   /// pill, the rest plain white text), else the ride report's segmented control (a dark track, the open tab orange).</summary>
   public static Control TabButtons(TabState state, bool pill, int minW = 150) {

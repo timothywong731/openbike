@@ -29,6 +29,7 @@ namespace OpenBike;
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
 //   --e2e-workout <evidence-dir>: scripted workout + ramp-test run (see E2EWorkout).
 //   --e2e-race <evidence-dir>: scripted ghost race + free-ride lap run (see E2ERace).
+//   --menu-shot <png> --pairing: the pairing page (with --sim: live simulated readings).
 //   --connections-shot <png>: screenshot of the Connections panel, then quit. With --sync-base <loopback url> (needs a --settings-path under
 //     the temp folder; secrets and uploads live beside it) it first connects Strava and intervals.icu to that stub with dummy credentials.
 //   --e2e-sync <evidence-dir>: scripted connect + upload + offline + GPX run against a built-in stub (see E2ESync). --allow-sim-uploads
@@ -66,6 +67,7 @@ public partial class Main : Control {
   RoutePicker _routePicker = null!; Button _routeBtn = null!;
 
   ConnectionsView _connections = null!;
+  PairingView _pairing = null!;
 
   // ride flow
   RideScene? _ride; PauseMenu? _pause; RideSummary? _summary; RampResultDialog? _rampDialog; RaceResultDialog? _raceDialog;
@@ -73,7 +75,9 @@ public partial class Main : Control {
   public override void _Ready() {
     Theme = Ui.Theme;
     BuildMenu(); AudioDirector.I?.SetMusicContext(MusicContext.Menu);
-    BuildPicker();
+    _pairing = new PairingView(); _pairing.Search += OpenPicker; _pairing.Ride += () => { _pairing.Close(); StartRide(); }; AddChild(_pairing);
+    _simToggle = _pairing.SimToggle;
+    BuildPicker(); // the scan list opens over the pairing page
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast; AddChild(_library);
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker);
     _routePicker = new RoutePicker(); _routePicker.Selected += RouteChanged; AddChild(_routePicker);
@@ -123,11 +127,8 @@ public partial class Main : Control {
     // the two cards share the width left by the margins (1280 px: 1216), so the menu never runs off the right edge
     var dev = new VBoxContainer { CustomMinimumSize = new Vector2(560, 0) }; dev.AddThemeConstantOverride("separation", 14);
     dev.AddChild(Ui.Label("DEVICES", "Cap"));
-    dev.AddChild(MakeRow(_bikeRow, "Bike", () => OpenPicker(true)));
-    dev.AddChild(MakeRow(_hrRow, "Heart rate", () => OpenPicker(false)));
-    _simToggle = new CheckButton { Text = "Simulated bike (no hardware)", CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None, ButtonPressed = App.I.Settings.UseSimulatedBike };
-    _simToggle.Toggled += on => { App.I.SetSimulated(on); UpdateRideButton(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
-    dev.AddChild(_simToggle);
+    dev.AddChild(MakeRow(_bikeRow, "Bike", () => _pairing.Open()));
+    dev.AddChild(MakeRow(_hrRow, "Heart rate", () => _pairing.Open()));
     var devCard = Ui.Card(dev); devCard.SizeFlagsHorizontal = SizeFlags.ExpandFill; body.AddChild(devCard);
 
     var prof = new VBoxContainer { CustomMinimumSize = new Vector2(520, 0) }; prof.AddThemeConstantOverride("separation", 14);
@@ -231,7 +232,7 @@ public partial class Main : Control {
     names.AddChild(Ui.Label(title.ToUpperInvariant(), "Cap"));
     r.Name = Ui.Label(""); names.AddChild(r.Name);
     r.Status = Ui.Label("", "Unit"); names.AddChild(r.Status);
-    r.Scan = Ui.Button("Scan", scan, minW: 110); h.AddChild(r.Scan);
+    r.Scan = Ui.Button("Pair", scan, minW: 110); h.AddChild(r.Scan);
     r.Hint = Ui.Label(NotFoundText, "Unit", Ui.Warn, wrap: true); r.Hint.Visible = false; v.AddChild(r.Hint);
     return v;
   }
@@ -598,6 +599,7 @@ public partial class Main : Control {
       await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
       GD.Print($"[menu-shot] route picker: Open {_routePicker.OpenMs:0.0} ms, drawn {open.Elapsed.TotalMilliseconds:0.0} ms after (map layers {_routePicker.Map.CacheDrawMs:0.0} ms)");
     }
+    if (args.Contains("--pairing")) { await Wait(1); _pairing.Open(); }
     var aw = args.Contains("--audio-world");
     if (aw && !args.Contains("--ride")) { await Wait(1); ShowAudioWorld(); }
     if (aw && App.Arg(args, "--audio-world") == "mute") {
@@ -606,7 +608,7 @@ public partial class Main : Control {
       _audioWorld.FindChildren("*", "HSlider", true, false).OfType<HSlider>().ElementAt(1).Value = 0; // Effects
       GD.Print($"[menu-shot] buses after: {AudioDirector.I?.BusLevels()}; saved: {System.IO.File.ReadAllText(App.I.SettingsPath).ReplaceLineEndings(" ")}");
     }
-    await Wait(lib >= 0 || race >= 0 || aw || args.Contains("--workout") || args.Contains("--lap-ghosts") || args.Contains("--routes") ? 2 : 13);
+    await Wait(lib >= 0 || race >= 0 || aw || args.Contains("--workout") || args.Contains("--lap-ghosts") || args.Contains("--routes") || args.Contains("--pairing") ? 2 : 13);
     GD.Print($"[menu-shot] start screen needs {_menu.GetChild<Control>(1).GetCombinedMinimumSize()} of {GetViewportRect().Size}");
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
     if (App.Arg(args, "--race-field") is { } field) { _racePicker.PickField(int.Parse(field, CultureInfo.InvariantCulture)); await Frames(2); Press(_racePicker, "Select"); await Wait(0.5); } // Race the bots
@@ -713,9 +715,10 @@ public partial class Main : Control {
     dir = System.IO.Path.GetFullPath(dir);
     GD.Print($"[e2e] start; settings={App.I.SettingsPath} rides={App.I.RidesDir} sim={App.I.Settings.UseSimulatedBike}");
     await Wait(1.5); Shot(dir, "task15-start.png");
-    _bikeRow.Scan.EmitSignal(BaseButton.SignalName.Pressed); await Wait(9.5); Shot(dir, "task15-scan.png");
+    _pairing.Open(); await Wait(0.5); _pairing.BikeTile.EmitSignal(BaseButton.SignalName.Pressed); await Wait(9.5); Shot(dir, "task15-scan.png"); // the trainer tile scans
     GD.Print($"[e2e] scan found {_found.Count} named devices; saved bike after scan = {App.I.Settings.BikeAddress?.ToString() ?? "none"} (must be none)");
-    ClosePicker(); _simToggle.ButtonPressed = true; await Wait(0.3);
+    ClosePicker(); _simToggle.ButtonPressed = true; await Wait(1);
+    Shot(dir, "task15-pairing.png"); GD.Print($"[e2e] pairing: {Texts(_pairing)}"); _pairing.Close();
     var devices = (App.I.Bike, App.I.Hr);
     for (var n = 1; n <= 2; n++) {
       GD.Print($"[e2e] ride {n}: nodes before = {GetTree().GetNodeCount()} objs={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
