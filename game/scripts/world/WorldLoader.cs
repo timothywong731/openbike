@@ -31,7 +31,10 @@ public sealed class WorldKit : IDisposable {
   public bool WideMall => Palace || Heritage.Contains("admiralty-arch");
   internal readonly Material LondonBuildings = GD.Load<Material>("res://style/materials/building_london.tres");
   public readonly Dictionary<string, Material> Buildings = Styles.ToDictionary(s => s, s => GD.Load<Material>($"res://style/materials/building_{s}.tres"));
-  public readonly ArrayMesh[] Trees, Bushes;
+  /// <summary>Every tree's mesh by model name (TreeSizing.Models, from tools/assets/trees.py): near (LOD0) and far (LOD1), both swaying.</summary>
+  public readonly Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> Trees =
+    TreeSizing.Models.ToDictionary(m => m, m => (AssetLibrary.Load(m, centreXZ: false, urban: true), AssetLibrary.Load(m + "-lod1", centreXZ: false, urban: true)));
+  public readonly ArrayMesh[] Bushes;
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
   public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
@@ -48,9 +51,7 @@ public sealed class WorldKit : IDisposable {
     PalaceRoad = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); PalaceRoad.SetShaderParameter("palace", true);
     PalaceRoad.SetShaderParameter("mall_lanes", WideMall);
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
-    Trees = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(0.90f, 1.10f, 0.83f))).ToArray();
-    SceneryBuilder.Sway(Trees); // M5a: trees sway, in both worlds
-    SceneryBuilder.Sway(Urban.Where(m => UrbanDressing.Trees.Contains(m.Key)).Select(m => m.Value).ToArray());
+    SceneryBuilder.Sway([.. Trees.Values.SelectMany(t => new[] { t.Near, t.Far })]); // M5a: trees sway, in both worlds
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;
     Light = AssetLibrary.Load("streetlight", height: 5.5f); LightBox = Light.GetAabb(); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);
@@ -58,7 +59,7 @@ public sealed class WorldKit : IDisposable {
   }
 
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
-    foreach (var o in Trees.Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
+    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();

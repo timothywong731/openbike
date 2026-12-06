@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bran5pctwb2id"
-path="res://.godot/imported/copper-beech.glb-dddd3748385dd789eac0ca0602152e16.scn"
+uid="uid://b6ibsq0o7611"
+path="res://.godot/imported/tree-lime-1-lod1.glb-8b082f1c6e607b1bf83c492a28fd17ad.scn"
 
 [deps]
 
-source_file="res://assets/models/urban/copper-beech.glb"
-dest_files=["res://.godot/imported/copper-beech.glb-dddd3748385dd789eac0ca0602152e16.scn"]
+source_file="res://assets/models/urban/tree-lime-1-lod1.glb"
+dest_files=["res://.godot/imported/tree-lime-1-lod1.glb-8b082f1c6e607b1bf83c492a28fd17ad.scn"]
 
 [params]
 

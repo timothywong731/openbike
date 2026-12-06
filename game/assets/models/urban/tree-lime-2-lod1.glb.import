@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bmvtxplra0ikn"
-path="res://.godot/imported/poplar-tree.glb-667fc4fe69b1a1c0a52081d8b2657893.scn"
+uid="uid://bxcj2i0gvmxca"
+path="res://.godot/imported/tree-lime-2-lod1.glb-f3f8b572a314de91894b3c7fe59c39e4.scn"
 
 [deps]
 
-source_file="res://assets/models/urban/poplar-tree.glb"
-dest_files=["res://.godot/imported/poplar-tree.glb-667fc4fe69b1a1c0a52081d8b2657893.scn"]
+source_file="res://assets/models/urban/tree-lime-2-lod1.glb"
+dest_files=["res://.godot/imported/tree-lime-2-lod1.glb-f3f8b572a314de91894b3c7fe59c39e4.scn"]
 
 [params]
 

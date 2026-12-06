@@ -48,6 +48,9 @@ public partial class ChunkStreamer : Node3D {
   readonly System.Collections.Concurrent.ConcurrentDictionary<string, (Heightmap Hm, object? Life)> _life = new(); // built, not yet added
   void Event(string e) { if (Events.Count < 1000) Events.Add($"{DateTime.Now:HH:mm:ss.fff} {e}"); }
 
+  /// <summary>The kit its chunks are built with (the hand-placed dressing scenes place their trees from it).</summary>
+  internal WorldKit Kit => _kit;
+
   public ChunkStreamer(ChunkIndex ix, RoadGraph graph, WorldKit kit) {
     Name = "Chunks"; _ix = ix; _kit = kit; _edges = [.. graph.Edges.Values];
     _dir = $"res://world_data/{ix.Area}/chunks/";

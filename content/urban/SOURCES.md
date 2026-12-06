@@ -1,6 +1,6 @@
 # London street kit
 
-`london-urban.blend` contains 30 original OpenBike meshes, including three London planes, lanterns, flagpoles, ironwork, kerb modules, paving, drains, bollards, signals, the K6 kiosk, hydrant markers, benches and bins. It is editable in Blender. The corresponding game exports are in `game/assets/models/urban/`.
+`london-urban.blend` contains 27 original OpenBike meshes, including lanterns, flagpoles, ironwork, kerb modules, paving, drains, bollards, signals, the K6 kiosk, hydrant markers, benches and bins. It is editable in Blender. The corresponding game exports are in `game/assets/models/urban/`.
 
 The art follows the owner's Constitution Hill and Apsley Gate concepts. Scale, fixtures and details use the architectural and streetscape observations linked in the [London design](../../docs/superpowers/specs/2026-12-05-london-nearby-design.md). The K6 lettering is mesh geometry. The authoring process incorporates original vertex colour and contact shading. Independent texture, scenery and documentary references remain in the design material.
 
@@ -10,6 +10,10 @@ Run Blender in a separate background process from the repository root.
 & 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/assets/urban.py
 python tools/assets/surface_detail.py
 ```
+
+## Trees
+
+Every tree in the game is one of six original meshes in [london-trees.blend](london-trees.blend): three London planes for streets and the dressed London routes, and three common limes for parks (small ornamental trees use the limes, scaled down). Run `& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/assets/trees.py`. It writes `tree-<species>-<n>.glb` (at most 3,500 triangles) and a far `-lod1.glb` (at most 1,200) to `game/assets/models/urban/`, unit height with the origin at the trunk base. Each has a smooth tapering trunk and limbs unioned into one mesh, and branches that run through faceted leaf clusters spread over a crown envelope. The colours follow the owner's Constitution Hill and Wellington Arch concepts: yellow-green where the canopy faces the sky, deep green beneath and inside, mottled warm bark. Vertex alpha holds the sway weight (0 below 2 m), which `foliage_sway.gdshader` uses to bend each tree from the root. The Palace avenue places the same planes from markers in `palace-furniture.glb`. `tools/assets/tests/test_trees.py` checks the joined, tapering skeleton, the attached clusters, the sway weight, the budgets and that no other kit asset changed.
 
 `tools/assets/urban.py` checks the exported metre frame, budgets and colour attributes. The 512 px repeat tile uses a fixed seed and script-generated RGB channels for grain and broad variation. Godot imports it with mipmaps. The flag artwork and cloth deformation are in `game/style/shaders/union_flag.gdshader`. The assets and scripts are distributed under the project MIT license.
 

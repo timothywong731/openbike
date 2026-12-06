@@ -1,4 +1,4 @@
-"""Original London streetscape and park variants in metres, with +Y facing the street."""
+"""Original London streetscape and park variants in metres, with +Y facing the street. Trees come from trees.py."""
 import math
 import sys
 from pathlib import Path
@@ -129,17 +129,6 @@ def barrier(m, works):
             m.beam(((j-5)*.119,0,.16),((j-5)*.119,0,.99),.011,"galvanised",6)
 
 
-TREE_NAMES=("lime-tree","oak-tree","silver-birch","copper-beech","horse-chestnut","poplar-tree")
-TREE_FORMS=(
-    (13.7,3.8,6,"lime"),
-    (12.2,5.6,7,"oak"),
-    (11.8,2.65,5,"birch"),
-    (15.5,4.37,8,"beech"),
-    (14.2,4.92,7,"chestnut"),
-    (14.5,1.76,8,"poplar"),
-)
-
-
 def lump(m, shape, centre, scale, palette):
     verts,faces=shape
     points=[Vector((v.x*scale[0],v.y*scale[1],v.z*scale[2]))*m.rng.uniform(.85,1.14) for v in verts]
@@ -152,39 +141,6 @@ def lump(m, shape, centre, scale, palette):
         shade=z/scale[2]+m.rng.uniform(-.30,.30)
         colors.append(palette[0] if shade<-.34 else palette[1] if shade>.29 else middle)
     m.add([tuple(v+Vector(centre)) for v in points],faces,colors)
-
-
-def tree(m,index):
-    height, width, n, tone=TREE_FORMS[index]
-    m.rng.seed(225+index*761)
-    dark, light=tone+"-dark",tone+"-light"
-    bark=("bark-shade","birch-bark","birch-bark","bark-light") if tone=="birch" else ("bark-shade","bark","bark-light")
-    lean=(index%3-1)*.39
-    stem=[(0,0,0),(.03,.07,height*.19),(lean,.20,height*.37),(lean*1.41,.03,height*.61),
-          (lean*.95,-.22,height*.83),(lean*1.2,-.20,height*.975)]
-    pipe(m,stem,[width*.102,width*.071,width*.058,width*.039,width*.020,.026],9,bark,m.rng)
-    for sign in (-1,1):
-        m.beam((sign*width*.15,0,.155),(.022,.032,height*.076),width*.026,bark[0],6,tip=width*.048)
-    for i in range(n):
-        angle=i*2.399963+index*.47
-        z=height*(.49+.38*i/max(1,n-1))
-        if tone=="oak": z=height*(.49+.16*i/max(1,n-1))
-        x,y=math.cos(angle),math.sin(angle)
-        radius=width*m.rng.uniform(.48,.78)*(1.27-i/n*.58)
-        tip=(x*radius,y*radius,z)
-        foot=stem[1+i%2]
-        elbow=((foot[0]+x*radius*.58)/1.1,y*radius*.54,(z+foot[2])*.51)
-        pipe(m,[foot,elbow,tip],[width*.048,width*.031,.028],7,bark,m.rng)
-        rx=width*m.rng.uniform(.31,.53)
-        ry=rx*m.rng.uniform(.72,1.23)
-        rz=rx*(1.89 if tone in ("birch","poplar") else .73 if tone=="oak" else 1.07)
-        lump(m,CROWN,tip,(rx,ry,rz),(dark,light))
-        for j in range(5):
-            phi=angle+j*math.tau/5
-            dx,dy=math.cos(phi),math.sin(phi)
-            limb=(tip[0]+dx*rx*.75,tip[1]+dy*ry*.77,tip[2]+rz*m.rng.uniform(-.43,.46))
-            lump(m,SMALL,limb,(rx*.47,ry*.52,rz*.50),(dark,light))
-    lump(m,CROWN,stem[-2],(width*.56,width*.46,height*.174),(dark,light))
 
 
 SHRUBS=(
@@ -275,7 +231,6 @@ def main():
             ("hoop-fence",fence,True),("finial-fence",fence,False),
             ("crowd-barrier",barrier,False),("works-barrier",barrier,True),
         ]),
-        ("Trees",13,-21,[(name,tree,i) for i,name in enumerate(TREE_NAMES)]),
         ("Shrub beds",3,-36,[(row[0],shrub,i) for i,row in enumerate(SHRUBS)]),
         ("Groundcover",2.5,-41,[(row[0],groundcover,i) for i,row in enumerate(FLOWERS)]),
     )
