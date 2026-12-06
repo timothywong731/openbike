@@ -25,7 +25,7 @@ public partial class ChaseCamera : Camera3D {
   const float GroupSideM = 1.0f; // over the rider's right shoulder (toward the centreline): the line ahead shows beside them
 
   const float EyeM = 1.5f, EyeAheadM = 0.15f, LookDownRad = 0.0f, EyeFov = 70f, EyeNear = 0.05f;
-  static readonly Vector3 BarsAt = new(0, -0.28f, -0.43f); // the bars' centre clamp in the eye's frame (the concept art's framing)
+  static readonly Vector3 BarsAt = new(0, -0.26f, -0.45f); // the bars' centre clamp in the eye's frame: the concept art's framing, the hands lifted clear of the HUD's bottom strip
   Node3D? _bars; CameraView? _shown; Node3D? _shownTarget; float _chaseFov, _chaseNear; // the chase lens: as RideScene set it
   double _crank, _lean, _pitch;
 
