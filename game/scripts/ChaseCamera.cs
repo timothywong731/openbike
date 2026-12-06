@@ -48,8 +48,8 @@ public partial class ChaseCamera : Camera3D {
     if (View == CameraView.FirstPerson) {
       var bob = (float)RideMotion.Bob(_crank, a.CadenceRpm, a.PowerW); var rock = RideMotion.Rock(_crank, a.CadenceRpm, a.PowerW);
       GlobalPosition = tp + Forward(eyeYaw) * EyeAheadM + Vector3.Up * (EyeM + bob);
-      GlobalBasis = Basis.FromEuler(new Vector3((float)_pitch - LookDownRad, -eyeYaw, -(float)(_lean * 0.4 + rock * 0.3))); // roll: + = right
-      _bars!.Transform = new Transform3D(Basis.FromEuler(new Vector3(LookDownRad, 0, -(float)(_lean * 0.5 + rock * 0.7))), BarsAt + Vector3.Down * bob * 0.6f);
+      GlobalBasis = Basis.FromEuler(new Vector3((float)_pitch - LookDownRad, -eyeYaw, -(float)(_lean * 0.25 + rock * 0.3))); // roll: + = right
+      _bars!.Transform = new Transform3D(Basis.FromEuler(new Vector3(LookDownRad, 0, -(float)(_lean * 0.35 + rock * 0.7))), BarsAt + Vector3.Down * bob * 0.6f);
       _init = false; // back in the chase view, its height starts afresh
       return;
     }

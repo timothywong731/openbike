@@ -36,7 +36,7 @@ public class RideMotionTests {
     Assert.Equal(0, RideMotion.Lean(10, 0));
     Assert.True(RideMotion.Lean(10, 0.3) > 0); // a right turn (clockwise) leans right
     Assert.True(RideMotion.Lean(10, -0.3) < 0);
-    Assert.Equal(Math.Atan(10 * 0.3 / 9.81), RideMotion.Lean(10, 0.3), 12); // the bike's real lean, a = v ω
+    Assert.Equal(Math.Atan(10 * 0.2 / 9.81), RideMotion.Lean(10, 0.2), 12); // the bike's real lean, a = v ω
     Assert.Equal(RideMotion.MaxLeanRad, RideMotion.Lean(15, 3)); // a U-turn at speed: capped
     Assert.Equal(-RideMotion.MaxLeanRad, RideMotion.Lean(15, -3));
     Assert.Equal(0, RideMotion.Lean(0, 1)); // turning on the spot: upright

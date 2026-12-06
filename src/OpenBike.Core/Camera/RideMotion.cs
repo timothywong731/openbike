@@ -4,7 +4,7 @@ namespace OpenBike.Core.Camera;
 /// power and ease in with cadence, so a stopped bike is still), and the lean into a turn. Crank 0 = right pedal at the top, increasing
 /// forward then down (PackRender's angles). Roll is positive to the right.</summary>
 public static class RideMotion {
-  public const double MaxBobM = 0.009, MaxRockRad = 3 * Math.PI / 180, MaxLeanRad = 20 * Math.PI / 180;
+  public const double MaxBobM = 0.009, MaxRockRad = 3 * Math.PI / 180, MaxLeanRad = 15 * Math.PI / 180;
   const double G = 9.81;
 
   // 0 at a standstill, full from 30 rpm.
@@ -20,6 +20,6 @@ public static class RideMotion {
   public static double Rock(double crankRad, double cadenceRpm, double powerW) =>
     MaxRockRad * Effort(powerW) * Pedalling(cadenceRpm) * Math.Sin(crankRad);
 
-  /// <summary>The lean that balances a turn: atan(v ω / g), into the turn (ω positive = clockwise = right), up to 20 degrees.</summary>
+  /// <summary>The lean that balances a turn: atan(v ω / g), into the turn (ω positive = clockwise = right), up to 15 degrees.</summary>
   public static double Lean(double speedMps, double yawRateRadS) => Math.Clamp(Math.Atan(speedMps * yawRateRadS / G), -MaxLeanRad, MaxLeanRad);
 }
