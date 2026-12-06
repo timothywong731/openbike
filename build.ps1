@@ -1,5 +1,5 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1 world data first)
-param([switch]$World, [string]$Version = '0.1.0')
+param([switch]$World, [string]$Version = '0.8.0')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
