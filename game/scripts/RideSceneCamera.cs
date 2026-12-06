@@ -1,9 +1,12 @@
 using Godot;
+using OpenBike.Core.Camera;
+using OpenBike.Core.Riders;
 using OpenBike.Core.Session;
+using OpenBike.Core.World;
 
 namespace OpenBike;
 
-// The ride camera's dev evidence: --cam-strip <dir> --strip-from <m> --strip-to <m> [--strip-every <s>] rides (at
+// The ride camera and the rider's drawn heading, eased round corners (Core: YawSpring, LookAhead); and the camera's dev evidence: --cam-strip <dir> --strip-from <m> --strip-to <m> [--strip-every <s>] rides (at
 // --time-scale) to ride distance `from`, then at real time saves a frame every `every` seconds (default 0.25) as <dir>/NNN.png until
 // `to`, and prints the camera's and the rider's yaw rates over the window (max and 99th percentile, deg/s) and the camera's largest
 // yaw acceleration (deg/s^2), then finishes the ride.
@@ -11,6 +14,34 @@ public partial class RideScene {
   bool _stripInit; string? _stripDir; double _stripFrom, _stripTo, _stripEvery, _stripT; int _stripN;
   float _camYawWas, _riderYawWas; double _camRateWas; bool _stripSeen;
   readonly List<double> _camRates = [], _riderRates = [], _camAccels = [];
+  readonly YawSpring _riderYaw = YawSpring.Rider();
+
+  // Where the rider is drawn: on the road as the snapshot has them, but heading along the chord just ahead, eased, so the avatar (and its
+  // lane, offset across that heading) rounds a polyline corner rather than snapping round it.
+  TrackSample RiderPose(RideSnapshot snap, double dt) {
+    var p = snap.Position; var a = _session!.Cursor.Ahead(YawSpring.RiderAheadM);
+    return p with { HeadingRad = _riderYaw.Step(LookAhead.Bearing(p.E, p.N, a.E, a.N, p.HeadingRad), dt) };
+  }
+
+  bool _groupAhead; bool _fakeLine; // dev --bots-line <n>: n made-up riders in single file straight ahead (FakeLine)
+
+  // After the rider is placed: the chase camera aims along the rider's way ahead (the cursor's: a pick at the next junction counts), and
+  // rises over a group in the rider's line ahead (on the route, where the bots ride).
+  void CameraFrame(RideSnapshot snap, double dt) {
+    var p = snap.Position; var c = _session!.Cursor; var a = c.Ahead(LookAhead.AheadM(snap.SpeedKmh / 3.6, YawSpring.ChaseSmoothS));
+    _groupAhead = c.OnRoute && GroupAhead.InLine(_groupAhead, snap.RouteProgressM, _humanLeftM, _fakeBots > 0 ? _fake : snap.Bots);
+    _cam.Follow(dt, LookAhead.Bearing(p.E, p.N, a.E, a.N, p.HeadingRad), _groupAhead);
+  }
+
+  // The ride's C key: the other camera view, saved (the Audio & world card's Camera row shows it).
+  void ToggleCamera() => App.I.SetCameraView(CameraViews.Toggle(CameraViews.Parse(App.I.Settings.CameraView)));
+
+  /// <summary>Dev (--bots-line n): n riders in single file in the rider's line, the first 2.5 m ahead, a wheel's gap (2.2 m) apart, at
+  /// the rider's speed.</summary>
+  static void FakeLine(List<BotView> into, int n, double riderM, double leftM, double mps) {
+    into.Clear();
+    for (var i = 0; i < n; i++) into.Add(new BotView(i, $"Line {i + 1}", i, riderM + 2.5 + 2.2 * i, leftM, mps, 88, 2.8, "ride"));
+  }
 
   /// <summary>True when the strip is done and the ride finished (the ride frame must stop).</summary>
   bool Strip(RideSnapshot snap, double dt) {
@@ -27,7 +58,8 @@ public partial class RideScene {
     if (!_stripSeen) { _stripSeen = true; Engine.TimeScale = 1; _stripT = _stripEvery; }
     else {
       var rate = Mathf.RadToDeg(Mathf.AngleDifference(_camYawWas, cy)) / dt;
-      _camRates.Add(Math.Abs(rate)); _camAccels.Add(Math.Abs(rate - _camRateWas) / dt); _camRateWas = rate;
+      if (_camRates.Count > 0) _camAccels.Add(Math.Abs(rate - _camRateWas) / dt); // from the second rate on
+      _camRates.Add(Math.Abs(rate)); _camRateWas = rate;
       _riderRates.Add(Math.Abs(Mathf.RadToDeg(Mathf.AngleDifference(_riderYawWas, ry)) / dt));
     }
     (_camYawWas, _riderYawWas) = (cy, ry);
