@@ -49,6 +49,23 @@ public class LondonFrontageTests
     }
 
     [Fact]
+    public void LargeRetailKeepsTheSameSignAndStyleAcrossTheFirstThreeWindows()
+    {
+        var wall = new LondonWall(1, LondonBay.TerracottaRetail, 0, 0, 1, 0, 42, 7);
+        var seed = LondonFrontages.AppearanceSeed("osm-350425938");
+        var first = LondonFrontages.Appearance(seed, wall, 0);
+        var third = LondonFrontages.Appearance(seed, wall, 2);
+        Assert.Equal((first.Alternate, first.Paint, first.Sign), (third.Alternate, third.Paint, third.Sign));
+        Assert.NotEqual(first.Display, third.Display);
+        Assert.InRange(first.Paint, 0u, 11u);
+        Assert.InRange(first.Sign, 0u, 31u);
+
+        var terrace = wall with { Bay = LondonBay.NashTerrace };
+        Assert.All(Enumerable.Range(0, 7), i => Assert.Equal(
+            LondonFrontages.Appearance(seed, terrace, 0).Alternate, LondonFrontages.Appearance(seed, terrace, i).Alternate));
+    }
+
+    [Fact]
     public void RetainsOriginalWallsOutsideTheSampledAreaAndNextToTheCarriageway()
     {
         double[][] ring = [[-4, -8], [3, -8], [3, 4], [-4, 4]];

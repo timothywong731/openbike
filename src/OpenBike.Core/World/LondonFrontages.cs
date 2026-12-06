@@ -194,6 +194,22 @@ public sealed class LondonFrontages
         _ => LondonBay.BrickShop,
     };
 
+    public static (bool Alternate, uint Paint, uint Sign, uint Display) Appearance(uint seed, LondonWall wall, int bay)
+    {
+        // Use the same frontage and signage for contiguous windows in a large shop.
+        var unit = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
+            or LondonBay.BalconyRetail or LondonBay.TerracottaRetail ? bay / 3 : bay;
+        // Formal terraces get a coherent elevation. Small retail units can change on one footprint.
+        var individual = wall.Bay is LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace
+            or LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
+            or LondonBay.BalconyRetail or LondonBay.TerracottaRetail;
+        var unitSeed = unchecked(seed + (uint)(unit * 9283 + wall.Index * 5963));
+        var styleSeed = individual ? unitSeed : seed;
+        return ((styleSeed ^ (styleSeed >> 13)) % 7 < 3,
+            ((unitSeed >> 6) ^ unitSeed) % 12, ((unitSeed >> 15) ^ (unitSeed >> 2)) % 32,
+            ((unitSeed >> 13) + (uint)(bay * 73)) & 255);
+    }
+
     public static uint AppearanceSeed(string id)
     {
         uint hash = 2166136261;

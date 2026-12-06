@@ -79,3 +79,13 @@ The supplied London concepts guided the deep window surrounds, warm masonry, cri
 - The reusable frontage kit adds stock-brick shops with produce displays and dormers, Edwardian houses with projecting bays, and terracotta retail blocks with ribbon windows. [Baker Street](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=51.520634%2C-0.156833&heading=164&pitch=9) · [Oxford Street](https://www.google.com/maps/@?api=1&map_action=pano&pano=-dsu5384fIH0q9CaSj9mLQ&heading=263&pitch=14)
 
 Rebuild the landmarks with `blender -b --factory-startup --python-exit-code 1 --python tools/assets/london_landmarks.py` and the bays with `tools/assets/frontages.py`. The assets use overlapping planar UVs for procedural finishes, buried foundations at the game terrain datum, and single-sided glass and decorative parts fitted to the structural mesh.
+
+## Modular London streets and planting
+
+The London frontage library has 36 editable bays. Each original bay has a compatible second elevation. The route chooses a style, finish, sign and window treatment from the building and shop unit, which gives adjacent shops their own identity and keeps the same storefront when the chunk reloads. Groups of windows in large shops share a fascia. The expanded atlas uses fictional shops and combines with glass treatments and procedurally placed display graphics.
+
+The street kit adds two streetlights, two signal heads, stone and banded bollards, two cast-iron covers, two 2 m rail sections, and crowd and works barriers. The park library adds six tree forms, six shrubs and five understory or flower patches. The game places these in batches and fits them to the existing road edges, rail lines and planting areas. Traffic heads are scenery with a fixed aspect.
+
+The supplied Baker Street, Oxford Street and Regent Street concepts guided materials and silhouettes. [Oxford Street reference](https://www.google.com/maps/@?api=1&map_action=pano&pano=-dsu5384fIH0q9CaSj9mLQ&heading=263&pitch=14) · [Cumberland Gate crossing reference](https://www.google.com/maps/@?api=1&map_action=pano&pano=34MGe_rU6wwF43kRSayNOg&heading=71&pitch=2)
+
+Rebuild with Blender 5.3 using `tools/assets/frontages.py` and `tools/assets/london_streets.py`. The latter writes the editable `content/urban/london-streets.blend` library. Regenerate the sign atlas with `python tools/assets/frontage_signs.py`.

@@ -6,12 +6,24 @@ namespace OpenBike.World;
 /// <summary>Reusable street meshes and fitted details on the four London approaches.</summary>
 internal static class UrbanDressing {
   internal const string Dir = "res://assets/models/urban/";
+  internal static readonly string[] Trees = [
+    "plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
+    "copper-beech", "horse-chestnut", "poplar-tree"
+  ];
+  internal static readonly string[] Shrubs = [
+    "laurel-shrub", "hawthorn-shrub", "rose-shrub", "lavender-shrub", "yew-shrub", "hydrangea-shrub"
+  ];
+  static readonly string[] Groundcover = [
+    "fern-clump", "bluebell-clump", "daisy-clump", "poppy-clump", "ornamental-grass"
+  ];
   internal static readonly string[] Names = [
-    "plane-tree-1", "plane-tree-2", "plane-tree-3", "park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole",
+    .. Trees, .. Shrubs, .. Groundcover, "park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole",
     "iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin", "street-bin",
     "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "k6-kiosk", "hydrant-cover", "hydrant-marker",
     "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover",
-    "cycle-stands", "street-planter", "cafe-table", "flag-span", "park-meadow", "park-wildflowers", "mall-garden-wall"
+    "cycle-stands", "street-planter", "cafe-table", "flag-span", "park-meadow", "park-wildflowers", "mall-garden-wall",
+    "swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal", "stone-bollard", "banded-bollard",
+    "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"
   ];
 
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) {
@@ -21,7 +33,7 @@ internal static class UrbanDressing {
       if (!all && name is "rail-end" or "rail-corner" or "iron-gate" or "keep-left-bollard" or "signal-button"
           or "pedestrian-signal" or "signal-cabinet" or "k6-kiosk" or "kerb-return" or "paving-slab" or "utility-cover") continue;
       if (ResourceLoader.Exists(Dir + name + ".glb"))
-        meshes[name] = AssetLibrary.Load(name, height: name.StartsWith("plane-tree-") && !all ? 1f : 0f, centreXZ: false, urban: true);
+        meshes[name] = AssetLibrary.Load(name, height: !all && Trees.Contains(name) ? 1f : 0f, centreXZ: false, urban: true);
     }
     return meshes;
   }
@@ -37,11 +49,15 @@ internal static class UrbanDressing {
       ["park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole"],
       ["iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin"],
       ["kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover"],
-      ["plane-tree-1", "plane-tree-2", "plane-tree-3"]
+      ["plane-tree-1", "plane-tree-2", "plane-tree-3"],
+      ["swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal"],
+      ["stone-bollard", "banded-bollard", "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"],
+      ["lime-tree", "oak-tree", "silver-birch", "copper-beech", "horse-chestnut", "poplar-tree"],
+      [.. Shrubs, .. Groundcover]
     ];
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
-    var spacing = row switch { 4 => 15f, 1 => 4f, 3 => 1.65f, _ => 2.45f };
+    var spacing = row switch { 4 or 7 => 13f, 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -57,8 +73,9 @@ internal static class UrbanDressing {
     using var floor = new PlaneMesh { Size = new Vector2(220, 220), Material = mat };
     root.AddChild(new MeshInstance3D { Position = new Vector3(0, -.008f, 0), Mesh = floor });
     return row switch {
-      4 => (new Vector3(4, 8, -31), new Vector3(0, 6, 0)),
-      1 => (new Vector3(2, 5, -12), new Vector3(0, 4.1f, 0)),
+      4 or 7 => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      1 or 5 => (new Vector3(2, 5, -12), new Vector3(0, 3.05f, 0)),
+      8 => (new Vector3(1, 4.2f, -13), new Vector3(0, .4f, 0)),
       3 => (new Vector3(1, 5, -7.5f), new Vector3(0, 0, 0)),
       _ => (new Vector3(1, 3.5f, -11.5f), new Vector3(0, 1, 0))
     };
@@ -144,6 +161,17 @@ internal static class UrbanDressing {
         var bollard = nextBollard < b.RoadOffsetM;
         var furnish = street && nextFurniture < b.RoadOffsetM;
         var festoon = oxford && kit.Detail > 0 && nextSpan < b.RoadOffsetM;
+        if (drain && street && edgeDressed) {
+          var t = (nextDrain - a.RoadOffsetM) / segment;
+          var side = (furnitureRow % 2 == 0 ? 1 : -1) * (Half(nextDrain) - .8);
+          var e = double.Lerp(a.E, b.E, t) + dn * side;
+          var n = double.Lerp(a.N, b.N, t) - de * side;
+          if (inside(e, n))
+            Add(furnitureRow % 3 == 0 ? "split-manhole" : "round-manhole",
+              At(e, n, double.Lerp(a.H, b.H, t) + WorldLoader.RideableLift + .014),
+              Basis.LookingAt(new Vector3((float)de, (float)((b.H - a.H) / segment), (float)-dn), Vector3.Up)
+                * Basis.FromScale(new Vector3(1, .37f, 1)));
+        }
         foreach (var side in new[] { -1, 1 }) {
           var ne = dn * side;
           var nn = -de * side;
@@ -175,19 +203,23 @@ internal static class UrbanDressing {
             paving.Add((ae, an), (be, bn), KerbPoint(i, side, pavementWidth),
               KerbPoint(i + 1, side, pavementWidth), a.H, b.H, pavementWidth, (float)a.RoadOffsetM, (float)b.RoadOffsetM);
           if (furnish && edgeDressed) {
-            var choice = (furnitureRow + (side < 0 ? 2 : 0)) % 5;
+            var choice = (furnitureRow + (side < 0 ? 4 : 0)) % 13;
             var model = choice switch {
-              0 => "cycle-stands", 1 or 3 => "street-planter",
-              2 when !oxford => "cafe-table", _ => "black-bollard",
+              0 or 8 => "cycle-stands", 1 or 6 or 11 => "street-planter",
+              2 or 9 when !oxford => "cafe-table", 3 => "crowd-barrier", 10 => "works-barrier",
+              4 or 12 => "banded-bollard", 7 => "stone-bollard", _ => "black-bollard",
             };
+            var wideProp = model is "cycle-stands" or "crowd-barrier" or "works-barrier";
             var distance = (nextFurniture - a.RoadOffsetM) / segment;
-            var offset = Half(nextFurniture) + (model == "cafe-table" ? 2.16 : 1.08);
+            var offset = Half(nextFurniture) + (model == "cafe-table" || wideProp ? 2.16 : 1.08);
             var (pe, pn) = EN(distance, offset);
-            var radius = model == "cycle-stands" ? .66 : .58;
+            var radius = wideProp ? .74 : .58;
             if (Legal(pe, pn, radius) && !buildings.Near(pe, pn, radius + .22)) {
               // Check the ends of wider racks along the street as well as their centre.
-              if (model != "cycle-stands" ||
-                  Legal(pe - de * 1.55, pn - dn * 1.55, .52) && Legal(pe + de * 1.08, pn + dn * 1.08, .52))
+              if (!wideProp ||
+                  Legal(pe - de * 1.55, pn - dn * 1.55, .52) && Legal(pe + de * 1.08, pn + dn * 1.08, .52)
+                  && !buildings.Near(pe - de * 1.13, pn - dn * 1.13, .52)
+                  && !buildings.Near(pe + de * 1.13, pn + dn * 1.13, .52))
                 Add(model, At(pe, pn, hm.HeightAt(pe, pn) + .042), face);
             }
           }
@@ -207,7 +239,7 @@ internal static class UrbanDressing {
           }
           if (edgeDressed && bollard && edge.Id is "marble-arch" or "wellington-arch" or "charing-cross") {
             var (e, n) = EN((nextBollard - a.RoadOffsetM) / segment, Half(nextBollard) + 1.15);
-            if (Legal(e, n, .75)) Add("black-bollard", At(e, n, hm.HeightAt(e, n)), face);
+            if (Legal(e, n, .75)) Add(edge.Id == "charing-cross" ? "stone-bollard" : "banded-bollard", At(e, n, hm.HeightAt(e, n)), face);
           }
         }
         if (festoon && edgeDressed && kit.UnionFlag is not null && kit.Urban.ContainsKey("flag-span")) {
@@ -279,7 +311,13 @@ internal static class UrbanDressing {
               var flower = !green && (outer ? row % 5 == 2 : row % 8 == 3);
               var size = .78f + .13f * ((row + patch * 3) % 4);
               var rotation = new Basis(Vector3.Up, .73f * (row + patch)).Scaled(new Vector3(size, size, size));
-              Add(flower ? "park-wildflowers" : "park-meadow", At(pe, pn, hm.HeightAt(pe, pn) - .025), rotation);
+              var planting = flower ? ((row + patch) % 4 == 0 ? "park-wildflowers" : Groundcover[1 + (row + patch) % 3]) :
+                ((row + patch) % 6) switch {
+                  0 => "fern-clump", 1 => "ornamental-grass", 2 => "daisy-clump",
+                  3 when green => "fern-clump", _ => "park-meadow",
+                };
+              if (kit.Urban.ContainsKey(planting))
+                Add(planting, At(pe, pn, hm.HeightAt(pe, pn) - .025), rotation);
             }
           }
           if (row % (civic ? 2 : 5) != 0 || !Legal(e, n, 1.13) || buildings.Near(e, n, 1.45)) continue;
@@ -293,13 +331,22 @@ internal static class UrbanDressing {
     }
     // Fit the crossing furniture to the game's road edges after locating the island in Street View.
     if (kit.Heritage.Contains("apsley-gate"))
-      foreach (var (e, n, yaw) in new[] { (528338d, 179845d, -0.75f), (528326d, 179841d, 2.4f) })
+      foreach (var (e, n, yaw, signal) in new[] {
+        (528338d, 179845d, -0.75f, "compact-road-signal"), (528326d, 179841d, 2.4f, "road-signal")
+      })
         if (Legal(e, n, .7)) {
-          Add("road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, yaw));
+          Add(kit.Urban.ContainsKey(signal) ? signal : "road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, yaw));
           var tactileE = e + Math.Sin(yaw) * .85;
           var tactileN = n + Math.Cos(yaw) * .85;
           if (Legal(tactileE, tactileN, .58))
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
+        }
+    // A compact signal faces the park-side cycle approach to the Cumberland Gate crossing.
+    if (edges.Any(edge => edge.Id == "cumberland-gate") && kit.Urban.ContainsKey("cycle-road-signal"))
+      foreach (var (e, n) in new[] { (527854d, 180894.6d), (527851d, 180895.3d), (527849d, 180896.4d) })
+        if (Legal(e, n, .34) && !buildings.Near(e, n, .64)) {
+          Add("cycle-road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, MathF.PI / 2));
+          break;
         }
     if (kit.Heritage.Contains("trafalgar-square"))
       foreach (var (e, n) in new[] { (529961d, 180483d), (529975d, 180486d), (530009d, 180496d), (530029d, 180502d) })
@@ -338,7 +385,7 @@ internal static class UrbanDressing {
       var (name, x, z) = key;
       var mesh = name == "UnionFlag" ? (Mesh)kit.UnionFlag! : kit.Urban[name];
       var centre = new Vector3((x + .5f) * 150, 0, (z + .5f) * 150);
-      var shadow = kit.Detail > 0 && name is "flagpole" or "UnionFlag" or "cycle-stands" or "street-planter" or "cafe-table" or "park-bench" or "mall-garden-wall";
+      var shadow = kit.Detail > 0 && name is "flagpole" or "UnionFlag" or "cycle-stands" or "street-planter" or "cafe-table" or "park-bench" or "mall-garden-wall" or "crowd-barrier" or "works-barrier" or "stone-bollard" or "banded-bollard";
       steps.Add(p => SceneryBuilder.Multi(p, $"Urban_{name}_{x}_{z}", mesh, transforms, centre, name is "flagpole" or "UnionFlag" ? 420 : 290, shadow));
     }
   }

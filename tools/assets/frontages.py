@@ -20,7 +20,7 @@ SOURCE = ROOT / "content/urban/london-frontages.blend"
 
 # The second UV layer stores a finish identifier for the opaque Godot shader.
 FINISH = {
-    "sandstone": ("cbad86", .52), "stock": ("aa885c", .28), "brick": ("ad6b52", .28), "darkbrick": ("925946", .28), "terra": ("b77451", .28),
+    "faience": ("7e998b", .58), "sandstone": ("cbad86", .52), "stock": ("aa885c", .28), "brick": ("ad6b52", .28), "darkbrick": ("925946", .28), "terra": ("b77451", .28),
     "stone": ("ded0b6", .52), "shadow": ("b9a58d", .52), "cream": ("eee4d0", .52),
     "concrete": ("b7b6ac", .52), "sash": ("eee5d3", 1), "bronze": ("735747", 1),
     "metal": ("717d82", 1), "steel": ("3d4952", 1), "slate": ("4e5e70", 1),
@@ -104,7 +104,7 @@ class Bay(KitMesh):
         top=bottom+h
         self.front(.033, [(left,bottom),(right,bottom),(right,top),(left,top)], "interior")
         self.front(.047, [(left,top-h*.22),(right,top-h*.22),(right,top),(left,top)], "recess")
-        self.box(x,.143,bottom-.012,w,.22,.072,"shelf")
+        self.box(x,.138,bottom-.012,w,.22,.072,"shelf")
         self.box(x,.133,top-.106,w,.214,.10,"recess")
         self.box(x,.125,top-.38,.025,.035,.28,"bronze")
         self.lathe(x,.125,[(top-.53,.129),(top-.40,.061)],"lamp-shade",8)
@@ -130,12 +130,21 @@ class Bay(KitMesh):
             for row in range(2):
                 rise=bottom+.20+row*h*.24
                 self.box(x,.135,rise-.055,w*.93,.202,.065,"shelf")
-                for j in range(5):
+                for j in range(1,4) if display in ("flowers","records","bakery") else range(5):
                     shade=("book","bag","ochre","cup","green")[(j+row+alternate)%5]
                     xx=x+(j-2)*w*.167
                     hh=.14+((j*3+row+alternate)%5)*.041
                     if display == "produce":
                         self.lathe(xx,.147,[(rise,.041),(rise+.05,.076),(rise+hh*.72,.055)],shade,6)
+                    elif display == "flowers":
+                        self.lathe(xx,.135,[(rise,.029),(rise+.13,.053)],"terra",6)
+                        self.beam((xx,.135,rise+.12),(xx+.026,.14,rise+.31),.015,"green",4)
+                        self.lathe(xx+.026,.14,[(rise+.28,.02),(rise+.32,.049),(rise+.36,.019)],shade,6)
+                    elif display == "bakery":
+                        self.lathe(xx,.135,[(rise,.04),(rise+.035,.072),(rise+.098,.062),(rise+.119,.027)],"ochre",6)
+                    elif display == "records":
+                        self.box(xx,.131,rise,w*.13,.035,.171,"book" if j%2==0 else shade,bevel=.007)
+                        self.box(xx,.151,rise+.075,w*.078,.009,.038,shade)
                     else:
                         self.box(xx,.13,rise,w*.111,.102,hh,shade,bevel=.008)
             self.box(x,.20,bottom+.012,w*.78,.081,.075,"paint")
@@ -152,7 +161,7 @@ class Bay(KitMesh):
                 self.shop_window(x,bottom,step-.108,h-bottom,display,i)
             else:
                 self.cut_glass(x,bottom,step-.072,h-bottom,.163)
-                self.box(x + step*.26, .204, 1.15, .12, .08, .045, "bronze", bevel=.015)
+                self.box(x + step*.26, .197, 1.15, .12, .08, .045, "bronze", bevel=.015)
         for i in range(panes+1):
             self.box(w*(i/panes-.5), .21, .26, .087 if i in (0,panes) else .055, .155, h-.21,
                      "paint" if framed else "iron")
@@ -203,7 +212,7 @@ class Bay(KitMesh):
         for x in (-w*.51,0,w*.51):
             self.box(x,.173,.255,.087,.16,spring-.225,"iron")
         self.box(0,.172,spring-.085,w-.04,.152,.118,"bronze")
-        self.box(0,.174,2.52,w-.09,.147,.10,"iron")
+        self.box(0,.188,2.52,w-.09,.147,.10,"iron")
         self.front(.141, [(-w/2,spring), (w/2,spring)] +
                    [(w/2*math.cos(i*math.pi/12),spring+r*math.sin(i*math.pi/12))
                     for i in range(1,12)], "glasslo")
@@ -621,6 +630,117 @@ def terracotta_retail():
     return b
 
 
+
+def shopfront_variant(width, height, wall, ground, floors, roof, accent):
+    """Match the companion bay's footprint. Change the elevation and shop program."""
+    b=Bay(width,height,wall)
+    kind, top, detail=ground
+    if kind=="shop":
+        b.shop(width*.89,top,fabric=detail in ("produce","flowers","bakery"),framed=detail!="fashion",display=detail)
+        b.band(top+.74,.20,.25,accent,back=.018)
+    elif kind=="entry":
+        b.band(.23,top-.24,.10,"shadow",back=.015)
+        b.arch(width*.50,top-.91,.54)
+        for side in (-1,1):
+            b.sash(side*width*.343,.74,width*.121,top*.50,rows=3)
+        b.band(top+.025,.25,.23,accent,back=.018)
+    else:
+        b.box(0,.104,.28,width*.74,.182,top-.38,"reveal",bevel=.024)
+        for side in (-1,1):
+            x=side*width*.183
+            b.box(x,.217,.34,width*.347,.114,top-.74,"paint",bevel=.027)
+            for u in (-.26,-.13,0,.13,.26):
+                b.box(x+u,.279,.44,.025,.014,top-1.08,"iron")
+            b.box(x,.29,top-1.22,width*.29,.034,.084,"iron",bevel=.009)
+        b.band(top+.08,.16,.253,accent,back=.016)
+
+    for z, pitch, form in floors:
+        w=width
+        h=pitch*.62
+        if form=="oriel":
+            b.rectangular(0,.235,[(z-.18,w*.66,.53),(z,w*.66,.63),
+                                  (z+h+.13,w*.66,.63),(z+h+.30,w*.72,.70)],accent,bevel=.16)
+            for x in (-w*.191,0,w*.191):
+                b.cut_glass(x,z+.075,w*.154,h-.063,.570)
+                b.box(x,.585,z+h*.48,w*.15,.051,.056,"cream")
+                b.box(x,.582,z+.08,.046,.048,h-.063,"sash")
+        elif form=="ribbon":
+            b.sash(0,z,w*.855,h,face=.20,frame="steel",cols=6,rows=2,sill=False)
+            b.band(z-.21,.11,.235,accent,back=.017)
+        elif form=="venetian":
+            b.arched_sash(0,z,w*.34,h*.83)
+            for x in (-w*.307,w*.307):
+                b.sash(x,z+.045,w*.177,h*.77,frame="bronze",rows=3)
+        else:
+            xs=(-w*.245,w*.245) if form!="triplet" else (-w*.303,0,w*.303)
+            for x in xs:
+                if form=="arched":
+                    b.arched_sash(x,z,w*.252,h*.78)
+                else:
+                    b.sash(x,z,w*(.195 if form=="triplet" else .28),h,frame="stone" if form=="triplet" else "sash",rows=3)
+        if form=="balcony":
+            b.balcony(z-.31,w*.84)
+        if form in ("triplet","paired","arched"):
+            b.band(z-.32,.095,.193,accent,inset=.025,back=.015)
+    b.cornice(height-1.02 if roof=="dormer" else height-.65)
+    if roof=="dormer":
+        b.band(height-.47,.39,.042,"slate",inset=.014,back=.016)
+        b.chimney()
+    elif roof=="pediment":
+        peak=height+.86
+        y=.108
+        b.front(y,[(-width*.435,height-.18),(width*.435,height-.18),(0,peak)],accent)
+        for side in (-1,1):
+            b.beam((side*width*.435,y+.027,height-.19),(0,y+.027,peak),.046,"cream",4)
+        b.box(0,.066,height-.33,width*.92,.17,.17,accent,bevel=.022)
+    elif roof=="parapet":
+        b.band(height-.15,.24,.161,accent,back=.015)
+    return b
+
+
+# Compatible pairs can be substituted on a building or mixed in adjacent units at ride distance.
+VARIANTS = {
+    "baker-cream-bakery": (4.5,15.2,"stock",("shop",3.21,"bakery"),
+        [(4.72,3.10,"arched"),(7.84,3.08,"paired"),(10.96,2.88,"balcony")],"dormer","sandstone"),
+    "marylebone-venetian": (5.2,17.4,"stone",("entry",4.94,""),
+        [(5.66,3.48,"venetian"),(9.22,3.21,"paired"),(12.58,2.72,"venetian"),(15.85,1.21,"paired")],"parapet","cream"),
+    "oxford-beaux-arts": (6.6,22.0,"cream",("shop",4.2,"books"),
+        [(6.28,3.64,"venetian"),(10.27,3.64,"triplet"),(14.33,3.64,"balcony"),(19.45,2.06,"triplet")],"parapet","stone"),
+    "oxford-polychrome-brick": (5.25,22.2,"brick",("shop",4.68,"records"),
+        [(6.63,3.43,"arched"),(10.08,3.43,"paired"),(13.53,3.43,"triplet"),(16.93,3.04,"paired"),(20.64,1.32,"triplet")],"parapet","sandstone"),
+    "oxford-smoked-glass": (5.0,25.9,"concrete",("shop",4.74,"fashion"),
+        [(5.98,3.06,"ribbon"),(9.15,3.06,"ribbon"),(12.32,3.06,"ribbon"),(15.49,3.06,"ribbon"),
+         (18.66,3.06,"ribbon"),(21.83,3.06,"ribbon")],"parapet","steel"),
+    "marylebone-stock-terrace": (4.42,13.3,"stock",("entry",3.57,""),
+        [(4.09,2.89,"balcony"),(7.08,2.85,"paired"),(10.06,2.65,"paired")],"dormer","cream"),
+    "baker-red-oriel": (4.90,15.65,"darkbrick",("shop",3.32,"flowers"),
+        [(4.62,3.05,"oriel"),(7.77,3.05,"oriel"),(10.87,2.71,"arched")],"pediment","sandstone"),
+    "oxford-iron-balconies": (6.10,21.8,"sandstone",("shop",4.42,"records"),
+        [(6.20,3.85,"balcony"),(10.38,3.85,"venetian"),(14.63,3.17,"balcony"),(19.14,2.62,"triplet")],"parapet","cream"),
+    "regents-stucco-pediment": (4.65,15.7,"cream",("entry",3.8,""),
+        [(4.78,3.78,"venetian"),(8.74,2.83,"balcony"),(12.35,2.40,"paired")],"pediment","stone"),
+    "park-lane-oriel": (5.3,19.4,"stone",("entry",4.48,""),
+        [(5.52,3.28,"oriel"),(9.02,3.32,"oriel"),(12.38,2.67,"balcony"),(16.22,2.60,"paired")],"dormer","cream"),
+    "carlton-ionic": (5.25,22.3,"cream",("entry",5.91,""),
+        [(7.77,4.76,"venetian"),(12.92,4.32,"balcony"),(18.64,2.60,"paired")],"parapet","stone"),
+    "carlton-ornate-gable": (5.25,22.3,"stone",("entry",5.91,""),
+        [(7.77,4.56,"balcony"),(12.92,4.27,"venetian"),(18.64,2.18,"oriel")],"pediment","cream"),
+    "whitehall-red-civic": (6.0,20.2,"brick",("entry",4.56,""),
+        [(5.76,3.80,"venetian"),(9.83,3.61,"triplet"),(13.67,3.05,"arched"),(17.55,1.76,"paired")],"parapet","cream"),
+    "mews-coach-doors": (4.35,7.4,"darkbrick",("coach",3.14,""),
+        [(3.88,2.75,"venetian")],"parapet","sandstone"),
+    "tudor-gabled-court": (4.6,13.25,"darkbrick",("entry",3.71,""),
+        [(4.61,3.27,"triplet"),(8.64,3.56,"venetian")],"pediment","stone"),
+    "marylebone-florist": (5.15,16.9,"darkbrick",("shop",3.54,"flowers"),
+        [(5.25,3.50,"balcony"),(9.12,3.21,"arched"),(13.21,2.55,"paired")],"dormer","cream"),
+    "edwardian-double-bay": (5.32,15.85,"stock",("entry",3.81,""),
+        [(4.72,3.12,"venetian"),(8.17,3.05,"oriel"),(12.19,3.03,"balcony")],"pediment","sandstone"),
+    "oxford-green-faience": (6.48,22.26,"faience",("shop",4.23,"bakery"),
+        [(5.66,3.10,"ribbon"),(9.12,3.10,"venetian"),(12.58,3.10,"ribbon"),
+         (16.04,3.10,"triplet"),(20.03,1.89,"paired")],"parapet","stone"),
+}
+
+
 MODELS = {
     "stock-grocer": stock_grocer, "edwardian-bay": edwardian_bay, "terracotta-retail": terracotta_retail,
     "carlton-terrace": carlton_terrace, "carlton-pavilion": lambda: carlton_terrace(True),
@@ -645,7 +765,9 @@ def main():
     material.node_tree.links.new(finish.outputs["Color"],bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = .79
     OUT.mkdir(parents=True,exist_ok=True)
-    for i,(name,model) in enumerate(MODELS.items()):
+    assert len(MODELS) == len(VARIANTS) == 18 and not set(MODELS) & set(VARIANTS)
+    models = [*MODELS.items(), *((name, lambda args=args: shopfront_variant(*args)) for name,args in VARIANTS.items())]
+    for i,(name,model) in enumerate(models):
         bay = model()
         ob = bay.finish_object(name, material)
         bpy.context.scene.collection.objects.link(ob)
@@ -662,7 +784,7 @@ def main():
         assert tris == len(ob.data.loop_triangles)
         print(f"{name}: {tris} tris, {path.stat().st_size} bytes, {bay.width} m x {bay.height} m above pavement")
         ob.select_set(False)
-        ob.location.x = i * 8
+        ob.location = (i % 9 * 8, i // 9 * -7, 0)
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == "VIEW_3D":

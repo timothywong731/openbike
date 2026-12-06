@@ -50,7 +50,7 @@ public sealed class WorldKit : IDisposable {
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
     Trees = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(0.90f, 1.10f, 0.83f))).ToArray();
     SceneryBuilder.Sway(Trees); // M5a: trees sway, in both worlds
-    SceneryBuilder.Sway(Urban.Where(m => m.Key.StartsWith("plane-tree-")).Select(m => m.Value).ToArray());
+    SceneryBuilder.Sway(Urban.Where(m => UrbanDressing.Trees.Contains(m.Key)).Select(m => m.Value).ToArray());
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;
     Light = AssetLibrary.Load("streetlight", height: 5.5f); LightBox = Light.GetAabb(); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);

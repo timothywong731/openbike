@@ -243,8 +243,8 @@ public static class SceneryBuilder {
       });
     }
 
-    // Trees: round deciduous pack models chosen by height bucket; seeded yaw and +-15 % scale; one MultiMesh per tile per model.
-    var tb = new Dictionary<((int, int), int, bool), List<Transform3D>>();
+    // Tall trees use the local mix near dressed routes. Streamed chunks agree on each tree's model and size.
+    var tb = new Dictionary<((int, int), int, string), List<Transform3D>>();
     var water = world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
       Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
       MinN: w.Polygon.Min(p => p[1]), MaxN: w.Polygon.Max(p => p[1]))).ToArray();
@@ -257,20 +257,30 @@ public static class SceneryBuilder {
       var ht = (float)t[3]; var p = L(t[0], t[1], t[2]);
       var seed = Hash(t[0], t[1]);
       var type = ht < 9.5f ? 0 : ht < 12.5f ? 1 : 2;
-      var urban = dressed?.Invoke(t[0], t[1]) == true && ht >= 7 && kit.Urban.ContainsKey($"plane-tree-{type + 1}");
+      var model = "";
+      if (dressed?.Invoke(t[0], t[1]) == true) {
+        var index = ht < 7 ? 5 : (seed >> 10 & 8191) % UrbanDressing.Trees.Length;
+        var variant = UrbanDressing.Trees[index];
+        if (variant == "copper-beech" && t[1] < 182080 && t[0] > 527875) variant = "lime-tree";
+        if (kit.Urban.ContainsKey(variant)) model = variant;
+      }
       var rot = (seed >> 8 & 1023) / 1024f * MathF.Tau;
       var sc = ht * (0.85f + 0.3f * ((seed >> 20 & 255) / 255f));
-      Put(tb, (Tile(p.X, p.Z), type, urban), new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), p));
+      Put(tb, (Tile(p.X, p.Z), model.Length == 0 ? type : 0, model), new Transform3D(Basis.FromEuler(new Vector3(0, rot, 0)).Scaled(Vector3.One * sc), p));
     }
-    foreach (var ((tile, type, urban), l) in tb) {
-      var mesh = urban ? kit.Urban[$"plane-tree-{type + 1}"] : kit.Trees[type];
-      steps.Add(p => Multi(p, $"Tr_{tile.Item1}_{tile.Item2}_{type}_{urban}", mesh, l, TileCentre(tile), TreeRange, shadow: kit.Detail > 0));
+    foreach (var ((tile, type, model), l) in tb) {
+      var mesh = model.Length > 0 ? kit.Urban[model] : kit.Trees[type];
+      steps.Add(p => Multi(p, $"Tr_{tile.Item1}_{tile.Item2}_{type}_{model}", mesh, l, TileCentre(tile), TreeRange, shadow: kit.Detail > 0));
     }
 
     // Railings: a segment every ~2 m along each run, yawed to the run direction.
-    var rb = new Dictionary<((int, int), bool), List<Transform3D>>();
+    var rb = new Dictionary<((int, int), string), List<Transform3D>>();
     foreach (var run in world.Railings) {
       var pts = run.Select(p => L(p[0], p[1], p[2])).ToList();
+      var fence = pts.Count < 2 ? "iron-rail" : (Hash(pts[0].X + oe, on - pts[0].Z) & 7) switch {
+        0 or 1 => "hoop-fence", 2 or 3 => "finial-fence", _ => "iron-rail",
+      };
+      if (!kit.Urban.ContainsKey(fence)) fence = "iron-rail";
       for (var i = 0; i + 1 < pts.Count; i++) {
         var a = pts[i]; var d = pts[i + 1] - a; var len = new Vector3(d.X, 0, d.Z).Length();
         if (len < 0.1f) continue;
@@ -280,13 +290,13 @@ public static class SceneryBuilder {
           var pos = a + d * ((s + 0.5f) / count);
           if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, pos.X + oe, on - pos.Z)) continue;
           if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceFurniture(pos.X + oe, on - pos.Z)) continue;
-          var urban = dressed?.Invoke(pos.X + oe, on - pos.Z) == true && kit.Urban.ContainsKey("iron-rail");
-          Put(rb, (Tile(pos.X, pos.Z), urban), new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, urban ? 1f : 1.3f, 1)), pos));   // stretch along the run so it has no gaps
+          var model = dressed?.Invoke(pos.X + oe, on - pos.Z) == true && kit.Urban.ContainsKey(fence) ? fence : "";
+          Put(rb, (Tile(pos.X, pos.Z), model), new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, model.Length > 0 ? 1f : 1.3f, 1)), pos));   // stretch along the run so it has no gaps
         }
       }
     }
-    foreach (var ((tile, urban), l) in rb)
-      steps.Add(p => Multi(p, $"Rail_{tile.Item1}_{tile.Item2}_{urban}", urban ? kit.Urban["iron-rail"] : kit.Rail, l, TileCentre(tile), RailRange, urban && kit.Detail == 2));
+    foreach (var ((tile, model), l) in rb)
+      steps.Add(p => Multi(p, $"Rail_{tile.Item1}_{tile.Item2}_{model}", model.Length > 0 ? kit.Urban[model] : kit.Rail, l, TileCentre(tile), RailRange, model.Length > 0 && kit.Detail == 2));
   }
 
   // Pack barrier units laid side by side across a road w wide.
@@ -390,7 +400,7 @@ public static class SceneryBuilder {
     // A banner hangs from brackets on the post below the lamp arm: pole edge at the post (light-local z: post centre + radius), free edge
     // toward the road (+Z), face to the traffic.
     var onPost = new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(0, 3.3f, kit.LightBox.Position.Z + 0.2f + 0.15f + BannerW / 2));
-    var bushes = new Dictionary<((int, int), int), List<Transform3D>>();
+    var bushes = new Dictionary<((int, int), int, string), List<Transform3D>>();
     void Keep<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (keep(xf.Origin)) Put(d, key, xf); }
     // Point beside the road: off m to side s of the centreline (right: EN tangent (te,tn) -> (tn,-te)); yaw so the model's -Z faces the road.
     (Vector3 pos, Basis face) Beside(double e, double n, double te, double tn, float off, float along = 0, int s = 1) {
@@ -422,6 +432,8 @@ public static class SceneryBuilder {
             if (!isLand(le, ln, lightLand) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;
             var light = new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos);   // model's arm points +Z
             var model = mall ? "ceremonial-lantern" : street ? "modern-lamp" : "park-lantern";
+            var alternate = mall ? model : street ? "swan-neck-lamp" : "crown-lantern";
+            if ((tag + (int)(nextLight / 105)) % 3 != 0 && kit.Urban.ContainsKey(alternate)) model = alternate;
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model))
               Keep(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
             else Keep(lights, Tile(pos.X, pos.Z), light);
@@ -436,7 +448,9 @@ public static class SceneryBuilder {
             if (!isLand(e2, n2, [1])) continue;
             var pos = L(e2, n2, hm.HeightAt(e2, n2)); var sc = 0.8f + 0.7f * ((h >> 10 & 255) / 255f);
             var type = h >> 18 & 1;
-            Keep(bushes, (Tile(pos.X, pos.Z), type), new Transform3D(Basis.FromEuler(new Vector3(0, (h >> 19 & 1023) / 1024f * MathF.Tau, 0)).Scaled(Vector3.One * sc), pos));
+            var variant = UrbanDressing.Shrubs[(h >> 14 & 255) % UrbanDressing.Shrubs.Length];
+            var model = dressed?.Invoke(e2, n2) == true && kit.Urban.ContainsKey(variant) ? variant : "";
+            Keep(bushes, (Tile(pos.X, pos.Z), model.Length == 0 ? type : 0, model), new Transform3D(Basis.FromEuler(new Vector3(0, (h >> 19 & 1023) / 1024f * MathF.Tau, 0)).Scaled(Vector3.One * sc), pos));
           }
           for (; !mall && nextBench < dist + seg; nextBench += street ? 90 : 200) {
             var f = nextBench - dist; var e0 = a[0] + te * f; var n0 = a[1] + tn * f;
@@ -466,7 +480,9 @@ public static class SceneryBuilder {
     foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange, shadow: kit.Detail == 2));
     foreach (var ((tile, model), l) in urbanLights)
       steps.Add(p => Multi(p, $"Light_{tile.Item1}_{tile.Item2}_{model}", kit.Urban[model], l, TileCentre(tile), PropRange, shadow: kit.Detail == 2));
-    foreach (var (k, l) in bushes) steps.Add(p => Multi(p, $"Bush_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}", kit.Bushes[k.Item2], l, TileCentre(k.Item1), PropRange));
+    foreach (var ((tile, type, model), l) in bushes)
+      steps.Add(p => Multi(p, $"Bush_{tile.Item1}_{tile.Item2}_{type}_{model}",
+        model.Length > 0 ? kit.Urban[model] : kit.Bushes[type], l, TileCentre(tile), PropRange));
     foreach (var (k, l) in rails) steps.Add(p => Multi(p, $"Kerb_{k.Item1}_{k.Item2}", kit.Rail, l, TileCentre(k), RailRange));
     foreach (var (k, l) in flags) steps.Add(p => Multi(p, $"Banner_{k.Item1}_{k.Item2}", kit.Banner, l, TileCentre(k), PropRange));
     return (benches, bins);
