@@ -1,0 +1,152 @@
+# Light and palette (art bible, chapter 1)
+
+The light chapter of the future art bible: what the concept art's light measures, the light rig chosen from it, and how the renderer
+presets switch it. Delivery plan items B1 and B2. Owner of the values: `src/OpenBike.Core/World/LightRig.cs` (time of day),
+`src/OpenBike.Core/World/GraphicsPreset.cs` (Low/Medium/High/Ultra), `src/OpenBike.Core/World/ColorGrade.cs` (the grade),
+`game/style/GameStyle.tres` (effect tuning that does not change with the settings) and `game/style/shaders/sky.gdshader` (the sky).
+`game/scripts/world/RideLook.cs` applies them to a ride.
+
+## 1. How it was measured
+
+`tools/art/sample_concepts.py <folder>` (PIL and numpy). For every image it drops the bottom 22 % (the rider's arms and bars), sorts the
+remaining pixels into classes by hue, saturation, value and height in the frame, and reports each class's median colour plus the
+median of its brightest quarter ("sunlit") and darkest quarter ("shade"):
+
+| class | rule |
+|---|---|
+| sky zenith | blue (hue 185-240), saturation > 0.25, in the top 8 % of the frame |
+| sky horizon | the same blue pixels in the lowest tenth of the sky, just above the skyline |
+| cloud | saturation < 0.12, value > 0.8, top 30 % |
+| foliage | hue 55-150, saturation > 0.3 |
+| road | saturation < 0.2, value 0.12-0.75, below 58 % of the height |
+| stone | hue 25-55, saturation 0.08-0.45, value > 0.35 (Portland stone, stucco) |
+| brick | red-orange, saturation 0.4-0.85 |
+| highlight | the brightest 0.5 % of the frame |
+
+The same script runs on our own captures, so the target and the result are measured the same way.
+
+## 2. The concept images (all 18)
+
+Sunlit / shade pairs, sRGB hex.
+
+| image | sky zenith | sky horizon | cloud | foliage | road | stone | brick | highlight | mean luma | mean sat |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Acton High Street | #549cf6 | #7898ca | #f6ecf1 | #c2ca26 / #35470f | #8e808f / #746671 | #fcecda / #a89073 | #bd6e58 / #633229 | #fefcf7 | 0.57 | 0.37 |
+| All Souls Church | #62a3f5 | #9dd1fd | #f0f2fd | #99a20a / #2d3a0d | #aa9e9f / #343239 | #fce0ba / #b4906f | #9a6c50 / #603d25 | #faf9fe | 0.64 | 0.42 |
+| Apsley Gate | #65a9fc | #92cdfa | #e2eefd | #a7bc21 / #2e4c1e | #8b7a81 / #565052 | #f9d4b0 / #9d8165 | #b5866a / #5e3f2f | #f5f0f1 | 0.56 | 0.38 |
+| Baker Street | #b7ddfe | #7086a7 | #e5eee9 | #c6bf2c / #555917 | #9a8b93 / #3c393c | #f9e7ce / #877656 | #a86b49 / #663d29 | #fdfdfc | 0.55 | 0.44 |
+| Buckingham Palace | #63a4f1 | #94c9fd | #e3dce7 | #99af22 / #3a5619 | #968589 / #231f22 | #fbd9b3 / #b99574 | #af6868 / #94555b | #fcf0ea | 0.55 | 0.43 |
+| Canary Wharf | #388ccb | #5a99b5 | #f7f6ea | #faf69c / #45512d | #949192 / #454542 | #fcecb6 / #776751 | - | #fefefe | 0.54 | 0.42 |
+| Constitution Hill | #61a8fd | #98d0fd | #fcf8e3 | #9fb71d / #304d18 | #a89996 / #3d393c | #fee9cf / #b7967c | #c88176 / #66302d | #fef7dc | 0.50 | 0.49 |
+| Horse Guards Parade | #66a2f4 | #afd4fd | #eaeafb | #9bab30 / #313b1f | #90848f / #312c2e | #fcdfbc / #c6a280 | #ac7b5e / #6f4a38 | #fbf4fa | 0.61 | 0.33 |
+| Hyde Park Barracks | #8fafe7 | #92a7c6 | #e0d9e6 | #989f2b / #324513 | #a19399 / #302e31 | #ebc6a1 / #93775f | #bf6345 / #6d3a2d | #fef7f0 | 0.51 | 0.40 |
+| Notting Hill Gate | #546c8d | #526d8e | #e7ebf9 | #9bb43a / #324712 | #a3999b / #434042 | #f8e4d2 / #897a65 | #a25a45 / #522628 | #fcfcfe | 0.60 | 0.18 |
+| Oxford Street | #58a1fd | #9cd1fd | #eae6e3 | #c5db20 / #384908 | #968a8f / #2c292e | #feead6 / #927d62 | #b66c53 / #653831 | #faf4f2 | 0.54 | 0.35 |
+| Park Cresent | #abc5fb | #b8d3fd | #e9e6f4 | #9ea32e / #39471c | #8f797a / #29252a | #fce3c7 / #c1a084 | #b17d64 / #704134 | #f8f0f3 | 0.51 | 0.29 |
+| Regent Street | #519bf4 | #91c8fd | #e4e1dc | #b8b713 / #384504 | #8a828a / #2b282b | #fde8d2 / #b59a82 | #8a634b / #593024 | #fcf2e2 | 0.60 | 0.32 |
+| Tower Bridge | - | #658bb6 | #dde1f4 | #a0b92e / #3a5523 | #ac9ea0 / #635c63 | #f4d2b4 / #88745f | #ab5f4e / #432f25 | #faf9fe | 0.62 | 0.26 |
+| Trafalgar Square | #59a6fd | #87c7fd | #e0dbdc | #aeb914 / #415402 | #9b8a97 / #63585d | #fce4c9 / #c3a180 | #a47057 / #522e1a | #fbf2e3 | 0.57 | 0.43 |
+| Wellington Arch | #55a9f9 | #97cdfc | #e4d2e0 | #a2a714 / #334e18 | #806d7b / #5c5768 | #feedbd / #816b51 | #c38966 / #9a684c | #fef5c3 | 0.51 | 0.55 |
+| Westminster | #63a5fc | #96c6fc | #e6dfdf | #9cae19 / #2f4d18 | #958486 / #3d383e | #fde8d2 / #9f8468 | #b07157 / #99282f | #feeedb | 0.55 | 0.42 |
+| Whitehall Cenotaph | #8ac0fd | #b0d8fd | #f3ebe1 | #a0aa1c / #36481a | #a99d9d / #505061 | #fdead8 / #a68a6d | #b48466 / #7f5341 | #fdf5ea | 0.57 | 0.36 |
+
+Medians over the 18 images, and what they say:
+
+| class | median | sunlit | shade | sunlit / shade (linear R, G, B) |
+|---|---|---|---|---|
+| sky zenith | #62a5f9 | #74b3fc | #5ba2f2 | |
+| sky horizon | #93c8fc | | | |
+| cloud | #e6e8e8 | #faf3f4 | #d2cfde | 1.47, 1.44, 1.24 |
+| foliage | #526e1c | #a0b622 | #364a18 | 9.7, 6.7, 1.7 |
+| road | #746a72 | #968a90 | #3d393d | 6.6, 6.2, 6.0 |
+| stone | #eeccaa | #fce6c8 | #a2876a | 2.7, 3.3, 4.0 |
+| brick | #915341 | #b06e57 | #663a2d | 3.3, 3.7, 3.6 |
+| highlight | #fcf5f2 | | | |
+
+Frame: mean luma 0.556, mean saturation 0.387, contrast (luma p95 - p5) 0.658.
+
+- **Sky.** A saturated azure (hue 213, saturation 0.61) at the top of the frame, about 20 degrees up, fading to a lighter, less saturated
+  blue (#93c8fc) at the skyline. Not a warm sunset sky: the warmth is in the light and a band near the sun, not in the whole sky.
+- **Key to fill.** On the road, a near-neutral surface, sunlit is 6 times shade in linear light, nearly the same in every channel (red a
+  touch higher). With the sun near 28 degrees (sin = 0.47) that is a sun about 11 times the sky fill on a level surface: strong, crisp
+  shadows. The shade is only slightly cooler than the light, so the fill must be a desaturated sky, not a saturated blue.
+- **Warm light.** Sunlit stone is a warm cream (#fce6c8) and highlights are warm white (#fcf5f2): a warm but not orange sun.
+- **Foliage** catches the sun as a saturated yellow-green (#a0b622) over a deep olive shade: the strongest sunlit/shade ratio in the set.
+- **Clouds** are near-white facets (#faf3f4) with lavender-grey shaded facets (#d2cfde).
+
+## 3. The light rig
+
+### Golden hour (the default)
+
+| | value | from |
+|---|---|---|
+| Sun | 28 degrees up at azimuth 240 (WSW), colour #ffdcb0, energy 4.0 | 20-35 degrees in the brief; the 0.10.0 sun's WSW azimuth kept; warm cream on stone |
+| Fill | sky light (ambient source Sky), energy 0.6; the radiance pass sees the sky 75 % desaturated | near-neutral shade on the road |
+| Sky | zenith #1a62d8, horizon #86c4fb, warm band under the sun #ffd4a3; gradient power 0.55 | after AgX these land at #55a5ec / #7ab8e2 in frame (concept #62a5f9 / #93c8fc) |
+| Sun disc | radius 0.022 rad, energy 30 (HDR, blooms), halo 0.5 with falloff 14 | glow on the sun |
+| Clouds | 60 % cover; lit #fff3ea, shade #c9c3dc; Voronoi facets 10 per dome unit; 3D clouds (SkyLife) tinted #fff3ea | cloud classes |
+| Haze | depth fog #d9d4cf from 80 m to 2400 m, 0.6 at the end; aerial perspective 0.3; sun scatter 0.08 | warm distance haze |
+| Air | volumetric fog 0.0006 /m, albedo #fff7eb, anisotropy 0.5, 200 m long | sun shafts without a milky foreground |
+| Shadows | PSSM 4 splits (7 %, 20 %, 45 %), blend, blur 1.5, soft filter per preset | long, soft-edged shadows |
+| Contact | SSAO radius 1.6, intensity 1.6, power 1.6, light affect 0.2; SSIL radius 4, intensity 0.9 | contact shadowing and bounce |
+| Glow | screen blend, intensity 0.7, strength 1.1, threshold 1.4, HDR scale 2, bloom 0.04 | the sun and lit gilding bloom; pale stone mostly does not |
+| Tonemap | AgX, exposure 1.1, AgX contrast 1.3; adjustment contrast 1.1, saturation 1.25 | frame luma, saturation and contrast |
+| Grade | 32^3 LUT from `ColorGrade.Concept`: shadows +(-0.025, 0, +0.045), highlights +(0.035, 0.012, -0.03), vibrance 0.3, S-curve 0.18 | cool shade, warm highlights |
+
+### Midday
+
+Sun 58 degrees at 200, #fff6ea, energy 2.4; fill 0.7; zenith #1554c8, horizon #9ccdf8; clouds 50 %; haze from 120 m to 2600 m;
+volumetric 0.0004; exposure 1.0. The 0.10.0 look, cleaned up.
+
+### Overcast
+
+Sun 40 degrees at 220, #e4e8ee, energy 0.9, shadow opacity 0.35, no sun disc; fill 1.6; grey sky #8a98ab to #c4cad2; clouds 95 %;
+haze from 60 m to 1800 m, 0.8; volumetric 0.002; exposure 1.25.
+
+## 4. Result against the target
+
+The ten concept viewpoints (`openbike-research/evidence/visual-gap-2026-12-06/notes.md` cameras) measured with the same script:
+
+| | concept (18) | 0.10.0 Mobile (10) | this rig, High (10) |
+|---|---|---|---|
+| sky zenith | #62a5f9 | #319af0 | #55a5ec |
+| sky horizon | #93c8fc | #7bc0f3 | #7ab8e2 |
+| cloud | #e6e8e8 | #e1e2ea | #ded2cc |
+| foliage sunlit / shade | #a0b622 / #364a18 | #8ab256 / #3b602c | #b7b53e / #354213 |
+| road sunlit / shade | #968a90 / #3d393d | #a4aa9d / #595f6a | #777376 / #4b444c |
+| stone sunlit / shade | #fce6c8 / #a2876a | #ded5c6 / #9e9080 | #f0dac4 / #8e7862 |
+| mean luma | 0.556 | 0.533 | 0.543 |
+| mean saturation | 0.387 | 0.411 | 0.460 |
+| contrast p95 - p5 | 0.658 | 0.529 | 0.640 |
+
+What the light cannot fix and belongs to the surface work (B3): our road albedo is a dark blue-grey, so roads in shade read navy where
+the concept's are a mauve grey or red tarmac; the plazas' near-white albedo clips under a golden sun where the concept has jointed
+flags; foliage colours come from the tree models (M7).
+
+## 5. Graphics presets
+
+The Graphics setting (settings.json `WorldDetail`, default High) sets world life (WorldDetailLevel) and the renderer (GraphicsPreset):
+
+| | Low | Medium | High | Ultra |
+|---|---|---|---|---|
+| renderer | Mobile | Forward+ | Forward+ | Forward+ |
+| SSAO | off | low, half size | medium | high |
+| SSIL | off | off | low, half size | high |
+| glow | off | on | on | on |
+| volumetric fog (shafts) | off | off | on | on |
+| sun shadows | 120 m, 2 splits, very low soft filter, 2048 atlas | 200 m, 4 splits, low, 4096 | 280 m, 4 splits, medium, 4096 | 400 m, 4 splits, high, 8192 |
+| anti-aliasing | FXAA | MSAA 2x | MSAA 4x | MSAA 4x + TAA |
+| mesh LOD threshold | 2 px | 1.5 px | 1 px | 0.5 px |
+| verge bushes | 50 % | 75 % | 100 % | 100 % |
+| world life | Low | Medium | High | High, more clouds |
+
+**Switching renderer.** Godot picks the renderer at start-up. `project.godot` says Forward+. When the saved preset wants the other
+renderer (Low wants Mobile), the game relaunches itself once at start-up with Godot's own `--rendering-method mobile` and quits, before
+touching any device, ride file or upload (`App.RelaunchForRenderer`, rule in `RendererSwitch`). It passes the process's whole command
+line (Godot hides the engine flags it consumed), with a relative `--path` made absolute. Any explicit `--rendering-method` on the command
+line wins and is never relaunched, so the relaunch cannot loop; a fallback renderer (gl_compatibility, no Vulkan or D3D12) is never
+switched. The settings card says "Restart OpenBike to switch renderer" when the choice needs it. The state lives only in settings.json,
+so a dev run with a scratch `--settings-path` never changes the owner's set-up.
+
+Dev flags: `--rendering-method mobile|forward_plus` (Godot's, before `--`) forces a renderer; `--look-tweak "env.<property>=<number>;
+sky.<uniform>=<number or #hex>;sun.<property>=<number>;env.lut=0"` overrides look values for one run without a rebuild.

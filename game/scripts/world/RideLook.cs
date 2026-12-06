@@ -56,7 +56,8 @@ public static class RideLook {
       foreach (var kv in tweak.Split(';', StringSplitOptions.RemoveEmptyEntries)) {
         var (key, raw) = (kv[..kv.IndexOf('=')], kv[(kv.IndexOf('=') + 1)..]);
         Variant val = raw.StartsWith('#') ? new Color(raw) : float.Parse(raw, System.Globalization.CultureInfo.InvariantCulture);
-        if (key.StartsWith("sky.")) sky.SetShaderParameter(key[4..], val);
+        if (key == "env.lut") env.AdjustmentColorCorrection = (float)val == 0 ? null : Lut(); // env.lut=0: without the grade
+        else if (key.StartsWith("sky.")) sky.SetShaderParameter(key[4..], val);
         else ((GodotObject)(key.StartsWith("sun.") ? sun : env)).Set(key[4..], val);
       }
     GD.Print($"[look] {renderer}, graphics {settings.WorldDetail}, {LightRig.Names[LightRig.IndexOf(settings.TimeOfDay)]}: sun {rig.SunElevationDeg} deg at {rig.SunAzimuthDeg}, "
