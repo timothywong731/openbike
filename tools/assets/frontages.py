@@ -20,7 +20,7 @@ SOURCE = ROOT / "content/urban/london-frontages.blend"
 
 # The second UV layer stores a finish identifier for the opaque Godot shader.
 FINISH = {
-    "brick": ("ad6b52", .28), "darkbrick": ("925946", .28), "terra": ("b77451", .28),
+    "stock": ("aa885c", .28), "brick": ("ad6b52", .28), "darkbrick": ("925946", .28), "terra": ("b77451", .28),
     "stone": ("ded0b6", .52), "shadow": ("b9a58d", .52), "cream": ("eee4d0", .52),
     "concrete": ("b7b6ac", .52), "sash": ("eee5d3", 1), "bronze": ("735747", 1),
     "metal": ("717d82", 1), "steel": ("3d4952", 1), "slate": ("4e5e70", 1),
@@ -454,7 +454,104 @@ def park_mansion():
 
 
 
+def carlton_terrace(pavilion=False):
+    b=Bay(5.25,22.3,"stone")
+    b.band(.21,5.75,.093,"shadow",inset=.04,back=.009)
+    for z in (.64,1.34,2.04,2.74,3.44,4.14,4.84,5.54):
+        b.band(z,.046,.128,"stone",inset=.063,back=.080)
+    b.arched_sash(0,1.77,2.19,2.47)
+    for x in (-1.88,1.88):
+        b.box(x,.237,.48,.52,.45,.47,"iron",bevel=.047)
+        b.lathe(x,.27,[(.94,.26),(1.04,.21),(4.84,.17),(5.15,.28),(5.31,.27)],"iron",14)
+    b.cornice(5.95,True)
+    b.balcony(6.43,4.92)
+    for x in (-2.03,2.03):
+        b.box(x,.212,7.44,.72,.48,.41,"stone",bevel=.044)
+        b.lathe(x,.246,[(7.86,.34),(8.05,.27),(16.89,.235),(17.16,.33),
+                       (17.40,.41),(17.63,.40)],"cream",16)
+        for corner in (-1,1):
+            b.box(x+corner*.255,.299,17.29,.17,.24,.25,"cream",bevel=.021)
+    b.sash(0,7.77,1.76,3.79,face=.25,rows=3)
+    b.arched_sash(0,12.92,1.67,2.84)
+    b.cornice(17.68,True)
+    b.band(18.20,2.24,.088,"stone",inset=.02,back=.027)
+    b.sash(0,18.64,1.21,1.64,rows=2)
+    b.cornice(20.76)
+    b.band(21.33,.75,.22,"cream",inset=.015,back=.019)
+    if pavilion:
+        b.band(22.09,.61,.173,"stone",inset=.012,back=.018)
+        b.band(22.71,.19,.28,"cream",inset=.014,back=.015)
+        b.front(.075,[(-2.51,22.871),(2.51,22.871),(0,23.96)],"stone")
+        for a,c in (((-2.51,.188,22.91),(0,.188,24.04)),((0,.188,24.04),(2.51,.188,22.91))):
+            b.beam(a,c,.105,"cream",4)
+        b.box(0,.068,23.04,.82,.22,.52,"shadow",bevel=.035)
+    return b
+
+
+def admiralty_office():
+    b=Bay(6.0,20.2,"darkbrick")
+    b.band(.23,4.41,.094,"shadow",inset=.021,back=.009)
+    for z in (.55,1.32,2.11,2.91,3.71):
+        b.band(z,.037,.119,"stone",inset=.033,back=.080)
+    b.arched_sash(0,1.22,2.43,2.10)
+    b.cornice(4.71,True)
+    for x in (-2.47,2.47):
+        b.box(x,.26,5.34,.38,.35,11.67,"terra")
+        for z in (5.33,9.49,13.43,16.71):
+            b.box(x,.28,z,.59,.41,.19,"shadow",bevel=.012)
+    for z in (5.76,9.83,13.67):
+        for x in (-1.14,1.14):
+            b.sash(x,z,1.26,2.59-(.29 if z>12 else 0),rows=3)
+            b.box(x,.251,z+2.67-(.29 if z>12 else 0),.24,.15,.23,"cream",bevel=.024)
+        b.band(z-.29,.095,.15,"stone",inset=.018,back=.025)
+    b.cornice(17.18,True)
+    b.band(17.69,2.22,.11,"slate",inset=.016,back=.031)
+    for x in (-1.3,1.3):
+        b.sash(x,18.01,.92,1.28,frame="stone")
+    b.band(19.94,.15,.177,"cream",inset=.035,back=.018)
+    return b
+
+
+def london_mews():
+    b=Bay(4.35,7.4,"stock")
+    b.band(.22,.38,.118,"shadow",inset=.031,back=.027)
+    b.arch(2.42,2.32,.53)
+    for x in (-.658,.658):
+        b.box(x,.211,.287,1.215,.107,1.924,"paint",bevel=.019)
+        for dx in (-.47,-.28,-.09,.1,.29,.48):
+            b.box(x+dx,.270,.36,.025,.02,1.80,"recess")
+        b.box(x,.291,.91,1.08,.044,.121,"paint",bevel=.01)
+    b.band(3.21,.16,.17,"stone",inset=.022,back=.044)
+    b.sash(-.98,3.87,1.09,1.74,rows=3)
+    b.sash(.98,3.87,1.09,1.74,rows=3)
+    b.cornice(6.31,True)
+    b.band(6.88,.35,.17,"stock",inset=.016,back=.019)
+    return b
+
+
+def tudor_court():
+    b=Bay(4.6,13.25,"darkbrick")
+    b.band(.23,.43,.117,"shadow",inset=.018,back=.026)
+    b.band(3.82,.19,.175,"stone",inset=.027,back=.019)
+    b.band(7.85,.13,.175,"stone",inset=.027,back=.019)
+    for z,w,h in ((.9,2.1,2.36),(4.61,2.36,2.52),(8.64,2.44,2.37)):
+        b.sash(0,z,w,h,face=.24,frame="stone",cols=4,rows=3,lintel=False)
+        b.box(0,.154,z+h+.077,w+.36,.163,.107,"shadow",bevel=.015)
+        for x in (-w/2-.14,w/2+.14):
+            b.box(x,.158,z+h-.233,.102,.163,.363,"stone")
+    b.cornice(11.71)
+    b.band(12.24,.32,.133,"terra",inset=.035,back=.045)
+    for x in (-1.71,0,1.71):
+        b.box(x,.079,12.52,.62,.141,.56,"darkbrick")
+        b.box(x,.086,13.08,.66,.2,.11,"stone")
+    return b
+
+
+
 MODELS = {
+    "carlton-terrace": carlton_terrace, "carlton-pavilion": lambda: carlton_terrace(True),
+    "admiralty-office": admiralty_office,
+    "london-mews": london_mews, "tudor-court": tudor_court,
     "nash-terrace": nash_terrace, "park-mansion": park_mansion,
     "baker-bay": projecting_bay, "oxford-arcade": arcade_retail,
     "baker-brick": baker_brick, "baker-arch": baker_arch, "orchard-stone": orchard_stone,

@@ -1,6 +1,6 @@
 namespace OpenBike.Core.World;
 
-public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion }
+public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt }
 
 public readonly record struct LondonWall(int Index, LondonBay Bay, double East, double North,
     double OutEast, double OutNorth, double Width, int Count);
@@ -9,15 +9,19 @@ public readonly record struct LondonWall(int Index, LondonBay Bay, double East, 
 public sealed class LondonFrontages
 {
     readonly (string Id, double Width, double[][] Points)[] _roads;
+    readonly LineIndex _routeViews = new();
 
     public LondonFrontages(IEnumerable<GraphEdge> edges, IEnumerable<Road>? sideStreets = null)
     {
-        var main = edges.Where(e => IsRoad(e.Id))
+        var all = edges.ToArray();
+        foreach (var e in all)
+            _routeViews.Add(e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), Math.Max(4, e.WidthM) / 2);
+        var main = all.Where(e => IsRoad(e.Id))
             .Select(e => (e.Id, e.WidthM, e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray())).ToArray();
         var district = new LineIndex();
         foreach (var road in main) district.Add(road.Item3, 0);
         var side = (sideStreets ?? []).Where(r => r.WidthM >= 5 && !string.IsNullOrEmpty(r.Name));
-        var park = edges.Where(e => IsParkFrontage(e.Id))
+        var park = all.Where(e => IsParkFrontage(e.Id) || e.Id == "the-mall")
             .Select(e => (e.Id, e.WidthM, e.Points.Where((_, i) => i % 4 == 0)
                 .Select(p => new[] { p.E, p.N, p.H }).ToArray()));
         _roads = [.. main, .. park, .. side.Select(r => ("side-street", r.WidthM, r.Points
@@ -32,7 +36,12 @@ public sealed class LondonFrontages
     public IEnumerable<LondonWall> Walls(Building building)
     {
         var ring = building.Footprint;
-        if (ring.Length < 3 || building.HeightM is < 8 or > 42) yield break;
+        if (ring.Length < 3 || building.HeightM is < 4.7 or > 42) yield break;
+        var centreE = ring.Average(p => p[0]);
+        var centreN = ring.Average(p => p[1]);
+        var primaryWall = Enumerable.Range(0, ring.Length).MaxBy(i =>
+            double.Hypot(ring[i][0] - ring[(i + 1) % ring.Length][0], ring[i][1] - ring[(i + 1) % ring.Length][1]));
+        var masonry = LondonArchitecture.For(building, centreE, centreN).Masonry;
         // The large British National Grid offsets cancel out before computing the polygon winding.
         var e0 = ring[0][0];
         var n0 = ring[0][1];
@@ -58,7 +67,18 @@ public sealed class LondonFrontages
             var outEast = winding * dn / width;
             var outNorth = -winding * de / width;
             var road = Facing(east, north, outEast, outNorth, building.BaseH, width, building.Style == "nash_stucco");
-            var bay = road is null ? DistrictWall(building, east, north, width) : Pick(building, road, north);
+            var bay = NamedBay(building, outNorth, width);
+            if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
+                building.HeightM >= 8 && (width >= 8 || i == primaryWall))
+                bay = ResidentialBay(masonry);
+            if (bay is null && building.HeightM >= 8 && road != "the-mall")
+                bay = road is null ? DistrictWall(building, east, north, width) : Pick(building, road, north);
+            if (bay is null && masonry == LondonMasonry.Mews && width >= 3.8 && road == "side-street")
+                bay = LondonBay.Mews;
+            if (bay is null && i == primaryWall && !_routeViews.Near(east, north, 1.65) &&
+                _routeViews.Near(east + outEast * 13, north + outNorth * 13, 27) &&
+                (building.HeightM >= 8 || masonry == LondonMasonry.Mews && width >= 3.8))
+                bay = ResidentialBay(masonry);
             if (bay is not { } style) continue;
             var expectedWidth = style switch
             {
@@ -69,6 +89,10 @@ public sealed class LondonFrontages
                 LondonBay.OrielTerrace => 4.9,
                 LondonBay.StoneArch or LondonBay.BrickRetail => 5.2,
                 LondonBay.CurtainWall => 5,
+                LondonBay.CarltonTerrace => 4.2,
+                LondonBay.AdmiraltyOffice => 6,
+                LondonBay.Mews => 4.35,
+                LondonBay.TudorCourt => 4.6,
                 _ => 4.5,
             };
             var count = Math.Clamp((int)Math.Round(width / expectedWidth), 1, 25);
@@ -85,8 +109,9 @@ public sealed class LondonFrontages
         {
             var outerCircle = road.Id is "outer-circle-1" or "outer-circle-2";
             if (outerCircle && !nash) continue;
-            var maxDistance = outerCircle ? 78 : IsParkFrontage(road.Id) ? 48 : 32;
-            if (Math.Abs(baseH - p[2]) > (outerCircle ? 7 : 3.5)) continue;
+            var mall = road.Id == "the-mall";
+            var maxDistance = mall ? 129 : outerCircle ? 78 : IsParkFrontage(road.Id) ? 48 : 32;
+            if (Math.Abs(baseH - p[2]) > (mall ? 13 : outerCircle ? 7 : 3.5)) continue;
             var de = p[0] - east;
             var dn = p[1] - north;
             var outward = de * outEast + dn * outNorth;
@@ -101,6 +126,29 @@ public sealed class LondonFrontages
         }
         return nearest;
     }
+
+    static LondonBay? NamedBay(Building b, double outwardNorth, double width) => b.Id switch
+    {
+        "osm-4266528" or "osm-369241364" when outwardNorth < -.28 && width >= 7 => LondonBay.CarltonTerrace,
+        "osm-4266528" or "osm-369241364" or "osm-4266524" or "osm-177208772" or "osm-183993054"
+            or "osm-54478457" or "osm-228853238" or "osm-107945685" when width >= 5 => LondonBay.ParkMansion,
+        "osm-20350084" or "osm-161800467" or "osm-161800469" when width >= 5 => LondonBay.AdmiraltyOffice,
+        "osm-545040" when width >= 5 => LondonBay.TudorCourt,
+        _ => null,
+    };
+
+    static LondonBay? ResidentialBay(LondonMasonry masonry) => masonry switch
+    {
+        LondonMasonry.Stucco => LondonBay.NashTerrace,
+        LondonMasonry.Stone => LondonBay.ParkMansion,
+        LondonMasonry.Glass => LondonBay.CurtainWall,
+        LondonMasonry.Service => null,
+        LondonMasonry.Mews => LondonBay.Mews,
+        LondonMasonry.Tudor => LondonBay.TudorCourt,
+        LondonMasonry.RedBrick => LondonBay.AdmiraltyOffice,
+        LondonMasonry.ModernStone => null,
+        _ => LondonBay.Townhouse,
+    };
 
     static LondonBay? DistrictWall(Building building, double e, double n, double width)
     {

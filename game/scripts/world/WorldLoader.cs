@@ -29,6 +29,7 @@ public sealed class WorldKit : IDisposable {
   public readonly QuadMesh? UnionFlag;
   public readonly ShaderMaterial PalaceRoad;
   public bool WideMall => Palace || Heritage.Contains("admiralty-arch");
+  internal readonly Material LondonBuildings = GD.Load<Material>("res://style/materials/building_london.tres");
   public readonly Dictionary<string, Material> Buildings = Styles.ToDictionary(s => s, s => GD.Load<Material>($"res://style/materials/building_{s}.tres"));
   public readonly ArrayMesh[] Trees, Bushes;
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;

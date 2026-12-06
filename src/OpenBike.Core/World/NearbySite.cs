@@ -29,6 +29,8 @@ public static class NearbySite
         "osm-1185531228" or "osm-1185531229" or "osm-1185531230" or "osm-1185531231" => models.Contains("memorial-gates"),
         "osm-1387097848" => models.Contains("trafalgar-square"),
         "osm-150920358" => models.Contains("nelson-column"),
+        "osm-297204228" => models.Contains("duke-of-york-column"),
+        "osm-1187551170" => models.Contains("mall-artillery-memorial"),
         _ => false
     };
 

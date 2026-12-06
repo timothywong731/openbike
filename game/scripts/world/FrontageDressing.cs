@@ -18,6 +18,11 @@ internal sealed class FrontageDressing : IDisposable {
     (LondonBay.BalconyRetail, "oxford-arcade", 6.1f, 21.8f),
     (LondonBay.NashTerrace, "nash-terrace", 4.65f, 15.7f),
     (LondonBay.ParkMansion, "park-mansion", 5.3f, 19.4f),
+    (LondonBay.CarltonTerrace, "carlton-terrace", 5.25f, 22.3f),
+    (LondonBay.CarltonPavilion, "carlton-pavilion", 5.25f, 22.3f),
+    (LondonBay.AdmiraltyOffice, "admiralty-office", 6f, 20.2f),
+    (LondonBay.Mews, "london-mews", 4.35f, 7.4f),
+    (LondonBay.TudorCourt, "tudor-court", 4.6f, 13.25f),
   ];
   readonly Dictionary<LondonBay, (Mesh Mesh, float Width, float Height)> _meshes = [];
   readonly ShaderMaterial? _finish;
@@ -61,10 +66,12 @@ internal sealed class FrontageDressing : IDisposable {
         var along = new Vector3(-normal.Z, 0, normal.X);
         var width = (float)(wall.Width / wall.Count);
         var basis = new Basis(along * (width / model.Width), Vector3.Up * ((float)height / model.Height), -normal);
-        var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), wall.Bay);
-        if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
         var seed = LondonFrontages.AppearanceSeed(b.Id);
         for (var i = 0; i < wall.Count; ++i) {
+          var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
+            && kit._meshes.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
+          var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), type);
+          if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
           var pos = origin + along * ((i + .5f - wall.Count / 2f) * width);
           // Keep the masonry continuous across a footprint, while displays and independent shop units can differ.
           var group = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail or LondonBay.BalconyRetail ? i / 3 : i;

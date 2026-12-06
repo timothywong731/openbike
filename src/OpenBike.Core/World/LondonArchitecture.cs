@@ -1,0 +1,59 @@
+using System.Numerics;
+
+namespace OpenBike.Core.World;
+
+public enum LondonMasonry { StockBrick, RedBrick, Georgian, Stucco, Stone, ModernStone, Glass, Mews, Service, Tudor }
+
+/// <summary>Stable finishes for the London buildings that share a streamed mesh.</summary>
+public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint Seed)
+{
+    public static LondonArchitecture For(Building building, double e, double n)
+    {
+        var seed = LondonFrontages.AppearanceSeed(building.Id);
+        var masonry = building.Id switch
+        {
+            "osm-4266524" or "osm-4266528" or "osm-177208772" or "osm-183993054" or "osm-369241364" or
+            "osm-157534204" or "osm-157534206" or "osm-160537348" or "osm-38446815" or "osm-2147869" or
+            "osm-228853238" or "osm-107945685" or "osm-161800470" or "osm-297204228" => LondonMasonry.Stone,
+            "osm-54478457" => LondonMasonry.Stucco,
+            "osm-20350084" or "osm-161800467" or "osm-161800469" or "osm-1185170787" => LondonMasonry.RedBrick,
+            "osm-545040" => LondonMasonry.Tudor,
+            "osm-37743403" => LondonMasonry.Service,
+            _ when building.Style == "civic" => LondonMasonry.Stone,
+            _ when building.Style == "nash_stucco" => LondonMasonry.Stucco,
+            _ when building.Style == "modern" => seed % 3 == 0 ? LondonMasonry.Glass : LondonMasonry.ModernStone,
+            _ when building.HeightM < 3.8 => LondonMasonry.Service,
+            _ when building.HeightM < 8.3 => seed % 4 == 0 ? LondonMasonry.Service : LondonMasonry.Mews,
+            _ when building.HeightM > 34 => seed % 4 == 0 ? LondonMasonry.RedBrick : LondonMasonry.ModernStone,
+            _ when e is > 529105 and < 530105 && n is > 179743 and < 180450 =>
+                (seed % 7) switch { 0 => LondonMasonry.StockBrick, 1 => LondonMasonry.RedBrick,
+                    2 or 3 => LondonMasonry.Georgian, 4 => LondonMasonry.Stucco, _ => LondonMasonry.Stone },
+            _ => (seed % 8) switch { 0 => LondonMasonry.RedBrick, 1 or 2 => LondonMasonry.Georgian,
+                3 => LondonMasonry.Stucco, 4 => LondonMasonry.Stone, 5 => LondonMasonry.ModernStone, _ => LondonMasonry.StockBrick },
+        };
+        return new(masonry, seed);
+    }
+
+    // RGB is material seed, facade family and height in metres divided by 100. The London shader decodes it per building.
+    public Vector3 Finish(float height) => new((Seed & 255) / 255f, ((int)Masonry + .5f) / 16, Math.Clamp(height / 100, 0, 1));
+
+    public float Bays(float width)
+    {
+        var target = Masonry switch
+        {
+            LondonMasonry.ModernStone or LondonMasonry.Glass => 2.7f,
+            LondonMasonry.Stone or LondonMasonry.Tudor => 3.7f,
+            LondonMasonry.Service or LondonMasonry.Mews => 3.25f,
+            _ => 2.95f,
+        };
+        return width < 2.15f ? 0 : Math.Max(1, MathF.Round(width / (target + ((Seed >> 8 & 15) / 15f - .5f) * .48f)));
+    }
+
+    public float RoofRise(float height) => Masonry switch
+    {
+        LondonMasonry.Mews when height is >= 4 and < 10 => Math.Min(1.65f, height * .21f),
+        LondonMasonry.StockBrick or LondonMasonry.Georgian or LondonMasonry.Stucco or LondonMasonry.RedBrick
+            when height is >= 8 and < 24 && (Seed >> 15 & 3) != 0 => Math.Min(2.15f, height * .115f),
+        _ => 0,
+    };
+}

@@ -37,7 +37,7 @@ public class LondonFrontageTests
         var building = new Building("osm-example", "", ring, 24, 16, style);
         Assert.Equal(bay, Assert.Single(Site(road).Walls(building)).Bay);
         if (road == "outer-circle-1")
-            Assert.Empty(Site(road).Walls(building with { Style = "brick" }));
+            Assert.DoesNotContain(Site(road).Walls(building with { Style = "brick" }), wall => wall.Bay == LondonBay.NashTerrace);
     }
 
     [Fact]
@@ -46,6 +46,6 @@ public class LondonFrontageTests
         double[][] ring = [[-4, -8], [3, -8], [3, 4], [-4, 4]];
         var building = new Building("osm-148011237", "", ring, 24, 15, "brick");
         Assert.Empty(Site().Walls(building));
-        Assert.Empty(Site("west-carriage-drive").Walls(building with { Footprint = [[-10, -8], [0, -8], [0, 4], [-10, 4]] }));
+        Assert.Empty(Site("west-carriage-drive").Walls(building with { Footprint = [[-80, -8], [-66, -8], [-66, 4], [-80, 4]] }));
     }
 }

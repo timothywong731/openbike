@@ -143,12 +143,17 @@ public static class MeshBuilders
     }
 
     /// <param name="bottom">Also cap it below, facing down (a block over an opening).</param>
-    public static MeshData Extrude(IReadOnlyList<Vector2> footprintLocal, float baseY, float height, bool bottom = false, IReadOnlySet<int>? omitWalls = null)
+    public static MeshData Extrude(IReadOnlyList<Vector2> footprintLocal, float baseY, float height, bool bottom = false,
+        IReadOnlySet<int>? omitWalls = null, LondonArchitecture? architecture = null)
     {
         var b = new Builder();
         int n = footprintLocal.Count;
         float top = baseY + height;
-        float flip = SignedArea(footprintLocal) < 0 ? -1 : 1;
+        float area = SignedArea(footprintLocal);
+        float flip = area < 0 ? -1 : 1;
+        var finish = architecture?.Finish(height) ?? Vector3.One;
+        int Point(Vector3 position, Vector3 normal, float u, float v) =>
+            b.Vert(position, normal, finish.X, finish.Y, finish.Z, u, v);
         for (int i = 0; i < n; i++)
         {
             if (omitWalls?.Contains(i) == true) continue;
@@ -158,17 +163,41 @@ public static class MeshBuilders
             var out2 = Vector2.Normalize(new Vector2(d.Y, -d.X)) * flip;
             var nrm = new Vector3(out2.X, 0, out2.Y);
             float len = d.Length();
-            int a = b.Vert(new Vector3(p.X, baseY, p.Y), nrm, 1, 1, 1, 0, 0);
-            int c = b.Vert(new Vector3(q.X, baseY, q.Y), nrm, 1, 1, 1, len, 0);
-            int e = b.Vert(new Vector3(p.X, top, p.Y), nrm, 1, 1, 1, 0, height);
-            int f = b.Vert(new Vector3(q.X, top, q.Y), nrm, 1, 1, 1, len, height);
+            var u = architecture?.Bays(len) ?? len;
+            int a = Point(new Vector3(p.X, baseY, p.Y), nrm, 0, 0);
+            int c = Point(new Vector3(q.X, baseY, q.Y), nrm, u, 0);
+            int e = Point(new Vector3(p.X, top, p.Y), nrm, 0, height);
+            int f = Point(new Vector3(q.X, top, q.Y), nrm, u, height);
             b.Tri(a, c, e, nrm);
             b.Tri(c, f, e, nrm);
         }
-        int r0 = b.P.Count / 3;
-        foreach (var p in footprintLocal) b.Vert(new Vector3(p.X, top, p.Y), Vector3.UnitY, 1, 1, 1, p.X, p.Y);
         var tris = Triangulate(footprintLocal);
+        var rise = architecture?.RoofRise(height) ?? 0;
+        var canopy = rise > 0 ? HipRidge(footprintLocal, area) : null;
+        var cap = canopy ?? footprintLocal;
+        float capY = canopy is null ? top : top + rise;
+        int r0 = b.P.Count / 3;
+        foreach (var p in cap) Point(new Vector3(p.X, capY, p.Y), Vector3.UnitY, p.X, p.Y);
         foreach (var (x, y, z) in tris) b.Tri(r0 + x, r0 + y, r0 + z, Vector3.UnitY);
+        if (canopy is not null)
+        {
+            for (int i = 0; i < n; i++)
+            {
+                var j = (i + 1) % n;
+                var a = new Vector3(footprintLocal[i].X, top, footprintLocal[i].Y);
+                var c = new Vector3(footprintLocal[j].X, top, footprintLocal[j].Y);
+                var d = new Vector3(canopy[i].X, capY, canopy[i].Y);
+                var e = new Vector3(canopy[j].X, capY, canopy[j].Y);
+                var normal = Vector3.Normalize(Vector3.Cross(c - a, d - a));
+                if (normal.Y < 0) normal = -normal;
+                var first = Point(a, normal, a.X, a.Z);
+                Point(c, normal, c.X, c.Z);
+                Point(d, normal, d.X, d.Z);
+                Point(e, normal, e.X, e.Z);
+                b.Tri(first, first + 1, first + 2, normal);
+                b.Tri(first + 1, first + 3, first + 2, normal);
+            }
+        }
         if (bottom)
         {
             int r1 = b.P.Count / 3;
@@ -176,6 +205,27 @@ public static class MeshBuilders
             foreach (var (x, y, z) in tris) b.Tri(r1 + x, r1 + y, r1 + z, -Vector3.UnitY);
         }
         return b.Build();
+    }
+
+    static Vector2[]? HipRidge(IReadOnlyList<Vector2> ring, float area)
+    {
+        if (ring.Count != 4) return null;
+        var a = ring[1] - ring[0];
+        var b = ring[3] - ring[0];
+        var length = a.Length();
+        var depth = b.Length();
+        // Keep the roof inside the surveyed footprint. Irregular outlines keep their original flat cap.
+        if (Math.Min(length, depth) < 3 || Math.Max(length, depth) > 31 ||
+            Math.Abs(area) < length * depth * .92f ||
+            Vector2.DistanceSquared(ring[2], ring[0] + a + b) > .36f) return null;
+        var centre = ring.Aggregate(Vector2.Zero, (sum, p) => sum + p) * .25f;
+        var along = Vector2.Normalize(length >= depth ? a : b);
+        return ring.Select(p =>
+        {
+            var offset = p - centre;
+            var longitudinal = along * Vector2.Dot(offset, along);
+            return centre + longitudinal * .69f + (offset - longitudinal) * .2f;
+        }).ToArray();
     }
 
     static float SignedArea(IReadOnlyList<Vector2> p)

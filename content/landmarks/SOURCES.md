@@ -59,3 +59,12 @@ blender -b --factory-startup --python-exit-code 1 --python tools/assets/high_str
 ```
 
 The National Gallery model covers the visible south frontage and dome. Sculpture and rear elevations use simplified shapes sized for the game's cameras.
+## London building variety
+
+The London network uses one batched building material with deterministic facade families for York and Portland-style stone, warm stock brick, Georgian and red-brick masonry, stucco, modern stone and glass, mews and utility buildings. Building outlines remain based on the existing OpenStreetMap data. Only near-rectangular footprints receive a raised, inset roof. Known historic buildings use distinct finishes and, where appropriate, authored facade modules.
+
+- The Mall's stone terraces, lower colonnade, slate roofs and end pavilions follow [Historic England’s Carlton House Terrace listing](https://historicengland.org.uk/listing/the-list/list-entry/1209780) and [the south elevation archive photograph](https://historicengland.org.uk/images-books/photos/item/AA077535).
+- The large red-brick facade combines pale stone bands and slate above the window bays. The modules draw on [the Old Admiralty Building facade reference](https://www.building.co.uk/focus/the-old-admiralty-building-back-in-her-majestys-service/5109511.article).
+- The coach-house bay uses London stock brick, painted double doors and sash windows. [Historic England’s Park Square Mews listing](https://historicengland.org.uk/listing/the-list/list-entry/1221986?section=comments-and-photos)
+- Street View was checked at [St James's](https://www.google.com/maps/@?api=1&map_action=pano&pano=k7w1foVdFPsHSTjR2pc07Q&heading=265&pitch=5), [Carlton House Terrace](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=51.505879%2C-0.130776&heading=330&pitch=10) and the [western Mall garden boundary](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=51.503352%2C-0.136929&heading=334&pitch=8). The walls use existing map ways `868706035` and `868706040`. Images were used for visual reference.
+- [Duke of York Column](https://historicengland.org.uk/listing/the-list/list-entry/1239383) and [Royal Artillery Memorial on The Mall](https://historicengland.org.uk/listing/the-list/list-entry/1273903) replace two placeholder building footprints. Rebuild the metre-scale sculptures and plinths with `blender -b --factory-startup --python-exit-code 1 --python tools/assets/mall_monuments.py`.

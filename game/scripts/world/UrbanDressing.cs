@@ -11,7 +11,7 @@ internal static class UrbanDressing {
     "iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin", "street-bin",
     "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "k6-kiosk", "hydrant-cover", "hydrant-marker",
     "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover",
-    "cycle-stands", "street-planter", "cafe-table", "flag-span", "park-meadow", "park-wildflowers"
+    "cycle-stands", "street-planter", "cafe-table", "flag-span", "park-meadow", "park-wildflowers", "mall-garden-wall"
   ];
 
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) {
@@ -80,6 +80,8 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("serpentine-south") && Math.Abs(e - 526761) < 16 && Math.Abs(n - 179994) < 17
     || kit.Heritage.Contains("serpentine-north") && e is > 526976 and < 527026 && n is > 180251 and < 180289
     || kit.Heritage.Contains("nelson-column") && double.Hypot(e - 530018.74, n - 180419.57) < 10
+    || kit.Heritage.Contains("duke-of-york-column") && double.Hypot(e - 529758.75, n - 180251.88) < 4
+    || kit.Heritage.Contains("mall-artillery-memorial") && double.Hypot(e - 529809.61, n - 180158.84) < 6.5
     || kit.Heritage.Contains("trafalgar-square") && e is > 529938 and < 530065 && n is > 180471 and < 180546;
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
@@ -300,12 +302,40 @@ internal static class UrbanDressing {
       foreach (var (e, n) in new[] { (529961d, 180483d), (529975d, 180486d), (530009d, 180496d), (530029d, 180502d) })
         if (Legal(e, n, .7))
           Add("ceremonial-lantern", At(e, n, hm.HeightAt(e, n)), Basis.Identity);
+    if (kit.Urban.ContainsKey("mall-garden-wall")) {
+      // The two garden boundaries are mapped separately from the pedestrian railings along The Mall.
+      (double Height, (double E, double N)[] Points)[] gardenWalls = [
+        (2.12, [(529343.80, 179911.78), (529443.01, 179980.22), (529432.01, 179998.77),
+                (529420.06, 180018.98), (529412.01, 180032.14)]),
+        (2.50, [(529588.89, 180094.49), (529581.49, 180089.62), (529455.66, 180001.57),
+                (529427.61, 180043.58), (529405.37, 180080.68)]),
+      ];
+      foreach (var (height, line) in gardenWalls)
+        for (var j = 0; j + 1 < line.Length; j++) {
+          var a = line[j];
+          var b = line[j + 1];
+          var sections = (int)Math.Ceiling(double.Hypot(b.E - a.E, b.N - a.N) / 4);
+          for (var i = 0; i < sections; i++) {
+            var t = (double)i / sections;
+            var u = (double)(i + 1) / sections;
+            var e0 = double.Lerp(a.E, b.E, t); var n0 = double.Lerp(a.N, b.N, t);
+            var e1 = double.Lerp(a.E, b.E, u); var n1 = double.Lerp(a.N, b.N, u);
+            var (e, n) = ((e0 + e1) * .5, (n0 + n1) * .5);
+            if (!inside(e, n) || roads.Near(e, n, 2) || paths.Near(e, n, .9)) continue;
+            var p = At(e0, n0, hm.HeightAt(e0, n0) - .08);
+            var q = At(e1, n1, hm.HeightAt(e1, n1) - .08);
+            var axis = (q - p).Normalized();
+            Add("mall-garden-wall", (p + q) * .5f,
+              new Basis((q - p) * .25f, Vector3.Up * (float)(height / 2.5), axis.Cross(Vector3.Up).Normalized()));
+          }
+        }
+    }
     paving.Emit(steps, kit.StreetPaving);
     foreach (var (key, transforms) in placements) {
       var (name, x, z) = key;
       var mesh = name == "UnionFlag" ? (Mesh)kit.UnionFlag! : kit.Urban[name];
       var centre = new Vector3((x + .5f) * 150, 0, (z + .5f) * 150);
-      var shadow = kit.Detail > 0 && name is "flagpole" or "UnionFlag" or "cycle-stands" or "street-planter" or "cafe-table" or "park-bench";
+      var shadow = kit.Detail > 0 && name is "flagpole" or "UnionFlag" or "cycle-stands" or "street-planter" or "cafe-table" or "park-bench" or "mall-garden-wall";
       steps.Add(p => SceneryBuilder.Multi(p, $"Urban_{name}_{x}_{z}", mesh, transforms, centre, name is "flagpole" or "UnionFlag" ? 420 : 290, shadow));
     }
   }

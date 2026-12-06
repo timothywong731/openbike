@@ -218,7 +218,8 @@ public static class SceneryBuilder {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
-    // Buildings: per tile per style. Dressed landmarks are replaced by Dressing models.
+    // London shares a facade material per tile, with per-building finishes stored in the mesh.
+    var london = world.Area == WorldLoader.NetworkArea;
     var buckets = new Dictionary<((int, int), string), List<MeshData>>();
     foreach (var b in world.Buildings) {
       if (PalaceSite.ReplacesBuilding(world.Area, b.Id, kit.Palace)) continue;
@@ -228,15 +229,16 @@ public static class SceneryBuilder {
       var fp = b.Footprint.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
       if (fp.Count < 3) continue;
       var style = b.Id == "osm-120316250" && kit.Heritage.Contains("apsley-gate") ? "civic" : b.Style;
-      var key = (Tile(fp.Average(p => p.X), fp.Average(p => p.Y)), WorldKit.Styles.Contains(style) ? style : "brick");
+      var key = (Tile(fp.Average(p => p.X), fp.Average(p => p.Y)), london ? "london" : WorldKit.Styles.Contains(style) ? style : "brick");
+      var finish = london ? LondonArchitecture.For(b, b.Footprint.Average(p => p[0]), b.Footprint.Average(p => p[1])) : (LondonArchitecture?)null;
       if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
       var replacement = frontages?.Fit(b, world);
-      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM, omitWalls: replacement));
+      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM, omitWalls: replacement, architecture: finish));
     }
     foreach (var (k, l) in buckets) {
       var a = MeshConvert.Arrays(MeshBuilders.Merge(l), out var centre); var name = $"B_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}";
       steps.Add(p => {
-        using var mesh = MeshConvert.Mesh(a, kit.Buildings[k.Item2]); a.Dispose(); // the node holds the mesh; the arrays are on the GPU
+        using var mesh = MeshConvert.Mesh(a, london ? kit.LondonBuildings : kit.Buildings[k.Item2]); a.Dispose(); // the node holds the mesh; the arrays are on the GPU
         p.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, Position = centre, VisibilityRangeEnd = BuildingRange });
       });
     }
