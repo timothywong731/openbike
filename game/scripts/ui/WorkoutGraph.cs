@@ -11,6 +11,10 @@ public partial class WorkoutGraph : Control {
   readonly List<(Vector2[] Pts, Color[] Cols)> _bars = new(); // screen space, rebuilt on SetWorkout/Resized only
   readonly List<Rect2> _free = new(); Vector2[] _hatch = [];
   double _progress = -1; float _drawnX = -10;
+  double _top = 1.2; // the graph's top as a fraction of FTP
+
+  /// <summary>The y (own coordinates) of a target at <paramref name="ftpFraction"/> of FTP: the FTP guide line is YAt(1).</summary>
+  public float YAt(double ftpFraction) => Size.Y - (float)(ftpFraction / _top) * Size.Y;
 
   public WorkoutGraph() { MouseFilter = MouseFilterEnum.Ignore; }
 
@@ -31,7 +35,7 @@ public partial class WorkoutGraph : Control {
     if (_w is not { DurationS: > 0 } w || Size.X < 2 || Size.Y < 2) return;
     double F(double v, TargetUnit u) => u == TargetUnit.Watts ? v / _ftpW : v;
     var erg = w.Segments.Where(s => s.Kind == SegmentKind.Erg).Select(s => Math.Max(F(s.StartTarget, s.Unit), F(s.EndTarget, s.Unit)));
-    var top = Math.Max(1.2, erg.DefaultIfEmpty(0).Max() * 1.08); // headroom above the highest target
+    var top = _top = Math.Max(1.2, erg.DefaultIfEmpty(0).Max() * 1.08); // headroom above the highest target
     var H = Size.Y;
     float Y(double f) => Math.Min(H - 2, H - (float)(f / top) * H); // at least 2 px tall
     var hatch = new List<Vector2>();

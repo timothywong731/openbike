@@ -148,6 +148,10 @@ public partial class RideSummary : CanvasLayer {
     Stat("AVG HR  bpm", _stats?.AvgHr is { } h ? h.ToString("0", Inv) : "--");
     Stat("CADENCE  rpm", cad is { Length: > 0 } ? cad.Average().ToString("0", Inv) : "--");
     left.AddChild(grid);
+    if (_series is { PowerW.Length: > 0 } se) {
+      left.AddChild(Ui.Label("TIME IN ZONE", "Cap"));
+      var zs = new ZoneStrip(); zs.Set(ZoneStrip.RideSeconds(se.PowerW, App.I.Settings.Profile.FtpW)); left.AddChild(zs);
+    }
     if (_stats is { } s) {
       if (s.Workout is { } w && w.Results.Any(r => r.RiddenS > 0)) left.AddChild(Intervals(w.Results));
       if (s.Standings is { } field) left.AddChild(Standings(field));

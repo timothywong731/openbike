@@ -72,7 +72,7 @@ public partial class Main : Control {
   public override void _Ready() {
     Theme = Ui.Theme;
     BuildMenu(); AudioDirector.I?.SetMusicContext(MusicContext.Menu);
-    _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Message += Toast;
+    _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Start += e => { SetWorkout(e); StartRide(); }; _library.Message += Toast;
     AddChild(_library); AsTab(_library, "Workouts");
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker); AsTab(_racePicker, "Race");
     _routePicker = new RoutePicker(); _routePicker.Selected += RouteChanged; AddChild(_routePicker); AsTab(_routePicker, "Routes");
