@@ -6,10 +6,11 @@ using OpenBike.Core.World;
 
 namespace OpenBike;
 
-// The ride camera and the rider's drawn heading, eased round corners (Core: YawSpring, LookAhead); and the camera's dev evidence: --cam-strip <dir> --strip-from <m> --strip-to <m> [--strip-every <s>] rides (at
-// --time-scale) to ride distance `from`, then at real time saves a frame every `every` seconds (default 0.25) as <dir>/NNN.png until
-// `to`, and prints the camera's and the rider's yaw rates over the window (max and 99th percentile, deg/s) and the camera's largest
-// yaw acceleration (deg/s^2), then finishes the ride.
+// The ride camera (ChaseCamera: chase or first person, the setting and the C key) and the rider's drawn heading, eased round corners
+// (Core: YawSpring, LookAhead). And the camera's dev evidence: --cam-strip <dir> --strip-from <m> --strip-to <m> [--strip-every <s>]
+// rides (at --time-scale) to ride distance `from`, then at real time saves a frame every `every` seconds (default 0.25) as <dir>/NNN.png
+// until `to`, and prints the camera's and the rider's yaw rates over the window (max and 99th percentile, deg/s) and the camera's
+// largest yaw acceleration (deg/s^2), then finishes the ride.
 public partial class RideScene {
   bool _stripInit; string? _stripDir; double _stripFrom, _stripTo, _stripEvery, _stripT; int _stripN;
   float _camYawWas, _riderYawWas; double _camRateWas; bool _stripSeen;
@@ -25,12 +26,15 @@ public partial class RideScene {
 
   bool _groupAhead; bool _fakeLine; // dev --bots-line <n>: n made-up riders in single file straight ahead (FakeLine)
 
-  // After the rider is placed: the chase camera aims along the rider's way ahead (the cursor's: a pick at the next junction counts), and
-  // rises over a group in the rider's line ahead (on the route, where the bots ride).
+  // After the rider is placed: the camera aims along the rider's way ahead (the cursor's: a pick at the next junction counts), and the
+  // chase view rises over a group in the rider's line ahead (on the route, where the bots ride).
   void CameraFrame(RideSnapshot snap, double dt) {
-    var p = snap.Position; var c = _session!.Cursor; var a = c.Ahead(LookAhead.AheadM(snap.SpeedKmh / 3.6, YawSpring.ChaseSmoothS));
+    var p = snap.Position; var c = _session!.Cursor; var v = snap.SpeedKmh / 3.6;
+    var a = c.Ahead(LookAhead.AheadM(v, YawSpring.ChaseSmoothS)); var e = c.Ahead(LookAhead.AheadM(v, YawSpring.FirstPersonSmoothS));
     _groupAhead = c.OnRoute && GroupAhead.InLine(_groupAhead, snap.RouteProgressM, _humanLeftM, _fakeBots > 0 ? _fake : snap.Bots);
-    _cam.Follow(dt, LookAhead.Bearing(p.E, p.N, a.E, a.N, p.HeadingRad), _groupAhead);
+    _cam.View = CameraViews.Parse(App.I.Settings.CameraView);
+    _cam.Follow(dt, new ChaseCamera.Aim(LookAhead.Bearing(p.E, p.N, a.E, a.N, p.HeadingRad), LookAhead.Bearing(p.E, p.N, e.E, e.N, p.HeadingRad),
+      _groupAhead, v, snap.CadenceRpm, snap.PowerW, snap.GradePct));
   }
 
   // The ride's C key: the other camera view, saved (the Audio & world card's Camera row shows it).
