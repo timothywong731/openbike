@@ -91,6 +91,8 @@ def main():
     summary = {}
     for c in classes:
         got = [r[c] for r in results.values() if r.get(c)]
+        if not got:
+            continue
         summary[c] = {k: np.median([g[k] for g in got], 0) for k in ("all", "lit", "shade")}
         summary[c]["images"] = len(got)
     print("\nMedian over all images (sRGB 0-1 and hex): class, all, sunlit, shade, sunlit/shade per channel (linear light)")

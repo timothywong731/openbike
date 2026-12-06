@@ -69,6 +69,7 @@ public partial class Main : Control {
   RideScene? _ride; PauseMenu? _pause; RideSummary? _summary; RampResultDialog? _rampDialog; RaceResultDialog? _raceDialog;
 
   public override void _Ready() {
+    if (App.I.Relaunching) { SetProcess(false); return; } // App is restarting on the Graphics preset's renderer
     Theme = Ui.Theme;
     BuildMenu(); AudioDirector.I?.SetMusicContext(MusicContext.Menu);
     BuildPicker();
@@ -340,23 +341,35 @@ public partial class Main : Control {
     var mv = Volume("Music volume", s.MusicVolume);
     var fx = Volume("Effects", s.EffectsVolume);
     var amb = Volume("Ambience", s.AmbienceVolume);
-    var dr = new HBoxContainer(); dr.AddThemeConstantOverride("separation", 12);
-    dr.AddChild(Ui_Label("World detail", 180));
-    var det = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
-    foreach (var n in WorldDetailLevel.Names) det.AddItem(n);
-    det.Selected = WorldDetailLevel.IndexOf(s.WorldDetail);
-    dr.AddChild(det); col.AddChild(dr);
-    col.AddChild(Ui.Label("Low and Medium draw fewer people, cars and clouds, for slower PCs. (restart ride to apply)", "Unit", wrap: true));
+    OptionButton Choice(string label, string[] items, int selected) {
+      var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
+      row.AddChild(Ui_Label(label, 180));
+      var ob = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
+      foreach (var n in items) ob.AddItem(n);
+      ob.Selected = selected; row.AddChild(ob); col.AddChild(row);
+      return ob;
+    }
+    var det = Choice("Graphics", WorldDetailLevel.Names, WorldDetailLevel.IndexOf(s.WorldDetail));
+    var tod = Choice("Time of day", LightRig.Labels, LightRig.IndexOf(s.TimeOfDay));
+    var gfxNote = Ui.Label("", "Unit", wrap: true); col.AddChild(gfxNote);
+    void GfxNote() { // Low runs the Mobile renderer: Godot picks it at start-up (App.RelaunchForRenderer)
+      var running = RenderingServer.GetCurrentRenderingMethod();
+      var restart = running is GraphicsPreset.Mobile or GraphicsPreset.ForwardPlus && running != GraphicsPreset.For(WorldDetailLevel.Names[det.Selected]).Renderer;
+      gfxNote.Text = (restart ? "Restart OpenBike to switch renderer. " : "")
+        + "Low uses the lighter renderer and draws fewer people, cars and clouds, for slower PCs; Ultra adds the sharpest shadows and smoothing. (restart ride to apply)";
+    }
+    GfxNote();
     var feel = Volume("Draft feel on trainer", s.DraftFeelPct / 100);
     col.AddChild(Ui.Label("In a draft the trainer gets easier, like the road (SIM mode; ERG never changes). 0 = speed only.", "Unit", wrap: true));
     void Dim() { mv.Editable = music.ButtonPressed; mv.Modulate = new Color(1, 1, 1, music.ButtonPressed ? 1 : 0.45f); } // music off: its volume rests
     void Changed() {
       Dim();
       App.I.SetAudioWorld(App.I.Settings with { MusicOn = music.ButtonPressed, MusicVolume = mv.Value, EffectsVolume = fx.Value, AmbienceVolume = amb.Value,
-        WorldDetail = WorldDetailLevel.Names[det.Selected], DraftFeelPct = Math.Round(feel.Value * 100) });
+        WorldDetail = WorldDetailLevel.Names[det.Selected], TimeOfDay = LightRig.Names[tod.Selected], DraftFeelPct = Math.Round(feel.Value * 100) });
+      GfxNote();
     }
     music.Toggled += _ => { Changed(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
-    mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed();
+    mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed(); tod.ItemSelected += _ => Changed();
     feel.ValueChanged += _ => Changed();
     fx.DragEnded += _ => AudioDirector.I?.PlaySting("notify", -4); // hear the new effects level, as a toast plays it
     Dim();

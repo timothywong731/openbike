@@ -75,17 +75,7 @@ public partial class RideScene : Node3D {
     _perf = args.Contains("--perf"); _perfLap = args.Contains("--perf-lap");
     if (_perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); // the GPU's share of a frame (Perf)
 
-    _env = new WorldEnvironment { Environment = GD.Load<Godot.Environment>("res://style/GameStyle.tres") };
-    AddChild(_env);
-    var shadowDetail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
-    AddChild(new DirectionalLight3D {
-      LightColor = new Color("fff4e0"), LightEnergy = 1.14f, ShadowEnabled = true,
-      DirectionalShadowMaxDistance = shadowDetail == 0 ? 140f : 220f,
-      DirectionalShadowSplit1 = 0.09f, DirectionalShadowSplit2 = 0.25f, DirectionalShadowSplit3 = 0.53f,
-      DirectionalShadowBlendSplits = true,
-      ShadowBlur = shadowDetail == 2 ? 1.4f : 1.1f,
-      RotationDegrees = new Vector3(-44, 304, 0),
-    });
+    (_env, _) = RideLook.Build(this, App.I.Settings); // the environment, the sun and the viewport's AA from the Graphics and Time of day settings
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 

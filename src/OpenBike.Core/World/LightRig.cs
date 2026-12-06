@@ -27,15 +27,15 @@ public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb Su
   public static int IndexOf(string? setting) => Math.Max(0, Array.FindIndex(Names, n => string.Equals(n, setting?.Trim(), StringComparison.OrdinalIgnoreCase)));
 
   public static LightRig For(string? setting) => IndexOf(setting) switch {
-    1 => new(58, 200, Rgb.Hex(0xfff6ea), 2.6f, true, 1f, 0.9f,
-      Rgb.Hex(0x2f78e0), Rgb.Hex(0xa9d3fb), Rgb.Hex(0xc8e0f8), Rgb.Hex(0xffffff), Rgb.Hex(0xc9d2e2), 0.35f,
-      Rgb.Hex(0xbcd6f0), 0.55f, 120, 2600, 0.004f, 1.0f),
+    1 => new(58, 200, Rgb.Hex(0xfff6ea), 3.2f, true, 1f, 0.8f,
+      Rgb.Hex(0x1554c8), Rgb.Hex(0x9ccdf8), Rgb.Hex(0xc8e0f8), Rgb.Hex(0xffffff), Rgb.Hex(0xc9d2e2), 0.5f,
+      Rgb.Hex(0xbcd6f0), 0.55f, 120, 2600, 0.0006f, 1.15f),
     2 => new(40, 220, Rgb.Hex(0xe4e8ee), 0.9f, false, 0.35f, 1.6f,
-      Rgb.Hex(0x8a98ab), Rgb.Hex(0xc4cad2), Rgb.Hex(0xcfd0d0), Rgb.Hex(0xe6e8ec), Rgb.Hex(0x9ea6b3), 0.9f,
-      Rgb.Hex(0xb8bec6), 0.8f, 60, 1800, 0.01f, 1.05f),
-    _ => new(28, 240, Rgb.Hex(0xffd29c), 3.2f, true, 1f, 0.75f,
-      Rgb.Hex(0x3b82e6), Rgb.Hex(0x9fcdfb), Rgb.Hex(0xffd4a3), Rgb.Hex(0xfff3ea), Rgb.Hex(0xc9c3dc), 0.4f,
-      Rgb.Hex(0xd9d4cf), 0.6f, 80, 2400, 0.012f, 0.95f),
+      Rgb.Hex(0x8a98ab), Rgb.Hex(0xc4cad2), Rgb.Hex(0xcfd0d0), Rgb.Hex(0xe6e8ec), Rgb.Hex(0x9ea6b3), 0.95f,
+      Rgb.Hex(0xb8bec6), 0.8f, 60, 1800, 0.002f, 1.25f),
+    _ => new(28, 240, Rgb.Hex(0xffd29c), 3.8f, true, 1f, 0.75f,
+      Rgb.Hex(0x1a62d8), Rgb.Hex(0x86c4fb), Rgb.Hex(0xffd4a3), Rgb.Hex(0xfff3ea), Rgb.Hex(0xc9c3dc), 0.7f,
+      Rgb.Hex(0xd9d4cf), 0.6f, 80, 2400, 0.0015f, 1.2f),
   };
 
   /// <summary>DirectionalLight3D RotationDegrees (x, y) for a sun at this elevation and azimuth: the light shines along its -Z, Godot's -Z is
