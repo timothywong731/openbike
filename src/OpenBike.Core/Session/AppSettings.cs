@@ -6,7 +6,9 @@ namespace OpenBike.Core.Session;
 
 /// <param name="HrLinkPreset">Hidden knob (not in the UI): BLE link preset requested for the HR device, parsed with LinkPresets.Parse
 /// (missing/unknown = LinkPresets.HrDefault, "None" = no request).</param>
-/// <param name="WorldDetail">"High" | "Medium" | "Low" (later tasks scale world life by it); volumes are linear 0..1.</param>
+/// <param name="WorldDetail">The Graphics setting: "Low" | "Medium" | "High" | "Ultra" (WorldDetailLevel: world life; GraphicsPreset: the
+/// renderer and its effects); volumes are linear 0..1.</param>
+/// <param name="TimeOfDay">"GoldenHour" | "Midday" | "Overcast" (LightRig; missing/unknown = GoldenHour).</param>
 /// <param name="GhostReplay">Free-ride lap ghosts, parsed with GhostReplays.Parse (missing/unknown = PersonalBest).</param>
 /// <param name="AutoUpload">Queue each saved ride for the enabled services. Flags only: credentials live in the secret store, never here.</param>
 /// <param name="StravaEnabled">Set by a successful Strava connect, cleared by Disconnect.</param>
@@ -20,7 +22,7 @@ public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? Bi
     string? GhostReplay = nameof(Ghosts.GhostReplay.PersonalBest), // = LinkPresets.HrDefault
     bool AutoUpload = true, bool StravaEnabled = false, bool IntervalsEnabled = false,
     bool MusicOn = true, double MusicVolume = 0.6, double EffectsVolume = 0.8, double AmbienceVolume = 0.6, string WorldDetail = "High",
-    string? RouteId = null, double DraftFeelPct = 100, string BotMode = "Off", double GroupLevelWkg = 2.5) {
+    string? RouteId = null, double DraftFeelPct = 100, string BotMode = "Off", double GroupLevelWkg = 2.5, string TimeOfDay = "GoldenHour") {
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 

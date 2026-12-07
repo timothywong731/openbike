@@ -8,6 +8,7 @@ namespace OpenBike.Core.Tests.World;
 
 public class WorldLifeTests {
   [Theory]
+  [InlineData("Ultra", 50, 5, true, 40, 40, 8, 12, 20, 6)]
   [InlineData("High", 40, 5, true, 40, 40, 8, 12, 20, 6)]
   [InlineData("Medium", 25, 3, true, 25, 24, 5, 9, 15, 4)]
   [InlineData("Low", 15, 1, false, 12, 12, 3, 6, 10, 2)]
@@ -21,10 +22,11 @@ public class WorldLifeTests {
   [InlineData("Low", 0)]
   [InlineData(" medium ", 1)]
   [InlineData("HIGH", 2)]
+  [InlineData("Ultra", 3)]
   [InlineData("bogus", 2)] // unknown or missing: High, the default, as For
   [InlineData(null, 2)]
   public void DetailSelection_MenuIndex(string? setting, int index) {
-    Assert.Equal(["Low", "Medium", "High"], WorldDetailLevel.Names);
+    Assert.Equal(["Low", "Medium", "High", "Ultra"], WorldDetailLevel.Names);
     Assert.Equal(index, WorldDetailLevel.IndexOf(setting));
     Assert.Equal(WorldDetailLevel.For(setting), WorldDetailLevel.For(WorldDetailLevel.Names[index])); // the menu shows what For draws
   }

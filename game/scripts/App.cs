@@ -77,6 +77,7 @@ public partial class App : Node {
     }
     Settings = SettingsStore.Load(SettingsPath, out var reset);
     if (reset) Startup.Add(("Settings were reset (couldn't read settings.json)", true));
+    if (RelaunchForRenderer()) return;
     _simPersisted = Settings.UseSimulatedBike;
     if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true }; // in memory only, never saved
     InitSync(args);
@@ -91,7 +92,7 @@ public partial class App : Node {
     }
     var bikeAddr = Addr("--bike-addr", Settings.BikeAddress);
     var hrAddr = Addr("--hr-addr", Settings.HrAddress);
-    DiagLog.Write($"App launch args=[{string.Join(' ', args)}] sim={Settings.UseSimulatedBike} bike={(bikeAddr is { } x1 ? x1.ToString("X12") : "none")} '{Settings.BikeName}' hr={(hrAddr is { } x2 ? x2.ToString("X12") : "none")} '{Settings.HrName}' hrLinkPreset='{Settings.HrLinkPreset}' log={LogPath}");
+    DiagLog.Write($"App launch args=[{string.Join(' ', args)}] sim={Settings.UseSimulatedBike} bike={(bikeAddr is { } x1 ? x1.ToString("X12") : "none")} '{Settings.BikeName}' hr={(hrAddr is { } x2 ? x2.ToString("X12") : "none")} '{Settings.HrName}' hrLinkPreset='{Settings.HrLinkPreset}' renderer={RenderingServer.GetCurrentRenderingMethod()} graphics={Settings.WorldDetail} log={LogPath}");
 
     try {
       string? route = null; // the world parse (for the upload title) only when a ride was recovered
@@ -105,6 +106,27 @@ public partial class App : Node {
 
     if (bikeAddr is { } ba) AttachBike(ba);
     if (hrAddr is { } ha) AttachHr(ha);
+  }
+
+  /// <summary>True while this process hands over to a relaunch with the Graphics preset's renderer (Main then builds nothing).</summary>
+  public bool Relaunching { get; private set; }
+
+  /// <summary>Graphics Low runs the Mobile renderer, the rest Forward+ (GraphicsPreset). Godot picks it at start-up, so when the saved preset
+  /// wants the other one this relaunches the game once with Godot's --rendering-method flag (RendererSwitch) and quits, before any device,
+  /// ride file or upload is touched. It passes the process's whole command line: Godot drops the engine flags it consumed (--path,
+  /// --resolution, ...) from OS.GetCmdlineArgs. A dev run that passes --rendering-method itself is never relaunched.</summary>
+  bool RelaunchForRenderer() {
+    var running = RenderingServer.GetCurrentRenderingMethod();
+    var wanted = GraphicsPreset.For(Settings.WorldDetail).Renderer;
+    var cmd = System.Environment.GetCommandLineArgs()[1..];
+    for (var i = 0; i + 1 < cmd.Length && cmd[i] != "--"; i++) // Godot has moved into the project folder: a relative --path would miss
+      if (cmd[i] == "--path") cmd[i + 1] = ProjectSettings.GlobalizePath("res://");
+    if (RendererSwitch.RelaunchArgs(running, wanted, cmd) is not { } args) return false;
+    var pid = OS.CreateProcess(OS.GetExecutablePath(), args);
+    DiagLog.Write($"renderer {running}, Graphics {Settings.WorldDetail} wants {wanted}: relaunch [{string.Join(' ', args)}] -> pid {pid}");
+    if (pid <= 0) return false; // could not start it: carry on as running
+    Relaunching = true; GetTree().Quit();
+    return true;
   }
 
   /// <summary>Local "yyyy-MM-dd HH:mm" of a ride from its file stem (UTC "yyyyMMdd-HHmmss", also the upload queue's ride id), else the stem.</summary>
@@ -289,11 +311,11 @@ public partial class App : Node {
   public void SetProfile(Profile p) { Settings = Settings with { Profile = p }; Save(); }
   public void SetSimulated(bool on) { Settings = Settings with { UseSimulatedBike = on }; _simPersisted = on; Save(); }
   public void SetGhostReplay(GhostReplay r) { Settings = Settings with { GhostReplay = r.ToString() }; Save(); }
-  /// <summary>Audio & world: saved, and the audio applies at once; the detail applies when the next ride builds its world; the draft
+  /// <summary>Audio & world: saved, and the audio applies at once; the graphics and time of day when the next ride builds its world; the draft
   /// feel at once (a ride reads it every frame).</summary>
   public void SetAudioWorld(AppSettings s) {
     Settings = Settings with { MusicOn = s.MusicOn, MusicVolume = s.MusicVolume, EffectsVolume = s.EffectsVolume, AmbienceVolume = s.AmbienceVolume, WorldDetail = s.WorldDetail,
-      DraftFeelPct = s.DraftFeelPct };
+      TimeOfDay = s.TimeOfDay, DraftFeelPct = s.DraftFeelPct };
     Save(); AudioDirector.I?.ApplySettings(Settings);
   }
   /// <summary>"Ride with" (BotPicker): "Off" | "Group" | "Company", and the pace group's level.</summary>

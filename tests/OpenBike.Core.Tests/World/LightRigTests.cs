@@ -1,0 +1,71 @@
+using OpenBike.Core.Session;
+using OpenBike.Core.World;
+
+namespace OpenBike.Core.Tests.World;
+
+public class LightRigTests {
+  static readonly LightRig Golden = LightRig.For("GoldenHour"), Midday = LightRig.For("Midday"), Overcast = LightRig.For("Overcast");
+
+  [Fact] public void Names_InTheMenusOrder_GoldenHourFirstAndDefault() {
+    Assert.Equal(["GoldenHour", "Midday", "Overcast"], LightRig.Names);
+    Assert.Equal(["Golden hour", "Midday", "Overcast"], LightRig.Labels);
+    Assert.Equal(0, LightRig.IndexOf(null)); Assert.Equal(0, LightRig.IndexOf("bogus")); Assert.Equal(1, LightRig.IndexOf(" midday "));
+    Assert.Equal(Golden, LightRig.For(null)); Assert.Equal(Golden, LightRig.For("bogus"));
+    Assert.Equal("GoldenHour", new AppSettings().TimeOfDay);
+  }
+
+  [Fact] public void GoldenHour_LowWarmSun_CoolSkyFill_SunDiscOn() {
+    Assert.InRange(Golden.SunElevationDeg, 25, 32);
+    Assert.True(Golden.SunColor.R > Golden.SunColor.B + 0.2f); // warm key
+    Assert.True(Golden.SkyZenith.B > Golden.SkyZenith.R + 0.3f); // cool fill from a blue sky
+    Assert.True(Golden.SkyWarm.R > Golden.SkyWarm.B); // the horizon warms toward the sun
+    Assert.True(Golden.SunDisc);
+  }
+
+  [Fact] public void Midday_SunHigherAndWhiterThanGoldenHour() {
+    Assert.True(Midday.SunElevationDeg > Golden.SunElevationDeg + 15);
+    Assert.True(Midday.SunColor.R - Midday.SunColor.B < Golden.SunColor.R - Golden.SunColor.B);
+  }
+
+  [Fact] public void Overcast_WeakSun_BrighterFill_NoDisc_SoftShadows() {
+    Assert.True(Overcast.SunEnergy < Golden.SunEnergy / 2);
+    Assert.True(Overcast.AmbientEnergy > Golden.AmbientEnergy);
+    Assert.False(Overcast.SunDisc);
+    Assert.True(Overcast.ShadowOpacity < Golden.ShadowOpacity);
+    Assert.True(Overcast.CloudCover > Golden.CloudCover);
+  }
+
+  [Fact] public void SunRotation_MatchesGodotsLightFrame() {
+    // the 0.10.0 sun: 44 deg up at azimuth 236 (WSW) was RotationDegrees (-44, 304, 0) in RideScene
+    var (x, y) = LightRig.SunRotationDeg(44, 236);
+    Assert.Equal(-44, x, 3); Assert.Equal(304, y, 3);
+  }
+
+  [Theory]
+  [InlineData(30, 90)] [InlineData(28, 240)] [InlineData(60, 0)]
+  public void TowardSun_PointsUpAtTheElevation_AndAtTheAzimuth(float elev, float az) {
+    var v = LightRig.TowardSun(elev, az); // Godot local: x east, y up, z south
+    Assert.Equal(1, v.Length(), 4);
+    Assert.Equal(MathF.Sin(elev * MathF.PI / 180), v.Y, 4);
+    var bearing = (MathF.Atan2(v.X, -v.Z) * 180 / MathF.PI + 360) % 360;
+    Assert.Equal(az, bearing, 2);
+  }
+
+  [Fact] public void EveryRig_ColoursAreDisplayValues() {
+    foreach (var r in LightRig.Names.Select(LightRig.For))
+      foreach (var c in new[] { r.SunColor, r.SkyZenith, r.SkyHorizon, r.SkyWarm, r.CloudLit, r.CloudShade, r.FogColor }) {
+        Assert.InRange(c.R, 0, 1); Assert.InRange(c.G, 0, 1); Assert.InRange(c.B, 0, 1);
+      }
+  }
+
+  [Fact] public void Settings_WrittenBeforeTheField_LoadAsGoldenHour_AndTheFieldRoundTrips() {
+    var dir = Path.Combine(Path.GetTempPath(), "ob-tod-" + Guid.NewGuid().ToString("N")); var p = Path.Combine(dir, "settings.json");
+    try {
+      Directory.CreateDirectory(dir);
+      File.WriteAllText(p, "{\"Profile\":{},\"WorldDetail\":\"Medium\"}");
+      Assert.Equal("GoldenHour", SettingsStore.Load(p).TimeOfDay);
+      SettingsStore.Save(p, new AppSettings() with { TimeOfDay = "Overcast" });
+      Assert.Equal("Overcast", SettingsStore.Load(p).TimeOfDay);
+    } finally { Directory.Delete(dir, true); }
+  }
+}

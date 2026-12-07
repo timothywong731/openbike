@@ -13,17 +13,20 @@ namespace OpenBike.Core.World;
 /// <param name="BotRigs">Computer riders drawn with the full rider rig (the nearest); the rest are instanced (BotRiders).</param>
 public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int Walkers, int Spectators, int Oncoming, int Parked, int Distant, int BotRigs) {
   /// <summary>The setting's values, in the menu's order.</summary>
-  public static readonly string[] Names = ["Low", "Medium", "High"];
+  public static readonly string[] Names = ["Low", "Medium", "High", "Ultra"];
+  public const int High = 2;
 
-  /// <summary>Index into Names of a setting (trimmed, any case); unknown or missing is High, the default.</summary>
+  /// <summary>Index into Names of a setting (trimmed, any case); unknown or missing is High, the default. The setting is also the
+  /// Graphics preset (GraphicsPreset.For).</summary>
   public static int IndexOf(string? setting) {
     var i = Array.FindIndex(Names, n => string.Equals(n, setting?.Trim(), StringComparison.OrdinalIgnoreCase));
-    return i < 0 ? Names.Length - 1 : i;
+    return i < 0 ? High : i;
   }
 
   public static WorldDetailLevel For(string? setting) => IndexOf(setting) switch {
     0 => new(15, 1, false, 12, 12, 3, 6, 10, 2),
     1 => new(25, 3, true, 25, 24, 5, 9, 15, 4),
+    3 => new(50, 5, true, 40, 40, 8, 12, 20, 6), // Ultra: High's life, a fuller sky
     _ => new(40, 5, true, 40, 40, 8, 12, 20, 6),
   };
 }
