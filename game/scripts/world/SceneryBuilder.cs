@@ -89,7 +89,7 @@ public static class SceneryBuilder {
   // The Mall's crowned lamp standards (tools/assets/mall_lamp.py): paired across the road every 55 m, as Historic England's 44 standards
   // (list entry 1239084) line its 1 km both sides and the Memorial circus, through the Palace's stretch too (palace.py's forecourt has
   // its own four, PalaceDressing). A batch is a 250 m tile, so its LOD1 waits until a tile's corner is out of a rider's reach (BatchLod).
-  internal const string MallLamp = "mall-crown-lamp";
+  internal const string MallLamp = "mall-crown-lamp", WestminsterLamp = "westminster-lamp";
   const float MallLampM = 55, PropLodFadeM = 20;
   const double MouthClearM = 0.6, MallLampSlideM = 4; // furniture keeps this radius out of a crossing mouth; a Mall lamp pair slides at most this far
   static readonly float PropLodM = BatchLod.SwitchM(TileM, PropLodFadeM);
@@ -258,17 +258,18 @@ public static class SceneryBuilder {
     var palace = kit.Palace && chunk.Area == "london_p1";
     bool Free(Vector3 p) => Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z);
     // Lamps, bins, benches and kerb railings keep out of the crossings' dropped-kerb mouths and blisters (a Mall lamp pair slides instead).
-    var zones = new CrossingZones(kit.Markings); var mouthDrops = 0;
+    var zones = new CrossingZones(kit.Markings); var mouthDrops = 0; var edgeIds = edges.Select(e => e.Id).ToArray();
     bool Clear(Vector3 p) => !(zones.InMouth(p.X + oe, on - p.Z, MouthClearM) && ++mouthDrops > 0);
     var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
       p => Free(p) && !(palace && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)) && Clear(p),
       banners, NearOsm, carriageways, paths, chunk.Area == "london_p1" ? Dressed : null,
       // The crowned lamps run on through the Palace's stretch of The Mall (palace.py has none there), clear of its forecourt and memorial.
       keepMallLamp: p => Free(p) && !(palace && (PalaceSite.InForecourt(p.X + oe, on - p.Z) || PalaceSite.InMemorial(p.X + oe, on - p.Z))) && Clear(p),
-      mouth: zones.InMouth);
+      mouth: zones.InMouth, streetLamp: i => edgeIds[i] == "baker-street" ? WestminsterLamp : null);
     if (mouthDrops > 0) GD.Print($"[street] chunk {c.Id}: {mouthDrops} lamps, bins, benches or railings kept out of crossing mouths");
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
     UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground);
+    StreetKit.Chunk(steps, chunk, hm, edges, c, kit, footpaths, ground); // OSM's post boxes, bus stops, cycle docks and signs
     Planting.Add(steps, chunk, hm, kit, Inside, carriageways, footpaths, ground);
   }
 
@@ -475,7 +476,7 @@ public static class SceneryBuilder {
       IEnumerable<(double[][] Points, double WidthM, RoadDressing Style)> roads, Heightmap hm, Func<double, double, byte[], bool> isLand, WorldKit kit,
       Func<double, double, double, Vector3> L, Func<Vector3, bool> keep, bool banners, Func<double, double, bool>? osmRail = null,
       LineIndex? carriageways = null, LineIndex? paths = null, Func<double, double, bool>? dressed = null, Func<Vector3, bool>? keepMallLamp = null,
-      Func<double, double, double, bool>? mouth = null) {
+      Func<double, double, double, bool>? mouth = null, Func<int, string?>? streetLamp = null) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
     var urbanLights = new Dictionary<((int, int), string), List<Transform3D>>();
     var flags = new Dictionary<(int, int), List<Transform3D>>(); var rails = new Dictionary<(int, int), List<Transform3D>>();
@@ -511,11 +512,11 @@ public static class SceneryBuilder {
           var mallLamp = mall && kit.Urban.ContainsKey(MallLamp);
           for (; nextLight < dist + seg; nextLight += street ? 30 : mallLamp ? MallLampM : 35) {
             if (wide) lightOff = (float)NearbySite.MallWidth(widthM, nextLight) / 2 + 1.5f;
-            var f = nextLight - dist;
+            var f = nextLight - dist; var slid = false;
             // A Mall lamp pair slides along the kerb, both sides alike, out of a crossing's mouth (MallLampSlideM at most) rather than lose a lamp.
             if (mallLamp && mouth is not null && CrossingZones.Slide(t => !new[] { lightOff, -lightOff }.Any(o =>
                   mouth(a[0] + te * (f + t) + tn * o, a[1] + tn * (f + t) - te * o, MouthClearM)), MallLampSlideM) is { } slide && slide != 0) {
-              f += slide; mallSlides++;
+              f += slide; slid = true;
             }
             var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, lightOff, 0, s);
             double le = a[0] + te * f + tn * (s * lightOff), ln = a[1] + tn * f - te * (s * lightOff);
@@ -524,8 +525,12 @@ public static class SceneryBuilder {
             var model = mall ? mallLamp ? MallLamp : "ceremonial-lantern" : street ? "modern-lamp" : "park-lantern";
             var alternate = mall ? model : street ? "swan-neck-lamp" : "crown-lantern";
             if ((tag + (int)(nextLight / 105)) % 3 != 0 && kit.Urban.ContainsKey(alternate)) model = alternate;
+            if (street && streetLamp?.Invoke(tag) is { } own && kit.Urban.ContainsKey(own)) model = own;   // Baker Street's Westminster columns
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
-              if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) Put(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
+              if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
+                Put(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
+                if (slid) mallSlides++;
+              }
             } else Keep(lights, Tile(pos.X, pos.Z), light);
             // banners: The Mall's flags on every post; M1's on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is
             // within 17.5 m), on straights only

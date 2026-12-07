@@ -104,5 +104,6 @@ internal static class RoadMarks {
           p.AddChild(m);
         }
       });
+    StreetKit.Beacons(steps, beaconAt, c.Id, kit); // the beacons themselves (street kit)
   }
 }

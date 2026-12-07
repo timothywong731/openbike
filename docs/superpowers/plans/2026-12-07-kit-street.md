@@ -44,7 +44,9 @@ Base: main fae0acc (0.12.0). Branch feat/kit-street. Draw-call budget: +60 on re
    face their traffic), keep out of crossing mouths (slide along the kerb), bus stops out of zig-zags, never on any carriageway, spacing
    per kind; only real OSM points, no invented stops. Proof: `StreetFurnitureTests`.
 6. **Placement (game)** `game/scripts/world/StreetKit.cs` (new file, one call from SceneryBuilder.Chunk; beacons from RoadMarks' points):
-   MultiMesh per 250 m tile, short ranges for small props. Proof: lane check 0, `--e2e` network and `--legacy-world`, perf gate (draw
+   one merged mesh per 250 m tile (a draw call per material, about 3, whatever the mix: a MultiMesh per model per tile would cost ~10x),
+   merged off the main thread, to the medium props' LOD switch (~217 m), and the medium models' LOD1 to 350 m; Baker Street's lamps
+   become the Westminster column. Beacons: a MultiMesh per chunk. Proof: lane check 0, `--e2e` network and `--legacy-world`, perf gate (draw
    calls before/after, <= +60).
 7. **Evidence**: kit gallery; eye-level captures (Baker Street, Oxford Street, The Mall, Outer Circle) beside the concepts, two rounds of
    fixes; density report per street type (items per 100 m vs the bible's section 7) from `street_furniture.json` placements.
