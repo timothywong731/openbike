@@ -239,7 +239,7 @@ public static class SceneryBuilder {
       || kit.Heritage.Contains("serpentine-south") && double.Hypot(e - 526761, n - 179994) < 56
       || kit.Heritage.Contains("serpentine-north") && double.Hypot(e - 527008, n - 180269) < 49;
     var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
-      ? new FrontageDressing.Chunk(fronts, new LondonFrontages(edges, chunk.Roads), hm) : null;
+      ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm) : null;
     var ground = Landcover(chunk.Terrain, landcover);
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
     foreach (var e in edges.Where(e => e.Id is "the-mall" or "constitution-hill" or "park-lane"))
@@ -346,7 +346,8 @@ public static class SceneryBuilder {
       if (fp.Count < 3) continue;
       var style = b.Id == "osm-120316250" && kit.Heritage.Contains("apsley-gate") ? "civic" : b.Style;
       var key = (Tile(fp.Average(p => p.X), fp.Average(p => p.Y)), london ? "london" : WorldKit.Styles.Contains(style) ? style : "brick");
-      var finish = london ? LondonArchitecture.For(b, b.Footprint.Average(p => p[0]), b.Footprint.Average(p => p[1])) : (LondonArchitecture?)null;
+      var finish = london ? LondonArchitecture.For(b, b.Footprint.Average(p => p[0]), b.Footprint.Average(p => p[1]), kit.Frontages?.Facades.Tags(b.Id))
+        : (LondonArchitecture?)null;
       if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
       var replacement = frontages?.Fit(b, world);
       l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM, omitWalls: replacement, architecture: finish));

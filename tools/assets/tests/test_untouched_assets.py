@@ -1,6 +1,7 @@
 """M7's one "untouched assets" guard: every GLB under game/assets/models at M7's common base, against what is here now. A GLB
 keeps every mesh, vertex count and vertex (1e-4 m) unless the table below allows the change; the table is the only place an M7
 task may widen it. Compared with the base commit, not HEAD, so committing cannot hide a change."""
+import json
 import subprocess
 from pathlib import Path
 
@@ -33,6 +34,9 @@ REBUILT = {   # rebuilt whole: their own tests check them
     "urban/mall-garden-wall": "Mall Task 7, test_mall_walls.py",
     "landmarks/london-central-mosque": "M11 regents: rebuilt from OSM and LiDAR (E8), test_regents.py",
 }
+REBUILT |= {f"frontages/{f['file']}": "F1 facades: relief and rooflines, test_frontages.py"   # all 72 elevations
+            for family in json.loads((ROOT / "game/assets/manifest/frontages.json").read_text(encoding="utf-8"))["families"]
+            for f in family["files"]}
 RETIRED = {f"urban/{n}" for n in ("plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
                                   "copper-beech", "horse-chestnut", "poplar-tree")}     | {f"polypizza/tree_{c}" for c in "abc"}   # Task 3: trees.py replaces them, so they must be gone
 DROPPED = {}   # mesh suffixes a GLB may lose whole

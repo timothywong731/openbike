@@ -93,7 +93,7 @@ internal static class ParkKitDressing {
     // Planters by the shopfronts FrontageDressing fits (the same walls), on the pavement, off the carriageway and crossings; with their
     // building (each is in one chunk), wherever the pair falls.
     if (kit.Frontages is { Available: true }) {
-      var site = new LondonFrontages(edges, chunk.Roads);
+      var site = kit.Frontages.Site(edges, chunk.Roads);
       foreach (var b in chunk.Buildings) {
         if (PalaceSite.ReplacesBuilding(chunk.Area, b.Id, kit.Palace) || NearbySite.Replaces(chunk.Area, b.Id, kit.Heritage) || kit.ParkKit.Replaces(b.Id)) continue;
         foreach (var wall in site.Walls(b))

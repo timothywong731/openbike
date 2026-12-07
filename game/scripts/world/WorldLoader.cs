@@ -181,7 +181,7 @@ public static class WorldLoader {
   public static List<string> Attribution() {
     var areas = new List<string>(); var lines = new List<string>();
     foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json"),
-      (NetworkArea, "street_furniture.json"), (NetworkArea, "park_kit.json") }) {
+      (NetworkArea, "street_furniture.json"), (NetworkArea, "park_kit.json"), (NetworkArea, "facades.json") }) {
       var f = $"res://world_data/{area}/{file}";
       if (!Godot.FileAccess.FileExists(f)) continue;
       try {

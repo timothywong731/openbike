@@ -4,35 +4,26 @@ using OpenBike.Core.World;
 namespace OpenBike.World;
 
 internal sealed class FrontageDressing : IDisposable {
-  const string Dir = "res://assets/models/frontages/";
-  const float TileSize = 125;
+  const string Manifest = "res://assets/manifest/frontages.json";   // tools/assets/frontages.py (F1): families, files, heights, signs
+  const float TileSize = 500;   // F2: a chunk's (500 m) bays of one elevation share a batch, so the styled streets add few draw calls
+  // Every bay draws out to its shell's BuildingRange (SceneryBuilder). Godot measures a batch's range from its bounds' centre, so
+  // each batch adds its farthest bay's distance from it (WorldLoader.SideRangeM grows its 500 m tiles' range alike).
   const float Range = 1500;
-  static readonly (LondonBay Type, float Width, float Height, (string File, int SignBase)[] Files)[] Bays = [
-    (LondonBay.BrickShop, 4.5f, 15.2f, [("baker-brick", 56), ("baker-cream-bakery", 8), ("baker-tiled-public-house", 0), ("baker-cafe-terrace", 8)]),
-    (LondonBay.StoneArch, 5.2f, 17.4f, [("baker-arch", 0), ("marylebone-venetian", 0), ("marylebone-brasserie", 16), ("portman-restaurant", 16)]),
-    (LondonBay.DepartmentStore, 6.6f, 22f, [("orchard-stone", 32), ("oxford-beaux-arts", 40), ("oxford-strand-dining", 16), ("oxford-silk-emporium", 32)]),
-    (LondonBay.BrickRetail, 5.25f, 22.2f, [("oxford-brick", 32), ("oxford-polychrome-brick", 40), ("oxford-terracotta-grill", 16), ("oxford-books-arcade", 40)]),
-    (LondonBay.CurtainWall, 5f, 25.9f, [("oxford-glass", 32), ("oxford-smoked-glass", 32), ("oxford-modern-plate-glass", 8), ("oxford-modernes-fin", 32)]),
-    (LondonBay.Townhouse, 4.42f, 13.3f, [("marylebone-terrace", 0), ("marylebone-stock-terrace", 0), ("marylebone-terrace-fanlight", 0), ("marylebone-home-oriel", 0)]),
-    (LondonBay.OrielTerrace, 4.9f, 15.65f, [("baker-bay", 40), ("baker-red-oriel", 48), ("baker-coffee-oriel", 8), ("baker-florist-lantern", 48)]),
-    (LondonBay.BalconyRetail, 6.1f, 21.8f, [("oxford-arcade", 32), ("oxford-iron-balconies", 40), ("oxford-balcony-tea-room", 24), ("oxford-stone-market", 56)]),
-    (LondonBay.NashTerrace, 4.65f, 15.7f, [("nash-terrace", 0), ("regents-stucco-pediment", 0), ("regents-paired-terrace", 0), ("regents-arched-terrace", 0)]),
-    (LondonBay.ParkMansion, 5.3f, 19.4f, [("park-mansion", 0), ("park-lane-oriel", 0), ("park-lane-hotel-entry", 0), ("park-lane-terrace-flower", 0)]),
-    (LondonBay.CarltonTerrace, 5.25f, 22.3f, [("carlton-terrace", 0), ("carlton-ionic", 0), ("carlton-classical-arches", 0), ("carlton-parapet-balconies", 0)]),
-    (LondonBay.CarltonPavilion, 5.25f, 22.3f, [("carlton-pavilion", 0), ("carlton-ornate-gable", 0), ("carlton-arched-pavilion", 0), ("carlton-slate-pavilion", 0)]),
-    (LondonBay.AdmiraltyOffice, 6f, 20.2f, [("admiralty-office", 0), ("whitehall-red-civic", 0), ("whitehall-terracotta-office", 0), ("whitehall-banded-office", 0)]),
-    (LondonBay.Mews, 4.35f, 7.4f, [("london-mews", 0), ("mews-coach-doors", 0), ("mews-studio-fanlight", 0), ("mews-brick-coach-house", 0)]),
-    (LondonBay.TudorCourt, 4.6f, 13.25f, [("tudor-court", 0), ("tudor-gabled-court", 0), ("tudor-stone-mullions", 0), ("tudor-gabled-oriel", 0)]),
-    (LondonBay.StockGrocer, 5.15f, 16.9f, [("stock-grocer", 56), ("marylebone-florist", 48), ("marylebone-greengrocer", 56), ("marylebone-flower-rooms", 48)]),
-    (LondonBay.EdwardianBay, 5.32f, 15.85f, [("edwardian-bay", 0), ("edwardian-double-bay", 0), ("edwardian-fanlight-terrace", 0), ("edwardian-stone-oriel", 0)]),
-    (LondonBay.TerracottaRetail, 6.48f, 22.26f, [("terracotta-retail", 40), ("oxford-green-faience", 8), ("oxford-cream-tile-tearoom", 24), ("oxford-oxblood-tavern", 0)]),
-  ];
-  readonly Dictionary<LondonBay, (Mesh?[] Meshes, int[] SignBases, float Width, float Height)> _meshes = [];
+  readonly Dictionary<LondonBay, (Mesh?[] Meshes, Aabb[] Bounds, FrontageFile[] Files, float Width)> _meshes = [];
+  readonly (Mesh Mesh, Aabb Bounds, float Reach)? _turret;   // F1: the lead-dome corner turret
   readonly ShaderMaterial? _finish;
 
   public bool Available => _meshes.Count > 0;
 
+  /// <summary>facades.json (worldbuild.facades, F2): each building's street, materials, roof and trade; empty when absent.</summary>
+  public LondonFacadeData Facades { get; }
+
+  /// <summary>The frontage site for a chunk's edges and roads, styled from facades.json.</summary>
+  public LondonFrontages Site(IEnumerable<GraphEdge> edges, IEnumerable<Road> roads) => new(edges, roads, Facades);
+
   public FrontageDressing() {
+    var facades = $"res://world_data/{WorldLoader.NetworkArea}/facades.json";
+    Facades = LondonFacadeData.Parse(Godot.FileAccess.FileExists(facades) ? Godot.FileAccess.GetFileAsString(facades) : null);
     if (OS.GetCmdlineUserArgs().Contains("--frontages-off")) return;
     const string atlas = "res://assets/textures/urban/frontage-signs.png";
     if (!ResourceLoader.Exists(atlas)) return;
@@ -41,16 +32,19 @@ internal sealed class FrontageDressing : IDisposable {
     _finish = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/frontages.gdshader") };
     _finish.SetShaderParameter("signs", signs);
     _finish.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
-    foreach (var (type, width, height, files) in Bays) {
-      if (LoadMesh(files[0].File) is not { } primary) continue;
-      _meshes[type] = ([primary, .. files.Skip(1).Select(asset => LoadMesh(asset.File))],
-        files.Select(asset => asset.SignBase).ToArray(), width, height);
+    if (!Godot.FileAccess.FileExists(Manifest)) return;
+    var (dir, families, turret) = FrontageKit.Parse(Godot.FileAccess.GetFileAsString(Manifest));
+    foreach (var family in families) {
+      if (LoadMesh(dir, family.Files[0].File) is not { } primary) continue;
+      Mesh?[] meshes = [primary, .. family.Files.Skip(1).Select(asset => LoadMesh(dir, asset.File))];
+      _meshes[family.Bay] = (meshes, [.. meshes.Select(m => m?.GetAabb() ?? default)], [.. family.Files], family.Width);
     }
-    GD.Print($"[frontages] {_meshes.Values.Sum(m => m.Meshes.Count(mesh => mesh is not null))} London facade models");
+    if (turret is not null && LoadMesh(dir, turret.File) is { } dome) _turret = (dome, dome.GetAabb(), turret.Reach);
+    GD.Print($"[frontages] {_meshes.Values.Sum(m => m.Meshes.Count(mesh => mesh is not null))} London facade models{(_turret is null ? "" : " and the corner turret")}, {Facades.Count} buildings styled from facades.json");
   }
 
-  static Mesh? LoadMesh(string file) {
-    var path = Dir + file + ".glb";
+  static Mesh? LoadMesh(string dir, string file) {
+    var path = dir + file + ".glb";
     if (!ResourceLoader.Exists(path)) return null;
     using var scene = GD.Load<PackedScene>(path);
     var node = scene.Instantiate<Node3D>();
@@ -63,11 +57,13 @@ internal sealed class FrontageDressing : IDisposable {
 
   public sealed class Chunk(FrontageDressing kit, LondonFrontages site, Heightmap ground) {
     readonly Dictionary<(int X, int Z, LondonBay Bay, int Variant), List<(Transform3D Transform, Color Finish)>> _tiles = [];
+    readonly Dictionary<(int X, int Z), List<(Transform3D Transform, Color Finish)>> _turrets = [];
 
     public HashSet<int>? Fit(Building b, WorldData world) {
       HashSet<int>? fitted = null;
-      foreach (var wall in site.Walls(b)) {
-        if (!kit._meshes.TryGetValue(wall.Bay, out var model)) continue;
+      var walls = site.Walls(b).ToList();
+      foreach (var wall in walls) {
+        if (!kit._meshes.ContainsKey(wall.Bay)) continue;
         var pavement = ground.HeightAt(wall.East + wall.OutEast * .55, wall.North + wall.OutNorth * .55);
         var baseH = Math.Clamp(pavement, b.BaseH - .5, b.BaseH + Math.Min(5, b.HeightM * .24));
         var height = b.BaseH + b.HeightM - baseH;
@@ -76,16 +72,17 @@ internal sealed class FrontageDressing : IDisposable {
         var normal = new Vector3((float)wall.OutEast, 0, (float)-wall.OutNorth);
         var along = new Vector3(-normal.Z, 0, normal.X);
         var width = (float)(wall.Width / wall.Count);
-        var basis = new Basis(along * (width / model.Width), Vector3.Up * ((float)height / model.Height), -normal);
         var seed = LondonFrontages.AppearanceSeed(b.Id);
+        var trade = kit.Facades.Tags(b.Id)?.Shop;   // F3: the fascias read the trade OSM maps in the building
         for (var i = 0; i < wall.Count; ++i) {
           var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
             && kit._meshes.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
-          var (variant, paint, sign, display) = LondonFrontages.Appearance(seed, wall, i);
+          var (variant, paint, sign, display) = LondonFrontages.Appearance(seed, wall, i, wall.Roof);
           var style = kit._meshes[type];
           if (style.Meshes[variant] is null) variant = 0;
-          var signBase = style.SignBases[variant];
-          var signRow = (uint)signBase + sign % 8;
+          // Each elevation fits its roofline's top (a mansard's ridge, a parapet's coping) to the building's height.
+          var basis = new Basis(along * (width / style.Width), Vector3.Up * ((float)height / style.Files[variant].Height), -normal);
+          var signRow = (uint)LondonFacades.SignBlock(trade, style.Files[variant].SignBase, sign) + sign % 8;
           var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), type, variant);
           if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
           var pos = origin + along * ((i + .5f - wall.Count / 2f) * width);
@@ -94,32 +91,56 @@ internal sealed class FrontageDressing : IDisposable {
         }
         (fitted ??= []).Add(wall.Index);
       }
+      // F1: a lead dome over a domed corner block's corner, standing on its roofline behind both fronts.
+      if (kit._turret is { } turret && fitted is not null)
+        foreach (var t in site.Turrets(b, walls, turret.Reach)) {
+          var p = WorldFrame.ToLocal(t.East, t.North, b.BaseH + b.HeightM, world.Origin.E, world.Origin.N);
+          var normal = new Vector3((float)t.OutEast, 0, (float)-t.OutNorth);
+          var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize));
+          if (!_turrets.TryGetValue(tile, out var domes)) _turrets[tile] = domes = [];
+          domes.Add((new(new Basis(new Vector3(-normal.Z, 0, normal.X), Vector3.Up, -normal), new Vector3(p.X, p.Y, p.Z)),
+            new Color((LondonFrontages.AppearanceSeed(b.Id) & 255) / 255f, .5f / 12, .5f / 64, 0)));
+        }
       return fitted;
     }
 
     public void Add(Steps steps) {
       foreach (var (tile, bays) in _tiles) {
         var model = kit._meshes[tile.Bay];
-        var mesh = model.Meshes[tile.Variant]!;
-        var centre = new Vector3((tile.X + .5f) * TileSize, 0, (tile.Z + .5f) * TileSize);
-        steps.Add(parent => {
-          using var mm = new MultiMesh {
-            Mesh = mesh, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true, InstanceCount = bays.Count,
-          };
-          for (var i = 0; i < bays.Count; i++) {
-            var (xf, finish) = bays[i];
-            mm.SetInstanceTransform(i, new(xf.Basis, xf.Origin - centre));
-            mm.SetInstanceCustomData(i, finish);
-          }
-          parent.AddChild(new MultiMeshInstance3D {
-            Name = $"Fronts_{tile.X}_{tile.Z}_{tile.Bay}_{tile.Variant}", Multimesh = mm, MaterialOverride = kit._finish,
-            Position = centre, VisibilityRangeEnd = Range,
-            // Keep the replacement walls in the caster silhouette of their original block.
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-          });
-        });
+        Batch(steps, $"Fronts_{tile.X}_{tile.Z}_{tile.Bay}_{tile.Variant}", model.Meshes[tile.Variant]!, model.Bounds[tile.Variant], tile.X, tile.Z, bays);
       }
+      if (kit._turret is { } turret)
+        foreach (var (tile, domes) in _turrets) Batch(steps, $"Turrets_{tile.X}_{tile.Z}", turret.Mesh, turret.Bounds, tile.X, tile.Z, domes);
+    }
+
+    void Batch(Steps steps, string name, Mesh mesh, Aabb bounds, int x, int z, List<(Transform3D Transform, Color Finish)> bays) {
+      var centre = new Vector3((x + .5f) * TileSize, 0, (z + .5f) * TileSize);
+      // Packed here, off the main thread: per instance the transform's three rows (SceneryBuilder.Packed) and the custom data.
+      var buffer = new float[bays.Count * 16];
+      Aabb? aabb = null;   // the batch's bounds, so the main thread need not walk its instances
+      for (var i = 0; i < bays.Count; i++) {
+        var box = new Transform3D(bays[i].Transform.Basis, bays[i].Transform.Origin - centre) * bounds;
+        aabb = aabb is { } sum ? sum.Merge(box) : box;
+        var ((m, o), f, k) = ((bays[i].Transform.Basis, bays[i].Transform.Origin - centre), bays[i].Finish, i * 16);
+        (buffer[k], buffer[k + 1], buffer[k + 2], buffer[k + 3]) = (m.X.X, m.Y.X, m.Z.X, o.X);
+        (buffer[k + 4], buffer[k + 5], buffer[k + 6], buffer[k + 7]) = (m.X.Y, m.Y.Y, m.Z.Y, o.Y);
+        (buffer[k + 8], buffer[k + 9], buffer[k + 10], buffer[k + 11]) = (m.X.Z, m.Y.Z, m.Z.Z, o.Z);
+        (buffer[k + 12], buffer[k + 13], buffer[k + 14], buffer[k + 15]) = (f.R, f.G, f.B, f.A);
+      }
+      var mid = (aabb ?? default).GetCenter();
+      var farthest = bays.Max(bay => (bay.Transform.Origin - centre - mid).Length());
+      steps.Add(parent => {
+        using var mm = new MultiMesh {
+          Mesh = mesh, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+          UseCustomData = true, InstanceCount = bays.Count, Buffer = buffer, CustomAabb = aabb ?? default,
+        };
+        parent.AddChild(new MultiMeshInstance3D {
+          Name = name, Multimesh = mm, MaterialOverride = kit._finish,
+          Position = centre, VisibilityRangeEnd = Range + farthest,
+          // Keep the replacement walls in the caster silhouette of their original block.
+          CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
+      });
     }
   }
 
@@ -127,6 +148,7 @@ internal sealed class FrontageDressing : IDisposable {
   public void Dispose() {
     foreach (var model in _meshes.Values)
       foreach (var mesh in model.Meshes) mesh?.Dispose();
+    _turret?.Mesh.Dispose();
     _finish?.Dispose();
   }
 }

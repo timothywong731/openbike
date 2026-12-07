@@ -9,6 +9,10 @@ varying vec3 world_n;
 
 void vertex() {
 	variation = INSTANCE_CUSTOM;
+	// F3: about a third of the shop units have wound their awning in: its fabric folds away into the fascia (per unit: paint, sign).
+	if (UV2.x > 0.145 && UV2.x < 0.17 && fract(variation.g * 7.31 + variation.b * 17.3) < 0.34) {
+		VERTEX = vec3(0.0);
+	}
 	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
