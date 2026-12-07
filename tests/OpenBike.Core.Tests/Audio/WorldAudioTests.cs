@@ -9,11 +9,13 @@ public class WorldAudioTests {
   [Theory]
   [InlineData("The Mall", RoadSurface.Red)]
   [InlineData("Constitution Hill", RoadSurface.Red)]
+  [InlineData("Spur Road", RoadSurface.Red)]          // the red roads the markings draw red (RoadMarkings.RedRoad) sound red
+  [InlineData("Queen's Gardens", RoadSurface.Red)]
   [InlineData("Outer Circle", RoadSurface.Asphalt)]
   [InlineData("Oxford Street", RoadSurface.Asphalt)]
   [InlineData("", RoadSurface.Asphalt)]
   [InlineData(null, RoadSurface.Asphalt)]
-  public void ForRoad_RedOnTheMallAndConstitutionHill(string? road, RoadSurface s) => Assert.Equal(s, RoadSurfaces.ForRoad(road));
+  public void ForRoad_RedOnTheRedRoads(string? road, RoadSurface s) => Assert.Equal(s, RoadSurfaces.ForRoad(road));
 
   [Theory]
   [InlineData("sett", RoadSurface.Setts)]

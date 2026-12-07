@@ -540,8 +540,12 @@ public static class RoadMarkings
         }
 
         marks.RemoveAll(m => m.Layer != Layer.Footway && t.Offset((m.S0 + m.S1) / 2, (m.O0 + m.O1) / 2) is var (me, mn) && Covered(me, mn, -0.3));
+        // Kerbs line a carriageway or the ceremonial red asphalt (Constitution Hill is a cycleway in OSM, kerbed in life); a stretch over
+        // a park path (footway, untagged, a cycle track, the paved plaza by Wellington Arch even where it is named red) has none.
+        var bare = spans.Select((sp, i) => (Sp: sp, From: i == 0 ? 0 : sp.From, To: i + 1 < spans.Count ? spans[i + 1].From : len))
+            .Where(x => !Carriageway(x.Sp.Tags) && !(x.Sp.Tags.Red == 1 && x.Sp.Tags.Surf is null)).Select(x => (x.From, x.To)).ToList();
         foreach (var side in new[] { -1, 1 })
-            foreach (var (a, z) in clear[side])
+            foreach (var (a, z) in Subtract(clear[side], bare).Where(r => r.Item2 - r.Item1 >= 2))
                 kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));
         return (marks, kerbs, beacons);
     }

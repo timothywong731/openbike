@@ -4,9 +4,10 @@ namespace OpenBike.Core.Audio;
 public enum RoadSurface { Asphalt, Red, Setts, Gravel }
 
 public static class RoadSurfaces {
-  /// <summary>The Mall and Constitution Hill are red tarmac (their real coarse red chippings); every other road asphalt, until surface
-  /// data says otherwise (FromTag).</summary>
-  public static RoadSurface ForRoad(string? roadName) => roadName is "The Mall" or "Constitution Hill" ? RoadSurface.Red : RoadSurface.Asphalt;
+  /// <summary>The Royal Parks' red roads (RoadMarkings.RedRoad: the Mall, Constitution Hill, ...) are red tarmac (their real coarse red
+  /// chippings); every other road asphalt, until surface data says otherwise (FromTag).</summary>
+  public static RoadSurface ForRoad(string? roadName) =>
+    roadName is not null && World.RoadMarkings.RedRoad(roadName) ? RoadSurface.Red : RoadSurface.Asphalt;
 
   /// <summary>An OSM <c>surface</c> tag (or a name: "red", "setts"), for surface data from the world (the ground track) or the dev flag;
   /// null for anything else, so the road's default stands.</summary>

@@ -152,6 +152,25 @@ public class RoadMarkingsTests
     }
 
     [Fact]
+    public void KerbsLineOnlyTheCarriagewayAndTheRedAsphalt_NotAParkPathsFootwayFlagsOrCycleTrack()
+    {
+        // A network edge that starts on a park footway (untagged: the Broadwalk, the Park Lane path), runs down a street, then a paved
+        // cycle track (Cumberland Gate), the paved plaza named Constitution Hill, then its red asphalt (a cycleway in OSM, kerbed in life).
+        var r = Road() with { Spans = [new MarkSpan(0, WayTags.None), new MarkSpan(40, Street), new MarkSpan(70, Street with { Lanes = 2 }),
+            new MarkSpan(100, new WayTags(Hw: "cycleway", Surf: "flags")), new MarkSpan(120, new WayTags(Hw: "cycleway", Surf: "flags", Red: 1)),
+            new MarkSpan(150, new WayTags(Hw: "cycleway", Red: 1))] };
+        var kerbs = RoadMarkings.Place(r, None, Index(r)).Kerbs;
+        foreach (var side in new[] { -1, 1 })
+        {
+            var runs = kerbs.Where(k => k.Side == side).OrderBy(k => k.S0).ToList();
+            Assert.Equal(2, runs.Count);   // the street's two spans make one run
+            Assert.Equal((40.0, 100.0), (runs[0].S0, runs[0].S1));
+            Assert.Equal((150.0, 200.0), (runs[1].S0, runs[1].S1));
+        }
+        Assert.Empty(RoadMarkings.Place(Road(tags: WayTags.None), None, Index(Road(tags: WayTags.None))).Kerbs);   // an untagged path: none
+    }
+
+    [Fact]
     public void ABusLaneIsRedWithItsLineAndTextAndACycleLaneHasItsLineAndSymbol()
     {
         var r = Road(width: 10, tags: Street with { Hw = "primary", Bus = "left", Cycle = "right" });

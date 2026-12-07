@@ -156,24 +156,7 @@ internal static class UrbanDressing {
           var (ae, an) = KerbPoint(i, side);
           var (be, bn) = KerbPoint(i + 1, side);
           var (ke, kn) = ((ae + be) / 2, (an + bn) / 2);
-          if (!kit.Markings.Any && edgeDressed && !PalaceOwns(ke, kn) && Legal(ke, kn, .125, avoidTrees: false)) { // with markings.json: RoadMarks' swept kerbs
-            if (!roads.Near(ae, an, .10) && !roads.Near(be, bn, .10)
-                && !paths.Near(ae, an, .55) && !paths.Near(be, bn, .55)) {
-              // Tie the top to the road edge and sink enough skirt to meet the terrain.
-              double start = Math.Min(a.H + WorldLoader.RideableLift + .02, hm.HeightAt(ae, an));
-              double end = Math.Min(b.H + WorldLoader.RideableLift + .02, hm.HeightAt(be, bn));
-              if (a.H - start < .27 && b.H - end < .27) {
-                var span = new Vector3((float)(be - ae), (float)(end - start), (float)(an - bn));
-                var dropAtEnd = paths.Near(be, bn, 1.65) && !paths.Near(ae, an, 1.65);
-                var dropAtStart = paths.Near(ae, an, 1.65) && !paths.Near(be, bn, 1.65);
-                var lowered = (dropAtEnd || dropAtStart) && kit.Urban.ContainsKey("kerb-dropped");
-                var axis = span.Normalized() * (lowered ? (dropAtEnd ? 1 : -1) : side);
-                var lateral = axis.Cross(Vector3.Up).Normalized();
-                var kerb = new Basis(axis * span.Length(), Vector3.Up, lateral);
-                Add(lowered ? "kerb-dropped" : "kerb-straight", At(ke, kn, (start + end) / 2), kerb);
-              }
-            }
-          }
+          // The kerbs are RoadMarks' (swept along the edge from markings.json); kerb-straight and kerb-dropped are kit-view pieces.
           if (street && edgeDressed && inside(ke, kn))
             paving.Add((ae, an), (be, bn), KerbPoint(i, side, pavementWidth),
               KerbPoint(i + 1, side, pavementWidth), a.H, b.H, pavementWidth, (float)a.RoadOffsetM, (float)b.RoadOffsetM);

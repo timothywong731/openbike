@@ -78,7 +78,7 @@ public class AssetManifestTests
         "swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal", "stone-bollard", "banded-bollard",
         "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"];
     static readonly string[] KitOnly = ["rail-end", "rail-corner", "iron-gate", "keep-left-bollard", "signal-button", "pedestrian-signal",
-        "signal-cabinet", "k6-kiosk", "kerb-return", "paving-slab", "utility-cover"];
+        "signal-cabinet", "k6-kiosk", "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "utility-cover"];   // the kerbs: RoadMarks sweeps them
     static readonly Dictionary<int, string[]> KitRows = new() {
         [0] = ["k6-kiosk", "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "street-bin", "hydrant-marker", "hydrant-cover"],
         [1] = ["park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole"],
