@@ -192,9 +192,11 @@ survey (`research_notes/Visual overhaul/london_street_assets.md`: lamps every 25
 | civic (Whitehall, Trafalgar Sq, Charing Cross) | Westminster, Horse Guards Parade, Trafalgar Square | 0-4 | 6-8 | 25-35 (security rows, ~3 m) | 2-3 | 0-2 | 50-120 | bollards 14 (14 m pitch, each side) |
 | park drive (Outer Circle, Hyde Park drives) | Hyde Park Barracks, Apsley Gate | 8-14 (irregular) | 3 (park side, ~33 m) | 0-2 | 1 | 1 | 5-10 | lamps 5.7, benches 1, bushes 25 |
 
-Reading: today's lamp pitch already matches; the gaps are trees on the Georgian and ceremonial streets (we place OSM's real trees
-only), civic bollard rows (a factor of 3-4 short) and people on the high streets and at the landmarks. These are targets for the street
-dressing rules, not a licence to block a lane: the owner's lane rule (nothing static in a rideable lane) wins, and `--lane-check` gates it.
+Reading: today's lamp pitch matches everywhere except The Mall, where the 0.12 crowned lamps stand paired every 55 m (~3.6 per
+100 m, below the 4-6 above; an estimate from Historic England's count, which the owner is to confirm, section 8). The gaps are trees
+on the Georgian and ceremonial streets (we place OSM's real trees only), civic bollard rows (a factor of 3-4 short) and people on
+the high streets and at the landmarks. These are targets for the street dressing rules, not a licence to block a lane: the owner's
+lane rule (nothing static in a rideable lane) wins, and `--lane-check` gates it.
 
 ## 8. The reference asset and the review gate
 
