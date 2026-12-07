@@ -6,6 +6,9 @@ namespace OpenBike.World;
 /// <summary>Loads imported GLBs as one merged multi-surface ArrayMesh (node transforms baked) so a model can be a single MultiMesh.</summary>
 public static class AssetLibrary {
   const string Dir = "res://assets/models/polypizza/", ManifestDir = "res://assets/manifest/";
+  /// <summary>Specular levels by material name, which glTF cannot carry (Godot reads no specular extension): black paint's iron at the
+  /// default 0.5 mirrors the golden sun and reads brown (art bible section 2).</summary>
+  static readonly Dictionary<string, float> Specular = new() { ["London Iron"] = .2f };
 
   static readonly Lazy<AssetManifest> manifest = new(() => AssetManifest.Parse(DirAccess.GetFilesAt(ManifestDir)
     .Where(f => f.EndsWith(".json", StringComparison.Ordinal)).Select(f => (f, Godot.FileAccess.GetFileAsString(ManifestDir + f)))));
@@ -71,7 +74,7 @@ public static class AssetLibrary {
         outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
         var mat = m.SurfaceGetMaterial(si);
         if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.AlbedoColor *= tint ?? Colors.White;   // per-channel modulate: brightens/greens foliage
-          if (urban) { bm.VertexColorUseAsAlbedo = true; bm.VertexColorIsSrgb = false; }
+          if (urban) { bm.VertexColorUseAsAlbedo = true; bm.VertexColorIsSrgb = false; if (Specular.TryGetValue(bm.ResourceName, out var spec)) bm.MetallicSpecular = spec; }
           else { bm.Roughness = 1f; bm.Metallic = 0f; }
           bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
         if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort

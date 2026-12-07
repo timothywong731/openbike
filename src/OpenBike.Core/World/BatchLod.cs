@@ -13,4 +13,9 @@ public static class BatchLod
     /// <summary>The nearest LOD switch (its cross-fade spanning ±<paramref name="fadeM"/>) for a batch of a <paramref name="cellM"/> m
     /// square cell.</summary>
     public static float SwitchM(float cellM, float fadeM) => cellM / MathF.Sqrt(2) + ReachM + fadeM;
+
+    /// <summary>SwitchM turned round: the largest square cell whose props all stay at LOD0 within <paramref name="aheadM"/> of a rider,
+    /// wherever they stand in it, for a switch at <paramref name="switchM"/> cross-fading over ±<paramref name="fadeM"/>. A family that
+    /// must stay sharp further ahead than ReachM batches in cells this small (more draw calls) rather than moving its switch.</summary>
+    public static float CellM(float switchM, float fadeM, float aheadM) => (switchM - fadeM - aheadM) * MathF.Sqrt(2);
 }
