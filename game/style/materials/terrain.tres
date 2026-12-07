@@ -19,6 +19,10 @@ uniform vec2 lc_size = vec2(1.0);
 // shade_lift: the warm light sunlit facades and pavements bounce into the shade, as emission (docs/art/surfaces.md: the concept's
 // shade is ~1/2.4 of its sunlit value, the sky fill alone gives ~1/12, so ground in shadow read navy)
 uniform float shade_lift = 0.6; // asphalt takes the road's 1.2 (road.tres)
+// grass_lift: grass and the wood floor take less, lifted toward half grey. Their sunlit albedo is bright and saturated: at 0.6 of it the
+// lawn in shade came out nearly as bright as in the sun (sun/shade ~1.4, the concept's 1.3-2.4) and neon green (the concept's shaded
+// lawn is a muted green, saturation ~0.5), so the tree shadows vanished from the parks.
+uniform float grass_lift = 0.25;
 uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
 uniform vec3 paving : source_color = vec3(0.53, 0.51, 0.50);
 uniform vec3 grass : source_color = vec3(0.41, 0.57, 0.17);
@@ -64,8 +68,11 @@ void fragment() {
 	floor_c *= drift_tint;
 	vec3 grit = gravel * (1.0 + 0.30 * grain + 0.10 * aggregate + 0.12 * patches);
 	vec3 tar = mix(asphalt, red_asphalt, red) * (1.0 + 0.30 * aggregate + 0.10 * patches);
-	ALBEDO = pave * w.r + lawn * w.g + floor_c * w.b + grit * w.a + tar * road;
-	EMISSION = lift_tint * shade_lift * (ALBEDO + tar * road * mix(1.0, 2.0 * red_lift - 1.0, red));   // asphalt: twice the lift, red 2 x red_lift
+	vec3 green = lawn * w.g + floor_c * w.b;
+	vec3 hard = pave * w.r + grit * w.a + tar * road;
+	ALBEDO = hard + green;
+	vec3 green_lift = grass_lift * mix(vec3(dot(green, vec3(0.2126, 0.7152, 0.0722))), green, 0.5);
+	EMISSION = lift_tint * (shade_lift * (hard + tar * road * mix(1.0, 2.0 * red_lift - 1.0, red)) + green_lift);   // asphalt: twice the lift, red 2 x red_lift
 	float red_road = red * road;   // the red asphalt answers the sun as the road ribbons do (road.tres), so the two meet without a seam
 	ROUGHNESS = mix(1.0, 0.85 + 0.16 * aggregate, red_road);
 	SPECULAR = mix(0.16, 0.23, red_road);

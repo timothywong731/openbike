@@ -48,7 +48,10 @@ Albedos in sRGB (linear in brackets), against published real-world ranges:
 
 **Shade lift.** Every ground material emits `albedo x lift_tint x shade_lift` (warm tint #fff5eb): the light the sunlit facades and
 pavements bounce into the shade, which the rig's sky fill does not carry. Asphalt and paint take 1.2, red asphalt 1.2 x `red_lift` 1.6,
-setts 1.0, flags, gravel and grass 0.6 (their concept sunlit/shade ratios are higher). Fitted to the concept: with the measured response of this renderer (sunlit
+setts 1.0, flags and gravel 0.6 (their concept sunlit/shade ratios are higher). Grass and the wood floor take `grass_lift` 0.25 of
+their albedo half-greyed: at 0.6 of the full albedo the lawn in shade came out nearly as bright as in the sun and neon green, and the
+tree shadows vanished (lawn sun/shade ~2.2 and saturation ~0.75 now, the concept's 1.3-2.4 and 0.6-0.8, its shaded lawn a muted
+green). Fitted to the concept: with the measured response of this renderer (sunlit
 roughly 3x albedo, sky-only shade roughly 0.2x after AgX), a lift of about 1.2 brings the asphalt's sun/shade ratio from ~12 to ~2.5.
 `shade_lift` is a material uniform: if a later light rig gives the shade more fill, lower it there, not the albedos.
 
