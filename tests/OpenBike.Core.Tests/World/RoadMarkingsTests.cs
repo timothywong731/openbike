@@ -181,6 +181,56 @@ public class RoadMarkingsTests
     }
 
     [Fact]
+    public void ACarRoadKeepsBothKerbsOverAsphaltOrWaterBehind()
+    {
+        // The Serpentine Bridge: water behind one kerb, the raster's asphalt behind the other; the Mall's apron by Admiralty Arch.
+        var r = Road() with { Cars = true };
+        byte? Ground(double e, double n) => e < E0 ? RoadMarkings.Water : RoadMarkings.Asphalt;
+        var kerbs = RoadMarkings.Place(r, None, Index(r), ground: Ground).Kerbs;
+        foreach (var side in new[] { -1, 1 })
+            Assert.Equal([(0.0, 200.0)], kerbs.Where(k => k.Side == side).Select(k => (k.S0, k.S1)));
+    }
+
+    [Fact]
+    public void AnEdgeLineRunsOnWhereTheKerbDropsOverAsphaltBehind()
+    {
+        // The Hyde Park Corner island: the kerb drops over the at-grade apron, the 1012.1 edge line still marks the ridden carriageway.
+        var r = Road(edge: true);
+        byte? Ground(double e, double n) => e > E0 && n - N0 is > 40 and < 100 ? RoadMarkings.Asphalt : RoadMarkings.Paving;
+        var (ms, kerbs, _) = RoadMarkings.Place(r, None, Index(r), ground: Ground);
+        Assert.Equal(2, kerbs.Count(k => k.Side == 1));
+        var edge = At(ms, 3.5 - RoadMarkings.EdgeLineM);
+        Assert.Equal(200, edge.Sum(m => m.S1 - m.S0), 3);
+    }
+
+    [Fact]
+    public void AKerbNeedsGroundThatIsNotAsphaltBehindIt_AndABlisterNeedsFootwayPaving()
+    {
+        // Hyde Park Corner: the road raster's asphalt runs on past a carriageway's mapped edge. Behind the right (east) kerb the ground is
+        // asphalt from s 40 to 100 and grass from s 100; paving everywhere else and all along the left.
+        var data = Data("""{"crossings":[{"kind":"zebra","points":[[528990,180060],[529010,180060]]},{"kind":"plain","points":[[528990,180150],[529010,180150]]}]}""");
+        var r = Road();
+        byte? Ground(double e, double n) => e < E0 + 3.5 ? RoadMarkings.Paving : n - N0 is > 40 and < 100 ? RoadMarkings.Asphalt : n - N0 >= 100 ? (byte)1 : RoadMarkings.Paving;
+        var (ms, kerbs, _) = RoadMarkings.Place(r, data, Index(r), ground: Ground);
+        var right = kerbs.Where(k => k.Side == 1).ToList();
+        Assert.Equal(2, right.Count);                                                  // no kerb over the asphalt...
+        Assert.InRange(right[0].S1, 38, 40.5); Assert.InRange(right[1].S0, 99.5, 102);
+        Assert.Equal(200, right[1].S1, 6);                                             // ...but beside grass it stays
+        var left = Assert.Single(kerbs, k => k.Side == -1);
+        Assert.Equal((0, 200), (left.S0, left.S1));
+        // the zebra's right blister had no kerb, the plain crossing's would lie on grass: only the left (paved) side keeps them
+        var tactile = ms.Where(m => m.Layer == Layer.Footway).ToList();
+        Assert.Equal(2, tactile.Count);
+        Assert.All(tactile, m => Assert.True(m.O0 < 0));
+        Assert.Single(tactile, m => m.Paint == Paint.TactileRed);
+        // asphalt only in the first metre behind the kerb (a narrow island the 2 m raster half covers): the kerb stays
+        byte? Strip(double e, double n) => e - E0 is > 3.5 and < 3.5 + RoadMarkings.KerbW + 1 ? RoadMarkings.Asphalt : RoadMarkings.Paving;
+        Assert.Equal(2, RoadMarkings.Place(r, data, Index(r), ground: Strip).Kerbs.Count);
+        // off the landcover grid (a null class) nothing changes
+        Assert.Equal(4, RoadMarkings.Place(r, data, Index(r), ground: (_, _) => null).Marks.Count(m => m.Layer == Layer.Footway));
+    }
+
+    [Fact]
     public void ABusLaneIsRedWithItsLineAndTextAndACycleLaneHasItsLineAndSymbol()
     {
         var r = Road(width: 10, tags: Street with { Hw = "primary", Bus = "left", Cycle = "right" });

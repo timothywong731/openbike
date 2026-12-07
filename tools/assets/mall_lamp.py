@@ -9,8 +9,9 @@ either side of the stem across the kerb, an urn and a gilded crown. (The real As
 carry twin bracketed lamps and a fluted stem but a ship over a cypher on top; the concept and the owner's brief crown them.)
 
 Conventions (art bible): metres; Blender +Z up; origin at the centre of the pedestal's foot; the front (+Y, glTF -Z) faces the road and
-the lanterns run along Y, across the kerb: side by side to a rider, as in the concept. One mesh, three materials: the urban kit's
-London Finish (iron) and London Glazing (the gilt's sheen), and Lamp Glass (faintly emissive: the concept's lanterns glow), flat
+the lanterns run along Y, across the kerb: side by side to a rider, as in the concept. One mesh, three materials: London Iron (fully
+rough, no metal: black paint; the game sets its specular to 0.2, which glTF does not carry, or the golden sun's reflection turns it
+brown), the urban kit's London Glazing (the gilt's sheen), and Lamp Glass (faintly emissive: the concept's lanterns glow), flat
 shaded. Vertex colour `Finish` (linear): the bible's albedo swatches x occlusion (contact from the kit's KitMesh, cavity by part),
 alpha 1 (rigid). Budgets: medium prop, LOD0 <= 2500 triangles, LOD1 <= 40 % of it and <= 800.
 """
@@ -34,6 +35,7 @@ SWATCHES = {   # art bible section 2 albedo, checked in game (its section 2 note
 LIT = 2   # material index of the lantern glass: a third material, warm and faintly emissive (the concept's lanterns glow at golden
 #           hour; art bible section 3)
 GLOW = ("ffd9a0", .45)   # its emission colour and strength
+IRON_SPECULAR = .2   # AssetLibrary.Specular sets the same in game (glTF has no specular level without an extension Godot reads)
 CAVITY = .88   # under overhangs: lantern bottoms, the capital's and the urn's undersides, the crown's dome inside its arches
 urban.COLORS.update({k: urban.COLORS.get(k) or tuple(urban.linear(int(v[i:i + 2], 16) / 255) for i in (0, 2, 4))
                      for k, v in SWATCHES.items()})
@@ -155,13 +157,14 @@ def build(lod, glass):
     # side seen from the road. The octagonal stem, cup and crown map onto themselves.
     m.verts = [(-y, x, z) for x, y, z in m.verts]
     ob = m.finish(NAME + ("-lod1" if lod else ""), BUDGET[lod])
-    ob.data.materials.append(glass)   # KitMesh.finish adds London Finish and London Glazing; the glass faces index the third
+    ob.data.materials.append(glass)   # KitMesh.finish adds London Iron and London Glazing; the glass faces index the third
     return ob
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    urban.MATERIALS[False] = urban.make_material("London Finish", .81, .06)
+    urban.MATERIALS[False] = iron = urban.make_material("London Iron", 1, 0)
+    iron.node_tree.nodes.get("Principled BSDF").inputs["Specular IOR Level"].default_value = IRON_SPECULAR   # Blender's sheets only
     urban.MATERIALS[True] = urban.make_material("London Glazing", .33, .08)
     glass = glass_material()
     OUT.mkdir(parents=True, exist_ok=True)

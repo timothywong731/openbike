@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 from shapely.geometry import LineString, Point
-from shapely.ops import substring
+from shapely.ops import substring, unary_union
 
 from .geo import bng_to_wgs84
 from .roads import chain_loop, orient_clockwise, resample, signed_area, smooth_loop, start_near
@@ -97,6 +97,33 @@ def centrelines(lines, roads):
                                        [q for t, p, _ in lines if t.get("name") == rc["start_near_osm_name"] for q in p])[0]
         out.append(r)
     return out
+
+
+def side_streets(lines, roads, duplicate_m):
+    """The ways no road rides, less each road's own other carriageway or slip pieces: a way named like a road and lying
+    wholly within duplicate_m of it. A road with `side_carriageways` (a cycle track named like the car road beside it, as
+    on Constitution Hill) lets same-name ways of other highway classes stay side streets, so the car road is drawn."""
+    used = set().union(*(r["ways"] for r in roads))
+    zones = {}
+    def own(t, p):
+        rs = frozenset(r["id"] for r in roads if t.get("name", "") in r["osm_names"]
+                       and not (r.get("side_carriageways") and t["highway"] not in r.get("highways", [])))
+        if not rs:
+            return False
+        if rs not in zones:
+            zones[rs] = unary_union([LineString(r["line"]) for r in roads if r["id"] in rs]).buffer(duplicate_m)
+        return zones[rs].contains(LineString(p))
+    return [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p))]
+
+
+def alongside(lines, roads):
+    """The car road a `side_carriageways` track is named after (its same-name ways of other highway classes), beside the
+    track or carrying on round from it (Queen's Gardens round the Victoria Memorial): an open road, never a closed side
+    street, so no junction barrier closes it where its ways split or leave the track.
+    ponytail: matches by exact OSM name anywhere in the area, with no distance check; fine while the only such names
+    (Constitution Hill, Queens Gardens) are unique in london_p1. Add a distance cap if a repeated name ever appears."""
+    car = [(set(r["osm_names"]), set(r.get("highways", []))) for r in roads if r.get("side_carriageways")]
+    return {i for t, _, i in lines if any(t.get("name", "") in n and t["highway"] not in h for n, h in car)}
 
 
 def _ease(pts, h):

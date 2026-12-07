@@ -1,11 +1,35 @@
 """Model Admiralty Arch with Blender in an isolated background process.
 
 blender --background --factory-startup --python-exit-code 1 --python tools/assets/admiralty.py
+
+Open references only (content/landmarks/SOURCES.md): the plan from the cached OSM footprint (relation 17074208, a multipolygon; its
+two crescent faces in SECTIONS); heights from the EA LiDAR 1 m DSM/DTM composites (the street 7.35-7.5 m OD under the arch, the
+centrepiece's blind attic and its end blocks 29.2-29.3 m, the wings' mansard roofs a flat 26.0 m); the storeys, orders and parapets
+from Historic England's list entry 1238982 (two storeys, an attic storey, a dormered slate mansard and a basement; the centrepiece's
+banded triple carriage arches under engaged giant Corinthian columns, the wings' giant pilasters; a balustraded parapet; a blind attic
+with the bronze inscription; channelled, pedimented end pavilions facing the Mall); the levels between from look-only Wikimedia Commons
+photographs scaled to those heights (the main cornice 12.7 m above the street, the attic storey and balustrade above it). Art bible
+palette as vertex colour (`Finish`, linear) in three materials: Portland Stone (the game's ashlar shader), London Finish, London Glazing.
+
+The arcade was measured on Diliff's frontal, perspective-corrected Commons photograph (June 2009), scaled from the street at the
+central arch's piers (7.5 m) to the blind attic's top (29.25 m), 40.4 px/m; the pedestrian bays stand nearer the camera, so they were
+scaled by the giant column beside each (pedestal top 9.70 m to capitals, 4 % larger there). Reading error about 0.1 m:
+- carriage arches: semicircular, 6.07 m span, springing 14.13 m OD, crown 17.16 m (SPRING, SPRING + CARRIAGE_RISE);
+- pedestrian arches: semicircular heads, spans 2.28 m (north) and 2.16 m (south), springing 10.49 and 10.70 m (PEDESTRIAN_SPRING
+  takes 10.60), heads 1.17 and 1.10 m (PEDESTRIAN_RISE takes 1.17);
+- the central gate (gate()): its transom 14.1 m, its gilt crest centred at 15.7 m.
+
+Gameplay fits, not measurements: the three carriage arches span 10.30 m (CARRIAGE_RADIUS; the real ones 6.07 m) so the Mall's 9 m
+ride passes through the northern one, with the measured springing and crown, so their heads are segmental; their pitch (11.95 m, the
+real one 8.0 m) and the pedestrian arches' places follow from the widened spans, and the arcade is centred on the ridden arch, so the
+centrepiece runs about 4.7 m further south than the LiDAR attic does; the south pedestrian arch spans 2.06 m to keep a pier beside the
+widened southern carriage arch.
 """
 import bisect
 import json
 import math
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 import bpy
@@ -18,13 +42,21 @@ import palace
 ORIGIN = (529967.8, 180310.29)
 ANGLE = 1.084553
 SIN, COS = math.sin(ANGLE), math.cos(ANGLE)
-BASE = 4.85
-STREET = 7.5
-SPRING = 14.03
-CARRIAGE_RADIUS = 5.15
-CARRIAGE_RISE = 3.28
-FRIEZE = 18.45
-ROOF = 22.05
+BASE = 4.85      # the basement areas' floor (m OD, as every height here)
+STREET = 7.5     # the Mall under the arch (LiDAR DTM 7.35-7.5)
+SPRING = 14.13           # the carriage arches' springing and head (measured; the docstring)
+CARRIAGE_RADIUS = 5.15   # their half-span: a gameplay fit (the real arches 3.03 m)
+CARRIAGE_RISE = 3.03
+PEDESTRIAN_SPRING = 10.60
+PEDESTRIAN_RISE = 1.17
+ORDER = 18.50    # the giant order's capitals: its entablature starts (11.0 m above the street)
+CORNICE = 20.20  # the main cornice's top (12.7 m: the wing photographs, scaled to the LiDAR roofs)
+ATTIC = 23.10    # the attic storey's cornice
+PARAPET = 24.50  # the balustrade's coping
+MANSARD = 26.00  # the dormered slate mansard's top: the LiDAR wing roofs, a flat 26.0
+TOP = 29.25      # the centrepiece's blind attic and its end blocks (LiDAR 29.2-29.3)
+POLE = 9.10      # the attic flagpole above TOP (too thin for the LiDAR; kept from 0.12)
+PAVILION = 27.0  # the end pavilions' tops facing the Mall (LiDAR 26.3-26.8 at the crescent's ends, photographs above the mansard)
 
 # From north to south, sections through the two cached crescent elevations.
 # The two faces diverge toward the ends where they meet the return buildings.
@@ -53,20 +85,25 @@ SECTIONS = (
 STATIONS = tuple(s[0] for s in SECTIONS)
 NORTH_END, SOUTH_END = STATIONS[0], STATIONS[-1]
 OPENINGS = (
-    (-8.02, 1.14, 9.71, 1.17),
+    (-8.02, 1.14, PEDESTRIAN_SPRING, PEDESTRIAN_RISE),
     (0.10, CARRIAGE_RADIUS, SPRING, CARRIAGE_RISE),
     (12.05, CARRIAGE_RADIUS, SPRING, CARRIAGE_RISE),
     (23.95, CARRIAGE_RADIUS, SPRING, CARRIAGE_RISE),
-    (30.82, 1.03, 9.71, 1.17),
+    (30.82, 1.03, PEDESTRIAN_SPRING, PEDESTRIAN_RISE),
 )
 STONE = ("Limestone", "Limestone Warm", "Limestone Pale")
-PALETTE = {
-    "Limestone": ("c4b8a2", .86), "Limestone Warm": ("c1b399", .89),
-    "Limestone Pale": ("ccbea6", .86), "Limestone Trim": ("dbcfb6", .78),
-    "Limestone Shade": ("a89b86", .90), "Soffit": ("978975", .92),
-    "Mortar": ("ada18e", .93), "Recess": ("776d5f", .91),
-    "Window Glass": ("526673", .35), "Window Sash": ("a9a99d", .69),
-    "Lead": ("777777", .87), "Iron": ("282c2d", .49), "Gilt": ("a17c3b", .50),
+STONE_MAT, FINISH_MAT, GLAZING_MAT = "Portland Stone", "London Finish", "London Glazing"
+MATERIALS = {STONE_MAT: (.87, 0), FINISH_MAT: (.81, .06), GLAZING_MAT: (.33, .08)}   # roughness, metallic (art bible section 3)
+# Each tone the geometry names: its material and its albedo (art bible section 2: slate, lead, cast iron, bronze, gilt; the window glass
+# and white sashes as the frontage kit's). The stone is the bible's Portland #ebddc4 and its shades at 0.78 in linear light: at #ebddc4
+# the crescent's face, square to the golden-hour sun, clipped to #fff9dc in game (the concept's sunlit Portland is #fee8cf).
+TONES = {
+    "Limestone": (STONE_MAT, "d3c6af"), "Limestone Warm": (STONE_MAT, "cdbea5"), "Limestone Pale": (STONE_MAT, "d6cbb7"),
+    "Limestone Trim": (STONE_MAT, "d9d0be"), "Limestone Shade": (STONE_MAT, "bdaf97"), "Soffit": (STONE_MAT, "ab9e86"),
+    "Recess": (STONE_MAT, "897f6e"),
+    "Window Sash": (FINISH_MAT, "eee5d3"), "Lead": (FINISH_MAT, "b0aeb7"), "Slate": (FINISH_MAT, "897f80"),
+    "Iron": (FINISH_MAT, "1c1b20"), "Bronze": (FINISH_MAT, "59504e"),
+    "Window Glass": (GLAZING_MAT, "526b7e"), "Gilt": (GLAZING_MAT, "d9a52a"),
 }
 
 
@@ -79,6 +116,32 @@ class ArchBatch(palace.Batch):
     def mesh(self, vertices, faces, material):
         # The author's crosswise/frontward axes reverse Blender's handedness.
         super().mesh(vertices, [tuple(reversed(f)) for f in faces], material)
+
+    def finish(self):
+        """One mesh per material (three draw calls), each tone a face colour in the `Finish` attribute."""
+        groups = defaultdict(lambda: ([], [], []))
+        for tone, (vertices, faces) in self.parts.items():
+            material, hexcode = TONES[tone]
+            verts, polys, colours = groups[material]
+            start = len(verts)
+            verts.extend(vertices)
+            polys.extend(tuple(start + i for i in f) for f in faces)
+            colours.extend([tuple(palace.linear(int(hexcode[i:i + 2], 16) / 255) for i in (0, 2, 4))] * len(faces))
+        collection = bpy.data.collections.new(self.name)
+        bpy.context.scene.collection.children.link(collection)
+        for material, (verts, polys, colours) in groups.items():
+            assert all(math.isfinite(x) for v in verts for x in v), material
+            mesh = bpy.data.meshes.new(f"{self.name}_{material}")
+            mesh.from_pydata(verts, [], polys)
+            mesh.materials.append(palace.MATERIALS[material])
+            finish = mesh.color_attributes.new(name="Finish", type="BYTE_COLOR", domain="CORNER")
+            for polygon, colour in zip(mesh.polygons, colours):
+                for li in polygon.loop_indices:
+                    finish.data[li].color = (*colour, 1)
+            mesh.update()
+            obj = bpy.data.objects.new(mesh.name, mesh)
+            collection.objects.link(obj)
+            self.objects.append(obj)
 
 
 def profile(q, side):
@@ -165,7 +228,7 @@ def window(batch, q, side, width, bottom, top, pediment=False):
     for sign in (-1, 1):
         jamb = q + sign * (width / 2 + .08) / tangent
         box_at(batch, jamb, side, -.04, mid, (.18, .52, height + .14), "Limestone Trim")
-    for z, out, w, h in ((bottom - .08, .11, width + .48, .16), (top + .07, .05, width + .37, .15)):
+    for z, out, w, h in ((bottom - .075, .11, width + .48, .16), (top + .07, .05, width + .37, .15)):   # the sill 5 mm proud of the band
         box_at(batch, q, side, out, z, (w, .53, h), "Limestone Trim")
     p = face(q, side, -.19)
     pane(batch, p, tangent_vector, side, mid, .049, height - .10, "Window Sash")
@@ -194,9 +257,9 @@ def windows(batch, bays, left, right, bottom, top, width, side, heads=False):
 def piers(batch, left, right, side):
     band(batch, left, right, BASE, STREET + .07, "Limestone Shade", .13, -.09, side)
     band(batch, left, right, STREET + .07, STREET + .31, "Limestone Trim", .19, -.10, side)
-    for i in range(13):
+    for i in range(math.ceil((ORDER - STREET - .31) / .79)):
         z = STREET + .31 + i * .79
-        band(batch, left, right, z + .026, min(z + .79, FRIEZE), STONE[i % 3], .10, -.07, side)
+        band(batch, left, right, z + .026, min(z + .79, ORDER), STONE[i % 3], .10, -.07, side)
 
 
 def passage(batch, opening):
@@ -208,10 +271,10 @@ def passage(batch, opening):
     for a, b in zip(qs, qs[1:]):
         low = arch_height(a), arch_height(b)
         caps = a == qs[0], b == qs[-1]
-        block(batch, a, b, low, FRIEZE, "Soffit", -.24, -.24, caps=caps)
+        block(batch, a, b, low, ORDER, "Soffit", -.24, -.24, caps=caps)
         for side in (-1, 1):
             outer = .24 if radius > 2 else .18
-            block(batch, a, b, low, FRIEZE, "Limestone Shade",
+            block(batch, a, b, low, ORDER, "Limestone Shade",
                   outer if side > 0 else -.24, outer if side < 0 else -.24, side, caps)
         # Shallow transverse stone courses catch light across the full barrel.
         for t in (.26, .69):
@@ -246,61 +309,96 @@ def sweep(batch):
     end = OPENINGS[0][0] - OPENINGS[0][1]
     for q, radius, spring, rise in OPENINGS:
         if end < q - radius:
-            band(batch, end, q - radius, BASE, FRIEZE, "Soffit")
+            band(batch, end, q - radius, BASE, ORDER, "Soffit")
             for side in (-1, 1):
                 piers(batch, end, q - radius, side)
         passage(batch, (q, radius, spring, rise))
         end = q + radius
     arch_left, arch_right = OPENINGS[0][0] - OPENINGS[0][1], end
     for left, right, count in ((NORTH_END, arch_left, 6), (arch_right, SOUTH_END, 5)):
-        band(batch, left, right, BASE, FRIEZE, "Limestone Shade", -.73, -.73)
+        band(batch, left, right, BASE, ORDER - .02, "Limestone Shade", -.73, -.73)
         for side in (-1, 1):
             piers(batch, left, left + .28, side)
             piers(batch, right - .28, right, side)
             bays = [left + (i + .5) * (right - left) / count for i in range(count)]
             floor = STREET + .45
             band(batch, left, right, BASE, floor, "Limestone Shade", .17, -.72, side)
-            for bottom, top in ((floor, 10.73), (11.26, 13.45), (13.94, 17.22)):
-                windows(batch, bays, left, right, bottom, top, 1.15, side, top == 13.45)
-                band(batch, left, right, top, min(top + .50, FRIEZE), "Limestone", .018, -.72, side)
-            band(batch, left, right, 17.68, FRIEZE, "Limestone", .05, -.72, side)
+            below = floor
+            for bottom, top, heads in ((STREET + 2.3, STREET + 5.6, True), (STREET + 6.4, STREET + 9.6, False)):
+                band(batch, left, right, below, bottom, "Limestone", .018, -.72, side)
+                windows(batch, bays, left, right, bottom, top, 1.15, side, heads)
+                below = top
+            band(batch, left, right, below, ORDER, "Limestone", .05, -.72, side)
             for q in [left + i * (right - left) / count for i in range(1, count)]:
-                column(batch, q, side, STREET + .33, 9.48, .25, True)
+                column(batch, q, side, STREET + .33, ORDER - STREET - .33 - .11, .25, True)
 
-    band(batch, NORTH_END, SOUTH_END, FRIEZE, ROOF, "Limestone Shade", -.74, -.74)
+    band(batch, NORTH_END, SOUTH_END, ORDER, ATTIC - .05, "Limestone Shade", -.74, -.74)
+    stretch = (CORNICE - ORDER) / 1.18   # the entablature's mouldings, as drawn at 1.18 m, stretched to the measured 1.70 m
     for side in (-1, 1):
         for q in (-5.86, 6.60, 17.99, 29.46):
-            column(batch, q, side)
+            column(batch, q, side, tall=ORDER - STREET - .11, radius=.48)
         for z, h, offset, mat in (
-            (17.48, .27, .30, "Limestone Shade"), (17.75, .41, .40, "Limestone"),
-            (18.16, .16, .55, "Limestone Trim"), (18.32, .22, .63, "Limestone Trim"),
-            (18.54, .12, .43, "Limestone Shade"), (21.00, .24, .33, "Limestone Trim"),
-            (21.24, .14, .44, "Limestone Trim"), (21.42, .24, .31, "Limestone Shade"),
-            (22.52, .15, .37, "Limestone Shade"), (22.67, .18, .46, "Limestone Trim"),
+            (0, .27, .30, "Limestone Shade"), (.27, .41, .40, "Limestone"),
+            (.68, .16, .55, "Limestone Trim"), (.84, .22, .63, "Limestone Trim"),
+            (1.06, .12, .43, "Limestone Shade"),
+        ):
+            band(batch, NORTH_END, SOUTH_END, ORDER + z * stretch, ORDER + (z + h) * stretch, mat, offset, -.77, side)
+        for z, h, offset, mat in (
+            (ATTIC - .66, .24, .33, "Limestone Trim"), (ATTIC - .42, .14, .44, "Limestone Trim"),
+            (ATTIC - .28, .28, .31, "Limestone Shade"), (PARAPET - .33, .15, .37, "Limestone Shade"),
+            (PARAPET - .18, .18, .46, "Limestone Trim"),
         ):
             band(batch, NORTH_END, SOUTH_END, z, z+h, mat, offset, -.77, side)
         count = 110
         for i in range(count):
             q = NORTH_END + (i + .5) * (SOUTH_END - NORTH_END) / count
-            box_at(batch, q, side, .43, 18.12, (.13, .27, .14), "Limestone Shade")
+            box_at(batch, q, side, .43, ORDER + .64 * stretch, (.13, .27, .14 * stretch), "Limestone Shade")
+        # The attic storey: a window over each bay below the attic cornice
         bays = [NORTH_END + (i + .5) * (SOUTH_END - NORTH_END) / 27 for i in range(27)]
-        windows(batch, bays, NORTH_END, SOUTH_END, 18.66, 21.0, 1.00, side)
+        windows(batch, bays, NORTH_END, SOUTH_END, CORNICE + .25, ATTIC - .95, 1.00, side)
+        for low, high in ((CORNICE, CORNICE + .25), (ATTIC - .95, ATTIC - .66)):
+            band(batch, NORTH_END, SOUTH_END, low, high, "Limestone", .05, -.72, side)
+        # The balustraded parapet
+        band(batch, NORTH_END, SOUTH_END, ATTIC, ATTIC + .12, "Limestone Trim", .16, -.77, side)
         for i in range(70):
             q = NORTH_END + (i + .5) * (SOUTH_END - NORTH_END) / 70
             p = face(q, side, .12)
             if i % 4:
-                batch.cylinder((*p, 21.66), .11, .38, "Limestone Trim", .07, sides=5)
-                batch.cylinder((*p, 22.04), .07, .48, "Limestone Trim", .10, sides=5)
+                batch.cylinder((*p, ATTIC + .12), .12, .42, "Limestone Trim", .08, sides=5)
+                batch.cylinder((*p, ATTIC + .54), .08, .53, "Limestone Trim", .11, sides=5)
             else:
-                box_at(batch, q, side, .12, 22.07, (.42, .50, .90), "Limestone")
-    band(batch, NORTH_END, SOUTH_END, ROOF - .12, ROOF + .11, "Lead", -.18, -.18)
+                box_at(batch, q, side, .12, ATTIC + .60, (.44, .52, .96), "Limestone")
+        mansard(batch, side, bays)
+    band(batch, NORTH_END, SOUTH_END, ATTIC - .05, ATTIC + .05, "Lead", -.77, -.77)
+    band(batch, NORTH_END, SOUTH_END, MANSARD - .12, MANSARD, "Lead", -2.55, -2.55)
 
 
-def medallion(batch, q, side, z, scale):
+def slope(batch, a, b, side, low, high, near, far, material):
+    """A roof slope along one face from (near offset, low) up to (far offset, high), with end caps."""
+    qs = [a, *(q for q in STATIONS if a < q < b), b]
+    for l, r in zip(qs, qs[1:]):
+        verts = [(*face(l, side, near), low), (*face(r, side, near), low), (*face(r, side, far), high), (*face(l, side, far), high)]
+        batch.mesh(verts, [(0, 1, 2, 3) if side < 0 else (3, 2, 1, 0)], material)
+    for q, flip in ((a, side > 0), (b, side < 0)):
+        verts = [(*face(q, side, near), low), (*face(q, side, far), low), (*face(q, side, far), high)]
+        batch.mesh(verts, [(0, 1, 2) if flip else (2, 1, 0)], material)
+
+
+def mansard(batch, side, bays):
+    """The dormered slate mansard behind the balustrade (Historic England), its top the LiDAR's 26.0 m."""
+    slope(batch, NORTH_END, SOUTH_END, side, ATTIC + .05, MANSARD - .12, -.95, -2.55, "Slate")
+    for q in bays[1::3]:
+        box_at(batch, q, side, -1.75, ATTIC + 1.45, (1.25, 1.0, 1.35), "Slate")
+        tangent = (profile(q + .07, side) - profile(q - .07, side)).normalized()
+        pane(batch, face(q, side, -1.23), tangent, side, ATTIC + 1.40, .78, .92, "Window Glass")
+
+
+def medallion(batch, q, side, z, scale, offset=.40):
+    """A carved cartouche standing proud of the face `offset` m out (the front of the block it is carved on)."""
     for dx, dz, w, h in ((0, 0, .44, .68), (0, -.77, .23, .15), (0, .75, .22, .12),
                          (-.46, -.26, .13, .39), (.46, -.26, .13, .39),
                          (-.42, .28, .10, .36), (.42, .28, .10, .36)):
-        p = face(q + dx * scale, side, .40)
+        p = face(q + dx * scale, side, offset)
         batch.ellipsoid((*p, z + dz * scale), (w * scale, .19 * scale, h * scale), "Limestone Trim")
 
 
@@ -314,9 +412,16 @@ def return_wings(batch):
         ring = list(reversed(outline)) if sum(a[0]*b[1]-b[0]*a[1] for a,b in
                                               zip(outline, outline[1:]+outline[:1])) < 0 else list(outline)
         n = len(ring)
-        verts = [(*p, z) for z in (BASE, 21.12) for p in ring]
+        verts = [(*p, z) for z in (BASE, PARAPET) for p in ring]
         batch.mesh(verts, [tuple(range(n-1,-1,-1)), tuple(range(n,n*2))] +
                    [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)], "Limestone")
+        # The mansard behind the parapet: the outline drawn in toward its middle, slate to the LiDAR's 26.0 m with a lead flat
+        middle = sum((Vector(p) for p in ring), Vector((0, 0))) / n
+        span = max((Vector(p) - middle).length for p in ring)
+        inner = [middle + (Vector(p) - middle) * (1 - 2.2 / span) for p in ring]
+        roof = [(*p, z) for z in (PARAPET - .1, MANSARD) for p in inner]
+        batch.mesh(roof, [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)], "Slate")
+        batch.mesh([(*p, MANSARD + .01) for p in inner], [tuple(range(n))], "Lead")
         for a,b in zip(outline[:-1],outline[1:]):
             start,end = Vector(a),Vector(b)
             distance = (end - start).length
@@ -324,67 +429,76 @@ def return_wings(batch):
             sign = 1 if ring == list(outline) else -1
             normal = Vector((tangent.y, -tangent.x)) * sign
             yaw = math.atan2(tangent.y, tangent.x)
-            for z, size, offset, material in ((7.82,.35,.08,"Limestone Shade"), (13.75,.18,.08,"Limestone Trim"),
-                                               (17.91,.42,.18,"Limestone Shade"), (18.30,.28,.26,"Limestone Trim"),
-                                               (20.95,.32,.21,"Limestone Trim"), (21.36,.40,.12,"Limestone")):
+            for z, size, offset, material in ((STREET + .32,.35,.08,"Limestone Shade"), (13.5,.18,.08,"Limestone Trim"),
+                                               (ORDER + .25,.42,.18,"Limestone Shade"), (CORNICE - .2,.32,.26,"Limestone Trim"),
+                                               (ATTIC - .2,.32,.21,"Limestone Trim"), (PARAPET - .2,.40,.12,"Limestone")):
                 p = (start + end) / 2 + normal * offset
                 batch.box((*p,z),(distance+.18,.49,size),material,yaw)
             bays = max(1, round(distance / 4))
             for i in range(bays):
                 p = start.lerp(end,(i+.5)/bays)
-                for z, h in ((9.4,2.1),(12.10,1.94),(15.58,2.83),(19.60,1.39)):
+                for z, h in ((STREET + 3.95, 3.3), (STREET + 8.0, 3.2), (CORNICE + 1.2, 1.6)):
                     frame = p + normal * .06
                     light = p + normal * .14
                     batch.box((*frame,z),(1.29,.19,h+.14),"Limestone Trim",yaw)
                     pane(batch, light + normal * .03, tangent, -sign, z, 1.07, h, "Window Glass")
                     pane(batch, light + normal * .06, tangent, -sign, z, .054, h, "Window Sash")
+    # The end pavilions facing the Mall: a channelled bay to the order's capitals, a pediment on the main cornice, then a block over
+    # the mansard to PAVILION carrying a cartouche (Historic England; the seated figures at their feet are left out)
     for q in (NORTH_END + .53, SOUTH_END - .61):
         for side in (-1, 1):
             p = face(q, side, .30)
-            box_at(batch, q, side, .11, 12.54, (3.4, .70, 9.63), "Limestone Shade")
-            for z in range(8, 18):
+            box_at(batch, q, side, .11, (STREET + ORDER) / 2, (3.4, .70, ORDER - STREET), "Limestone Shade")
+            for z in range(8, math.ceil(ORDER)):
                 box_at(batch, q, side, .41, z, (3.25, .20, .92), STONE[z % 3])
-            box_at(batch, q, side, .41, 18.02, (4.38,.67,.26), "Limestone Trim")
+            box_at(batch, q, side, .41, ORDER + .13, (4.38,.67,.26), "Limestone Trim")
             tangent = (profile(q + .07, side) - profile(q - .07, side)).normalized()
             for s in (-1, 1):
                 truss = p + tangent * (2.2 * s)
-                batch.beam((*truss,18.17),(*p,19.43),.25,"Limestone Trim",.60)
-            box_at(batch, q, side, .06, 22.27, (3.64,1.15,2.47), "Limestone")
-            box_at(batch, q, side, .22, 23.58, (4.05,1.55,.29), "Limestone Trim")
-            medallion(batch, q, side, 15.9, 1.14)
-            medallion(batch, q, side, 22.17, .81)
+                batch.beam((*truss, CORNICE + .1), (*p, CORNICE + 1.36), .25, "Limestone Trim", .60)
+            box_at(batch, q, side, .06, (CORNICE + PAVILION - .29) / 2, (3.64, 1.15, PAVILION - .29 - CORNICE), "Limestone")
+            box_at(batch, q, side, .22, PAVILION - .145, (4.05,1.55,.29), "Limestone Trim")
+            medallion(batch, q, side, 15.6, 1.14, .45)
+            medallion(batch, q, side, PAVILION - 2.6, .9, .64)
+
+
+ATTIC_FACE = -.55   # the blind attic stands back behind the balustrade; its end blocks come forward to the facade
 
 
 def attic(batch, scene):
-    band(batch, -4.74, 28.20, 25.11, 25.22, "Lead", -.16, -.16)
+    """The centrepiece's blind attic over the arches to the LiDAR's 29.25 m, the bronze inscription on its Mall face."""
+    band(batch, -4.74, 28.20, ATTIC, TOP - .15, "Limestone Shade", -.9, -.9)
+    band(batch, -4.74, 28.20, TOP - .15, TOP - .03, "Lead", -.92, -.92)
     for side in (-1, 1):
-        band(batch, -4.73, 28.19, 22.82, 25.19, "Limestone", .14, -.92, side)
-        for z, h, offset, mat in ((22.82,.18,.26,"Limestone Shade"), (24.99,.23,.32,"Limestone Trim"),
-                                  (25.22,.19,.41,"Limestone Shade"), (25.41,.20,.43,"Limestone Trim")):
-            band(batch, -5.26, 28.80, z, z+h, mat, offset, -.94, side)
+        band(batch, -4.73, 28.19, ATTIC, TOP, "Limestone", ATTIC_FACE, -.92, side)
+        for z, h, offset, mat in ((PARAPET + .1, .18, ATTIC_FACE + .12, "Limestone Shade"),
+                                  (TOP - 1.0, .23, ATTIC_FACE + .18, "Limestone Trim"),
+                                  (TOP - .77, .19, ATTIC_FACE + .27, "Limestone Shade"),
+                                  (TOP - .58, .20, ATTIC_FACE + .29, "Limestone Trim")):
+            band(batch, -4.73, 28.19, z, z+h, mat, offset, -.94, side)
         for q in (-4.65, 28.10):
-            box_at(batch, q, side, .30, 24.16, (2.2,1.24,2.34), "Limestone")
-            box_at(batch, q, side, .59, 25.54, (2.6,1.18,.37), "Limestone Trim")
-            medallion(batch, q, side, 24.08, .78)
+            box_at(batch, q, side, .30, (ATTIC + TOP - .37) / 2, (2.2, 1.24, TOP - .37 - ATTIC), "Limestone")
+            box_at(batch, q, side, .59, TOP - .185, (2.6,1.18,.37), "Limestone Trim")
+            medallion(batch, q, side, (PARAPET + TOP) / 2, 1.0, .93)
     # Use Blender's built-in letter outlines and bend them continuously around the attic.
-    for z, line in ((24.20, "ANNO DECIMO EDWARDI SEPTIMI REGIS"),
-                    (23.57, "VICTORIAE REGINAE CIVES GRATISSIMI MDCCCCX")):
+    for z, line in ((26.35, "ANNO DECIMO EDWARDI SEPTIMI REGIS"),
+                    (25.60, "VICTORIAE REGINAE CIVES GRATISSIMI MDCCCCX")):
         font = bpy.data.curves.new("Dedication", "FONT")
         font.body = line
-        font.size = .57
+        font.size = .66
         font.resolution_u = 1
         font.align_x = "CENTER"
         obj = bpy.data.objects.new("Dedication", font)
         scene.collection.objects.link(obj)
         mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-        vertices = [(*face(11.9 + v.co.x * 1.43, 1, .153 + v.co.z), z + v.co.y) for v in mesh.vertices]
-        batch.mesh(vertices, [tuple(reversed(p.vertices)) for p in mesh.polygons], "Recess")
+        vertices = [(*face(11.9 + v.co.x * 1.43, 1, ATTIC_FACE + .013 + v.co.z), z + v.co.y) for v in mesh.vertices]
+        batch.mesh(vertices, [tuple(reversed(p.vertices)) for p in mesh.polygons], "Bronze")
         bpy.data.objects.remove(obj, do_unlink=True)
         bpy.data.meshes.remove(mesh)
         bpy.data.curves.remove(font)
     p = face(12.05, 1, -3.4)
-    batch.cylinder((*p, 24.9), .072, 9.1, "Limestone Trim", .036, sides=8)
-    batch.ellipsoid((*p, 34.02), (.098,.098,.105), "Gilt")
+    batch.cylinder((*p, TOP - .2), .072, POLE + .2, "Limestone Trim", .036, sides=8)
+    batch.ellipsoid((*p, TOP + POLE), (.098,.098,.105), "Gilt")
 
 
 def gate(batch):
@@ -418,7 +532,7 @@ def verify(batch, arch, edge):
         start = len(mesh_vertices)
         mesh_vertices.extend(v.co.copy() for v in mesh.vertices)
         mesh_faces.extend(tuple(start + i for i in t.vertices) for t in mesh.loop_triangles)
-    assert 18000 <= len(mesh_faces) <= 45000, len(mesh_faces)
+    assert 18000 <= len(mesh_faces) <= 50000, len(mesh_faces)   # hero landmark LOD0 (art bible section 5)
     mesh_tree = BVHTree.FromPolygons(mesh_vertices, mesh_faces, all_triangles=True)
 
     points = edge["points"]
@@ -475,7 +589,8 @@ def verify(batch, arch, edge):
     for i in range(2):
         measured = min(p[i] for p in arch["footprint"]) - ORIGIN[i], max(p[i] for p in arch["footprint"]) - ORIGIN[i]
         assert all(abs(a - b) < 2 for a, b in zip(bounds[i], measured)), (bounds, measured)
-    assert BASE - .01 < bounds[2][0] <= arch["base_h"] + .02 and 33.9 < bounds[2][1] < 34.2, bounds
+    assert BASE - .01 < bounds[2][0] <= arch["base_h"] + .02 and abs(bounds[2][1] - TOP - POLE) < .15, bounds
+    assert len(batch.objects) == 3, [o.name for o in batch.objects]
     print(f"Admiralty Arch: {len(mesh_faces):,} triangles in {len(batch.objects)} material meshes, "
           f"{checked} swept ribbon triangles verified at {edge['widthM'] + .2:.1f} m wide × 6 m high.",
           flush=True)
@@ -487,17 +602,17 @@ def main():
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene["bng_origin"] = ORIGIN
-    scene["source"] = "OpenBike original geometry with reference photography and cached OSM/EA registration."
-    for name, (color, roughness) in PALETTE.items():
-        rgb = tuple(palace.linear(int(color[i:i+2],16)/255) for i in (0,2,4))
+    scene["source"] = "OpenBike original geometry from cached OSM, EA LiDAR, Historic England 1238982 and look-only Commons photographs."
+    for name, (roughness, metallic) in MATERIALS.items():
         material = bpy.data.materials.new(name)
-        material.diffuse_color = (*rgb, 1)
         material.use_nodes = True
-        shader = material.node_tree.nodes.get("Principled BSDF")
-        shader.inputs["Base Color"].default_value = (*rgb, 1)
+        nodes = material.node_tree.nodes
+        colour = nodes.new("ShaderNodeVertexColor")
+        colour.layer_name = "Finish"
+        shader = nodes.get("Principled BSDF")
         shader.inputs["Roughness"].default_value = roughness
-        if name in ("Iron", "Gilt", "Lead"):
-            shader.inputs["Metallic"].default_value = .35
+        shader.inputs["Metallic"].default_value = metallic
+        material.node_tree.links.new(colour.outputs["Color"], shader.inputs["Base Color"])
         palace.MATERIALS[name] = material
 
     site = json.loads((palace.DATA / "chunks/1059_360/world.json").read_text())
@@ -526,6 +641,7 @@ def main():
     bpy.ops.export_scene.gltf(
         filepath=str(palace.OUT / "admiralty-arch.glb"), export_format="GLB",
         use_selection=True, export_animations=False, export_yup=True, export_apply=True,
+        export_vertex_color="NAME", export_vertex_color_name="Finish",
         export_copyright="OpenBike original geometry, MIT; OSM/EA layout attribution in SOURCES.md",
     )
 

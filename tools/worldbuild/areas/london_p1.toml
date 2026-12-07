@@ -162,6 +162,7 @@ id = "constitution-hill"
 name = "Constitution Hill"
 osm_names = ["Constitution Hill", "Queens Gardens"]   # the two-way segregated track along Green Park, then the
 highways = ["cycleway"]   # Queens Gardens track round the north of the Queen Victoria Memorial to The Mall
+side_carriageways = true  # the same-name car carriageways beside the track (OSM 48049630, Queens Gardens 48049629) stay side streets
 from = [528522, 179812]
 to = [529197, 179767]     # The Mall's west end, in front of Buckingham Palace
 width_m = 4.0

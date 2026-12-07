@@ -171,11 +171,8 @@ def _build_network(area, cfg, out):
     routes = network.routes(cfg["routes"], nodes, edges)
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
-    used = set().union(*(r["ways"] for r in roads))
-    own = {n: unary_union([LineString(r["line"]) for r in roads if n in r["osm_names"]]).buffer(DUPLICATE_M)
-           for n in set().union(*names.values()) - {""}}
-    # side streets: every other road, but not a road's own other carriageway or slip pieces (same name, alongside it)
-    side = [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") in own and own[t["name"]].contains(LineString(p)))]
+    side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
+    along = network.alongside(lines, roads)      # the car road a ridden track is named after: an open road, no barrier
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
     xyz = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
     parking = {"elements": [el for el in osm["elements"] if el["type"] == "way" and any(k.startswith("parking") for k in el.get("tags", {}))]}
@@ -188,7 +185,7 @@ def _build_network(area, cfg, out):
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
         "net": net, "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
-        "barriers": chunks.barriers(side, net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
+        "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
     }
     ids = chunks.tiles(corridor)

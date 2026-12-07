@@ -88,20 +88,23 @@ public static class SceneryBuilder {
   const string Bollard = "black-bollard";
   // The Mall's crowned lamp standards (tools/assets/mall_lamp.py): paired across the road every 55 m, as Historic England's 44 standards
   // (list entry 1239084) line its 1 km both sides and the Memorial circus, through the Palace's stretch too (palace.py's forecourt has
-  // its own four, PalaceDressing). A batch is a 250 m tile, so its LOD1 waits until a tile's corner is out of a rider's reach (BatchLod).
+  // its own four, PalaceDressing). They batch in half tiles at the tiles' prop switch: a whole tile only keeps a lamp in a rider's reach
+  // at LOD0, so one 40-60 m ahead could cross-fade near a tile's corner; a half tile keeps every lamp within 100 m sharp (BatchLodTests).
   internal const string MallLamp = "mall-crown-lamp", WestminsterLamp = "westminster-lamp";
-  const float MallLampM = 55, PropLodFadeM = 20;
+  const float MallLampM = (float)MallFlags.LampPitchM, PropLodFadeM = 20, MallLampCellM = TileM / 2;
   const double MouthClearM = 0.6, MallLampSlideM = 4; // furniture keeps this radius out of a crossing mouth; a Mall lamp pair slides at most this far
   // Footprints the street kit keeps off (the models' bounds): a lamp's base, a bin (and a bench's depth), half a bench, a railing section;
   // a town street's lamp with the reach of the hanging baskets ParkKitDressing hangs on most of them (0.86 m along the kerb), so a bus
   // shelter's roof stands clear of them.
   const float LampR = 0.35f, BinR = 0.3f, BenchHalfM = 0.9f, RailR = 0.05f, RailHalfM = 1.0f, BasketLampR = 0.9f;
   static readonly float PropLodM = BatchLod.SwitchM(TileM, PropLodFadeM);
-  // The batch tiles sit on the BNG grid (WorldFrame.Grid), so a streamed 500 m chunk holds four whole tiles, not six part ones.
+  // The batch tiles sit on the BNG grid (WorldFrame.Grid), so a streamed 500 m chunk holds four whole tiles, not six part ones (and the
+  // Mall lamps' half tiles nest in them).
   // ponytail: one world at a time, so one grid; Build and Chunk set it from the world's origin (every chunk shares it).
   static (float X, float Z) _grid;
-  static (int, int) Tile(float x, float z) => ((int)MathF.Floor((x - _grid.X) / TileM), (int)MathF.Floor((z - _grid.Z) / TileM));
-  static Vector3 TileCentre((int, int) t) => new(_grid.X + (t.Item1 + 0.5f) * TileM, 0, _grid.Z + (t.Item2 + 0.5f) * TileM);
+  static (int, int) Tile(float x, float z, float cellM = TileM) => ((int)MathF.Floor((x - _grid.X) / cellM), (int)MathF.Floor((z - _grid.Z) / cellM));
+  static Vector3 TileCentre((int, int) t, float cellM = TileM) => new(_grid.X + (t.Item1 + 0.5f) * cellM, 0, _grid.Z + (t.Item2 + 0.5f) * cellM);
+  static float LightCellM(string model) => model == MallLamp ? MallLampCellM : TileM;
 
   internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false) =>
     Multi(parent, name, mesh, Packed(xf, centre), centre, range, shadow);
@@ -152,11 +155,12 @@ public static class SceneryBuilder {
   }
 
   /// <summary>Props with a far LOD (a manifest's lod1) as two steps, as TreeSteps: LOD0 to PropLodM from the batch, LOD1 from there to
-  /// PropRange, cross-fading over ±PropLodFadeM. The batch must fit in a 250 m tile (PropLodM is sized for one).</summary>
-  internal static Action<Node3D>[] LodPropSteps(string name, Mesh near, Mesh far, List<Transform3D> xf, Vector3 centre, bool shadow) {
+  /// PropRange (or <paramref name="range"/>: a landmark's statues, seen as far as it is), cross-fading over ±PropLodFadeM. The batch must
+  /// fit in a 250 m tile (PropLodM is sized for one).</summary>
+  internal static Action<Node3D>[] LodPropSteps(string name, Mesh near, Mesh far, List<Transform3D> xf, Vector3 centre, bool shadow, float range = PropRange) {
     var buffer = Packed(xf, centre);
     return [p => Multi(p, name, near, buffer, centre, PropLodM, shadow, endFade: PropLodFadeM),
-            p => Multi(p, name + "_far", far, buffer, centre, PropRange, shadow, PropLodM, beginFade: PropLodFadeM)];
+            p => Multi(p, name + "_far", far, buffer, centre, range, shadow, PropLodM, beginFade: PropLodFadeM)];
   }
   static void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
 
@@ -544,7 +548,7 @@ public static class SceneryBuilder {
       var lightOff = street ? halfRoad + 0.6f : halfRoad + 1.5f; var lightLand = street || mall ? dry : grassWood;
       var railOff = mall ? (wide ? 9f : halfRoad) + 3.1f : halfRoad + 1f;
       foreach (var s in loop ? [1] : new[] { 1, -1 }) {
-        double dist = 0, nextLight = 10, nextBush = 3, nextBench = street ? 45 : 100;
+        double dist = 0, nextLight = MallFlags.FirstLampM, nextBush = 3, nextBench = street ? 45 : 100;
         for (var i = 0; i + 1 < pts.Length; i++) {
           var a = pts[i]; var b = pts[i + 1];
           var seg = Math.Sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
@@ -569,7 +573,7 @@ public static class SceneryBuilder {
             if (street && streetLamp?.Invoke(tag) is { } own && kit.Urban.ContainsKey(own)) model = own;   // Baker Street's Westminster columns
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
-                Put(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
+                Put(urbanLights, (Tile(pos.X, pos.Z, LightCellM(model)), model), new Transform3D(face, pos));
                 took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos);
                 if (street) streetLamps?.Add(new Transform3D(face, pos));
                 if (slid) mallSlides++;
@@ -620,8 +624,9 @@ public static class SceneryBuilder {
     foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange, shadow: kit.Detail == 2));
     foreach (var ((tile, model), l) in urbanLights) {
       var name = $"Light_{tile.Item1}_{tile.Item2}_{model}";
-      if (kit.Urban.TryGetValue(model + "-lod1", out var far)) steps.AddRange(LodPropSteps(name, kit.Urban[model], far, l, TileCentre(tile), kit.Detail == 2));
-      else steps.Add(p => Multi(p, name, kit.Urban[model], l, TileCentre(tile), PropRange, shadow: kit.Detail == 2));
+      var centre = TileCentre(tile, LightCellM(model));
+      if (kit.Urban.TryGetValue(model + "-lod1", out var far)) steps.AddRange(LodPropSteps(name, kit.Urban[model], far, l, centre, kit.Detail == 2));
+      else steps.Add(p => Multi(p, name, kit.Urban[model], l, centre, PropRange, shadow: kit.Detail == 2));
     }
     foreach (var ((tile, type, model), l) in bushes)
       steps.Add(p => Multi(p, $"Bush_{tile.Item1}_{tile.Item2}_{type}_{model}",

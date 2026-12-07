@@ -25,6 +25,9 @@ The concept art is flat facets under painterly light. Each face is one flat colo
 | trees (M7) | 5-320 m (LOD0) | leaf clusters of 0.6-1.6 m facets; trunk 6-8 sides | 6-8 |
 | background (beyond 150 m, LOD1 and impostors) | 150 m + | 1.5-4 m; drop every detail under 0.3 m | 6 |
 
+  The side counts are for sections meant to read round. A section the reference draws as an octagon (the Mall lamp's pedestal, collar
+  and cup, an octagonal pier) is form, not a coarse circle: it keeps its eight sides at any size.
+
 - **A silhouette first.** Spend triangles where they change the outline against the sky (crowns, finials, lantern roofs, cornices) and
   save them on faces that only change colour.
 - **Bevels are facets.** A chamfer is one extra face at 45 degrees, used where the sun should catch an edge (cornices, plinths, kerbs);
@@ -42,7 +45,11 @@ renders as `#f0dac0` sunlit on High (light chapter, section 4). That point is a 
 is only a first guess for dark and saturated ones. **Check every new material in a game capture** (sunlit and shaded sides) and
 correct its albedo until both sides sit near the concept's columns. The Mall lamp did this (section 8): the scaled cast iron
 (#383234) rendered a mid brown in sun (#926544 against the concept's #3d3537) and the scaled gilt clipped to pale yellow; the values
-in bold italics below are the checked ones.
+in bold italics below are the checked ones. Albedo is not the only knob: at #1c1b20 the lamp's sunlit column still read brown
+(median #5f4936 against the concept's #29282c), and halving the albedo barely moved it. The brown was the golden sun's specular
+reflection off a dark face at Godot's default specular 0.5; London Iron (roughness 1, metallic 0, specular 0.2) brings the sunlit
+column's median to #201d19-#211b1b on The Mall at 1500 m (M10). glTF cannot carry the specular level, so the loader sets it by
+material name (`AssetLibrary.Specular`).
 
 | material | sunlit | median | shade | **albedo** | sampled from |
 |---|---|---|---|---|---|
@@ -54,7 +61,7 @@ in bold italics below are the checked ones.
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
 | gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial, Park Crescent and Mall crowns |
 | bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
-| cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234) | Mall lamp column, Westminster bollards, Park Crescent gates |
+| cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234), as London Iron | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
 | asphalt | #8b7b80 | #7b707b | #6f6674 | **#807579** | Westminster, Whitehall |
 | York stone paving | #fad3b8 | #deb6a2 | #b89a92 | **#e7c9ae** | Buckingham Palace, Horse Guards, Trafalgar Square pavements |
@@ -70,8 +77,12 @@ What the table says:
   work (sky fill), not the albedo's: never paint cool shadows into vertex colour.
 - **Gilt is a saturated warm yellow** that goes orange in shade (#c27f0c), not a brownish or lemon gold: author it orange enough
   (#d9a52a) that the blue sky fill does not turn its shaded faces olive. Bronze is a dark warm grey, nearly black, not green.
-- **Cast iron reads black in sun and shade alike** (#3d3537 / #1d1a1d): its albedo must be near black (#1c1b20) or the golden sun
-  turns it brown.
+- **Cast iron reads black in sun and shade alike** (#3d3537 / #1d1a1d): its albedo must be near black (#1c1b20) and its finish
+  London Iron (fully rough, specular 0.2), or the golden sun turns it brown.
+- **Portland on a landmark facing the sun** (the ashlar shader, `landmark_stone.gdshader`): a face square to the golden-hour sun
+  clips at the table's #ebddc4 (Admiralty Arch's crescent rendered #fff9dc against the concept's sunlit #fee8cf). Scale the stone
+  and its shades in linear light: 0.78 on Admiralty Arch (#d3c6af, crescent #fff0cc) and 0.70 on Horse Guards' Parade front
+  (#c9bda7, #fff2cf from the Parade), whose per-face variation adds up to 3.5% (M10).
 - **The lanterns glow**, even at golden hour: lit glass is a warm cream, kept there by a faint emission (section 3).
 - **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
   translucent highlight belongs to the foliage shader.
@@ -142,14 +153,17 @@ every prop in the cell changes LOD on that one distance, not its own. A switch o
 half-diagonal, plus how far a rider can be from a prop she passes (20 m: The Mall's lamps stand 10.5 m from its centreline), plus the
 fade: `Core.World.BatchLod.SwitchM(cell, fade)`, tested in `BatchLodTests`. Nearer than that, a prop beside the rider shows its LOD1, or
 dithers, wherever its cell's corner is. So the switch below is the one for the cell the placing code batches the class in; a family that
-wants its LOD1 nearer must batch in smaller cells (more draw calls), not lower the number. Props placed one node each (vehicles,
+wants its LOD1 nearer must batch in smaller cells (more draw calls), not lower the number. The same holds the other way: a 250 m tile
+keeps only a prop within that 20 m reach sharp, so near a tile's corner a lamp 40-60 m ahead can dither. A family that must stay sharp
+further ahead batches in the cell `BatchLod.CellM(switch, fade, ahead)` gives: The Mall's crowned lamps batch in 125 m half tiles at
+the tiles' 217 m switch, which keeps every lamp within 100 m of the rider at LOD0 (M10). Props placed one node each (vehicles,
 people, landmarks) switch on their own distance.
 
 | class | batch cell | LOD0 | LOD1 | LOD0 -> LOD1 | cull | shadow | today (0.11.0) |
 |---|---|---|---|---|---|---|---|
 | ground-flush detail (drain, cover, kerb) | - | 300 | - | - | 120-290 m | off | 20-908 |
 | small prop (bollard, bin, button, sign) | 150 m (`UrbanDressing`) | 400 | 150 | 136 m +-10 | 290 m | High only | 120-592 |
-| medium prop (lamp, signal, bench, kiosk, shelter) | 250 m tile (`SceneryBuilder`) | 2500 | 40 % of LOD0, <= 800 | 217 m +-20 (`LodPropSteps`) | 350 m | High only | 316-1964 |
+| medium prop (lamp, signal, bench, kiosk, shelter) | 250 m tile (`SceneryBuilder`; the Mall lamps 125 m) | 2500 | 40 % of LOD0, <= 800 | 217 m +-20 (`LodPropSteps`) | 350 m | High only | 316-1964 |
 | railing / fence, per 2 m section | 250 m tile | 900 | 250 | 217 m +-20 | 400 m | High only | 596-828 |
 | shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
 | tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TileTreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
@@ -217,7 +231,7 @@ its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show eac
   with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
   drawn), a cup and a gilded crown, 6.8 m;
 - 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
-- three materials (Finish, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
+- three materials (London Iron, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
   occlusion, alpha 1, flat shaded, pivot at the pedestal's centre, front +Y;
 - QA clean (0 floating, 0 inside-out, 0 z-fighting, 0 errors), after three fixes the gate caught: an orb floating above the far
   LOD's crown, two bracket arms sharing their start caps, and a cross bar 1 mm from the upright's faces;
