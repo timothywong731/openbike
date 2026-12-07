@@ -1,0 +1,33 @@
+using OpenBike.Core.Display;
+
+namespace OpenBike.Core.Tests.Display;
+
+public class ListWindowTests {
+  [Fact] public void WholeList_WhenItFits() {
+    Assert.Equal((0, 5), ListWindow.Around(5, 2, 11, 5));
+    Assert.Equal((0, 11), ListWindow.Around(11, 10, 11, 5));
+  }
+
+  [Fact] public void Centred_OnTheFocus() {
+    // 30 riders, me 15th (index 14), 11 rows, 5 above me: rows 9..19
+    Assert.Equal((9, 11), ListWindow.Around(30, 14, 11, 5));
+  }
+
+  [Fact] public void Clamped_AtBothEnds() {
+    Assert.Equal((0, 11), ListWindow.Around(30, 2, 11, 5));   // near the top: starts at the leader
+    Assert.Equal((19, 11), ListWindow.Around(30, 28, 11, 5)); // near the bottom: ends at the last row
+  }
+
+  [Fact] public void Lead_PutsTheFocusLowerDown() {
+    // 40 intervals, the 21st current (index 20), 14 rows with 3 done rows above it: 17..30
+    Assert.Equal((17, 14), ListWindow.Around(40, 20, 14, 3));
+    Assert.Equal((0, 14), ListWindow.Around(40, 1, 14, 3));
+  }
+
+  [Fact] public void Degenerate() {
+    Assert.Equal((0, 0), ListWindow.Around(0, 0, 11, 5));
+    Assert.Equal((0, 0), ListWindow.Around(10, 3, 0, 5));
+    Assert.Equal((0, 11), ListWindow.Around(30, -1, 11, 5)); // focus missing: from the top
+    Assert.Equal((19, 11), ListWindow.Around(30, 99, 11, 5)); // past the end: clamped
+  }
+}

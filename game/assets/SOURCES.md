@@ -4,6 +4,10 @@
 
 Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street pieces and the trees (`tree-*`) in `models/urban/`, the surface tile in `textures/urban/` and the Union Flag shader are original OpenBike assets. Layout uses the existing OSM/EA data. Editable sources and rebuild commands live in `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md`.
 
+## First-person handlebars
+
+`models/rider/handlebars.glb` (the first-person view's drop bar in bar tape, stem, hoods and levers, fingerless gloves, wrists and jersey sleeves) is original OpenBike geometry (project licence), swept low-poly tubes generated headless in Blender 5.3 by `tools/assets/handlebars.py`; editable source `content/rider/handlebars.blend`. No external model or texture was used.
+
 ## Buckingham Palace pilot
 
 Palace, Victoria Memorial, gates, lanterns, railings, fitted ground, formal flowerbeds and the avenue's tree markers in `models/landmarks/` are original OpenBike geometry (project MIT licence). Editable source: `content/landmarks/buckingham-palace.blend`; reproducible generator: `tools/assets/palace.py`. Site registration uses the existing OSM/EA data with the game's existing attribution. Gate visitors reuse the CC0 Kenney people listed below. Full provenance, observations and rebuild instructions: `content/landmarks/SOURCES.md`. No external landmark model or photographic texture was imported.

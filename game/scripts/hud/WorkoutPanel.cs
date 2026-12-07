@@ -1,23 +1,28 @@
 using Godot;
+using OpenBike.Core.Display;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
-/// <summary>Top-centre workout box (below the M1 top bar): big target vs 3 s power, the interval countdown on a progress bar,
-/// the cadence target, a cue line and the ERG / intensity chips. Text is set only when the shown value changes.</summary>
-public partial class WorkoutPanel : PanelContainer {
+/// <summary>The workout block at the foot of the top banner, target and actual power in one place: the target in an orange tag (its watts
+/// and the interval's length), the 3 s power large in the middle, coloured by how close it is to the target (PowerBands.Match), heart rate
+/// and cadence on the right, each after its sensor link dot (HR strap, bike; the power card that carries them in free ride is hidden in a
+/// workout), a held heart rate in grey, the cue under them; above them the interval countdown on a bar, the cadence target and the ERG and
+/// intensity chips. Text is set only when the shown value changes.</summary>
+public partial class WorkoutPanel : VBoxContainer {
   static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
   static readonly Color Cad = new("3fd6c6"), BarFill = new(1, 1, 1, 0.38f);
   const double CueAfterS = 3;
 
   readonly Workout _w;
-  readonly Label _target, _tUnit, _actual, _left, _cad, _cue, _erg, _int;
+  readonly Label _target, _for, _actual, _hr, _cad, _left, _cadTarget, _cue, _erg, _int;
   readonly PanelContainer _intChip;
-  readonly StyleBoxFlat _ergSb = new();
+  readonly StyleBoxFlat _ergSb = Hud.Rounded(Colors.Transparent, 8, 10, 2);
   readonly Bar _bar;
+  readonly Hud.Dot _hrDot = new(10), _bikeDot = new(10);
   readonly Queue<(double T, int W)> _p3 = new(); double _t, _sum, _lowS, _highS;
-  int _lTarget = int.MinValue, _lActual = -1, _lTint = -1, _lLeft = -1, _lCad = -1, _lInt = -1; string? _lCue; bool? _lErg;
+  int _lTarget = int.MinValue, _lActual = -1, _lLeft = -1, _lCadT = -1, _lInt = -1, _lSeg = -1, _lHr = -2, _lCad = -1; TargetMatch? _lMatch; string? _lCue; bool? _lErg, _lHrHeld;
 
   /// <summary>Progress strip: fills left to right; colour switches with the phase.</summary>
   partial class Bar : Control {
@@ -34,67 +39,65 @@ public partial class WorkoutPanel : PanelContainer {
     }
   }
 
-  static PanelContainer Chip(Label l, StyleBoxFlat sb) {
-    var p = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
-    sb.CornerRadiusTopLeft = sb.CornerRadiusTopRight = sb.CornerRadiusBottomLeft = sb.CornerRadiusBottomRight = 8;
-    sb.ContentMarginLeft = sb.ContentMarginRight = 10; sb.ContentMarginTop = sb.ContentMarginBottom = 2;
-    p.AddThemeStyleboxOverride("panel", sb); p.AddChild(l); return p;
-  }
-
   public WorkoutPanel(Workout w) {
-    _w = w;
-    ThemeTypeVariation = "HudPanel"; CustomMinimumSize = new Vector2(480, 0);
-    // fixed height for both "250" (Big) and "FREE RIDE" (Mid), so the box never jumps between blocks
-    _target = Hud.Lbl("", "Big", al: HorizontalAlignment.Right); _target.CustomMinimumSize = new Vector2(110, 76); _target.VerticalAlignment = VerticalAlignment.Center;
-    _tUnit = Hud.UnitLbl("W"); _tUnit.CustomMinimumSize = new Vector2(0, 30); _tUnit.VerticalAlignment = VerticalAlignment.Top; // ~on the digits' baseline, clear of the bar
-    var tBox = Hud.Row(4); tBox.AddChild(_target); tBox.AddChild(_tUnit);
-    _actual = Hud.Lbl("0", "Mid", minW: 70, al: HorizontalAlignment.Right);
-    _erg = Hud.Lbl("ERG", "Small"); _int = Hud.Lbl("", "Small");
-    var ergChip = Chip(_erg, _ergSb); _intChip = Chip(_int, new StyleBoxFlat { BgColor = new Color("24456e") }); _intChip.Visible = false;
-    var chips = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; chips.AddThemeConstantOverride("separation", 6);
-    chips.AddChild(ergChip); chips.AddChild(_intChip);
-    // Tight: the caps and the bar tuck into the big digits' empty line space, so the box ends above the rider's helmet at 720p.
-    VBoxContainer Tight(params Control[] c) { var col = Hud.Col(c); col.AddThemeConstantOverride("separation", -8); return col; }
-    var top = Hud.Row(24);
-    top.AddChild(Tight(Hud.Lbl("TARGET", "Cap"), tBox)); top.AddChild(Tight(Hud.Lbl("3 s POWER", "Cap"), Hud.Val(_actual, "W"))); top.AddChild(chips);
+    _w = w; AddThemeConstantOverride("separation", 4);
+    // the target tag: fixed size for both "250 W" and "FREE", so the block never jumps between intervals
+    var cap = Hud.Lbl("TARGET", "Cap", Colors.White, al: HorizontalAlignment.Center);
+    _target = Hud.Lbl("", "Mid", Colors.White, al: HorizontalAlignment.Center); _target.CustomMinimumSize = new Vector2(112, 0);
+    _for = Hud.Lbl("", "Small", Colors.White, al: HorizontalAlignment.Center);
+    var tagCol = Hud.Col(cap, _target, _for); tagCol.AddThemeConstantOverride("separation", -6);
+    var tag = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; tag.AddThemeStyleboxOverride("panel", Hud.Rounded(Ui.Orange, 8, 8, 4)); tag.AddChild(tagCol);
+    _actual = Hud.Sized(Hud.Lbl("0", "Big", minW: 140, al: HorizontalAlignment.Right), 64);
+    var unit = Hud.Lbl("W", "Mid"); unit.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+    var big = Hud.Row(4, BoxContainer.AlignmentMode.Center); big.SizeFlagsHorizontal = SizeFlags.ExpandFill; big.AddChild(_actual); big.AddChild(unit);
+    _hr = Hud.Lbl("--", "Num", Hud.HrC, 40, HorizontalAlignment.Right); _cad = Hud.Lbl("0", "Num", Cad, 40, HorizontalAlignment.Right);
+    _cue = Hud.Lbl("", "Small", Ui.Warn, al: HorizontalAlignment.Right);
+    HBoxContainer Linked(Hud.Dot d, Label v, string unit) { var h = Hud.Val(v, unit); h.AddChild(d); h.MoveChild(d, 0); return h; }
+    var right = Hud.Col(Linked(_hrDot, _hr, "bpm"), Linked(_bikeDot, _cad, "rpm"), _cue); right.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    var top = Hud.Row(12); top.AddChild(tag); top.AddChild(big); top.AddChild(right);
 
-    _bar = new Bar { CustomMinimumSize = new Vector2(0, 26), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+    _bar = new Bar { CustomMinimumSize = new Vector2(0, 24), SizeFlagsHorizontal = SizeFlags.ExpandFill };
     _left = Hud.Lbl("0:00", "Num", al: HorizontalAlignment.Center); _left.VerticalAlignment = VerticalAlignment.Center; _left.SetAnchorsPreset(LayoutPreset.FullRect);
     _left.AddThemeConstantOverride("outline_size", 5); _left.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.05f, 0.1f, 0.7f));
     _bar.AddChild(_left);
-    _cad = Hud.Lbl("", "Small", Cad, 56, HorizontalAlignment.Right); _cad.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-    _cue = Hud.Lbl("", "Small", Ui.Warn, 76); _cue.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-    var low = Hud.Row(12); low.AddChild(_bar); low.AddChild(_cad); low.AddChild(_cue);
 
-    var v = Tight(top, low);
-    AddChild(v);
+    _erg = Hud.Lbl("ERG", "Small"); _int = Hud.Lbl("", "Small");
+    var ergChip = new PanelContainer(); ergChip.AddThemeStyleboxOverride("panel", _ergSb); ergChip.AddChild(_erg);
+    _intChip = Hud.Chip(_int, new Color("24456e")); _intChip.Visible = false;
+    _cadTarget = Hud.Lbl("", "Small", Cad);
+    var count = Hud.Row(10); count.AddChild(_bar); count.AddChild(_cadTarget); count.AddChild(ergChip); count.AddChild(_intChip); // countdown, then the chips
+
+    AddChild(count); AddChild(top);
   }
 
   public void Update(RideSnapshot s, WorkoutState ws, double dt) {
     int? tgt = ws.Complete ? null : s.ErgTargetW ?? ws.TargetW; // what the bike holds in ERG, else the block's target
     var tk = tgt ?? -1;
-    if (tk != _lTarget) {
-      _lTarget = tk; _target.Text = tgt is { } tt ? tt.ToString(Inv) : "FREE RIDE";
-      _target.ThemeTypeVariation = tgt is null ? "Mid" : "Big"; _tUnit.Visible = tgt is not null;
-    }
+    if (tk != _lTarget) { _lTarget = tk; _target.Text = tgt is { } tt ? tt.ToString(Inv) + " W" : "FREE"; }
+    var seg = Math.Clamp(ws.SegmentIndex, 0, _w.Segments.Count - 1); // Core keeps it in range; a bad index must not freeze the HUD
+    var dur = _w.Segments[seg].DurationS;
+    if (seg != _lSeg) { _lSeg = seg; _for.Text = "for " + HudText.Clock(dur); }
 
-    // 3 s power: mean of the frames in the last 3 s
+    // 3 s power: mean of the frames in the last 3 s, coloured by how close it is to the target
     _t += dt; _p3.Enqueue((_t, s.PowerW)); _sum += s.PowerW;
     while (_p3.Peek().T <= _t - 3) _sum -= _p3.Dequeue().W;
     var p3 = (int)Math.Round(_sum / _p3.Count);
     if (p3 != _lActual) { _lActual = p3; _actual.Text = p3.ToString(Inv); }
-    var off = tgt is { } t0 && t0 > 0 ? Math.Abs(p3 - t0) / (double)t0 : -1;
-    var tint = off < 0 ? 0 : off <= 0.05 ? 1 : off <= 0.10 ? 2 : 3;
-    if (tint != _lTint) { _lTint = tint; _actual.AddThemeColorOverride("font_color", tint switch { 1 => Ui.Ok, 2 => Ui.Warn, 3 => Ui.Bad, _ => Colors.White }); }
+    var match = PowerBands.Match(p3, tgt);
+    if (match != _lMatch) { _lMatch = match; _actual.AddThemeColorOverride("font_color", match switch { TargetMatch.On => Ui.Ok, TargetMatch.Near => Ui.Warn, TargetMatch.Off => Ui.Bad, _ => Colors.White }); }
+    var hr = s.HeartRate ?? s.HeldHeartRate ?? -1; var held = s.HeartRate is null && s.HeldHeartRate is not null; // held: last value, grey, while HR reconnects
+    if (hr != _lHr || held != _lHrHeld) { _lHr = hr; _lHrHeld = held; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--"; _hr.AddThemeColorOverride("font_color", held ? Hud.HrHeld : Hud.HrC); }
+    Hud.SetDot(_hrDot, s.HrLink); Hud.SetDot(_bikeDot, s.BikeLink);
+    var cad = (int)Math.Round(s.CadenceRpm);
+    if (cad != _lCad) { _lCad = cad; _cad.Text = cad.ToString(Inv); }
 
     // interval countdown on a bar that fills across the interval, amber in the last 10 s
-    var dur = _w.Segments[Math.Clamp(ws.SegmentIndex, 0, _w.Segments.Count - 1)].DurationS; // Core keeps it in range; a bad index must not freeze the HUD
     _bar.Set(dur > 0 ? (float)Math.Clamp(1 - ws.SegmentLeftS / dur, 0, 1) : 1, ws.SegmentLeftS <= 10 ? Ui.Warn : BarFill);
     var left = (int)Math.Ceiling(Math.Max(ws.SegmentLeftS, 0) - 1e-6);
-    if (left != _lLeft) { _lLeft = left; _left.Text = $"{left / 60}:{left % 60:00}"; }
+    if (left != _lLeft) { _lLeft = left; _left.Text = HudText.Countdown(left); }
 
-    var cad = ws.TargetCadence ?? 0;
-    if (cad != _lCad) { _lCad = cad; _cad.Text = cad > 0 ? cad.ToString(Inv) + " rpm" : ""; }
+    var cadT = ws.TargetCadence ?? 0;
+    if (cadT != _lCadT) { _lCadT = cadT; _cadTarget.Text = cadT > 0 ? cadT.ToString(Inv) + " rpm" : ""; }
 
     // cue: power more than 10 % off target for 3 s
     if (tgt is { } t1 && !ws.Paused) {

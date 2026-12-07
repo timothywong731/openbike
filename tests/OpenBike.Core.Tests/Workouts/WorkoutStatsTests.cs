@@ -28,4 +28,19 @@ public class WorkoutStatsTests {
     Assert.Equal(240, z.Sum());
     Assert.True(z[0] >= 100 && z[3] >= 40);
   }
+
+  [Fact] public void Effort_BandsTheTrainingStress() {
+    Assert.Equal(1, WorkoutStats.Effort(W(Seg(0, 1800, 0.5, 0.5)), 200)); // TSS 12.5
+    Assert.Equal(2, WorkoutStats.Effort(W(Seg(0, 2700, 0.75, 0.75)), 200)); // 42
+    Assert.Equal(3, WorkoutStats.Effort(W(Seg(0, 3600, 0.8, 0.8)), 200)); // 64
+    Assert.Equal(4, WorkoutStats.Effort(W(Seg(0, 3600, 0.9, 0.9)), 200)); // 81
+    Assert.Equal(5, WorkoutStats.Effort(W(Seg(0, 3600, 1, 1)), 200)); // 100
+  }
+
+  [Fact] public void Effort_WattTargetsUseTheRidersFtp_RampTestIsMax() {
+    var w = W(Seg(0, 3600, 200, 200, u: TargetUnit.Watts));
+    Assert.Equal(5, WorkoutStats.Effort(w, 200));
+    Assert.Equal(1, WorkoutStats.Effort(w, 400)); // 25
+    Assert.Equal(5, WorkoutStats.Effort(RampTest.Create(), 200));
+  }
 }

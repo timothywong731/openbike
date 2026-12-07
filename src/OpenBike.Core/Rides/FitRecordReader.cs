@@ -2,15 +2,24 @@ using System.Buffers.Binary;
 
 namespace OpenBike.Core.Rides;
 
-/// <summary>Minimal FIT reader: pulls timestamp and distance from Record messages.</summary>
+/// <summary>One Record message: the timestamp (FIT seconds) and whichever of distance, power, cadence and heart rate it holds (null when
+/// absent or invalid).</summary>
+public readonly record struct FitRecord(uint TimestampS, double? DistanceM, int? PowerW, int? CadenceRpm, int? HeartRate);
+
+/// <summary>Minimal FIT reader: pulls timestamp, distance, power, cadence and heart rate from Record messages.</summary>
 public static class FitRecordReader {
   record Def(bool Big, ushort Global, (byte N, int Size)[] Fields, int DevBytes) {
     public int Length => Fields.Sum(f => f.Size) + DevBytes;
   }
 
-  /// <summary>Record messages (global 20): timestamp (field 253, uint32 s) and distance (field 5, uint32, 1/100 m).
-  /// Skips other messages and developer fields. Throws FormatException on a bad header, bad data size or truncation.</summary>
-  public static IReadOnlyList<(uint TimestampS, double DistanceM)> ReadDistance(Stream fit) {
+  /// <summary>Record messages with a valid timestamp and distance (field 5, uint32, 1/100 m). See ReadRecords.</summary>
+  public static IReadOnlyList<(uint TimestampS, double DistanceM)> ReadDistance(Stream fit) =>
+    ReadRecords(fit).Where(r => r.DistanceM is not null).Select(r => (r.TimestampS, r.DistanceM!.Value)).ToList();
+
+  /// <summary>Record messages (global 20) with a valid timestamp (field 253, uint32 s): distance (5, uint32, 1/100 m), power (7, uint16 W),
+  /// cadence (4, uint8 rpm) and heart rate (3, uint8 bpm). Skips other messages and developer fields. Throws FormatException on a bad
+  /// header, bad data size or truncation.</summary>
+  public static IReadOnlyList<FitRecord> ReadRecords(Stream fit) {
     var b = new MemoryStream(); fit.CopyTo(b);
     var buf = b.ToArray(); int p = 0;
     void Need(int n) { if (n < 0 || buf.Length - p < n) throw new FormatException("Truncated FIT data"); }
@@ -25,7 +34,7 @@ public static class FitRecordReader {
     if (dataSize > (uint)(buf.Length - hs)) throw new FormatException("FIT data size runs past end");
     int end = hs + (int)dataSize; p = hs;
 
-    var defs = new Def?[16]; var rows = new List<(uint, double)>();
+    var defs = new Def?[16]; var rows = new List<FitRecord>();
     while (p < end) {
       byte h = U8(); int local; bool isDef = false;
       if ((h & 0x80) != 0) local = (h >> 5) & 3;            // compressed-timestamp data message
@@ -43,15 +52,20 @@ public static class FitRecordReader {
         var d = defs[local] ?? throw new FormatException("Data message with unknown local type");
         if (p + d.Length > end) throw new FormatException("FIT message runs past data end");
         if (d.Global == 20) {
-          uint? ts = null, dist = null; int q = p;
+          uint? ts = null, dist = null; int? power = null, cad = null, hr = null; int q = p;
           foreach (var (n, size) in d.Fields) {
             if (size == 4 && (n == 253 || n == 5)) {
               uint v = d.Big ? BinaryPrimitives.ReadUInt32BigEndian(buf.AsSpan(q)) : BinaryPrimitives.ReadUInt32LittleEndian(buf.AsSpan(q));
-              if (n == 253) ts = v; else dist = v;
+              if (v != uint.MaxValue) { if (n == 253) ts = v; else dist = v; }
+            } else if (size == 2 && n == 7) {
+              ushort v = d.Big ? BinaryPrimitives.ReadUInt16BigEndian(buf.AsSpan(q)) : BinaryPrimitives.ReadUInt16LittleEndian(buf.AsSpan(q));
+              if (v != ushort.MaxValue) power = v;
+            } else if (size == 1 && n is (3 or 4) && buf[q] != byte.MaxValue) {
+              if (n == 3) hr = buf[q]; else cad = buf[q];
             }
             q += size;
           }
-          if (ts is { } t && t != uint.MaxValue && dist is { } dd && dd != uint.MaxValue) rows.Add((t, dd / 100.0));
+          if (ts is { } t) rows.Add(new FitRecord(t, dist / 100.0, power, cad, hr));
         }
         p += d.Length;
       }

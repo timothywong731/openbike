@@ -24,7 +24,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a frame of the HUD at --hud-frac <f> of the first lap (default 0.3;
 //   0.0001 = at the start line, as 0 fires on the first, unrendered frame) and quit; with --hud-lap, --hud-wait <s> after the first lap
-//   completes instead. --race <laps>: race the PB from --rides-dir (Main's --seed-ghost-rides writes some).
+//   completes instead. --race <laps>: race the PB from --rides-dir (Main's --seed-ghost-rides writes some); with --race-bots <5|7|9>, Race the bots.
 //   Lap ghosts follow the settings (--settings-path).
 //   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires --hud-wait <s> (default 1.5,
 //   for fades) after workout time --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
@@ -75,17 +75,7 @@ public partial class RideScene : Node3D {
     _perf = args.Contains("--perf"); _perfLap = args.Contains("--perf-lap");
     if (_perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); // the GPU's share of a frame (Perf)
 
-    _env = new WorldEnvironment { Environment = GD.Load<Godot.Environment>("res://style/GameStyle.tres") };
-    AddChild(_env);
-    var shadowDetail = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
-    AddChild(new DirectionalLight3D {
-      LightColor = new Color("fff4e0"), LightEnergy = 1.14f, ShadowEnabled = true,
-      DirectionalShadowMaxDistance = shadowDetail == 0 ? 140f : 220f,
-      DirectionalShadowSplit1 = 0.09f, DirectionalShadowSplit2 = 0.25f, DirectionalShadowSplit3 = 0.53f,
-      DirectionalShadowBlendSplits = true,
-      ShadowBlur = shadowDetail == 2 ? 1.4f : 1.1f,
-      RotationDegrees = new Vector3(-44, 304, 0),
-    });
+    (_env, _) = RideLook.Build(this, App.I.Settings); // the environment, the sun and the viewport's AA from the Graphics and Time of day settings
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
@@ -367,7 +357,8 @@ public partial class RideScene : Node3D {
     var wk = id is null ? null : App.I.Workouts.FirstOrDefault(e => e.Id == id)?.Workout ?? throw new ArgumentException($"No workout '{id}'");
     if (wk is null && Arg(args, "--race") is { } laps) { // race the PB over that many laps (a time trial when there is none)
       var ix = App.BuildGhostIndex(_ridesDir, _track, bike is SimulatedBike);
-      StartRide(bike, _noHr ? null : hr, new Profile(), null, RacePicker.Resolve(ix, int.Parse(laps), "PB", null), ix);
+      var field = Arg(args, "--race-bots") is { } nb ? int.Parse(nb) : 0; // --race-bots <5|7|9>: Race the bots instead of the PB
+      StartRide(bike, _noHr ? null : hr, new Profile(), null, field > 0 ? new RaceSetup(int.Parse(laps), null, RacePicker.BotsLabel, field) : RacePicker.Resolve(ix, int.Parse(laps), "PB", null), ix);
     } else StartRide(bike, _noHr ? null : hr, new Profile(), wk);
   }
 
@@ -431,11 +422,8 @@ public partial class RideScene : Node3D {
     if (bots is not null) _hud.InitBots();
     _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
     _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
-    { // touch path to the ride menu (Esc has no touch equivalent); a sibling of the HUD, which ignores the mouse. The dev harness shows it too (it finishes the ride), so HUD shots match the app.
-      var pb = Ui.Button("Menu", () => { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }, minW: 88, minH: 48);
-      pb.Name = "PauseButton"; pb.Theme = Ui.Theme; pb.Position = new Vector2(24, 72) * (GetViewport().GetVisibleRect().Size.Y / 720f);
-      _hudLayer.AddChild(pb);
-    }
+    // the HUD's Menu pill ("PauseButton"), the touch path to the ride menu; the dev harness shows it too (it finishes the ride)
+    _hud.Menu += () => { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); };
     AddChild(_ambient = AmbientField.Build(_life, _world)); AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
     if (_gantry is not null) _ambient.AddEmitter("flag_flap_loop", _gantry.FlagSound, -6);
     _walkers?.Chatter(_ambient);
@@ -494,10 +482,10 @@ public partial class RideScene : Node3D {
     if (_netLife is not null) _traffic?.Ride(_session!.Cursor, snap.DistanceM); // the cars are placed against the rider's way in Traffic's frame
     if (_hudTurn is { } turn) _session!.Cursor.Choose(turn);
     SteerRider(delta);
-    PlaceRider(snap.Position, snap.GradePct);
+    PlaceRider(RiderPose(snap, delta), snap.GradePct); // RideSceneCamera.cs: the heading eased round corners
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     SyncGhosts(snap.Ghosts, delta);
-    _cam.Follow(delta);
+    CameraFrame(snap, delta);
     ShowBots(snap, delta);
     var t4 = Time.GetTicksUsec();
     _hud!.Update(snap);
@@ -511,6 +499,7 @@ public partial class RideScene : Node3D {
     if (_junctionCheck && _session!.Cursor.Prompt is { Options.Count: > 1 } && _hud.Junction is { Visible: true }) { _junctionCheck = false; JunctionCheck(); }
     if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }
     else if (_hudShot is not null && HudShotDue(snap, delta)) { SaveShot(_hudShot); DevFinish(); return; } // dev: --hud-shot <png> (see the header)
+    if (Strip(snap, delta)) return; // dev --cam-strip (RideSceneCamera.cs)
     if (!_autoLap) return;
     if (snap.Lap == 1 && snap.LapFraction >= _lapShots * 0.2) {
       var dir = ProjectSettings.GlobalizePath(Evidence);
@@ -593,6 +582,7 @@ public partial class RideScene : Node3D {
     if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
       var step = k.ShiftPressed ? 50 : 10;
       if (k.Keycode == Key.Escape) { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }
+      else if (k.Keycode == Key.C) { ToggleCamera(); GetViewport().SetInputAsHandled(); } // RideSceneCamera.cs
       // ponytail: while a prompt shows, Up picks straight on rather than +10 sim watts (plan-mandated arrows; sim watts are a dev tool,
       // workout and ERG keys are untouched). Give the sim other keys if riders on the simulated bike miss it.
       else if (_hud?.JunctionKey(k.Keycode) == true) GetViewport().SetInputAsHandled(); // a junction prompt is showing
