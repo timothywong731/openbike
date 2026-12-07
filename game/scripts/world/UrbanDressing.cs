@@ -7,8 +7,8 @@ namespace OpenBike.World;
 internal static class UrbanDressing {
   internal const string Dir = "res://assets/models/urban/";
   /// <summary>The shrubs and groundcover placements pick from by index: the manifests' groups (game/assets/manifest).</summary>
-  internal static readonly string[] Shrubs = AssetLibrary.Manifest.Group("shrub");
-  static readonly string[] Groundcover = AssetLibrary.Manifest.Group("groundcover");
+  internal static readonly string[] Shrubs = AssetLibrary.Manifest.RequiredGroup("shrub");
+  static readonly string[] Groundcover = AssetLibrary.Manifest.RequiredGroup("groundcover", 4); // flower rows index [1..3]
 
   /// <summary>The kit the manifests list (none with --nearby-off); <paramref name="all"/> adds the kit-view-only pieces.</summary>
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) =>

@@ -89,14 +89,8 @@ public class AssetManifestTests
         [8] = [.. Shrubs, .. Groundcover],
     };
 
-    static AssetManifest Shipped()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "OpenBike.sln"))) dir = Path.GetDirectoryName(dir);
-        Assert.NotNull(dir);
-        return AssetManifest.Parse(Directory.GetFiles(Path.Combine(dir, "game/assets/manifest"), "*.json")
-            .Select(f => (Path.GetFileName(f), File.ReadAllText(f))));
-    }
+    static AssetManifest Shipped() => AssetManifest.Parse(Directory.GetFiles(Path.Combine(Root(), "game/assets/manifest"), "*.json")
+        .Select(f => (Path.GetFileName(f), File.ReadAllText(f))));
 
     [Fact] public void ShippedUrbanKit_IsTheOldLists()
     {
@@ -117,6 +111,33 @@ public class AssetManifestTests
         var m = Shipped();
         Assert.All(m.Assets.GroupBy(a => a.Family), g => Assert.NotEmpty(g));
         Assert.All(m.Assets, a => Assert.StartsWith("res://assets/models/", a.Dir));
+    }
+
+    [Fact] public void ShippedManifests_EveryEntryAndItsFarLodIsOnDisk()
+    {
+        // AssetLibrary.LoadKit leaves out an entry whose GLB is missing, silently: catch it here instead.
+        string OnDisk(string res) => Path.Combine(Root(), "game", res["res://".Length..]);
+        var missing = Shipped().Assets.SelectMany(a => a.Lod1 ? new[] { a.Path, a.Dir + a.Name + "-lod1.glb" } : [a.Path])
+            .Where(p => !File.Exists(OnDisk(p))).ToArray();
+        Assert.Empty(missing);
+    }
+
+    [Fact] public void RequiredGroup_NamesTheGroupWhenItIsShort()
+    {
+        var m = AssetManifest.Parse([("urban-kit.json", Kit)]);
+        Assert.Equal(["laurel-shrub", "yew-shrub"], m.RequiredGroup("shrub"));
+        var e = Assert.Throws<InvalidOperationException>(() => m.RequiredGroup("groundcover"));
+        Assert.Contains("groundcover", e.Message);
+        Assert.Contains("game/assets/manifest", e.Message);
+        Assert.Throws<InvalidOperationException>(() => m.RequiredGroup("shrub", 3));
+    }
+
+    static string Root()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "OpenBike.sln"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        return dir;
     }
 
     [Fact] public void Parse_IgnoresUnknownKeys()
