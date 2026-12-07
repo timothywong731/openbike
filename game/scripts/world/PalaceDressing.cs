@@ -23,20 +23,28 @@ public partial class PalaceDressing : Node3D {
         mesh.VisibilityRangeEndMargin = 50;
         mesh.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;
         if (mesh.Name.ToString().EndsWith("_water")) mesh.MaterialOverride = GD.Load<Material>("res://style/materials/water.tres");
-        if (mesh.Name.ToString().Contains("_leaf") && mesh.Mesh is ArrayMesh leaves) {
-          SceneryBuilder.Sway([leaves]); // baked crowns have full leaf weight; trunks keep their static material
-          for (var s = 0; s < leaves.GetSurfaceCount(); s++)
-            ((ShaderMaterial)leaves.SurfaceGetMaterial(s)).SetShaderParameter("amplitude", 0.12f);
-        }
+      }
+    }
+    // The avenue's trees are markers (palace.py): the plane meshes every other tree uses, at the marker's yaw and scale (its height).
+    var trees = 0;
+    if (furniture is not null && GetParent() is ChunkStreamer { Kit: var kit }) {
+      var inverse = GlobalTransform.AffineInverse();
+      foreach (var g in furniture.FindChildren("Tree_*", "Node3D", true, false).OfType<Node3D>()
+                 .GroupBy(t => $"tree-{TreeSizing.Plane}-{int.Parse(t.Name.ToString()[5..]) % 3}")) {
+        var xf = g.Select(t => inverse * t.GlobalTransform).ToList();
+        trees += xf.Count;
+        foreach (var step in SceneryBuilder.TreeSteps("Trees_" + g.Key, kit.Trees[g.Key], xf, xf.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / xf.Count, kit.Detail > 0))
+          step(this);
       }
     }
     var markers = furniture?.FindChildren("Visitor_*", "Node3D", true, false).OfType<Node3D>().OrderBy(n => n.Name.ToString()).ToArray() ?? [];
     var visitors = Math.Min(markers.Length, PalaceSite.Visitors(WorldDetailLevel.For(App.I.Settings.WorldDetail).Walkers));
+    var people = new Node3D { Name = "Walkers" }; AddChild(people); // people, not scenery: LaneCorridor.IsDynamic skips them by name
     for (var i = 0; i < visitors; i++) {
       var (body, _) = People.Variants[i % People.Variants.Length];
       var person = GD.Load<PackedScene>($"{People.Dir}walker-{body}.glb").Instantiate<Node3D>();
       person.Rotation = new Vector3(0, (float)(-0.96 + (i % 3 - 1) * 0.5), 0);
-      AddChild(person);
+      people.AddChild(person);
       person.GlobalPosition = markers[i].GlobalPosition;
       var mesh = person.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First();
       using var skin = new StandardMaterial3D { AlbedoTexture = People.Skin(i % People.Variants.Length), Roughness = 1 };
@@ -45,6 +53,6 @@ public partial class PalaceDressing : Node3D {
       var anim = person.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().First();
       anim.Play("idle"); anim.Advance((i % 5) * 0.15); anim.Pause();
     }
-    GD.Print($"[palace] 3 authored models, {visitors} gate visitors reserved from walker budget");
+    GD.Print($"[palace] 3 authored models, {trees} avenue trees, {visitors} gate visitors reserved from walker budget");
   }
 }

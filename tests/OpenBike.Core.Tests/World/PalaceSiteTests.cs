@@ -80,12 +80,40 @@ public class PalaceSiteTests
     {
         Vector3 At(double u, double v) { var p = PalaceSite.Bng(u, v); return WorldFrame.ToLocal(p.E, p.N, 6, 528000, 183200); }
         var ribbon = MeshBuilders.RoadRibbon([At(-100, 10), At(-90, 15), At(-80, 20), At(-70, 25), At(-60, 30)], 6, false);
-        var cut = PalaceSite.ClearForecourt(ribbon, 528000, 183200);
+        var cut = PalaceSite.ClearAuthoredGround(ribbon, 528000, 183200);
         Assert.Same(ribbon.Positions, cut.Positions);
         Assert.Same(ribbon.Uvs, cut.Uvs);
         Assert.Same(ribbon.Normals, cut.Normals);
         Assert.Equal(ribbon.Indices[..18], cut.Indices);
         var closed = MeshBuilders.RoadRibbon([At(-100, 10), At(-90, 20), At(-100, 30)], 6, true);
-        Assert.Equal(closed.Indices, PalaceSite.ClearForecourt(closed, 528000, 183200).Indices);
+        Assert.Equal(closed.Indices, PalaceSite.ClearAuthoredGround(closed, 528000, 183200).Indices);
+    }
+
+    [Fact] public void MemorialPathQuadsAreClearedOverTheBasin()
+    {
+        Vector3 At(double de, double dn) => WorldFrame.ToLocal(529154 + de, 179739 + dn, 6, 528000, 183200);
+        var ribbon = MeshBuilders.RoadRibbon([At(29, -60), At(29, -20), At(29, 0), At(29, 20), At(29, 60)], 4, false);
+        Assert.Equal([.. ribbon.Indices[..6], .. ribbon.Indices[18..]], PalaceSite.ClearAuthoredGround(ribbon, 528000, 183200).Indices);
+    }
+
+    [Fact] public void MemorialGround_ClampsInsideFootprint_LeavesOutsideAlone()
+    {
+        const double e = 529154, n = 179739;
+        Assert.Equal(PalaceSite.MemorialBase, PalaceSite.MemorialGround(e, n, 8.39));              // the mound under the monument
+        Assert.Equal(PalaceSite.MemorialBase, PalaceSite.MemorialGround(e + 25.8, n, 6.18));       // the high side of the rim
+        Assert.Equal(PalaceSite.MemorialBase, PalaceSite.MemorialGround(e, n - 33.9, 5.8));        // under the basin lip
+        Assert.Equal(4.2, PalaceSite.MemorialGround(e - 20, n, 4.2));                              // already lower: kept
+        Assert.Equal(5.8, PalaceSite.MemorialGround(e, n + 34.1, 5.8));                            // the plaza beyond
+        Assert.Equal(9.0, PalaceSite.MemorialGround(529076, 179683, 9.0));                         // the Palace forecourt
+        Assert.True(PalaceSite.MemorialBase + 0.24 - 0.02 >= PalaceSite.MemorialGround(e + 10, n + 10, 7.6)); // under the lowest step's top
+    }
+
+    [Fact] public void WalkersKeepOffTheMemorial()
+    {
+        var roads = new FootpathNet.Roads([PalaceSite.MemorialWalkClearing], 528000, 183200);
+        Vector2 At(double de, double dn) { var v = WorldFrame.ToLocal(529154 + de, 179739 + dn, 0, 528000, 183200); return new(v.X, v.Z); }
+        Assert.False(roads.Clear(At(0, 12)));    // the OSM path over the top step
+        Assert.False(roads.Clear(At(-29, 4)));   // the path round the basin
+        Assert.True(roads.Clear(At(0, 37)));     // the plaza beyond the kerb
     }
 }

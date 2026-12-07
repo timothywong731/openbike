@@ -342,9 +342,11 @@ public partial class RideScene : Node3D {
   }
 
   GhostRider GhostFor(string tag) {
-    if (!_ghostRiders.TryGetValue(tag, out var gr)) { AddChild(gr = new GhostRider { Tag = tag, Visible = false }); _ghostRiders[tag] = gr; }
+    if (_ghosts is null) AddChild(_ghosts = new Node3D { Name = "Ghosts" }); // one moving group: LaneCorridor.IsDynamic skips it by name
+    if (!_ghostRiders.TryGetValue(tag, out var gr)) { _ghosts.AddChild(gr = new GhostRider { Name = "Ghost_" + tag, Tag = tag, Visible = false }); _ghostRiders[tag] = gr; }
     return gr;
   }
+  Node3D? _ghosts;
 
   void Harness(string[] args) {
     if (App.DevRidesDirError(args, "Ride.tscn ride mode") is { } err) { GD.PushError(err); GetTree().Quit(1); return; } // it saves the ride

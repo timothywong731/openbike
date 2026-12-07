@@ -1,4 +1,4 @@
-"""Original London streetscape and park variants in metres, with +Y facing the street."""
+"""Original London streetscape and park variants in metres, with +Y facing the street. Trees come from trees.py."""
 import math
 import sys
 from pathlib import Path
@@ -8,7 +8,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from urban import COLORS, MATERIALS, OUT, ROOT, KitMesh, ico, inspect_glb, lantern, linear, make_material, pipe, post
+from urban import COLORS, MATERIALS, OUT, ROOT, KitMesh, ico, inspect_glb, lantern, linear, make_material, post
 
 COLORS.update({name: tuple(linear(int(value[i:i+2],16)/255) for i in (0,2,4)) for name,value in {
     "lime-dark":"4c632d","lime-light":"a8b94f","oak-dark":"3b5835","oak-light":"83934e",
@@ -18,6 +18,26 @@ COLORS.update({name: tuple(linear(int(value[i:i+2],16)/255) for i in (0,2,4)) fo
     "yew":"3e6043","fern":"739455","rust":"b95d36","reflector":"d9a673","birch-bark":"d7cfb6",
     "grass":"b1a86c","moss":"66754d",
 }.items()})
+
+
+def pipe(mesh, points, radii, sides, colors, rng):
+    axis = (Vector(points[-1])-Vector(points[0])).normalized()
+    u = axis.cross(Vector((0,1,0))).normalized()
+    v = axis.cross(u)
+    roots = [u*math.cos(i*math.tau/sides)+v*math.sin(i*math.tau/sides) for i in range(sides)]
+    verts = [tuple(Vector(p)+d*r*rng.uniform(.86,1.11)) for p,r in zip(points,radii) for d in roots]
+    if points[0][2] == 0:
+        verts[:sides] = [(x,y,0) for x,y,_ in verts[:sides]]
+    if .0 < points[0][2] < .1:
+        verts[:sides] = [(x,y,max(0,z)) for x,y,z in verts[:sides]]
+    end = len(verts)-sides
+    faces = [tuple(reversed(range(sides)))]
+    for offset in range(0,end,sides):
+        for j in range(sides):
+            a,b = offset+j,offset+(j+1)%sides
+            faces.extend(((a,b,b+sides),(a,b+sides,a+sides)))
+    faces.append(tuple(range(end,len(verts))))
+    mesh.add(verts,faces,rng.choices(colors,k=len(faces)))
 
 
 def swan_lamp(m, crown):
@@ -129,17 +149,6 @@ def barrier(m, works):
             m.beam(((j-5)*.119,0,.16),((j-5)*.119,0,.99),.011,"galvanised",6)
 
 
-TREE_NAMES=("lime-tree","oak-tree","silver-birch","copper-beech","horse-chestnut","poplar-tree")
-TREE_FORMS=(
-    (13.7,3.8,6,"lime"),
-    (12.2,5.6,7,"oak"),
-    (11.8,2.65,5,"birch"),
-    (15.5,4.37,8,"beech"),
-    (14.2,4.92,7,"chestnut"),
-    (14.5,1.76,8,"poplar"),
-)
-
-
 def lump(m, shape, centre, scale, palette):
     verts,faces=shape
     points=[Vector((v.x*scale[0],v.y*scale[1],v.z*scale[2]))*m.rng.uniform(.85,1.14) for v in verts]
@@ -152,39 +161,6 @@ def lump(m, shape, centre, scale, palette):
         shade=z/scale[2]+m.rng.uniform(-.30,.30)
         colors.append(palette[0] if shade<-.34 else palette[1] if shade>.29 else middle)
     m.add([tuple(v+Vector(centre)) for v in points],faces,colors)
-
-
-def tree(m,index):
-    height, width, n, tone=TREE_FORMS[index]
-    m.rng.seed(225+index*761)
-    dark, light=tone+"-dark",tone+"-light"
-    bark=("bark-shade","birch-bark","birch-bark","bark-light") if tone=="birch" else ("bark-shade","bark","bark-light")
-    lean=(index%3-1)*.39
-    stem=[(0,0,0),(.03,.07,height*.19),(lean,.20,height*.37),(lean*1.41,.03,height*.61),
-          (lean*.95,-.22,height*.83),(lean*1.2,-.20,height*.975)]
-    pipe(m,stem,[width*.102,width*.071,width*.058,width*.039,width*.020,.026],9,bark,m.rng)
-    for sign in (-1,1):
-        m.beam((sign*width*.15,0,.155),(.022,.032,height*.076),width*.026,bark[0],6,tip=width*.048)
-    for i in range(n):
-        angle=i*2.399963+index*.47
-        z=height*(.49+.38*i/max(1,n-1))
-        if tone=="oak": z=height*(.49+.16*i/max(1,n-1))
-        x,y=math.cos(angle),math.sin(angle)
-        radius=width*m.rng.uniform(.48,.78)*(1.27-i/n*.58)
-        tip=(x*radius,y*radius,z)
-        foot=stem[1+i%2]
-        elbow=((foot[0]+x*radius*.58)/1.1,y*radius*.54,(z+foot[2])*.51)
-        pipe(m,[foot,elbow,tip],[width*.048,width*.031,.028],7,bark,m.rng)
-        rx=width*m.rng.uniform(.31,.53)
-        ry=rx*m.rng.uniform(.72,1.23)
-        rz=rx*(1.89 if tone in ("birch","poplar") else .73 if tone=="oak" else 1.07)
-        lump(m,CROWN,tip,(rx,ry,rz),(dark,light))
-        for j in range(5):
-            phi=angle+j*math.tau/5
-            dx,dy=math.cos(phi),math.sin(phi)
-            limb=(tip[0]+dx*rx*.75,tip[1]+dy*ry*.77,tip[2]+rz*m.rng.uniform(-.43,.46))
-            lump(m,SMALL,limb,(rx*.47,ry*.52,rz*.50),(dark,light))
-    lump(m,CROWN,stem[-2],(width*.56,width*.46,height*.174),(dark,light))
 
 
 SHRUBS=(
@@ -275,7 +251,6 @@ def main():
             ("hoop-fence",fence,True),("finial-fence",fence,False),
             ("crowd-barrier",barrier,False),("works-barrier",barrier,True),
         ]),
-        ("Trees",13,-21,[(name,tree,i) for i,name in enumerate(TREE_NAMES)]),
         ("Shrub beds",3,-36,[(row[0],shrub,i) for i,row in enumerate(SHRUBS)]),
         ("Groundcover",2.5,-41,[(row[0],groundcover,i) for i,row in enumerate(FLOWERS)]),
     )

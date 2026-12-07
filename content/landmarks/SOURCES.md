@@ -12,6 +12,16 @@ Rebuild from the repository root, with the existing London world data present:
 & 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' --background --factory-startup --python-exit-code 1 --python tools/assets/palace.py
 ```
 
+The Victoria Memorial's pool floor is the lowest ground on its 25.8 m rim, which is where the terrain pipeline carves the pools. Three steps rise 1.04 m from the pool to the raised podium. The top step is at 7.62 m, matching the DTM platform, and the Victory's top is 30.21 m. Core's `PalaceSite.MemorialGround` draws the terrain no higher than the pool floor within 34 m, and the script's paving follows the same rule. A paved surround covers that step down to the floor between the pool and the plaza. `tools/assets/tests/test_memorial.py` checks that:
+- nothing floats;
+- the side figures are clear of the shaft;
+- the lowered ground stays hidden;
+- the other two exports change only where allowed.
+
+The ring of water is continuous for now. OSM shows two pools with dry approaches between them, which waits for the Palace-group rebuild.
+
+`tools/assets/qa_check.py` and `tools/assets/_bpyx.py` are the mesh QA check, vendored unchanged from blender-agent-skills (`blender-asset-qa` v1.2.0). SPDX-License-Identifier: MIT. Copyright (c) the blender-agent-skills authors. `tools/assets/README.md` shows how to run it on a GLB.
+
 The generator asserts finite geometry, the Palace frame, road clearance for placed lamps/trees, output existence and triangle ceilings. `asset-stats.json` records the resulting source counts. Godot's import presets generate mesh LODs and shadow meshes. Repeated static ornament is merged per material; the exported entire site is below 100k source triangles. The GLBs contain no external texture dependencies.
 
 ## Site data and visual references

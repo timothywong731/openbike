@@ -26,7 +26,9 @@ public partial class NetworkLife : Node {
   public NetworkLife(ChunkStreamer streamer, ChunkIndex ix, WorldData world, RoadGraph graph) {
     Name = "NetworkLife"; _chunkM = ix.ChunkM; _o = world.Origin; _g = graph;
     _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
-    var roads = _roads = new FootpathNet.Roads(graph.Edges.Values.Select(e => (e.Points.Select(p => new[] { p.E, p.N }).ToArray(), false, (float)(e.WidthM / 2) + FootpathNet.PadM)), _o.E, _o.N);
+    var cuts = graph.Edges.Values.Select(e => (e.Points.Select(p => new[] { p.E, p.N }).ToArray(), false, (float)(e.WidthM / 2) + FootpathNet.PadM));
+    if (ix.Area == "london_p1" && PalaceDressing.Available) cuts = cuts.Append(PalaceSite.MemorialWalkClearing);
+    var roads = _roads = new FootpathNet.Roads(cuts, _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";
     streamer.BuildLife = (c, json, paths) => Read(dir + c.Id + "/", json, paths, roads, _o);
     streamer.Added += (c, hm, life) => {

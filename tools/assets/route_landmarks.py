@@ -276,7 +276,7 @@ def memorial():
 
 
 def nelson():
-    m,z = site("nelson-column",530018.74,180419.57,-16.7)
+    m,z = site("nelson-column",530018.74,180419.57,16.7)  # Trafalgar Square frame (trafalgar() uses +16.7)
     for i in range(5):
         r=9.38-i*.39
         g=z+i*.36
@@ -315,7 +315,7 @@ def nelson():
         m.beam((side*.38,-.1,z+46.31),(side*.46,0,z+48.13),.44,0,"Stone")
         m.oval(side*.38,-.14,z+46.46,.32,.5,.21,1)
     m.oval(0,0,z+48.70,.86,.54,1.34,0)
-    m.oval(.12,-.16,z+50.27,.41,.38,.55,1)
+    m.oval(0,-.16,z+50.27,.41,.38,.55,1)
     m.profile([(-.69,z+50.44),(.65,z+50.53),(.51,z+50.81),(-.32,z+51.07)],
               -.45,.38,0)
     m.beam((-.62,.28,z+48.14),(-1.07,-.04,z+47.56),.27,1,"Stone")
@@ -323,16 +323,24 @@ def nelson():
     for side in (-1,1):
         for row in (-1,1):
             x,y=side*5.36,row*5.87
+            # Landseer's lions crouch on corner plinths facing outward along the diagonals
+            # (Historic England 1276052: "lions at angles"). Built facing +y, then turned about their centre.
+            turn=math.atan2(-side,row)
+            marks={k:len(v[0]) for k,v in m.parts.items()}
             m.box(x-1.63,x+1.63,y-2.48,y+2.48,z+1.28,z+2.03,3)
-            m.oval(x,y-row*.42,z+2.79,.94,1.55,.64,5,"Iron")
-            m.oval(x,y-row*.98,z+2.65,1.06,.87,.61,5,"Iron")
-            m.oval(x,y+row*.88,z+3.23,.83,.75,1.02,5,"Iron")
-            m.oval(x,y+row*1.33,z+3.48,.57,.53,.58,5,"Iron")
-            m.oval(x,y+row*1.77,z+3.35,.49,.43,.27,6,"Iron")
+            m.oval(x,y-.42,z+2.79,.94,1.55,.64,5,"Iron")
+            m.oval(x,y-.98,z+2.65,1.06,.87,.61,5,"Iron")
+            m.oval(x,y+.88,z+3.23,.83,.75,1.02,5,"Iron")
+            m.oval(x,y+1.33,z+3.48,.57,.53,.58,5,"Iron")
+            m.oval(x,y+1.77,z+3.35,.49,.43,.27,6,"Iron")
             for paw in (-1,1):
-                m.oval(x+paw*.47,y+row*1.44,z+2.42,.34,.73,.41,6,"Iron")
-                m.oval(x+paw*.46,y+row*1.26,z+3.82,.21,.23,.22,6,"Iron")
-            m.beam((x+side*.3,y-row*1.55,z+2.55),(x+side*1.04,y-row*1.79,z+2.22),.16,5,"Iron")
+                m.oval(x+paw*.47,y+1.44,z+2.42,.34,.73,.41,6,"Iron")
+                m.oval(x+paw*.46,y+1.26,z+3.82,.21,.23,.22,6,"Iron")
+            m.beam((x+side*.3,y-1.55,z+2.55),(x+side*1.04,y-1.79,z+2.22),.16,5,"Iron")
+            c,s=math.cos(turn),math.sin(turn)
+            for part,start in marks.items():
+                verts=m.parts[part][0]
+                verts[start:]=[(x+(vx-x)*c-(vy-y)*s,y+(vx-x)*s+(vy-y)*c,vz) for vx,vy,vz in verts[start:]]
     return m
 
 

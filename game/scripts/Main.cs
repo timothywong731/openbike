@@ -32,6 +32,7 @@ namespace OpenBike;
 //   --e2e-sync <evidence-dir>: scripted connect + upload + offline + GPX run against a built-in stub (see E2ESync). --allow-sim-uploads
 //     (App; only with --sync-base) lets simulated rides upload.
 //   --e2e-bots <evidence-dir>: scripted pace group + Race the bots run (see MainBots.cs).
+//   --lane-check <report.json>: the lane-clear release gate (see LaneCheck); exits 1 when anything static stands in a route's lane.
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -96,6 +97,7 @@ public partial class Main : Control {
     if (App.Arg(args, "--e2e-race") is { } er) _ = E2ERace(er, args);
     if (App.Arg(args, "--e2e-sync") is { } es) _ = E2ESync(es, args);
     if (App.Arg(args, "--e2e-bots") is { } eb) _ = E2EBots(eb, args);
+    if (App.Arg(args, "--lane-check") is { } lc) _ = LaneCheck.Run(this, lc);
   }
 
   // ---------- layout ----------
@@ -403,7 +405,7 @@ public partial class Main : Control {
     var text = "WORLD DATA\n" + string.Join("\n", lines)
       + "\n\n3D MODELS\nNo CC BY models are used. Every model is CC0 1.0 (public domain), credited with thanks:\n"
       + "Kenney (kenney.nl): Animated Characters (walkers and the crowd) and Car Kit (traffic)\n"
-      + "Quaternius, via Poly Pizza: trees, bushes, street lights, benches, bins and traffic barriers\n"
+      + "Quaternius, via Poly Pizza: bushes, street lights, benches, bins and traffic barriers\n"
       + "Kay Lousberg, via Poly Pizza: iron fences\n"
       + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike (owner's account)\n"
       + "\nMUSIC\nSupplied by the OpenBike owner\n"

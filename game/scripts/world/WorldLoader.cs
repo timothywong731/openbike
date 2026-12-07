@@ -31,7 +31,10 @@ public sealed class WorldKit : IDisposable {
   public bool WideMall => Palace || Heritage.Contains("admiralty-arch");
   internal readonly Material LondonBuildings = GD.Load<Material>("res://style/materials/building_london.tres");
   public readonly Dictionary<string, Material> Buildings = Styles.ToDictionary(s => s, s => GD.Load<Material>($"res://style/materials/building_{s}.tres"));
-  public readonly ArrayMesh[] Trees, Bushes;
+  /// <summary>Every tree's mesh by model name (TreeSizing.Models, from tools/assets/trees.py): near (LOD0) and far (LOD1), both swaying.</summary>
+  public readonly Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> Trees =
+    TreeSizing.Models.ToDictionary(m => m, m => (AssetLibrary.Load(m, centreXZ: false, urban: true), AssetLibrary.Load(m + "-lod1", centreXZ: false, urban: true)));
+  public readonly ArrayMesh[] Bushes;
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
   public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
@@ -48,9 +51,7 @@ public sealed class WorldKit : IDisposable {
     PalaceRoad = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); PalaceRoad.SetShaderParameter("palace", true);
     PalaceRoad.SetShaderParameter("mall_lanes", WideMall);
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
-    Trees = new[] { "tree_a", "tree_b", "tree_c" }.Select(n => AssetLibrary.Load(n, height: 1f, tint: new Color(0.90f, 1.10f, 0.83f))).ToArray();
-    SceneryBuilder.Sway(Trees); // M5a: trees sway, in both worlds
-    SceneryBuilder.Sway(Urban.Where(m => UrbanDressing.Trees.Contains(m.Key)).Select(m => m.Value).ToArray());
+    SceneryBuilder.Sway([.. Trees.Values.SelectMany(t => new[] { t.Near, t.Far })]); // M5a: trees sway, in both worlds
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;
     Light = AssetLibrary.Load("streetlight", height: 5.5f); LightBox = Light.GetAabb(); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);
@@ -58,7 +59,7 @@ public sealed class WorldKit : IDisposable {
   }
 
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
-    foreach (var o in Trees.Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
+    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();
@@ -213,12 +214,14 @@ public static class WorldLoader {
     });
 
     // Terrain: 250 m tiles, LOD0 (stride 1) inside 600 m (fades out), LOD1 (stride 4) beyond, 0.5 m lower, both with skirts.
+    // The authored memorial stands on its own basin floor, not on the heightmap's mound.
+    Func<double, double, double, double>? ground = kit.Palace && world.Area == "london_p1" ? PalaceSite.MemorialGround : null;
     for (var row0 = 0; row0 < info.Rows - 1; row0 += TileCells)
       for (var col0 = 0; col0 < info.Cols - 1; col0 += TileCells) {
         var size = Math.Min(TileCells, Math.Min(info.Cols - 1 - col0, info.Rows - 1 - row0));
-        Mesh(steps, $"T{col0}_{row0}_L0", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 1, oe, on, Palette, SkirtM), () => terrainMat,
+        Mesh(steps, $"T{col0}_{row0}_L0", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 1, oe, on, Palette, SkirtM, ground), () => terrainMat,
           rangeEnd: LodSwitchM, fade: true);
-        Mesh(steps, $"T{col0}_{row0}_L1", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 4, oe, on, Palette, SkirtM), () => terrainMat,
+        Mesh(steps, $"T{col0}_{row0}_L1", MeshBuilders.TerrainTile(hm, landcover, info, col0, row0, size, 4, oe, on, Palette, SkirtM, ground), () => terrainMat,
           rangeBegin: LodSwitchM - LodMarginM, dropY: -FarLodDropM);
       }
     steps.Add(_ => terrainMat.Dispose()); // every tile holds it now
@@ -238,8 +241,8 @@ public static class WorldLoader {
         var key = ((int)MathF.Floor(pts[0].X / 250f), (int)MathF.Floor(pts[0].Z / 250f));
         if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
         var ribbon = MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift);
-        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1])))
-          ribbon = PalaceSite.ClearForecourt(ribbon, oe, on);
+        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]) || PalaceSite.InMemorial(p[0], p[1])))
+          ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on);
         if (ribbon.Indices.Length > 0) l.Add(ribbon);
       }
     }

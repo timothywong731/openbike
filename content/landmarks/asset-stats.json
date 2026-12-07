@@ -2,8 +2,8 @@
   "blockout": false,
   "triangles": {
     "buckingham-palace": 20960,
-    "victoria-memorial": 7140,
-    "palace-furniture": 63097
+    "victoria-memorial": 10240,
+    "palace-furniture": 45433
   },
   "anchor_bng": [
     529076.0,

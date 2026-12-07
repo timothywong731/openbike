@@ -2,16 +2,13 @@
 
 ## Nearby London expansion
 
-Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the 30 pieces in `models/urban/`, the surface tile in `textures/urban/` and the Union Flag shader are original OpenBike assets. Layout uses the existing OSM/EA data. Editable sources and rebuild commands live in `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md`.
+Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street pieces and the trees (`tree-*`) in `models/urban/`, the surface tile in `textures/urban/` and the Union Flag shader are original OpenBike assets. Layout uses the existing OSM/EA data. Editable sources and rebuild commands live in `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md`.
 
 ## Buckingham Palace pilot
 
-Palace, Victoria Memorial, gates, lanterns, railings, fitted ground, formal flowerbeds and faceted trees in `models/landmarks/` are original OpenBike geometry (project MIT licence). Editable source: `content/landmarks/buckingham-palace.blend`; reproducible generator: `tools/assets/palace.py`. Site registration uses the existing OSM/EA data with the game's existing attribution. Gate visitors reuse the CC0 Kenney people listed below. Full provenance, observations and rebuild instructions: `content/landmarks/SOURCES.md`. No external landmark model or photographic texture was imported.
+Palace, Victoria Memorial, gates, lanterns, railings, fitted ground, formal flowerbeds and the avenue's tree markers in `models/landmarks/` are original OpenBike geometry (project MIT licence). Editable source: `content/landmarks/buckingham-palace.blend`; reproducible generator: `tools/assets/palace.py`. Site registration uses the existing OSM/EA data with the game's existing attribution. Gate visitors reuse the CC0 Kenney people listed below. Full provenance, observations and rebuild instructions: `content/landmarks/SOURCES.md`. No external landmark model or photographic texture was imported.
 
 Models (Poly Pizza, https://poly.pizza), all CC0 1.0 (public domain, no attribution required; credited anyway), in `game/assets/models/polypizza/`:
-- Tree (tree_a) by Quaternius, CC0 1.0, https://poly.pizza/m/1BkD9JnKrE
-- Tree (tree_b) by Quaternius, CC0 1.0, https://poly.pizza/m/b0boebSV1r
-- Tree (tree_c) by Quaternius, CC0 1.0, https://poly.pizza/m/QeYQEpgPcC
 - Bush (bush_a) by Quaternius, CC0 1.0, https://poly.pizza/m/ooG6CkLyE8
 - Bush (bush_b) by Quaternius, CC0 1.0, https://poly.pizza/m/92EytlU1El
 - Street Light by Quaternius, CC0 1.0, https://poly.pizza/m/nFwrlcLvM5
