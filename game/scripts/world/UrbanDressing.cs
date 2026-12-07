@@ -6,33 +6,13 @@ namespace OpenBike.World;
 /// <summary>Reusable street meshes and fitted details on the four London approaches.</summary>
 internal static class UrbanDressing {
   internal const string Dir = "res://assets/models/urban/";
-  internal static readonly string[] Shrubs = [
-    "laurel-shrub", "hawthorn-shrub", "rose-shrub", "lavender-shrub", "yew-shrub", "hydrangea-shrub"
-  ];
-  static readonly string[] Groundcover = [
-    "fern-clump", "bluebell-clump", "daisy-clump", "poppy-clump", "ornamental-grass"
-  ];
-  internal static readonly string[] Names = [
-    .. Shrubs, .. Groundcover, "park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole",
-    "iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin", "street-bin",
-    "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "k6-kiosk", "hydrant-cover", "hydrant-marker",
-    "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover",
-    "cycle-stands", "street-planter", "cafe-table", "flag-span", "park-meadow", "park-wildflowers", "mall-garden-wall",
-    "swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal", "stone-bollard", "banded-bollard",
-    "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"
-  ];
+  /// <summary>The shrubs and groundcover placements pick from by index: the manifests' groups (game/assets/manifest).</summary>
+  internal static readonly string[] Shrubs = AssetLibrary.Manifest.Group("shrub");
+  static readonly string[] Groundcover = AssetLibrary.Manifest.Group("groundcover");
 
-  internal static Dictionary<string, ArrayMesh> Load(bool all = false) {
-    var meshes = new Dictionary<string, ArrayMesh>();
-    if (OS.GetCmdlineUserArgs().Contains("--nearby-off")) return meshes;
-    foreach (var name in Names) {
-      if (!all && name is "rail-end" or "rail-corner" or "iron-gate" or "keep-left-bollard" or "signal-button"
-          or "pedestrian-signal" or "signal-cabinet" or "k6-kiosk" or "kerb-return" or "paving-slab" or "utility-cover") continue;
-      if (ResourceLoader.Exists(Dir + name + ".glb"))
-        meshes[name] = AssetLibrary.Load(name, centreXZ: false, urban: true);
-    }
-    return meshes;
-  }
+  /// <summary>The kit the manifests list (none with --nearby-off); <paramref name="all"/> adds the kit-view-only pieces.</summary>
+  internal static Dictionary<string, ArrayMesh> Load(bool all = false) =>
+    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all);
 
   internal static QuadMesh FlagCloth() {
     using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/union_flag.gdshader") };
@@ -40,23 +20,20 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    string[][] groups = [
-      ["k6-kiosk", "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "street-bin", "hydrant-marker", "hydrant-cover"],
-      ["park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole"],
-      ["iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin"],
-      ["kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover"],
-      [.. TreeSizing.Models.Take(3)],
-      ["swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal"],
-      ["stone-bollard", "banded-bollard", "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"],
-      [.. TreeSizing.Models.Skip(3)],
-      [.. Shrubs, .. Groundcover],
-      [.. TreeSizing.Models.Select(m => m + "-lod1")]
-    ];
+    // Rows 4, 7, 9 and 10-14 are the trees (TreeSizing.Models), row 15 the understorey; the rest are the manifests' kit_row, in manifest order.
+    var groups = Enumerable.Range(0, 16).Select(r => r switch {
+      4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3).Take(3)], 9 => [.. TreeSizing.Models.Take(6).Select(m => m + "-lod1")],
+      >= 10 and <= 14 => [.. TreeSizing.Models.Skip(6 + (r - 10) * 3).Take(3)], // the other species, three variants each
+      15 => [.. Planting.Names],
+      _ => AssetLibrary.Manifest.KitRow(r),
+    }).ToArray();
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
-    if (row is 4 or 7 or 9) // the unit-height trees, at a mature 16 m
+    var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
+    if (row == 15) foreach (var n in Planting.Names) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true);
+    if (trees) // the unit-height trees, at a mature 16 m
       foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
-    var spacing = row switch { 4 or 7 or 9 => 15f, 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, _ => 2.45f };
+    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -72,7 +49,8 @@ internal static class UrbanDressing {
     using var floor = new PlaneMesh { Size = new Vector2(220, 220), Material = mat };
     root.AddChild(new MeshInstance3D { Position = new Vector3(0, -.008f, 0), Mesh = floor });
     return row switch {
-      4 or 7 => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      4 or 7 or (>= 10 and <= 14) => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      15 => (new Vector3(1, 3.2f, -8.5f), new Vector3(0, .3f, 0)),
       9 => (new Vector3(2, 8, -110), new Vector3(0, 6, 0)), // the far LOD, from its distance
       1 or 5 => (new Vector3(2, 5, -12), new Vector3(0, 3.05f, 0)),
       8 => (new Vector3(1, 4.2f, -13), new Vector3(0, .4f, 0)),
@@ -181,7 +159,7 @@ internal static class UrbanDressing {
           var (ae, an) = KerbPoint(i, side);
           var (be, bn) = KerbPoint(i + 1, side);
           var (ke, kn) = ((ae + be) / 2, (an + bn) / 2);
-          if (edgeDressed && !PalaceOwns(ke, kn) && Legal(ke, kn, .125, avoidTrees: false)) {
+          if (!kit.Markings.Any && edgeDressed && !PalaceOwns(ke, kn) && Legal(ke, kn, .125, avoidTrees: false)) { // with markings.json: RoadMarks' swept kerbs
             if (!roads.Near(ae, an, .10) && !roads.Near(be, bn, .10)
                 && !paths.Near(ae, an, .55) && !paths.Near(be, bn, .55)) {
               // Tie the top to the road edge and sink enough skirt to meet the terrain.

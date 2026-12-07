@@ -1,0 +1,300 @@
+{
+ "1": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "horse-concept.png"
+  }
+ },
+ "2": {
+  "class_type": "LoadBackgroundRemovalModel",
+  "inputs": {
+   "bg_removal_name": "birefnet.safetensors"
+  }
+ },
+ "3": {
+  "class_type": "RemoveBackground",
+  "inputs": {
+   "bg_removal_model": [
+    "2",
+    0
+   ],
+   "image": [
+    "1",
+    0
+   ]
+  }
+ },
+ "4": {
+  "class_type": "ImageCropToMask",
+  "inputs": {
+   "images": [
+    "1",
+    0
+   ],
+   "masks": [
+    "3",
+    0
+   ],
+   "width": 1024,
+   "height": 1024,
+   "pad_factor": 1.0,
+   "grow_mask": 0,
+   "background": "#000000"
+  }
+ },
+ "5": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "4",
+    0
+   ],
+   "filename_prefix": "openbike-statues/cutout"
+  }
+ },
+ "6": {
+  "class_type": "CLIPVisionLoader",
+  "inputs": {
+   "clip_name": "dino_v3_vit_l.safetensors"
+  }
+ },
+ "7": {
+  "class_type": "Trellis2Conditioning",
+  "inputs": {
+   "clip_vision_model": [
+    "6",
+    0
+   ],
+   "image": [
+    "4",
+    0
+   ]
+  }
+ },
+ "8": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "trellis_2_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "9": {
+  "class_type": "CFGOverride",
+  "_meta": {
+   "title": "structure: guidance off for the last third"
+  },
+  "inputs": {
+   "model": [
+    "8",
+    0
+   ],
+   "cfg": 1.0,
+   "start_percent": 0.667,
+   "end_percent": 1.0
+  }
+ },
+ "10": {
+  "class_type": "RescaleCFG",
+  "inputs": {
+   "model": [
+    "9",
+    0
+   ],
+   "multiplier": 0.7
+  }
+ },
+ "11": {
+  "class_type": "ModelSamplingSD3",
+  "inputs": {
+   "model": [
+    "10",
+    0
+   ],
+   "shift": 5.0
+  }
+ },
+ "12": {
+  "class_type": "EmptyTrellis2LatentStructure",
+  "inputs": {
+   "batch_size": 1
+  }
+ },
+ "13": {
+  "class_type": "KSampler",
+  "_meta": {
+   "title": "structure sampler"
+  },
+  "inputs": {
+   "model": [
+    "11",
+    0
+   ],
+   "positive": [
+    "7",
+    0
+   ],
+   "negative": [
+    "7",
+    1
+   ],
+   "latent_image": [
+    "12",
+    0
+   ],
+   "seed": 1,
+   "steps": 12,
+   "cfg": 7.5,
+   "sampler_name": "euler",
+   "scheduler": "normal",
+   "denoise": 1.0
+  }
+ },
+ "14": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "trellis_2_shape_vae_bf16.safetensors"
+  }
+ },
+ "15": {
+  "class_type": "VaeDecodeStructureTrellis2",
+  "inputs": {
+   "samples": [
+    "13",
+    0
+   ],
+   "vae": [
+    "14",
+    0
+   ],
+   "resolution": "32"
+  }
+ },
+ "16": {
+  "class_type": "Trellis2ShapeStage",
+  "inputs": {
+   "positive": [
+    "7",
+    0
+   ],
+   "negative": [
+    "7",
+    1
+   ],
+   "voxel": [
+    "15",
+    0
+   ]
+  }
+ },
+ "17": {
+  "class_type": "CFGOverride",
+  "_meta": {
+   "title": "shape: guidance off for the last quarter"
+  },
+  "inputs": {
+   "model": [
+    "8",
+    0
+   ],
+   "cfg": 1.0,
+   "start_percent": 0.769,
+   "end_percent": 1.0
+  }
+ },
+ "18": {
+  "class_type": "RescaleCFG",
+  "inputs": {
+   "model": [
+    "17",
+    0
+   ],
+   "multiplier": 0.5
+  }
+ },
+ "19": {
+  "class_type": "KSampler",
+  "_meta": {
+   "title": "shape sampler (512 voxels, no upsample: low-poly target)"
+  },
+  "inputs": {
+   "model": [
+    "18",
+    0
+   ],
+   "positive": [
+    "16",
+    0
+   ],
+   "negative": [
+    "16",
+    1
+   ],
+   "latent_image": [
+    "16",
+    2
+   ],
+   "seed": 1,
+   "steps": 20,
+   "cfg": 7.5,
+   "sampler_name": "euler",
+   "scheduler": "normal",
+   "denoise": 1.0
+  }
+ },
+ "20": {
+  "class_type": "VaeDecodeShapeTrellis",
+  "inputs": {
+   "samples": [
+    "19",
+    0
+   ],
+   "vae": [
+    "14",
+    0
+   ]
+  }
+ },
+ "23": {
+  "class_type": "RemeshMesh",
+  "_meta": {
+   "title": "watertight solid: TRELLIS thin sheets are open shells"
+  },
+  "inputs": {
+   "mesh": [
+    "20",
+    0
+   ],
+   "resolution": 512,
+   "sign_mode": "solid",
+   "sign_mode.fill": 20.0,
+   "sign_mode.qef": false,
+   "band": 1.0,
+   "project_back": 0.0,
+   "fix_poles": false,
+   "smooth_iters": 3,
+   "drop_small_components": 0.01,
+   "precluster_max_verts": 20000000
+  }
+ },
+ "21": {
+  "class_type": "DecimateMesh",
+  "inputs": {
+   "mesh": [
+    "23",
+    0
+   ],
+   "target_face_count": 150000,
+   "placement_mode": "midpoint"
+  }
+ },
+ "22": {
+  "class_type": "SaveGLB",
+  "inputs": {
+   "mesh": [
+    "21",
+    0
+   ],
+   "filename_prefix": "openbike-statues/horse"
+  }
+ }
+}

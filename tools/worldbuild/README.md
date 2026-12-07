@@ -72,6 +72,33 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - **Junctions:** no node has more than 3 road ends, so none was split. Hyde Park Corner is the new node on South Carriage Drive (South Carriage Drive both ways plus the arch path); the Constitution Hill track's west end, The Mall's west end at the Queen Victoria Memorial and the Charing Cross approach are 2-ended pass-throughs. Hyde Park Corner and the Charing Cross dead end are `uturn` nodes, since an out-and-back lap turns back at both.
 - **Arches** ridden through (exported as `arches`, never extruded): Apsley Gate (way 185548919, the Decimus Burton screen), Wellington Arch and Admiralty Arch.
 
+## Road markings and kerbs (`markings.py`)
+
+- `.venv/Scripts/python -m worldbuild.markings london_p1 --out ../../game/world_data/london_p1 [--raw <OSM cache folder>]` writes `markings.json`
+  beside `graph.json` (`./build.ps1 -World` runs it). It needs the cached `data/raw/osm_<area>.json`, `graph.json` and `chunks/index.json`
+  (only ways and crossings meeting the chunks are kept). An optional node query (traffic signals at junctions, yellow boxes) is fetched once
+  from Overpass into `data/raw/osm_<area>_nodes.json`; when Overpass is at capacity the file is written without them (the markings stand).
+- Schema (BNG metres, sides left/right of the way's node order): `{attribution, ways: {"osm-<id>": {hw, oneway, round, lanes, fwd, bwd,
+  nolines, bus, cycle, kerb_l, kerb_r, turn_f, turn_b, surf, red, giveway: [[e, n]]}}, edges: {<edge>: [{from, to, way, rev}]},
+  crossings: [{kind: zebra|signals|cycle|plain, points, island, tactile}], signals: [[e, n]], boxes: [[e, n]]}`. Keys at their default
+  (0, absent) are left out. Read by `OpenBike.Core.World.MarkingsData`; placement by `RoadMarkings` (TSRGD 2016, Crown copyright, OGL v3).
+- Kerbside: `parking:<side>:restriction` no_parking = double yellow (single with a `:conditional`), no_stopping = red route; `parking:<side>`
+  lane/street_side = bays, `no` = double yellow; the older `parking:lane:<side>` likewise. Bus and cycle lanes from `busway:*` and
+  `cycleway:*` = lane; bus lanes also from the lanes scheme (`psv:lanes`/`bus:lanes` designated in a direction's first lane, `lanes:psv`/
+  `lanes:bus` above 0, each with `:forward`/`:backward`: the nearside lane of that direction; a single `lanes:psv=1` on a two-way way is
+  ambiguous and left out). Red surfacing by `surface:colour=red` or by name (The Mall, Constitution Hill, Queen's Gardens or OSM's
+  "Queens Gardens", Spur Road: OSM tags almost none of it). Surface: sett/cobblestone = setts, paving_stones = flags, gravel/fine_gravel/compacted = gravel.
+- Give-way ends: a carriageway's end node shared with a busier road (or the middle of an equal one, a T junction's stem, or a roundabout).
+- Edge runs: the nearest carriageway way (same name first, within half the edge width + 2 m) under each 2 m point of a graph edge, merged.
+- london_p1 (2026-12-07): 926 KB, 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
+  960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
+
+## Vegetation layer (`vegetation.py`)
+
+- `.venv/Scripts/python -m worldbuild.vegetation <area> --out ../../game/world_data/<area>` writes `vegetation.json` beside `world.json` (regents_park) or `graph.json` (london_p1); `./build.ps1 -World` runs it for both. Optional for the game: without it, tree species come from the place alone and no OSM hedges or flowerbeds are planted; `build.ps1` refuses to package a release without it.
+- Schema: `{genera: {genus: [[e, n], ...]}, hedges: [[[e, n], ...]], flowerbeds: [[[e, n], ...]], gardens: [[[e, n], ...]]}`. `genera` holds the OSM trees tagged `genus`, `species` or `taxon` (first word, lower case) or `leaf_type=needleleaved`, at exactly the (e, n) `scatter.trees` writes into world.json (2 dp), so the game matches them by value; Core's `TreeSpecies.FromOsm` maps the genus to a species. `gardens` are the garden squares: `leisure=garden` outer rings over 150 m2 without `garden:type` residential/private (back gardens), `tourism=park` or a whole shape over 10 ha (landscaped grounds such as Buckingham Palace Garden, which the game would otherwise plant as a square). Lines and rings are rounded to 0.1 m and clipped to the area bbox.
+- Hedges (`barrier=hedge`) and flowerbeds (`landuse=flowerbed`) need one extra Overpass query, cached as `data/raw/osm_<area>_vegetation.json` (fetched 2026-12-07); the trees and gardens come from `build_area`'s caches. london_p1: 292 tagged trees in 20 genera, 167 hedges (9.2 km), 161 flowerbeds, 245 gardens.
+
 ## Overview map context (`overview.py`)
 
 - `.venv/Scripts/python -m worldbuild.overview london_p1 --out ../../game/world_data/london_p1` writes `overview.json` beside `graph.json` for the route picker's background map. It needs only `graph.json` (for the network bbox) and OSM: one Overpass bbox query, cached as `data/raw/osm_<area>_overview_<e0>_<n0>_<e1>_<n1>.json` (named by its box, so a changed margin fetches afresh). No LiDAR; `build_area` does not run it, `./build.ps1 -World` does.

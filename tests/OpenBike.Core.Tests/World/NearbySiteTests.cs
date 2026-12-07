@@ -23,6 +23,15 @@ public class NearbySiteTests
     }
 
     [Fact]
+    public void HorseGuardsParadeIsTheGroundBetweenTheRoadAndTheBuilding()
+    {
+        Assert.True(NearbySite.HorseGuardsParade(530000, 180090));
+        Assert.False(NearbySite.HorseGuardsParade(529935, 180040));   // Horse Guards Road
+        Assert.False(NearbySite.HorseGuardsParade(530080, 180090));   // the Horse Guards building
+        Assert.False(NearbySite.HorseGuardsParade(530000, 180200));
+    }
+
+    [Fact]
     public void CorridorDressingLeavesTheAlreadyAuthoredPalaceKerbsAndAllJunctionEndsToTheirOwners()
     {
         Assert.False(NearbySite.DressEdge("the-mall", 4, 1020));

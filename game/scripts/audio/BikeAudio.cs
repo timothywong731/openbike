@@ -1,22 +1,34 @@
 using Godot;
 using OpenBike.Core.Audio;
+using OpenBike.Core.Camera;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
 /// <summary>The rider's own sound, ticked once per ride frame: 2D wind, chain and freewheel loops on the Ambience bus following speed and
-/// cadence (BikeLoops; silent while the ride menu is open; the wind quieter in a draft, BikeLoops.DraftWindDb), and the gameplay stings (RideStings) on the Effects bus, except the crowd cheer,
-/// which plays at the start/finish gantry (AmbientField.PlayAt).
-/// Dev: --audio-log prints one line a second of ride time: loop levels, the ambient field's playing emitters, stings and one-shots fired.</summary>
+/// cadence (BikeLoops; silent while the ride menu is open; the wind quieter in a draft, BikeLoops.DraftWindDb), the tyres' rolling loop for
+/// the road under them (Surface: RideScene sets it from the road's name, RoadSurfaces; one loop per surface, crossfading when it changes),
+/// the frame's creak pedalling uphill, and the gameplay stings (RideStings) on the Effects bus, except the crowd cheer, which plays at the
+/// start/finish gantry (AmbientField.PlayAt). In first person the drivetrain and tyres are 4 dB nearer (BikeLoops.NearDb).
+/// Dev: --audio-log prints one line a second of ride time: loop levels, the ambient field's playing emitters, stings and one-shots fired.
+/// --audio-surface &lt;asphalt|red|setts|gravel&gt; forces the rolling surface (to hear a loop the routes don't have yet).</summary>
 public partial class BikeAudio : Node {
-  const float WindDb = -8, ChainDb = -18, FreewheelDb = -14, FadePerS = 3; // under everything: riders complain about loud road noise
+  // Effective levels (file loudness + these; the new files are mastered to about -16 LUFS, tools/sfx/master.py): wind about -26 LUFS at
+  // 50 km/h, tyres -32 at 40 km/h, chain -38, freewheel -36, a creak -31. All under the wind: riders complain about loud road noise.
+  const float WindDb = -8, ChainDb = -6, FreewheelDb = -14, RollDb = -16, CreakDb = -14, FadePerS = 3;
   readonly RideStings _stings; readonly AmbientField? _ambient;
   readonly bool _log = OS.GetCmdlineUserArgs().Contains("--audio-log");
+  readonly RoadSurface? _forced = RoadSurfaces.FromTag(App.Arg(OS.GetCmdlineUserArgs(), "--audio-surface"));
   readonly List<string> _fired = [];
+  readonly OneShotScheduler _creak = new([new("bike_creak", 8, 14, CreakDb)], new Random());
+  readonly AudioStreamPlayer?[] _roll = new AudioStreamPlayer?[4]; readonly float[] _r = new float[4]; // per RoadSurface
   AudioStreamPlayer? _wind, _chain, _free;
-  float _w, _c, _f, _draftDb; double _t, _logAt = 1;
+  float _w, _c, _f, _draftDb; double _t, _clock, _logAt = 1;
   const float DraftDbPerS = 8; // the draft's wind drop eases in and out (the whole 8 dB in a second)
+
+  /// <summary>The road under the tyres (RideScene, every frame).</summary>
+  public RoadSurface Surface { get; set; }
 
   /// <summary>The crowd_cheer sting fired (a lap or the finish, crossing the line at the gantry): the crowd there cheers along.</summary>
   public event Action? Cheered;
@@ -25,7 +37,8 @@ public partial class BikeAudio : Node {
 
   public override void _Ready() {
     _wind = Loop("wind_loop"); _chain = Loop("chain_loop"); _free = Loop("freewheel_loop");
-    foreach (var id in RideStings.Ids) AudioDirector.I?.LoadSfx(id); // a sound loads from disk when first played (tens of ms): now, not on the lap line
+    foreach (var s in Enum.GetValues<RoadSurface>()) _roll[(int)s] = Loop(RoadSurfaces.LoopId(s));
+    foreach (var id in RideStings.Ids.Append("bike_creak").Append("banner_pop")) AudioDirector.I?.LoadSfx(id); // a sound loads from disk when first played (tens of ms): now, not on the lap line or at a junction
   }
 
   AudioStreamPlayer? Loop(string id) {
@@ -38,9 +51,18 @@ public partial class BikeAudio : Node {
   public void Tick(RideSnapshot s, double dt) {
     var paused = AudioDirector.I?.RidePaused ?? false;
     var lv = BikeLoops.For(s.SpeedKmh, s.CadenceRpm, paused);
+    var near = (float)BikeLoops.NearDb(GetViewport().GetCamera3D() is ChaseCamera c ? c.View : CameraView.Chase);
     _draftDb = Mathf.MoveToward(_draftDb, (float)BikeLoops.DraftWindDb(s.DraftSaving), DraftDbPerS * (float)dt);
-    _w = Fade(_wind, _w, lv.Wind, WindDb + _draftDb, dt); _c = Fade(_chain, _c, lv.Chain, ChainDb, dt); _f = Fade(_free, _f, lv.Freewheel, FreewheelDb, dt);
+    _w = Fade(_wind, _w, lv.Wind, WindDb + _draftDb, dt); _c = Fade(_chain, _c, lv.Chain, ChainDb + near, dt); _f = Fade(_free, _f, lv.Freewheel, FreewheelDb + near, dt);
     if (_wind is not null) _wind.PitchScale = (float)lv.WindPitch;
+    var (roll, pitch) = BikeLoops.Roll(s.SpeedKmh, paused);
+    var on = _forced ?? Surface;
+    for (var i = 0; i < _roll.Length; i++) { // the road's loop fades up, the others down: a crossfade where the surface changes
+      _r[i] = Fade(_roll[i], _r[i], i == (int)on ? roll : 0, RollDb + near, dt);
+      if (_roll[i] is { } p) p.PitchScale = (float)pitch;
+    }
+    _clock += dt;
+    if (_creak.Next(_clock, _ => BikeLoops.Creaks(s.GradePct, s.CadenceRpm, paused)) is { } cr) Creak(cr.VolumeDb + near);
     foreach (var id in _stings.Tick(s)) {
       if (id == "crowd_cheer" && _ambient?.StartLine is { } at) _ambient.PlayAt(id, at, -6); // laps and finishes are at the gantry: the crowd is there
       else AudioDirector.I?.PlaySting(id, id == "crowd_cheer" ? -6 : 0);
@@ -49,9 +71,18 @@ public partial class BikeAudio : Node {
     }
     if (!_log || (_t += dt) < _logAt) return;
     _logAt += 1;
-    GD.Print($"[audio-log] t={_t:0}s {s.SpeedKmh:0.0} km/h {s.CadenceRpm:0} rpm menu={paused} | wind {Db(_w, WindDb + _draftDb)} x{lv.WindPitch:0.00} (draft {_draftDb:0.0} dB), chain {Db(_c, ChainDb)}, freewheel {Db(_f, FreewheelDb)}"
+    GD.Print($"[audio-log] t={_t:0}s {s.SpeedKmh:0.0} km/h {s.CadenceRpm:0} rpm {s.GradePct:0.0}% menu={paused} near={near:0} | wind {Db(_w, WindDb + _draftDb)} x{lv.WindPitch:0.00} (draft {_draftDb:0.0} dB), chain {Db(_c, ChainDb + near)}, freewheel {Db(_f, FreewheelDb + near)}"
+      + $", roll {on} {Db(_r[(int)on], RollDb + near)} x{pitch:0.00}{string.Concat(Enum.GetValues<RoadSurface>().Where(x => x != on && _r[(int)x] > 0.001f).Select(x => $" ({x} fading {_r[(int)x]:0.00})"))}"
       + $" | {_ambient?.Describe()} | stings: {string.Join(", ", _fired)} | {AudioDirector.I?.BusLevels()}");
     _fired.Clear();
+  }
+
+  // The creak: a 2D one-shot with the bike loops on the Ambience bus (the ride menu's duck applies), freed when it ends.
+  void Creak(float db) {
+    if (AudioDirector.I?.LoadSfx("bike_creak") is not { } st) return;
+    var p = new AudioStreamPlayer { Stream = st, Bus = "Ambience", VolumeDb = db, PitchScale = 0.9f + 0.2f * Random.Shared.NextSingle() }; // never twice the same
+    AddChild(p); p.Finished += p.QueueFree; p.Play();
+    if (_log) _fired.Add("bike_creak");
   }
 
   static string Db(float lin, float baseDb) => lin > 0.001f ? $"{lin:0.00} ({baseDb + Mathf.LinearToDb(lin):0.0} dB)" : "off";

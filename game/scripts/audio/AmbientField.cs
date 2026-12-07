@@ -4,10 +4,11 @@ using OpenBike.Core.World;
 
 namespace OpenBike;
 
-/// <summary>The world's ambience, all on the Ambience bus. Looping 3D emitters (birds or leaves at each tree cluster, water at the lakes, far
-/// traffic along the ambient roads, crowd murmur and clapping at the start line) share a pool of 12 AudioStreamPlayer3D, handed to the
-/// nearest emitters twice a second (at most 3 per sound); the rest stay silent. Random one-shots (horn, dog, ducks near a lake, far church bells) follow
-/// OneShotScheduler.Ambient's cooldowns. For later tasks: AddEmitter (the gantry's flag_flap_loop, walkers' chatter_loop), TryPlayAt for
+/// <summary>The world's ambience, all on the Ambience bus. Looping 3D emitters (birds or leaves at each tree cluster, water at the lakes,
+/// children far off at the big lakes, far traffic along the ambient roads, crowd murmur and clapping at the start line, and the landmarks'
+/// fountains and crowds, AmbientSpots) share a pool of 12 AudioStreamPlayer3D, handed to the nearest emitters twice a second (at most 3
+/// per sound); the rest stay silent. Random one-shots (horn and bus brakes near a road, dog, ducks near a lake, pigeons near trees or a
+/// plaza, far church bells and a far clock tower) follow OneShotScheduler.Ambient's cooldowns. For later tasks: AddEmitter (the gantry's flag_flap_loop, walkers' chatter_loop), TryPlayAt for
 /// cooled-down event sounds (car_pass when an oncoming car passes within 15 m) and PlayAt for any one-shot at a place.
 /// Sits at the scene origin, so local positions are world positions.</summary>
 public partial class AmbientField : Node3D {
@@ -18,6 +19,8 @@ public partial class AmbientField : Node3D {
   /// <summary>Marylebone Road and Park Road sit 110-180 m from the loop: at 120 m their hum would be silent almost everywhere.</summary>
   public const float TrafficRangeM = 250;
   const double ReassignS = 0.5;
+  /// <summary>The Serpentine, Regent's Park boating lake and the like: children play round these, not round a pond.</summary>
+  const double BigLakeM2 = 20000;
 
   /// <summary>A looping sound at a place. Set Position to move it (copied to its player every frame while it plays).</summary>
   public sealed class Emitter(string id, Vector3 position, float volumeDb, float rangeM) {
@@ -51,12 +54,14 @@ public partial class AmbientField : Node3D {
     var i = 0;
     foreach (var c in life.Pois.TreeClusters) f.AddEmitter(i++ % 2 == 0 ? "birds_loop" : "leaves_loop", L(c.E, c.N, c.Z + 5), -3); // alternating: the nearest dozen cover more trees
     foreach (var k in life.Pois.Lakes) f.AddEmitter("water_loop", L(k.E, k.N, k.Z + 0.5), -2);
+    foreach (var k in life.Pois.Lakes.Where(k => k.AreaM2 >= BigLakeM2)) f.AddEmitter("children_far_loop", L(k.E, k.N, k.Z + 1.5), -8, 200); // families by the boating lakes
+    foreach (var s0 in AmbientSpots.For(world.Area)) f.AddEmitter(s0.Id, L(s0.E, s0.N, s0.H), s0.VolumeDb, s0.RangeM);
     foreach (var r in life.Lanes.AmbientRoads)
       for (var j = Math.Min(25, r.Points.Length / 2); j < r.Points.Length; j += 50) // ponytail: every ~100 m, as the points are 2 m apart
-        if (r.Points[j] is { Length: >= 3 } p) f.AddEmitter("traffic_far_loop", L(p[0], p[1], p[2] + 1), -2, TrafficRangeM);
+        if (r.Points[j] is { Length: >= 3 } p) f.AddEmitter("traffic_far_loop", L(p[0], p[1], p[2] + 1), -6, TrafficRangeM);
     if (life.Pois.Start is { } s) { // the gantry's crowd either side of the road; 7 m left of the heading is (-cos h, +sin h) in e/n
       double de = Math.Cos(s.HeadingRad) * 7, dn = Math.Sin(s.HeadingRad) * 7;
-      f.AddEmitter("crowd_murmur_loop", L(s.E - de, s.N + dn, s.Z + 1.5), -2);
+      f.AddEmitter("crowd_murmur_loop", L(s.E - de, s.N + dn, s.Z + 1.5), -10); // mastered to -16 LUFS (it was -43): about -26 at 8 m
       f.AddEmitter("crowd_clap_loop", L(s.E + de, s.N - dn, s.Z + 1.5), -6);
       f.StartLine = L(s.E, s.N, s.Z + 1.5);
     }
@@ -129,20 +134,25 @@ public partial class AmbientField : Node3D {
     return best;
   }
 
-  Emitter? SourceFor(string id) => id switch { "ducks" => Nearest("water_loop", RangeM), "car_horn" => Nearest("traffic_far_loop", TrafficRangeM), _ => null };
-  bool Eligible(string id) => id is not ("ducks" or "car_horn") || SourceFor(id) is not null; // ducks near a lake, a horn near a road
+  Emitter? SourceFor(string id) => id switch {
+    "ducks" => Nearest("water_loop", RangeM),
+    "car_horn" or "bus_brakes" => Nearest("traffic_far_loop", TrafficRangeM),
+    "pigeons" => Nearest("plaza_crowd_loop", 140) ?? Nearest("birds_loop", RangeM) ?? Nearest("leaves_loop", RangeM),
+    _ => null };
+  // ducks near a lake, a horn or a bus's brakes near a road, pigeons in a square or under trees
+  bool Eligible(string id) => id is not ("ducks" or "car_horn" or "bus_brakes" or "pigeons") || SourceFor(id) is not null;
 
   void OneShot(OneShotRule r) {
-    if (r.Id == "church_bells_far") { // far across the city: no direction
+    if (r.Id is "church_bells_far" or "clock_chime_far") { // far across the city: no direction
       if (AudioDirector.I?.LoadSfx(r.Id) is not { } s) return;
       var p = new AudioStreamPlayer { Stream = s, Bus = "Ambience", VolumeDb = r.VolumeDb };
       AddChild(p); p.Finished += p.QueueFree; p.Play();
       if (_log) _fired.Add(r.Id);
       return;
     }
-    // ponytail: toward the lake or road but at most 40 m off (the data has lake centroids, not shores); a dog anywhere 20-45 m away
+    // ponytail: toward the lake or road but at most 40 m off (the data has lake centroids, not shores), pigeons 15 m; a dog anywhere 20-45 m away
     var at = SourceFor(r.Id) is { } src
-      ? _ear + (src.Position - _ear).LimitLength(40)
+      ? _ear + (src.Position - _ear).LimitLength(r.Id == "pigeons" ? 15 : 40)
       : _ear + Vector3.Forward.Rotated(Vector3.Up, (float)(_rng.NextDouble() * Mathf.Tau)) * (20 + 25 * (float)_rng.NextDouble());
     PlayAt(r.Id, at, r.VolumeDb);
   }

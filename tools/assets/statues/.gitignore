@@ -1,0 +1,5 @@
+# Raw ComfyUI outputs (concept PNGs, 150k-face TRELLIS GLBs) stay out of git; archive them to
+# D:/Repositories/openbike-research/assets/statues/<name>/. The workflow records beside them are the recipe: keep those.
+**/raw/**
+!**/raw/**/
+!**/raw/**/*.workflow.json

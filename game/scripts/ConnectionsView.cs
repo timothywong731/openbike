@@ -112,13 +112,13 @@ public partial class ConnectionsView : Control {
   public void Open() {
     _id.Text = App.I.Secret(App.StravaIdKey) ?? ""; _secret.Text = App.I.Secret(App.StravaSecretKey) ?? ""; _key.Text = App.I.Secret(App.IntervalsKey) ?? "";
     _auto.SetPressedNoSignal(App.I.Settings.AutoUpload);
-    Visible = true; Refresh();
+    Visible = true; Refresh(); Ui.Sfx("ui_open");
   }
 
   public void Close() => Visible = false; // a Strava sign-in still waiting carries on and shows its result when reopened
 
   public override void _UnhandledInput(InputEvent e) {
-    if (Visible && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { Close(); GetViewport().SetInputAsHandled(); }
+    if (Visible && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { Close(); Ui.Sfx("ui_close"); GetViewport().SetInputAsHandled(); }
   }
 
   void Refresh() {

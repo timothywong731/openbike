@@ -18,8 +18,14 @@ public sealed class Steps : List<Action<Node3D>> {
 public sealed class WorldKit : IDisposable {
   public static readonly string[] Styles = { "nash_stucco", "brick", "modern", "civic" };
   public readonly ShaderMaterial Terrain = GD.Load<ShaderMaterial>("res://style/materials/terrain.tres");
-  public readonly Material Road = GD.Load<Material>("res://style/materials/road.tres"), Water = GD.Load<Material>("res://style/materials/water.tres");
+  public readonly Material Road, Water = GD.Load<Material>("res://style/materials/water.tres");
   public readonly ShaderMaterial Side;
+  /// <summary>markings.json (B4): with it, the London network's lines are TSRGD meshes (RoadMarks) and its kerbs are swept granite.</summary>
+  public readonly MarkingsData Markings;
+  public readonly Material Marks = GD.Load<Material>("res://style/materials/markings.tres");
+  /// <summary>Side streets by surface: red asphalt, granite setts, York stone flags, gravel (markings.json's ways; asphalt is Side).</summary>
+  public readonly ShaderMaterial SideRed, SideSett, SideFlags, SideGravel;
+  readonly bool _ownRoad;
   internal readonly Material StreetPaving = GD.Load<Material>("res://style/materials/high_street_paving.tres");
   public readonly bool Palace = PalaceDressing.Available;
   public readonly int Detail = Math.Min(WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail), WorldDetailLevel.High); // 0..2: Ultra dresses as High
@@ -36,6 +42,10 @@ public sealed class WorldKit : IDisposable {
   public readonly Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> Trees =
     TreeSizing.Models.ToDictionary(m => m, m => (AssetLibrary.Load(m, centreXZ: false, urban: true), AssetLibrary.Load(m + "-lod1", centreXZ: false, urban: true)));
   public readonly ArrayMesh[] Bushes;
+  /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
+  public readonly VegetationData Vegetation;
+  /// <summary>The understorey's meshes by name (Planting.Names, from tools/assets/understorey.py), swaying like the trees.</summary>
+  public readonly Dictionary<string, ArrayMesh> Planting = OpenBike.World.Planting.Load();
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
   public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
@@ -45,12 +55,19 @@ public sealed class WorldKit : IDisposable {
 
   public WorldKit(string area) {
     Heritage = area == WorldLoader.NetworkArea ? HeritageDressing.Available() : [];
+    Vegetation = WorldLoader.ReadVegetation(area);
     Urban = area == WorldLoader.NetworkArea ? UrbanDressing.Load() : [];
     if (area == WorldLoader.NetworkArea) Frontages = new();
     if (Urban.ContainsKey("flagpole")) UnionFlag = UrbanDressing.FlagCloth();
-    Side = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); Side.SetShaderParameter("dashes", 0.0f);
-    PalaceRoad = (ShaderMaterial)((ShaderMaterial)Road).Duplicate(); PalaceRoad.SetShaderParameter("palace", true);
-    PalaceRoad.SetShaderParameter("mall_lanes", WideMall);
+    Markings = area == WorldLoader.NetworkArea ? WorldLoader.ReadMarkings(area) : MarkingsData.Empty;
+    var road = GD.Load<ShaderMaterial>("res://style/materials/road.tres");
+    if (Markings.Any) { road = (ShaderMaterial)road.Duplicate(); road.SetShaderParameter("lines", false); _ownRoad = true; } // the meshes draw them
+    Road = road;
+    Side = (ShaderMaterial)road.Duplicate(); Side.SetShaderParameter("dashes", 0.0f);
+    PalaceRoad = (ShaderMaterial)road.Duplicate(); PalaceRoad.SetShaderParameter("palace", true);
+    PalaceRoad.SetShaderParameter("mall_lanes", WideMall && !Markings.Any);
+    ShaderMaterial SideAs(string key, Variant value) { var m = (ShaderMaterial)Side.Duplicate(); m.SetShaderParameter(key, value); return m; }
+    SideRed = SideAs("palace", true); SideSett = SideAs("surface", 1); SideFlags = SideAs("surface", 2); SideGravel = SideAs("surface", 3);
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
     SceneryBuilder.Sway([.. Trees.Values.SelectMany(t => new[] { t.Near, t.Far })]); // M5a: trees sway, in both worlds
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
@@ -64,9 +81,11 @@ public sealed class WorldKit : IDisposable {
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();
-    foreach (var mesh in Urban.Values) mesh.Dispose();
+    foreach (var mesh in Urban.Values.Concat(Planting.Values)) mesh.Dispose();
     Side.Dispose();
     PalaceRoad.Dispose();
+    foreach (var m in new[] { SideRed, SideSett, SideFlags, SideGravel }) m.Dispose();
+    if (_ownRoad) Road.Dispose();
   }
 }
 
@@ -84,6 +103,12 @@ public static class WorldLoader {
     string? Opt(string f) { var p = $"res://world_data/{area}/{f}"; return Godot.FileAccess.FileExists(p) ? Godot.FileAccess.GetFileAsString(p) : null; }
     return LifeData.Parse(Opt("footpaths.json"), Opt("lanes.json"), Opt("poi.json"));
   }
+  /// <summary>The area's markings.json (worldbuild/markings.py): empty when the area has none (older data, the single loop).</summary>
+  public static MarkingsData ReadMarkings(string area) {
+    var f = $"res://world_data/{area}/markings.json";
+    return Godot.FileAccess.FileExists(f) ? MarkingsData.Parse(Godot.FileAccess.GetFileAsString(f)) : MarkingsData.Empty;
+  }
+
   /// <summary>The area's overview.json, the route map's context (water, parks, main roads, place names); empty when the area has none
   /// (older data, the single-loop world) or it can't be read, and the map then shows the network's roads alone.</summary>
   public static MapOverview ReadOverview(string area) {
@@ -91,6 +116,15 @@ public static class WorldLoader {
     if (!Godot.FileAccess.FileExists(f)) return MapOverview.Empty;
     try { return MapOverview.Parse(Godot.FileAccess.GetFileAsString(f)); }
     catch (Exception e) { GD.PushError($"{f} unreadable, the route map goes without it: {e.Message}"); return MapOverview.Empty; }
+  }
+
+  /// <summary>The area's vegetation.json (worldbuild.vegetation): empty when the area has none (older data) or it can't be read, and
+  /// trees then take their species from the place alone, with no OSM hedges or flowerbeds.</summary>
+  public static VegetationData ReadVegetation(string area) {
+    var f = $"res://world_data/{area}/vegetation.json";
+    if (!Godot.FileAccess.FileExists(f)) return VegetationData.Empty;
+    try { return VegetationData.Parse(Godot.FileAccess.GetFileAsString(f)); }
+    catch (Exception e) { GD.PushError($"{f} unreadable, the world goes without it: {e.Message}"); return VegetationData.Empty; }
   }
 
   /// <summary>A network area's ambient roads (distant traffic and its hum, ruling R16): every chunk's lanes.json pieces, joined back into
@@ -124,10 +158,11 @@ public static class WorldLoader {
     return new RideWorld(LegacyArea, lw, [RideRoute(lw)], null);
   }
 
-  /// <summary>The Credits' world data: the areas the game ships and their attribution lines (OSM and EA), each line once.</summary>
+  /// <summary>The Credits' world data: the areas the game ships and their attribution lines (OSM, EA, and the road markings' TSRGD
+  /// Crown copyright from markings.json), each line once.</summary>
   public static List<string> Attribution() {
     var areas = new List<string>(); var lines = new List<string>();
-    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json") }) {
+    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json") }) {
       var f = $"res://world_data/{area}/{file}";
       if (!Godot.FileAccess.FileExists(f)) continue;
       try {
@@ -136,7 +171,7 @@ public static class WorldLoader {
         areas.Add(area);
       } catch (JsonException e) { lines.Add($"({area} attribution unavailable: {e.Message})"); }
     }
-    return [$"Areas: {string.Join(", ", areas)}", .. lines.Distinct()];
+    return [$"Areas: {string.Join(", ", areas.Distinct())}", .. lines.Distinct()];
   }
 
   const int TileCells = 125;       // 250 m at 2 m cells
@@ -147,8 +182,9 @@ public static class WorldLoader {
 
   static (float, float, float) Hex(int rgb) => (((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
 
+  // The far ground's vertex colours, the terrain shader's surfaces in sRGB (docs/art/surfaces.md): grass, wood, asphalt, water, York stone.
   static (float, float, float) Palette(byte cls) => cls switch {
-    1 => Hex(0x799a4b), 3 => Hex(0x577841), 4 => Hex(0x8a9099), 2 => Hex(0x3f9fc4), _ => Hex(0xbdb6a6),
+    1 => Hex(0x69912b), 3 => Hex(0x577833), 4 => Hex(0x4a4752), 2 => Hex(0x3f9fc4), _ => Hex(0x878280),
   };
 
   /// <summary>Adds a mesh built from <see cref="MeshConvert.Arrays"/> at its centre (main thread).</summary>
@@ -174,24 +210,28 @@ public static class WorldLoader {
     steps.Add(p => Instance(p, name, a, c, mat(), rangeEnd, rangeBegin, dropY, fade));
   }
 
-  static byte[] LandcoverRgb(byte[] lc, TerrainInfo info, bool palace, bool square) {
-    var rgb = new byte[info.Cols * info.Rows * 3];
+  /// <summary>The terrain shader's surface weights per landcover cell (RGBA: paving, grass, wood, gravel; none = asphalt). Water's banks
+  /// read as grass; the Palace gardens' woods as lawn; the Trafalgar Square precinct as paving; Horse Guards Parade as gravel.
+  /// <paramref name="red"/>: where the asphalt is the Mall's red (the roundabout round the Memorial, PalaceSite.InRedRing), one byte a
+  /// cell; null where there is none.</summary>
+  static byte[] LandcoverWeights(byte[] lc, TerrainInfo info, bool palace, bool square, out byte[]? red) {
+    var rgba = new byte[info.Cols * info.Rows * 4];
+    red = null;
     for (var y = 0; y < info.Rows; y++) {       // texture top = north = last row
       var src = (info.Rows - 1 - y) * info.Cols;
       for (var x = 0; x < info.Cols; x++) {
-        var (r, g, b) = Palette(lc[src + x]);
-        if (palace && lc[src + x] is 1 or 3) {
-          var blend = (float)PalaceSite.GardenBlend(info.E0 + x * info.CellM, info.N0 + (info.Rows - 1 - y) * info.CellM);
-          r = float.Lerp(r, 0.40f, blend); g = float.Lerp(g, 0.53f, blend); b = float.Lerp(b, 0.23f, blend);
-        }
-        if (square && lc[src + x] != 2 && NearbySite.TrafalgarPrecinct(info.E0 + x * info.CellM,
-            info.N0 + (info.Rows - 1 - y) * info.CellM))
-          (r, g, b) = Hex(0xaba197);
-        var o = (y * info.Cols + x) * 3;
-        rgb[o] = (byte)Math.Round(r * 255); rgb[o + 1] = (byte)Math.Round(g * 255); rgb[o + 2] = (byte)Math.Round(b * 255);
+        var cls = lc[src + x];
+        double e = info.E0 + x * info.CellM, n = info.N0 + (info.Rows - 1 - y) * info.CellM;
+        var (r, g, b, a) = cls switch { 0 => (1f, 0f, 0f, 0f), 1 or 2 => (0f, 1f, 0f, 0f), 3 => (0f, 0f, 1f, 0f), _ => (0f, 0f, 0f, 0f) };
+        if (palace && cls == 3) { var blend = (float)PalaceSite.GardenBlend(e, n); (g, b) = (blend, 1 - blend); }
+        if (square && cls != 2 && NearbySite.TrafalgarPrecinct(e, n)) (r, g, b, a) = (1, 0, 0, 0);
+        if (cls is 0 or 4 && NearbySite.HorseGuardsParade(e, n)) (r, g, b, a) = (0, 0, 0, 1);
+        if (palace && cls == 4 && PalaceSite.InRedRing(e, n)) (red ??= new byte[info.Cols * info.Rows])[y * info.Cols + x] = 255;
+        var o = (y * info.Cols + x) * 4;
+        rgba[o] = (byte)(r * 255); rgba[o + 1] = (byte)(g * 255); rgba[o + 2] = (byte)(b * 255); rgba[o + 3] = (byte)(a * 255);
       }
     }
-    return rgb;
+    return rgba;
   }
 
   /// <summary>Terrain, roads and water of one world.json: the single-loop area, or one chunk of a network area (whose roads are its
@@ -201,15 +241,20 @@ public static class WorldLoader {
     double oe = world.Origin.E, on = world.Origin.N;
     // The terrain material carries the landcover texture: made in the first step (main thread) from the bytes made here.
     var square = kit.Heritage.Contains("trafalgar-square");
-    var rgb = LandcoverRgb(landcover, info, kit.Palace && world.Area == "london_p1", square);
+    var rgb = LandcoverWeights(landcover, info, kit.Palace && world.Area == "london_p1", square, out var red);
     var half = (float)info.CellM / 2;
     var north = WorldFrame.ToLocal(info.E0, info.N0 + (info.Rows - 1) * info.CellM, 0, oe, on);
     ShaderMaterial terrainMat = null!;
     steps.Add(_ => {
       terrainMat = (ShaderMaterial)kit.Terrain.Duplicate();
-      using var image = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.Rgb8, rgb);
+      using var image = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.Rgba8, rgb);
       using var texture = ImageTexture.CreateFromImage(image);
       terrainMat.SetShaderParameter("landcover", texture);
+      if (red is not null) {
+        using var redImage = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.R8, red);
+        using var redTexture = ImageTexture.CreateFromImage(redImage);
+        terrainMat.SetShaderParameter("red_ground", redTexture);
+      }
       terrainMat.SetShaderParameter("lc_origin", new Vector2(north.X - half, north.Z - half));
       terrainMat.SetShaderParameter("lc_size", new Vector2(info.Cols * (float)info.CellM, info.Rows * (float)info.CellM));
     });
@@ -228,7 +273,7 @@ public static class WorldLoader {
     steps.Add(_ => terrainMat.Dispose()); // every tile holds it now
 
     // Roads: rideable = own mesh; the many side streets are merged per 250 m tile.
-    var buckets = new Dictionary<(int, int), List<MeshData>>();
+    var buckets = new Dictionary<(int, int, int), List<MeshData>>(); // tile and surface (Side, red, setts, flags, gravel)
     foreach (var r in world.Roads) {
       var pts = r.Points.Select(p => WorldFrame.ToLocal(p[0], p[1], p[2], oe, on)).ToList();
       if (r.Closed && pts.Count > 1 && System.Numerics.Vector3.Distance(pts[0], pts[^1]) < 0.01f) pts.RemoveAt(pts.Count - 1);
@@ -239,15 +284,20 @@ public static class WorldLoader {
       if (r.Rideable) {
         Mesh(steps, "Road_" + r.Id, MeshBuilders.RoadRibbon(pts, width, r.Closed, RideableLift), () => kit.Road, rangeEnd: 2500);
       } else {
-        var key = ((int)MathF.Floor(pts[0].X / 250f), (int)MathF.Floor(pts[0].Z / 250f));
+        var tags = kit.Markings.Way(RoadMarks.WayId(r.Id));
+        var surface = tags.Red != 0 ? 1 : tags.Surf switch { "sett" => 2, "flags" => 3, "gravel" => 4, _ => 0 };
+        var key = ((int)MathF.Floor(pts[0].X / 250f), (int)MathF.Floor(pts[0].Z / 250f), surface);
         if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
         var ribbon = MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift);
+        for (var k = 1; k < ribbon.Colors.Length; k += 4) ribbon.Colors[k] = width / 16f; // the shader lays setts and flags across it
         if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]) || PalaceSite.InMemorial(p[0], p[1])))
           ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on);
         if (ribbon.Indices.Length > 0) l.Add(ribbon);
       }
     }
-    foreach (var (k, l) in buckets.Where(b => b.Value.Count > 0)) Mesh(steps, $"Side_{k.Item1}_{k.Item2}", MeshBuilders.Merge(l), () => kit.Side, rangeEnd: 1400, fade: true);
+    Material[] surfaces = [kit.Side, kit.SideRed, kit.SideSett, kit.SideFlags, kit.SideGravel];
+    foreach (var (k, l) in buckets.Where(b => b.Value.Count > 0))
+      Mesh(steps, $"Side_{k.Item1}_{k.Item2}" + (k.Item3 > 0 ? $"_{k.Item3}" : ""), MeshBuilders.Merge(l), () => surfaces[k.Item3], rangeEnd: 1400, fade: true);
 
     // Water: flat polygons at h (terrain beneath is pushed 0.5 m lower by the pipeline).
     var wi = 0;
@@ -267,6 +317,7 @@ public static class WorldLoader {
     foreach (var e in g.Edges.Values) {
       var pts = e.Points.Select(p => WorldFrame.ToLocal(p.E, p.N, p.H, o.E, o.N)).ToList();
       var mall = e.Id == "the-mall" && kit.WideMall;
+      var red = mall || RoadMarks.Red(e.RoadName); // The Mall's ceremonial red asphalt, wide or not
       var width = (float)(e.WidthM > 0 ? e.WidthM : 6);
       var widths = mall ? e.Points.Select(p => (float)NearbySite.MallWidth(width, p.RoadOffsetM)).ToArray() : null;
       var mesh = MeshBuilders.RoadRibbon(pts, width, false, RideableLift + 0.005f * (i++ % 4), widths);
@@ -282,7 +333,7 @@ public static class WorldLoader {
         material.SetShaderParameter("street_width", width);
         material.SetShaderParameter("street_length", (float)e.LengthM);
         Instance(parent, "Road_" + e.Id, a, c, material);
-      } else Instance(parent, "Road_" + e.Id, a, c, mall ? kit.PalaceRoad : kit.Road);
+      } else Instance(parent, "Road_" + e.Id, a, c, red ? kit.PalaceRoad : kit.Road);
     }
     if (kit.Heritage.Contains("admiralty-arch") && g.Edges.ContainsKey("the-mall")) {
       // The visual southern approach follows the secondary opening and rejoins the generated city road beyond it.

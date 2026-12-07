@@ -1,0 +1,344 @@
+{
+ "name": "achilles",
+ "statue": "Achilles, the Wellington Monument in Hyde Park (Richard Westmacott, 1822, bronze cast from captured French cannon): a colossal, heavily muscled nude warrior, legs planted wide apart, the left arm raised with a round shield beside his head and a cloak hanging from that forearm, the head turned left toward the shield, the right fist at the hip holding a short sword upright, its blade rising past the right shoulder, the cloak falling from the shield forearm to the base beside the left leg, and one trophy stack (a cuirass with a crested helmet) behind his right leg, on a rough bronze rock base. Historic England (list entry 1231393): about 6 m high, black-patinated bronze, on a three-staged base of grey Dartmoor and pink Peterhead granite whose inscribed front faces south, toward Apsley House and Hyde Park Corner.",
+ "scale_note": "5.8 m overall: the figure about 5.4 m to the shield rim (18 ft, 5.5 m, is the usual figure height) on the generated 0.4 m rock base; 3.6 m wide from the rock base's right end to the shield and cloak, 1.8 m deep. The raised sword's tip is about 4.0 m up, level with the shoulder. plinth_m 3.7: Victorian Web gives 30 ft (9.1 m) from the bottom of the granite pedestal to the top of the statue, so the pedestal is about 3.6-3.7 m; Wikipedia's 36 ft (11 m) total also counts the grass mound under it, about 1.8 m more, which the review's stand-in plinth leaves out.",
+ "lod0": 4000,
+ "lod1": 1500,
+ "attempt": 2,
+ "plinth_m": 3.7,
+ "generation": {
+  "image_workflow": "../comfy/concept_flux2_klein4b.json",
+  "image_note": "FLUX.2 klein 4B (Apache-2.0), text-only prompt, no photo input, no artist names.",
+  "shape_workflow": "../comfy/image_to_3d_trellis2.json",
+  "archive": "D:/Repositories/openbike-research/assets/statues/achilles/ (concept PNGs and raw 150k-face TRELLIS GLBs, not in git)",
+  "elements": {
+   "figure": {
+    "prompt_file": "raw/a2/figure-concept.workflow.json",
+    "image_seed": 702,
+    "shape_seed": 1,
+    "shape": "raw/a2/figure-solid.SaveGLB.glb",
+    "source": "sources/figure.glb",
+    "use": "the whole statue as one solid (figure, shield, cloak, rock base); mirrored, because the concept raised the shield in the right hand. Fix round 1 cuts out its lowered sword and the two urn-like heaps and replaces them, and the missing lower cloak, with parts.py pieces"
+   }
+  },
+  "procedural": "parts.py (Blender, no GPU) writes sources/sword.glb, sources/armour.glb and sources/drape.glb in place; run it before facet.py. No third generation attempt was spent."
+ },
+ "base": {
+  "size": [
+   2.4,
+   1.2,
+   0.06
+  ],
+  "at": [
+   0.15,
+   -0.15,
+   0
+  ],
+  "finish": "bronze",
+  "note": "a thin plate tucked inside the rock base so LOD0 and LOD1 both rest exactly on z=0 (LOD1's collapse dipped 2 mm below the ground without it)"
+ },
+ "parts": [
+  {
+   "glb": "sources/figure.glb",
+   "finish": "bronze",
+   "share": 0.935,
+   "share_lod1": 0.925,
+   "height_m": 5.85,
+   "mirror": true,
+   "at": [
+    0,
+    0,
+    0.02
+   ],
+   "cut_below_m": 0.05,
+   "cut_boxes": [
+    [
+     [
+      -0.56,
+      0.0,
+      0.42
+     ],
+     [
+      0.66,
+      1.1,
+      1.95
+     ]
+    ],
+    [
+     [
+      -0.33,
+      -0.14,
+      0.42
+     ],
+     [
+      0.66,
+      0.0,
+      1.25
+     ]
+    ],
+    [
+     [
+      -0.07,
+      -0.2,
+      1.0
+     ],
+     [
+      0.66,
+      0.0,
+      1.85
+     ]
+    ],
+    [
+     [
+      0.05,
+      -0.32,
+      1.0
+     ],
+     [
+      0.66,
+      -0.2,
+      1.85
+     ]
+    ],
+    [
+     [
+      -1.45,
+      -0.4,
+      0.42
+     ],
+     [
+      -0.55,
+      1.1,
+      2.42
+     ]
+    ],
+    [
+     [
+      -1.45,
+      -1.05,
+      0.42
+     ],
+     [
+      -0.68,
+      -0.4,
+      1.3
+     ]
+    ],
+    [
+     [
+      -0.56,
+      -0.2,
+      1.15
+     ],
+     [
+      -0.45,
+      0.0,
+      1.95
+     ]
+    ],
+    [
+     [
+      -0.45,
+      -0.2,
+      1.45
+     ],
+     [
+      -0.39,
+      0.0,
+      1.95
+     ]
+    ],
+    [
+     [
+      -0.56,
+      -0.2,
+      0.85
+     ],
+     [
+      -0.48,
+      0.0,
+      1.15
+     ]
+    ],
+    [
+     [
+      -0.75,
+      -0.95,
+      0.6
+     ],
+     [
+      -0.53,
+      -0.38,
+      1.05
+     ]
+    ],
+    [
+     [
+      -1.0,
+      -0.6,
+      1.9
+     ],
+     [
+      -0.62,
+      -0.2,
+      2.42
+     ]
+    ],
+    [
+     [
+      -0.8,
+      -0.24,
+      2.0
+     ],
+     [
+      -0.48,
+      0.2,
+      2.75
+     ]
+    ],
+    [
+     [
+      -2.1,
+      -0.6,
+      0.6
+     ],
+     [
+      -0.9,
+      -0.2,
+      2.5
+     ]
+    ],
+    [
+     [
+      -1.0,
+      -0.32,
+      2.38
+     ],
+     [
+      -0.76,
+      0.05,
+      2.52
+     ]
+    ],
+    [
+     [
+      -0.95,
+      -0.42,
+      2.38
+     ],
+     [
+      -0.6,
+      -0.3,
+      2.475
+     ]
+    ],
+    [
+     [
+      -0.2,
+      -0.17,
+      1.25
+     ],
+     [
+      -0.06,
+      0.0,
+      1.95
+     ]
+    ],
+    [
+     [
+      -0.56,
+      -0.2,
+      0.42
+     ],
+     [
+      -0.36,
+      0.0,
+      0.95
+     ]
+    ],
+    [
+     [
+      -0.03,
+      -0.7,
+      0.42
+     ],
+     [
+      0.66,
+      0.0,
+      1.45
+     ]
+    ],
+    [
+     [
+      -0.1,
+      -0.7,
+      0.42
+     ],
+     [
+      0.66,
+      0.0,
+      1.12
+     ]
+    ],
+    [
+     [
+      -0.15,
+      -0.7,
+      0.42
+     ],
+     [
+      0.66,
+      0.0,
+      1.0
+     ]
+    ],
+    [
+     [
+      -0.22,
+      -0.7,
+      0.42
+     ],
+     [
+      0.66,
+      0.0,
+      0.88
+     ]
+    ]
+   ],
+   "note": "cut_boxes (placed axes) remove the a2 solid's lowered sword blade and the stub, crossguard and stick under the right fist, both urn-like armour heaps either side of the right leg, and their slivers next to the leg; each box was checked against occupancy slices so the right leg, foot and fist stay uncut"
+  },
+  {
+   "glb": "sources/sword.glb",
+   "finish": "bronze",
+   "procedural": true,
+   "share": 0.014,
+   "share_lod1": 0.024,
+   "note": "parts.py: upright short sword in the right fist (blade 1.4 m, leaning 20 deg out and 8 deg back), crossguard, pommel"
+  },
+  {
+   "glb": "sources/armour.glb",
+   "finish": "bronze",
+   "procedural": true,
+   "share": 0.03,
+   "share_lod1": 0.033,
+   "note": "parts.py: one trophy stack behind the right leg, a cuirass with a crested helmet set askew, top about 2.2 m (mid-thigh)"
+  },
+  {
+   "glb": "sources/drape.glb",
+   "finish": "bronze",
+   "procedural": true,
+   "share": 0.018,
+   "share_lod1": 0.01,
+   "note": "parts.py: folded drape carrying the cloak from inside its hem (z 2.2) down into the rock base beside the left leg"
+  }
+ ],
+ "concepts": [
+  "raw/a2/figure-concept.SaveImage.png"
+ ],
+ "attempts": [
+  "a1: figure concept (klein 4B seed 701) -> TRELLIS.2 seed 1. Rejected: a full cape hung from both shoulders like a backdrop (a solid slab from the side and rear), the sword was tucked in a belt, the lowered hand was empty and the head turned away from the shield once mirrored.",
+  "a2: figure concept (seed 702; the prompt ties cloak, shield and head turn to one side and the sword to the other, with a bare back) -> TRELLIS.2 seed 1. Kept: shield raised beside the head, cloak hanging from the shield forearm, head turned toward the shield, sword low in the other hand, armour heaped beside the sword-side leg, rock base; one closed island. Mirrored so the shield is in the left hand. Known differences from the real statue: the cloak stops short of the ground, the sword points down instead of up past the shoulder, and the armour (two round heaps) sits either side of the right leg rather than only behind it; none of it shows at 30-60 m.",
+  "fix round 1 (no new generation; a3 unused): the judges found the sword reading as lowered, the two heaps reading as urns and the cloak stopping about 1 m above the base. cut_boxes remove the a2 blade, the heaps and the stick under the fist; parts.py adds an upright sword rising from the fist past the shoulder, one cuirass-and-helmet stack behind the right leg, and a folded drape from the cloak's hem into the rock base. Shares rebalanced: figure 0.935 / 0.925 (LOD0 / LOD1), sword 0.014 / 0.024, armour 0.03 / 0.033 (collapse below about 44 triangles makes its mesh invalid), drape 0.018 / 0.01."
+ ],
+ "copyright": "Richard Westmacott (died 1 Sep 1856): UK copyright long expired."
+}

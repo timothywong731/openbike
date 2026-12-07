@@ -14,6 +14,11 @@ public static class PalaceSite
     static bool Forecourt(double u, double v) => Math.Abs(u) <= 74 && v >= 0 && v <= 51;
     public static bool InForecourt(double e, double n) { var (u, v) = Local(e, n); return Forecourt(u, v); }
     public static bool InMemorial(double e, double n) => double.Hypot(e - 529154, n - 179739) <= 36;
+    /// <summary>The roundabout round the Memorial (Queen's Gardens and the Mall's mouth into it), laid in the Mall's red asphalt: within
+    /// RedRingM of the Memorial, off its own ground and the Palace forecourt. The terrain shows its road cells red there, so the gaps the
+    /// road ribbons leave at the junctions read as the one red surface.</summary>
+    public const double RedRingM = 58;
+    public static bool InRedRing(double e, double n) => double.Hypot(e - 529154, n - 179739) <= RedRingM && !InMemorial(e, n) && !InForecourt(e, n);
     /// <summary>The memorial's pool floor: the lowest ground on its 25.8 m rim, where palace.py starts its steps.
     /// The radius is the basin lip (31.3 m) plus one terrain cell's diagonal, so no ground triangle tilts up into the water.</summary>
     public const double MemorialBase = 4.86, MemorialGroundRadius = 34;

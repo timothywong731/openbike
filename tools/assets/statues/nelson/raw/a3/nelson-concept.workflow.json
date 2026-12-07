@@ -1,0 +1,139 @@
+{
+ "1": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "flux-2-klein-4b.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "2": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen_3_4b.safetensors",
+   "type": "flux2",
+   "device": "default"
+  }
+ },
+ "3": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae-klein4b.safetensors"
+  }
+ },
+ "4": {
+  "class_type": "CLIPTextEncode",
+  "_meta": {
+   "title": "positive"
+  },
+  "inputs": {
+   "clip": [
+    "2",
+    0
+   ],
+   "text": "Studio photograph of a single carved stone statue of a British naval admiral of 1805, standing upright, full length, seen straight from the front at chest height. His right forearm is folded across the front of his body at the waist, the right hand tucked inside his buttoned coat, so nothing hangs at his right side. His left arm hangs straight down and his left hand rests on the cross hilt of a long sword whose point stands on the ground beside his left foot, on the right side of the picture. He wears a large bicorne hat with two corners, not three, worn sideways so it spans from shoulder to shoulder, its tall front brim turned up with a round cockade. Long naval dress coat to the knees with fringed epaulettes and a sash, breeches, stockings, buckled shoes. On the left side of the picture, close behind his right leg, stands a big tidy coil of very thick ship's cable rope, stacked in rings up to his knee and touching his leg. The whole statue is visible from shoes to hat, centered. Classical early Victorian monumental sculpture style with bold, simple, readable forms. Matte pale weathered sandstone, one even tone. Plain dark charcoal grey seamless studio background, soft even lighting, no plinth, no base, no column, no shadow, no text, nothing else in the frame."
+  }
+ },
+ "5": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "4",
+    0
+   ]
+  }
+ },
+ "6": {
+  "class_type": "CFGGuider",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "positive": [
+    "4",
+    0
+   ],
+   "negative": [
+    "5",
+    0
+   ],
+   "cfg": 1.0
+  }
+ },
+ "7": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "8": {
+  "class_type": "Flux2Scheduler",
+  "inputs": {
+   "steps": 4,
+   "width": 1024,
+   "height": 1024
+  }
+ },
+ "9": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": 503
+  }
+ },
+ "10": {
+  "class_type": "EmptyFlux2LatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "11": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "noise": [
+    "9",
+    0
+   ],
+   "guider": [
+    "6",
+    0
+   ],
+   "sampler": [
+    "7",
+    0
+   ],
+   "sigmas": [
+    "8",
+    0
+   ],
+   "latent_image": [
+    "10",
+    0
+   ]
+  }
+ },
+ "12": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "11",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "13": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "12",
+    0
+   ],
+   "filename_prefix": "openbike-statues/concept"
+  }
+ }
+}

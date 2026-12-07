@@ -180,16 +180,16 @@ public partial class Main : Control {
     var go = new HBoxContainer(); go.AddThemeConstantOverride("separation", 12); info.AddChild(go);
     _rideBtn = Ui.Hero(RideText(), StartRide, minW: 0, minH: 72); _rideBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     _rideBtn.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _rideBtn.ClipText = true; go.AddChild(_rideBtn);
-    _pairBtn = Ui.Button("Pair devices", () => _pairing.Open(), minW: 190, minH: 72); go.AddChild(_pairBtn);
+    _pairBtn = Ui.Button("Pair devices", () => _pairing.Open(), minW: 190, minH: 72, sfx: ""); go.AddChild(_pairBtn);
     _heroCard = Ui.Card(hero);
     var heroBox = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; heroBox.AddChild(_heroCard); page.AddChild(heroBox);
     Resized += FitHero; FitHero();
 
     var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 12);
     var tag = Ui.Label("Indoor cycling for your Wattbike Atom", "Num", Ui.Navy); tag.SizeFlagsHorizontal = SizeFlags.ExpandFill; tag.VerticalAlignment = VerticalAlignment.Center; foot.AddChild(tag);
-    foot.AddChild(Ui.Button("Audio & world", ShowAudioWorld, minW: 180));
-    foot.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 160));
-    foot.AddChild(Ui.Button("Credits", ShowCredits, minW: 120));
+    foot.AddChild(Ui.Button("Audio & world", ShowAudioWorld, minW: 180, sfx: "")); // these open cards: ui_open alone
+    foot.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 160, sfx: ""));
+    foot.AddChild(Ui.Button("Credits", ShowCredits, minW: 120, sfx: ""));
     page.AddChild(foot);
     Ui.Mark(_freeBtn, true);
     ShowRoute(); ShowProfileChip(); ShowMode();
@@ -201,7 +201,7 @@ public partial class Main : Control {
 
   /// <summary>A rounded chip in the top bar (the devices and profile buttons): an HBox inside for its content, or plain text.</summary>
   static Button Chip(string text, Action onPress, int minW) {
-    var b = Ui.Button(minW > 0 ? "" : text, onPress, minW: minW, minH: 44); b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    var b = Ui.Button(minW > 0 ? "" : text, onPress, minW: minW, minH: 44, sfx: ""); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; // both open a card: its ui_open is the sound
     var st = Ui.Flat(new Color(1, 1, 1, 0.1f), 22, 16, 4); var hv = Ui.Flat(new Color(1, 1, 1, 0.2f), 22, 16, 4);
     b.AddThemeStyleboxOverride("normal", st); b.AddThemeStyleboxOverride("hover", hv); b.AddThemeStyleboxOverride("pressed", hv);
     if (minW > 0) {
@@ -289,7 +289,7 @@ public partial class Main : Control {
     var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(card); _profilePanel.AddChild(center);
   }
 
-  void ShowProfile() => _profilePanel.Visible = true;
+  void ShowProfile() { _profilePanel.Visible = true; Ui.Sfx("ui_open"); }
 
   string RideText() => _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? $"Ride {App.I.Route().Name}" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
 
@@ -410,6 +410,7 @@ public partial class Main : Control {
   /// (AudioDirector.ApplySettings); World detail applies when the next ride builds its world. Every change is saved.</summary>
   void ShowAudioWorld() {
     if (_audioWorld is not null) return;
+    Ui.Sfx("ui_open");
     var layer = _audioWorld = new CanvasLayer { Layer = 22 }; // above the ride menu (20)
     var root = new Control { Theme = Ui.Theme }; root.SetAnchorsPreset(LayoutPreset.FullRect); layer.AddChild(root);
     root.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
@@ -512,12 +513,14 @@ public partial class Main : Control {
       + "Kenney (kenney.nl): Animated Characters (walkers and the crowd) and Car Kit (traffic)\n"
       + "Quaternius, via Poly Pizza: bushes, street lights, benches, bins and traffic barriers\n"
       + "Kay Lousberg, via Poly Pizza: iron fences\n"
-      + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike (owner's account)\n"
+      + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike on the owner's ElevenLabs account: the 2026-12-03 set and the "
+      + "2026-12-07 set (Sound Effects v3: pass-bys, London ambience, tyres on each surface, interface sounds). Used inside the game under "
+      + "ElevenLabs' sound-effects terms, not as standalone files; every file and prompt is listed under ASSET SOURCES below.\n"
       + "\nMUSIC\nSupplied by the OpenBike owner\n"
       + "\nASSET SOURCES IN FULL (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
-    _creditsText = text;
+    _creditsText = text; Ui.Sfx("ui_open");
     var layer = new Control { Theme = Ui.Theme }; layer.SetAnchorsPreset(LayoutPreset.FullRect);
     layer.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(820, 0) }; col.AddThemeConstantOverride("separation", 10);
@@ -685,7 +688,8 @@ public partial class Main : Control {
     await Wait(1.5); ShowCredits(); await Wait(1);
     GD.Print($"[credits] chars={_creditsText.Length} godot={_creditsText.Contains("GODOT ENGINE")} ofl={_creditsText.Contains("SIL OPEN FONT LICENSE")} thirdparty={_creditsText.Contains("THIRD-PARTY LICENCE TEXTS")}"
       + $" osm={_creditsText.Contains("OpenStreetMap")} ea={_creditsText.Contains("Environment Agency")} kenney={_creditsText.Contains("Kenney")}"
-      + $" elevenlabs={_creditsText.Contains("ElevenLabs Sound Effects")} music={_creditsText.Contains("Supplied by the OpenBike owner")}");
+      + $" elevenlabs={_creditsText.Contains("ElevenLabs Sound Effects")} music={_creditsText.Contains("Supplied by the OpenBike owner")}"
+      + $" tsrgd={_creditsText.Contains("Traffic Signs Regulations and General Directions 2016") && _creditsText.Contains("Open Government Licence v3.0")}");
     var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!;
     Shot(dir, System.IO.Path.GetFileName(png));
     _creditsScroll!.ScrollVertical = 1_000_000; await Wait(0.5); // clamps to the end

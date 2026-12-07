@@ -1,0 +1,72 @@
+from worldbuild import markings as mk
+from worldbuild.geo import bng_to_wgs84
+
+
+def _way(i, tags, pts, nodes):
+    geom = [dict(zip(("lat", "lon"), bng_to_wgs84(e, n))) for e, n in pts]
+    return {"type": "way", "id": i, "tags": tags, "geometry": geom, "nodes": nodes}
+
+
+def test_kerbside_reads_restrictions_bays_and_the_old_scheme_per_side():
+    assert mk.kerbside({"parking:both:restriction": "no_parking"}, "left") == "dy"
+    assert mk.kerbside({"parking:both:restriction": "no_parking", "parking:both:restriction:conditional": "x"}, "right") == "sy"
+    assert mk.kerbside({"parking:right:restriction": "no_stopping"}, "right") == "dr"
+    assert mk.kerbside({"parking:left": "lane"}, "left") == "bay"
+    assert mk.kerbside({"parking:left": "lane"}, "right") is None
+    assert mk.kerbside({"parking:lane:both": "no_parking"}, "left") == "dy"
+    assert mk.kerbside({}, "left") is None
+
+
+def test_lane_sides_follow_the_way_and_flip_against_it():
+    assert mk.lane_side({"busway:left": "lane"}, "busway", 0) == "left"
+    assert mk.lane_side({"busway:left": "lane"}, "busway", -1) == "right"
+    assert mk.lane_side({"cycleway:both": "lane"}, "cycleway", 0) == "both"
+    assert mk.lane_side({"cycleway": "lane"}, "cycleway", 1) == "left"   # a one-way's untagged lane is on its nearside
+    assert mk.lane_side({"cycleway:left": "separate"}, "cycleway", 0) is None
+
+
+def test_bus_lanes_from_the_lanes_scheme_are_the_nearside_of_their_direction():
+    assert mk.bus_lanes({"psv:lanes": "designated|yes|yes"}, 1) == "left"             # a one-way's first lane
+    assert mk.bus_lanes({"lanes:psv": "1"}, 1) == "left"
+    assert mk.bus_lanes({"lanes:bus": "1"}, -1) == "right"                             # a one-way against its nodes
+    assert mk.bus_lanes({"psv:lanes:backward": "designated|yes"}, 0) == "right"
+    assert mk.bus_lanes({"lanes:psv:forward": "1", "lanes:psv:backward": "1"}, 0) == "both"
+    assert mk.bus_lanes({"bus:lanes": "yes|designated"}, 1) is None                    # an offside lane is not a kerbside bus lane
+    assert mk.bus_lanes({"psv:lanes": "designated|yes|yes|designated"}, 0) == "both"   # two-way: first and last lanes
+    assert mk.bus_lanes({"lanes:psv": "1"}, 0) is None                                 # one lane on a two-way road: which side?
+    assert mk.bus_lanes({}, 0) is None
+    rec = mk.way_record({"highway": "primary", "oneway": "yes", "lanes": "3", "lanes:psv": "1", "busway:right": "lane"})
+    assert rec["bus"] == "both"                                                        # both schemes together
+
+
+def test_crossing_kinds():
+    assert mk.crossing_kind({"crossing": "traffic_signals", "crossing:markings": "dots"}) == "signals"
+    assert mk.crossing_kind({"crossing": "uncontrolled", "crossing:markings": "zebra"}) == "zebra"
+    assert mk.crossing_kind({"highway": "cycleway", "crossing": "marked", "crossing:markings": "dots"}) == "cycle"
+    assert mk.crossing_kind({"crossing": "unmarked"}) == "plain"
+    assert mk.crossing_kind({"crossing": "informal"}) is None
+
+
+def test_build_finds_give_way_ends_crossings_red_roads_and_edge_runs():
+    osm = {"elements": [
+        _way(1, {"highway": "primary", "name": "Main", "lanes": "2", "parking:both:restriction": "no_parking"},
+             [(529000, 180000), (529100, 180000), (529200, 180000)], [11, 12, 13]),
+        _way(2, {"highway": "residential", "name": "Side"}, [(529100, 180080), (529100, 180000)], [21, 12]),
+        _way(3, {"highway": "tertiary", "name": "The Mall", "surface": "asphalt"}, [(529200, 180000), (529300, 180000)], [13, 31]),
+        _way(4, {"highway": "footway", "footway": "crossing", "crossing": "zebra"}, [(529050, 179995), (529050, 180005)], [41, 42]),
+        _way(5, {"highway": "footway"}, [(529000, 179990), (529300, 179990)], [51, 52]),
+    ]}
+    graph = {"edges": [{"id": "main", "roadName": "Main", "widthM": 9,
+                        "points": [{"e": 529200 - 2 * k, "n": 180000.5} for k in range(101)]}]}
+    d = mk.build(osm, graph)
+    assert d["ways"]["osm-1"]["kerb_l"] == d["ways"]["osm-1"]["kerb_r"] == "dy"
+    assert d["ways"]["osm-2"]["giveway"] == [[529100.0, 180000.0]]       # the side road's end on the primary
+    assert "giveway" not in d["ways"]["osm-1"]
+    assert "giveway" in d["ways"]["osm-3"]                                # a tertiary ending on a primary's end still gives way
+    assert d["ways"]["osm-3"]["red"] == 1 and "red" not in d["ways"]["osm-1"]
+    assert mk.way_record({"highway": "tertiary", "name": "Queens Gardens"})["red"] == 1   # OSM spells the Memorial's ring without the apostrophe
+    assert "osm-5" not in d["ways"]                                       # footways are never carriageways
+    assert d["crossings"] == [{"kind": "zebra", "points": [[529050.0, 179995.0], [529050.0, 180005.0]]}]
+    runs = d["edges"]["main"]
+    assert [r["way"] for r in runs] == ["osm-1"] and runs[0]["rev"] == 1 and runs[0]["to"] == 200.0
+    assert any("Crown copyright" in a for a in d["attribution"])
