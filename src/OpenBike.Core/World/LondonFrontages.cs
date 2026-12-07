@@ -1,12 +1,14 @@
 namespace OpenBike.Core.World;
 
-public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail }
+public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail, NarrowTownhouse, IonicStore }
 
 /// <summary>A fitted wall; Roof: its building's roofline when facades.json knows the building (F2), else null. Backdrop: a wall on
 /// one of F2's streets beyond the ridden district, which keeps to its roofline's first elevation (fewer batches off the route).
-/// Elevation: a wall sourced one by one keeps this elevation (frontages.json index) whatever Appearance would roll.</summary>
+/// Elevation: a wall sourced one by one keeps this elevation (frontages.json index) whatever Appearance would roll. Height: the height
+/// above the building's base its elevation fits to, where not the building's (ShellHeight).</summary>
 public readonly record struct LondonWall(int Index, LondonBay Bay, double East, double North,
-    double OutEast, double OutNorth, double Width, int Count, LondonRoof? Roof = null, bool Backdrop = false, int? Elevation = null);
+    double OutEast, double OutNorth, double Width, int Count, LondonRoof? Roof = null, bool Backdrop = false, int? Elevation = null,
+    double? Height = null);
 
 /// <summary>F1's lead-dome corner turret: its drum's centre (BNG) on the building's roofline and the way it faces (out along the
 /// corner's bisector).</summary>
@@ -19,12 +21,16 @@ public sealed class LondonFrontages
     readonly LineIndex _routeViews = new();
     readonly LineIndex _streets = new();   // every carriageway the chunk knows: does a corner block's side wall face a street?
     readonly LondonFacadeData? _facades;
+    readonly Dictionary<LondonBay, FrontageFamily>? _kit;
 
     /// <summary>facades: the area's facades.json (F2). With it, the streets LondonFacades styles get frontages along their whole
-    /// length and their buildings' bays follow the building's own tags.</summary>
-    public LondonFrontages(IEnumerable<GraphEdge> edges, IEnumerable<Road>? sideStreets = null, LondonFacadeData? facades = null)
+    /// length and their buildings' bays follow the building's own tags. kit: frontages.json's families; with it (M12) a family must
+    /// fit its building's height and storeys (Fits), else a taller or lower one of its character stands in, else the shell stays.</summary>
+    public LondonFrontages(IEnumerable<GraphEdge> edges, IEnumerable<Road>? sideStreets = null, LondonFacadeData? facades = null,
+        IEnumerable<FrontageFamily>? kit = null)
     {
         _facades = facades;
+        _kit = kit?.ToDictionary(f => f.Bay);
         var all = edges.ToArray();
         foreach (var e in all)
             _routeViews.Add(e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), Math.Max(4, e.WidthM) / 2);
@@ -72,6 +78,7 @@ public sealed class LondonFrontages
         var area = Area(ring);
         if (Math.Abs(area) < 1) yield break;
         var winding = Math.Sign(area);
+        var sourced = Sourced(building.Id);
         for (var i = 0; i < ring.Length; i++)
         {
             var a = ring[i];
@@ -84,6 +91,15 @@ public sealed class LondonFrontages
             var north = (a[1] + b[1]) / 2;
             var outEast = winding * dn / width;
             var outNorth = -winding * de / width;
+            // M12: Selfridges (NHLE 1357436) wears its own elevation on its Oxford Street, Orchard Street and Duke Street fronts (not
+            // the north side), at the list entry's rhythm (21 bays on Oxford Street), fitted to its LiDAR eaves and balustrade.
+            if (sourced == LondonBay.IonicStore)
+            {
+                if (width >= 20 && outNorth < .5)
+                    yield return new(i, LondonBay.IonicStore, east, north, outEast, outNorth, width, Math.Max(1, (int)Math.Round(width / IonicPitch)),
+                        Elevation: 0, Height: ShellHeight(building, tags));
+                continue;
+            }
             var road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco");
             // Off a fitted street a backdrop street is not this wall's: fall back to the road it faced before F2.
             if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street))
@@ -102,7 +118,11 @@ public sealed class LondonFrontages
                 _routeViews.Near(east + outEast * 13, north + outNorth * 13, 27) &&
                 (building.HeightM >= 8 || masonry == LondonMasonry.Mews && width >= 3.8))
                 bay = ResidentialBay(masonry, building);
-            if (bay is not { } style) continue;
+            if (bay is not { } picked) continue;
+            // M12: a front sourced one by one keeps its family; any other must fit its building (Fits), else the shell stays.
+            var fitted = sourced is not null || NamedBay(building, outNorth, width) is not null ? picked
+                : Fits(picked, roof, building.HeightM, tags, LondonFacades.IsClubland(tags?.Street));
+            if (fitted is not { } style) continue;
             var expectedWidth = style switch
             {
                 LondonBay.DepartmentStore => 6.6,
@@ -120,9 +140,14 @@ public sealed class LondonFrontages
                 LondonBay.EdwardianBay => 5.32,
                 LondonBay.TerracottaRetail => 6.48,
                 LondonBay.Townhouse => 7.2,   // E8: one terrace house a module, three windows wide (Gloucester Place's 7.3 m plots)
+                LondonBay.NarrowTownhouse => NarrowWidth,
+                LondonBay.IonicStore => IonicPitch,
                 _ => 4.5,
             };
             var count = Math.Clamp((int)Math.Round(width / expectedWidth), 1, 25);
+            // M12: a house narrower than 0.65 of the townhouse (4.7 m) is the two-window house, not the three-window one squeezed.
+            if (style == LondonBay.Townhouse && width / count < .65 * expectedWidth && (_kit is null || _kit.ContainsKey(LondonBay.NarrowTownhouse)))
+                (style, count) = (LondonBay.NarrowTownhouse, Math.Max(1, (int)Math.Round(width / NarrowWidth)));
             // Carlton House Terrace's Mall front (Grade I, NHLE 1209780/1209794) is Nash's own elevation: the cast-iron Doric colonnade,
             // the giant order and the balustrade of carlton-terrace (variant 0). Clubland's parapets (M12) keep to the balconied
             // palazzo (variant 1), not Nash's Mall front.
@@ -131,6 +156,56 @@ public sealed class LondonFrontages
             yield return new(i, style, east, north, outEast, outNorth, width, count, LondonFacades.HasRoofline(style) ? roof : null,
                 road == Backdrop, elevation);
         }
+    }
+
+    /// <summary>Selfridges' bay (oxford-ionic-store): its Oxford Street front's 21 listed bays over OSM's 155 m.</summary>
+    public const double IonicPitch = 155.0 / 21;
+    /// <summary>The Ionic store's balustrade above its eaves (frontages.json: height less eaves).</summary>
+    public const double IonicParapet = 1.04;
+    const double NarrowWidth = 4.42;   // the two-window house (NarrowTownhouse)
+
+    /// <summary>The height above its base a building's shell stands to: OSM's (levels x 3.2 m, Buildings), but Selfridges stands to
+    /// its LiDAR eaves and balustrade (OSM's six levels understate its tall storeys) with the fronts fitted to it.</summary>
+    public static double ShellHeight(Building b, FacadeTags? tags) =>
+        Sourced(b.Id) == LondonBay.IonicStore && tags?.Eaves is { } eaves ? Math.Max(b.HeightM, eaves + IonicParapet) : b.HeightM;
+
+    // M12: the family of the same character a step taller or lower, tried in turn when a family does not fit its building.
+    static LondonBay[] Alternatives(LondonBay bay) => bay switch
+    {
+        LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace => [LondonBay.BrickRetail],
+        LondonBay.BrickRetail or LondonBay.TerracottaRetail => [LondonBay.BrickShop],
+        LondonBay.StoneArch => [LondonBay.BalconyRetail],
+        LondonBay.BalconyRetail or LondonBay.DepartmentStore => [LondonBay.StoneArch],
+        LondonBay.Townhouse or LondonBay.EdwardianBay => [LondonBay.AdmiraltyOffice],
+        LondonBay.AdmiraltyOffice => [LondonBay.EdwardianBay],
+        LondonBay.NashTerrace => [LondonBay.ParkMansion],
+        LondonBay.ParkMansion => [LondonBay.CarltonTerrace, LondonBay.NashTerrace],
+        LondonBay.CarltonTerrace => [LondonBay.ParkMansion],
+        _ => [],
+    };
+
+    /// <summary>M12: the family a front takes so its modules are not stretched or squashed past a storey: the picked family, else
+    /// (not in Clubland) its alternatives, the first whose elevation (on the building's roofline) fits the building's height within
+    /// 0.55-1.33 and whose storeys are within one of OSM's building:levels, else of the LiDAR eaves measured in its own storeys; else the
+    /// first that fits the height; else null (the shell stays). Without the kit, or for the families with fixed heights (mews, the
+    /// Tudor court, the pavilions), the picked family.</summary>
+    LondonBay? Fits(LondonBay picked, LondonRoof? roof, double height, FacadeTags? tags, bool clubland)
+    {
+        if (_kit is null || picked is LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion) return picked;
+        LondonBay[] candidates = clubland ? [picked] : [picked, .. Alternatives(picked)];
+        FrontageFile? File(LondonBay bay) => _kit.TryGetValue(bay, out var f)
+            ? f.Files[roof == LondonRoof.Mansard && LondonFacades.HasRoofline(bay) ? 2 : 0] : null;
+        bool Height(LondonBay bay) => File(bay) is { } f && height / f.Height is >= .55 and <= 1.33;
+        bool Storeys(LondonBay bay)
+        {
+            if (File(bay) is not { Storeys: > 0 } f) return true;
+            if (tags?.Levels is { } levels) return Math.Abs(levels - f.Storeys) <= 1;
+            var rows = f.Storeys - (f.Roof == "mansard" ? 1 : 0);
+            return tags?.Eaves is not { } eaves || f.Eaves <= 0 || Math.Abs(eaves * rows / f.Eaves - rows) <= 1;
+        }
+        foreach (var bay in candidates) if (Height(bay) && Storeys(bay)) return bay;
+        foreach (var bay in candidates) if (Height(bay)) return bay;
+        return null;
     }
 
     // The Edwardian store and office families whose corner blocks carry lead domes (stone, red brick and terracotta).
@@ -295,7 +370,8 @@ public sealed class LondonFrontages
     // Buildings whose frontage was sourced one by one: they keep it whatever their street's profile says.
     static LondonBay? Sourced(string id) => id switch
     {
-        "osm-39814415" or "osm-350425951" => LondonBay.DepartmentStore, // Selfridges and Orchard House
+        "osm-39814415" => LondonBay.IonicStore, // Selfridges (M12: its own elevation, NHLE 1357436)
+        "osm-350425951" => LondonBay.DepartmentStore, // Orchard House
         "osm-148011237" => LondonBay.BrickShop, // the brick shop terrace opposite 55 Baker Street
         "osm-350425938" => LondonBay.TerracottaRetail, // banded masonry block west of Orchard Street
         "osm-350425942" => LondonBay.BrickRetail,
@@ -352,8 +428,10 @@ public sealed class LondonFrontages
         return (variant, ((unitSeed >> 6) ^ unitSeed) % 12, sign, ((unitSeed >> 13) + (uint)(bay * 73)) & 255);
     }
 
+    // A narrow house takes its terrace's elevation (the townhouse's in its cell).
     static uint CellSeed(LondonWall wall) =>
-        unchecked((uint)(int)Math.Floor(wall.East / 125) * 73856093u ^ (uint)(int)Math.Floor(wall.North / 125) * 19349663u ^ (uint)wall.Bay * 83492791u);
+        unchecked((uint)(int)Math.Floor(wall.East / 125) * 73856093u ^ (uint)(int)Math.Floor(wall.North / 125) * 19349663u ^
+            (uint)(wall.Bay == LondonBay.NarrowTownhouse ? LondonBay.Townhouse : wall.Bay) * 83492791u);
 
     public static uint AppearanceSeed(string id)
     {

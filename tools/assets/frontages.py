@@ -71,7 +71,12 @@ class Bay(KitMesh):
         self.dressed = []         # architrave footprints (x0, x1, z0, z1): a window crowding its neighbour's keeps a plain lintel
         self.box(0, .073, -.17, width-.012, .12, .423, "shadow")
 
+    stagger = 0   # M12's elevations (main sets it): stacked bands step back a millimetre in turn, so no two share an edge (the QA weld)
+
     def band(self, z, h, face, color, inset=.006, back=.012):
+        if self.stagger:
+            self.stagger += 1
+            back += .001 * (self.stagger % 2)
         self.box(0, (face+back)/2, z, self.width-inset, face-back, h, color)
 
     def cut_glass(self, x, z, w, h, front, warm=False):
@@ -321,8 +326,9 @@ class Bay(KitMesh):
                     for i in range(1,12)], "glasslo")
         for i in range(1, 8):
             angle = i*math.pi/8
-            self.beam((X(0),.166,spring),(X(w*.485*math.cos(angle)),.166,spring+r*.973*math.sin(angle)),
-                      .021,"iron",4)
+            hub = .03 if self.stagger else 0   # M12: the glazing bars start clear of each other (no shared, welded cap)
+            self.beam((X(hub*math.cos(angle)),.166,spring+hub*math.sin(angle)),
+                      (X(w*.485*math.cos(angle)),.166,spring+r*.973*math.sin(angle)),.021,"iron",4)
         for i in range(9):
             a, b = math.pi*i/9+.008, math.pi*(i+1)/9-.008
             border = .30 if i != 4 else .41
@@ -338,16 +344,24 @@ class Bay(KitMesh):
                 self.box(X(side*(w/2+.155)),.116,.27+i*(spring-.27)/7,.31,.234,(spring-.27)/7-.014,
                          "stone",bevel=.012)
 
-    def finish_object(self, name, material):
+    def finish_object(self, name, material, weld=False):
         if self.backed:
             self.box(0, -.057, -1.65, self.width, .16, self.foot + 1.641, self.wall)
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.verts, [], self.faces)
         assert not mesh.validate(), name
+        finishes = self.finishes
         # Fix primitive winding once here. Each closed component has outward normals.
         import bmesh
         bm = bmesh.new()
         bm.from_mesh(mesh)
+        if weld:   # M12's elevations: parts that meet are joined first, so their windings agree where they touch (the QA gate welds)
+            index = bm.faces.layers.int.new("finish")
+            for i, f in enumerate(bm.faces):
+                f[index] = i
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+            finishes = [self.finishes[f[index]] for f in bm.faces]
+            bm.faces.layers.int.remove(index)
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
         bm.to_mesh(mesh)
         bm.free()
@@ -356,7 +370,7 @@ class Bay(KitMesh):
         uv = mesh.uv_layers.new(name="UVMap")
         finish_uv = mesh.uv_layers.new(name="FinishMask")
         mesh.update()
-        for face, (finish, _) in zip(mesh.polygons, self.finishes, strict=True):
+        for face, (finish, _) in zip(mesh.polygons, finishes, strict=True):
             rgb, mask = FINISH[finish]
             rgb = tuple(linear(int(rgb[i:i+2],16)/255) for i in (0,2,4))
             # UVs on all planes, in metres. Only fascia faces use normalized atlas coordinates.
@@ -510,14 +524,18 @@ def oxford_glass():
 # (quartiles, 136 houses), and its list entries (1066787, 1066788, 1357050: c.1790-1820) give three windows wide, four storeys and
 # basement, stock brick over stucco banded rustication, first-floor balconies. Three window bays, the door in the side one.
 TOWNHOUSE_W, TOWNHOUSE_X = 7.2, 2.3
+# M12: a narrow house (OSM walls under 4.7 m, 0.65 of the townhouse: two-bay houses at terrace ends and in the mews streets) is the
+# pre-E8 module, two windows wide with the door beside the ground-floor window, in the townhouse's four elevations.
+NARROW_W = 4.42
 
 
-def marylebone():
-    b=Bay(TOWNHOUSE_W,13.3,"brick")
+def marylebone(width=TOWNHOUSE_W):
+    narrow = width < TOWNHOUSE_W
+    b=Bay(width,13.3,"brick")
     b.band(.267,3.173,.095,"stone")
-    for x in (-TOWNHOUSE_X,0):
+    for x in (-.93,) if narrow else (-TOWNHOUSE_X,0):
         b.sash(x,.84,1.34,1.75,rows=3)
-    door=TOWNHOUSE_X
+    door=.98 if narrow else TOWNHOUSE_X
     b.box(door,.11,.26,1.27,.28,2.58,"cream",bevel=.025)
     b.box(door,.268,.30,1.02,.16,2.35,"paint",bevel=.025)
     b.box(door+.01,.31,.31,.93,.12,.17,"bronze",bevel=.016)
@@ -525,9 +543,9 @@ def marylebone():
     for i in range(1,5):
         b.band(2.9-i*.53,.018,.105,"shadow",inset=.016,back=.087)
     for z in (4.09,7.08,10.06):
-        for x in (-TOWNHOUSE_X,0,TOWNHOUSE_X):
+        for x in (-1.1,1.1) if narrow else (-TOWNHOUSE_X,0,TOWNHOUSE_X):
             b.sash(x,z,1.26,1.92 if z < 10 else 1.47,rows=3)
-    b.balcony(3.87,TOWNHOUSE_W-.6)
+    b.balcony(3.87,width-(.64 if narrow else .6))
     b.cornice(12.54,True)
     b.roof("parapet",foot=13.02)
     return b
@@ -788,6 +806,7 @@ def terracotta_retail():
 def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_type=Bay):
     """Match the companion bay's footprint. Change the elevation and shop program."""
     b=bay_type(width,height,wall)
+    b.rows=1+len(floors)
     kind, top, detail=ground
     house=width>=TOWNHOUSE_W   # one house a module (the townhouse): three window bays, the door in the side one
     if kind=="shop":
@@ -860,6 +879,69 @@ def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_typ
     else:
         b.band(height-.15,.24,.161,accent,back=.015)
     return b
+
+
+# M12: Selfridges, Oxford Street (Grade II*, Historic England list entry 1357436; look-only Geograph photographs on Wikimedia Commons):
+# its Oxford Street front's 21 bays over OSM's 155 m. A podium of plate-glass display windows between stone piers; engaged Ionic
+# columns three storeys high at the bays' edges (half a column each: neighbouring bays complete them) with three tiers of tripartite
+# windows behind and bronze spandrel panels between; architrave, frieze and cornice; an attic of tripartite windows under a bracketed,
+# dentilled cornice and a balustraded parapet. No fascia, lettering or figures.
+IONIC_W = 7.381
+
+
+class IonicBay(Bay):
+    def half_column(self, edge, y, levels, color, sides=8):
+        """Half an engaged column on the bay's edge (edge -1: left, +1: right), its round face into the bay."""
+        a0 = math.pi/2 if edge > 0 else -math.pi/2
+        x = edge*(self.width/2-.003)   # its flat side clear of the backing's end (the QA gate's 1 mm)
+        self.profile([[(x+r*math.cos(a0+math.pi*i/sides), y+r*math.sin(a0+math.pi*i/sides), z) for i in range(sides+1)]
+                      for z, r in levels], color)
+
+
+def oxford_ionic_store():
+    w = IONIC_W
+    b = IonicBay(w, 24.1, "stone")
+    # The podium: plate glass in bronze between the piers of the order.
+    for edge in (-1, 1):
+        b.box(edge*(w/2-.36), .13, .27, .72, .26, 5.33, "stone", bevel=.02)
+    b.shop_window(0, .62, w-1.72, 4.06, "fashion", 1)
+    b.box(0, .17, .44, w-1.5, .22, .2, "bronze")
+    for x in (-(w-1.62)/2, (w-1.62)/2):
+        b.box(x, .17, .5, .1, .22, 4.25, "bronze")
+    b.box(0, .17, 4.68, w-1.5, .22, .15, "bronze")
+    b.box(0, .12, 4.95, w-1.48, .2, .62, "bronze")   # the clerestory's bronze panel
+    b.band(5.6, .52, .34, "stone")
+    # The giant order: pedestals, half columns with a little entasis, Ionic capitals (an echinus, the volute on the bay's side, the abacus).
+    for edge in (-1, 1):
+        x = edge*w/2
+        b.box(x-edge*.42, .24, 6.12, .84, .5, .62, "stone", bevel=.02)
+        b.half_column(edge, .34, [(6.74, .74), (6.86, .74), (6.92, .66), (7.06, .6), (13.0, .59), (18.36, .52), (18.5, .58)], "stone")
+        b.half_column(edge, .34, [(18.5, .6), (18.68, .66)], "cream")
+        b.beam((x-edge*.56, .2, 18.62), (x-edge*.56, .98, 18.62), .19, "cream", 8)
+        b.box(x-edge*.41, .36, 18.8, .82, 1.4, .16, "stone")
+    # Three tiers of tripartite windows between the columns, bronze spandrels between the tiers.
+    for z in (7.18, 11.0, 14.82):
+        b.sash(0, z, 5.3, 2.9, face=.2, frame="bronze", cols=3, rows=2, sill=False, lintel=False)
+        b.box(0, .09, z+2.94, 5.46, .16, .82, "bronze")
+    # The entablature: architrave, frieze, a dentilled cornice.
+    b.band(18.96, .42, .3, "stone")
+    b.band(19.38, .76, .24, "cream")
+    b.cornice(20.14, True)
+    # The attic: short pilasters over the columns, tripartite windows, a cartouche, the main cornice and the balustrade.
+    for edge in (-1, 1):
+        b.box(edge*(w/2-.3), .14, 20.62, .6, .26, 3.0, "stone", bevel=.02)
+    b.sash(0, 21.12, 4.6, 1.72, face=.18, frame="bronze", cols=3, rows=1, sill=False, lintel=False)
+    b.box(0, .12, 23.0, 1.1, .2, .5, "cream", bevel=.06)
+    b.cornice(23.62, True)
+    b.roof("parapet", accent="stone")
+    return b
+
+
+# Window rows below the roofline of the hand-built elevations (the VARIANTS count theirs).
+ROWS = {"stock-grocer": 3, "edwardian-bay": 4, "terracotta-retail": 6, "carlton-terrace": 4, "carlton-pavilion": 4,
+        "admiralty-office": 4, "london-mews": 2, "tudor-court": 3, "nash-terrace": 4, "park-mansion": 4, "baker-bay": 4,
+        "oxford-arcade": 5, "baker-brick": 4, "baker-arch": 4, "orchard-stone": 5, "oxford-brick": 5, "oxford-glass": 7,
+        "marylebone-terrace": 4, "marylebone-narrow-terrace": 4, "oxford-ionic-store": 5}
 
 
 # Compatible pairs can be substituted on a building or mixed in adjacent units at ride distance.
@@ -1088,9 +1170,10 @@ DETAILED_FRONTS = (
 )
 
 
-def detailed_front(companion,recipe):
+def detailed_front(companion,recipe,width=None):
     name, wall, trade, layout, accent, forms, roof=recipe
-    width,height,_,ground,floors,_,_=VARIANTS[companion]
+    w,height,_,ground,floors,_,_=VARIANTS[companion]
+    width=width or w
     kind=trade if trade in ("entry","coach") else "premises"
     assert len(forms)==len(floors),name
     return shopfront_variant(width,height,wall,(kind,ground[1],(trade,layout)),
@@ -1106,6 +1189,15 @@ MODELS = {
     "baker-brick": baker_brick, "baker-arch": baker_arch, "orchard-stone": orchard_stone,
     "oxford-brick": oxford_brick, "oxford-glass": oxford_glass, "marylebone-terrace": marylebone,
 }
+# M12: the narrow house's four elevations and Selfridges' bay (welded before their normals are set: no inconsistent winding).
+_FANLIGHT, _HOME_ORIEL = DETAILED_FRONTS[5][1]
+M12 = {
+    "marylebone-narrow-terrace": lambda: marylebone(NARROW_W),
+    "marylebone-narrow-home-oriel": lambda: detailed_front("marylebone-stock-terrace", _HOME_ORIEL, NARROW_W),
+    "marylebone-narrow-stock-terrace": lambda: shopfront_variant(NARROW_W, *VARIANTS["marylebone-stock-terrace"][1:]),
+    "marylebone-narrow-fanlight": lambda: detailed_front("marylebone-stock-terrace", _FANLIGHT, NARROW_W),
+    "oxford-ionic-store": oxford_ionic_store,
+}
 
 
 # The game's bay families (LondonBay) and their four elevations with their sign-atlas rows (frontage_signs.py, eight names a row
@@ -1118,6 +1210,9 @@ FAMILIES = {
     "CurtainWall": [("oxford-glass", 32), ("oxford-smoked-glass", 32), ("oxford-modern-plate-glass", 8), ("oxford-modernes-fin", 32)],
     "Townhouse": [("marylebone-terrace", 0), ("marylebone-home-oriel", 0), ("marylebone-stock-terrace", 0),
                   ("marylebone-terrace-fanlight", 0)],
+    "NarrowTownhouse": [("marylebone-narrow-terrace", 0), ("marylebone-narrow-home-oriel", 0), ("marylebone-narrow-stock-terrace", 0),
+                        ("marylebone-narrow-fanlight", 0)],
+    "IonicStore": [("oxford-ionic-store", 32)],
     "OrielTerrace": [("baker-red-oriel", 48), ("baker-florist-lantern", 48), ("baker-bay", 40), ("baker-coffee-oriel", 8)],
     "BalconyRetail": [("oxford-arcade", 32), ("oxford-iron-balconies", 40), ("oxford-balcony-tea-room", 24), ("oxford-stone-market", 56)],
     "NashTerrace": [("nash-terrace", 0), ("regents-stucco-pediment", 0), ("regents-paired-terrace", 0), ("regents-arched-terrace", 0)],
@@ -1133,14 +1228,15 @@ FAMILIES = {
     "TerracottaRetail": [("terracotta-retail", 40), ("oxford-green-faience", 8), ("oxford-cream-tile-tearoom", 24),
                          ("oxford-oxblood-tavern", 0)],
 }
-OWN_ROOFS = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion"}   # no roofline split (LondonFacades.HasRoofline)
+OWN_ROOFS = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # no roofline split (LondonFacades.HasRoofline)
 TURRET = "lead-dome-turret"
 
 
 def manifest(bays, turret):
     """frontages.json from the built bays {name: Bay} and the corner turret: per family its width and, per elevation, the file, the
-    height the game fits to the building, the sign row block and the roofline; the turret's file, its height above the roofline and its
-    reach (LondonFrontages.Turrets keeps it behind both fronts)."""
+    height the game fits to the building, the sign row block, the roofline, its storeys (window rows, a mansard's dormers one) and
+    its eaves (the roofline's foot: LondonFrontages measures the LiDAR eaves in its storeys); the turret's file, its height above the
+    roofline and its reach (LondonFrontages.Turrets keeps it behind both fronts)."""
     families = []
     for family, files in FAMILIES.items():
         width = bays[files[0][0]].width
@@ -1149,7 +1245,8 @@ def manifest(bays, turret):
         if family not in OWN_ROOFS:
             assert roofs[0] in ("parapet", "gable") and roofs[1] in ("parapet", "gable") and roofs[2:] == ["mansard"] * 2, (family, roofs)
         families.append({"bay": family, "width": width, "files": [
-            {"file": f, "height": round(bays[f].top, 3), "sign_base": sign, "roof": bays[f].roof_kind} for f, sign in files]})
+            {"file": f, "height": round(bays[f].top, 3), "sign_base": sign, "roof": bays[f].roof_kind,
+             "storeys": bays[f].rows + (bays[f].roof_kind == "mansard"), "eaves": round(bays[f].foot, 3)} for f, sign in files]})
     assert sorted(f for fam in FAMILIES.values() for f, _ in fam) == sorted(bays)
     return {"dir": "res://assets/models/frontages/", "families": families,
             "turret": {"file": TURRET, "height": round(turret.top, 3), "reach": round(turret.reach, 3)}}
@@ -1167,16 +1264,19 @@ def main():
     material.node_tree.links.new(finish.outputs["Color"],bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = .79
     OUT.mkdir(parents=True,exist_ok=True)
-    assert len(MODELS) == len(VARIANTS) == 18 and not set(MODELS) & set(VARIANTS)
+    assert len(MODELS) == len(VARIANTS) == 18 and not set(MODELS) & set(VARIANTS) and set(MODELS) < set(ROWS)
     models = [*MODELS.items(), *((name, lambda args=args: shopfront_variant(*args)) for name,args in VARIANTS.items())]
     models.extend((recipe[0], lambda ref=ref, recipe=recipe: detailed_front(ref, recipe))
                   for ref, pair in DETAILED_FRONTS for recipe in pair)
-    assert len(models) == len({name for name,_ in models}) == 72
+    models.extend(M12.items())
+    assert len(models) == len({name for name,_ in models}) == 77
     models.append((TURRET, Turret))
     bays = {}
     for i,(name,model) in enumerate(models):
+        Bay.stagger = int(name in M12)
         bay = bays[name] = model()
-        ob = bay.finish_object(name, material)
+        bay.rows = getattr(bay, "rows", None) or ROWS.get(name)
+        ob = bay.finish_object(name, material, weld=name in M12)
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.objects.active = ob
         ob.select_set(True)

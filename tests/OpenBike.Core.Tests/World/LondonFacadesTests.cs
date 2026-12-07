@@ -317,10 +317,10 @@ public class LondonFacadesTests
             new LondonFacadeData(new() { ["osm-77"] = new FacadeTags("Pall Mall", Material: "stone") }));
         var wall = Assert.Single(site.Walls(new Building("osm-77", "", Ring, 24, 22, "brick")));
         Assert.Equal(LondonBay.CarltonTerrace, wall.Bay);
-        // ...and the sourced overrides (Selfridges, the Admiralty's red brick) keep theirs.
+        // ...and the sourced overrides (Orchard House, the Admiralty's red brick; Selfridges: LondonFrontageTests) keep theirs.
         var oxford = new LondonFrontages([Edge("oxford-street")], null,
-            new LondonFacadeData(new() { ["osm-39814415"] = new FacadeTags("Oxford Street", Material: "brick", Colour: "red") }));
-        Assert.Equal(LondonBay.DepartmentStore, Assert.Single(oxford.Walls(new Building("osm-39814415", "", Ring, 24, 22, "civic"))).Bay);
+            new LondonFacadeData(new() { ["osm-350425951"] = new FacadeTags("Oxford Street", Material: "brick", Colour: "red") }));
+        Assert.Equal(LondonBay.DepartmentStore, Assert.Single(oxford.Walls(new Building("osm-350425951", "", Ring, 24, 22, "civic"))).Bay);
     }
 
     [Fact]

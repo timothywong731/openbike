@@ -100,6 +100,86 @@ public class LondonFrontageTests
         }
     }
 
+    static readonly double[][] Plot = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
+
+    static LondonWall[] Fronts(FacadeTags tags, double height, bool kit = true, double[][]? ring = null, string id = "osm-5") =>
+        [.. new LondonFrontages([], [new Road("osm-1", tags.Street!, false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]])],
+            new LondonFacadeData(new() { [id] = tags }), kit ? FrontageKitTests.Shipped() : null)
+            .Walls(new Building(id, "", ring ?? Plot, 24, height, "brick"))];
+
+    [Fact]
+    public void ModulesAreNotStretchedPastAStorey()
+    {
+        // M12 (0.15 review): a seven-level Baker Street cafe is not the four-storey brick shop stretched 1.4 times but the six-storey
+        // brick retail block; a 30 m block on Gloucester Place keeps its shell rather than a townhouse or office twice its height.
+        var cafe = new FacadeTags("Baker Street", Levels: 7, Material: "brick", Roof: "flat", Shop: "food");
+        Assert.Equal(LondonBay.BrickShop, Assert.Single(Fronts(cafe, 22.4, kit: false)).Bay);   // without the kit, as before
+        Assert.Equal(LondonBay.BrickRetail, Assert.Single(Fronts(cafe, 22.4)).Bay);
+        Assert.Equal(LondonBay.BrickShop, Assert.Single(Fronts(cafe with { Levels = 4 }, 14.5)).Bay);
+        var house = new FacadeTags("Gloucester Place", Levels: 4, Material: "brick", Roof: "flat", Use: "residential");
+        Assert.Equal(LondonBay.Townhouse, Assert.Single(Fronts(house, 14.5)).Bay);
+        Assert.Empty(Fronts(house with { Levels = 9 }, 30));
+        // OSM's levels pick the storeys where the height would pass: six levels in 17 m is the five-storey office, not the house.
+        Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = 6 }, 17)).Bay);
+        // Without levels the LiDAR eaves, measured in the elevation's own storeys: 19.5 m is six of the townhouse's 3.25 m storeys.
+        Assert.Equal(LondonBay.Townhouse, Assert.Single(Fronts(house with { Levels = null, Eaves = 13.5 }, 16)).Bay);
+        Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = null, Eaves = 19.5 }, 18.5)).Bay);
+        // Clubland keeps its palazzo or the shell.
+        var club = new FacadeTags("Pall Mall", Levels: 9, Use: "residential", Material: "stone", Roof: "flat");
+        Assert.Equal(LondonBay.CarltonTerrace, Assert.Single(Fronts(club, 24)).Bay);
+        Assert.Empty(Fronts(club, 34));
+        // Whatever it picks, no fitted front stretches past 1.33 or squashes below 0.55 of its elevation.
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        foreach (var height in new[] { 9.0, 12, 15, 18, 21, 24, 27, 30, 33 })
+            foreach (var t in new[] { cafe with { Levels = null }, house with { Levels = null }, club with { Levels = null } })
+                foreach (var w in Fronts(t, height))
+                {
+                    var file = kit[w.Bay].Files[w.Roof == LondonRoof.Mansard ? 2 : 0];
+                    Assert.InRange(height / file.Height, .55, 1.33);
+                }
+    }
+
+    [Fact]
+    public void ANarrowHouseIsTwoWindowsWide()
+    {
+        // M12: a house under 0.65 of the 7.2 m townhouse (4.7 m) is the two-window house (4.42 m), not three windows squeezed.
+        var house = new FacadeTags("Gloucester Place", Levels: 4, Material: "brick", Roof: "flat", Use: "residential");
+        double[][] narrow = [[-10, -2], [0, -2], [0, 2.2], [-10, 2.2]];
+        var wall = Assert.Single(Fronts(house, 14.5, ring: narrow));
+        Assert.Equal((LondonBay.NarrowTownhouse, 1), (wall.Bay, wall.Count));
+        Assert.Equal((LondonBay.Townhouse, 2), (Assert.Single(Fronts(house, 14.5)).Bay, Assert.Single(Fronts(house, 14.5)).Count));
+        // It shows its terrace's elevation: the townhouse's in its cell.
+        var terrace = new LondonWall(1, LondonBay.Townhouse, 120, 40, 1, 0, 20, 3, LondonRoof.Parapet);
+        Assert.Equal(LondonFrontages.Appearance(7, terrace, 0, LondonRoof.Parapet).Variant,
+            LondonFrontages.Appearance(7, terrace with { Bay = LondonBay.NarrowTownhouse, Index = 4 }, 0, LondonRoof.Parapet).Variant);
+    }
+
+    [Fact]
+    public void SelfridgesHasTwentyOneBaysOnOxfordStreetAndStandsToItsEaves()
+    {
+        // M12: Selfridges (osm-39814415, NHLE 1357436) as OSM and facades.json have it: its Oxford Street front (two edges, 155 m)
+        // in the list entry's 21 bays, its Orchard Street and Duke Street fronts alike, not its north side; fitted with its shell to
+        // the LiDAR eaves and balustrade (26.2 m), not OSM's six levels (19.2 m). No road need face it: its fronts are its own.
+        double[][] ring = [[0, 0], [0, 104], [-64.3, 104], [-61, -21], [-77, -27]];   // Orchard St, north, Duke St, Oxford St (2)
+        ring = [.. ring.Reverse()];
+        var tags = new FacadeTags("Oxford Street", Levels: 6, Use: "retail", Grade: "II*", Shop: "food", Units: 10, Eaves: 25.2,
+            Ridge: 31.8, Nhle: "1357436", Roof: "mansard");
+        double[][] store = [[528212.7, 181070.8], [528288.6, 181089.3], [528364.2, 181103.6], [528342.6, 181227.4], [528279.8, 181213.8],
+            [528193.5, 181173.2]];
+        var site = new LondonFrontages([], [], new LondonFacadeData(new() { ["osm-39814415"] = tags }), FrontageKitTests.Shipped());
+        var building = new Building("osm-39814415", "Selfridges", store, 22.3, 19.2, "civic");
+        var walls = site.Walls(building).ToArray();
+        Assert.All(walls, w => Assert.Equal((LondonBay.IonicStore, 0), (w.Bay, w.Elevation!.Value)));
+        Assert.Equal(21, walls.Where(w => w.OutNorth < -.9).Sum(w => w.Count));
+        Assert.DoesNotContain(walls, w => w.OutNorth > .5);
+        Assert.Contains(walls, w => w.OutEast > .9);
+        Assert.Contains(walls, w => w.OutEast < -.9);
+        Assert.All(walls, w => Assert.Equal(25.2 + LondonFrontages.IonicParapet, w.Height!.Value, 3));
+        Assert.Equal(25.2 + LondonFrontages.IonicParapet, LondonFrontages.ShellHeight(building, tags), 3);
+        Assert.Equal(19.2, LondonFrontages.ShellHeight(building with { Id = "osm-5" }, tags));
+        Assert.All(walls, w => Assert.InRange(w.Width / w.Count / LondonFrontages.IonicPitch, .93, 1.07));
+    }
+
     [Fact]
     public void RetainsOriginalWallsOutsideTheSampledAreaAndNextToTheCarriageway()
     {
