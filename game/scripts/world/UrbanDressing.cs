@@ -20,16 +20,20 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    // Rows 4, 7 and 9 are the trees (TreeSizing.Models); the rest are the manifests' kit_row, in manifest order.
-    var groups = Enumerable.Range(0, 10).Select(r => r switch {
-      4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3)], 9 => [.. TreeSizing.Models.Select(m => m + "-lod1")],
+    // Rows 4, 7, 9 and 10-14 are the trees (TreeSizing.Models), row 15 the understorey; the rest are the manifests' kit_row, in manifest order.
+    var groups = Enumerable.Range(0, 16).Select(r => r switch {
+      4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3).Take(3)], 9 => [.. TreeSizing.Models.Take(6).Select(m => m + "-lod1")],
+      >= 10 and <= 14 => [.. TreeSizing.Models.Skip(6 + (r - 10) * 3).Take(3)], // the other species, three variants each
+      15 => [.. Planting.Names],
       _ => AssetLibrary.Manifest.KitRow(r),
     }).ToArray();
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
-    if (row is 4 or 7 or 9) // the unit-height trees, at a mature 16 m
+    var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
+    if (row == 15) foreach (var n in Planting.Names) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true);
+    if (trees) // the unit-height trees, at a mature 16 m
       foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
-    var spacing = row switch { 4 or 7 or 9 => 15f, 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, _ => 2.45f };
+    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -45,7 +49,8 @@ internal static class UrbanDressing {
     using var floor = new PlaneMesh { Size = new Vector2(220, 220), Material = mat };
     root.AddChild(new MeshInstance3D { Position = new Vector3(0, -.008f, 0), Mesh = floor });
     return row switch {
-      4 or 7 => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      4 or 7 or (>= 10 and <= 14) => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      15 => (new Vector3(1, 3.2f, -8.5f), new Vector3(0, .3f, 0)),
       9 => (new Vector3(2, 8, -110), new Vector3(0, 6, 0)), // the far LOD, from its distance
       1 or 5 => (new Vector3(2, 5, -12), new Vector3(0, 3.05f, 0)),
       8 => (new Vector3(1, 4.2f, -13), new Vector3(0, .4f, 0)),

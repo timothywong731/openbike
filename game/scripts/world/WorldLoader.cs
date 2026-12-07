@@ -42,6 +42,10 @@ public sealed class WorldKit : IDisposable {
   public readonly Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> Trees =
     TreeSizing.Models.ToDictionary(m => m, m => (AssetLibrary.Load(m, centreXZ: false, urban: true), AssetLibrary.Load(m + "-lod1", centreXZ: false, urban: true)));
   public readonly ArrayMesh[] Bushes;
+  /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
+  public readonly VegetationData Vegetation;
+  /// <summary>The understorey's meshes by name (Planting.Names, from tools/assets/understorey.py), swaying like the trees.</summary>
+  public readonly Dictionary<string, ArrayMesh> Planting = OpenBike.World.Planting.Load();
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
   public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
@@ -51,6 +55,7 @@ public sealed class WorldKit : IDisposable {
 
   public WorldKit(string area) {
     Heritage = area == WorldLoader.NetworkArea ? HeritageDressing.Available() : [];
+    Vegetation = WorldLoader.ReadVegetation(area);
     Urban = area == WorldLoader.NetworkArea ? UrbanDressing.Load() : [];
     if (area == WorldLoader.NetworkArea) Frontages = new();
     if (Urban.ContainsKey("flagpole")) UnionFlag = UrbanDressing.FlagCloth();
@@ -76,7 +81,7 @@ public sealed class WorldKit : IDisposable {
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();
-    foreach (var mesh in Urban.Values) mesh.Dispose();
+    foreach (var mesh in Urban.Values.Concat(Planting.Values)) mesh.Dispose();
     Side.Dispose();
     PalaceRoad.Dispose();
     foreach (var m in new[] { SideRed, SideSett, SideFlags, SideGravel }) m.Dispose();
@@ -111,6 +116,15 @@ public static class WorldLoader {
     if (!Godot.FileAccess.FileExists(f)) return MapOverview.Empty;
     try { return MapOverview.Parse(Godot.FileAccess.GetFileAsString(f)); }
     catch (Exception e) { GD.PushError($"{f} unreadable, the route map goes without it: {e.Message}"); return MapOverview.Empty; }
+  }
+
+  /// <summary>The area's vegetation.json (worldbuild.vegetation): empty when the area has none (older data) or it can't be read, and
+  /// trees then take their species from the place alone, with no OSM hedges or flowerbeds.</summary>
+  public static VegetationData ReadVegetation(string area) {
+    var f = $"res://world_data/{area}/vegetation.json";
+    if (!Godot.FileAccess.FileExists(f)) return VegetationData.Empty;
+    try { return VegetationData.Parse(Godot.FileAccess.GetFileAsString(f)); }
+    catch (Exception e) { GD.PushError($"{f} unreadable, the world goes without it: {e.Message}"); return VegetationData.Empty; }
   }
 
   /// <summary>A network area's ambient roads (distant traffic and its hum, ruling R16): every chunk's lanes.json pieces, joined back into

@@ -55,6 +55,13 @@ void fragment() {
 	float lit = 0.18 * t1 + 0.10 * t2 + 0.22 * patches;
 	vec3 lawn = grass * (1.0 + lit) * mix(vec3(1.0), vec3(1.07, 1.04, 0.78), clamp(t1 + 0.5 * patches + 0.3, 0.0, 1.0) * 0.5);
 	vec3 floor_c = wood * (1.0 + 0.8 * lit);
+	// Grass and wood floor (never paving): warm and cool drifts tens of metres across; on the lawn, faint mowing stripes 3 m wide that fade
+	// out before they would shimmer.
+	float drift = texture(detail, UV / 31.0 + vec2(0.37, 0.11)).g - 0.5;
+	vec3 drift_tint = mix(vec3(0.86, 0.98, 1.06), vec3(1.14, 1.07, 0.78), drift + 0.5);
+	float stripe = (step(0.5, fract(UV.x / 6.0 + 0.13 * floor(UV.y / 90.0))) - 0.5) * (1.0 - smoothstep(0.08, 0.3, fwidth(UV.x / 6.0)));
+	lawn *= drift_tint * (1.0 + 0.12 * stripe);
+	floor_c *= drift_tint;
 	vec3 grit = gravel * (1.0 + 0.30 * grain + 0.10 * aggregate + 0.12 * patches);
 	vec3 tar = mix(asphalt, red_asphalt, red) * (1.0 + 0.30 * aggregate + 0.10 * patches);
 	ALBEDO = pave * w.r + lawn * w.g + floor_c * w.b + grit * w.a + tar * road;
