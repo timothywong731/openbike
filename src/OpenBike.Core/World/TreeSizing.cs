@@ -37,8 +37,13 @@ public static class TreeSizing
         return (float)Math.Clamp(dsmHeightM * (0.9 + 0.2 * ((seed >> 20 & 255) / 255.0)), lo, hi);
     }
 
-    /// <summary>The mesh: one of the species' three variants.</summary>
-    public static string Model(string species, int seed) => $"tree-{species}-{(seed >> 10 & 255) % 3}";
+    /// <summary>The mesh: one of the species' three variants; a cherry's third (in blossom) only one time in six, so pink is an accent
+    /// among summer greens.</summary>
+    public static string Model(string species, int seed)
+    {
+        var v = (seed >> 10 & 255) % (species == Cherry ? 6 : 3);
+        return $"tree-{species}-{(species == Cherry ? (v == 5 ? 2 : v % 2) : v)}";
+    }
 
     /// <summary>Yaw from bits the variant and size don't use, so repeats of a model don't line up.</summary>
     public static float YawRad(int seed) => (seed & 1023) / 1024f * MathF.Tau;

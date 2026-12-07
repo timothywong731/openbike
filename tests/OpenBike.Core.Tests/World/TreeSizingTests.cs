@@ -37,6 +37,8 @@ public class TreeSizingTests
             var models = Enumerable.Range(0, 300).Select(i => TreeSizing.Model(species, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
             Assert.Equal(Enumerable.Range(0, 3).Select(i => $"tree-{species}-{i}").ToHashSet(), models);
         }
+        var blossom = Enumerable.Range(0, 3000).Count(i => TreeSizing.Model(TreeSizing.Cherry, TreeSizing.Seed(i * 11.7, i * 5.3)) == "tree-cherry-2");
+        Assert.InRange(blossom / 3000.0, 0.12, 0.21);   // pink blossom is an accent: about one cherry in six
         Assert.Equal(21, TreeSizing.Models.Length);
         Assert.Equal(TreeSizing.Models.Length, TreeSizing.Models.Distinct().Count());
     }
