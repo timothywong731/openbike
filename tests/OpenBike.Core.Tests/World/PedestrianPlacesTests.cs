@@ -39,17 +39,23 @@ public class PedestrianPlacesTests {
   }
 
   [Fact] public void Landmarks_TickAndPick_AllocateNothing() {
-    var net = FootpathNet.Build([P([.. Enumerable.Range(0, 201).Select(i => (i * 2.0, 20.0))])], Road, false, 0, 0);
-    (Vector2, float)[] spots = [(new Vector2(150, -20), 40)];
-    var people = new Pedestrians(net, 12, new Vector2(200, 0), new Random(2), spots);
-    var rng = new Random(1);
-    for (var i = 0; i < 100; i++) { people.Tick(0.1f, new Vector2(i * 4, 0), Vector2.UnitX); net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX, spots); }
-    var before = GC.GetAllocatedBytesForCurrentThread();
-    for (var i = 0; i < 1000; i++) {
-      people.Tick(0.1f, new Vector2(i * 4 % 800, 0), Vector2.UnitX);
-      Assert.NotNull(net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX, spots));
+    // A real allocation shows in every walk; the runtime, busy with the tests running beside this one, can put a few KB on this thread
+    // once (as Traffic_SteadyRiding_AllocatesNothing found), so a walk that shows any is walked again, afresh, up to twice.
+    long bytes = 0;
+    for (var walk = 0; walk < 3 && (walk == 0 || bytes != 0); walk++) {
+      var net = FootpathNet.Build([P([.. Enumerable.Range(0, 201).Select(i => (i * 2.0, 20.0))])], Road, false, 0, 0);
+      (Vector2, float)[] spots = [(new Vector2(150, -20), 40)];
+      var people = new Pedestrians(net, 12, new Vector2(200, 0), new Random(2), spots);
+      var rng = new Random(1);
+      for (var i = 0; i < 100; i++) { people.Tick(0.1f, new Vector2(i * 4, 0), Vector2.UnitX); net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX, spots); }
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      for (var i = 0; i < 1000; i++) {
+        people.Tick(0.1f, new Vector2(i * 4 % 800, 0), Vector2.UnitX);
+        Assert.NotNull(net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX, spots));
+      }
+      bytes = GC.GetAllocatedBytesForCurrentThread() - before;
     }
-    Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    Assert.Equal(0, bytes);
   }
 
   [Fact] public void London_Landmarks_AreTheFour() {

@@ -106,11 +106,11 @@ public class AssetManifestTests
         Assert.DoesNotContain(kit, a => a.KitRow is 4 or 7 or 9); // the tree rows (trees.json)
     }
 
-    [Fact] public void ShippedParkKit_RidesWithFarLodsOnRowsSixteenToEighteen()
+    [Fact] public void ShippedParkKit_RidesWithFarLodsOnRowsEighteenToTwenty()
     {
         var kit = Shipped().Assets.Where(a => a.Family == "park-kit").ToArray();
         Assert.Equal(11, kit.Length);
-        Assert.All(kit, a => Assert.True(a.Lod1 && !a.KitOnly && a.KitRow is 16 or 17 or 18 && a.Dir == "res://assets/models/urban/", a.Name));
+        Assert.All(kit, a => Assert.True(a.Lod1 && !a.KitOnly && a.KitRow is 18 or 19 or 20 && a.Dir == "res://assets/models/urban/", a.Name));
         Assert.All(ParkKit.Kinds.Select(ParkKit.Model).Where(m => m != "k6-kiosk"), m => Assert.Contains(kit, a => a.Name == m));
     }
 
