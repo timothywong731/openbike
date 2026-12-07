@@ -70,9 +70,18 @@ public static class Understorey
     public const double SectionM = 2, TileM = 2, TuftNearM = 0.3, TuftFarM = 1.0; // a fringe along the path edge, not weeds across the lawn
 
     /// <summary>Each segment of the line cut into equal sections of SectionM or a little less (centre, direction, length), kept where
-    /// <paramref name="ok"/> holds at its centre and both ends.</summary>
-    public static IEnumerable<(double E, double N, double Te, double Tn, double LenM)> Sections(IReadOnlyList<double[]> line, Func<double, double, bool> ok)
+    /// <paramref name="ok"/> holds at its centre and both ends. Where the line turns, the sections either side of the corner reach past it
+    /// by <paramref name="halfDepthM"/> x tan(half the turn), so a hedge that thick closes the corner's outside instead of leaving a notch.</summary>
+    public static IEnumerable<(double E, double N, double Te, double Tn, double LenM)> Sections(IReadOnlyList<double[]> line, Func<double, double, bool> ok,
+        double halfDepthM = 0)
     {
+        double Reach(int at) // the extension at vertex `at` (0 at the line's ends and where it runs straight on)
+        {
+            if (halfDepthM <= 0 || at <= 0 || at >= line.Count - 1) return 0;
+            double ax = line[at][0] - line[at - 1][0], ay = line[at][1] - line[at - 1][1], bx = line[at + 1][0] - line[at][0], by = line[at + 1][1] - line[at][1];
+            var turn = Math.Abs(Math.Atan2(ax * by - ay * bx, ax * bx + ay * by));
+            return turn < 0.02 ? 0 : halfDepthM * Math.Tan(Math.Min(turn, Math.PI / 2) / 2); // a right angle at most: sharper turns would reach far
+        }
         for (var i = 0; i + 1 < line.Count; i++)
         {
             double[] a = line[i], b = line[i + 1];
@@ -83,8 +92,9 @@ public static class Understorey
             var piece = len / count;
             for (var k = 0; k < count; k++)
             {
-                double e = a[0] + te * piece * (k + 0.5), n = a[1] + tn * piece * (k + 0.5), h = piece / 2;
-                if (ok(e, n) && ok(e - te * h, n - tn * h) && ok(e + te * h, n + tn * h)) yield return (e, n, te, tn, piece);
+                double back = k == 0 ? Reach(i) : 0, ahead = k == count - 1 ? Reach(i + 1) : 0, mid = piece * (k + 0.5) + (ahead - back) / 2;
+                double e = a[0] + te * mid, n = a[1] + tn * mid, h = (piece + back + ahead) / 2;
+                if (ok(e, n) && ok(e - te * h, n - tn * h) && ok(e + te * h, n + tn * h)) yield return (e, n, te, tn, piece + back + ahead);
             }
         }
     }

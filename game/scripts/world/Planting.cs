@@ -14,7 +14,7 @@ internal static class Planting {
     "grass-tuft-0", "grass-tuft-1", "grass-tuft-2"];
   static readonly string[] Beds = ["flowerbed-red", "flowerbed-red", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple"];
   const float CellM = 250, TuftCellM = 50, HedgeRange = 320, BedRange = 260, TuftRange = 45, Fade = 15;
-  const double RoadMarginM = 1.0, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 0.8;
+  const double HedgeHalfDepthM = 0.46, RoadMarginM = 1.0, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 0.8;
   // understorey.py sinks each base a little under the ground; AssetLibrary lifts a mesh's lowest point to y = 0, so it goes back down here
   static float Sink(string name) => name.StartsWith("flowerbed") ? 0.08f : 0.045f;
 
@@ -40,24 +40,23 @@ internal static class Planting {
     bool Clear(double e, double n, double r) => isLand(e, n, land) && !roads.Near(e, n, RoadMarginM + r) && !paths.Near(e, n, r + 0.3)
       && !(palace && PalaceSite.ReplaceVegetation(e, n)) && !(dressed && UrbanDressing.InMonument(kit, e, n));
     var groups = new Dictionary<(string Model, int X, int Z), List<Transform3D>>();
-    void Put(string model, double e, double n, Basis basis, float cell) {
+    void Put(string model, double e, double n, Basis basis, float cell, double? ground = null) {
       if (!kit.Planting.ContainsKey(model) && !kit.Urban.ContainsKey(model)) return;
-      var v = WorldFrame.ToLocal(e, n, hm.HeightAt(e, n), oe, on);
+      var v = WorldFrame.ToLocal(e, n, ground ?? hm.HeightAt(e, n), oe, on);
       var pos = new Vector3(v.X, v.Y - (kit.Planting.ContainsKey(model) ? Sink(model) : 0.02f), v.Z);
       var key = (model, (int)MathF.Floor(pos.X / cell), (int)MathF.Floor(pos.Z / cell));
       if (!groups.TryGetValue(key, out var l)) groups[key] = l = [];
       l.Add(new Transform3D(basis, pos));
     }
-    // a section along (te, tn): the hedge's x along it (stretched to the section and sheared to the ground's slope between its ends, so
-    // sections meet end to end with their walls upright), y up (its height), z across
-    Basis Along(double e, double n, double te, double tn, double lenM, float height) {
-      var rise = hm.HeightAt(e + te * lenM / 2, n + tn * lenM / 2) - hm.HeightAt(e - te * lenM / 2, n - tn * lenM / 2);
-      var x = new Vector3((float)te, (float)(rise / lenM), (float)-tn);
-      return new Basis(x * (float)(lenM / Understorey.SectionM), Vector3.Up * height, new Vector3((float)tn, 0, (float)te));
-    }
+    // a section along (te, tn): the hedge's x along it (stretched to the section and sheared from the ground at one end to the ground at
+    // the other, its middle halfway between, so sections meet end to end with no step and their walls upright), y up (its height), z across
     void Hedge(IReadOnlyList<double[]> line, string model, float height) {
-      foreach (var (e, n, te, tn, len) in Understorey.Sections(line, (e, n) => Clear(e, n, 0.5)))
-        if (inside(e, n)) Put(model, e, n, Along(e, n, te, tn, len, height), CellM);
+      foreach (var (e, n, te, tn, len) in Understorey.Sections(line, (e, n) => Clear(e, n, 0.5), HedgeHalfDepthM)) {
+        if (!inside(e, n)) continue;
+        double ha = hm.HeightAt(e - te * len / 2, n - tn * len / 2), hb = hm.HeightAt(e + te * len / 2, n + tn * len / 2);
+        var x = new Vector3((float)te, (float)((hb - ha) / len), (float)-tn) * (float)(len / Understorey.SectionM);
+        Put(model, e, n, new Basis(x, Vector3.Up * height, new Vector3((float)tn, 0, (float)te)), CellM, (ha + hb) / 2);
+      }
     }
 
     foreach (var line in veg.Meeting(veg.Hedges, e0, n0, e1, n1)) {

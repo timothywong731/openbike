@@ -24,6 +24,18 @@ public class UnderstoreyTests
         Assert.Equal([1.0, 3, 7, 9], s.Select(e => Math.Round(e, 6)));
     }
 
+    [Fact] public void Sections_ReachPastACornerToCloseItsOutside()
+    {
+        // A right-angle corner at (10, 0): the last section before it and the first after reach 0.45 m past it (tan 45 deg x 0.45).
+        var s = Understorey.Sections(Line((0, 0), (10, 0), (10, 10)), (_, _) => true, halfDepthM: 0.45).ToList();
+        Assert.Equal(10, s.Count);
+        Assert.Equal(2.45, s[4].LenM, 6); Assert.Equal(9 + 0.225, s[4].E, 6);
+        Assert.Equal(2.45, s[5].LenM, 6); Assert.Equal(1 - 0.225, s[5].N, 6);
+        Assert.All(s.Where((_, i) => i is not 4 and not 5), x => Assert.Equal(2, x.LenM, 6));
+        // Straight on, nothing reaches past anything.
+        Assert.All(Understorey.Sections(Line((0, 0), (5, 0), (10, 0)), (_, _) => true, halfDepthM: 0.45), x => Assert.True(x.LenM <= 2 + 1e-9));
+    }
+
     [Theory] [InlineData(false)] [InlineData(true)]
     public void InsetEdges_RunInsideTheRingAtTheInset(bool clockwise)
     {

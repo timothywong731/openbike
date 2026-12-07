@@ -108,8 +108,8 @@ def hedge(variant):
     for k, x in enumerate((-1, -.5, 0, .5, 1)):
         inner = 0 < k < 4
         rings.append([Vector((x,
-                              y * (1 + (rng.uniform(-.025, .025) if inner and z > 0 else 0)),
-                              z + (rng.uniform(-.02, .02) if inner and z > .3 else 0))) for y, z in profile])
+                              y * (1 + (rng.uniform(-.015, .015) if inner and z > 0 else 0)),
+                              z + (rng.uniform(-.012, .012) if inner and z > .3 else 0))) for y, z in profile])
     verts = [v for r in rings for v in r]
     n = len(profile)
     # quads round the profile (the last one closes the bottom, under the ground), outward; then the end caps, -x and +x

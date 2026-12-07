@@ -77,7 +77,7 @@ internal static class UrbanDressing {
     root.AddChild(new MeshInstance3D { Position = new Vector3(0, -.008f, 0), Mesh = floor });
     return row switch {
       4 or 7 or (>= 10 and <= 14) => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
-      15 => (new Vector3(1, 4.6f, -12.5f), new Vector3(0, .3f, 0)),
+      15 => (new Vector3(1, 3.2f, -8.5f), new Vector3(0, .3f, 0)),
       9 => (new Vector3(2, 8, -110), new Vector3(0, 6, 0)), // the far LOD, from its distance
       1 or 5 => (new Vector3(2, 5, -12), new Vector3(0, 3.05f, 0)),
       8 => (new Vector3(1, 4.2f, -13), new Vector3(0, .4f, 0)),
