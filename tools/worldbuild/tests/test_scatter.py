@@ -60,3 +60,22 @@ def test_osm_trees_step_off_drawn_roads_and_walls(monkeypatch):
     assert real["wall"][1] - N0 == pytest.approx(20 - 0.9, abs=0.02)
     assert real["pit"][:2] == [E0 + 30, N0 + 4.0] or math.dist(real["pit"][:2], (E0 + 30, N0 + 4)) < 0.01
     assert len(got) > 50 and not any(avoid.contains(Point(t[0], t[1])) for t in got)
+
+
+def test_park_scatter_stays_off_paved_highway_areas(monkeypatch):
+    """landcover paints an area=yes paved footway as asphalt or paving: the park's grid scatter plants nothing in it, while an OSM
+    tree mapped there (Canada Gate's apron) stays where it is."""
+    monkeypatch.setattr(scatter.elevation, "sample", lambda paths, pts: np.full(len(np.asarray(pts).reshape(-1, 2)), 10.0))
+    E0, N0 = 528000.0, 183000.0
+    ring = [(E0 + 20, N0 + 20), (E0 + 80, N0 + 20), (E0 + 80, N0 + 80), (E0 + 20, N0 + 80), (E0 + 20, N0 + 20)]
+    lat, lon = bng_to_wgs84(np.array([e for e, _ in ring] + [E0 + 50]), np.array([n for _, n in ring] + [N0 + 50]))
+    geom = [{"lat": float(a), "lon": float(o)} for a, o in zip(lat[:-1], lon[:-1])]
+    osm = {"elements": [{"type": "way", "id": 1, "geometry": geom,
+                         "tags": {"highway": "footway", "area": "yes", "surface": "asphalt"}},
+                        {"type": "node", "lat": float(lat[-1]), "lon": float(lon[-1]), "tags": {"natural": "tree"}}]}
+    park = Polygon([(E0 - 50, N0 - 50), (E0 + 150, N0 - 50), (E0 + 150, N0 + 150), (E0 - 50, N0 + 150)])
+    net = [(E0 - 50, N0 + 10), (E0 + 150, N0 + 10)]                                    # its scatter band covers the apron
+    got = scatter.trees(osm, net, [park], "dtm", "dsm", bbox=None, avoid=Point(E0 - 40, N0 + 140).buffer(1))
+    apron = Polygon(ring).buffer(-0.5)
+    inside = [t for t in got if apron.contains(Point(t[0], t[1]))]
+    assert len(got) > 50 and len(inside) == 1 and math.dist(inside[0][:2], (E0 + 50, N0 + 50)) < 0.01

@@ -3,7 +3,7 @@ from shapely import contains_xy, prepare
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 
-from . import elevation, osm as osmmod
+from . import elevation, landcover, osm as osmmod
 from .roads import resample
 
 BAND_M = 60.0  # scatter only this close to the road
@@ -51,7 +51,8 @@ def _step_off(p, avoid):
 def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None, avoid=None) -> list:
     """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road (points, or any shapely lines).
     avoid: where no trunk stands (the drawn roads, the buildings plus WALL_M): an OSM tree in it steps out (_step_off) or goes,
-    and the scatter never puts one there."""
+    and the scatter never puts one there. Nor in a paved highway area (landcover paints it asphalt or paving), where only the
+    OSM trees mapped in it stand (Canada Gate's apron)."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(BAND_M)
     min_d = setback_m - jitter_m
@@ -64,6 +65,8 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
     real_pts = MultiPoint(real) if real else None
     rng = np.random.default_rng(seed)
     pts = list(real)
+    no_grid = unary_union([g for _, g in landcover._paved_areas(osm)] + ([avoid] if avoid is not None else []))
+    prepare(no_grid)
     for g in park_polys:
         g = g.intersection(near)
         if g.is_empty:
@@ -72,7 +75,7 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
         xs, ys = np.meshgrid(np.arange(minx, maxx, spacing_m), np.arange(miny, maxy, spacing_m))
         xs = xs.ravel() + rng.uniform(-jitter_m, jitter_m, xs.size)
         ys = ys.ravel() + rng.uniform(-jitter_m, jitter_m, ys.size)
-        inside = contains_xy(g, xs, ys) & (~contains_xy(avoid, xs, ys) if avoid is not None else True)
+        inside = contains_xy(g, xs, ys) & ~contains_xy(no_grid, xs, ys)
         for x, y in zip(xs[inside], ys[inside]):
             if ok(x, y) and (real_pts is None or real_pts.distance(Point(x, y)) > 4.0):
                 pts.append((float(x), float(y)))
