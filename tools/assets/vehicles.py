@@ -27,7 +27,7 @@ import urban  # noqa: E402  (KitMesh, the kit's materials)
 OUT = urban.ROOT / "game/assets/models/vehicles"
 BUDGET = {0: 2500, 1: 800}
 SWATCHES = {   # bus red and cab black after the concept, checked in game; glass dark, the blind's LEDs amber
-    "bus-red": "c42420", "bus-skirt": "2b2729", "well": "1a191b", "glass": "26303a", "cab-black": "1c1b20", "cab-glass": "2e3843",
+    "bus-red": "b3171f", "bus-skirt": "2b2729", "well": "1a191b", "glass": "26303a", "cab-black": "1c1b20", "cab-glass": "2e3843",
     "tyre": "232225", "hub": "8f8b86", "lamp": "f1e6c4", "tail": "a31c1c", "blind": "141414", "led": "f2a72c", "plate": "e9e4d2",
     "plate-rear": "e8c33a", "grille": "2c2b30", "trim": "a9a59f", "sign": "f2b134",
 }
