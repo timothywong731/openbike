@@ -1,0 +1,194 @@
+# Art bible
+
+The rules every OpenBike asset is built to. Chapter 1, the light, is [light-and-palette.md](light-and-palette.md); this file is the rest:
+facets, materials, vertex colour, textures, LODs, names and pivots, and how dense the streets are. The target is the 18 concept images
+(faceted low-poly under warm golden-hour light, dense and colourful streets). Delivery plan §3 "Art bible" and "Asset pipeline v2".
+The pipeline that checks these rules is `tools/assets/build_assets.py` (see `tools/assets/README.md`); the reference asset built to the
+whole spec is The Mall's crowned lamp standard (`tools/assets/mall_lamp.py`, section 8).
+
+## 1. Facets
+
+The concept art is flat facets under painterly light. Each face is one flat colour; the gradients in the picture come from the light
+(sun, sky fill, AO, fog), never from smoothing.
+
+- **Flat shading, always.** Every face carries its own normal: export split normals (Blender: shade flat, no auto-smooth, no weighted
+  normals, no custom normals). A curved form is a ring of flat facets, not a smoothed cylinder.
+- **No painted gradients across a face.** Colour changes happen at edges. The only gradients in vertex colour are the low-frequency
+  occlusion terms of section 3 (contact and cavity), which are bakes of the light, not of the material.
+- **Facet size by how close the asset is seen**, so the faceting reads at the same screen size everywhere:
+
+| class | seen from | facet edge | round sections (sides) |
+|---|---|---|---|
+| hero landmark, statue | 5-60 m | 0.3-0.8 m on the body; 0.05-0.2 m on faces, hands, crowns | 12-16 on columns > 0.6 m across |
+| street furniture (lamps, bollards, signals, benches) | 2-40 m | 0.05-0.3 m: one facet per change of profile | 8 below 0.25 m across, 10-12 to 0.6 m |
+| frontage modules, walls | 8-120 m | 0.3-1.5 m; mouldings as stepped boxes | 8-12 on columns |
+| trees (M7) | 5-320 m (LOD0) | leaf clusters of 0.6-1.6 m facets; trunk 6-8 sides | 6-8 |
+| background (beyond 150 m, LOD1 and impostors) | 150 m + | 1.5-4 m; drop every detail under 0.3 m | 6 |
+
+- **A silhouette first.** Spend triangles where they change the outline against the sky (crowns, finials, lantern roofs, cornices) and
+  save them on faces that only change colour.
+- **Bevels are facets.** A chamfer is one extra face at 45 degrees, used where the sun should catch an edge (cornices, plinths, kerbs);
+  never a rounded multi-segment bevel.
+
+## 2. Material palette
+
+Measured with `python tools/art/sample_materials.py <concept dir> --sheet <png>`: hand-picked crops of the concepts where one material
+fills the box, filtered by hue, saturation and value (glass, sky and markings drop out), giving the median, the sunlit (brightest
+quarter) and shade (darkest quarter) colours as they appear in the frame. The sheet shows every crop beside its swatches.
+
+**Albedo** is the colour to author: the vertex colour that lands on the concept's sunlit colour in game under the golden-hour rig. It
+is the sunlit colour scaled, in linear light, by the one calibration point we have: the frontages' stone vertex colour `#ded0b6`
+renders as `#f0dac0` sunlit on High (light chapter, section 4). Re-check a new material in a capture and correct its albedo if its
+sunlit faces miss the concept by more than about 10 % (section 8 does this for gilt and cast iron).
+
+| material | sunlit | median | shade | **albedo** | sampled from |
+|---|---|---|---|---|---|
+| Portland stone | #fee8cf | #f0c9aa | #c49e83 | **#ebddc4** | Westminster, Horse Guards Parade, Nelson's Column |
+| stucco (Nash) | #fde7cc | #f1cdb1 | #d7b69d | **#eadcc1** | Park Crescent |
+| London stock brick | #fdc763 | #f6a446 | #7b4e28 | **#eabe5e** | Baker Street |
+| red brick | #de6c41 | #b0563d | #844438 | **#cd673d** | Hyde Park Barracks, Oxford Street |
+| slate | #958587 | #7e7371 | #3b3b42 | **#897f80** | Hyde Park Barracks mansards, Westminster roofs |
+| lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
+| gilt | #fcde4b | #ecaa1e | #c27f0c | **#e9d447** | Victoria Memorial, Park Crescent and Mall crowns |
+| bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
+| cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | **#383234** | Mall lamp column, Westminster bollards, Park Crescent gates |
+| red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
+| asphalt | #8b7b80 | #7b707b | #6f6674 | **#807579** | Westminster, Whitehall |
+| York stone paving | #fad3b8 | #deb6a2 | #b89a92 | **#e7c9ae** | Buckingham Palace, Horse Guards, Trafalgar Square pavements |
+| foliage, sky-facing | #b3c023 | #547218 | | **#a5b721** | Constitution Hill, Baker Street, Buckingham Palace canopies |
+| foliage, underside | | | #355313 | **#304f11** | (same crops) |
+| foliage highlight | #f3f435 | | | translucency, not a vertex colour | backlit leaves (Baker Street): the foliage shader's job |
+
+What the table says:
+- **Warm everywhere.** Even the greys lean mauve (asphalt #7b707b, slate #7e7371): the warm sun and the cool sky meet in the shade.
+  A neutral grey asset reads cold next to the concept; author greys a touch warm or mauve.
+- **The shade is cooler than the light.** Shade swatches drop red more than blue (red tarmac shade #674f5f). That is the light's
+  work (sky fill), not the albedo's: never paint cool shadows into vertex colour.
+- **Gilt is a saturated warm yellow**, not a brownish gold; bronze is a dark warm grey, nearly black, not green.
+- **Cast iron is not pure black**: #383234 albedo keeps the facets readable in shade.
+- **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
+  translucent highlight belongs to the foliage shader.
+
+The asset scripts keep their own palette dicts (`tools/assets/*.py`); a new script takes its swatches from this table and names them
+after it.
+
+## 3. Vertex colour
+
+Every London asset is shaded by vertex colour with no image textures (section 4 says when textures are allowed). The conventions:
+
+- **One attribute**, named `Finish`, byte colour, face-corner domain, exported as glTF `COLOR_0` with
+  `export_vertex_color_name="Finish"` (that keeps its alpha). Values are **linear**: convert the sRGB swatch with the sRGB curve before
+  writing it (`linear()` in every script). Godot reads it with `vertex_color_use_as_albedo` and `vertex_color_is_srgb = false`
+  (`AssetLibrary.Load`, `urban: true`).
+- **RGB = albedo x occlusion.** Occlusion is the product of:
+  - *contact*: 0.82 at the ground rising linearly to 1.0 at 0.45 m (the urban kit's value), so props sit on the pavement;
+  - *cavity*: 0.85-0.92 on faces inside a recess or under an overhang (the underside of a lantern roof, a cornice soffit, the
+    inside of a crown's band). Constant per face, chosen by the script from the part it builds.
+- **Sky exposure, the sun/shade bake.** Only where the renderer cannot do it (foliage clusters lit through each other): faces that
+  look at the sky take the sky-facing swatch, faces looking down or inside the crown take the underside swatch (M7 trees). It depends
+  on the face's up-component only, so it holds at any yaw and time of day. **Never bake the sun's direction**: the light rig, the asset's
+  yaw and the time-of-day presets all move the sun.
+- **Alpha = sway weight.** 0 = rigid, 1 = free. Trees: 0 below 2 m rising to 1 at the top with power 1.6 (`trees.py`), read by
+  `foliage_sway.gdshader`. Rigid props write 1.0 and are never given a sway material.
+- **One material, two at most**: `London Finish` (roughness 0.81, metallic 0.06) and, only where glass or gilding needs a sheen,
+  `London Glazing` (roughness 0.33). Each extra material is an extra draw call per MultiMesh.
+
+## 4. Textures and trim sheets
+
+Vertex colour is the default. A texture is allowed only for a pattern finer than a facet that must read at riding distance: brick
+courses and ashlar joints on near facades, paving joints, lettering and signs (TSRGD signs, OGL v3 credit), road markings (the ground
+track's decals). Then:
+
+- **Trim sheet**, one per family, 2048 x 2048 (1024 x 1024 for a prop family). Texture set: albedo (sRGB), ORM (R ambient occlusion,
+  G roughness, B metallic, linear) and a normal map (OpenGL convention, +Y up, as Godot reads it). Strips run the full width and tile
+  in U:
+
+| rows (px) | strip | use |
+|---|---|---|
+| 0-511 | field A, tiles in U and V | the main wall: ashlar, brick bond, stucco courses |
+| 512-767 | field B, tiles in U and V | the second wall or paving |
+| 768-1023 | cornice / entablature profile | |
+| 1024-1279 | two 128 px mouldings | architrave, string course |
+| 1280-1535 | four 64 px beads | edges, glazing bars, kerb arrises |
+| 1536-2047 | four 512 x 512 unique cells | keystones, rosettes, sign faces, lettering |
+
+  Gutters: 8 px between strips, 16 px around the unique cells (mip level 4 still clean).
+- **Texel density**: hero landmarks and props 512 px/m; near facades and street furniture 256 px/m; background buildings 128 px/m;
+  tiling ground 256 px/m. At 1080p with the chase camera a 1 m surface 10 m away covers about 80 px, so 256 px/m is 3 texels a pixel
+  there and still sharp at 3 m.
+- **Vertex colour still applies**: the occlusion terms of section 3 multiply the albedo texture, so tinted variants share one sheet.
+- **UVs**: one UV map, trims mapped to their strip by face; no overlaps except deliberate tiling; texture sizes powers of two; imports
+  with mipmaps and VRAM compression.
+
+## 5. LODs, impostors and budgets
+
+Triangles per GLB (after triangulation). LOD1 is a separate GLB, `<name>-lod1.glb`, built by the same script from the same parts with
+fewer sides and no detail under 0.1 m; it keeps the LOD0 outline (grow parts slightly where sides are dropped, as `trees.py` does).
+Godot shows LOD0 to the near distance and LOD1 from there to the cull distance, cross-fading over the fade band (Forward+), per
+MultiMesh batch (`SceneryBuilder.TreeSteps` pattern).
+
+| class | LOD0 | LOD1 | LOD0 -> LOD1 | cull | shadow | today (0.11.0) |
+|---|---|---|---|---|---|---|
+| ground-flush detail (drain, cover, kerb) | 300 | - | - | 120-290 m | off | 20-908 |
+| small prop (bollard, bin, button, sign) | 400 | 150 | 60 m | 290 m | High only | 120-592 |
+| medium prop (lamp, signal, bench, kiosk, shelter) | 2500 | 40 % of LOD0, <= 800 | 120 m +-20 | 350 m | High only | 316-1964 |
+| railing / fence, per 2 m section | 900 | 250 | 60 m | 400 m | High only | 596-828 |
+| shrub, groundcover | 1500 | 500 | 60 m | 350 m | off | 518-1476 |
+| tree (M7) | 3500 | 1200 | 320 m +-40 | 800 m | Medium+ | 3350-3454 / 1104-1160 |
+| frontage module | 4500 | 1500 | 250 m | 1500 m | on | 810-4507 |
+| hero landmark | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
+| vehicle, person | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
+
+- **Impostors** (a camera-facing quad or an 8-view octahedral card) are for trees and landmarks beyond their LOD1 cull, when the far
+  ground needs them. Not built yet; budget 2 triangles, one shared atlas per family.
+- **Draw calls**: an asset is one mesh with one material (two at most, section 3), placed as MultiMesh batches per 150-250 m tile. A
+  new asset family adds draw calls per tile in view; check the perf gate's draw-call count (795 at 0.11.0).
+- The scripts assert their budgets when they build (`KitMesh.finish(name, budget)`), and `build_assets.py` reports each GLB's count.
+
+## 6. Names, pivots and files
+
+- **Names**: kebab-case, what it is, then the variant: `mall-crown-lamp`, `banded-bollard`, `tree-london-plane-2`. The GLB file stem,
+  the mesh and node inside it, and the manifest name are the same string. LODs: `-lod1`, `-lod2`; impostor `-imp`. Never a real brand,
+  sponsor or the reference app's name.
+- **Units and scale**: metres, real-world size, object scale (1, 1, 1) and rotation applied before export.
+- **Axes**: Blender +Z up (glTF and Godot +Y). The asset's **front faces Blender +Y** (glTF and Godot -Z), the side meant to face the
+  road: placement turns -Z toward the street (`Basis.LookingAt`).
+- **Pivot**: the centre of the footprint at ground level, (0, 0, 0), the lowest vertex at exactly 0. Linear pieces (railings, kerbs,
+  walls) run along X with their ends at +-half the length (`iron-rail` +-1 m, kerbs +-0.5 m) so a placement can stretch them.
+- **Files**: scripts in `tools/assets/<family>.py`, rebuildable headless; GLBs in `game/assets/models/<family>/`; a manifest per family in
+  `game/assets/manifest/<family>.json` (the game loads what the manifests list: add a file or an entry, not a C# list); third-party
+  sources and credits in `content/<family>/SOURCES.md` and `game/assets/SOURCES.md`.
+- **Never hand-edit a GLB.** Change the script, rebuild, and when an existing GLB changes on purpose, widen
+  `tools/assets/tests/test_untouched_assets.py`'s allowed-change table in the same commit.
+
+## 7. Density per street type
+
+How much the concepts put along a street, per 100 m of street (both sides together), against what 0.11.0 places. Measured by counting
+along the visible length in the concepts named (lengths judged from lane dashes, cars and lamp pitch), cross-checked with the street
+survey (`research_notes/Visual overhaul/london_street_assets.md`: lamps every 25-35 m, bollard rows at 1.2-1.8 m, street trees every
+8-12 m, benches every 80-120 m in parks, bins every 50-80 m in busy streets, Mall flags every 30-40 m).
+
+| street type (routes) | concepts | trees | lamps | bollards | bins | benches | people | 0.11.0 places |
+|---|---|---|---|---|---|---|---|---|
+| ceremonial avenue (The Mall, Constitution Hill) | Buckingham Palace, Constitution Hill | 16-20 (an avenue each side, ~11 m) | 4-6 | railing posts, 0 free-standing | 1 | 0-1 | 5-10; 25+ at the Palace | lamps 5.7, flags 4.7, OSM trees |
+| high street (Oxford St, Regent St, Baker St south) | Oxford Street, Regent Street, Acton High Street | 2-4 | 6-7 (each side, ~30 m) | 8-12 (kerb clusters at crossings) | 3-4 | 0-1 | 60-100 | lamps 6.7, bins 2.2, furniture 10 |
+| Georgian residential (Baker St, Park Crescent sides) | Baker Street, Park Crescent | 14-18 (plane avenue, 11-14 m) | 3-4 (one side) | 2-4 | 1-2 | 0 | 10-20 | lamps 6.7, bins 2.2 |
+| civic (Whitehall, Trafalgar Sq, Charing Cross) | Westminster, Horse Guards Parade, Trafalgar Square | 0-4 | 6-8 | 25-35 (security rows, ~3 m) | 2-3 | 0-2 | 50-120 | bollards 14 (14 m pitch, each side) |
+| park drive (Outer Circle, Hyde Park drives) | Hyde Park Barracks, Apsley Gate | 8-14 (irregular) | 3 (park side, ~33 m) | 0-2 | 1 | 1 | 5-10 | lamps 5.7, benches 1, bushes 25 |
+
+Reading: today's lamp pitch already matches; the gaps are trees on the Georgian and ceremonial streets (we place OSM's real trees
+only), civic bollard rows (a factor of 3-4 short) and people on the high streets and at the landmarks. These are targets for the street
+dressing rules, not a licence to block a lane: the owner's lane rule (nothing static in a rideable lane) wins, and `--lane-check` gates it.
+
+## 8. The reference asset and the review gate
+
+Every new asset passes the same gate before it goes in-game (`build_assets.py` runs it):
+1. built headless from its script, triangle budget asserted;
+2. `qa_check` (vendored blender-asset-qa) on the exported GLB, welded: 0 floating parts, 0 inside-out parts, no z-fighting;
+3. a review sheet (front, side, top, three-quarter; golden-hour sun; neutral ground; a 1.8 m figure for scale) compared with its
+   concept image, iterated until it reads the same;
+4. its own pytest (height, footprint, budgets, colours from this palette, pivot);
+5. placed by rule, the lane check at 0, and a capture in-game compared with the concept.
+
+**The Mall's crowned lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
+its test and its review sheets show each rule in code.
