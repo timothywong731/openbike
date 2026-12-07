@@ -11,6 +11,10 @@ public static class Platform {
   public static IHeartRateConnector CreateHeartRate(ulong address, LinkPreset linkPreset) => new WinHeartRate(address, linkPreset);
   /// <summary>DPAPI (CurrentUser) secrets file; <paramref name="warning"/> is set when an unreadable file was moved aside and the store starts empty.</summary>
   public static ISecretStore CreateSecretStore(string path, out string? warning) { var s = new DpapiSecretStore(path); warning = s.LoadWarning; return s; }
+  /// <summary>The app is quitting (App.Shutdown: the close request or the tree exiting): from now on the main window ignores further closes,
+  /// drags and timers, and no window message reaches Godot, whose 4.7.2 window procedure can crash the shutdown (QuitWindowGuard).</summary>
+  public static void GuardWindowForQuit() =>
+    QuitWindowGuard.Install((nint)Godot.DisplayServer.WindowGetNativeHandle(Godot.DisplayServer.HandleType.WindowHandle));
   /// <summary>Opens the file's folder in Explorer with the file selected; just the folder if Explorer can't be started.</summary>
   public static void RevealFile(string path) {
     try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose(); }
