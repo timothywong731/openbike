@@ -25,6 +25,16 @@ public class RiderListTests {
     Assert.Equal(1, rows.Single(r => r.Kind == RiderKind.Ghost && r.Index == 1).Index);
   }
 
+  [Fact] public void Fill_TakesMoreNearestBots_WhenAsked() {
+    var bots = Enumerable.Range(1, 20).Select(i => Bot(i, 1000 + (i % 2 == 0 ? i : -i) * 10.0)).ToList(); // 10, 20 .. 200 m either side
+    var rows = new List<RiderRow>();
+    RiderList.Fill(rows, 1000, null, bots, 4400, nearestBots: 11);
+    Assert.Equal(11, rows.Count(r => r.Kind == RiderKind.Bot));
+    Assert.True(rows.Where(r => r.Kind == RiderKind.Bot).All(r => Math.Abs(r.AheadM) <= 110)); // the 11 nearest: 10 .. 110 m
+    RiderList.Fill(rows, 1000, null, bots, 4400);
+    Assert.Equal(RiderList.NearestBots, rows.Count(r => r.Kind == RiderKind.Bot));
+  }
+
   [Fact] public void Rows_WrapTheLoop_AndFloorTheSpeed() {
     var rows = new List<RiderRow>();
     RiderList.Fill(rows, 10, null, [Bot(1, 4390, 8), Bot(2, 30, 0)], 4400); // just past the line; one bot waiting there
