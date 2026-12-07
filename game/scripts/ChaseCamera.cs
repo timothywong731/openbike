@@ -74,8 +74,8 @@ public partial class ChaseCamera : Camera3D {
       foreach (var n in _bars.FindChildren("*", "MeshInstance3D", true, false)) {
         var m = (MeshInstance3D)n; m.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         for (var s = 0; s < m.Mesh.GetSurfaceCount(); s++)
-          if (m.Mesh.SurfaceGetMaterial(s) is StandardMaterial3D { ResourceName: "Jersey" or "Skin" } j) { // as the rider's (RiderAvatar.Albedo)
-            var mine = (StandardMaterial3D)j.Duplicate(); mine.AlbedoColor = RiderAvatar.Albedo(j.ResourceName == "Jersey" ? jersey : j.AlbedoColor);
+          if (m.Mesh.SurfaceGetMaterial(s) is StandardMaterial3D { ResourceName: "Jersey" or "Skin" or "Trim" } j) { // the sleeve, its band and skin as the rider's
+            var mine = RiderAvatar.Paint((StandardMaterial3D)j.Duplicate(), j.ResourceName == "Jersey" ? jersey : j.AlbedoColor);
             m.SetSurfaceOverrideMaterial(s, mine);
           }
       }

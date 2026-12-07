@@ -86,16 +86,21 @@ What the table says:
 - **The lanterns glow**, even at golden hour: lit glass is a warm cream, kept there by a faint emission (section 3).
 - **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
   translucent highlight belongs to the foliage shader.
-- **Riders keep their colour in the sun** (M12): the player, the bots and the ghosts draw clothes and skin through `RiderAlbedo`
-  (`src/OpenBike.Core/Riders`): the rider's colours (the HUD's orange #ff7a1a, the bot kits, white helmets, skin #e0ac8a, a ghost's
-  tint) capped at **0.85 in linear light** (no real dye or paint reflects more), then scaled by **0.4**; the bike keeps its own. The
-  low golden-hour sun lights a rider's back square on: at the colours themselves the whole rider passed the glow threshold (1.4) and
+- **Riders keep their colour in the sun and in the shade** (M12): the player, the bots and the ghosts draw clothes and skin through
+  `RiderAlbedo` (`src/OpenBike.Core/Riders`): the rider's colours (the HUD's orange #ff7a1a, the bot kits, white helmets, skin
+  #e0ac8a, a ghost's tint) capped at **0.85 in linear light** (no real dye or paint reflects more), then scaled by the light's
+  `RiderScale` and lifted by its `RiderLift`, that share of the albedo as emission: the bounce the world's `shade_lift` stands for
+  (`Core.World.LightRig`: golden hour 0.35 / 0.65, midday 0.5 / 0.55, Overcast 0.85 / 0.2); the bike keeps its own. The low
+  golden-hour sun lights a rider's back square on: at the colours themselves the whole rider passed the glow threshold (1.4) and
   bloomed orange in the chase camera, and the jersey rendered a pale peach (median #ffd684, AgX desaturating a bright saturated
-  orange); the cap alone barely moved it (#ffce7a, still blooming). At 0.4 the sunlit jersey renders #ffa549 (hue 30, the HUD's 25),
-  the white helmet #f4dec0 (the concept's sunlit white jersey #f6f5fb), and the rider adds no glow of its own. Chase camera on The
-  Mall, jersey median: golden hour #ff8e30, midday #ef7420, Overcast #c8520f (the HUD's #ff7a1a in between; albedo is the cloth's,
-  so the dull light renders it darker); legs a tan #eaa15f / #ca8e63 / #ae7b5b. Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow (the road's by more than half) and left
-  the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not change.
+  orange); the cap alone barely moved it (#ffce7a, still blooming). 0.16 scaled every light by a flat 0.4, which kept the sunlit
+  rider from glowing but left a rider lit by the sky alone (in shade, or riding into the sun) rust-brown (jersey median #5a1a09,
+  luma 0.15; Overcast's 0.25, 0.15's 0.44). Sun, sky and lift together now stay under that unlifted golden-hour peak in every
+  light (`LightRigTests`). Jersey median (luma), fix round 2026-12-07: golden hour sunlit #ff913c (0.64; the ground round the rider
+  as bright as at 0.4: no glow of its own), in shade #b44406 (0.34, 0.15's 0.34); midday in shade #c55106 (0.39); Overcast in shade
+  #dd640f (0.47, above The Mall's red road at 0.40). Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow
+  (the road's by more than half) and left the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not
+  change.
 
 The asset scripts keep their own palette dicts (`tools/assets/*.py`); a new script takes its swatches from this table and names them
 after it.
@@ -241,7 +246,9 @@ Every new asset passes the same gate before it goes in-game (`build_assets.py` r
 its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show each rule in code:
 - after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
   with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
-  drawn); on top, the real 1911 finial (M12): a blank medallion, a knop and a black carrack broadside to the road, 7.1 m;
+  drawn); on top, the real 1911 finial (M12): a blank medallion, a knop and a black carrack, 7.1 m. The head is turned 90 degrees
+  from the real standards, whose arm runs along the kerb with the medallion and the nef's broadside to the carriageway: drawn
+  across the kerb, as the concept draws it, a rider sees them side-on (content/urban/SOURCES.md);
 - 1872 triangles (LOD0, eight-sided), 494 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
 - two materials (London Iron, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity occlusion, alpha 1,
   flat shaded, pivot at the pedestal's centre, front +Y;

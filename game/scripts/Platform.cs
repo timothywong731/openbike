@@ -19,8 +19,10 @@ public static class Platform {
 
   /// <summary>The app is quitting (App.Shutdown: the close request or the tree exiting): from now on the main window ignores further closes,
   /// drags and timers, and no window message reaches Godot, whose 4.7.2 window procedure can crash the shutdown (QuitWindowGuard).</summary>
-  public static void GuardWindowForQuit() =>
-    QuitWindowGuard.Install((nint)Godot.DisplayServer.WindowGetNativeHandle(Godot.DisplayServer.HandleType.WindowHandle));
+  public static void GuardWindowForQuit() {
+    if (!QuitWindowGuard.Install((nint)Godot.DisplayServer.WindowGetNativeHandle(Godot.DisplayServer.HandleType.WindowHandle)))
+      OpenBike.Core.Diagnostics.DiagLog.Write("quit guard not installed"); // not x64, or SetWindowLongPtrW failed: a crash at exit is unguarded
+  }
   /// <summary>Opens the file's folder in Explorer with the file selected; just the folder if Explorer can't be started.</summary>
   public static void RevealFile(string path) {
     try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose(); }

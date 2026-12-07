@@ -409,7 +409,8 @@ public partial class App : Node {
   void Shutdown() {
     if (_disposed) return;
     _disposed = true;
-    Platform.GuardWindowForQuit(); // first: the waits below pump window messages too
+    try { Platform.GuardWindowForQuit(); } // first: the waits below pump window messages too
+    catch (Exception e) { GD.PushWarning($"Quit guard failed: {e.Message}"); } // best effort: the devices and sync below are still disposed
     var all = new List<IAsyncDisposable?> { _sim, _simHr };
     foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) { s.Unsubscribe(); s.Loop.Dispose(); all.Add(s.Device); }
     System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;

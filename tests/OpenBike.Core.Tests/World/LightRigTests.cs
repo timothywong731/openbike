@@ -42,6 +42,20 @@ public class LightRigTests {
     Assert.InRange(Overcast.GrassLift, 0.05f, Golden.GrassLift - 0.05f);
   }
 
+  [Fact] public void Riders_NoLightBloomsTheSunlitRider_TheShadeIsLifted_WeakerSunsDarkenLess() {
+    // A rider's colours are capped and scaled by the light's RiderScale (RiderAlbedo) and lifted by RiderLift (emission: the bounce the
+    // world's shade_lift stands for). Its brightest, square to the sun: cap x scale x (sun + sky fill + lift). Golden hour's 0.4 with no
+    // lift (M12 look) was measured as the most that adds no glow of its own, so no light may light a rider brighter than that.
+    static float Linear(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+    static float Fill(LightRig r) => r.AmbientEnergy * Linear(MathF.Max(r.SkyHorizon.R, MathF.Max(r.SkyHorizon.G, r.SkyHorizon.B)));
+    var glowFree = 0.4f * (Golden.SunEnergy + Fill(Golden));
+    foreach (var r in LightRig.Names.Select(LightRig.For)) {
+      Assert.True(r.RiderScale * (r.SunEnergy + Fill(r) + r.RiderLift) <= glowFree + 1e-4f, $"{r.SunEnergy}: {r.RiderScale} x lift {r.RiderLift}");
+      Assert.True(r.RiderLift > 0, "the shade lifted"); // with the sky fill alone a rider in shade or against the sun read rust-brown (0.16)
+    }
+    Assert.True(Overcast.RiderScale > Midday.RiderScale && Midday.RiderScale > Golden.RiderScale); // a weaker sun can't bloom it
+  }
+
   [Fact] public void SunRotation_MatchesGodotsLightFrame() {
     // the 0.10.0 sun: 44 deg up at azimuth 236 (WSW) was RotationDegrees (-44, 304, 0) in RideScene
     var (x, y) = LightRig.SunRotationDeg(44, 236);

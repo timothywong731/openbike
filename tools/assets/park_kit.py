@@ -14,8 +14,8 @@ Writes to game/assets/models/urban/, each as <name>.glb (LOD0) and <name>-lod1.g
                      or any other mark
   shopfront-planter  a square charcoal planter with a clipped faceted ball (the concepts' Regent Street and Baker Street planters)
   hanging-baskets    a collar for a lamp column with two brackets along the kerb, each hung with a basket hidden in a lumpy mound of
-                     deep-green trailing plants, flowers in hashed clusters (pink and purple petunias, white bacopa) and long stems
-                     drooping 0.2-0.35 m below the bowl
+                     deep-green trailing plants, flowers in hashed clusters (pink and purple petunias, a little white bacopa), its
+                     underside draped in lobes of trailing growth down to 0.12 m below the bowl
   bandstand          an octagonal bandstand: a stone plinth with steps, eight slender iron columns, railings, a frieze and an ogee
                      lead roof with a gilt finial
   drinking-fountain  a cast-iron drinking fountain on a granite base: fluted column, bowl, spout and push button
@@ -310,15 +310,26 @@ def rnd(*keys):
     return (h ^ h >> 13) / 2 ** 32
 
 
-BLOOM = ["pk-flower-pink", "pk-flower-purple", "pk-flower-pink", "pk-flower-white", "pk-flower-purple"]   # petunias, bacopa
+BLOOM = ["pk-flower-pink", "pk-flower-purple", "pk-flower-pink", "pk-flower-purple", "pk-flower-white", "pk-flower-pink",
+         "pk-flower-purple"]   # petunias, a little bacopa (white single facets: in clusters they read as grey blocks)
 
 
-def mound(m, x, side, subdivisions, rx, rz, z, seeds, low=-.85):
+def mound(m, x, side, subdivisions, rx, rz, z, seeds, low=-.85, bottom=None):
     """A basket's planting: a faceted mound (urban.ico) lumped by a hashed radius per vertex, faces looking up the leaf, down the
-    underside; flower clusters of one to four faces sharing edges, seeded on a hashed `seeds` share of the faces above `low`, in BLOOM's
-    colours in turn."""
+    underside; flower clusters of one to four faces sharing edges (white one face), seeded on a hashed `seeds` share of the faces above
+    `low`, in BLOOM's colours in turn. With `bottom`, the trailing growth drapes the underside: the round bottom hangs lower, whole,
+    the lowest point exactly at `bottom`, and the lower flank between spills out and down in hashed lobes (no point, no stems)."""
     verts, faces = urban.ico(subdivisions)
     pts = [(x + v.x * rx * j, v.y * rx * j, z + v.z * rz * j) for i, v in enumerate(verts) for j in (1 + .16 * (rnd(side, i, 1) - .5),)]
+    if bottom is not None:
+        sag = z - rz - bottom   # the bottom of the mound to `bottom`
+        pole = min(range(len(verts)), key=lambda i: verts[i].z)
+        for i, v in enumerate(verts):
+            t = min(1.0, max(0.0, (-v.z - .15) / .65))   # 0 at the middle, 1 over the bottom
+            flank = 4 * t * (1 - t)   # the lobes: most on the flank, none on the bottom, which moves whole
+            share, out = t ** 1.2 * (1 - .45 * flank * rnd(side, i, 10)), 1 + .12 * flank * rnd(side, i, 11)
+            px, py, pz = pts[i]
+            pts[i] = (x + (px - x) * out, py * out, bottom if i == pole else max(bottom + .01, pz - sag * share))
     up = [sum(verts[i].z for i in f) / 3 for f in faces]
     colours = ["pk-basket-leaf" if u > -.2 else "pk-basket-under" for u in up]
     edges = {}
@@ -330,39 +341,26 @@ def mound(m, x, side, subdivisions, rx, rz, z, seeds, low=-.85):
     for k in sorted(range(len(faces)), key=lambda k: rnd(side, k, 2)):
         if up[k] < low or colours[k] in BLOOM or rnd(side, k, 3) > seeds:
             continue
-        cluster, size = [k], 1 + int(rnd(side, k, 4) * 4)
+        colour = BLOOM[(n + side) % len(BLOOM)]
+        cluster, size = [k], 1 if colour == "pk-flower-white" else 1 + int(rnd(side, k, 4) * 4)
         for f in cluster:   # grows as it goes: neighbours of neighbours
             cluster += [o for o in near[f] if o not in cluster and up[o] >= low and colours[o] not in BLOOM][:size - len(cluster)]
         for f in cluster:
-            colours[f] = BLOOM[(n + side) % len(BLOOM)]
+            colours[f] = colour
         n += 1
     m.add(pts, faces, colours)
 
 
-def stem(m, x, a, pts, w, colours):
-    """A trailing stem at angle a round the basket's axis at x, through (radius, z) points: a tetrahedron per span, its top a small
-    level triangle (w wide along the rim) centred on the span's start, its apex 15 % past the span's end so the next span's top is
-    inside it (one bent stem; the first top hides in the planting)."""
-    u, v = math.cos(a), math.sin(a)   # out from the axis, and along the rim
-    for i, ((r0, z0), (r1, z1)) in enumerate(zip(pts, pts[1:])):
-        k = 1 if i == len(pts) - 2 else 1.15
-        top = [(x + (r0 + d) * u + s * w * -v, (r0 + d) * v + s * w * u, z0) for s, d in ((-1, -.01), (1, -.01), (0, .02))]
-        if (top[1][0] - top[0][0]) * (top[2][1] - top[0][1]) - (top[1][1] - top[0][1]) * (top[2][0] - top[0][0]) < 0:
-            top.reverse()   # anticlockwise from above
-        r, z = r0 + (r1 - r0) * k, z0 + (z1 - z0) * k
-        m.add(top + [(x + r * u, r * v, z)], [(0, 1, 2), (3, 1, 0), (3, 2, 1), (3, 0, 2)], colours[i])
-
-
-DROPS = (.35, .21, .30, .17, .26, .33, .23, .28)   # the stems' tips below the bowl's underside, m (the first the asset's lowest vertex)
+DRAPE = .12   # the planting's lowest point below the bowl's underside, m (the asset's lowest vertex: HangingBaskets.MountM)
 
 
 def hanging_baskets(m, lod):
-    """1.6 m along the kerb; the stems' tips at 0, the bowls' undersides 0.35 m up and the collar 0.97 m (HangingBaskets.MountM lifts
-    it so the bowls hang at 2.75 m). Each basket, as a London street's in summer seen from below (M12, by realism: council summer
-    baskets are trailing petunias and bacopa, their stems hanging well below the bowl): a lumpy mass of deep-green trailing plants
-    that hides the bowl but for its dark base, flowers in hashed clusters of one to four facets in petunia pink and purple and bacopa
-    white, and a skirt of eight leafy stems (three far) trailing from its lower flank down 0.17-0.35 m below the bowl, some
-    flowering."""
+    """1.6 m along the kerb; the planting's lowest point at 0, the bowls' undersides DRAPE (0.12 m) up (HangingBaskets.MountM lifts it
+    so the bowls hang at 2.75 m). Each basket, as a London street's in summer seen from below (M12, by realism: council summer baskets
+    are trailing petunias and bacopa hanging below the bowl): a lumpy mass of deep-green trailing plants, flowers in hashed clusters of
+    one to four facets in petunia pink and purple and single facets of bacopa white, its underside draped in lobes of trailing growth
+    that hide the bowl, down to DRAPE below it. The drape replaced 0.16's skirt of long pointed stems, which read as tentacles from
+    the saddle (both LODs drape alike, so the swap keeps the bottom)."""
     lathe(m, 0, 0, [(.56, .06), (.68, .06)], "pk-iron", 6)                            # the collar round the column
     m.beam((-.62, 0, .64), (.62, 0, .64), .02, "pk-iron", 3)                           # one bar through it, both brackets
     for side in (-1, 1):
@@ -371,19 +369,11 @@ def hanging_baskets(m, lod):
             m.beam((side * .05, 0, .57), (side * .40, 0, .635), .014, "pk-iron", 3)    # brace
             m.beam((x, 0, .64), (x, 0, .45), .01, "pk-iron", 3)                         # hanger
             lathe(m, x, 0, [(.06, .07), (.17, .13)], "pk-iron", 6, under="pk-iron-in")   # the bowl's base: the rest is in the planting
-            mound(m, x, side, 2, .30, .21, .32, .2)
-            for k, drop in enumerate(DROPS[side:] + DROPS[:side] if side > 0 else DROPS):
-                a = (k + .5 * side + .5 * (rnd(side, k, 5) - .5)) * math.tau / len(DROPS)
-                knee = (.26 + .03 * rnd(side, k, 6), .22 - .03 * rnd(side, k, 7))   # where it leaves the mound's lower flank
-                tip = (knee[0] + .02 * (rnd(side, k, 8) - .5), .06 - drop)
-                bloom = BLOOM[(k + side) % len(BLOOM)] if rnd(side, k, 9) < .6 else "pk-basket-leaf"
-                stem(m, x, a, [(.20, .32), knee, tip], .055, ["pk-basket-under", ["pk-basket-under", "pk-basket-leaf", "pk-basket-under", bloom]])
+            mound(m, x, side, 2, .30, .21, .32, .2, bottom=.06 - DRAPE)
         else:
             m.beam((x, 0, .64), (x, 0, .45), .014, "pk-iron", 3)
-            lathe(m, x, 0, [(.06, .08), (.17, .14)], "pk-iron", 5)
-            mound(m, x, side, 1, .31, .22, .32, .15)
-            for k, drop in enumerate((.35, .24, .29)):
-                stem(m, x, (k + .5 * side) * math.tau / 3, [(.22, .28), (.28, .06 - drop)], .06, ["pk-basket-under"])
+            lathe(m, x, 0, [(.06, .08), (.17, .14)], "pk-iron", 3)   # hidden in the drape: kept as the bowl (MountM's reference)
+            mound(m, x, side, 1, .31, .22, .32, .15, bottom=.06 - DRAPE)
 
 
 def bandstand(m, lod):

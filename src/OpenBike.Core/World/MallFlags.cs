@@ -2,11 +2,11 @@ namespace OpenBike.Core.World;
 
 /// <summary>The Union flags along The Mall (UrbanDressing places the kit's flagpole and cloth). No open dataset maps the Mall's
 /// flagpoles (OSM has none; the trees hide them from LiDAR), so their rule comes from look-only photographs (content/urban/SOURCES.md):
-/// white poles with a blue foot stand in the kerb line, in pairs across the road, two to every gap between the crowned lamps (which stand
+/// white poles with a blue foot stand in the kerb line, in pairs across the road, two to every gap between the Mall lamp standards (which stand
 /// further back), the gaff arm reaching over the road. They line the Mall from past the Memorial's widening to Admiralty Arch.</summary>
 public static class MallFlags
 {
-    /// <summary>SceneryBuilder's crowned lamps along the Mall: paired across the road, the first 10 m along the edge, then every 55 m.</summary>
+    /// <summary>SceneryBuilder's Mall lamp standards along the Mall: paired across the road, the first 10 m along the edge, then every 55 m.</summary>
     public const double FirstLampM = 10, LampPitchM = 55;
 
     /// <summary>The first and last metres along the Mall edge a pole may stand at: past the Memorial's widening (as 0.12's row began), and
