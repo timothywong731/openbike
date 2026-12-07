@@ -262,14 +262,15 @@ public static class SceneryBuilder {
     // Barriers: across each closed side street, laid out as M1's; heading_rad runs along the street, so the barrier's length axis is across it.
     var bxf = new Dictionary<(int, int), List<Transform3D>>(); var gxf = new Dictionary<(int, int), List<Transform3D>>();
     var rxf = new Dictionary<(int, int), List<Transform3D>>();
+    var sides = chunk.Roads.Where(r => !r.Rideable).Select(r => (IReadOnlyList<double[]>)r.Points).ToList();
     foreach (var b in barriers) {
       var pos = L(b.E, b.N, b.Z); var dir = new Vector3((float)Math.Sin(b.HeadingRad), 0, (float)-Math.Cos(b.HeadingRad));
       var w = MathF.Round((float)(b.WidthM > 0 ? b.WidthM : 6));
       var xf = new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2, 0)), pos + new Vector3(0, 0.1f, 0));
-      BarrierUnits(bxf, xf, w, kit);
+      BarrierUnits(bxf, xf, w, kit, SideStreetClosure.Row(b.E, b.N, b.HeadingRad, w, SideStreetClosure.HeightNear(sides, b.E, b.N, 3) + WorldLoader.SideLift, hm.HeightAt));
       if (b.Gate) GatePiers(RegentsSet.InPark(b.E, b.N) ? rxf : gxf, xf, w); // the park's gates: Nash piers
     }
-    foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Urban.TryGetValue(Bollard, out var bollard) ? bollard : kit.Barrier, l, TileCentre(k), BarrierRange));
+    AddBarriers(steps, bxf, kit);
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
     foreach (var (k, l) in rxf) steps.Add(p => Multi(p, $"ParkGate_{k.Item1}_{k.Item2}", kit.ParkPier, l, TileCentre(k), BarrierRange));
     // Furniture by route (RoadDressings): kerb railings keep clear of OSM's (within a 4 m cell of one, or next to it)
@@ -417,16 +418,24 @@ public static class SceneryBuilder {
       steps.Add(p => Multi(p, $"Rail_{tile.Item1}_{tile.Item2}_{model}", model.Length > 0 ? kit.Urban[model] : kit.Rail, l, TileCentre(tile), RailRange, model.Length > 0 && kit.Detail == 2));
   }
 
-  // Close a road w wide: a row of black heritage bollards (SideStreetClosure) where the urban kit has them, else works barriers side by side.
-  static void BarrierUnits(Dictionary<(int, int), List<Transform3D>> bxf, Transform3D xf, float w, WorldKit kit) {
+  // Close a road w wide: a row of black heritage bollards (SideStreetClosure) where the urban kit has them, each sunk 8 cm into the foot
+  // its row gives it (none: the barrier's own height), else works barriers side by side.
+  static void BarrierUnits(Dictionary<(int, int), List<Transform3D>> bxf, Transform3D xf, float w, WorldKit kit, (double Offset, double FootH)[]? row = null) {
     var key = Tile(xf.Origin.X, xf.Origin.Z);
     if (kit.Urban.ContainsKey(Bollard)) {
-      foreach (var o in SideStreetClosure.Bollards(w)) Put(bxf, key, xf * new Transform3D(Basis.Identity, new Vector3((float)o, -0.08f, 0)));
+      foreach (var (o, foot) in row ?? [.. SideStreetClosure.Bollards(w).Select(o => (o, (double)xf.Origin.Y))])
+        Put(bxf, key, xf * new Transform3D(Basis.Identity, new Vector3((float)o, (float)foot - xf.Origin.Y - 0.08f, 0)));
       return;
     }
     var barrierW = kit.BarrierW;
     var nb = Math.Max(1, (int)MathF.Ceiling(w / barrierW));
     for (var u = 0; u < nb; u++) Put(bxf, key, xf * new Transform3D(Basis.Identity, new Vector3((u + 0.5f) / nb * w - w / 2, 0, 0)) * new Transform3D(Basis.FromScale(new Vector3(w / nb / barrierW, 1, 1)), Vector3.Zero));
+  }
+
+  // The closures BarrierUnits laid out, one batch a tile: bollards, or works barriers without the urban kit.
+  static void AddBarriers(Steps steps, Dictionary<(int, int), List<Transform3D>> bxf, WorldKit kit) {
+    var mesh = kit.Urban.GetValueOrDefault(Bollard) ?? kit.Barrier;
+    foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", mesh, l, TileCentre(k), BarrierRange));
   }
 
   static bool InWater(double[][] ring, double e, double n) {
@@ -499,7 +508,7 @@ public static class SceneryBuilder {
         if (isGate) { GatePiers(gxf, xf, w); gates.Add((w, xf)); }
       }
     }
-    foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Urban.TryGetValue(Bollard, out var bollard) ? bollard : kit.Barrier, l, TileCentre(k), BarrierRange));
+    AddBarriers(steps, bxf, kit); // ponytail: the single-loop world has no urban kit, so works barriers, never bollards
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.ParkPier, l, TileCentre(k), BarrierRange)); // the park's gates
     return gates;
   }
