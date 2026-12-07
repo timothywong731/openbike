@@ -1,6 +1,6 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1
 # world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.10.0')
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.10.1')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
@@ -24,7 +24,11 @@ Run dotnet @('test')
 if (-not $NoLaneCheck) { # the owner's lane rule (game/scripts/LaneCheck.cs): nothing static in any rideable lane, or no release
   $lane = Join-Path ([IO.Path]::GetTempPath()) "openbike-lane-check-$PID"
   New-Item -ItemType Directory $lane -Force | Out-Null; Set-Content "$lane/settings.json" '{}'
-  Run $godot @('--headless', '--path', 'game', '--import') # current imports: the check loads the models as the game will
+  # current imports: the check loads the models as the game will; watched like the lane check (10 minutes at most)
+  $i = Start-Process $godot -ArgumentList @('--headless', '--path', 'game', '--import') -NoNewWindow -PassThru
+  $null = $i.Handle
+  if (-not $i.WaitForExit(600000)) { Stop-Process $i -Force; throw 'Godot --import timed out (10 min) and was stopped' }
+  if ($i.ExitCode -ne 0) { throw "Godot --import failed ($($i.ExitCode))" }
   # A window, not --headless: the dummy renderer keeps no mesh or MultiMesh data to test. Watched like the export: 10 minutes at most.
   # (Start-Process joins its arguments into one line: the paths, which may hold spaces, are quoted)
   $c = Start-Process $godot -ArgumentList @('--path', 'game', '--disable-vsync', '--audio-driver', 'Dummy', '--', '--settings-path', "`"$lane/settings.json`"",
