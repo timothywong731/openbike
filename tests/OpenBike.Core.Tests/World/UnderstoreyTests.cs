@@ -36,6 +36,17 @@ public class UnderstoreyTests
         Assert.All(Understorey.Sections(Line((0, 0), (5, 0), (10, 0)), (_, _) => true, halfDepthM: 0.45), x => Assert.True(x.LenM <= 2 + 1e-9));
     }
 
+    [Theory] [InlineData(0.8)] [InlineData(0.95)] [InlineData(1.1)]
+    public void Sections_StayOffAWalkerLineAPairWide(double offM)
+    {
+        // A hedge mapped along a footpath (or a pavement's walker line) 0.8-1.1 m away: walking pairs would brush it, so none of it stands.
+        var walks = new LineIndex().Add(Line((528000, 183000), (528030, 183000)), 0);
+        bool Ok(double e, double n) => !walks.Near(e, n, Understorey.WalkClearM(Understorey.HedgeReachM));
+        Assert.Empty(Understorey.Sections(Line((528000, 183000 + offM), (528030, 183000 + offM)), Ok));
+        Assert.Equal(15, Understorey.Sections(Line((528000, 183002), (528030, 183002)), Ok).Count()); // 2 m off: it all stands
+        Assert.True(Understorey.WalkClearM(0) >= 0.45 + Pedestrians.PairSideM); // a body's half width beyond the outer walker of a pair
+    }
+
     [Theory] [InlineData(false)] [InlineData(true)]
     public void InsetEdges_RunInsideTheRingAtTheInset(bool clockwise)
     {

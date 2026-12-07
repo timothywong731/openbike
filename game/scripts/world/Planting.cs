@@ -7,14 +7,15 @@ namespace OpenBike.World;
 /// maps them and just inside every garden square's edge, a border of flower beds and shrubs inside that, the OSM flowerbeds filled with
 /// bed tiles (one colour a bed, mostly the Memorial Gardens' red), and grass tufts beside the park footpaths. Meshes from
 /// tools/assets/understorey.py, swaying like the trees (foliage_sway); everything is a MultiMesh with a visibility range. Nothing
-/// stands within a carriageway's reach plus RoadMarginM, on a footpath, in water, or where the Palace site or a monument owns the
-/// ground. Core's Understorey lays each shape out from its own start; a chunk keeps the pieces whose centre is inside it.</summary>
+/// stands within a carriageway's reach plus RoadMarginM, within a walking pair's reach of any footpath or pavement walker line
+/// (Understorey.WalkClearM), in water, or where the Palace site or a monument owns the ground. Core's Understorey lays each shape out
+/// from its own start; a chunk keeps the pieces whose centre is inside it.</summary>
 internal static class Planting {
   internal static readonly string[] Names = ["hedge-0", "hedge-1", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple",
     "grass-tuft-0", "grass-tuft-1", "grass-tuft-2"];
   static readonly string[] Beds = ["flowerbed-red", "flowerbed-red", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple"];
   const float CellM = 250, TuftCellM = 50, HedgeRange = 320, BedRange = 260, TuftRange = 45, Fade = 15;
-  const double HedgeHalfDepthM = 0.46, RoadMarginM = 1.0, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 0.8;
+  const double HedgeHalfDepthM = 0.46, RoadMarginM = 1.0, TuftPathM = 0.5, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 0.8;
   // understorey.py sinks each base a little under the ground; AssetLibrary lifts a mesh's lowest point to y = 0, so it goes back down here
   static float Sink(string name) => name.StartsWith("flowerbed") ? 0.08f : 0.045f;
 
@@ -28,17 +29,20 @@ internal static class Planting {
 
   /// <param name="inside">Is (e, n) this chunk's (or the single loop's) to place?</param>
   /// <param name="roads">Every carriageway, with its half width as reach.</param>
-  /// <param name="paths">The footpaths walkers follow (their reach 0).</param>
+  /// <param name="footpaths">Every line walkers follow, pavements included: the planting keeps off them all; tufts fringe the non-pavement ones.</param>
   internal static void Add(Steps steps, WorldData world, Heightmap hm, WorldKit kit, Func<double, double, bool> inside, LineIndex roads,
-      LineIndex paths, IEnumerable<Footpath> footpaths, Func<double, double, byte[], bool> isLand) {
+      IReadOnlyList<Footpath> footpaths, Func<double, double, byte[], bool> isLand) {
     if (kit.Planting.Count == 0) return;
     var veg = kit.Vegetation; var t = world.Terrain;
     double e0 = t.E0, n0 = t.N0, e1 = t.E0 + (t.Cols - 1) * t.CellM, n1 = t.N0 + (t.Rows - 1) * t.CellM, oe = world.Origin.E, on = world.Origin.N;
     var palace = kit.Palace && world.Area == WorldLoader.NetworkArea;
     var dressed = world.Area == WorldLoader.NetworkArea;
     byte[] land = [0, 1, 3], grass = [1];
-    bool Clear(double e, double n, double r) => isLand(e, n, land) && !roads.Near(e, n, RoadMarginM + r) && !paths.Near(e, n, r + 0.3)
+    var walks = new LineIndex();
+    foreach (var f in footpaths) walks.Add(f.Points, 0);
+    bool Free(double e, double n, double r) => isLand(e, n, land) && !roads.Near(e, n, RoadMarginM + r)
       && !(palace && PalaceSite.ReplaceVegetation(e, n)) && !(dressed && UrbanDressing.InMonument(kit, e, n));
+    bool Clear(double e, double n, double r) => Free(e, n, r) && !walks.Near(e, n, Understorey.WalkClearM(r));
     var groups = new Dictionary<(string Model, int X, int Z), List<Transform3D>>();
     void Put(string model, double e, double n, Basis basis, float cell, double? ground = null) {
       if (!kit.Planting.ContainsKey(model) && !kit.Urban.ContainsKey(model)) return;
@@ -51,7 +55,7 @@ internal static class Planting {
     // a section along (te, tn): the hedge's x along it (stretched to the section and sheared from the ground at one end to the ground at
     // the other, its middle halfway between, so sections meet end to end with no step and their walls upright), y up (its height), z across
     void Hedge(IReadOnlyList<double[]> line, string model, float height) {
-      foreach (var (e, n, te, tn, len) in Understorey.Sections(line, (e, n) => Clear(e, n, 0.5), HedgeHalfDepthM)) {
+      foreach (var (e, n, te, tn, len) in Understorey.Sections(line, (e, n) => Clear(e, n, Understorey.HedgeReachM), HedgeHalfDepthM)) {
         if (!inside(e, n)) continue;
         double ha = hm.HeightAt(e - te * len / 2, n - tn * len / 2), hb = hm.HeightAt(e + te * len / 2, n + tn * len / 2);
         var x = new Vector3((float)te, (float)((hb - ha) / len), (float)-tn) * (float)(len / Understorey.SectionM);
@@ -87,7 +91,7 @@ internal static class Planting {
         if (inside(e, n) && Clear(e, n, 1.5 * scale)) Put(bed, e, n, new Basis(Vector3.Up, (float)yaw).Scaled(new Vector3((float)scale, 1, (float)scale)), CellM);
     }
     foreach (var f in footpaths.Where(f => f.Kind != "pavement"))
-      foreach (var (e, n, h) in Understorey.Tufts(f.Points, TuftStepM, (e, n) => inside(e, n) && isLand(e, n, grass) && Clear(e, n, 0.2)))
+      foreach (var (e, n, h) in Understorey.Tufts(f.Points, TuftStepM, (e, n) => inside(e, n) && isLand(e, n, grass) && Free(e, n, 0.2) && !walks.Near(e, n, TuftPathM))) // ankle-high: a fringe walkers may brush
         if (BushThinning.Keep(h >> 7, kit.BushDensity))
           Put($"grass-tuft-{(h >> 18 & 255) % 3}", e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
 

@@ -163,7 +163,7 @@ public static class SceneryBuilder {
     PropSteps(steps, benches, bins, kit);
     var roads = new LineIndex();
     foreach (var r in world.Roads) roads.Add(r.Points, (r.WidthM > 0 ? r.WidthM : 6) / 2);
-    Planting.Add(steps, world, hm, kit, (_, _) => true, roads, new LineIndex(), [], is_); // ponytail: no tufts here (M1's footpaths are read by its life, not here)
+    Planting.Add(steps, world, hm, kit, (_, _) => true, roads, WorldLoader.ReadLife(world.Area).Footpaths, is_); // M1's footpaths: kept clear, and tufted
     steps.Add(p => Aviary(p, hm, L, kit));
     // Hand-placed props: drop them into this scene without touching code.
     steps.Add(p => { if (ResourceLoader.Exists("res://world/regents_park/Dressing.tscn")) p.AddChild(GD.Load<PackedScene>("res://world/regents_park/Dressing.tscn").Instantiate()); });
@@ -246,7 +246,7 @@ public static class SceneryBuilder {
       banners, NearOsm, carriageways, paths, chunk.Area == "london_p1" ? Dressed : null);
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
     UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground);
-    Planting.Add(steps, chunk, hm, kit, Inside, carriageways, paths, footpaths, ground);
+    Planting.Add(steps, chunk, hm, kit, Inside, carriageways, footpaths, ground);
   }
 
   static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood

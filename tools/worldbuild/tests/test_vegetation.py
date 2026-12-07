@@ -54,8 +54,12 @@ def test_gardens_drop_back_gardens_and_specks():
     square = [(528000, 183000), (528060, 183000), (528060, 183040), (528000, 183040), (528000, 183000)]
     speck = [(528100, 183000), (528108, 183000), (528108, 183008), (528100, 183008), (528100, 183000)]
     back = [(528200, 183000), (528260, 183000), (528260, 183040), (528200, 183040), (528200, 183000)]
+    # a palace's private grounds are not a garden square: Buckingham Palace Garden is leisure=garden, tourism=park and 18 ha
+    palace = [(528400, 183000), (528440, 183000), (528440, 183040), (528400, 183040), (528400, 183000)]
+    estate = [(527000, 182000), (527400, 182000), (527400, 182300), (527000, 182300), (527000, 182000)]   # 12 ha, untagged otherwise
     base = {"elements": [_way(10, square, leisure="garden", name="Some Square"), _way(11, speck, leisure="garden"),
-                         _way(12, back, leisure="garden", **{"garden:type": "residential"})]}
-    out = vegetation.build_layers({"elements": []}, base, (527000, 182000, 529000, 184000))
+                         _way(12, back, leisure="garden", **{"garden:type": "residential"}),
+                         _way(13, palace, leisure="garden", tourism="park", access="private"), _way(14, estate, leisure="garden")]}
+    out = vegetation.build_layers({"elements": []}, base, (526900, 181900, 529000, 184000))
     (garden,) = out["gardens"]
     assert abs(Polygon(garden).area - 2400) < 2

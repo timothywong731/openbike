@@ -68,6 +68,11 @@ public sealed class VegetationData
 public static class Understorey
 {
     public const double SectionM = 2, TileM = 2, TuftNearM = 0.3, TuftFarM = 1.0; // a fringe along the path edge, not weeds across the lawn
+    public const double HedgeReachM = 0.5; // a hedge section's half depth (0.46 m), rounded up
+
+    /// <summary>How far the centre of a piece reaching <paramref name="reachM"/> keeps from a line walkers follow (a footpath or a
+    /// pavement's walker line): the furniture's 0.45 m beyond a walking pair's side step, so the outer walker of a pair never brushes it.</summary>
+    public static double WalkClearM(double reachM) => reachM + 0.45 + Pedestrians.PairSideM;
 
     /// <summary>Each segment of the line cut into equal sections of SectionM or a little less (centre, direction, length), kept where
     /// <paramref name="ok"/> holds at its centre and both ends. Where the line turns, the sections either side of the corner reach past it
