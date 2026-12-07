@@ -32,7 +32,6 @@ public partial class Traffic : Node3D {
   readonly float[] _roll;
   readonly bool[] _near;
   readonly string[] _model; // each pooled oncoming car's model (Models): its pass-by sound
-  readonly Random _passRng = new();
   readonly MeshInstance3D[][] _distant;
   readonly IReadOnlyList<LaneTraffic> _distantLanes;
   float _at = float.NaN;
@@ -145,7 +144,7 @@ public partial class Traffic : Node3D {
     var d = p.DistanceTo(cam);
     if (d < PassM && !_near[i]) {
       _near[i] = true;
-      if (Ambient is { } a && IsInstanceValid(a)) a.TryPlayAt(PassBy.Sound(_model[i], _passRng.NextDouble()), p);
+      if (Ambient is { } a && IsInstanceValid(a)) a.TryPlayAt(PassBy.Sound(_model[i], Random.Shared.NextDouble()), p);
     } else if (d > 2 * PassM) _near[i] = false;
   }
 

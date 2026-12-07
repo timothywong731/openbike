@@ -38,7 +38,7 @@ public partial class BikeAudio : Node {
   public override void _Ready() {
     _wind = Loop("wind_loop"); _chain = Loop("chain_loop"); _free = Loop("freewheel_loop");
     foreach (var s in Enum.GetValues<RoadSurface>()) _roll[(int)s] = Loop(RoadSurfaces.LoopId(s));
-    foreach (var id in RideStings.Ids.Append("bike_creak")) AudioDirector.I?.LoadSfx(id); // a sound loads from disk when first played (tens of ms): now, not on the lap line
+    foreach (var id in RideStings.Ids.Append("bike_creak").Append("banner_pop")) AudioDirector.I?.LoadSfx(id); // a sound loads from disk when first played (tens of ms): now, not on the lap line or at a junction
   }
 
   AudioStreamPlayer? Loop(string id) {
