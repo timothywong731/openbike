@@ -185,6 +185,6 @@ Research date: 2026-12-05. User photographs are the four attached images, copied
 - Admiralty: `HBjPndKv9BH9nlEr8aYwAQ`, 2022-06, 51.5068051,-0.1284558. Reverse heading 225° shows tunnel depth/soffits; forward heading shows the Trafalgar-side context and temporary construction, not a full facade survey.
 - Constitution Hill: `Yz3rSARv1XWRlGzHNhtbwA`, 2022-06, 51.5022943,-0.1451170, heading 120°. Mature planes, rail boundary and the relationship between road and park-side path.
 - Apsley: `egLjx75XZyPMyEhwqMox0A`, 2022-08, 51.5028611,-0.1519929, heading 10°. Screen/House/crossing context. `XQ-1wTnMg3GA8VVizSHQ0g`, 2012-05 was obscured by a bus and is not sufficient for geometric decisions.
-- Marble: `1dIk-sda9aCsq-b7VT4C7w`, 2012-05, 51.5133276,-0.1590249. Partial arch detail and street/park edge only; a van obscures part of the monument. Third-party sphere results were not used as primary evidence. Use the listed-entry geometry description and independently confirm full faces during blockout.
+- Marble: no longer cited. Marble Arch was rebuilt in M11 from open references only (OpenStreetMap, the EA LiDAR DSM, Historic England list entry 1239534 and look-only Commons photographs); see `content/landmarks/SOURCES.md`, Hyde Park west and Park Lane.
 
 Panoramas are dated references, not verification of present-day construction, flags or exact furniture positions. Sources are linked beside each design claim. No new third-party model or texture has been downloaded/imported in this pass.
