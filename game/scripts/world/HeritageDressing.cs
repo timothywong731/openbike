@@ -4,47 +4,24 @@ using OpenBike.Core.World;
 namespace OpenBike.World;
 
 public partial class HeritageDressing : Node3D {
-  const string Dir = "res://assets/models/landmarks/";
-  static readonly (string Model, double E, double N)[] Sites = [
-    ("admiralty-arch", 529967.8, 180310.29),
-    ("apsley-gate", 528321.14, 179867.14),
-    ("marble-arch", 527852, 180968),
-    ("wellington-arch", 528445.05, 179799.05),
-    ("apsley-house", 528380.25, 179901.14),
-    ("serpentine-south", 526761, 179994),
-    ("serpentine-north", 527008.5, 180269),
-    ("memorial-gates", 528565, 179795),
-    ("achilles-pedestal", 528307.0, 180014.0),
-    ("nelson-column", 530018.74, 180419.57),
-    ("trafalgar-square", 529989, 180525),
-    ("serpentine-bridge", 526919.5, 180172.8),
-    ("duke-of-york-column", 529758.75, 180251.88),
-    ("mall-artillery-memorial", 529809.61, 180158.84),
-    ("horse-guards", 530088.6, 180090),
-    ("st-martin-in-the-fields", 530102.7, 180541.3),
-    ("national-gallery", 529970.0, 180557.0),
-    ("canada-house", 529919.7, 180433.01),
-    ("south-africa-house", 530094.86, 180466.32),
-    ("grand-buildings", 530142.23, 180389.0),
-    ("london-central-mosque", 527382, 182715.23),
-    ("hyde-park-barracks", 527420, 179720),   // Hyde Park west (M11): tools/assets/hyde_west.py
-    ("serpentine-lido", 527140, 179995),
-    ("joy-of-life-fountain", 528076.5, 180452.6),
-    ("cumberland-gate-lodge", 527675, 180885.5),
-  ];
+  /// <summary>The hero landmarks' sites (game/assets/manifest/heritage.json, art bible section 6); none with --nearby-off.</summary>
+  static readonly Lazy<(string Dir, HeritageSite[] Sites)> manifest = new(() => OS.GetCmdlineUserArgs().Contains("--nearby-off") ? ("", [])
+    : HeritageSite.Parse(Godot.FileAccess.GetFileAsString("res://assets/manifest/heritage.json")));
 
   [Export] public bool Mall { get; set; }
 
-  internal static HashSet<string> Available() => OS.GetCmdlineUserArgs().Contains("--nearby-off")
-    ? [] : Sites.Select(site => site.Model).Where(model => ResourceLoader.Exists(Dir + model + ".glb")).ToHashSet();
+  internal static HashSet<string> Available() {
+    var (dir, sites) = manifest.Value;
+    return sites.Select(site => site.Name).Where(model => ResourceLoader.Exists(dir + model + ".glb")).ToHashSet();
+  }
 
   public override void _Ready() {
     var available = Available();
     var origin = App.I.World.World.Origin;
-    for (var i = 0; i < Sites.Length; i++) {
-      var (model, e, n) = Sites[i];
-      if ((model == "admiralty-arch") != Mall || !available.Contains(model)) continue;
-      using var scene = GD.Load<PackedScene>(Dir + model + ".glb");
+    var (dir, sites) = manifest.Value;
+    foreach (var (model, e, n, mall) in sites) {
+      if (mall != Mall || !available.Contains(model)) continue;
+      using var scene = GD.Load<PackedScene>(dir + model + ".glb");
       var node = scene.Instantiate<Node3D>();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
       AddChild(node);

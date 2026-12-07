@@ -23,9 +23,9 @@ T = math.radians(16.7)
 
 
 def heritage_site(model):
-    text = (ROOT / "game/scripts/world/HeritageDressing.cs").read_text(encoding="utf-8")
-    e, n = re.search(rf'\("{model}", ([\d.]+), ([\d.]+)\)', text).groups()
-    return float(e), float(n)
+    doc = json.loads((ROOT / "game/assets/manifest/heritage.json").read_text(encoding="utf-8"))
+    site = next(a["site"] for a in doc["assets"] if a["name"] == model)   # HeritageDressing's site
+    return float(site["e"]), float(site["n"])
 
 
 def bng(u, w):
