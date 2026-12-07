@@ -63,4 +63,5 @@ file; run `python tools/assets/build_assets.py mall_lamp`), the art bible's refe
 the concept image "Buckingham Palace.png" (an octagonal pedestal, a tall faceted column, twin bracketed lanterns, a cup and a gilded
 crown). Look-only reference: Historic England list entry 1239084 (44 lamp standards lining the road and circus in front of the Palace,
 1911, Sir Aston Webb: twin bracketed lamps, fluted stem; theirs carry a ship over a cypher, the concept a crown), which also gives the
-count behind their 55 m pitch along The Mall. 1,904 triangles (LOD0) and 508 (LOD1); qa_check passed with no errors.
+count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the Palace
+forecourt, where palace.py's older lamps stood. 1,904 triangles (LOD0) and 508 (LOD1); qa_check passed with no errors.

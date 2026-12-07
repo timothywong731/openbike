@@ -56,6 +56,7 @@ MATERIALS = {}
 BASE_CHECKS = []
 CLEARANCE_CHECKS = []
 TREES = []
+LAMPS = []   # (u, v, h) of the forecourt's lamp markers
 
 
 class Batch:
@@ -475,22 +476,6 @@ def gate(batch, a, b, v, data, royal=False):
         crown(batch,c,v,h+4.4,.55)
 
 
-def lamp(batch, u, v, h):
-    BASE_CHECKS.append(("lamp",u,v,h))
-    for z,w,dz in [(.15,.7,.3),(.4,.5,.25),(.7,.35,.4)]:
-        batch.box((u,v,h+z),(w,w,dz),"iron")
-    batch.cylinder((u,v,h+.85),.15,3.8,"iron",top=.09,sides=8)
-    for du,dv in ((0,0),(-.7,0),(.7,0)):
-        batch.beam((u,v,h+4),(u+du,v+dv,h+4.65),.1,"iron")
-        batch.cylinder((u+du,v+dv,h+4.5),.23,.7,"white",top=.35,sides=4)
-        for a in range(4):
-            t=a*math.tau/4
-            batch.beam((u+du+.23*math.cos(t),v+dv+.23*math.sin(t),h+4.5),
-                       (u+du+.35*math.cos(t),v+dv+.35*math.sin(t),h+5.2),.045,"iron")
-        batch.cylinder((u+du,v+dv,h+5.2),.4,.35,"iron",top=.08,sides=4)
-        batch.ellipsoid((u+du,v+dv,h+5.63),(.1,.1,.13),"gold")
-
-
 def ground_patch(batch, data, bounds, inside, material, step=4, forecourt=False):
     u0,v0,u1,v1=bounds
     for u in range(u0,u1,step):
@@ -575,8 +560,10 @@ def furniture(batch, data):
         gate(batch,a,b,43,data,royal=(b-a<20))
     for u in (-67,-48,-39,-9,9,39,48,67):
         pier(batch,u,43,data.height(u,43)+.055)
+    # The forecourt's lamps are markers: the game stands The Mall's crowned standard (tools/assets/mall_lamp.py) on each, its front
+    # (+Y) to the road. Along The Mall itself the game's own placement runs them on at one pitch (SceneryBuilder.Furniture).
     for u in (-61,-31,31,61):
-        lamp(batch,u,48,data.height(u,48)+.055)
+        LAMPS.append((u,48,data.height(u,48)+.055))
     for side in (-1,1):
         # Forecourt side returns, ending before the north cycle track.
         for j in range(18):
@@ -587,13 +574,7 @@ def furniture(batch, data):
         for z in (.5,2.8):
             batch.beam((side*68,0,data.height(side*68,0)+.055+z),
                        (side*68,42,data.height(side*68,42)+.055+z),.12,"iron")
-    # Lamps replace only the first 250 m of generated Mall furniture.
     checked=[]
-    for v in range(160,441,35):
-        for u in (-11.6,11.6):
-            if data.clear(u,v,.6):
-                lamp(batch,u,v,data.height(u,v))
-                checked.append((u,v))
     # Simple park-side rails: two horizontal bars and capped posts, kept outside every carriageway.
     for side in (-1,1):
         last=None
@@ -645,7 +626,7 @@ def furniture(batch, data):
                 u=side*75
                 if data.clear(u,v+8,2):
                     tree(batch,u,v+8,RNG.uniform(12,16),data)
-    assert all(data.clear(u,v,.3) for u,v in checked), "authored tree/lamp intersects a road"
+    assert all(data.clear(u,v,.3) for u,v in checked), "authored tree intersects a road"
 
 
 def save_and_export(batches, stats):
@@ -722,6 +703,12 @@ def main():
             marker.location=xyz((u,v,h))
             marker.rotation_euler=(0,0,i*2.39996)
             marker.scale=(height,)*3
+            bpy.data.collections['palace-furniture'].objects.link(marker)
+            batches[2].objects.append(marker)
+        for i,(u,v,h) in enumerate(LAMPS):
+            marker=bpy.data.objects.new(f"Lamp_{i:02}",None)
+            marker.location=xyz((u,v,h))
+            marker.rotation_euler=(0,0,math.atan2(UN,UE))   # +Y along +v, toward the road beyond the forecourt
             bpy.data.collections['palace-furniture'].objects.link(marker)
             batches[2].objects.append(marker)
     assert stats['buckingham-palace']<30000,stats

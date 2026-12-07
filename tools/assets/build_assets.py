@@ -9,10 +9,12 @@ Run from the repository root with the worldbuild venv's Python (it has pytest an
 
 Options: --no-build, --no-qa, --no-sheets, --no-tests; --glb PATH ... (check these GLBs as well); --all-glbs (QA every GLB under
 game/assets/models, not only the ones just built); --update-allowlist (record the checked GLBs' QA counts as their allowance);
---review-dir DIR (default build/asset-review); --blender EXE.
+--review-dir DIR (default build/asset-review); --blender EXE; --python EXE (default: the `python` on PATH).
 
-Each script runs in its own `blender -b --factory-startup --python-exit-code 1` (log in build/asset-logs/<script>.log); the GLBs it
-wrote are the ones under game/assets/models modified since it started. QA runs the vendored qa_check on every GLB in one Blender
+Each script that uses bpy (itself or through a tools/assets module it imports) runs in its own `blender -b --factory-startup
+--python-exit-code 1`; the others (frontage_signs, surface_detail: textures, no bpy) run in --python, which must have Pillow, as
+Blender's own Python has none. Logs in build/asset-logs/<script>.log; the GLBs a script wrote are the ones under game/assets/models
+modified since it started. QA runs the vendored qa_check on every GLB in one Blender
 (qa_batch.py) and gates floating parts, inside-out parts, z-fighting pairs and qa_check's error count against
 tools/assets/qa_allowlist.json: a GLB missing from the list is allowed none, so every new asset must pass qa_check outright; the list
 records the known counts of older assets, and a count above its allowance fails. Review sheets: review_sheet.py. Exit 1 when a
@@ -21,6 +23,8 @@ script, the QA gate, the sheets or the tests fail.
 import argparse
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -44,6 +48,15 @@ def scripts():
     return sorted(p.stem for p in HERE.glob("*.py") if p.stem not in HELPERS and p.stem not in EXTERNAL and not p.stem.startswith("_"))
 
 
+def uses_blender(name, seen=None):
+    """Does tools/assets/<name>.py need Blender: does it import bpy, bmesh or mathutils, itself or through a module of tools/assets?"""
+    seen = seen if seen is not None else set()
+    seen.add(name)
+    imports = re.findall(r"^\s*(?:from|import)\s+(\w+)", (HERE / f"{name}.py").read_text(encoding="utf-8"), re.M)
+    return any(m in ("bpy", "bmesh", "mathutils") or m not in seen and (HERE / f"{m}.py").exists() and uses_blender(m, seen)
+               for m in imports)
+
+
 def rel(path):
     return Path(path).resolve().relative_to(ROOT).as_posix()
 
@@ -54,10 +67,14 @@ def blender(exe, script, *args, log=None):
         return subprocess.run(cmd, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT).returncode
 
 
-def build(exe, name, logs):
-    """Run one asset script; (ok, the GLBs it wrote, seconds)."""
+def build(exe, python, name, logs):
+    """Run one asset script, in Blender if it needs it, else in python; (ok, the GLBs it wrote, seconds)."""
     start = time.time()
-    code = blender(exe, HERE / f"{name}.py", log=logs / f"{name}.log")
+    if uses_blender(name):
+        code = blender(exe, HERE / f"{name}.py", log=logs / f"{name}.log")
+    else:
+        with open(logs / f"{name}.log", "w", encoding="utf-8") as out:
+            code = subprocess.run([python, str(HERE / f"{name}.py")], cwd=ROOT, stdout=out, stderr=subprocess.STDOUT).returncode
     built = sorted(rel(p) for p in MODELS.rglob("*.glb") if p.stat().st_mtime >= start - 1)
     return code == 0, built, time.time() - start
 
@@ -107,6 +124,7 @@ def main(argv=None):
     p.add_argument("--update-allowlist", action="store_true")
     p.add_argument("--review-dir", default=str(ROOT / "build/asset-review"))
     p.add_argument("--blender", default=os.environ.get("BLENDER", BLENDER))
+    p.add_argument("--python", default=shutil.which("python") or sys.executable, help="for the scripts without bpy (needs Pillow)")
     a = p.parse_args(argv)
     logs = ROOT / "build/asset-logs"
     logs.mkdir(parents=True, exist_ok=True)
@@ -119,7 +137,7 @@ def main(argv=None):
             if name in EXTERNAL:
                 print(f"[build] {name}: skipped, {EXTERNAL[name]}")
                 continue
-            ok, built, secs = build(a.blender, name, logs)
+            ok, built, secs = build(a.blender, a.python, name, logs)
             print(f"[build] {name}: {'ok' if ok else 'FAILED'} in {secs:.0f} s, {len(built)} GLB(s) (log build/asset-logs/{name}.log)")
             if not ok:
                 failed.append(f"{name}.py failed")

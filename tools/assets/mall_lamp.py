@@ -3,7 +3,7 @@
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/mall_lamp.py
 (or: python tools/assets/build_assets.py mall_lamp, which also QA's it and renders its review sheet)
 
-Writes game/assets/models/urban/mall-crown-lamp.glb (LOD0) and mall-crown-lamp-lod1.glb (from 150 m). Original geometry after the
+Writes game/assets/models/urban/mall-crown-lamp.glb (LOD0) and mall-crown-lamp-lod1.glb (from 217 m). Original geometry after the
 concept "Buckingham Palace.png": a tall faceted cast-iron standard on an octagonal pedestal, a capital, two bracketed lanterns hanging
 either side of the stem across the kerb, an urn and a gilded crown. (The real Aston Webb standards of 1911, Historic England 1239084,
 carry twin bracketed lamps and a fluted stem but a ship over a cypher on top; the concept and the owner's brief crown them.)
@@ -114,7 +114,8 @@ def near(m):
 
 
 def far(m):
-    """LOD1 (from 150 m): the same outline as merged hexagonal profiles, a colour per band; no bars, braces, arches or cross."""
+    """LOD1 (from 217 m, the switch of its 250 m tile batch: art bible 5): the same outline as merged hexagonal profiles, a colour per
+    band; no bars, braces, arches or cross."""
     sides, g = 6, grow(6)
 
     def profile(x, levels, colours):

@@ -36,6 +36,11 @@ public partial class PalaceDressing : Node3D {
         foreach (var step in SceneryBuilder.TreeSteps("Trees_" + g.Key, kit.Trees[g.Key], xf, xf.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / xf.Count, kit.Detail > 0))
           step(this);
       }
+      // The forecourt's lamps are markers too: The Mall's crowned standard (its LOD pair), its front to the road as the marker faces.
+      var lamps = furniture.FindChildren("Lamp_*", "Node3D", true, false).OfType<Node3D>().Select(t => inverse * t.GlobalTransform).ToList();
+      if (lamps.Count > 0 && kit.Urban.TryGetValue(SceneryBuilder.MallLamp, out var near) && kit.Urban.TryGetValue(SceneryBuilder.MallLamp + "-lod1", out var far))
+        foreach (var step in SceneryBuilder.LodPropSteps("Lamps_forecourt", near, far, lamps, lamps.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / lamps.Count, kit.Detail == 2))
+          step(this);
     }
     var markers = furniture?.FindChildren("Visitor_*", "Node3D", true, false).OfType<Node3D>().OrderBy(n => n.Name.ToString()).ToArray() ?? [];
     var visitors = Math.Min(markers.Length, PalaceSite.Visitors(WorldDetailLevel.For(App.I.Settings.WorldDetail).Walkers));

@@ -133,20 +133,27 @@ track's decals). Then:
 
 Triangles per GLB (after triangulation). LOD1 is a separate GLB, `<name>-lod1.glb`, built by the same script from the same parts with
 fewer sides and no detail under 0.1 m; it keeps the LOD0 outline (grow parts slightly where sides are dropped, as `trees.py` does).
-Godot shows LOD0 to the near distance and LOD1 from there to the cull distance, cross-fading over the fade band (Forward+), per
-MultiMesh batch (`SceneryBuilder.TreeSteps` pattern).
+Godot shows LOD0 to the near distance and LOD1 from there to the cull distance, cross-fading over the fade band (Forward+).
 
-| class | LOD0 | LOD1 | LOD0 -> LOD1 | cull | shadow | today (0.11.0) |
-|---|---|---|---|---|---|---|
-| ground-flush detail (drain, cover, kerb) | 300 | - | - | 120-290 m | off | 20-908 |
-| small prop (bollard, bin, button, sign) | 400 | 150 | 60 m | 290 m | High only | 120-592 |
-| medium prop (lamp, signal, bench, kiosk, shelter) | 2500 | 40 % of LOD0, <= 800 | 150 m +-20 (from the batch centre) | 350 m | High only | 316-1964 |
-| railing / fence, per 2 m section | 900 | 250 | 60 m | 400 m | High only | 596-828 |
-| shrub, groundcover | 1500 | 500 | 60 m | 350 m | off | 518-1476 |
-| tree (M7) | 3500 | 1200 | 320 m +-40 | 800 m | Medium+ | 3350-3454 / 1104-1160 |
-| frontage module | 4500 | 1500 | 250 m | 1500 m | on | 810-4507 |
-| hero landmark | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
-| vehicle, person | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
+**A MultiMesh batch switches as one.** Godot measures a batch's visibility range from one point of it (inside the batch's cell), so
+every prop in the cell changes LOD on that one distance, not its own. A switch only works when it stands beyond the cell's
+half-diagonal, plus how far a rider can be from a prop she passes (20 m: The Mall's lamps stand 10.5 m from its centreline), plus the
+fade: `Core.World.BatchLod.SwitchM(cell, fade)`, tested in `BatchLodTests`. Nearer than that, a prop beside the rider shows its LOD1, or
+dithers, wherever its cell's corner is. So the switch below is the one for the cell the placing code batches the class in; a family that
+wants its LOD1 nearer must batch in smaller cells (more draw calls), not lower the number. Props placed one node each (vehicles,
+people, landmarks) switch on their own distance.
+
+| class | batch cell | LOD0 | LOD1 | LOD0 -> LOD1 | cull | shadow | today (0.11.0) |
+|---|---|---|---|---|---|---|---|
+| ground-flush detail (drain, cover, kerb) | - | 300 | - | - | 120-290 m | off | 20-908 |
+| small prop (bollard, bin, button, sign) | 150 m (`UrbanDressing`) | 400 | 150 | 136 m +-10 | 290 m | High only | 120-592 |
+| medium prop (lamp, signal, bench, kiosk, shelter) | 250 m tile (`SceneryBuilder`) | 2500 | 40 % of LOD0, <= 800 | 217 m +-20 (`LodPropSteps`) | 350 m | High only | 316-1964 |
+| railing / fence, per 2 m section | 250 m tile | 900 | 250 | 217 m +-20 | 400 m | High only | 596-828 |
+| shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
+| tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
+| frontage module | 125 m | 4500 | 1500 | 250 m | 1500 m | on | 810-4507 |
+| hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
+| vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
 
 - **Impostors** (a camera-facing quad or an 8-view octahedral card) are for trees and landmarks beyond their LOD1 cull, when the far
   ground needs them. Not built yet; budget 2 triangles, one shared atlas per family.
@@ -204,12 +211,14 @@ its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show eac
 - after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
   with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
   drawn), a cup and a gilded crown, 6.8 m;
-- 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 150 m, merged six-sided profiles at the same apothem): medium-prop budget;
+- 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
 - three materials (Finish, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
   occlusion, alpha 1, flat shaded, pivot at the pedestal's centre, front +Y;
 - QA clean (0 floating, 0 inside-out, 0 z-fighting, 0 errors), after three fixes the gate caught: an orb floating above the far
   LOD's crown, two bracket arms sharing their start caps, and a cross bar 1 mm from the upright's faces;
-- placed along The Mall paired across the road every 55 m (Historic England's 44 standards, list entry 1239084, line its 1 km on both
-  sides and the Memorial circus), replacing the generic ceremonial lantern there; 23 stand, lane check 0.
+- placed along The Mall paired across the road every 55 m, its whole 1 km from the Memorial circus to Admiralty Arch at one pitch
+  (Historic England's 44 standards, list entry 1239084, line its 1 km on both sides and the Memorial circus), replacing the generic
+  ceremonial lantern and, on the Palace's stretch, palace.py's older three-lantern lamp; four more stand on the Palace forecourt
+  (palace.py's `Lamp_` markers). 39 stand (35 on The Mall, 4 on the forecourt), lane check 0.
 - The real 1911 standards (Aston Webb) carry a ship over a cypher on top; the concept and the owner's brief crown them, and the
   crown is what we built.
