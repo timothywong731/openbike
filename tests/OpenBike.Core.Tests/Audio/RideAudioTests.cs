@@ -43,12 +43,12 @@ public class RideAudioTests {
   [Fact] public void OneShotCooldowns() {
     var plays = Ride(new OneShotScheduler(OneShotScheduler.Ambient, new Random(42)), 90 * 60); // a 90-minute workout
     Assert.Equal(plays, Ride(new OneShotScheduler(OneShotScheduler.Ambient, new Random(42)), 90 * 60)); // deterministic for a seed
-    Assert.Equal(["car_horn", "church_bells_far", "dog_bark", "ducks"], plays.Select(p => p.Id).Distinct().Order());
-    Assert.DoesNotContain(plays, p => p.Id is "car_pass" or "bus_pass");                // event-only: never on their own
+    Assert.Equal(["bus_brakes", "car_horn", "church_bells_far", "clock_chime_far", "dog_bark", "ducks", "pigeons"], plays.Select(p => p.Id).Distinct().Order());
+    Assert.DoesNotContain(plays, p => p.Id is "car_pass" or "bus_pass" or "cab_pass");  // event-only: never on their own
     Assert.True(plays[0].T >= 45);
     foreach (var g in plays.GroupBy(p => p.Id)) {
       var gaps = g.Zip(g.Skip(1), (a, b) => b.T - a.T).ToList();
-      Assert.True(gaps.Count >= 5, g.Key);
+      Assert.True(gaps.Count >= (g.Key == "clock_chime_far" ? 4 : 5), g.Key);          // the far clock: every 7-14 min
       Assert.All(gaps, x => Assert.True(x >= (g.Key == "car_horn" ? 180 : 45), $"{g.Key} gap {x}"));
       Assert.True(gaps.Distinct().Count() > gaps.Count / 2, $"{g.Key}: jitter, not a fixed period");
     }
