@@ -51,7 +51,9 @@ shade, which the rig's sky fill does not carry. The hard surfaces emit `albedo x
 red asphalt 1.2 x `red_lift` 1.6, setts 1.0, flags and gravel 0.6 (their concept sunlit/shade ratios are higher). Grass and the wood
 floor take `grass_lift` 0.25 of their albedo half-greyed: at 0.6 of the full albedo the lawn in shade came out nearly as bright as in
 the sun and neon green, and the tree shadows vanished (lawn sun/shade ~2.2 and saturation ~0.75 now, the concept's 1.3-2.4 and
-0.6-0.8, its shaded lawn a muted green). Fitted to the concept: with the measured response of this renderer (sunlit roughly 3x
+0.6-0.8, its shaded lawn a muted green). The lift is the light rig's (`LightRig.GrassLift`, set on each ride's terrain): golden
+hour and midday keep 0.25; Overcast takes 0.15, as its sky lights the shade itself and no sunlit facade bounces into it, and at
+0.25 its lawn read brighter than 0.11's (green p50 161 against 156; 0.15 gives 156, saturation 0.81). Fitted to the concept: with the measured response of this renderer (sunlit roughly 3x
 albedo, sky-only shade roughly 0.2x after AgX), a lift of about 1.2 brings the asphalt's sun/shade ratio from ~12 to ~2.5.
 `shade_lift` is a material uniform: if a later light rig gives the shade more fill, lower it there, not the albedos. Open for that
 work: park paths are asphalt and keep its 1.2, so tree shadows on them stay faint (0.12 review, the Hyde Park paths).
@@ -82,7 +84,7 @@ streets up to 40 mph:
 | hazard warning line | 1008 | 6 m / 3 m, 150 mm | the last 30 m before a give-way line |
 | give way | 1003, 1023 | two broken lines (0.6 m / 0.3 m, 200 mm, 0.3 m apart) at the busier road's kerb; triangle 2.8 x 1.25 m 15 m before | OSM way ends on a busier road |
 | stop line, advanced stop line | 1001, 1001.2 | 200 mm; ASL box 5 m with the cycle symbol | 2 m back from the junction at OSM traffic signals (at the node or up to 12 m ahead of it); 3 m before signal crossings. A signal node within a controlled crossing's reach (20.6 m: UK mappers put one each side of a signal crossing) is that crossing's; one with no junction near marks nothing |
-| zebra | 1048 (stripes), 1003.1, 1001.3 | 0.6 m stripes 1.2 m apart across a 3 m crossing; give way 1.1 m before; 8 zig-zags of 2 m on each approach at both kerbs and the centre; Belisha beacon points on the footway 0.55 m behind each kerb at each end of the crossing (Marker3D `Belisha_*`, group `belisha_beacon`, for street dressing; no model yet) | OSM `crossing=zebra` |
+| zebra | 1048 (stripes), 1003.1, 1001.3 | 0.6 m stripes 1.2 m apart across a 3 m crossing; give way 1.1 m before; 8 zig-zags of 2 m on each approach at both kerbs and the centre, each 500 mm across the 100 mm line's outer edges and within 250 mm of the kerb (Pedestrian Crossing Regulations 1997 schedule 1 diagram 1, carried on by TSRGD 2016; 0.12 drew 340 mm, which read as cracks from the saddle); Belisha beacon points on the footway 0.55 m behind each kerb at each end of the crossing (Marker3D `Belisha_*`, group `belisha_beacon`, for street dressing; no model yet) | OSM `crossing=zebra` |
 | signal crossing | 1055.1, 1001, 1001.3 | studs as broken lines; stop lines; zig-zags | OSM `crossing=traffic_signals` |
 | cycle crossing | elephant footprints | 0.5 m squares at 1 m | OSM marked cycle crossings |
 | LOOK RIGHT / LOOK LEFT | legend | 2.4 x 0.6 m at each kerb, read from the kerb; LOOK LEFT at a one-way's far kerb | zebra and signal crossings |

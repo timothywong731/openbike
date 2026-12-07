@@ -20,7 +20,7 @@ public static class RiderPoses {
         for (Node n = mi; n != rig; n = n.GetParent()) xf = ((Node3D)n).Transform * xf;
         var nb = xf.Basis.Inverse().Transposed();
         var albedo = ((StandardMaterial3D)mi.Mesh.SurfaceGetMaterial(0)).AlbedoColor;
-        var c = albedo.SrgbToLinear(); c.A = albedo == RiderAvatar.Jersey ? 1 : albedo == RiderAvatar.Helmet ? .5f : 0;
+        var c = albedo.SrgbToLinear(); c.A = albedo == RiderAvatar.Albedo(RiderAvatar.Jersey) ? 1 : albedo == RiderAvatar.Albedo(RiderAvatar.Helmet) ? .5f : 0;
         var a = mi.Mesh.SurfaceGetArrays(0); var b = v.Count;
         foreach (var p in a[(int)Mesh.ArrayType.Vertex].AsVector3Array()) { v.Add(xf * p); col.Add(c); }
         foreach (var q in a[(int)Mesh.ArrayType.Normal].AsVector3Array()) nrm.Add((nb * q).Normalized());
