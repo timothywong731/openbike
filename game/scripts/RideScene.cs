@@ -180,7 +180,7 @@ public partial class RideScene : Node3D {
         "memorial-mall" => (Site(-3, 172, 7.7), Site(0, 60, 16)),   // the "Buckingham Palace" concept's view, on The Mall's red road
         "memorial-top" => (Site(0.5, 96, 175), Site(0.5, 97, 0)),   // the plaza from above: forecourt, Memorial, roundabout, gardens
         "memorial-oblique" => (Site(-70, 175, 60), Site(0, 85, 4)),
-        "canada-gate" => (Site(-55, 110, 7.5), Site(-92, 92, 9)),
+        "canada-gate" => (Site(-66, 92, 7.2), Site(-93, 98, 8.5)),
         "australia-gate" => (Site(55, 92, 7.5), Site(91, 85, 9)),
         _ => (Site(-115, 24, 8), Site(0, 15, 12)),
       };
