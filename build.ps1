@@ -1,6 +1,6 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1
 # world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.14.0')
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.15.0')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
