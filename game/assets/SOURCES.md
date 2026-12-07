@@ -30,6 +30,12 @@ Models (Poly Pizza, https://poly.pizza), all CC0 1.0 (public domain, no attribut
 
 No model is CC BY, so no model needs a Credits screen entry; the Credits screen thanks the CC0 authors anyway.
 
+## Statues
+
+Statue shapes made with Microsoft TRELLIS.2 (MIT) from concept images made with FLUX.2 [klein] 4B by Black Forest Labs (Apache-2.0); BiRefNet (MIT) cut-outs; Built with DINOv3.
+
+The seven statues (Wellington Arch quadriga, Victory, Queen Victoria, Victoria Memorial lion group, Nelson, Landseer lion, Achilles) live in `tools/assets/statues/<name>/`. Concept images came from text-only prompts, never from photos of the real statues. Model files, licences, per-statue recipes and rebuild commands: `tools/assets/statues/README.md` and each statue's `recipe.json`.
+
 ## Music (`game/assets/music/`)
 
 Supplied by the OpenBike owner. The tracks are the owner's local files: the folder is git-ignored and packed into the installer by the export preset. Any mp3 or ogg the owner adds there joins the shuffled playlist.
