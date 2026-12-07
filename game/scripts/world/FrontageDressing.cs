@@ -78,6 +78,7 @@ internal sealed class FrontageDressing : IDisposable {
           var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
             && kit._meshes.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
           var (variant, paint, sign, display) = LondonFrontages.Appearance(seed, wall, i, wall.Roof);
+          variant = LondonFacades.Elevation(type, variant, trade);   // M12: the pub fronts only where OSM maps a pub
           var style = kit._meshes[type];
           if (style.Meshes[variant] is null) variant = 0;
           // Each elevation fits its roofline's top (a mansard's ridge, a parapet's coping) to the building's height.

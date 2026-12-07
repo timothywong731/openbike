@@ -124,8 +124,10 @@ public sealed class LondonFrontages
             };
             var count = Math.Clamp((int)Math.Round(width / expectedWidth), 1, 25);
             // Carlton House Terrace's Mall front (Grade I, NHLE 1209780/1209794) is Nash's own elevation: the cast-iron Doric colonnade,
-            // the giant order and the balustrade of carlton-terrace (variant 0).
-            int? elevation = style == LondonBay.CarltonTerrace && NamedBay(building, outNorth, width) == LondonBay.CarltonTerrace ? 0 : null;
+            // the giant order and the balustrade of carlton-terrace (variant 0). Clubland's parapets (M12) keep to the balconied
+            // palazzo (variant 1), not Nash's Mall front.
+            int? elevation = style == LondonBay.CarltonTerrace && NamedBay(building, outNorth, width) == LondonBay.CarltonTerrace ? 0
+                : style == LondonBay.CarltonTerrace && roof == LondonRoof.Parapet && LondonFacades.IsClubland(tags?.Street) ? 1 : null;
             yield return new(i, style, east, north, outEast, outNorth, width, count, LondonFacades.HasRoofline(style) ? roof : null,
                 road == Backdrop, elevation);
         }
