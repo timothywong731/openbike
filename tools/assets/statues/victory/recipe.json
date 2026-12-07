@@ -1,0 +1,46 @@
+{
+ "name": "victory",
+ "statue": "Victory: the gilded bronze winged Victory atop the Victoria Memorial, standing on tiptoe on a globe, right arm raised, palm frond at her left shoulder, wings raised in a V (Courage and Constancy below are not part of it)",
+ "lod0": 4000,
+ "lod1": 1500,
+ "plinth_m": 20.0,
+ "plinth_note": "The memorial is 25 m (82 ft) to its topmost point, Victory's wingtip. Victory (4.1 m, toes to wingtip) and her globe (0.9 m) are scaled from photos against the seated Queen and the pylon (no published size), so the globe sits about 20 m up.",
+ "generation": {
+  "image_workflow": "../comfy/concept_flux2_klein4b.json",
+  "shape_workflow": "../comfy/image_to_3d_trellis2.json",
+  "elements": {
+   "victory": {
+    "prompt_file": "raw/a1/victory-concept.workflow.json",
+    "image_seed": 201,
+    "shape_seed": 1,
+    "shape": "raw/a1/victory-solid.SaveGLB.glb",
+    "source": "sources/victory.glb"
+   },
+   "globe": {
+    "procedural": "parts.py (icosphere, 320 tris)",
+    "source": "sources/globe.glb"
+   }
+  }
+ },
+ "parts": [
+  {
+   "glb": "sources/victory.glb",
+   "finish": "gilt",
+   "share": 0.92,
+   "height_m": 4.1,
+   "at": [0.05, 0.35, 0.82]
+  },
+  {
+   "glb": "sources/globe.glb",
+   "finish": "gilt",
+   "share": 0.08,
+   "procedural": true
+  }
+ ],
+ "concepts": [
+  "raw/a1/victory-concept.SaveImage.png"
+ ],
+ "attempts": [
+  "a1: Victory concept (klein 4B seed 201, front view, text only) -> TRELLIS.2 seeds 1/1. Kept: raised right arm, palm frond at the left shoulder, wings in a tall V, crown, tiptoe. The cloak billows to her left where the real one streams to her right; invisible from the road."
+ ]
+}
