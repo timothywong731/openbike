@@ -1,0 +1,48 @@
+using OpenBike.Core.World;
+
+namespace OpenBike.Core.Tests.World;
+
+public class VegetationDataTests
+{
+    const string Json = """
+    {"genera": {"platanus": [[528000.12, 183000.46], [528010.5, 183010.0]], "quercus": [[528100.0, 183100.0]]},
+     "hedges": [[[528000, 183000], [528050, 183000]], [[529000, 184000], [529010, 184000]]],
+     "flowerbeds": [[[528200, 183200], [528210, 183200], [528210, 183210], [528200, 183210], [528200, 183200]]],
+     "gardens": [[[528300, 183300], [528360, 183300], [528360, 183340], [528300, 183340], [528300, 183300]]]}
+    """;
+
+    [Fact] public void Genus_MatchesATreeByItsWorldJsonPosition()
+    {
+        var v = VegetationData.Parse(Json);
+        Assert.Equal("platanus", v.Genus(528000.12, 183000.46));
+        Assert.Equal("platanus", v.Genus(528010.5, 183010));
+        Assert.Equal("quercus", v.Genus(528100, 183100));
+        Assert.Null(v.Genus(528000.15, 183000.46));   // a scattered park tree a few cm off is not the tagged one
+    }
+
+    [Fact] public void InGarden_InsideTheRingOnly()
+    {
+        var v = VegetationData.Parse(Json);
+        Assert.True(v.InGarden(528330, 183320));
+        Assert.False(v.InGarden(528370, 183320));
+        Assert.False(v.InGarden(528205, 183205));   // a flowerbed is not a garden
+    }
+
+    [Fact] public void Meeting_KeepsTheShapesWhoseBoundsMeetTheBox()
+    {
+        var v = VegetationData.Parse(Json);
+        Assert.Single(v.Meeting(v.Hedges, 528000, 182900, 528500, 183500));
+        Assert.Equal(2, v.Meeting(v.Hedges, 527000, 182000, 530000, 185000).Count());
+        Assert.Empty(v.Meeting(v.Flowerbeds, 528211, 183000, 528300, 183500));
+    }
+
+    [Fact] public void Parse_MissingOrPartialFileIsEmpty()
+    {
+        foreach (var v in new[] { VegetationData.Parse(null), VegetationData.Parse("{}"), VegetationData.Empty })
+        {
+            Assert.Null(v.Genus(528000.12, 183000.46));
+            Assert.False(v.InGarden(528330, 183320));
+            Assert.Empty(v.Hedges); Assert.Empty(v.Flowerbeds); Assert.Empty(v.Gardens);
+        }
+    }
+}

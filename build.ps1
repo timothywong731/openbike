@@ -10,6 +10,7 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
   Push-Location tools/worldbuild
   try {
     foreach ($a in 'regents_park', 'london_p1') { Run '.venv/Scripts/python' @('-m', 'worldbuild.build_area', $a, '--out', "../../game/world_data/$a") }
+    foreach ($a in 'regents_park', 'london_p1') { Run '.venv/Scripts/python' @('-m', 'worldbuild.vegetation', $a, '--out', "../../game/world_data/$a") } # tree species, hedges, beds
     Run '.venv/Scripts/python' @('-m', 'worldbuild.overview', 'london_p1', '--out', '../../game/world_data/london_p1') # the route picker's map
   } finally { Pop-Location }
 }

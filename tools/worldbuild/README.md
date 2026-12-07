@@ -72,6 +72,12 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - **Junctions:** no node has more than 3 road ends, so none was split. Hyde Park Corner is the new node on South Carriage Drive (South Carriage Drive both ways plus the arch path); the Constitution Hill track's west end, The Mall's west end at the Queen Victoria Memorial and the Charing Cross approach are 2-ended pass-throughs. Hyde Park Corner and the Charing Cross dead end are `uturn` nodes, since an out-and-back lap turns back at both.
 - **Arches** ridden through (exported as `arches`, never extruded): Apsley Gate (way 185548919, the Decimus Burton screen), Wellington Arch and Admiralty Arch.
 
+## Vegetation layer (`vegetation.py`)
+
+- `.venv/Scripts/python -m worldbuild.vegetation <area> --out ../../game/world_data/<area>` writes `vegetation.json` beside `world.json` (regents_park) or `graph.json` (london_p1); `./build.ps1 -World` runs it for both. Optional for the game: without it, tree species come from the place alone and no OSM hedges or flowerbeds are planted.
+- Schema: `{genera: {genus: [[e, n], ...]}, hedges: [[[e, n], ...]], flowerbeds: [[[e, n], ...]], gardens: [[[e, n], ...]]}`. `genera` holds the OSM trees tagged `genus`, `species` or `taxon` (first word, lower case) or `leaf_type=needleleaved`, at exactly the (e, n) `scatter.trees` writes into world.json (2 dp), so the game matches them by value; Core's `TreeSpecies.FromOsm` maps the genus to a species. `gardens` are `leisure=garden` outer rings over 150 m2 without `garden:type` residential/private (back gardens). Lines and rings are rounded to 0.1 m and clipped to the area bbox.
+- Hedges (`barrier=hedge`) and flowerbeds (`landuse=flowerbed`) need one extra Overpass query, cached as `data/raw/osm_<area>_vegetation.json` (fetched 2026-12-07); the trees and gardens come from `build_area`'s caches. london_p1: 292 tagged trees in 20 genera, 167 hedges (9.2 km), 161 flowerbeds, 246 gardens.
+
 ## Overview map context (`overview.py`)
 
 - `.venv/Scripts/python -m worldbuild.overview london_p1 --out ../../game/world_data/london_p1` writes `overview.json` beside `graph.json` for the route picker's background map. It needs only `graph.json` (for the network bbox) and OSM: one Overpass bbox query, cached as `data/raw/osm_<area>_overview_<e0>_<n0>_<e1>_<n1>.json` (named by its box, so a changed margin fetches afresh). No LiDAR; `build_area` does not run it, `./build.ps1 -World` does.
