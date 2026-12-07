@@ -8,7 +8,10 @@ namespace OpenBike.Ble.Windows;
 /// Main::iteration() on servers it has already freed: a crash at exit (the M7 investigation, Godot's WM_TIMER branch). A quitting app
 /// needs nothing more from that procedure, so <see cref="Install"/> swaps in a native one that never calls the engine: WM_CLOSE and
 /// WM_SYSCOMMAND do nothing (no second close destroys the window under the renderer, no move, size or menu loop starts) and every other
-/// message gets DefWindowProcW. Machine code, not a managed delegate: it still runs after Godot has shut .NET down.</summary>
+/// message gets DefWindowProcW. Machine code, not a managed delegate: it still runs after Godot has shut .NET down.
+/// ponytail: Godot's WM_DESTROY handler is skipped too, so each exit prints "1 RID allocations of type ...AccessibilityElement... were
+/// leaked at exit" (the window's accessibility root; harmless, the process is ending). Forwarding WM_DESTROY to the old procedure needs
+/// a CallWindowProcW frame in the thunk; add it if that line ever hides a real leak.</summary>
 public static class QuitWindowGuard
 {
     /// <summary>Makes the guard <paramref name="hwnd"/>'s window procedure for the rest of the process. False (nothing changed) when not
