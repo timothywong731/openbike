@@ -1,0 +1,174 @@
+using System.Text.Json;
+
+namespace OpenBike.Core.World;
+
+/// <summary>One street item from OSM (street_furniture.json, worldbuild/street_furniture.py), BNG metres. K: post_box, bus_stop (Shelter
+/// 1 when OSM says shelter=yes), bicycle_parking and bicycle_rental (Cap: OSM's capacity, 0 unknown), sign (Sign: 20, 30, no_entry,
+/// one_way, cycle_route or parking; Face: the bearing its face looks along, radians clockwise from north, when known).</summary>
+public sealed record StreetItem(string K, double E, double N, int Cap = 0, int Shelter = 0, string? Sign = null, double? Face = null);
+
+/// <summary>The area's street_furniture.json; absent or unreadable: Empty (no OSM street furniture is placed).</summary>
+public sealed class StreetFurnitureData
+{
+    sealed record File(string[]? Attribution, StreetItem?[]? Items);
+    static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
+    public static readonly StreetFurnitureData Empty = new([], []);
+
+    public IReadOnlyList<string> Attribution { get; }
+    public IReadOnlyList<StreetItem> Items { get; }
+
+    StreetFurnitureData(string[] attribution, StreetItem[] items) => (Attribution, Items) = (attribution, items);
+
+    public static StreetFurnitureData Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Empty;
+        try
+        {
+            var f = JsonSerializer.Deserialize<File>(json, Options);
+            return f is null ? Empty : new(f.Attribution ?? [], [.. (f.Items ?? []).Where(i => i?.K is not null).Select(i => i!)]);
+        }
+        catch (JsonException) { return Empty; } // a damaged optional file is the same as an absent one
+    }
+}
+
+/// <summary>Where kerbside furniture must not stand at the crossings of markings.json (RoadMarkings lays them out): the mouth of each
+/// crossing (its dropped kerb, MouthHalfM either side of its line, and the blister behind it, out to MouthReachM past the line's ends),
+/// and for a controlled crossing (zebra, signals) its zig-zag zone along the road it crosses, where no bus stops.</summary>
+public sealed class CrossingZones
+{
+    /// <summary>Half the mouth's width along the kerb: the dropped kerb's flush stretch (RoadMarkings.DropHalfM).</summary>
+    public const double MouthHalfM = RoadMarkings.DropHalfM;
+    /// <summary>How far past each end of the crossing's line the mouth reaches: the kerb and the deepest blister (KerbW + BlisterRedM) and
+    /// a margin, as OSM's lines mostly stop at the kerbs.</summary>
+    public const double MouthReachM = 2.0;
+    const double LookM = 40; // crossings are short lines: one this far away cannot reach a point
+
+    readonly MarkingsData _data;
+    public CrossingZones(MarkingsData data) => _data = data;
+
+    /// <summary>The zig-zag zone's reach either side of a controlled crossing's centre line (1001.3: the give way or stop line, then 8 zig-zags).</summary>
+    public static double ZigReachM(string kind) =>
+        RoadMarkings.CrossingHalfM + (kind == "zebra" ? RoadMarkings.ZebraGiveWayM : RoadMarkings.StopBackM) + 0.1 + RoadMarkings.Zigs * RoadMarkings.ZigM;
+
+    /// <summary>Would something <paramref name="r"/> m in radius at (e, n) stand in a crossing's mouth?</summary>
+    public bool InMouth(double e, double n, double r) =>
+        _data.CrossingsNear(e - LookM, n - LookM, e + LookM, n + LookM).Any(c => Distance(c.Points, e, n) < MouthHalfM + r);
+
+    /// <summary>Would it stand in the zig-zag zone of a controlled crossing over the road running along (te, tn) here?</summary>
+    public bool InZigZag(double e, double n, double r, double te, double tn) =>
+        _data.CrossingsNear(e - LookM, n - LookM, e + LookM, n + LookM).Any(c => c.Kind is "zebra" or "signals" && Across(c.Points, te, tn)
+            && Distance(c.Points, e, n) < ZigReachM(c.Kind) + r);
+
+    /// <summary>The nearest of 0, ±step, ±2 step ... ±max (along the kerb) where <paramref name="ok"/> holds, or null.</summary>
+    public static double? Slide(Func<double, bool> ok, double maxM, double stepM = 0.5)
+    {
+        for (var s = 0.0; s <= maxM + 1e-9; s += stepM)
+            foreach (var t in s == 0 ? [0.0] : new[] { s, -s })
+                if (ok(t)) return t;
+        return null;
+    }
+
+    // A crossing's line runs across the road: within 60 degrees of the road's normal.
+    static bool Across(double[][] p, double te, double tn)
+    {
+        double de = p[^1][0] - p[0][0], dn = p[^1][1] - p[0][1], len = double.Hypot(de, dn);
+        return len > 1e-6 && Math.Abs((de * te + dn * tn) / len) < 0.5;
+    }
+
+    // Distance from (e, n) to the line, its ends carried on MouthReachM.
+    static double Distance(double[][] p, double e, double n)
+    {
+        var best = double.MaxValue;
+        for (var i = 0; i + 1 < p.Length; i++)
+        {
+            double ae = p[i][0], an = p[i][1], be = p[i + 1][0], bn = p[i + 1][1], len = double.Hypot(be - ae, bn - an);
+            if (len < 1e-9) continue;
+            double ue = (be - ae) / len, un = (bn - an) / len;
+            if (i == 0) { ae -= ue * MouthReachM; an -= un * MouthReachM; }
+            if (i + 2 == p.Length) { be += ue * MouthReachM; bn += un * MouthReachM; }
+            double de = be - ae, dn = bn - an, t = Math.Clamp(((e - ae) * de + (n - an) * dn) / (de * de + dn * dn), 0, 1);
+            best = Math.Min(best, double.Hypot(e - ae - de * t, n - an - dn * t));
+        }
+        return best;
+    }
+}
+
+/// <summary>A placed street item: the kit model, its foot (BNG) and the unit direction (BNG) its front faces (the art bible's +Y).</summary>
+public sealed record StreetPlacement(string Model, double E, double N, double FaceE, double FaceN);
+
+/// <summary>How each kind stands: its model, its centre's setback behind the kerb face, its radius (kept off every carriageway, crossing
+/// mouth and whatever <c>free</c> rules out), the spacing between two of a model, how far it may slide along the kerb to find room,
+/// and for racks and docks the module length, the most modules and the bikes a module holds.</summary>
+public sealed record StreetSpec(string? Model, double SetbackM, double RadiusM, double GapM, double SlideM,
+    double ModuleM = 0, int MaxModules = 1, int CapPerModule = 0);
+
+/// <summary>D P1's street furniture, placed from OSM's own points (never invented where OSM has none), by rule: snapped to the footway
+/// side of the nearest carriageway's kerb (within MaxFromKerbM), facing the road (a sign faces its traffic when OSM or the road says
+/// which), slid along the kerb out of crossing mouths, bus stops out of zig-zags, never on any carriageway, a model's spacing kept.</summary>
+public static class StreetFurniture
+{
+    public const double MaxFromKerbM = 8, OnCentreM = 0.3, ShelterAlongM = 3.0;
+    static readonly StreetSpec Shelter = new("bus-shelter", 1.75, 0.75, 12, 0);
+
+    static readonly Dictionary<string, StreetSpec> Specs = new()
+    {
+        ["post_box"] = new("pillar-box", 0.75, 0.35, 10, 3),
+        ["bus_stop"] = new("bus-stop-flag", 0.5, 0.25, 12, 24), // far enough to leave a zig-zag zone
+        ["sign"] = new(null, 0.6, 0.3, 6, 2),
+        ["bicycle_parking"] = new("cycle-stands", 1.3, 0.6, 3, 3, 3.2, 3, 6),
+        ["bicycle_rental"] = new("cycle-hire-dock", 1.2, 0.7, 6, 3, 6.4, 4, 6),
+    };
+
+    /// <summary>The TSRGD signs the kit has, by street_furniture.json's code.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Signs = new Dictionary<string, string>
+    {
+        ["20"] = "sign-20-mph", ["30"] = "sign-30-mph", ["no_entry"] = "sign-no-entry", ["one_way"] = "sign-one-way",
+        ["cycle_route"] = "sign-cycle-route", ["parking"] = "sign-parking",
+    };
+
+    public static StreetSpec Spec(string kind) => Specs[kind];
+
+    /// <param name="roads">Every carriageway, its half width as reach.</param>
+    /// <param name="free">May something r m in radius stand at (e, n) (no building, water, monument...)?</param>
+    public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free)
+    {
+        var placed = new List<StreetPlacement>();
+        bool Spaced(string model, double e, double n, double gap) => !placed.Any(p => p.Model == model && double.Hypot(p.E - e, p.N - n) < gap);
+        foreach (var item in items)
+        {
+            if (!Specs.TryGetValue(item.K, out var spec)) continue;
+            var model = item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
+            if (model is null || roads.Nearest(item.E, item.N, MaxFromKerbM + 20) is not { } near) continue;
+            var (pe, pn, te, tn, d, reach, _) = near;
+            if (d < OnCentreM || d - reach > MaxFromKerbM) continue;
+            var side = (item.E - pe) * tn - (item.N - pn) * te >= 0 ? 1 : -1;   // right of the line's direction is (tn, -te)
+            double ne = side * tn, nn = -side * te;
+            (double E, double N) At(double along, double setback) => (pe + te * along + ne * (reach + setback), pn + tn * along + nn * (reach + setback));
+            bool Clear(double e, double n, double r, bool busStop = false) => !roads.Near(e, n, r) && !zones.InMouth(e, n, r)
+                && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r);
+            var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
+            var bus = item.K == "bus_stop";
+            if (CrossingZones.Slide(s => At(s, spec.SetbackM) is var (e, n) && Clear(e, n, spec.RadiusM, bus)
+                    && Spaced(model, e, n, spec.GapM), spec.SlideM) is not { } slide) continue;
+            var (e0, n0) = At(slide, spec.SetbackM);
+            placed.Add(new(model, e0, n0, fe, fn));
+            var modules = spec.CapPerModule > 0 ? Math.Clamp((item.Cap + spec.CapPerModule - 1) / spec.CapPerModule, 1, spec.MaxModules) : 1;
+            for (int k = 1, count = 1; count < modules && k <= 2 * modules; k++)
+            {
+                var (e, n) = At(slide + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1), spec.SetbackM);   // +m, -m, +2m, ...
+                if (Clear(e, n, spec.RadiusM) && Spaced(model, e, n, spec.ModuleM - 0.01)) { placed.Add(new(model, e, n, fe, fn)); count++; }
+            }
+            if (bus && item.Shelter == 1)
+                foreach (var a in new[] { ShelterAlongM, -ShelterAlongM })
+                {
+                    var (e, n) = At(slide + a, Shelter.SetbackM);
+                    if (Spaced(Shelter.Model!, e, n, Shelter.GapM) && new[] { -1.5, 0, 1.5 }.All(x => Clear(e + te * x, n + tn * x, Shelter.RadiusM, true)))
+                    {
+                        placed.Add(new(Shelter.Model!, e, n, -ne, -nn));
+                        break;
+                    }
+                }
+        }
+        return placed;
+    }
+}

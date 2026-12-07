@@ -97,10 +97,12 @@ internal static class UrbanDressing {
       var p = WorldFrame.ToLocal(e, n, h, origin.E, origin.N);
       return new Vector3(p.X, p.Y, p.Z);
     }
-    bool Legal(double e, double n, double radius, bool avoidTrees = true) => inside(e, n)
+    // Props keep out of the crossings' dropped-kerb mouths and blisters (CrossingZones); drains and the crossing's own signals may stand there.
+    var zones = new CrossingZones(kit.Markings); var mouthDrops = 0;
+    bool Legal(double e, double n, double radius, bool avoidTrees = true, bool mouth = true) => inside(e, n)
       && !InMonument(kit, e, n) && !roads.Near(e, n, radius)
       && !paths.Near(e, n, radius + .45) && (!avoidTrees || !trees.Near(e, n, radius))
-      && isLand(e, n, [0, 1, 3, 4]);
+      && isLand(e, n, [0, 1, 3, 4]) && !(mouth && zones.InMouth(e, n, radius) && ++mouthDrops > 0);
     void Add(string name, Vector3 pos, Basis basis) {
       if (name != "UnionFlag" && !kit.Urban.ContainsKey(name)) return;
       var key = (name, (int)MathF.Floor(pos.X / 150), (int)MathF.Floor(pos.Z / 150));
@@ -213,7 +215,7 @@ internal static class UrbanDressing {
           }
           if (edgeDressed && drain) {
             var (e, n) = EN((nextDrain - a.RoadOffsetM) / segment, Half(nextDrain) + .55);
-            if (!PalaceOwns(e, n) && Legal(e, n, .36)) Add("drain-grate", At(e, n, hm.HeightAt(e, n) + .022), face);
+            if (!PalaceOwns(e, n) && Legal(e, n, .36, mouth: false)) Add("drain-grate", At(e, n, hm.HeightAt(e, n) + .022), face);
           }
           if (edgeDressed && bollard && edge.Id is "marble-arch" or "wellington-arch" or "charing-cross") {
             var (e, n) = EN((nextBollard - a.RoadOffsetM) / segment, Half(nextBollard) + 1.15);
@@ -312,17 +314,17 @@ internal static class UrbanDressing {
       foreach (var (e, n, yaw, signal) in new[] {
         (528338d, 179845d, -0.75f, "compact-road-signal"), (528326d, 179841d, 2.4f, "road-signal")
       })
-        if (Legal(e, n, .7)) {
+        if (Legal(e, n, .7, mouth: false)) {
           Add(kit.Urban.ContainsKey(signal) ? signal : "road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, yaw));
           var tactileE = e + Math.Sin(yaw) * .85;
           var tactileN = n + Math.Cos(yaw) * .85;
-          if (Legal(tactileE, tactileN, .58))
+          if (Legal(tactileE, tactileN, .58, mouth: false))
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
         }
     // A compact signal faces the park-side cycle approach to the Cumberland Gate crossing.
     if (edges.Any(edge => edge.Id == "cumberland-gate") && kit.Urban.ContainsKey("cycle-road-signal"))
       foreach (var (e, n) in new[] { (527854d, 180894.6d), (527851d, 180895.3d), (527849d, 180896.4d) })
-        if (Legal(e, n, .34) && !buildings.Near(e, n, .64)) {
+        if (Legal(e, n, .34, mouth: false) && !buildings.Near(e, n, .64)) {
           Add("cycle-road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, MathF.PI / 2));
           break;
         }
@@ -359,6 +361,7 @@ internal static class UrbanDressing {
         }
     }
     paving.Emit(steps, kit.StreetPaving);
+    if (mouthDrops > 0) GD.Print($"[street] urban dressing: {mouthDrops} placements kept out of crossing mouths");
     foreach (var (key, transforms) in placements) {
       var (name, x, z) = key;
       var mesh = name == "UnionFlag" ? (Mesh)kit.UnionFlag! : kit.Urban[name];

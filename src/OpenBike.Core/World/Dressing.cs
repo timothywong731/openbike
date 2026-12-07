@@ -213,6 +213,30 @@ public sealed class LineIndex
                     }
         return false;
     }
+
+    /// <summary>The line nearest (e, n) within <paramref name="maxM"/> of its centre: the closest point on it, the segment's unit
+    /// direction, the distance, its reach and tag; null when none is that near.</summary>
+    public (double Pe, double Pn, double Te, double Tn, double D, double Reach, int Tag)? Nearest(double e, double n, double maxM)
+    {
+        (double, double, double, double, double, double, int)? best = null;
+        var r = (int)Math.Ceiling(maxM / Cell);
+        int cx = Key(e), cy = Key(n);
+        var seen = new HashSet<int>();
+        for (var dx = -r; dx <= r; dx++)
+            for (var dy = -r; dy <= r; dy++)
+                if (_cells.TryGetValue((cx + dx, cy + dy), out var l))
+                    foreach (var k in l)
+                    {
+                        if (!seen.Add(k)) continue;
+                        var (ae, an, be, bn, reach, tag) = _segs[k];
+                        double de = be - ae, dn = bn - an, len = Math.Sqrt(de * de + dn * dn);
+                        if (len < 1e-9) continue;
+                        var t = Math.Clamp(((e - ae) * de + (n - an) * dn) / (len * len), 0, 1);
+                        double pe = ae + de * t, pn = an + dn * t, d = double.Hypot(e - pe, n - pn);
+                        if (d <= maxM && (best is null || d < best.Value.Item5)) best = (pe, pn, de / len, dn / len, d, reach, tag);
+                    }
+        return best;
+    }
 }
 
 /// <summary>Railings along a park road's kerb, in SectionM sections, clear of the road's ends (its junctions) by EndM, and with a gap of
