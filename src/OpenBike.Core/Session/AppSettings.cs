@@ -17,12 +17,14 @@ namespace OpenBike.Core.Session;
 /// <param name="DraftFeelPct">How much of the draft the trainer feels in SIM, 0..100 (clamped where used). ERG never feels it.</param>
 /// <param name="BotMode">"Ride with" on the start screen: "Off" | "Group" | "Company" (parsed with BotModes.Parse; races choose their own).</param>
 /// <param name="GroupLevelWkg">The pace group's level (one of PaceGroup.Levels; the game snaps any other value to the nearest).</param>
+/// <param name="CameraView">The ride camera: "Chase" | "FirstPerson" (parsed with CameraViews.Parse; unknown = Chase).</param>
 public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? BikeName, ulong? HrAddress, string? HrName, bool UseSimulatedBike,
     string? HrLinkPreset = nameof(LinkPreset.PowerOptimized),
     string? GhostReplay = nameof(Ghosts.GhostReplay.PersonalBest), // = LinkPresets.HrDefault
     bool AutoUpload = true, bool StravaEnabled = false, bool IntervalsEnabled = false,
     bool MusicOn = true, double MusicVolume = 0.6, double EffectsVolume = 0.8, double AmbienceVolume = 0.6, string WorldDetail = "High",
-    string? RouteId = null, double DraftFeelPct = 100, string BotMode = "Off", double GroupLevelWkg = 2.5, string TimeOfDay = "GoldenHour") {
+    string? RouteId = null, double DraftFeelPct = 100, string BotMode = "Off", double GroupLevelWkg = 2.5, string TimeOfDay = "GoldenHour",
+    string CameraView = "Chase") {
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 

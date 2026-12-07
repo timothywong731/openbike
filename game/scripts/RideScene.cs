@@ -484,10 +484,10 @@ public partial class RideScene : Node3D {
     if (_netLife is not null) _traffic?.Ride(_session!.Cursor, snap.DistanceM); // the cars are placed against the rider's way in Traffic's frame
     if (_hudTurn is { } turn) _session!.Cursor.Choose(turn);
     SteerRider(delta);
-    PlaceRider(snap.Position, snap.GradePct);
+    PlaceRider(RiderPose(snap, delta), snap.GradePct); // RideSceneCamera.cs: the heading eased round corners
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
     SyncGhosts(snap.Ghosts, delta);
-    _cam.Follow(delta);
+    CameraFrame(snap, delta);
     ShowBots(snap, delta);
     var t4 = Time.GetTicksUsec();
     _hud!.Update(snap);
@@ -501,6 +501,7 @@ public partial class RideScene : Node3D {
     if (_junctionCheck && _session!.Cursor.Prompt is { Options.Count: > 1 } && _hud.Junction is { Visible: true }) { _junctionCheck = false; JunctionCheck(); }
     if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }
     else if (_hudShot is not null && HudShotDue(snap, delta)) { SaveShot(_hudShot); DevFinish(); return; } // dev: --hud-shot <png> (see the header)
+    if (Strip(snap, delta)) return; // dev --cam-strip (RideSceneCamera.cs)
     if (!_autoLap) return;
     if (snap.Lap == 1 && snap.LapFraction >= _lapShots * 0.2) {
       var dir = ProjectSettings.GlobalizePath(Evidence);
@@ -583,6 +584,7 @@ public partial class RideScene : Node3D {
     if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
       var step = k.ShiftPressed ? 50 : 10;
       if (k.Keycode == Key.Escape) { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }
+      else if (k.Keycode == Key.C) { ToggleCamera(); GetViewport().SetInputAsHandled(); } // RideSceneCamera.cs
       // ponytail: while a prompt shows, Up picks straight on rather than +10 sim watts (plan-mandated arrows; sim watts are a dev tool,
       // workout and ERG keys are untouched). Give the sim other keys if riders on the simulated bike miss it.
       else if (_hud?.JunctionKey(k.Keycode) == true) GetViewport().SetInputAsHandled(); // a junction prompt is showing

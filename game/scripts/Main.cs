@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Godot;
+using OpenBike.Core.Camera;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Export;
 using OpenBike.Core.Ghosts;
@@ -325,7 +326,7 @@ public partial class Main : Control {
     var layer = _audioWorld = new CanvasLayer { Layer = 22 }; // above the ride menu (20)
     var root = new Control { Theme = Ui.Theme }; root.SetAnchorsPreset(LayoutPreset.FullRect); layer.AddChild(root);
     root.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
-    var col = new VBoxContainer { CustomMinimumSize = new Vector2(620, 0) }; col.AddThemeConstantOverride("separation", 12);
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(620, 0) }; col.AddThemeConstantOverride("separation", 8); // 8, not 12: the Graphics, Time of day and Camera rows still fit 720p
     col.AddChild(Ui.Label("Audio & world", "Mid"));
     var s = App.I.Settings;
     var music = new CheckButton { Text = "Music", ButtonPressed = s.MusicOn, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
@@ -361,6 +362,9 @@ public partial class Main : Control {
         + "Low uses the lighter renderer and draws fewer people, cars and clouds, for slower PCs; Ultra adds the sharpest shadows and smoothing. (restart ride to apply)";
     }
     GfxNote();
+    var cam = Choice("Camera", ["Behind the rider", "First person"], (int)CameraViews.Parse(s.CameraView)); // CameraView order; applies at once, mid-ride too
+    cam.ItemSelected += i => App.I.SetCameraView((CameraView)(int)i);
+    col.AddChild(Ui.Label("First person: your view over the handlebars. Press C in a ride to switch.", "Unit", wrap: true));
     var feel = Volume("Draft feel on trainer", s.DraftFeelPct / 100);
     col.AddChild(Ui.Label("In a draft the trainer gets easier, like the road (SIM mode; ERG never changes). 0 = speed only.", "Unit", wrap: true));
     void Dim() { mv.Editable = music.ButtonPressed; mv.Modulate = new Color(1, 1, 1, music.ButtonPressed ? 1 : 0.45f); } // music off: its volume rests

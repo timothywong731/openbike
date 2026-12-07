@@ -338,6 +338,25 @@ public class NetworkCursorTests
         foreach (var m in new[] { 0, -5, double.NaN, double.PositiveInfinity }) Assert.Empty(c.AheadProfile(m));
     }
 
+    [Fact] public void Ahead_IsTheCursorsWay_AndDoesNotMoveIt()
+    {
+        var c = Cursor();
+        var profile = c.AheadProfile(1500);
+        foreach (var m in new[] { 0, 10, 990, 1000, 1200 })
+        {
+            var (a, p) = (c.Ahead(m), profile[m / 10]);
+            Assert.Equal((p.RoadId, p.Dir, p.HeadingRad), (a.RoadId, a.Dir, a.HeadingRad));
+            Assert.Equal(p.E, a.E, 6); Assert.Equal(p.N, a.N, 6);
+        }
+        Assert.Equal(0, c.RouteProgressM); // looking ahead doesn't move the rider
+
+        c.Advance(900);
+        c.Choose(TurnChoice.Straight);
+        Assert.Equal("be", c.Ahead(200).RoadId); // the rider's pick, not the route
+        Assert.Equal("be", c.Ahead(300).RoadId); // and the pick still stands: looking past the junction didn't use it up
+        foreach (var m in new[] { 0, -5, double.NaN }) Assert.Equal(c.Position, c.Ahead(m));
+    }
+
     [Fact] public void LegacyLoop_AdapterUnchanged()
     {
         // The M1 single-loop world (no graph.json) is a one-edge graph: the closed road is a self-loop at its first point.

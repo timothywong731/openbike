@@ -26,6 +26,7 @@ public partial class RideScene {
 
   void StartBots(BotDirector? d) {
     if (Arg(OS.GetCmdlineUserArgs(), "--bots-shot") is { } nb) _fakeBots = int.Parse(nb);
+    if (Arg(OS.GetCmdlineUserArgs(), "--bots-line") is { } nl) { _fakeBots = int.Parse(nl); _fakeLine = true; } // RideSceneCamera.cs
     if (d is null && _fakeBots == 0) return;
     AddChild(_bots = new BotRiders(_track, _world.Origin, WorldDetailLevel.For(App.I.Settings.WorldDetail).BotRigs));
     if (d?.Group is not null && _ambient is not null) _chatter = _ambient.AddEmitter("chatter_loop", Vector3.Zero, ChatterDb, ChatterRangeM);
@@ -43,7 +44,11 @@ public partial class RideScene {
   // After the camera has moved: the pack (or the dev fakes) and the group's chatter.
   void ShowBots(RideSnapshot snap, double dt) {
     if (_bots is null) return;
-    if (_fakeBots > 0) { BotRiders.Fake(_fake, _fakeBots, snap.RouteProgressM, snap.SpeedKmh / 3.6, _simTime); _bots.Show(_fake, dt); return; }
+    if (_fakeBots > 0) {
+      if (_fakeLine) FakeLine(_fake, _fakeBots, snap.RouteProgressM, _humanLeftM, snap.SpeedKmh / 3.6);
+      else BotRiders.Fake(_fake, _fakeBots, snap.RouteProgressM, snap.SpeedKmh / 3.6, _simTime);
+      _bots.Show(_fake, dt); return;
+    }
     var views = snap.Bots ?? []; // read once a frame: the pack refills it on the next tick
     _bots.Show(views, dt, _rider!.GlobalPosition, _session!.Cursor); // a bot coming the other way rides clear of the oncoming cars
     if (_perf) { _botsFrames++; _botsSum += views.Count; _botsMax = Math.Max(_botsMax, views.Count); }

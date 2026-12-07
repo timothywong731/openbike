@@ -1,4 +1,5 @@
 using Godot;
+using OpenBike.Core.Camera;
 using OpenBike.Core.Devices;
 using OpenBike.Core.Diagnostics;
 using OpenBike.Core.Ghosts;
@@ -318,6 +319,8 @@ public partial class App : Node {
       TimeOfDay = s.TimeOfDay, DraftFeelPct = s.DraftFeelPct };
     Save(); AudioDirector.I?.ApplySettings(Settings);
   }
+  /// <summary>The ride camera (Audio & world, or the ride's C key): saved; a ride reads it every frame.</summary>
+  public void SetCameraView(CameraView v) { Settings = Settings with { CameraView = v.ToString() }; Save(); }
   /// <summary>"Ride with" (BotPicker): "Off" | "Group" | "Company", and the pace group's level.</summary>
   public void SetRideWith(string botMode, double groupLevelWkg) { Settings = Settings with { BotMode = botMode, GroupLevelWkg = groupLevelWkg }; Save(); }
 
