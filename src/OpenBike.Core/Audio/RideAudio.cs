@@ -1,3 +1,4 @@
+using OpenBike.Core.Camera;
 using OpenBike.Core.Ghosts;
 using OpenBike.Core.Session;
 using OpenBike.Core.Workouts;
@@ -18,6 +19,22 @@ public static class BikeLoops {
     return new(t, 0.9 + 0.2 * t, cadenceRpm > 0 ? 1 : 0, cadenceRpm <= 0 && speedKmh > FreewheelFromKmh ? 1 : 0);
   }
 
+  public const double RollFromKmh = 3, RollFullKmh = 40;
+  /// <summary>The tyres on the road (RoadSurfaces.LoopId): silent at 3 km/h rising to full at 40 km/h, pitch 0.85 to 1.15 so a sett's
+  /// rattle and the gravel's crunch quicken with speed. Silent while paused (the ride menu) or on a bad reading.</summary>
+  public static (double Level, double Pitch) Roll(double speedKmh, bool paused) {
+    if (paused || !double.IsFinite(speedKmh)) return (0, 0.85);
+    var t = Math.Clamp((speedKmh - RollFromKmh) / (RollFullKmh - RollFromKmh), 0, 1);
+    return (t, 0.85 + 0.3 * t);
+  }
+
+  /// <summary>The drivetrain and tyres in first person: the camera is the rider's head, a metre above the chain, not 5 m behind.</summary>
+  public static double NearDb(CameraView view) => view == CameraView.FirstPerson ? 4 : 0;
+
+  public const double CreakGradePct = 2.5;
+  /// <summary>The frame creaks under load: pedalling up 2.5 % or more (London is flat; Constitution Hill and The Broad Walk qualify).</summary>
+  public static bool Creaks(double gradePct, double cadenceRpm, bool paused) => !paused && cadenceRpm > 0 && gradePct >= CreakGradePct;
+
   public const double DraftWindDropDb = -8, DraftWindFullSaving = 0.4;
   /// <summary>The wind loop's drop in a draft (dB): linear from 0 at no saving to −8 dB at a 40 % saving, and no further.</summary>
   public static double DraftWindDb(double saving) => double.IsFinite(saving) ? DraftWindDropDb * Math.Clamp(saving / DraftWindFullSaving, 0, 1) : 0;
@@ -31,10 +48,13 @@ public sealed record OneShotRule(string Id, double MinGapS, double JitterS, floa
 public sealed class OneShotScheduler {
   public const double SpacingS = 10;
 
-  /// <summary>A ride's ambient one-shots: at least 45 s plus jitter apart; the horn at most once every 3 min, at -8 dB.</summary>
+  /// <summary>A ride's ambient one-shots: at least 45 s plus jitter apart; the horn at most once every 3 min, at -8 dB. The far church
+  /// bells and the far clock tower are 2D, about -32 LUFS as heard (their files are mastered to -16, tools/sfx/master.py); the pass-bys are
+  /// events (Traffic: PassBy.Sound for the car), the bus and cab a little over a car.</summary>
   public static readonly OneShotRule[] Ambient = [
-    new("car_horn", 180, 180, -8), new("dog_bark", 60, 90, -8), new("ducks", 45, 75, -4), new("church_bells_far", 300, 300, -14),
-    new("car_pass", 45, 30, -4, Auto: false), new("bus_pass", 90, 60, -4, Auto: false)];
+    new("car_horn", 180, 180, -8), new("dog_bark", 60, 90, -8), new("ducks", 45, 75, -4), new("church_bells_far", 300, 300, -16),
+    new("clock_chime_far", 420, 420, -16), new("bus_brakes", 120, 150, 0), new("pigeons", 60, 90, -4),
+    new("car_pass", 45, 30, -4, Auto: false), new("bus_pass", 90, 60, 3, Auto: false), new("cab_pass", 45, 30, 1, Auto: false)];
 
   readonly Random _rng;
   readonly List<OneShotRule> _rules = [];

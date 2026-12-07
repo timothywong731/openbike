@@ -97,8 +97,8 @@ def main(argv=None):
         if only and e["id"] not in only:
             continue
         dest = out / (e["id"] + (".wav" if e["id"].endswith("_loop") else ".mp3"))
-        if dest.exists() and not a.force:
-            print("skip", dest.name)
+        if any((out / (e["id"] + x)).exists() for x in (".wav", ".mp3")) and not a.force:  # a re-mastered take is a .wav
+            print("skip", e["id"])
             continue
         try:
             data = fetch(e, key)

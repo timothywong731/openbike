@@ -40,7 +40,7 @@ Supplied by the OpenBike owner. The tracks are the owner's local files: the fold
 
 ## Sound effects (`game/assets/sfx/`)
 
-Generated with ElevenLabs Sound Effects for OpenBike (owner's account), 2026-12-03. Generator: `tools/sfx/generate.py`. `_loop` files are WAV (API loop mode), the rest mp3. Prompts:
+Generated with ElevenLabs Sound Effects for OpenBike (owner's account), 2026-12-03. Generator: `tools/sfx/generate.py`. `_loop` files are WAV (API loop mode), the rest mp3. Prompts (the 2026-12-07 batch below replaced `bus_pass` and re-mastered `notify` and `church_bells_far` to WAV):
 
 - `ui_click` (0.3 s), prompt: Single soft, short interface button click, subtle and crisp, clean, no music
 - `ui_back` (0.4 s), prompt: Short interface back button blip, clear soft descending two-note pop, full volume, clean, no music
@@ -75,3 +75,28 @@ Generated with ElevenLabs Sound Effects for OpenBike (owner's account), 2026-12-
 - `chain_loop` (4 s, loop), prompt: Bicycle chain whirring smoothly while pedalling, soft metallic ticking, even, no music
 - `freewheel_loop` (4 s, loop), prompt: Bicycle freewheel ratchet clicking while coasting, fast even clicks, no music
 - `flag_flap_loop` (6 s, loop), prompt: Flag flapping in a steady breeze, soft cloth snapping, even texture, no music
+
+### 2026-12-07 batch (audio track J)
+
+Generated with ElevenLabs Sound Effects v3 (model `eleven_text_to_sound_v3`) for OpenBike on the owner's ElevenLabs account, 2026-12-07, through the ElevenLabs connector (Creative flow "OpenBike sfx 2026-12-07 (audio track J)"), one take each, prompt influence 0.5 (the second takes of `cab_pass` and `bike_creak`: 0.6). Mastered by `tools/sfx/master.py` (`tools/sfx/master_2026-12-07.ps1` holds the exact options): 30 Hz high-pass, mono, one-shots trimmed, loops crossfaded at the seam (the asphalt, setts and gravel tyres also evened per band and cut at 12 kHz, so their tone holds all the way round), -16 LUFS integrated (BS.1770-4), true peak -1 dBTP or under; 16-bit mono 44.1 kHz WAV. Prompts:
+
+- `bus_pass` (3.8 s; the take's 1.2-5 s, so it peaks as the bus passes), prompt: London double-decker hybrid bus driving past close on a city street, deep diesel engine rumble with faint electric whine, rises and fades, tyre noise, no music
+- `cab_pass` (3 s; second take, the first had no pass-by shape; its 1-4 s, so it peaks as the cab passes), prompt: Diesel taxi drives past close, rattling diesel engine getting louder then fading away, doppler pass-by, tyre noise on asphalt, no music
+- `bus_brakes` (3 s), prompt: City bus stopping, air brakes hissing then a sharp pneumatic release sigh, outdoor street, no music
+- `clock_chime_far` (8 s), prompt: Large bronze clock tower bell tolling slowly far away across a city, deep resonant strikes, distant, outdoor, no music
+- `pigeons` (3 s), prompt: Pigeons cooing and a few wings flapping as they take off, city square, close, no music
+- `children_far_loop` (14.5 s, loop), prompt: Children playing and laughing far away in a park, indistinct distant voices, calm and even, no music
+- `fountain_loop` (9.7 s, loop), prompt: Large stone fountain splashing into a pool, steady water spray and splash, outdoor, even texture, no music
+- `plaza_crowd_loop` (11.5 s, loop), prompt: Busy tourist crowd in a city square, many indistinct voices and footsteps, outdoor, even texture, no music
+- `ui_open` (0.5 s), prompt: Short soft interface panel opening swoosh, airy rising whoosh ending in a gentle pop, clean, no music
+- `ui_close` (0.4 s), prompt: Short soft interface panel closing swoosh, airy falling whoosh, clean, no music
+- `banner_pop` (0.5 s), prompt: Short bright interface notification pop, quick soft whoosh and a light chime tick, clean, no music
+- `roll_asphalt_loop` (5.7 s, loop), prompt: Close-mic road bicycle tyres rolling fast on smooth asphalt, steady low tyre hum, no wind, even texture, no music
+- `roll_red_loop` (2.85 s, loop; the take's first 3.15 s), prompt: Close-mic road bicycle tyres rolling fast on coarse chip-seal asphalt, gritty textured tyre roar, no wind, even texture, no music
+- `roll_setts_loop` (5.7 s, loop), prompt: Road bicycle rolling over granite cobblestones, rapid rhythmic rumble and frame rattle, steady pace, no music
+- `roll_gravel_loop` (5.7 s, loop), prompt: Bicycle tyres rolling on a fine gravel path, steady crunching, even pace, no music
+- `bike_creak` (1 s; second take, the first was mostly noise), prompt: Single loud creak of a bicycle frame and saddle under load, dry squeak, close-mic, isolated, no music
+- Re-mastered from the 2026-12-03 files (gain only, they were 24-27 dB under the rest): `traffic_far_loop`, `crowd_murmur_loop`; and to WAV: `church_bells_far`, `notify`.
+- Not used: two takes of a "tab switch tick" came back near silent (-50 dBFS peak); tabs play `ui_toggle`.
+
+ElevenLabs terms (checked 2026-12-07; Terms of Service and the Sound Effects terms, both "last updated 09 October 2026"): the user keeps the rights in the output (ToS 4(c)(ii)); commercial use only on a paid plan (ToS 1(c)), which the owner's account must be for any commercial release (the connector cannot read the plan tier); the Sound Effects terms (Exhibit 4, section 2) allow use, reproduction and distribution in games and applications when combined with other material, and forbid selling, licensing or distributing the output on its own, as isolated audio files or samples, or in any sound, sample or effects library; no attribution is required (credited anyway). So these files ship inside the game, are not covered by the project's code licence, and must not be offered as a standalone sound pack; whether keeping them as loose files in a public source repository counts as "isolated audio files" is a question for the owner (see the audio track report).

@@ -281,7 +281,7 @@ public partial class RideSummary : CanvasLayer {
     foreach (var (text, color, btn, act) in rows) {
       var l = Ui.Label(text, color: color, wrap: true); l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; l.VerticalAlignment = VerticalAlignment.Center;
       var h = new HBoxContainer { CustomMinimumSize = new Vector2(0, Ui.MinTap) }; h.AddThemeConstantOverride("separation", 12); h.AddChild(l);
-      if (btn is not null) h.AddChild(Ui.Button(btn, act!, minW: 110));
+      if (btn is not null) h.AddChild(Ui.Button(btn, act!, minW: 110, sfx: btn == "Connections" ? "" : null)); // that card plays ui_open
       _uploads.AddChild(h);
     }
   }

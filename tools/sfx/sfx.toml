@@ -154,6 +154,7 @@ seconds = 1
 loop = false
 prompt = "Short single car horn beep, polite, clean, no music"
 
+# bus_pass, notify and church_bells_far were replaced or re-mastered on 2026-12-07 (README, "2026-12-07 batch"): the .wav wins
 [[sfx]]
 id = "bus_pass"
 seconds = 4

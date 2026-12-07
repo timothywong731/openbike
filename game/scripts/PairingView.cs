@@ -81,11 +81,11 @@ public partial class PairingView : Control {
     return b;
   }
 
-  public void Open() { Visible = true; _since = 1; }
+  public void Open() { Visible = true; _since = 1; Ui.Sfx("ui_open"); }
   public void Close() { Visible = false; Subscribe(null, null); }
 
   public override void _UnhandledInput(InputEvent e) {
-    if (Visible && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { Close(); GetViewport().SetInputAsHandled(); }
+    if (Visible && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { Close(); Ui.Sfx("ui_close"); GetViewport().SetInputAsHandled(); }
   }
 
   void Subscribe(IBikeConnector? bike, IHeartRateConnector? hr) {

@@ -1,4 +1,5 @@
 using Godot;
+using OpenBike.Core.Audio;
 using OpenBike.Core.World;
 using V2 = System.Numerics.Vector2;
 using V3 = System.Numerics.Vector3;
@@ -9,7 +10,8 @@ namespace OpenBike.World;
 /// kept round the camera (LaneTraffic.Recycle: they appear SpawnMinM-SpawnMaxM ahead, out of sight, and leave BehindM behind); parked
 /// cars at the left kerb; cars both ways on the distant roads. Oncoming cars are pooled instances of their GLB (the wheels are nodes);
 /// parked and distant cars are one merged mesh each. Every car is drawn within VisibleM. An oncoming car coming within PassM of the
-/// camera plays car_pass (AmbientField cools it down; the far traffic hum and the horn are its emitters already). Sits at the scene
+/// camera plays its pass-by, by model (PassBy.Sound: car_pass, cab_pass or bus_pass; AmbientField cools each down; the far traffic hum
+/// and the horn are its emitters already). Sits at the scene
 /// origin: local positions are world positions. Network mode (Network): RiderTraffic places the same pooled oncoming cars and a pool of
 /// parked ones round the rider each frame (Ride gives it the rider's cursor and distance); the distant cars drive the area's ambient roads
 /// (TrafficPlan.NetworkDistant), cut short where they meet a network road, so there a car fades out within EndFadeM of its road's end, and
@@ -29,6 +31,7 @@ public partial class Traffic : Node3D {
   readonly MeshInstance3D[][] _wheels;
   readonly float[] _roll;
   readonly bool[] _near;
+  readonly string[] _model; // each pooled oncoming car's model (Models): its pass-by sound
   readonly MeshInstance3D[][] _distant;
   readonly IReadOnlyList<LaneTraffic> _distantLanes;
   float _at = float.NaN;
@@ -71,9 +74,10 @@ public partial class Traffic : Node3D {
     Name = "Traffic";
     var scenes = Models.Select(m => GD.Load<PackedScene>($"{Dir}{m}.glb")).ToArray();
     _merged = scenes.Select(Merge).ToArray();
-    _cars = new Node3D[n]; _wheels = new MeshInstance3D[n][]; _roll = new float[n]; _near = new bool[n];
+    _cars = new Node3D[n]; _wheels = new MeshInstance3D[n][]; _roll = new float[n]; _near = new bool[n]; _model = new string[n];
     for (var i = 0; i < n; i++) {
-      var car = _cars[i] = scenes[rng.Next(scenes.Length)].Instantiate<Node3D>();
+      var m = rng.Next(scenes.Length); _model[i] = Models[m];
+      var car = _cars[i] = scenes[m].Instantiate<Node3D>();
       car.Scale = Vector3.One * CarScale;
       foreach (var mi in Parts(car)) mi.VisibilityRangeEnd = VisibleM;
       // the four road wheels (the SUV's spare on its tailgate is "wheel-back"); their meshes are centred on the axle
@@ -132,7 +136,7 @@ public partial class Traffic : Node3D {
     }
   }
 
-  // Oncoming car i at p facing fwd (local x, z): its wheels turn, and passing the camera it plays car_pass.
+  // Oncoming car i at p facing fwd (local x, z): its wheels turn, and passing the camera it plays its pass-by.
   void Drive(int i, Vector3 p, V2 fwd, float speed, float dt, Vector3 cam) {
     Put(_cars[i], p, fwd);
     _roll[i] = (_roll[i] + speed * dt / WheelR) % Mathf.Tau;
@@ -140,7 +144,7 @@ public partial class Traffic : Node3D {
     var d = p.DistanceTo(cam);
     if (d < PassM && !_near[i]) {
       _near[i] = true;
-      if (Ambient is { } a && IsInstanceValid(a)) a.TryPlayAt("car_pass", p);
+      if (Ambient is { } a && IsInstanceValid(a)) a.TryPlayAt(PassBy.Sound(_model[i], Random.Shared.NextDouble()), p);
     } else if (d > 2 * PassM) _near[i] = false;
   }
 

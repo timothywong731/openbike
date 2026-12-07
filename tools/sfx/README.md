@@ -9,3 +9,30 @@ One-off tool that generates the game's sound effects with ElevenLabs Sound Effec
 - Existing files are skipped unless `--force`. 429/5xx retry with backoff; other 4xx stop that entry.
 - The API minimum duration is 0.5 s, so shorter entries are clamped.
 - Tests: `python -m pytest tools/sfx/tests` (HTTP mocked).
+
+## Mastering (`master.py`)
+
+    python tools/sfx/master.py IN OUT.wav [--loop] [--segment A B] [--fadein S] [--even | --even-bands] [--lowpass HZ] [--crest DB]
+                                         [--xfade S] [--lufs -16]
+    python tools/sfx/master.py --report game/assets/sfx [--sheet sheet.png]
+
+Decodes with ffmpeg, 30 Hz high-pass, mono; one-shots are trimmed with short fades; loops get an equal-power crossfade of the tail
+into the head (`--xfade`, 0 keeps an already seamless WAV loop sample for sample), optionally `--even` (slow level swings flattened),
+`--even-bands` (the same in eleven bands, so a bed's tone colour stays put too), `--lowpass HZ` (a steep zero-phase top cut, round the
+seam for loops: under an MP3 take's encoder low-pass, which comes and goes), `--fadein S` (a one-shot cut in mid-sound swells in) and
+`--crest` (spikes held to N dB over the RMS); then gain to -16 LUFS integrated (BS.1770-4) with the true peak held at -1 dBTP or
+under. Output is 16-bit mono 44.1 kHz WAV. `--report` prints the contact list (length, loudness, true peak, loop seam step, and how far
+a loop's share above 12 kHz moves between 1 s windows: steady beds read 1-3 dB) and draws
+a waveform/spectrogram/seam sheet. Needs numpy, scipy (and matplotlib for the sheet). Tests: `python -m pytest tools/sfx/tests`.
+
+## 2026-12-07 batch
+
+Generated with the ElevenLabs connector (ElevenLabs Sound Effects v3, `eleven_text_to_sound_v3`, one take each, prompt influence 0.5;
+the three second takes 0.6) in the Creative flow "OpenBike sfx 2026-12-07 (audio track J)", not with `generate.py` and not with any
+key from `.env`. Prompts and dates are in `game/assets/SOURCES.md`. The downloads are not in git (the sound-effects terms forbid
+handing out isolated generated files). They are kept outside it, in `D:/Repositories/openbike-research/assets/sfx-raw/2026-12-07/`:
+the takes used at the top (`<id>.mp3`), every first take in `first-takes/`, the second takes in `second-takes/`, and the four 0.11
+inputs in `orig-0.11/`. A take can't be generated again and each costs credits, so keep that folder. `master_2026-12-07.ps1` (its
+`-Raw` and `-Orig` default to that folder) re-masters every file of the batch bit for bit as committed. The same run re-mastered
+four weak 0.11 sounds (traffic_far_loop, crowd_murmur_loop, church_bells_far, notify) from their committed files.
+Two takes of a short "tab switch tick" came back near silent (-50 dBFS peak): tabs reuse `ui_toggle` instead.

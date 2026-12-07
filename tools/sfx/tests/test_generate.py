@@ -55,6 +55,9 @@ def test_writes_mp3_and_wav_and_skips_existing(tmp_path, monkeypatch, capsys):
     assert len(calls) == 2  # skipped
     run(tmp_path, monkeypatch, ["a", "b_loop"], post, ["--force", "--only", "a"])
     assert len(calls) == 3
+    (out / "a.mp3").unlink(); (out / "a.wav").write_bytes(b"")  # re-mastered as a WAV (tools/sfx/master.py): still there
+    run(tmp_path, monkeypatch, ["a"], post)
+    assert len(calls) == 3
     cap = capsys.readouterr()
     assert FAKE not in cap.out + cap.err
 

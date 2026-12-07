@@ -200,7 +200,7 @@ public partial class Hud : Control {
   HBoxContainer _bar = null!; Button _graphBtn = null!, _ridersBtn = null!; double _barS = BarFirstS; bool _graphOn = true, _ridersOn = true;
 
   void BuildMenuAndBar() {
-    var menu = Ui.Button("Menu", () => Menu?.Invoke(), primary: true, minW: (int)MenuW, minH: 52);
+    var menu = Ui.Button("Menu", () => Menu?.Invoke(), primary: true, minW: (int)MenuW, minH: 52, sfx: ""); // the ride menu plays ui_open
     menu.Name = "PauseButton"; menu.Theme = Ui.Theme; menu.AddThemeFontSizeOverride("font_size", 22);
     AddChild(Place(menu, Edge, Edge + 52, bottom: true));
     // Ui.Button is FocusMode.None: a clicked button never takes focus, so Tab/Space/Enter can't move focus or re-press it.
@@ -312,6 +312,7 @@ public partial class Hud : Control {
     var banner = ws.Complete ? 2 : ws.Paused ? (ws.ElapsedS == 0 ? 3 : 1) : 0; // 3 = not started yet
     if (banner != 0 && banner != _lBanner) {
       _lBanner = banner; _bannerTitle.Text = banner == 3 ? "Pedal to start" : banner == 1 ? "Workout paused — pedal to resume" : "Workout complete!"; _bannerSub.Visible = banner != 2;
+      if (banner != 2) Ui.Sfx("banner_pop"); // complete has its own sting (workout_complete)
     }
     Fade(_banner, banner != 0, dt);
     if (_doneS >= CompleteS) { // back to the free-ride HUD
@@ -432,7 +433,7 @@ public partial class Hud : Control {
     var ph = s.Race?.Phase;
     if (ph != _lPhase) {
       _lPhase = ph;
-      if (ph == RacePhase.Waiting) Banner("Pedal to start the race", Colors.White, seconds: double.PositiveInfinity);
+      if (ph == RacePhase.Waiting) { Banner("Pedal to start the race", Colors.White, seconds: double.PositiveInfinity); Ui.Sfx("banner_pop"); } // GO, laps and the finish have stings
       else if (ph == RacePhase.Racing) Banner("GO!", Ok, seconds: 1.5, big: true);
       else if (ph == RacePhase.Finished && s.Race!.Result is { } res && s.RaceStandings is { } st) { // the bots: the place
         var place = RiderList.Place(st);
