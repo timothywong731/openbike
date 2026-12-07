@@ -1,0 +1,523 @@
+namespace OpenBike.Core.World;
+
+/// <summary>What a mark is painted or laid in: road paint, the red surfacing of bus lanes, granite kerbs, tactile paving.</summary>
+public enum Paint { White, Yellow, Red, BusRed, Granite, TactileBuff, TactileRed }
+
+/// <summary>A cell of the markings atlas (game/assets/textures/ground/markings.png, tools/assets/road_markings.py); Solid is plain paint.</summary>
+public enum Glyph { Solid, LookRight, LookLeft, BusLane, Ahead, Left, Right, AheadLeft, AheadRight, Cycle, GiveWay, Blister }
+
+/// <summary>Which way a glyph's top points, in road terms: Ahead = +s (the road's point order), Right = +offset (right of +s).</summary>
+public enum Up { Ahead, Back, Right, Left }
+
+/// <summary>Surface: under the paint (bus lane red). Paint: on the road. Footway: on the pavement behind the kerb (tactile paving).</summary>
+public enum Layer { Surface, Paint, Footway }
+
+/// <summary>One flat mark in road terms: a strip from (S0, O0) to (S1, O1) (metres along the road, metres right of its centreline),
+/// W wide across that line. A transverse line has S0 == S1. A glyph fills the strip, its top pointing Up.</summary>
+public readonly record struct Mark(double S0, double O0, double S1, double O1, double W, Paint Paint, Glyph Glyph = Glyph.Solid, Up Up = Up.Ahead,
+    Layer Layer = Layer.Paint);
+
+/// <summary>A granite kerb along one side (Side -1 left, 1 right) from S0 to S1, dropped flush at each crossing in Drops.</summary>
+public sealed record KerbRun(double S0, double S1, int Side, IReadOnlyList<double> Drops);
+
+/// <summary>A stretch of a road with one OSM way's tags; Rev: the way runs against the road's point order.</summary>
+public sealed record MarkSpan(double From, WayTags Tags, bool Rev = false);
+
+/// <summary>A road to mark: its centreline (BNG e, n, h), carriageway width (WidthAt: a width that changes along it), its stretches of
+/// tags (sorted by From; none: an untagged road) and its tag in the carriageway index (its own ribbon is never "another road").</summary>
+public sealed record MarkRoad(string Id, double[][] Points, double WidthM, IReadOnlyList<MarkSpan> Spans, int Tag, Func<double, double>? WidthAt = null);
+
+/// <summary>A centreline: arc length, points and frames along it (BNG). Right of travel is (tn, -te).</summary>
+public sealed class Track
+{
+    readonly double[][] _p;
+    readonly double[] _cum;
+    public double Length => _cum[^1];
+
+    public Track(IReadOnlyList<double[]> pts)
+    {
+        var keep = new List<double[]>();
+        foreach (var p in pts)
+            if (keep.Count == 0 || double.Hypot(p[0] - keep[^1][0], p[1] - keep[^1][1]) > 1e-3) keep.Add(p);
+        if (keep.Count < 2) throw new ArgumentException("a track needs two distinct points");
+        _p = [.. keep];
+        _cum = new double[_p.Length];
+        for (var i = 1; i < _p.Length; i++) _cum[i] = _cum[i - 1] + double.Hypot(_p[i][0] - _p[i - 1][0], _p[i][1] - _p[i - 1][1]);
+    }
+
+    int Seg(double s)
+    {
+        var k = Array.BinarySearch(_cum, s);
+        return Math.Clamp(k < 0 ? ~k - 1 : k, 0, _p.Length - 2);
+    }
+
+    /// <summary>Position, height (0 when the points have none) and unit tangent at arc length s (clamped to the track).</summary>
+    public (double E, double N, double H, double Te, double Tn) At(double s)
+    {
+        s = Math.Clamp(s, 0, Length);
+        var i = Seg(s);
+        double[] a = _p[i], b = _p[i + 1];
+        var len = _cum[i + 1] - _cum[i];
+        var f = (s - _cum[i]) / len;
+        double H(double[] p) => p.Length > 2 ? p[2] : 0;
+        return (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, H(a) + (H(b) - H(a)) * f, (b[0] - a[0]) / len, (b[1] - a[1]) / len);
+    }
+
+    /// <summary>The point <paramref name="o"/> metres right of the centreline at s.</summary>
+    public (double E, double N) Offset(double s, double o)
+    {
+        var (e, n, _, te, tn) = At(s);
+        return (e + tn * o, n - te * o);
+    }
+
+    /// <summary>The arc length of the nearest centreline point and its distance.</summary>
+    public (double S, double D) Nearest(double e, double n)
+    {
+        (double S, double D) best = (0, double.MaxValue);
+        for (var i = 0; i + 1 < _p.Length; i++)
+        {
+            double ae = _p[i][0], an = _p[i][1], de = _p[i + 1][0] - ae, dn = _p[i + 1][1] - an, len2 = de * de + dn * dn;
+            var t = Math.Clamp(((e - ae) * de + (n - an) * dn) / len2, 0, 1);
+            var d = double.Hypot(e - ae - de * t, n - an - dn * t);
+            if (d < best.D) best = (_cum[i] + t * Math.Sqrt(len2), d);
+        }
+        return best;
+    }
+
+    /// <summary>Where the segment a-b crosses the centreline (arc length), if it does.</summary>
+    public double? Cross(double[] a, double[] b)
+    {
+        for (var i = 0; i + 1 < _p.Length; i++)
+        {
+            double px = _p[i][0], py = _p[i][1], rx = _p[i + 1][0] - px, ry = _p[i + 1][1] - py, sx = b[0] - a[0], sy = b[1] - a[1];
+            var den = rx * sy - ry * sx;
+            if (Math.Abs(den) < 1e-9) continue;
+            double qx = a[0] - px, qy = a[1] - py, t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den;
+            if (t is >= 0 and <= 1 && u is >= 0 and <= 1) return _cum[i] + t * (_cum[i + 1] - _cum[i]);
+        }
+        return null;
+    }
+}
+
+/// <summary>Road markings and kerbs after the Traffic Signs Regulations and General Directions 2016 (TSRGD, Crown copyright, OGL v3) at
+/// the nominal sizes of the Traffic Signs Manual chapter 5 for streets up to 40 mph. Marks lie flat on the road: never a lane obstacle.
+/// Kerbs stand KerbUpM over the road, under the lane corridor's 0.15 m floor.</summary>
+public static class RoadMarkings
+{
+    // Longitudinal lines (diagrams 1004 centre, 1005 lane, 1008 hazard warning): mark, gap, width.
+    public const double CentreDashM = 4, CentreGapM = 5, LineW = 0.10, HazardDashM = 6, HazardGapM = 3, HazardW = 0.15, HazardM = 30;
+    public const double MinCentreWidthM = 5.0;                    // TSM: no centre line on narrower roads
+    // Give way (1003: two broken lines 0.6 m marks, 0.3 m gaps, 0.2 m wide, 0.3 m apart; 1023 triangle 15 m before it).
+    public const double GiveWayDashM = 0.6, GiveWayGapM = 0.3, TransverseW = 0.2, GiveWayPairM = 0.5, TriangleBackM = 15, TriangleM = 2.8, TriangleW = 1.25;
+    public const double StopLineW = 0.2, StopBackM = 3.0, AslDepthM = 5.0;   // 1001 stop line; 1001.2 advanced stop line box
+    // Crossings: 1048 zebra stripes (0.6 m white, 0.6 m gap), crossing 3 m wide; 1003.1 give way 1.1 m before; 1001.3 zig-zags 8 x 2 m;
+    // 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
+    public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.2;
+    public const double SquareM = 0.5, SquarePitchM = 1.0;
+    // Kerbside (1018.1 double yellow, 1017 single, red routes the same in red; 1028.4 bays): from the kerb face.
+    public const double KerbLine1M = 0.25, KerbLine2M = 0.45, BayM = 2.0;
+    public const double BusLaneM = 3.0, BusLineW = 0.25, CycleLaneM = 1.5, CycleLineW = 0.15, TextEveryM = 150, SymbolEveryM = 100;
+    public const double ArrowM = 4, ArrowW = 1.0;
+    // Kerbs: BS EN 1340 granite, 0.19 m wide here (tools/assets/urban.py kerb()), 0.10 m upstand, 0.02 m dropped, 1 m ramps.
+    public const double KerbUpM = 0.10, KerbDropM = 0.02, KerbW = 0.19, DropHalfM = 1.6, RampM = 1.0, BlisterRedM = 1.2, BlisterBuffM = 0.8;
+
+    static readonly Dictionary<string, int> Rank = new()
+    {
+        ["motorway"] = 9, ["trunk"] = 8, ["primary"] = 7, ["secondary"] = 6, ["tertiary"] = 5, ["busway"] = 5, ["unclassified"] = 4,
+        ["residential"] = 4, ["living_street"] = 3, ["service"] = 2,
+    };
+
+    /// <summary>Does this way carry motor traffic (its markings: centre and lane lines, kerbside lines, bus lanes)?</summary>
+    public static bool Carriageway(WayTags t) => Rank.ContainsKey(t.Hw.EndsWith("_link") ? t.Hw[..^5] : t.Hw);
+
+    /// <summary>Lanes forward (along +s) and back on a stretch, and the centre line's offset as a fraction of the half width (-1 left kerb).</summary>
+    public static (int Fwd, int Back, double CentreFrac) Lanes(WayTags t, bool rev, double widthM)
+    {
+        var oneway = t.Oneway * (rev ? -1 : 1);
+        var n = t.Lanes ?? (oneway != 0 ? (widthM >= 6.5 ? 2 : 1) : widthM >= (Carriageway(t) ? MinCentreWidthM : 3) ? 2 : 1); // a two-way track: one each way
+        n = Math.Max(1, n);
+        int wf = t.Fwd ?? (t.Oneway == 1 ? n : t.Oneway == -1 ? 0 : n / 2), wb = t.Bwd ?? n - wf;
+        if (t.Fwd is null && t.Bwd is not null) wf = n - wb;
+        var (f, b) = rev ? (wb, wf) : (wf, wb);
+        if (f + b <= 0) (f, b) = (oneway < 0 ? 0 : 1, oneway < 0 ? 1 : 0);
+        return (f, b, -1 + 2.0 * f / (f + b));
+    }
+
+    static string? Side(string? v, int side, bool rev) => v is null ? null :
+        v == "both" || v == (side < 0 != rev ? "left" : "right") ? v : null;
+
+    /// <summary>The marks and kerbs of one road. <paramref name="others"/>: every carriageway near it (this road tagged road.Tag): where
+    /// another one is, kerbs and kerbside lines stop and a road end meets a junction. <paramref name="kerbOk"/>(e, n): may a kerb stand here
+    /// (not where an authored landmark already has its own).</summary>
+    public static (List<Mark> Marks, List<KerbRun> Kerbs) Place(MarkRoad road, MarkingsData data, LineIndex others, Func<double, double, bool>? kerbOk = null)
+    {
+        var marks = new List<Mark>(); var kerbs = new List<KerbRun>();
+        var t = new Track(road.Points);
+        var len = t.Length;
+        double Half(double s) => (road.WidthAt?.Invoke(s) ?? road.WidthM) / 2;
+        var spans = road.Spans.Count > 0 ? road.Spans : [new MarkSpan(0, WayTags.None)];
+        (int I, double From, double To) SpanAt(double s) { var i = 0; while (i + 1 < spans.Count && spans[i + 1].From <= s) i++; return (i, i == 0 ? 0 : spans[i].From, i + 1 < spans.Count ? spans[i + 1].From : len); }
+        bool OnOther(double e, double n, double margin) => others.Near(e, n, margin, road.Tag);
+        bool CentreOnOther(double s, double margin) { var (e, n, _, _, _) = t.At(s); return OnOther(e, n, margin); }
+
+        // Where the road ends at a junction: walk in from the end until the centreline leaves the other carriageway (its kerb line).
+        double? Mouth(double from, int dir, double maxM = 25)
+        {
+            if (!CentreOnOther(from, 0.05)) return null;
+            for (var d = 0.5; d <= maxM && from - dir * d >= 0 && from - dir * d <= len; d += 0.5)
+                if (!CentreOnOther(from - dir * d, 0.05))
+                {
+                    double lo = d - 0.5, hi = d;   // the kerb line to 5 cm
+                    while (hi - lo > 0.05) { var mid = (lo + hi) / 2; if (CentreOnOther(from - dir * mid, 0.05)) lo = mid; else hi = mid; }
+                    return from - dir * hi;
+                }
+            return null;
+        }
+
+        // Kerb lines: clear where no other carriageway is and a kerb may stand.
+        var clear = new Dictionary<int, List<(double A, double B)>>();
+        foreach (var side in new[] { -1, 1 })
+        {
+            var runs = new List<(double, double)>(); double? start = null; var last = 0.0;
+            for (var s = 0.0; s <= len + 1e-6; s += 1)
+            {
+                var (e, n) = t.Offset(Math.Min(s, len), side * (Half(s) + 0.1));
+                var ok = !OnOther(e, n, 0.05) && kerbOk?.Invoke(e, n) != false;
+                if (ok) { start ??= s; last = Math.Min(s, len); }
+                else if (start is { } a) { runs.Add((a, last)); start = null; }
+            }
+            if (start is { } a2) runs.Add((a2, len));
+            clear[side] = [.. runs.Select(r => (A: r.Item1 + (r.Item1 > 0 ? 0.5 : 0), B: r.Item2 - (r.Item2 < len ? 0.5 : 0))).Where(r => r.B - r.A >= 2)];
+        }
+        bool KerbAt(int side, double s) => clear[side].Any(r => s >= r.A && s <= r.B);
+
+        // Crossings over this road.
+        var crossings = new List<(double S, CrossingLine C)>();
+        var box = road.Points.Aggregate((E0: double.MaxValue, N0: double.MaxValue, E1: double.MinValue, N1: double.MinValue),
+            (b, p) => (Math.Min(b.E0, p[0]), Math.Min(b.N0, p[1]), Math.Max(b.E1, p[0]), Math.Max(b.N1, p[1])));
+        foreach (var c in data.CrossingsNear(box.E0 - 20, box.N0 - 20, box.E1 + 20, box.N1 + 20))
+            for (var i = 0; i + 1 < c.Points.Length; i++)
+                if (t.Cross(c.Points[i], c.Points[i + 1]) is { } s && s > 2 && s < len - 2 && !crossings.Any(x => Math.Abs(x.S - s) < 4))
+                { crossings.Add((s, c)); break; }
+        crossings.Sort((a, b) => a.S.CompareTo(b.S));
+
+        var blockedCentre = new List<(double, double)>(); var hazard = new List<(double, double)>(); var blockedKerbside = new List<(double, double)>();
+        var blockedLanes = new List<(double, double)>();
+
+        foreach (var (s, c) in crossings)
+        {
+            var span = spans[SpanAt(s).I];
+            var (f, b, cf) = Lanes(span.Tags, span.Rev, Half(s) * 2);
+            double h = Half(s), co = cf * h;
+            var controlled = c.Kind is "zebra" or "signals";
+            if (controlled)
+            {
+                // the approach line: 1003.1 give way at a zebra, 1001 stop line at signals
+                var back = c.Kind == "zebra" ? ZebraGiveWayM : StopBackM;
+                var zig0 = CrossingHalfM + back + 0.1;
+                foreach (var dir in new[] { 1, -1 })
+                {
+                    if ((dir > 0 ? f : b) == 0) continue;
+                    var at = s - dir * (CrossingHalfM + back);
+                    var (o0, o1) = dir > 0 ? (-h + 0.15, b == 0 ? h - 0.15 : co) : (f == 0 ? -h + 0.15 : co, h - 0.15);
+                    if (c.Kind == "zebra") Across(marks, at, o0, o1, TransverseW, Paint.White, GiveWayDashM, GiveWayGapM);
+                    else Across(marks, at, o0, o1, StopLineW, Paint.White);
+                }
+                // 1001.3 zig-zags at both kerbs and the centre, both sides of the crossing
+                foreach (var dir in new[] { 1, -1 })
+                {
+                    var (a, z) = dir > 0 ? (s + zig0, s + zig0 + Zigs * ZigM) : (s - zig0 - Zigs * ZigM, s - zig0);
+                    blockedKerbside.Add((a, z)); blockedCentre.Add((a, z));
+                    var lines = new List<Func<double, double>> { q => -Half(q) + 0.45, q => Half(q) - 0.45 };
+                    if (f > 0 && b > 0) lines.Add(q => Lanes(span.Tags, span.Rev, Half(q) * 2).CentreFrac * Half(q));
+                    foreach (var o in lines)
+                        for (var k = 0; k < Zigs; k++)
+                        {
+                            double q0 = a + k * ZigM, q1 = q0 + ZigM;
+                            if (q0 < 0 || q1 > len) continue;
+                            var sign = k % 2 == 0 ? -1 : 1;
+                            marks.Add(new Mark(q0, o(q0) + sign * ZigAmpM, q1, o(q1) - sign * ZigAmpM, LineW, Paint.White));
+                        }
+                }
+                blockedCentre.Add((s - zig0, s + zig0)); blockedKerbside.Add((s - zig0, s + zig0)); blockedLanes.Add((s - zig0, s + zig0));
+                // 1029 LOOK RIGHT / LOOK LEFT on the carriageway at each kerb, read from the kerb
+                var oneway = f == 0 ? -1 : b == 0 ? 1 : 0;
+                foreach (var side in new[] { -1, 1 })
+                {
+                    var right = oneway == 0 || oneway == -side;   // a one-way's far kerb looks the other way
+                    var o = side * (h - 0.25 - 0.3);
+                    marks.Add(new Mark(s - 1.2, o, s + 1.2, o, 0.6, Paint.White, right ? Glyph.LookRight : Glyph.LookLeft, side < 0 ? Up.Right : Up.Left));
+                }
+            }
+            if (c.Kind == "zebra")
+                for (var o = -h + 0.15 + StripeW / 2; o + StripeW / 2 <= h - 0.15; o += StripePitchM)
+                    marks.Add(new Mark(s - CrossingHalfM, o, s + CrossingHalfM, o, StripeW, Paint.White));
+            if (c.Kind == "signals")
+                foreach (var e in new[] { -CrossingHalfM, CrossingHalfM })
+                    Across(marks, s + e, -h + 0.15, h - 0.15, 0.15, Paint.White, 0.3, 0.3);
+            if (c.Kind == "cycle")
+                foreach (var e in new[] { -CrossingHalfM - 0.1, CrossingHalfM + 0.1 })
+                    Across(marks, s + e, -h + 0.15, h - 0.15, SquareM, Paint.White, SquareM, SquarePitchM - SquareM);
+            if (c.Kind is "cycle" or "plain") { blockedKerbside.Add((s - DropHalfM, s + DropHalfM)); blockedCentre.Add((s - CrossingHalfM, s + CrossingHalfM)); }
+            blockedLanes.Add((s - CrossingHalfM - 0.5, s + CrossingHalfM + 0.5));
+            // tactile paving behind the dropped kerbs: red blister at controlled crossings, buff at the rest (DfT guidance)
+            if (c.Tactile != 0)
+                foreach (var side in new[] { -1, 1 })
+                    if (KerbAt(side, s))
+                    {
+                        var depth = controlled ? BlisterRedM : BlisterBuffM;
+                        double o0 = side * (h + KerbW), o1 = side * (h + KerbW + depth);
+                        marks.Add(new Mark(s - 1.4, (o0 + o1) / 2, s + 1.4, (o0 + o1) / 2, depth, controlled ? Paint.TactileRed : Paint.TactileBuff,
+                            Glyph.Blister, Up.Ahead, Layer.Footway));
+                    }
+        }
+
+        // Road ends: give way where the way gives way, else just stop the centre line at the junction.
+        foreach (var (end, dir) in new[] { (len, 1), (0.0, -1) })
+        {
+            var span = spans[dir > 0 ? spans.Count - 1 : 0];
+            if (Mouth(end, dir) is not { } m) continue;
+            var (ee, en, _, _, _) = t.At(end);
+            var gives = span.Tags.Giveway?.Any(p => double.Hypot(p[0] - ee, p[1] - en) < 4) == true && Carriageway(span.Tags);
+            var (f, b, cf) = Lanes(span.Tags, span.Rev, Half(m) * 2);
+            var line = m - dir * 0.3;
+            blockedCentre.Add(dir > 0 ? (line - 0.5, len) : (0, line + 0.5)); blockedLanes.Add(dir > 0 ? (line, len) : (0, line));
+            if (!gives || (dir > 0 ? f : b) == 0) continue;
+            double h = Half(line), co = cf * h;
+            var (o0, o1) = dir > 0 ? (-h + 0.1, b == 0 ? h - 0.1 : co) : (f == 0 ? -h + 0.1 : co, h - 0.1);
+            Across(marks, line, o0, o1, TransverseW, Paint.White, GiveWayDashM, GiveWayGapM);
+            Across(marks, line - dir * GiveWayPairM, o0, o1, TransverseW, Paint.White, GiveWayDashM, GiveWayGapM);
+            hazard.Add(dir > 0 ? (line - HazardM, line) : (line, line + HazardM));
+            var tri = line - dir * TriangleBackM;
+            if (tri > TriangleM && tri < len - TriangleM && (o1 - o0) > TriangleW + 0.4)
+                marks.Add(new Mark(tri - TriangleM / 2, (o0 + o1) / 2, tri + TriangleM / 2, (o0 + o1) / 2, TriangleW, Paint.White, Glyph.GiveWay, dir > 0 ? Up.Back : Up.Ahead));
+        }
+
+        // Junction signals (OSM traffic_signals nodes): a stop line on each approach, an advanced stop line where a cycle lane arrives.
+        foreach (var sg in data.Signals)
+        {
+            if (sg[0] < box.E0 - 15 || sg[0] > box.E1 + 15 || sg[1] < box.N0 - 15 || sg[1] > box.N1 + 15) continue;
+            var (sj, d) = t.Nearest(sg[0], sg[1]);
+            if (d > Half(sj) + 2 || crossings.Any(x => Math.Abs(x.S - sj) < 10)) continue;
+            var stops = new List<double>();
+            foreach (var dir in new[] { 1, -1 })
+            {
+                var span = spans[SpanAt(sj).I];
+                var (f, b, cf) = Lanes(span.Tags, span.Rev, Half(sj) * 2);
+                if ((dir > 0 ? f : b) == 0) continue;
+                var m = Mouth(sj, dir, 20) ?? sj;
+                var stop = m - dir * 2.0;
+                if (stop < 1 || stop > len - 1) continue;
+                double h = Half(stop), co = cf * h;
+                var (o0, o1) = dir > 0 ? (-h + 0.1, b == 0 ? h - 0.1 : co) : (f == 0 ? -h + 0.1 : co, h - 0.1);
+                var near = dir > 0 ? -1 : 1;
+                var asl = Side(span.Tags.Cycle, near, span.Rev) is not null && Carriageway(span.Tags);
+                Across(marks, stop, o0, o1, StopLineW, Paint.White);
+                stops.Add(stop);
+                if (asl)
+                {
+                    var motor = stop - dir * AslDepthM;
+                    Across(marks, motor, o0, o1, StopLineW, Paint.White);
+                    marks.Add(new Mark(stop - dir * 3.4, (o0 + o1) / 2, stop - dir * 1.6, (o0 + o1) / 2, 0.9, Paint.White, Glyph.Cycle, dir > 0 ? Up.Ahead : Up.Back));
+                    stops.Add(motor);
+                }
+            }
+            if (stops.Count > 0) { blockedCentre.Add((stops.Min(), stops.Max())); blockedLanes.Add((stops.Min(), stops.Max())); }
+        }
+
+        // Yellow box junctions (1043) where OSM maps one on this road.
+        foreach (var bx in data.Boxes)
+        {
+            var (sb, d) = t.Nearest(bx[0], bx[1]);
+            if (d > Half(sb) + 1) continue;
+            var h = Half(sb);
+            if (sb - h < 0 || sb + h > len) continue;
+            BoxJunction(marks, sb, h);
+            blockedCentre.Add((sb - h, sb + h)); blockedLanes.Add((sb - h, sb + h)); blockedKerbside.Add((sb - h, sb + h));
+        }
+
+        // Per stretch: centre and lane lines, kerbside lines, bus and cycle lanes, turn arrows.
+        for (var i = 0; i < spans.Count; i++)
+        {
+            var sp = spans[i];
+            double a = i == 0 ? 0 : sp.From, z = i + 1 < spans.Count ? spans[i + 1].From : len;
+            if (z - a < 0.5) continue;
+            var tg = sp.Tags;
+            var car = Carriageway(tg);
+            var mid = (a + z) / 2;
+            var (f, b, cf) = Lanes(tg, sp.Rev, Half(mid) * 2);
+            var n = f + b;
+            var lines = tg.Nolines == 0 && tg.Round == 0 || tg.Round != 0 && n >= 2;
+            if (!car && Half(mid) * 2 > 6) lines = false;   // a wide car-free plaza (Apsley Way) has no lines
+            if (lines && f > 0 && b > 0 && Half(mid) * 2 >= (car ? MinCentreWidthM : 3))
+            {
+                Func<double, double> co = q => -Half(q) + 2 * Half(q) * f / n;
+                foreach (var (p, q) in Subtract([(a, z)], [.. blockedCentre, .. hazard]))
+                    Along(marks, p, q, co, LineW, Paint.White, CentreDashM, CentreGapM);
+                foreach (var (p, q) in Subtract(Intersect([(a, z)], hazard), blockedCentre))
+                    Along(marks, p, q, co, HazardW, Paint.White, HazardDashM, HazardGapM);
+            }
+            if (lines && n >= 2)
+                for (var k = 1; k < n; k++)
+                {
+                    if (k == f && f > 0 && b > 0) continue;   // the centre line
+                    var kk = k;
+                    foreach (var (p, q) in Subtract([(a, z)], blockedLanes))
+                        Along(marks, p, q, s => -Half(s) + 2 * Half(s) * kk / n, LineW, Paint.White, CentreDashM, CentreGapM);
+                }
+            if (!car) continue;
+            foreach (var side in new[] { -1, 1 })
+            {
+                var runs = Subtract(Intersect([(a, z)], clear[side]), blockedKerbside);
+                var traffic = side < 0 ? Up.Ahead : Up.Back;   // the nearside lane's traffic (keep left)
+                var bus = Side(tg.Bus, side, sp.Rev) is not null && (side < 0 ? f : b) > 0;
+                var cycle = !bus && Side(tg.Cycle, side, sp.Rev) is not null;
+                if (bus)
+                    foreach (var (p, q) in runs)
+                    {
+                        Along(marks, p, q, s => side * (Half(s) - BusLaneM / 2), BusLaneM, Paint.BusRed, layer: Layer.Surface);
+                        Along(marks, p, q, s => side * (Half(s) - BusLaneM), BusLineW, Paint.White);
+                        for (var s = p + 12; s + 2 < q; s += TextEveryM)
+                            marks.Add(new Mark(s - 0.8, side * (Half(s) - BusLaneM / 2), s + 0.8, side * (Half(s) - BusLaneM / 2), BusLaneM - 0.6,
+                                Paint.White, Glyph.BusLane, traffic));
+                    }
+                if (cycle)
+                    foreach (var (p, q) in runs)
+                    {
+                        Along(marks, p, q, s => side * (Half(s) - CycleLaneM), CycleLineW, Paint.White);
+                        for (var s = p + 6; s + 2 < q; s += SymbolEveryM)
+                            marks.Add(new Mark(s - 0.9, side * (Half(s) - CycleLaneM / 2), s + 0.9, side * (Half(s) - CycleLaneM / 2), 0.9,
+                                Paint.White, Glyph.Cycle, traffic));
+                    }
+                var kerb = sp.Rev ? (side < 0 ? tg.KerbR : tg.KerbL) : (side < 0 ? tg.KerbL : tg.KerbR);
+                foreach (var (p, q) in runs)
+                    switch (kerb)
+                    {
+                        case "dy" or "dr":
+                            var paint = kerb == "dy" ? Paint.Yellow : Paint.Red;
+                            Along(marks, p, q, s => side * (Half(s) - KerbLine1M), LineW, paint);
+                            Along(marks, p, q, s => side * (Half(s) - KerbLine2M), LineW, paint);
+                            break;
+                        case "sy":
+                            Along(marks, p, q, s => side * (Half(s) - KerbLine1M), LineW, Paint.Yellow);
+                            break;
+                        case "bay" when q - p >= 6:
+                            Along(marks, p, q, s => side * (Half(s) - BayM), LineW, Paint.White);
+                            foreach (var e in new[] { p, q })
+                                Across(marks, e, side < 0 ? -Half(e) + 0.1 : Half(e) - BayM, side < 0 ? -Half(e) + BayM : Half(e) - 0.1, LineW, Paint.White);
+                            break;
+                    }
+            }
+            // 1038/1039 lane arrows from turn:lanes, near the end the lanes lead to
+            foreach (var (turn, dir) in new[] { (sp.Rev ? tg.TurnB : tg.TurnF, sp.Rev ? -1 : 1), (sp.Rev ? tg.TurnF : tg.TurnB, sp.Rev ? 1 : -1) })
+            {
+                var count = dir > 0 ? f : b;
+                if (turn is null || count == 0 || z - a < 20) continue;
+                var lanes = turn.Split('|');
+                if (lanes.Length != count) continue;
+                var end = dir > 0 ? z : a;
+                foreach (var back in z - a >= 45 ? new[] { 10.0, 32.0 } : new[] { 10.0 })
+                {
+                    var s = end - dir * back;
+                    if (blockedLanes.Any(r => s > r.Item1 - ArrowM && s < r.Item2 + ArrowM)) continue;
+                    var laneW = 2 * Half(s) / n;
+                    for (var k = 0; k < lanes.Length; k++)
+                    {
+                        var glyph = ArrowFor(lanes[k]);
+                        if (glyph is null) continue;
+                        var o = dir > 0 ? -Half(s) + (k + 0.5) * laneW : Half(s) - (k + 0.5) * laneW;
+                        marks.Add(new Mark(s - ArrowM / 2, o, s + ArrowM / 2, o, Math.Min(ArrowW, laneW * 0.6), Paint.White, glyph.Value, dir > 0 ? Up.Ahead : Up.Back));
+                    }
+                }
+            }
+        }
+
+        foreach (var side in new[] { -1, 1 })
+            foreach (var (a, z) in clear[side])
+                kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));
+        return (marks, kerbs);
+    }
+
+    /// <summary>The atlas arrow for one lane of turn:lanes ("through", "left;through", ...), or null (none, or one not drawn).</summary>
+    public static Glyph? ArrowFor(string lane)
+    {
+        var parts = lane.Split(';').Select(p => p.Replace("slight_", "").Replace("sharp_", "").Trim()).ToHashSet();
+        bool T = parts.Contains("through"), L = parts.Contains("left"), R = parts.Contains("right");
+        return (T, L, R) switch
+        {
+            (true, false, false) => Glyph.Ahead, (false, true, false) => Glyph.Left, (false, false, true) => Glyph.Right,
+            (true, true, false) => Glyph.AheadLeft, (true, false, true) => Glyph.AheadRight, _ => null,
+        };
+    }
+
+    /// <summary>The kerb's height over the road at s: dropped flush at each crossing, ramping back up over RampM.</summary>
+    public static double KerbHeight(KerbRun k, double s)
+    {
+        var up = KerbUpM;
+        foreach (var d in k.Drops)
+        {
+            var x = Math.Abs(s - d);
+            up = Math.Min(up, x <= DropHalfM ? KerbDropM : x >= DropHalfM + RampM ? KerbUpM : KerbDropM + (KerbUpM - KerbDropM) * (x - DropHalfM) / RampM);
+        }
+        return up;
+    }
+
+    // A longitudinal line from p to q at offset o(s): dashed (anchored at s = 0) or solid in 3 m pieces, so it follows the road and its width.
+    static void Along(List<Mark> m, double p, double q, Func<double, double> o, double w, Paint paint, double dash = 0, double gap = 0, Layer layer = Layer.Paint)
+    {
+        if (q - p < 0.3) return;
+        if (dash <= 0)
+        {
+            var pieces = Math.Max(1, (int)Math.Ceiling((q - p) / 3));
+            for (var k = 0; k < pieces; k++)
+            {
+                double a = p + (q - p) * k / pieces, b = p + (q - p) * (k + 1) / pieces;
+                m.Add(new Mark(a, o(a), b, o(b), w, paint, Layer: layer));
+            }
+            return;
+        }
+        var pitch = dash + gap;
+        for (var a = Math.Floor(p / pitch) * pitch; a < q; a += pitch)
+        {
+            double s0 = Math.Max(a, p), s1 = Math.Min(a + dash, q);
+            if (s1 - s0 >= Math.Min(0.5, dash * 0.5)) m.Add(new Mark(s0, o(s0), s1, o(s1), w, paint, Layer: layer));
+        }
+    }
+
+    // A transverse line across the road at s from offset o0 to o1, w deep: solid, or dashed from o0.
+    static void Across(List<Mark> m, double s, double o0, double o1, double w, Paint paint, double dash = 0, double gap = 0)
+    {
+        if (o1 - o0 < 0.1) return;
+        if (dash <= 0) { m.Add(new Mark(s, o0, s, o1, w, paint)); return; }
+        for (var o = o0; o < o1 - 0.05; o += dash + gap) m.Add(new Mark(s, o, s, Math.Min(o + dash, o1), w, paint));
+    }
+
+    // 1043 yellow box: the border and diagonals both ways 2 m apart, within s +- h.
+    static void BoxJunction(List<Mark> m, double s, double h)
+    {
+        const double W = 0.15, Step = 2;
+        Across(m, s - h, -h, h, W, Paint.Yellow); Across(m, s + h, -h, h, W, Paint.Yellow);
+        m.Add(new Mark(s - h, -h, s + h, -h, W, Paint.Yellow)); m.Add(new Mark(s - h, h, s + h, h, W, Paint.Yellow));
+        for (var c = -2 * h + Step; c < 2 * h; c += Step)
+            foreach (var sign in new[] { 1, -1 })
+            {
+                // the line x - sign*y = c clipped to the square [-h, h]^2 (x along s, y across)
+                double x0 = Math.Max(-h, c - h), x1 = Math.Min(h, c + h);
+                if (x1 - x0 < 0.2) continue;
+                m.Add(new Mark(s + x0, sign * (x0 - c), s + x1, sign * (x1 - c), W, Paint.Yellow));
+            }
+    }
+
+    /// <summary>The intervals of <paramref name="a"/> outside every interval of <paramref name="cut"/>.</summary>
+    public static List<(double, double)> Subtract(IEnumerable<(double, double)> a, IEnumerable<(double, double)> cut)
+    {
+        var res = a.ToList();
+        foreach (var (c0, c1) in cut)
+            res = [.. res.SelectMany(r => new[] { (r.Item1, Math.Min(r.Item2, c0)), (Math.Max(r.Item1, c1), r.Item2) }).Where(r => r.Item2 - r.Item1 > 1e-6)];
+        return res;
+    }
+
+    /// <summary>The overlaps of <paramref name="a"/> with <paramref name="b"/>.</summary>
+    public static List<(double, double)> Intersect(IEnumerable<(double, double)> a, IEnumerable<(double, double)> b) =>
+        [.. a.SelectMany(x => b.Select(y => (Math.Max(x.Item1, y.Item1), Math.Min(x.Item2, y.Item2)))).Where(r => r.Item2 - r.Item1 > 1e-6)];
+}

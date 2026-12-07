@@ -7,7 +7,7 @@ public sealed record MeshData(float[] Positions, float[] Normals, float[] Colors
 
 public static class MeshBuilders
 {
-    sealed class Builder(int verts = 0, int indices = 0) // sized up front where known: a streamed chunk's terrain is megabytes, built on a worker
+    internal sealed class Builder(int verts = 0, int indices = 0) // sized up front where known: a streamed chunk's terrain is megabytes, built on a worker
     {
         public readonly List<float> P = new(verts * 3), N = new(verts * 3), C = new(verts * 4), U = new(verts * 2);
         public readonly List<int> I = new(indices);
