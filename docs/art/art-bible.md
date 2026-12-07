@@ -79,6 +79,10 @@ What the table says:
   (#d9a52a) that the blue sky fill does not turn its shaded faces olive. Bronze is a dark warm grey, nearly black, not green.
 - **Cast iron reads black in sun and shade alike** (#3d3537 / #1d1a1d): its albedo must be near black (#1c1b20) and its finish
   London Iron (fully rough, specular 0.2), or the golden sun turns it brown.
+- **Portland on a landmark facing the sun** (the ashlar shader, `landmark_stone.gdshader`): a face square to the golden-hour sun
+  clips at the table's #ebddc4 (Admiralty Arch's crescent rendered #fff9dc against the concept's sunlit #fee8cf). Scale the stone
+  and its shades in linear light: 0.78 on Admiralty Arch (#d3c6af, crescent #fff0cc) and 0.70 on Horse Guards' Parade front
+  (#c9bda7, #fff2cf from the Parade), whose per-face variation adds up to 3.5% (M10).
 - **The lanterns glow**, even at golden hour: lit glass is a warm cream, kept there by a faint emission (section 3).
 - **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
   translucent highlight belongs to the foliage shader.
