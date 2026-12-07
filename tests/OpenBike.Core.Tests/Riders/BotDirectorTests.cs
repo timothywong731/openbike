@@ -715,10 +715,15 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
       }
       (int, int) Cast() { int sum = 0; foreach (var b in d.Pack.Bots) sum += b.Id; return (d.Pack.Bots.Count, sum); } // ids only grow
       for (int i = 0; i < 3000; i++) One(); // warm up
+      // A real allocation shows in every pass; the runtime (tiering, the tests running beside this one) can put a few KB on this thread
+      // once (seen in a full run), so a pass that shows any is run again, up to twice (as RiderListTests and NetworkLifeTests do).
       long steady = 0; int counted = 0;
-      for (int i = 0; i < 1000; i++) {      // the ticks where nobody came or went
-        var was = Cast(); var bytes = One();
-        if (Cast() == was) { steady += bytes; counted++; }
+      for (var pass = 0; pass < 3 && (pass == 0 || steady != 0); pass++) {
+        steady = 0; counted = 0;
+        for (int i = 0; i < 1000; i++) {      // the ticks where nobody came or went
+          var was = Cast(); var bytes = One();
+          if (Cast() == was) { steady += bytes; counted++; }
+        }
       }
       Assert.True(counted > 500, $"{mode}: too few steady ticks");
       Assert.Equal(0, steady);
