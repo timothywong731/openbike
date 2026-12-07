@@ -460,7 +460,7 @@ public partial class RideScene : Node3D {
 
   void DevFinish() { // dev harness only: print the FIT path and quit
     if (FinishRide() is { } fin) GD.Print($"FIT: {fin.FitPath}");
-    GetTree().Quit();
+    App.QuitQuietly(GetTree());
   }
 
   public override void _ExitTree() {
@@ -627,7 +627,7 @@ public partial class RideScene : Node3D {
       + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
     if (_botsFrames > 0) GD.Print($"[perf] bots: {_botsSum / _botsFrames:0.0} alive on average, at most {_botsMax}");
     if (_streamer is { } st) GD.Print($"[perf] chunks: {st.Loads} loaded, {st.Unloads} unloaded, {st.GetChildCount()} nodes under the streamer, longest step {st.MaxStepMs:0.0} ms, most chunk work in a frame {st.MaxFrameMs:0.0} ms, longest free {st.MaxFreeMs:0.0} ms, frames on an unbuilt chunk {st.Holes}; objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
-    GetTree().Quit();
+    App.QuitQuietly(GetTree());
   }
 
   bool WorkoutKey(Key k) {
@@ -666,7 +666,7 @@ public partial class RideScene : Node3D {
       System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_shotPath))!);
       GetViewport().GetTexture().GetImage().SavePng(_shotPath);
       _shotPath = null;
-      GetTree().Quit();
+      App.QuitQuietly(GetTree());
     }
   }
 }

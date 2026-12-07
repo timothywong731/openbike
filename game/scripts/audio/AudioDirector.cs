@@ -28,6 +28,9 @@ public partial class AudioDirector : Node {
   public override void _EnterTree() => I = this;
   public override void _ExitTree() { if (I == this) I = null; }
 
+  /// <summary>The app is quitting (App.QuitQuietly): the music stops and stays stopped.</summary>
+  public void Silence() { _musicOn = false; StopMusic(); }
+
   public override void _Ready() {
     try {
       using var dir = DirAccess.Open(MusicDir);
