@@ -180,6 +180,17 @@ public class LondonFacadesTests
     }
 
     [Fact]
+    public void ABackdropStreetUpASlopeStillFindsItsBuildings()
+    {
+        // Pall Mall runs up to 4.5 m above the Mall-side ground its south-side blocks are based on; FrontageDressing lifts a
+        // front to its pavement by up to a quarter of the building's height (5 m at most).
+        var data = new LondonFacadeData(new() { ["osm-77"] = new FacadeTags("Pall Mall", Material: "stone") });
+        var site = new LondonFrontages([], [new Road("osm-9", "Pall Mall", false, false, 12, [[8, -40, 24.5], [8, -2, 24.5], [8, 40, 24.5]])], data);
+        Assert.True(Assert.Single(site.Walls(new Building("osm-77", "", Ring, 20, 22, "brick"))).Backdrop);
+        Assert.Empty(site.Walls(new Building("osm-77", "", Ring, 20, 9, "brick")));   // a low block could not be lifted that far
+    }
+
+    [Fact]
     public void TerracesInACellShareAnElevationAndBackdropsKeepTheFirst()
     {
         var a = new LondonWall(0, LondonBay.Townhouse, 527910, 181510, 1, 0, 20, 4);

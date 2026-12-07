@@ -83,7 +83,7 @@ public sealed class LondonFrontages
             var north = (a[1] + b[1]) / 2;
             var outEast = winding * dn / width;
             var outNorth = -winding * de / width;
-            var road = Facing(east, north, outEast, outNorth, building.BaseH, width, building.Style == "nash_stucco");
+            var road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco");
             if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street)) continue;
             var bay = NamedBay(building, outNorth, width);
             if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
@@ -124,7 +124,7 @@ public sealed class LondonFrontages
         }
     }
 
-    string? Facing(double east, double north, double outEast, double outNorth, double baseH, double width, bool nash)
+    string? Facing(double east, double north, double outEast, double outNorth, double baseH, double heightM, double width, bool nash)
     {
         string? nearest = null;
         var best = double.PositiveInfinity;
@@ -135,7 +135,11 @@ public sealed class LondonFrontages
             if (outerCircle && !nash) continue;
             var mall = road.Id == "the-mall";
             var maxDistance = mall ? 129 : outerCircle ? 78 : IsParkFrontage(road.Id) ? 48 : 32;
-            if (Math.Abs(baseH - p[2]) > (mall ? 13 : outerCircle ? 7 : 3.5)) continue;
+            var tolerance = mall ? 13 : outerCircle ? 7 : 3.5;
+            // A backdrop street may climb above its block's base (Pall Mall over the Mall): FrontageDressing lifts the front onto
+            // its pavement by up to a quarter of the building's height, 5 m at most.
+            var above = road.Id == Backdrop ? Math.Max(tolerance, Math.Min(5, heightM * .24)) : tolerance;
+            if (p[2] - baseH > above || baseH - p[2] > tolerance) continue;
             var de = p[0] - east;
             var dn = p[1] - north;
             var outward = de * outEast + dn * outNorth;
