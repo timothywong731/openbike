@@ -1,14 +1,17 @@
-"""One tree style for every tree in the game: the London plane for streets and the common lime for parks.
+"""One tree style for every tree in the game: seven London species (TreeSizing and TreeSpecies in Core pick them by place).
 
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/trees.py
 Writes game/assets/models/urban/tree-<species>-<n>.glb (LOD0) and tree-<species>-<n>-lod1.glb (far LOD), plus the
 editable content/urban/london-trees.blend. Each tree is one mesh with one material, unit height, origin at the trunk
 base, Blender +Z up (glTF +Y). Vertex colour RGB is the finish; alpha is the sway weight: 0 below 2 m, rising to 1 at
-the top, so foliage_sway bends the whole tree from the root and nothing slides off its branch.
+the top, so foliage_sway bends the whole tree from the root and nothing slides off its branch. UV is the leaf mask: u = 1 on
+leaf faces (0 on bark) and v a phase per leaf cluster, for the shader's translucency and leaf flutter.
 
 The skeleton is smooth (no per-vertex or radius jitter): one trunk tube, scaffold limbs, and twigs that end inside
 the leaf clusters. Its tubes are unioned into one closed mesh. The canopy is faceted low-poly clusters on a crown
-envelope, two-tone: yellow-green where it faces the sky, deep green underneath and inside. Node extras carry the
+envelope, two-tone: yellow-green where it faces the sky, deep green underneath and inside. The crown's habit is a
+species parameter: "fork" (a few big limbs leave the trunk near one height: plane, chestnut, oak, cherry, beech) or "spire"
+(limbs spiral up a leader: lime, Lombardy poplar). The ornamental cherry's third variant is in pink blossom. Node extras carry the
 metric height and the skeleton, which tools/assets/tests/test_trees.py checks.
 """
 import json
@@ -37,16 +40,48 @@ def linear(hexcode):
 
 # Fractions are of the tree's height. fork: where the scaffold limbs leave the trunk; leader: where the trunk ends;
 # centre/across/up: the crown envelope (an ellipsoid); low: how far down the envelope the clusters reach (-1 = bottom).
+# fork_limbs: (z drop, elevation range, rise, reach, radius ratio) of a fork habit's limbs; spire_limbs: (share of the leader
+# they spread over, elevation at the bottom and its rise to the top, rise, reach at the top and its extra at the bottom, radius
+# ratio at the bottom and its fall to the top) of a spire habit's; lumpy: each cluster's extra spread in or out of the envelope.
 SPECIES = {
-    "london-plane": dict(height=18, fork=.30, leader=.74, centre=.63, across=.33, up=.28, low=-.42, limbs=(4, 5, 3),
+    "london-plane": dict(height=18, habit="fork", fork=.30, leader=.74, centre=.63, across=.33, up=.28, low=-.42, limbs=(4, 5, 3),
                          clusters=34, radius=(1.55, 2.05), flat=.78, trunk=.56, flare=.86,
                          leaves=("2b5321", "3a6725", "56882b", "7dac32", "a5c83b", "c4da4a"),
                          bark=("4c3a2a", "5d4632", "6f5640", "866d4f")),
-    "lime": dict(height=16, fork=.24, leader=.86, centre=.60, across=.245, up=.36, low=-.55, limbs=(7, 8, 6),
+    "lime": dict(height=16, habit="spire", fork=.24, leader=.86, centre=.60, across=.245, up=.36, low=-.55, limbs=(7, 8, 6),
                  clusters=31, radius=(1.35, 1.75), flat=.84, trunk=.46, flare=.68,
                  leaves=("234a26", "31602d", "477a31", "669c37", "8ab942", "a5cb50"),
                  bark=("42342a", "4e3e31", "5a4838", "665241")),
+    # A broad, dense dome reaching low; dark rich green, grey-brown bark.
+    "horse-chestnut": dict(height=17, habit="fork", fork=.27, leader=.70, centre=.58, across=.37, up=.32, low=-.62, limbs=(5, 6, 6),
+                           clusters=30, radius=(1.7, 2.2), flat=.82, trunk=.55, flare=.86, fork_limbs=(.05, (0, .35), 1.0, .64, .66),
+                           leaves=("1d4119", "2a5522", "3b6a29", "558534", "7aa43d", "9fc046"),
+                           bark=("4b4239", "574d43", "645a4d", "72675a")),
+    # Low, wide-spreading limbs and a short leader; an uneven crown in deep olive green, grey fissured bark.
+    "oak": dict(height=17, habit="fork", fork=.24, leader=.52, centre=.55, across=.42, up=.27, low=-.40, limbs=(6, 5, 7),
+                clusters=30, radius=(1.6, 2.35), flat=.74, trunk=.64, flare=1.0, fork_limbs=(.04, (-.18, .3), .7, .72, .62),
+                lumpy=.18, leaves=("25411a", "33561f", "456b25", "5e842c", "819f35", "a3ba40"),
+                bark=("4a463f", "57524a", "655f55", "746d61")),
+    # A tall narrow column: limbs climb steeply up the leader from low down; bright mid-green.
+    "lombardy-poplar": dict(height=22, habit="spire", fork=.08, leader=.95, centre=.55, across=.095, up=.43, low=-.85,
+                            limbs=(8, 9, 8), clusters=28, radius=(1.3, 1.6), flat=1.0, trunk=.42, flare=.6,
+                            spire_limbs=(.6, -.4, 1.6, 2.2, .85, .1, .5, .2),
+                            leaves=("2b5323", "39692a", "4e8031", "6b9a39", "8fb545", "afcb52"),
+                            bark=("564b3f", "62564a", "6e6254", "7b6f60")),
+    # A small vase: ascending limbs to a wide flat top; reddish bark. Variant 2 is in pink blossom.
+    "cherry": dict(height=8, habit="fork", fork=.22, leader=.58, centre=.6, across=.42, up=.3, low=-.55, limbs=(5, 4, 5),
+                   clusters=24, radius=(1.0, 1.35), flat=.80, trunk=.22, flare=.32, fork_limbs=(.04, (.15, .55), 1.3, .76, .7),
+                   leaves=("2c5420", "3b6827", "4f7f2e", "6c9a36", "8fb541", "b0cb4c"),
+                   blossom=("b4507a", "c8668f", "da82a5", "e79dba", "f2b9ce", "fad4e2"),
+                   bark=("4a2c26", "58352d", "683f35", "78493e")),
+    # A big dome sweeping low; copper-purple leaves catching orange in the sun, smooth grey bark.
+    "copper-beech": dict(height=20, habit="fork", fork=.22, leader=.70, centre=.55, across=.37, up=.34, low=-.70, limbs=(6, 7, 5),
+                         clusters=31, radius=(1.9, 2.4), flat=.84, trunk=.58, flare=.82, fork_limbs=(.05, (-.05, .4), .9, .66, .64),
+                         leaves=("26101a", "381722", "4c1f29", "64292e", "844034", "a65a3c"),
+                         bark=("6a6a66", "767570", "83817b", "908d86")),
 }
+PLANE_LIMBS = (.05, (.05, .4), 1.0, .62, .68)          # the London plane's fork_limbs (and the default)
+LIME_LIMBS = (.78, -.25, .95, .75, .55, .1, .55, .2)    # the lime's spire_limbs (and the default)
 
 
 def curve(p0, d0, p3, d3, n, pull=.38):
@@ -127,6 +162,7 @@ class Plan:
 
     def __init__(self, species, variant):
         s = self.s = SPECIES[species]
+        self.variant = variant
         rng = random.Random(f"{species}/{variant}")
         H = s["height"]
         self.branches, self.clusters = [], []
@@ -154,21 +190,23 @@ class Plan:
                     return a.lerp(b, t), ra + (rb - ra) * t
             return stem[-1], radii[-1]
 
-        # Scaffold limbs: a plane forks into a few big limbs near one height; a lime spirals smaller ones up its leader.
+        # Scaffold limbs: a fork habit's few big limbs leave near one height; a spire habit's smaller ones spiral up its leader.
         count = s["limbs"][variant % 3]
         scaffolds = [len(self.branches) - 1]
+        drop, elevs, frise, freach, frr = s.get("fork_limbs", PLANE_LIMBS)
+        span, e0, e1, srise, r0, r1, rr0, rr1 = s.get("spire_limbs", LIME_LIMBS)
         for i in range(count):
-            if species == "london-plane":
+            if s["habit"] == "fork":
                 az = az0 + i * math.tau / count + rng.uniform(-.3, .3)
-                z = fork - rng.uniform(0, .05) * H
-                elev = rng.uniform(.05, .4)
-                rise, reach, rr = 1.0, .62, .68
+                z = fork - rng.uniform(0, drop) * H
+                elev = rng.uniform(*elevs)
+                rise, reach, rr = frise, freach, frr
             else:
                 az = az0 + i * 2.39996
                 f = i / (count - 1)
-                z = fork + f * (top - fork) * .78
-                elev = -.25 + .95 * f
-                rise, reach, rr = .75, .55 + .1 * (1 - f), .55 - .2 * f
+                z = fork + f * (top - fork) * span
+                elev = e0 + e1 * f
+                rise, reach, rr = srise, r0 + r1 * (1 - f), rr0 - rr1 * f
             root, rt = on_trunk(z)
             out = Vector((math.cos(az), math.sin(az), 0))
             tip = envelope(az, elev, reach)
@@ -185,7 +223,16 @@ class Plan:
             phi = az0 + i * 2.39996 + rng.uniform(-.12, .12)
             elev = math.asin(max(-1, min(1, z + rng.uniform(-.04, .04))))
             radius = rng.uniform(*s["radius"])
-            self.clusters.append([envelope(phi, elev, rng.uniform(.78, .92)), radius, rng.uniform(0, math.tau)])
+            k = rng.uniform(.78, .92)
+            yaw = rng.uniform(0, math.tau)
+            if "lumpy" in s:   # an uneven crown: some clusters stand proud of the envelope, some sit back in it
+                k *= 1 + rng.uniform(-s["lumpy"], s["lumpy"])
+            at = envelope(phi, elev, k)
+            axis, ra = on_trunk(at.z)
+            out = Vector((at.x - axis.x, at.y - axis.y, 0))
+            if at.z < top and out.length < ra + radius * .6:   # a narrow crown's low cluster: kept off the trunk, so its twig ends in the open
+                at = Vector((axis.x, axis.y, at.z)) + (out.normalized() if out.length > 1e-6 else Vector((math.cos(phi), math.sin(phi), 0))) * (ra + radius * .6)
+            self.clusters.append([at, radius, yaw])
 
         # Branches: each scaffold carries chains of up to three clusters. A twig ends in every cluster (each holds a branch tip) and
         # the next twig forks from its middle, outward to the next cluster.
@@ -253,6 +300,10 @@ def bark_mesh(plan, lod):
     result = bpy.data.meshes.new_from_object(evaluated)
     bm = bmesh.new()
     bm.from_mesh(result)
+    # The union's near-tangent cuts leave coincident vertices and zero-area slivers (blender-asset-qa flags both): weld the
+    # vertices within 0.1 mm and dissolve the slivers within 1 mm, which no eye can see go.
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-4)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges[:], dist=1e-3)
     bmesh.ops.triangulate(bm, faces=bm.faces[:])
     bm.verts.index_update()
     verts = [v.co.copy() for v in bm.verts]
@@ -293,7 +344,7 @@ def finish(plan, bark, leaves):
     """Per-face colours: mottled bark, and leaves lit by how much they face the sky and sit high and outside the crown."""
     s = plan.s
     bark_cols = [linear(c) for c in s["bark"]]
-    leaf_cols = [linear(c) for c in s["leaves"]]
+    leaf_cols = [linear(c) for c in (s["blossom"] if plan.variant == 2 and "blossom" in s else s["leaves"])]
     lo = min(v.z for v in leaves[0])
     hi = max(v.z for v in leaves[0])
     tint = random.Random(7)
@@ -341,6 +392,12 @@ def build(species, variant, lod, material, scale=None):
     rgba[:, 3] = sway[loops]
     attribute = mesh.color_attributes.new(name="Finish", type="BYTE_COLOR", domain="CORNER")
     attribute.data.foreach_set("color", rgba.ravel())
+    # The leaf mask: u = 1 on leaf faces, v = the cluster's phase (golden-ratio steps, so neighbours differ); bark is (0, 0).
+    uv = np.zeros((len(mesh.loops), 2))
+    for poly in mesh.polygons[len(bark[1]):]:
+        cluster = leaves[2][poly.index - len(bark[1])]
+        uv[poly.loop_start:poly.loop_start + poly.loop_total] = (1.0, (cluster * .618034) % 1.0)
+    mesh.uv_layers.new(name="Leaf").data.foreach_set("uv", uv.ravel())
     ob = bpy.data.objects.new(name, mesh)
     ob["nominal_height_m"] = round(height, 3)
     ob["skeleton"] = json.dumps([{"parent": p, "radii": [round(r / height, 5) for r in radii],

@@ -1,10 +1,12 @@
-"""One tree style (tools/assets/trees.py): a connected, tapering skeleton, a branch tip in every leaf cluster, sway from the root
-and the triangle budget; test_untouched_assets.py retires the old trees and keeps every other GLB as it was. Metric checks scale
-the unit-height GLBs by their nominal height (node extras).
+"""One tree style (tools/assets/trees.py), seven species: a connected, tapering skeleton, a branch tip in every leaf cluster, sway from
+the root, the leaf mask (UV), each species' silhouette and the triangle budget; test_untouched_assets.py retires the old trees and keeps
+every other GLB as it was, and the plane and lime are checked against release 0.11.0 here. Metric checks scale the unit-height GLBs by
+their nominal height (node extras).
 
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe -m pytest tools/assets/tests/test_trees.py
 """
 import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,7 +18,8 @@ import glb_inspect
 
 ROOT = Path(__file__).resolve().parents[3]
 URBAN = ROOT / "game/assets/models/urban"
-TREES = [f"tree-{species}-{i}" for species in ("london-plane", "lime") for i in range(3)]
+SPECIES = ("london-plane", "lime", "horse-chestnut", "oak", "lombardy-poplar", "cherry", "copper-beech")
+TREES = [f"tree-{species}-{i}" for species in SPECIES for i in range(3)]
 EVERY_LOD = TREES + [t + "-lod1" for t in TREES]
 
 
@@ -29,6 +32,7 @@ def tree(name):
     return SimpleNamespace(
         positions=raw.accessor(gltf, binary, primitive["attributes"]["POSITION"]) * height,
         rgba=raw.accessor(gltf, binary, primitive["attributes"]["COLOR_0"]),
+        uv=raw.accessor(gltf, binary, primitive["attributes"]["TEXCOORD_0"]),
         triangles=raw.accessor(gltf, binary, primitive["indices"]).reshape(-1, 3),
         skeleton=[dict(b, points=np.array(b["points"]) * height, radii=np.array(b["radii"]) * height)
                   for b in json.loads(node["extras"]["skeleton"])],
@@ -36,9 +40,8 @@ def tree(name):
 
 
 def part(t, leaves):
-    """Bark or leaves as a compact glb_inspect.Mesh: leaf faces are green (G clearly above R), bark faces brown."""
-    rgb = t.rgba[t.triangles[:, 0], :3]
-    used, faces = np.unique(t.triangles[(rgb[:, 1] > rgb[:, 0] * 1.12) == leaves], return_inverse=True)
+    """Bark or leaves as a compact glb_inspect.Mesh, by the leaf mask (UV u = 1 on leaf faces)."""
+    used, faces = np.unique(t.triangles[(t.uv[t.triangles[:, 0], 0] > .5) == leaves], return_inverse=True)
     return glb_inspect.Mesh("leaves" if leaves else "bark", t.positions[used], faces.reshape(-1, 3))
 
 
@@ -109,3 +112,59 @@ def test_tree_lod0_triangle_budget(name):
         assert abs(t.positions[:, 1].min()) < 1e-4 and abs(t.positions[:, 1].max() / t.height - 1) < .02
         base = t.positions[t.positions[:, 1] < 0.05]
         assert np.abs(base[:, [0, 2]]).max() < 1.2, "the trunk base is at the origin"
+
+
+@pytest.mark.parametrize("name", EVERY_LOD)
+def test_leaf_mask(name):
+    """u = 1 on whole leaf clusters (each with one phase v), 0 on bark; bark is brown (R above G), whatever the leaves' colour (a
+    copper beech, a blossoming cherry). glTF flips Blender's v, so bark reads v = 1 and a phase p reads 1 - p."""
+    t = tree(name)
+    u, v = t.uv[:, 0], t.uv[:, 1]
+    assert set(np.unique(u)) <= {0.0, 1.0}, "the mask is 0 or 1"
+    tri_u = u[t.triangles]
+    assert np.all(tri_u.min(1) == tri_u.max(1)), "no face mixes leaf and bark corners"
+    bark = t.triangles[tri_u[:, 0] == 0]
+    rgb = t.rgba[bark[:, 0], :3]
+    assert np.all(rgb[:, 0] >= rgb[:, 1] * .95), "bark faces are brown or grey, never leaf-coloured"
+    assert np.all(v[u == 0] == 1) and np.all((v[u == 1] > 0) & (v[u == 1] <= 1))
+    for soup in glb_inspect.components(part(t, leaves=True), touching=False):
+        corners = soup.reshape(-1, 3)
+        at = np.isin(t.positions.round(4).view([("", float)] * 3), corners.round(4).view([("", float)] * 3)).ravel() & (u == 1)
+        assert np.ptp(v[at]) < 1e-3, "one leaf cluster, one phase"
+
+
+# Crown width over height (leaves, metres): the columnar poplar is narrow, the domes and spreads are wide.
+SILHOUETTE = {"london-plane": (.55, 1.0), "lime": (.4, .8), "horse-chestnut": (.6, 1.1), "oak": (.7, 1.25),
+              "lombardy-poplar": (.12, .35), "cherry": (.75, 1.4), "copper-beech": (.6, 1.15)}
+
+
+@pytest.mark.parametrize("name", TREES)
+def test_species_silhouette(name):
+    t = tree(name)
+    leaves = part(t, leaves=True).vertices
+    width = np.ptp(leaves[:, [0, 2]], axis=0).mean()
+    lo, hi = SILHOUETTE[name.rsplit("-", 1)[0][len("tree-"):]]
+    assert lo <= width / t.height <= hi, f"crown {width:.1f} m wide on a {t.height:.1f} m tree"
+
+
+@pytest.mark.parametrize("name", [n for n in EVERY_LOD if "plane" in n or "lime" in n])
+def test_plane_and_lime_as_released(name, tmp_path):
+    """Adding species and the leaf mask left the 0.11.0 plane and lime as they were: the far LOD exactly (vertices, colours,
+    triangles), the near LOD's leaves exactly, and its bark but for the union's slivers (welded within 0.1 mm, dissolved within 1 mm)."""
+    path = tmp_path / "base.glb"
+    path.write_bytes(subprocess.run(["git", "show", f"e0c54f4:game/assets/models/urban/{name}.glb"], cwd=ROOT, capture_output=True,
+                                    check=True).stdout)
+    now, (gltf, binary) = tree(name), raw.read(path)
+    primitive, = gltf["meshes"][0]["primitives"]
+    positions, colours = (raw.accessor(gltf, binary, primitive["attributes"][k]) for k in ("POSITION", "COLOR_0"))
+    positions, triangles = positions * now.height, raw.accessor(gltf, binary, primitive["indices"]).reshape(-1, 3)
+    if name.endswith("-lod1"):
+        assert np.abs(positions - now.positions).max() < 1e-4 and np.abs(colours - now.rgba).max() < 1e-6
+        assert np.array_equal(triangles, now.triangles)
+        return
+    leaf = now.uv[:, 0] == 1
+    tail = len(positions) - leaf.sum()   # the leaves follow the bark in both
+    assert np.abs(positions[tail:] - now.positions[leaf]).max() < 1e-4 and np.abs(colours[tail:] - now.rgba[leaf]).max() < 1e-6
+    bark = now.positions[~leaf]
+    assert np.abs(positions[:tail].min(0) - bark.min(0)).max() < 1e-3 and np.abs(positions[:tail].max(0) - bark.max(0)).max() < 1e-3
+    assert 0 <= tail - len(bark) <= .05 * tail, "only slivers went"
