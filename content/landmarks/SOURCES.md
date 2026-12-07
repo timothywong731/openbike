@@ -2,7 +2,7 @@
 
 ## Original authored models
 
-`buckingham-palace.blend`, `game/assets/models/landmarks/buckingham-palace.glb`, `victoria-memorial.glb` and `palace-furniture.glb` are original OpenBike geometry, authored with `tools/assets/palace.py`, under the project's MIT licence. No third-party landmark model, photographic texture, scan or generated concept bitmap is embedded in these assets.
+`buckingham-palace.blend`, `game/assets/models/landmarks/buckingham-palace.glb`, `victoria-memorial.glb` and `palace-furniture.glb` are original OpenBike geometry, authored with `tools/assets/palace.py`, under CC BY-SA 4.0 (`LICENSE-ASSETS`); the script is MIT (`LICENSE`). No third-party landmark model, photographic texture, scan or generated concept bitmap is embedded in these assets.
 
 The saved Blender file uses metres and a local BNG anchor at E529076, N179683. Blender +Y is north; glTF export converts to Godot's north -Z. It contains separately named Palace, memorial and furniture collections, a review camera and a daylight rig. Source camera/lights are excluded from the three GLB exports. Use an isolated/background Blender process when rebuilding; the script resets that process's scene.
 
