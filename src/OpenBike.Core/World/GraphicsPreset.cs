@@ -35,11 +35,11 @@ public static class RendererSwitch {
     return [.. args.Take(user), Flag, wanted, .. args.Skip(user)];
   }
 
-  /// <summary>A flag of a run that quits by itself (a scripted check, a capture, a perf run). Such a run is never relaunched: it must be the
-  /// process that does the work, or a script would read the parent's exit 0 and empty output while a child did the work. With a saved Low
-  /// it therefore runs on Forward+; pass --rendering-method mobile to check Low.</summary>
+  /// <summary>A flag of a run that quits by itself (a scripted check, a capture, a perf run, a Ride.tscn --auto-lap). Such a run is never
+  /// relaunched: it must be the process that does the work, or a script would read the parent's exit 0 and empty output while a child did
+  /// the work. With a saved Low it therefore runs on Forward+; pass --rendering-method mobile to check Low.</summary>
   public static bool IsHarness(string arg) => arg.StartsWith("--e2e") || arg.EndsWith("-shot")
-    || arg is "--perf" or "--lane-check" or "--input-check" or "--junction-check" or "--screenshot" or "--cam-strip";
+    || arg is "--perf" or "--auto-lap" or "--lane-check" or "--input-check" or "--junction-check" or "--screenshot" or "--cam-strip";
 
   const string Mobile = GraphicsPreset.Mobile, ForwardPlus = GraphicsPreset.ForwardPlus;
 }

@@ -66,7 +66,7 @@ public class GraphicsPresetTests {
   // Every run that quits by itself (a scripted check, a capture, a perf run): its exit code and output must be its own, not a parent's.
   [Theory] [InlineData("--e2e")] [InlineData("--e2e-sync")] [InlineData("--perf")] [InlineData("--lane-check")] [InlineData("--input-check")]
   [InlineData("--junction-check")] [InlineData("--screenshot")] [InlineData("--menu-shot")] [InlineData("--hud-shot")] [InlineData("--connections-shot")]
-  [InlineData("--credits-shot")] [InlineData("--cam-strip")]
+  [InlineData("--credits-shot")] [InlineData("--cam-strip")] [InlineData("--auto-lap")]
   public void RendererSwitch_HarnessRun_NeverRelaunches(string flag) =>
     Assert.Null(RendererSwitch.RelaunchArgs("forward_plus", "mobile", ["--path", "game", "--", flag]));
 

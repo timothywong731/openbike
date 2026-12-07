@@ -117,7 +117,7 @@ public partial class App : Node {
   /// wants the other one this relaunches the game once with Godot's --rendering-method flag (RendererSwitch) and quits, before any device,
   /// ride file or upload is touched. It passes the process's whole command line: Godot drops the engine flags it consumed (--path,
   /// --resolution, ...) from OS.GetCmdlineArgs. A dev run that passes --rendering-method itself is never relaunched, nor is a harness run
-  /// (RendererSwitch.IsHarness: its exit code and output are its own), nor the relaunched child.</summary>
+  /// (RendererSwitch.IsHarness, e.g. --e2e, --perf, --auto-lap: its exit code and output are its own), nor the relaunched child.</summary>
   bool RelaunchForRenderer() {
     var running = RenderingServer.GetCurrentRenderingMethod();
     var wanted = GraphicsPreset.For(Settings.WorldDetail).Renderer;
