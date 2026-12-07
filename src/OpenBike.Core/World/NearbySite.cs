@@ -37,6 +37,11 @@ public static class NearbySite
         "osm-133153176" => models.Contains("horse-guards"),
         "osm-30734422" => models.Contains("st-martin-in-the-fields"),
         "osm-5983916" => models.Contains("london-central-mosque"),
+        // Hyde Park west (M11): the barracks' tower and blocks, the Serpentine Lido, Cumberland Gate Lodge
+        "osm-33849701" or "osm-633596100" or "osm-633596101" or "osm-379084043" or "osm-379084044" or "osm-633596102"
+            => models.Contains("hyde-park-barracks"),
+        "osm-27186053" => models.Contains("serpentine-lido"),
+        "osm-186635648" => models.Contains("cumberland-gate-lodge"),
         _ => false
     };
 

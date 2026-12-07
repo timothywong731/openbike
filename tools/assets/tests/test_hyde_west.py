@@ -1,0 +1,362 @@
+"""Hyde Park west (M11, delivery plan E5 and E7): tools/assets/hyde_west.py's models against OSM and the EA 1 m LiDAR.
+
+References: OSM ways 33849701, 633596100, 633596101, 379084043, 379084044, 633596102 (Hyde Park Barracks), the EA DSM (tiles
+527000_179500 and 527500_179500: the tower's roof 106 m OD and its blades to 114.4 m; the blocks' roofs 30-31, 24, 23, 36, 40-41 and
+25 m), the pediment gate in the DSM (527445-527463 E, its apex at 527454, 10-11 m off South Carriage Drive's centreline), the ways
+that cross the boundary wall (OSM 447322474, 1561941733, 447322479, 19851861), content/landmarks/SOURCES.md.
+"""
+import json
+import math
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import glb_inspect
+
+ROOT = Path(__file__).resolve().parents[3]
+LANDMARKS = ROOT / "game/assets/models/landmarks"
+
+
+def heritage_site(model):
+    text = (ROOT / "game/scripts/world/HeritageDressing.cs").read_text(encoding="utf-8")
+    e, n = re.search(rf'\("{model}", ([\d.]+), ([\d.]+)\)', text).groups()
+    return float(e), float(n)
+
+
+def model(name):
+    meshes = glb_inspect.load(LANDMARKS / f"{name}.glb")
+    e0, n0 = heritage_site(name)
+    return meshes, glb_inspect.combine(meshes), (e0, n0)
+
+
+def bng(mesh, origin):
+    v = mesh.vertices
+    return v[:, 0] + origin[0], -v[:, 2] + origin[1], v[:, 1]
+
+
+def tops(mesh, origin, points):
+    """The highest surface over each BNG point, as the DSM sees it."""
+    tris = mesh.vertices[mesh.faces]
+    p = np.array([(e - origin[0], 0, -(n - origin[1])) for e, n in points])
+    return np.nanmax(glb_inspect._vertical_hits(p, tris)[0], axis=1)
+
+
+@pytest.fixture(scope="module")
+def barracks():
+    return model("hyde-park-barracks")
+
+
+def test_barracks_is_one_hero_asset_in_three_materials(barracks):
+    meshes, whole, _ = barracks
+    assert sorted(m.name for m in meshes) == ["Brick", "Slate", "Stone"]
+    assert 8000 < len(whole.faces) <= 50000                  # art bible: hero landmark LOD0
+
+
+def test_tower_stands_on_its_footprint_at_its_lidar_height(barracks):
+    _, whole, origin = barracks
+    e, n, up = bng(whole, origin)
+    high = up > 60
+    # OSM 33849701 spans 527331.3-527352.5 E and 179703.8-179725.8 N; fins and corner piers stand up to 0.45 m proud
+    assert 527330.3 < e[high].min() < 527331.6 and 527352.2 < e[high].max() < 527353.5
+    assert 179702.8 < n[high].min() < 179704.1 and 179725.5 < n[high].max() < 179726.8
+    assert 113.9 < up.max() < 114.8                            # the crown's blades (DSM p99 114.4 m OD)
+    roof = tops(whole, origin, [(527342, 179715), (527338, 179709), (527346, 179720)])
+    assert np.all(np.abs(roof - 105.5) < 1.0), roof              # the roof inside the crown (DSM 105-106)
+
+
+@pytest.mark.parametrize("where, points, dsm", [
+    ("633596100", [(527250, 179710), (527262, 179715)], 31.0),
+    ("633596101", [(527285, 179713), (527310, 179714)], 30.0),
+    ("riding school", [(527370, 179720), (527395, 179722)], 24.0),
+    ("379084043 east", [(527415, 179720), (527425, 179725)], 31.0),
+    ("379084044 west range", [(527425, 179699), (527435, 179700)], 23.0),
+    ("main range ridge", [(527465, 179703), (527495, 179706)], 40.3),
+    ("north wing", [(527505, 179725), (527515, 179730)], 36.0),
+    ("633596102 south-west", [(527550, 179715), (527560, 179725)], 31.0),
+    ("stables", [(527580, 179715), (527585, 179740)], 25.5),
+])
+def test_blocks_reach_their_dsm_roofs(barracks, where, points, dsm):
+    _, whole, origin = barracks
+    roof = tops(whole, origin, points)
+    assert np.all(np.abs(roof - dsm) < 1.0), (where, roof, dsm)
+
+
+def test_park_gate_and_wall_stand_on_the_frontage(barracks):
+    meshes, _, origin = barracks
+    stone = next(m for m in meshes if m.name == "Stone")
+    e, n, up = bng(stone, origin)
+    pediment = (np.abs(e - 527456) < 10) & (up > 24)
+    # the pediment: 18.9 m over its raking cornices, centred 527456 E (the DSM's apex at 527454 plus its 1.5 m shift west of OSM),
+    # its apex 11 m over the pavement (DSM 11.2 m over the DTM), 10 m off the centreline
+    assert 527446 < e[pediment].min() < 527447 and 527465 < e[pediment].max() < 527466
+    assert 28.5 < up[pediment].max() < 30.5
+    assert 179733 < n[pediment].min() and n[pediment].max() < 179738
+    brick = next(m for m in meshes if m.name == "Brick")
+    e, n, up = bng(brick, origin)
+    wall = (n > 179728) & (e > 527430) & (e < 527445)            # the wall west of the gate, along the drive
+    assert wall.any() and 3.0 < up[wall].max() - up[wall].min() < 4.5
+
+
+DATA = ROOT / "game/world_data/london_p1"
+
+
+def wall_line():
+    """South Carriage Drive's centreline moved 10 m to its south (hyde_west.wall_line), BNG."""
+    road = next(e for e in json.loads((DATA / "graph.json").read_bytes())["edges"] if e["id"] == "south-carriage-drive-1")
+    pts = np.array([(p["e"], p["n"]) for p in road["points"] if 527230 < p["e"] < 527615])
+    du = np.gradient(pts, axis=0)
+    du /= np.linalg.norm(du, axis=1)[:, None]
+    return pts + 10 * np.stack([du[:, 1], -du[:, 0]], axis=1)
+
+
+def wall_crossings():
+    """Where each mapped road (world.json) and footpath (footpaths.json) of the barracks' chunks crosses the wall's line."""
+    line = wall_line()
+    out = []
+    for key in ("1054_359", "1055_359"):
+        folder = DATA / "chunks" / key
+        ways = [(r["id"], r["points"]) for r in json.loads((folder / "world.json").read_bytes())["roads"]]
+        ways += [(p["id"], p["points"]) for p in json.loads((folder / "footpaths.json").read_bytes())["paths"]]
+        for way, points in ways:
+            for a, b in zip(points, points[1:]):
+                for p, q in zip(line, line[1:]):
+                    d = (b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0])
+                    if abs(d) < 1e-12:
+                        continue
+                    t = ((p[0] - a[0]) * (q[1] - p[1]) - (p[1] - a[1]) * (q[0] - p[0])) / d
+                    s = ((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / d
+                    if 0 <= t <= 1 and 0 <= s <= 1:
+                        u = (q - p) / np.linalg.norm(q - p)
+                        out.append((way, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2]), u))
+    return out
+
+
+def test_wall_opens_wherever_a_mapped_way_crosses_it(barracks):
+    """No brick or stone from 0.3 to 4 m over the way, 1 m either side of its centreline: the drives (447322474 through the park
+    gate, 1561941733 between the west blocks, 447322479 past the east block) and the Park Close footway (19851861)."""
+    meshes, _, origin = barracks
+    solid = glb_inspect.combine([m for m in meshes if m.name in ("Brick", "Stone")])
+    tris = solid.vertices[solid.faces]
+    crossings = wall_crossings()
+    assert {w.split("/")[-1] for w, *_ in crossings} >= {"osm-447322474", "osm-1561941733", "osm-447322479", "osm-19851861"}
+    for way, e, n, h, u in crossings:
+        probes = np.array([(e + u[0] * k - origin[0], 0, -(n + u[1] * k - origin[1])) for k in np.linspace(-1, 1, 9)])
+        hits = glb_inspect._vertical_hits(probes, tris)[0]
+        assert not np.any((hits > h + .3) & (hits < h + 4.0)), (way, e, n)
+
+
+def test_wall_ends_at_the_barracks_east_block(barracks):
+    """Nothing stands on the Park Close footway (OSM 19851861, the DSM at ground level there): the wall ends at 633596102."""
+    meshes, _, origin = barracks
+    for mesh in meshes:
+        if mesh.name in ("Brick", "Stone"):
+            e, n, _ = bng(mesh, origin)
+            assert not np.any((e > 527598) & (e < 527612) & (n > 179748) & (n < 179762)), mesh.name
+            assert e.max() < 527597, mesh.name
+
+
+# Marble Arch (M11 refit, park_landmarks.marble): Historic England 1239534, the EA DSM (tile 527500_180500), OSM way 41772567.
+MARBLE_AZIMUTH = math.radians(12.77)
+
+
+def marble_point(x, y):
+    """park_landmarks' local frame (x along the arch, y through it) in BNG."""
+    c, s = math.cos(MARBLE_AZIMUTH), math.sin(MARBLE_AZIMUTH)
+    return 527852.0 + x * c - y * s, 180968.0 + x * s + y * c
+
+
+@pytest.fixture(scope="module")
+def marble():
+    return model("marble-arch")
+
+
+def test_marble_arch_attic_at_its_lidar_height(marble):
+    meshes, whole, origin = marble
+    assert len(whole.faces) <= 25000                            # the London design's ceiling
+    assert 40.3 < whole.vertices[:, 1].max() < 40.6              # DSM attic 40.45 m OD
+    assert {m.name for m in meshes} <= {"Stone", "Iron", "Lantern glass"}
+
+
+@pytest.mark.parametrize("x, crown", [(2.12, 36.10), (-3.31, 32.65), (7.54, 32.65)])
+def test_marble_arch_openings_rise_to_their_measured_crowns(marble, x, crown):
+    """Through each archway the first surface over the pavement is its soffit (the lanterns hang at y -0.75)."""
+    _, whole, origin = marble
+    tris = whole.vertices[whole.faces]
+    e, n = marble_point(x, 1.5)
+    hits = glb_inspect._vertical_hits(np.array([(e - origin[0], 0, -(n - origin[1]))]), tris)[0][0]
+    hits = np.sort(hits[~np.isnan(hits)])
+    assert abs(hits[hits > 28.0][0] - crown) < .15, hits[:4]
+
+
+# Serpentine Bridge (M11 rebuild, route_landmarks.serpentine_bridge): OSM's five bridge ways, the EA DSM, Historic England 1217600.
+BRIDGE_AZIMUTH = math.radians(64.9)
+
+
+def bridge_point(x, y):
+    """route_landmarks' bridge frame (x along the bridge to the north-north-east, y across to the west) in BNG."""
+    c, s = math.cos(BRIDGE_AZIMUTH), math.sin(BRIDGE_AZIMUTH)
+    return 526919.5 + x * c - y * s, 180172.8 + x * s + y * c
+
+
+@pytest.fixture(scope="module")
+def bridge():
+    return model("serpentine-bridge")
+
+
+def first_hits(mesh, origin, points, above):
+    tris = mesh.vertices[mesh.faces]
+    p = np.array([(e - origin[0], 0, -(n - origin[1])) for e, n in points])
+    hits = glb_inspect._vertical_hits(p, tris)[0]
+    return [np.sort(h[~np.isnan(h) & (h > above)]) for h in hits]
+
+
+def test_bridge_parts_and_budget(bridge):
+    meshes, whole, _ = bridge
+    assert sorted(m.name for m in meshes) == ["Slate", "Stone"]   # stone, and the asphalt of its footways, cycleway and bridleway
+    assert len(whole.faces) <= 27000
+
+
+@pytest.mark.parametrize("x", [-27.2, -13.6, 0.0, 13.6, 27.2])
+def test_five_segmental_arches_rise_to_their_crowns(bridge, x):
+    """Under each river arch the first surface over the lake is the vault's crown, 18.3 m OD; beside it the vault is lower."""
+    _, whole, origin = bridge
+    crown, side = first_hits(whole, origin, [bridge_point(x, -3), bridge_point(x + 4.5, -3)], 15.0)
+    assert abs(crown[0] - 18.3) < .05, crown[:3]
+    assert 16.0 < side[0] < 17.5, side[:3]                       # segmental: radius 7.87 m, centre 10.43 m OD
+
+
+@pytest.mark.parametrize("x", [-38.6, 38.6])
+def test_dry_arches_at_each_end(bridge, x):
+    _, whole, origin = bridge
+    (crown,) = first_hits(whole, origin, [bridge_point(x, -3)], 14.0)
+    assert abs(crown[0] - 17.2) < .05, crown[:3]                 # semicircular, 3.2 m across, springing at 15.6
+
+
+def test_deck_spans_the_mapped_ways(bridge):
+    """The faces stand where the DSM ends the deck, outside the five OSM ways (west footway +3.9 ... east footway -11.4)."""
+    _, whole, origin = bridge
+    c, s = math.cos(BRIDGE_AZIMUTH), math.sin(BRIDGE_AZIMUTH)
+    e, n = whole.vertices[:, 0], -whole.vertices[:, 2]
+    y = -e * s + n * c + (origin[0] - 526919.5) * -s + (origin[1] - 180172.8) * c
+    deck = whole.vertices[:, 1] > 19.4                            # the balustrade
+    assert -12.0 < y[deck].min() < -11.8 and 5.5 < y[deck].max() < 5.7
+    road = first_hits(whole, origin, [bridge_point(x, 0) for x in (-30, 0, 30)], 19.0)
+    assert all(abs(h[0] - 19.33) < .01 for h in road)              # under the game's road ribbon (19.29 + its lift)
+
+
+# The Serpentine Lido (hyde_west.lido): OSM way 27186053, the EA DSM (tile 527000_179500).
+LIDO_P0, LIDO_U, LIDO_N = (527118.6, 180010.3), (0.98864, -0.15027), (0.15027, 0.98864)
+
+
+def lido_point(s, t):
+    """hyde_west's lido frame: s along the lake front from the OSM north-west corner, t north."""
+    return LIDO_P0[0] + s * LIDO_U[0] + t * LIDO_N[0], LIDO_P0[1] + s * LIDO_U[1] + t * LIDO_N[1]
+
+
+@pytest.fixture(scope="module")
+def lido():
+    return model("serpentine-lido")
+
+
+def test_lido_is_one_asset_in_three_materials(lido):
+    meshes, whole, _ = lido
+    assert sorted(m.name for m in meshes) == ["Brick", "Slate", "Stone"]
+    assert len(whole.faces) <= 50000
+    assert 23.8 < whole.vertices[:, 1].max() < 24.8               # the clock cupola (DSM 23.9 m OD) and its vane
+
+
+@pytest.mark.parametrize("where, s, t, dsm, tol", [
+    ("pavilion ridge", 6.0, -4.6, 21.7, .4),       # DSM 21.5-22 along the ridge
+    ("pavilion eaves over the loggia", 12.0, .2, 19.6, .3),
+    ("low range", 10.0, -12.0, 18.85, .25),        # DSM 18.5-19.0
+    ("west wing", -7.0, -11.0, 18.85, .25),
+    ("east wing", 45.0, -17.0, 19.2, .2),          # DSM 18.6-19.2, level with the slope behind
+])
+def test_lido_roofs_at_their_dsm_heights(lido, where, s, t, dsm, tol):
+    _, whole, origin = lido
+    roof = tops(whole, origin, [lido_point(s, t)])[0]
+    assert abs(roof - dsm) < tol, (where, roof)
+
+
+def test_lido_brick_stands_on_its_osm_footprint(lido):
+    meshes, _, origin = lido
+    brick = next(m for m in meshes if m.name == "Brick")
+    e, n, _ = bng(brick, origin)
+    s = (e - LIDO_P0[0]) * LIDO_U[0] + (n - LIDO_P0[1]) * LIDO_U[1]
+    t = (e - LIDO_P0[0]) * LIDO_N[0] + (n - LIDO_P0[1]) * LIDO_N[1]
+    assert -12.0 < s.min() < -11.7 and 56.2 < s.max() < 56.5      # OSM: s -11.9 ... 56.38
+    assert -23.6 < t.min() < -23.3 and t.max() < .05                # OSM: t -23.44 ... 0 (the lake front)
+
+
+def test_lido_deck_stands_over_the_waters_edge(lido):
+    _, whole, origin = lido
+    deck = tops(whole, origin, [lido_point(s, 10.0) for s in (0, 20, 40)])
+    assert np.all(np.abs(deck - 15.72) < .01), deck                 # 0.74 m over the lake (14.98)
+
+
+# The Joy of Life Fountain (hyde_west.joy_of_life): OSM way 554688834, the EA DSM (tile 528000_180000).
+JOY = (528076.5, 180452.6)
+
+
+@pytest.fixture(scope="module")
+def joy():
+    return model("joy-of-life-fountain")
+
+
+def test_joy_is_stone_bronze_and_water(joy):
+    meshes, whole, _ = joy
+    assert sorted(m.name for m in meshes) == ["Iron", "Stone", "Water"]
+    assert len(whole.faces) <= 20000
+    assert 31.0 < whole.vertices[:, 1].max() < 31.8               # the dancers' raised hands
+
+
+@pytest.mark.parametrize("where, r, dsm, tol", [
+    ("outer coping", 8.3, 26.86, .05),             # DSM 26.8-26.9
+    ("inner bowl rim", 4.87, 27.3, .03),           # DSM 27.3
+    ("inner bowl water", 3.5, 27.2, .01),          # 0.1 m under the rim
+])
+def test_joy_kerbs_at_their_dsm_heights(joy, where, r, dsm, tol):
+    _, whole, origin = joy
+    pts = [(JOY[0] + r * math.cos(a), JOY[1] + r * math.sin(a)) for a in (.3, 2.0, 3.4, 5.0)]   # clear of the rocks
+    assert np.all(np.abs(tops(whole, origin, pts) - dsm) < tol), where
+
+
+# Cumberland Gate Lodge (hyde_west.lodge): OSM way 186635648, the EA DSM (tile 527500_180500).
+LODGE_C, LODGE_U, LODGE_V = (527674.72, 180885.77), (0.9824, 0.1870), (-0.1887, 0.9820)
+
+
+def lodge_point(s, t):
+    return LODGE_C[0] + s * LODGE_U[0] + t * LODGE_V[0], LODGE_C[1] + s * LODGE_U[1] + t * LODGE_V[1]
+
+
+@pytest.fixture(scope="module")
+def lodge():
+    return model("cumberland-gate-lodge")
+
+
+def test_lodge_is_stucco_and_slate(lodge):
+    meshes, whole, _ = lodge
+    assert sorted(m.name for m in meshes) == ["Slate", "Stone"]
+    assert len(whole.faces) <= 20000
+    assert 31.9 < whole.vertices[:, 1].max() < 32.2               # the chimneys (DSM 31.9-32.1)
+
+
+@pytest.mark.parametrize("where, s, t, dsm, tol", [
+    ("centre parapet", 3.3, 0.0, 30.5, .05),       # DSM 30.5
+    ("north end", 0.0, 5.0, 27.3, .05),            # DSM 27.3
+    ("south end", 0.0, -5.0, 27.3, .05),
+])
+def test_lodge_roofs_at_their_dsm_heights(lodge, where, s, t, dsm, tol):
+    _, whole, origin = lodge
+    assert abs(tops(whole, origin, [lodge_point(s, t)])[0] - dsm) < tol, where
+
+
+def test_lodge_walls_on_their_osm_footprint(lodge):
+    meshes, _, origin = lodge
+    e, n, _ = bng(next(m for m in meshes if m.name == "Stone"), origin)
+    s = (e - LODGE_C[0]) * LODGE_U[0] + (n - LODGE_C[1]) * LODGE_U[1]
+    t = (e - LODGE_C[0]) * LODGE_V[0] + (n - LODGE_C[1]) * LODGE_V[1]
+    assert 3.4 < s.max() < 3.75 and -3.75 < s.min() < -3.4         # OSM 6.9 m across (plus the cornice)
+    assert 6.2 < t.max() < 6.5 and -6.5 < t.min() < -6.2           # OSM 12.4 m long
