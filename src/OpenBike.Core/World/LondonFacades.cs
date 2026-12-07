@@ -103,23 +103,24 @@ public static class LondonFacades
     }
 
     /// <summary>The masonry OSM's building:material and building:colour say, else the building's street mix (tall blocks: modern);
-    /// null when neither says. A listed building the mix or the tall-block rule would make post-war is its street's white.</summary>
+    /// null when neither says. A listed building the mix or the tall-block rule would make post-war is its street's white; one OSM
+    /// calls glass or concrete is Portland stone, as Bay fronts it (no glass shell under a stone front).</summary>
     public static LondonMasonry? Masonry(FacadeTags? tags, uint seed, double height)
     {
         if (tags is null) return null;
         var profile = tags.Street is null ? null : Streets.GetValueOrDefault(tags.Street);
-        if (Tagged(tags, profile?.White ?? Stucco) is { } tagged) return tagged;
+        if (Tagged(tags, profile?.White ?? Stucco) is { } tagged) return tags.Listed && tagged is Glass or Modern ? Stone : tagged;
         if (profile is null) return null;
         var pick = height > 30 ? Roll(seed, 11) < .35 ? Glass : Modern : Mixed(profile, seed);
         return tags.Listed && pick is Glass or Modern ? profile.White : pick;
     }
 
-    /// <summary>A listed building's masonry where a rule would make it post-war glass or concrete: OSM's own material, else its
-    /// street's white masonry (Portland stone or painted stucco), else Portland stone.</summary>
+    /// <summary>A listed building's masonry where a rule would make it post-war glass or concrete: OSM's own material (glass or
+    /// concrete: Portland stone), else its street's white masonry (Portland stone or painted stucco), else Portland stone.</summary>
     public static LondonMasonry Historic(FacadeTags tags)
     {
         var white = tags.Street is { } s && Streets.TryGetValue(s, out var p) ? p.White : Stone;
-        return Tagged(tags, white) ?? white;
+        return Tagged(tags, white) switch { Glass or Modern => Stone, { } tagged => tagged, null => white };
     }
 
     static LondonMasonry Mixed(Profile profile, uint seed)

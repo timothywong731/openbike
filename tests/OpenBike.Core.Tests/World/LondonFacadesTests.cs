@@ -108,9 +108,26 @@ public class LondonFacadesTests
             Assert.DoesNotContain(LondonFacades.Masonry(tags, seed * 2654435761u, 34), new LondonMasonry?[] { LondonMasonry.Glass, LondonMasonry.ModernStone });
             Assert.NotEqual(LondonBay.CurtainWall, LondonFacades.Bay(tags, LondonMasonry.Glass, false, 34, seed));
         }
-        Assert.Equal(LondonMasonry.Glass, LondonFacades.Masonry(tags with { Material = "glass" }, 0, height)); // OSM's word stands
         Assert.Contains(Enumerable.Range(0, 400).Select(i => LondonFacades.Masonry(tags with { Grade = null, Nhle = null },
             LondonFrontages.AppearanceSeed($"osm-{i}"), 34)), m => m is LondonMasonry.Glass or LondonMasonry.ModernStone);
+    }
+
+    [Theory]
+    [InlineData("glass")]
+    [InlineData("modern")]
+    public void AListedGlassOrConcreteBuildingKeepsAStoneShellUnderItsStoneFront(string material)
+    {
+        // M12: Bay fronts a listed building OSM calls glass or concrete in stone, so its shell is stone too (no glass shell under a
+        // stone front). None in today's data; Dover House's tags stand in.
+        var tags = new FacadeTags("Whitehall", Material: material, Grade: "I", Nhle: "1066101");
+        Assert.Equal(LondonMasonry.Stone, LondonFacades.Masonry(tags, 0, 14.5));
+        Assert.Equal(LondonMasonry.Stone, LondonFacades.Historic(tags));
+        var building = new Building("osm-1902531", "", Ring, 24, 14.5, "modern");
+        Assert.Equal(LondonMasonry.Stone, LondonArchitecture.For(building, -5, -2, tags).Masonry);
+        Assert.NotEqual(LondonBay.CurtainWall, LondonFacades.Bay(tags, LondonMasonry.Stone, false, 14.5, 0));
+        // Unlisted, OSM's word stands.
+        var plain = tags with { Grade = null, Nhle = null };
+        Assert.Equal(material == "glass" ? LondonMasonry.Glass : LondonMasonry.ModernStone, LondonFacades.Masonry(plain, 0, 14.5));
     }
 
     [Fact]
