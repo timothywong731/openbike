@@ -127,3 +127,59 @@ def test_marble_arch_openings_rise_to_their_measured_crowns(marble, x, crown):
     hits = glb_inspect._vertical_hits(np.array([(e - origin[0], 0, -(n - origin[1]))]), tris)[0][0]
     hits = np.sort(hits[~np.isnan(hits)])
     assert abs(hits[hits > 28.0][0] - crown) < .15, hits[:4]
+
+
+# Serpentine Bridge (M11 rebuild, route_landmarks.serpentine_bridge): OSM's five bridge ways, the EA DSM, Historic England 1217600.
+BRIDGE_AZIMUTH = math.radians(64.9)
+
+
+def bridge_point(x, y):
+    """route_landmarks' bridge frame (x along the bridge to the north-north-east, y across to the west) in BNG."""
+    c, s = math.cos(BRIDGE_AZIMUTH), math.sin(BRIDGE_AZIMUTH)
+    return 526919.5 + x * c - y * s, 180172.8 + x * s + y * c
+
+
+@pytest.fixture(scope="module")
+def bridge():
+    return model("serpentine-bridge")
+
+
+def first_hits(mesh, origin, points, above):
+    tris = mesh.vertices[mesh.faces]
+    p = np.array([(e - origin[0], 0, -(n - origin[1])) for e, n in points])
+    hits = glb_inspect._vertical_hits(p, tris)[0]
+    return [np.sort(h[~np.isnan(h) & (h > above)]) for h in hits]
+
+
+def test_bridge_parts_and_budget(bridge):
+    meshes, whole, _ = bridge
+    assert sorted(m.name for m in meshes) == ["Slate", "Stone"]   # stone, and the asphalt of its footways, cycleway and bridleway
+    assert len(whole.faces) <= 27000
+
+
+@pytest.mark.parametrize("x", [-27.2, -13.6, 0.0, 13.6, 27.2])
+def test_five_segmental_arches_rise_to_their_crowns(bridge, x):
+    """Under each river arch the first surface over the lake is the vault's crown, 18.3 m OD; beside it the vault is lower."""
+    _, whole, origin = bridge
+    crown, side = first_hits(whole, origin, [bridge_point(x, -3), bridge_point(x + 4.5, -3)], 15.0)
+    assert abs(crown[0] - 18.3) < .05, crown[:3]
+    assert 16.0 < side[0] < 17.5, side[:3]                       # segmental: radius 7.87 m, centre 10.43 m OD
+
+
+@pytest.mark.parametrize("x", [-38.6, 38.6])
+def test_dry_arches_at_each_end(bridge, x):
+    _, whole, origin = bridge
+    (crown,) = first_hits(whole, origin, [bridge_point(x, -3)], 14.0)
+    assert abs(crown[0] - 17.2) < .05, crown[:3]                 # semicircular, 3.2 m across, springing at 15.6
+
+
+def test_deck_spans_the_mapped_ways(bridge):
+    """The faces stand where the DSM ends the deck, outside the five OSM ways (west footway +3.9 ... east footway -11.4)."""
+    _, whole, origin = bridge
+    c, s = math.cos(BRIDGE_AZIMUTH), math.sin(BRIDGE_AZIMUTH)
+    e, n = whole.vertices[:, 0], -whole.vertices[:, 2]
+    y = -e * s + n * c + (origin[0] - 526919.5) * -s + (origin[1] - 180172.8) * c
+    deck = whole.vertices[:, 1] > 19.4                            # the balustrade
+    assert -12.0 < y[deck].min() < -11.8 and 5.5 < y[deck].max() < 5.7
+    road = first_hits(whole, origin, [bridge_point(x, 0) for x in (-30, 0, 30)], 19.0)
+    assert all(abs(h[0] - 19.33) < .01 for h in road)              # under the game's road ribbon (19.29 + its lift)

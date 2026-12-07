@@ -437,7 +437,7 @@ def verify_barracks(m):
     assert 113.8 < top < 114.8, top                      # the crown's blades (LiDAR p99 114.4 m OD)
     road = next(e for e in GRAPH["edges"] if e["id"] == "south-carriage-drive-1")
     points = [(p["e"], p["n"], p["h"]) for p in road["points"] if 527230 < p["e"] < 527615]
-    check_ribbon(m, tree, points, road["widthM"], 4.5, (-200, 200, -40, 60))
+    check_ribbon(m, tree, points, road["widthM"], 4.5, (-40, 60, -200, 200))   # (y0, y1, x0, x1)
     print(f"{m.name}: {tris} triangles, top {top:.2f}")
 
 
