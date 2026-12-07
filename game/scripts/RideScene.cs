@@ -141,6 +141,13 @@ public partial class RideScene : Node3D {
         Look(L(s.E, s.N, s.H + 2.45), L(to.E, to.N, to.H + 2.25));
         return;
       }
+      // at:e,n,h,te,tn,th: a camera at BNG (e, n), h m OD, looking at (te, tn, th) (dev captures anywhere in the network)
+      if (_palaceView.StartsWith("at:") && _palaceView[3..].Split(',') is { Length: 6 } spot
+          && spot.Select(x => double.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN).ToArray() is var q && !q.Any(double.IsNaN)) {
+        _streamer.LoadAround(q[0], q[1]);
+        Look(L(q[0], q[1], q[2]), L(q[3], q[4], q[5]));
+        return;
+      }
       var nearby = _palaceView switch {
         "admiralty" => (529911d, 180267d, 10d, 529971d, 180300d, 15d),
         "admiralty-east" => (530002d, 180352d, 11d, 529984d, 180303d, 15d),

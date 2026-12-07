@@ -256,14 +256,17 @@ public static class SceneryBuilder {
     foreach (var f in footpaths.Where(f => f.Kind != "pavement")) paths.Add(f.Points, 0);
     var palace = kit.Palace && chunk.Area == "london_p1";
     bool Free(Vector3 p) => Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z);
+    var streetLamps = new List<Transform3D>();
     var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
       p => Free(p) && !(palace && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)),
       banners, NearOsm, carriageways, paths, chunk.Area == "london_p1" ? Dressed : null,
       // The crowned lamps run on through the Palace's stretch of The Mall (palace.py has none there), clear of its forecourt and memorial.
-      keepMallLamp: p => Free(p) && !(palace && (PalaceSite.InForecourt(p.X + oe, on - p.Z) || PalaceSite.InMemorial(p.X + oe, on - p.Z))));
+      keepMallLamp: p => Free(p) && !(palace && (PalaceSite.InForecourt(p.X + oe, on - p.Z) || PalaceSite.InMemorial(p.X + oe, on - p.Z))),
+      streetLamps: streetLamps);
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
     UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground);
     Planting.Add(steps, chunk, hm, kit, Inside, carriageways, footpaths, ground);
+    ParkKitDressing.Chunk(steps, chunk, hm, edges, c, kit, carriageways, streetLamps);
   }
 
   static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood
@@ -292,6 +295,7 @@ public static class SceneryBuilder {
     foreach (var b in world.Buildings) {
       if (PalaceSite.ReplacesBuilding(world.Area, b.Id, kit.Palace)) continue;
       if (NearbySite.Replaces(world.Area, b.Id, kit.Heritage)) continue;
+      if (kit.ParkKit.Replaces(b.Id)) continue; // a kiosk, pavilion, hut or bandstand stands in (ParkKitDressing)
       if (b.Name == "London Central Mosque") { if (landmarks) steps.Add(p => Mosque(p, b, L, kit)); continue; }
       if (b.Name == "BT Tower") { if (landmarks) steps.Add(p => BtTower(p, b, L, kit)); continue; }
       var fp = b.Footprint.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
@@ -462,13 +466,15 @@ public static class SceneryBuilder {
   /// (<paramref name="paths"/>; KerbRailings). Street: lamps on both pavements, a bin every 90 m. Mall: lamps both sides each flying a
   /// banner, railings on the grass beyond the pavements. A lamp or a street's bin never stands within half a metre of another
   /// carriageway (<paramref name="carriageways"/>, tagged by the roads' order: a network road's mouth, a side street's). The Mall's crowned
-  /// lamps stand where <paramref name="keepMallLamp"/> holds, when given, instead of <paramref name="keep"/>.
+  /// lamps stand where <paramref name="keepMallLamp"/> holds, when given, instead of <paramref name="keep"/>. The town streets' kit lamps
+  /// also go to <paramref name="streetLamps"/> (their baskets hang from them, ParkKitDressing).
   /// Lights, bushes, railings and banners (with <paramref name="banners"/>) are added as steps; the bench and bin transforms are returned
   /// (the single-loop world adds its gates' first).</summary>
   static (Dictionary<(int, int), List<Transform3D>> Benches, Dictionary<(int, int), List<Transform3D>> Bins) Furniture(Steps steps,
       IEnumerable<(double[][] Points, double WidthM, RoadDressing Style)> roads, Heightmap hm, Func<double, double, byte[], bool> isLand, WorldKit kit,
       Func<double, double, double, Vector3> L, Func<Vector3, bool> keep, bool banners, Func<double, double, bool>? osmRail = null,
-      LineIndex? carriageways = null, LineIndex? paths = null, Func<double, double, bool>? dressed = null, Func<Vector3, bool>? keepMallLamp = null) {
+      LineIndex? carriageways = null, LineIndex? paths = null, Func<double, double, bool>? dressed = null, Func<Vector3, bool>? keepMallLamp = null,
+      List<Transform3D>? streetLamps = null) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
     var urbanLights = new Dictionary<((int, int), string), List<Transform3D>>();
     var flags = new Dictionary<(int, int), List<Transform3D>>(); var rails = new Dictionary<(int, int), List<Transform3D>>();
@@ -511,7 +517,10 @@ public static class SceneryBuilder {
             var alternate = mall ? model : street ? "swan-neck-lamp" : "crown-lantern";
             if ((tag + (int)(nextLight / 105)) % 3 != 0 && kit.Urban.ContainsKey(alternate)) model = alternate;
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
-              if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) Put(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
+              if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
+                Put(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
+                if (street) streetLamps?.Add(new Transform3D(face, pos));
+              }
             } else Keep(lights, Tile(pos.X, pos.Z), light);
             // banners: The Mall's flags on every post; M1's on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is
             // within 17.5 m), on straights only

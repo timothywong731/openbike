@@ -42,6 +42,9 @@ public sealed class WorldKit : IDisposable {
   public readonly Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> Trees =
     TreeSizing.Models.ToDictionary(m => m, m => (AssetLibrary.Load(m, centreXZ: false, urban: true), AssetLibrary.Load(m + "-lod1", centreXZ: false, urban: true)));
   public readonly ArrayMesh[] Bushes;
+  /// <summary>park_kit.json (worldbuild.parkkit, delivery plan D P2) and its models as data for ParkKitDressing: none off the network.</summary>
+  public readonly ParkKitData ParkKit;
+  internal readonly ParkKitDressing.Models? ParkModels;
   /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
   public readonly VegetationData Vegetation;
   /// <summary>The understorey's meshes by name (Planting.Names, from tools/assets/understorey.py), swaying like the trees.</summary>
@@ -60,6 +63,8 @@ public sealed class WorldKit : IDisposable {
     if (area == WorldLoader.NetworkArea) Frontages = new();
     if (Urban.ContainsKey("flagpole")) UnionFlag = UrbanDressing.FlagCloth();
     Markings = area == WorldLoader.NetworkArea ? WorldLoader.ReadMarkings(area) : MarkingsData.Empty;
+    ParkKit = area == WorldLoader.NetworkArea ? WorldLoader.ReadParkKit(area) : ParkKitData.Empty;
+    ParkModels = ParkKitDressing.Load(Urban);
     var road = GD.Load<ShaderMaterial>("res://style/materials/road.tres");
     if (Markings.Any) { road = (ShaderMaterial)road.Duplicate(); road.SetShaderParameter("lines", false); _ownRoad = true; } // the meshes draw them
     Road = road;
@@ -107,6 +112,12 @@ public static class WorldLoader {
   public static MarkingsData ReadMarkings(string area) {
     var f = $"res://world_data/{area}/markings.json";
     return Godot.FileAccess.FileExists(f) ? MarkingsData.Parse(Godot.FileAccess.GetFileAsString(f)) : MarkingsData.Empty;
+  }
+
+  /// <summary>The area's park_kit.json (worldbuild/parkkit.py): empty when the area has none or it can't be read.</summary>
+  public static ParkKitData ReadParkKit(string area) {
+    var f = $"res://world_data/{area}/park_kit.json";
+    return ParkKitData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
   }
 
   /// <summary>The area's overview.json, the route map's context (water, parks, main roads, place names); empty when the area has none
@@ -162,7 +173,7 @@ public static class WorldLoader {
   /// Crown copyright from markings.json), each line once.</summary>
   public static List<string> Attribution() {
     var areas = new List<string>(); var lines = new List<string>();
-    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json") }) {
+    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json"), (NetworkArea, "park_kit.json") }) {
       var f = $"res://world_data/{area}/{file}";
       if (!Godot.FileAccess.FileExists(f)) continue;
       try {
