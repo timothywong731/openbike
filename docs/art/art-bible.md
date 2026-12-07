@@ -4,7 +4,7 @@ The rules every OpenBike asset is built to. Chapter 1, the light, is [light-and-
 facets, materials, vertex colour, textures, LODs, names and pivots, and how dense the streets are. The target is the 18 concept images
 (faceted low-poly under warm golden-hour light, dense and colourful streets). Delivery plan §3 "Art bible" and "Asset pipeline v2".
 The pipeline that checks these rules is `tools/assets/build_assets.py` (see `tools/assets/README.md`); the reference asset built to the
-whole spec is The Mall's crowned lamp standard (`tools/assets/mall_lamp.py`, section 8).
+whole spec is The Mall's lamp standard (`tools/assets/mall_lamp.py`, section 8).
 
 ## 1. Facets
 
@@ -59,7 +59,7 @@ material name (`AssetLibrary.Specular`).
 | red brick | #de6c41 | #b0563d | #844438 | **#cd673d** | Hyde Park Barracks, Oxford Street |
 | slate | #958587 | #7e7371 | #3b3b42 | **#897f80** | Hyde Park Barracks mansards, Westminster roofs |
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
-| gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial, Park Crescent and Mall crowns |
+| gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial and Park Crescent |
 | bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
 | cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234), as London Iron | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
@@ -155,7 +155,7 @@ fade: `Core.World.BatchLod.SwitchM(cell, fade)`, tested in `BatchLodTests`. Near
 dithers, wherever its cell's corner is. So the switch below is the one for the cell the placing code batches the class in; a family that
 wants its LOD1 nearer must batch in smaller cells (more draw calls), not lower the number. The same holds the other way: a 250 m tile
 keeps only a prop within that 20 m reach sharp, so near a tile's corner a lamp 40-60 m ahead can dither. A family that must stay sharp
-further ahead batches in the cell `BatchLod.CellM(switch, fade, ahead)` gives: The Mall's crowned lamps batch in 125 m half tiles at
+further ahead batches in the cell `BatchLod.CellM(switch, fade, ahead)` gives: The Mall's lamp standards batch in 125 m half tiles at
 the tiles' 217 m switch, which keeps every lamp within 100 m of the rider at LOD0 (M10). Props placed one node each (vehicles,
 people, landmarks) switch on their own distance.
 
@@ -227,19 +227,20 @@ Every new asset passes the same gate before it goes in-game (`build_assets.py` r
 4. its own pytest (height, footprint, budgets, colours from this palette, pivot);
 5. placed by rule, the lane check at 0, and a capture in-game compared with the concept.
 
-**The Mall's crowned lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
+**The Mall's lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
 its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show each rule in code:
 - after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
   with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
-  drawn), a cup and a gilded crown, 6.8 m;
-- 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
-- three materials (London Iron, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
-  occlusion, alpha 1, flat shaded, pivot at the pedestal's centre, front +Y;
+  drawn); on top, the real 1911 finial (M12): a blank medallion, a knop and a black carrack broadside to the road, 7.1 m;
+- 1872 triangles (LOD0, eight-sided), 494 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
+- two materials (London Iron, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity occlusion, alpha 1,
+  flat shaded, pivot at the pedestal's centre, front +Y;
 - QA clean (0 floating, 0 inside-out, 0 z-fighting, 0 errors), after three fixes the gate caught: an orb floating above the far
   LOD's crown, two bracket arms sharing their start caps, and a cross bar 1 mm from the upright's faces;
 - placed along The Mall paired across the road every 55 m, its whole 1 km from the Memorial circus to Admiralty Arch at one pitch
   (Historic England's 44 standards, list entry 1239084, line its 1 km on both sides and the Memorial circus), replacing the generic
   ceremonial lantern and, on the Palace's stretch, palace.py's older three-lantern lamp; four more stand on the Palace forecourt
   (palace.py's `Lamp_` markers). 39 stand (35 on The Mall, 4 on the forecourt), lane check 0.
-- The real 1911 standards (Aston Webb) carry a ship over a cypher on top; the concept and the owner's brief crown them, and the
-  crown is what we built.
+- The concept and the 0.12 lamp crowned it; the real 1911 standards (Aston Webb, list entry 1239084) carry a ship over a cypher,
+  and since M12 the ship is what we build, black like the standard (no gilt, so no third material) over a blank medallion (no
+  cypher: no marks). Its references are in `content/urban/SOURCES.md`.
