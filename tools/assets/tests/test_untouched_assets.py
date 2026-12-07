@@ -27,6 +27,7 @@ REBUILT = {   # rebuilt whole: their own tests check them
     "landmarks/admiralty-arch": "Mall Task 5, test_admiralty.py",
     "landmarks/horse-guards": "Mall Task 6, test_horse_guards.py",
     "urban/mall-garden-wall": "Mall Task 7, test_mall_walls.py",
+    "landmarks/london-central-mosque": "M11 regents: rebuilt from OSM and LiDAR (E8), test_regents.py",
 }
 RETIRED = {f"urban/{n}" for n in ("plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
                                   "copper-beech", "horse-chestnut", "poplar-tree")}     | {f"polypizza/tree_{c}" for c in "abc"}   # Task 3: trees.py replaces them, so they must be gone

@@ -129,66 +129,8 @@ def clock(m,x,y,z,r):
         m.beam((x,y-.032,z),(x+l*r*math.cos(a),y-.032,z+l*r*math.sin(a)),.054,6,"Iron")
 
 
-def mosque():
-    m,z=site("london-central-mosque",527382,182715.23,62.4)
-    m.parts["Dome gold"]=([],[],[])
-    # Flats and pierced screens form a courtyard, with the taller prayer hall at the east.
-    for x0,x1,y0,y1,height in ((-31,31,-16,-7,11.12),(-20,25,11,19,8.6),
-                               (-26,-16,-6.99,10.99,8.93),(11.7,31, -6.996,18.99,12.14)):
-        m.box(x0,x1,y0,y1,z-1.8-x1*.004,z+height,1)
-        m.box(x0-.24,x1+.24,y0-.21,y1+.21,z+height-.08,z+height+.43,1)
-    near=-16.026
-    for j in range(15):
-        x=-28.3+j*4.04
-        glazing(m,x,near,z+1.66,2.98,2.04,.39,3)
-        glazing(m,x,near,z+5.37,3.07,3.68,.78,3)
-        if j<14:
-            m.box(x+1.71,x+2.02,near-.47,near+.01,z+.15,z+10.88,1)
-    for y in (-12.9,-7.96,-3.0,1.98,6.94,11.94,16.3):
-        face(m,math.pi/2,31.02,y,lambda: glazing(m,0,0,z+4.8,3.42,4.66,1.22,3))
-    for x in (-15.3,-10.8,-6.2,-1.7,2.9,7.51):
-        glazing(m,x,10.98,z+1.44,2.46,3.08,.61,2,13)
-    # The dome seams are geometry, keeping the characteristic warm highlights at distance.
-    cx,cy=18.6,1.57
-    m.rings(cx,cy,[(z+11.92,12.3,12.3),(z+12.47,12.45,12.45),(z+12.86,11.99,11.99),
-                    (z+14.25,11.7,11.7)],36,1)
-    m.palette.extend([(0.55,.275,.064),(0.87,.522,.083),(.81,.496,.104)])
-    dome=[]
-    for j in range(11):
-        a=math.pi*.5*j/11
-        r=11.88*math.cos(a)
-        h=z+14.21+11.72*math.sin(a)
-        dome.append((h,r,r))
-    dome.append((z+25.95,.18,.18))
-    m.rings(cx,cy,dome,48,15,"Dome gold")
-    for i in range(24):
-        a=i*math.tau/24
-        for (h,r,_),(h1,r1,_) in zip(dome[1:-1],dome[2:]):
-            m.beam((cx+(r+.035)*math.cos(a),cy+(r+.035)*math.sin(a),h),
-                   (cx+(r1+.035)*math.cos(a),cy+(r1+.035)*math.sin(a),h1),.065,16,"Dome gold")
-    min_x,min_y=-18,-9.67
-    m.rings(min_x,min_y,[(z+.08,2.72,2.72),(z+8.89,2.72,2.72),(z+9.32,2.10,2.10),
-                        (z+29.32,2.05,2.05),(z+33.7,1.90,1.90)],12,1)
-    m.rings(min_x,min_y,[(z+30.55,2.10,2.10),(z+30.91,2.79,2.79),
-                        (z+31.62,2.79,2.79),(z+31.81,2.25,2.25)],16,1)
-    for i in range(12):
-        a=i*math.tau/12
-        x,y=min_x+1.54*math.cos(a),min_y+1.54*math.sin(a)
-        m.rings(x,y,[(z+33.62,.21,.21),(z+40.13,.21,.21)],8,1)
-    m.rings(min_x,min_y,[(z+40.06,2.05,2.05),(z+40.48,2.04,2.04),
-                        (z+41.28,1.55,1.55),(z+42.49,.18,.18)],16,15,"Dome gold")
-    for x,y,h in ((cx,cy,z+25.94),(min_x,min_y,z+42.47)):
-        m.beam((x,y,h),(x,y,h+.87),.086,15,"Dome gold")
-        for i in range(10):
-            a=math.pi*.21+math.pi*1.52*i/10
-            b=math.pi*.21+math.pi*1.52*(i+1)/10
-            p=lambda k: (x+.41*math.cos(k),y,h+1.08+.43*math.sin(k))
-            m.beam(p(a),p(b),.091,16,"Dome gold")
-    return m
-
-
 if __name__ == "__main__":
-    for asset in (saint_martin(),mosque()):
+    for asset in (saint_martin(),):   # London Central Mosque: tools/assets/mosque.py (M11, rebuilt from open data)
         _,_,triangles=bvh(asset)
         assert 800 <= triangles <= 27000,(asset.name,triangles)
         print(f"{asset.name}: {triangles} triangles")

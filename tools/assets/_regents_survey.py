@@ -116,12 +116,20 @@ def front_edges(ring, bearing=None, toward=None, poly=None):
 
 
 def chain(ring, edges):
-    """The front edges in order around the ring, starting after the widest gap: [(a, b), ...]."""
+    """The front edges in order round the ring, starting after the longest stretch of other edges (the back): [(a, b), ...]."""
     if not edges:
         return []
     n = len(ring)
     s = set(edges)
-    start = next((i for i in edges if (i - 1) % n not in s), edges[0])
+
+    def gap(i):   # the length of the non-front edges just before edge i
+        total, j = 0.0, (i - 1) % n
+        while j not in s:
+            total += math.dist(ring[j], ring[(j + 1) % n])
+            j = (j - 1) % n
+        return total
+    starts = [i for i in edges if (i - 1) % n not in s] or [edges[0]]
+    start = max(starts, key=gap)
     order = [(start + k) % n for k in range(n) if (start + k) % n in s]
     return [(ring[i], ring[(i + 1) % n]) for i in order]
 
