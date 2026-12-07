@@ -1,4 +1,4 @@
-"""Build the low-poly high-street furniture in Blender 5.3."""
+"""Build the low-poly high-street furniture in Blender 5.3 (the Mall's garden wall: mall_walls.py)."""
 from math import cos, sin, tau
 from pathlib import Path
 import sys
@@ -17,7 +17,6 @@ for key, rgb in {
     "slate-planter": "505456", "soil": "53433a", "silver": "a5aaab", "chrome": "6a767b",
     "rubber": "313438", "teal-bike": "267b69", "red-bike": "a64131", "cafe-green": "386450",
     "flowers": "daa95f", "sign-blue": "38536b",
-    "garden-wall": "6f5845", "garden-brick": "806551", "garden-worn": "95806a",
 }.items():
     COLORS[key] = tuple(linear(int(rgb[i:i+2],16)/255) for i in (0,2,4))
 
@@ -107,17 +106,6 @@ def cable(mesh):
     mesh.profile(rings,"iron")
 
 
-def mall_garden_wall(mesh):
-    mesh.box(0,0,0,4,.46,2.38,"garden-wall",bevel=.014)
-    for i in range(9):
-        z=.16+i*.24
-        for sign in (-1,1):
-            mesh.box(0,sign*.228,z,3.988,.026,.13,"garden-brick" if i%3 else "garden-worn")
-    mesh.box(0,0,2.34,3.994,.57,.055,"stone-dark")
-    mesh.box(0,0,2.395,3.991,.61,.104,"garden-worn",bevel=.034)
-    mesh.box(-1.862,0,.09,.24,.53,2.23,"garden-wall",bevel=.014)
-
-
 def meadow(mesh, flowering):
     rng = mesh.rng
     for _ in range(63):
@@ -156,7 +144,6 @@ def main():
         ("cycle-stands",cycle_stands),("street-planter",lambda m: planters(m,shape)),
         ("cafe-table",cafe),("flag-span",cable),
         ("park-meadow",lambda m: meadow(m,False)),("park-wildflowers",lambda m: meadow(m,True)),
-        ("mall-garden-wall",mall_garden_wall),
     )):
         geometry=KitMesh()
         model(geometry)
