@@ -195,8 +195,8 @@ survey (`research_notes/Visual overhaul/london_street_assets.md`: lamps every 25
 Reading: today's lamp pitch matches everywhere except The Mall, where the 0.12 crowned lamps stand paired every 55 m (~3.6 per
 100 m, below the 4-6 above; an estimate from Historic England's count, which the owner is to confirm, section 8). The gaps are trees
 on the Georgian and ceremonial streets (we place OSM's real trees only), civic bollard rows (a factor of 3-4 short) and people on
-the high streets and at the landmarks. These are targets for the street
-dressing rules, not a licence to block a lane: the owner's lane rule (nothing static in a rideable lane) wins, and `--lane-check` gates it.
+the high streets and at the landmarks. These are targets for the street dressing rules, not a licence to block a lane: the owner's
+lane rule (nothing static in a rideable lane) wins, and `--lane-check` gates it.
 
 ## 8. The reference asset and the review gate
 
