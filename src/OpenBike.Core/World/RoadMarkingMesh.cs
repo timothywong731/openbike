@@ -10,6 +10,8 @@ public static class RoadMarkingMesh
     public const int AtlasCells = 4;
     const float Pad = 0.004f;                       // a cell's inset, so mipmaps don't bleed the neighbour in
     const float SurfaceLift = 0.002f, PaintLift = 0.006f, FootwayLift = 0.075f, KerbStepM = 1.8f, FaceSink = 0.06f;
+    /// <summary>The deepest a kerb's back reaches below its top (the 0.10 m upstand and a bedded stone).</summary>
+    public const double KerbBackM = 0.35;
 
     /// <summary>A cell's UV rectangle (u0, v0, u1, v1).</summary>
     public static (float U0, float V0, float U1, float V1) Cell(Glyph g)
@@ -99,7 +101,9 @@ public static class RoadMarkingMesh
                 var (be0, bn0) = t.Offset(a, k.Side * (Half(a) + RoadMarkings.KerbW)); var (be1, bn1) = t.Offset(z, k.Side * (Half(z) + RoadMarkings.KerbW));
                 if (keep?.Invoke((fe0 + be1) / 2, (fn0 + bn1) / 2) == false) continue;
                 double ya = Road(a), yz = Road(z), ta = ya + RoadMarkings.KerbHeight(k, a), tz = yz + RoadMarkings.KerbHeight(k, z);
-                double ga = Math.Min(ground(be0, bn0) - 0.05, ta - 0.05), gz = Math.Min(ground(be1, bn1) - 0.05, tz - 0.05);
+                // the back meets the terrain, but never hangs more than KerbBackM below the top (a bridge deck over a lake or a railway)
+                double ga = Math.Max(Math.Min(ground(be0, bn0) - 0.05, ta - 0.05), ta - KerbBackM),
+                    gz = Math.Max(Math.Min(ground(be1, bn1) - 0.05, tz - 0.05), tz - KerbBackM);
                 var shade = (float)(0.93 + 0.12 * Hash(unit + road.Id.Sum(ch => ch)));   // each stone a touch different
                 var (cr, cg, cb) = (granite.X * shade, granite.Y * shade, granite.Z * shade);
                 var (_, _, _, te, tn) = t.At((a + z) / 2);

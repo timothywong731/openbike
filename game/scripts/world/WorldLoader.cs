@@ -144,10 +144,11 @@ public static class WorldLoader {
     return new RideWorld(LegacyArea, lw, [RideRoute(lw)], null);
   }
 
-  /// <summary>The Credits' world data: the areas the game ships and their attribution lines (OSM and EA), each line once.</summary>
+  /// <summary>The Credits' world data: the areas the game ships and their attribution lines (OSM, EA, and the road markings' TSRGD
+  /// Crown copyright from markings.json), each line once.</summary>
   public static List<string> Attribution() {
     var areas = new List<string>(); var lines = new List<string>();
-    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json") }) {
+    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json") }) {
       var f = $"res://world_data/{area}/{file}";
       if (!Godot.FileAccess.FileExists(f)) continue;
       try {
@@ -156,7 +157,7 @@ public static class WorldLoader {
         areas.Add(area);
       } catch (JsonException e) { lines.Add($"({area} attribution unavailable: {e.Message})"); }
     }
-    return [$"Areas: {string.Join(", ", areas)}", .. lines.Distinct()];
+    return [$"Areas: {string.Join(", ", areas.Distinct())}", .. lines.Distinct()];
   }
 
   const int TileCells = 125;       // 250 m at 2 m cells
@@ -196,9 +197,12 @@ public static class WorldLoader {
   }
 
   /// <summary>The terrain shader's surface weights per landcover cell (RGBA: paving, grass, wood, gravel; none = asphalt). Water's banks
-  /// read as grass; the Palace gardens' woods as lawn; the Trafalgar Square precinct as paving; Horse Guards Parade as gravel.</summary>
-  static byte[] LandcoverWeights(byte[] lc, TerrainInfo info, bool palace, bool square) {
+  /// read as grass; the Palace gardens' woods as lawn; the Trafalgar Square precinct as paving; Horse Guards Parade as gravel.
+  /// <paramref name="red"/>: where the asphalt is the Mall's red (the roundabout round the Memorial, PalaceSite.InRedRing), one byte a
+  /// cell; null where there is none.</summary>
+  static byte[] LandcoverWeights(byte[] lc, TerrainInfo info, bool palace, bool square, out byte[]? red) {
     var rgba = new byte[info.Cols * info.Rows * 4];
+    red = null;
     for (var y = 0; y < info.Rows; y++) {       // texture top = north = last row
       var src = (info.Rows - 1 - y) * info.Cols;
       for (var x = 0; x < info.Cols; x++) {
@@ -208,6 +212,7 @@ public static class WorldLoader {
         if (palace && cls == 3) { var blend = (float)PalaceSite.GardenBlend(e, n); (g, b) = (blend, 1 - blend); }
         if (square && cls != 2 && NearbySite.TrafalgarPrecinct(e, n)) (r, g, b, a) = (1, 0, 0, 0);
         if (cls is 0 or 4 && NearbySite.HorseGuardsParade(e, n)) (r, g, b, a) = (0, 0, 0, 1);
+        if (palace && cls == 4 && PalaceSite.InRedRing(e, n)) (red ??= new byte[info.Cols * info.Rows])[y * info.Cols + x] = 255;
         var o = (y * info.Cols + x) * 4;
         rgba[o] = (byte)(r * 255); rgba[o + 1] = (byte)(g * 255); rgba[o + 2] = (byte)(b * 255); rgba[o + 3] = (byte)(a * 255);
       }
@@ -222,7 +227,7 @@ public static class WorldLoader {
     double oe = world.Origin.E, on = world.Origin.N;
     // The terrain material carries the landcover texture: made in the first step (main thread) from the bytes made here.
     var square = kit.Heritage.Contains("trafalgar-square");
-    var rgb = LandcoverWeights(landcover, info, kit.Palace && world.Area == "london_p1", square);
+    var rgb = LandcoverWeights(landcover, info, kit.Palace && world.Area == "london_p1", square, out var red);
     var half = (float)info.CellM / 2;
     var north = WorldFrame.ToLocal(info.E0, info.N0 + (info.Rows - 1) * info.CellM, 0, oe, on);
     ShaderMaterial terrainMat = null!;
@@ -231,6 +236,11 @@ public static class WorldLoader {
       using var image = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.Rgba8, rgb);
       using var texture = ImageTexture.CreateFromImage(image);
       terrainMat.SetShaderParameter("landcover", texture);
+      if (red is not null) {
+        using var redImage = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.R8, red);
+        using var redTexture = ImageTexture.CreateFromImage(redImage);
+        terrainMat.SetShaderParameter("red_ground", redTexture);
+      }
       terrainMat.SetShaderParameter("lc_origin", new Vector2(north.X - half, north.Z - half));
       terrainMat.SetShaderParameter("lc_size", new Vector2(info.Cols * (float)info.CellM, info.Rows * (float)info.CellM));
     });

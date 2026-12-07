@@ -17,9 +17,9 @@ from . import osm as osmmod
 from .roads import NON_ROAD
 
 ROOT = Path(__file__).resolve().parents[1]
-# The Royal Parks' ceremonial red: The Mall's red asphalt runs round the Queen Victoria Memorial (Queen's Gardens), up Constitution
-# Hill and along Spur Road. OSM tags almost none of it (surface:colour is on a handful of footways), so by name.
-RED_NAMES = {"The Mall", "Constitution Hill", "Queen's Gardens", "Spur Road"}
+# The Royal Parks' ceremonial red: The Mall's red asphalt runs round the Queen Victoria Memorial (Queen's Gardens, "Queens Gardens" in
+# OSM), up Constitution Hill and along Spur Road. OSM tags almost none of it (surface:colour is on a handful of footways), so by name.
+RED_NAMES = {"The Mall", "Constitution Hill", "Queen's Gardens", "Queens Gardens", "Spur Road"}
 RANK = {"motorway": 9, "trunk": 8, "primary": 7, "secondary": 6, "tertiary": 5, "busway": 5, "unclassified": 4, "residential": 4,
         "living_street": 3, "service": 2}
 SETT = {"sett", "cobblestone", "unhewn_cobblestone", "granite"}
@@ -79,6 +79,32 @@ def lane_side(tags, key, oneway):
     return "both" if left and right else "left" if left else "right" if right else None
 
 
+def bus_lanes(tags, oneway):
+    """'left', 'right', 'both' or None for bus lanes in the lanes scheme, in the way's own sides: psv:lanes / bus:lanes (and their
+    :forward/:backward) with 'designated' in a direction's first (leftmost, nearside) lane; lanes:psv / lanes:bus (and :forward/:backward)
+    above 0, a nearside lane in that direction. A plain tag on a one-way is its direction; on a two-way road psv:lanes lists every lane left
+    to right along the way (its first is the forward nearside, its last the backward one) and lanes:psv counts both directions."""
+    fwd = bwd = False
+    for mode in ("psv", "bus"):
+        for suffix, direction in ((":forward", 1), (":backward", -1), ("", oneway)):
+            lanes = [v.strip() for v in tags.get(f"{mode}:lanes{suffix}", "").split("|")]
+            count = _int(tags.get(f"lanes:{mode}{suffix}", "")) or 0
+            if suffix == "" and oneway == 0:   # both directions in one tag
+                fwd |= lanes[0] == "designated" or count >= 2
+                bwd |= len(lanes) > 1 and lanes[-1] == "designated" or count >= 2
+                continue
+            hit = lanes[0] == "designated" or count > 0
+            fwd |= hit and direction == 1
+            bwd |= hit and direction == -1
+    # UK: the forward direction's nearside is the way's left, the backward direction's its right
+    return "both" if fwd and bwd else "left" if fwd else "right" if bwd else None
+
+
+def _merge(a, b):
+    sides = {x for v in (a, b) if v for x in (("left", "right") if v == "both" else (v,))}
+    return "both" if len(sides) == 2 else sides.pop() if sides else None
+
+
 def way_record(tags):
     rec = {"hw": tags["highway"]}
     roundabout = tags.get("junction") in ("roundabout", "circular")
@@ -93,9 +119,10 @@ def way_record(tags):
             rec[out] = v
     if tags.get("lane_markings") == "no":
         rec["nolines"] = 1
-    for key, out in (("busway", "bus"), ("cycleway", "cycle")):
-        if s := lane_side(tags, key, oneway):
-            rec[out] = s
+    if s := _merge(lane_side(tags, "busway", oneway), bus_lanes(tags, oneway)):
+        rec["bus"] = s
+    if s := lane_side(tags, "cycleway", oneway):
+        rec["cycle"] = s
     for side, out in (("left", "kerb_l"), ("right", "kerb_r")):
         if k := kerbside(tags, side):
             rec[out] = k

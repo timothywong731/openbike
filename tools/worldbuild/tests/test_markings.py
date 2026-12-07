@@ -25,6 +25,20 @@ def test_lane_sides_follow_the_way_and_flip_against_it():
     assert mk.lane_side({"cycleway:left": "separate"}, "cycleway", 0) is None
 
 
+def test_bus_lanes_from_the_lanes_scheme_are_the_nearside_of_their_direction():
+    assert mk.bus_lanes({"psv:lanes": "designated|yes|yes"}, 1) == "left"             # a one-way's first lane
+    assert mk.bus_lanes({"lanes:psv": "1"}, 1) == "left"
+    assert mk.bus_lanes({"lanes:bus": "1"}, -1) == "right"                             # a one-way against its nodes
+    assert mk.bus_lanes({"psv:lanes:backward": "designated|yes"}, 0) == "right"
+    assert mk.bus_lanes({"lanes:psv:forward": "1", "lanes:psv:backward": "1"}, 0) == "both"
+    assert mk.bus_lanes({"bus:lanes": "yes|designated"}, 1) is None                    # an offside lane is not a kerbside bus lane
+    assert mk.bus_lanes({"psv:lanes": "designated|yes|yes|designated"}, 0) == "both"   # two-way: first and last lanes
+    assert mk.bus_lanes({"lanes:psv": "1"}, 0) is None                                 # one lane on a two-way road: which side?
+    assert mk.bus_lanes({}, 0) is None
+    rec = mk.way_record({"highway": "primary", "oneway": "yes", "lanes": "3", "lanes:psv": "1", "busway:right": "lane"})
+    assert rec["bus"] == "both"                                                        # both schemes together
+
+
 def test_crossing_kinds():
     assert mk.crossing_kind({"crossing": "traffic_signals", "crossing:markings": "dots"}) == "signals"
     assert mk.crossing_kind({"crossing": "uncontrolled", "crossing:markings": "zebra"}) == "zebra"
@@ -50,6 +64,7 @@ def test_build_finds_give_way_ends_crossings_red_roads_and_edge_runs():
     assert "giveway" not in d["ways"]["osm-1"]
     assert "giveway" in d["ways"]["osm-3"]                                # a tertiary ending on a primary's end still gives way
     assert d["ways"]["osm-3"]["red"] == 1 and "red" not in d["ways"]["osm-1"]
+    assert mk.way_record({"highway": "tertiary", "name": "Queens Gardens"})["red"] == 1   # OSM spells the Memorial's ring without the apostrophe
     assert "osm-5" not in d["ways"]                                       # footways are never carriageways
     assert d["crossings"] == [{"kind": "zebra", "points": [[529050.0, 179995.0], [529050.0, 180005.0]]}]
     runs = d["edges"]["main"]

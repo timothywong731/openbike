@@ -84,12 +84,14 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   (0, absent) are left out. Read by `OpenBike.Core.World.MarkingsData`; placement by `RoadMarkings` (TSRGD 2016, Crown copyright, OGL v3).
 - Kerbside: `parking:<side>:restriction` no_parking = double yellow (single with a `:conditional`), no_stopping = red route; `parking:<side>`
   lane/street_side = bays, `no` = double yellow; the older `parking:lane:<side>` likewise. Bus and cycle lanes from `busway:*` and
-  `cycleway:*` = lane. Red surfacing by `surface:colour=red` or by name (The Mall, Constitution Hill, Queen's Gardens, Spur Road: OSM tags
-  almost none of it). Surface: sett/cobblestone = setts, paving_stones = flags, gravel/fine_gravel/compacted = gravel.
+  `cycleway:*` = lane; bus lanes also from the lanes scheme (`psv:lanes`/`bus:lanes` designated in a direction's first lane, `lanes:psv`/
+  `lanes:bus` above 0, each with `:forward`/`:backward`: the nearside lane of that direction; a single `lanes:psv=1` on a two-way way is
+  ambiguous and left out). Red surfacing by `surface:colour=red` or by name (The Mall, Constitution Hill, Queen's Gardens or OSM's
+  "Queens Gardens", Spur Road: OSM tags almost none of it). Surface: sett/cobblestone = setts, paving_stones = flags, gravel/fine_gravel/compacted = gravel.
 - Give-way ends: a carriageway's end node shared with a busier road (or the middle of an equal one, a T junction's stem, or a roundabout).
 - Edge runs: the nearest carriageway way (same name first, within half the edge width + 2 m) under each 2 m point of a graph edge, merged.
-- london_p1 (2026-12-07): 924 KB, 8980 ways, 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra, 960 signals, 38 cycle), 1232
-  junction signals, no yellow boxes mapped.
+- london_p1 (2026-12-07): 926 KB, 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
+  960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
 
 ## Overview map context (`overview.py`)
 

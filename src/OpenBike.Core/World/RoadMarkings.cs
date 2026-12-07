@@ -24,8 +24,10 @@ public sealed record KerbRun(double S0, double S1, int Side, IReadOnlyList<doubl
 public sealed record MarkSpan(double From, WayTags Tags, bool Rev = false);
 
 /// <summary>A road to mark: its centreline (BNG e, n, h), carriageway width (WidthAt: a width that changes along it), its stretches of
-/// tags (sorted by From; none: an untagged road) and its tag in the carriageway index (its own ribbon is never "another road").</summary>
-public sealed record MarkRoad(string Id, double[][] Points, double WidthM, IReadOnlyList<MarkSpan> Spans, int Tag, Func<double, double>? WidthAt = null);
+/// tags (sorted by From; none: an untagged road) and its tag in the carriageway index (its own ribbon is never "another road").
+/// EdgeLines: a park or ceremonial road, with edge lines along the kerbs that carry no other line (<see cref="RoadMarkings.ParkRoad"/>).</summary>
+public sealed record MarkRoad(string Id, double[][] Points, double WidthM, IReadOnlyList<MarkSpan> Spans, int Tag, Func<double, double>? WidthAt = null,
+    bool EdgeLines = false);
 
 /// <summary>A centreline: arc length, points and frames along it (BNG). Right of travel is (tn, -te).</summary>
 public sealed class Track
@@ -172,6 +174,8 @@ public static class RoadMarkings
     public const double KerbLine1M = 0.25, KerbLine2M = 0.45, BayM = 2.0;
     public const double BusLaneM = 3.0, BusLineW = 0.25, CycleLaneM = 1.5, CycleLineW = 0.15, TextEveryM = 150, SymbolEveryM = 100;
     public const double ArrowM = 4, ArrowW = 1.0;
+    public const double EdgeLineM = 0.225;                         // 1012.1 edge line: 100 mm, its centre this far in from the kerb face
+    public const double BeaconBackM = 0.55;                        // a Belisha beacon's post: on the footway, this far behind the kerb face
     // Kerbs: BS EN 1340 granite, 0.19 m wide here (tools/assets/urban.py kerb()), 0.10 m upstand, 0.02 m dropped, 1 m ramps.
     public const double KerbUpM = 0.10, KerbDropM = 0.02, KerbW = 0.19, DropHalfM = 1.6, RampM = 1.0, BlisterRedM = 1.2, BlisterBuffM = 0.8;
 
@@ -182,7 +186,12 @@ public static class RoadMarkings
     };
 
     /// <summary>The Royal Parks' ceremonial red asphalt, by name (OSM tags almost none of it; worldbuild/markings.py RED_NAMES).</summary>
-    public static bool RedRoad(string name) => name is "The Mall" or "Constitution Hill" or "Queen's Gardens" or "Spur Road";
+    public static bool RedRoad(string name) => name is "The Mall" or "Constitution Hill" or "Queen's Gardens" or "Queens Gardens" or "Spur Road";
+
+    /// <summary>The Royal Parks' roads (the red ones, the Outer Circle, the Carriage Drives, Serpentine Road, the Wellington Arch track):
+    /// edge lines along their kerbs (diagram 1012.1), as the concepts show; London's town streets carry yellow lines or bays instead.</summary>
+    public static bool ParkRoad(string name) => RedRoad(name) || name is "Outer Circle" or "North Carriage Drive" or "West Carriage Drive"
+        or "South Carriage Drive" or "Serpentine Road" or "Wellington Arch";
 
     /// <summary>A way's rank among carriageways (trunk 8 ... service 2; -1 for a track, footway or plaza): where two roads overlap, the
     /// higher (or either of two equal) owns the paint there.</summary>
@@ -211,10 +220,12 @@ public static class RoadMarkings
     /// another one is, kerbs and kerbside lines stop and a road end meets a junction. <paramref name="kerbOk"/>(e, n): may a kerb stand here
     /// (not where an authored landmark already has its own). No paint lies where a road of the same or a higher rank overlaps this one (a
     /// junction's box belongs to the busier road), no tactile paving on any other carriageway; the roads that only continue this one are
-    /// neither junctions nor overlaps.</summary>
-    public static (List<Mark> Marks, List<KerbRun> Kerbs) Place(MarkRoad road, MarkingsData data, Carriageways others, Func<double, double, bool>? kerbOk = null)
+    /// neither junctions nor overlaps. Beacons: the Belisha beacons' placement points (road terms) at the zebras, one on each kerb at each
+    /// end of the crossing, on the footway behind the kerb (never on a carriageway, so never in a lane).</summary>
+    public static (List<Mark> Marks, List<KerbRun> Kerbs, List<(double S, double O)> Beacons) Place(MarkRoad road, MarkingsData data, Carriageways others,
+        Func<double, double, bool>? kerbOk = null)
     {
-        var marks = new List<Mark>(); var kerbs = new List<KerbRun>();
+        var marks = new List<Mark>(); var kerbs = new List<KerbRun>(); var beacons = new List<(double S, double O)>();
         var t = new Track(road.Points);
         var len = t.Length;
         double Half(double s) => (road.WidthAt?.Invoke(s) ?? road.WidthM) / 2;
@@ -320,8 +331,16 @@ public static class RoadMarkings
                 }
             }
             if (c.Kind == "zebra")
+            {
                 for (var o = -h + 0.15 + StripeW / 2; o + StripeW / 2 <= h - 0.15; o += StripePitchM)
                     marks.Add(new Mark(s - CrossingHalfM, o, s + CrossingHalfM, o, StripeW, Paint.White));
+                foreach (var side in new[] { -1, 1 })
+                    foreach (var q in new[] { s - CrossingHalfM, s + CrossingHalfM })
+                    {
+                        var o = side * (Half(q) + BeaconBackM);
+                        if (KerbAt(side, q) && t.Offset(q, o) is var (be, bn) && !OnOther(be, bn, 0)) beacons.Add((q, o));
+                    }
+            }
             if (c.Kind == "signals")
                 foreach (var e in new[] { -CrossingHalfM, CrossingHalfM })
                     Across(marks, s + e, -h + 0.15, h - 0.15, 0.15, Paint.White, 0.3, 0.3);
@@ -364,18 +383,31 @@ public static class RoadMarkings
         }
 
         // Junction signals (OSM traffic_signals nodes): a stop line on each approach, an advanced stop line where a cycle lane arrives.
+        // UK mappers put a signal node on each side of a signal crossing, about 10 m out: one within a controlled crossing's reach (its stop
+        // line and zig-zags) is that crossing's. A node marks the junction at it or just ahead of it (mapped on the approach); with no
+        // junction there it marks nothing.
+        const double crossingReach = CrossingHalfM + StopBackM + 0.1 + Zigs * ZigM;
+        double? JunctionAhead(double s0, int dir)
+        {
+            for (var d = 0.0; d <= 12; d += 0.5)
+            {
+                var q = s0 + dir * d;
+                if (q < 0 || q > len) break;
+                if (CentreOnOther(q, 0.05)) return Mouth(q, dir, 20);
+            }
+            return null;
+        }
         foreach (var sg in data.Signals)
         {
             if (sg[0] < box.E0 - 15 || sg[0] > box.E1 + 15 || sg[1] < box.N0 - 15 || sg[1] > box.N1 + 15) continue;
             var (sj, d) = t.Nearest(sg[0], sg[1]);
-            if (d > Half(sj) + 2 || crossings.Any(x => Math.Abs(x.S - sj) < 10)) continue;
+            if (d > Half(sj) + 2 || crossings.Any(x => Math.Abs(x.S - sj) < (x.C.Kind is "zebra" or "signals" ? crossingReach : 10))) continue;
             var stops = new List<double>();
             foreach (var dir in new[] { 1, -1 })
             {
                 var span = spans[SpanAt(sj).I];
                 var (f, b, cf) = Lanes(span.Tags, span.Rev, Half(sj) * 2);
-                if ((dir > 0 ? f : b) == 0) continue;
-                var m = Mouth(sj, dir, 20) ?? sj;
+                if ((dir > 0 ? f : b) == 0 || JunctionAhead(sj, dir) is not { } m) continue;
                 var stop = m - dir * 2.0;
                 if (stop < 1 || stop > len - 1) continue;
                 double h = Half(stop), co = cf * h;
@@ -435,13 +467,14 @@ public static class RoadMarkings
                     foreach (var (p, q) in Subtract([(a, z)], blockedLanes))
                         Along(marks, p, q, s => -Half(s) + 2 * Half(s) * kk / n, LineW, Paint.White, CentreDashM, CentreGapM);
                 }
-            if (!car) continue;
+            var edged = road.EdgeLines && (car || Half(mid) * 2 <= 6);   // a park road, or its track (not a wide plaza)
+            if (!car && !edged) continue;
             foreach (var side in new[] { -1, 1 })
             {
                 var runs = Subtract(Intersect([(a, z)], clear[side]), blockedKerbside);
                 var traffic = side < 0 ? Up.Ahead : Up.Back;   // the nearside lane's traffic (keep left)
-                var bus = Side(tg.Bus, side, sp.Rev) is not null && (side < 0 ? f : b) > 0;
-                var cycle = !bus && Side(tg.Cycle, side, sp.Rev) is not null;
+                var bus = car && Side(tg.Bus, side, sp.Rev) is not null && (side < 0 ? f : b) > 0;
+                var cycle = car && !bus && Side(tg.Cycle, side, sp.Rev) is not null;
                 if (bus)
                     foreach (var (p, q) in runs)
                     {
@@ -459,7 +492,10 @@ public static class RoadMarkings
                             marks.Add(new Mark(s - 0.9, side * (Half(s) - CycleLaneM / 2), s + 0.9, side * (Half(s) - CycleLaneM / 2), 0.9,
                                 Paint.White, Glyph.Cycle, traffic));
                     }
-                var kerb = sp.Rev ? (side < 0 ? tg.KerbR : tg.KerbL) : (side < 0 ? tg.KerbL : tg.KerbR);
+                var kerb = !car ? null : sp.Rev ? (side < 0 ? tg.KerbR : tg.KerbL) : (side < 0 ? tg.KerbL : tg.KerbR);
+                if (edged && !bus && !cycle && kerb is null)   // 1012.1 edge line, cut like the kerbside lines
+                    foreach (var (p, q) in runs)
+                        Along(marks, p, q, s => side * (Half(s) - EdgeLineM), LineW, Paint.White);
                 foreach (var (p, q) in runs)
                     switch (kerb)
                     {
@@ -478,6 +514,7 @@ public static class RoadMarkings
                             break;
                     }
             }
+            if (!car) continue;
             // 1038/1039 lane arrows from turn:lanes, near the end the lanes lead to
             foreach (var (turn, dir) in new[] { (sp.Rev ? tg.TurnB : tg.TurnF, sp.Rev ? -1 : 1), (sp.Rev ? tg.TurnF : tg.TurnB, sp.Rev ? 1 : -1) })
             {
@@ -506,7 +543,7 @@ public static class RoadMarkings
         foreach (var side in new[] { -1, 1 })
             foreach (var (a, z) in clear[side])
                 kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));
-        return (marks, kerbs);
+        return (marks, kerbs, beacons);
     }
 
     /// <summary>The atlas arrow for one lane of turn:lanes ("through", "left;through", ...), or null (none, or one not drawn).</summary>

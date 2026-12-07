@@ -1,11 +1,14 @@
+using Godot;
 using OpenBike.Core.World;
 
 namespace OpenBike.World;
 
 /// <summary>A chunk's road markings and kerbs (B4/B5): its side streets and the network's edges where they cross it, placed by
 /// RoadMarkings from markings.json and built into one mesh (RoadMarkingMesh) with the markings material. Named Road_Marks_*: flat paint
-/// and kerbs under 0.15 m are ground to the lane check. Safe off the main thread (a streamed chunk's worker).</summary>
+/// and kerbs under 0.15 m are ground to the lane check. The zebras' Belisha beacon points are Marker3D nodes (Belisha_*, group
+/// <see cref="BeaconGroup"/>) on the footway, for street dressing to stand a beacon on. Safe off the main thread (a streamed chunk's worker).</summary>
 internal static class RoadMarks {
+  public const string BeaconGroup = "belisha_beacon";
   public const float NetworkLift = WorldLoader.RideableLift + 0.02f, SideLift = WorldLoader.SideLift + 0.012f;
   const float RangeM = 700;
   const double TileM = 250;
@@ -41,10 +44,18 @@ internal static class RoadMarks {
     var square = kit.Heritage.Contains("trafalgar-square");
     // One mesh per 250 m tile of the chunk: each uploads in a short step on the main thread (a whole chunk's took ~8 ms).
     var tiles = new Dictionary<(int, int), List<MeshData>>();
+    var beaconAt = new List<System.Numerics.Vector3>();
     static (int, int) Tile(double e, double n) => ((int)Math.Floor(e / TileM), (int)Math.Floor(n / TileM));
     void Add(MarkRoad road, Func<double, double, bool> kerbOk, float lift) {
       if (road.Points.Select(p => (p[0], p[1])).Distinct().Count() < 2) return; // a degenerate piece clipped at the chunk's edge
-      var (marks, kerbs) = RoadMarkings.Place(road, data, index, kerbOk);
+      var (marks, kerbs, beacons) = RoadMarkings.Place(road, data, index, kerbOk);
+      if (beacons.Count > 0) {
+        var t = new Track(road.Points);
+        foreach (var (bs, bo) in beacons) {
+          var (be, bn) = t.Offset(bs, bo);
+          if (Inside(be, bn)) beaconAt.Add(WorldFrame.ToLocal(be, bn, Math.Max(hm.HeightAt(be, bn), t.At(bs).H + lift + RoadMarkings.KerbUpM), oe, on));
+        }
+      }
       var touched = road.Points.Where(p => Near(p[0], p[1], 20)).SelectMany(p => new[] { Tile(p[0] - 20, p[1] - 20), Tile(p[0] + 20, p[1] + 20),
         Tile(p[0] - 20, p[1] + 20), Tile(p[0] + 20, p[1] - 20) }).ToHashSet();
       foreach (var tile in touched) {
@@ -66,7 +77,7 @@ internal static class RoadMarks {
       WayTags Kerbed(WayTags t) => town && RoadMarkings.Carriageway(t) ? t with { KerbL = t.KerbL ?? "dy", KerbR = t.KerbR ?? "dy" } : t;
       var spans = runs.Select((run, k) => new MarkSpan(k == 0 ? 0 : run.From, Kerbed(data.Way(run.Way)), run.Rev == 1)).ToList();
       var road = new MarkRoad(e.Id, [.. e.Points.Select(p => new[] { p.E, p.N, p.H })], e.WidthM, spans, i,
-        mall ? s => NearbySite.MallWidth(e.WidthM, s) : null);
+        mall ? s => NearbySite.MallWidth(e.WidthM, s) : null, RoadMarkings.ParkRoad(e.RoadName));
       // The Palace kit's authored kerbs own the Mall's first 300 m and the end of Constitution Hill (NearbySite.PalaceRoadEdge).
       var palaceEnd = kit.Palace && e.Id is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
       bool KerbOk(double x, double y) => !Authored(x, y) && (palaceEnd is null || !NearbySite.PalaceRoadEdge(e.Id, palaceEnd.Nearest(x, y).S, true));
@@ -77,7 +88,7 @@ internal static class RoadMarks {
       if (square && s.WidthM <= 4 && s.Name == "Trafalgar Square" && s.Points.Any(p => NearbySite.TrafalgarPrecinct(p[0], p[1]))) continue;
       var tags = data.Way(WayId(s.Id));
       if (!RoadMarkings.Carriageway(tags)) continue; // footways, cycle tracks, plazas: no lines, no kerbs
-      var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j);
+      var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j, EdgeLines: RoadMarkings.ParkRoad(s.Name));
       Add(road, (x, y) => !Authored(x, y), SideLift);
     }
     foreach (var ((tx, tz), parts) in tiles) {
@@ -85,5 +96,13 @@ internal static class RoadMarks {
       var name = $"Road_Marks_{c.Id}_{tx}_{tz}";
       steps.Add(p => WorldLoader.Instance(p, name, arrays, centre, kit.Marks, RangeM, fade: true));
     }
+    if (beaconAt.Count > 0)
+      steps.Add(p => {
+        for (var k = 0; k < beaconAt.Count; k++) {
+          var m = new Marker3D { Name = $"Belisha_{c.Id}_{k}", Position = new Vector3(beaconAt[k].X, beaconAt[k].Y, beaconAt[k].Z) };
+          m.AddToGroup(BeaconGroup);
+          p.AddChild(m);
+        }
+      });
   }
 }

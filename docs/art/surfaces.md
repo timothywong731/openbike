@@ -37,7 +37,7 @@ Albedos in sRGB (linear in brackets), against published real-world ranges:
 | surface | albedo | real-world range | where |
 |---|---|---|---|
 | asphalt | #47454a (0.064, 0.060, 0.069) | 0.05 fresh to 0.18 aged | every carriageway and the terrain under the roads |
-| red asphalt | #423036 (0.055, 0.030, 0.036) | red aggregate asphalt, as asphalt | The Mall, Constitution Hill, Queen's Gardens, Spur Road (by name), OSM `surface:colour=red` |
+| red asphalt | #423036 (0.055, 0.030, 0.036) | red aggregate asphalt, as asphalt | The Mall, Constitution Hill, Queen's Gardens (OSM "Queens Gardens"), Spur Road (by name), OSM `surface:colour=red`; the terrain's road cells of the roundabout round the Victoria Memorial (`PalaceSite.InRedRing`) |
 | granite setts | #666366 (0.13) | grey granite 0.2-0.35 worn darker by traffic | side streets with OSM `surface=sett/cobblestone` |
 | York stone flags | #878280 (0.24, 0.22, 0.21) | sandstone flags 0.25-0.35 | the URBAN landcover (pavements, plazas), high-street paving, pedestrian streets with `surface=paving_stones` |
 | gravel | #998c78 (0.31) | buff gravel 0.25-0.4 | Horse Guards Parade (site polygon), side streets with `surface=gravel/compacted` |
@@ -61,7 +61,9 @@ roughly 3x albedo, sky-only shade roughly 0.2x after AgX), a lift of about 1.2 b
 - grass: low-poly facets (1.7 m triangles and a 6 m layer), the lighter facets warmer, over the large patches.
 
 The terrain's landcover texture carries surface weights (RGBA: paving, grass, wood, gravel; the rest asphalt), filtered so class edges
-blend over one 2 m cell. Side streets are bucketed per 250 m tile and surface (5 materials), so the draw calls stay in check.
+blend over one 2 m cell. A second one-channel texture (`red_ground`, only in the chunk that has any) turns the asphalt red: the road cells
+of the Memorial roundabout within 58 m of the Memorial, off its own ground and the Palace forecourt, so the gaps the road ribbons leave at
+its junctions (the Mall's mouth, Spur Road, Constitution Hill) read as one red surface with the ribbons. Side streets are bucketed per 250 m tile and surface (5 materials), so the draw calls stay in check.
 
 ## 4. Road markings (B4)
 
@@ -75,26 +77,29 @@ streets up to 40 mph:
 | lane line | 1005 | 4 m / 5 m, 100 mm | between same-direction lanes (OSM `lanes`, `lanes:forward/backward`) |
 | hazard warning line | 1008 | 6 m / 3 m, 150 mm | the last 30 m before a give-way line |
 | give way | 1003, 1023 | two broken lines (0.6 m / 0.3 m, 200 mm, 0.3 m apart) at the busier road's kerb; triangle 2.8 x 1.25 m 15 m before | OSM way ends on a busier road |
-| stop line, advanced stop line | 1001, 1001.2 | 200 mm; ASL box 5 m with the cycle symbol | 2 m back from the junction at OSM traffic signals; 3 m before signal crossings |
-| zebra | 1048 (stripes), 1003.1, 1001.3 | 0.6 m stripes 1.2 m apart across a 3 m crossing; give way 1.1 m before; 8 zig-zags of 2 m on each approach at both kerbs and the centre | OSM `crossing=zebra` |
+| stop line, advanced stop line | 1001, 1001.2 | 200 mm; ASL box 5 m with the cycle symbol | 2 m back from the junction at OSM traffic signals (at the node or up to 12 m ahead of it); 3 m before signal crossings. A signal node within a controlled crossing's reach (20.6 m: UK mappers put one each side of a signal crossing) is that crossing's; one with no junction near marks nothing |
+| zebra | 1048 (stripes), 1003.1, 1001.3 | 0.6 m stripes 1.2 m apart across a 3 m crossing; give way 1.1 m before; 8 zig-zags of 2 m on each approach at both kerbs and the centre; Belisha beacon points on the footway 0.55 m behind each kerb at each end of the crossing (Marker3D `Belisha_*`, group `belisha_beacon`, for street dressing; no model yet) | OSM `crossing=zebra` |
 | signal crossing | 1055.1, 1001, 1001.3 | studs as broken lines; stop lines; zig-zags | OSM `crossing=traffic_signals` |
 | cycle crossing | elephant footprints | 0.5 m squares at 1 m | OSM marked cycle crossings |
 | LOOK RIGHT / LOOK LEFT | legend | 2.4 x 0.6 m at each kerb, read from the kerb; LOOK LEFT at a one-way's far kerb | zebra and signal crossings |
 | double / single yellow, red route | 1018.1, 1017 | 100 mm lines 0.25 m and 0.45 m from the kerb | OSM `parking:*:restriction` no_parking / no_stopping, `parking:*=no`; the town streets (Baker Street, Oxford Street ...) where OSM is silent |
 | parking bay | 1028.4 | 2 m wide, end ticks | OSM `parking:*=lane` |
-| bus lane | 1049 line, legend, red surfacing | 3 m red lane, 250 mm line, BUS LANE every 150 m | OSM `busway:*=lane` |
+| bus lane | 1049 line, legend, red surfacing | 3 m red lane, 250 mm line, BUS LANE every 150 m | OSM `busway:*=lane`, and the lanes scheme: `psv:lanes`/`bus:lanes` designated in a direction's first lane, `lanes:psv`/`lanes:bus` (with `:forward`/`:backward`) |
 | cycle lane | 1049, 1057 | 1.5 m, 150 mm line, symbol every 100 m | OSM `cycleway:*=lane` |
 | lane arrows | 1038, 1039 | 4 x 1 m, 10 m and 32 m before the end | OSM `turn:lanes` |
 | yellow box | 1043 | border and diagonals 2 m apart | OSM `junction=yellow_box` (none mapped in london_p1 today) |
 
-No edge lines (1012.1): they belong to unkerbed roads; London's kerbed streets carry yellow lines or bays instead. Markings are flat
+| edge line | 1012.1 | 100 mm solid, 0.225 m in from the kerb face, cut at crossings, zig-zags and junction mouths | the Royal Parks' roads and tracks (`RoadMarkings.ParkRoad`: The Mall, Constitution Hill, Queen's Gardens, Spur Road, the Outer Circle, the Carriage Drives, Serpentine Road, the Wellington Arch track), on kerbs with no yellow, red, bay, bus or cycle line, as the concepts show |
+
+London's town streets take no edge lines: their kerbs carry yellow lines or bays instead. Markings are flat
 (6 mm over the road) in one mesh per chunk (`Road_Marks_<chunk>`), so the lane check counts them as ground, never as obstacles. Where two
 carriageways overlap, the busier one owns the paint; the next OSM way of the same street is neither a junction nor an overlap.
 
 ## 5. Kerbs and tactile paving (B5)
 
 Granite kerbs swept along every carriageway edge (the 0.19 m section of `tools/assets/urban.py` `kerb()`), 100 mm upstand (under the lane
-corridor's 150 mm floor), each 1.8 m stone a slightly different tone, the back dropping to the terrain. They stop where another
+corridor's 150 mm floor), each 1.8 m stone a slightly different tone, the back dropping to the terrain but never more than 0.35 m
+below the kerb top (on a bridge deck over a lake or a railway the kerb is a stone, not a wall). They stop where another
 carriageway is and where an authored landmark (the Palace kit's kerbs, the arches, the monuments) has its own. At every OSM crossing the
 kerb drops to 20 mm over 3.2 m with 1 m ramps, and blister paving lies behind it on the footway: red and 1.2 m deep at controlled crossings
 (zebra, signals), buff and 0.8 m at the rest (DfT guidance on tactile paving). Corduroy is not laid: it marks steps, level crossings and
