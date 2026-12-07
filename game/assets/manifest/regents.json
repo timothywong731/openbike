@@ -13,6 +13,8 @@
   {"name": "st-andrews-place", "kit_only": true, "batch": "south", "replaces": ["osm-672994220", "osm-672994222", "osm-672994223", "osm-672994224", "osm-672994225", "osm-672994226", "osm-672994227", "osm-672994228"], "site": {"e": 528780.6, "n": 182327.0, "h": 0, "bearing": 180}},
   {"name": "ulster-terrace", "kit_only": true, "batch": "south", "replaces": ["osm-502371367"], "site": {"e": 528514.6, "n": 182244.6, "h": 0, "bearing": 180}},
   {"name": "york-terrace-east", "kit_only": true, "batch": "south", "replaces": ["osm-226881884"], "site": {"e": 528324.5, "n": 182176.7, "h": 0, "bearing": 180}},
+  {"name": "doric-villa", "kit_only": true, "batch": "south", "replaces": ["osm-226881887", "osm-875242362"], "site": {"e": 528411.3, "n": 182203.3, "h": 0, "bearing": 180}},
+  {"name": "york-terrace-east-21-22", "kit_only": true, "batch": "south", "replaces": ["osm-684220962"], "site": {"e": 528452.1, "n": 182215.2, "h": 0, "bearing": 180}},
   {"name": "york-terrace-west", "kit_only": true, "batch": "west", "replaces": ["osm-538733627", "osm-684695069", "osm-684695070", "osm-684695072"], "site": {"e": 528150.7, "n": 182125.9, "h": 0, "bearing": 180}},
   {"name": "cornwall-terrace", "kit_only": true, "batch": "west", "replaces": ["osm-438285386"], "site": {"e": 527981.0, "n": 182151.7, "h": 0, "bearing": 180}},
   {"name": "clarence-terrace", "kit_only": true, "batch": "west", "replaces": ["osm-684901993"], "site": {"e": 527788.3, "n": 182283.8, "h": 0, "bearing": 180}},
@@ -21,6 +23,7 @@
   {"name": "clarence-gate-lodge", "kit_only": true, "batch": "west", "replaces": ["osm-684901994"], "site": {"e": 527822.3, "n": 182239.5, "h": 0, "bearing": 180}},
   {"name": "hanover-gate-lodge", "kit_only": true, "batch": "west", "replaces": ["osm-684995188"], "site": {"e": 527357.7, "n": 182646.0, "h": 0, "bearing": 180}},
   {"name": "gloucester-gate-lodge", "kit_only": true, "batch": "east", "replaces": ["osm-129375938", "osm-211496378", "osm-211496377"], "site": {"e": 528546.8, "n": 183474.3, "h": 0, "bearing": 180}},
+  {"name": "park-square-garden-office", "kit_only": true, "batch": "south", "replaces": ["osm-129373081"], "site": {"e": 528712.4, "n": 182305.9, "h": 0, "bearing": 180}},
   {"name": "regents-gate-pier", "kit_only": true}
  ]
 }

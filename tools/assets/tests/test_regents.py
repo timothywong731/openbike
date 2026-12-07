@@ -67,9 +67,9 @@ def test_terrace_on_its_footprint_and_heights(name):
     ((verts, rgba, tris),) = load(name).values()
     assert tris <= 50000, f"{name}: {tris} triangles > the hero landmark LOD0 budget"
     # Every vertex stands on one of its parts' footprints, within 3.2 m: porticoes, loggias and colonnades stand proud of the front,
-    # cornices 0.45 m; nothing reaches further into the street. Arch screens stand between the blocks they join.
+    # cornices 0.45 m, door steps 1.85 m; nothing reaches further into the street. Arch screens stand between the blocks they join.
     d = np.min([near_ring(verts[:, :2], p["footprint"]) for p in data["parts"]]
-               + [near_segment(verts[:, :2], a["a"], a["b"]) for a in data["arches"]], axis=0)
+               + [near_segment(verts[:, :2], a["a"], a["b"]) for a in data["arches"] + data["links"]], axis=0)
     assert d.max() <= 3.2, f"{name}: a vertex {d.max():.2f} m off its footprint"
     for p in data["parts"]:
         ring = np.asarray(p["footprint"])
@@ -102,12 +102,141 @@ def test_lodge_on_its_footprints_and_heights(lg):
     for fp in d["footprints"]:   # each outline is built, from below the lowest ground
         on = near_ring(verts[:, :2], fp) < .05
         assert on.any() and verts[on, 2].min() <= d["base"]
-    top = 7.6 if lg.get("canopy") else d["top"] - d["ground"]   # Hanover's LiDAR is canopy: Clarence's heights
+    # Hanover's LiDAR is canopy: Clarence's heights; the garden office's parapet is its top (no stack)
+    top = 7.6 if lg.get("canopy") else d["eaves"] - d["ground"] + .55 if lg.get("under_canopy") else d["top"] - d["ground"]
     assert top <= verts[:, 2].max() - d["ground"] <= top + 2.0, (lg["name"], verts[:, 2].max() - d["ground"], top)
+    # one tall sash a bay, from 0.9 m over the ground to 0.7 m under the eaves (the list entries' lofty single storeys), with a
+    # round head where arched
     glass = np.all(np.abs(rgba[:, :3] - linear("3a4046")) < 2 / 255, axis=1)
-    rows = np.unique(np.round(verts[glass, 2] - d["ground"], 1))
-    storeys = lg.get("storeys", 1)
-    assert (rows.max() - rows.min() > 2.5) == (storeys > 1), f"{lg['name']}: a row of windows a storey ({storeys})"
+    eaves = 4.7 if lg.get("canopy") else d["eaves"] - d["ground"]
+    z = verts[glass, 2] - d["ground"]
+    assert abs(z.min() - .9) < .05 and abs(z.max() - (eaves - .7)) < .05, (lg["name"], z.min(), z.max(), eaves)
+    heads = glass & (verts[:, 2] - d["ground"] > eaves - 1.2) & (verts[:, 2] - d["ground"] < eaves - .75)   # a round head's fan
+    assert heads.any() == lg.get("arched", False), f"{lg['name']}: round heads only where the list entry has them"
+
+
+def tris_of(name):
+    """(the GLB's triangles as (n, 3, 3) east-north-height corners about its origin, their rgba)."""
+    gltf, binary = raw.read(MODELS / f"{name}.glb")
+    ((p,),) = [m["primitives"] for m in gltf["meshes"]]
+    g = raw.accessor(gltf, binary, p["attributes"]["POSITION"])
+    v = np.column_stack([g[:, 0], -g[:, 2], g[:, 1]])
+    i = raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)
+    return v[i], raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[i[:, 0]]
+
+
+def depth_inside(points, ring):
+    """How far each point stands inside the ring (0 outside it)."""
+    d = near_ring(points, ring)
+    inside = near_ring(points, ring) == 0
+    r = np.asarray(ring)
+    a, b = r, np.roll(r, -1, axis=0)
+    p = points[:, None, :]
+    t = np.clip(((p - a) * (b - a)).sum(-1) / ((b - a) ** 2).sum(-1), 0, 1)
+    edge = np.linalg.norm(p - (a + t[..., None] * (b - a)), axis=-1).min(1)
+    return np.where(inside, edge, 0 * d)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_nothing_stands_in_a_neighbouring_building(name):
+    """The terraces' neighbours stay the network's generic buildings (GPS House beside Park Crescent East, the mews behind Park
+    Square): no cornice, window or railing of ours stands in one (each triangle's corners, edge midpoints and centre, 15 cm grace:
+    the outlines are OSM's, and overlap by up to 12 cm: Doric Villa's west wall). On a party wall the cornice stays in the wall's
+    plane and there are no windows; balconies, courses and railings stop at the neighbour."""
+    pts = samples(tris_of(name)[0])[:, :2]
+    for nb in SURVEY["terraces"][name]["neighbours"]:
+        worst = depth_inside(pts, nb["footprint"]).max()
+        assert worst <= .15, f"{name}: {worst:.2f} m inside {nb['id']}"
+
+
+LEAD, GLASS = linear("b0aeb7"), linear("3a4046")
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_side_windows_on_every_free_wall(name):
+    """Every side or rear wall clear of the buildings beside it (nothing within 0.6 m of it, every metre) keeps a sash at each
+    2.55 m slot: only a wall against a neighbour loses its windows (0.16: a slot list keyed by a dead edge's id once took a
+    window from a free wall)."""
+    tris, rgba = tris_of(name)
+    glass = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1)].reshape(-1, 3)[:, :2]
+    data = SURVEY["terraces"][name]
+    for part in data["parts"]:
+        others = [n["footprint"] for n in data["neighbours"]] + [q["footprint"] for q in data["parts"] if q is not part]
+        fronts = {tuple(map(tuple, e)) for e in part["front"]}
+        ring = [tuple(p) for p in part["footprint"]]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            a, b = np.array(a), np.array(b)
+            length = np.linalg.norm(b - a)
+            if (tuple(a), tuple(b)) in fronts or length < 2.55:
+                continue
+            t, nrm = (b - a) / length, np.array([(b - a)[1], -(b - a)[0]]) / length
+            probes = a + np.outer(np.r_[np.arange(.5, length, 1.0), 0.0, length], t) + .6 * nrm
+            if any((near_ring(probes, o) == 0).any() for o in others):
+                continue
+            along, off = (glass - a) @ t, (glass - a) @ nrm
+            k = int(length / 2.55)
+            for x in (np.arange(k) + .5) * length / k:
+                assert ((np.abs(along - x) < .6) & (np.abs(off) < .1)).any(), (name, a.tolist(), b.tolist(), round(x, 2))
+
+
+@pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
+def test_dormers_only_where_the_list_entry_has_them(t):
+    """Dormers (lead-cheeked, glazed) stand in the mansard only on the terraces whose list entries describe them, over the front's
+    windows behind the parapet: not on Cumberland, Park Crescent, York Terrace or Sussex Place."""
+    tris, rgba = tris_of(t["name"])
+    data = SURVEY["terraces"][t["name"]]
+    lead = np.all(np.abs(rgba[:, :3] - LEAD) < 2 / 255, axis=1)
+    z = tris[:, :, 2].mean(1)
+    flat = np.ptp(tris[:, :, 2], axis=1) < 1e-3
+    walls = [Part_wall(p, c, t) for p, c in zip(data["parts"], t["parts"])]
+    # a dormer's lead top stands 1.5-2.05 m over the wall head: an attic's flat lead roof 0.45 m, a dome's drum 1.3 m
+    tops = lead & flat & np.any([(z > w + 1.5) & (z < w + 2.05) for w in walls], axis=0)
+    if t.get("dormers"):
+        assert tops.sum() >= 2 * 8, f"{t['name']}: its list entry's dormers are missing"
+    else:
+        assert not tops.any(), f"{t['name']}: dormers its list entry does not have"
+
+
+def Part_wall(p, c, t):
+    """A part's wall head (regents.Part's arithmetic: the mansard rises from it)."""
+    floors, entab = (4.4, 4.6, 3.6, 3.1), 1.2
+    attic = {"mansard": 3.3, "storey": 3.95, "none": 1.6}[c["attic"]]
+    s = max(.75, min(1.35, (p["top"] - p["ground"] - attic) / (sum(floors[:c["storeys"]]) + entab)))
+    return p["ground"] + (sum(floors[:c["storeys"]]) + entab) * s + (3.0 * s if c["attic"] == "storey" else 0)
+
+
+def samples(tris):
+    """Each triangle's corners, edge midpoints and centre."""
+    return np.concatenate([tris, (tris + np.roll(tris, 1, axis=1)) / 2, tris.mean(1, keepdims=True)], axis=1).reshape(-1, 3)
+
+
+def test_chester_terrace_arches_span_its_road():
+    """Chester Terrace's two linking arches (list entry 1271885) stand across the road between each end pavilion and the main block,
+    their attic at the LiDAR's top there, the carriageway under them open 5 m high and wide."""
+    tris, _ = tris_of("chester-terrace")
+    v = samples(tris)
+    for a in SURVEY["terraces"]["chester-terrace"]["links"]:
+        p0, p1 = np.array(a["a"]), np.array(a["b"])
+        length = np.linalg.norm(p1 - p0)
+        s = (v[:, :2] - p0) @ (p1 - p0) / length
+        on = (near_segment(v[:, :2], p0, p1) < 0) & (s > 1.5) & (s < length - 1.5)   # within 1.5 m of it, clear of the blocks
+        assert abs(v[on, 2].max() - a["top"]) < .6, (a, v[on, 2].max())
+        way = on & (np.abs(s - length / 2) < 2.4)
+        assert v[way, 2].min() > a["ground"] + 5.0, "the carriageway is open"
+
+
+BUDGET = {"cumberland-terrace": 29998, "chester-terrace": 36954, "cambridge-terrace": 8754, "gloucester-gate": 14418,
+          "park-crescent-west": 30934, "park-crescent-east": 30038, "park-square-west": 10690, "park-square-east": 11998,
+          "st-andrews-place": 6895, "ulster-terrace": 7712, "york-terrace-east": 21812, "york-terrace-west": 27107,
+          "cornwall-terrace": 22447, "clarence-terrace": 13001, "sussex-place": 25517, "hanover-terrace": 18117}
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_within_its_triangle_budget(name):
+    """0.16's dormers, doors, railings and arches cost no terrace more than 15% over its 0.15 count (the art bible: a hero landmark
+    50k at most); the new pieces stay far under that."""
+    ((_, _, tris),) = load(name).values()
+    assert tris <= min(50000, BUDGET.get(name, 8000) * 1.15), (name, tris)
 
 
 def test_gate_pier_fits_the_generic_pier():
