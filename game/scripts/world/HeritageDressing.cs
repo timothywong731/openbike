@@ -14,6 +14,7 @@ public partial class HeritageDressing : Node3D {
     ("serpentine-south", 526761, 179994),
     ("serpentine-north", 527008.5, 180269),
     ("memorial-gates", 528565, 179795),
+    ("achilles-pedestal", 528307.0, 180014.0),
     ("nelson-column", 530018.74, 180419.57),
     ("trafalgar-square", 529989, 180525),
     ("serpentine-bridge", 526919.5, 180172.8),
