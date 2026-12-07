@@ -121,7 +121,7 @@ internal static class UrbanDressing {
         var offset = side * (Half(here.RoadOffsetM) + .18 + extra) / Math.Max(.001, double.Hypot(e, n));
         return (here.E + n * offset, here.N - e * offset);
       }
-      double nextFlag = 72, nextDrain = 25, nextBollard = 27, nextFurniture = 18, nextSpan = 64;
+      double nextFlag = MallFlags.Next(0, edge.WidthM, edge.LengthM), nextDrain = 25, nextBollard = 27, nextFurniture = 18, nextSpan = 64;
       var furnitureRow = 0;
       for (var i = 0; i + 1 < edge.Points.Count; i++) {
         var a = edge.Points[i];
@@ -202,8 +202,8 @@ internal static class UrbanDressing {
             }
           }
           if (flag && kit.Urban.ContainsKey("flagpole")) {
-            // Separate ceremonial poles sit behind the pavement edge. Their arms point toward the road.
-            var (e, n) = EN((nextFlag - a.RoadOffsetM) / segment, Half(nextFlag) + 4.2);
+            // Ceremonial poles in the kerb line, two between each pair of crowned lamps (MallFlags). Their arms point toward the road.
+            var (e, n) = EN((nextFlag - a.RoadOffsetM) / segment, MallFlags.PoleOffsetM(Half(nextFlag)));
             if (Legal(e, n, .48)) {
               var pole = face.Rotated(Vector3.Up, MathF.PI / 2);
               var pos = At(e, n, hm.HeightAt(e, n));
@@ -247,7 +247,7 @@ internal static class UrbanDressing {
         }
         if (furnish) { nextFurniture += 19.5; furnitureRow++; }
         if (festoon) nextSpan += 92;
-        if (flag) nextFlag += 43;
+        if (flag) nextFlag = MallFlags.Next(nextFlag, edge.WidthM, edge.LengthM);
         if (drain) nextDrain += 68;
         if (bollard) nextBollard += 14;
       }

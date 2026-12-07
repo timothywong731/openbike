@@ -91,7 +91,7 @@ public static class SceneryBuilder {
   // its own four, PalaceDressing). They batch in half tiles at the tiles' prop switch: a whole tile only keeps a lamp in a rider's reach
   // at LOD0, so one 40-60 m ahead could cross-fade near a tile's corner; a half tile keeps every lamp within 100 m sharp (BatchLodTests).
   internal const string MallLamp = "mall-crown-lamp";
-  const float MallLampM = 55, PropLodFadeM = 20, MallLampCellM = TileM / 2;
+  const float MallLampM = (float)MallFlags.LampPitchM, PropLodFadeM = 20, MallLampCellM = TileM / 2;
   static readonly float PropLodM = BatchLod.SwitchM(TileM, PropLodFadeM);
   static (int, int) Tile(float x, float z, float cellM = TileM) => ((int)MathF.Floor(x / cellM), (int)MathF.Floor(z / cellM));
   static Vector3 TileCentre((int, int) t, float cellM = TileM) => new((t.Item1 + 0.5f) * cellM, 0, (t.Item2 + 0.5f) * cellM);
