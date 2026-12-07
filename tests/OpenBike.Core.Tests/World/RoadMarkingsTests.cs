@@ -103,6 +103,9 @@ public class RoadMarkingsTests
         var zigs = ms.Where(m => m.S0 != m.S1 && Math.Abs(m.O1 - m.O0) > 0.2 && m.W == RoadMarkings.LineW).ToList();
         Assert.Equal(2 * 3 * 8, zigs.Count);                  // both sides, both kerbs and the centre, 8 marks of 2 m
         Assert.All(zigs, m => Assert.Equal(RoadMarkings.ZigM, m.S1 - m.S0, 6));
+        Assert.All(zigs, m => Assert.Equal(0.5, Math.Abs(m.O1 - m.O0) + m.W, 6));   // 500 mm across the 100 mm line's outer edges (1001.3)
+        var kerbEdge = zigs.Max(m => Math.Max(Math.Abs(m.O0), Math.Abs(m.O1))) + RoadMarkings.LineW / 2;
+        Assert.InRange(3.6 - kerbEdge, 0.05, 0.25);           // ... and within 250 mm of the kerb
         Assert.DoesNotContain(At(ms, 0), m => m.S1 > 84 && m.S0 < 116);   // the zig-zags replace the centre line
         var gw = ms.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.TransverseW).ToList();
         Assert.Contains(gw, m => Math.Abs(m.S0 - (100 - 1.5 - 1.1)) < 1e-6 && m.O1 <= 0.001);
