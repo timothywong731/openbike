@@ -129,6 +129,27 @@ public class LondonNetworkTests {
     Assert.True(parked > 0, "no car parked anywhere");
   }
 
+  [LondonData] public void Buses_OnTheTownMainRoads_NotInTheParks() {
+    // G1: a bus runs where markings.json makes the road a bus road (an OSM bus lane, or secondary and up): on regents-hyde-park, Baker
+    // Street, Orchard Street and Oxford Street; never the Outer Circle or the Hyde Park drives. Over a lap at High (two bus slots) one shows.
+    var m = MarkingsData.Parse(File.ReadAllText(Path.Combine(London.Dir, "markings.json")));
+    var busRoad = KerbParking.BusRoad(m)!;
+    var track = London.Track("regents-hyde-park");
+    var t = new RiderTraffic(track.Graph, London.CarEdges, 8, 0, new Random(11), null, busRoad, VehicleFleet.Buses(8));
+    var c = new NetworkCursor(track.Graph, track.Plan, false);
+    var on = new HashSet<string>();
+    for (double d = 0; d < track.LengthM; ) {
+      c.Advance(2); d += 2; t.Tick(0.2, c, d);
+      for (var i = 0; i < t.Count; i++)
+        if (t.Bus(i) && t.Shown(i)) on.Add(t.Way.First(s => t.D(i) >= s.D0 && t.D(i) <= s.End).Edge.Id);
+    }
+    Assert.NotEmpty(on);
+    Assert.Subset(new HashSet<string> { "baker-street", "orchard-street", "oxford-street" }, on);
+    Assert.All(new[] { "baker-street", "orchard-street", "oxford-street" }, e => Assert.True(busRoad(e, 150), e)); // Baker Street: its first 84 m are unclassified
+    Assert.All(new[] { "outer-circle-1", "outer-circle-2", "north-carriage-drive", "west-carriage-drive", "south-carriage-drive-1" },
+      e => Assert.False(busRoad(e, 50), e));
+  }
+
   [LondonData] public void DistantTraffic_MaryleboneRoadWhole_NeverOnANetworkRoad() {
     // Ruling R16: the chunks' 63 ambient-road pieces join back into whole roads. Marylebone Road's two carriageways come out at M1's lengths
     // (its lanes.json: 1192 and 1153 m, in a smaller box) and Park Road stays in pieces under MinRoadM, as on the M1 loop.
