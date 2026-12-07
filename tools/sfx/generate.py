@@ -2,6 +2,8 @@
 
 Usage: python tools/sfx/generate.py [--env PATH] [--only id,..] [--force]
 The API key is read from ELEVENLABS_API_KEY (environment, else --env file) and is never printed.
+Every take is requested as lossless 16-bit PCM (pcm_44100) and written as a mono WAV. A take is the master: copy it into
+content/sfx-raw/<date>/ (in git) before master.py masters it over the game's file (README "Masters").
 """
 import argparse, array, json, os, sys, time, tomllib, urllib.error, urllib.request, wave
 from pathlib import Path
@@ -41,7 +43,7 @@ def load_entries(path):
 
 
 def build_request(entry, key):
-    fmt = "pcm_44100" if entry["id"].endswith("_loop") else "mp3_44100_128"
+    fmt = "pcm_44100"   # lossless, every effect: the take is the master
     body = {"text": entry["prompt"], "duration_seconds": max(MIN_SECONDS, float(entry["seconds"])),
             "prompt_influence": 0.5}
     if entry.get("loop"):
@@ -96,8 +98,8 @@ def main(argv=None):
     for e in load_entries(a.toml):
         if only and e["id"] not in only:
             continue
-        dest = out / (e["id"] + (".wav" if e["id"].endswith("_loop") else ".mp3"))
-        if any((out / (e["id"] + x)).exists() for x in (".wav", ".mp3")) and not a.force:  # a re-mastered take is a .wav
+        dest = out / (e["id"] + ".wav")
+        if any((out / (e["id"] + x)).exists() for x in (".wav", ".mp3")) and not a.force:  # 0.11's one-shots are .mp3
             print("skip", e["id"])
             continue
         try:
@@ -106,12 +108,9 @@ def main(argv=None):
             print(f"FAILED {e['id']}: {err}")
             rc = 1
             continue
-        if dest.suffix == ".wav":
-            with wave.open(str(dest), "wb") as w:
-                w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
-                w.writeframes(to_mono(data))
-        else:
-            dest.write_bytes(data)
+        with wave.open(str(dest), "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+            w.writeframes(to_mono(data))
         print("wrote", dest.name)
     return rc
 

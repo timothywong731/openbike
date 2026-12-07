@@ -133,6 +133,8 @@ track's decals). Then:
 
 Triangles per GLB (after triangulation). LOD1 is a separate GLB, `<name>-lod1.glb`, built by the same script from the same parts with
 fewer sides and no detail under 0.1 m; it keeps the LOD0 outline (grow parts slightly where sides are dropped, as `trees.py` does).
+Trees are the exception: a species' variants share variant 0's LOD1 (the blossoming cherry, never placed in the summer scene, keeps its
+own; `game/assets/manifest/trees.json` "far"), so a tile's far trees batch by species (`TileTreeSteps`).
 Godot shows LOD0 to the near distance and LOD1 from there to the cull distance, cross-fading over the fade band (Forward+).
 
 **A MultiMesh batch switches as one.** Godot measures a batch's visibility range from one point of it (inside the batch's cell), so
@@ -150,7 +152,7 @@ people, landmarks) switch on their own distance.
 | medium prop (lamp, signal, bench, kiosk, shelter) | 250 m tile (`SceneryBuilder`) | 2500 | 40 % of LOD0, <= 800 | 217 m +-20 (`LodPropSteps`) | 350 m | High only | 316-1964 |
 | railing / fence, per 2 m section | 250 m tile | 900 | 250 | 217 m +-20 | 400 m | High only | 596-828 |
 | shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
-| tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
+| tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TileTreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
 | frontage module | 125 m | 4500 | 1500 | 250 m | 1500 m | on | 810-4507 |
 | hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
 | vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
@@ -158,7 +160,8 @@ people, landmarks) switch on their own distance.
 - **Impostors** (a camera-facing quad or an 8-view octahedral card) are for trees and landmarks beyond their LOD1 cull, when the far
   ground needs them. Not built yet; budget 2 triangles, one shared atlas per family.
 - **Draw calls**: an asset is one mesh with one material (two at most, section 3), placed as MultiMesh batches per 150-250 m tile. A
-  new asset family adds draw calls per tile in view; check the perf gate's draw-call count (795 at 0.11.0).
+  new asset family adds draw calls per tile in view; check the perf gate's draw-call count (795 at 0.11.0;
+  907 at 0.13 on regents-hyde-park, Forward+ High: the street, park and life kits).
 - The scripts assert their budgets when they build (`KitMesh.finish(name, budget)`), and `build_assets.py` reports each GLB's count.
 
 ## 6. Names, pivots and files

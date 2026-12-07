@@ -7,7 +7,9 @@ namespace OpenBike.World;
 /// <summary>D P1's street kit in a streamed London chunk: OSM's post boxes, bus stops and shelters, cycle stands and hire docks and the
 /// TSRGD signs (street_furniture.json, worldbuild/street_furniture.py), placed by Core <see cref="StreetFurniture"/>: snapped to the
 /// footway side of the nearest carriageway's kerb, out of crossing mouths and zig-zags (<see cref="CrossingZones"/>), off every road,
-/// building, monument, footpath and OSM tree, the lamps, bins, benches and railings already beside the roads, and each other. Drawn as
+/// building, monument, footpath and OSM tree, the lamps, bins, benches and railings already beside the roads, and each other; no
+/// no-entry sign bars a ridden road (riders ride it both ways). It stands before the high streets' dressing (UrbanDressing keeps off its
+/// pieces: OSM's mapped kit wins over the generated filler). Drawn as
 /// one merged mesh per 250 m tile (a draw call per material, whatever the mix of models) to the medium props' LOD switch, and one of the
 /// medium models' LOD1 beyond it (art bible section 5). Safe off the main thread: the merging runs there once the models' surfaces have
 /// been read back (main thread, the first chunk's steps); the steps upload.</summary>
@@ -19,17 +21,18 @@ internal static class StreetKit {
     StreetFurnitureData.Parse(Godot.FileAccess.FileExists(File) ? Godot.FileAccess.GetFileAsString(File) : null));
 
   public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
-      Footpath[] footpaths, Func<double, double, byte[], bool> isLand, LineIndex? kerbside = null) {
+      Footpath[] footpaths, Func<double, double, byte[], bool> isLand, LineIndex? kerbside = null,
+      Action<(double E, double N), (double E, double N), double>? took = null) {   // took: each placed piece's capsule (BNG)
     if (chunk.Area != WorldLoader.NetworkArea || kit.Urban.Count == 0) return;
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
     var items = Data.Value.Items.Where(i => Inside(i.E, i.N)).ToList();
     if (items.Count == 0) return;
     // the kerbs to snap to: the network's carriageways (The Mall at its modelled width, as RoadMarks) and the chunk's motor roads
-    var carriageways = new LineIndex(); var all = new LineIndex();
+    var carriageways = new LineIndex(); var all = new LineIndex(); var ridden = new LineIndex();
     foreach (var e in edges) {
       var half = (e.Id == "the-mall" && kit.WideMall ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;
       double[][] pts = [.. e.Points.Select(p => new[] { p.E, p.N })];
-      carriageways.Add(pts, half); all.Add(pts, half);
+      carriageways.Add(pts, half); all.Add(pts, half); ridden.Add(pts, half);
     }
     foreach (var r in chunk.Roads.Where(r => !r.Rideable && r.Points.Length >= 2)) {
       var half = (r.WidthM > 0 ? r.WidthM : 6) / 2;
@@ -52,7 +55,7 @@ internal static class StreetKit {
       && !across.Near(e, n, r + .45) && !trees.Near(e, n, r) && kerbside?.Near(e, n, r) != true && !UrbanDressing.InMonument(kit, e, n)
       && !(kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n)))
       && isLand(e, n, [0, 1, 3, 4]);
-    var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free);
+    var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took);
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf)>>();
     foreach (var p in placed) {

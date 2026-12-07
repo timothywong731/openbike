@@ -130,12 +130,20 @@ public static class StreetFurniture
 
     public static StreetSpec Spec(string kind) => Specs[kind];
 
+    /// <summary>A no-entry sign this near a ridden road's carriageway (past its kerb), facing along it (within GateRad of its line), would
+    /// bar the rider's own lane, which is ridden both ways: it is left out.</summary>
+    public const double GateM = 3, GateRad = Math.PI / 4;
+
     /// <param name="roads">Every carriageway, its half width as reach.</param>
     /// <param name="free">May something r m in radius stand at (e, n) (no building, water, monument, lamp, tree...)?</param>
+    /// <param name="ridden">The ridden roads, their half width as reach: a no-entry sign mapped within GateM of one's kerb and facing along
+    /// it is left out (one at a side road's mouth faces across and stays).</param>
+    /// <param name="took">Gets each placed piece's capsule (its ends along the kerb, its radius), for what is placed after it.</param>
     /// <remarks>Every piece keeps clear of every other item's pieces: each is a capsule (its HalfLenM along the kerb either side of its
     /// centre, RadiusM round that), and two never come closer than their radii; a rack's or dock's own modules only keep their module
     /// spacing.</remarks>
-    public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free)
+    public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free,
+        LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null)
     {
         var placed = new List<StreetPlacement>();
         // ponytail: a linear scan of the chunk's pieces (a few hundred at most); a LineIndex if a chunk ever holds thousands
@@ -148,6 +156,8 @@ public static class StreetFurniture
             if (!Specs.TryGetValue(item.K, out var spec)) continue;
             var model = item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
             if (model is null || roads.Nearest(item.E, item.N, MaxFromKerbM + 20) is not { } near) continue;
+            if (item.Sign == "no_entry" && item.Face is { } gate && ridden?.Nearest(item.E, item.N, 40) is { } r && r.D <= r.Reach + GateM
+                && Math.Abs(Math.Sin(gate) * r.Te + Math.Cos(gate) * r.Tn) >= Math.Cos(GateRad)) continue;
             var (pe, pn, te, tn, d, reach, _) = near;
             if (d < OnCentreM || d - reach > MaxFromKerbM) continue;
             var side = (item.E - pe) * tn - (item.N - pn) * te >= 0 ? 1 : -1;   // right of the line's direction is (tn, -te)
@@ -172,6 +182,7 @@ public static class StreetFurniture
                 var (e, n) = At(along, s.SetbackM);
                 placed.Add(new(m, e, n, fe, fn));
                 taken.Add((At(along - s.HalfLenM, s.SetbackM), At(along + s.HalfLenM, s.SetbackM), s.RadiusM, index));
+                took?.Invoke(taken[^1].A, taken[^1].B, s.RadiusM);
             }
             if (CrossingZones.Slide(s => Stands(s, spec, bus) && At(s, spec.SetbackM) is var (e, n) && Spaced(model, e, n, spec.GapM), spec.SlideM)
                 is not { } slide) continue;

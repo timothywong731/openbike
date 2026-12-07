@@ -155,6 +155,7 @@ public class AssetManifestTests
             var picked = Enumerable.Range(0, 3000).Select(i => TreeSizing.Model(species, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
             Assert.Equal(picked.Order(), m.Group(species).Order());
         }
+        Assert.Equal(["tree-cherry-2"], m.Group("cherry-blossom"));   // the summer scene never places it: the kit view's spring look
         // one far LOD per look (a species' variants share variant 0's; the blossoming cherry keeps its own), so far trees batch by species
         Assert.Equal(Species.Select(s => $"tree-{s}-0-lod1").Append("tree-cherry-2-lod1").Order(), trees.Select(a => a.FarName!).Distinct().Order());
         Assert.All(trees, a => Assert.StartsWith(a.Name[..a.Name.LastIndexOf('-')], a.FarName));

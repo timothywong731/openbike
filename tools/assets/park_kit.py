@@ -13,7 +13,8 @@ Writes to game/assets/models/urban/, each as <name>.glb (LOD0) and <name>-lod1.g
   k2-kiosk           a domed red cast-iron telephone kiosk of the 1920s pattern: small panes in each door, a blank fascia, no crown
                      or any other mark
   shopfront-planter  a square charcoal planter with a clipped faceted ball (the concepts' Regent Street and Baker Street planters)
-  hanging-baskets    a collar for a lamp column with two brackets along the kerb, each hung with a flowering basket
+  hanging-baskets    a collar for a lamp column with two brackets along the kerb, each hung with a dark basket of deep-green trailing
+                     plants and small pink and purple flowers
   bandstand          an octagonal bandstand: a stone plinth with steps, eight slender iron columns, railings, a frieze and an ogee
                      lead roof with a gilt finial
   drinking-fountain  a cast-iron drinking fountain on a granite base: fluted column, bowl, spout and push button
@@ -47,7 +48,7 @@ SWATCHES = {   # sRGB albedo; the art bible's section 2 where it has the materia
     "pk-glass": "4d6876", "pk-glass-dark": "3b515c", "pk-water": "5f8ea0",
     "pk-leaf": "a5b721", "pk-leaf-under": "304f11",
     "pk-flower-red": "d8483a", "pk-flower-pink": "e47aa0", "pk-flower-white": "f2e8d8", "pk-flower-purple": "8a5fb0",
-    "pk-flower-yellow": "eac536",
+    "pk-flower-yellow": "eac536", "pk-basket-leaf": "466f24", "pk-basket-under": "263f12",   # trailing basket plants' deep green
     "pk-planter": "2f3236", "pk-blue": "2463a5", "pk-screen": "9aa7a6", "pk-galv": "94968c", "pk-ink": "22272d", "pk-brass": "a28b52",
 }
 CAVITY = .88
@@ -112,14 +113,14 @@ def annulus(m, x, y, z0, z1, r_in, r_out, c, sides, under=None):
     m.add(verts, faces, colours)
 
 
-def ball(m, x, y, z, rx, rz, subdivisions, flowers=(), every=3, low=-.05):
+def ball(m, x, y, z, rx, rz, subdivisions, flowers=(), every=3, low=-.05, leaf="pk-leaf", under="pk-leaf-under"):
     """A faceted shrub or flower mound (urban.ico: 1 the icosahedron, 2 its 80 faces): faces looking up the sky-facing leaf, faces looking down or in the underside
     (art bible 3: by the face's up-component only), one face in every few above `low` a flower."""
     verts, faces = urban.ico(subdivisions)
     colours = []
     for k, f in enumerate(faces):
         up = sum(verts[i].z for i in f) / 3
-        c = "pk-leaf" if up > -.2 else "pk-leaf-under"
+        c = leaf if up > -.2 else under
         if flowers and up > low and k % every == 0:
             c = flowers[k % len(flowers)]
         colours.append(c)
@@ -298,20 +299,36 @@ def shopfront_planter(m, lod):
     ball(m, 0, 0, .84, .40, .31, 2)   # wider than tall, as the concepts clip them
 
 
+def sprig(m, x, a, r0, z0, r1, z1, w, c):
+    """A trailing stem hanging over a basket's rim: a thin tetrahedron, its top (w wide along the rim) at radius r0 and z0, its tip out at
+    r1 and down at z1, from the basket's axis at x, at angle a."""
+    u, v = math.cos(a), math.sin(a)   # out from the axis, and along the rim
+    top = [(x + r0 * u + s * w * -v - d * u, r0 * v + s * w * u - d * v, z0) for s, d in ((-1, 0), (1, 0), (0, .03))]
+    if (top[1][0] - top[0][0]) * (top[2][1] - top[0][1]) - (top[1][1] - top[0][1]) * (top[2][0] - top[0][0]) < 0:
+        top.reverse()   # anticlockwise from above
+    m.add(top + [(x + r1 * u, r1 * v, z1)], [(0, 1, 2), (3, 1, 0), (3, 2, 1), (3, 0, 2)], c)
+
+
 def hanging_baskets(m, lod):
-    """1.6 m along the kerb; the baskets' undersides at 0, the collar 0.6 m above them (HangingBaskets.MountM lifts it)."""
+    """1.6 m along the kerb; the baskets' undersides at 0, the collar 0.6 m above them (HangingBaskets.MountM lifts it). Each basket a
+    dark bowl under a mound of deep-green trailing plants, sprigs hanging over its rim, small flowers in two related colours (pink and
+    purple petunias) in clusters: a summer basket, no patchwork."""
+    bloom = ("pk-flower-pink", "pk-flower-purple")
     lathe(m, 0, 0, [(.56, .06), (.68, .06)], "pk-iron", 6 if lod else 8)              # the collar round the column
     m.beam((-.62, 0, .64), (.62, 0, .64), .02 if lod else .018, "pk-iron", 4)          # one bar through it, both brackets
     for side in (-1, 1):
         x = side * .55
         if not lod:
             m.beam((side * .05, 0, .57), (side * .40, 0, .635), .012, "pk-iron", 4)    # brace
-            m.beam((x, 0, .64), (x, 0, .38), .008, "pk-iron", 4)                        # hanger
-            lathe(m, x, 0, [(.06, .07), (.18, .20), (.27, .25), (.30, .24)], "pk-iron", 8, under="pk-iron-in")   # the basket
-            ball(m, x, 0, .34, .31, .25, 2, FLOWERS, every=2, low=-.4)                   # planted over its rim, flowers trailing down its sides
+            m.beam((x, 0, .64), (x, 0, .45), .008, "pk-iron", 4)                        # hanger
+            lathe(m, x, 0, [(.06, .07), (.20, .215), (.30, .24)], "pk-iron", 8, under="pk-iron-in")   # the bowl
+            ball(m, x, 0, .38, .27, .15, 2, bloom, every=5, low=-.1, leaf="pk-basket-leaf", under="pk-basket-under")
+            for k in range(6):   # stems trailing over the rim, alternately long and short
+                sprig(m, x, (k + .5 * side) * math.tau / 6, .245, .33, .30, .10 if k % 2 else .17, .04, "pk-basket-under")
         else:
-            m.beam((x, 0, .64), (x, 0, .40), .012, "pk-iron", 4)
-            ball(m, x, 0, .33, .33, .27, 1, FLOWERS[:3], every=2, low=-.4)
+            m.beam((x, 0, .64), (x, 0, .45), .012, "pk-iron", 4)
+            lathe(m, x, 0, [(.06, .08), (.30, .25)], "pk-iron", 5)
+            ball(m, x, 0, .37, .28, .16, 1, bloom[:1], every=4, low=-.1, leaf="pk-basket-leaf", under="pk-basket-under")
 
 
 def bandstand(m, lod):

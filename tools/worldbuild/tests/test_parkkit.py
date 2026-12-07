@@ -31,8 +31,8 @@ def square(e, n, w, d=None):
     return [(e - w / 2, n - d / 2), (e + w / 2, n - d / 2), (e + w / 2, n + d / 2), (e - w / 2, n + d / 2), (e - w / 2, n - d / 2)]
 
 
-def run(*elements, buildings=(), paths=(), chunks=CHUNKS, parks=(PARK,)):
-    return parkkit.build({"elements": list(elements)}, list(parks), list(buildings), list(paths), chunks)["items"]
+def run(*elements, buildings=(), paths=(), chunks=CHUNKS, parks=(PARK,), water=()):
+    return parkkit.build({"elements": list(elements)}, list(parks), list(buildings), list(paths), chunks, list(water))["items"]
 
 
 def test_kinds_by_tag():
@@ -93,6 +93,23 @@ def test_indoor_taps_and_fountains_left_out_and_small_kit_never_replaces():
     assert out[1]["w"] == pytest.approx(4, abs=0.05)   # a mapped basin keeps its size
     big = run(way(5, square(528300, 183300, 20), amenity="fountain"))
     assert big == []   # a big ornamental water feature is not a small park fountain
+
+
+def test_a_basin_stands_only_for_a_free_standing_fountain():
+    # a free-standing fountain, a node or a round basin, gets the stone basin
+    octagon = [(528200 + 2 * np.cos(a), 183200 + 2 * np.sin(a)) for a in np.linspace(0, 2 * np.pi, 9)]
+    assert [i["kind"] for i in run(node(1, 528100, 183100, amenity="fountain"), way(2, octagon, amenity="fountain"))] == ["fountain"] * 2
+    # (a) a jet in a mapped pool (Marble Arch's), or a fountain that is itself mapped as water: the water is drawn already
+    pool = Polygon(square(528100, 183100, 30))
+    assert run(node(3, 528100, 183105, amenity="fountain"), water=[pool]) == []
+    assert run(way(4, square(528300, 183300, 4), amenity="fountain", natural="water", water="basin")) == []
+    # (b) a named, listed or memorial fountain is a statue fountain (the statues' track builds those), not a stock basin
+    for tags in ({"name": "Matilda Fountain"}, {"wikidata": "Q26347917"}, {"historic": "memorial"}, {"memorial": "statue"}):
+        assert run(node(5, 528100, 183100, amenity="fountain", **tags)) == [], tags
+    # (c) a wall or channel (a thin crescent, the war memorial's water wall), not a basin: it fills little of its rectangle
+    arc = [(528200 + 12 * np.cos(a), 183100 + 12 * np.sin(a)) for a in np.linspace(.3, 2.8, 9)]
+    arc += [(528200 + 10.5 * np.cos(a), 183100 + 10.5 * np.sin(a)) for a in np.linspace(2.8, .3, 9)]
+    assert run(way(6, arc + arc[:1], amenity="fountain")) == []
 
 
 def test_front_faces_the_nearest_path_else_the_long_side():

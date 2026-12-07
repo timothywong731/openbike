@@ -9,7 +9,10 @@ placed by the game's ParkKitDressing). One list, `items: [{kind, e, n, fe, fn, w
             k2, k6    amenity=telephone with booth=K2 / K6 (the modern booths are not drawn)
             bandstand leisure=bandstand
             drinking  amenity=drinking_water outside buildings
-            fountain  amenity=fountain outside buildings, a node or a basin up to FOUNTAIN_M2; never Trafalgar Square's (M11 builds them)
+            fountain  amenity=fountain outside buildings, a node or a basin up to FOUNTAIN_M2, free-standing: never Trafalgar Square's
+                      (M11 builds them), nor one in a water polygon or mapped as water itself (the water is drawn), nor a named,
+                      wikidata, historic or memorial one (a statue fountain, the statues' track), nor an area filling under BASIN_FILL of
+                      its minimum rectangle (a water wall or channel, not a basin)
   fe, fn    the unit direction the front faces: toward the nearest path or road within FACE_M, else the footprint's long side's normal
   w, d      the footprint's minimum rectangle, w across the front and d deep (the front squared to its side nearest the path), or 0
   replaces  the world.json building id ("osm-<way>") the model stands in for: the game leaves that extrusion out, and e, n are its
@@ -38,6 +41,8 @@ ATTRIBUTION = ["Park and street kit positions (c) OpenStreetMap contributors, OD
 KIOSK_M2, PAVILION_M2, HUT_M2, FOUNTAIN_M2 = 40, 220, 60, 160
 MAX_W = {"kiosk": 8, "pavilion": 20, "hut": 9}   # the longest footprint a model stretches over (ParkKit.Fit clamps at 2x)
 MAX_ASPECT = 2.6
+BASIN_FILL = 0.6           # a round basin fills pi/4 of its rectangle, a crescent wall far less
+STATUE_KEYS = ("name", "wikidata", "historic", "memorial")
 PARK_M2 = 5_000            # leisure=park shapes smaller than this are squares, not parks
 FACE_M = 40                # a front turns to the nearest path or road this close
 TRAFALGAR = (529938, 180400, 530065, 180546)   # the whole square (its fountains, by the column, are M11's; InMonument's box is the terrace)
@@ -114,10 +119,19 @@ def facing(at, paths, axis=None):
     return 0.0, 1.0
 
 
-def build(kit, parks, buildings, paths, chunks):
+def free_standing(tags, shape, in_water):
+    """Is this amenity=fountain one the stock stone basin stands for? Not in water or mapped as water, not a statue fountain, not a wall."""
+    if tags.get("natural") == "water" or any(k in tags for k in STATUE_KEYS) or in_water(shape.centroid):
+        return False
+    return shape.geom_type != "Polygon" or shape.area >= BASIN_FILL * shape.minimum_rotated_rectangle.area
+
+
+def build(kit, parks, buildings, paths, chunks, water=()):
     """kit: the park-kit Overpass JSON; parks: shapely park polygons; buildings: [(world id, polygon)]; paths: [LineString] the fronts
-    turn to; chunks: {(e // 500, n // 500)} the area's chunk keys. Returns park_kit.json's dict."""
+    turn to; chunks: {(e // 500, n // 500)} the area's chunk keys; water: the drawn water polygons (natural=water). Returns
+    park_kit.json's dict."""
     park_tree = STRtree(parks) if parks else None
+    water_tree = STRtree(water) if water else None
     b_tree = STRtree([p for _, p in buildings]) if buildings else None
     path_index = (STRtree(paths), paths) if paths else (None, [])
     items = []
@@ -129,13 +143,16 @@ def build(kit, parks, buildings, paths, chunks):
     def in_park(pt):
         return park_tree is not None and any(parks[i].contains(pt) for i in park_tree.query(pt))
 
+    def in_water(pt):
+        return water_tree is not None and any(water[i].contains(pt) for i in water_tree.query(pt))
+
     for el in kit["elements"]:
         tags = el.get("tags", {})
         shape = _shape(el)
         if shape is None or shape.is_empty:
             continue
         at = centre = shape.centroid   # at: where OSM puts the feature (the park test); centre: where its model stands
-        if tags.get("amenity") == "fountain" and box(*TRAFALGAR).contains(at):
+        if tags.get("amenity") == "fountain" and (box(*TRAFALGAR).contains(at) or not free_standing(tags, shape, in_water)):
             continue
         poly = shape if shape.geom_type == "Polygon" else None
         replaces, footprint = None, None
@@ -180,6 +197,10 @@ def build(kit, parks, buildings, paths, chunks):
     return {"attribution": ATTRIBUTION, "items": out}
 
 
+def water_of(base):
+    return [p for t, g, _ in osmmod.polygons(base) if t.get("natural") == "water" for p in getattr(g, "geoms", [g])]
+
+
 def parks_of(base):
     return [g for t, g, _ in osmmod.polygons(base) if t.get("leisure") == "park" and g.area >= PARK_M2]
 
@@ -201,7 +222,7 @@ def run(area, out_dir, raw=None):
     base = osmmod.fetch(bbox, raw / f"osm_{area}.json")
     feats = osmmod.fetch(bbox, raw / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
     kit = osmmod.fetch(bbox, raw / f"osm_{area}_parkkit.json", QUERY)
-    d = build(kit, parks_of(base), buildings_of(feats), paths_of(base), chunks)
+    d = build(kit, parks_of(base), buildings_of(feats), paths_of(base), chunks, water_of(base))
     p = out_dir / "park_kit.json"
     p.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
     kinds = {}

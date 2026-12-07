@@ -92,8 +92,10 @@ public static class SceneryBuilder {
   internal const string MallLamp = "mall-crown-lamp", WestminsterLamp = "westminster-lamp";
   const float MallLampM = 55, PropLodFadeM = 20;
   const double MouthClearM = 0.6, MallLampSlideM = 4; // furniture keeps this radius out of a crossing mouth; a Mall lamp pair slides at most this far
-  // Footprints the street kit keeps off (the models' bounds): a lamp's base, a bin (and a bench's depth), half a bench, a railing section.
-  const float LampR = 0.35f, BinR = 0.3f, BenchHalfM = 0.9f, RailR = 0.05f, RailHalfM = 1.0f;
+  // Footprints the street kit keeps off (the models' bounds): a lamp's base, a bin (and a bench's depth), half a bench, a railing section;
+  // a town street's lamp with the reach of the hanging baskets ParkKitDressing hangs on most of them (0.86 m along the kerb), so a bus
+  // shelter's roof stands clear of them.
+  const float LampR = 0.35f, BinR = 0.3f, BenchHalfM = 0.9f, RailR = 0.05f, RailHalfM = 1.0f, BasketLampR = 0.9f;
   static readonly float PropLodM = BatchLod.SwitchM(TileM, PropLodFadeM);
   // The batch tiles sit on the BNG grid (WorldFrame.Grid), so a streamed 500 m chunk holds four whole tiles, not six part ones.
   // ponytail: one world at a time, so one grid; Build and Chunk set it from the world's origin (every chunk shares it).
@@ -294,8 +296,11 @@ public static class SceneryBuilder {
     if (mouthDrops > 0) GD.Print($"[street] chunk {c.Id}: {mouthDrops} lamps, bins, benches or railings kept out of crossing mouths");
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
     var props = Planting.Props(oe, on, lamps, benches, bins);
-    UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground, props);
-    StreetKit.Chunk(steps, chunk, hm, edges, c, kit, footpaths, ground, kerbside); // OSM's post boxes, bus stops, cycle docks and signs
+    // OSM's post boxes, bus stops, cycle docks and signs first: the high streets' generated dressing and the planting keep off them
+    var streetKit = new LineIndex();
+    StreetKit.Chunk(steps, chunk, hm, edges, c, kit, footpaths, ground, kerbside,
+      (a, b, r) => { streetKit.Add([[a.E, a.N], [b.E, b.N]], r); props.Add([[a.E, a.N], [b.E, b.N]], r); });
+    UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground, props, streetKit);
     Planting.Add(steps, chunk, hm, kit, Inside, carriageways, footpaths, ground, props);
     ParkKitDressing.Chunk(steps, chunk, hm, edges, c, kit, carriageways, streetLamps);
   }
@@ -347,8 +352,8 @@ public static class SceneryBuilder {
     }
 
     // Trees, one style, seven species (TreeSpecies): OSM's genus where vegetation.json has one, else by place: planes on streets and
-    // avenues, cherries in garden squares and for small canopies, poplars at the water's edge, limes, oaks, chestnuts and beeches in the
-    // parks. Streamed chunks agree on each tree's species, model, size and yaw (all from its position).
+    // avenues, cherries in garden squares and for small canopies, poplars at the water's edge, limes, oaks and chestnuts in the parks,
+    // the odd copper beech a scattered specimen. Streamed chunks agree on each tree's species, model, size and yaw (all from its position).
     var tb = new Dictionary<((int, int), string), List<Transform3D>>();
     var water = world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
       Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
@@ -366,7 +371,7 @@ public static class SceneryBuilder {
       if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceVegetation(t[0], t[1])) continue;
       var p = L(t[0], t[1], t[2]);
       var seed = TreeSizing.Seed(t[0], t[1]);
-      var species = TreeSpecies.Pick(veg.Genus(t[0], t[1]), Site(t[0], t[1]), t[3], seed);
+      var species = TreeSpecies.Pick(veg.Genus(t[0], t[1]), Site(t[0], t[1]), t[3], t[0], t[1]);
       var sc = TreeSizing.Size(t[3], seed, species);
       Put(tb, (Tile(p.X, p.Z), TreeSizing.Model(species, seed)), new Transform3D(Basis.FromEuler(new Vector3(0, TreeSizing.YawRad(seed), 0)).Scaled(Vector3.One * sc), p));
     }
@@ -565,7 +570,7 @@ public static class SceneryBuilder {
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
                 Put(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
-                took?.Invoke(pos, pos, LampR); lamps?.Add(pos);
+                took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos);
                 if (street) streetLamps?.Add(new Transform3D(face, pos));
                 if (slid) mallSlides++;
               }

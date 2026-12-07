@@ -35,9 +35,9 @@ public class TreeSizingTests
         foreach (var species in new[] { TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Oak, TreeSizing.Poplar, TreeSizing.Cherry, TreeSizing.Beech })
         {
             var models = Enumerable.Range(0, 300).Select(i => TreeSizing.Model(species, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
-            Assert.Equal(Enumerable.Range(0, 3).Select(i => $"tree-{species}-{i}").ToHashSet(), models);
+            Assert.Equal(Enumerable.Range(0, species == TreeSizing.Cherry ? 2 : 3).Select(i => $"tree-{species}-{i}").ToHashSet(), models);
         }
-        var blossom = Enumerable.Range(0, 3000).Count(i => TreeSizing.Model(TreeSizing.Cherry, TreeSizing.Seed(i * 11.7, i * 5.3)) == "tree-cherry-2");
-        Assert.InRange(blossom / 3000.0, 0.12, 0.21);   // pink blossom is an accent: about one cherry in six
+        // the scene is summer: an ornamental cherry is in leaf, never in pink blossom (tree-cherry-2 is the kit view's spring look)
+        Assert.DoesNotContain("tree-cherry-2", Enumerable.Range(0, 3000).Select(i => TreeSizing.Model(TreeSizing.Cherry, TreeSizing.Seed(i * 11.7, i * 5.3))));
     }
 }

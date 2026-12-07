@@ -5,7 +5,9 @@ One-off tool that generates the game's sound effects with ElevenLabs Sound Effec
     python tools/sfx/generate.py [--env PATH] [--only id,..] [--force]
 
 - Key: `ELEVENLABS_API_KEY` from the environment, else from the `--env` file (default `D:/Repositories/openbike/.env`, git-ignored). Never printed.
-- Entries live in `sfx.toml`. Ids ending `_loop` are requested with `loop=true` as `pcm_44100` and saved as 16-bit mono WAV; the rest are mp3.
+- Entries live in `sfx.toml`. Every entry is requested as lossless `pcm_44100` (ids ending `_loop` with `loop=true`) and saved as a
+  16-bit mono WAV: the take is the master. Copy each new take into `content/sfx-raw/<date>/` (in git, see "Masters") before
+  `master.py` masters it into `game/assets/sfx/`. (The 2026-12-03 one-shots were requested as mp3 and are kept as committed.)
 - Existing files are skipped unless `--force`. 429/5xx retry with backoff; other 4xx stop that entry.
 - The API minimum duration is 0.5 s, so shorter entries are clamped.
 - Tests: `python -m pytest tools/sfx/tests` (HTTP mocked).
@@ -29,10 +31,15 @@ a waveform/spectrogram/seam sheet. Needs numpy, scipy (and matplotlib for the sh
 
 Generated with the ElevenLabs connector (ElevenLabs Sound Effects v3, `eleven_text_to_sound_v3`, one take each, prompt influence 0.5;
 the three second takes 0.6) in the Creative flow "OpenBike sfx 2026-12-07 (audio track J)", not with `generate.py` and not with any
-key from `.env`. Prompts and dates are in `game/assets/SOURCES.md`. The downloads are not in git (the sound-effects terms forbid
-handing out isolated generated files). They are kept outside it, in `D:/Repositories/openbike-research/assets/sfx-raw/2026-12-07/`:
-the takes used at the top (`<id>.mp3`), every first take in `first-takes/`, the second takes in `second-takes/`, and the four 0.11
-inputs in `orig-0.11/`. A take can't be generated again and each costs credits, so keep that folder. `master_2026-12-07.ps1` (its
-`-Raw` and `-Orig` default to that folder) re-masters every file of the batch bit for bit as committed. The same run re-mastered
+key from `.env`. Prompts and dates are in `game/assets/SOURCES.md`.
+
+### Masters
+
+The owner decided on 2026-12-07 that generated media is part of this repository (the ElevenLabs account is on a paid plan) and that
+good-quality masters are always kept. The raw downloads are in git, in `content/sfx-raw/2026-12-07/`: the takes used at the top
+(`<id>.mp3`, as the connector delivered them), every first take in `first-takes/`, the second takes in `second-takes/`, and the four
+0.11 inputs in `orig-0.11/`. A take can't be generated again and each costs credits, so they are the masters: never overwrite them.
+`master_2026-12-07.ps1` (its `-Raw` and `-Orig` default to that folder) re-masters every file of the batch bit for bit as committed.
+New takes are requested lossless (`generate.py`: `pcm_44100`, WAV) and go into a dated folder beside it. The same run re-mastered
 four weak 0.11 sounds (traffic_far_loop, crowd_murmur_loop, church_bells_far, notify) from their committed files.
 Two takes of a short "tab switch tick" came back near silent (-50 dBFS peak): tabs reuse `ui_toggle` instead.

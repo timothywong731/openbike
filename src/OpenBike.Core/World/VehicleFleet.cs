@@ -9,7 +9,8 @@ public static class VehicleFleet {
   public static readonly string[] Parked = [.. Cars, Cab];
   public static readonly string[] Distant = [.. Cars, Cab, Cab, Bus];
 
-  /// <summary>How many of <paramref name="oncoming"/> moving cars are buses: two at High, one at Medium, none at Low.</summary>
+  /// <summary>How many buses ride with <paramref name="oncoming"/> moving cars, in slots of their own on top of them (a bus slot stays
+  /// empty off the bus roads, so the cars keep their number): two at High, one at Medium, none at Low.</summary>
   public static int Buses(int oncoming) => oncoming >= 8 ? 2 : oncoming >= 5 ? 1 : 0;
 
   public static string[] Oncoming(int n, int buses, Random rng) {

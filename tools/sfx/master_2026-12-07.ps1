@@ -1,8 +1,8 @@
-# The 2026-12-07 batch, as mastered (README: "2026-12-07 batch"). $Raw holds the ElevenLabs downloads named <id>.mp3, the takes used (not in
-# git: the sound-effects terms forbid handing out isolated generated files). They are kept, with the first takes, in the research folder
-# D:/Repositories/openbike-research/assets/sfx-raw/2026-12-07/ (a take can't be generated again and each costs credits: keep it).
+# The 2026-12-07 batch, as mastered (README: "2026-12-07 batch"). $Raw holds the ElevenLabs downloads named <id>.mp3, the takes used,
+# in git in content/sfx-raw/2026-12-07/ with the first and second takes (generated media is part of the repo, the owner's decision of
+# 2026-12-07: a take can't be generated again and each costs credits, so they are the masters: keep them).
 # $Orig: the four re-mastered 0.11 files, as in git (git show e0c54f4:game/assets/sfx/...), copied to orig-0.11/ there.
-param([string]$Raw = 'D:/Repositories/openbike-research/assets/sfx-raw/2026-12-07', [string]$Orig = "$Raw/orig-0.11")
+param([string]$Raw = (Join-Path $PSScriptRoot '..\..\content\sfx-raw\2026-12-07'), [string]$Orig = "$Raw/orig-0.11")
 $ErrorActionPreference = 'Stop'
 $out = Join-Path $PSScriptRoot '..\..\game\assets\sfx'
 function M([string]$src, [string]$id) { python (Join-Path $PSScriptRoot 'master.py') $src (Join-Path $out "$id.wav") @args; if ($LASTEXITCODE) { throw "master $id failed" } }
