@@ -881,7 +881,7 @@ def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_typ
     return b
 
 
-# M12: Selfridges, Oxford Street (Grade II*, Historic England list entry 1357436; look-only Geograph photographs on Wikimedia Commons):
+# M12: Selfridges, Oxford Street (Grade II*, Historic England list entry 1357436, read through the British Listed Buildings mirror):
 # its Oxford Street front's 21 bays over OSM's 155 m. A podium of plate-glass display windows between stone piers; engaged Ionic
 # columns three storeys high at the bays' edges (half a column each: neighbouring bays complete them) with three tiers of tripartite
 # windows behind and bronze spandrel panels between; architrave, frieze and cornice; an attic of tripartite windows under a bracketed,
