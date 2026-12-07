@@ -14,6 +14,9 @@ public sealed class SyncServiceTests : IDisposable
 
     readonly string _dir = Path.Combine(Path.GetTempPath(), "ob-ss-" + Guid.NewGuid().ToString("N"));
     readonly FakeTimeProvider _t = new(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero));
+    // A hang guard, not a speed check: the loop runs on the thread pool, which a 2-vCPU CI runner under the parallel test run
+    // starved for 16 s (a 5 s wait fired at 21 s). Done work returns at once, so the size only matters when something hangs.
+    static readonly TimeSpan Hang = TimeSpan.FromSeconds(60);
     public SyncServiceTests() => Directory.CreateDirectory(_dir);
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
@@ -133,7 +136,7 @@ public sealed class SyncServiceTests : IDisposable
         s.Changed += () => { if (q.Entries.All(e => e.State == UploadState.Done)) done.TrySetResult(); };
         s.Start(TimeSpan.FromHours(1));
         s.RideSaved("r1", "a.fit", "T", 600, 5000, false, [SyncTarget.Strava]);
-        await done.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await done.Task.WaitAsync(Hang);
         Assert.Equal(1, up.Calls);
     }
 
@@ -145,7 +148,7 @@ public sealed class SyncServiceTests : IDisposable
         var s = new SyncService(q, _ => up, _t);
         s.Start(TimeSpan.FromHours(1));
         s.RideSaved("r1", "a.fit", "T", 600, 5000, false, [SyncTarget.Strava]);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await started.Task.WaitAsync(Hang);
         s.Dispose();
         var e = E(q, SyncTarget.Strava);
         Assert.Equal(UploadState.Pending, e.State);
