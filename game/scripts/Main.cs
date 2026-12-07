@@ -695,7 +695,7 @@ public partial class Main : Control {
     var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!;
     Shot(dir, System.IO.Path.GetFileName(png));
     _creditsScroll!.ScrollVertical = 1_000_000; await Wait(0.5); // clamps to the end
-    Shot(dir, "finalfix-credits-end.png"); GetTree().Quit();
+    Shot(dir, "finalfix-credits-end.png"); App.QuitQuietly(GetTree());
   }
 
   async Task ConnectionsShot(string png) {
@@ -703,7 +703,7 @@ public partial class Main : Control {
     if (App.I.SyncBase is not null) { using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) }; await _connections.DevConnect(http); }
     await Wait(1.5);
     GD.Print("[connections] " + Texts(_connections));
-    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); App.QuitQuietly(GetTree());
   }
 
   async Task MenuShot(string png, string[] args) { // dev: saves the menu after 13 s (device-not-found hint), or the library / race picker after 2 s, and quits
@@ -767,7 +767,7 @@ public partial class Main : Control {
         }
       }
     }
-    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); App.QuitQuietly(GetTree());
   }
 
   /// <summary>Dev --route-map-input (with --routes): drives the open route map with input events as the OS would send them (hover, three
@@ -837,7 +837,7 @@ public partial class Main : Control {
   }
 
   async Task E2E(string dir) {
-    if (App.DevRidesDirError(OS.GetCmdlineUserArgs(), "--e2e") is { } err) { GD.Print("[e2e] FAIL " + err); GetTree().Quit(1); return; }
+    if (App.DevRidesDirError(OS.GetCmdlineUserArgs(), "--e2e") is { } err) { GD.Print("[e2e] FAIL " + err); App.QuitQuietly(GetTree(), 1); return; }
     dir = System.IO.Path.GetFullPath(dir);
     GD.Print($"[e2e] start; settings={App.I.SettingsPath} rides={App.I.RidesDir} sim={App.I.Settings.UseSimulatedBike}");
     await Wait(1.5); Shot(dir, "task15-start.png");
@@ -849,7 +849,7 @@ public partial class Main : Control {
     for (var n = 1; n <= 2; n++) {
       GD.Print($"[e2e] ride {n}: nodes before = {GetTree().GetNodeCount()} objs={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
       StartRide(); await Wait(6);
-      if (_ride is null) { GD.Print("[e2e] FAIL ride did not start"); GetTree().Quit(1); return; }
+      if (_ride is null) { GD.Print("[e2e] FAIL ride did not start"); App.QuitQuietly(GetTree(), 1); return; }
       await Wait(n == 1 ? 6 : 2);
       Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, Pressed = true }); await Wait(0.6);
       if (n == 1) Shot(dir, "task15-pause.png");
@@ -859,7 +859,7 @@ public partial class Main : Control {
       GD.Print($"[e2e] pause open={_pause is not null}");
       _pause?.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "End ride").EmitSignal(BaseButton.SignalName.Pressed);
       await Wait(1.0);
-      if (_summary is null) { GD.Print("[e2e] FAIL no summary"); GetTree().Quit(1); return; }
+      if (_summary is null) { GD.Print("[e2e] FAIL no summary"); App.QuitQuietly(GetTree(), 1); return; }
       var texts = string.Join(" | ", _summary.FindChildren("*", "Label", true, false).OfType<Label>().Select(l => l.Text));
       GD.Print($"[e2e] summary: {texts}");
       if (n == 1) Shot(dir, "task15-summary.png");
@@ -909,7 +909,7 @@ public partial class Main : Control {
   async Task E2EWorkout(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-workout] " + s);
-    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void Fail(string why) { Log("FAIL " + why); App.QuitQuietly(GetTree(), 1); }
     void ShotW(string name) { Shot(dir, name); Log("screenshot " + name); }
     if (App.Arg(args, "--settings-path") is null || App.DevRidesDirError(args, "--e2e-workout") is not null) { Fail("pass scratch --settings-path and a --rides-dir under the temp folder: it saves an FTP and rides"); return; }
     if (_workout is not { } tinyEntry) { Fail("pass --workout-xml <tiny .zwo>"); return; }
@@ -991,7 +991,7 @@ public partial class Main : Control {
     if (!cap.Contains("New FTP 600 W (was 120 W)") || !cap.Contains("Capped at 600 W") || cap.Contains("New FTP 660")) { Fail("capped dialog shows a value Save wouldn't store"); return; }
     Press(_rampDialog!, "Keep 120 W"); await Frames(3);
     Log($"Keep closes it={_rampDialog is null}; settings.json FtpW still {SettingsStore.Load(App.I.SettingsPath).Profile.FtpW}");
-    Log("OK"); GetTree().Quit();
+    Log("OK"); App.QuitQuietly(GetTree());
   }
 
   // --e2e-race <evidence-dir> --settings-path <scratch> --rides-dir <empty, under temp> --workouts-dir <scratch> [--time-scale 6]:
@@ -1003,7 +1003,7 @@ public partial class Main : Control {
   async Task E2ERace(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-race] " + s);
-    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void Fail(string why) { Log("FAIL " + why); App.QuitQuietly(GetTree(), 1); }
     if (App.Arg(args, "--settings-path") is null || App.Arg(args, "--workouts-dir") is null || App.DevRidesDirError(args, "--e2e-race") is not null) {
       Fail("pass scratch --settings-path and --workouts-dir and a --rides-dir under the temp folder: it saves settings and rides"); return;
     }
@@ -1101,7 +1101,7 @@ public partial class Main : Control {
     if (!sum2.Contains("Free ride") || !sum2.Contains($"LAP | TIME | PB | Δ | RANK | 1 | {RacePicker.LapTime(lap!.TimeS)} | ")) { Fail("free ride summary lacks the lap table"); return; }
     Shot(dir, "m3-summary-laps-free.png");
     Press(_summary!, "Back to menu"); await Frames(3);
-    Log("OK"); GetTree().Quit();
+    Log("OK"); App.QuitQuietly(GetTree());
   }
 
   // --e2e-sync <evidence-dir> --sync-base http://127.0.0.1:<port>/ --allow-sim-uploads --settings-path <temp> --rides-dir <temp> --workouts-dir <temp>:
@@ -1117,7 +1117,7 @@ public partial class Main : Control {
   async Task E2ESync(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-sync] " + s);
-    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void Fail(string why) { Log("FAIL " + why); App.QuitQuietly(GetTree(), 1); }
     if (App.I.SyncBase is not { } sb || !App.I.AllowSimUploads || App.Arg(args, "--workouts-dir") is null || App.DevRidesDirError(args, "--e2e-sync") is not null) {
       Fail("pass --sync-base <loopback url>, --allow-sim-uploads, and --settings-path, --rides-dir and --workouts-dir under the temp folder"); return;
     }
@@ -1247,6 +1247,6 @@ public partial class Main : Control {
     if (doc.Root?.Name != ns + "gpx" || pts.Count < 2 || doc.Root.Element(ns + "trk")?.Element(ns + "name")?.Value != App.I.Route().Name) { Fail("GPX shape"); return; }
     await Wait(0.5);
     Shot(dir, "m4-gpx-saved.png"); Log("screenshot m4-gpx-saved.png");
-    Log("OK"); GetTree().Quit();
+    Log("OK"); App.QuitQuietly(GetTree());
   }
 }

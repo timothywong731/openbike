@@ -133,7 +133,7 @@ public partial class RideScene : Node3D {
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, world.Origin.E, world.Origin.N); return new Vector3(v.X, v.Y, v.Z); }
 
     if (_palaceView is not null) {
-      if (_streamer is null) { GD.PushError("--palace-view requires the London network"); GetTree().Quit(1); return; }
+      if (_streamer is null) { GD.PushError("--palace-view requires the London network"); App.QuitQuietly(GetTree(), 1); return; }
       if (_palaceView.StartsWith("route:") && double.TryParse(_palaceView[6..], System.Globalization.CultureInfo.InvariantCulture, out var dist)) {
         var s = track.Sample(dist);
         var to = track.Sample(dist + 20);
@@ -354,7 +354,7 @@ public partial class RideScene : Node3D {
   Node3D? _ghosts;
 
   void Harness(string[] args) {
-    if (App.DevRidesDirError(args, "Ride.tscn ride mode") is { } err) { GD.PushError(err); GetTree().Quit(1); return; } // it saves the ride
+    if (App.DevRidesDirError(args, "Ride.tscn ride mode") is { } err) { GD.PushError(err); App.QuitQuietly(GetTree(), 1); return; } // it saves the ride
     var time = TimeProvider.System;
     IBikeConnector bike; IHeartRateConnector? hr;
     if (args.Contains("--real")) {

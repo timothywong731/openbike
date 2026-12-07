@@ -107,7 +107,7 @@ public partial class LaneCheck : Node3D {
       GD.Print($"[lane-check] {found.Count} violation{(found.Count == 1 ? "" : "s")}, {tilted.Count} tilted prop{(tilted.Count == 1 ? "" : "s")} in {sw.Elapsed.TotalSeconds:0.0} s -> {path}");
       code = found.Count > 0 ? 1 : 0;
     } catch (Exception e) { GD.PushError($"[lane-check] failed: {e}"); }
-    host.GetTree().Quit(code);
+    App.QuitQuietly(host.GetTree(), code);
   }
 
   async Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
