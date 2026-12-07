@@ -233,3 +233,69 @@ def test_lido_deck_stands_over_the_waters_edge(lido):
     _, whole, origin = lido
     deck = tops(whole, origin, [lido_point(s, 10.0) for s in (0, 20, 40)])
     assert np.all(np.abs(deck - 15.72) < .01), deck                 # 0.74 m over the lake (14.98)
+
+
+# The Joy of Life Fountain (hyde_west.joy_of_life): OSM way 554688834, the EA DSM (tile 528000_180000).
+JOY = (528076.5, 180452.6)
+
+
+@pytest.fixture(scope="module")
+def joy():
+    return model("joy-of-life-fountain")
+
+
+def test_joy_is_stone_bronze_and_water(joy):
+    meshes, whole, _ = joy
+    assert sorted(m.name for m in meshes) == ["Iron", "Stone", "Water"]
+    assert len(whole.faces) <= 20000
+    assert 31.0 < whole.vertices[:, 1].max() < 31.8               # the dancers' raised hands
+
+
+@pytest.mark.parametrize("where, r, dsm, tol", [
+    ("outer coping", 8.3, 26.86, .05),             # DSM 26.8-26.9
+    ("inner bowl rim", 4.87, 27.3, .03),           # DSM 27.3
+    ("inner bowl water", 3.5, 27.2, .01),          # 0.1 m under the rim
+])
+def test_joy_kerbs_at_their_dsm_heights(joy, where, r, dsm, tol):
+    _, whole, origin = joy
+    pts = [(JOY[0] + r * math.cos(a), JOY[1] + r * math.sin(a)) for a in (.3, 2.0, 3.4, 5.0)]   # clear of the rocks
+    assert np.all(np.abs(tops(whole, origin, pts) - dsm) < tol), where
+
+
+# Cumberland Gate Lodge (hyde_west.lodge): OSM way 186635648, the EA DSM (tile 527500_180500).
+LODGE_C, LODGE_U, LODGE_V = (527674.72, 180885.77), (0.9824, 0.1870), (-0.1887, 0.9820)
+
+
+def lodge_point(s, t):
+    return LODGE_C[0] + s * LODGE_U[0] + t * LODGE_V[0], LODGE_C[1] + s * LODGE_U[1] + t * LODGE_V[1]
+
+
+@pytest.fixture(scope="module")
+def lodge():
+    return model("cumberland-gate-lodge")
+
+
+def test_lodge_is_stucco_and_slate(lodge):
+    meshes, whole, _ = lodge
+    assert sorted(m.name for m in meshes) == ["Slate", "Stone"]
+    assert len(whole.faces) <= 20000
+    assert 31.9 < whole.vertices[:, 1].max() < 32.2               # the chimneys (DSM 31.9-32.1)
+
+
+@pytest.mark.parametrize("where, s, t, dsm, tol", [
+    ("centre parapet", 3.3, 0.0, 30.5, .05),       # DSM 30.5
+    ("north end", 0.0, 5.0, 27.3, .05),            # DSM 27.3
+    ("south end", 0.0, -5.0, 27.3, .05),
+])
+def test_lodge_roofs_at_their_dsm_heights(lodge, where, s, t, dsm, tol):
+    _, whole, origin = lodge
+    assert abs(tops(whole, origin, [lodge_point(s, t)])[0] - dsm) < tol, where
+
+
+def test_lodge_walls_on_their_osm_footprint(lodge):
+    meshes, _, origin = lodge
+    e, n, _ = bng(next(m for m in meshes if m.name == "Stone"), origin)
+    s = (e - LODGE_C[0]) * LODGE_U[0] + (n - LODGE_C[1]) * LODGE_U[1]
+    t = (e - LODGE_C[0]) * LODGE_V[0] + (n - LODGE_C[1]) * LODGE_V[1]
+    assert 3.4 < s.max() < 3.75 and -3.75 < s.min() < -3.4         # OSM 6.9 m across (plus the cornice)
+    assert 6.2 < t.max() < 6.5 and -6.5 < t.min() < -6.2           # OSM 12.4 m long

@@ -609,7 +609,164 @@ def verify_lido(m):
     print(f"{m.name}: {tris} triangles, top {top:.2f}")
 
 
-BUILDERS = {"hyde-park-barracks": (barracks, verify_barracks), "serpentine-lido": (lido, verify_lido)}
+# ---- the Joy of Life Fountain ---------------------------------------------------------------------------------------------------
+# OSM way 554688834 (the outer pool, 8.6 m across the radius); the game's pool water at 26.44 m OD over its carved floor (25.9).
+# EA DSM (tile 528000_180000): the pavement 26.4-26.5, the outer kerb's coping 26.8-26.9, the inner bowl's rim 27.3 m OD. The bronze
+# group (T. B. Huxley-Jones, 1963: a man and a woman dancing on an entwined stem, four children on rocks at the bowl's edge) is too
+# slender for the DSM; its proportions come from look-only photographs (SOURCES.md).
+JOY = (528076.5, 180452.6)
+# Stone, coping, rock, bronze, dark bronze
+JOY_PALETTE = "dcd4c2 e6dfcf 9d978c 4f6b63 3b4a45"
+J_STONE, J_COPING, J_ROCK, J_BRONZE, J_DARK = range(5)
+
+
+def circle(r, sides=48, cx=0.0, cy=0.0, phase=0.0):
+    return [(cx+r*math.cos(phase+math.tau*i/sides), cy+r*math.sin(phase+math.tau*i/sides)) for i in range(sides)]
+
+
+def limb(m, a, b, width):
+    m.beam(a, b, width, J_BRONZE, "Iron")
+
+
+def child(m, x, y, z, heading, lean):
+    """A child in flight, about 0.9 m long, its body tilted `lean` from level along `heading` (radians)."""
+    c, s = math.cos(heading), math.sin(heading)
+    at = lambda f, side, up: (x+c*f-s*side, y+s*f+c*side, z+up+f*lean)
+    m.oval(*at(0, 0, 0), .24, .24, .2, J_BRONZE, "Iron")                    # body (the beam ends meet inside it)
+    m.oval(*at(.29, 0, .04), .1, .1, .11, J_BRONZE, "Iron")                 # head
+    limb(m, at(0, 0, 0), at(.29, 0, .04), .07)                               # neck (body centre to head centre)
+    for side in (-.08, .08):
+        limb(m, at(-.1, side, -.02), at(-.42, side*2.2, -.12), .07)          # legs
+        limb(m, at(.12, side, .04), at(.44, side*3.5, .2), .055)            # arms, reaching
+    return at(-.05, 0, -.08)
+
+
+def helix(m, x0, y0, z0, z1, r, turns, width, phase=0.0, steps=14):
+    pts = [(x0+r*math.cos(phase+math.tau*turns*i/steps), y0+r*math.sin(phase+math.tau*turns*i/steps), z0+(z1-z0)*i/steps)
+           for i in range(steps+1)]
+    for a, b in zip(pts, pts[1:]):
+        m.beam(a, b, width, J_DARK, "Iron")
+    return pts[-1]
+
+
+def joy_of_life():
+    m = Site("joy-of-life-fountain", JOY, JOY_PALETTE, parts=("Water",))
+    floor = 25.8
+    # the outer pool's kerb and broad coping (the pool's own water is the world's, 26.44)
+    ring(m, circle(8.62), circle(8.0), floor, 26.62, J_STONE)
+    ring(m, circle(8.78), circle(7.86), 26.6, 26.86, J_COPING)
+    # the inner bowl on its drum: flared, its rim 27.3 (DSM), a shallow dish (the profile runs up the outside, over the rim and
+    # down the inside to the dish's floor), its water standing 0.1 m under the rim
+    m.rings(0, 0, [(floor-.05, 2.6, 2.6), (26.75, 2.6, 2.6), (26.75, 2.9, 2.9), (27.12, 4.75, 4.75), (27.3, 4.95, 4.95),
+                   (27.3, 4.78, 4.78), (27.0, 4.5, 4.5)], 48, J_STONE)
+    m.rings(0, 0, [(27.03, 4.6, 4.6), (27.2, 4.75, 4.75)], 48, 0, "Water")
+    # the bronze group: an entwined stem from the bowl's centre, the man upright, the woman held leaping at his side
+    for k in range(2):
+        helix(m, 0, 0, 26.95, 29.2, .2, 1.25, .11, phase=math.pi*k)
+    m.rings(0, 0, [(29.12, .2, .2), (29.3, .2, .2)], 10, J_DARK, "Iron")
+    # every limb starts inside the body it leaves, so the group is one piece
+    for side, foot in ((-1, (-.08, .1, 29.2)), (1, (.16, -.3, 29.55))):
+        knee = (side*.1, .1 if side < 0 else -.32, 29.65 if side < 0 else 29.95)
+        limb(m, (side*.06, 0, 30.12), knee, .12)
+        limb(m, knee, foot, .1)
+    m.oval(0, 0, 30.4, .2, .15, .42, J_BRONZE, "Iron")                       # torso
+    m.oval(.02, 0, 30.95, .12, .12, .14, J_BRONZE, "Iron")                   # head
+    limb(m, (0, 0, 30.5), (.02, 0, 30.95), .09)                              # neck
+    limb(m, (-.06, 0, 30.62), (-.42, .05, 31.15), .08)                       # left arm up
+    limb(m, (.06, 0, 30.62), (.5, .1, 30.95), .08)                           # right arm to the woman
+    m.oval(.82, .12, 30.95, .42, .14, .15, J_BRONZE, "Iron")                 # her body, nearly level
+    m.oval(1.28, .14, 31.08, .11, .11, .12, J_BRONZE, "Iron")
+    limb(m, (.5, .1, 30.9), (.05, .32, 30.55), .09)                          # her legs trailing
+    limb(m, (.5, .14, 30.95), (.02, -.15, 31.2), .09)
+    limb(m, (1.15, .12, 31.0), (1.45, .25, 31.35), .07)                      # her arm, reaching on
+    # four children on rocks at the bowl's edge, each on a short entwined stem
+    for k in range(4):
+        a = math.pi/4+k*math.pi/2
+        x, y = 4.35*math.cos(a), 4.35*math.sin(a)
+        m.oval(x, y, 27.3, .62, .5, .42, J_ROCK)
+        m.oval(x*1.04+.15, y*1.04-.1, 27.45, .38, .34, .32, J_ROCK)
+        top = helix(m, x, y, 27.55, 28.25, .09, 1.0, .07, phase=a)
+        base = child(m, x, y, 28.45, a+math.pi/2*(1 if k % 2 else -1), .25 if k % 2 else -.15)
+        limb(m, top, base, .07)
+    return m
+
+
+def verify_joy(m):
+    _, verts, tris = bvh(m)
+    assert 2000 < tris <= 20000, tris
+    top = max(v[2] for v in verts)
+    assert 31.0 < top < 31.8, top                        # the group's raised hands and heads
+    print(f"{m.name}: {tris} triangles, top {top:.2f}")
+
+
+# ---- Cumberland Gate Lodge ------------------------------------------------------------------------------------------------------
+# OSM way 186635648 (6.9 x 12.4 m, its long axis 10.9 degrees west of north). EA DSM (tile 527500_180500): the two-storey centre's
+# parapet 30.5 m OD (6.4 m over the ground, 24.0), its chimneys 31.9-32.1, the single-storey ends 27.3; stucco, the clock in an
+# attic over Bayswater Road (look-only photograph, SOURCES.md).
+LODGE = (527675.0, 180885.5)
+LODGE_C = (527674.72, 180885.77)
+LODGE_U = (0.9824, 0.1870)       # across the lodge, east-north-east
+LODGE_V = (-0.1887, 0.9820)      # along it, north-north-west
+# Stucco, cornice white, slate and lead, glass, clock dial, chimney brick
+LODGE_PALETTE = "e2d9c6 efeadf 5b6068 34414a 1f2a36 a0604a"
+G_STUCCO, G_WHITE, G_LEAD, G_GLASS, G_DIAL, G_CHIMNEY = range(6)
+
+
+def lodge():
+    m = Site("cumberland-gate-lodge", LODGE, LODGE_PALETTE, parts=("Slate",))
+    o = (LODGE_C[0]-m.origin[0], LODGE_C[1]-m.origin[1])
+    at = lambda s, t: (o[0]+s*LODGE_U[0]+t*LODGE_V[0], o[1]+s*LODGE_U[1]+t*LODGE_V[1])
+    box = lambda s0, s1, t0, t1: ccw([at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)])
+    ground = min(m.grade(*at(s, t)) for s in (-3.45, 3.45) for t in (-6.2, 6.2))
+    # the single-storey ends and the two-storey centre, each with its cornice and blocking course
+    for t0, t1 in ((-6.2, -2.9), (2.9, 6.2)):
+        prism(m, box(-3.15, 3.15, t0, t1), ground-.4, 26.95, G_STUCCO)
+        prism(m, box(-3.35, 3.35, t0-(.2 if t0 < 0 else 0), t1+(.2 if t1 > 0 else 0)), 26.93, 27.12, G_WHITE)
+        prism(m, box(-3.2, 3.2, t0-(.05 if t0 < 0 else 0), t1+(.05 if t1 > 0 else 0)), 27.1, 27.3, G_STUCCO)
+    prism(m, box(-3.45, 3.45, -3.0, 3.0), ground-.42, 29.85, G_STUCCO)
+    prism(m, box(-3.68, 3.68, -3.23, 3.23), 29.83, 30.1, G_WHITE)
+    prism(m, box(-3.5, 3.5, -3.05, 3.05), 30.08, 30.5, G_STUCCO)
+    prism(m, box(-3.38, 3.38, -2.93, 2.93), 30.2, 30.44, G_LEAD, "Slate")           # the lead flat inside the parapet
+    # the clock's attic over the north end, facing Bayswater Road
+    prism(m, box(-1.25, 1.25, 2.2, 3.12), 30.4, 31.3, G_STUCCO)
+    prism(m, box(-1.4, 1.4, 2.08, 3.24), 31.28, 31.45, G_WHITE)
+    north, east, west = LODGE_V, LODGE_U, (-LODGE_U[0], -LODGE_U[1])
+    u, n = facing(north)
+    disc(m, at(0, 3.12), u, n, 0, 30.82, .4, -.02, .05, G_DIAL, "Slate")
+    disc(m, at(0, 3.12), u, n, 0, 30.82, .46, -.03, .03, G_WHITE)
+    # chimneys on the centre (DSM 31.9-32.1)
+    for t in (-1.6, 1.6):
+        prism(m, box(-1.4, -.6, t-.45, t+.45), 30.25, 31.9, G_CHIMNEY, "Slate")
+        prism(m, box(-1.5, -.5, t-.55, t+.55), 31.88, 32.05, G_WHITE)
+    # sash windows: two storeys on the centre's long faces, one on the ends
+    def sash(face, a, z0, z1, w=.95):
+        normal, (s, t) = face
+        u, n = facing(normal)
+        obox(m, at(s, t), u, n, a-w/2-.1, a+w/2+.1, -.02, .07, z0-.12, z1+.1, G_WHITE)
+        obox(m, at(s, t), u, n, a-w/2, a+w/2, .05, .09, z0, z1, G_GLASS, "Slate")
+        obox(m, at(s, t), u, n, a-w/2+.005, a+w/2-.005, .07, .11, (z0+z1)/2-.03, (z0+z1)/2+.03, G_WHITE)   # meeting rail
+    for normal, s, sign in ((east, 3.45, 1), (west, -3.45, -1)):
+        for t in (-1.5, 1.5):
+            sash((normal, (s, 0)), sign*t, 24.75, 26.55)
+            sash((normal, (s, 0)), sign*t, 27.75, 29.25)
+        for t in (-4.55, 4.55):
+            sash((normal, (sign*3.15, 0)), sign*t, 24.75, 26.45)
+    u, n = facing(north)
+    for t, normal in ((6.2, north), (-6.2, (-north[0], -north[1]))):
+        sash((normal, (0, t)), 0, 24.75, 26.45, 1.1)
+    return m
+
+
+def verify_lodge(m):
+    _, verts, tris = bvh(m)
+    assert 300 < tris <= 20000, tris
+    top = max(v[2] for v in verts)
+    assert 31.9 < top < 32.2, top                        # the chimneys (DSM 31.9-32.1)
+    print(f"{m.name}: {tris} triangles, top {top:.2f}")
+
+
+BUILDERS = {"hyde-park-barracks": (barracks, verify_barracks), "serpentine-lido": (lido, verify_lido),
+            "joy-of-life-fountain": (joy_of_life, verify_joy), "cumberland-gate-lodge": (lodge, verify_lodge)}
 
 
 if __name__ == "__main__":
