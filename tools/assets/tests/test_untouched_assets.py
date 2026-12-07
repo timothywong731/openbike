@@ -17,7 +17,8 @@ MODELS = "game/assets/models/"
 # The allowed-change table, keyed by path under game/assets/models without ".glb".
 REBUILT = {   # rebuilt whole: their own tests check them
     "landmarks/victoria-memorial": "Task 1, test_memorial.py; M10 palace-group",
-    "landmarks/nelson-column": "Task 2, test_nelson.py",
+    "landmarks/nelson-column": "Task 2, test_nelson.py; M11 trafalgar.py",
+    "landmarks/trafalgar-square": "M11 trafalgar.py, test_trafalgar.py",
     "landmarks/buckingham-palace": "M10 palace-group, test_palace.py",
     "landmarks/palace-furniture": "M10 palace-group, test_palace.py and test_memorial.py",
     "landmarks/apsley-gate": "M10 Hyde Park Corner: QA fit, park_landmarks.verify",

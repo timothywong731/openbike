@@ -12,19 +12,19 @@ public sealed record StatueSite(string Name, bool Lod1, double E, double N, doub
     public double Yaw => Math.PI - Bearing * Math.PI / 180;
 
     sealed record Spot(double? E, double? N, double? H, double? Bearing, double? Scale);
-    sealed record Entry(string? Name, bool Lod1, Spot? Site);
+    sealed record Entry(string? Name, bool Lod1, Spot? Site, Spot[]? Sites); // Sites: one model at several places (the Landseer lions)
     sealed record File(string? Dir, Entry[]? Assets);
 
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
 
-    /// <summary>The manifest's folder and its sited statues, in order; entries without a site are skipped (AssetManifest checks the rest of
+    /// <summary>The manifest's folder and its sited statues, in order (an entry's "sites" list stands its model at each); entries without a site are skipped (AssetManifest checks the rest of
     /// the file). Throws naming the statue for a site missing e, n, h or bearing.</summary>
     public static (string Dir, StatueSite[] Sites) Parse(string json)
     {
         var doc = JsonSerializer.Deserialize<File>(json, Options) ?? throw new JsonException("empty statue manifest");
-        var sites = (doc.Assets ?? []).Where(a => a.Site is not null).Select(a => a.Site is { E: { } e, N: { } n, H: { } h, Bearing: { } b }
-            ? new StatueSite(a.Name ?? "", a.Lod1, e, n, h, b, a.Site.Scale ?? 1)
-            : throw new JsonException($"{a.Name}: a site needs e, n, h and bearing")).ToArray();
+        var sites = (doc.Assets ?? []).SelectMany(a => (a.Site is { } one ? [one] : a.Sites ?? []).Select(s => s is { E: { } e, N: { } n, H: { } h, Bearing: { } b }
+            ? new StatueSite(a.Name ?? "", a.Lod1, e, n, h, b, s.Scale ?? 1)
+            : throw new JsonException($"{a.Name}: a site needs e, n, h and bearing"))).ToArray();
         return (doc.Dir ?? "", sites);
     }
 }
