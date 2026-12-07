@@ -108,3 +108,18 @@ def test_selfridges_bay_keeps_its_listed_rhythm_and_no_lettering():
     assert f["roof"] == "parapet" and f["storeys"] == 5 and 24 < f["height"] < 27
     _, colours, _ = bay(f["file"])
     assert not (np.abs(colours - SIGN) < .004).all(1).any(), "no lettering"
+
+
+@pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
+def test_a_fascias_lettering_faces_the_street(family, f):
+    """M12: every sign face winds towards the street (-Z in the GLB), so the shader's names show (half the premises fronts' had
+    turned to the wall)."""
+    gltf, binary = raw.read(MODELS / f"{f['file']}.glb")
+    for mesh in gltf["meshes"]:
+        for p in mesh["primitives"]:
+            pos = raw.accessor(gltf, binary, p["attributes"]["POSITION"])
+            col = raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3]
+            tri = raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)
+            sign = tri[(np.abs(col[tri[:, 0]] - SIGN) < .004).all(1)]
+            normal = np.cross(pos[sign[:, 1]] - pos[sign[:, 0]], pos[sign[:, 2]] - pos[sign[:, 0]])
+            assert (normal[:, 2] < 0).all(), f"{(normal[:, 2] >= 0).sum()} sign triangles face the wall"

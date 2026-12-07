@@ -363,6 +363,12 @@ class Bay(KitMesh):
             finishes = [self.finishes[f[index]] for f in bm.faces]
             bm.faces.layers.int.remove(index)
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        # M12: a fascia's lettering faces the street. The recalculation can turn a lone face round, which had hidden the names on
+        # half the premises fronts (F3) from the street.
+        bm.normal_update()
+        for f, (finish, _) in zip(bm.faces, finishes, strict=True):
+            if finish == "sign" and f.normal.y < 0:
+                f.normal_flip()
         bm.to_mesh(mesh)
         bm.free()
         mesh.materials.append(material)
