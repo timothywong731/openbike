@@ -172,6 +172,9 @@ public static class RoadMarkings
     // either side of the line's centre), within 250 mm of the kerb; 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
     public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.20;
     public const double SquareM = 0.5, SquarePitchM = 1.0;
+    /// <summary>A signal crossing with another carriageway this close along the road (a junction's crossing, set back by the corner's
+    /// radius) belongs to the signal junction: no zig-zags.</summary>
+    public const double JunctionCrossingM = 15;
     // Kerbside (1018.1 double yellow, 1017 single, red routes the same in red; 1028.4 bays): from the kerb face.
     public const double KerbLine1M = 0.25, KerbLine2M = 0.45, BayM = 2.0;
     public const double BusLaneM = 3.0, BusLineW = 0.25, CycleLaneM = 1.5, CycleLineW = 0.15, TextEveryM = 150, SymbolEveryM = 100;
@@ -297,7 +300,9 @@ public static class RoadMarkings
         crossings.Sort((a, b) => a.S.CompareTo(b.S));
 
         var blockedCentre = new List<(double, double)>(); var hazard = new List<(double, double)>(); var blockedKerbside = new List<(double, double)>();
-        var blockedLanes = new List<(double, double)>();
+        var blockedLanes = new List<(double, double)>(); var zigAreas = new List<(double A, double Z)>();
+        // another carriageway at s: on the centreline or at either kerb (a side road that joins or crosses here)
+        bool Junction(double s) => CentreOnOther(s, 0.05) || new[] { -1, 1 }.Any(side => t.Offset(s, side * (Half(s) + 0.1)) is var (e, n) && OnOther(e, n, 0.05));
 
         foreach (var (s, c) in crossings)
         {
@@ -318,22 +323,21 @@ public static class RoadMarkings
                     if (c.Kind == "zebra") Across(marks, at, o0, o1, TransverseW, Paint.White, GiveWayDashM, GiveWayGapM);
                     else Across(marks, at, o0, o1, StopLineW, Paint.White);
                 }
-                // 1001.3 zig-zags at both kerbs and the centre, both sides of the crossing
-                foreach (var dir in new[] { 1, -1 })
-                {
-                    var (a, z) = dir > 0 ? (s + zig0, s + zig0 + Zigs * ZigM) : (s - zig0 - Zigs * ZigM, s - zig0);
-                    blockedKerbside.Add((a, z)); blockedCentre.Add((a, z));
-                    var lines = new List<Func<double, double>> { q => -Half(q) + 0.45, q => Half(q) - 0.45 };
-                    if (f > 0 && b > 0) lines.Add(q => Lanes(span.Tags, span.Rev, Half(q) * 2).CentreFrac * Half(q));
-                    foreach (var o in lines)
-                        for (var k = 0; k < Zigs; k++)
+                // 1001.3 zig-zags: a stand-alone crossing's controlled area, Zigs marks each side, ending short of a junction's mouth (two
+                // marks or none). A junction's signal crossings have none (TSRGD 2016 Sch. 14, TSM ch. 5): their stop lines and studs only.
+                if (c.Kind == "zebra" || !Enumerable.Range(0, (int)(2 * JunctionCrossingM / 0.5) + 1).Any(k => Junction(s - JunctionCrossingM + k * 0.5)))
+                    foreach (var dir in new[] { 1, -1 })
+                    {
+                        var clearM = -1.0;   // how far out from the area's start the road stays clear of other carriageways
+                        for (var d = 0.0; d <= Zigs * ZigM + 0.5; d += 0.5)
                         {
-                            double q0 = a + k * ZigM, q1 = q0 + ZigM;
-                            if (q0 < 0 || q1 > len) continue;
-                            var sign = k % 2 == 0 ? -1 : 1;
-                            marks.Add(new Mark(q0, o(q0) + sign * ZigAmpM, q1, o(q1) - sign * ZigAmpM, LineW, Paint.White));
+                            var q = s + dir * (zig0 + d);
+                            if (q < 0 || q > len || Junction(q)) break;
+                            clearM = d;
                         }
-                }
+                        var n = Math.Min(Zigs, (int)Math.Floor((clearM - 0.5) / ZigM + 1e-9));
+                        if (n >= 2) zigAreas.Add(dir > 0 ? (s + zig0, s + zig0 + n * ZigM) : (s - zig0 - n * ZigM, s - zig0));
+                    }
                 blockedCentre.Add((s - zig0, s + zig0)); blockedKerbside.Add((s - zig0, s + zig0)); blockedLanes.Add((s - zig0, s + zig0));
                 // 1029 LOOK RIGHT / LOOK LEFT on the carriageway at each kerb, read from the kerb
                 var oneway = f == 0 ? -1 : b == 0 ? 1 : 0;
@@ -374,6 +378,30 @@ public static class RoadMarkings
                         marks.Add(new Mark(s - 1.4, (o0 + o1) / 2, s + 1.4, (o0 + o1) / 2, depth, controlled ? Paint.TactileRed : Paint.TactileBuff,
                             Glyph.Blister, Up.Ahead, Layer.Footway));
                     }
+        }
+
+        // The controlled areas' zig-zags at both kerbs and the centre, laid once: two crossings' areas that meet run on as one between them
+        // (TSM ch. 5), its marks stretched to fit, so the marks stay in step and never cross (laid twice they made diamonds).
+        zigAreas.Sort();
+        var areas = new List<(double A, double Z)>();
+        foreach (var r in zigAreas)
+            if (areas.Count > 0 && r.A <= areas[^1].Z + 1e-6) areas[^1] = (areas[^1].A, Math.Max(areas[^1].Z, r.Z));
+            else areas.Add(r);
+        foreach (var (a, z) in areas)
+        {
+            blockedKerbside.Add((a, z)); blockedCentre.Add((a, z));
+            var span = spans[SpanAt((a + z) / 2).I];
+            var (f, b, _) = Lanes(span.Tags, span.Rev, Half((a + z) / 2) * 2);
+            var lines = new List<Func<double, double>> { q => -Half(q) + 0.45, q => Half(q) - 0.45 };
+            if (f > 0 && b > 0) lines.Add(q => Lanes(span.Tags, span.Rev, Half(q) * 2).CentreFrac * Half(q));
+            var count = Math.Max(2, (int)Math.Round((z - a) / ZigM));
+            foreach (var o in lines)
+                for (var k = 0; k < count; k++)
+                {
+                    double q0 = a + (z - a) * k / count, q1 = a + (z - a) * (k + 1) / count;
+                    var sign = k % 2 == 0 ? -1 : 1;
+                    marks.Add(new Mark(q0, o(q0) + sign * ZigAmpM, q1, o(q1) - sign * ZigAmpM, LineW, Paint.White));
+                }
         }
 
         // Road ends: give way where the way gives way, else just stop the centre line at the junction.
