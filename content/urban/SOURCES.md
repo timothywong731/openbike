@@ -69,3 +69,23 @@ crown). Look-only reference: Historic England list entry 1239084 (44 lamp standa
 1911, Sir Aston Webb: twin bracketed lamps, fluted stem; theirs carry a ship over a cypher, the concept a crown), which also gives the
 count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the Palace
 forecourt, where palace.py's older lamps stood. 1,904 triangles (LOD0) and 508 (LOD1); qa_check passed with no errors.
+
+## The Mall's garden wall
+
+`mall-garden-wall.glb` is original OpenBike geometry from `tools/assets/mall_walls.py` (moved from `high_street.py` in M10). It is a 4 m
+module that UrbanDressing repeats along OSM ways 868706040 (wall=brick, height 2.5 m) and 868706035 (2.12 m), © OpenStreetMap
+contributors, ODbL. These are the Lancaster House and Clarence House grounds' boundary to The Mall. Reference: Historic England list
+entry 1236547, the Lancaster House boundary wall (c. 1833): stock brick with Portland stone coping. Finishes follow the art bible
+palette: London stock brick #eabe5e in three uneven weathered patches over a darker footing, under a Portland saddleback coping with a
+drip. 96 triangles; qa_check passed with no errors. `tools/assets/tests/test_mall_walls.py` checks size, finish and budget.
+
+## Union flags along The Mall
+
+Core `MallFlags` places the kit's flagpole and Union flag cloth (`flagpole.glb`, `union_flag.gdshader`) along The Mall. No open dataset
+maps the poles: OSM has none, and the plane trees hide them from the LiDAR. The rule comes from look-only photographs, none traced:
+white poles with a blue foot in the kerb line, in pairs across the road, two in every gap between the crowned lamps (which stand
+further back), with the gaff arm over the road, along the full-width Mall. The photographs:
+[Peter Trimming, *Flags Along the Mall, London*, 16 September 2010](https://www.geograph.org.uk/photo/2068712), CC BY-SA 2.0;
+[Richard Humphrey, *Flags lining the Mall, London*, 31 May 2009](https://www.geograph.org.uk/photo/2161406), CC BY-SA 2.0;
+[LondonHistoryatHome, *Union flags on the mall*, 20 February 2021](https://commons.wikimedia.org/wiki/File:Union_flags_on_the_mall.jpg),
+CC BY-SA 4.0. The positions are an estimate from these photographs, not a survey.

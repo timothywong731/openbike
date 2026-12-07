@@ -4,8 +4,9 @@ blender -b --factory-startup --python-exit-code 1 --python tools/assets/horse_gu
 
 References (content/landmarks/SOURCES.md): the plan from the cached OSM footprint (way 133153176) and the EA LiDAR 1 m DSM, which
 also gives every height (the Parade at 3.9 m OD, the courtyard at 4.0); the composition from Historic England's list entry 1066100
-(a centre block with corner towers and a clock turret over the archway; links; pedimented end pavilions facing the Parade) and
-look-only Wikimedia Commons and Geograph photographs. Frame: x along the Parade front (negative north), y across it (negative toward
+(Portland stone and slate; the centre block with inscribed Venetian windows and a balustraded parapet over the vaulted carriage
+archway and its side footways; the octagonal domed clock tower; set-back five-window wings with arcaded ground floors; pedimented
+terminal pavilions with Venetian windows; pyramidal slate roofs over the towers). Frame: x along the Parade front (negative north), y across it (negative toward
 the Parade), z m OD. Measured from the DSM in this frame:
 - centre block x -18..15 (its axis x -1.5), Parade front y -27, back on the Whitehall courtyard y -3.5; front cornice 18.0-18.9,
   roof 19-20; corner towers x -18..-12 and 9..15 to 21.7, their pyramid roofs 23.9; the clock turret 6 m square at y -18.5..-12.5,
