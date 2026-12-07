@@ -102,17 +102,48 @@ def test_lodge_on_its_footprints_and_heights(lg):
     for fp in d["footprints"]:   # each outline is built, from below the lowest ground
         on = near_ring(verts[:, :2], fp) < .05
         assert on.any() and verts[on, 2].min() <= d["base"]
-    # Hanover's LiDAR is canopy: Clarence's heights; the garden office's parapet is its top (no stack)
-    top = 7.6 if lg.get("canopy") else d["eaves"] - d["ground"] + .55 if lg.get("under_canopy") else d["top"] - d["ground"]
+    glass = np.all(np.abs(rgba[:, :3] - linear("3a4046")) < 2 / 255, axis=1)
+    if lg.get("storeys") == 2:
+        two_storey_lodge(lg, d, verts, rgba, glass)
+        return
+    # the garden office's parapet is its top (no stack)
+    top = d["eaves"] - d["ground"] + .55 if lg.get("under_canopy") else d["top"] - d["ground"]
     assert top <= verts[:, 2].max() - d["ground"] <= top + 2.0, (lg["name"], verts[:, 2].max() - d["ground"], top)
     # one tall sash a bay, from 0.9 m over the ground to 0.7 m under the eaves (the list entries' lofty single storeys), with a
     # round head where arched
-    glass = np.all(np.abs(rgba[:, :3] - linear("3a4046")) < 2 / 255, axis=1)
-    eaves = 4.7 if lg.get("canopy") else d["eaves"] - d["ground"]
+    eaves = d["eaves"] - d["ground"]
     z = verts[glass, 2] - d["ground"]
     assert abs(z.min() - .9) < .05 and abs(z.max() - (eaves - .7)) < .05, (lg["name"], z.min(), z.max(), eaves)
     heads = glass & (verts[:, 2] - d["ground"] > eaves - 1.2) & (verts[:, 2] - d["ground"] < eaves - .75)   # a round head's fan
     assert heads.any() == lg.get("arched", False), f"{lg['name']}: round heads only where the list entry has them"
+
+
+def two_storey_lodge(lg, d, verts, rgba, glass):
+    """Hanover Gate Lodge (list entry 1066689): two storeys, "a doorway and one window to each face (2 blind)", a leaded pyramidal
+    roof to a central stack. Its LiDAR is canopy: the chosen heights (eaves 7.5 m, the stack's pots 10.6 m)."""
+    h = verts[:, 2] - d["ground"]
+    assert 10.2 <= h.max() <= 11.0, h.max()
+    (fp,) = d["footprints"]
+    ring = fp if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(fp, fp[1:] + fp[:1])) > 0 else fp[::-1]
+    sides = list(zip(ring, ring[1:] + ring[:1]))
+
+    def faces(mask):   # which sides of the outline the points stand at
+        p = verts[mask, :2]
+        return set(np.argmin(np.stack([near_segment(p, a, b) for a, b in sides], 1), 1).tolist())
+
+    iron = np.all(np.abs(rgba[:, :3] - linear("1c1b20")) < 2 / 255, axis=1)
+    assert faces(iron & (h < 3.0)) == {0, 1, 2, 3}, "a door in each face"
+    assert faces(glass & (h > 2.6) & (h < 3.3)) == {0, 1, 2, 3}, "its fanlight"
+    # the first storey: one window to each face, two of them blind (no glass); the blind pair the two turned most nearly to "blind"
+    glazed = faces(glass & (h > 4.6))
+    bearing = [math.degrees(math.atan2(b[1] - a[1], a[0] - b[0])) % 360 for a, b in sides]   # each side's outward bearing
+    shut = sorted(range(4), key=lambda i: abs((bearing[i] - lg["blind"] + 180) % 360 - 180))[:2]
+    assert glazed == {0, 1, 2, 3} - set(shut), (glazed, shut)
+    shade = np.all(np.abs(rgba[:, :3] - linear("cbbc9f")) < 2 / 255, axis=1)
+    assert set(shut) <= faces(shade & (h > 5.0) & (h < 6.8)), "the blind windows' panels"
+    # a leaded pyramid rising over the eaves to the stack
+    lead = np.all(np.abs(rgba[:, :3] - linear("b0aeb7")) < 2 / 255, axis=1)
+    assert abs(h[lead].min() - 7.48) < .05 and abs(h[lead].max() - 8.8) < .05
 
 
 def tris_of(name):
@@ -197,12 +228,44 @@ def test_dormers_only_where_the_list_entry_has_them(t):
         assert not tops.any(), f"{t['name']}: dormers its list entry does not have"
 
 
+FLOORS, ENTAB = (4.4, 4.6, 3.6, 3.1), 1.2
+
+
+def scale(p, c):
+    """regents.Part's storey scale: Nash's proportions stretched to meet the LiDAR's roof line."""
+    attic = {"mansard": 3.3, "storey": 3.95, "none": 1.6}[c["attic"]]
+    return max(.75, min(1.35, (p["top"] - p["ground"] - attic) / (sum(FLOORS[:c["storeys"]]) + ENTAB)))
+
+
 def Part_wall(p, c, t):
     """A part's wall head (regents.Part's arithmetic: the mansard rises from it)."""
-    floors, entab = (4.4, 4.6, 3.6, 3.1), 1.2
-    attic = {"mansard": 3.3, "storey": 3.95, "none": 1.6}[c["attic"]]
-    s = max(.75, min(1.35, (p["top"] - p["ground"] - attic) / (sum(floors[:c["storeys"]]) + entab)))
-    return p["ground"] + (sum(floors[:c["storeys"]]) + entab) * s + (3.0 * s if c["attic"] == "storey" else 0)
+    s = scale(p, c)
+    return p["ground"] + (sum(FLOORS[:c["storeys"]]) + ENTAB) * s + (3.0 * s if c["attic"] == "storey" else 0)
+
+
+def fans(tris):
+    """Which triangles are a round head's segments: isosceles, 30 degrees at the apex (the kit's 6-segment half-discs; a box's or
+    a pane's triangles are right-angled)."""
+    e = np.sort(np.linalg.norm(tris - np.roll(tris, 1, axis=1), axis=2), axis=1)
+    ok = e[:, 2] > 1e-6
+    return ok & (np.abs(e[:, 1] - e[:, 2]) < 1e-3) & (np.abs(e[:, 0] - 2 * math.sin(math.pi / 12) * e[:, 2]) < 1e-3)
+
+
+@pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
+def test_round_headed_ground_floor_windows_only_where_the_list_entry_has_them(t):
+    """Nos 21-22 York Terrace East (list entry 1066045): "semicircular arched ground floor windows". Its front's ground-floor
+    windows have round heads (a fan of glass in a painted rim, under the podium); no other terrace's ground floor has one."""
+    tris, rgba = tris_of(t["name"])
+    data = SURVEY["terraces"][t["name"]]
+    heads = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1) & fans(tris)]
+    for p, c in zip(data["parts"], t["parts"]):
+        podium = p["ground"] + FLOORS[0] * scale(p, c)
+        front = np.array([near_segment(heads.mean(1)[:, :2], a, b) + 1.5 for a, b in p["front"]]).min(0)   # (near_segment: -1.5)
+        ground = (front < .2) & (heads[:, :, 2].max(1) < podium)
+        if c.get("ground_heads") == "arched":
+            assert ground.sum() >= 6 * 4, f"{t['name']}: its ground floor's round-headed windows are missing ({ground.sum() // 6})"
+        else:
+            assert not ground.any(), f"{t['name']}: round heads its list entry does not give"
 
 
 def samples(tris):

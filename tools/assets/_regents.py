@@ -12,6 +12,7 @@ Kit vocabulary, per part:
 - ground: "rusticated" (channelled), "loggia" (a Greek Doric colonnade screening the ground floor, balustraded on top), "arcade"
   (a segmental arcaded loggia), "colonnade" (coupled Ionic columns on square plinths, balustraded: Park Crescent), "engaged" (engaged
   Ionic columns: Ulster Terrace), "plain" (a stucco ground floor under a string course: Doric Villa).
+- ground_heads: "arched" gives the front's ground-floor windows semicircular heads (21-22 York Terrace East).
 - balcony: a continuous cast-iron balcony at the first floor.  attic: "mansard" (slate), "storey" (stucco, arched windows) or
   "none" (a blocking course before a low roof: Doric Villa).
 - per terrace, from its list entry: dormers (on the mansard, one over each front window, behind the parapet), doors (a front door
@@ -146,7 +147,7 @@ TERRACES = [
     # giant portico of attached Corinthian columns, the principal modillion cornice over the second floor, an attic cornice and
     # blocking course. Its park front is all windows (the entrances are behind, as York Terrace's).
     dict(name="york-terrace-east-21-22", batch="south", front=345, parts=[
-        dict(ways=[684220962], storeys=3, ground="rusticated", balcony=False, attic="storey",
+        dict(ways=[684220962], storeys=3, ground="rusticated", balcony=False, attic="storey", ground_heads="arched",
              features=[dict(kind="portico", at=.5, w=8, cols=4, free=False)]),
     ]),
     dict(name="york-terrace-west", batch="west", order="ionic", front=345, parts=[
@@ -197,15 +198,22 @@ TERRACES = [
 # The park lodges at its gates, on their OSM footprints, and No 12 Park Square East's garden office. A lodge is one or more outlines
 # (OSM ways) under one set of heights, one tall storey with full-height sashes from the sill to under the cornice. "arched": their
 # sashes are round-headed (the list entries' semicircular or round-arched windows). "bays": windows a side (default one every
-# 2.6 m). "canopy": its LiDAR is tree canopy, so it takes Clarence Gate Lodge's measured heights. "roof_over": its roof is measured
-# on the DSM points standing this far over the ground only (its outlines overhang the lawn: No 1's eastern half reads 0-3 m).
-# "under_canopy": its own low roof shows between the branches (the DSM's low quartile).
+# 2.6 m). "roof_over": its roof is measured on the DSM points standing this far over the ground only (its outlines overhang the
+# lawn: No 1's eastern half reads 0-3 m). "under_canopy": its own low roof shows between the branches (the DSM's low quartile).
+# "storeys": 2 builds the two-storey lodge (regents.lodge2) at fixed heights, its LiDAR being canopy; "blind": the bearing its
+# blind first-floor windows face (the two faces turned most nearly that way).
 LODGES = [
     # Clarence Gate Lodge (NHLE 1291503): one storey, three windows wide, semicircular glazing-bar sashes recessed for one order.
     dict(name="clarence-gate-lodge", batch="west", ways=[684901994], arched=True),
-    # Hanover Gate Lodge (NHLE 1066689): a doorway and one window to each face, a leaded pyramidal roof to a central stack. The entry
-    # gives two storeys; its LiDAR is canopy, so it keeps Clarence Gate Lodge's heights (one storey, as OSM's building:levels 1).
-    dict(name="hanover-gate-lodge", batch="west", ways=[684995188], canopy=True, bays=1),
+    # Hanover Gate Lodge (NHLE 1066689, Nash c.1822-23, on the island between the arms of Hanover Gate): two storeys, square with
+    # chamfered corners, a doorway and one window to each face (two of the windows blind), the ground floor channelled, its corners
+    # built out into semicircular-arched niches, pairs of scrolled consoles on a blocking course under the first floor, a dentil
+    # cornice, a leaded pyramidal roof to an octagonal central stack. The list entry's two storeys stand over OSM's building:levels
+    # 1, as Gloucester Gate Lodge's entry stands over OSM's 2. Its LiDAR is canopy, so the heights are chosen: the ground storey to
+    # its blocking course as tall as Clarence Gate Lodge's measured storey (4.6 m), a lower first storey, eaves at 7.5 m (under the
+    # canopy's 7.75 m). The entry does not say which windows are blind: the two turned most nearly east, into the park, are; the
+    # glazed ones look west over Park Road and north up it, the public approach.
+    dict(name="hanover-gate-lodge", batch="west", ways=[684995188], storeys=2, blind=90),
     # Gloucester Gate Lodge (NHLE 1078330; OSM addr:housename, Nos 1-3), on the park side of Gloucester Gate: three outlines, 14-17 m
     # from the Outer Circle and 16 m north of the gate's barrier. The entry: single storey, a round-arched sash in each bay, rusticated
     # stucco, a Doric entablature; its LiDAR eaves at 5.4 m fit one lofty storey (OSM's building:levels 2 does not).

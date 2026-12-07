@@ -44,7 +44,7 @@ PITCH = 2.55          # window pitch along a front: three windows to a 7.65 m ho
 FLOORS = (4.4, 4.6, 3.6, 3.1)   # raised ground floor (with the podium), piano nobile, second, third
 ENTAB, MANSARD, ATTIC, PARAPET = 1.2, 3.3, 3.0, .95
 LOW_ROOF = 1.6        # attic "none": the blocking course and a low slate roof behind it (Doric Villa)
-AREA = 1.45           # the basement area's width: its railings stand this far out from the front
+AREA = 1.45           # the basement area's width: its railings stand 0.15 m inside it, 1.30 m out from the front
 
 
 def linear(code):
@@ -128,14 +128,17 @@ class Mesh:
             f.append(tuple(range(n, 2 * n)))
         self.add(v, f, finish)
 
-    def band(self, outer, inner, z0, z1, finish):
-        """A wall ring between two rings of as many points (a parapet): outer face, inner face, top."""
+    def band(self, outer, inner, z0, z1, finish, bottom=False):
+        """A wall ring between two rings of as many points (a parapet): outer face, inner face, top (and its underside: a course
+        projecting over a wall a rider looks up at)."""
         n = len(outer)
         v = [(x, y, z) for z in (z0, z1) for x, y in outer] + [(x, y, z) for z in (z0, z1) for x, y in inner]
         o, i_ = 0, 2 * n
         f = [(o + i, o + (i + 1) % n, o + n + (i + 1) % n, o + n + i) for i in range(n)]
         f += [(i_ + (i + 1) % n, i_ + i, i_ + n + i, i_ + n + (i + 1) % n) for i in range(n)]
         f += [(o + n + i, o + n + (i + 1) % n, i_ + n + (i + 1) % n, i_ + n + i) for i in range(n)]
+        if bottom:
+            f += [(o + (i + 1) % n, o + i, i_ + i, i_ + (i + 1) % n) for i in range(n)]
         self.add(v, f, finish)
 
     def tris(self):
@@ -299,6 +302,20 @@ class Part:
         self.heights = [FLOORS[0] * s - .9 * s] + [h * s for h in FLOORS[1:storeys]]
 
 
+def half_disc(m, frame, x, zc, r, d, finish):
+    """A front-facing half-disc d out from an edge, centred at x, zc, 6 segments: a niche's head, or an arched window's glass or
+    rim."""
+    pts = [(x + r * math.cos(math.pi * q / 6), zc + r * math.sin(math.pi * q / 6)) for q in range(7)]
+    m.add([frame(u, d, z) for u, z in pts] + [frame(x, d, zc)], [(7, q, q + 1) for q in range(6)], finish, fixed=True)
+
+
+def round_head(m, frame, x, zr, rr, zg, rg):
+    """A semicircular head over an opening at x: a half-disc of glass (centre height zg, radius rg) 1.5 cm in front of its painted
+    rim (zr, rr)."""
+    half_disc(m, frame, x, zr, rr, .015, "bar")
+    half_disc(m, frame, x, zg, rg, .03, "glass")
+
+
 def windows(m, frame, length, part, front):
     """Sash windows along one edge: every PITCH, a storey's height apart. Returns the slots' centres."""
     n = int(length / PITCH)
@@ -327,12 +344,19 @@ def windows(m, frame, length, part, front):
                 door(m, frame, x, part, zt)
                 part.doors.setdefault(id(frame), []).append(x)
                 continue
-            m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, zt + .16, "bar")            # surround
-            m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, zt, "glass")                                   # glass
-            m.box(frame, x - .03, x + .03, -.06, .05, zb + .01, zt - .01, "bar", keep="x")                   # glazing bar
-            m.box(frame, x - w / 2 + .01, x + w / 2 - .01, -.06, .056, (zb + zt) / 2 - .035, (zb + zt) / 2 + .035, "bar", keep="z")
+            arched = ground and part.c.get("ground_heads") == "arched"
+            top = zt - w / 2 if arched else zt   # a semicircular head springs from the sash's top, its crown at zt
+            if arched:   # the surround stops at the springing, open on top (its top would lie in the glass box's)
+                m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, top, "bar", keep="x")
+            else:
+                m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, zt + .16, "bar")        # surround
+            m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, top, "glass")                                  # glass
+            m.box(frame, x - .03, x + .03, -.06, .05, zb + .01, top - .01, "bar", keep="x")                  # glazing bar
+            m.box(frame, x - w / 2 + .01, x + w / 2 - .01, -.06, .056, (zb + top) / 2 - .035, (zb + top) / 2 + .035, "bar", keep="z")
             m.box(frame, x - w / 2 - .26, x + w / 2 + .26, -.06, .13, zb - .2, zb - .1, "stucco")          # sill
-            if piano or (ground and part.c["ground"] not in ("rusticated", "engaged", "plain")):   # engaged: the entablature heads them
+            if arched:
+                round_head(m, frame, x, top, w / 2 + .12, top, w / 2)
+            elif piano or (ground and part.c["ground"] not in ("rusticated", "engaged", "plain")):   # engaged: the entablature heads them
                 m.box(frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .2, zt + .36, "stucco")      # cornice hood
                 if piano and part.c.get("hoods") == "pediment":
                     pediment(m, frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .36, .42, "stucco", "stucco")
@@ -771,17 +795,89 @@ def terrace(t):
 
 def lodge(lg):
     """A park lodge: each of its outlines a stucco block to the eaves, cornice and parapet, a low hipped roof (or a flat one), a
-    chimney stack, tall sash windows on every side from the sill to under the cornice (round-headed where arched)."""
+    chimney stack, tall sash windows on every side from the sill to under the cornice (round-headed where arched); or, at two
+    storeys, Hanover Gate Lodge (lodge2)."""
     d = SURVEY["lodges"][lg["name"]]
     m = Mesh()
     g = d["ground"]
-    # Hanover Gate's LiDAR there is tree canopy: the heights follow Clarence Gate's
-    eaves = 4.7 if lg.get("canopy") else d["eaves"] - g
-    top = 7.6 if lg.get("canopy") else d["top"] - g
     for footprint in d["footprints"]:
-        lodge_block(m, ccw([tuple(p) for p in footprint]), g, d["base"], eaves, top, lg.get("arched", False), lg.get("bays"),
-                    stack=not lg.get("under_canopy"))
+        ring = ccw([tuple(p) for p in footprint])
+        if lg.get("storeys") == 2:
+            lodge2(m, ring, g, d["base"], lg["blind"])
+        else:
+            lodge_block(m, ring, g, d["base"], d["eaves"] - g, d["top"] - g, lg.get("arched", False), lg.get("bays"),
+                        stack=not lg.get("under_canopy"))
     return m, d["origin"]
+
+
+# lodge2's heights over the ground, chosen (its LiDAR is canopy; _regents.LODGES): the ground storey to 4.0 m, its blocking course
+# to 4.6 m (Clarence Gate Lodge's measured storey), the eaves 7.5 m, the pyramid's apex 8.8 m, the stack 10.2 m
+L2_GROUND, L2_COURSE, L2_EAVES, L2_APEX = 4.0, 4.6, 7.5, 8.8
+
+
+def lodge2(m, ring, g, base, blind):
+    """Hanover Gate Lodge (list entry 1066689): two storeys on a square plan with chamfered corners. The channelled ground storey
+    has a doorway with a fanlight in each face and a semicircular-arched niche (a shaded panel) in each built-out corner; a
+    blocking course carries the first storey, set in, with one window to each face on a pair of consoles (plain blocks for the
+    entry's scrolled ones) with a panel for the swag between, the two windows turned most nearly to the bearing `blind` blind (a
+    painted panel in the surround); a dentil cornice; a leaded pyramidal roof to an octagonal central stack."""
+    assert len(ring) == 4, "a four-sided outline"
+    oct_ = []   # the outline's corners chamfered 0.75 m back along each side
+    for i in range(4):
+        p1 = ring[i]
+        for q in (ring[i - 1], ring[(i + 1) % 4]):
+            k = .75 / math.dist(p1, q)
+            oct_.append((p1[0] + (q[0] - p1[0]) * k, p1[1] + (q[1] - p1[1]) * k))
+    upper = inset(oct_, .2)
+    gf, bc, eaves = g + L2_GROUND, g + L2_COURSE, g + L2_EAVES
+    m.prism(oct_, base - .3, gf + .02, "rustic", top=False)                       # the channelled ground storey
+    m.prism(upper, bc - .05, eaves - .3, "stucco", top=False)                     # the first storey
+    m.band(inset(oct_, -.12), inset(oct_, .3), gf, bc, "stucco", bottom=True)     # the blocking course
+    m.band(inset(upper, -.3), inset(upper, .15), eaves - .45, eaves, "stucco", bottom=True)   # the cornice
+    rr = inset(upper, .1)
+    cx, cy = sum(p[0] for p in rr) / 8, sum(p[1] for p in rr) / 8
+    m.add([(x, y, eaves - .02) for x, y in rr] + [(cx, cy, g + L2_APEX)], [(i, (i + 1) % 8, 8) for i in range(8)], "lead")
+    # the octagonal stack, square to the walls, its cap and two pots
+    t = math.atan2(oct_[2][1] - oct_[1][1], oct_[2][0] - oct_[1][0])
+    m.ring(cx, cy, [(g + L2_APEX - .4, .5), (g + 9.95, .5), (g + 9.95, .6), (g + 10.2, .6)], 8, "stucco", phase=t + math.pi / 8)
+    for k in (-1, 1):
+        m.ring(cx + .25 * k * math.cos(t), cy + .25 * k * math.sin(t), [(g + 10.15, .14), (g + 10.6, .11)], 6, "pot")
+    # oct_ alternates a corner's chamfer (i even: oct_[i] -> oct_[i + 1]) and a main face; upper (inset) keeps its order
+    edge = lambda ring, i: frame_of(ring[i], ring[(i + 1) % len(ring)])
+    bearing = lambda i: math.degrees(math.atan2(oct_[(i + 1) % 8][1] - oct_[i][1], oct_[i][0] - oct_[(i + 1) % 8][0])) % 360
+    mains = range(1, 8, 2)
+    shut = sorted(mains, key=lambda i: abs((bearing(i) - blind + 180) % 360 - 180))[:2]
+    for i in range(0, 8, 2):   # each corner built out, a plain semicircular-arched niche in it
+        fr, L = edge(oct_, i)
+        m.box(fr, .05, L - .05, -.3, .12, base - .3, gf + .01, "rustic")
+        m.quad(fr, L / 2 - .3, L / 2 + .3, .1215, g + .7, g + 2.3, "shade")
+        half_disc(m, fr, L / 2, g + 2.3, .3, .1215, "shade")
+    for i in mains:            # each face's doorway: step, architrave, door, fanlight, cornice head
+        fr, L = edge(oct_, i)
+        x = L / 2
+        m.box(fr, x - .8, x + .8, -.06, .35, base - .3, g + .15, "stone")
+        m.box(fr, x - .75, x + .75, -.06, .02, g + .14, g + 3.35, "bar")
+        m.quad(fr, x - .55, x + .55, .0215, g + .15, g + 2.62, "iron")
+        m.quad(fr, x - .55, x + .55, .0215, g + 2.72, g + 3.2, "glass")
+        m.box(fr, x - .85, x + .85, -.06, .22, g + 3.34, g + 3.53, "stucco")
+        # its first-floor window (or a blind panel in the surround) on a pair of consoles with a swag between
+        fr, L = edge(upper, i)
+        x, zb, zt = L / 2, bc + .55, eaves - .75
+        m.box(fr, x - .62, x + .62, -.06, .015, zb - .12, zt + .12, "bar")
+        m.box(fr, x - .5, x + .5, -.06, .03, zb, zt, "shade" if i in shut else "glass")
+        if i not in shut:
+            m.box(fr, x - .03, x + .03, -.06, .05, zb + .01, zt - .01, "bar", keep="x")
+            m.box(fr, x - .49, x + .49, -.06, .056, (zb + zt) / 2 - .035, (zb + zt) / 2 + .035, "bar", keep="z")
+        m.box(fr, x - .76, x + .76, -.06, .13, zb - .2, zb - .1, "stucco")
+        for u in (-.55, .55):
+            m.box(fr, x + u - .09, x + u + .09, -.06, .2, bc - .02, zb - .19, "stone")
+        m.box(fr, x - .4, x + .4, -.06, .07, zb - .45, zb - .25, "stone")
+    for i in range(8):         # the dentils under the cornice, on every face
+        fr, L = edge(upper, i)
+        k = max(1, int((L - .2) / .28))
+        for j in range(k):
+            u = .1 + (j + .5) * (L - .2) / k
+            m.box(fr, u - .06, u + .06, -.06, .16, eaves - .62, eaves - .44, "stucco")
 
 
 def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True):
@@ -829,13 +925,8 @@ def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True):
             m.box(fr, x - .03, x + .03, -.06, .05, zb + .01, spring - .01, "bar", keep="x")
             m.box(fr, x - .53, x + .53, -.06, .05, (zb + spring) / 2 - .03, (zb + spring) / 2 + .03, "bar", keep="z")
             m.box(fr, x - .75, x + .75, -.06, .13, zb - .22, zb - .12, "stucco")
-            if arched:   # the head: a half-disc of glass in a painted rim, 6 segments
-                rim = [(x + .7 * math.cos(math.pi * q / 6), spring + .15 + .7 * math.sin(math.pi * q / 6)) for q in range(7)]
-                glass = [(x + .55 * math.cos(math.pi * q / 6), spring + .55 * math.sin(math.pi * q / 6)) for q in range(7)]
-                m.add([fr(u, .015, z) for u, z in rim] + [fr(x, .015, spring + .15)], [(7, q, q + 1) for q in range(6)], "bar",
-                      fixed=True)
-                m.add([fr(u, .03, z) for u, z in glass] + [fr(x, .03, spring)], [(7, q, q + 1) for q in range(6)], "glass",
-                      fixed=True)
+            if arched:
+                round_head(m, fr, x, spring + .15, .7, spring, .55)
 
 
 def gate_pier():
