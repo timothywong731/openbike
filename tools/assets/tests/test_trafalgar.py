@@ -4,6 +4,7 @@ Sources: OSM (ODbL) multipolygons 5257684 and 13047719 (the fountains), ways 153
 four plinths), walls 267205319 and 267212515 (the terrace), the highway=street_lamp nodes on the square; EA LiDAR DTM (the lower
 square 9.4-9.6 m OD, the terrace 12.1-12.3 m) and DSM over George IV (16.3-16.8 m).
 """
+import ast
 import json
 import math
 import re
@@ -109,3 +110,74 @@ def test_square_is_scripted_geometry_in_four_draws():
     meshes = glb_inspect.load(MODELS / "trafalgar-square.glb")
     assert sorted(m.name.split("_", 1)[1] for m in meshes) == ["London Finish", "London Glazing", "Portland Stone", "water"]
     assert sum(len(m.faces) for m in meshes) < 50000
+
+
+# ---- TrafalgarSite.cs (the walkers' cuts round the square's solids) mirrors trafalgar.py's outlines and lamp nodes ----------------------
+def script_constants():
+    """trafalgar.py's module constants and podium_outline's defaults, read without bpy."""
+    tree = ast.parse((ROOT / "tools/assets/trafalgar.py").read_text(encoding="utf-8"))
+    out = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            try:
+                value = ast.literal_eval(node.value)
+            except ValueError:
+                continue
+            for target in node.targets:
+                names = target.elts if isinstance(target, ast.Tuple) else [target]
+                values = value if isinstance(target, ast.Tuple) else [value]
+                out.update({n.id: v for n, v in zip(names, values)})
+        elif isinstance(node, ast.FunctionDef) and node.name == "podium_outline":
+            args = [a.arg for a in node.args.args][-len(node.args.defaults):]
+            out["podium"] = [out[d.id] if isinstance(d, ast.Name) else ast.literal_eval(d) for d in node.args.defaults]
+            assert args == ["half", "arm", "end"], args
+    source = (ROOT / "tools/assets/trafalgar.py").read_text(encoding="utf-8")
+    out["pedestals"] = [tuple(map(float, m)) for m in re.findall(r"pedestal\(b, cx, cy, ([\d.]+), ([\d.]+),", source)]
+    return out
+
+
+def site_constants():
+    """TrafalgarSite.cs's podium call, basins, plinths, walls and posts."""
+    text = (ROOT / "src/OpenBike.Core/World/TrafalgarSite.cs").read_text(encoding="utf-8")
+    num = r"-?[\d.]+"
+
+    def block(name):
+        return re.search(rf"{name}\s*=\s*\[(.*?)\];", text, re.S).group(1)
+
+    def points(chunk):
+        return [tuple(float(v) for v in p) for p in re.findall(rf"\(({num}), ({num})\)", chunk)]
+
+    def lines(name):
+        return [points(c) for c in re.findall(r"\[([^\[\]]*)\]", block(name))]
+
+    return {
+        "podium": [float(v) for v in re.search(rf"Podium\(({num}), ({num}), ({num})\)", text).groups()],
+        "basins": lines("Basins"),
+        "plinths": [tuple(float(v) for v in p) for p in re.findall(rf"\(({num}), ({num}), ({num}), ({num})\)", block("Plinths"))],
+        "terrace": lines("TerraceWalls"),
+        "sides": lines("SideWalls"),
+        "posts": [tuple(float(v) for v in p) for p in re.findall(rf"\(({num}), ({num}), ({num})\)", block("Posts"))],
+    }
+
+
+def same_line(a, b, tol=.03):
+    return len(a) == len(b) and all(math.dist(p, q) <= tol for p, q in zip(a, b))
+
+
+def test_trafalgar_site_mirrors_the_script():
+    """The walkers' cuts (TrafalgarSite.cs) stand where trafalgar.py builds the solids, within 3 cm: a moved basin, plinth, wall or lamp
+    in one file and not the other fails here."""
+    py, cs = script_constants(), site_constants()
+    assert cs["podium"] == py["podium"]
+    assert len(cs["basins"]) == 2 and same_line(cs["basins"][0], py["WEST_BASIN"]) and same_line(cs["basins"][1], py["EAST_BASIN"])
+    south, north = py["pedestals"]
+    want = [(*py["NAPIER"], *south), (*py["HAVELOCK"], *south), (*py["FOURTH"], *north), (*py["GEORGE"], *north)]
+    assert len(cs["plinths"]) == 4 and all(math.dist(p, q) <= .03 for p, q in zip(cs["plinths"], want)), (cs["plinths"], want)
+    walls = py["TERRACE_WALLS"] + py["CHEEKS"]
+    assert len(cs["terrace"]) == len(walls) and all(same_line(a, b) for a, b in zip(cs["terrace"], walls))
+    assert len(cs["sides"]) == 2 and all(same_line(a, b) for a, b in zip(cs["sides"], py["SIDE_WALLS"]))
+    lamps = list(py["LAMPS"])
+    posts = [(x, y) for x, y, _ in cs["posts"]]
+    assert len(posts) == len(lamps)
+    assert all(min(math.dist(p, q) for q in lamps) <= .03 for p in posts), "a post with no lamp under it"
+    assert all(min(math.dist(p, q) for q in posts) <= .03 for p in lamps), "a lamp with no post round it"
