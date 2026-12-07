@@ -44,6 +44,9 @@ public class PalaceSiteTests
         Assert.False(At(0, 45));      // the forecourt's pavement islands
         Assert.False(At(0, 70));      // the Memorial's surround (its kerb is 37 m from the centre, at v 61.7)
         Assert.False(At(-80, 70));    // the lawn panel west of Constitution Hill's mouth
+        Assert.True(At(-45, 85));     // beside the Memorial on the Palace's side of the ring, before Constitution Hill's carriageway
+        Assert.True(At(45, 85));      // and before Queen's Gardens
+        Assert.False(At(-45, 110));   // the Mall's side of the ring: its pavements stay stone
         Assert.False(At(0, 140));     // The Mall's mouth: the ring's road cells, not the whole ground
     }
 

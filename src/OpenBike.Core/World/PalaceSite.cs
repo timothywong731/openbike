@@ -21,8 +21,15 @@ public static class PalaceSite
     public const double MemorialM = 37;
     public static bool InMemorial(double e, double n) => double.Hypot(e - MemorialE, n - MemorialN) <= MemorialM;
     /// <summary>The pedestrian plaza before the Palace, between the railings' islands and the Memorial, out to the Constitution Hill and
-    /// Spur Road mouths: the Mall's red asphalt over every ground cell (the ring's own cells are road only, so its lawns stay green).</summary>
-    public static bool InRedPlaza(double e, double n) { var (u, v) = Local(e, n); return Math.Abs(u) <= 70 && v > 50 && v <= 75 && !InMemorial(e, n); }
+    /// Spur Road mouths, and the Palace's half of the ring round the Memorial: laid in the Mall's red asphalt, paved cells as well as road
+    /// ones (WorldLoader.LandcoverWeights; lawns stay green), and no grey street ribbon over it.</summary>
+    public static bool InRedPlaza(double e, double n)
+    {
+        var (u, v) = Local(e, n);
+        if (InMemorial(e, n) || Forecourt(u, v)) return false;
+        return Math.Abs(u) <= 70 && v > 50 && v <= 75 || v <= MemorialV && double.Hypot(e - MemorialE, n - MemorialN) <= RedRingM;
+    }
+    const double MemorialV = 98.7;   // the Memorial centre's v (MemorialE/N in the east-front frame)
     /// <summary>The roundabout round the Memorial (Queen's Gardens and the Mall's mouth into it), laid in the Mall's red asphalt: within
     /// RedRingM of the Memorial, off its own ground and the Palace forecourt. The terrain shows its road cells red there, so the gaps the
     /// road ribbons leave at the junctions read as the one red surface.</summary>

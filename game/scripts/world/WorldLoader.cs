@@ -226,7 +226,7 @@ public static class WorldLoader {
         if (palace && cls == 3) { var blend = (float)PalaceSite.GardenBlend(e, n); (g, b) = (blend, 1 - blend); }
         if (square && cls != 2 && NearbySite.TrafalgarPrecinct(e, n)) (r, g, b, a) = (1, 0, 0, 0);
         if (cls is 0 or 4 && NearbySite.HorseGuardsParade(e, n)) (r, g, b, a) = (0, 0, 0, 1);
-        var plaza = palace && PalaceSite.InRedPlaza(e, n);   // the plaza before the Palace: red asphalt whatever the cell's class
+        var plaza = palace && cls is 0 or 4 && PalaceSite.InRedPlaza(e, n);   // the plaza before the Palace: red asphalt, paved or road
         if (plaza) (r, g, b, a) = (0, 0, 0, 0);
         if (palace && cls == 4 && PalaceSite.InRedRing(e, n) || plaza) (red ??= new byte[info.Cols * info.Rows])[y * info.Cols + x] = 255;
         var o = (y * info.Cols + x) * 4;
