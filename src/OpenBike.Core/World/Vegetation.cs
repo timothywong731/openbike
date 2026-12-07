@@ -74,6 +74,12 @@ public static class Understorey
     /// pavement's walker line): the furniture's 0.45 m beyond a walking pair's side step, so the outer walker of a pair never brushes it.</summary>
     public static double WalkClearM(double reachM) => reachM + 0.45 + Pedestrians.PairSideM;
 
+    /// <summary>Which of a group's <paramref name="count"/> models a piece in batch cell (x, z) takes, by its hash <paramref name="h"/>
+    /// (non-negative): a cell plants <paramref name="keep"/> neighbouring models of the group, chosen by the cell, and h picks among them.
+    /// A cell draws one batch per model it holds, so keep 2 of six shrubs is two batches, not six; across cells every model is used.</summary>
+    public static int CellPick(int count, int x, int z, int h, int keep = 2) =>
+        count <= keep ? h % count : (TreeSizing.Seed(x * 97.0, z * 89.0) % count + h % keep) % count;
+
     /// <summary>Each segment of the line cut into equal sections of SectionM or a little less (centre, direction, length), kept where
     /// <paramref name="ok"/> holds at its centre and both ends. Where the line turns, the sections either side of the corner reach past it
     /// by <paramref name="halfDepthM"/> x tan(half the turn), so a hedge that thick closes the corner's outside instead of leaving a notch.</summary>

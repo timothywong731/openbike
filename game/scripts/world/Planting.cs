@@ -45,11 +45,16 @@ internal static class Planting {
       && !(palace && PalaceSite.ReplaceVegetation(e, n)) && !(dressed && UrbanDressing.InMonument(kit, e, n));
     bool Clear(double e, double n, double r) => Free(e, n, r) && !walks.Near(e, n, Understorey.WalkClearM(r));
     var groups = new Dictionary<(string Model, int X, int Z), List<Transform3D>>();
+    // batch cells on the BNG grid (WorldFrame.Grid): a 500 m chunk holds whole cells, not parts of up to nine
+    (float X, float Z) grid = WorldFrame.Grid(oe, on, CellM), tuftGrid = WorldFrame.Grid(oe, on, TuftCellM);
+    (int X, int Z) CellOf(float x, float z, float cell) { var g = cell == CellM ? grid : tuftGrid; return ((int)MathF.Floor((x - g.X) / cell), (int)MathF.Floor((z - g.Z) / cell)); }
+    (int X, int Z) Cell(double e, double n, float cell) { var v = WorldFrame.ToLocal(e, n, 0, oe, on); return CellOf(v.X, v.Z, cell); }
     void Put(string model, double e, double n, Basis basis, float cell, double? ground = null) {
       if (!kit.Planting.ContainsKey(model) && !kit.Urban.ContainsKey(model)) return;
       var v = WorldFrame.ToLocal(e, n, ground ?? hm.HeightAt(e, n), oe, on);
       var pos = new Vector3(v.X, v.Y - (kit.Planting.ContainsKey(model) ? Sink(model) : 0.02f), v.Z);
-      var key = (model, (int)MathF.Floor(pos.X / cell), (int)MathF.Floor(pos.Z / cell));
+      var (cx, cz) = CellOf(pos.X, pos.Z, cell);
+      var key = (model, cx, cz);
       if (!groups.TryGetValue(key, out var l)) groups[key] = l = [];
       l.Add(new Transform3D(basis, pos));
     }
@@ -80,8 +85,8 @@ internal static class Planting {
           if (slot > 2 || !inside(e, n) || !Clear(e, n, 1.5) || !BushThinning.Keep(TreeSizing.Seed(e, n), kit.BushDensity)) continue; // a tile's corners are 1.41 m out
           if (slot < 2) Put(bed, e, n, new Basis(Vector3.Up, MathF.Atan2((float)tn, (float)te)), CellM);
           else if (kit.Urban.Count > 0) {
-            var s = TreeSizing.Seed(e + 0.5, n);
-            Put(UrbanDressing.Shrubs[(s >> 8 & 255) % UrbanDressing.Shrubs.Length], e, n,
+            var s = TreeSizing.Seed(e + 0.5, n); var (cx, cz) = Cell(e, n, CellM); // two shrubs a cell: two batches, not six
+            Put(UrbanDressing.Shrubs[Understorey.CellPick(UrbanDressing.Shrubs.Length, cx, cz, s >> 8 & 255)], e, n,
               new Basis(Vector3.Up, (s & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.8f + (s >> 16 & 255) / 255f * 0.35f)), CellM);
           }
         }
@@ -93,13 +98,14 @@ internal static class Planting {
     }
     foreach (var f in footpaths.Where(f => f.Kind != "pavement"))
       foreach (var (e, n, h) in Understorey.Tufts(f.Points, TuftStepM, (e, n) => inside(e, n) && isLand(e, n, grass) && Free(e, n, 0.2) && !walks.Near(e, n, TuftPathM))) // ankle-high: a fringe walkers may brush
-        if (BushThinning.Keep(h >> 7, kit.BushDensity))
-          Put(Tufts[(h >> 18 & 255) % Tufts.Length], e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
+        if (BushThinning.Keep(h >> 7, kit.BushDensity) && Cell(e, n, TuftCellM) is var (tx, tz)) // one tuft variant a cell: one batch
+          Put(Tufts[Understorey.CellPick(Tufts.Length, tx, tz, h >> 18 & 255, keep: 1)], e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
 
     foreach (var ((model, x, z), list) in groups) {
       var tuft = model.StartsWith("grass-tuft");
       var cell = tuft ? TuftCellM : CellM;
-      var centre = new Vector3((x + 0.5f) * cell, 0, (z + 0.5f) * cell);
+      var g = tuft ? tuftGrid : grid;
+      var centre = new Vector3(g.X + (x + 0.5f) * cell, 0, g.Z + (z + 0.5f) * cell);
       var buffer = SceneryBuilder.Packed(list, centre);
       var mesh = kit.Planting.TryGetValue(model, out var m) ? m : kit.Urban[model];
       var range = tuft ? TuftRange : model.StartsWith("hedge") ? HedgeRange : BedRange;

@@ -92,8 +92,11 @@ public static class SceneryBuilder {
   internal const string MallLamp = "mall-crown-lamp";
   const float MallLampM = 55, PropLodFadeM = 20;
   static readonly float PropLodM = BatchLod.SwitchM(TileM, PropLodFadeM);
-  static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
-  static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
+  // The batch tiles sit on the BNG grid (WorldFrame.Grid), so a streamed 500 m chunk holds four whole tiles, not six part ones.
+  // ponytail: one world at a time, so one grid; Build and Chunk set it from the world's origin (every chunk shares it).
+  static (float X, float Z) _grid;
+  static (int, int) Tile(float x, float z) => ((int)MathF.Floor((x - _grid.X) / TileM), (int)MathF.Floor((z - _grid.Z) / TileM));
+  static Vector3 TileCentre((int, int) t) => new(_grid.X + (t.Item1 + 0.5f) * TileM, 0, _grid.Z + (t.Item2 + 0.5f) * TileM);
 
   internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false) =>
     Multi(parent, name, mesh, Packed(xf, centre), centre, range, shadow);
@@ -166,6 +169,7 @@ public static class SceneryBuilder {
   public static List<Vector3> Build(Node3D root, WorldData world, Heightmap hm, byte[] landcover, WorldKit kit, bool banners = true) {
     var sw = Stopwatch.StartNew();
     double oe = world.Origin.E, on = world.Origin.N;
+    _grid = WorldFrame.Grid(oe, on, TileM);
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
     var steps = new Steps();
     var is_ = Landcover(world.Terrain, landcover);
@@ -206,6 +210,7 @@ public static class SceneryBuilder {
   public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, byte[] landcover, ChunkBarrier[] barriers, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
       bool banners, Footpath[] footpaths) {
     double oe = chunk.Origin.E, on = chunk.Origin.N;
+    _grid = WorldFrame.Grid(oe, on, TileM);
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
     var district = new LineIndex();
@@ -537,7 +542,7 @@ public static class SceneryBuilder {
             if (!isLand(e2, n2, [1])) continue;
             var pos = L(e2, n2, hm.HeightAt(e2, n2)); var sc = 0.8f + 0.7f * ((h >> 10 & 255) / 255f);
             var type = h >> 18 & 1;
-            var variant = UrbanDressing.Shrubs[(h >> 14 & 255) % UrbanDressing.Shrubs.Length];
+            var variant = UrbanDressing.Shrubs[Understorey.CellPick(UrbanDressing.Shrubs.Length, Tile(pos.X, pos.Z).Item1, Tile(pos.X, pos.Z).Item2, h >> 14 & 255)]; // two shrubs a tile: two batches
             var model = dressed?.Invoke(e2, n2) == true && kit.Urban.ContainsKey(variant) ? variant : "";
             Keep(bushes, (Tile(pos.X, pos.Z), model.Length == 0 ? type : 0, model), new Transform3D(Basis.FromEuler(new Vector3(0, (h >> 19 & 1023) / 1024f * MathF.Tau, 0)).Scaled(Vector3.One * sc), pos));
           }
