@@ -242,13 +242,10 @@ public static class SceneryBuilder {
 
   static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood
 
-  /// <summary>How far past a ridden road's kerb a railing section must stay (the lane rule: LaneCorridor).</summary>
-  const double RailClearM = 0.3;
-
-  /// <summary>Is BNG (e, n) on one of these carriageways, or within RailClearM of its kerb?</summary>
+  /// <summary>Is BNG (e, n) on one of these carriageways, inside its kerbs? (The lane check is the safety net beyond them.)</summary>
   static Func<double, double, bool> Ridden(IEnumerable<(double[][] Points, double WidthM)> roads) {
     var index = new LineIndex();
-    foreach (var (points, width) in roads) index.Add(points, (width > 0 ? width : 6) / 2 + RailClearM);
+    foreach (var (points, width) in roads) index.Add(points, (width > 0 ? width : 6) / 2);
     return (e, n) => index.Near(e, n, 0);
   }
 
@@ -308,7 +305,7 @@ public static class SceneryBuilder {
       steps.AddRange(TreeSteps($"Tr_{tile.Item1}_{tile.Item2}_{model}", kit.Trees[model], l, TileCentre(tile), kit.Detail > 0));
 
     // Railings: a segment every ~2 m along each run, yawed to the run direction. Where OSM draws a run across a ridden road (a park gate
-    // standing open, a crossing mapped as one line), the sections on the carriageway or its kerb are left out: the lane stays clear.
+    // standing open, a crossing mapped as one line), the sections reaching onto the carriageway are left out: the lanes stay clear.
     bool OnRoad(Vector3 p) => ridden?.Invoke(p.X + oe, on - p.Z) == true;
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();
     foreach (var run in world.Railings) {

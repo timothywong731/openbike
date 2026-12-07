@@ -104,18 +104,54 @@ public class LaneCorridorTests
     }
 
     [Fact]
+    public void LaneCorridor_CoversTheOutsideOfASharpTurn()
+    {
+        // North 20 m, then a right-angle turn east: the outside of the turn (north-west of the corner, the rider's left) lies beyond
+        // both straight boxes, so only a fan of boxes round the corner covers it. The inside (south-east) stays out of a left corridor.
+        (double, double)[] corner = [(0, 0), (0, -20), (20, -20)];
+        Assert.True(Flagged(Block(-1.11f, -1.01f, 0, 1, -21.11f, -21.01f), corner));
+        Assert.False(Flagged(Block(1.01f, 1.11f, 0, 1, -19.01f, -18.91f), corner));
+        // The corner sits mid-step (at 19.6 m, steps every 1 m from 0): it is made a step end all the same, so the fan stands on the
+        // corner itself and reaches a post 1.85 m out on its outside diagonal (a step cutting the corner would leave it out).
+        (double, double)[] offGrid = [(0, 0), (0, -19.6), (20, -19.6)];
+        Assert.True(Flagged(Block(-1.33f, -1.29f, 0, 1, -20.93f, -20.89f), offGrid));
+    }
+
+    [Fact]
+    public void LaneCorridor_GentleBendHasNoSeams()
+    {
+        // A right-hand bend of 8 m radius traced every metre (7.2 degrees a step, under the fan's 15): between two steps the boxes'
+        // ends open a wedge on the outside (the left) about 0.24 m wide at 1.9 m. A 4 cm post in it, 1.8 m out on the joint's bisector,
+        // is still caught: each box reaches a quarter step past its ends.
+        var bend = Enumerable.Range(0, 30).Select(i => (x: 8 - 8 * Math.Cos(i / 8.0), z: -8 * Math.Sin(i / 8.0))).ToArray();
+        var boxes = LaneCorridor.Boxes(bend).ToList();
+        var (j, k) = (boxes.Single(b => Math.Abs(b.AtM - 9.5) < 1e-9), boxes.Single(b => Math.Abs(b.AtM - 10.5) < 1e-9)); // they meet 10 m along
+        var (jx, jz) = (0.0, 0.0);
+        for (double at = 0, i = 0; i + 1 < bend.Length; i++) {
+            var (a, b) = (bend[(int)i], bend[(int)i + 1]); var len = double.Hypot(b.x - a.x, b.z - a.z);
+            if (at + len >= 10) { (jx, jz) = (a.x + (b.x - a.x) * (10 - at) / len, a.z + (b.z - a.z) * (10 - at) / len); break; }
+            at += len;
+        }
+        double lx = j.DirZ + k.DirZ, lz = -j.DirX - k.DirX, ll = double.Hypot(lx, lz); // the bisector of the two left normals
+        float px = (float)(jx + 1.8 * lx / ll), pz = (float)(jz + 1.8 * lz / ll);
+        Assert.True(Flagged(Block(px - 0.02f, px + 0.02f, 0, 1, pz - 0.02f, pz + 0.02f), bend));
+    }
+
+    [Fact]
     public void LaneCheck_SkipsDynamicGroups()
     {
-        // The rider, the bots, ghosts, cars, walkers and the crowd move: the check reads static scenery only.
+        // The rider, the bots, ghosts, cars, walkers, the crowd and the sky move: the check reads static scenery only. It skips those
+        // groups by their root nodes' exact names, so static scenery that merely shares a word (a traffic island, a rider statue) is read.
         foreach (var path in new[] {
-            "/root/Main/RideScene/Rider/Body", "/root/Main/RideScene/BotRiders/Pose3", "/root/Main/RideScene/Ghost_PB/Mesh",
-            "/root/Main/RideScene/Traffic/Car12", "/root/Main/RideScene/NetworkLife/Walkers/Figure", "/root/Main/RideScene/Crowd/Barriers",
-            "/root/Main/LaneCheck/World/Chunks/TheMall/walker-a/Skeleton3D/Body" })
+            "/root/Main/RideScene/Rider/Body", "/root/Main/RideScene/BotRiders/Pose3", "/root/Main/RideScene/Ghosts/Ghost_PB/Mesh",
+            "/root/Main/RideScene/Traffic/Car12", "/root/Main/RideScene/Walkers/Figure", "/root/Main/RideScene/Crowd/Barriers",
+            "/root/Main/RideScene/SkyLife/Clouds", "/root/Main/LaneCheck/World/Chunks/TheMall/Walkers/walker-a/Skeleton3D/Body" })
             Assert.True(LaneCorridor.IsDynamic(path), path);
         foreach (var path in new[] {
             "/root/Main/LaneCheck/World/Chunks/1053_359/Rail_2_-3_", "/root/Main/LaneCheck/World/Chunks/1056_360/Urban_crowd-barrier_3_-2",
             "/root/Main/LaneCheck/World/Chunks/HydePark/wellington-arch/Arch", "/root/Main/LaneCheck/World/Gantry/Arch",
-            "/root/Main/LaneCheck/World/Chunks/1054_361/Tr_4_5_tree-lime-1" })
+            "/root/Main/LaneCheck/World/Chunks/1054_361/Tr_4_5_tree-lime-1", "/root/Main/LaneCheck/World/Chunks/1056_363/TrafficIsland",
+            "/root/Main/LaneCheck/World/Chunks/1058_359/rider-statue/Mesh", "/root/Main/LaneCheck/World/Chunks/1055_361/WalkersRest" })
             Assert.False(LaneCorridor.IsDynamic(path), path);
     }
 }

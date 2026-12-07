@@ -32,6 +32,8 @@ public partial class ChunkStreamer : Node3D {
   public double MaxStepMs { get; private set; }
   public double MaxFrameMs { get; private set; }
   public double MaxFreeMs { get; private set; }
+  /// <summary>Chunk builds that failed (each is left out and retried): the lane check fails on any.</summary>
+  public int Failures { get; private set; }
   /// <summary>Frames the rider spent on a chunk whose nodes weren't all in yet (a hole could show): should stay 0.</summary>
   public int Holes { get; private set; }
   /// <summary>This frame's main-thread work (ms) and what it was, for the --perf log's slow frames.</summary>
@@ -152,7 +154,7 @@ public partial class ChunkStreamer : Node3D {
   }
 
   void Fail(string id, Exception ex) { // the chunk is left out (the ride goes on) and retried a little later, a few times at most
-    var tries = (_failed.TryGetValue(id, out var f) ? f.Tries : 0) + 1;
+    var tries = (_failed.TryGetValue(id, out var f) ? f.Tries : 0) + 1; Failures++;
     _failed[id] = (tries, Now + RetryS);
     GD.PushError($"Chunk {id} failed to load (try {tries} of {MaxTries}): {ex}");
     if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); Dropped?.Invoke(Chunk(id)); }

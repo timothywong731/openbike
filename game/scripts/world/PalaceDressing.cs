@@ -39,11 +39,12 @@ public partial class PalaceDressing : Node3D {
     }
     var markers = furniture?.FindChildren("Visitor_*", "Node3D", true, false).OfType<Node3D>().OrderBy(n => n.Name.ToString()).ToArray() ?? [];
     var visitors = Math.Min(markers.Length, PalaceSite.Visitors(WorldDetailLevel.For(App.I.Settings.WorldDetail).Walkers));
+    var people = new Node3D { Name = "Walkers" }; AddChild(people); // people, not scenery: LaneCorridor.IsDynamic skips them by name
     for (var i = 0; i < visitors; i++) {
       var (body, _) = People.Variants[i % People.Variants.Length];
       var person = GD.Load<PackedScene>($"{People.Dir}walker-{body}.glb").Instantiate<Node3D>();
       person.Rotation = new Vector3(0, (float)(-0.96 + (i % 3 - 1) * 0.5), 0);
-      AddChild(person);
+      people.AddChild(person);
       person.GlobalPosition = markers[i].GlobalPosition;
       var mesh = person.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First();
       using var skin = new StandardMaterial3D { AlbedoTexture = People.Skin(i % People.Variants.Length), Roughness = 1 };
