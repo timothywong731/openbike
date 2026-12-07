@@ -20,7 +20,10 @@ ROOT = Path(__file__).resolve().parents[3]
 URBAN = ROOT / "game/assets/models/urban"
 SPECIES = ("london-plane", "lime", "horse-chestnut", "oak", "lombardy-poplar", "cherry", "copper-beech")
 TREES = [f"tree-{species}-{i}" for species in SPECIES for i in range(3)]
-EVERY_LOD = TREES + [t + "-lod1" for t in TREES]
+# Each tree's far LOD, as the game loads it (trees.json): its own -lod1, or the one its species shares (trees.py far_variant).
+FAR = {a["name"]: a.get("far") or a["name"] + "-lod1"
+       for a in json.loads((ROOT / "game/assets/manifest/trees.json").read_text(encoding="utf-8"))["assets"]}
+EVERY_LOD = TREES + sorted(set(FAR.values()))
 
 
 def tree(name):
@@ -103,9 +106,19 @@ def test_sway_weight_zero_at_base(name):
     assert alpha.max() > 0.9, "the crown top sways fully"
 
 
+def test_far_lods_one_per_look():
+    """The manifest lists every tree; a species' variants share variant 0's far LOD, but for the blossoming cherry, which keeps its
+    own; and the far LODs on disk are exactly those (no orphan GLB)."""
+    assert sorted(FAR) == sorted(TREES)
+    for name, far in FAR.items():
+        species = name.rsplit("-", 1)[0]
+        assert far == (f"{name}-lod1" if name == "tree-cherry-2" else f"{species}-0-lod1"), name
+    assert sorted(p.stem for p in URBAN.glob("tree-*-lod1.glb")) == sorted(set(FAR.values()))
+
+
 @pytest.mark.parametrize("name", TREES)
 def test_tree_lod0_triangle_budget(name):
-    near, far = tree(name), tree(name + "-lod1")
+    near, far = tree(name), tree(FAR[name])
     assert len(near.triangles) <= 3500
     assert len(far.triangles) <= min(1200, len(near.triangles) / 2), "the far LOD must cost under half"
     for t in (near, far):   # unit height, origin at the trunk base

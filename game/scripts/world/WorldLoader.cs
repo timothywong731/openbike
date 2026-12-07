@@ -38,13 +38,13 @@ public sealed class WorldKit : IDisposable {
   public bool WideMall => Palace || Heritage.Contains("admiralty-arch");
   internal readonly Material LondonBuildings = GD.Load<Material>("res://style/materials/building_london.tres");
   public readonly Dictionary<string, Material> Buildings = Styles.ToDictionary(s => s, s => GD.Load<Material>($"res://style/materials/building_{s}.tres"));
-  /// <summary>Every tree's mesh by model name (TreeSizing.Models, from tools/assets/trees.py): near (LOD0) and far (LOD1), both swaying.</summary>
-  public readonly Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> Trees =
-    TreeSizing.Models.ToDictionary(m => m, m => (AssetLibrary.Load(m, centreXZ: false, urban: true), AssetLibrary.Load(m + "-lod1", centreXZ: false, urban: true)));
+  /// <summary>Every tree's mesh by model name (game/assets/manifest/trees.json, from tools/assets/trees.py): near (LOD0) and far (LOD1),
+  /// both swaying; variants that share a far LOD share the mesh.</summary>
+  public readonly Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> Trees = AssetLibrary.LoadLods("trees");
   public readonly ArrayMesh[] Bushes;
   /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
   public readonly VegetationData Vegetation;
-  /// <summary>The understorey's meshes by name (Planting.Names, from tools/assets/understorey.py), swaying like the trees.</summary>
+  /// <summary>The understorey's meshes by name (game/assets/manifest/understorey.json, from tools/assets/understorey.py), swaying like the trees.</summary>
   public readonly Dictionary<string, ArrayMesh> Planting = OpenBike.World.Planting.Load();
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
@@ -69,7 +69,7 @@ public sealed class WorldKit : IDisposable {
     ShaderMaterial SideAs(string key, Variant value) { var m = (ShaderMaterial)Side.Duplicate(); m.SetShaderParameter(key, value); return m; }
     SideRed = SideAs("palace", true); SideSett = SideAs("surface", 1); SideFlags = SideAs("surface", 2); SideGravel = SideAs("surface", 3);
     foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
-    SceneryBuilder.Sway([.. Trees.Values.SelectMany(t => new[] { t.Near, t.Far })]); // M5a: trees sway, in both worlds
+    SceneryBuilder.Sway([.. Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct()]); // M5a: trees sway, in both worlds
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;
     Light = AssetLibrary.Load("streetlight", height: 5.5f); LightBox = Light.GetAabb(); Bench = AssetLibrary.Load("bench", width: 1.8f); Bin = AssetLibrary.Load("bin", height: 1.0f);
@@ -77,7 +77,7 @@ public sealed class WorldKit : IDisposable {
   }
 
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
-    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
+    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct().Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();
@@ -178,6 +178,10 @@ public static class WorldLoader {
   const float LodSwitchM = 600f, LodMarginM = 40f;
   const float FarLodDropM = 0.5f;   // far LOD sits below the near LOD and the roads, so chords can never poke through
   const float SkirtM = 3f;
+  // The side streets merge per 500 m tile and surface, on the terrain's grid, so a streamed 500 m chunk makes one per surface (they were
+  // 250 m tiles on the origin's grid: up to nine part tiles a chunk, each a draw call out to 1.4 km). A tile's range is from its centre,
+  // so it grows by the half diagonal gained: the nearest street still fades out about 1.2 km away.
+  const float SideTileM = 500f, SideRangeM = 1400f + (SideTileM - 250f) * 0.7071f;
   public const float RideableLift = 0.15f, SideLift = 0.10f, WaterLift = 0.05f;
 
   static (float, float, float) Hex(int rgb) => (((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f);
@@ -272,7 +276,7 @@ public static class WorldLoader {
       }
     steps.Add(_ => terrainMat.Dispose()); // every tile holds it now
 
-    // Roads: rideable = own mesh; the many side streets are merged per 250 m tile.
+    // Roads: rideable = own mesh; the many side streets are merged per SideTileM tile.
     var buckets = new Dictionary<(int, int, int), List<MeshData>>(); // tile and surface (Side, red, setts, flags, gravel)
     foreach (var r in world.Roads) {
       var pts = r.Points.Select(p => WorldFrame.ToLocal(p[0], p[1], p[2], oe, on)).ToList();
@@ -286,7 +290,7 @@ public static class WorldLoader {
       } else {
         var tags = kit.Markings.Way(RoadMarks.WayId(r.Id));
         var surface = tags.Red != 0 ? 1 : tags.Surf switch { "sett" => 2, "flags" => 3, "gravel" => 4, _ => 0 };
-        var key = ((int)MathF.Floor(pts[0].X / 250f), (int)MathF.Floor(pts[0].Z / 250f), surface);
+        var key = ((int)Math.Floor((r.Points[0][0] - info.E0) / SideTileM), (int)Math.Floor((r.Points[0][1] - info.N0) / SideTileM), surface);
         if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
         var ribbon = MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift);
         for (var k = 1; k < ribbon.Colors.Length; k += 4) ribbon.Colors[k] = width / 16f; // the shader lays setts and flags across it
@@ -297,17 +301,21 @@ public static class WorldLoader {
     }
     Material[] surfaces = [kit.Side, kit.SideRed, kit.SideSett, kit.SideFlags, kit.SideGravel];
     foreach (var (k, l) in buckets.Where(b => b.Value.Count > 0))
-      Mesh(steps, $"Side_{k.Item1}_{k.Item2}" + (k.Item3 > 0 ? $"_{k.Item3}" : ""), MeshBuilders.Merge(l), () => surfaces[k.Item3], rangeEnd: 1400, fade: true);
+      Mesh(steps, $"Side_{k.Item1}_{k.Item2}" + (k.Item3 > 0 ? $"_{k.Item3}" : ""), MeshBuilders.Merge(l), () => surfaces[k.Item3], rangeEnd: SideRangeM, fade: true);
 
-    // Water: flat polygons at h (terrain beneath is pushed 0.5 m lower by the pipeline).
-    var wi = 0;
+    // Water: flat polygons at h (terrain beneath is pushed 0.5 m lower by the pipeline), merged per side-street tile (a chunk: one mesh).
+    var pools = new Dictionary<(int, int), List<MeshData>>();
     foreach (var w in world.Water) {
       if (kit.Palace && world.Area == "london_p1" && w.Polygon.All(p => PalaceSite.InMemorial(p[0], p[1]))) continue;
       if (square && w.Polygon.Length >= 3 && w.Polygon.All(p => NearbySite.TrafalgarPrecinct(p[0], p[1]))) continue;
       var poly = w.Polygon.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
       if (poly.Count < 3) continue;
-      Mesh(steps, "Water" + wi++, MeshBuilders.FlatPolygon(poly, (float)w.H + WaterLift), () => kit.Water, rangeEnd: 2500);
+      var key = ((int)Math.Floor((w.Polygon[0][0] - info.E0) / SideTileM), (int)Math.Floor((w.Polygon[0][1] - info.N0) / SideTileM));
+      if (!pools.TryGetValue(key, out var l)) pools[key] = l = [];
+      l.Add(MeshBuilders.FlatPolygon(poly, (float)w.H + WaterLift));
     }
+    foreach (var (k, l) in pools.Where(p => p.Value.Any(m => m.Indices.Length > 0)))
+      Mesh(steps, $"Water_{k.Item1}_{k.Item2}", MeshBuilders.Merge(l), () => kit.Water, rangeEnd: 2500);
   }
 
   /// <summary>The network's roads, one ribbon per graph edge, drawn whole (a few thousand quads) so they never wait for a chunk.

@@ -10,9 +10,10 @@ internal static class UrbanDressing {
   internal static readonly string[] Shrubs = AssetLibrary.Manifest.Group("shrub");
   static readonly string[] Groundcover = AssetLibrary.Manifest.Group("groundcover");
 
-  /// <summary>The kit the manifests list (none with --nearby-off); <paramref name="all"/> adds the kit-view-only pieces.</summary>
+  /// <summary>The kit the manifests list (none with --nearby-off), but the trees and understorey (AssetLibrary.OwnLoader);
+  /// <paramref name="all"/> adds the kit-view-only pieces.</summary>
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) =>
-    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all);
+    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all, f => !AssetLibrary.OwnLoader(f));
 
   internal static QuadMesh FlagCloth() {
     using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/union_flag.gdshader") };
@@ -20,19 +21,15 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    // Rows 4, 7, 9 and 10-14 are the trees (TreeSizing.Models), row 15 the understorey; the rest are the manifests' kit_row, in manifest order.
-    var groups = Enumerable.Range(0, 16).Select(r => r switch {
-      4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3).Take(3)], 9 => [.. TreeSizing.Models.Take(6).Select(m => m + "-lod1")],
-      >= 10 and <= 14 => [.. TreeSizing.Models.Skip(6 + (r - 10) * 3).Take(3)], // the other species, three variants each
-      15 => [.. Planting.Names],
-      _ => AssetLibrary.Manifest.KitRow(r),
-    }).ToArray();
+    // The manifests' kit_row, in manifest order (trees: 4, 7, 10-14; understorey: 15); row 9 is the trees' far LODs.
+    var groups = Enumerable.Range(0, 16).Select(r => r == 9
+      ? [.. AssetLibrary.Manifest.Assets.Where(a => a.Family == "trees" && a.Lod1).Select(a => a.Name + "-lod1")]
+      : AssetLibrary.Manifest.KitRow(r)).ToArray();
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
     var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
-    if (row == 15) foreach (var n in Planting.Names) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true);
-    if (trees) // the unit-height trees, at a mature 16 m
-      foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
+    foreach (var n in groups[row].Where(n => !assets.ContainsKey(n))) // the trees and understorey: the unit-height trees at a mature 16 m
+      assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true);
     var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
@@ -83,7 +80,8 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18;
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
-      WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand) {
+      WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand,
+      LineIndex? props = null) { // props: gets the benches, bins and lamps placed here (Planting keeps off them)
     if (world.Area != "london_p1" || kit.Urban.Count == 0) return;
     var origin = world.Origin;
     var placements = new Dictionary<(string Name, int X, int Z), List<Transform3D>>();
@@ -103,6 +101,7 @@ internal static class UrbanDressing {
       && isLand(e, n, [0, 1, 3, 4]);
     void Add(string name, Vector3 pos, Basis basis) {
       if (name != "UnionFlag" && !kit.Urban.ContainsKey(name)) return;
+      if (Planting.Reach(name) is { } r) props?.Add([[pos.X + origin.E, origin.N - pos.Z], [pos.X + origin.E + .01, origin.N - pos.Z]], r);
       var key = (name, (int)MathF.Floor(pos.X / 150), (int)MathF.Floor(pos.Z / 150));
       if (!placements.TryGetValue(key, out var group)) placements[key] = group = [];
       group.Add(new Transform3D(basis, pos));
@@ -159,24 +158,7 @@ internal static class UrbanDressing {
           var (ae, an) = KerbPoint(i, side);
           var (be, bn) = KerbPoint(i + 1, side);
           var (ke, kn) = ((ae + be) / 2, (an + bn) / 2);
-          if (!kit.Markings.Any && edgeDressed && !PalaceOwns(ke, kn) && Legal(ke, kn, .125, avoidTrees: false)) { // with markings.json: RoadMarks' swept kerbs
-            if (!roads.Near(ae, an, .10) && !roads.Near(be, bn, .10)
-                && !paths.Near(ae, an, .55) && !paths.Near(be, bn, .55)) {
-              // Tie the top to the road edge and sink enough skirt to meet the terrain.
-              double start = Math.Min(a.H + WorldLoader.RideableLift + .02, hm.HeightAt(ae, an));
-              double end = Math.Min(b.H + WorldLoader.RideableLift + .02, hm.HeightAt(be, bn));
-              if (a.H - start < .27 && b.H - end < .27) {
-                var span = new Vector3((float)(be - ae), (float)(end - start), (float)(an - bn));
-                var dropAtEnd = paths.Near(be, bn, 1.65) && !paths.Near(ae, an, 1.65);
-                var dropAtStart = paths.Near(ae, an, 1.65) && !paths.Near(be, bn, 1.65);
-                var lowered = (dropAtEnd || dropAtStart) && kit.Urban.ContainsKey("kerb-dropped");
-                var axis = span.Normalized() * (lowered ? (dropAtEnd ? 1 : -1) : side);
-                var lateral = axis.Cross(Vector3.Up).Normalized();
-                var kerb = new Basis(axis * span.Length(), Vector3.Up, lateral);
-                Add(lowered ? "kerb-dropped" : "kerb-straight", At(ke, kn, (start + end) / 2), kerb);
-              }
-            }
-          }
+          // The kerbs are RoadMarks' (swept along the edge from markings.json); kerb-straight and kerb-dropped are kit-view pieces.
           if (street && edgeDressed && inside(ke, kn))
             paving.Add((ae, an), (be, bn), KerbPoint(i, side, pavementWidth),
               KerbPoint(i + 1, side, pavementWidth), a.H, b.H, pavementWidth, (float)a.RoadOffsetM, (float)b.RoadOffsetM);

@@ -1,13 +1,12 @@
 namespace OpenBike.Core.World;
 
 /// <summary>Which tree mesh stands at a mapped tree, how tall and which way it faces (SceneryBuilder, PalaceDressing). Seven species
-/// (TreeSpecies picks one per tree), three variants each, from tools/assets/trees.py: unit height with the trunk base at the origin.</summary>
+/// (TreeSpecies picks one per tree), three variants each, from tools/assets/trees.py: unit height with the trunk base at the origin.
+/// The models are listed in game/assets/manifest/trees.json (group = species), which the game loads.</summary>
 public static class TreeSizing
 {
     public const string Plane = "london-plane", Lime = "lime", Chestnut = "horse-chestnut", Oak = "oak", Poplar = "lombardy-poplar",
         Cherry = "cherry", Beech = "copper-beech";
-    public static readonly string[] Species = [Plane, Lime, Chestnut, Oak, Poplar, Cherry, Beech];
-    public static readonly string[] Models = [.. Species.SelectMany(s => Enumerable.Range(0, 3).Select(i => $"tree-{s}-{i}"))];
 
     /// <summary>A position hash: every chunk that lists a tree gives it the same seed, so a tree on a chunk edge matches.</summary>
     public static int Seed(double e, double n)

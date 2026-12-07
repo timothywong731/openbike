@@ -82,6 +82,17 @@ public class UnderstoreyTests
         Assert.Equal(0.75, small.Scale, 6);
     }
 
+    [Fact] public void BedTiles_LeaveAHoleBare()
+    {
+        // a 10 x 4 m bed round a 2 x 2 m plinth at its middle: the two tiles over the plinth go, the rest stay
+        var ring = Line((0, 0), (10, 0), (10, 4), (0, 4), (0, 0));
+        var tiles = Understorey.BedTiles(ring, [Line((4, 1), (6, 1), (6, 3), (4, 3), (4, 1))]).ToList();
+        Assert.Equal(8, tiles.Count);
+        Assert.DoesNotContain(tiles, t => t.E > 3.5 && t.E < 6.5);
+        var speck = Understorey.BedTiles(ring, [Line((1.4, 0.4), (1.7, 0.4), (1.7, 0.7), (1.4, 0.7), (1.4, 0.4))]).ToList();   // a post off every test point
+        Assert.Equal(9, speck.Count);
+    }
+
     [Fact] public void Tufts_BothSidesOfThePathOnOkGroundOnly()
     {
         var path = Line((528000, 183000), (528100, 183000));
@@ -92,5 +103,23 @@ public class UnderstoreyTests
         Assert.Contains(tufts, t => t.N < 183000);
         Assert.Equal(tufts, Understorey.Tufts(path, 1.5, (_, _) => true).ToList());   // the same every build
         Assert.Empty(Understorey.Tufts(path, 1.5, (_, n) => n < 182000));
+    }
+
+    [Fact] public void CellPick_PlantsTwoOfTheGroupPerCell_AndEveryOneSomewhere()
+    {
+        // A cell draws one batch per model it holds: six shrubs a cell were six batches, two are two. Across cells every model is used.
+        var seen = new HashSet<int>();
+        for (var x = -20; x < 20; x++)
+            for (var z = -20; z < 20; z++)
+            {
+                var picks = Enumerable.Range(0, 400).Select(i => Understorey.CellPick(6, x, z, TreeSizing.Seed(x * 250 + i * 1.7, z * 250 - i * 2.3))).ToHashSet();
+                Assert.Equal(2, picks.Count);
+                Assert.All(picks, k => Assert.InRange(k, 0, 5));
+                Assert.Equal(picks, Enumerable.Range(0, 400).Select(i => Understorey.CellPick(6, x, z, TreeSizing.Seed(x * 250 + i * 1.7, z * 250 - i * 2.3))).ToHashSet());
+                seen.UnionWith(picks);
+            }
+        Assert.Equal(6, seen.Count);
+        Assert.Single(Enumerable.Range(0, 100).Select(i => Understorey.CellPick(3, 4, -7, i * 977, keep: 1)).Distinct());   // one tuft variant a cell
+        Assert.Equal(2, Enumerable.Range(0, 100).Select(i => Understorey.CellPick(2, 4, -7, i * 977)).Distinct().Count());   // a group no bigger than keep: all of it
     }
 }
