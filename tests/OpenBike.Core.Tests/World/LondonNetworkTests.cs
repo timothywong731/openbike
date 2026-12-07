@@ -36,6 +36,15 @@ static class London {
 
 /// <summary>World life on the real London network: what the synthetic tests in NetworkLifeTests check, on the data the game rides.</summary>
 public class LondonNetworkTests {
+  [LondonData] public void Graph_CarriesTheCarFlag_AndNoParkPathThatLosesItsKerbsCarriesCars() {
+    // RoadMarks kerbs a car edge end to end (MarkRoad.Cars): West Carriage Drive over the Serpentine Bridge keeps both kerbs.
+    var g = RoadGraph.Load(London.Data.Value.World);
+    Assert.Equal(London.CarEdges.Order(), g.Edges.Values.Where(e => e.Cars).Select(e => e.Id).Order());
+    Assert.Contains("west-carriage-drive", London.CarEdges);
+    foreach (var id in new[] { "the-broadwalk", "park-lane", "cumberland-gate", "marble-arch", "wellington-arch", "constitution-hill" })
+      Assert.DoesNotContain(id, London.CarEdges);
+  }
+
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {
     // Each route's arch stands across the road the rider comes in on, both pillars clear of every carriageway (+ the pillar's half-width),
     // within MaxBackM of the line. Three of the four start at junctions where another road passes the line.

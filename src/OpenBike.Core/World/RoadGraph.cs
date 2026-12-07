@@ -3,8 +3,9 @@ namespace OpenBike.Core.World;
 /// <summary>A junction (or road end). UTurn marks a node where riders may turn back; a dead end always forces it.</summary>
 public sealed record GraphNode(string Id, double E, double N, double H, double Lat, double Lon, bool UTurn = false);
 
-/// <summary>A road between two nodes. Points run From to To; each point's RoadOffsetM is its distance from From.</summary>
-public sealed record GraphEdge(string Id, string RoadName, string From, string To, IReadOnlyList<TrackSample> Points, double LengthM, double WidthM);
+/// <summary>A road between two nodes. Points run From to To; each point's RoadOffsetM is its distance from From. Cars: it carries motor traffic.</summary>
+public sealed record GraphEdge(string Id, string RoadName, string From, string To, IReadOnlyList<TrackSample> Points, double LengthM, double WidthM,
+    bool Cars = false);
 
 /// <summary>The rideable road network. Every edge rides both ways (Dir 1 = From to To, -1 = back). A single-loop world
 /// (M1, no graph.json) loads as one edge per rideable road, a closed road being a self-loop at its first point.</summary>
@@ -32,7 +33,7 @@ public sealed class RoadGraph
             // two must agree on every length. A single-loop world's nodes are its roads' own end points: there this changes nothing.
             var p = e.Points.Select(x => (x.E, x.N, x.H, x.Lat, x.Lon)).ToArray();
             (p[0].E, p[0].N, p[^1].E, p[^1].N) = (f.E, f.N, t.E, t.N);
-            var se = MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p);
+            var se = MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p, e.Cars);
             es.Add(e.Id, se);
             _leaving[e.From].Add((se, 1)); _leaving[e.To].Add((se, -1));
         }
@@ -60,7 +61,7 @@ public sealed class RoadGraph
     {
         if (w.Graph is { } g)
             return new(g.Nodes,
-                g.Edges.Select(e => MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, e.Points.Select(p => (p.E, p.N, p.H, p.Lat, p.Lon)).ToArray())),
+                g.Edges.Select(e => MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, e.Points.Select(p => (p.E, p.N, p.H, p.Lat, p.Lon)).ToArray(), e.Cars)),
                 (w.NetworkRoutes ?? []).Select(r => (r.Id, r.Name, r.Segments.Select(s => (s.Edge, s.Dir)).ToArray())));
 
         var nodes = new List<GraphNode>(); var edges = new List<GraphEdge>();
@@ -86,7 +87,8 @@ public sealed class RoadGraph
         return on.Count == 0 || Nodes[nodeId].UTurn ? all : on;
     }
 
-    static GraphEdge MakeEdge(string id, string road, string from, string to, double widthM, (double E, double N, double H, double Lat, double Lon)[] p)
+    static GraphEdge MakeEdge(string id, string road, string from, string to, double widthM, (double E, double N, double H, double Lat, double Lon)[] p,
+        bool cars = false)
     {
         if (p.Length < 2) throw new ArgumentException($"edge '{id}' needs at least 2 points");
         var s = new TrackSample[p.Length];
@@ -98,6 +100,6 @@ public sealed class RoadGraph
             s[i] = new TrackSample(p[i].E, p[i].N, p[i].H, p[i].Lat, p[i].Lon, Math.Atan2(b.E - a.E, b.N - a.N), id, off, 1);
         }
         if (!(off > 0)) throw new ArgumentException($"edge '{id}' has no length");
-        return new GraphEdge(id, road, from, to, s, off, widthM);
+        return new GraphEdge(id, road, from, to, s, off, widthM, cars);
     }
 }

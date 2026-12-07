@@ -171,6 +171,16 @@ public class RoadMarkingsTests
     }
 
     [Fact]
+    public void ACarRoadKeepsItsKerbsOverAnUntaggedStretch()
+    {
+        // West Carriage Drive over the Serpentine Bridge: the span matched the bridge's cycle track, which markings.json leaves out.
+        var r = Road() with { Spans = [new MarkSpan(0, Street), new MarkSpan(80, WayTags.None), new MarkSpan(140, Street)], Cars = true };
+        var kerbs = RoadMarkings.Place(r, None, Index(r)).Kerbs;
+        foreach (var side in new[] { -1, 1 })
+            Assert.Equal([(0.0, 200.0)], kerbs.Where(k => k.Side == side).Select(k => (k.S0, k.S1)));
+    }
+
+    [Fact]
     public void ABusLaneIsRedWithItsLineAndTextAndACycleLaneHasItsLineAndSymbol()
     {
         var r = Road(width: 10, tags: Street with { Hw = "primary", Bus = "left", Cycle = "right" });

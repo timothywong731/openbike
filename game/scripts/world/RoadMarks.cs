@@ -77,7 +77,7 @@ internal static class RoadMarks {
       WayTags Kerbed(WayTags t) => town && RoadMarkings.Carriageway(t) ? t with { KerbL = t.KerbL ?? "dy", KerbR = t.KerbR ?? "dy" } : t;
       var spans = runs.Select((run, k) => new MarkSpan(k == 0 ? 0 : run.From, Kerbed(data.Way(run.Way)), run.Rev == 1)).ToList();
       var road = new MarkRoad(e.Id, [.. e.Points.Select(p => new[] { p.E, p.N, p.H })], e.WidthM, spans, i,
-        mall ? s => NearbySite.MallWidth(e.WidthM, s) : null, RoadMarkings.ParkRoad(e.RoadName));
+        mall ? s => NearbySite.MallWidth(e.WidthM, s) : null, RoadMarkings.ParkRoad(e.RoadName), e.Cars);
       // The Palace kit's authored kerbs own the Mall's first 300 m and the end of Constitution Hill (NearbySite.PalaceRoadEdge).
       var palaceEnd = kit.Palace && e.Id is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
       bool KerbOk(double x, double y) => !Authored(x, y) && (palaceEnd is null || !NearbySite.PalaceRoadEdge(e.Id, palaceEnd.Nearest(x, y).S, true));
