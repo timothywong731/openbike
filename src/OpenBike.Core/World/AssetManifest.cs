@@ -1,0 +1,68 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace OpenBike.Core.World;
+
+/// <summary>One asset a manifest lists: <c>Dir + Name + ".glb"</c>. Group: a set placement picks from by index (shrub, groundcover);
+/// KitOnly: loaded only for the dev kit view, never in a ride; KitRow: the kit view's row; Lod1: a far LOD <c>Name-lod1.glb</c> sits beside it.</summary>
+public sealed record AssetEntry(string Name, string Dir, string Family, string? Group = null, bool KitOnly = false, int? KitRow = null, bool Lod1 = false)
+{
+    public string Path => Dir + Name + ".glb";
+}
+
+/// <summary>The game's asset lists, from <c>game/assets/manifest/*.json</c> (art bible section 6): one file per family, so a new asset stream
+/// adds a file instead of editing a C# list. A file is <c>{ "dir": "res://.../", "assets": [{ "name", "group"?, "kit_only"?, "kit_row"?,
+/// "lod1"? }] }</c>; unknown keys are ignored. Files join in file-name order and entries keep their order, so a group's order (which a
+/// placement hash indexes) only changes when a file adds to it.</summary>
+public sealed partial class AssetManifest
+{
+    public IReadOnlyList<AssetEntry> Assets { get; }
+
+    AssetManifest(List<AssetEntry> assets) => Assets = assets;
+
+    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1);
+    sealed record File(string? Dir, Entry[]? Assets);
+
+    static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
+
+    [GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial Regex Kebab();
+
+    /// <summary>The manifest of these files (name, contents). Throws a JsonException naming the file for a broken one: no dir (or one not
+    /// ending in '/'), an entry without a kebab-case name, a negative kit row, or a name some file already listed.</summary>
+    public static AssetManifest Parse(IEnumerable<(string File, string Json)> files)
+    {
+        var assets = new List<AssetEntry>();
+        var seen = new Dictionary<string, string>();
+        foreach (var (file, json) in files.OrderBy(f => f.File, StringComparer.Ordinal))
+        {
+            File doc;
+            try { doc = JsonSerializer.Deserialize<File>(json, Options) ?? throw new JsonException("empty"); }
+            catch (JsonException e) { throw new JsonException($"{file}: {e.Message}", e); }
+            if (doc.Dir is not { Length: > 0 } dir || !dir.EndsWith('/')) throw new JsonException($"{file}: \"dir\" must be a folder ending in '/'");
+            var family = System.IO.Path.GetFileNameWithoutExtension(file);
+            foreach (var e in doc.Assets ?? [])
+            {
+                if (e.Name is not { } name) throw new JsonException($"{file}: an asset has no \"name\"");
+                if (!Kebab().IsMatch(name)) throw new JsonException($"{file}: \"{name}\" is not a kebab-case name");
+                if (e.KitRow < 0) throw new JsonException($"{file}: {name}'s kit_row is negative");
+                if (!seen.TryAdd(name, file)) throw new JsonException($"{name} is listed by {seen[name]} and by {file}");
+                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1));
+            }
+        }
+        return new AssetManifest(assets);
+    }
+
+    public AssetEntry? Find(string name) => Assets.FirstOrDefault(a => a.Name == name);
+
+    /// <summary>The names in a group, in manifest order (empty for an unknown group).</summary>
+    public string[] Group(string group) => [.. Assets.Where(a => a.Group == group).Select(a => a.Name)];
+
+    /// <summary>The kit view's row, in manifest order.</summary>
+    public string[] KitRow(int row) => [.. Assets.Where(a => a.KitRow == row).Select(a => a.Name)];
+
+    /// <summary>What to load (name, folder): every asset, without the kit-only ones unless <paramref name="all"/>, each followed by its
+    /// far LOD when it has one.</summary>
+    public IEnumerable<(string Name, string Dir)> LoadNames(bool all) =>
+        Assets.Where(a => all || !a.KitOnly).SelectMany(a => a.Lod1 ? new[] { (a.Name, a.Dir), (a.Name + "-lod1", a.Dir) } : [(a.Name, a.Dir)]);
+}

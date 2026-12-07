@@ -1,14 +1,30 @@
 using Godot;
+using OpenBike.Core.World;
 
 namespace OpenBike.World;
 
 /// <summary>Loads imported GLBs as one merged multi-surface ArrayMesh (node transforms baked) so a model can be a single MultiMesh.</summary>
 public static class AssetLibrary {
-  const string Dir = "res://assets/models/polypizza/";
+  const string Dir = "res://assets/models/polypizza/", ManifestDir = "res://assets/manifest/";
+
+  static readonly Lazy<AssetManifest> manifest = new(() => AssetManifest.Parse(DirAccess.GetFilesAt(ManifestDir)
+    .Where(f => f.EndsWith(".json", StringComparison.Ordinal)).Select(f => (f, Godot.FileAccess.GetFileAsString(ManifestDir + f)))));
+
+  /// <summary>Every asset family's list (game/assets/manifest/*.json, art bible section 6): what the kit loads, its groups and kit-view rows.</summary>
+  public static AssetManifest Manifest => manifest.Value;
+
+  /// <summary>The manifests' London kit, by name (far LODs as name-lod1), for a ride, or with <paramref name="all"/> the kit-only pieces
+  /// too (the kit view). Kept origin, vertex colour as albedo; an asset whose GLB is missing is left out.</summary>
+  public static Dictionary<string, ArrayMesh> LoadKit(bool all) {
+    var meshes = new Dictionary<string, ArrayMesh>();
+    foreach (var (name, dir) in Manifest.LoadNames(all))
+      if (ResourceLoader.Exists(dir + name + ".glb")) meshes[name] = Load(name, centreXZ: false, urban: true, dir: dir);
+    return meshes;
+  }
 
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
-  public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null, bool urban = false) {
-    using var packed = GD.Load<PackedScene>((urban ? UrbanDressing.Dir : Dir) + name + ".glb");
+  public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null, bool urban = false, string? dir = null) {
+    using var packed = GD.Load<PackedScene>((dir ?? (urban ? UrbanDressing.Dir : Dir)) + name + ".glb");
     var scene = packed.Instantiate<Node3D>();
     var parts = new List<(Mesh mesh, Transform3D xf)>();
     void Walk(Node n, Transform3D parent) {

@@ -6,33 +6,13 @@ namespace OpenBike.World;
 /// <summary>Reusable street meshes and fitted details on the four London approaches.</summary>
 internal static class UrbanDressing {
   internal const string Dir = "res://assets/models/urban/";
-  internal static readonly string[] Shrubs = [
-    "laurel-shrub", "hawthorn-shrub", "rose-shrub", "lavender-shrub", "yew-shrub", "hydrangea-shrub"
-  ];
-  static readonly string[] Groundcover = [
-    "fern-clump", "bluebell-clump", "daisy-clump", "poppy-clump", "ornamental-grass"
-  ];
-  internal static readonly string[] Names = [
-    .. Shrubs, .. Groundcover, "park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole",
-    "iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin", "street-bin",
-    "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "k6-kiosk", "hydrant-cover", "hydrant-marker",
-    "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover",
-    "cycle-stands", "street-planter", "cafe-table", "flag-span", "park-meadow", "park-wildflowers", "mall-garden-wall",
-    "swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal", "stone-bollard", "banded-bollard",
-    "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"
-  ];
+  /// <summary>The shrubs and groundcover placements pick from by index: the manifests' groups (game/assets/manifest).</summary>
+  internal static readonly string[] Shrubs = AssetLibrary.Manifest.Group("shrub");
+  static readonly string[] Groundcover = AssetLibrary.Manifest.Group("groundcover");
 
-  internal static Dictionary<string, ArrayMesh> Load(bool all = false) {
-    var meshes = new Dictionary<string, ArrayMesh>();
-    if (OS.GetCmdlineUserArgs().Contains("--nearby-off")) return meshes;
-    foreach (var name in Names) {
-      if (!all && name is "rail-end" or "rail-corner" or "iron-gate" or "keep-left-bollard" or "signal-button"
-          or "pedestrian-signal" or "signal-cabinet" or "k6-kiosk" or "kerb-return" or "paving-slab" or "utility-cover") continue;
-      if (ResourceLoader.Exists(Dir + name + ".glb"))
-        meshes[name] = AssetLibrary.Load(name, centreXZ: false, urban: true);
-    }
-    return meshes;
-  }
+  /// <summary>The kit the manifests list (none with --nearby-off); <paramref name="all"/> adds the kit-view-only pieces.</summary>
+  internal static Dictionary<string, ArrayMesh> Load(bool all = false) =>
+    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all);
 
   internal static QuadMesh FlagCloth() {
     using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/union_flag.gdshader") };
@@ -40,18 +20,11 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    string[][] groups = [
-      ["k6-kiosk", "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "street-bin", "hydrant-marker", "hydrant-cover"],
-      ["park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole"],
-      ["iron-rail", "rail-end", "rail-corner", "iron-gate", "black-bollard", "keep-left-bollard", "park-bench", "park-bin"],
-      ["kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "drain-grate", "tactile-patch", "utility-cover"],
-      [.. TreeSizing.Models.Take(3)],
-      ["swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal"],
-      ["stone-bollard", "banded-bollard", "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"],
-      [.. TreeSizing.Models.Skip(3)],
-      [.. Shrubs, .. Groundcover],
-      [.. TreeSizing.Models.Select(m => m + "-lod1")]
-    ];
+    // Rows 4, 7 and 9 are the trees (TreeSizing.Models); the rest are the manifests' kit_row, in manifest order.
+    var groups = Enumerable.Range(0, 10).Select(r => r switch {
+      4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3)], 9 => [.. TreeSizing.Models.Select(m => m + "-lod1")],
+      _ => AssetLibrary.Manifest.KitRow(r),
+    }).ToArray();
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
     if (row is 4 or 7 or 9) // the unit-height trees, at a mature 16 m
