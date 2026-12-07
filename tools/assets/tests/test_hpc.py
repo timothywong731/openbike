@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "assets"))
@@ -121,7 +122,10 @@ def test_apsley_gate_sections_reach_their_lidar_heights():
 
 
 def test_memorial_gate_piers_stand_on_osm_but_clear_the_constitution_hill_corridor():
-    graph = json.loads((ROOT / "game/world_data/london_p1/graph.json").read_text(encoding="utf-8"))
+    path = ROOT / "game/world_data/london_p1/graph.json"
+    if not path.exists():
+        pytest.skip("London world data (git-ignored) is missing")
+    graph = json.loads(path.read_text(encoding="utf-8"))
     road = next(e for e in graph["edges"] if e["id"] == "constitution-hill")
     pts = np.array([(p["e"], p["n"]) for p in road["points"]])
     e0, n0 = heritage_site("memorial-gates")

@@ -1,0 +1,92 @@
+# Tests, CVE checks, licence checks, static analysis and secret scanning. The MSI isn't built here: it needs the git-ignored
+# world data and a desktop session for the lane check (README, Build), so `./build.ps1` stays a local release step.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * 1' # Mondays: catches new CVEs in dependencies that haven't changed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  dotnet:
+    name: .NET build, tests, CVE and licence gates
+    runs-on: windows-latest # the Bluetooth and DPAPI code targets Windows
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore (CVE gate: NuGet audit fails on any known-vulnerable package, transitive ones included)
+        run: dotnet restore OpenBike.sln
+      - name: Build (SAST gate: .NET security analyzers are errors, Directory.Build.props)
+        run: dotnet build OpenBike.sln --no-restore
+      - name: Test
+        run: dotnet test OpenBike.sln --no-build
+      - name: Licence gate (every NuGet package the game ships)
+        shell: pwsh
+        run: ./.github/check-licences.ps1
+
+  python:
+    name: Python tools tests and licence report
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/*/requirements.txt
+      - run: pip install -r tools/worldbuild/requirements.txt -r tools/sfx/requirements.txt
+      - name: Test
+        run: python -m pytest tools/worldbuild/tests tools/assets/tests tools/sfx/tests -q
+      - name: Licence report (the tools don't ship, so this reports and never fails)
+        run: |
+          { echo '### Python tool licences'; echo '| Package | Version | Licence |'; echo '|---|---|---|'
+            pipx run --spec pip-licenses==6.0.1 pip-licenses --python "$(command -v python)" --from=mixed --format=json \
+              | jq -r '.[] | "| \(.Name) | \(.Version) | \(.License | split("\n")[0] | .[0:70]) |"'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  security:
+    name: Python CVE audit, Semgrep and secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the whole history
+          persist-credentials: false
+      # ponytail: scanner versions are pinned here by hand, Dependabot doesn't see them; bump them now and then
+      - name: CVE audit (pip-audit, Python tools)
+        run: pipx run --spec pip-audit==2.10.1 pip-audit -r tools/worldbuild/requirements.txt -r tools/sfx/requirements.txt
+      - name: SAST (Semgrep CE; C# is mainly covered by the .NET analyzers)
+        run: pipx run --spec semgrep==1.188.0 semgrep scan --config p/csharp --config p/python --config p/github-actions --error --metrics=off
+      - name: Secret scan (gitleaks, every commit, values redacted)
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb # gitleaks_8.30.1_linux_x64.tar.gz
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  gitleaks_${VERSION}_linux_x64.tar.gz" | sha256sum --check
+          tar -xzf "gitleaks_${VERSION}_linux_x64.tar.gz" gitleaks
+          ./gitleaks git --redact --no-banner --verbose "$GITHUB_WORKSPACE"
