@@ -86,6 +86,15 @@ What the table says:
 - **The lanterns glow**, even at golden hour: lit glass is a warm cream, kept there by a faint emission (section 3).
 - **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
   translucent highlight belongs to the foliage shader.
+- **Riders keep their colour in the sun** (M12): the player, the bots and the ghosts draw clothes and skin through `RiderAlbedo`
+  (`src/OpenBike.Core/Riders`): the rider's colours (the HUD's orange #ff7a1a, the bot kits, white helmets, skin #e0ac8a, a ghost's
+  tint) capped at **0.85 in linear light** (no real dye or paint reflects more), then scaled by **0.4**; the bike keeps its own. The
+  low golden-hour sun lights a rider's back square on: at the colours themselves the whole rider passed the glow threshold (1.4) and
+  bloomed orange in the chase camera, and the jersey rendered a pale peach (median #ffd684, AgX desaturating a bright saturated
+  orange); the cap alone barely moved it (#ffce7a, still blooming). At 0.4 the sunlit jersey renders #ffa549 (hue 30, the HUD's 25),
+  the white helmet #f4dec0 (the concept's sunlit white jersey #f6f5fb), the skin the concept's sunlit tan, and the rider adds no glow
+  of its own. Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow (the road's by more than half) and left
+  the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not change.
 
 The asset scripts keep their own palette dicts (`tools/assets/*.py`); a new script takes its swatches from this table and names them
 after it.

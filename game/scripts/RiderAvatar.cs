@@ -21,9 +21,9 @@ public partial class RiderAvatar : Node3D {
 
   /// <summary>The jersey's colour: set before adding to the tree, or later with SetJersey.</summary>
   public Color JerseyColor = Jersey;
-  public void SetJersey(Color c) { JerseyColor = c; Mat(Jersey).AlbedoColor = c; }
+  public void SetJersey(Color c) { JerseyColor = c; Mat(Jersey).AlbedoColor = Albedo(c); }
   /// <summary>The helmet's colour (a computer rider's: BotRiders.Helmet); white as built.</summary>
-  public void SetHelmet(Color c) => Mat(Helmet).AlbedoColor = c;
+  public void SetHelmet(Color c) => Mat(Helmet).AlbedoColor = Albedo(c);
 
   /// <summary>Makes the whole rider see-through, 0 (solid, as built) to 1: a computer rider near the chase camera (BotRiders). Through its
   /// materials: the Mobile renderer ignores GeometryInstance3D.Transparency.</summary>
@@ -134,7 +134,15 @@ public partial class RiderAvatar : Node3D {
   }
 
   /// <summary>The material for one part colour (called once per colour, while _Ready builds the model).</summary>
-  protected virtual StandardMaterial3D NewMat(Color c) => new() { AlbedoColor = c, Roughness = 0.7f };
+  protected virtual StandardMaterial3D NewMat(Color c) => new() { AlbedoColor = Albedo(c), Roughness = 0.7f };
+
+  /// <summary>The material colour for one of a rider's colours: clothes, skin and tints through RiderAlbedo (art bible section 2: capped,
+  /// and darker than the colour itself so the sunlit rider keeps it and doesn't bloom), the bike's as authored. The HUD shows the colours.</summary>
+  internal static Color Albedo(Color c) {
+    if (c == Frame || c == Tyre || c == Metal) return c;
+    var l = c.SrgbToLinear(); var (r, g, b) = RiderAlbedo.Of(l.R, l.G, l.B);
+    return new Color(r, g, b, l.A).LinearToSrgb();
+  }
 
   MeshInstance3D Part(PrimitiveMesh mesh, Color c, Vector3? at = null, Vector3? up = null) {
     mesh.Material = Mat(c);

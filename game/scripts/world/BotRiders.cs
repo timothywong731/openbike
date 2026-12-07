@@ -34,11 +34,12 @@ public partial class BotRiders : Node3D {
   const string RiderShader = """
     shader_type spatial;
     // A baked rider (RiderPoses): COLOR.rgb = the part's colour (linear), COLOR.a = 1 on the jersey, painted INSTANCE_CUSTOM.rgb, 0.5 on
-    // the helmet, white, the jersey's colour or black by INSTANCE_CUSTOM.a (0, 0.5, 1). Flat-shaded: each face lit by its own normal,
-    // turned to the side the vertex normals face (the derivatives' handedness is the API's), so the low-poly rider reads faceted.
+    // the helmet, white, the jersey's colour or black by INSTANCE_CUSTOM.a (0, 0.5, 1), all as RiderAvatar.Albedo (black 1d1b1f: 0.0067).
+    // Flat-shaded: each face lit by its own normal, turned to the side the vertex normals face (the derivatives' handedness is the API's),
+    // so the low-poly rider reads faceted.
     varying vec3 col;
     void vertex() {
-      vec3 helmet = INSTANCE_CUSTOM.a < 0.25 ? COLOR.rgb : INSTANCE_CUSTOM.a < 0.75 ? INSTANCE_CUSTOM.rgb : vec3(0.012);
+      vec3 helmet = INSTANCE_CUSTOM.a < 0.25 ? COLOR.rgb : INSTANCE_CUSTOM.a < 0.75 ? INSTANCE_CUSTOM.rgb : vec3(0.0067);
       col = COLOR.a > 0.75 ? INSTANCE_CUSTOM.rgb : COLOR.a > 0.25 ? helmet : COLOR.rgb;
     }
     void fragment() {
@@ -145,7 +146,7 @@ public partial class BotRiders : Node3D {
       } else {
         var p = PackRender.PoseFor(b.Crank);
         _poses[p].SetInstanceTransform(_count[p], at);
-        _poses[p].SetInstanceCustomData(_count[p]++, Jersey(b.View.Jersey).SrgbToLinear() with { A = HelmetKind(b.View.Jersey) * .5f });
+        _poses[p].SetInstanceCustomData(_count[p]++, RiderAvatar.Albedo(Jersey(b.View.Jersey)).SrgbToLinear() with { A = HelmetKind(b.View.Jersey) * .5f });
       }
       _blobs.SetInstanceTransform(blobs++, at * BlobAt);
     }
