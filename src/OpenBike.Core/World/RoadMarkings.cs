@@ -177,6 +177,7 @@ public static class RoadMarkings
     public const double ArrowM = 4, ArrowW = 1.0;
     public const double EdgeLineM = 0.225;                         // 1012.1 edge line: 100 mm, its centre this far in from the kerb face
     public const double BeaconBackM = 0.55;                        // a Belisha beacon's post: on the footway, this far behind the kerb face
+    public const double BeaconAlongM = CrossingHalfM + 0.3;        // ... and this far from the crossing's centre line: clear of the blister (1.4) and the flush dropped kerb (DropHalfM)
     // Kerbs: BS EN 1340 granite, 0.19 m wide here (tools/assets/urban.py kerb()), 0.10 m upstand, 0.02 m dropped, 1 m ramps.
     public const double KerbUpM = 0.10, KerbDropM = 0.02, KerbW = 0.19, DropHalfM = 1.6, RampM = 1.0, BlisterRedM = 1.2, BlisterBuffM = 0.8;
 
@@ -336,7 +337,7 @@ public static class RoadMarkings
                 for (var o = -h + 0.15 + StripeW / 2; o + StripeW / 2 <= h - 0.15; o += StripePitchM)
                     marks.Add(new Mark(s - CrossingHalfM, o, s + CrossingHalfM, o, StripeW, Paint.White));
                 foreach (var side in new[] { -1, 1 })
-                    foreach (var q in new[] { s - CrossingHalfM, s + CrossingHalfM })
+                    foreach (var q in new[] { s - BeaconAlongM, s + BeaconAlongM })
                     {
                         var o = side * (Half(q) + BeaconBackM);
                         if (KerbAt(side, q) && t.Offset(q, o) is var (be, bn) && !OnOther(be, bn, 0)) beacons.Add((q, o));

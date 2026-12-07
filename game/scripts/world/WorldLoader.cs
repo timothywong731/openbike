@@ -159,10 +159,10 @@ public static class WorldLoader {
   }
 
   /// <summary>The Credits' world data: the areas the game ships and their attribution lines (OSM, EA, and the road markings' TSRGD
-  /// Crown copyright from markings.json), each line once.</summary>
+  /// Crown copyright from markings.json and the street kit's signs from street_furniture.json), each line once.</summary>
   public static List<string> Attribution() {
     var areas = new List<string>(); var lines = new List<string>();
-    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json") }) {
+    foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json"), (NetworkArea, "street_furniture.json") }) {
       var f = $"res://world_data/{area}/{file}";
       if (!Godot.FileAccess.FileExists(f)) continue;
       try {

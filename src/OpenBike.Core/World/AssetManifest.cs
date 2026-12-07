@@ -67,6 +67,15 @@ public sealed partial class AssetManifest
     /// <summary>The names in a group, in manifest order (empty for an unknown group).</summary>
     public string[] Group(string group) => [.. Assets.Where(a => a.Group == group).Select(a => a.Name)];
 
+    /// <summary>A group placement indexes into (a hash modulo its length): throws, naming the group, when it has fewer than
+    /// <paramref name="min"/> names, instead of a DivideByZero or IndexOutOfRange somewhere in a chunk's build.</summary>
+    public string[] RequiredGroup(string group, int min = 1)
+    {
+        var names = Group(group);
+        return names.Length >= min ? names : throw new InvalidOperationException(
+            $"asset group \"{group}\" lists {names.Length} assets, needs {min}: game/assets/manifest/*.json (missing from the export, or emptied)");
+    }
+
     /// <summary>The kit view's row, in manifest order.</summary>
     public string[] KitRow(int row) => [.. Assets.Where(a => a.KitRow == row).Select(a => a.Name)];
 

@@ -234,7 +234,9 @@ public class RoadMarkingsTests
         var r = Road(width: 7);
         var beacons = RoadMarkings.Place(r, zebra, Index(r)).Beacons;
         Assert.Equal(4, beacons.Count);
-        Assert.Equal([98.5, 98.5, 101.5, 101.5], beacons.Select(b => Math.Round(b.S, 6)).Order());
+        Assert.Equal([98.2, 98.2, 101.8, 101.8], beacons.Select(b => Math.Round(b.S, 6)).Order());
+        // the post (0.052 m) stands clear of the blister (1.4 m either side of the line) and of the flush dropped kerb
+        Assert.All(beacons, b => Assert.True(Math.Abs(b.S - 100) - 0.052 > Math.Max(1.4, RoadMarkings.DropHalfM)));
         Assert.All(beacons, b => Assert.Equal(3.5 + RoadMarkings.BeaconBackM, Math.Abs(b.O), 6));   // on the footway, off the carriageway
         Assert.Equal(2, beacons.Count(b => b.O < 0));
         var signals = Data("""{"crossings":[{"kind":"signals","points":[[528990,180100],[529010,180100]]}]}""");

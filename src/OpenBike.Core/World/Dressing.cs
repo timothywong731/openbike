@@ -69,7 +69,7 @@ public static class ArchGeometry
         return inside;
     }
 
-    static double SegDist((double E, double N) a, (double E, double N) b, double e, double n)
+    internal static double SegDist((double E, double N) a, (double E, double N) b, double e, double n)
     {
         double de = b.E - a.E, dn = b.N - a.N, len2 = de * de + dn * dn;
         var t = len2 < 1e-12 ? 0 : Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / len2, 0, 1);
@@ -212,6 +212,30 @@ public sealed class LineIndex
                         if (double.Hypot(e - ae - de * t, n - an - dn * t) <= reach + marginM) return true;
                     }
         return false;
+    }
+
+    /// <summary>The line nearest (e, n) within <paramref name="maxM"/> of its centre: the closest point on it, the segment's unit
+    /// direction, the distance, its reach and tag; null when none is that near.</summary>
+    public (double Pe, double Pn, double Te, double Tn, double D, double Reach, int Tag)? Nearest(double e, double n, double maxM)
+    {
+        (double, double, double, double, double, double, int)? best = null;
+        var r = (int)Math.Ceiling(maxM / Cell);
+        int cx = Key(e), cy = Key(n);
+        var seen = new HashSet<int>();
+        for (var dx = -r; dx <= r; dx++)
+            for (var dy = -r; dy <= r; dy++)
+                if (_cells.TryGetValue((cx + dx, cy + dy), out var l))
+                    foreach (var k in l)
+                    {
+                        if (!seen.Add(k)) continue;
+                        var (ae, an, be, bn, reach, tag) = _segs[k];
+                        double de = be - ae, dn = bn - an, len = Math.Sqrt(de * de + dn * dn);
+                        if (len < 1e-9) continue;
+                        var t = Math.Clamp(((e - ae) * de + (n - an) * dn) / (len * len), 0, 1);
+                        double pe = ae + de * t, pn = an + dn * t, d = double.Hypot(e - pe, n - pn);
+                        if (d <= maxM && (best is null || d < best.Value.Item5)) best = (pe, pn, de / len, dn / len, d, reach, tag);
+                    }
+        return best;
     }
 }
 

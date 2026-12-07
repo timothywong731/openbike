@@ -13,14 +13,16 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
     foreach ($a in 'regents_park', 'london_p1') { Run '.venv/Scripts/python' @('-m', 'worldbuild.vegetation', $a, '--out', "../../game/world_data/$a") } # tree species, hedges, beds
     Run '.venv/Scripts/python' @('-m', 'worldbuild.overview', 'london_p1', '--out', '../../game/world_data/london_p1') # the route picker's map
     Run '.venv/Scripts/python' @('-m', 'worldbuild.markings', 'london_p1', '--out', '../../game/world_data/london_p1') # road markings and kerbs
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.street_furniture', 'london_p1', '--out', '../../game/world_data/london_p1') # post boxes, bus stops, signs
   } finally { Pop-Location }
 }
 # game/world_data and game/assets/music are gitignored: a checkout without them would export a game that silently falls back to the
 # single loop (no London) with no world life, or a route map with no London around the routes, so a missing file stops the build.
 # (The game itself still runs without overview.json, showing the roads alone, without markings.json, with the 0.11 shader lines and
-# kerbs, or without vegetation.json, with no OSM hedges, beds or garden squares and species by place alone; the release must not.)
+# kerbs, without vegetation.json, with no OSM hedges, beds or garden squares and species by place alone, or without street_furniture.json,
+# with no post boxes, bus stops, cycle docks or signs; the release must not.)
 $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_park/lanes.json', 'regents_park/poi.json', 'regents_park/vegetation.json',
-  'london_p1/graph.json', 'london_p1/routes.json', 'london_p1/chunks/index.json', 'london_p1/overview.json', 'london_p1/markings.json', 'london_p1/vegetation.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
+  'london_p1/graph.json', 'london_p1/routes.json', 'london_p1/chunks/index.json', 'london_p1/overview.json', 'london_p1/markings.json', 'london_p1/vegetation.json', 'london_p1/street_furniture.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
 Run dotnet @('test')

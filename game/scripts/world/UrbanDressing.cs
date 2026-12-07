@@ -7,8 +7,8 @@ namespace OpenBike.World;
 internal static class UrbanDressing {
   internal const string Dir = "res://assets/models/urban/";
   /// <summary>The shrubs and groundcover placements pick from by index: the manifests' groups (game/assets/manifest).</summary>
-  internal static readonly string[] Shrubs = AssetLibrary.Manifest.Group("shrub");
-  static readonly string[] Groundcover = AssetLibrary.Manifest.Group("groundcover");
+  internal static readonly string[] Shrubs = AssetLibrary.Manifest.RequiredGroup("shrub");
+  static readonly string[] Groundcover = AssetLibrary.Manifest.RequiredGroup("groundcover", 4); // flower rows index [1..3]
 
   /// <summary>The kit the manifests list (none with --nearby-off), but the trees and understorey (AssetLibrary.OwnLoader);
   /// <paramref name="all"/> adds the kit-view-only pieces.</summary>
@@ -21,8 +21,8 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    // The manifests' kit_row, in manifest order (trees: 4, 7, 10-14; understorey: 15); row 9 is the trees' far LODs.
-    var groups = Enumerable.Range(0, 16).Select(r => r == 9
+    // The manifests' kit_row, in manifest order (trees: 4, 7, 10-14; understorey: 15; street kit: 16, 17); row 9 is the trees' far LODs.
+    var groups = Enumerable.Range(0, 18).Select(r => r == 9
       ? [.. AssetLibrary.Manifest.Assets.Where(a => a.Family == "trees" && a.Lod1).Select(a => a.Name + "-lod1")]
       : AssetLibrary.Manifest.KitRow(r)).ToArray();
     var assets = Load(all: true);
@@ -30,7 +30,7 @@ internal static class UrbanDressing {
     var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
     foreach (var n in groups[row].Where(n => !assets.ContainsKey(n))) // the trees and understorey: the unit-height trees at a mature 16 m
       assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true);
-    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
+    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, 17 => 7f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -95,10 +95,12 @@ internal static class UrbanDressing {
       var p = WorldFrame.ToLocal(e, n, h, origin.E, origin.N);
       return new Vector3(p.X, p.Y, p.Z);
     }
-    bool Legal(double e, double n, double radius, bool avoidTrees = true) => inside(e, n)
+    // Props keep out of the crossings' dropped-kerb mouths and blisters (CrossingZones); drains and the crossing's own signals may stand there.
+    var zones = new CrossingZones(kit.Markings); var mouthDrops = 0;
+    bool Legal(double e, double n, double radius, bool avoidTrees = true, bool mouth = true) => inside(e, n)
       && !InMonument(kit, e, n) && !roads.Near(e, n, radius)
       && !paths.Near(e, n, radius + .45) && (!avoidTrees || !trees.Near(e, n, radius))
-      && isLand(e, n, [0, 1, 3, 4]);
+      && isLand(e, n, [0, 1, 3, 4]) && !(mouth && zones.InMouth(e, n, radius) && ++mouthDrops > 0);
     void Add(string name, Vector3 pos, Basis basis) {
       if (name != "UnionFlag" && !kit.Urban.ContainsKey(name)) return;
       if (Planting.Reach(name) is { } r) props?.Add([[pos.X + origin.E, origin.N - pos.Z], [pos.X + origin.E + .01, origin.N - pos.Z]], r);
@@ -195,7 +197,7 @@ internal static class UrbanDressing {
           }
           if (edgeDressed && drain) {
             var (e, n) = EN((nextDrain - a.RoadOffsetM) / segment, Half(nextDrain) + .55);
-            if (!PalaceOwns(e, n) && Legal(e, n, .36)) Add("drain-grate", At(e, n, hm.HeightAt(e, n) + .022), face);
+            if (!PalaceOwns(e, n) && Legal(e, n, .36, mouth: false)) Add("drain-grate", At(e, n, hm.HeightAt(e, n) + .022), face);
           }
           if (edgeDressed && bollard && edge.Id is "marble-arch" or "wellington-arch" or "charing-cross") {
             var (e, n) = EN((nextBollard - a.RoadOffsetM) / segment, Half(nextBollard) + 1.15);
@@ -294,17 +296,17 @@ internal static class UrbanDressing {
       foreach (var (e, n, yaw, signal) in new[] {
         (528338d, 179845d, -0.75f, "compact-road-signal"), (528326d, 179841d, 2.4f, "road-signal")
       })
-        if (Legal(e, n, .7)) {
+        if (Legal(e, n, .7, mouth: false)) {
           Add(kit.Urban.ContainsKey(signal) ? signal : "road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, yaw));
           var tactileE = e + Math.Sin(yaw) * .85;
           var tactileN = n + Math.Cos(yaw) * .85;
-          if (Legal(tactileE, tactileN, .58))
+          if (Legal(tactileE, tactileN, .58, mouth: false))
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
         }
     // A compact signal faces the park-side cycle approach to the Cumberland Gate crossing.
     if (edges.Any(edge => edge.Id == "cumberland-gate") && kit.Urban.ContainsKey("cycle-road-signal"))
       foreach (var (e, n) in new[] { (527854d, 180894.6d), (527851d, 180895.3d), (527849d, 180896.4d) })
-        if (Legal(e, n, .34) && !buildings.Near(e, n, .64)) {
+        if (Legal(e, n, .34, mouth: false) && !buildings.Near(e, n, .64)) {
           Add("cycle-road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, MathF.PI / 2));
           break;
         }
@@ -341,6 +343,7 @@ internal static class UrbanDressing {
         }
     }
     paving.Emit(steps, kit.StreetPaving);
+    if (mouthDrops > 0) GD.Print($"[street] urban dressing: {mouthDrops} placements kept out of crossing mouths");
     foreach (var (key, transforms) in placements) {
       var (name, x, z) = key;
       var mesh = name == "UnionFlag" ? (Mesh)kit.UnionFlag! : kit.Urban[name];
