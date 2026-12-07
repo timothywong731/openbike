@@ -2,6 +2,14 @@
 
 The +Y side faces the street. X covers one repeating bay and Z=0 is pavement.
 The game fits the bays to the mapped wall, preserving its original roof and depth.
+
+Delivery plan F1: the elevations carry real relief (moulded window architraves under cornice hoods, pediments on the first floor,
+keystones on brick, rusticated and banded ground floors, cornices) and a roofline above them: a slate mansard set back behind the
+cornice with dormers and a party-wall chimney stack, a stone balustrade, or a coped brick parapet with its stack. Each family's four
+elevations split by roofline (two parapets, then two mansards) so a building's bays share one (LondonFacades.Roof picks it from OSM and
+the LiDAR); game/assets/manifest/frontages.json lists the families, their files, the height the game fits to the building (the top of
+the roofline, chimneys aside) and their sign rows. Measured from open references only: OS/OSM footprints and storey counts, EA LiDAR
+eaves and ridge heights, Historic England list entries and look-only Geograph/Commons photographs (content/urban/SOURCES.md).
 """
 import json
 import math
@@ -16,7 +24,9 @@ from urban import KitMesh, linear
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/frontages"
+MANIFEST = ROOT / "game/assets/manifest/frontages.json"
 SOURCE = ROOT / "content/urban/london-frontages.blend"
+TRI_BUDGET = 4500   # art bible: a frontage module's LOD0
 
 # The second UV layer stores a finish identifier for the opaque Godot shader.
 FINISH = {
@@ -36,7 +46,10 @@ FINISH = {
     "book": ("446e70", .82), "cloth": ("a84965", .82), "ochre": ("d79736", .82),
     "green": ("708935", .82), "lamp-shade": ("d8b27f", .82), "lamp-bulb": ("ffdb9a", .89),
     "shelf": ("856446", .82), "interior": ("d39a61", .848), "recess": ("92714d", .82),
+    "roofslate": ("897f80", 1), "lead": ("b0aeb7", 1),   # the art bible's slate and lead
 }
+STONE_WALLS = {"stone", "cream", "sandstone", "faience", "glazed-oyster", "shadow"}
+BRICK_WALLS = {"brick", "stock", "darkbrick", "honeybrick", "terra"}
 
 
 class Bay(KitMesh):
@@ -44,8 +57,14 @@ class Bay(KitMesh):
         super().__init__()
         self.width = width
         self.height = height
-        # The opaque backing is recessed behind the surrounds and glazing.
-        self.box(0, -.057, -1.65, width, .16, height + 1.641, wall)
+        self.wall = wall
+        # The opaque backing, recessed behind the surrounds and glazing, runs up to the foot of the roofline (finish_object adds it).
+        self.foot = height
+        self.top = height         # the roofline's top, chimneys aside: the height the game fits to the building
+        self.roof_kind = "flat"
+        # Window dressings: stone and stucco fronts get moulded architraves under cornice hoods, brick ones gauged arches and keystones.
+        self.dress = "architrave" if wall in STONE_WALLS else "keystone" if wall in BRICK_WALLS else None
+        self.dressed = []         # architrave footprints (x0, x1, z0, z1): a window crowding its neighbour's keeps a plain lintel
         self.box(0, .073, -.17, width-.012, .12, .423, "shadow")
 
     def band(self, z, h, face, color, inset=.006, back=.012):
@@ -73,13 +92,94 @@ class Bay(KitMesh):
             self.box(x, .15, z+h*i/rows-.019, w-.06, .048, .038, frame)
         if sill:
             self.box(x, face*.56, z-.14, w+.28, face*1.35, .105, "cream", bevel=.018)
-            if lintel:
+            hood = w+.54
+            footprint = (x-hood/2, x+hood/2, z-.05, z+h+.6)
+            crowded = any(a < footprint[1] and footprint[0] < b and c < footprint[3] and footprint[2] < d for a, b, c, d in self.dressed)
+            # Ground-floor windows sit in the rusticated base beside the door: plain lintels there.
+            if lintel and self.dress == "architrave" and z >= 2.5 and not crowded:
+                self.dressed.append(footprint)
+                self.surround(x, z, w, h, face)
+            elif lintel:
                 self.box(x, face*.52, z+h+.045, w+.22, face*1.13, .125, "stone", bevel=.014)
+                if self.dress == "keystone" and w > .7:
+                    self.box(x, face*.62, z+h+.01, .19, face*1.2, .30, "stone", bevel=.012)
+
+    def surround(self, x, z, w, h, face):
+        """A moulded architrave round a window under a cornice hood; first-floor windows (the piano nobile) get a pediment."""
+        j = .13
+        for side in (-1, 1):
+            self.box(x+side*(w/2+.06+j/2), face*.45, z-.05, j, face*.95, h+.07, "cream")
+        self.box(x, face*.45+.004, z+h+.02, w+.12+2*j, face*.95, j, "cream")
+        hood = w+.28+2*j   # w+.54, as sash() reserves
+        top = z+h+.02+j
+        self.box(x, face*.6-.005, top, hood, face*1.3, .13, "stone")   # its back stands clear of a neighbour's lintel
+        if 4 <= z < 8 and w >= 1.0:
+            y, base, half = face*1.25-.03, top+.13, hood/2-.05
+            self.front(y, [(x-half, base), (x+half, base), (x, base+min(.46, hood*.2))], "stone")
+            for a, c in (((x-half, y+.025, base), (x, y+.025, base+min(.46, hood*.2))),
+                         ((x, y+.025, base+min(.46, hood*.2)), (x+half, y+.025, base))):
+                self.beam(a, c, .042, "cream", 4)
+
+    def stack(self, x, y, z0, z1):
+        """A party-wall chimney stack from z0 to z1 with a stone cap and three pots."""
+        brick = self.wall if self.wall in BRICK_WALLS else "stock"
+        self.box(x, y, z0, .78, .62, z1-z0, brick)
+        self.box(x, y, z1, .92, .76, .14, "stone", bevel=.02)
+        for dx in (-.24, 0, .24):
+            self.lathe(x+dx, y, [(z1+.14, .085), (z1+.42, .07), (z1+.48, .095)], "terra", 6)
+
+    def roof(self, kind, foot=None, accent="stone", xs=None, rise=2.3):
+        """The roofline above the elevation, from foot (default: the elevation's top): 'mansard' (slate, set back from the cornice
+        at 70 degrees, a lead flat, dormers over xs and a party-wall stack), 'parapet' (a stone balustrade on stone and stucco fronts,
+        a coped brick parapet and a party-wall stack on brick ones) or 'gable' (the model's own pediment). Sets self.top."""
+        foot = self.height if foot is None else foot
+        self.foot, self.roof_kind = foot, kind
+        width = self.width-.01   # inset from the bay's edges, clear of the backing's and the cornice bands' side faces
+        if kind == "mansard":
+            d = rise*.36
+            back = d+.55
+            section = [(.03, foot-.02), (-d, foot+rise), (-back, foot+rise), (-back, foot-.02)]
+            self.add([(u, y, z) for u in (-width/2, width/2) for y, z in section],
+                     [(0,1,2,3), (7,6,5,4), (0,4,5,1), (1,5,6,2), (2,6,7,3), (3,7,4,0)],
+                     ["lead", "lead", "roofslate", "lead", "roofslate", "roofslate"])
+            if xs is None:
+                xs = (-self.width*.245, self.width*.245)
+            dw, dh = min(1.0, self.width*.21), min(1.5, rise-.6)
+            for x in xs:
+                z0 = foot+.28
+                self.box(x, -.47, z0, dw, 1.0, dh, "lead")
+                self.sash(x, z0+.2, dw-.36, dh-.5, face=.12, rows=2, sill=False, lintel=False)
+                self.box(x, -.45, z0+dh, dw+.14, 1.08, .09, "lead", bevel=.02)
+                if self.dress == "architrave":
+                    base, half = z0+dh+.09, dw/2+.02
+                    self.front(.07, [(x-half, base), (x+half, base), (x, base+.32)], accent)
+                    for a, c in (((x-half, .095, base), (x, .095, base+.32)), ((x, .095, base+.32), (x+half, .095, base))):
+                        self.beam(a, c, .035, "cream", 4)
+            self.stack(self.width/2-.55, -back+.3, foot+rise-.6, foot+rise+1.1)
+            self.top = foot+rise
+        elif kind == "parapet" and self.wall in BRICK_WALLS:
+            self.box(0, -.02, foot-.04, width, .30, .98, self.wall)
+            self.box(0, -.02, foot+.94, width, .40, .12, "stone", bevel=.02)
+            self.stack(self.width/2-.55, -.45, foot+.2, foot+2.3)
+            self.top = foot+1.06
+        elif kind == "parapet":
+            stone = accent if accent in STONE_WALLS else "stone"
+            self.box(0, .02, foot-.04, width, .36, .20, stone)
+            for px in (-width/2+.2, width/2-.2):
+                self.box(px, .02, foot+.16, .34, .38, .88, stone, bevel=.02)
+            n = max(3, round((width-.9)/.32))
+            for i in range(n):
+                self.lathe(-(width/2-.45)+i*(width-.9)/(n-1), .02, [(foot+.16, .062), (foot+.32, .088), (foot+.86, .05)], stone, 4)
+            self.box(0, .02, foot+.86, width, .40, .13, "stone", bevel=.02)
+            self.top = foot+1.04
+        else:
+            assert kind in ("gable", "flat"), kind
 
     def arched_sash(self, x, z, w, h):
         self.sash(x, z, w, h, face=.208, rows=2, lintel=False)
         spring = z+h+.028
         radius = w/2
+        self.dressed.append((x-radius-.2, x+radius+.2, z, spring+radius+.2))   # its voussoirs crowd a neighbour's architrave
         arc = [(x+radius*cos, spring+radius*sin) for cos,sin in
                [(math.cos(i*math.pi/12),math.sin(i*math.pi/12)) for i in range(13)]]
         self.front(.106, arc, "glass")
@@ -94,14 +194,6 @@ class Bay(KitMesh):
         for a,b in zip(arc,arc[1:]):
             self.beam((a[0],.149,a[1]),(b[0],.149,b[1]),.033,"sash",4)
         self.box(x,.143,spring,.04,.055,radius-.019,"sash")
-
-    def chimney(self):
-        z=self.height
-        x=self.width*.28
-        self.box(x,-.51,z-.22,.68,.87,.94,"darkbrick",bevel=.024)
-        self.box(x,-.51,z+.68,.80,.99,.14,"stone",bevel=.018)
-        for y in (-.73,-.30):
-            self.lathe(x,y,[(z+.80,.118),(z+1.11,.102),(z+1.17,.136)],"terra",8)
 
     def shop_window(self, x, bottom, w, h, display, alternate):
         left,right=x-w/2,x+w/2
@@ -240,6 +332,7 @@ class Bay(KitMesh):
                          "stone",bevel=.012)
 
     def finish_object(self, name, material):
+        self.box(0, -.057, -1.65, self.width, .16, self.foot + 1.641, self.wall)
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.verts, [], self.faces)
         assert not mesh.validate(), name
@@ -276,7 +369,6 @@ class Bay(KitMesh):
         mesh.update()
         mesh.calc_loop_triangles()
         assert all(t.area > 1e-8 for t in mesh.loop_triangles)
-        assert len(mesh.loop_triangles) <= (5000 if isinstance(self,DetailedBay) else 4000), (name,len(mesh.loop_triangles))
         return bpy.data.objects.new(name,mesh)
 
 
@@ -291,11 +383,7 @@ def baker_brick():
             else:
                 b.sash(x,z,1.22,1.96 if z < 10 else 1.67,rows=3)
     b.cornice(13.45,True)
-    b.band(13.97,1.23,.045,"slate")
-    for x in (-1.09,1.09):
-        b.sash(x,14.18,.87,.75,frame="sash",cols=2,rows=1,sill=False)
-        b.box(x,.13,14.93,1.18,.30,.15,"slate",bevel=.035)
-    b.chimney()
+    b.roof("mansard",foot=13.93,xs=(-1.10,1.10))
     return b
 
 
@@ -309,9 +397,7 @@ def baker_arch():
             b.sash(x,z,1.49,2.48 if z < 12 else 1.88,frame="bronze",cols=3,rows=3)
     b.balcony(5.41,3.85)
     b.cornice(15.27,True)
-    for x in (-1.05,1.05):
-        b.sash(x,16.0,1.32,.93,frame="bronze",cols=3,rows=1,sill=False)
-    b.band(17.24,.16,.20,"cream")
+    b.roof("mansard",foot=15.75,accent="cream",xs=(-1.02,1.02))
     return b
 
 
@@ -326,6 +412,7 @@ def orchard_stone():
     b.cornice(18.83,True)
     b.sash(0,19.71,3.92,1.50,frame="bronze",cols=5,rows=2,sill=False)
     b.band(21.79,.21,.23,"cream")
+    b.roof("parapet",accent="cream")
     return b
 
 
@@ -338,9 +425,7 @@ def oxford_brick():
         for x in (-1.27,1.27):
             b.sash(x,z,1.54,2.30,frame="sash",cols=3,rows=3)
     b.cornice(20.24)
-    b.band(20.82,1.38,.043,"terra")
-    for x in (-1.28,1.28):
-        b.sash(x,21.13,1.38,.78,frame="bronze",cols=3,rows=1,sill=False)
+    b.roof("mansard",foot=20.72,xs=(-1.27,1.27))
     return b
 
 
@@ -370,6 +455,7 @@ def marylebone():
             b.sash(x,z,1.26,1.92 if z < 10 else 1.47,rows=3)
     b.balcony(3.87,3.78)
     b.cornice(12.54,True)
+    b.roof("parapet",foot=13.02)
     return b
 
 
@@ -391,10 +477,7 @@ def projecting_bay():
         b.box(0,.26,z+.157,2.79,.511,.13,"cream",bevel=.07)
         b.box(0,.275,z+2.25,2.90,.529,.14,"shadow",bevel=.06)
     b.cornice(13.71,True)
-    b.band(14.20,1.10,.06,"slate")
-    b.sash(0,14.49,1.03,.82,sill=False)
-    b.band(15.45,.16,.16,"cream")
-    b.chimney()
+    b.roof("mansard",foot=14.19)
     return b
 
 
@@ -419,8 +502,9 @@ def arcade_retail():
                     b.beam(first,last,.019,"iron",4)
     b.cornice(18.47,True)
     for x in (-1.64,0,1.64):
-        b.sash(x,19.40,1.19,1.53,frame="bronze",cols=2,rows=2)
+        b.sash(x,19.40,1.19,1.53,frame="bronze",cols=2,rows=2,lintel=False)
     b.band(21.54,.21,.23,"cream")
+    b.roof("parapet",foot=21.75,accent="cream")
     return b
 
 
@@ -442,6 +526,7 @@ def nash_terrace():
     b.cornice(14.20,True)
     b.band(14.79,.66,.14,"cream")
     b.band(15.47,.16,.212,"stone")
+    b.roof("parapet",foot=15.63,accent="cream")
     return b
 
 
@@ -461,10 +546,7 @@ def park_mansion():
         if story < 12:
             b.balcony(story-.28,4.62)
     b.cornice(15.07,True)
-    b.band(15.68,3.12,.10,"slate")
-    for x in (-1.1,1.1):
-        b.sash(x,16.22,1.19,1.73,frame="stone")
-    b.band(18.86,.31,.22,"cream")
+    b.roof("mansard",foot=15.55,accent="cream",xs=(-1.13,1.13),rise=2.8)
     return b
 
 
@@ -493,7 +575,10 @@ def carlton_terrace(pavilion=False):
     b.sash(0,18.64,1.21,1.64,rows=2)
     b.cornice(20.76)
     b.band(21.33,.75,.22,"cream",inset=.015,back=.019)
+    if not pavilion:
+        b.roof("parapet",foot=22.08,accent="cream")
     if pavilion:
+        b.roof("gable")
         b.band(22.09,.61,.173,"stone",inset=.012,back=.018)
         b.band(22.71,.19,.28,"cream",inset=.014,back=.015)
         b.front(.075,[(-2.51,22.871),(2.51,22.871),(0,23.96)],"stone")
@@ -516,14 +601,10 @@ def admiralty_office():
             b.box(x,.28,z,.59,.41,.19,"shadow",bevel=.012)
     for z in (5.76,9.83,13.67):
         for x in (-1.14,1.14):
-            b.sash(x,z,1.26,2.59-(.29 if z>12 else 0),rows=3)
-            b.box(x,.251,z+2.67-(.29 if z>12 else 0),.24,.15,.23,"cream",bevel=.024)
+            b.sash(x,z,1.26,2.59-(.29 if z>12 else 0),rows=3)   # Bay.sash adds the keystones
         b.band(z-.29,.095,.15,"stone",inset=.018,back=.025)
     b.cornice(17.18,True)
-    b.band(17.69,2.22,.11,"slate",inset=.016,back=.031)
-    for x in (-1.3,1.3):
-        b.sash(x,18.01,.92,1.28,frame="stone")
-    b.band(19.94,.15,.177,"cream",inset=.035,back=.018)
+    b.roof("mansard",foot=17.66,xs=(-1.14,1.14))
     return b
 
 
@@ -573,15 +654,7 @@ def stock_grocer():
         b.sash(x,9.12,1.23,2.17,rows=3)
     b.band(8.67,.14,.223,"sandstone",inset=.023,back=.018)
     b.cornice(11.948,True)
-    b.band(12.51,3.19,.119,"slate",inset=.016,back=.021)
-    for x in (-1.32,1.32):
-        b.box(x,.042,13.092,1.31,.10,1.918,"shadow",bevel=.024)
-        b.sash(x,13.21,1.02,1.56,face=.24,rows=3)
-        b.front(.238,[(x-.737,15.10),(x+.737,15.10),(x,15.58)],"cream")
-        for a,c in (((x-.72,.234,15.07),(x,.234,15.59)),((x,.234,15.59),(x+.72,.234,15.07))):
-            b.beam(a,c,.066,"stone",4)
-    b.band(16.33,.24,.14,"cream",inset=.021,back=.017)
-    b.chimney()
+    b.roof("mansard",foot=12.43,xs=(-1.22,1.22),rise=2.9)
     return b
 
 
@@ -609,7 +682,7 @@ def edwardian_bay():
         b.sash(x,12.19,1.38,1.87,rows=3)
     b.cornice(14.55)
     b.band(15.09,.34,.19,"shadow",inset=.029,back=.017)
-    b.chimney()
+    b.roof("parapet",foot=15.43)
     return b
 
 
@@ -633,6 +706,7 @@ def terracotta_retail():
     for x in (-1.66,0,1.66):
         b.sash(x,20.23,1.11,1.20,frame="bronze",rows=2)
     b.band(21.83,.21,.23,"cream",inset=.019,back=.018)
+    b.roof("parapet",foot=22.04)
     return b
 
 
@@ -690,18 +764,20 @@ def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_typ
             b.balcony(z-.31,w*.84)
         if form in ("triplet","paired","arched"):
             b.band(z-.32,.095,.193,accent,inset=.025,back=.015)
-    b.cornice(height-1.02 if roof=="dormer" else height-.65)
-    if roof=="dormer":
-        b.band(height-.47,.39,.042,"slate",inset=.014,back=.016)
-        b.chimney()
-    elif roof=="pediment":
+    if roof in ("mansard","parapet"):
+        b.cornice(height-.48)
+        b.roof(roof,accent=accent)
+        return b
+    b.cornice(height-.65)
+    if roof=="gable":
         peak=height+.86
         y=.108
         b.front(y,[(-width*.435,height-.18),(width*.435,height-.18),(0,peak)],accent)
         for side in (-1,1):
             b.beam((side*width*.435,y+.027,height-.19),(0,y+.027,peak),.046,"cream",4)
         b.box(0,.066,height-.33,width*.92,.17,.17,accent,bevel=.022)
-    elif roof=="parapet":
+        b.roof("gable")
+    else:
         b.band(height-.15,.24,.161,accent,back=.015)
     return b
 
@@ -709,7 +785,7 @@ def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_typ
 # Compatible pairs can be substituted on a building or mixed in adjacent units at ride distance.
 VARIANTS = {
     "baker-cream-bakery": (4.5,15.2,"stock",("shop",3.21,"bakery"),
-        [(4.72,3.10,"arched"),(7.84,3.08,"paired"),(10.96,2.88,"balcony")],"dormer","sandstone"),
+        [(4.72,3.10,"arched"),(7.84,3.08,"paired"),(10.96,2.88,"balcony")],"mansard","sandstone"),
     "marylebone-venetian": (5.2,17.4,"stone",("entry",4.94,""),
         [(5.66,3.48,"venetian"),(9.22,3.21,"paired"),(12.58,2.72,"venetian"),(15.85,1.21,"paired")],"parapet","cream"),
     "oxford-beaux-arts": (6.6,22.0,"cream",("shop",4.2,"books"),
@@ -718,31 +794,31 @@ VARIANTS = {
         [(6.63,3.43,"arched"),(10.08,3.43,"paired"),(13.53,3.43,"triplet"),(16.93,3.04,"paired"),(20.64,1.32,"triplet")],"parapet","sandstone"),
     "oxford-smoked-glass": (5.0,25.9,"concrete",("shop",4.74,"fashion"),
         [(5.98,3.06,"ribbon"),(9.15,3.06,"ribbon"),(12.32,3.06,"ribbon"),(15.49,3.06,"ribbon"),
-         (18.66,3.06,"ribbon"),(21.83,3.06,"ribbon")],"parapet","steel"),
+         (18.66,3.06,"ribbon"),(21.83,3.06,"ribbon")],"flat","steel"),
     "marylebone-stock-terrace": (4.42,13.3,"stock",("entry",3.57,""),
-        [(4.09,2.89,"balcony"),(7.08,2.85,"paired"),(10.06,2.65,"paired")],"dormer","cream"),
+        [(4.09,2.89,"balcony"),(7.08,2.85,"paired"),(10.06,2.65,"paired")],"mansard","cream"),
     "baker-red-oriel": (4.90,15.65,"darkbrick",("shop",3.32,"flowers"),
-        [(4.62,3.05,"oriel"),(7.77,3.05,"oriel"),(10.87,2.71,"arched")],"pediment","sandstone"),
+        [(4.62,3.05,"oriel"),(7.77,3.05,"oriel"),(10.87,2.71,"arched")],"parapet","sandstone"),
     "oxford-iron-balconies": (6.10,21.8,"sandstone",("shop",4.42,"records"),
         [(6.20,3.85,"balcony"),(10.38,3.85,"venetian"),(14.63,3.17,"balcony"),(19.14,2.62,"triplet")],"parapet","cream"),
     "regents-stucco-pediment": (4.65,15.7,"cream",("entry",3.8,""),
-        [(4.78,3.78,"venetian"),(8.74,2.83,"balcony"),(12.35,2.40,"paired")],"pediment","stone"),
+        [(4.78,3.78,"venetian"),(8.74,2.83,"balcony"),(12.35,2.40,"paired")],"parapet","stone"),
     "park-lane-oriel": (5.3,19.4,"stone",("entry",4.48,""),
-        [(5.52,3.28,"oriel"),(9.02,3.32,"oriel"),(12.38,2.67,"balcony"),(16.22,2.60,"paired")],"dormer","cream"),
+        [(5.52,3.28,"oriel"),(9.02,3.32,"oriel"),(12.38,2.67,"balcony"),(16.22,2.60,"paired")],"mansard","cream"),
     "carlton-ionic": (5.25,22.3,"cream",("entry",5.91,""),
-        [(7.77,4.76,"venetian"),(12.92,4.32,"balcony"),(18.64,2.60,"paired")],"parapet","stone"),
+        [(7.77,4.76,"venetian"),(12.92,4.32,"balcony"),(18.64,2.60,"paired")],"mansard","stone"),
     "carlton-ornate-gable": (5.25,22.3,"stone",("entry",5.91,""),
-        [(7.77,4.56,"balcony"),(12.92,4.27,"venetian"),(18.64,2.18,"oriel")],"pediment","cream"),
+        [(7.77,4.56,"balcony"),(12.92,4.27,"venetian"),(18.64,2.18,"oriel")],"gable","cream"),
     "whitehall-red-civic": (6.0,20.2,"brick",("entry",4.56,""),
         [(5.76,3.80,"venetian"),(9.83,3.61,"triplet"),(13.67,3.05,"arched"),(17.55,1.76,"paired")],"parapet","cream"),
     "mews-coach-doors": (4.35,7.4,"darkbrick",("coach",3.14,""),
-        [(3.88,2.75,"venetian")],"parapet","sandstone"),
+        [(3.88,2.75,"venetian")],"flat","sandstone"),
     "tudor-gabled-court": (4.6,13.25,"darkbrick",("entry",3.71,""),
-        [(4.61,3.27,"triplet"),(8.64,3.56,"venetian")],"pediment","stone"),
+        [(4.61,3.27,"triplet"),(8.64,3.56,"venetian")],"gable","stone"),
     "marylebone-florist": (5.15,16.9,"darkbrick",("shop",3.54,"flowers"),
-        [(5.25,3.50,"balcony"),(9.12,3.21,"arched"),(13.21,2.55,"paired")],"dormer","cream"),
+        [(5.25,3.50,"balcony"),(9.12,3.21,"arched"),(13.21,2.55,"paired")],"mansard","cream"),
     "edwardian-double-bay": (5.32,15.85,"stock",("entry",3.81,""),
-        [(4.72,3.12,"venetian"),(8.17,3.05,"oriel"),(12.19,3.03,"balcony")],"pediment","sandstone"),
+        [(4.72,3.12,"venetian"),(8.17,3.05,"oriel"),(12.19,3.03,"balcony")],"gable","sandstone"),
     "oxford-green-faience": (6.48,22.26,"faience",("shop",4.23,"bakery"),
         [(5.66,3.10,"ribbon"),(9.12,3.10,"venetian"),(12.58,3.10,"ribbon"),
          (16.04,3.10,"triplet"),(20.03,1.89,"paired")],"parapet","stone"),
@@ -751,6 +827,10 @@ VARIANTS = {
 
 
 class DetailedBay(Bay):
+    def lathe(self, x, y, levels, color, sides=10, sheen=False):
+        # The fitted-out shop interiors keep to six-sided turnings: the relief above them shares the 4500-triangle budget.
+        super().lathe(x, y, levels, color, min(sides, 6), sheen)
+
     def cut_glass(self,x,z,w,h,front,warm=False):
         if warm:
             super().cut_glass(x,z,w,h,front,True)
@@ -848,10 +928,6 @@ class DetailedBay(Bay):
                 self.box(u,.114,z+.06,w*.357,.107,.316,"wine" if warm else "tile-inset",bevel=.028)
                 self.box(u,.195,z+.452,w*.326,.204,.043,"timber",bevel=.016)
                 self.box(u,.187,z+.136,.039,.061,.32,"bronze")
-                for k in (-1,1):
-                    cx=u+k*w*.078
-                    self.lathe(cx,.191,[(z+.495,.055),(z+.507,.055)],"cup",8)
-                    self.lathe(cx,.191,[(z+.507,.021),(z+.553,.032)],"cup",8)
                 self.lathe(u,.172,[(head-.485,.074),(head-.446,.087),(head-.345,.038)],"lamp-shade",8)
                 self.lathe(u,.172,[(head-.509,.035),(head-.481,.049)],"lamp-bulb",8)
                 self.box(u,.171,head-.35,.015,.023,.34,"bronze")
@@ -876,59 +952,59 @@ class DetailedBay(Bay):
 # name, wall finish, entrance/shop trade, storefront layout, trim, upper window sequence, roof
 DETAILED_FRONTS = (
     ("baker-cream-bakery", (
-        ("baker-tiled-public-house","brick","pub","panelled","glazed-green",("venetian","paired","arched"),"dormer"),
-        ("baker-cafe-terrace","honeybrick","cafe","corner","tile-blue",("oriel","balcony","paired"),"pediment"))),
+        ("baker-tiled-public-house","brick","pub","panelled","glazed-green",("venetian","paired","arched"),"parapet"),
+        ("baker-cafe-terrace","honeybrick","cafe","corner","tile-blue",("oriel","balcony","paired"),"parapet"))),
     ("marylebone-venetian", (
         ("marylebone-brasserie","cream","bistro","arcade","glazed-oyster",("triplet","balcony","arched","paired"),"parapet"),
-        ("portman-restaurant","sandstone","bistro","folding","tile-blue",("venetian","oriel","triplet","ribbon"),"parapet"))),
+        ("portman-restaurant","sandstone","bistro","folding","tile-blue",("venetian","oriel","triplet","ribbon"),"mansard"))),
     ("oxford-beaux-arts", (
-        ("oxford-strand-dining","stone","bistro","arcade","glazed-oyster",("venetian","balcony","triplet","oriel"),"parapet"),
-        ("oxford-silk-emporium","cream","tailor","panelled","glazed-oxblood",("triplet","venetian","balcony","ribbon"),"dormer"))),
+        ("oxford-strand-dining","stone","bistro","arcade","glazed-oyster",("venetian","balcony","triplet","oriel"),"mansard"),
+        ("oxford-silk-emporium","cream","tailor","panelled","glazed-oxblood",("triplet","venetian","balcony","ribbon"),"mansard"))),
     ("oxford-polychrome-brick", (
         ("oxford-terracotta-grill","terra","bistro","folding","tile-blue",("ribbon","venetian","triplet","arched","paired"),"parapet"),
-        ("oxford-books-arcade","honeybrick","books","panelled","glazed-green",("balcony","arched","paired","oriel","paired"),"parapet"))),
+        ("oxford-books-arcade","honeybrick","books","panelled","glazed-green",("balcony","arched","paired","oriel","paired"),"mansard"))),
     ("oxford-smoked-glass", (
-        ("oxford-modern-plate-glass","concrete","cafe","folding","glazed-oyster",("ribbon","triplet","ribbon","ribbon","triplet","ribbon"),"parapet"),
-        ("oxford-modernes-fin","faience","tailor","corner","glazed-green",("triplet","ribbon","oriel","ribbon","triplet","ribbon"),"parapet"))),
+        ("oxford-modern-plate-glass","concrete","cafe","folding","glazed-oyster",("ribbon","triplet","ribbon","ribbon","triplet","ribbon"),"flat"),
+        ("oxford-modernes-fin","faience","tailor","corner","glazed-green",("triplet","ribbon","oriel","ribbon","triplet","ribbon"),"flat"))),
     ("marylebone-stock-terrace", (
-        ("marylebone-terrace-fanlight","honeybrick","entry","","cream",("venetian","balcony","paired"),"dormer"),
-        ("marylebone-home-oriel","darkbrick","entry","","sandstone",("oriel","oriel","triplet"),"pediment"))),
+        ("marylebone-terrace-fanlight","honeybrick","entry","","cream",("venetian","balcony","paired"),"mansard"),
+        ("marylebone-home-oriel","darkbrick","entry","","sandstone",("oriel","oriel","triplet"),"parapet"))),
     ("baker-red-oriel", (
-        ("baker-coffee-oriel","brick","cafe","corner","glazed-green",("oriel","venetian","oriel"),"dormer"),
-        ("baker-florist-lantern","honeybrick","florist","arcade","glazed-oyster",("triplet","oriel","balcony"),"pediment"))),
+        ("baker-coffee-oriel","brick","cafe","corner","glazed-green",("oriel","venetian","oriel"),"mansard"),
+        ("baker-florist-lantern","honeybrick","florist","arcade","glazed-oyster",("triplet","oriel","balcony"),"parapet"))),
     ("oxford-iron-balconies", (
-        ("oxford-balcony-tea-room","cream","tearoom","panelled","tile-blue",("balcony","venetian","balcony","triplet"),"dormer"),
-        ("oxford-stone-market","stone","market","folding","glazed-green",("oriel","triplet","venetian","paired"),"parapet"))),
+        ("oxford-balcony-tea-room","cream","tearoom","panelled","tile-blue",("balcony","venetian","balcony","triplet"),"mansard"),
+        ("oxford-stone-market","stone","market","folding","glazed-green",("oriel","triplet","venetian","paired"),"mansard"))),
     ("regents-stucco-pediment", (
-        ("regents-paired-terrace","cream","entry","","cream",("paired","balcony","triplet"),"dormer"),
-        ("regents-arched-terrace","stone","entry","","stone",("venetian","venetian","paired"),"parapet"))),
+        ("regents-paired-terrace","cream","entry","","cream",("paired","balcony","triplet"),"mansard"),
+        ("regents-arched-terrace","stone","entry","","stone",("venetian","venetian","paired"),"mansard"))),
     ("park-lane-oriel", (
-        ("park-lane-hotel-entry","sandstone","entry","","cream",("venetian","oriel","triplet","paired"),"pediment"),
-        ("park-lane-terrace-flower","honeybrick","entry","","cream",("balcony","arched","balcony","venetian"),"dormer"))),
+        ("park-lane-hotel-entry","sandstone","entry","","cream",("venetian","oriel","triplet","paired"),"parapet"),
+        ("park-lane-terrace-flower","honeybrick","entry","","cream",("balcony","arched","balcony","venetian"),"parapet"))),
     ("carlton-ionic", (
-        ("carlton-classical-arches","stone","entry","","cream",("venetian","venetian","paired"),"pediment"),
+        ("carlton-classical-arches","stone","entry","","cream",("venetian","venetian","paired"),"mansard"),
         ("carlton-parapet-balconies","cream","entry","","stone",("balcony","oriel","triplet"),"parapet"))),
     ("carlton-ornate-gable", (
-        ("carlton-arched-pavilion","cream","entry","","cream",("oriel","venetian","paired"),"pediment"),
-        ("carlton-slate-pavilion","sandstone","entry","","cream",("venetian","balcony","oriel"),"dormer"))),
+        ("carlton-arched-pavilion","cream","entry","","cream",("oriel","venetian","paired"),"gable"),
+        ("carlton-slate-pavilion","sandstone","entry","","cream",("venetian","balcony","oriel"),"mansard"))),
     ("whitehall-red-civic", (
         ("whitehall-terracotta-office","terra","entry","","cream",("triplet","venetian","oriel","paired"),"parapet"),
-        ("whitehall-banded-office","honeybrick","entry","","stone",("paired","balcony","triplet","venetian"),"pediment"))),
+        ("whitehall-banded-office","honeybrick","entry","","stone",("paired","balcony","triplet","venetian"),"mansard"))),
     ("mews-coach-doors", (
-        ("mews-studio-fanlight","honeybrick","coach","","stone",("arched",),"pediment"),
-        ("mews-brick-coach-house","brick","coach","","iron",("paired",),"dormer"))),
+        ("mews-studio-fanlight","honeybrick","coach","","stone",("arched",),"gable"),
+        ("mews-brick-coach-house","brick","coach","","iron",("paired",),"mansard"))),
     ("tudor-gabled-court", (
         ("tudor-stone-mullions","honeybrick","entry","","stone",("venetian","triplet"),"parapet"),
-        ("tudor-gabled-oriel","darkbrick","entry","","sandstone",("oriel","arched"),"pediment"))),
+        ("tudor-gabled-oriel","darkbrick","entry","","sandstone",("oriel","arched"),"gable"))),
     ("marylebone-florist", (
-        ("marylebone-greengrocer","honeybrick","market","corner","glazed-green",("arched","oriel","paired"),"dormer"),
-        ("marylebone-flower-rooms","brick","florist","panelled","tile-blue",("triplet","venetian","oriel"),"pediment"))),
+        ("marylebone-greengrocer","honeybrick","market","corner","glazed-green",("arched","oriel","paired"),"parapet"),
+        ("marylebone-flower-rooms","brick","florist","panelled","tile-blue",("triplet","venetian","oriel"),"parapet"))),
     ("edwardian-double-bay", (
-        ("edwardian-fanlight-terrace","honeybrick","entry","","stone",("arched","balcony","paired"),"dormer"),
-        ("edwardian-stone-oriel","brick","entry","","sandstone",("oriel","triplet","venetian"),"parapet"))),
+        ("edwardian-fanlight-terrace","honeybrick","entry","","stone",("arched","balcony","paired"),"mansard"),
+        ("edwardian-stone-oriel","brick","entry","","sandstone",("oriel","triplet","venetian"),"mansard"))),
     ("oxford-green-faience", (
-        ("oxford-cream-tile-tearoom","glazed-oyster","tearoom","arcade","glazed-green",("venetian","triplet","balcony","oriel","paired"),"pediment"),
-        ("oxford-oxblood-tavern","brick","pub","panelled","glazed-oxblood",("oriel","venetian","ribbon","triplet","paired"),"parapet"))),
+        ("oxford-cream-tile-tearoom","glazed-oyster","tearoom","arcade","glazed-green",("venetian","triplet","balcony","oriel","paired"),"mansard"),
+        ("oxford-oxblood-tavern","brick","pub","panelled","glazed-oxblood",("oriel","venetian","ribbon","triplet","paired"),"mansard"))),
 )
 
 
@@ -952,6 +1028,50 @@ MODELS = {
 }
 
 
+# The game's bay families (LondonBay) and their four elevations with their sign-atlas rows (frontage_signs.py, eight names a row
+# block): for the families with a roofline (LondonFacades.HasRoofline) the two parapets first, then the two mansards.
+FAMILIES = {
+    "BrickShop": [("baker-tiled-public-house", 0), ("baker-cafe-terrace", 8), ("baker-brick", 56), ("baker-cream-bakery", 8)],
+    "StoneArch": [("marylebone-venetian", 0), ("marylebone-brasserie", 16), ("baker-arch", 0), ("portman-restaurant", 16)],
+    "DepartmentStore": [("orchard-stone", 32), ("oxford-beaux-arts", 40), ("oxford-strand-dining", 16), ("oxford-silk-emporium", 32)],
+    "BrickRetail": [("oxford-polychrome-brick", 40), ("oxford-terracotta-grill", 16), ("oxford-brick", 32), ("oxford-books-arcade", 40)],
+    "CurtainWall": [("oxford-glass", 32), ("oxford-smoked-glass", 32), ("oxford-modern-plate-glass", 8), ("oxford-modernes-fin", 32)],
+    "Townhouse": [("marylebone-terrace", 0), ("marylebone-home-oriel", 0), ("marylebone-stock-terrace", 0),
+                  ("marylebone-terrace-fanlight", 0)],
+    "OrielTerrace": [("baker-red-oriel", 48), ("baker-florist-lantern", 48), ("baker-bay", 40), ("baker-coffee-oriel", 8)],
+    "BalconyRetail": [("oxford-arcade", 32), ("oxford-iron-balconies", 40), ("oxford-balcony-tea-room", 24), ("oxford-stone-market", 56)],
+    "NashTerrace": [("nash-terrace", 0), ("regents-stucco-pediment", 0), ("regents-paired-terrace", 0), ("regents-arched-terrace", 0)],
+    "ParkMansion": [("park-lane-hotel-entry", 0), ("park-lane-terrace-flower", 0), ("park-mansion", 0), ("park-lane-oriel", 0)],
+    "CarltonTerrace": [("carlton-terrace", 0), ("carlton-parapet-balconies", 0), ("carlton-ionic", 0), ("carlton-classical-arches", 0)],
+    "CarltonPavilion": [("carlton-pavilion", 0), ("carlton-ornate-gable", 0), ("carlton-arched-pavilion", 0), ("carlton-slate-pavilion", 0)],
+    "AdmiraltyOffice": [("whitehall-red-civic", 0), ("whitehall-terracotta-office", 0), ("admiralty-office", 0),
+                        ("whitehall-banded-office", 0)],
+    "Mews": [("london-mews", 0), ("mews-coach-doors", 0), ("mews-studio-fanlight", 0), ("mews-brick-coach-house", 0)],
+    "TudorCourt": [("tudor-court", 0), ("tudor-gabled-court", 0), ("tudor-stone-mullions", 0), ("tudor-gabled-oriel", 0)],
+    "StockGrocer": [("marylebone-greengrocer", 56), ("marylebone-flower-rooms", 48), ("stock-grocer", 56), ("marylebone-florist", 48)],
+    "EdwardianBay": [("edwardian-bay", 0), ("edwardian-double-bay", 0), ("edwardian-fanlight-terrace", 0), ("edwardian-stone-oriel", 0)],
+    "TerracottaRetail": [("terracotta-retail", 40), ("oxford-green-faience", 8), ("oxford-cream-tile-tearoom", 24),
+                         ("oxford-oxblood-tavern", 0)],
+}
+OWN_ROOFS = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion"}   # no roofline split (LondonFacades.HasRoofline)
+
+
+def manifest(bays):
+    """frontages.json from the built bays {name: Bay}: per family its width and, per elevation, the file, the height the game fits to
+    the building, the sign row block and the roofline."""
+    families = []
+    for family, files in FAMILIES.items():
+        width = bays[files[0][0]].width
+        assert all(bays[f].width == width for f, _ in files), family
+        roofs = [bays[f].roof_kind for f, _ in files]
+        if family not in OWN_ROOFS:
+            assert roofs[0] in ("parapet", "gable") and roofs[1] in ("parapet", "gable") and roofs[2:] == ["mansard"] * 2, (family, roofs)
+        families.append({"bay": family, "width": width, "files": [
+            {"file": f, "height": round(bays[f].top, 3), "sign_base": sign, "roof": bays[f].roof_kind} for f, sign in files]})
+    assert sorted(f for fam in FAMILIES.values() for f, _ in fam) == sorted(bays)
+    return {"dir": "res://assets/models/frontages/", "families": families}
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system = "METRIC"
@@ -969,8 +1089,9 @@ def main():
     models.extend((recipe[0], lambda ref=ref, recipe=recipe: detailed_front(ref, recipe))
                   for ref, pair in DETAILED_FRONTS for recipe in pair)
     assert len(models) == len({name for name,_ in models}) == 72
+    bays = {}
     for i,(name,model) in enumerate(models):
-        bay = model()
+        bay = bays[name] = model()
         ob = bay.finish_object(name, material)
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.objects.active = ob
@@ -984,7 +1105,7 @@ def main():
         assert {"COLOR_0","POSITION","TEXCOORD_0","TEXCOORD_1"} <= primitive["attributes"].keys()
         tris = gltf["accessors"][primitive["indices"]]["count"]//3
         assert tris == len(ob.data.loop_triangles)
-        print(f"{name}: {tris} tris, {path.stat().st_size} bytes, {bay.width} m x {bay.height} m above pavement")
+        print(f"{name}: {tris} tris, {path.stat().st_size} bytes, {bay.width} m x {bay.top:.2f} m above pavement ({bay.roof_kind})")
         ob.select_set(False)
         ob.location = (i % 12 * 8, i // 12 * -8, 0)
     for screen in bpy.data.screens:
@@ -993,6 +1114,10 @@ def main():
                 area.spaces.active.shading.color_type = "VERTEX"
                 area.spaces.active.region_3d.view_distance = 51
                 area.spaces.active.region_3d.view_location = (20,0,9)
+    heavy = {name: len(bpy.data.objects[name].data.loop_triangles) for name in bays
+             if len(bpy.data.objects[name].data.loop_triangles) > TRI_BUDGET}
+    assert not heavy, f"over the {TRI_BUDGET}-triangle budget: {heavy}"
+    MANIFEST.write_text(json.dumps(manifest(bays), indent=1) + "\n", encoding="utf-8")
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE),compress=True)
 
 
