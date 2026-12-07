@@ -39,7 +39,8 @@ SWATCHES = {   # art bible section 2 where it has the material; the rest sampled
     "glass": "a8c0c6",         # shelter glass (Glazing)
     "roof-red": "b23a2f",      # the Regent Street concept's shelter roof and seat
     "panel-cream": "e9dcc0",   # the shelter's blank map panel, lit
-    "bike-green": "8db43c",    # hire bikes: Acton High Street concept's lime green, no livery
+    "bike-grey": "9a9ca2",     # hire bikes: the street survey's grey frame and tan carrier, no operator's colour or livery
+    "bike-tan": "c4ad84",
     "tyre": "232226", "metal": "a6a3a6", "screen": "2f4b58",
 }
 CAVITY = .88
@@ -220,7 +221,7 @@ def wheel(m, x, y, z, r, lod):
 
 
 def hire_bike(m, x, lod):
-    """A step-through hire bike along Y, its front wheel at +Y in the dock: lime frame, a front carrier, no livery."""
+    """A step-through hire bike along Y, its front wheel at +Y in the dock: grey frame, a tan front carrier, no livery."""
     r = .33
     front, rear = (x, .45, r), (x, -.62, r)
     crank, head, seat = (x, -.12, .30), (x, .28, .86), (x, -.28, .80)
@@ -230,13 +231,13 @@ def hire_bike(m, x, lod):
     tubes = [(rear, (x, -.13, .30)), ((x, -.11, .31), head), ((x, .285, .85), front)] + \
         ([((x, -.61, .34), (x, -.275, .78)), ((x, -.12, .31), seat)] if not lod else [])
     for a, b in tubes:
-        m.beam(a, b, .022, "bike-green", 4)
+        m.beam(a, b, .022, "bike-grey", 4)
     m.beam(seat, (x, -.31, .93), .016, "metal", 4)
     m.box(x, -.33, .93, .07, .22, .05, "tyre", .015 if not lod else 0)   # saddle
     m.beam((x, .275, .87), (x, .24, 1.04), .018, "metal", 4)
     m.beam((x - .28, .22, 1.04), (x + .28, .22, 1.04), .015, "tyre", 4)  # handlebar
     if not lod:
-        m.box(x, .45, .80, .30, .26, .14, "bike-green", .02)             # the front carrier over the wheel, braced to the head tube
+        m.box(x, .45, .80, .30, .26, .14, "bike-tan", .02)             # the front carrier over the wheel, braced to the head tube
         m.beam((x, .29, .865), (x, .38, .84), .012, "metal", 4)
 
 
