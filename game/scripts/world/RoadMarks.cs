@@ -8,6 +8,7 @@ namespace OpenBike.World;
 internal static class RoadMarks {
   public const float NetworkLift = WorldLoader.RideableLift + 0.02f, SideLift = WorldLoader.SideLift + 0.012f;
   const float RangeM = 700;
+  const double TileM = 250;
 
   /// <summary>The OSM way a world.json side street comes from: "osm-123" or a piece of it, "osm-123-2".</summary>
   public static string WayId(string roadId) {
@@ -33,14 +34,25 @@ internal static class RoadMarks {
     var sides = chunk.Roads.Where(r => !r.Rideable && r.Points.Length >= 2).ToList();
     for (var j = 0; j < sides.Count; j++)
       index.Add(1000 + j, sides[j].Points, (sides[j].WidthM > 0 ? sides[j].WidthM : 6) / 2, RoadMarkings.RankOf(data.Way(WayId(sides[j].Id))));
-    bool Authored(double e, double n) => UrbanDressing.InMonument(kit, e, n)
-      || kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n));
+    // The authored ground: paint stays off the Palace forecourt, the Memorial's disc and the monuments' bases; kerbs also off the stretches
+    // where the Palace kit laid its own (the avenue, PalaceSite.ReplaceFurniture).
+    bool Unpainted(double e, double n) => UrbanDressing.InMonument(kit, e, n) || kit.Palace && (PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n));
+    bool Authored(double e, double n) => Unpainted(e, n) || kit.Palace && PalaceSite.ReplaceFurniture(e, n);
     var square = kit.Heritage.Contains("trafalgar-square");
-    var parts = new List<MeshData>();
+    // One mesh per 250 m tile of the chunk: each uploads in a short step on the main thread (a whole chunk's took ~8 ms).
+    var tiles = new Dictionary<(int, int), List<MeshData>>();
+    static (int, int) Tile(double e, double n) => ((int)Math.Floor(e / TileM), (int)Math.Floor(n / TileM));
     void Add(MarkRoad road, Func<double, double, bool> kerbOk, float lift) {
       if (road.Points.Select(p => (p[0], p[1])).Distinct().Count() < 2) return; // a degenerate piece clipped at the chunk's edge
       var (marks, kerbs) = RoadMarkings.Place(road, data, index, kerbOk);
-      parts.Add(RoadMarkingMesh.Build(road, marks, kerbs, oe, on, lift, hm.HeightAt, (x, y) => Inside(x, y) && !Authored(x, y)));
+      var touched = road.Points.Where(p => Near(p[0], p[1], 20)).SelectMany(p => new[] { Tile(p[0] - 20, p[1] - 20), Tile(p[0] + 20, p[1] + 20),
+        Tile(p[0] - 20, p[1] + 20), Tile(p[0] + 20, p[1] - 20) }).ToHashSet();
+      foreach (var tile in touched) {
+        var m = RoadMarkingMesh.Build(road, marks, kerbs, oe, on, lift, hm.HeightAt, (x, y) => Inside(x, y) && Tile(x, y) == tile && !Unpainted(x, y));
+        if (m.Indices.Length == 0) continue;
+        if (!tiles.TryGetValue(tile, out var l)) tiles[tile] = l = [];
+        l.Add(m);
+      }
     }
 
     for (var i = 0; i < edges.Count; i++) {
@@ -68,10 +80,10 @@ internal static class RoadMarks {
       var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j);
       Add(road, (x, y) => !Authored(x, y), SideLift);
     }
-    var mesh = MeshBuilders.Merge(parts.Where(p => p.Indices.Length > 0));
-    if (mesh.Indices.Length == 0) return;
-    var arrays = MeshConvert.Arrays(mesh, out var centre);
-    var name = "Road_Marks_" + c.Id;
-    steps.Add(p => WorldLoader.Instance(p, name, arrays, centre, kit.Marks, RangeM, fade: true));
+    foreach (var ((tx, tz), parts) in tiles) {
+      var arrays = MeshConvert.Arrays(MeshBuilders.Merge(parts), out var centre);
+      var name = $"Road_Marks_{c.Id}_{tx}_{tz}";
+      steps.Add(p => WorldLoader.Instance(p, name, arrays, centre, kit.Marks, RangeM, fade: true));
+    }
   }
 }

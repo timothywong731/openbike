@@ -20,7 +20,7 @@ uniform vec3 paving : source_color = vec3(0.53, 0.51, 0.50);
 uniform vec3 grass : source_color = vec3(0.41, 0.57, 0.17);
 uniform vec3 wood : source_color = vec3(0.34, 0.47, 0.20);
 uniform vec3 gravel : source_color = vec3(0.60, 0.55, 0.47);
-uniform vec3 asphalt : source_color = vec3(0.30, 0.29, 0.30);
+uniform vec3 asphalt : source_color = vec3(0.28, 0.27, 0.29);
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // low-poly facets: a triangle grid (cells of 'size' metres), one tone per triangle
 float facet(vec2 p, float size) {
