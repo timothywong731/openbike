@@ -9,7 +9,8 @@ Per building of the area's chunks, what OSM and the EA LiDAR say about its stree
 - roof: OSM's roof:shape when mapped (mansard, pitched, flat, dome), else from the LiDAR: a roof whose top steps up behind the
   street front's eaves is a mansard (or attic) set back from the parapet, one level with them is flat;
 - eaves and ridge: the street front's eaves (DSM - DTM in a band just inside the front wall) and the roof's 95th percentile, metres
-  above ground;
+  above ground; an eaves sample below EAVES_SHARE of the ridge hit a podium, porch, area or the street, not the eaves: unknown (no
+  eaves, so no LiDAR roof);
 - shop: the trade of its ground floor (food, pub, fashion, books, florist, grocer, shop) from the building's own shop/amenity tags and
   the OSM shop and food nodes inside it (the most common), and units, how many of those there are.
 A building with nothing known beyond its street is listed by street alone. Schema: {attribution, buildings: {id: {...}}, streets: {name:
@@ -51,6 +52,9 @@ ROOF = {"mansard": "mansard", "gambrel": "mansard", "double_saltbox": "mansard",
         "gabled": "pitched", "hipped": "pitched", "half-hipped": "pitched", "side_hipped": "pitched", "pyramidal": "pitched",
         "skillion": "pitched", "many": "pitched", "flat": "flat", "dome": "dome", "round": "dome", "onion": "dome", "curved": "dome"}
 STEP_RISE_M, FLAT_RISE_M = 1.8, 0.8   # LiDAR: a roof top this far above the street front's eaves is set back (mansard); within this, flat
+# A London street front's eaves stand at least this share of the building's LiDAR height (a mansard or attic adds two storeys at
+# most): lower, the sample hit a podium (Carlton House Terrace's colonnade, 4.4 m of 28.6), a porch or the street, not the eaves.
+EAVES_SHARE = .4
 TRADES = (("food", {"cafe", "restaurant", "fast_food", "ice_cream", "bakery", "pastry", "confectionery", "deli", "coffee", "tea",
                     "chocolate"}),
           ("pub", {"pub", "bar", "wine", "alcohol"}),
@@ -157,18 +161,20 @@ def front_edge(poly, street):
 def heights(poly, front, dtm, dsm):
     """(eaves, top, ridge), metres above ground from DSM - DTM: the street front's eaves (the median of a band 0.5-2 m inside the
     front edge), the roof's top behind it (the median more than 3.5 m back, 1.5 m in from the other walls) and its ridge (95th
-    percentile over the footprint, 1.5 m in from its edge). Without a front edge: (25th percentile, None, ridge). Nones off the LiDAR."""
+    percentile over the footprint, 1.5 m in from its edge). Without a front edge: (25th percentile, None, ridge). Eaves below
+    EAVES_SHARE of the ridge: (None, None, ridge). Nones off the LiDAR."""
     inner = poly.buffer(-1.5)
     inner = inner if not inner.is_empty and inner.geom_type == "Polygon" else poly
     whole = _rise(bmod._footprint_samples(inner), dtm, dsm)
     if len(whole) < 3:
         return None, None, None
     ridge = round(float(np.percentile(whole, 95)), 1)
-    if front is None:
-        return round(float(np.percentile(whole, 25)), 1), None, ridge
-    band = _rise(_grid(poly.intersection(front.buffer(2.0, cap_style="flat")).difference(front.buffer(.5))), dtm, dsm)
-    back = _rise(_grid(inner.difference(front.buffer(3.5))), dtm, dsm)
+    band = [] if front is None else _rise(_grid(poly.intersection(front.buffer(2.0, cap_style="flat")).difference(front.buffer(.5))),
+                                          dtm, dsm)
     eaves = round(float(np.median(band)), 1) if len(band) >= 3 else round(float(np.percentile(whole, 25)), 1)
+    if eaves < EAVES_SHARE * ridge:
+        return None, None, ridge
+    back = [] if front is None else _rise(_grid(inner.difference(front.buffer(3.5))), dtm, dsm)
     top = round(float(np.median(back)), 1) if len(back) >= 3 else None
     return eaves, top, max(ridge, eaves)
 
@@ -220,7 +226,9 @@ def build(chunk_buildings, features, roads, shops, dtm, dsm):
                 rec[key] = value
         eaves, top, ridge = heights(poly, front_edge(poly, line) if line else None, dtm, dsm) if dtm and dsm else (None,) * 3
         if eaves is not None:
-            rec["eaves"], rec["ridge"] = eaves, ridge
+            rec["eaves"] = eaves
+        if ridge is not None:
+            rec["ridge"] = ridge
         r = roof(tags, eaves, top)
         if r:
             rec["roof"] = r

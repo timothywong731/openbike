@@ -1,5 +1,5 @@
 """The London frontage kit (tools/assets/frontages.py, delivery plan F1): every elevation the manifest lists, its width, budget and the
-roofline the game fits to the building's height.
+roofline the game fits to the building's height, and the roofscape's lead-dome corner turret.
 
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe -m pytest tools/assets/tests/test_frontages.py
 """
@@ -17,6 +17,9 @@ KIT = json.loads((ROOT / "game/assets/manifest/frontages.json").read_text(encodi
 FILES = [(family, f) for family in KIT["families"] for f in family["files"]]
 SLATE = np.array([int("897f80"[i:i + 2], 16) / 255 for i in (0, 2, 4)])   # frontages.FINISH["roofslate"]
 SLATE = np.where(SLATE <= .04045, SLATE / 12.92, ((SLATE + .055) / 1.055) ** 2.4)
+LEAD = np.array([int("b0aeb7"[i:i + 2], 16) / 255 for i in (0, 2, 4)])   # frontages.FINISH["lead"]
+LEAD = np.where(LEAD <= .04045, LEAD / 12.92, ((LEAD + .055) / 1.055) ** 2.4)
+TURRET = KIT["turret"]
 
 
 def bay(name):
@@ -31,7 +34,7 @@ def bay(name):
 
 
 def test_the_manifest_lists_every_frontage_once():
-    assert sorted(f["file"] for _, f in FILES) == sorted(p.stem for p in MODELS.glob("*.glb"))
+    assert sorted([f["file"] for _, f in FILES] + [TURRET["file"]]) == sorted(p.stem for p in MODELS.glob("*.glb"))
     assert len(FILES) == 72 and all(len(family["files"]) == 4 for family in KIT["families"])
 
 
@@ -57,3 +60,21 @@ def test_each_family_with_a_roofline_has_two_parapets_then_two_mansards():
         roofs = [f["roof"] for f in family["files"]]
         if family["bay"] not in own:
             assert roofs[2:] == ["mansard"] * 2 and "mansard" not in roofs[:2], family["bay"]
+
+
+def test_the_corner_turret_is_a_lead_dome_on_a_drum_that_stands_in_the_roofline():
+    """lead-dome-turret: the pivot on the drum's axis at the roofline, its foot buried below it, a lead dome and finial above, its
+    street windows on the side that faces out (+Y in Blender, -Z in the GLB), its reach at and below the roofline as the manifest says."""
+    positions, colours, tris = bay(TURRET["file"])
+    assert tris <= 4500, "art bible: a frontage module's LOD0"
+    assert positions[:, 1].max() == pytest.approx(TURRET["height"], abs=.01)
+    assert positions[:, 1].min() < -2, "the drum's foot stands inside the corner, below the roofline"
+    low = positions[:, 1] <= 1
+    assert np.hypot(positions[low, 0], positions[low, 2]).max() == pytest.approx(TURRET["reach"], abs=.01)
+    assert abs(positions[:, 0].min() + positions[:, 0].max()) < .1, "centred on its axis"
+    lead = (np.abs(colours / LEAD - 1) < .1).all(1)
+    assert lead.any() and positions[lead, 1].min() > 2.5, "the lead is the dome, above the cornice"
+    assert 4 < positions[lead, 1].max() < TURRET["height"]
+    # The windows (dark reveals) face the street: out along -Z, none on the back of the drum.
+    dark = (colours.max(1) < .06) & (positions[:, 1] < 2.5)   # frontages.FINISH["reveal"]
+    assert dark.any() and positions[dark, 2].max() < .5

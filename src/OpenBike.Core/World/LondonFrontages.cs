@@ -3,15 +3,21 @@ namespace OpenBike.Core.World;
 public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail }
 
 /// <summary>A fitted wall; Roof: its building's roofline when facades.json knows the building (F2), else null. Backdrop: a wall on
-/// one of F2's streets beyond the ridden district, which keeps to its roofline's first elevation (fewer batches off the route).</summary>
+/// one of F2's streets beyond the ridden district, which keeps to its roofline's first elevation (fewer batches off the route).
+/// Elevation: a wall sourced one by one keeps this elevation (frontages.json index) whatever Appearance would roll.</summary>
 public readonly record struct LondonWall(int Index, LondonBay Bay, double East, double North,
-    double OutEast, double OutNorth, double Width, int Count, LondonRoof? Roof = null, bool Backdrop = false);
+    double OutEast, double OutNorth, double Width, int Count, LondonRoof? Roof = null, bool Backdrop = false, int? Elevation = null);
+
+/// <summary>F1's lead-dome corner turret: its drum's centre (BNG) on the building's roofline and the way it faces (out along the
+/// corner's bisector).</summary>
+public readonly record struct LondonTurret(double East, double North, double OutEast, double OutNorth);
 
 /// <summary>Fits sourced architectural bays to the road-facing walls of existing BNG building footprints.</summary>
 public sealed class LondonFrontages
 {
     readonly (string Id, double Width, double[][] Points)[] _roads;
     readonly LineIndex _routeViews = new();
+    readonly LineIndex _streets = new();   // every carriageway the chunk knows: does a corner block's side wall face a street?
     readonly LondonFacadeData? _facades;
 
     /// <summary>facades: the area's facades.json (F2). With it, the streets LondonFacades styles get frontages along their whole
@@ -27,6 +33,8 @@ public sealed class LondonFrontages
         var district = new LineIndex();
         foreach (var road in main) district.Add(road.Item3, 0);
         var side = (sideStreets ?? []).Where(r => r.WidthM >= 5 && !string.IsNullOrEmpty(r.Name));
+        foreach (var e in all) _streets.Add(e.Points.Select(p => new[] { p.E, p.N }).ToArray(), e.WidthM / 2);
+        foreach (var r in side) _streets.Add(r.Points, r.WidthM / 2);
         var park = all.Where(e => IsParkFrontage(e.Id) || e.Id == "the-mall")
             .Select(e => (e.Id, e.WidthM, e.Points.Where((_, i) => i % 4 == 0)
                 .Select(p => new[] { p.E, p.N, p.H }).ToArray()));
@@ -58,17 +66,10 @@ public sealed class LondonFrontages
         var styled = LondonFacades.IsStyledStreet(tags?.Street);
         var seed = AppearanceSeed(building.Id);
         var shop = LondonFacades.Shopfront(tags, seed);
-        LondonRoof? roof = tags is null ? null : LondonFacades.Roof(tags, masonry, seed);
-        // The large British National Grid offsets cancel out before computing the polygon winding.
-        var e0 = ring[0][0];
-        var n0 = ring[0][1];
-        double area = 0;
-        for (var i = 0; i < ring.Length; i++)
-        {
-            var a = ring[i];
-            var b = ring[(i + 1) % ring.Length];
-            area += (a[0] - e0) * (b[1] - n0) - (b[0] - e0) * (a[1] - n0);
-        }
+        // A building sourced one by one (NamedBay, Sourced) keeps the elevations it was sourced with: no roofline from the data.
+        LondonRoof? roof = tags is null || NamedBay(building, 0, double.MaxValue) is not null || Sourced(building.Id) is not null
+            ? null : LondonFacades.Roof(tags, masonry, seed);
+        var area = Area(ring);
         if (Math.Abs(area) < 1) yield break;
         var winding = Math.Sign(area);
         for (var i = 0; i < ring.Length; i++)
@@ -116,12 +117,106 @@ public sealed class LondonFrontages
                 LondonBay.StockGrocer => 5.15,
                 LondonBay.EdwardianBay => 5.32,
                 LondonBay.TerracottaRetail => 6.48,
+                LondonBay.Townhouse => 7.2,   // E8: one terrace house a module, three windows wide (Gloucester Place's 7.3 m plots)
                 _ => 4.5,
             };
             var count = Math.Clamp((int)Math.Round(width / expectedWidth), 1, 25);
+            // Carlton House Terrace's Mall front (Grade I, NHLE 1209780/1209794) is Nash's own elevation: the cast-iron Doric colonnade,
+            // the giant order and the balustrade of carlton-terrace (variant 0).
+            int? elevation = style == LondonBay.CarltonTerrace && NamedBay(building, outNorth, width) == LondonBay.CarltonTerrace ? 0 : null;
             yield return new(i, style, east, north, outEast, outNorth, width, count, LondonFacades.HasRoofline(style) ? roof : null,
-                road == Backdrop);
+                road == Backdrop, elevation);
         }
+    }
+
+    // The Edwardian store and office families whose corner blocks carry lead domes (stone, red brick and terracotta).
+    static readonly HashSet<LondonBay> Domed = [LondonBay.DepartmentStore, LondonBay.StoneArch, LondonBay.BrickRetail, LondonBay.BalconyRetail,
+        LondonBay.TerracottaRetail, LondonBay.AdmiraltyOffice, LondonBay.ParkMansion, LondonBay.EdwardianBay];
+
+    /// <summary>F1's lead-dome corner turrets of a building and its fitted walls: where a front (6 m or wider) of a domed building
+    /// (LondonFacades.Domed, 16 m or taller, not sourced one by one) in a domed family turns, past a canted corner up to 5 m, by 55-125
+    /// degrees round an outside corner into a side wall that faces a street, the drum of the given radius stands on the corner's
+    /// bisector just behind every wall. At most two a building, at its widest fronts.</summary>
+    public IEnumerable<LondonTurret> Turrets(Building building, IReadOnlyList<LondonWall> walls, double radius)
+    {
+        var tags = _facades?.Tags(building.Id);
+        if (building.HeightM < 16 || !LondonFacades.Domed(tags, AppearanceSeed(building.Id)) ||
+            NamedBay(building, 0, double.MaxValue) is not null || Sourced(building.Id) is not null) return [];
+        var ring = building.Footprint;
+        var n = ring.Length;
+        var winding = Math.Sign(Area(ring));
+        double[] Normal(int i)
+        {
+            var d = Along(i);
+            var length = Math.Max(double.Hypot(d[0], d[1]), 1e-9);
+            return [winding * d[1] / length, -winding * d[0] / length];
+        }
+        double[] Along(int i) => [ring[(i + 1) % n][0] - ring[i][0], ring[(i + 1) % n][1] - ring[i][1]];
+        double Length(int i) => double.Hypot(Along(i)[0], Along(i)[1]);
+        var corners = new Dictionary<(int, int), (double Span, LondonTurret Turret)>();
+        foreach (var front in walls.Where(w => Domed.Contains(w.Bay) && w.Width >= 6))
+            foreach (var step in new[] { 1, n - 1 })
+            {
+                // Past the short edges of a canted corner to the side wall.
+                var (k, cant) = ((front.Index + step) % n, 0.0);
+                while (Length(k) < 3 && cant + Length(k) <= 5 && k != front.Index) (cant, k) = (cant + Length(k), (k + step) % n);
+                if (k == front.Index || Length(k) < 5) continue;
+                var na = new[] { front.OutEast, front.OutNorth };
+                var nb = Normal(k);
+                var dot = na[0] * nb[0] + na[1] * nb[1];
+                // An outside corner: walking the ring, the side wall's normal turns the way the ring winds.
+                var turn = (na[0] * nb[1] - na[1] * nb[0]) * (step == 1 ? 1 : -1) * winding;
+                if (dot is < -.57 or > .57 || turn <= 0) continue;
+                var mid = new[] { (ring[k][0] + ring[(k + 1) % n][0]) / 2, (ring[k][1] + ring[(k + 1) % n][1]) / 2 };
+                if (!_streets.Near(mid[0] + nb[0] * 6, mid[1] + nb[1] * 6, 4)) continue;   // a party wall, not a street corner
+                // The corner: where the front's line meets the side wall's line (a canted corner's lost apex).
+                var (pa, pb) = (ring[front.Index], ring[k]);
+                var (da, db) = (Along(front.Index), Along(k));
+                var s = ((pb[0] - pa[0]) * db[1] - (pb[1] - pa[1]) * db[0]) / (da[0] * db[1] - da[1] * db[0]);
+                var corner = new[] { pa[0] + da[0] * s, pa[1] + da[1] * s };
+                var (outE, outN) = (na[0] + nb[0], na[1] + nb[1]);
+                var norm = double.Hypot(outE, outN);
+                (outE, outN) = (outE / norm, outN / norm);
+                // Back along the bisector from touching both fronts until the drum clears every wall (a canted corner's too).
+                for (var back = radius / Math.Sqrt((1 + dot) / 2); back < radius * 4; back += .25)
+                {
+                    var (e, nn) = (corner[0] - outE * back, corner[1] - outN * back);
+                    if (Clear(ring, e, nn) < radius - .01) continue;
+                    var key = (Math.Min(front.Index, k), Math.Max(front.Index, k));
+                    if (!corners.TryGetValue(key, out var seen) || seen.Span < front.Width)
+                        corners[key] = (front.Width, new(e, nn, outE, outN));
+                    break;
+                }
+            }
+        return corners.Values.OrderByDescending(c => c.Span).Take(2).Select(c => c.Turret);
+    }
+
+    // Twice the footprint's signed area (anticlockwise: positive); the large British National Grid offsets cancel out first.
+    static double Area(double[][] ring)
+    {
+        double area = 0;
+        for (var i = 0; i < ring.Length; i++)
+        {
+            var (a, b) = (ring[i], ring[(i + 1) % ring.Length]);
+            area += (a[0] - ring[0][0]) * (b[1] - ring[0][1]) - (b[0] - ring[0][0]) * (a[1] - ring[0][1]);
+        }
+        return area;
+    }
+
+    // How far a point inside the footprint stands from its nearest wall; 0 outside.
+    static double Clear(double[][] ring, double e, double n)
+    {
+        var inside = false;
+        var nearest = double.PositiveInfinity;
+        for (int i = 0, j = ring.Length - 1; i < ring.Length; j = i++)
+        {
+            var (a, b) = (ring[i], ring[j]);
+            if ((a[1] > n) != (b[1] > n) && e < (b[0] - a[0]) * (n - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+            var (de, dn) = (b[0] - a[0], b[1] - a[1]);
+            var t = Math.Clamp(((e - a[0]) * de + (n - a[1]) * dn) / Math.Max(de * de + dn * dn, 1e-9), 0, 1);
+            nearest = Math.Min(nearest, double.Hypot(e - a[0] - t * de, n - a[1] - t * dn));
+        }
+        return inside ? nearest : 0;
     }
 
     string? Facing(double east, double north, double outEast, double outNorth, double baseH, double heightM, double width, bool nash)
@@ -244,7 +339,7 @@ public sealed class LondonFrontages
         var style = styleSeed ^ (styleSeed >> 13);
         // Cycle through all four distinct elevations in a row of shops, starting at a seeded offset.
         if (individual) style = unchecked(style + (uint)unit * ((styleSeed & 4) == 0 ? 1u : 3u));
-        var variant = roof is { } r ? (r == LondonRoof.Mansard ? 2 : 0) + (wall.Backdrop ? 0 : (int)(style & 1)) : (int)(style & 3);
+        var variant = wall.Elevation ?? (roof is { } r ? (r == LondonRoof.Mansard ? 2 : 0) + (wall.Backdrop ? 0 : (int)(style & 1)) : (int)(style & 3));
         return (variant,
             ((unitSeed >> 6) ^ unitSeed) % 12, ((unitSeed >> 15) ^ (unitSeed >> 2)) % 32,
             ((unitSeed >> 13) + (uint)(bay * 73)) & 255);

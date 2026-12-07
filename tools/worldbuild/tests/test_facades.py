@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from worldbuild import facades as fc
@@ -49,6 +50,31 @@ def test_roof_from_osm_then_from_the_lidar_step_behind_the_front():
     assert fc.roof({}, 18.0, 17.5) == "flat"
     assert fc.roof({}, 12.0, 13.3) is None, "between the thresholds the LiDAR does not say"
     assert fc.roof({}, 12.0, None) is None
+
+
+def test_an_eaves_sample_off_a_podium_is_unknown(monkeypatch):
+    """Carlton House Terrace (osm-369241364): the band inside its Mall front samples the 4.4 m colonnade podium of a 28.6 m
+    terrace. Below EAVES_SHARE of the ridge the eaves are unknown, so the LiDAR says no roof; a real eaves line still counts."""
+    from shapely.geometry import LineString, Polygon
+    poly = Polygon(_square(E0, N0, 40, 20)[:-1])
+    front = LineString([(E0, N0), (E0 + 40, N0)])
+
+    def lidar(podium):
+        def sample(paths, pts):
+            pts = np.asarray(pts, dtype=float).reshape(-1, 2)
+            if paths == "dtm":
+                return np.zeros(len(pts))
+            return np.where(pts[:, 1] < N0 + 2.2, podium, 28.6)   # the front band, then the roof behind
+        return sample
+
+    monkeypatch.setattr(fc.elevation, "sample", lidar(4.4))
+    eaves, top, ridge = fc.heights(poly, front, "dtm", "dsm")
+    assert (eaves, top, ridge) == (None, None, 28.6)
+    assert fc.roof({}, eaves, top) is None, "no LiDAR roof from a podium sample"
+    monkeypatch.setattr(fc.elevation, "sample", lidar(24.0))
+    eaves, top, ridge = fc.heights(poly, front, "dtm", "dsm")
+    assert (eaves, top, ridge) == (24.0, 28.6, 28.6)
+    assert fc.roof({}, eaves, top) == "mansard"
 
 
 def test_front_edge_faces_the_street():
@@ -110,8 +136,9 @@ def test_real_file():
         assert d["streets"].get(street, 0) >= 5, street
     gloucester = [r for r in b.values() if r.get("street") == "Gloucester Place"]
     assert sum(r.get("levels") == 4 for r in gloucester) > len(gloucester) / 3, "Gloucester Place: four-storey terraces"
-    assert sum("eaves" in r for r in b.values()) > len(b) * .8, "LiDAR heights for most buildings"
-    assert all(r["ridge"] >= r["eaves"] for r in b.values() if "eaves" in r)
+    assert sum("ridge" in r for r in b.values()) > len(b) * .9, "LiDAR heights for most buildings"
+    assert sum("eaves" in r for r in b.values()) > len(b) * .7, "and a credible eaves line for most"
+    assert all(r["eaves"] >= fc.EAVES_SHARE * r["ridge"] and r["ridge"] >= r["eaves"] for r in b.values() if "eaves" in r)
     oxford = [r for r in b.values() if r.get("street") == "Oxford Street"]
     assert sum("shop" in r for r in oxford) >= 10, "Oxford Street's shops from OSM"
     assert {r.get("roof") for r in b.values()} >= {"mansard", "pitched", "flat"}

@@ -9,20 +9,25 @@ public sealed record FrontageFile(string File, float Height, int SignBase, strin
 /// <summary>A bay family (LondonBay) and its four elevations, the variants LondonFrontages.Appearance picks.</summary>
 public sealed record FrontageFamily(LondonBay Bay, float Width, IReadOnlyList<FrontageFile> Files);
 
+/// <summary>The roofscape's lead-dome corner turret: its GLB, its height above the roofline and its reach at and below the roofline
+/// (LondonFrontages.Turrets keeps that behind both fronts).</summary>
+public sealed record FrontageTurret(string File, float Height, float Reach);
+
 /// <summary>game/assets/manifest/frontages.json, written by tools/assets/frontages.py (delivery plan F1): <c>{ "dir", "families": [{ "bay",
-/// "width", "files": [{ "file", "height", "sign_base", "roof" }] }] }</c>.</summary>
+/// "width", "files": [{ "file", "height", "sign_base", "roof" }] }], "turret": { "file", "height", "reach" } }</c>.</summary>
 public static class FrontageKit
 {
-    sealed record Doc(string? Dir, FamilyDoc[]? Families);
+    sealed record Doc(string? Dir, FamilyDoc[]? Families, TurretDoc? Turret);
+    sealed record TurretDoc(string? File, float Height, float Reach);
     sealed record FamilyDoc(string? Bay, float Width, FileDoc[]? Files);
     sealed record FileDoc(string? File, float Height, int SignBase, string? Roof);
 
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
 
-    /// <summary>The kit's folder and families. Throws a JsonException for a broken file: no dir, an unknown bay, a family without four
-    /// elevations or with a nameless, flat-heighted one, or (for a family with a roofline) elevations out of the order Appearance picks
-    /// from: two non-mansards, then two mansards.</summary>
-    public static (string Dir, IReadOnlyList<FrontageFamily> Families) Parse(string json)
+    /// <summary>The kit's folder, families and corner turret (null when the kit has none). Throws a JsonException for a broken file: no
+    /// dir, an unknown bay, a family without four elevations or with a nameless, flat-heighted one, (for a family with a roofline)
+    /// elevations out of the order Appearance picks from: two non-mansards, then two mansards; or a nameless or reachless turret.</summary>
+    public static (string Dir, IReadOnlyList<FrontageFamily> Families, FrontageTurret? Turret) Parse(string json)
     {
         var doc = JsonSerializer.Deserialize<Doc>(json, Options) ?? throw new JsonException("frontages.json is empty");
         if (doc.Dir is not { Length: > 0 } dir || !dir.EndsWith('/')) throw new JsonException("frontages.json: \"dir\" must be a folder ending in '/'");
@@ -38,6 +43,8 @@ public static class FrontageKit
                 throw new JsonException($"frontages.json: {bay}'s elevations must be two non-mansards, then two mansards");
             families.Add(new FrontageFamily(bay, f.Width, files));
         }
-        return (dir, families);
+        var turret = doc.Turret is not { } t ? null : t is { File.Length: > 0, Height: > 0, Reach: > 0 }
+            ? new FrontageTurret(t.File, t.Height, t.Reach) : throw new JsonException("frontages.json: the turret needs a file, a height and a reach");
+        return (dir, families, turret);
     }
 }

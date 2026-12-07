@@ -19,8 +19,10 @@ public class LondonFacadesTests
             "osm-2":{"street":"Pall Mall"}},"streets":{"Baker Street":1}}
             """);
         Assert.Equal(2, data.Count);
-        Assert.Equal(new FacadeTags("Baker Street", 4, "terrace", "brick", "red", "mansard", "II", "food", 3, 12.5, 15.2),
+        Assert.Equal(new FacadeTags("Baker Street", 4, "terrace", "brick", "red", "mansard", "II", "food", 3, 12.5, 15.2, "1066000"),
             data.Tags("osm-1"));
+        Assert.True(data.Tags("osm-1")!.Listed);
+        Assert.False(data.Tags("osm-2")!.Listed);
         Assert.Equal(new FacadeTags("Pall Mall"), data.Tags("osm-2"));
         Assert.Null(data.Tags("osm-3"));
         Assert.Equal(0, LondonFacadeData.Parse(null).Count);
@@ -56,7 +58,7 @@ public class LondonFacadesTests
 
     [Theory]
     [InlineData("Gloucester Place", LondonMasonry.StockBrick, .7)]
-    [InlineData("Whitehall", LondonMasonry.Stone, .75)]
+    [InlineData("Whitehall", LondonMasonry.Stone, .6)]   // E8: 70 per cent, the brick of its north end the rest
     [InlineData("Pall Mall", LondonMasonry.Stone, .5)]
     [InlineData("Baker Street", LondonMasonry.StockBrick, .35)]
     [InlineData("Oxford Street", LondonMasonry.Stone, .3)]
@@ -77,6 +79,120 @@ public class LondonFacadesTests
         Assert.Contains(LondonFacades.Masonry(new FacadeTags("Baker Street", Use: "office"), 3, 34),
             new LondonMasonry?[] { LondonMasonry.ModernStone, LondonMasonry.Glass });
         Assert.Equal(LondonMasonry.StockBrick, LondonFacades.Masonry(new FacadeTags("Baker Street", Material: "brick"), 3, 34));
+    }
+
+    // Dover House (osm-1902531, Whitehall, Grade I, NHLE 1066101) and a Pall Mall block (osm-157534202, Grade II, NHLE 1242618) as
+    // facades.json has them: neither is a post-war front, whatever Whitehall's modern share or the tall-block rule would roll.
+    public static TheoryData<string, string, string, string, double, double, double> ListedBuildings => new()
+    {
+        { "osm-1902531", "Whitehall", "I", "1066101", 7.5, 17.0, 14.5 },
+        { "osm-157534202", "Pall Mall", "II", "1242618", 22.6, 33.9, 32.6 },
+    };
+
+    [Theory]
+    [MemberData(nameof(ListedBuildings))]
+    public void AListedBuildingIsNeverGlassOrModern(string id, string street, string grade, string nhle, double eaves, double ridge,
+        double height)
+    {
+        var tags = new FacadeTags(street, Roof: "mansard", Grade: grade, Eaves: eaves, Ridge: ridge, Nhle: nhle);
+        var building = new Building(id, "", Ring, 24, height, "brick");
+        var masonry = LondonArchitecture.For(building, -5, -2, tags).Masonry;
+        Assert.DoesNotContain(masonry, new[] { LondonMasonry.Glass, LondonMasonry.ModernStone });
+        Assert.Equal(masonry, LondonFacades.Masonry(tags, LondonFrontages.AppearanceSeed(id), height));
+        var site = new LondonFrontages([], [new Road("osm-9", street, false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]])],
+            new LondonFacadeData(new() { [id] = tags }));
+        Assert.All(site.Walls(building), w => Assert.NotEqual(LondonBay.CurtainWall, w.Bay));
+        // Every seed, the tallest blocks and a front OSM calls glass: still no curtain wall on a listed building.
+        for (uint seed = 0; seed < 400; seed++)
+        {
+            Assert.DoesNotContain(LondonFacades.Masonry(tags, seed * 2654435761u, 34), new LondonMasonry?[] { LondonMasonry.Glass, LondonMasonry.ModernStone });
+            Assert.NotEqual(LondonBay.CurtainWall, LondonFacades.Bay(tags, LondonMasonry.Glass, false, 34, seed));
+        }
+        Assert.Equal(LondonMasonry.Glass, LondonFacades.Masonry(tags with { Material = "glass" }, 0, height)); // OSM's word stands
+        Assert.Contains(Enumerable.Range(0, 400).Select(i => LondonFacades.Masonry(tags with { Grade = null, Nhle = null },
+            LondonFrontages.AppearanceSeed($"osm-{i}"), 34)), m => m is LondonMasonry.Glass or LondonMasonry.ModernStone);
+    }
+
+    [Fact]
+    public void CarltonHouseTerraceKeepsNashsMallElevation()
+    {
+        // Both blocks (Grade I, NHLE 1209780 and 1209794) as facades.json has them: a LiDAR "mansard" read off the podium for the
+        // west block, nothing for the east one. Their Mall walls stay carlton-terrace (variant 0) with its balustrade, no roofline roll.
+        var mall = new GraphEdge("the-mall", "", "a", "b", [new(-5, -40, 24, 0, 0, 0, "the-mall", 0, 1),
+            new(20, -40, 24, 0, 0, 0, "the-mall", 25, 1)], 25, 12);
+        var data = new LondonFacadeData(new()
+        {
+            ["osm-369241364"] = new FacadeTags("The Mall", Roof: "mansard", Grade: "I", Shop: "food", Units: 1, Eaves: 4.4, Ridge: 28.6,
+                Nhle: "1209794"),
+            ["osm-4266528"] = new FacadeTags("Carlton House Terrace", Grade: "I", Eaves: 30.1, Ridge: 34.2, Nhle: "1209780"),
+        });
+        foreach (var id in new[] { "osm-369241364", "osm-4266528" })
+        {
+            var b = new Building(id, "", Ring, 24, 27.2, "brick");
+            var walls = new LondonFrontages([mall], null, data).Walls(b).ToArray();
+            var front = Assert.Single(walls, w => w.OutNorth < -.9);
+            Assert.Equal(LondonBay.CarltonTerrace, front.Bay);
+            Assert.Null(front.Roof);
+            Assert.All(walls, w => Assert.Null(w.Roof));
+            Assert.All(Enumerable.Range(0, front.Count), i =>
+                Assert.Equal(0, LondonFrontages.Appearance(LondonFrontages.AppearanceSeed(id), front, i, front.Roof).Variant));
+        }
+    }
+
+    [Fact]
+    public void EdwardianCornerBlocksOnTheStoreAndOfficeStreetsCarryLeadDomes()
+    {
+        var oxford = Enumerable.Range(0, 400).Count(i => LondonFacades.Domed(new FacadeTags("Oxford Street"), LondonFrontages.AppearanceSeed($"osm-{i}")));
+        Assert.InRange(oxford, 80, 200);
+        Assert.InRange(Enumerable.Range(0, 400).Count(i => LondonFacades.Domed(new FacadeTags("Whitehall"), LondonFrontages.AppearanceSeed($"osm-{i}"))), 60, 200);
+        Assert.All(Enumerable.Range(0, 100), i => Assert.False(LondonFacades.Domed(new FacadeTags("Gloucester Place"), (uint)i * 7919)));
+        Assert.All(Enumerable.Range(0, 100), i => Assert.False(LondonFacades.Domed(new FacadeTags("Pall Mall"), (uint)i * 7919)));
+        Assert.True(LondonFacades.Domed(new FacadeTags("Gloucester Place", Roof: "dome"), 0), "OSM's roof:shape=dome");
+        Assert.False(LondonFacades.Domed(null, 0));
+        // A listed building keeps the roof its list entry describes: no rolled dome (Selfridges, 1357436), only OSM's.
+        Assert.All(Enumerable.Range(0, 400), i => Assert.False(LondonFacades.Domed(
+            new FacadeTags("Oxford Street", Grade: "II*", Nhle: "1357436"), LondonFrontages.AppearanceSeed($"osm-{i}"))));
+        Assert.True(LondonFacades.Domed(new FacadeTags("Whitehall", Grade: "II", Roof: "dome"), 0));
+    }
+
+    static readonly Road[] Corner = [new("osm-9", "Oxford Street", false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]]),
+        new("osm-10", "Oxford Street", false, false, 12, [[-40, -16, 24], [-5, -16, 24], [20, -16, 24]])];
+
+    static LondonTurret[] Turrets(FacadeTags tags, double height = 22, string id = "osm-77", IEnumerable<Road>? roads = null)
+    {
+        var site = new LondonFrontages([], roads ?? Corner, new LondonFacadeData(new() { [id] = tags }));
+        var b = new Building(id, "", Ring, 24, height, "brick");
+        return [.. site.Turrets(b, [.. site.Walls(b)], 2.5)];
+    }
+
+    [Fact]
+    public void ADomedCornerBlockGetsItsTurretBehindTheCorner()
+    {
+        // A stone store on two Oxford Street fronts (south and east): the turret stands on the corner's bisector, its 2.5 m drum
+        // touching both fronts from behind, facing out.
+        var store = new FacadeTags("Oxford Street", Material: "stone", Roof: "dome", Shop: "fashion");
+        var t = Assert.Single(Turrets(store));
+        Assert.Equal(-2.5, t.East, 3);
+        Assert.Equal(-5.5, t.North, 3);
+        Assert.Equal(Math.Sqrt(.5), t.OutEast, 3);
+        Assert.Equal(-Math.Sqrt(.5), t.OutNorth, 3);
+        // Every chunk agrees: the same turret whichever pieces of the streets a chunk holds.
+        Assert.Equal(t, Assert.Single(Turrets(store, roads: [Corner[0] with { Points = [[8, -2, 24], [8, 40, 24]] }, Corner[1]])));
+        // A corner into a side street, whose wall keeps the building's own extrusion, is a corner all the same.
+        Assert.Equal(t, Assert.Single(Turrets(store, roads: [Corner[0], Corner[1] with { Name = "Duke Street" }])));
+    }
+
+    [Fact]
+    public void NoTurretOffTheDomedStreetsOrOnTerracesLowBlocksAndSourcedFronts()
+    {
+        Assert.Empty(Turrets(new FacadeTags("Oxford Street", Material: "stone", Roof: "dome", Shop: "fashion"), height: 13));
+        Assert.Empty(Turrets(new FacadeTags("Oxford Street", Material: "brick", Roof: "dome", Use: "residential")));   // a townhouse
+        Assert.Empty(Turrets(new FacadeTags("Oxford Street", Material: "stone", Roof: "dome", Shop: "fashion"), id: "osm-39814415"));  // Selfridges
+        var streets = Corner.Select(r => r with { Name = "Pall Mall" }).ToArray();
+        Assert.All(Enumerable.Range(0, 30), i => Assert.Empty(Turrets(new FacadeTags("Pall Mall", Material: "stone", Shop: "fashion"),
+            id: $"osm-{i}", roads: streets)));
+        // One front only: no corner.
+        Assert.Empty(Turrets(new FacadeTags("Oxford Street", Material: "stone", Roof: "dome", Shop: "fashion"), roads: [Corner[0]]));
     }
 
     [Fact]
@@ -268,11 +384,10 @@ public class LondonFacadesDataTests(Xunit.Abstractions.ITestOutputHelper output)
     static readonly string[] Brief = ["Baker Street", "Gloucester Place", "Marylebone Road", "Oxford Street", "Park Lane", "Portman Square",
         "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall"];
 
-    [LondonData]
+    [LondonFacadesData]
     public void EveryStyledStreetHasVariedFrontages()
     {
         var path = Path.Combine(London.Dir, "facades.json");
-        Assert.True(File.Exists(path), "facades.json not built (python -m worldbuild.facades london_p1 --out ...)");
         var facades = LondonFacadeData.Parse(File.ReadAllText(path));
         var edges = RoadGraph.Load(London.Data.Value.World).Edges.Values.ToArray();
         var stats = new Dictionary<string, Tally>();
@@ -309,5 +424,15 @@ public class LondonFacadesDataTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.True(stats.TryGetValue(street, out var s) && s.Bays > 0, $"{street}: no fitted frontage");
             Assert.True(s.Families.Count >= 2 || s.Bays < 6, $"{street}: one bay family only");
         }
+    }
+}
+
+/// <summary>A test on the built london_p1 world and its facades.json (worldbuild.facades, F2); skipped, with the path, without them.</summary>
+public sealed class LondonFacadesDataAttribute : FactAttribute
+{
+    public LondonFacadesDataAttribute()
+    {
+        if (!London.Available || !File.Exists(Path.Combine(London.Dir, "facades.json")))
+            Skip = $"london_p1 world data or its facades.json not found at {London.Dir} (gitignored; python -m worldbuild.facades london_p1 --out ...)";
     }
 }

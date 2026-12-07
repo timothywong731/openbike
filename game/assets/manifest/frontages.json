@@ -153,7 +153,7 @@
   },
   {
    "bay": "Townhouse",
-   "width": 4.42,
+   "width": 7.2,
    "files": [
     {
      "file": "marylebone-terrace",
@@ -541,5 +541,10 @@
     }
    ]
   }
- ]
+ ],
+ "turret": {
+  "file": "lead-dome-turret",
+  "height": 7.3,
+  "reach": 2.428
+ }
 }

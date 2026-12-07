@@ -8,10 +8,15 @@ namespace OpenBike.Core.World;
 // draws a building agrees on its style.
 
 /// <summary>One facades.json building: the street it fronts, building:levels, building=*, building:material and building:colour
-/// families, roof (mansard, pitched, flat, dome), listing grade, the ground floor's trade, its shop count and the LiDAR's eaves and
-/// ridge (metres above ground). Unknown: null.</summary>
+/// families, roof (mansard, pitched, flat, dome), listing grade, the ground floor's trade, its shop count, the LiDAR's eaves and
+/// ridge (metres above ground) and the Historic England list entry. Unknown: null.</summary>
 public sealed record FacadeTags(string? Street = null, int? Levels = null, string? Use = null, string? Material = null, string? Colour = null,
-    string? Roof = null, string? Grade = null, string? Shop = null, int Units = 0, double? Eaves = null, double? Ridge = null);
+    string? Roof = null, string? Grade = null, string? Shop = null, int Units = 0, double? Eaves = null, double? Ridge = null,
+    string? Nhle = null)
+{
+    /// <summary>Historic England lists the building: historic fabric, which no rule but OSM's own material makes glass or modern.</summary>
+    public bool Listed => Grade is not null || Nhle is not null;
+}
 
 /// <summary>The area's facades.json; absent or unreadable: empty (every building keeps the street-free rules).</summary>
 public sealed class LondonFacadeData(Dictionary<string, FacadeTags> buildings)
@@ -39,10 +44,11 @@ public static class LondonFacades
 {
     // Per street: its masonry mix (weights), the share of buildings with a shop on the ground floor, the share with a mansard roof
     // (where neither OSM nor the LiDAR says), what a white building is (Portland stone or painted stucco), whether its stone buildings
-    // include palazzi (St James's clubhouses, Whitehall's offices) and whether its big stone shops are department stores. From the
-    // Historic England list entries and OSM along each street and look-only Geograph/Commons photographs (content/urban/SOURCES.md).
+    // include palazzi (St James's clubhouses, Whitehall's offices), whether its big stone shops are department stores and the share of
+    // its Edwardian corner blocks crowned by a lead dome. From OSM along each street, its Historic England list entries and the
+    // Geograph photographs on Wikimedia Commons viewed (look-only) in M11's re-measurement, E8 (content/urban/SOURCES.md).
     sealed record Profile((LondonMasonry Masonry, int Weight)[] Mix, double Shops, double Mansards, LondonMasonry White, bool Palazzi = false,
-        bool Stores = false);
+        bool Stores = false, double Domes = 0);
 
     const LondonMasonry Stock = LondonMasonry.StockBrick, Red = LondonMasonry.RedBrick, Georgian = LondonMasonry.Georgian,
         Stucco = LondonMasonry.Stucco, Stone = LondonMasonry.Stone, Modern = LondonMasonry.ModernStone, Glass = LondonMasonry.Glass;
@@ -56,17 +62,18 @@ public static class LondonFacades
         ["Montagu Square"] = new([(Stock, 85), (Stucco, 15)], 0, .6, Stucco),
         ["Portman Square"] = new([(Stock, 50), (Stone, 25), (Modern, 15), (Georgian, 10)], .05, .55, Stone),
         // Edwardian stone and faience stores, red-brick and terracotta blocks, post-war glass.
-        ["Oxford Street"] = new([(Stone, 40), (Red, 15), (Stock, 15), (Modern, 20), (Glass, 10)], 1, .35, Stone, Stores: true),
+        ["Oxford Street"] = new([(Stone, 40), (Red, 15), (Stock, 15), (Modern, 20), (Glass, 10)], 1, .35, Stone, Stores: true, Domes: .35),
         ["Marylebone Road"] = new([(Stone, 45), (Stock, 25), (Modern, 15), (Red, 10), (Stucco, 5)], .1, .4, Stone),
         // Portland-stone hotels and mansions, the stucco houses of its south end.
         ["Park Lane"] = new([(Stone, 50), (Stucco, 20), (Modern, 15), (Red, 15)], .1, .45, Stone),
         ["Hamilton Place"] = new([(Stone, 60), (Stucco, 20), (Stock, 20)], 0, .5, Stone),
         // Red-brick and stone mansion blocks and stores.
-        ["Knightsbridge"] = new([(Stone, 35), (Red, 30), (Stock, 15), (Modern, 15), (Stucco, 5)], .7, .5, Stone, Stores: true),
-        ["Piccadilly"] = new([(Stone, 55), (Red, 15), (Modern, 15), (Stock, 15)], .6, .5, Stone, Stores: true),
-        // Government offices in Portland stone.
-        ["Whitehall"] = new([(Stone, 85), (Red, 10), (Modern, 5)], .1, .45, Stone, Palazzi: true),
-        ["Strand"] = new([(Stone, 50), (Stock, 15), (Red, 15), (Modern, 20)], .85, .4, Stone, Stores: true),
+        ["Knightsbridge"] = new([(Stone, 35), (Red, 30), (Stock, 15), (Modern, 15), (Stucco, 5)], .7, .5, Stone, Stores: true, Domes: .35),
+        ["Piccadilly"] = new([(Stone, 55), (Red, 15), (Modern, 15), (Stock, 15)], .6, .5, Stone, Stores: true, Domes: .25),
+        // Government offices in Portland stone; at its north end Georgian stock-brick houses and Victorian red brick and terracotta
+        // between them (E8: four of the twelve buildings OSM gives a material are brick, two of them stock; Geograph 1419082).
+        ["Whitehall"] = new([(Stone, 70), (Red, 15), (Stock, 10), (Modern, 5)], .1, .45, Stone, Palazzi: true, Domes: .35),
+        ["Strand"] = new([(Stone, 50), (Stock, 15), (Red, 15), (Modern, 20)], .85, .4, Stone, Stores: true, Domes: .35),
         ["Cockspur Street"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
         ["Pall Mall East"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
         // Clubland: stone and stucco palazzi, a few brick houses.
@@ -96,13 +103,35 @@ public static class LondonFacades
     }
 
     /// <summary>The masonry OSM's building:material and building:colour say, else the building's street mix (tall blocks: modern);
-    /// null when neither says.</summary>
+    /// null when neither says. A listed building the mix or the tall-block rule would make post-war is its street's white.</summary>
     public static LondonMasonry? Masonry(FacadeTags? tags, uint seed, double height)
     {
         if (tags is null) return null;
         var profile = tags.Street is null ? null : Streets.GetValueOrDefault(tags.Street);
-        var white = profile?.White ?? Stucco;
-        LondonMasonry? tagged = (tags.Material, tags.Colour) switch
+        if (Tagged(tags, profile?.White ?? Stucco) is { } tagged) return tagged;
+        if (profile is null) return null;
+        var pick = height > 30 ? Roll(seed, 11) < .35 ? Glass : Modern : Mixed(profile, seed);
+        return tags.Listed && pick is Glass or Modern ? profile.White : pick;
+    }
+
+    /// <summary>A listed building's masonry where a rule would make it post-war glass or concrete: OSM's own material, else its
+    /// street's white masonry (Portland stone or painted stucco), else Portland stone.</summary>
+    public static LondonMasonry Historic(FacadeTags tags)
+    {
+        var white = tags.Street is { } s && Streets.TryGetValue(s, out var p) ? p.White : Stone;
+        return Tagged(tags, white) ?? white;
+    }
+
+    static LondonMasonry Mixed(Profile profile, uint seed)
+    {
+        var pick = Roll(seed, 3) * profile.Mix.Sum(m => m.Weight);
+        foreach (var (masonry, weight) in profile.Mix)
+            if ((pick -= weight) < 0) return masonry;
+        return profile.Mix[^1].Masonry;
+    }
+
+    static LondonMasonry? Tagged(FacadeTags tags, LondonMasonry white) =>
+        (tags.Material, tags.Colour) switch
         {
             ("brick", "red") or (null, "red") => Red,
             ("brick", "dark") or (null, "dark") => Georgian,
@@ -117,14 +146,6 @@ public static class LondonFacades
             (null, "grey") => Stone, // weathered Portland stone
             _ => null,
         };
-        if (tagged is not null || profile is null) return tagged;
-        if (height > 30) return Roll(seed, 11) < .35 ? Glass : Modern;
-        var total = profile.Mix.Sum(m => m.Weight);
-        var pick = Roll(seed, 3) * total;
-        foreach (var (masonry, weight) in profile.Mix)
-            if ((pick -= weight) < 0) return masonry;
-        return profile.Mix[^1].Masonry;
-    }
 
     /// <summary>Do the family's four elevations split by roofline (frontages.json: 0-1 parapet, 2-3 mansard)? Glass, mews, the
     /// Tudor court and Carlton's pavilions keep their own roofs.</summary>
@@ -144,6 +165,13 @@ public static class LondonFacades
                 ? LondonRoof.Mansard : LondonRoof.Parapet,
         };
     }
+
+    /// <summary>F1: is the building, where it is a corner block, crowned by a lead dome over its corner: OSM's roof:shape=dome, else
+    /// its street's share of domed corner blocks (Oxford Street, the Strand, Knightsbridge, Piccadilly, Whitehall). A listed building
+    /// keeps the roof its list entry describes (Selfridges' entry, 1357436: the dome "never materialised"), so only OSM domes it.</summary>
+    public static bool Domed(FacadeTags? tags, uint seed) =>
+        tags is not null && (tags.Roof == "dome" ||
+            !tags.Listed && tags.Street is { } s && Streets.TryGetValue(s, out var p) && Roll(seed, 37) < p.Domes);
 
     /// <summary>Does the building have a shopfront: OSM maps a shop or food place in it, else (not a residential building) its
     /// street's share of shops.</summary>
@@ -171,9 +199,10 @@ public static class LondonFacades
     };
 
     /// <summary>The bay family for a building's masonry, shopfront, trade and height (metres); null: no fitted frontage (the
-    /// building's own extrusion stays).</summary>
+    /// building's own extrusion stays). A listed building never gets a curtain wall: its glass or modern masonry fronts as stone.</summary>
     public static LondonBay? Bay(FacadeTags? tags, LondonMasonry masonry, bool shop, double height, uint seed)
     {
+        if (tags is { Listed: true } && masonry is Glass or Modern) masonry = Stone;
         var trade = tags?.Shop;
         var profile = tags?.Street is { } s ? Streets.GetValueOrDefault(s) : null;
         return masonry switch

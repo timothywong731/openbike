@@ -36,6 +36,9 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             _ => (seed % 8) switch { 0 => LondonMasonry.RedBrick, 1 or 2 => LondonMasonry.Georgian,
                 3 => LondonMasonry.Stucco, 4 => LondonMasonry.Stone, 5 => LondonMasonry.ModernStone, _ => LondonMasonry.StockBrick },
         };
+        // A listed building is historic fabric: only OSM's own material makes it glass or modern (worldbuild's modern style or the
+        // tall-block rules do not).
+        if (tags is { Listed: true } && masonry is LondonMasonry.Glass or LondonMasonry.ModernStone) masonry = LondonFacades.Historic(tags);
         return new(masonry, seed);
     }
 

@@ -6,8 +6,11 @@ namespace OpenBike.World;
 internal sealed class FrontageDressing : IDisposable {
   const string Manifest = "res://assets/manifest/frontages.json";   // tools/assets/frontages.py (F1): families, files, heights, signs
   const float TileSize = 500;   // F2: a chunk's (500 m) bays of one elevation share a batch, so the styled streets add few draw calls
+  // Every bay draws out to its shell's BuildingRange (SceneryBuilder). Godot measures a batch's range from its bounds' centre, so
+  // each batch adds its farthest bay's distance from it (WorldLoader.SideRangeM grows its 500 m tiles' range alike).
   const float Range = 1500;
   readonly Dictionary<LondonBay, (Mesh?[] Meshes, Aabb[] Bounds, FrontageFile[] Files, float Width)> _meshes = [];
+  readonly (Mesh Mesh, Aabb Bounds, float Reach)? _turret;   // F1: the lead-dome corner turret
   readonly ShaderMaterial? _finish;
 
   public bool Available => _meshes.Count > 0;
@@ -30,13 +33,14 @@ internal sealed class FrontageDressing : IDisposable {
     _finish.SetShaderParameter("signs", signs);
     _finish.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
     if (!Godot.FileAccess.FileExists(Manifest)) return;
-    var (dir, families) = FrontageKit.Parse(Godot.FileAccess.GetFileAsString(Manifest));
+    var (dir, families, turret) = FrontageKit.Parse(Godot.FileAccess.GetFileAsString(Manifest));
     foreach (var family in families) {
       if (LoadMesh(dir, family.Files[0].File) is not { } primary) continue;
       Mesh?[] meshes = [primary, .. family.Files.Skip(1).Select(asset => LoadMesh(dir, asset.File))];
       _meshes[family.Bay] = (meshes, [.. meshes.Select(m => m?.GetAabb() ?? default)], [.. family.Files], family.Width);
     }
-    GD.Print($"[frontages] {_meshes.Values.Sum(m => m.Meshes.Count(mesh => mesh is not null))} London facade models, {Facades.Count} buildings styled from facades.json");
+    if (turret is not null && LoadMesh(dir, turret.File) is { } dome) _turret = (dome, dome.GetAabb(), turret.Reach);
+    GD.Print($"[frontages] {_meshes.Values.Sum(m => m.Meshes.Count(mesh => mesh is not null))} London facade models{(_turret is null ? "" : " and the corner turret")}, {Facades.Count} buildings styled from facades.json");
   }
 
   static Mesh? LoadMesh(string dir, string file) {
@@ -53,10 +57,12 @@ internal sealed class FrontageDressing : IDisposable {
 
   public sealed class Chunk(FrontageDressing kit, LondonFrontages site, Heightmap ground) {
     readonly Dictionary<(int X, int Z, LondonBay Bay, int Variant), List<(Transform3D Transform, Color Finish)>> _tiles = [];
+    readonly Dictionary<(int X, int Z), List<(Transform3D Transform, Color Finish)>> _turrets = [];
 
     public HashSet<int>? Fit(Building b, WorldData world) {
       HashSet<int>? fitted = null;
-      foreach (var wall in site.Walls(b)) {
+      var walls = site.Walls(b).ToList();
+      foreach (var wall in walls) {
         if (!kit._meshes.ContainsKey(wall.Bay)) continue;
         var pavement = ground.HeightAt(wall.East + wall.OutEast * .55, wall.North + wall.OutNorth * .55);
         var baseH = Math.Clamp(pavement, b.BaseH - .5, b.BaseH + Math.Min(5, b.HeightM * .24));
@@ -85,40 +91,56 @@ internal sealed class FrontageDressing : IDisposable {
         }
         (fitted ??= []).Add(wall.Index);
       }
+      // F1: a lead dome over a domed corner block's corner, standing on its roofline behind both fronts.
+      if (kit._turret is { } turret && fitted is not null)
+        foreach (var t in site.Turrets(b, walls, turret.Reach)) {
+          var p = WorldFrame.ToLocal(t.East, t.North, b.BaseH + b.HeightM, world.Origin.E, world.Origin.N);
+          var normal = new Vector3((float)t.OutEast, 0, (float)-t.OutNorth);
+          var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize));
+          if (!_turrets.TryGetValue(tile, out var domes)) _turrets[tile] = domes = [];
+          domes.Add((new(new Basis(new Vector3(-normal.Z, 0, normal.X), Vector3.Up, -normal), new Vector3(p.X, p.Y, p.Z)),
+            new Color((LondonFrontages.AppearanceSeed(b.Id) & 255) / 255f, .5f / 12, .5f / 64, 0)));
+        }
       return fitted;
     }
 
     public void Add(Steps steps) {
       foreach (var (tile, bays) in _tiles) {
         var model = kit._meshes[tile.Bay];
-        var mesh = model.Meshes[tile.Variant]!;
-        var bounds = model.Bounds[tile.Variant];
-        var centre = new Vector3((tile.X + .5f) * TileSize, 0, (tile.Z + .5f) * TileSize);
-        // Packed here, off the main thread: per instance the transform's three rows (SceneryBuilder.Packed) and the custom data.
-        var buffer = new float[bays.Count * 16];
-        Aabb? aabb = null;   // the batch's bounds, so the main thread need not walk its instances
-        for (var i = 0; i < bays.Count; i++) {
-          var box = new Transform3D(bays[i].Transform.Basis, bays[i].Transform.Origin - centre) * bounds;
-          aabb = aabb is { } sum ? sum.Merge(box) : box;
-          var ((m, o), f, k) = ((bays[i].Transform.Basis, bays[i].Transform.Origin - centre), bays[i].Finish, i * 16);
-          (buffer[k], buffer[k + 1], buffer[k + 2], buffer[k + 3]) = (m.X.X, m.Y.X, m.Z.X, o.X);
-          (buffer[k + 4], buffer[k + 5], buffer[k + 6], buffer[k + 7]) = (m.X.Y, m.Y.Y, m.Z.Y, o.Y);
-          (buffer[k + 8], buffer[k + 9], buffer[k + 10], buffer[k + 11]) = (m.X.Z, m.Y.Z, m.Z.Z, o.Z);
-          (buffer[k + 12], buffer[k + 13], buffer[k + 14], buffer[k + 15]) = (f.R, f.G, f.B, f.A);
-        }
-        steps.Add(parent => {
-          using var mm = new MultiMesh {
-            Mesh = mesh, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
-            UseCustomData = true, InstanceCount = bays.Count, Buffer = buffer, CustomAabb = aabb ?? default,
-          };
-          parent.AddChild(new MultiMeshInstance3D {
-            Name = $"Fronts_{tile.X}_{tile.Z}_{tile.Bay}_{tile.Variant}", Multimesh = mm, MaterialOverride = kit._finish,
-            Position = centre, VisibilityRangeEnd = Range,
-            // Keep the replacement walls in the caster silhouette of their original block.
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
-          });
-        });
+        Batch(steps, $"Fronts_{tile.X}_{tile.Z}_{tile.Bay}_{tile.Variant}", model.Meshes[tile.Variant]!, model.Bounds[tile.Variant], tile.X, tile.Z, bays);
       }
+      if (kit._turret is { } turret)
+        foreach (var (tile, domes) in _turrets) Batch(steps, $"Turrets_{tile.X}_{tile.Z}", turret.Mesh, turret.Bounds, tile.X, tile.Z, domes);
+    }
+
+    void Batch(Steps steps, string name, Mesh mesh, Aabb bounds, int x, int z, List<(Transform3D Transform, Color Finish)> bays) {
+      var centre = new Vector3((x + .5f) * TileSize, 0, (z + .5f) * TileSize);
+      // Packed here, off the main thread: per instance the transform's three rows (SceneryBuilder.Packed) and the custom data.
+      var buffer = new float[bays.Count * 16];
+      Aabb? aabb = null;   // the batch's bounds, so the main thread need not walk its instances
+      for (var i = 0; i < bays.Count; i++) {
+        var box = new Transform3D(bays[i].Transform.Basis, bays[i].Transform.Origin - centre) * bounds;
+        aabb = aabb is { } sum ? sum.Merge(box) : box;
+        var ((m, o), f, k) = ((bays[i].Transform.Basis, bays[i].Transform.Origin - centre), bays[i].Finish, i * 16);
+        (buffer[k], buffer[k + 1], buffer[k + 2], buffer[k + 3]) = (m.X.X, m.Y.X, m.Z.X, o.X);
+        (buffer[k + 4], buffer[k + 5], buffer[k + 6], buffer[k + 7]) = (m.X.Y, m.Y.Y, m.Z.Y, o.Y);
+        (buffer[k + 8], buffer[k + 9], buffer[k + 10], buffer[k + 11]) = (m.X.Z, m.Y.Z, m.Z.Z, o.Z);
+        (buffer[k + 12], buffer[k + 13], buffer[k + 14], buffer[k + 15]) = (f.R, f.G, f.B, f.A);
+      }
+      var mid = (aabb ?? default).GetCenter();
+      var farthest = bays.Max(bay => (bay.Transform.Origin - centre - mid).Length());
+      steps.Add(parent => {
+        using var mm = new MultiMesh {
+          Mesh = mesh, TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+          UseCustomData = true, InstanceCount = bays.Count, Buffer = buffer, CustomAabb = aabb ?? default,
+        };
+        parent.AddChild(new MultiMeshInstance3D {
+          Name = name, Multimesh = mm, MaterialOverride = kit._finish,
+          Position = centre, VisibilityRangeEnd = Range + farthest,
+          // Keep the replacement walls in the caster silhouette of their original block.
+          CastShadow = GeometryInstance3D.ShadowCastingSetting.On,
+        });
+      });
     }
   }
 
@@ -126,6 +148,7 @@ internal sealed class FrontageDressing : IDisposable {
   public void Dispose() {
     foreach (var model in _meshes.Values)
       foreach (var mesh in model.Meshes) mesh?.Dispose();
+    _turret?.Mesh.Dispose();
     _finish?.Dispose();
   }
 }

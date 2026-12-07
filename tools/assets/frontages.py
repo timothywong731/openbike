@@ -8,8 +8,10 @@ keystones on brick, rusticated and banded ground floors, cornices) and a rooflin
 cornice with dormers and a party-wall chimney stack, a stone balustrade, or a coped brick parapet with its stack. Each family's four
 elevations split by roofline (two parapets, then two mansards) so a building's bays share one (LondonFacades.Roof picks it from OSM and
 the LiDAR); game/assets/manifest/frontages.json lists the families, their files, the height the game fits to the building (the top of
-the roofline, chimneys aside) and their sign rows. Measured from open references only: OS/OSM footprints and storey counts, EA LiDAR
-eaves and ridge heights, Historic England list entries and look-only Geograph/Commons photographs (content/urban/SOURCES.md).
+the roofline, chimneys aside) and their sign rows. The roofscape's lead-dome corner turret (Turret, lead-dome-turret.glb) crowns the
+Edwardian corner blocks LondonFrontages.Turrets finds; the manifest's "turret" gives its file, height and reach. The bay compositions
+predate M11; E8 re-measured them from open references (OSM footprints and storey counts, EA LiDAR eaves and ridge heights, Historic
+England list entries and look-only Geograph photographs on Wikimedia Commons) and changed the townhouse (content/urban/SOURCES.md).
 """
 import json
 import math
@@ -53,6 +55,8 @@ BRICK_WALLS = {"brick", "stock", "darkbrick", "honeybrick", "terra"}
 
 
 class Bay(KitMesh):
+    backed = True   # finish_object adds the opaque backing the elevation's surrounds and glazing sit on
+
     def __init__(self, width, height, wall):
         super().__init__()
         self.width = width
@@ -303,20 +307,21 @@ class Bay(KitMesh):
                 x = self.width * ((i+.5)/7-.5)
                 self.box(x,.162,z-.093,.124,.092,.13,"cream",bevel=.014)
 
-    def arch(self, w, spring, r):
-        # Segmental stone surround. Radial blocks cast their own shadows over the black fanlight.
-        self.box(0,.067,.265,w,.13,spring-.265,"reveal")
-        self.cut_glass(0,.46,w-.15,spring-.46,.137,warm=True)
+    def arch(self, w, spring, r, x0=0):
+        # Segmental stone surround. Radial blocks cast their own shadows over the black fanlight. x0: the door's centre.
+        X = (lambda v: v + x0) if x0 else (lambda v: v)
+        self.box(X(0),.067,.265,w,.13,spring-.265,"reveal")
+        self.cut_glass(X(0),.46,w-.15,spring-.46,.137,warm=True)
         for x in (-w*.51,0,w*.51):
-            self.box(x,.173,.255,.087,.16,spring-.225,"iron")
-        self.box(0,.172,spring-.085,w-.04,.152,.118,"bronze")
-        self.box(0,.188,2.52,w-.09,.147,.10,"iron")
-        self.front(.141, [(-w/2,spring), (w/2,spring)] +
-                   [(w/2*math.cos(i*math.pi/12),spring+r*math.sin(i*math.pi/12))
+            self.box(X(x),.173,.255,.087,.16,spring-.225,"iron")
+        self.box(X(0),.172,spring-.085,w-.04,.152,.118,"bronze")
+        self.box(X(0),.188,2.52,w-.09,.147,.10,"iron")
+        self.front(.141, [(X(-w/2),spring), (X(w/2),spring)] +
+                   [(X(w/2*math.cos(i*math.pi/12)),spring+r*math.sin(i*math.pi/12))
                     for i in range(1,12)], "glasslo")
         for i in range(1, 8):
             angle = i*math.pi/8
-            self.beam((0,.166,spring),(w*.485*math.cos(angle),.166,spring+r*.973*math.sin(angle)),
+            self.beam((X(0),.166,spring),(X(w*.485*math.cos(angle)),.166,spring+r*.973*math.sin(angle)),
                       .021,"iron",4)
         for i in range(9):
             a, b = math.pi*i/9+.008, math.pi*(i+1)/9-.008
@@ -325,16 +330,17 @@ class Bay(KitMesh):
                       for t,rx,rz in ((a,w/2,r),(a,w/2+border,r+border),
                                       (b,w/2+border,r+border),(b,w/2,r))]
             # Wedges on the front plane, with short stone side faces.
-            verts = [(x,y,z) for y in (.019,.235 if i != 4 else .29) for x,z in points]
+            verts = [(X(x),y,z) for y in (.019,.235 if i != 4 else .29) for x,z in points]
             self.add(verts, [(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],
                      "cream" if i%2 else "stone")
         for side in (-1,1):
             for i in range(7):
-                self.box(side*(w/2+.155),.116,.27+i*(spring-.27)/7,.31,.234,(spring-.27)/7-.014,
+                self.box(X(side*(w/2+.155)),.116,.27+i*(spring-.27)/7,.31,.234,(spring-.27)/7-.014,
                          "stone",bevel=.012)
 
     def finish_object(self, name, material):
-        self.box(0, -.057, -1.65, self.width, .16, self.foot + 1.641, self.wall)
+        if self.backed:
+            self.box(0, -.057, -1.65, self.width, .16, self.foot + 1.641, self.wall)
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.verts, [], self.faces)
         assert not mesh.validate(), name
@@ -372,6 +378,64 @@ class Bay(KitMesh):
         mesh.calc_loop_triangles()
         assert all(t.area > 1e-8 for t in mesh.loop_triangles)
         return bpy.data.objects.new(name,mesh)
+
+
+class Turret(Bay):
+    """F1's lead-dome corner turret for the Edwardian stone, red-brick and terracotta corner blocks of Oxford Street, the Strand,
+    Knightsbridge, Piccadilly and Whitehall (LondonFrontages.Turrets places it): an octagonal Portland-stone drum on a moulded plinth,
+    a column at each angle and a hooded window in each street face, a cornice and blocking course, then a ribbed lead ogee dome with a
+    lantern and a gilt finial. The pivot is the drum's axis on the roofline the game fits to the building's top: the drum's foot
+    stands DROP below it inside the corner, and +Y faces out along the corner's bisector. reach: how far it spreads at and below the
+    roofline (plinth and columns), which LondonFrontages keeps behind both fronts."""
+    SIDES, DRUM, DROP = 8, 2.2, 2.5
+
+    def __init__(self):
+        KitMesh.__init__(self)
+        self.wall, self.backed, self.dress, self.dressed = "stone", False, None, []
+        self.width = self.height = self.foot = 0
+        self.roof_kind = "dome"
+        r = self.DRUM
+        n, phase = self.SIDES, math.pi / self.SIDES   # a face centred on +Y
+        apothem = r * math.cos(phase)
+        # Each band takes its lower level's finish: plinth, drum, cornice, blocking course, the dome's ogee, lantern, finial.
+        levels = [(-self.DROP, r, "stone"), (-.25, r, "cream"), (-.25, r+.16, "cream"), (.2, r+.16, "cream"), (.2, r, "stone"),
+                  (2.1, r, "cream"), (2.1, r+.08, "cream"), (2.25, r+.08, "cream"), (2.38, r+.3, "stone"), (2.55, r+.3, "stone"),
+                  (2.55, r+.1, "stone"), (2.95, r+.1, "lead"), (2.95, 2.16, "lead"), (3.3, 2.14, "lead"), (3.75, 1.98, "lead"),
+                  (4.2, 1.68, "lead"), (4.6, 1.26, "lead"), (4.9, .86, "lead"), (5.1, .6, "lead"), (5.25, .5, "cream"),
+                  (5.25, .56, "cream"), (5.95, .56, "stone"), (5.95, .66, "stone"), (6.05, .66, "lead"), (6.05, .5, "lead"),
+                  (6.35, .32, "lead"), (6.5, .14, "gold"), (6.58, .2, "gold"), (6.74, .2, "gold"), (6.82, .1, "gold"),
+                  (7.3, .03, "gold")]
+        rings = [[(rr*math.cos(phase+a*math.tau/n), rr*math.sin(phase+a*math.tau/n), z) for a in range(n)] for z, rr, _ in levels]
+        self.profile(rings, [levels[0][2]] + [f for _, _, f in levels[:-1] for _ in range(n)] + [levels[-1][2]])
+        for k in range(n):
+            a = phase + k*math.tau/n   # an angle of the drum: a column, and a lead roll up the dome
+            x, y = math.cos(a), math.sin(a)
+            self.beam(((r+.02)*x, (r+.02)*y, .19), ((r+.02)*x, (r+.02)*y, 2.14), .15, "cream")
+            for z0, z1 in ((.15, .32), (1.96, 2.12)):
+                self.beam(((r+.02)*x, (r+.02)*y, z0), ((r+.02)*x, (r+.02)*y, z1), .21, "stone")
+            dome = [(z, rr) for z, rr, f in levels[12:19]]
+            for (z0, r0), (z1, r1) in zip(dome, dome[1:]):
+                d = math.hypot(r1-r0, z1-z0)
+                ext = .04 / d
+                self.beam((r0*x, r0*y, z0), ((r1+(r1-r0)*ext)*x, (r1+(r1-r0)*ext)*y, z1+(z1-z0)*ext), .05, "metal", 4)
+        for k in range(5):   # the street half: a hooded window in each face
+            a = k*math.pi/4
+            self.panel(a, 0, .62, .62, 1.16, apothem-.05, apothem+.015, "reveal")
+            for side in (-1, 1):
+                self.panel(a, side*(.31+.03), .58, .1, 1.21, apothem-.04, apothem+.08, "cream")
+            self.panel(a, 0, 1.76, .82, .14, apothem-.06, apothem+.14, "stone")   # backs apart: no coplanar faces in the drum
+            self.panel(a, 0, .44, .76, .11, apothem-.07, apothem+.12, "stone")
+        lantern = .56 * math.cos(phase)
+        for k in range(n):
+            self.panel(phase + (k+.5)*math.tau/n, 0, 5.42, .22, .4, lantern-.03, lantern+.03, "reveal")
+        self.top = levels[-1][0]
+        self.reach = max(math.hypot(x, y) for x, y, z in self.verts if z <= 1)
+
+    def panel(self, angle, s, z, w, h, r0, r1, finish):
+        """A block on the drum's face at angle (radians from +X): centred s along the face, r0-r1 out from the axis, z to z+h."""
+        nx, ny = math.cos(angle), math.sin(angle)
+        corners = [(r0, s-w/2), (r1, s-w/2), (r1, s+w/2), (r0, s+w/2)]   # anticlockwise from above
+        self.profile([[(u*nx - v*ny, u*ny + v*nx, zz) for u, v in corners] for zz in (z, z+h)], finish)
 
 
 def baker_brick():
@@ -442,20 +506,28 @@ def oxford_glass():
     return b
 
 
+# E8: a townhouse module is one house of the Portman estate's terraces: Gloucester Place's OSM plot frontages run 5.9/7.3/8.0 m
+# (quartiles, 136 houses), and its list entries (1066787, 1066788, 1357050: c.1790-1820) give three windows wide, four storeys and
+# basement, stock brick over stucco banded rustication, first-floor balconies. Three window bays, the door in the side one.
+TOWNHOUSE_W, TOWNHOUSE_X = 7.2, 2.3
+
+
 def marylebone():
-    b=Bay(4.42,13.3,"brick")
+    b=Bay(TOWNHOUSE_W,13.3,"brick")
     b.band(.267,3.173,.095,"stone")
-    b.sash(-.93,.84,1.34,1.75,rows=3)
-    b.box(.98,.11,.26,1.27,.28,2.58,"cream",bevel=.025)
-    b.box(.98,.268,.30,1.02,.16,2.35,"paint",bevel=.025)
-    b.box(.99,.31,.31,.93,.12,.17,"bronze",bevel=.016)
-    b.box(1.31,.378,1.39,.09,.07,.07,"bronze",bevel=.015)
+    for x in (-TOWNHOUSE_X,0):
+        b.sash(x,.84,1.34,1.75,rows=3)
+    door=TOWNHOUSE_X
+    b.box(door,.11,.26,1.27,.28,2.58,"cream",bevel=.025)
+    b.box(door,.268,.30,1.02,.16,2.35,"paint",bevel=.025)
+    b.box(door+.01,.31,.31,.93,.12,.17,"bronze",bevel=.016)
+    b.box(door+.33,.378,1.39,.09,.07,.07,"bronze",bevel=.015)
     for i in range(1,5):
         b.band(2.9-i*.53,.018,.105,"shadow",inset=.016,back=.087)
     for z in (4.09,7.08,10.06):
-        for x in (-1.1,1.10):
+        for x in (-TOWNHOUSE_X,0,TOWNHOUSE_X):
             b.sash(x,z,1.26,1.92 if z < 10 else 1.47,rows=3)
-    b.balcony(3.87,3.78)
+    b.balcony(3.87,TOWNHOUSE_W-.6)
     b.cornice(12.54,True)
     b.roof("parapet",foot=13.02)
     return b
@@ -717,6 +789,7 @@ def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_typ
     """Match the companion bay's footprint. Change the elevation and shop program."""
     b=bay_type(width,height,wall)
     kind, top, detail=ground
+    house=width>=TOWNHOUSE_W   # one house a module (the townhouse): three window bays, the door in the side one
     if kind=="shop":
         b.shop(width*.89,top,fabric=detail in ("produce","flowers","bakery"),framed=detail!="fashion",display=detail)
         b.band(top+.74,.20,.25,accent,back=.018)
@@ -724,9 +797,14 @@ def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_typ
         b.premises(top,*detail,accent)
     elif kind=="entry":
         b.band(.23,top-.24,.10,"shadow",back=.015)
-        b.arch(width*.50,top-.91,.54)
-        for side in (-1,1):
-            b.sash(side*width*.343,.74,width*.121,top*.50,rows=3)
+        if house:
+            b.arch(1.32,top-.91,.54,x0=TOWNHOUSE_X)
+            for x in (-TOWNHOUSE_X,0):
+                b.sash(x,.74,1.26,top*.50,rows=3)
+        else:
+            b.arch(width*.50,top-.91,.54)
+            for side in (-1,1):
+                b.sash(side*width*.343,.74,width*.121,top*.50,rows=3)
         b.band(top+.025,.25,.23,accent,back=.018)
     else:
         b.box(0,.104,.28,width*.74,.182,top-.38,"reveal",bevel=.024)
@@ -756,12 +834,12 @@ def shopfront_variant(width, height, wall, ground, floors, roof, accent, bay_typ
             for x in (-w*.307,w*.307):
                 b.sash(x,z+.045,w*.177,h*.77,frame="bronze",rows=3)
         else:
-            xs=(-w*.245,w*.245) if form!="triplet" else (-w*.303,0,w*.303)
+            xs=(-TOWNHOUSE_X,0,TOWNHOUSE_X) if house else (-w*.245,w*.245) if form!="triplet" else (-w*.303,0,w*.303)
             for x in xs:
                 if form=="arched":
-                    b.arched_sash(x,z,w*.252,h*.78)
+                    b.arched_sash(x,z,1.26 if house else w*.252,h*.78)
                 else:
-                    b.sash(x,z,w*(.195 if form=="triplet" else .28),h,frame="stone" if form=="triplet" else "sash",rows=3)
+                    b.sash(x,z,1.26 if house else w*(.195 if form=="triplet" else .28),h,frame="stone" if form=="triplet" else "sash",rows=3)
         if form=="balcony":
             b.balcony(z-.31,w*.84)
         if form in ("triplet","paired","arched"):
@@ -797,7 +875,7 @@ VARIANTS = {
     "oxford-smoked-glass": (5.0,25.9,"concrete",("shop",4.74,"fashion"),
         [(5.98,3.06,"ribbon"),(9.15,3.06,"ribbon"),(12.32,3.06,"ribbon"),(15.49,3.06,"ribbon"),
          (18.66,3.06,"ribbon"),(21.83,3.06,"ribbon")],"flat","steel"),
-    "marylebone-stock-terrace": (4.42,13.3,"stock",("entry",3.57,""),
+    "marylebone-stock-terrace": (TOWNHOUSE_W,13.3,"stock",("entry",3.57,""),
         [(4.09,2.89,"balcony"),(7.08,2.85,"paired"),(10.06,2.65,"paired")],"mansard","cream"),
     "baker-red-oriel": (4.90,15.65,"darkbrick",("shop",3.32,"flowers"),
         [(4.62,3.05,"oriel"),(7.77,3.05,"oriel"),(10.87,2.71,"arched")],"parapet","sandstone"),
@@ -1056,11 +1134,13 @@ FAMILIES = {
                          ("oxford-oxblood-tavern", 0)],
 }
 OWN_ROOFS = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion"}   # no roofline split (LondonFacades.HasRoofline)
+TURRET = "lead-dome-turret"
 
 
-def manifest(bays):
-    """frontages.json from the built bays {name: Bay}: per family its width and, per elevation, the file, the height the game fits to
-    the building, the sign row block and the roofline."""
+def manifest(bays, turret):
+    """frontages.json from the built bays {name: Bay} and the corner turret: per family its width and, per elevation, the file, the
+    height the game fits to the building, the sign row block and the roofline; the turret's file, its height above the roofline and its
+    reach (LondonFrontages.Turrets keeps it behind both fronts)."""
     families = []
     for family, files in FAMILIES.items():
         width = bays[files[0][0]].width
@@ -1071,7 +1151,8 @@ def manifest(bays):
         families.append({"bay": family, "width": width, "files": [
             {"file": f, "height": round(bays[f].top, 3), "sign_base": sign, "roof": bays[f].roof_kind} for f, sign in files]})
     assert sorted(f for fam in FAMILIES.values() for f, _ in fam) == sorted(bays)
-    return {"dir": "res://assets/models/frontages/", "families": families}
+    return {"dir": "res://assets/models/frontages/", "families": families,
+            "turret": {"file": TURRET, "height": round(turret.top, 3), "reach": round(turret.reach, 3)}}
 
 
 def main():
@@ -1091,6 +1172,7 @@ def main():
     models.extend((recipe[0], lambda ref=ref, recipe=recipe: detailed_front(ref, recipe))
                   for ref, pair in DETAILED_FRONTS for recipe in pair)
     assert len(models) == len({name for name,_ in models}) == 72
+    models.append((TURRET, Turret))
     bays = {}
     for i,(name,model) in enumerate(models):
         bay = bays[name] = model()
@@ -1119,7 +1201,8 @@ def main():
     heavy = {name: len(bpy.data.objects[name].data.loop_triangles) for name in bays
              if len(bpy.data.objects[name].data.loop_triangles) > TRI_BUDGET}
     assert not heavy, f"over the {TRI_BUDGET}-triangle budget: {heavy}"
-    MANIFEST.write_text(json.dumps(manifest(bays), indent=1) + "\n", encoding="utf-8")
+    turret = bays.pop(TURRET)
+    MANIFEST.write_text(json.dumps(manifest(bays, turret), indent=1) + "\n", encoding="utf-8")
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE),compress=True)
 
 
