@@ -6,13 +6,15 @@ public class TreeSizingTests
 {
     [Fact] public void TreeSize_ClampsMergedCanopyGiants()
     {
+        (string Species, float Lo, float Hi)[] ranges = [(TreeSizing.Plane, 10, 24), (TreeSizing.Lime, 8, 20), (TreeSizing.Chestnut, 9, 20),
+            (TreeSizing.Oak, 9, 20), (TreeSizing.Poplar, 14, 26), (TreeSizing.Cherry, 4, 9), (TreeSizing.Beech, 10, 22)];
         for (var seed = 0; seed < 5000; seed += 37)
-        {
-            Assert.InRange(TreeSizing.Size(31, seed, TreeSizing.Plane), 10f, 24f);   // a merged 31 m canopy is no 2x giant
-            Assert.InRange(TreeSizing.Size(31, seed, TreeSizing.Lime), 8f, 20f);
-            Assert.InRange(TreeSizing.Size(3, seed, TreeSizing.Plane), 10f, 24f);
-            Assert.InRange(TreeSizing.Size(6.5, seed, TreeSizing.Ornamental), 4f, 8f);
-        }
+            foreach (var (species, lo, hi) in ranges)
+            {
+                Assert.InRange(TreeSizing.Size(31, seed, species), lo, hi);   // a merged 31 m canopy is no 2x giant
+                Assert.InRange(TreeSizing.Size(3, seed, species), lo, hi);
+            }
+        Assert.Throws<ArgumentException>(() => TreeSizing.Size(10, 1, "willow"));
     }
 
     [Fact] public void TreeSize_DeterministicPerPosition()
@@ -30,9 +32,12 @@ public class TreeSizingTests
 
     [Fact] public void Model_PicksEachVariantOfTheSpeciesMesh()
     {
-        var plane = Enumerable.Range(0, 300).Select(i => TreeSizing.Model(TreeSizing.Plane, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
-        Assert.Equal(new HashSet<string> { "tree-london-plane-0", "tree-london-plane-1", "tree-london-plane-2" }, plane);
-        // The small ornamentals use the lime meshes, scaled down.
-        Assert.StartsWith("tree-lime-", TreeSizing.Model(TreeSizing.Ornamental, 12345));
+        foreach (var species in TreeSizing.Species)
+        {
+            var models = Enumerable.Range(0, 300).Select(i => TreeSizing.Model(species, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
+            Assert.Equal(Enumerable.Range(0, 3).Select(i => $"tree-{species}-{i}").ToHashSet(), models);
+        }
+        Assert.Equal(21, TreeSizing.Models.Length);
+        Assert.Equal(TreeSizing.Models.Length, TreeSizing.Models.Distinct().Count());
     }
 }

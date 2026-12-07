@@ -299,7 +299,7 @@ public static class SceneryBuilder {
       if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceVegetation(t[0], t[1])) continue;
       var p = L(t[0], t[1], t[2]);
       var seed = TreeSizing.Seed(t[0], t[1]);
-      var species = t[3] < 7 ? TreeSizing.Ornamental : dressed?.Invoke(t[0], t[1]) == true || !park(t[0], t[1]) ? TreeSizing.Plane : TreeSizing.Lime;
+      var species = TreeSpecies.Pick(null, dressed?.Invoke(t[0], t[1]) == true ? TreeSite.Avenue : park(t[0], t[1]) ? TreeSite.Park : TreeSite.Street, t[3], seed);
       var sc = TreeSizing.Size(t[3], seed, species);
       Put(tb, (Tile(p.X, p.Z), TreeSizing.Model(species, seed)), new Transform3D(Basis.FromEuler(new Vector3(0, TreeSizing.YawRad(seed), 0)).Scaled(Vector3.One * sc), p));
     }
