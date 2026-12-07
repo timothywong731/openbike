@@ -145,3 +145,20 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - Schema: `{bbox: [e0, n0, e1, n1], water: [[[e, n], ...]], parks: [[[e, n], ...]], roads: [{cls: primary|secondary|tertiary, pts}], labels: [{text, e, n, kind: park|place|landmark}]}`, BNG metres rounded to 1 m, Douglas-Peucker 8 m, clipped to the bbox.
 - bbox = network bbox + 1.5 km each side (reaches the Thames), then widened east and west evenly to width/height >= 1.8 (`MIN_ASPECT`), so it fills the route picker's wide map pane (~830x492 px) at 1x with no bare land at the sides. Parks: leisure=park/garden and landuse=grass over 1 ha; water: natural=water and waterway=riverbank over 0.1 ha (polygon exteriors only, islands dropped). Labels: named parks over 20 ha, plus a curated list (hard-coded BNG points in `overview.py`: Buckingham Palace, Trafalgar Square, Marble Arch, Hyde Park Corner, Baker Street, The Mall, River Thames).
 - london_p1: 549 KB, 40 water, 122 parks, 8741 road polylines, 15 labels (bbox 12.4 x 6.9 km). `build.ps1` stops if the file is missing: it is the release's route map (the game itself still runs without it, roads only).
+
+## Facade styles (`facades.py`)
+
+- `.venv/Scripts/python -m worldbuild.facades london_p1 --out ../../game/world_data/london_p1` writes `facades.json` beside `graph.json`
+  (`./build.ps1 -World` runs it; `build.ps1` refuses to package a release without it): what OSM and the EA LiDAR say about each chunk
+  building's street front, read by Core's `LondonFacadeData` and used by `LondonFacades` to pick its facade style (delivery plan F2). It
+  needs the chunks (their buildings), `build_area`'s caches (building ways, highways, the LiDAR) and one extra Overpass query for the shop
+  and food nodes, cached as `data/raw/osm_<area>_shops.json` (fetched 2026-12-07).
+- Per building: `street` (the named street it fronts: its `addr:street` when that runs within 30 m, else the nearest named street within
+  30 m), `levels`, `use` (`building=*`), `material` (brick, stucco, stone, glass, modern, tudor) and `colour` (stock, red, dark, white,
+  grey) from `building:material`/`building:colour`, `grade` and `nhle` (the listing and its Historic England entry), `roof` (OSM's
+  `roof:shape` as mansard, pitched, flat or dome; else the LiDAR: `mansard` where the roof's top, more than 3.5 m back, stands 1.8 m or
+  more above the street front's eaves, `flat` within 0.8 m of them), `eaves` (DSM - DTM in a band 0.5-2 m inside the front wall) and
+  `ridge` (the 95th percentile), and `shop`/`units` (the ground floor's trade, food, pub, fashion, books, florist, grocer or shop, from
+  the building's tags and the shop nodes inside it). Unknown keys are left out. `streets`: buildings per street.
+- london_p1 (2026-12-07): 591 KB, 5496 buildings; Gloucester Place 150 (70 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
+  37, Park Lane 34, Knightsbridge 32, Oxford Street 28, Marylebone Road 27, Whitehall 26, Piccadilly 16, Portman Square 13.
