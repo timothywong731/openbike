@@ -161,7 +161,7 @@ people, landmarks) switch on their own distance.
   ground needs them. Not built yet; budget 2 triangles, one shared atlas per family.
 - **Draw calls**: an asset is one mesh with one material (two at most, section 3), placed as MultiMesh batches per 150-250 m tile. A
   new asset family adds draw calls per tile in view; check the perf gate's draw-call count (795 at 0.11.0;
-  907 at 0.13 on regents-hyde-park, Forward+ High: the street, park and life kits).
+  877-879 at 0.13 on regents-hyde-park, Forward+ High, with the street, park and life kits).
 - The scripts assert their budgets when they build (`KitMesh.finish(name, budget)`), and `build_assets.py` reports each GLB's count.
 
 ## 6. Names, pivots and files

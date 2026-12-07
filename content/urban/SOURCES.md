@@ -81,5 +81,5 @@ England list entry 1231392 (the Hyde Park bandstand on Serpentine Road: octagona
 railing under an ogee roof); the surviving green cabmen's shelters (timber, panelled, a louvred roof vent) and K2 kiosks as seen on
 Wikimedia Commons and Geograph photographs. Placement comes from OpenStreetMap (ODbL) through `tools/worldbuild/worldbuild/parkkit.py`.
 Triangles (LOD0/LOD1): bandstand 1,528/400, K2 860/204, pavilion 712/264, cabmen's shelter 664/128, park fountain 632/172, kiosk
-416/120, basket pair 368/96, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
+416/120, basket pair 384/128, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
 errors on all 22.

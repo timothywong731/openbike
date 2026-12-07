@@ -26,12 +26,12 @@ public static class AssetLibrary {
     return meshes;
   }
 
-  /// <summary>A family's assets by name, each with its far LOD (its own -lod1 or the one it shares: the manifest's far). A shared far
-  /// mesh loads once, so its users can batch together.</summary>
+  /// <summary>A family's assets by name (not the kit-only ones: a ride never places them), each with its far LOD (its own -lod1 or the
+  /// one it shares: the manifest's far). A shared far mesh loads once, so its users can batch together.</summary>
   public static Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> LoadLods(string family) {
     var far = new Dictionary<string, ArrayMesh>();
     ArrayMesh Far(AssetEntry a) => far.TryGetValue(a.FarName!, out var m) ? m : far[a.FarName!] = Load(a.FarName!, centreXZ: false, urban: true, dir: a.Dir);
-    return Manifest.Assets.Where(a => a.Family == family && a.FarName is not null)
+    return Manifest.Assets.Where(a => a.Family == family && !a.KitOnly && a.FarName is not null)
       .ToDictionary(a => a.Name, a => (Load(a.Name, centreXZ: false, urban: true, dir: a.Dir), Far(a)));
   }
 

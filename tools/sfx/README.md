@@ -1,14 +1,17 @@
 # SFX generator
 
-One-off tool that generates the game's sound effects with ElevenLabs Sound Effects. Output is committed to `game/assets/sfx/`.
+One-off tool that generates the game's sound effects with ElevenLabs Sound Effects. The takes are committed to
+`content/sfx-raw/<date>/` (the masters); `master.py` masters them into `game/assets/sfx/`.
 
-    python tools/sfx/generate.py [--env PATH] [--only id,..] [--force]
+    python tools/sfx/generate.py [--env PATH] [--only id,..] [--force] [--out DIR]
 
 - Key: `ELEVENLABS_API_KEY` from the environment, else from the `--env` file (default `D:/Repositories/openbike/.env`, git-ignored). Never printed.
 - Entries live in `sfx.toml`. Every entry is requested as lossless `pcm_44100` (ids ending `_loop` with `loop=true`) and saved as a
-  16-bit mono WAV: the take is the master. Copy each new take into `content/sfx-raw/<date>/` (in git, see "Masters") before
+  16-bit mono WAV in `content/sfx-raw/<today>/` (in git, see "Masters"; `--out` for another folder): the take is the master.
   `master.py` masters it into `game/assets/sfx/`. (The 2026-12-03 one-shots were requested as mp3 and are kept as committed.)
-- Existing files are skipped unless `--force`. 429/5xx retry with backoff; other 4xx stop that entry.
+- A sound the game already has is skipped unless `--force`. A take already in the output folder is never overwritten, `--force` or
+  not: a second take goes into another folder (`--out content/sfx-raw/<date>/second-takes`). 429/5xx retry with backoff; other 4xx
+  stop that entry.
 - The API minimum duration is 0.5 s, so shorter entries are clamped.
 - Tests: `python -m pytest tools/sfx/tests` (HTTP mocked).
 

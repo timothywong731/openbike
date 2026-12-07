@@ -13,7 +13,7 @@ Writes to game/assets/models/urban/, each as <name>.glb (LOD0) and <name>-lod1.g
   k2-kiosk           a domed red cast-iron telephone kiosk of the 1920s pattern: small panes in each door, a blank fascia, no crown
                      or any other mark
   shopfront-planter  a square charcoal planter with a clipped faceted ball (the concepts' Regent Street and Baker Street planters)
-  hanging-baskets    a collar for a lamp column with two brackets along the kerb, each hung with a dark basket of deep-green trailing
+  hanging-baskets    a collar for a lamp column with two brackets along the kerb, each hung with a basket hidden in deep-green trailing
                      plants and small pink and purple flowers
   bandstand          an octagonal bandstand: a stone plinth with steps, eight slender iron columns, railings, a frieze and an ogee
                      lead roof with a gilt finial
@@ -310,9 +310,9 @@ def sprig(m, x, a, r0, z0, r1, z1, w, c):
 
 
 def hanging_baskets(m, lod):
-    """1.6 m along the kerb; the baskets' undersides at 0, the collar 0.6 m above them (HangingBaskets.MountM lifts it). Each basket a
-    dark bowl under a mound of deep-green trailing plants, sprigs hanging over its rim, small flowers in two related colours (pink and
-    purple petunias) in clusters: a summer basket, no patchwork."""
+    """1.6 m along the kerb; the baskets' undersides at 0, the collar 0.6 m above them (HangingBaskets.MountM lifts it). Each basket, as
+    a London street's in summer seen from below: a mass of deep-green trailing plants that hides the bowl but for its dark base, flowers
+    in two related colours (pink and purple petunias), scattered down its flanks, and ten stems trailing a quarter metre down."""
     bloom = ("pk-flower-pink", "pk-flower-purple")
     lathe(m, 0, 0, [(.56, .06), (.68, .06)], "pk-iron", 6 if lod else 8)              # the collar round the column
     m.beam((-.62, 0, .64), (.62, 0, .64), .02 if lod else .018, "pk-iron", 4)          # one bar through it, both brackets
@@ -321,14 +321,15 @@ def hanging_baskets(m, lod):
         if not lod:
             m.beam((side * .05, 0, .57), (side * .40, 0, .635), .012, "pk-iron", 4)    # brace
             m.beam((x, 0, .64), (x, 0, .45), .008, "pk-iron", 4)                        # hanger
-            lathe(m, x, 0, [(.06, .07), (.20, .215), (.30, .24)], "pk-iron", 8, under="pk-iron-in")   # the bowl
-            ball(m, x, 0, .38, .27, .15, 2, bloom, every=5, low=-.1, leaf="pk-basket-leaf", under="pk-basket-under")
-            for k in range(6):   # stems trailing over the rim, alternately long and short
-                sprig(m, x, (k + .5 * side) * math.tau / 6, .245, .33, .30, .10 if k % 2 else .17, .04, "pk-basket-under")
+            lathe(m, x, 0, [(.06, .07), (.17, .13)], "pk-iron", 8, under="pk-iron-in")   # the bowl's base: the rest is in the planting
+            ball(m, x, 0, .32, .30, .21, 2, bloom, every=5, low=-.6, leaf="pk-basket-leaf", under="pk-basket-under")
+            for k in range(10):   # stems trailing from the flanks, alternately long and short
+                sprig(m, x, (k + .5 * side) * math.tau / 10, .26, .25, .32, .08 if k % 2 else .14, .05,
+                      "pk-basket-leaf" if k % 3 == 1 else "pk-basket-under")
         else:
             m.beam((x, 0, .64), (x, 0, .45), .012, "pk-iron", 4)
-            lathe(m, x, 0, [(.06, .08), (.30, .25)], "pk-iron", 5)
-            ball(m, x, 0, .37, .28, .16, 1, bloom[:1], every=4, low=-.1, leaf="pk-basket-leaf", under="pk-basket-under")
+            lathe(m, x, 0, [(.06, .08), (.17, .14)], "pk-iron", 5)
+            ball(m, x, 0, .32, .31, .22, 1, bloom[:1], every=4, low=-.6, leaf="pk-basket-leaf", under="pk-basket-under")
 
 
 def bandstand(m, lod):
