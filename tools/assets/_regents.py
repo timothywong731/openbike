@@ -16,7 +16,7 @@ Kit vocabulary, per part:
 - features, each centred at a fraction "at" of the part's front with a width "w" in metres:
   portico (giant columns on the podium, free-standing "free" or attached, "cols" of them, the entablature breaking forward,
   "pediment", "statues" on it), pilasters (giant pilasters, "n" of them), pavilion (giant pilasters paired at the angles under a raised
-  attic block, "pediment" optional).
+  attic block, "pediment" optional; "pilasters": False for a plain advanced block under its attic, as Park Square's).
 - arches: triumphal arch screens joining consecutive parts (Chester and Cumberland Terraces).
 - order: the giant order (corinthian unless named); batch: the mesh RegentsDressing merges the terrace into (one draw a batch).
 - domes: Sussex Place's pointed domes over its canted bay-turrets, where the DSM peaks.
@@ -80,6 +80,31 @@ TERRACES = [
         dict(ways=[107176545], storeys=3, ground="colonnade", balcony=False, attic="storey",
              features=[dict(kind="pavilion", at=.03, w=9), dict(kind="pavilion", at=.97, w=9)]),
     ]),
+    # Park Square West (NHLE 1265975, Nos 1-12, Nash, 1823-25), the mirror of Park Square East across the square: an engaged Ionic
+    # colonnade framing the ground floor's doors and windows, arcaded first-floor windows, the end and centre blocks advanced and
+    # four storeys with their attic (the centre seven windows, the ends three), dormered mansards between them behind balustraded
+    # parapets. Its front faces the square's garden; OSM draws it house by house (No 1, the London Clinic, to No 11).
+    dict(name="park-square-west", batch="south", order="ionic", front=78, parts=[
+        dict(ways=[683993586, 683993585, 683993584, 683993583, 683993582, 683993581, 683993580, 683993579, 683993578, 683993577,
+                   683993576], storeys=3, ground="engaged", balcony=False, attic="mansard",
+             features=[dict(kind="pavilion", at=f, w=w, pilasters=False) for f, w in ((.04, 8), (.5, 18), (.96, 8))]),
+    ]),
+    # Park Square East (NHLE 1322054, Nos 13-24, Nash, c.1823-25): the same composition, three windows at each end and a centre of
+    # seven advanced to four storeys, an attached Ionic order on the ground floor under a continuous cast-iron balcony, dentil
+    # cornice, balustraded parapets screening dormered mansards. OSM draws it house by house (No 13 to the south end); No 12's
+    # outline (way 129373081) stands apart in the garden, outside the listed terrace, and is left as it is.
+    dict(name="park-square-east", batch="south", order="ionic", front=258, parts=[
+        dict(ways=[672994211, 673507810, 673507809, 673507808, 673507807, 673507806, 673507805], storeys=3, ground="engaged",
+             balcony=True, attic="mansard",
+             features=[dict(kind="pavilion", at=f, w=w, pilasters=False) for f, w in ((.04, 8), (.5, 18), (.96, 8))]),
+    ]),
+    # St Andrew's Place (NHLE 1246155, Nos 1-8, Nash, c.1823): Park Square East's north return, No 1 part of its No 13. As Ulster
+    # Terrace: an attached Ionic order on the arcaded ground floor, paired bows at each end (the OSM outline draws them), dentil
+    # cornice and balustraded parapet before dormered mansards. It faces north across St Andrew's Place.
+    dict(name="st-andrews-place", batch="south", front=342, parts=[
+        dict(ways=[672994228, 672994227, 672994226, 672994225, 672994224, 672994223, 672994222, 672994220], storeys=3,
+             ground="engaged", balcony=False, attic="mansard", features=[]),
+    ]),
     # Ulster Terrace (NHLE 1357331, Nash, c.1824): an engaged Ionic colonnade on the ground floor as Park Crescent's, three-storey
     # bows on the end pairs (the OSM outline draws them), balustraded parapet screening the dormers.
     dict(name="ulster-terrace", batch="south", front=355, parts=[
@@ -135,10 +160,16 @@ TERRACES = [
     ]),
 ]
 
-# The park lodges at its gates, on their OSM footprints (Historic England: Clarence Gate Lodge, Grade II).
+# The park lodges at its gates, on their OSM footprints (Historic England: Clarence Gate Lodge, Grade II). A lodge is one or more
+# outlines (OSM ways) under one set of heights; "storeys" (OSM building:levels, default 1). "canopy": its LiDAR is tree canopy, so it
+# takes Clarence Gate Lodge's measured heights. "roof_over": its roof is measured on the DSM points standing this far over the ground
+# only (its outlines overhang the lawn: No 1's eastern half reads 0-3 m).
 LODGES = [
     dict(name="clarence-gate-lodge", batch="west", ways=[684901994]),
-    dict(name="hanover-gate-lodge", batch="west", ways=[684995188]),
+    dict(name="hanover-gate-lodge", batch="west", ways=[684995188], canopy=True),
+    # Gloucester Gate Lodge (OSM addr:housename, Nos 1-3, building:levels 2), on the park side of Gloucester Gate: three outlines,
+    # 14-17 m from the Outer Circle and 16 m north of the gate's barrier.
+    dict(name="gloucester-gate-lodge", batch="east", ways=[129375938, 211496378, 211496377], storeys=2, roof_over=2.0),
 ]
 
 # Gate piers stand where the network's barriers close a side street named "... Gate" (worldbuild.chunks.barriers) inside this box.

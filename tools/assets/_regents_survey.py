@@ -216,13 +216,17 @@ def main():
         origin = (round(poly.centroid.x, 1), round(poly.centroid.y, 1))
         x0, y0, x1, y1 = poly.bounds
         lid = Lidar(x0 - 10, y0 - 10, x1 + 10, y1 + 10)
-        ring = list(orient(poly, 1.0).exterior.coords)[:-1]
-        around = [(x + dx, y + dy) for x, y in ring for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2)) if not poly.contains(Point(x + dx, y + dy))]
+        rings = [list(orient(p, 1.0).exterior.coords)[:-1] for p in getattr(poly, "geoms", [poly])]
+        around = [(x + dx, y + dy) for ring in rings for x, y in ring for dx, dy in ((2, 0), (-2, 0), (0, 2), (0, -2))
+                  if not poly.contains(Point(x + dx, y + dy))]
+        ground = float(np.nanmedian(lid.at("dtm", around)))
         h = lid.at("dsm", grid(poly, .5))
-        out["lodges"][lodge["name"]] = dict(origin=list(origin), ground=round(float(np.nanmedian(lid.at("dtm", around))), 2),
-                                           base=round(float(np.nanmin(lid.at("dtm", np.vstack([grid(poly, .5), ring])))), 2),
+        if "roof_over" in lodge:
+            h = h[h > ground + lodge["roof_over"]]
+        out["lodges"][lodge["name"]] = dict(origin=list(origin), ground=round(ground, 2),
+                                           base=round(float(np.nanmin(lid.at("dtm", np.vstack([grid(poly, .5)] + rings)))), 2),
                                            eaves=round(float(np.nanpercentile(h, 40)), 2), top=round(float(np.nanpercentile(h, 98)), 2),
-                                           footprint=[[round(x - origin[0], 3), round(y - origin[1], 3)] for x, y in ring])
+                                           footprints=[[[round(x - origin[0], 3), round(y - origin[1], 3)] for x, y in ring] for ring in rings])
         print(lodge["name"], out["lodges"][lodge["name"]])
     # The mosque: its OSM outline (way 5983916), the courtyard ranges' roofs, the dome and the minaret where the DSM peaks
     poly = fps[MOSQUE]

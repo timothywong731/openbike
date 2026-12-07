@@ -92,6 +92,24 @@ def test_palette_and_one_material(name):
     assert set(np.round(rgba[:, 3], 2)) <= {0.0, .5, .75, 1.0}, f"{name}: finish classes are alpha 0, 0.5, 0.75, 1"
 
 
+@pytest.mark.parametrize("lg", spec.LODGES, ids=lambda lg: lg["name"])
+def test_lodge_on_its_footprints_and_heights(lg):
+    d = SURVEY["lodges"][lg["name"]]
+    ((verts, rgba, _),) = load(lg["name"]).values()
+    # every vertex on one of its outlines: the eaves band stands 0.3 m proud, sills 0.13 m
+    near = np.min([near_ring(verts[:, :2], fp) for fp in d["footprints"]], axis=0)
+    assert near.max() <= .5, f"{lg['name']}: a vertex {near.max():.2f} m off its outlines"
+    for fp in d["footprints"]:   # each outline is built, from below the lowest ground
+        on = near_ring(verts[:, :2], fp) < .05
+        assert on.any() and verts[on, 2].min() <= d["base"]
+    top = 7.6 if lg.get("canopy") else d["top"] - d["ground"]   # Hanover's LiDAR is canopy: Clarence's heights
+    assert top <= verts[:, 2].max() - d["ground"] <= top + 2.0, (lg["name"], verts[:, 2].max() - d["ground"], top)
+    glass = np.all(np.abs(rgba[:, :3] - linear("3a4046")) < 2 / 255, axis=1)
+    rows = np.unique(np.round(verts[glass, 2] - d["ground"], 1))
+    storeys = lg.get("storeys", 1)
+    assert (rows.max() - rows.min() > 2.5) == (storeys > 1), f"{lg['name']}: a row of windows a storey ({storeys})"
+
+
 def test_gate_pier_fits_the_generic_pier():
     ((verts, _, _),) = load("regents-gate-pier").values()
     assert np.abs(verts[:, :2]).max() <= .58, "wider than the 1.2 m generic pier it replaces: it would reach into the lane"
@@ -140,6 +158,8 @@ def test_manifest_lists_every_glb_with_its_replaced_buildings():
         assert a["site"]["e"] == SURVEY["terraces"][t["name"]]["origin"][0] and a["site"]["bearing"] == 180
         assert set(a["replaces"]) == {f"osm-{w}" for p in t["parts"] for w in p["ways"]}
         assert a["batch"] in ("west", "south", "east")
+    for lg in spec.LODGES:
+        assert set(sited[lg["name"]]["replaces"]) == {f"osm-{w}" for w in lg["ways"]}
     for a in doc["assets"]:
         assert (MODELS / f"{a['name']}.glb").exists()
 
@@ -149,9 +169,9 @@ LIDAR = ROOT / "tools/worldbuild/data/raw/lidar"
 
 @pytest.mark.skipif(not (LIDAR / "dsm").exists(), reason="needs the EA LiDAR tiles (./build.ps1 -World)")
 def test_survey_matches_lidar():
-    """Three roof lines re-measured straight from the DSM: the committed survey is the data's, not a hand edit."""
+    """Four roof lines re-measured straight from the DSM: the committed survey is the data's, not a hand edit."""
     rasterio = pytest.importorskip("rasterio")
-    for name in ("chester-terrace", "york-terrace-west", "park-crescent-east"):
+    for name in ("chester-terrace", "york-terrace-west", "park-crescent-east", "park-square-west"):
         t = SURVEY["terraces"][name]
         o = np.array(t["origin"])
         for p in t["parts"]:

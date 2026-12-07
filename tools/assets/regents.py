@@ -1,4 +1,4 @@
-"""Regent's Park's Nash terraces, Park Crescent, two park lodges and a gate pier, from one kit (M11, delivery plan E6).
+"""Regent's Park's Nash terraces, Park Crescent, the park lodges and a gate pier, from one kit (M11, delivery plan E6).
 
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/regents.py [-- <name> ...]
 
@@ -262,7 +262,7 @@ def windows(m, frame, length, part, front):
             m.box(frame, x - .03, x + .03, -.06, .05, zb + .01, zt - .01, "bar", keep="x")                   # glazing bar
             m.box(frame, x - w / 2 + .01, x + w / 2 - .01, -.06, .056, (zb + zt) / 2 - .035, (zb + zt) / 2 + .035, "bar", keep="z")
             m.box(frame, x - w / 2 - .26, x + w / 2 + .26, -.06, .13, zb - .2, zb - .1, "stucco")          # sill
-            if piano or (ground and part.c["ground"] != "rusticated"):
+            if piano or (ground and part.c["ground"] not in ("rusticated", "engaged")):   # engaged: the entablature heads them
                 m.box(frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .2, zt + .36, "stucco")      # cornice hood
                 if piano and part.c.get("hoods") == "pediment":
                     pediment(m, frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .36, .42, "stucco", "stucco")
@@ -342,11 +342,18 @@ def pilasters(m, frame, length, part, x, w, n, pair=False):
 def pavilion(m, frame, length, part, x, w, f):
     x0, x1 = x - w / 2, x + w / 2
     part.solid.setdefault(id(frame), []).append((x0 - .3, x1 + .3))   # the parapet is solid there (an attic stands on it)
-    pilasters(m, frame, length, part, x0 + .6, 0, 1, pair=True)
-    pilasters(m, frame, length, part, x1 - .6, 0, 1, pair=True)
+    plain = not f.get("pilasters", True)
+    if not plain:
+        pilasters(m, frame, length, part, x0 + .6, 0, 1, pair=True)
+        pilasters(m, frame, length, part, x1 - .6, 0, 1, pair=True)
     if part.c["attic"] == "mansard":   # a raised attic over the pavilion, its own cornice and blocking course
         m.box(frame, x0, x1, -4.0, .08, part.ent - .05, part.ent + 2.6 * part.s, "stucco")
         m.box(frame, x0 - .15, x1 + .15, -4.15, .3, part.ent + 2.6 * part.s - .3, part.ent + 2.6 * part.s + .05, "stucco")
+        if plain:   # a plain advanced block's attic storey: its windows over the slots below
+            n = int(length / PITCH)
+            for x in ((k + .5) * length / n for k in range(n)):
+                if x0 + .6 < x < x1 - .6:
+                    m.box(frame, x - .5, x + .5, .02, .12, part.ent + .45 * part.s, part.ent + 2.0 * part.s, "glass")
     if f.get("pediment"):
         pediment(m, frame, x0, x1, -1.0, .4, part.wall + .05, .13 * w)
 
@@ -534,15 +541,24 @@ def terrace(t):
     return m, data["origin"]
 
 
-def lodge(name):
-    d = SURVEY["lodges"][name]
+def lodge(lg):
+    """A park lodge: each of its outlines a stucco block to the eaves, cornice and parapet, a low hipped roof (or a flat one), a
+    chimney stack, sash windows on every side, a row a storey (OSM building:levels)."""
+    d = SURVEY["lodges"][lg["name"]]
     m = Mesh()
-    ring = ccw([tuple(p) for p in d["footprint"]])
     g = d["ground"]
-    measured = name == "clarence-gate-lodge"   # Hanover Gate's LiDAR there is tree canopy: the heights follow Clarence Gate's
-    eaves = (d["eaves"] - g) if measured else 4.7
-    top = (d["top"] - g) if measured else 7.6
-    m.prism(ring, d["base"] - .3, g + eaves, "stucco", bands=[])
+    # Hanover Gate's LiDAR there is tree canopy: the heights follow Clarence Gate's
+    eaves = 4.7 if lg.get("canopy") else d["eaves"] - g
+    top = 7.6 if lg.get("canopy") else d["top"] - g
+    for footprint in d["footprints"]:
+        lodge_block(m, ccw([tuple(p) for p in footprint]), g, d["base"], eaves, top, lg.get("storeys", 1))
+    return m, d["origin"]
+
+
+def lodge_block(m, ring, g, base, eaves, top, storeys):
+    apex = max(top - 1.2, eaves + 1.2)   # a low roof, chimneys above it
+    top = max(top, apex + .9)
+    m.prism(ring, base - .3, g + eaves, "stucco", bands=[])
     out, inn = inset(ring, -.3), inset(ring, .05)
     if out and inn:
         m.band(out, inn, g + eaves - .45, g + eaves - .05, "stucco")
@@ -553,7 +569,7 @@ def lodge(name):
     if len(ring) == 4 and rr:   # a low hipped roof to a point
         cx = sum(p[0] for p in rr) / 4
         cy = sum(p[1] for p in rr) / 4
-        v = [(x, y, g + eaves + .2) for x, y in rr] + [(cx, cy, g + top - 1.2)]
+        v = [(x, y, g + eaves + .2) for x, y in rr] + [(cx, cy, g + apex)]
         m.add(v, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], "slate")
         stack = (cx, cy)
     else:
@@ -563,7 +579,9 @@ def lodge(name):
     m.box(f, -.5, .5, -.9, .9, g + eaves, g + top, "stucco", back=True)
     for k in range(2):
         m.ring(stack[0], stack[1] - .4 + .8 * k, [(g + top - .05, .15), (g + top + .5, .12)], 6, "pot")
-    # sash windows on the long sides, a door on the longest
+    # sash windows on the sides long enough, a row a storey
+    h = eaves / storeys
+    rows = [(g + 1.0, g + 3.1)] if storeys == 1 else [(g + k * h + .7, g + (k + 1) * h - .75) for k in range(storeys)]
     n = len(ring)
     for i in range(n):
         a, b = ring[i], ring[(i + 1) % n]
@@ -573,11 +591,11 @@ def lodge(name):
         k = max(1, int(L / 2.6))
         for j in range(k):
             x = (j + .5) * L / k
-            m.box(fr, x - .7, x + .7, -.06, .015, g + .85, g + 3.25, "bar")
-            m.box(fr, x - .55, x + .55, -.06, .03, g + 1.0, g + 3.1, "glass")
-            m.box(fr, x - .03, x + .03, -.06, .05, g + 1.01, g + 3.09, "bar")
-            m.box(fr, x - .75, x + .75, -.06, .13, g + .78, g + .88, "stucco")
-    return m, d["origin"]
+            for zb, zt in rows:
+                m.box(fr, x - .7, x + .7, -.06, .015, zb - .15, zt + .15, "bar")
+                m.box(fr, x - .55, x + .55, -.06, .03, zb, zt, "glass")
+                m.box(fr, x - .03, x + .03, -.06, .05, zb + .01, zt - .01, "bar")
+                m.box(fr, x - .75, x + .75, -.06, .13, zb - .22, zb - .12, "stucco")
 
 
 def gate_pier():
@@ -676,7 +694,7 @@ def manifest():
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     jobs = [(t["name"], lambda t=t: terrace(t)) for t in spec.TERRACES]
-    jobs += [(lg["name"], lambda n=lg["name"]: lodge(n)) for lg in spec.LODGES]
+    jobs += [(lg["name"], lambda lg=lg: lodge(lg)) for lg in spec.LODGES]
     jobs.append(("regents-gate-pier", gate_pier))
     for name, build in jobs:
         if argv and name not in argv:
