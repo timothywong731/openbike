@@ -119,7 +119,9 @@ def side_streets(lines, roads, duplicate_m):
 def alongside(lines, roads):
     """The car road a `side_carriageways` track is named after (its same-name ways of other highway classes), beside the
     track or carrying on round from it (Queen's Gardens round the Victoria Memorial): an open road, never a closed side
-    street, so no junction barrier closes it where its ways split or leave the track."""
+    street, so no junction barrier closes it where its ways split or leave the track.
+    ponytail: matches by exact OSM name anywhere in the area, with no distance check; fine while the only such names
+    (Constitution Hill, Queens Gardens) are unique in london_p1. Add a distance cap if a repeated name ever appears."""
     car = [(set(r["osm_names"]), set(r.get("highways", []))) for r in roads if r.get("side_carriageways")]
     return {i for t, _, i in lines if any(t.get("name", "") in n and t["highway"] not in h for n, h in car)}
 
