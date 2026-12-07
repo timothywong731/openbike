@@ -15,7 +15,8 @@ Each script runs in its own `blender -b --factory-startup --python-exit-code 1` 
 wrote are the ones under game/assets/models modified since it started. QA runs the vendored qa_check on every GLB in one Blender
 (qa_batch.py) and gates floating parts, inside-out parts, z-fighting pairs and qa_check's error count against
 tools/assets/qa_allowlist.json: a GLB missing from the list is allowed none, so every new asset must pass qa_check outright; the list
-records the known counts of older assets, and a count above its allowance fails. Review sheets: review_sheet.py. Exit 1 when a script, the QA gate or the tests fail.
+records the known counts of older assets, and a count above its allowance fails. Review sheets: review_sheet.py. Exit 1 when a
+script, the QA gate, the sheets or the tests fail.
 """
 import argparse
 import json

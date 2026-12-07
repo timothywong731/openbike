@@ -50,7 +50,7 @@ def test_size_pivot_and_ground(name):
     p = np.concatenate([part["positions"] for part in lamp(name)[0]])
     lo, hi = p.min(0), p.max(0)
     assert abs(lo[1]) < 1e-6 and abs(hi[1] - 6.80) < .01, "stands on y = 0, 6.8 m to the cross"
-    assert hi[0] - lo[0] < 1.5 and hi[2] - lo[2] < .8, "footprint: the lanterns along x, the pedestal across"
+    assert hi[0] - lo[0] < .8 and hi[2] - lo[2] < 1.5, "footprint: the lanterns across the kerb (z), the pedestal along it"
     foot = p[p[:, 1] < .01]
     assert np.abs(foot[:, [0, 2]].mean(0)).max() < .01, "the pivot is the pedestal's centre"
 

@@ -5,12 +5,13 @@ blender -b --factory-startup --python-exit-code 1 --python tools/assets/mall_lam
 
 Writes game/assets/models/urban/mall-crown-lamp.glb (LOD0) and mall-crown-lamp-lod1.glb (from 150 m). Original geometry after the
 concept "Buckingham Palace.png": a tall faceted cast-iron standard on an octagonal pedestal, a capital, two bracketed lanterns hanging
-either side of the stem along the kerb, an urn and a gilded crown. (The real Aston Webb standards of 1911, Historic England 1239084,
+either side of the stem across the kerb, an urn and a gilded crown. (The real Aston Webb standards of 1911, Historic England 1239084,
 carry twin bracketed lamps and a fluted stem but a ship over a cypher on top; the concept and the owner's brief crown them.)
 
 Conventions (art bible): metres; Blender +Z up; origin at the centre of the pedestal's foot; the front (+Y, glTF -Z) faces the road and
-the lanterns run along X, the kerb. One mesh, three materials: the urban kit's London Finish (iron) and London Glazing (the gilt's
-sheen), and Lamp Glass (faintly emissive: the concept's lanterns glow), flat shaded. Vertex colour `Finish` (linear): the bible's albedo swatches x occlusion (contact from the kit's KitMesh, cavity by part),
+the lanterns run along Y, across the kerb: side by side to a rider, as in the concept. One mesh, three materials: the urban kit's
+London Finish (iron) and London Glazing (the gilt's sheen), and Lamp Glass (faintly emissive: the concept's lanterns glow), flat
+shaded. Vertex colour `Finish` (linear): the bible's albedo swatches x occlusion (contact from the kit's KitMesh, cavity by part),
 alpha 1 (rigid). Budgets: medium prop, LOD0 <= 2500 triangles, LOD1 <= 40 % of it and <= 800.
 """
 import math
@@ -77,7 +78,8 @@ def crown(m):
     m.lathe(0, 0, [(6.555, .15), (6.62, .125), (6.68, .075), (6.70, .035)], GILT_IN, 8, sheen=True)   # the dome under the arches
     for i in range(8):
         a = (i + .5) * math.tau / 8
-        m.lathe(math.cos(a) * .158, math.sin(a) * .158, [(6.55, .036), (6.61 if i % 2 == 0 else 6.59, .028), (6.65 if i % 2 == 0 else 6.615, .006)],
+        tall = i % 2 == 0
+        m.lathe(math.cos(a) * .158, math.sin(a) * .158, [(6.55, .036), (6.61 if tall else 6.59, .028), (6.65 if tall else 6.615, .006)],
                 GILT, 4, sheen=True)
     for i in range(4):
         c, s = math.cos(i * math.tau / 4), math.sin(i * math.tau / 4)
@@ -97,8 +99,8 @@ def near(m):
     m.lathe(0, 0, [(4.91, .10), (5.05, .17)], IRON_IN, 8)
     m.lathe(0, 0, [(5.04, .18), (5.12, .18), (5.16, .12)], IRON, 8)
     m.lathe(0, 0, [(5.15, .072), (6.24, .072)], IRON, 8)   # the stem between the lanterns, up to the urn
-    # One bracket bar along the kerb through the stem to both lanterns' hangers (two arms from the stem's centre would share their
-    # start caps), each side braced from below.
+    # One bracket bar through the stem to both lanterns' hangers (two arms from the stem's centre would share their start caps), each
+    # side braced from below.
     m.beam((-.38, 0, 6.21), (.38, 0, 6.21), .036, IRON, 4)
     for side in (-1, 1):
         x = side * .38
@@ -148,6 +150,9 @@ def glass_material():
 def build(lod, glass):
     m = urban.KitMesh()
     (far if lod else near)(m)
+    # Built with the lanterns along x; turn them across the kerb (one over the road side, one behind), as the concept draws them: side by
+    # side seen from the road. The octagonal stem, cup and crown map onto themselves.
+    m.verts = [(-y, x, z) for x, y, z in m.verts]
     ob = m.finish(NAME + ("-lod1" if lod else ""), BUDGET[lod])
     ob.data.materials.append(glass)   # KitMesh.finish adds London Finish and London Glazing; the glass faces index the third
     return ob

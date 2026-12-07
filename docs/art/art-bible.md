@@ -202,7 +202,8 @@ Every new asset passes the same gate before it goes in-game (`build_assets.py` r
 **The Mall's crowned lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
 its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show each rule in code:
 - after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
-  with a collar and a capital, two bracketed lanterns hanging either side of the stem along the kerb, a cup and a gilded crown, 6.8 m;
+  with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
+  drawn), a cup and a gilded crown, 6.8 m;
 - 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 150 m, merged six-sided profiles at the same apothem): medium-prop budget;
 - three materials (Finish, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
   occlusion, alpha 1, flat shaded, pivot at the pedestal's centre, front +Y;
