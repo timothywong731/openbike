@@ -70,6 +70,13 @@ crown). Look-only reference: Historic England list entry 1239084 (44 lamp standa
 count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the Palace
 forecourt, where palace.py's older lamps stood. 1,904 triangles (LOD0) and 508 (LOD1); qa_check passed with no errors.
 
+The pitch was checked again in M11 (2026-12-07), against OpenStreetMap as well as the listing. An Overpass query (ODbL) for every
+`highway=street_lamp` node between 51.4995 and 51.5075 N, 0.1440 and 0.1270 W returned 61 lamps, none of them within 18 m of any
+way named The Mall (66 ways): OSM maps none of the Webb standards, and the project's raw OSM cache holds no street lamps at all.
+Historic England 1239084 gives the count (44, lining the road and the circus in front of the Palace) but no spacing; 44 over the
+Mall's ~1 km on both sides and the circus works out at 50-56 m. Nothing mapped shows another pitch, so `MallFlags.LampPitchM`
+stays 55 m. The query's answer is kept with the M11 evidence (`evidence/wave-d/trafalgar/osm/mall-street-lamps-overpass.json`).
+
 ## Park and high-street kit (delivery plan D P2)
 
 `park-kiosk`, `park-pavilion`, `park-hut`, `cabmen-shelter`, `k2-kiosk`, `bandstand`, `park-fountain`, `drinking-fountain`,
