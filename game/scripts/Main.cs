@@ -513,7 +513,9 @@ public partial class Main : Control {
       + "Kenney (kenney.nl): Animated Characters (walkers and the crowd) and Car Kit (traffic)\n"
       + "Quaternius, via Poly Pizza: bushes, street lights, benches, bins and traffic barriers\n"
       + "Kay Lousberg, via Poly Pizza: iron fences\n"
-      + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike (owner's account)\n"
+      + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike on the owner's ElevenLabs account: the 2026-12-03 set and the "
+      + "2026-12-07 set (Sound Effects v3: pass-bys, London ambience, tyres on each surface, interface sounds). Used inside the game under "
+      + "ElevenLabs' sound-effects terms, not as standalone files; every file and prompt is listed under ASSET SOURCES below.\n"
       + "\nMUSIC\nSupplied by the OpenBike owner\n"
       + "\nASSET SOURCES IN FULL (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
