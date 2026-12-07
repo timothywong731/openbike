@@ -76,5 +76,6 @@
   "Composition (no generation): lion 1.95 m to the head top (about 2.5 m nose to tail), walking toward -Y; Peace 3.3 m to the olive branch on its right (-X) flank at the shoulder, her cloak touching its side; both on a 2.2 x 2.45 x 0.2 m bronze self-base. One attempt left unused.",
   "Fix round 1 (recipe only, no generation): the lion was about 25% too big beside Peace (its head reached her chin). Lion 2.4 -> 1.95 m, Peace moved to [-0.67, -0.3] to keep her cloak on the narrower flank, base 2.4 x 2.9 -> 2.2 x 2.45 m at [-0.45, 0.12]."
  ],
- "attempt": 2
+ "attempt": 2,
+ "copyright": "Thomas Brock (died 22 Aug 1922): UK copyright expired 31 Dec 1992."
 }

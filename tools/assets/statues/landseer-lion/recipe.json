@@ -22,8 +22,16 @@
   }
  },
  "base": {
-  "size": [3.2, 6.6, 0.15],
-  "at": [0, 0, 0],
+  "size": [
+   3.2,
+   6.6,
+   0.15
+  ],
+  "at": [
+   0,
+   0,
+   0
+  ],
   "finish": "bronze"
  },
  "parts": [
@@ -33,7 +41,11 @@
    "share": 0.99,
    "height_m": 3.25,
    "cut_below_m": 0.04,
-   "at": [0, 0, 0.1]
+   "at": [
+    0,
+    0,
+    0.1
+   ]
   }
  ],
  "concepts": [
@@ -44,5 +56,6 @@
   "a2: lion concept (seed 602, 'head straight ahead in line with the body, tail against the flank') -> TRELLIS.2 seed 1. Rejected: the head still turned, the body set diagonally and curved, a wide tail arc, a thinner lioness-like mane and big ears.",
   "fix (no generation; a3 not needed): straighten.py twists the a1 head 25 deg back about a vertical axis through the neck, ramped over z 1.5-2.4 m so the mesh stays closed; the lion sits 0.05 m into a 3.2 x 6.4 x 0.15 m bronze slab.",
   "fix round 1 (no generation; a3 kept in reserve): judges found the side profile generic (paws 0.2 m ahead of the snout, the head jutting 0.6 m past the chest). straighten.py now also moves the head 0.65 m back (ramped z 1.2-2.0 m and y +0.4 to -1.6 m) and stretches the forelegs 0.5 m forward (z below 0.7-1.0 m, y -1.85 to -2.45 m); each step keeps y' monotonic in y, so the mesh stays closed and unfolded. height_m 3.25 gives the 6.1 m length; slab 3.2 x 6.6 m. Built LOD0: paw tip 1.29 m ahead of the snout."
- ]
+ ],
+ "copyright": "Sir Edwin Landseer (died 1 Oct 1873): UK copyright long expired."
 }

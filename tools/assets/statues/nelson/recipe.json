@@ -75,5 +75,6 @@
   "a2 (seed 502, 'one-armed', sides named in picture terms): sword now in his left hand and a tidy stacked coil behind his right leg, but his right arm still hangs at his side. Rejected for a3.",
   "a3 (seed 503, right forearm folded across the body with the hand in the coat): kept. The folded forearm gives the pinned-sleeve silhouette; left hand on the sword hilt, point down by his left foot; stacked coil behind his right leg.",
   "fix (no generation; all three attempts used): parts.py splits the coil island from the figure; the recipe shrinks the coil from 1.9 m to 1.3 m and moves it from 1.5 m behind him to against the back of his right leg, and adds a low 12-sided base disc sized to the feet, coil and sword tip. One cut box trims the rear point of the generated tricorne to the back of the head, so from the side it reads closer to a bicorne worn athwartships (a matching front cut left a notch in the brim, so the small front point stays)."
- ]
+ ],
+ "copyright": "E. H. Baily (died 22 May 1867): UK copyright long expired."
 }

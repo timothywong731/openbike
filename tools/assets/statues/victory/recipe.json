@@ -28,7 +28,11 @@
    "finish": "gilt",
    "share": 0.92,
    "height_m": 4.1,
-   "at": [0.05, 0.35, 0.82]
+   "at": [
+    0.05,
+    0.35,
+    0.82
+   ]
   },
   {
    "glb": "sources/globe.glb",
@@ -42,5 +46,6 @@
  ],
  "attempts": [
   "a1: Victory concept (klein 4B seed 201, front view, text only) -> TRELLIS.2 seeds 1/1. Kept: raised right arm, palm frond at the left shoulder, wings in a tall V, crown, tiptoe. The cloak billows to her left where the real one streams to her right; invisible from the road."
- ]
+ ],
+ "copyright": "Thomas Brock (died 22 Aug 1922): UK copyright expired 31 Dec 1992."
 }

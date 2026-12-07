@@ -169,9 +169,11 @@
   "raw/a1/peace-concept.png"
  ],
  "attempts": [
+  "a0 (not kept): the first TRELLIS.2 pass on the a1 horse, Peace and chariot concepts (ComfyUI prompts b48a99d5, 6b7cda41, e54bb49d, 03:43-03:44) had no RemeshMesh step; its open thin shells shredded in Blender, so the same images and seeds were re-run with RemeshMesh (solid) as a1. Same shapes, different post-process; the outputs are archived in openbike-research/assets/statues/_comfy-output-2026-12-07.",
   "a1: horse, chariot, Peace concepts (klein 4B seeds 101/202/303) -> TRELLIS.2 seed 1. Horse and Peace kept; chariot came out a four-wheeled cart with a seated boy.",
   "a2: chariot concept only (seed 212, 'two-wheeled'): still a four-wheeled cart, seated boy. Rejected at the image; no 3D run.",
   "a3: chariot concept only (seed 313, side view, basket car): boy standing and leaning forward with the reins (kept); the tub still has wheels front and back.",
   "fix (no generation; all three attempts used): parts.py builds the two-wheeled war chariot (one axle, spoked wheels, tall D-plan body to the horses' withers, cannon, two draped standards raked back, a cloth over the open rear) and derives the steeper-rearing horse; the a3 boy is kept above a cut box as the driver leaning over the front; the team is closed up (inner pair x +-0.55 m turned 8 deg out, outer pair +-1.65 m splayed 25 deg out); Peace stands on the chariot deck, raised 2.3 m; the whole group is about 1.45x larger."
- ]
+ ],
+ "copyright": "Adrian Jones (died 24 Jan 1938): UK copyright (life + 70 years) expired 31 Dec 2008."
 }
