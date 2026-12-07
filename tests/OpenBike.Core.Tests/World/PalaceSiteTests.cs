@@ -108,6 +108,17 @@ public class PalaceSiteTests
         Assert.True(PalaceSite.MemorialBase + 0.24 - 0.02 >= PalaceSite.MemorialGround(e + 10, n + 10, 7.6)); // under the lowest step's top
     }
 
+    [Fact] public void TheRedRingRoundTheMemorialKeepsOffItsGroundAndTheForecourt()
+    {
+        Assert.True(PalaceSite.InRedRing(529197, 179767 - 3));        // the Mall's mouth into the roundabout
+        Assert.True(PalaceSite.InRedRing(529154, 179739 + 45));       // Queen's Gardens north of the Memorial
+        Assert.False(PalaceSite.InRedRing(529154, 179739 + 20));      // the Memorial's own ground
+        Assert.False(PalaceSite.InRedRing(529154, 179739 + 70));      // beyond the ring
+        var (fe, fn) = PalaceSite.Bng(0, 45);                         // the forecourt's edge nearest the Memorial
+        Assert.True(double.Hypot(fe - 529154, fn - 179739) < PalaceSite.RedRingM);
+        Assert.False(PalaceSite.InRedRing(fe, fn));
+    }
+
     [Fact] public void WalkersKeepOffTheMemorial()
     {
         var roads = new FootpathNet.Roads([PalaceSite.MemorialWalkClearing], 528000, 183200);

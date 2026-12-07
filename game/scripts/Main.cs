@@ -685,7 +685,8 @@ public partial class Main : Control {
     await Wait(1.5); ShowCredits(); await Wait(1);
     GD.Print($"[credits] chars={_creditsText.Length} godot={_creditsText.Contains("GODOT ENGINE")} ofl={_creditsText.Contains("SIL OPEN FONT LICENSE")} thirdparty={_creditsText.Contains("THIRD-PARTY LICENCE TEXTS")}"
       + $" osm={_creditsText.Contains("OpenStreetMap")} ea={_creditsText.Contains("Environment Agency")} kenney={_creditsText.Contains("Kenney")}"
-      + $" elevenlabs={_creditsText.Contains("ElevenLabs Sound Effects")} music={_creditsText.Contains("Supplied by the OpenBike owner")}");
+      + $" elevenlabs={_creditsText.Contains("ElevenLabs Sound Effects")} music={_creditsText.Contains("Supplied by the OpenBike owner")}"
+      + $" tsrgd={_creditsText.Contains("Traffic Signs Regulations and General Directions 2016") && _creditsText.Contains("Open Government Licence v3.0")}");
     var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!;
     Shot(dir, System.IO.Path.GetFileName(png));
     _creditsScroll!.ScrollVertical = 1_000_000; await Wait(0.5); // clamps to the end

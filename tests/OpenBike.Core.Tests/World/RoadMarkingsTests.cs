@@ -1,0 +1,361 @@
+using System.Numerics;
+using OpenBike.Core.World;
+
+namespace OpenBike.Core.Tests.World;
+
+public class RoadMarkingsTests
+{
+    const double E0 = 529000, N0 = 180000;
+    static readonly WayTags Street = new(Hw: "residential");
+
+    // A straight road heading north from (E0, N0), points every 2 m at h = 10: s = metres north, offset + = east (right of travel).
+    static MarkRoad Road(double length = 200, double width = 7, WayTags? tags = null, bool rev = false, string id = "r", bool edge = false) =>
+        new(id, [.. Enumerable.Range(0, (int)(length / 2) + 1).Select(k => new[] { E0, N0 + 2.0 * k, 10 })], width,
+            [new MarkSpan(0, tags ?? Street, rev)], 0, EdgeLines: edge);
+
+    static Carriageways Index(MarkRoad r, params (double[][] Pts, double Width)[] others)
+    {
+        var ix = new Carriageways().Add(r.Tag, r.Points, r.WidthM / 2, RoadMarkings.RankOf(r.Spans[0].Tags));
+        var k = 99;
+        foreach (var (p, w) in others) ix.Add(k++, p, w / 2);
+        return ix;
+    }
+
+    static MarkingsData Data(string json) => MarkingsData.Parse(json);
+    static readonly MarkingsData None = MarkingsData.Empty;
+
+    static List<Mark> At(List<Mark> ms, double offset, double tol = 0.02) => [.. ms.Where(m => m.Glyph == Glyph.Solid && m.S0 != m.S1 && Math.Abs(m.O0 - offset) < tol && Math.Abs(m.O1 - offset) < tol)];
+
+    [Fact]
+    public void ACentreLineOf4mDashesAnd5mGapsRunsOnTwoWayRoadsAtLeast5_5mWide()
+    {
+        var r = Road();
+        var (ms, _, _) = RoadMarkings.Place(r, None, Index(r));
+        var centre = At(ms, 0);
+        Assert.True(centre.Count > 15);
+        Assert.All(centre, m => { Assert.Equal(RoadMarkings.LineW, m.W); Assert.InRange(m.S1 - m.S0, 0.5, 4.0001); Assert.Equal(Paint.White, m.Paint); });
+        var full = centre.Where(m => m.S1 - m.S0 > 3.99).ToList();
+        Assert.All(full.Zip(full.Skip(1)), p => Assert.Equal(9, p.Second.S0 - p.First.S0, 3));
+        var narrow = Road(width: 4.5);
+        Assert.Empty(At(RoadMarkings.Place(narrow, None, Index(narrow)).Marks, 0));
+        var oneway = Road(tags: Street with { Oneway = 1, Lanes = 1 });
+        Assert.Empty(At(RoadMarkings.Place(oneway, None, Index(oneway)).Marks, 0));
+    }
+
+    [Fact]
+    public void LaneLinesSplitTheLanesAndTheCentreLineSitsBetweenTheDirections()
+    {
+        var r = Road(width: 13, tags: Street with { Hw = "primary", Lanes = 4 });
+        var ms = RoadMarkings.Place(r, None, Index(r)).Marks;
+        Assert.NotEmpty(At(ms, -3.25)); Assert.NotEmpty(At(ms, 0)); Assert.NotEmpty(At(ms, 3.25));
+        var asym = Road(width: 10.5, tags: Street with { Hw = "primary", Lanes = 3, Fwd = 2, Bwd = 1 });
+        var am = RoadMarkings.Place(asym, None, Index(asym)).Marks;
+        Assert.NotEmpty(At(am, -1.75));                       // the forward lanes' line, left of the centre
+        Assert.NotEmpty(At(am, 1.75));                        // the centre: two lanes forward (left), one back
+        var (f, b, _) = RoadMarkings.Lanes(asym.Spans[0].Tags, false, 10.5); Assert.Equal((2, 1), (f, b));
+        (f, b, _) = RoadMarkings.Lanes(asym.Spans[0].Tags, true, 10.5); Assert.Equal((1, 2), (f, b));   // a reversed way swaps them
+    }
+
+    [Fact]
+    public void DoubleYellowLinesLieOnTheirKerbAndFollowAReversedWay()
+    {
+        var r = Road(tags: Street with { KerbR = "dy" });
+        var ms = RoadMarkings.Place(r, None, Index(r)).Marks;
+        var y1 = At(ms, 3.5 - RoadMarkings.KerbLine1M); var y2 = At(ms, 3.5 - RoadMarkings.KerbLine2M);
+        Assert.NotEmpty(y1); Assert.NotEmpty(y2);
+        Assert.All(y1.Concat(y2), m => Assert.Equal(Paint.Yellow, m.Paint));
+        Assert.DoesNotContain(ms, m => m.Paint == Paint.Yellow && m.O0 < 0);
+        var rev = Road(tags: Street with { KerbR = "dr" }, rev: true);
+        var rm = RoadMarkings.Place(rev, None, Index(rev)).Marks;
+        Assert.Contains(At(rm, -3.5 + RoadMarkings.KerbLine1M), m => m.Paint == Paint.Red);
+        Assert.DoesNotContain(rm, m => m.Paint == Paint.Red && m.O0 > 0);
+    }
+
+    [Fact]
+    public void ASideRoadGivesWayAtTheMajorRoadsKerbWithATriangleAndHazardLineBeforeIt()
+    {
+        // the side road ends on the centreline of an east-west major road 12 m wide at its north end (s = 200)
+        var r = Road(tags: Street with { Giveway = [[E0, N0 + 200]] });
+        double[][] major = [[E0 - 100, N0 + 200], [E0 + 100, N0 + 200]];
+        var ms = RoadMarkings.Place(r, None, Index(r, (major, 12))).Marks;
+        var lines = ms.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.TransverseW).ToList();
+        var first = lines.Max(m => m.S0);
+        Assert.InRange(first, 193.5, 194.2);                 // the major road's kerb is 6 m back from its centreline
+        Assert.Contains(lines, m => Math.Abs(m.S0 - (first - RoadMarkings.GiveWayPairM)) < 1e-6);
+        Assert.All(lines, m => { Assert.True(m.O1 <= 0.001); Assert.InRange(m.O1 - m.O0, 0.05, 0.61); });   // across the approach half only, in 0.6 m marks
+        var tri = Assert.Single(ms, m => m.Glyph == Glyph.GiveWay);
+        Assert.Equal(first - RoadMarkings.TriangleBackM, (tri.S0 + tri.S1) / 2, 3);
+        Assert.Equal(Up.Back, tri.Up);                        // its point faces the driver
+        Assert.Contains(At(ms, 0), m => m.W == RoadMarkings.HazardW && m.S0 > first - RoadMarkings.HazardM - 1);
+        Assert.DoesNotContain(At(ms, 0), m => m.S1 > first);
+        Assert.DoesNotContain(At(ms, 0), m => m.W == RoadMarkings.HazardW && m.S1 < first - RoadMarkings.HazardM - 0.01);
+    }
+
+    [Fact]
+    public void AZebraHasStripesZigZagsGiveWayLinesAndLookRightAtBothKerbs()
+    {
+        var data = Data("""{"crossings":[{"kind":"zebra","points":[[528990,180100],[529010,180100]]}]}""");
+        var r = Road(width: 7.2);
+        var ms = RoadMarkings.Place(r, data, Index(r)).Marks;
+        var stripes = ms.Where(m => m.W == RoadMarkings.StripeW && m.Glyph == Glyph.Solid).ToList();
+        Assert.Equal(6, stripes.Count);                       // 0.6 m white, 0.6 m road, across 6.9 m
+        Assert.All(stripes, m => { Assert.Equal(98.5, m.S0, 6); Assert.Equal(101.5, m.S1, 6); });
+        var zigs = ms.Where(m => m.S0 != m.S1 && Math.Abs(m.O1 - m.O0) > 0.2 && m.W == RoadMarkings.LineW).ToList();
+        Assert.Equal(2 * 3 * 8, zigs.Count);                  // both sides, both kerbs and the centre, 8 marks of 2 m
+        Assert.All(zigs, m => Assert.Equal(RoadMarkings.ZigM, m.S1 - m.S0, 6));
+        Assert.DoesNotContain(At(ms, 0), m => m.S1 > 84 && m.S0 < 116);   // the zig-zags replace the centre line
+        var gw = ms.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.TransverseW).ToList();
+        Assert.Contains(gw, m => Math.Abs(m.S0 - (100 - 1.5 - 1.1)) < 1e-6 && m.O1 <= 0.001);
+        Assert.Contains(gw, m => Math.Abs(m.S0 - (100 + 1.5 + 1.1)) < 1e-6 && m.O0 >= -0.001);
+        var looks = ms.Where(m => m.Glyph is Glyph.LookRight or Glyph.LookLeft).ToList();
+        Assert.Equal(2, looks.Count);
+        Assert.All(looks, m => Assert.Equal(Glyph.LookRight, m.Glyph));
+        Assert.Contains(looks, m => m.O0 < 0 && m.Up == Up.Right);   // read from the left kerb, its top away from it
+        var oneway = Road(width: 7.2, tags: Street with { Oneway = 1, Lanes = 2 });
+        var om = RoadMarkings.Place(oneway, data, Index(oneway)).Marks;
+        Assert.Contains(om, m => m.Glyph == Glyph.LookLeft && m.O0 > 0);      // the far kerb of a one-way looks left
+        Assert.Contains(om, m => m.Glyph == Glyph.LookRight && m.O0 < 0);
+    }
+
+    [Fact]
+    public void ASignalCrossingHasStudsAndAStopLine3mBeforeItOnEachApproach()
+    {
+        var data = Data("""{"crossings":[{"kind":"signals","points":[[528990,180100],[529010,180100]]}]}""");
+        var r = Road();
+        var ms = RoadMarkings.Place(r, data, Index(r)).Marks;
+        var stops = ms.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.StopLineW && m.Glyph == Glyph.Solid).ToList();
+        Assert.Contains(stops, m => Math.Abs(m.S0 - 95.5) < 1e-6 && m.O1 <= 0.001);
+        Assert.Contains(stops, m => Math.Abs(m.S0 - 104.5) < 1e-6 && m.O0 >= -0.001);
+        Assert.Contains(ms, m => m.S0 == m.S1 && Math.Abs(m.S0 - 98.5) < 1e-6 && m.W == 0.15);
+    }
+
+    [Fact]
+    public void KerbsStopWhereASideRoadJoinsAndDropAtCrossingsWithRedBlisterAtControlledOnes()
+    {
+        var data = Data("""{"crossings":[{"kind":"zebra","points":[[528990,180060],[529010,180060]]},{"kind":"plain","points":[[528990,180150],[529010,180150]]}]}""");
+        var r = Road();
+        double[][] side = [[E0, N0 + 120], [E0 + 80, N0 + 120]];   // joins from the east (the right side)
+        var (ms, kerbs, _) = RoadMarkings.Place(r, data, Index(r, (side, 6)));
+        var right = kerbs.Where(k => k.Side == 1).ToList();
+        var left = Assert.Single(kerbs, k => k.Side == -1);
+        Assert.Equal(2, right.Count);
+        Assert.InRange(right[0].S1, 115, 117.1); Assert.InRange(right[1].S0, 122.9, 125);
+        Assert.Equal(0, left.S0, 6); Assert.Equal(200, left.S1, 6);
+        Assert.Equal(RoadMarkings.KerbDropM, RoadMarkings.KerbHeight(left, 60), 6);
+        Assert.Equal(RoadMarkings.KerbUpM, RoadMarkings.KerbHeight(left, 60 + RoadMarkings.DropHalfM + RoadMarkings.RampM + 0.1), 6);
+        Assert.InRange(RoadMarkings.KerbHeight(left, 60 + RoadMarkings.DropHalfM + 0.5), RoadMarkings.KerbDropM + 0.01, RoadMarkings.KerbUpM - 0.01);
+        var tactile = ms.Where(m => m.Layer == Layer.Footway).ToList();
+        Assert.Equal(4, tactile.Count);
+        Assert.Equal(2, tactile.Count(m => m.Paint == Paint.TactileRed && Math.Abs(m.W - RoadMarkings.BlisterRedM) < 1e-9));
+        Assert.Equal(2, tactile.Count(m => m.Paint == Paint.TactileBuff && Math.Abs((m.S0 + m.S1) / 2 - 150) < 1e-6));
+        Assert.All(tactile, m => Assert.True(Math.Abs(m.O0) >= 3.5 + RoadMarkings.KerbW));   // on the footway, behind the kerb
+    }
+
+    [Fact]
+    public void ABusLaneIsRedWithItsLineAndTextAndACycleLaneHasItsLineAndSymbol()
+    {
+        var r = Road(width: 10, tags: Street with { Hw = "primary", Bus = "left", Cycle = "right" });
+        var ms = RoadMarkings.Place(r, None, Index(r)).Marks;
+        var red = ms.Where(m => m.Paint == Paint.BusRed).ToList();
+        Assert.NotEmpty(red);
+        Assert.All(red, m => { Assert.Equal(Layer.Surface, m.Layer); Assert.Equal(-5 + RoadMarkings.BusLaneM / 2, m.O0, 6); Assert.Equal(RoadMarkings.BusLaneM, m.W); });
+        Assert.Contains(At(ms, -5 + RoadMarkings.BusLaneM), m => m.W == RoadMarkings.BusLineW);
+        Assert.Contains(ms, m => m.Glyph == Glyph.BusLane && m.Up == Up.Ahead && m.O0 < 0);
+        Assert.Contains(At(ms, 5 - RoadMarkings.CycleLaneM), m => m.W == RoadMarkings.CycleLineW);
+        Assert.Contains(ms, m => m.Glyph == Glyph.Cycle && m.Up == Up.Back && m.O0 > 0);   // the far side's traffic runs back
+    }
+
+    [Fact]
+    public void JunctionSignalsGetStopLinesAndAnAdvancedStopLineWhereACycleLaneArrives()
+    {
+        var data = Data("""{"signals":[[529000,180200]]}""");
+        var r = Road(tags: Street with { Hw = "primary", Cycle = "left" });
+        double[][] major = [[E0 - 100, N0 + 200], [E0 + 100, N0 + 200]];
+        var ms = RoadMarkings.Place(r, data, Index(r, (major, 10))).Marks;
+        var stops = ms.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.StopLineW).Select(m => m.S0).Distinct().OrderBy(s => s).ToList();
+        Assert.Equal(2, stops.Count);
+        Assert.InRange(stops[1], 192.4, 193.1);               // 2 m back from the major road's kerb
+        Assert.Equal(RoadMarkings.AslDepthM, stops[1] - stops[0], 6);
+        Assert.Contains(ms, m => m.Glyph == Glyph.Cycle && m.S0 > stops[0] && m.S1 < stops[1]);
+    }
+
+    [Fact]
+    public void ASignalNodeBesideASignalCrossingIsTheCrossingsAndOneOnAJunctionApproachMarksThatJunction()
+    {
+        // UK mapping: a traffic_signals node 12 m out from a signal crossing, no junction near: only the crossing's two stop lines
+        var data = Data("""{"crossings":[{"kind":"signals","points":[[528990,180100],[529010,180100]]}],"signals":[[529000,180112]]}""");
+        var r = Road();
+        var stops = RoadMarkings.Place(r, data, Index(r)).Marks.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.StopLineW).Select(m => Math.Round(m.S0, 6)).Distinct().Order().ToList();
+        Assert.Equal([95.5, 104.5], stops);
+        // a node 4 m before a major road's kerb (mapped on the approach): one stop line 2 m back from that kerb, none the other way
+        var approach = Data("""{"signals":[[529000,180190]]}""");
+        double[][] major = [[E0 - 100, N0 + 200], [E0 + 100, N0 + 200]];
+        var am = RoadMarkings.Place(r, approach, Index(r, (major, 12))).Marks.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.StopLineW).ToList();
+        Assert.All(am, m => { Assert.InRange(m.S0, 191.5, 192.1); Assert.True(m.O1 <= 0.001); });
+        Assert.NotEmpty(am);
+        // a lone node with no junction or crossing near marks nothing
+        var lone = Data("""{"signals":[[529000,180100]]}""");
+        Assert.DoesNotContain(RoadMarkings.Place(r, lone, Index(r)).Marks, m => m.S0 == m.S1 && m.W == RoadMarkings.StopLineW);
+    }
+
+    [Fact]
+    public void ABelishaBeaconStandsBehindEachKerbAtEachEndOfAZebraAndNoneAtASignalCrossing()
+    {
+        var zebra = Data("""{"crossings":[{"kind":"zebra","points":[[528990,180100],[529010,180100]]}]}""");
+        var r = Road(width: 7);
+        var beacons = RoadMarkings.Place(r, zebra, Index(r)).Beacons;
+        Assert.Equal(4, beacons.Count);
+        Assert.Equal([98.5, 98.5, 101.5, 101.5], beacons.Select(b => Math.Round(b.S, 6)).Order());
+        Assert.All(beacons, b => Assert.Equal(3.5 + RoadMarkings.BeaconBackM, Math.Abs(b.O), 6));   // on the footway, off the carriageway
+        Assert.Equal(2, beacons.Count(b => b.O < 0));
+        var signals = Data("""{"crossings":[{"kind":"signals","points":[[528990,180100],[529010,180100]]}]}""");
+        Assert.Empty(RoadMarkings.Place(r, signals, Index(r)).Beacons);
+        // no beacon where a side road's carriageway meets the kerb
+        double[][] side = [[E0, N0 + 100], [E0 + 80, N0 + 100]];
+        Assert.DoesNotContain(RoadMarkings.Place(r, zebra, Index(r, (side, 6))).Beacons, b => b.O > 0);
+    }
+
+    [Fact]
+    public void AParkRoadHasEdgeLinesInFromItsKerbsCutAtCrossingsAndJunctionsAndATownStreetNone()
+    {
+        static List<Mark> Edge(List<Mark> ms, int side) => At(ms, side * (3.5 - RoadMarkings.EdgeLineM));
+        var data = Data("""{"crossings":[{"kind":"zebra","points":[[528990,180060],[529010,180060]]}]}""");
+        var r = Road(edge: true);
+        double[][] join = [[E0, N0 + 140], [E0 + 80, N0 + 140]];   // joins from the east (the right side)
+        var ms = RoadMarkings.Place(r, data, Index(r, (join, 6))).Marks;
+        foreach (var side in new[] { -1, 1 })
+        {
+            var edge = Edge(ms, side);
+            Assert.True(edge.Sum(m => m.S1 - m.S0) > 120);
+            Assert.All(edge, m => { Assert.Equal(RoadMarkings.LineW, m.W); Assert.Equal(Paint.White, m.Paint); Assert.Equal(Glyph.Solid, m.Glyph); });
+            Assert.DoesNotContain(edge, m => m.S1 > 60 - 18 && m.S0 < 60 + 18);   // not through the zebra or its zig-zags
+        }
+        Assert.DoesNotContain(Edge(ms, 1), m => m.S1 > 137 && m.S0 < 143);     // cut at the junction's mouth
+        Assert.Contains(Edge(ms, -1), m => m.S1 > 137 && m.S0 < 143);          // the far kerb runs on
+        var plain = Road();
+        Assert.Empty(Edge(RoadMarkings.Place(plain, None, Index(plain)).Marks, 1));
+        var yellow = Road(tags: Street with { KerbR = "dy" }, edge: true);      // a kerb with yellow lines takes no edge line
+        var ym = RoadMarkings.Place(yellow, None, Index(yellow)).Marks;
+        Assert.Empty(Edge(ym, 1)); Assert.NotEmpty(Edge(ym, -1));
+        var track = Road(width: 4, tags: WayTags.None, edge: true);             // a park's car-free track has them too, a wide plaza not
+        Assert.NotEmpty(At(RoadMarkings.Place(track, None, Index(track)).Marks, 2 - RoadMarkings.EdgeLineM));
+        var plaza = Road(width: 15, tags: WayTags.None, edge: true);
+        Assert.Empty(RoadMarkings.Place(plaza, None, Index(plaza)).Marks);
+        Assert.True(RoadMarkings.ParkRoad("West Carriage Drive")); Assert.True(RoadMarkings.ParkRoad("The Mall"));
+        Assert.False(RoadMarkings.ParkRoad("Baker Street"));
+    }
+
+    [Fact]
+    public void TurnLaneArrowsSitInTheirLanesBeforeTheEndTheyLeadTo()
+    {
+        var r = Road(width: 7, tags: Street with { Hw = "primary", Oneway = 1, Lanes = 2, TurnF = "left|through;right" });
+        var ms = RoadMarkings.Place(r, None, Index(r)).Marks;
+        var arrows = ms.Where(m => m.Glyph is Glyph.Left or Glyph.AheadRight).ToList();
+        Assert.Equal(4, arrows.Count);                         // two rows, 10 m and 32 m back
+        Assert.Contains(arrows, m => m.Glyph == Glyph.Left && Math.Abs(m.O0 + 1.75) < 1e-6 && Math.Abs((m.S0 + m.S1) / 2 - 190) < 1e-6);
+        Assert.Contains(arrows, m => m.Glyph == Glyph.AheadRight && Math.Abs(m.O0 - 1.75) < 1e-6);
+        Assert.All(arrows, m => Assert.Equal(Up.Ahead, m.Up));
+        Assert.Equal(Glyph.AheadLeft, RoadMarkings.ArrowFor("through;slight_left"));
+        Assert.Null(RoadMarkings.ArrowFor("none"));
+    }
+
+    [Fact]
+    public void ACarFreeTrackHasOnlyACentreLineAndAWidePlazaNone()
+    {
+        var track = Road(width: 4, tags: WayTags.None);
+        var ms = RoadMarkings.Place(track, None, Index(track)).Marks;
+        Assert.NotEmpty(At(ms, 0));
+        Assert.All(ms, m => Assert.Equal(Paint.White, m.Paint));
+        var plaza = Road(width: 15, tags: WayTags.None);
+        Assert.Empty(RoadMarkings.Place(plaza, None, Index(plaza)).Marks);
+    }
+
+    [Fact]
+    public void TheNextWayOfTheSameStreetIsNeitherAJunctionNorAnOverlap()
+    {
+        var r = Road(tags: Street with { Giveway = [[E0, N0 + 200]] });
+        double[][] next = [[E0, N0 + 200], [E0, N0 + 300]];          // straight on from the road's end
+        var ix = Index(r);
+        ix.Add(50, next, 3.5, 4);
+        var ms = RoadMarkings.Place(r, None, ix).Marks;
+        Assert.DoesNotContain(ms, m => m.Glyph == Glyph.GiveWay || m.W == RoadMarkings.TransverseW);
+        Assert.Contains(At(ms, 0), m => m.S1 > 195);                  // the centre line runs on to the end
+    }
+
+    [Fact]
+    public void ABusierRoadAcrossOwnsThePaintWhereItCrossesAndAQuieterOneDoesNot()
+    {
+        var r = Road();
+        double[][] across = [[E0 - 60, N0 + 100], [E0 + 60, N0 + 100]];
+        var busy = Index(r); busy.Add(50, across, 6, 7);
+        var quiet = Index(r); quiet.Add(50, across, 6, 2);
+        static bool InBox(Mark m) => (m.S0 + m.S1) / 2 is > 94.5 and < 105.5;
+        Assert.DoesNotContain(RoadMarkings.Place(r, None, busy).Marks, InBox);
+        Assert.Contains(RoadMarkings.Place(r, None, quiet).Marks, InBox);
+    }
+
+    [Fact]
+    public void IntervalsSubtractAndIntersect()
+    {
+        Assert.Equal([(0.0, 2.0), (5.0, 10.0)], RoadMarkings.Subtract([(0.0, 10.0)], [(2.0, 5.0)]));
+        Assert.Equal([(3.0, 4.0)], RoadMarkings.Intersect([(0.0, 4.0)], [(3.0, 9.0)]));
+    }
+
+    [Fact]
+    public void TheMeshLaysPaintFlatOnTheRoadAndKerbsStandTheirUpstandAboveIt()
+    {
+        var r = Road(length: 40, width: 7);
+        var marks = new List<Mark> { new(10, 0, 14, 0, 0.1, Paint.White), new(20, -2, 22, -2, 1.0, Paint.White, Glyph.Ahead) };
+        var kerbs = new List<KerbRun> { new(0, 40, 1, []) };
+        var m = RoadMarkingMesh.Build(r, marks, kerbs, E0, N0, 0.15f, (_, _) => 10);
+        Vector3 P(int i) => new(m.Positions[i * 3], m.Positions[i * 3 + 1], m.Positions[i * 3 + 2]);
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(10.156f, P(i).Y, 3);                     // track 10 + lift 0.15 + paint 0.006
+            Assert.Equal(0.05f, Math.Abs(P(i).X), 3);            // 0.1 m wide about the centreline (x = east)
+        }
+        var (u0, v0, u1, v1) = RoadMarkingMesh.Cell(Glyph.Ahead);
+        for (var i = 4; i < 8; i++)
+        {
+            Assert.InRange(m.Uvs[i * 2], u0 - 1e-5, u1 + 1e-5); Assert.InRange(m.Uvs[i * 2 + 1], v0 - 1e-5, v1 + 1e-5);
+        }
+        // the arrow's top (v0) is ahead: north = -z
+        var top = Enumerable.Range(4, 4).MinBy(i => P(i).Z);
+        Assert.Equal(v0, m.Uvs[top * 2 + 1], 4);
+        var maxY = Enumerable.Range(8, m.Positions.Length / 3 - 8).Max(i => P(i).Y);
+        Assert.Equal(10.15f + (float)RoadMarkings.KerbUpM, maxY, 3);
+        Assert.All(Enumerable.Range(8, m.Positions.Length / 3 - 8), i => Assert.InRange(P(i).X, 3.5f - 1e-3f, 3.5f + (float)RoadMarkings.KerbW + 1e-3f));
+    }
+
+    [Fact]
+    public void AKerbOverALakeOrARailwayHangsNoWallBelowTheDeck()
+    {
+        var r = Road(length: 40, width: 7);
+        var m = RoadMarkingMesh.Build(r, [], [new KerbRun(0, 40, 1, []), new KerbRun(0, 40, -1, [])], E0, N0, 0.15f, (_, _) => 10 - 5);   // terrain 5 m down
+        var top = 10.15 + RoadMarkings.KerbUpM;
+        for (var i = 0; i < m.Positions.Length / 3; i++) Assert.True(m.Positions[i * 3 + 1] >= top - 0.4, $"vertex {i} at {m.Positions[i * 3 + 1]}");
+        var flat = RoadMarkingMesh.Build(r, [], [new KerbRun(0, 40, 1, [])], E0, N0, 0.15f, (_, _) => 10.1);   // on level ground it still meets it
+        Assert.Equal(10.05f, Enumerable.Range(0, flat.Positions.Length / 3).Min(i => flat.Positions[i * 3 + 1]), 3);
+    }
+
+    [Fact]
+    public void MarkingsDataParsesTheFileAndIgnoresAnAbsentOrBrokenOne()
+    {
+        var d = MarkingsData.Parse("""
+            {"attribution":["TSRGD"],"ways":{"osm-1":{"hw":"primary","lanes":2,"kerb_l":"dy","giveway":[[1,2]]}},
+             "edges":{"e":[{"from":0,"to":10,"way":"osm-1","rev":1}]},"crossings":[{"kind":"zebra","points":[[0,0],[1,1]]},{"kind":"plain","points":[[5,5]]}],
+             "signals":[[3,4]]}
+            """);
+        Assert.True(d.Any);
+        Assert.Equal("dy", d.Way("osm-1").KerbL);
+        Assert.Equal(2, d.Way("osm-1").Lanes);
+        Assert.Same(WayTags.None, d.Way("osm-9"));
+        Assert.Equal(1, d.Edges["e"][0].Rev);
+        Assert.Single(d.Crossings);                            // a one-point crossing is dropped
+        Assert.Equal(1, d.Crossings[0].Tactile);
+        Assert.Single(d.CrossingsNear(-1, -1, 2, 2));
+        Assert.Empty(d.CrossingsNear(500, 500, 600, 600));
+        Assert.False(MarkingsData.Parse(null).Any);
+        Assert.False(MarkingsData.Parse("{not json").Any);
+    }
+}

@@ -5,23 +5,63 @@
 [sub_resource type="Shader" id="Shader_terrain"]
 code = "shader_type spatial;
 render_mode cull_disabled;
-// Landcover baked to a texture (one texel per 2 m cell) so class edges stay crisp; UV = local metres.
-uniform sampler2D landcover : source_color, filter_linear, repeat_disable;
+// Landcover baked to a texture, one texel per 2 m cell, holding surface weights (linear, filtered so class edges blend over a cell):
+// r paving (York stone flags), g grass, b wood, a gravel; whatever is left is asphalt (under and between the roads). UV = local metres.
+// Albedos measured against the concept art (docs/art/surfaces.md).
+uniform sampler2D landcover : filter_linear, repeat_disable;
+// red_ground: where the asphalt is the Mall's red (the roundabout round the Victoria Memorial), as road.tres's palace_color and red_lift
+uniform sampler2D red_ground : filter_linear, repeat_disable, hint_default_black;
+uniform vec3 red_asphalt : source_color = vec3(0.26, 0.19, 0.21);
+uniform float red_lift = 1.6;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec2 lc_origin;
 uniform vec2 lc_size = vec2(1.0);
+// shade_lift: the warm light sunlit facades and pavements bounce into the shade, as emission (docs/art/surfaces.md: the concept's
+// shade is ~1/2.4 of its sunlit value, the sky fill alone gives ~1/12, so ground in shadow read navy)
+uniform float shade_lift = 0.6; // asphalt takes the road's 1.2 (road.tres)
+uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
+uniform vec3 paving : source_color = vec3(0.53, 0.51, 0.50);
+uniform vec3 grass : source_color = vec3(0.41, 0.57, 0.17);
+uniform vec3 wood : source_color = vec3(0.34, 0.47, 0.20);
+uniform vec3 gravel : source_color = vec3(0.60, 0.55, 0.47);
+uniform vec3 asphalt : source_color = vec3(0.28, 0.27, 0.29);
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// low-poly facets: a triangle grid (cells of 'size' metres), one tone per triangle
+float facet(vec2 p, float size) {
+	vec2 q = p / size;
+	q.x += q.y * 0.5;
+	vec2 c = floor(q);
+	vec2 f = fract(q);
+	return hash(c * 2.0 + step(f.y, f.x));
+}
 void fragment() {
-	vec3 base = texture(landcover, (UV - lc_origin) / lc_size).rgb;
+	vec2 lc_uv = (UV - lc_origin) / lc_size;
+	vec4 w = texture(landcover, lc_uv);
+	float red = texture(red_ground, lc_uv).r;
+	float road = clamp(1.0 - w.r - w.g - w.b - w.a, 0.0, 1.0);
 	float grain = texture(detail, UV / 3.2).b - 0.5;
+	float aggregate = texture(detail, UV / 3.2).r - 0.5;
 	float patches = texture(detail, UV / 86.0).g - 0.5;
-	vec2 slabs = UV / vec2(0.9, 0.67);
-	slabs.x += mod(floor(slabs.y), 2.0) * 0.5;
-	float joints = smoothstep(0.478, 0.5, max(abs(fract(slabs.x)-0.5), abs(fract(slabs.y)-0.5)));
-	float near_detail = 1.0 - smoothstep(0.015, 0.085, max(fwidth(slabs.x), fwidth(slabs.y)));
-	float stone = smoothstep(0.007, 0.024, base.r-base.g);
-	ALBEDO = base * (1.0 + 0.19 * grain + 0.23 * patches - joints * near_detail * stone * 0.18);
-	ROUGHNESS = 1.0;
-	SPECULAR = 0.16;
+	// York stone flags, 900 x 600 mm in stretcher bond, a tone each, joints fading out with distance
+	vec2 f = UV / vec2(0.9, 0.6);
+	f.x += mod(floor(f.y), 2.0) * 0.5;
+	vec2 aa = fwidth(f);
+	float near = 1.0 - smoothstep(0.03, 0.12, max(aa.x, aa.y));
+	float joint = smoothstep(0.5 - 1.5 * max(aa.x, aa.y) - 0.02, 0.5, max(abs(fract(f.x) - 0.5), abs(fract(f.y) - 0.5))) * near;
+	float tone = hash(floor(f)) - 0.5;
+	vec3 pave = paving * (1.0 + 0.11 * tone * near + 0.12 * grain + 0.10 * patches - 0.24 * joint);
+	// grass and wood floor: faceted tones (1.7 m triangles, a coarser 6 m layer) warming toward yellow in the lighter facets
+	float t1 = facet(UV, 1.7) - 0.5, t2 = facet(UV + 31.0, 6.0) - 0.5;
+	float lit = 0.18 * t1 + 0.10 * t2 + 0.22 * patches;
+	vec3 lawn = grass * (1.0 + lit) * mix(vec3(1.0), vec3(1.07, 1.04, 0.78), clamp(t1 + 0.5 * patches + 0.3, 0.0, 1.0) * 0.5);
+	vec3 floor_c = wood * (1.0 + 0.8 * lit);
+	vec3 grit = gravel * (1.0 + 0.30 * grain + 0.10 * aggregate + 0.12 * patches);
+	vec3 tar = mix(asphalt, red_asphalt, red) * (1.0 + 0.30 * aggregate + 0.10 * patches);
+	ALBEDO = pave * w.r + lawn * w.g + floor_c * w.b + grit * w.a + tar * road;
+	EMISSION = lift_tint * shade_lift * (ALBEDO + tar * road * mix(1.0, 2.0 * red_lift - 1.0, red));   // asphalt: twice the lift, red 2 x red_lift
+	float red_road = red * road;   // the red asphalt answers the sun as the road ribbons do (road.tres), so the two meet without a seam
+	ROUGHNESS = mix(1.0, 0.85 + 0.16 * aggregate, red_road);
+	SPECULAR = mix(0.16, 0.23, red_road);
 }
 "
 

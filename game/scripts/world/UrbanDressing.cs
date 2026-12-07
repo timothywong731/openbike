@@ -154,7 +154,7 @@ internal static class UrbanDressing {
           var (ae, an) = KerbPoint(i, side);
           var (be, bn) = KerbPoint(i + 1, side);
           var (ke, kn) = ((ae + be) / 2, (an + bn) / 2);
-          if (edgeDressed && !PalaceOwns(ke, kn) && Legal(ke, kn, .125, avoidTrees: false)) {
+          if (!kit.Markings.Any && edgeDressed && !PalaceOwns(ke, kn) && Legal(ke, kn, .125, avoidTrees: false)) { // with markings.json: RoadMarks' swept kerbs
             if (!roads.Near(ae, an, .10) && !roads.Near(be, bn, .10)
                 && !paths.Near(ae, an, .55) && !paths.Near(be, bn, .55)) {
               // Tie the top to the road edge and sink enough skirt to meet the terrain.
