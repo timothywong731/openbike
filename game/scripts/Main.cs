@@ -759,7 +759,7 @@ public partial class Main : Control {
         else foreach (var tab in _summary.Tabs.Tabs) { // all: one shot per tab, <png>-<tab>.png
           _summary.Tabs.Select(tab); await Wait(1.5);
           if (_summary.CurveChart is { } ch && ch.IsVisibleInTree()) { // the pointer over the chart moves its cursor
-            var at = ch.GetGlobalRect().Position + new Vector2(ch.Size.X * 0.55f, ch.Size.Y / 2);
+            var at = GetViewport().GetFinalTransform() * (ch.GetGlobalRect().Position + new Vector2(ch.Size.X * 0.55f, ch.Size.Y / 2)); // window pixels, as the OS sends
             Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Frames(3);
             GD.Print($"[menu-shot] power curve: pointer at x {at.X:0} puts the cursor on {ch.CursorS} s");
           }
@@ -772,9 +772,12 @@ public partial class Main : Control {
 
   /// <summary>Dev --route-map-input (with --routes): drives the open route map with input events as the OS would send them (hover, three
   /// taps on route 1's first road, a double tap there, the wheel, a drag, a two-finger pinch, a part wheel notch and its rest, a double
-  /// click, a finger lifted while the picker is hidden, then Down and Enter), printing the map's state after each, and times a second Open.</summary>
+  /// click, a finger lifted while the picker is hidden, then Down and Enter), printing the map's state after each, and times a second Open.
+  /// Positions are window pixels, as the OS sends them: the UI's canvas is stretched (1.5x at 1080p), so map points go through the
+  /// viewport's final transform; the drag and pinch distances are canvas pixels.</summary>
   async Task RouteMapInput() {
-    var m = _routePicker.Map; var p = m.DevPoint(Math.Min(1, App.I.World.Routes.Count - 1));
+    var m = _routePicker.Map; var pc = m.DevPoint(Math.Min(1, App.I.World.Routes.Count - 1));
+    var k = GetViewport().GetFinalTransform(); Vector2 W(Vector2 off) => k * (pc + off); var p = W(Vector2.Zero);
     void Log(string what) => GD.Print($"[route-map] {what}: {m.DevState()} card lit={_routePicker.DevHoverCard} list scroll={_routePicker.DevScroll} route={App.I.Route().RouteId}");
     async Task Send(params InputEvent[] es) { foreach (var e in es) { Input.ParseInputEvent(e); await Frames(2); } }
     InputEventMouseButton Btn(Vector2 at, bool down, MouseButton b = MouseButton.Left, bool dbl = false) =>
@@ -785,11 +788,12 @@ public partial class Main : Control {
     await Send(Btn(p, true), Btn(p, false), Btn(p, true, dbl: true), Btn(p, false)); await Wait(0.5); Log("double tap on the shared road (route kept)");
     for (var i = 0; i < 3; i++) await Send(Btn(p, true, MouseButton.WheelUp), Btn(p, false, MouseButton.WheelUp));
     Log("wheel up x3");
-    var to = p + new Vector2(60, 40);
+    var to = W(new Vector2(60, 40));
     await Send(Btn(p, true), new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - p, ButtonMask = MouseButtonMask.Left }, Btn(to, false)); Log("drag 60,40");
-    await Send(new InputEventScreenTouch { Index = 0, Pressed = true, Position = p }, new InputEventScreenTouch { Index = 1, Pressed = true, Position = p + new Vector2(80, 0) },
-      new InputEventScreenDrag { Index = 1, Position = p + new Vector2(120, 0), Relative = new Vector2(40, 0) },
-      new InputEventScreenTouch { Index = 1, Pressed = false, Position = p + new Vector2(120, 0) }, new InputEventScreenTouch { Index = 0, Pressed = false, Position = p });
+    var (f80, f120) = (W(new Vector2(80, 0)), W(new Vector2(120, 0)));
+    await Send(new InputEventScreenTouch { Index = 0, Pressed = true, Position = p }, new InputEventScreenTouch { Index = 1, Pressed = true, Position = f80 },
+      new InputEventScreenDrag { Index = 1, Position = f120, Relative = f120 - f80 },
+      new InputEventScreenTouch { Index = 1, Pressed = false, Position = f120 }, new InputEventScreenTouch { Index = 0, Pressed = false, Position = p });
     Log("pinch 80 to 120 px");
     var smooth = Btn(p, true, MouseButton.WheelUp); smooth.Factor = 0.4f; // a smooth-scrolling wheel's part notch: 1.2^0.4, about x1.075
     await Send(smooth); Log("part wheel notch (layer stretched)");
