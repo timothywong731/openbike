@@ -218,20 +218,62 @@ def test_bridge_parts_and_budget(bridge):
     assert len(whole.faces) <= 27000
 
 
-@pytest.mark.parametrize("x", [-27.2, -13.6, 0.0, 13.6, 27.2])
+# The arches' axes along the deck: five equal segmental arches spanning the lake between the LiDAR banks (centred 3 m south of
+# the origin, 14.68 m spans on a 16.58 m pitch), the dry (footway) arches on the banks where OSM's tunnel footways pass under the
+# deck (186647531 at -49.1, 161784850 at +44.85).
+RIVER_ARCHES = (-36.16, -19.58, -3.0, 13.58, 30.16)
+DRY_ARCHES = (-50.85, 44.85)
+
+
+@pytest.mark.parametrize("x", RIVER_ARCHES)
 def test_five_segmental_arches_rise_to_their_crowns(bridge, x):
     """Under each river arch the first surface over the lake is the vault's crown, 18.3 m OD; beside it the vault is lower."""
     _, whole, origin = bridge
     crown, side = first_hits(whole, origin, [bridge_point(x, -3), bridge_point(x + 4.5, -3)], 15.0)
     assert abs(crown[0] - 18.3) < .05, crown[:3]
-    assert 16.0 < side[0] < 17.5, side[:3]                       # segmental: radius 7.87 m, centre 10.43 m OD
+    assert 16.0 < side[0] < 17.5, side[:3]                       # segmental: radius 10.74 m, centre 7.56 m OD
 
 
-@pytest.mark.parametrize("x", [-38.6, 38.6])
+@pytest.mark.parametrize("x", DRY_ARCHES)
 def test_dry_arches_at_each_end(bridge, x):
     _, whole, origin = bridge
     (crown,) = first_hits(whole, origin, [bridge_point(x, -3)], 14.0)
-    assert abs(crown[0] - 17.2) < .05, crown[:3]                 # semicircular, 3.2 m across, springing at 15.6
+    assert abs(crown[0] - 17.8) < .05, crown[:3]                 # semicircular, 3.4 m across, springing at 16.1 over the bank
+
+
+def water_rings(keys=("1053_360", "1053_359", "1054_360")):
+    rings = []
+    for key in keys:
+        folder = DATA / "chunks" / key
+        if folder.exists():
+            rings += [np.array(w["polygon"]) for w in json.loads((folder / "world.json").read_bytes())["water"]]
+    return rings
+
+
+def in_ring(ring, e, n):
+    x0, y0, x1, y1 = ring[:, 0], ring[:, 1], np.roll(ring[:, 0], -1), np.roll(ring[:, 1], -1)
+    cross = (y0 > n) != (y1 > n)
+    return bool(np.sum(cross & (e < x0 + (x1 - x0) * (n - y0) / np.where(y1 == y0, 1, y1 - y0))) % 2)
+
+
+@pytest.mark.parametrize("x", DRY_ARCHES)
+def test_dry_arches_stand_on_the_banks(x):
+    """No game water (the OSM lake, which the LiDAR's banks confirm) reaches under a footway arch, face to face."""
+    rings = water_rings()
+    assert rings
+    for dx in np.linspace(-1.7, 1.7, 7):
+        for y in np.linspace(-11.9, 5.6, 8):
+            e, n = bridge_point(x + dx, y)
+            assert not any(in_ring(r, e, n) for r in rings), (x + dx, y)
+
+
+@pytest.mark.parametrize("x", [RIVER_ARCHES[0] - 7.0, RIVER_ARCHES[-1] + 7.0])
+def test_end_arches_span_the_water_to_the_banks(x):
+    """The lake runs under the outer river arches up to their springings: the abutments meet the banks (0.15's arches stopped
+    9 m short of the south bank)."""
+    rings = water_rings()
+    for y in (-11.5, -3.0, 5.2):
+        assert any(in_ring(r, *bridge_point(x, y)) for r in rings), (x, y)
 
 
 def test_deck_spans_the_mapped_ways(bridge):
