@@ -118,6 +118,23 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - Schema: `{genera: {genus: [[e, n], ...]}, hedges: [[[e, n], ...]], flowerbeds: [[[e, n], ...]], gardens: [[[e, n], ...]]}`. `genera` holds the OSM trees tagged `genus`, `species` or `taxon` (first word, lower case) or `leaf_type=needleleaved`, at exactly the (e, n) `scatter.trees` writes into world.json (2 dp), so the game matches them by value; Core's `TreeSpecies.FromOsm` maps the genus to a species. `gardens` are the garden squares: `leisure=garden` outer rings over 150 m2 without `garden:type` residential/private (back gardens), `tourism=park` or a whole shape over 10 ha (landscaped grounds such as Buckingham Palace Garden, which the game would otherwise plant as a square). Lines and rings are rounded to 0.1 m and clipped to the area bbox.
 - Hedges (`barrier=hedge`) and flowerbeds (`landuse=flowerbed`) need one extra Overpass query, cached as `data/raw/osm_<area>_vegetation.json` (fetched 2026-12-07); the trees and gardens come from `build_area`'s caches. london_p1: 292 tagged trees in 20 genera, 167 hedges (9.2 km), 161 flowerbeds, 245 gardens.
 
+## Park and street kit (`parkkit.py`)
+
+- `.venv/Scripts/python -m worldbuild.parkkit london_p1 --out ../../game/world_data/london_p1` writes `park_kit.json` beside `graph.json`
+  (`./build.ps1 -World` runs it): where OSM puts delivery plan D P2's kit, read by Core's `ParkKitData` and placed by the game's
+  `ParkKitDressing`. It needs `chunks/index.json`, `build_area`'s caches (parks, paths, buildings) and one extra Overpass query, cached as
+  `data/raw/osm_<area>_parkkit.json` (fetched 2026-12-07).
+- Schema: `{attribution, items: [{kind, e, n, fe, fn, w, d, replaces?, osm}]}`. Kinds: `kiosk` and `pavilion` (amenity=cafe/kiosk/
+  ice_cream or shop=kiosk/ice_cream inside a leisure=park over 0.5 ha: a point or a building up to 40 m2 a kiosk, 40-220 m2 a pavilion,
+  bigger cafes keep their building), `hut` (building=hut/shed/kiosk in a park, up to 60 m2), `cabmen` (name ~ Cabmen), `k2`/`k6`
+  (amenity=telephone, booth K2/K6; the modern booths are not drawn), `bandstand` (leisure=bandstand), `drinking` (amenity=drinking_water
+  outside buildings), `fountain` (amenity=fountain outside buildings, up to 160 m2, never Trafalgar Square's). `fe, fn`: the front's
+  direction, toward the nearest path or road within 40 m, else the long side's normal. `w, d`: the footprint's minimum rectangle.
+  `replaces`: the world.json building the model stands in for. Items inside the chunks only, but every cabmen's shelter.
+- london_p1 (2026-12-07): 226 items (5 bandstands, 14 kiosks, 13 pavilions, 4 huts, 43 fountains, 21 drinking fountains, 111 K6 and
+  9 K2 booths, 6 cabmen's shelters), 37 standing in for a building. No cabmen's shelter lies inside the chunks: the nearest, Grosvenor
+  Gardens, is 0.5 km from Constitution Hill.
+
 ## Overview map context (`overview.py`)
 
 - `.venv/Scripts/python -m worldbuild.overview london_p1 --out ../../game/world_data/london_p1` writes `overview.json` beside `graph.json` for the route picker's background map. It needs only `graph.json` (for the network bbox) and OSM: one Overpass bbox query, cached as `data/raw/osm_<area>_overview_<e0>_<n0>_<e1>_<n1>.json` (named by its box, so a changed margin fetches afresh). No LiDAR; `build_area` does not run it, `./build.ps1 -World` does.

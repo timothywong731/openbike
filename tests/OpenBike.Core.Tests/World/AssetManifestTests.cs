@@ -78,7 +78,7 @@ public class AssetManifestTests
         "swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal", "stone-bollard", "banded-bollard",
         "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"];
     static readonly string[] KitOnly = ["rail-end", "rail-corner", "iron-gate", "keep-left-bollard", "signal-button", "pedestrian-signal",
-        "signal-cabinet", "k6-kiosk", "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "utility-cover"];   // the kerbs: RoadMarks sweeps them
+        "signal-cabinet", "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "utility-cover"];   // the kerbs: RoadMarks sweeps them; the K6 rides since D P2 (OSM's kiosks, ParkKitDressing)
     static readonly Dictionary<int, string[]> KitRows = new() {
         [0] = ["k6-kiosk", "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "street-bin", "hydrant-marker", "hydrant-cover"],
         [1] = ["park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole"],
@@ -104,6 +104,14 @@ public class AssetManifestTests
         Assert.All(kit, a => Assert.False(a.Lod1));
         foreach (var (row, names) in KitRows) Assert.Equal(names.Order(), m.KitRow(row).Where(n => kit.Any(a => a.Name == n)).Order());
         Assert.DoesNotContain(kit, a => a.KitRow is 4 or 7 or 9); // the tree rows (trees.json)
+    }
+
+    [Fact] public void ShippedParkKit_RidesWithFarLodsOnRowsSixteenToEighteen()
+    {
+        var kit = Shipped().Assets.Where(a => a.Family == "park-kit").ToArray();
+        Assert.Equal(11, kit.Length);
+        Assert.All(kit, a => Assert.True(a.Lod1 && !a.KitOnly && a.KitRow is 16 or 17 or 18 && a.Dir == "res://assets/models/urban/", a.Name));
+        Assert.All(ParkKit.Kinds.Select(ParkKit.Model).Where(m => m != "k6-kiosk"), m => Assert.Contains(kit, a => a.Name == m));
     }
 
     [Fact] public void ShippedManifests_ParseAndEveryFileHasAnEntry()

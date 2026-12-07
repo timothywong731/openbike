@@ -69,3 +69,17 @@ crown). Look-only reference: Historic England list entry 1239084 (44 lamp standa
 1911, Sir Aston Webb: twin bracketed lamps, fluted stem; theirs carry a ship over a cypher, the concept a crown), which also gives the
 count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the Palace
 forecourt, where palace.py's older lamps stood. 1,904 triangles (LOD0) and 508 (LOD1); qa_check passed with no errors.
+
+## Park and high-street kit (delivery plan D P2)
+
+`park-kiosk`, `park-pavilion`, `park-hut`, `cabmen-shelter`, `k2-kiosk`, `bandstand`, `park-fountain`, `drinking-fountain`,
+`shopfront-planter`, `hanging-baskets` and `pay-and-display` (each with its `-lod1`) are original OpenBike geometry from
+`tools/assets/park_kit.py` (no source file; run `python tools/assets/build_assets.py park_kit`). The kiosk, pavilion and hut are
+generic park buildings with no names or operator marks; the K2 is drawn without a crown or lettering and the meter without any
+council or operator mark. Forms follow the concept art (the park and high-street scenes) and these look-only references: Historic
+England list entry 1231392 (the Hyde Park bandstand on Serpentine Road: octagonal, on a stone-dressed platform, iron columns and
+railing under an ogee roof); the surviving green cabmen's shelters (timber, panelled, a louvred roof vent) and K2 kiosks as seen on
+Wikimedia Commons and Geograph photographs. Placement comes from OpenStreetMap (ODbL) through `tools/worldbuild/worldbuild/parkkit.py`.
+Triangles (LOD0/LOD1): bandstand 1,528/400, K2 860/204, pavilion 712/264, cabmen's shelter 664/128, park fountain 632/172, kiosk
+416/120, basket pair 368/96, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
+errors on all 22.
