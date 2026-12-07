@@ -20,8 +20,9 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    // Rows 4, 7, 9 and 10-14 are the trees (TreeSizing.Models), row 15 the understorey; the rest are the manifests' kit_row, in manifest order.
-    var groups = Enumerable.Range(0, 16).Select(r => r switch {
+    // Rows 4, 7, 9 and 10-14 are the trees (TreeSizing.Models), row 15 the understorey; the rest are the manifests' kit_row, in manifest order
+    // (16 and 17 the street kit: street-kit.json).
+    var groups = Enumerable.Range(0, 18).Select(r => r switch {
       4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3).Take(3)], 9 => [.. TreeSizing.Models.Take(6).Select(m => m + "-lod1")],
       >= 10 and <= 14 => [.. TreeSizing.Models.Skip(6 + (r - 10) * 3).Take(3)], // the other species, three variants each
       15 => [.. Planting.Names],
@@ -33,7 +34,7 @@ internal static class UrbanDressing {
     if (row == 15) foreach (var n in Planting.Names) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true);
     if (trees) // the unit-height trees, at a mature 16 m
       foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
-    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
+    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, 17 => 7f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
