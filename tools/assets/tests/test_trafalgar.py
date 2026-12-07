@@ -62,6 +62,34 @@ def test_fountains_fill_their_osm_basins():
         assert 15.5 < h[centre].max() < 17.5, h[centre].max()     # the jet over the bowls, about 7 m up
 
 
+def test_rim_jets_are_thin_water_arcs():
+    """Each fountain's eight rim jets (stand-ins for the omitted 1948 bronzes' spouts; Commons photographs, looked at only, show a crown of
+    inclined jets round the central plume): thin round streams in the water draw (the game's water shader), each in its radial plane,
+    rising from the inner pool's water just inside the coping steeply inward over the big bowl's rim to a peak 4-6 m up, and falling
+    into the bowl. No spray is left in the glazing draw round a pool but the central plume."""
+    u, w, h = square("water")
+    gu, gw, gh = square("Glazing")
+    for pu, pw in POOLS:
+        r = np.hypot(u - pu, w - pw)
+        water = np.median(h[np.abs(r - 3.0) < .05])                    # the inner pool's sheet (its ring 0.2 m inside the wall)
+        jets = (r < 2.95) & (h > water - .1)                            # the nozzles stand a few cm under the water
+        a = np.arctan2(w[jets] - pw, u[jets] - pu)
+        k = np.round((a - a[0]) / (np.pi / 4)).astype(int) % 8
+        assert sorted(set(k)) == list(range(8)), sorted(set(k))
+        for j in range(8):
+            ju, jw, jh, jr = u[jets][k == j] - pu, w[jets][k == j] - pw, h[jets][k == j] - water, r[jets][k == j]
+            m = np.arctan2(jw.mean(), ju.mean())
+            side = np.abs(ju * np.sin(m) - jw * np.cos(m))                  # off its radial plane: the stream's radius
+            assert side.max() < .075 and side[jh < 1.2].max() < .03, (j, side.max(), side[jh < 1.2].max())
+            top = jh.argmax()
+            assert 4 < jh[top] < 6.5, jh[top]
+            assert jr[jh < .3].min() > 2.6 and jr[top] < jr[jh < .3].min() - .5 and jr.min() < 1.8, (jr[jh < .3].min(), jr[top], jr.min())
+            band = (jh > 1.6) & (jh < 2.6)                                    # the big bowl from its foot to its rim (2.42-3.22 over the floor)
+            assert not ((jr[band] > 1.95) & (jr[band] < 2.5)).any(), "a jet through the bowl's rim"
+        gr = np.hypot(gu - pu, gw - pw)
+        assert not ((gr > .25) & (gr < 3.3) & (gh > water)).any(), "spray left in the glazing draw"
+
+
 def test_plinths_stand_at_their_osm_corners():
     u, w, h = square()
     # centre, the LiDAR DTM beside it, the pedestal's height (OSM min_height 2 m; north: LiDAR over George IV)
