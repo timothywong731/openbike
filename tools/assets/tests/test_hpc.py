@@ -104,6 +104,22 @@ def test_apsley_house_stands_on_its_osm_footprint_at_its_lidar_height():
     assert 34.8 < np.percentile(up, 99) < 37.8 and up.max() < 37.8
 
 
+def test_apsley_gate_sections_reach_their_lidar_heights():
+    # The EA 1 m DSM (tile 528000_179500) sampled along the Screen's axis (origin 528321.14, 179867.14, azimuth 20.1; ground
+    # 16.2-16.7): each section's top in absolute metres over the OSM plan's local x span (way 185548919), read as the DSM does:
+    # the highest surface over a grid of vertical lines
+    gate = landmark("apsley-gate")
+    tris = gate.vertices[gate.faces]
+    c, s = math.cos(math.radians(20.1)), math.sin(math.radians(20.1))
+    for name, x0, x1, dsm in (("west arch", -3.94, 4.59, 26.35), ("west colonnade", 4.59, 14.17, 25.7),
+                              ("central attic", 14.17, 24.78, 28.05), ("east colonnade", 24.78, 33.66, 25.75),
+                              ("east arch", 33.66, 42.71, 26.4)):
+        grid = [(x, y) for x in np.linspace(x0 + .5, x1 - .5, 12) for y in np.linspace(-3, 2, 11)]
+        points = np.array([(x * c - y * s, 0, -(x * s + y * c)) for x, y in grid])
+        top = np.nanmax(glb_inspect._vertical_hits(points, tris)[0])
+        assert abs(top - dsm) < .5, (name, top, dsm)
+
+
 def test_memorial_gate_piers_stand_on_osm_but_clear_the_constitution_hill_corridor():
     graph = json.loads((ROOT / "game/world_data/london_p1/graph.json").read_text(encoding="utf-8"))
     road = next(e for e in graph["edges"] if e["id"] == "constitution-hill")

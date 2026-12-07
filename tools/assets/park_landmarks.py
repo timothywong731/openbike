@@ -270,11 +270,13 @@ def figure(m, x, y, z, h, lean, tone):
 def apsley():
     m = Landmark("apsley-gate",(528321.14,179867.14),20.1,"1056_359",
                  "cec0a5 e2d4b8 b9aa90 ac9b81 344941 9a8066")
-    # Three projecting arches separated by open Ionic colonnades.
+    # Three projecting arches separated by open Ionic colonnades. Heights fitted to the EA 1 m DSM along the Screen's axis (tile
+    # 528000_179500, ground 16.2-16.7): the side arches' cornices 26.3-26.4, the central attic 28.0-28.1, the colonnades' 25.6-25.8.
+    # Each section is raised whole (spring, roof, columns): the OSM plan and the opening widths stay as they were.
     for cx,rx,x0,x1,y0,y1,z,spring,rise,roof in [
-        (0,2.77,-3.94,4.59,-1.92,1.93,16.53,22.05,1.13,23.44),
-        (19.47,3.31,14.17,24.78,-3.36,2.16,16.56,22.26,1.52,24.17),
-        (38.19,2.65,33.66,42.71,-2.27,1.96,16.70,21.38,1.63,23.46),
+        (0,2.77,-3.94,4.59,-1.92,1.93,16.53,24.52,1.13,25.91),
+        (19.47,3.31,14.17,24.78,-3.36,2.16,16.56,24.26,1.52,26.17),
+        (38.19,2.65,33.66,42.71,-2.27,1.96,16.70,23.88,1.63,25.96),
     ]:
         for a,b in [(x0,cx-rx),(cx+rx,x1)]:
             m.base(a,b,y0,y1,z)
@@ -283,7 +285,7 @@ def apsley():
         cornice(m,x0,x1,y0,y1,roof,.65)
         for x in (x0+.38,x1-.38):
             for y,side in ((y0+.02,-1),(y1-.02,1)):
-                column(m,x,y,m.grade(x,y)+.027,roof-.19,.28,display_faces=(side,),lift=.001)
+                column(m,x,y,m.grade(x,y)+.027,roof-.19,.34,display_faces=(side,),lift=.001)
         if cx:
             # Leaves folded against their jambs retain the approach path.
             for side in (-1,1):
@@ -291,21 +293,21 @@ def apsley():
                 rail(m,(x,y0+.21),(x,min(y1-.16,y0+2.20)),z-.11,2.05,True,tip=.03)
     for x0,x1 in [(4.59,14.17),(24.78,33.66)]:
         for i in range(4):
-            x = x0+.6+(x1-x0-1.2)*i/3
-            column(m,x,-.3,m.grade(x,-.3)+.03,22.39,.265,lift=.001)
-        cornice(m,x0,x1,-1.58,.95,22.79,.65)
-        m.box(x0,x1,-1.51,.91,22.39,22.79,0)
-        rail(m,(x0+.10,-.3),(x1-.10,-.3),m.grade((x0+x1)/2,-.3)+.02,1.28,tip=.03)
+            x = x0+.7+(x1-x0-1.4)*i/3
+            column(m,x,-.3,m.grade(x,-.3)+.03,24.86,.35,lift=.001)   # 8.3 m tall: thickened to about 12 diameters
+        cornice(m,x0,x1,-1.58,.95,25.26,.65)
+        m.box(x0,x1,-1.51,.91,24.86,25.26,0)
+        rail(m,(x0+.10,-.3),(x1-.10,-.3),m.grade((x0+x1)/2,-.3)+.03,1.28,tip=.03)   # its rails clear the plinths' faces
     # The central attic is a separate sculpted band above the main entablature.
-    m.box(14.4,24.56,-3.18,1.98,24.58,25.79,0)
+    m.box(14.4,24.56,-3.18,1.98,26.58,27.79,0)
     for y in (-3.19,1.99):
         sign = 1 if y > 0 else -1
         ya,yb = sorted((y-.09,y+.09))
-        m.box(14.57,24.39,ya,yb,25.01,25.64,2)
+        m.box(14.57,24.39,ya,yb,27.01,27.64,2)
         for i in range(18):
             x = 14.88+i*.54
-            figure(m,x,y+sign*.085,25.07,.48+.055*(i%3),(.22 if i%4 else -.19),1)
-    cornice(m,14.37,24.59,-3.23,2.03,25.76,.42)
+            figure(m,x,y+sign*.085,27.07,.48+.055*(i%3),(.22 if i%4 else -.19),1)
+    cornice(m,14.37,24.59,-3.23,2.03,27.76,.42)
     for x,inner in [(-6.02,-4.01),(45.88,42.82)]:
         z = m.grade(x,-.25)+.04
         m.base(x-.40,x+.40,-1.06,.56,z+.22)
@@ -454,7 +456,7 @@ def verify(m):
         check_ribbon(m,tree,points,edge["widthM"],6,(-4,4,-5,5))
         path = next(r for r in m.world["roads"] if r["id"]=="osm-845712788")
         check_ribbon(m,tree,[p[:3] for p in path["points"]],path["width_m"],3,(-5,5,15,24))
-        apertures = [(0,16.80,23.60),(19.47,16.80,24.02),(38.19,16.80,23.60)]
+        apertures = [(0,16.80,26.07),(19.47,16.80,26.02),(38.19,16.80,26.10)]
         assert triangles <= 20000 and -6.6 <= min(v[0] for v in verts) <= -6.3
         assert 46 <= max(v[0] for v in verts) <= 46.6
     else:
