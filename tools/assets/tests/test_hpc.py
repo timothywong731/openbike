@@ -88,3 +88,37 @@ def test_achilles_stands_on_its_pedestal_facing_south():
     assert abs(a["bearing"] - (math.degrees(math.atan2(e1 - e0, n1 - n0)) + 90)) < .05   # square to the enclosure, front south
     xs, ns = zip(*enclosure)
     assert min(xs) < a["e"] < max(xs) and min(ns) < a["n"] < max(ns)
+
+
+def test_apsley_house_stands_on_its_osm_footprint_at_its_lidar_height():
+    # OSM way 120316250: front corners (528370.4, 179883.6) and (528399.3, 179894.7), the east wing to 528394-528400 E; the DSM roof
+    # at 35-36.5 m against the front pavement's 16.9 m
+    e0, n0 = heritage_site("apsley-house")
+    v = landmark("apsley-house").vertices
+    east, north, up = v[:, 0] + e0, -v[:, 2] + n0, v[:, 1]
+    a = math.radians(21)
+    along, across = (east - e0) * math.cos(a) + (north - n0) * math.sin(a), -(east - e0) * math.sin(a) + (north - n0) * math.cos(a)
+    body = up > 19                                                   # above the forecourt railings and steps
+    assert -16.2 < along[body].min() < -15.0 and 20.4 < along[body].max() < 21.4      # west face; the east wing
+    assert -14.0 < across[body & (np.abs(along) > 8)].min() < -12.6                   # the front wall's sills, beside the portico
+    assert 34.8 < np.percentile(up, 99) < 37.8 and up.max() < 37.8
+
+
+def test_memorial_gate_piers_stand_on_osm_but_clear_the_constitution_hill_corridor():
+    graph = json.loads((ROOT / "game/world_data/london_p1/graph.json").read_text(encoding="utf-8"))
+    road = next(e for e in graph["edges"] if e["id"] == "constitution-hill")
+    pts = np.array([(p["e"], p["n"]) for p in road["points"]])
+    e0, n0 = heritage_site("memorial-gates")
+    v = landmark("memorial-gates").vertices
+    east, north, up = v[:, 0] + e0, -v[:, 2] + n0, v[:, 1]
+
+    def off_centre(e, n):
+        a, b = pts[:-1], pts[1:]
+        t = np.clip(((e - a[:, 0]) * (b[:, 0] - a[:, 0]) + (n - a[:, 1]) * (b[:, 1] - a[:, 1])) / ((b - a) ** 2).sum(1), 0, 1)
+        return np.hypot(e - a[:, 0] - t * (b[:, 0] - a[:, 0]), n - a[:, 1] - t * (b[:, 1] - a[:, 1])).min()
+    for pe, pn, mapped in ((528558.7, 179804.6, True), (528572.2, 179804.3, True), (528558.1, 179785.1, False), (528571.6, 179784.45, False)):
+        near = (np.abs(east - pe) < 2.5) & (np.abs(north - pn) < 4)
+        ce, cn = (east[near].min() + east[near].max()) / 2, (north[near].min() + north[near].max()) / 2
+        assert abs(ce - pe) < .35 and (abs(cn - pn) < .35 or mapped and 0 < pn - cn < .7), (pe, pn, ce, cn)
+    low = up < up.min() + 3                                              # plinths and shafts, where a rider's corridor is
+    assert min(off_centre(e, n) for e, n in zip(east[low], north[low])) > 1.9 + .2

@@ -125,9 +125,10 @@ def cornice(m, x0, x1, y0, y1, z, scale):
         m.box(x0-p,x1+p,y0-p,y1+p,z+dz*scale,z+(dz+h)*scale,tone)
 
 
-def pier(m, x0, x1, y0, y1, z, top):
-    # A shallow darker bed stays behind the tightly fitted, staggered courses.
-    m.box(x0+.018,x1-.018,y0+.018,y1-.018,z,top,2)
+def pier(m, x0, x1, y0, y1, z, top, lift=0):
+    # A shallow darker bed stays behind the tightly fitted, staggered courses. lift: 1 mm off the base (Apsley Gate's QA fit).
+    m.box(x0+.018,x1-.018,y0+.018,y1-.018,z+3*lift,top,2)
+    z += lift
     rows = math.ceil((top-z)/.76)
     for i in range(rows):
         low = z+(top-z)*i/rows
@@ -144,41 +145,49 @@ def arc_point(cx, rx, z, rz, angle):
     return cx+rx*math.cos(angle), z+rz*math.sin(angle)
 
 
-def opening(m, cx, rx, spring, rise, top, y0, y1, trim, coffers=False):
-    """Make the wall above a genuinely empty elliptical vault."""
+def opening(m, cx, rx, spring, rise, top, y0, y1, trim, coffers=False, joints=False):
+    """Make the wall above a genuinely empty elliptical vault. joints (Apsley Gate): the spandrel wall is one piece, the voussoirs stand
+    apart by true joints and every trim piece is let into the wall, so no two faces lie in one plane or share an edge."""
     steps = 14 if coffers else 18
+    if joints:
+        arc = [arc_point(cx,rx,spring,rise,math.pi*(1-j/steps)) for j in range(steps+1)]
+        m.profile(arc+[(arc[-1][0],top),(arc[0][0],top)],y0,y1,0)
     for i in range(steps):
         left, right = (math.pi*(1-j/steps) for j in (i,i+1))
         a,b = [arc_point(cx,rx,spring,rise,t) for t in (left,right)]
-        m.profile([a,b,(b[0],top),(a[0],top)],y0,y1,0)
+        if not joints:
+            m.profile([a,b,(b[0],top),(a[0],top)],y0,y1,0)
         for y, side in ((y0,-1),(y1,1)):
-            for inset, lip, extension, tone in [(0,.135,.11,1), (.135,trim,.065,0), (trim,trim+.065,.12,1)]:
+            for k, (inset, lip, extension, tone) in enumerate([(0,.135,.11,1), (.135,trim,.065,0), (trim,trim+.065,.12,1)]):
                 # Radial joints remain visible between individually cut voussoirs.
-                angles = (left-.002,right+.002)
+                angles = (left+.0015,right-.0015) if joints else (left-.002,right+.002)
                 inner = [arc_point(cx,rx+inset,spring,rise+inset,t) for t in angles]
                 outer = [arc_point(cx,rx+lip,spring,rise+lip,t) for t in angles]
-                m.profile(inner+outer[::-1],min(y,y+side*extension),max(y,y+side*extension),tone)
+                back = y-side*.004*(k+1) if joints else y
+                m.profile(inner+outer[::-1],min(back,y+side*extension),max(back,y+side*extension),tone)
         if coffers and 0 < i < steps-1:
             p,q = (Vector(a),Vector(b))
             tangent = (q-p).normalized()
             inward = Vector((tangent.y,-tangent.x))
-            mid = (p+q)/2 + inward*.012
             for j in range(2):
                 y = y0+(y1-y0)*(j+.5)/2
                 half = (y1-y0)/4-.045
                 verts = []
-                for w,h in ((.42,half),(.34,half-.054)):
+                # The frame's outer edge is let into the soffit, its inner edge stands 12 mm proud: a coffer, not a floating frame.
+                for w,h,proud in ((.42,half,-.004 if joints else .012),(.34,half-.054,.012)):
                     edge = tangent*(q-p).length*w
+                    mid = (p+q)/2 + inward*proud
                     verts.extend((mid.x+s*edge.x,y+t*h,mid.y+s*edge.y)
                                  for s,t in ((-1,-1),(1,-1),(1,1),(-1,1)))
                 m.add(verts,[(i,i+4,(i+1)%4+4,(i+1)%4) for i in range(4)],2)
     for y, side in ((y0,-1),(y1,1)):
-        ya,yb = sorted((y,y+side*.17))
+        back = y-side*.02 if joints else y
+        ya,yb = sorted((back,y+side*.17))
         for x in (cx-rx-trim-.08,cx+rx):
             m.box(x,x+trim+.08,ya,yb,spring-.12,spring+.075,1)
         z = spring+rise
         m.profile([(cx-.13,z-.065),(cx+.13,z-.065),(cx+.22,z+trim+.075),(cx-.22,z+trim+.075)],
-                  min(y,y+side*.19),max(y,y+side*.19),1)
+                  min(back,y+side*.19),max(back,y+side*.19),1)
 
 
 def scroll(m, x, y, z, size, turn, facing, tone):
@@ -192,12 +201,12 @@ def scroll(m, x, y, z, size, turn, facing, tone):
     m.add(points,[face[::-1] for face in faces] if turn == facing else faces,tone)
 
 
-def column(m, x, y, ground, top, r, corinthian=False, display_faces=(-1,1)):
+def column(m, x, y, ground, top, r, corinthian=False, display_faces=(-1,1), lift=0):
     pedestal = 1.72 if corinthian else .5
     shaft = ground+pedestal
     base = r*1.72
     m.base(x-base,x+base,y-base,y+base,ground+.12)
-    m.box(x-base,x+base,y-base,y+base,ground+.12,ground+.24,1)
+    m.box(x-base,x+base,y-base,y+base,ground+.12+lift,ground+.24,1)   # lift: clear of the plinth's edges (Apsley Gate)
     m.box(x-base*.85,x+base*.85,y-base*.85,y+base*.85,ground+.24,shaft-.16,0)
     m.box(x-base,x+base,y-base,y+base,shaft-.16,shaft,1)
     m.rings(x,y,[(shaft,r*1.23,r*1.23),(shaft+.09,r*1.23,r*1.23),
@@ -227,7 +236,7 @@ def column(m, x, y, ground, top, r, corinthian=False, display_faces=(-1,1)):
     m.box(x-cap,x+cap,y-cap,y+cap,top-.14,top,1)
 
 
-def rail(m, a, b, z, height, fancy=False):
+def rail(m, a, b, z, height, fancy=False, tip=0):
     dx,dy = b[0]-a[0],b[1]-a[1]
     distance = math.hypot(dx,dy)
     bars = math.ceil(distance/(.21 if fancy else .29))
@@ -238,7 +247,7 @@ def rail(m, a, b, z, height, fancy=False):
         x,y = a[0]+dx*t,a[1]+dy*t
         thick = .08 if i in (0,bars) else .032
         m.beam((x,y,z),(x,y,z+height),thick,4,"Iron")
-        base = [(x-.04,y,z+height),(x,y-.04,z+height),(x+.04,y,z+height),(x,y+.04,z+height)]
+        base = [(x-.04,y,z+height-tip),(x,y-.04,z+height-tip),(x+.04,y,z+height-tip),(x,y+.04,z+height-tip)]   # tip: let into the bar
         m.add(base+[(x,y,z+height+.08)],[(i,(i+1)%4,4) for i in range(4)],4,"Iron")
         if fancy and i < bars:
             qx,qy = x+dx/bars,y+dy/bars
@@ -269,24 +278,24 @@ def apsley():
     ]:
         for a,b in [(x0,cx-rx),(cx+rx,x1)]:
             m.base(a,b,y0,y1,z)
-            pier(m,a,b,y0,y1,z,roof)
-        opening(m,cx,rx,spring,rise,roof,y0,y1,.205,True)
+            pier(m,a,b,y0,y1,z,roof,lift=.001)
+        opening(m,cx,rx,spring,rise,roof,y0,y1,.205,True,joints=True)
         cornice(m,x0,x1,y0,y1,roof,.65)
         for x in (x0+.38,x1-.38):
             for y,side in ((y0+.02,-1),(y1-.02,1)):
-                column(m,x,y,m.grade(x,y)+.02,roof-.19,.28,display_faces=(side,))
+                column(m,x,y,m.grade(x,y)+.027,roof-.19,.28,display_faces=(side,),lift=.001)
         if cx:
             # Leaves folded against their jambs retain the approach path.
             for side in (-1,1):
                 x = cx+side*(rx-.12)
-                rail(m,(x,y0+.21),(x,min(y1-.16,y0+2.20)),z-.11,2.05,True)
+                rail(m,(x,y0+.21),(x,min(y1-.16,y0+2.20)),z-.11,2.05,True,tip=.03)
     for x0,x1 in [(4.59,14.17),(24.78,33.66)]:
         for i in range(4):
             x = x0+.6+(x1-x0-1.2)*i/3
-            column(m,x,-.3,m.grade(x,-.3)+.03,22.39,.265)
+            column(m,x,-.3,m.grade(x,-.3)+.03,22.39,.265,lift=.001)
         cornice(m,x0,x1,-1.58,.95,22.79,.65)
         m.box(x0,x1,-1.51,.91,22.39,22.79,0)
-        rail(m,(x0+.10,-.3),(x1-.10,-.3),m.grade((x0+x1)/2,-.3)+.02,1.28)
+        rail(m,(x0+.10,-.3),(x1-.10,-.3),m.grade((x0+x1)/2,-.3)+.02,1.28,tip=.03)
     # The central attic is a separate sculpted band above the main entablature.
     m.box(14.4,24.56,-3.18,1.98,24.58,25.79,0)
     for y in (-3.19,1.99):
@@ -302,7 +311,7 @@ def apsley():
         m.base(x-.40,x+.40,-1.06,.56,z+.22)
         m.box(x-.35,x+.35,-.96,.46,z+.22,z+1.91,0)
         cornice(m,x-.38,x+.38,-1.01,.51,z+1.91,.54)
-        rail(m,(x,-.27),(inner,-.27),z+.08,1.45)
+        rail(m,(x,-.27),(inner,-.27),z+.08,1.45,tip=.03)
     return m
 
 

@@ -10,7 +10,7 @@ public partial class HeritageDressing : Node3D {
     ("apsley-gate", 528321.14, 179867.14),
     ("marble-arch", 527852, 180968),
     ("wellington-arch", 528445.05, 179799.05),
-    ("apsley-house", 528381, 179901),
+    ("apsley-house", 528380.25, 179901.14),
     ("serpentine-south", 526761, 179994),
     ("serpentine-north", 527008.5, 180269),
     ("memorial-gates", 528565, 179795),

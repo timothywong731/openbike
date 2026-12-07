@@ -68,9 +68,12 @@ def hip(m,x,y,z,w,d,rise,tone=9):
 
 
 def apsley():
-    m,z = site("apsley-house",528381,179901,21)
+    # M10 fit to OSM way 120316250 (front bearing 21.05 deg; front and portico centred 0.65 m west of the old origin) and the EA DSM.
+    m,_ = site("apsley-house",528380.25,179901.14,21)
+    z = m.grade(0,-19.5)   # the front pavement, not the DTM interpolated under the house (1.2 m lower)
     m.box(-15.1,15.1,-13.1,11.8,z-1.6,z+14.9,0)
-    m.box(-13.7,14.4,11.79,15.7,z-1.2,z+12.8,0)
+    for x0,x1 in ((-15.0,-5.0),(8.1,14.4)):   # the rear wings either side of the north court (OSM, and open to the sky in the DSM)
+        m.box(x0,x1,11.79,15.7,z-1.2,z+14.5,0)    # DSM: as high as the main block
     for i in range(6):
         h=z+.57+i*.58
         m.box(-15.26,15.26,-13.28,12,h,h+.47,0)
@@ -79,7 +82,7 @@ def apsley():
             sash(m,i*4.05,-13.34,z+story,w,h,4 if i%3 else 13,story==5.15,bars=2)
         for side in (-1,1):
             # East and west sash bays sit against the return walls.
-            for j in range(5):
+            for j in range(5 if side < 0 else 2):   # east: the wing covers the rear three bays
                 x=side*15.18
                 y=-10.4+j*4.7
                 m.box(x-.15,x+.15,y-w*.62,y+w*.62,z+story-.13,z+story+h+.16,2)
@@ -94,12 +97,13 @@ def apsley():
                     m.box(xf-.042,xf+.042,y-w/2,y+w/2,zz-.025,zz+.025,1)
     for height, scale in ((.42,.37),(4.38,.42),(9.89,.36),(14.47,1.08)):
         cornice(m,-15.25,15.25,-13.27,11.93,z+height,scale)
-    cornice(m,-13.8,14.5,11.8,15.72,z+12.65,.65)
+    for x0,x1 in ((-15.1,-4.9),(8.0,14.5)):
+        cornice(m,x0,x1,11.8,15.72,z+14.35,.65)
     m.box(-15.24,15.24,-13.22,11.95,z+15.2,z+15.72,1)
     hip(m,0,-.8,z+15.39,29,23,2.05)
     for x in (-11.6,-7.3,7.3,11.6):
-        m.box(x-.62,x+.62,2.1,3.26,z+15.8,z+18.1,0)
-        m.box(x-.76,x+.76,1.97,3.4,z+18.1,z+18.29,1)
+        m.box(x-.62,x+.62,2.1,3.26,z+15.8,z+17.5,0)      # the stacks' caps level with the DSM's highest returns (37.1-37.6 m)
+        m.box(x-.76,x+.76,1.97,3.4,z+17.5,z+17.69,1)
     for x in (-5.85,-2,2,5.85):
         order(m,x,-16,z+.68,z+10.42,.48)
     m.box(-6.86,6.86,-17.15,-12.97,z+10.38,z+11.16,0)
@@ -112,6 +116,23 @@ def apsley():
     for j in range(5):
         h=z-.6+j*.255
         m.box(-6.68,6.68,-19.05+j*.35,-12.96,h,h+.259,3)
+    # The east wing (Wyatt, 1828-9) on OSM's footprint, its parapet a little under the main block's (DSM 17-18 m against 18-20 m).
+    m.box(14.3,20.1,-.9,14.7,z-1.4,z+14.6,0)
+    cornice(m,14.2,20.25,-1.05,14.85,z+14.15,.6)
+    for story,h,w in ((1.2,2.1,1.3),(5.15,3.8,1.74),(10.67,2.92,1.5)):
+        sash(m,17.6,-1.14,z+story,w,h,4,story==5.15,bars=2)
+        for y in (2.1,6.8,11.5):
+            m.box(20.1-.15,20.1+.15,y-w*.62,y+w*.62,z+story-.13,z+story+h+.16,2)
+            xf=20.27
+            m.add([(xf,y-w/2,z+story),(xf,y+w/2,z+story),(xf,y+w/2,z+story+h),(xf,y-w/2,z+story+h)],[(0,1,2,3)],4,"Lantern glass")
+            for dy in (-w/2,0,w/2):
+                m.box(xf-.04,xf+.04,y+dy-.04,y+dy+.04,z+story,z+story+h,1)
+    # Measured heights: the DSM puts the parapet 18.4 m over the front pavement, where the elevations above stop at 15.7 m, and OSM
+    # makes the front 30.9 m, not 30.2: the house scales to both about the pavement (the forecourt railings below keep their size).
+    for verts,_,_ in m.parts.values():
+        for i,(wx,wy,wz) in enumerate(verts):
+            lx,ly = (wx*m.c+wy*m.s)*1.023, -wx*m.s+wy*m.c
+            verts[i] = (lx*m.c-ly*m.s, lx*m.s+ly*m.c, z+(wz-z)*1.17)
     for x0,x1 in ((-15.5,-8.5),(8.5,15.5)):
         y=-20.05
         rail(m,x0,x1,y,m.grade(x0,y),m.grade(x1,y))
@@ -246,8 +267,9 @@ def serpentine_bridge():
 
 def memorial():
     m,z = site("memorial-gates",528565,179795)
-    # Move the north pair slightly south to clear the existing cycle ribbon.
-    for x,y in ((-6.6,6.95),(6.9,6.65),(-7.2,-9.7),(6.4,-10.3)):
+    # The piers on OSM ways 1185531228-31, but the north pair stands 0.6 m south of its mapped place: there the plinths would reach
+    # 0.2 m into Constitution Hill's riding corridor (1.9 m either side of the centreline, game --lane-check); now they clear it by 0.3 m.
+    for x,y in ((-6.3,9.01),(7.2,8.62),(-6.9,-9.9),(6.6,-10.55)):
         g=m.grade(x,y)
         m.box(x-1.48,x+1.48,y-1.42,y+1.42,g-.55,g+.19,3,"Paving")
         m.box(x-1.29,x+1.29,y-1.27,y+1.27,g+.19,g+.52,1)

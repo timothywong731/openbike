@@ -44,9 +44,10 @@ def main():
     rs.stage()
     bpy.context.scene.render.resolution_x = bpy.context.scene.render.resolution_y = RES
     landmark = place(args[1])
-    lo, hi = rs.bounds(landmark)
+    lo, hi = rs.bounds([o for o in landmark if o.type == "MESH"])   # not the importer's empties (a unit box at the origin)
     ground = bpy.data.objects["Ground"]
     ground.location.z = lo.z + .3       # landmark GLBs reach 0.3-0.5 m below the pavement
+    ground.scale = (20, 20, 1)          # past every view's horizon: a landmark is far larger than review_sheet's props
     for spec in args[2:]:
         place(spec)
     people = rs.figure(lo.x - 1, lo.y - 1)
@@ -66,7 +67,13 @@ def main():
     for i in range(8):
         az = math.radians(225 - 45 * i)   # from the south-west, going round clockwise seen from above
         d = Vector((math.cos(az) * math.cos(math.radians(22)), math.sin(az) * math.cos(math.radians(22)), math.sin(math.radians(22))))
-        cam.location = centre + d * dist
+        # Frame each view on the bounding box as it projects there (a long screen is small end-on, filling the frame side-on).
+        right = d.cross(Vector((0, 0, 1))).normalized()
+        up = right.cross(d)
+        corners = [Vector((x, y, z)) - centre for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+        half = max(max(abs(c.dot(right)), abs(c.dot(up))) for c in corners)
+        near = max(c.dot(d) for c in corners)
+        cam.location = centre + d * min(dist, near + half / math.tan(fov / 2) * 1.08)
         cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
         sun.rotation_euler = (d + Vector((0, 0, .6))).normalized().to_track_quat("Z", "Y").to_euler()  # keep the lit side toward the camera
         shot = os.path.join(tempfile.gettempdir(), f"turntable-{os.getpid()}-{i}.png")
