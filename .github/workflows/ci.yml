@@ -33,9 +33,9 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
-      - name: Restore (CVE gate: NuGet audit fails on any known-vulnerable package, transitive ones included)
+      - name: "Restore (CVE gate: NuGet audit fails on any known-vulnerable package, transitive ones included)"
         run: dotnet restore OpenBike.sln
-      - name: Build (SAST gate: .NET security analyzers are errors, Directory.Build.props)
+      - name: "Build (SAST gate: .NET security analyzers are errors, Directory.Build.props)"
         run: dotnet build OpenBike.sln --no-restore
       - name: Test
         run: dotnet test OpenBike.sln --no-build
