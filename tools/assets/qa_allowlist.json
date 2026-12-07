@@ -115,8 +115,6 @@
   "game/assets/models/urban/signal-cabinet.glb": {"floating": 4, "error_count": 4},
   "game/assets/models/urban/stone-bollard.glb": {"floating": 1, "error_count": 1},
   "game/assets/models/urban/street-bin.glb": {"floating": 1, "zfighting": 3, "error_count": 2},
-  "game/assets/models/urban/tree-lime-2.glb": {"error_count": 1},
-  "game/assets/models/urban/tree-london-plane-2.glb": {"error_count": 1},
   "game/assets/models/urban/works-barrier.glb": {"floating": 7, "error_count": 7}
  }
 }

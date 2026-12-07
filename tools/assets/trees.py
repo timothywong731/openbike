@@ -25,6 +25,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector, noise
+from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/urban"
@@ -32,6 +33,8 @@ SOURCE = ROOT / "content/urban/london-trees.blend"
 SWAY_FROM_M = 2.0
 BUDGET = {0: 3500, 1: 1200}
 UP = Vector((0, 0, 1))
+SLIVER_M = 1e-3   # a bark triangle under 1 mm high, or with no edge over 5 mm, is a cut's sliver or speck
+QA_EPS = 1e-3     # qa_check's z-fighting rule, in the unit-height GLB: parallel faces within this that overlap
 
 
 def linear(hexcode):
@@ -324,6 +327,51 @@ def bark_mesh(plan, lod):
     return verts, faces
 
 
+def collapse(part, f):
+    """The part (verts, triangles) with triangle f collapsed along its shortest edge into one end: the faces that lose their area go,
+    and so does the vertex."""
+    verts, faces = part
+    a, b, c = faces[f]
+    i, j = min(((a, b), (b, c), (c, a)), key=lambda e: (verts[e[0]] - verts[e[1]]).length)
+    faces = [t for t in (tuple(j if k == i else k for k in t) for t in faces) if len(set(t)) == 3]
+    return [v for k, v in enumerate(verts) if k != i], [tuple(k - (k > i) for k in t) for t in faces]
+
+
+def speck(a, b, c):
+    """Is the triangle a cut's sliver (under SLIVER_M high) or speck (no edge over 5 SLIVER_M)? Neither can be seen; its normal is noise."""
+    return height_of(a, b, c) < SLIVER_M or max((b - a).length, (c - b).length, (a - c).length) < 5 * SLIVER_M
+
+
+def height_of(a, b, c):
+    """A triangle's least height: twice its area over its longest edge."""
+    return (b - a).cross(c - a).length / max((b - a).length, (c - b).length, (a - c).length, 1e-12)
+
+
+def zfighting(verts, tris, eps=QA_EPS):
+    """The triangle pairs qa_check may call z-fighting (blender-asset-qa): parallel within 2.5 degrees and within eps, one of the
+    first's sample points over the second, each with whether they share a vertex here. qa_check skips a pair that shares a vertex in the
+    GLB, where faces share one only if their normal, colour and leaf mask agree too: a pair that shares none here is z-fighting for
+    sure, one that shares one may be."""
+    bvh = BVHTree.FromPolygons(verts, tris, epsilon=0.0)
+    normals = [(verts[b] - verts[a]).cross(verts[c] - verts[a]).normalized() for a, b, c in tris]
+    pairs = set()
+    for i, (a, b, c) in enumerate(tris):
+        n = normals[i]
+        if n.length < .5:
+            continue
+        pa, pb, pc = verts[a], verts[b], verts[c]
+        centre = (pa + pb + pc) / 3
+        for p in (centre, centre.lerp(pa, .6), centre.lerp(pb, .6), centre.lerp(pc, .6)):
+            for _, _, j, _ in bvh.find_nearest_range(p, eps):
+                if j is None or j == i or n.dot(normals[j]) < .999:
+                    continue
+                q = p - normals[j] * normals[j].dot(p - verts[tris[j][0]])
+                corners = [verts[k] for k in tris[j]]
+                if all((v - u).cross(q - u).dot(normals[j]) >= -1e-9 for u, v in zip(corners, corners[1:] + corners[:1])):
+                    pairs.add((min(i, j), max(i, j), bool(set(tris[i]) & set(tris[j]))))
+    return pairs
+
+
 def leaf_mesh(plan, lod):
     """Leaf clusters: 56-facet clumps near, 20-facet far, each its own shape, a little flattened, mild facet variety."""
     rng = random.Random(len(plan.clusters) * 2 + lod)
@@ -379,12 +427,31 @@ def far_variant(species, variant):
 def build(species, variant, lod, material, scale=None):
     plan = Plan(species, variant)
     bark = bark_mesh(plan, lod)
-    leaves = leaf_mesh(plan, lod)
-    colours = finish(plan, bark, leaves)
-    verts = bark[0] + leaves[0]
-    faces = bark[1] + [tuple(k + len(bark[0]) for k in f) for f in leaves[1]]
-    height = scale or max(v.z for v in verts)
     name = f"tree-{species}-{variant}" + ("-lod1" if lod else "")
+    # The tree as qa_check sees the GLB (unit height, float32) must have no z-fighting pair. Two causes, both by chance: a bark sliver
+    # or speck (a cut along a tube's edge leaves a long thin or a tiny triangle, its normal noise) lying parallel to a neighbour:
+    # collapse it along its shortest edge, which moves a corner a centimetre or two; and a leaf clump's facet lying along a limb:
+    # turn the clump about its centre (its place, size and branch tip stay; its height too, so the tree's scale does not change).
+    for _ in range(12):
+        leaves = leaf_mesh(plan, lod)
+        verts = bark[0] + leaves[0]
+        faces = bark[1] + [tuple(k + len(bark[0]) for k in f) for f in leaves[1]]
+        height = scale or max(v.z for v in verts)
+        nb = len(bark[1])
+        sliver = lambda f: f < nb and speck(*(bark[0][k] for k in bark[1][f]))   # noqa: E731
+        pairs = [(i, j) for i, j, shared in zfighting([v / height for v in verts], faces) if not shared or sliver(i) or sliver(j)]
+        if not pairs:
+            break
+        slivers = {f for pair in pairs for f in pair if sliver(f)}
+        clumps = {leaves[2][f - nb] for pair in pairs for f in pair if f >= nb}
+        assert slivers or clumps, f"{name}: {len(pairs)} bark faces z-fight"
+        for f in sorted(slivers, reverse=True)[:1]:   # one at a time: a collapse renumbers the faces
+            bark = collapse(bark, f)
+        for i in clumps:
+            plan.clusters[i][2] += .5
+    else:
+        raise AssertionError(f"{name}: still z-fights")
+    colours = finish(plan, bark, leaves)
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata([tuple(v / height) for v in verts], [], faces)
     assert not mesh.validate(), name
