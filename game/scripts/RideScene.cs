@@ -141,6 +141,12 @@ public partial class RideScene : Node3D {
         Look(L(s.E, s.N, s.H + 2.45), L(to.E, to.N, to.H + 2.25));
         return;
       }
+      if (_palaceView.StartsWith("at:")) { // any camera: at:e,n,h,target e,n,h (BNG metres, absolute heights)
+        var v = _palaceView[3..].Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        _streamer.LoadAround(v[0], v[1]);
+        Look(L(v[0], v[1], v[2]), L(v[3], v[4], v[5]));
+        return;
+      }
       var nearby = _palaceView switch {
         "admiralty" => (529911d, 180267d, 10d, 529971d, 180300d, 15d),
         "admiralty-east" => (530002d, 180352d, 11d, 529984d, 180303d, 15d),

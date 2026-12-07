@@ -18,6 +18,7 @@ MODELS = "game/assets/models/"
 REBUILT = {   # rebuilt whole: their own tests check them
     "landmarks/victoria-memorial": "Task 1, test_memorial.py",
     "landmarks/nelson-column": "Task 2, test_nelson.py",
+    "landmarks/wellington-arch": "M10 Hyde Park Corner, test_hpc.py",
 }
 RETIRED = {f"urban/{n}" for n in ("plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
                                   "copper-beech", "horse-chestnut", "poplar-tree")} \

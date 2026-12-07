@@ -1,7 +1,14 @@
-"""Build the rideable Wellington Arch and its faceted bronze quadriga.
+"""Build the rideable Wellington Arch (Decimus Burton, 1826-30; NHLE 1278092) from open references.
 
-The model is registered to the EPSG:27700 footprint and checked against the
-loaded cycling corridor through the entire island.
+Plan: OSM way 24923117 and the EA 1 m LiDAR DSM (cornice about 16 x 18 m at 15.0 m above the pavement, attic about
+10 x 14 m at 18.6-18.9 m, the quadriga plinth 7 m wide at 19.6-19.9 m). Elevations: Wikimedia Commons and Geograph photos,
+look-only (content/landmarks/SOURCES.md). The west and east faces carry coupled fluted Corinthian columns standing proud of
+the piers, with set-back end bays and a corner column; the entablature breaks forward over the columns; roundels sit at
+capital height; a plain attic carries a two-step plinth. The side faces are plain ashlar with a door, a window, a relief
+panel and three roundels. The bronze quadriga is a separate statue GLB (game/assets/manifest/statues-hpc.json) standing on
+PLINTH_TOP and facing west down the passage.
+
+Local axes (Landmark azimuth -90.44): x runs north to south across the faces, y west to east along the passage.
 """
 import math
 import sys
@@ -14,171 +21,176 @@ from park_landmarks import GRAPH, Landmark, bvh, check_ribbon, cornice, write
 
 GROUND = 14.28
 ORIGIN = (528445.05, 179799.05)
-OPENING = 3.13
+AZIMUTH = -90.44
+HALF_OPEN, SPRING = 2.45, 6.1           # a 4.9 m passage; crown 8.55 m
+PIER_X, PIER_Y = 7.6, 6.55              # the projecting piers that carry the coupled columns
+END_X, END_Y = 9.2, 5.1                 # the set-back end bays (side walls at x = +-END_X)
+COLUMNS, COL_Y, CORNER = (3.75, 6.45), 7.25, (8.65, 5.8)
+R = .5                                  # column radius
+CAPITAL, CORNICE, ATTIC = 12.2, 13.6, 15.0
+PLINTH_TOP = GROUND + 19.6              # the quadriga stands here (statues-hpc.json)
+# tones: Portland stone, its lit and shaded faces, bronze plaques, gate green, dark openings
+PALETTE = "e7dac2 efe4cf b8ab97 59504e 2f4a3c 30302e"
+LAYERS = [(0, .16, .01, 2), (.16, .23, .12, 0), (.39, .13, .22, 1), (.52, .065, .28, 2), (.585, .095, .25, 1)]
+
+
+def ledge(m, x0, x1, y0, y1, z, s, grow):
+    """park_landmarks.cornice with lips only on the sides that show (grow: -x, +x, -y, +y), so neighbouring breaks never overlap."""
+    for dz, h, lip, tone in LAYERS:
+        p = lip*s
+        m.box(x0-p*grow[0], x1+p*grow[1], y0-p*grow[2], y1+p*grow[3], z+dz*s, z+(dz+h)*s, tone)
+
+
+def disc(m, centre, axis, r, depth, tone, sides=12):
+    """A round boss on a wall facing axis ("+x", "-y", ...): the back face on the wall, `depth` proud of it."""
+    sign = 1 if axis[0] == "+" else -1
+    ring = [(r*math.cos(math.tau*i/sides), r*math.sin(math.tau*i/sides)) for i in range(sides)]
+    cx, cy, cz = centre
+    verts = [(cx+sign*d, cy+u, cz+v) if axis[1] == "x" else (cx+u, cy+sign*d, cz+v) for d in (0, depth) for u, v in ring]
+    faces = [tuple(range(sides)), tuple(reversed(range(sides, 2*sides)))]
+    faces += [(i, (i+1) % sides, (i+1) % sides+sides, i+sides) for i in range(sides)]
+    m.add(verts, faces, tone)           # prepare_mesh turns every closed part's normals outward
+
+
+def podium(m, x0, x1, wall, front, lip_x):
+    """Base course, die and cap from the wall face to the front, the mouldings lipped on the front and lip_x (-x, +x)."""
+    g = GROUND
+    y0, y1 = sorted((wall, front))
+    ly0, ly1 = (.1, 0) if front < wall else (0, .1)
+    m.box(x0-lip_x[0], x1+lip_x[1], y0-ly0, y1+ly1, g-.3, g+.35, 2)
+    m.box(x0, x1, y0, y1, g+.35, g+1.95, 0)
+    m.box(x0-lip_x[0], x1+lip_x[1], y0-ly0, y1+ly1, g+1.95, g+2.2, 1)
+
+
+def column(m, x, y):
+    base, top = GROUND+2.2, GROUND+CAPITAL
+    m.box(x-.68, x+.68, y-.68, y+.68, base, base+.2, 1)
+    m.rings(x, y, [(base+.2, .64, .64), (base+.34, .64, .64), (base+.42, .56, .56), (base+.55, .56, .56)], 16, 1)
+    shaft = top-1.25
+    m.rings(x, y, [(base+.55, R, R), (shaft, R*.86, R*.86)], 24, 0, fluted=True)
+    m.rings(x, y, [(shaft-.02, R*.92, R*.92), (shaft+.08, R*.92, R*.92), (top-.3, R*1.3, R*1.3)], 12, 1)
+    for i in range(8):                  # two tiers of acanthus and the corner volutes
+        a = math.tau*(i+.5)/8
+        dx, dy = math.cos(a), math.sin(a)
+        m.oval(x+R*.95*dx, y+R*.95*dy, shaft+.32, .2, .2, .28, 1)
+        m.oval(x+R*1.12*dx, y+R*1.12*dy, shaft+.68, .2, .2, .26, 0)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.oval(x+sx*.62, y+sy*.62, top-.42, .15, .15, .17, 1)
+    m.box(x-.7, x+.7, y-.7, y+.7, top-.3, top, 1)    # just meets the wall behind: no coplanar overlap
+
+
+def side_face(m, s):
+    """North (s=-1) or south (s=+1) face: base course, door, window, relief panel, three roundels."""
+    g, w = GROUND, s*END_X
+
+    def slab(depth, y0, y1, z0, z1, tone):
+        a, b = sorted((w, w+s*depth))
+        m.box(a, b, y0, y1, z0, z1, tone)
+    slab(.1, -(END_Y-.02), END_Y-.02, g-.3, g+.35, 2)
+    slab(.05, -3.9, -2.7, g+.35, g+3.29, 5)
+    for y0, y1 in ((-4.15, -3.9), (-2.7, -2.45)):
+        slab(.12, y0, y1, g+.35, g+3.55, 1)
+    slab(.14, -4.2, -2.4, g+3.55, g+3.8, 1)
+    slab(.05, -1.25, -.65, g+3.4, g+6.2, 5)
+    slab(.1, -2.4, 2.4, g+9.2, g+10.3, 2)
+    for i in range(5):                  # the relief's figures
+        m.oval(w+s*.1, -1.8+.9*i, g+9.75, .07, .2, .4, 1)
+    for y in (-2.6, 0, 2.6):
+        disc(m, (w, y, g+11.2), ("+" if s > 0 else "-")+"x", .42, .1, 1)
+        m.oval(w+s*.1, y, g+11.2, .06, .16, .16, 2)
+
+
+def west_east_face(m, f):
+    """The west (f=-1) or east (f=+1) face: podiums, columns, plaques, roundels, imposts, archivolt and keystone."""
+    g, axis = GROUND, ("+" if f > 0 else "-")+"y"
+    for s in (-1, 1):
+        a, b = sorted((s*HALF_OPEN, s*PIER_X))
+        podium(m, a, b, f*PIER_Y, f*(COL_Y+.7), (.1, .1))
+        a, b = sorted((s*PIER_X, s*END_X))
+        podium(m, a, b, f*END_Y, f*(CORNER[1]+.65), (.1, 0) if s < 0 else (0, .1))
+        for cx in COLUMNS:
+            column(m, s*cx, f*COL_Y)
+        column(m, s*CORNER[0], f*CORNER[1])
+        a, b = sorted((s*4.5, s*5.7))   # bronze plaque between the coupled columns
+        m.box(a, b, *sorted((f*PIER_Y, f*(PIER_Y+.05))), g+2.9, g+3.5, 3)
+        for x in (1.75, 5.1):
+            disc(m, (s*x, f*PIER_Y, g+11.2), axis, .42, .1, 1)
+            m.oval(s*x, f*(PIER_Y+.1), g+11.2, .16, .06, .16, 2)
+        a, b = sorted((s*HALF_OPEN, s*3.15))
+        m.box(a, b, *sorted((f*PIER_Y, f*(PIER_Y+.18))), g+5.85, g+SPRING, 1)
+    disc(m, (0, f*PIER_Y, g+11.2), axis, .42, .1, 1)
+    m.oval(0, f*(PIER_Y+.1), g+11.2, .16, .06, .16, 2)
+    inner = [((HALF_OPEN+.01)*math.cos(a), g+SPRING+(HALF_OPEN+.01)*math.sin(a)) for a in (math.pi*(1-i/24) for i in range(25))]
+    outer = [(2.95*math.cos(a), g+SPRING+2.95*math.sin(a)) for a in (math.pi*i/24 for i in range(25))]
+    m.profile(inner + outer, *sorted((f*PIER_Y, f*(PIER_Y+.12))), 1)
+    m.profile([(-.28, g+SPRING+2.3), (.28, g+SPRING+2.3), (.38, g+SPRING+3.15), (-.38, g+SPRING+3.15)],
+              *sorted((f*(PIER_Y+.02), f*(PIER_Y+.2))), 1)
+    k, face = (ATTIC-CORNICE)/.68, COL_Y+R-.05   # ledge scale; the frieze face
+    for i in range(26):                 # modillions: from the bed moulding's face to just short of the corona's, under its soffit
+        x = -PIER_X+.3+i*(2*PIER_X-.6)/25
+        m.box(x-.09, x+.09, *sorted((f*(face+.12*k), f*(face+.22*k-.03))), g+CORNICE+.6, g+CORNICE+.39*k, 2)
 
 
 def architecture(m):
-    deck, spring, barrel, body = GROUND, GROUND + 6.30, 3.12, GROUND + 11.63
-    half_depth, half_span = 7.72, 10.02
-    points = [(-half_span, deck-.85), (-OPENING, deck-.85)]
-    points += [(OPENING*math.cos(a),spring+barrel*math.sin(a))
-               for a in (math.pi*(1-i/24) for i in range(25))]
-    points += [(OPENING,deck-.85),(half_span,deck-.85),(half_span,body),(-half_span,body)]
-    m.profile(points,-half_depth,half_depth,0)
+    g = GROUND
+    # The core: the central piers with the passage cut through, then the set-back end bays.
+    arc = [(HALF_OPEN*math.cos(a), g+SPRING+HALF_OPEN*math.sin(a)) for a in (math.pi*(1-i/24) for i in range(25))]
+    m.profile([(-PIER_X, g-.5), (-HALF_OPEN, g-.5)] + arc + [(HALF_OPEN, g-.5), (PIER_X, g-.5), (PIER_X, g+CAPITAL), (-PIER_X, g+CAPITAL)],
+              -PIER_Y, PIER_Y, 0)
+    for s in (-1, 1):
+        a, b = sorted((s*PIER_X, s*END_X))
+        m.box(a, b, -END_Y, END_Y, g-.5, g+CAPITAL, 0)
+        side_face(m, s)
+    for f in (-1, 1):
+        west_east_face(m, f)
+    # The entablature breaks forward over the coupled columns; the end bays' runs back to the corner columns.
+    front, end = COL_Y+R, CORNER[1]+R
+    m.box(-PIER_X, PIER_X, -front, front, g+CAPITAL, g+CAPITAL+.7, 1)
+    m.box(-PIER_X, PIER_X, -(front-.05), front-.05, g+CAPITAL+.7, g+CORNICE, 0)
+    ledge(m, -PIER_X, PIER_X, -(front-.05), front-.05, g+CORNICE, (ATTIC-CORNICE)/.68, (0, 0, 1, 1))
+    for s in (-1, 1):
+        a, b = sorted((s*PIER_X, s*(END_X+.05)))
+        m.box(a, b, -end, end, g+CAPITAL, g+CAPITAL+.7, 1)
+        a, b = sorted((s*PIER_X, s*END_X))
+        m.box(a, b, -(end-.05), end-.05, g+CAPITAL+.7, g+CORNICE, 0)
+        ledge(m, a, b, -(end-.05), end-.05, g+CORNICE, (ATTIC-CORNICE)/.68, (1, 0, 1, 1) if s < 0 else (0, 1, 1, 1))
+    # The attic and the quadriga's two-step plinth.
+    m.box(-7.4, 7.4, -4.9, 4.9, g+ATTIC, g+ATTIC+.6, 2)
+    m.box(-7.0, 7.0, -4.5, 4.5, g+ATTIC+.6, g+18.6, 0)
+    cornice(m, -7.0, 7.0, -4.5, 4.5, g+18.6, .3/.68)
+    m.box(-3.5, 3.5, -4.2, 4.2, g+18.9, g+19.25, 2)
+    m.box(-3.3, 3.3, -3.95, 3.95, g+19.25, PLINTH_TOP, 1)
 
-    for side in (-1,1):
-        a,b = sorted((side*(OPENING+.05),side*(half_span+.20)))
-        m.box(a,b,-7.95,7.95,deck-.64,deck+1.02,2)
-        m.box(a+.025,b-.025,-8.01,8.01,deck+.97,deck+1.18,1)
-        x0,x1 = sorted((side*9.97,side*10.10))
-        for y in (-4.2,0,4.2):
-            m.box(x0,x1,y-.97,y+.97,deck+1.17,body-.35,1)
-            m.box(x0-.04,x1+.04,y-1.10,y+1.10,deck+1.15,deck+1.43,2)
 
-        for face in (-1,1):
-            y1,y2=sorted((face*7.68,face*8.15))
-            for j in range(15):
-                a0 = math.pi*j/15+.006
-                a1 = math.pi*(j+1)/15-.006
-                lip = .40 if j != 7 else .56
-                if side == -1: # one set per face
-                    wedge = [(r*math.cos(a),spring+(barrel+r-OPENING)*math.sin(a))
-                             for r,a in ((OPENING+.014,a0),(OPENING+lip,a0),
-                                         (OPENING+lip,a1),(OPENING+.014,a1))]
-                    m.profile(wedge,y1,y2,1 if j in (3,7,11) else 0)
-            for x in (side*4.85,side*8.46):
-                column(m,x,face*7.94,deck,body)
-            y0,y1=sorted((face*7.70,face*7.81))
-            m.box(a+.30,b-.24,y0,y1,deck+1.43,deck+1.52,2)
-            plaque0,plaque1=sorted((side*5.82,side*7.55))
-            m.box(plaque0,plaque1,y0,y1,deck+2.10,deck+2.69,3,"Iron")
-            for x in (side*6.37,side*7.02):
-                m.oval(x,face*7.77,body-.59,.24,.085,.24,2)
-
+def passage(m):
+    g = GROUND
+    for s in (-1, 1):                   # impost band along the passage walls
+        a, b = sorted((s*(HALF_OPEN-.12), s*HALF_OPEN))
+        m.box(a, b, -(PIER_Y-.02), PIER_Y-.02, g+5.9, g+SPRING, 1)
     # Coffers follow the curve through the vault and leave the full cycling envelope open.
-    for y in (-6.5,-4.88,-3.26,-1.64,0,1.64,3.26,4.88,6.5):
+    for k in range(9):
+        y = -5.4+1.35*k
         for i in range(9):
             c = math.pi*(i+.5)/9
-            a,b = c-.125,c+.125
-            poly=[(r*math.cos(t),spring+(barrel+r-OPENING)*math.sin(t))
-                  for r,t in ((OPENING-.046,a),(OPENING+.018,a),
-                              (OPENING+.018,b),(OPENING-.046,b))]
-            m.profile(poly,y-.54,y+.54,2)
-
-    m.box(-10.18,10.18,-7.84,7.84,body-.06,body+.30,2)
-    m.box(-10.28,10.28,-7.94,7.94,body+.30,body+.86,1)
-    for face in (-1,1):
-        y0,y1 = sorted((7.92*face,8.28*face))
-        for i in range(34):
-            x = (i-16.5)*.59
-            m.box(x-.11,x+.11,y0,y1,body+.61,body+.89,1)
-    cornice(m,-10.36,10.36,-8.22,8.22,body+.89,1.20)
-    m.box(-9.85,9.85,-7.65,7.65,body+1.70,body+2.08,2)
-    m.box(-8.27,8.27,-6.47,6.47,body+2.08,body+2.50,0)
-    m.box(-7.88,7.88,-6.05,6.05,body+2.50,body+4.57,0)
-    m.box(-8.04,8.04,-6.22,6.22,body+4.57,body+4.84,1)
-    m.box(-4.52,4.52,-3.24,3.24,body+4.84,body+5.23,2)
-    return body+5.23
-
-
-def column(m,x,y,base,top):
-    m.box(x-.76,x+.76,y-.64,y+.64,base+.43,base+1.09,2)
-    m.rings(x,y,[(base+1.08,.75,.70),(base+1.29,.75,.70),(base+1.47,.60,.59),
-                 (base+1.62,.66,.63),(base+1.77,.57,.57)],20,1)
-    m.rings(x,y,[(base+1.74,.535,.548),(base+2.02,.52,.535),
-                 (top-1.28,.431,.461),(top-1.16,.45,.465)],24,0,fluted=True)
-    m.rings(x,y,[(top-1.24,.46,.49),(top-1.11,.48,.50),
-                 (top-.65,.60,.62),(top-.44,.66,.62)],16,1)
-    for i in range(8):
-        a=math.tau*i/8
-        m.oval(x+.56*math.cos(a),y+.54*math.sin(a),top-.66,.16,.17,.285,2)
-    m.box(x-.67,x+.67,y-.65,y+.65,top-.48,top-.21,1)
-    m.box(x-.73,x+.73,y-.71,y+.71,top-.22,top+.015,0)
-
-
-def limbs(m, points, radii, tone=3):
-    for (a,b),radius in zip(zip(points,points[1:]),radii,strict=True):
-        m.beam(a,b,radius,tone,"Iron")
-
-
-def horse(m,x,y,z,lean,index):
-    # One low-poly sculpture assembled in the gesture of a harnessed horse.
-    m.oval(x,y-.05,z+1.39,.38,1.02,.47,3,"Iron")
-    m.oval(x,y+.66,z+1.52,.40,.48,.56,4,"Iron")
-    m.oval(x,y-.77,z+1.43,.37,.45,.42,3,"Iron")
-    neck = [(x,y+.57,z+1.56),(x+lean*.07,y+.80,z+2.02),(x+lean*.19,y+.94,z+2.49)]
-    limbs(m,neck,(.48,.35),4)
-    m.oval(x+lean*.19,y+1.09,z+2.53,.252,.423,.239,4,"Iron")
-    m.oval(x+lean*.19,y+1.42,z+2.42,.206,.259,.173,3,"Iron")
-    for ear in (-1,1):
-        a=(x+lean*.19+ear*.14,y+.97,z+2.68)
-        b=(a[0]+ear*.04,a[1]+.09,a[2]+.32)
-        limbs(m,[a,b],[.108],4)
-    for side in (-1,1):
-        m.oval(x+side*.219+lean*.19,y+1.16,z+2.58,.033,.059,.038,5,"Iron")
-        xx=x+side*.223
-        fore = [(xx,y+.54,z+1.51),(xx,y+.80+(index%2)*.14,z+.92),
-                (xx,y+.73+side*.35,z+.48),(xx,y+.97+side*.34,z+.09+(.39 if side==(-1)**index else 0))]
-        rear = [(xx,y-.79,z+1.48),(xx,y-.91,z+.83),
-                (xx,y-.69+side*.15,z+.44),(xx,y-.81+side*.19,z+.10)]
-        limbs(m,fore,(.22,.13,.10),3)
-        limbs(m,rear,(.24,.15,.105),3)
-        for a,b,c in (fore[-1],rear[-1]):
-            m.oval(a,b+.04,c,.118,.165,.11,5,"Iron")
-    limbs(m,[(x,y-1.02,z+1.56),(x+lean*.23,y-1.31,z+1.15),
-             (x+lean*.4,y-1.43,z+.45)],(.17,.115),4)
-    # Harness around the chest and reins from the bit.
-    for side in (-1,1):
-        limbs(m,[(x+side*.38,y+.72,z+1.78),(x+side*.30,y+.97,z+2.33),
-                 (x+lean*.19+side*.22,y+1.30,z+2.43)],(.052,.042),5)
-        m.beam((x+lean*.19+side*.20,y+1.24,z+2.44),(.42*side,-1.27,z+1.85),.033,5,"Iron")
-
-
-def wing(m,side,z):
-    root=(side*.25,-2.36,z+2.16)
-    lead=(side*.86,-2.65,z+2.91)
-    elbow=(side*1.52,-2.85,z+3.45)
-    tip=(side*2.00,-3.15,z+4.07)
-    m.add([root,lead,elbow,tip,(side*1.46,-2.81,z+2.77),(side*.64,-2.47,z+1.98),
-           (side*.75,-2.70,z+2.68)],
-          [(0,1,6),(1,2,6),(2,3,4),(2,4,6),(4,5,6),(5,0,6),
-           (5,4,3,2,1,0)],4,"Iron")
-    for i in range(7):
-        a=(side*(.70+i*.16),-2.65-i*.073,z+2.64+i*.16)
-        b=(side*(.65+i*.23),-2.53-i*.095,z+1.86+i*.13)
-        m.oval((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,.135,.145,abs(b[2]-a[2])*.63,4,"Iron")
-        m.beam(a,b,.135,3,"Iron")
-
-
-def sculpture(m,z):
-    m.box(-3.85,3.85,-3.11,3.22,z-.035,z+.21,3,"Iron")
-    for i,x in enumerate((-2.57,-.87,.87,2.57)):
-        y=1.04+(.23 if i in (0,3) else 0)
-        horse(m,x,y,z+.23,-1 if x<0 else 1,i)
-        m.box(x-.30,x+.30,y-1.05,y-1.00,z+.17,z+.52,5,"Iron")
-    m.box(-1.35,1.35,-2.67,-.94,z+.23,z+.86,3,"Iron")
-    m.rings(0,-1.61,[(z+.56,.98,.69),(z+.75,.98,.69),(z+1.02,.88,.62)],14,4,"Iron")
-    for side in (-1,1):
-        m.oval(side*1.40,-1.57,z+.76,.17,.62,.65,4,"Iron")
-        limbs(m,[(side*1.48,-1.57,z+.27),(side*1.48,-1.57,z+1.27)],[.085],5)
-    # Charioteer and Peace, facing the horses.
-    m.oval(0,-1.22,z+1.53,.27,.198,.49,4,"Iron")
-    m.oval(0,-1.21,z+2.08,.19,.18,.24,4,"Iron")
-    for side in (-1,1):
-        limbs(m,[(side*.22,-1.19,z+1.80),(side*.40,-.96,z+1.55),
-                 (side*.43,-.78,z+1.63)],(.19,.132),4)
-    m.rings(0,-2.37,[(z+.30,.46,.39),(z+.94,.41,.30),(z+1.68,.22,.21),
-                     (z+2.06,.27,.20)],10,3,"Iron")
-    m.oval(0,-2.37,z+2.16,.28,.21,.38,4,"Iron")
-    m.oval(0,-2.30,z+2.61,.192,.192,.24,4,"Iron")
-    limbs(m,[(-.22,-2.33,z+2.30),(-.49,-2.25,z+2.77),(-.65,-2.21,z+3.24)],(.18,.127),4)
-    limbs(m,[(.22,-2.32,z+2.29),(.65,-2.15,z+2.13),(.98,-2.01,z+2.25)],(.18,.12),4)
-    for side in (-1,1):
-        wing(m,side,z)
-    for i in range(14):
-        a,b=math.tau*i/14,math.tau*(i+1)/14
-        m.beam((-.65+.24*math.cos(a),-2.21,z+3.44+.25*math.sin(a)),
-               (-.65+.24*math.cos(b),-2.21,z+3.44+.25*math.sin(b)),.052,5,"Iron")
+            a, b = c-.13, c+.13
+            poly = [(r*math.cos(t), g+SPRING+r*math.sin(t))
+                    for r, t in ((HALF_OPEN-.05, a), (HALF_OPEN+.02, a), (HALF_OPEN+.02, b), (HALF_OPEN-.05, b))]
+            m.profile(poly, y-.5, y+.5, 2)
+    # The green gates stand open, folded back against the passage walls at both ends.
+    for f in (-1, 1):
+        for s in (-1, 1):
+            x0, x1 = sorted((s*(HALF_OPEN-.08), s*HALF_OPEN))
+            y0, y1 = sorted((f*(PIER_Y-.15), f*(PIER_Y-2.55)))
+            top = g+5.4
+            for ya, yb in ((y0, y0+.1), (y1-.1, y1)):
+                m.box(x0, x1, ya, yb, g, top, 4, "Iron")
+            for za, zb in ((g, g+.12), (g+2.4, g+2.5), (top-.12, top)):
+                m.box(x0+.01, x1-.01, y0+.1, y1-.1, za, zb, 4, "Iron")   # inset: no edge shared with the stiles
+            b0, b1 = sorted((s*(HALF_OPEN-.06), s*(HALF_OPEN-.02)))
+            for j in range(1, 12):
+                y = y0+(y1-y0)*j/12
+                m.box(b0, b1, y-.02, y+.02, g+.12, top-.12, 4, "Iron")
 
 
 def prepare_mesh(mesh):
@@ -193,24 +205,21 @@ def prepare_mesh(mesh):
         axis = max(range(3), key=lambda i: abs(p.normal[i]))
         for li in p.loop_indices:
             v = mesh.vertices[mesh.loops[li].vertex_index].co
-            uv.data[li].uv = ((v.y,v.z),(v.x,v.z),(v.x,v.y))[axis]
+            uv.data[li].uv = ((v.y, v.z), (v.x, v.z), (v.x, v.y))[axis]
 
 
 def main():
-    m = Landmark("wellington-arch", ORIGIN, -90.44, "1056_359", "e4d7bf ece0c9 b4a795 4a513f 686e53 333b32")
-    plinth = architecture(m)
-    # Bring the bronze forward on the plinth so the Peace silhouette reads from the riding approach.
-    sculpture(m,plinth)
-    verts, _, _ = m.parts["Iron"]
-    for i, (x, y, z) in enumerate(verts):
-        if z > plinth-.07:
-            verts[i] = (x, y+.60, plinth+(z-plinth)*1.12)
+    m = Landmark("wellington-arch", ORIGIN, AZIMUTH, "1056_359", PALETTE)
+    architecture(m)
+    passage(m)
     tree, verts, triangles = bvh(m)
-    path=next(e for e in GRAPH["edges"] if e["id"]=="wellington-arch")
-    points=[(p["e"],p["n"],p["h"]) for p in path["points"]]
-    check_ribbon(m,tree,points,path["widthM"],6,(-8.65,8.65,-3.3,3.3))
-    assert 5000 < triangles < 28000
-    print(f"Wellington Arch: {triangles} triangles; {max(p[2] for p in verts)-GROUND:.2f} m above pavement")
+    path = next(e for e in GRAPH["edges"] if e["id"] == "wellington-arch")
+    points = [(p["e"], p["n"], p["h"]) for p in path["points"]]
+    check_ribbon(m, tree, points, path["widthM"], 6, (-8.4, 8.4, -3.3, 3.3))
+    assert 5000 < triangles <= 50000, triangles      # art bible: hero landmark LOD0
+    top = max(p[2] for p in verts)
+    assert abs(top-PLINTH_TOP) < 1e-6, top           # only the statue stands above the plinth
+    print(f"Wellington Arch: {triangles} triangles; plinth top {PLINTH_TOP-GROUND:.2f} m above the pavement ({PLINTH_TOP:.2f})")
     write(m, prepare_mesh)
 
 
