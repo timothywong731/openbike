@@ -32,6 +32,7 @@ public partial class NetworkLife : Node {
     _busRoad = KerbParking.BusRoad(streamer.Kit.Markings) ?? ((edge, _) => LondonFrontages.IsRoad(edge));
     var cuts = WalkerClearance.Cuts(graph.Edges.Values, streamer.Kit.WideMall); // The Mall by its drawn width: no walker in its carriageway
     if (ix.Area == "london_p1" && PalaceDressing.Available) cuts = cuts.Append(PalaceSite.MemorialWalkClearing);
+    cuts = cuts.Concat(TrafalgarSite.WalkClearings(streamer.Kit.Heritage)); // and off Trafalgar Square's walls, plinths, lamps, basins and podium
     var roads = _roads = new FootpathNet.Roads(cuts, _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";
     streamer.BuildLife = (c, json, paths) => Read(dir + c.Id + "/", json, paths, roads, _o);
