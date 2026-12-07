@@ -1,11 +1,12 @@
-"""Model two recognizable London silhouettes at their OS grid positions (Horse Guards: horse_guards.py)."""
+"""Model London Central Mosque at its OS grid position (Horse Guards: horse_guards.py, which shares these helpers; St Martin-in-the-Fields:
+trafalgar_buildings.py)."""
 import math
 import sys
 from pathlib import Path
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from park_landmarks import bvh, cornice, write
-from route_landmarks import site, order
+from park_landmarks import bvh, write
+from route_landmarks import site
 from wellington import prepare_mesh
 
 
@@ -64,58 +65,6 @@ def balustrade(m,x0,x1,y,z):
         x=x0+(x1-x0)*(i+.5)/count
         m.rings(x,y,[(z+.105,.12,.12),(z+.21,.13,.13),(z+.41,.086,.086),
                      (z+.59,.058,.058),(z+.77,.10,.10)],6,1)
-
-
-def saint_martin():
-    m,z=site("st-martin-in-the-fields",530102.7,180541.3,-88.1)
-    w=12.35
-    m.box(-w,w,-17.05,24.53,z-1.6,z+16.42,0)
-    cornice(m,-w,w,-17.05,24.53,z+15.93,1.22)
-    cornice(m,-w,w,-17.05,24.53,z+6.46,.44)
-    gable_roof(m,-w-.19,w+.19,-16.2,24.61,z+16.73,3.8)
-    for side in (-1,1):
-        for j in range(6):
-            pos=-13.6+j*6.28
-            def return_bays():
-                glazing(m,0,0,z+2.55,2.1,2.76,.75)
-                glazing(m,0,0,z+8.08,2.72,4.59,1.31)
-                m.box(2.42,2.79,-.26,.02,z+7.13,z+15.78,1)
-            face(m,side*math.pi/2,side*(w+.012),pos,return_bays)
-        glazing(m,side*10.63,-17.08,z+8.36,1.18,4.24,.54)
-        order(m,side*10.91,-17.67,z+2.21,z+15.385,.37)
-    for i in range(8):
-        h=z-.6+i*.359
-        m.box(-10.45+i*.023,10.45-i*.024,-25.72+i*.355,-16.92+i*.008,h-.28,h+.365,3,"Paving")
-    for y in (-22.42,-20.3):
-        for x in (-8.32,-5.02,-1.69,1.69,5.02,8.32):
-            order(m,x,y,z+2.23,z+14.52,.438)
-    m.box(-9.58,9.58,-23.28,-16.92,z+14.48,z+15.53,0)
-    cornice(m,-9.6,9.6,-23.32,-16.91,z+15.51,.94)
-    pediment(m,19.65,-23.34,-16.88,z+16.12,3.77)
-    for x in (-4.2,0,4.2):
-        glazing(m,x,-17.105,z+2.78,2.02 if not x else 1.53,4.2,.53)
-    for x in (-4.58,0,4.58):
-        face(m,math.pi,0,24.56,lambda: glazing(m,x,0,z+8.13,3.5 if x==0 else 1.75,4.72,1.18 if x==0 else .44))
-    # The portico reads as a distinct layer in front of Gibbs' stacked clock tower and spire.
-    y=-12.3
-    for radius,low,high in ((5.09,15.46,21.2),(4.43,21.11,26.49),(3.43,26.43,33.01),(2.86,32.96,37.22)):
-        m.box(-radius,radius,y-radius,y+radius,z+low,z+high,0)
-        cornice(m,-radius,radius,y-radius,y+radius,z+high-.11,.47)
-    for i in range(4):
-        t=i*math.tau/4
-        def tower_face():
-            glazing(m,0,-3.45,z+27.08,2.99,3.48,1.36,3)
-            for x in (-2.32,2.32):
-                order(m,x,-3.56,z+26.57,z+32.83,.216)
-            m.box(-1.3,1.3,-4.50,-4.37,z+22.84,z+25.44,2)
-            clock(m,0,-4.505,z+24.14,1.19)
-        face(m,t,0,y,tower_face)
-    m.rings(0,y,[(z+37.18,3.02,3.02),(z+37.49,3.03,3.03),(z+39.2,2.28,2.28),
-                 (z+43.1,1.65,1.65),(z+52.4,.78,.78),(z+56.6,.19,.19)],12,9,"Slate")
-    m.oval(0,y,z+56.78,.245,.245,.24,6,"Iron")
-    m.beam((0,y,z+56.8),(0,y,z+58.10),.071,6,"Iron")
-    m.beam((-.56,y,z+57.54),(.56,y,z+57.54),.057,6,"Iron")
-    return m
 
 
 def clock(m,x,y,z,r):
@@ -188,7 +137,7 @@ def mosque():
 
 
 if __name__ == "__main__":
-    for asset in (saint_martin(),mosque()):
+    for asset in (mosque(),):   # St Martin-in-the-Fields: trafalgar_buildings.py
         _,_,triangles=bvh(asset)
         assert 800 <= triangles <= 27000,(asset.name,triangles)
         print(f"{asset.name}: {triangles} triangles")

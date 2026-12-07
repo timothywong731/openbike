@@ -22,6 +22,10 @@ public partial class HeritageDressing : Node3D {
     ("mall-artillery-memorial", 529809.61, 180158.84),
     ("horse-guards", 530088.6, 180090),
     ("st-martin-in-the-fields", 530102.7, 180541.3),
+    ("national-gallery", 529970.0, 180557.0),
+    ("canada-house", 529919.7, 180433.01),
+    ("south-africa-house", 530094.86, 180466.32),
+    ("grand-buildings", 530142.23, 180389.0),
     ("london-central-mosque", 527382, 182715.23),
   ];
 

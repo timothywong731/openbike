@@ -30,7 +30,7 @@ TONES = {
     "Limestone Trim": (STONE, "d9d0be"), "Limestone Shade": (STONE, "bdaf97"), "Soffit": (STONE, "ab9e86"),
     "Recess": (STONE, "897f6e"), "Granite": (STONE, "c2bbb0"), "Granite Shade": (STONE, "a59e94"), "Bath Stone": (STONE, "d4c19c"),
     "Bath Shade": (STONE, "b9a582"), "Paving": (STONE, "e7c9ae"),
-    "Window Sash": (FINISH, "eee5d3"), "Lead": (FINISH, "b0aeb7"), "Slate": (FINISH, "897f80"), "Iron": (FINISH, "1c1b20"),
+    "Window Sash": (FINISH, "eee5d3"), "Lead": (FINISH, "b0aeb7"), "Slate": (FINISH, "897f80"), "Roof Slate": (FINISH, "5c6370"), "Iron": (FINISH, "1c1b20"),
     "Bronze": (FINISH, "59504e"), "Bronze Light": (FINISH, "6b605c"), "Brick": (FINISH, "cd673d"), "Door": (FINISH, "3a302c"),
     "Glass Dark": (FINISH, "4a5f70"),   # glass in a two-material building (no London Glazing draw)
     "Window Glass": (GLAZING, "526b7e"), "Gilt": (GLAZING, "d9a52a"), "Lantern Glass": (GLAZING, "d6c9a2"),
