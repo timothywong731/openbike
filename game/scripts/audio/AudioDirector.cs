@@ -24,6 +24,7 @@ public partial class AudioDirector : Node {
   readonly Dictionary<string, bool> _bad = [];  // tracks that failed to load: logged once, skipped
 
   ulong _nextAtMs;                       // StartNext cooldown, so a bad track can never spin per frame
+  readonly bool _log = OS.GetCmdlineUserArgs().Contains("--audio-log"); // dev: every sting and UI sound as it plays
   public override void _EnterTree() => I = this;
   public override void _ExitTree() { if (I == this) I = null; }
 
@@ -107,6 +108,7 @@ public partial class AudioDirector : Node {
     if (LoadSfx(id) is not { } stream) return;
     var p = new AudioStreamPlayer { Stream = stream, Bus = "Effects", VolumeDb = volumeDb };
     AddChild(p); p.Finished += p.QueueFree; p.Play();
+    if (_log) GD.Print($"[audio-log] sting {id} {volumeDb:0} dB");
   }
 
   // ---------- music ----------

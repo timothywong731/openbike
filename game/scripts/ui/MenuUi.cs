@@ -26,7 +26,7 @@ public static partial class Ui {
     var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", pill ? 6 : 0);
     var buttons = new List<Button>();
     foreach (var t in state.Tabs) {
-      var b = Button(t, () => state.Select(t), minW: minW, minH: MinTap);
+      var b = Button(t, () => state.Select(t), minW: minW, minH: MinTap, sfx: "ui_toggle"); // a tab: the light tick (two generated tab ticks came back silent)
       b.Name = "Tab" + t.Replace(" ", "");
       buttons.Add(b); row.AddChild(b);
     }

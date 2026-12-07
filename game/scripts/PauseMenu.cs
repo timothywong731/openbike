@@ -25,12 +25,12 @@ public partial class PauseMenu : CanvasLayer {
 
   readonly ulong _openedFrame = Engine.GetProcessFrames();
 
-  public override void _EnterTree() => AudioDirector.I?.SetRidePaused(true); // ambience ducks, bike loops pause
+  public override void _EnterTree() { AudioDirector.I?.SetRidePaused(true); Ui.Sfx("ui_open"); } // ambience ducks, bike loops pause
   public override void _ExitTree() => AudioDirector.I?.SetRidePaused(false);
 
   public override void _UnhandledInput(InputEvent e) {
     // ignore the very Escape press that opened this menu (it can be dispatched to the new node in the same frame)
     if (Engine.GetProcessFrames() == _openedFrame) return;
-    if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Resume?.Invoke(); }
+    if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Ui.Sfx("ui_close"); Resume?.Invoke(); }
   }
 }

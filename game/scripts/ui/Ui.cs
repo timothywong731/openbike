@@ -45,17 +45,23 @@ public static partial class Ui {
     return r;
   }
 
-  public static Button Button(string text, Action onPress, bool primary = false, int minW = 0, int minH = MinTap) {
+  /// <param name="sfx">The press sound; by default from the label: Close and × the card closing (ui_close), Back to menu ui_back, ERG
+  /// ui_toggle, else ui_click.</param>
+  public static Button Button(string text, Action onPress, bool primary = false, int minW = 0, int minH = MinTap, string? sfx = null) {
     var b = new Button { Text = text, CustomMinimumSize = new Vector2(minW, minH), FocusMode = Control.FocusModeEnum.None };
     if (primary) b.ThemeTypeVariation = "Primary";
-    var sfx = text is "Close" or "Back to menu" or "×" ? "ui_back" : text is "ERG" ? "ui_toggle" : "ui_click";
-    b.Pressed += () => AudioDirector.I?.PlaySting(sfx, UiDb);
+    sfx ??= text is "Close" or "×" ? "ui_close" : text is "Back to menu" ? "ui_back" : text is "ERG" ? "ui_toggle" : "ui_click";
+    b.Pressed += () => Sfx(sfx);
     b.Pressed += onPress;
     return b;
   }
 
   /// <summary>UI sounds sit under the stings: riders find loud interface dings annoying.</summary>
   public const float UiDb = -6;
+
+  /// <summary>An interface sound at the UI level: ui_open when a card opens, ui_close when one closes without its Close button, banner_pop
+  /// for a HUD banner that has no sting of its own.</summary>
+  public static void Sfx(string id) => AudioDirector.I?.PlaySting(id, UiDb);
 
   public static Label Label(string text, string variation = "", Color? color = null, bool wrap = false) {
     var l = new Label { Text = text };

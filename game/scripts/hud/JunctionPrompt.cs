@@ -49,7 +49,7 @@ public partial class JunctionPrompt : PanelContainer {
   /// <summary>Call every ride frame: follows the cursor's next junction.</summary>
   public void Refresh() {
     var v = JunctionView.For(_cursor.Prompt, _cursor.OnRoute, _cursor.RejoinRoadName);
-    if (Visible != v is not null) Visible = v is not null;
+    if (Visible != v is not null) { Visible = v is not null; if (Visible) Ui.Sfx("banner_pop"); } // a junction coming up: heard as well as seen
     if (v is null) { _shown = null; return; }
     if (_shown is null || _shown.Status != v.Status || _shown.Locked != v.Locked || !_shown.Options.SequenceEqual(v.Options)) Rebuild(v);
     _shown = v;

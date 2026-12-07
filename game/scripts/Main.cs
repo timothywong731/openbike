@@ -289,7 +289,7 @@ public partial class Main : Control {
     var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(card); _profilePanel.AddChild(center);
   }
 
-  void ShowProfile() => _profilePanel.Visible = true;
+  void ShowProfile() { _profilePanel.Visible = true; Ui.Sfx("ui_open"); }
 
   string RideText() => _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? $"Ride {App.I.Route().Name}" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
 
@@ -410,6 +410,7 @@ public partial class Main : Control {
   /// (AudioDirector.ApplySettings); World detail applies when the next ride builds its world. Every change is saved.</summary>
   void ShowAudioWorld() {
     if (_audioWorld is not null) return;
+    Ui.Sfx("ui_open");
     var layer = _audioWorld = new CanvasLayer { Layer = 22 }; // above the ride menu (20)
     var root = new Control { Theme = Ui.Theme }; root.SetAnchorsPreset(LayoutPreset.FullRect); layer.AddChild(root);
     root.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
@@ -517,7 +518,7 @@ public partial class Main : Control {
       + "\nASSET SOURCES IN FULL (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
-    _creditsText = text;
+    _creditsText = text; Ui.Sfx("ui_open");
     var layer = new Control { Theme = Ui.Theme }; layer.SetAnchorsPreset(LayoutPreset.FullRect);
     layer.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(820, 0) }; col.AddThemeConstantOverride("separation", 10);
