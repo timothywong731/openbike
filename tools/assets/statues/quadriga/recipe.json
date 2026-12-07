@@ -1,0 +1,177 @@
+{
+ "name": "wellington-quadriga",
+ "statue": "Wellington Arch quadriga (Adrian Jones, 1912, bronze): Peace descending on the chariot of war. Four rearing horses abreast in one compact team, the outer pair splayed outward; a two-wheeled war chariot right behind their rumps, heaped at the back with trophies (cannon, captured standards); the boy driver at its front leaning forward with the reins; winged Peace standing on it with the laurel wreath raised.",
+ "scale_note": "About 1.45x the first build: horses 5.1-5.25 m tall rearing (much larger than life), reared 15 deg steeper than the concept so their heads come up over the hind legs; Peace 6.3 m to the wreath, standing on the chariot deck at 3.0 m with her waist above the horses' heads and the wreath at about 1.8x horse height: 9.3 m high, 6.8 m long and 5.9 m wide overall. Rupert Harris Conservation, who restored the group, quote 12 m high and 13 m long; photographs put it at roughly a third of the arch-plus-group height, nearer 9-10 m on the game's 16.9 m attic, so 9.3 m was chosen to sit on the game arch's 9.0 x 6.5 m quadriga plinth. plinth_m is that plinth's top above the pavement in tools/assets/wellington.py (body + 5.23 m = 16.86 m). Checked from road level on a stand-in arch: from 40 m at the front three-quarter Peace shows from the waist up above the team.",
+ "lod0": 12000,
+ "lod1": 4000,
+ "attempt": 3,
+ "plinth_m": 16.9,
+ "generation": {
+  "image_workflow": "../comfy/concept_flux2_klein4b.json",
+  "image_note": "Qwen-Image (comfy/concept_qwen_image.json) stalled for VRAM on the shared 4090, so the route's Apache-2.0 fallback FLUX.2 klein 4B made the concepts.",
+  "shape_workflow": "../comfy/image_to_3d_trellis2.json",
+  "archive": "D:/Repositories/openbike-research/assets/statues/quadriga/ (concept PNGs and raw 150k-face TRELLIS GLBs, not in git)",
+  "elements": {
+   "horse": {
+    "prompt_file": "raw/a1/horse-concept.workflow.json",
+    "image_seed": 101,
+    "shape_seed": 1,
+    "shape": "raw/a1/horse-solid.SaveGLB.glb",
+    "source": "sources/horse.glb (parts.py derives sources/horse-rearing.glb: plinth cut, reared 15 deg steeper)"
+   },
+   "chariot": {
+    "prompt_file": "raw/a3/chariot-concept.workflow.json",
+    "image_seed": 313,
+    "shape_seed": 1,
+    "shape": "raw/a3/chariot-solid.SaveGLB.glb",
+    "source": "sources/chariot.glb",
+    "use": "the boy driver only: a cut box strips the four-wheeled tub below his hips"
+   },
+   "peace": {
+    "prompt_file": "raw/a1/peace-concept.workflow.json",
+    "image_seed": 303,
+    "shape_seed": 1,
+    "shape": "raw/a1/peace-solid.SaveGLB.glb",
+    "source": "sources/peace.glb"
+   },
+   "war-chariot": {
+    "procedural": "parts.py (Blender, no generation)",
+    "source": "sources/war-chariot.glb"
+   }
+  }
+ },
+ "base": {
+  "size": [
+   5.6,
+   5.4,
+   0.25
+  ],
+  "at": [
+   0,
+   1.25,
+   0
+  ],
+  "finish": "bronze"
+ },
+ "parts": [
+  {
+   "glb": "sources/horse-rearing.glb",
+   "finish": "bronze",
+   "share": 0.165,
+   "share_lod1": 0.13,
+   "height_m": 5.25,
+   "cut_below_m": 0.05,
+   "at": [
+    -1.65,
+    0.25,
+    0.15
+   ],
+   "yaw_deg": -25
+  },
+  {
+   "glb": "sources/horse-rearing.glb",
+   "finish": "bronze",
+   "share": 0.165,
+   "share_lod1": 0.13,
+   "height_m": 5.1,
+   "cut_below_m": 0.05,
+   "at": [
+    -0.55,
+    0,
+    0.15
+   ],
+   "yaw_deg": -8
+  },
+  {
+   "glb": "sources/horse-rearing.glb",
+   "finish": "bronze",
+   "share": 0.165,
+   "share_lod1": 0.13,
+   "height_m": 5.1,
+   "cut_below_m": 0.05,
+   "at": [
+    0.55,
+    0.05,
+    0.15
+   ],
+   "yaw_deg": 8,
+   "mirror": true
+  },
+  {
+   "glb": "sources/horse-rearing.glb",
+   "finish": "bronze",
+   "share": 0.165,
+   "share_lod1": 0.13,
+   "height_m": 5.25,
+   "cut_below_m": 0.05,
+   "at": [
+    1.65,
+    0.3,
+    0.15
+   ],
+   "yaw_deg": 25,
+   "mirror": true
+  },
+  {
+   "glb": "sources/war-chariot.glb",
+   "finish": "bronze",
+   "procedural": true,
+   "share": 0.1,
+   "share_lod1": 0.27
+  },
+  {
+   "glb": "sources/chariot.glb",
+   "finish": "bronze",
+   "share": 0.05,
+   "share_lod1": 0.05,
+   "height_m": 2.8,
+   "rotate_deg": [
+    0,
+    0,
+    -90
+   ],
+   "at": [
+    0,
+    1.1,
+    1.84
+   ],
+   "cut_boxes": [
+    [
+     [
+      -4,
+      -4,
+      -1
+     ],
+     [
+      4,
+      8,
+      3.3
+     ]
+    ]
+   ]
+  },
+  {
+   "glb": "sources/peace.glb",
+   "finish": "bronze",
+   "share": 0.17,
+   "share_lod1": 0.14,
+   "height_m": 6.3,
+   "at": [
+    0,
+    2.35,
+    3.0
+   ]
+  }
+ ],
+ "concepts": [
+  "raw/a1/horse-concept.png",
+  "raw/a3/chariot-concept.png",
+  "raw/a1/peace-concept.png"
+ ],
+ "attempts": [
+  "a1: horse, chariot, Peace concepts (klein 4B seeds 101/202/303) -> TRELLIS.2 seed 1. Horse and Peace kept; chariot came out a four-wheeled cart with a seated boy.",
+  "a2: chariot concept only (seed 212, 'two-wheeled'): still a four-wheeled cart, seated boy. Rejected at the image; no 3D run.",
+  "a3: chariot concept only (seed 313, side view, basket car): boy standing and leaning forward with the reins (kept); the tub still has wheels front and back.",
+  "fix (no generation; all three attempts used): parts.py builds the two-wheeled war chariot (one axle, spoked wheels, tall D-plan body to the horses' withers, cannon, two draped standards raked back, a cloth over the open rear) and derives the steeper-rearing horse; the a3 boy is kept above a cut box as the driver leaning over the front; the team is closed up (inner pair x +-0.55 m turned 8 deg out, outer pair +-1.65 m splayed 25 deg out); Peace stands on the chariot deck, raised 2.3 m; the whole group is about 1.45x larger."
+ ]
+}
