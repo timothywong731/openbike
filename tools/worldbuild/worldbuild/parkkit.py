@@ -12,7 +12,8 @@ placed by the game's ParkKitDressing). One list, `items: [{kind, e, n, fe, fn, w
             fountain  amenity=fountain outside buildings, a node or a basin up to FOUNTAIN_M2; never Trafalgar Square's (M11 builds them)
   fe, fn    the unit direction the front faces: toward the nearest path or road within FACE_M, else the footprint's long side's normal
   w, d      the footprint's minimum rectangle, w across the front and d deep (the front squared to its side nearest the path), or 0
-  replaces  the world.json building id ("osm-<way>") the model stands in for: the game leaves that extrusion out
+  replaces  the world.json building id ("osm-<way>") the model stands in for: the game leaves that extrusion out, and e, n are its
+            footprint's centre (a cafe node mapped inside its building moves there)
 A kiosk, pavilion or hut footprint longer than its model stretches (MAX_W, a pavilion over MAX_ASPECT) keeps its own building. Only
 items inside the area's chunks are kept (the game has no ground elsewhere), but the cabmen's shelters all are: london_p1 has none
 inside its chunks (the nearest, Grosvenor Gardens, is 0.5 km from Constitution Hill), so they stand once the network reaches them. One extra Overpass query, cached as
@@ -133,11 +134,8 @@ def build(kit, parks, buildings, paths, chunks):
         shape = _shape(el)
         if shape is None or shape.is_empty:
             continue
-        centre = shape.centroid
-        cabmen = "cabmen" in tags.get("name", "").lower()
-        if (int(centre.x // 500), int(centre.y // 500)) not in chunks and not cabmen:   # a shelter waits for the network to reach it
-            continue
-        if tags.get("amenity") == "fountain" and box(*TRAFALGAR).contains(centre):
+        at = centre = shape.centroid   # at: where OSM puts the feature (the park test); centre: where its model stands
+        if tags.get("amenity") == "fountain" and box(*TRAFALGAR).contains(at):
             continue
         poly = shape if shape.geom_type == "Polygon" else None
         replaces, footprint = None, None
@@ -146,13 +144,17 @@ def build(kit, parks, buildings, paths, chunks):
         elif poly is not None and tags.get("amenity") == "fountain":
             footprint = poly   # a mapped basin: its size, no building to stand in for
         else:   # a point, or an area that is no building (a cafe's terrace): where it is, and the building there if any
-            host = building_at(centre)
+            host = building_at(at)
             if host is not None:   # indoor taps and fountains stay out; a cafe or kiosk may be its building
                 if tags.get("amenity") in ("drinking_water", "fountain", "telephone"):
                     continue
                 replaces, footprint = host
+                centre = footprint.centroid   # the model fills the building it stands in for, not the node's spot in it
+        cabmen = "cabmen" in tags.get("name", "").lower()
+        if (int(centre.x // 500), int(centre.y // 500)) not in chunks and not cabmen:   # a shelter waits for the network to reach it
+            continue
         w, d, axis = rectangle(footprint) if footprint is not None else (0, 0, None)
-        kind = kind_of(tags, footprint.area if footprint is not None else 0, in_park(centre), w, d)
+        kind = kind_of(tags, footprint.area if footprint is not None else 0, in_park(at), w, d)
         if kind is None:
             continue
         if kind in ("drinking", "k2", "k6"):   # small: a point, and whatever footprint it sits in stays

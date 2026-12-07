@@ -70,9 +70,18 @@ def test_size_decides_kiosk_pavilion_or_nothing():
 
 def test_a_cafe_node_takes_its_small_building_and_one_model_per_building():
     hut = Polygon(square(528100, 183100, 5, 4))
-    out = run(node(1, 528100, 183100, amenity="cafe"), way(9, square(528100, 183100, 5, 4), building="kiosk"),
+    out = run(node(1, 528101.5, 183100, amenity="cafe"), way(9, square(528100, 183100, 5, 4), building="kiosk"),
               buildings=[("osm-9", hut)])
     assert [(i["kind"], i.get("replaces"), i["osm"]) for i in out] == [("kiosk", "osm-9", "node/1")]
+    assert (out[0]["e"], out[0]["n"]) == (528100, 183100)   # the node is 1.5 m off: the model stands on the building it replaces
+
+
+def test_an_off_centre_cafe_node_or_terrace_stands_on_its_buildings_centre():
+    hall = Polygon(square(528200, 183200, 12, 9))
+    out = run(node(1, 528202.4, 183201.8, amenity="cafe"), way(2, square(528302, 183200, 6), amenity="cafe"),   # 3 m off; a terrace 2 m off
+              buildings=[("osm-50", hall), ("osm-51", Polygon(square(528300, 183200, 12, 9)))])
+    assert [(i["kind"], i["replaces"], i["e"], i["n"]) for i in out] == [("pavilion", "osm-50", 528200, 183200),
+                                                                         ("pavilion", "osm-51", 528300, 183200)]
 
 
 def test_indoor_taps_and_fountains_left_out_and_small_kit_never_replaces():
