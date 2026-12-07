@@ -674,7 +674,7 @@ def write(name, m, origin):
 
 
 def manifest():
-    """game/assets/manifest/regents.json: each GLB's site (its origin; heights are OD, so h 0; the model's axes are the world's, bearing
+    """game/assets/manifest/regents.json: the park's bounds (RegentsSet.InPark: the gates in it get the Nash pier); each GLB's site (its origin; heights are OD, so h 0; the model's axes are the world's, bearing
     180 in StatueSite's convention), its batch (descriptive only: the east/south/west group; not used for merging), and the OSM
     buildings it replaces."""
     assets = []
@@ -689,7 +689,9 @@ def manifest():
                            site=dict(e=o[0], n=o[1], h=0, bearing=180)))
     assets.append(dict(name="regents-gate-pier", kit_only=True))
     lines = ",\n".join("  " + json.dumps(a) for a in assets)
-    MANIFEST.write_text('{\n "dir": "res://assets/models/landmarks/",\n "assets": [\n' + lines + "\n ]\n}\n", encoding="utf-8")
+    park = json.dumps(dict(zip(("e0", "n0", "e1", "n1"), spec.PARK)))   # the park's bounds: _regents.PARK reads them from here
+    MANIFEST.write_text('{\n "dir": "res://assets/models/landmarks/",\n "park": ' + park + ',\n "assets": [\n' + lines + "\n ]\n}\n",
+                        encoding="utf-8")
 
 
 def main():

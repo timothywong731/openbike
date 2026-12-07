@@ -164,6 +164,17 @@ def test_manifest_lists_every_glb_with_its_replaced_buildings():
         assert (MODELS / f"{a['name']}.glb").exists()
 
 
+def test_park_bounds_are_the_manifests_and_hold_every_site():
+    """The park's one source is regents.json's "park" (RegentsSet.InPark reads it; _regents.PARK too): every terrace and lodge
+    stands inside it, so its gates are inside it as well."""
+    doc = json.loads((ROOT / "game/assets/manifest/regents.json").read_text(encoding="utf-8"))
+    e0, n0, e1, n1 = spec.PARK
+    assert doc["park"] == dict(e0=e0, n0=n0, e1=e1, n1=n1)
+    for a in doc["assets"]:
+        if "site" in a:
+            assert e0 < a["site"]["e"] < e1 and n0 < a["site"]["n"] < n1, a["name"]
+
+
 LIDAR = ROOT / "tools/worldbuild/data/raw/lidar"
 
 

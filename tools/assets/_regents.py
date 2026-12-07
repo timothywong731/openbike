@@ -22,6 +22,8 @@ Kit vocabulary, per part:
 - order: the giant order (corinthian unless named); batch: descriptive only (the east/south/west group); not used for merging.
 - domes: Sussex Place's pointed domes over its canted bay-turrets, where the DSM peaks.
 """
+import json
+from pathlib import Path
 
 TERRACES = [
     # Cumberland Terrace (NHLE 1067386, Nash and J Thomson, c.1827): three blocks joined by triumphal arches (an archway flanked by
@@ -174,5 +176,8 @@ LODGES = [
     dict(name="gloucester-gate-lodge", batch="east", ways=[129375938, 211496378, 211496377], storeys=2, roof_over=2.0),
 ]
 
-# Gate piers stand where the network's barriers close a side street named "... Gate" (worldbuild.chunks.barriers) inside this box.
-PARK = (527250.0, 182000.0, 528950.0, 183700.0)
+# Gate piers stand where the network's barriers close a side street named "... Gate" (worldbuild.chunks.barriers) inside this box:
+# (e0, n0, e1, n1), BNG. Its one source is game/assets/manifest/regents.json's "park", which RegentsSet (C#) parses; regents.py's
+# manifest() writes it back unchanged.
+_MANIFEST = Path(__file__).resolve().parents[2] / "game/assets/manifest/regents.json"
+PARK = tuple(json.loads(_MANIFEST.read_text(encoding="utf-8"))["park"][k] for k in ("e0", "n0", "e1", "n1"))

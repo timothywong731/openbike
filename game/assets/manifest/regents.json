@@ -1,5 +1,6 @@
 {
  "dir": "res://assets/models/landmarks/",
+ "park": {"e0": 527250.0, "n0": 182000.0, "e1": 528950.0, "n1": 183700.0},
  "assets": [
   {"name": "cumberland-terrace", "kit_only": true, "batch": "east", "replaces": ["osm-26709978", "osm-26710186", "osm-26710189", "osm-211683015"], "site": {"e": 528695.7, "n": 183094.5, "h": 0, "bearing": 180}},
   {"name": "chester-terrace", "kit_only": true, "batch": "east", "replaces": ["osm-26709927", "osm-211683014", "osm-211683761", "osm-1393247041"], "site": {"e": 528754.4, "n": 182758.1, "h": 0, "bearing": 180}},
