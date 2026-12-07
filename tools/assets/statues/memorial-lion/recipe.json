@@ -1,0 +1,80 @@
+{
+ "name": "memorial-lion",
+ "statue": "Victoria Memorial bronze lion group (Sir Thomas Brock, 1911, bronze), one model reused at the memorial's four corners. Representative group: Peace. A great lion strides forward on all four paws, head held level, mouth open, heavy mane; Peace, a semi-draped woman in a flowing robe and cloak, laurel-crowned, strides beside it on its right flank at the shoulder, her outer (right) arm raised high with an olive branch. The other groups (Progress: a youth with a torch; Agriculture: a peasant woman with a sickle and sheaf; Manufacture: a blacksmith with a hammer) share the striding lion and the figure-beside-it composition.",
+ "scale_note": "The Victorian Web gives Peace and Progress as 11 ft 6 in (3.5 m) high: the bronze self-base (0.2 m) plus Peace 3.3 m to the olive branch, so her head is at about 2.85 m (1.6x life). Photographs (viewed only: Victorian Web 18c, 18d and the rear view) put the top of the lion's mane at Peace's chest or waist and its back at her hip, about 0.55 of her height (about 1.45 m): lion 1.95 m to the head top (its back at about 1.45 m), about 2.5 m nose to tail, so Peace clearly dominates the group and her head and torso clear the mane from every side. plinth_m is the game's pedestal: tools/assets/palace.py stands each group at the memorial podium datum + 3.65 m (stone pedestal and cornice); no published figure for the real pedestal was found.",
+ "front": "the lion walks toward -Y (glTF +Z); Peace on its -X flank (its right)",
+ "lod0": 4000,
+ "lod1": 1500,
+ "plinth_m": 3.65,
+ "generation": {
+  "image_workflow": "../comfy/concept_flux2_klein4b.json",
+  "shape_workflow": "../comfy/image_to_3d_trellis2.json",
+  "archive": "D:/Repositories/openbike-research/assets/statues/memorial-lion/ (concept PNGs and raw 150k-face TRELLIS GLBs, not in git)",
+  "elements": {
+   "lion": {
+    "prompt_file": "raw/a2/lion-concept.workflow.json",
+    "image_seed": 411,
+    "shape_seed": 1,
+    "shape": "raw/a2/lion-solid.SaveGLB.glb",
+    "source": "sources/lion.glb",
+    "rejected": "raw/a1/lion-concept.workflow.json (seed 401): roaring at the sky with a splayed stance, unlike Brock's level-headed striding lion"
+   },
+   "peace": {
+    "prompt_file": "raw/a1/peace-concept.workflow.json",
+    "image_seed": 402,
+    "shape_seed": 1,
+    "shape": "raw/a1/peace-solid.SaveGLB.glb",
+    "source": "sources/peace.glb"
+   }
+  },
+  "upload_note": "from the a1 Peace on, each concept was copied to a memlion-<attempt>-<element>-concept.png name before upload (see the solid workflow's LoadImage), so parallel builders' uploads into the shared ComfyUI input folder cannot collide with it; the a1 lion went up under its own name and its cut-out was checked"
+ },
+ "base": {
+  "size": [
+   2.2,
+   2.45,
+   0.2
+  ],
+  "at": [
+   -0.45,
+   0.12,
+   0
+  ],
+  "finish": "bronze"
+ },
+ "parts": [
+  {
+   "glb": "sources/lion.glb",
+   "finish": "bronze",
+   "share": 0.52,
+   "height_m": 1.95,
+   "at": [
+    0,
+    0,
+    0.17
+   ]
+  },
+  {
+   "glb": "sources/peace.glb",
+   "finish": "bronze",
+   "share": 0.45,
+   "height_m": 3.3,
+   "at": [
+    -0.67,
+    -0.3,
+    0.17
+   ]
+  }
+ ],
+ "concepts": [
+  "raw/a2/lion-concept.SaveImage.png",
+  "raw/a1/peace-concept.SaveImage.png"
+ ],
+ "attempts": [
+  "a1: lion and Peace concepts (klein 4B seeds 401/402) -> TRELLIS.2 seed 1. Peace kept (striding, right arm raised with the olive branch, laurel wreath, robe and cloak). The lion stood on all fours but roared straight up with a splayed, crouched stance.",
+  "a2: lion only (seed 411, 'walking slowly, head held level, mouth slightly open, legs close under its body'): a calm striding lion with a heavy mane, square to the axes. Kept.",
+  "Composition (no generation): lion 1.95 m to the head top (about 2.5 m nose to tail), walking toward -Y; Peace 3.3 m to the olive branch on its right (-X) flank at the shoulder, her cloak touching its side; both on a 2.2 x 2.45 x 0.2 m bronze self-base. One attempt left unused.",
+  "Fix round 1 (recipe only, no generation): the lion was about 25% too big beside Peace (its head reached her chin). Lion 2.4 -> 1.95 m, Peace moved to [-0.67, -0.3] to keep her cloak on the narrower flank, base 2.4 x 2.9 -> 2.2 x 2.45 m at [-0.45, 0.12]."
+ ],
+ "attempt": 2
+}
