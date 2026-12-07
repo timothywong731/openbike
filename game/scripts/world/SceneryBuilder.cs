@@ -206,6 +206,7 @@ public static class SceneryBuilder {
     Planting.Add(steps, world, hm, kit, (_, _) => true, roads, WorldLoader.ReadLife(world.Area).Footpaths, is_, // M1's footpaths: kept clear, and tufted
       Planting.Props(oe, on, lamps, benches, bins));
     steps.Add(p => Aviary(p, hm, L, kit));
+    if (kit.Regents.Sites.Count > 0) steps.Add(p => p.AddChild(new RegentsDressing { Origin = (oe, on) })); // the Nash terraces, as the network's
     // Hand-placed props: drop them into this scene without touching code.
     steps.Add(p => { if (ResourceLoader.Exists("res://world/regents_park/Dressing.tscn")) p.AddChild(GD.Load<PackedScene>("res://world/regents_park/Dressing.tscn").Instantiate()); });
     var scenery = new Node3D { Name = "Scenery" };
@@ -260,15 +261,17 @@ public static class SceneryBuilder {
     }
     // Barriers: across each closed side street, laid out as M1's; heading_rad runs along the street, so the barrier's length axis is across it.
     var bxf = new Dictionary<(int, int), List<Transform3D>>(); var gxf = new Dictionary<(int, int), List<Transform3D>>();
+    var rxf = new Dictionary<(int, int), List<Transform3D>>();
     foreach (var b in barriers) {
       var pos = L(b.E, b.N, b.Z); var dir = new Vector3((float)Math.Sin(b.HeadingRad), 0, (float)-Math.Cos(b.HeadingRad));
       var w = MathF.Round((float)(b.WidthM > 0 ? b.WidthM : 6));
       var xf = new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2, 0)), pos + new Vector3(0, 0.1f, 0));
       BarrierUnits(bxf, xf, w, kit);
-      if (b.Gate) GatePiers(gxf, xf, w);
+      if (b.Gate) GatePiers(RegentsSet.InPark(b.E, b.N) ? rxf : gxf, xf, w); // the park's gates: Nash piers
     }
     foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Urban.TryGetValue(Bollard, out var bollard) ? bollard : kit.Barrier, l, TileCentre(k), BarrierRange));
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
+    foreach (var (k, l) in rxf) steps.Add(p => Multi(p, $"ParkGate_{k.Item1}_{k.Item2}", kit.ParkPier, l, TileCentre(k), BarrierRange));
     // Furniture by route (RoadDressings): kerb railings keep clear of OSM's (within a 4 m cell of one, or next to it)
     var osm = new HashSet<(int, int)>();
     foreach (var run in chunk.Railings)
@@ -336,6 +339,7 @@ public static class SceneryBuilder {
       if (PalaceSite.ReplacesBuilding(world.Area, b.Id, kit.Palace)) continue;
       if (NearbySite.Replaces(world.Area, b.Id, kit.Heritage)) continue;
       if (kit.ParkKit.Replaces(b.Id)) continue; // a kiosk, pavilion, hut or bandstand stands in (ParkKitDressing)
+      if (kit.Regents.Replaces(world.Area, b.Id)) continue; // a Nash terrace, Park Crescent or a lodge stands in (RegentsDressing)
       if (b.Name == "London Central Mosque") { if (landmarks) steps.Add(p => Mosque(p, b, L, kit)); continue; }
       if (b.Name == "BT Tower") { if (landmarks) steps.Add(p => BtTower(p, b, L, kit)); continue; }
       var fp = b.Footprint.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
@@ -495,7 +499,7 @@ public static class SceneryBuilder {
       }
     }
     foreach (var (k, l) in bxf) steps.Add(p => Multi(p, $"Barrier_{k.Item1}_{k.Item2}", kit.Urban.TryGetValue(Bollard, out var bollard) ? bollard : kit.Barrier, l, TileCentre(k), BarrierRange));
-    foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
+    foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.ParkPier, l, TileCentre(k), BarrierRange)); // the park's gates
     return gates;
   }
 
