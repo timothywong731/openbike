@@ -32,7 +32,15 @@ internal sealed class FrontageDressing : IDisposable {
 
   public bool Available => _meshes.Count > 0;
 
+  /// <summary>facades.json (worldbuild.facades, F2): each building's street, materials, roof and trade; empty when absent.</summary>
+  public LondonFacadeData Facades { get; }
+
+  /// <summary>The frontage site for a chunk's edges and roads, styled from facades.json.</summary>
+  public LondonFrontages Site(IEnumerable<GraphEdge> edges, IEnumerable<Road> roads) => new(edges, roads, Facades);
+
   public FrontageDressing() {
+    var facades = $"res://world_data/{WorldLoader.NetworkArea}/facades.json";
+    Facades = LondonFacadeData.Parse(Godot.FileAccess.FileExists(facades) ? Godot.FileAccess.GetFileAsString(facades) : null);
     if (OS.GetCmdlineUserArgs().Contains("--frontages-off")) return;
     const string atlas = "res://assets/textures/urban/frontage-signs.png";
     if (!ResourceLoader.Exists(atlas)) return;
@@ -46,7 +54,7 @@ internal sealed class FrontageDressing : IDisposable {
       _meshes[type] = ([primary, .. files.Skip(1).Select(asset => LoadMesh(asset.File))],
         files.Select(asset => asset.SignBase).ToArray(), width, height);
     }
-    GD.Print($"[frontages] {_meshes.Values.Sum(m => m.Meshes.Count(mesh => mesh is not null))} London facade models");
+    GD.Print($"[frontages] {_meshes.Values.Sum(m => m.Meshes.Count(mesh => mesh is not null))} London facade models, {Facades.Count} buildings styled from facades.json");
   }
 
   static Mesh? LoadMesh(string file) {
@@ -81,7 +89,7 @@ internal sealed class FrontageDressing : IDisposable {
         for (var i = 0; i < wall.Count; ++i) {
           var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
             && kit._meshes.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
-          var (variant, paint, sign, display) = LondonFrontages.Appearance(seed, wall, i);
+          var (variant, paint, sign, display) = LondonFrontages.Appearance(seed, wall, i, wall.Roof);
           var style = kit._meshes[type];
           if (style.Meshes[variant] is null) variant = 0;
           var signBase = style.SignBases[variant];

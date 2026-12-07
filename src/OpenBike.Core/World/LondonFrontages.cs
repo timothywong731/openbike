@@ -2,17 +2,23 @@ namespace OpenBike.Core.World;
 
 public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail }
 
+/// <summary>A fitted wall; Roof: its building's roofline when facades.json knows the building (F2), else null. Backdrop: a wall on
+/// one of F2's streets beyond the ridden district, which keeps to its roofline's first elevation (fewer batches off the route).</summary>
 public readonly record struct LondonWall(int Index, LondonBay Bay, double East, double North,
-    double OutEast, double OutNorth, double Width, int Count);
+    double OutEast, double OutNorth, double Width, int Count, LondonRoof? Roof = null, bool Backdrop = false);
 
 /// <summary>Fits sourced architectural bays to the road-facing walls of existing BNG building footprints.</summary>
 public sealed class LondonFrontages
 {
     readonly (string Id, double Width, double[][] Points)[] _roads;
     readonly LineIndex _routeViews = new();
+    readonly LondonFacadeData? _facades;
 
-    public LondonFrontages(IEnumerable<GraphEdge> edges, IEnumerable<Road>? sideStreets = null)
+    /// <summary>facades: the area's facades.json (F2). With it, the streets LondonFacades styles get frontages along their whole
+    /// length and their buildings' bays follow the building's own tags.</summary>
+    public LondonFrontages(IEnumerable<GraphEdge> edges, IEnumerable<Road>? sideStreets = null, LondonFacadeData? facades = null)
     {
+        _facades = facades;
         var all = edges.ToArray();
         foreach (var e in all)
             _routeViews.Add(e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), Math.Max(4, e.WidthM) / 2);
@@ -24,9 +30,15 @@ public sealed class LondonFrontages
         var park = all.Where(e => IsParkFrontage(e.Id) || e.Id == "the-mall")
             .Select(e => (e.Id, e.WidthM, e.Points.Where((_, i) => i % 4 == 0)
                 .Select(p => new[] { p.E, p.N, p.H }).ToArray()));
+        // With facades.json, F2's streets beyond the district are a backdrop: only their own buildings get frontages there.
+        var backdrop = facades is null ? [] : side.Where(r => LondonFacades.IsFittedStreet(r.Name))
+            .Select(r => (Backdrop, r.WidthM, r.Points.Where(p => !district.Near(p[0], p[1], 58)).ToArray()));
         _roads = [.. main, .. park, .. side.Select(r => ("side-street", r.WidthM, r.Points
-            .Where(p => district.Near(p[0], p[1], 58)).ToArray())).Where(r => r.Item3.Length > 0)];
+            .Where(p => district.Near(p[0], p[1], 58)).ToArray())), .. backdrop];
+        _roads = [.. _roads.Where(r => r.Points.Length > 0)];
     }
+
+    const string Backdrop = "backdrop";
 
     public static bool IsRoad(string id) => id is "baker-street" or "orchard-street" or "oxford-street";
 
@@ -41,7 +53,12 @@ public sealed class LondonFrontages
         var centreN = ring.Average(p => p[1]);
         var primaryWall = Enumerable.Range(0, ring.Length).MaxBy(i =>
             double.Hypot(ring[i][0] - ring[(i + 1) % ring.Length][0], ring[i][1] - ring[(i + 1) % ring.Length][1]));
-        var masonry = LondonArchitecture.For(building, centreE, centreN).Masonry;
+        var tags = _facades?.Tags(building.Id);
+        var masonry = LondonArchitecture.For(building, centreE, centreN, tags).Masonry;
+        var styled = LondonFacades.IsStyledStreet(tags?.Street);
+        var seed = AppearanceSeed(building.Id);
+        var shop = LondonFacades.Shopfront(tags, seed);
+        LondonRoof? roof = tags is null ? null : LondonFacades.Roof(tags, masonry, seed);
         // The large British National Grid offsets cancel out before computing the polygon winding.
         var e0 = ring[0][0];
         var n0 = ring[0][1];
@@ -67,12 +84,15 @@ public sealed class LondonFrontages
             var outEast = winding * dn / width;
             var outNorth = -winding * de / width;
             var road = Facing(east, north, outEast, outNorth, building.BaseH, width, building.Style == "nash_stucco");
+            if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street)) continue;
             var bay = NamedBay(building, outNorth, width);
             if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
                 building.HeightM >= 8 && (width >= 8 || i == primaryWall))
                 bay = ResidentialBay(masonry, building);
             if (bay is null && building.HeightM >= 8 && road != "the-mall")
-                bay = road is null ? DistrictWall(building, east, north, width) : Pick(building, road, north);
+                bay = road is null ? DistrictWall(building, east, north, width) is { } district
+                        ? styled ? LondonFacades.Bay(tags, masonry, shop, building.HeightM, seed) : district : null
+                    : Sourced(building.Id) ?? (styled ? LondonFacades.Bay(tags, masonry, shop, building.HeightM, seed) : Pick(building, road, north));
             if (bay is null && masonry == LondonMasonry.Mews && width >= 3.8 && road == "side-street")
                 bay = LondonBay.Mews;
             if (bay is null && i == primaryWall && !_routeViews.Near(east, north, 1.65) &&
@@ -99,7 +119,8 @@ public sealed class LondonFrontages
                 _ => 4.5,
             };
             var count = Math.Clamp((int)Math.Round(width / expectedWidth), 1, 25);
-            yield return new(i, style, east, north, outEast, outNorth, width, count);
+            yield return new(i, style, east, north, outEast, outNorth, width, count, LondonFacades.HasRoofline(style) ? roof : null,
+                road == Backdrop);
         }
     }
 
@@ -166,7 +187,8 @@ public sealed class LondonFrontages
         return building.Style == "modern" ? LondonBay.CurtainWall : LondonBay.ParkMansion;
     }
 
-    static LondonBay Pick(Building b, string road, double north) => b.Id switch
+    // Buildings whose frontage was sourced one by one: they keep it whatever their street's profile says.
+    static LondonBay? Sourced(string id) => id switch
     {
         "osm-39814415" or "osm-350425951" => LondonBay.DepartmentStore, // Selfridges and Orchard House
         "osm-148011237" => LondonBay.BrickShop, // the brick shop terrace opposite 55 Baker Street
@@ -174,6 +196,11 @@ public sealed class LondonFrontages
         "osm-350425942" => LondonBay.BrickRetail,
         "osm-26996750" => LondonBay.CurtainWall, // Park House
         "osm-3115658" or "osm-157618056" => LondonBay.StoneArch, // northern Baker Street stone block
+        _ => null,
+    };
+
+    static LondonBay Pick(Building b, string road, double north) => b.Id switch
+    {
         _ when road is "outer-circle-1" or "outer-circle-2" => LondonBay.NashTerrace,
         _ when road is "park-lane" or "marble-arch" or "charing-cross" && b.Style != "modern" =>
             b.Style == "brick" && AppearanceSeed(b.Id) % 3 == 0 ? LondonBay.Townhouse : LondonBay.ParkMansion,
@@ -194,7 +221,9 @@ public sealed class LondonFrontages
         _ => LondonBay.BrickShop,
     };
 
-    public static (int Variant, uint Paint, uint Sign, uint Display) Appearance(uint seed, LondonWall wall, int bay)
+    /// <summary>A bay's elevation (variant 0-3), paint, sign and display. roof (F2): the building's roofline, which keeps its bays to
+    /// that roof's two elevations (0-1 parapet, 2-3 mansard; frontages.json); null: any of the four.</summary>
+    public static (int Variant, uint Paint, uint Sign, uint Display) Appearance(uint seed, LondonWall wall, int bay, LondonRoof? roof = null)
     {
         // Use the same frontage and signage for contiguous windows in a large shop.
         var unit = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
@@ -205,14 +234,20 @@ public sealed class LondonFrontages
             or LondonBay.BalconyRetail or LondonBay.TerracottaRetail;
         var rowSeed = unchecked(seed + (uint)wall.Index * 5963);
         var unitSeed = unchecked(rowSeed + (uint)unit * 9283);
-        var styleSeed = individual ? rowSeed : seed;
+        // Facade-styled terraces come in runs, as London's speculative terraces were built: every terrace of a family in a 125 m
+        // cell shares its elevation (and its batch).
+        var styleSeed = individual ? rowSeed : roof is null ? seed : CellSeed(wall);
         var style = styleSeed ^ (styleSeed >> 13);
         // Cycle through all four distinct elevations in a row of shops, starting at a seeded offset.
         if (individual) style = unchecked(style + (uint)unit * ((styleSeed & 4) == 0 ? 1u : 3u));
-        return ((int)(style & 3),
+        var variant = roof is { } r ? (r == LondonRoof.Mansard ? 2 : 0) + (wall.Backdrop ? 0 : (int)(style & 1)) : (int)(style & 3);
+        return (variant,
             ((unitSeed >> 6) ^ unitSeed) % 12, ((unitSeed >> 15) ^ (unitSeed >> 2)) % 32,
             ((unitSeed >> 13) + (uint)(bay * 73)) & 255);
     }
+
+    static uint CellSeed(LondonWall wall) =>
+        unchecked((uint)(int)Math.Floor(wall.East / 125) * 73856093u ^ (uint)(int)Math.Floor(wall.North / 125) * 19349663u ^ (uint)wall.Bay * 83492791u);
 
     public static uint AppearanceSeed(string id)
     {
