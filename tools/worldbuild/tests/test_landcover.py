@@ -42,3 +42,21 @@ def test_park_side_to_grass_and_lower_under_water():
     h = np.full((101, 101), 10.0, dtype=np.float32)
     lower_under_water(h, info, [(Polygon([(100, 100), (140, 100), (140, 140), (100, 140)]), 9.0)])
     assert h[60, 60] == 8.5 and h[10, 10] == 10.0
+
+
+def test_paved_highway_areas_are_never_grass():
+    """A paved footway or pedestrian area in a park (Canada Gate's apron, OSM 288609760: footway, area=yes, asphalt) is paved:
+    asphalt ones road, the rest paving; an unpaved one stays grass, and one off the park keeps its ground."""
+    info = dict(e0=E0, n0=N0, cell_m=2.0, cols=51, rows=51)
+    sq = lambda e, n, s: [(e, n), (e + s, n), (e + s, n + s), (e, n + s), (e, n)]
+    osm = {"elements": [
+        _way({"leisure": "park"}, sq(0, 0, 70)),
+        _way({"highway": "footway", "area": "yes", "surface": "asphalt"}, sq(10, 10, 10)),
+        _way({"highway": "pedestrian", "area": "yes"}, sq(30, 10, 10)),
+        _way({"highway": "footway", "area": "yes", "surface": "gravel"}, sq(50, 10, 10)),
+        _way({"highway": "footway", "surface": "asphalt"}, sq(10, 40, 10)),         # a closed footpath loop, not an area
+        _way({"highway": "pedestrian", "area": "yes", "surface": "asphalt"}, sq(80, 80, 10)),
+    ]}
+    lc = rasterize(osm, info)
+    at = lambda e, n: lc[int(n / 2), int(e / 2)]
+    assert at(15, 15) == 4 and at(35, 15) == 0 and at(55, 15) == 1 and at(15, 45) == 1 and at(85, 85) == 0
