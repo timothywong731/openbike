@@ -3,6 +3,7 @@ directory holds M1's per-area layers (world.json with side streets, water, build
 network rides through; terrain.r32; landcover.u8), barriers.json, and its share of M5a's footpaths.json and lanes.json."""
 import json
 import math
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -71,20 +72,27 @@ def _across(q, heading, width):
     return LineString([(q.x - dx, q.y - dy), (q.x + dx, q.y + dy)])
 
 
-def barriers(lines, net, clear, z):
+def barriers(lines, net, clear, z, every=None):
     """Where a side street (lines: (tags, [(e, n)], id)) meets the network (shapely lines), a barrier 12 m in along it, or
     further in until the whole barrier stands outside `clear` (the carriageways plus a margin). Side streets on a bridge,
-    in a tunnel or on another layer never meet the network.
+    in a tunnel or on another layer never meet the network. Nor does one lying wholly within JOIN_M of it (a split that rejoins
+    the track beside it, never leading away), and a short dead end (its far end, more than JOIN_M off, on no other carriageway
+    of `every`, default lines; the way BARRIER_MAX_M + JOIN_M long at most) is closed by its own gate or fence: no row either.
     -> [{e, n, z, heading_rad, width_m, road, gate}]; heading is the bearing along the side street away from the junction
     (as TrackSample.HeadingRad), so the barrier lies across it."""
     near = net.buffer(JOIN_M)
     prepare(near)
     prepare(clear)
+    key = lambda q: (round(q[0], 1), round(q[1], 1))
+    verts = Counter(key(q) for _, p, _ in (lines if every is None else every) for q in p)
     found = []
     for t, p, i in lines:
         g = LineString(p)
-        if len(p) < 2 or _grade_separated(t) or not near.intersects(g):
+        if len(p) < 2 or _grade_separated(t) or not near.intersects(g) or near.contains(g):
             continue
+        far = max((p[0], p[-1]), key=lambda q: net.distance(Point(q)))
+        if g.length <= BARRIER_MAX_M + JOIN_M and verts[key(far)] <= 1 and net.distance(Point(far)) > JOIN_M:
+            continue   # ponytail: the whole way counts, so a short way crossing the track to a dead end loses both rows (none in OSM here)
         x = g.intersection(net)
         at = [q.coords[0] for q in getattr(x, "geoms", [x]) if q.geom_type == "Point"]
         for end in (p[0], p[-1]):

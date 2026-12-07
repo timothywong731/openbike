@@ -186,7 +186,7 @@ def _build_network(area, cfg, out):
         "road_buf": chunks.corridor(centres), "edges": centres,
         "net": net, "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
-                                    lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
+                                    lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
     }
     ids = chunks.tiles(corridor)
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack

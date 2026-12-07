@@ -71,6 +71,29 @@ def test_grade_separated_side_streets_get_no_barriers():
     assert [b["road"] for b in bs] == ["Level"]
 
 
+def test_a_split_beside_the_network_gets_no_barrier():
+    """A path that leaves the ridden track and rejoins it, never more than JOIN_M off (Constitution Hill's east end, OSM 451984382):
+    both ends meet the network, yet it never leads away, so no facing rows; a side street off the same track keeps its row."""
+    net = LineString([(X0, Y0), (X0 + 400, Y0)])
+    lines = [side(1, [(100, 1), (106, 7), (124, 7), (130, 1)], hw="cycleway"), side(2, [(200, 0), (200, -100)], "Tee Mews")]
+    bs = chunks.barriers(lines, net, net.buffer(3.5 + chunks.CLEAR_M), lambda xy: np.zeros(len(xy)))
+    assert [b["road"] for b in bs] == ["Tee Mews"]
+
+
+def test_a_short_dead_end_gets_no_barrier_but_a_stub_that_runs_on_does():
+    """A service way that ends at a gate 37 m in (Canada Gate, OSM 570086237): the gate closes it, so no row. The same length running
+    on into another carriageway is a street's first piece and keeps its row; a long cul-de-sac keeps its row too."""
+    net = LineString([(X0, Y0), (X0 + 400, Y0)])
+    z = lambda xy: np.zeros(len(xy))
+    lines = [side(1, [(100, 0), (100, -37)], hw="service"),
+             side(2, [(200, 0), (200, -37)], "Runs On"), side(3, [(200, -37), (200, -200)], "Runs On"),
+             side(4, [(300, 0), (300, -100)], "Long Close")]
+    bs = chunks.barriers(lines, net, net.buffer(3.5 + chunks.CLEAR_M), z)
+    assert sorted(b["road"] for b in bs) == ["Long Close", "Runs On"]
+    on = [side(5, [(100, -37), (130, -37)], hw="service")]   # a carriageway the barrier list does not hold still makes it run on
+    assert len(chunks.barriers(lines[:1], net, net.buffer(3.5 + chunks.CLEAR_M), z, every=lines[:1] + on)) == 1
+
+
 def edge(eid, xy, closed=False, cars=True, width=7.0):
     pts = [{"e": X0 + x, "n": Y0 + y, "h": 10.0} for x, y in xy]
     return {"id": eid, "from": "a", "to": "a" if closed else "b", "points": pts, "cars": cars, "_road": eid, "widthM": width}
