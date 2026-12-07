@@ -21,6 +21,9 @@ $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
 Run dotnet @('test')
+# The lane check runs the game from the project, which loads game/.godot/mono's Debug assembly: `dotnet test` doesn't rebuild it, so build
+# the solution first or the check runs yesterday's game (which ignores --lane-check and sits in the menu until the watchdog fires).
+if (-not $NoLaneCheck) { Run dotnet @('build', 'OpenBike.sln') }
 if (-not $NoLaneCheck) { # the owner's lane rule (game/scripts/LaneCheck.cs): nothing static in any rideable lane, or no release
   $lane = Join-Path ([IO.Path]::GetTempPath()) "openbike-lane-check-$PID"
   New-Item -ItemType Directory $lane -Force | Out-Null; Set-Content "$lane/settings.json" '{}'
