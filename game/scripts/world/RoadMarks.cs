@@ -53,7 +53,7 @@ internal static class RoadMarks {
         var t = new Track(road.Points);
         foreach (var (bs, bo) in beacons) {
           var (be, bn) = t.Offset(bs, bo);
-          if (Inside(be, bn)) beaconAt.Add(WorldFrame.ToLocal(be, bn, Math.Max(hm.HeightAt(be, bn), t.At(bs).H + lift + RoadMarkings.KerbUpM), oe, on));
+          if (Inside(be, bn)) beaconAt.Add(WorldFrame.ToLocal(be, bn, hm.HeightAt(be, bn), oe, on));   // the footway behind the kerb: the bare ground
         }
       }
       var touched = road.Points.Where(p => Near(p[0], p[1], 20)).SelectMany(p => new[] { Tile(p[0] - 20, p[1] - 20), Tile(p[0] + 20, p[1] + 20),

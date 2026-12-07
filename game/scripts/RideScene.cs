@@ -161,6 +161,8 @@ public partial class RideScene : Node3D {
         "horse-guards" => (530019d, 180104d, 6.7d, 530081d, 180090d, 17d),
         "st-martin" => (530049d, 180488d, 14.4d, 530092d, 180541d, 37d),
         "mosque" => (527443d, 182745d, 36d, 527383d, 182715d, 49d),
+        "park-lane-zebra" => (528156.9d, 180430.4d, 27d, 528165.6d, 180419.4d, 26d),   // the Belisha beacons on the footway
+        "park-lane-zebra-low" => (528162.7d, 180424.7d, 26.3d, 528163.6d, 180417.8d, 25.6d),
         _ => default,
       };
       if (nearby != default) {
