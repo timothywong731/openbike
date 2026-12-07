@@ -7,6 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import shapely
 from shapely import prepare
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -116,8 +117,24 @@ def barriers(lines, net, clear, z, every=None):
              "road": t.get("name", ""), "gate": t.get("name", "").endswith(" Gate")} for (e, n, hd, t), h in zip(found, zs)]
 
 
-def side_streets(lines, skip, extent, dtm):
-    """Visible, non-rideable roads clipped to extent (Overpass returns whole ways; the DTM only covers the area), every 4 m."""
+def _below(pts, h, under):
+    """h, but inside a network carriageway (under: [([(e, n, h)], width_m)]) never above that road's height there."""
+    q = shapely.points(np.asarray(pts, float))
+    h = np.asarray(h, float).copy()
+    for road, width in under:
+        r = np.asarray(road, float)
+        line = LineString(r[:, :2])
+        inside = shapely.distance(line, q) < width / 2
+        if inside.any():
+            s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(r[:, :2], axis=0).T))])
+            h[inside] = np.minimum(h[inside], np.interp(shapely.line_locate_point(line, q[inside]), s, r[:, 2]))
+    return h
+
+
+def side_streets(lines, skip, extent, dtm, under=()):
+    """Visible, non-rideable roads clipped to extent (Overpass returns whole ways; the DTM only covers the area), every 4 m.
+    Inside a network carriageway (under: [([(e, n, h)], width_m)]) a side street never stands above the road, so the ridden
+    ribbon stays on top (the DTM put Spring Gardens' mouth 10 cm over The Mall's smoothed height: a raised slab on the route)."""
     out = []
     for t, p, i in lines:
         if skip(t, i) or len(p) < 2:
@@ -129,7 +146,7 @@ def side_streets(lines, skip, extent, dtm):
             pts = resample(list(piece.coords), 4.0, closed=False)
             out.append({"id": f"osm-{i}" + (f"-{k}" if k else ""), "name": t.get("name", ""), "rideable": False,
                         "closed": False, "width_m": highway_width(t),
-                        "points": road_points(pts, elevation.profile(dtm, pts, False, 15.0, 4.0))})
+                        "points": road_points(pts, _below(pts, elevation.profile(dtm, pts, False, 15.0, 4.0), under))})
     return out
 
 
@@ -201,13 +218,16 @@ def write(out, cid, c):
                   for q in getattr(piece, "geoms", [piece]) if q.geom_type == "Polygon" and q.area > 1]
     ids = {el["id"] for el in sub["elements"] if el["type"] == "way"}
     parks = [p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
+    drawn = [(LineString(p), highway_width(t)) for t, p, _ in c["side"]] + c["edges"]
+    no_trunk = scatter.no_trunk([(g, w) for g, w in drawn if meets(g.bounds, 10)], sub)
     world = {"area": c["area"], "crs": "EPSG:27700", "origin": c["origin"],
-             "roads": side_streets([s for s in c["side"] if s[2] in ids], lambda t, i: False, clip, dtm),
+             "roads": side_streets([s for s in c["side"] if s[2] in ids], lambda t, i: False, clip, dtm,
+                                   [(pts, width) for pts, width, b in c["burn"] if meets(b, width)]),
              "routes": [], "terrain": terrain, "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
              "water": water,
              "buildings": buildings.extract(mine, dtm, dsm, c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
              "arches": buildings.arches(mine, c["edges"], dtm, dsm),
-             "trees": scatter.trees(sub, c["net"], parks, dtm, dsm, bbox=bb),
+             "trees": scatter.trees(sub, c["net"], parks, dtm, dsm, bbox=bb, avoid=no_trunk),
              "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb),
              "attribution": c["attribution"]}
 

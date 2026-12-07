@@ -94,6 +94,22 @@ def test_a_short_dead_end_gets_no_barrier_but_a_stub_that_runs_on_does():
     assert len(chunks.barriers(lines[:1], net, net.buffer(3.5 + chunks.CLEAR_M), z, every=lines[:1] + on)) == 1
 
 
+def test_a_side_street_never_stands_above_the_network_inside_its_carriageway(monkeypatch):
+    """Spring Gardens' mouth at Admiralty Arch: the DTM put its last points 10 cm over The Mall's smoothed height, so its 6 m end
+    lay over the ridden ribbon as a raised slab. Inside a network carriageway a side street takes the road's height when lower."""
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 10.5))
+    road = [(X0, Y0, 10.0), (X0 + 200, Y0, 10.4)]                                                # 9 m wide, rising east
+    lines = [side(1, [(100, -40), (100, 0)], "Mouth Street"), side(2, [(150, 40), (150, 0)], "Low Street")]
+    under = [(road, 9.0)]
+    got = {r["name"]: r["points"] for r in chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 50, X0 + 210, Y0 + 50), "dtm", under)}
+    for q in got["Mouth Street"]:
+        inside = abs(q[1] - Y0) < 4.5
+        assert q[2] == pytest.approx(10.2 if inside else 10.5, abs=1e-3), q
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
+    low = chunks.side_streets(lines[1:], lambda t, i: False, box(X0 - 10, Y0 - 50, X0 + 210, Y0 + 50), "dtm", under)
+    assert all(q[2] == 9.0 for q in low[0]["points"])                                             # lower stays: the road covers it
+
+
 def edge(eid, xy, closed=False, cars=True, width=7.0):
     pts = [{"e": X0 + x, "n": Y0 + y, "h": 10.0} for x, y in xy]
     return {"id": eid, "from": "a", "to": "a" if closed else "b", "points": pts, "cars": cars, "_road": eid, "widthM": width}

@@ -2,7 +2,8 @@
 
 vegetation.json beside world.json / chunks/: what OSM says about the plants, for the game's tree species and understorey.
   genera:     {genus: [[e, n], ...]}  OSM trees tagged genus/species/taxon (or leaf_type=needleleaved), at exactly the (e, n)
-              scatter writes into world.json, so the game matches a tree by value (Core's TreeSpecies maps the genus).
+              scatter writes into world.json (where it stepped one off a road or a wall, there), so the game matches a tree
+              by value (Core's TreeSpecies maps the genus). Run after build_area.
   hedges:     [[[e, n], ...]]         barrier=hedge lines
   flowerbeds: [[[e, n], ...]]         landuse=flowerbed outer rings
   gardens:    [[[e, n], ...]]         leisure=garden outer rings: garden squares, without residential/private back gardens, specks,
@@ -14,6 +15,8 @@ import argparse
 import json
 import tomllib
 from pathlib import Path
+
+import numpy as np
 
 from shapely.geometry import LineString, Polygon, box
 
@@ -43,6 +46,22 @@ def trees(osm, bbox):
         g = genus(el["tags"])
         if g and bbox[0] <= e <= bbox[2] and bbox[1] <= n <= bbox[3]:
             out.setdefault(g, []).append([round(e, 2), round(n, 2)])
+    return out
+
+
+def snap(genera, planted):
+    """genera with each point not at a planted tree ([e, n, ...], world.json's) moved onto the nearest within scatter's step
+    (an OSM tree stepped off a road or a wall); one with none that near (a dropped tree) stays, matching nothing."""
+    xy = np.array([t[:2] for t in planted]).reshape(-1, 2)
+    exact = {tuple(p) for p in xy.tolist()}
+    reach = scatter.STEP_M + scatter.STEP_OUT_M + 0.02
+    out = {}
+    for g, pts in genera.items():
+        out[g] = []
+        for p in pts:
+            d = np.hypot(*(xy - p).T) if len(xy) else np.array([])
+            near = tuple(p) not in exact and len(d) and d.min() <= reach
+            out[g].append(xy[d.argmin()].tolist() if near else p)
     return out
 
 
@@ -81,10 +100,12 @@ def build(area, out_dir):
     base = osmmod.fetch(bbox, raw / f"osm_{area}.json")
     feats = osmmod.fetch(bbox, raw / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
     veg = osmmod.fetch(bbox, raw / f"osm_{area}_vegetation.json", QUERY)
-    data = {"genera": trees(feats, bbox), **build_layers(veg, base, bbox)}
-    out = Path(out_dir) / "vegetation.json"
-    out.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {out}: {sum(map(len, data['genera'].values()))} tagged trees in {len(data['genera'])} genera, "
+    out = Path(out_dir)
+    world = [out / "world.json"] if (out / "world.json").exists() else sorted(out.glob("chunks/*/world.json"))
+    planted = [t for f in world for t in json.loads(f.read_text(encoding="utf-8"))["trees"]]
+    data = {"genera": snap(trees(feats, bbox), planted), **build_layers(veg, base, bbox)}
+    (out / "vegetation.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    print(f"wrote {out / 'vegetation.json'}: {sum(map(len, data['genera'].values()))} tagged trees in {len(data['genera'])} genera, "
           f"{len(data['hedges'])} hedges, {len(data['flowerbeds'])} flowerbeds, {len(data['gardens'])} gardens")
 
 
