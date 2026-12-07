@@ -210,4 +210,18 @@ public class StreetFurnitureTests
         var far = new LineIndex().Add([[E0 + 30, N0], [E0 + 30, N0 + 400]], 3.5, 0);
         Assert.Single(StreetFurniture.Place([item], Road(), Zones(), (_, _, _) => true, far));
     }
+
+    [Fact]
+    public void AKerbLampNeverStandsBesideAStandRowOrNearItsEnds()
+    {
+        // A row of stands along the kerb from (0, 0) to (2.6, 0), the basket lamps 1.57 m in front of it (Oxford Street at route m5917:
+        // the lamp's baskets 1.1 m past the row's end).
+        (double E, double N) a = (E0, N0), b = (E0 + 2.6, N0);
+        Assert.True(StreetFurniture.InRowGap(E0 + 1.0, N0 - 1.57, a, b));     // in front of the row
+        Assert.True(StreetFurniture.InRowGap(E0 - 1.98, N0 - 1.57, a, b));    // the Oxford Street lamp
+        Assert.True(StreetFurniture.InRowGap(E0 + 2.6 + 2.3, N0 - 1.57, a, b)); // its baskets 1.4 m past the end
+        Assert.False(StreetFurniture.InRowGap(E0 + 2.6 + 2.5, N0 - 1.57, a, b)); // 1.6 m: clear
+        Assert.False(StreetFurniture.InRowGap(E0 - 2.5, N0 - 1.57, a, b));
+        Assert.False(StreetFurniture.InRowGap(E0 + 1.0, N0 - 10, a, b));      // the far kerb's lamp
+    }
 }

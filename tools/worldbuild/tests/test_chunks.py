@@ -71,6 +71,57 @@ def test_grade_separated_side_streets_get_no_barriers():
     assert [b["road"] for b in bs] == ["Level"]
 
 
+def test_a_split_beside_the_network_gets_no_barrier():
+    """A path that leaves the ridden track and rejoins it, never more than JOIN_M off (Constitution Hill's east end, OSM 451984382):
+    both ends meet the network, yet it never leads away, so no facing rows; a side street off the same track keeps its row."""
+    net = LineString([(X0, Y0), (X0 + 400, Y0)])
+    lines = [side(1, [(100, 1), (106, 7), (124, 7), (130, 1)], hw="cycleway"), side(2, [(200, 0), (200, -100)], "Tee Mews")]
+    bs = chunks.barriers(lines, net, net.buffer(3.5 + chunks.CLEAR_M), lambda xy: np.zeros(len(xy)))
+    assert [b["road"] for b in bs] == ["Tee Mews"]
+
+
+def test_a_short_dead_end_gets_no_barrier_but_a_stub_that_runs_on_does():
+    """A service way that ends at a gate 37 m in (Canada Gate, OSM 570086237): the gate closes it, so no row. The same length running
+    on into another carriageway is a street's first piece and keeps its row; a long cul-de-sac keeps its row too."""
+    net = LineString([(X0, Y0), (X0 + 400, Y0)])
+    z = lambda xy: np.zeros(len(xy))
+    lines = [side(1, [(100, 0), (100, -37)], hw="service"),
+             side(2, [(200, 0), (200, -37)], "Runs On"), side(3, [(200, -37), (200, -200)], "Runs On"),
+             side(4, [(300, 0), (300, -100)], "Long Close")]
+    bs = chunks.barriers(lines, net, net.buffer(3.5 + chunks.CLEAR_M), z)
+    assert sorted(b["road"] for b in bs) == ["Long Close", "Runs On"]
+    on = [side(5, [(100, -37), (130, -37)], hw="service")]   # a carriageway the barrier list does not hold still makes it run on
+    assert len(chunks.barriers(lines[:1], net, net.buffer(3.5 + chunks.CLEAR_M), z, every=lines[:1] + on)) == 1
+
+
+def test_a_side_street_keeps_its_short_last_piece_over_a_chunk_seam(monkeypatch):
+    """Spring Gardens runs its last 1.75 m over the chunk seam into its junction: that piece is drawn too, else the ribbon ends
+    square at the seam short of the junction, a raised slab by the road; a sliver under 0.5 m is not."""
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
+    lines = [side(1, [(-60, 0), (1.75, 0)], "Seam Street"), side(2, [(-60, 10), (0.3, 10)], "Sliver Street")]
+    east = chunks.side_streets(lines, lambda t, i: False, box(X0, Y0 - 50, X0 + 500, Y0 + 50), "dtm")
+    assert [(r["name"], round(r["points"][-1][0] - r["points"][0][0], 2)) for r in east] == [("Seam Street", 1.75)]
+
+
+def test_a_side_street_never_stands_above_the_network_inside_its_carriageway(monkeypatch):
+    """Spring Gardens' mouth at Admiralty Arch: the DTM put its last points 10 cm over The Mall's smoothed height, so its 6 m end
+    lay over the ridden ribbon as a raised slab. Where a side street (drawn flat across) reaches into a network carriageway, at its
+    centreline or either edge, it takes the road's height there when lower."""
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 10.5))
+    road = [(X0, Y0, 10.0), (X0 + 200, Y0, 10.4)]                                                # 9 m wide, rising east
+    lines = [side(1, [(100, -40), (100, 0)], "Mouth Street"), side(2, [(150, 40), (150, 0)], "Low Street"),
+             side(3, [(20, 7), (60, 7)], "Kerb Street")]                                          # 6 m wide: its edge 1.5 m in
+    under = [(road, 9.0)]
+    got = {r["name"]: r["points"] for r in chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 50, X0 + 210, Y0 + 50), "dtm", under)}
+    for q in got["Mouth Street"]:
+        inside = abs(q[1] - Y0) < 4.5
+        assert q[2] == pytest.approx(10.0 + .002 * 97 if inside else 10.5, abs=1e-3), q        # the road under its lower edge
+    assert [q[2] for q in got["Kerb Street"]] == pytest.approx([10.0 + .002 * (q[0] - X0) for q in got["Kerb Street"]], abs=1e-3)
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
+    low = chunks.side_streets(lines[1:], lambda t, i: False, box(X0 - 10, Y0 - 50, X0 + 210, Y0 + 50), "dtm", under)
+    assert all(q[2] == 9.0 for q in low[0]["points"])                                             # lower stays: the road covers it
+
+
 def edge(eid, xy, closed=False, cars=True, width=7.0):
     pts = [{"e": X0 + x, "n": Y0 + y, "h": 10.0} for x, y in xy]
     return {"id": eid, "from": "a", "to": "a" if closed else "b", "points": pts, "cars": cars, "_road": eid, "widthM": width}

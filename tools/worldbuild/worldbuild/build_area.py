@@ -107,7 +107,8 @@ def build(area, out_dir):
                       "width_m": rc["width_m"], "points": road_points(pts, h)})
         burn.append((pts + ([pts[0]] if rc["closed"] else []), list(h) + ([h[0]] if rc["closed"] else []), rc["width_m"]))
 
-    roads += chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm)  # drawn, not rideable
+    roads += chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm,   # drawn, not rideable
+                                 [([(x, y, z) for (x, y), z in zip(pts, h)], width) for pts, h, width in burn])
 
     terrain = elevation.grid_info(bbox, 2.0)
     g = elevation.grid(dtm, bbox, 2.0)
@@ -123,7 +124,8 @@ def build(area, out_dir):
     road_buf = LineString(centre).buffer(oc["width_m"] / 2)
     parks = [g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
     bld = buildings.extract(osm, dtm, dsm, cfg.get("style_overrides", []), bbox, road_buf, centre)
-    tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox)
+    no_trunk = scatter.no_trunk([(LineString([q[:2] for q in r["points"]]), r["width_m"]) for r in roads], osm)
+    tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox, avoid=no_trunk)
     rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox)
 
     route = cfg["routes"][0]  # life data follows the ride route (first route; one closed road segment)
@@ -186,7 +188,7 @@ def _build_network(area, cfg, out):
         "road_buf": chunks.corridor(centres), "edges": centres,
         "net": net, "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
-                                    lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
+                                    lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
     }
     ids = chunks.tiles(corridor)
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack

@@ -1,12 +1,16 @@
 import numpy as np
-from shapely import contains_xy
-from shapely.geometry import LineString, MultiPoint, Point, box
+from shapely import contains_xy, prepare
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
+from shapely.ops import nearest_points, unary_union
 
-from . import elevation, osm as osmmod
+from . import elevation, landcover, osm as osmmod
 from .roads import resample
 
 BAND_M = 60.0  # scatter only this close to the road
 HEIGHT_FLOOR_M = 3.0
+STEP_M = 1.0      # an OSM tree this far or less into a drawn road or a wall's margin steps straight out of it...
+STEP_OUT_M = 0.3  # ...to this far past its edge; one further in is dropped
+WALL_M = 0.6      # a trunk keeps this far off a building's wall
 
 
 def default_height(e, n):
@@ -23,16 +27,46 @@ def _heights(dtm, dsm, xy):
     return np.where(np.isnan(g), 0.0, g), ch
 
 
-def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None) -> list:
-    """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road (points, or any shapely lines)."""
+def no_trunk(roads, osm):
+    """Where no trunk stands: the drawn roads ([(centreline, width_m)]) between their kerbs, and each OSM building as the game draws
+    it plus WALL_M (any building tag, exterior only: a courtyard is roofed over, so its trees would come up through the roof)."""
+    walls = [Polygon(q.exterior).buffer(WALL_M) for t, g, _ in osmmod.polygons(osm) if "building" in t
+             for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon"]
+    return unary_union([g.buffer(w / 2) for g, w in roads] + walls)
+
+
+def _step_off(p, avoid):
+    """p, or p moved straight out of avoid to STEP_OUT_M past its edge when that edge is STEP_M or less away; None when further."""
+    q = Point(p)
+    if not avoid.contains(q):
+        return p
+    edge = nearest_points(avoid.boundary, q)[0]
+    d = edge.distance(q)
+    if d > STEP_M:
+        return None
+    out = (edge.x + (edge.x - q.x) / d * STEP_OUT_M, edge.y + (edge.y - q.y) / d * STEP_OUT_M)
+    return None if avoid.contains(Point(out)) else out
+
+
+def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None, avoid=None) -> list:
+    """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road (points, or any shapely lines).
+    avoid: where no trunk stands (the drawn roads, the buildings plus WALL_M): an OSM tree in it steps out (_step_off) or goes,
+    and the scatter never puts one there. Nor in a paved highway area (landcover paints it asphalt or paving), where only the
+    OSM trees mapped in it stand (Canada Gate's apron)."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(BAND_M)
     min_d = setback_m - jitter_m
     ok = lambda x, y: road.distance(Point(x, y)) >= min_d and (not bbox or (bbox[0] <= x <= bbox[2] and bbox[1] <= y <= bbox[3]))
-    real = [p for p in _node_bng(osm) if ok(*p)]
+    real = _node_bng(osm)
+    if avoid is not None:
+        prepare(avoid)
+        real = [q for q in (_step_off(p, avoid) for p in real if ok(*p)) if q is not None]
+    real = [p for p in real if ok(*p)]
     real_pts = MultiPoint(real) if real else None
     rng = np.random.default_rng(seed)
     pts = list(real)
+    no_grid = unary_union([g for _, g in landcover._paved_areas(osm)] + ([avoid] if avoid is not None else []))
+    prepare(no_grid)
     for g in park_polys:
         g = g.intersection(near)
         if g.is_empty:
@@ -41,7 +75,7 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
         xs, ys = np.meshgrid(np.arange(minx, maxx, spacing_m), np.arange(miny, maxy, spacing_m))
         xs = xs.ravel() + rng.uniform(-jitter_m, jitter_m, xs.size)
         ys = ys.ravel() + rng.uniform(-jitter_m, jitter_m, ys.size)
-        inside = contains_xy(g, xs, ys)
+        inside = contains_xy(g, xs, ys) & ~contains_xy(no_grid, xs, ys)
         for x, y in zip(xs[inside], ys[inside]):
             if ok(x, y) and (real_pts is None or real_pts.distance(Point(x, y)) > 4.0):
                 pts.append((float(x), float(y)))

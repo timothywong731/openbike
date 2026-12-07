@@ -17,6 +17,14 @@ Every tree in the game is one of 21 original meshes in [london-trees.blend](lond
 
 `tools/assets/urban.py` checks the exported metre frame, budgets and colour attributes. The 512 px repeat tile uses a fixed seed and script-generated RGB channels for grain and broad variation. Godot imports it with mipmaps. The flag artwork and cloth deformation are in `game/style/shaders/union_flag.gdshader`. The assets and scripts are distributed under the project MIT license.
 
+## Placement references (M12 world polish)
+
+These placement rules were checked against OpenStreetMap (ODbL) and the Environment Agency's LiDAR DTM/DSM (OGL v3) only. No new asset was added.
+- Canada Gate: service way 570086237 (the gate's road), apron area 288609760 (`area=yes`), the forecourt sidewalks 1128444125/1128444128 and crossing 1128444127, and Green Park's paved area 374952726 behind the gate. The gates are closed to vehicles and walkers use the side gates. A dead-end stub of 50 m or less has no through traffic to close, so it gets no closure row, and the paving runs through the gate mouth.
+- Constitution Hill: the footway split beside the track (the two 3 m rows at 529052/529056, 179790), with Chester Gate, York Bridge and Marylebone Road kept as closures.
+- Spring Gardens (way 31119233, `surface=paving_stones`) meets The Mall at Admiralty Arch. Its last 1.75 m crosses a chunk seam.
+- Trees on drawn roads or within 0.6 m of a building wall: OSM tree nodes (`natural=tree`), with their canopy checked against DSM minus DTM.
+
 ## Understorey
 
 The hedges, flower beds and grass tufts are original meshes in [london-understorey.blend](london-understorey.blend), built by `tools/assets/understorey.py` (`& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/assets/understorey.py`) in the trees' faceted two-tone style: `hedge-0` (privet) and `hedge-1` (yew), clipped 2 m sections whose end rings match so they butt together along a line; `flowerbed-red`, `-pink`, `-yellow` and `-purple`, 2 m tiles of soil and low blooming clumps (red for the Memorial Gardens' geraniums); `grass-tuft-0..2`. Vertex alpha is the sway weight and UV the leaf mask, as for the trees. The game places them from OpenStreetMap (ODbL): hedges where `barrier=hedge` is mapped and just inside every garden square (`leisure=garden`), a border of beds and the urban kit's shrubs inside that, `landuse=flowerbed` areas filled with bed tiles, and tufts beside the park footpaths. `tools/assets/tests/test_understorey.py` checks the budgets, the ground contact, the butting hedge ends, the 2 m bed tiles and the leaf mask.
