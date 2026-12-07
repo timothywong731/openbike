@@ -199,10 +199,11 @@ def floors(top, pitch, first, band, tone, part="Stone", head=.3):
 
 
 def block(m, poly, top, bands, bay=3.4, pier=(.8, BRICK, "Brick"), parapet=(1.0, CONCRETE, "Stone"), plinth=(.9, DARK_BRICK, "Brick"),
-          roof=ROOF, core=GLASS):
+          roof=ROOF, core=GLASS, party=None):
     """A flat-roofed block on its footprint: a glazed core 0.35 m in, set-back spandrel rings (bands), piers proud of them at each bay
     on the outer edges, square corner piers, a plinth and a parapet ring whose top is the block's DSM height `top`. Edges made by
-    clip() are party walls: a plain brick panel, no piers."""
+    clip() are party walls: a plain brick panel, no piers, up to `party` (the lower neighbour's top) where the block stands higher than
+    its neighbour, its own windows and bands above."""
     ground = min(m.grade(x, y) for x, y, *_ in poly)
     plain = [(x, y) for x, y, *_ in poly]
     prism(m, offset(plain, -.35), ground-.35, top-.55, core, "Slate")
@@ -217,7 +218,13 @@ def block(m, poly, top, bands, bay=3.4, pier=(.8, BRICK, "Brick"), parapet=(1.0,
         a, b = poly[i], poly[(i+1) % k]
         u, n, length = edge(a, b)
         if len(a) > 2:                    # a party wall made by the cut
-            obox(m, a, u, n, .03, length-.03, 0, -.4, ground-.25, top-.05, BRICK, "Brick")
+            obox(m, a, u, n, .03, length-.03, 0, -.4, ground-.25, (top if party is None else party)-.05, BRICK, "Brick")
+            if party is not None and pier:                     # the face over the lower neighbour gets its piers too
+                count = max(1, round(length/bay))
+                ends = (len(poly[i-1]) == 2, len(b) == 2)       # no end pier where the next edge is party too (they would meet)
+                for j in range(0 if ends[0] else 1, count+1 if ends[1] else count):
+                    t = min(max(j*length/count, pier[0]/2+.06), length-pier[0]/2-.06)
+                    obox(m, a, u, n, t-pier[0]/2, t+pier[0]/2, .01, -.55, party-.3, top-.15, pier[1], pier[2])
             continue
         if pier:
             count = max(1, round(length/bay))
@@ -406,7 +413,7 @@ def barracks():
     block(m, hall, 22.6, [(low(m, hall)+.9, 20.75, BRICK, "Brick")], bay=5.2, roof=ZINC)
     span = [p[:2] for p in clip(hall, 0, -1, -(179711.2-m.origin[1]))]
     frustum(m, offset(span, -.2), 22.3, offset(span, -7.6), 24.2, ZINC)
-    block(m, east, 31.0, floors(31.0, 3.1, low(m, east)+3.9, 1.05, CONCRETE))
+    block(m, east, 31.0, floors(31.0, 3.1, low(m, east)+3.9, 1.05, CONCRETE), party=22.62)  # windowed over the hall's roof
     # 379084044: the low range to the west (DSM 23 m), the main range along Knightsbridge (eaves 31, zinc mansard to 39.9 m; DSM
     # 40-41) and its north wing (36 m). Split on the OSM corners; "party" marks an edge shared with the next part.
     o = m.origin
@@ -425,7 +432,7 @@ def barracks():
     south = clip(west_part, 0, 1, 179736.5-o[1])
     north = clip(west_part, 0, -1, -(179736.5-o[1]))
     for poly, top in ((south, 31.0), (north, 25.42), (stables, 25.5)):   # 8 cm apart: their parapets cross the party line
-        block(m, poly, top, floors(top, 3.0, low(m, poly)+3.8, 1.0, CONCRETE))
+        block(m, poly, top, floors(top, 3.0, low(m, poly)+3.8, 1.0, CONCRETE), party=25.5 if top > 30 else None)
     frontage(m, [m.bng(OSM[k]) for k in OSM])
     return m
 
