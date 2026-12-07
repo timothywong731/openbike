@@ -130,6 +130,29 @@ public static class StreetFurniture
 
     public static StreetSpec Spec(string kind) => Specs[kind];
 
+    /// <summary>How far a piece keeps off a building (its radius beyond): BuildingClearM off a plain building's OSM outline (its face);
+    /// LandmarkClearM off a landmark's face, a model standing on an OSM footprint the game leaves out (NearbySite.Replaces), whose
+    /// street-level face stands up to LandmarkFaceM proud of that outline (plinths, shopfront piers, pilaster bases: trafalgar_buildings.py).
+    /// A piece mapped on a landmark's wall slides along the kerb clear of it.</summary>
+    public const double BuildingClearM = 0.1, LandmarkFaceM = 0.3, LandmarkClearM = 0.6;
+
+    /// <summary>For <c>free</c>: may a piece r in radius stand at (e, n) as far as the buildings go? Never inside a footprint (where a
+    /// kerb's footway side runs into a building, the footway is not there), BuildingClearM off a plain building's outline, and
+    /// LandmarkClearM off a landmark's face.</summary>
+    public static Func<double, double, double, bool> ClearOfBuildings(IEnumerable<(double[][] Footprint, bool Landmark)> buildings)
+    {
+        var outlines = new LineIndex();
+        var rings = new List<(double[][] Ring, double E0, double N0, double E1, double N1)>();
+        foreach (var (fp, landmark) in buildings.Where(b => b.Footprint.Length > 2))
+        {
+            outlines.Add([.. fp, fp[0]], landmark ? LandmarkFaceM + LandmarkClearM - BuildingClearM : 0);
+            rings.Add((fp, fp.Min(p => p[0]), fp.Min(p => p[1]), fp.Max(p => p[0]), fp.Max(p => p[1])));
+        }
+        // ponytail: a scan of the chunk's footprint boxes (hundreds); a grid if a chunk ever holds tens of thousands
+        return (e, n, r) => !outlines.Near(e, n, r + BuildingClearM)
+            && !rings.Any(b => e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && VegetationData.Inside(b.Ring, e, n));
+    }
+
     /// <summary>A no-entry sign this near a ridden road's carriageway (past its kerb), facing along it (within GateRad of its line), would
     /// bar the rider's own lane, which is ridden both ways: it is left out.</summary>
     public const double GateM = 3, GateRad = Math.PI / 4;

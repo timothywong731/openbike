@@ -148,6 +148,26 @@ public class StreetFurnitureTests
     }
 
     [Fact]
+    public void APieceKeepsClearOfALandmarksFace_AndNeverStandsInsideABuilding()
+    {
+        // a building 1.5 m behind the east kerb (E0 + 3.5) from N0 + 80 to N0 + 100.5, a parking sign mapped on its wall at N0 + 100
+        double[][] outline = [[E0 + 5, N0 + 80], [E0 + 5, N0 + 100.5], [E0 + 20, N0 + 100.5], [E0 + 20, N0 + 80]];
+        var item = new StreetItem("sign", E0 + 5, N0 + 100, Sign: "parking");
+        List<StreetPlacement> At(double[][] footprint, bool landmark) =>
+            StreetFurniture.Place([item], Road(), Zones(), StreetFurniture.ClearOfBuildings([(footprint, landmark)]));
+        var plain = Assert.Single(At(outline, false));             // 0.9 m from a plain building's outline: where its node is
+        Assert.Equal(N0 + 100, plain.N, 6);
+        var sign = Assert.Single(At(outline, true));               // a landmark's face stands up to 0.3 m proud: along the kerb, 0.6 m clear
+        var r = StreetFurniture.Spec("sign").RadiusM;
+        var gap = double.Hypot(sign.E - (E0 + 5), Math.Max(0, sign.N - (N0 + 100.5)));
+        Assert.True(gap >= r + StreetFurniture.LandmarkFaceM + StreetFurniture.LandmarkClearM - 1e-9, $"{gap}");
+        Assert.InRange(sign.N - (N0 + 100), 0.5, StreetFurniture.Spec("sign").SlideM);
+        Assert.Equal(0.6, StreetFurniture.LandmarkClearM);
+        // a building over the whole footway, its outline 0.1 m behind the kerb: the footway spot is half a metre inside it, not free
+        Assert.Empty(At([[E0 + 3.6, N0 + 80], [E0 + 3.6, N0 + 120], [E0 + 20, N0 + 120], [E0 + 20, N0 + 80]], false));
+    }
+
+    [Fact]
     public void APostBoxBesideALampMovesAlongTheKerb()
     {
         // a street lamp (0.35 m base) at kerb + 0.6 m, where free() says no; the box mapped beside it slides clear
