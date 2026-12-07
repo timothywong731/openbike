@@ -11,18 +11,19 @@ namespace OpenBike.World;
 /// (Understorey.WalkClearM), in water, or where the Palace site or a monument owns the ground. Core's Understorey lays each shape out
 /// from its own start; a chunk keeps the pieces whose centre is inside it.</summary>
 internal static class Planting {
-  internal static readonly string[] Names = ["hedge-0", "hedge-1", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple",
-    "grass-tuft-0", "grass-tuft-1", "grass-tuft-2"];
-  static readonly string[] Beds = ["flowerbed-red", "flowerbed-red", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple"];
+  // game/assets/manifest/understorey.json's groups, picked from by index: the yew hedge (the second) one time in four or eight, a bed
+  // colour per bed with the first (the Memorial Gardens' red) three times as likely as each other, a tuft variant per tuft.
+  static readonly string[] Hedges = AssetLibrary.Manifest.Group("hedge"), Tufts = AssetLibrary.Manifest.Group("grass-tuft");
+  static readonly string[] Beds = Weighted(AssetLibrary.Manifest.Group("flowerbed"));
+  static string[] Weighted(string[] beds) => beds.Length == 0 ? beds : [beds[0], beds[0], .. beds];
   const float CellM = 250, TuftCellM = 50, HedgeRange = 320, BedRange = 260, TuftRange = 45, Fade = 15;
   const double HedgeHalfDepthM = 0.46, RoadMarginM = 1.0, TuftPathM = 0.5, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 0.8;
   // understorey.py sinks each base a little under the ground; AssetLibrary lifts a mesh's lowest point to y = 0, so it goes back down here
   static float Sink(string name) => name.StartsWith("flowerbed") ? 0.08f : 0.045f;
 
-  /// <summary>The meshes that exist (the kit loads them once, swaying).</summary>
+  /// <summary>The manifest's understorey meshes that exist (the kit loads them once, swaying).</summary>
   internal static Dictionary<string, ArrayMesh> Load() {
-    var meshes = Names.Where(n => ResourceLoader.Exists(UrbanDressing.Dir + n + ".glb"))
-      .ToDictionary(n => n, n => AssetLibrary.Load(n, centreXZ: false, urban: true));
+    var meshes = AssetLibrary.LoadKit(all: false, f => f == "understorey");
     SceneryBuilder.Sway([.. meshes.Values]);
     return meshes;
   }
@@ -65,11 +66,11 @@ internal static class Planting {
 
     foreach (var line in veg.Meeting(veg.Hedges, e0, n0, e1, n1)) {
       var h = TreeSizing.Seed(line[0][0], line[0][1]);
-      Hedge(line, (h & 3) == 0 ? "hedge-1" : "hedge-0", 0.85f + (h >> 4 & 255) / 255f * 0.4f);
+      Hedge(line, Hedges[(h & 3) == 0 ? 1 : 0], 0.85f + (h >> 4 & 255) / 255f * 0.4f);
     }
     foreach (var ring in veg.Meeting(veg.Gardens, e0, n0, e1, n1)) {
       var h = TreeSizing.Seed(ring[0][0], ring[0][1]);
-      foreach (var edge in Understorey.InsetEdges(ring, GardenHedgeM)) Hedge(edge, (h & 7) == 0 ? "hedge-1" : "hedge-0", 1.0f + (h >> 4 & 255) / 255f * 0.25f);
+      foreach (var edge in Understorey.InsetEdges(ring, GardenHedgeM)) Hedge(edge, Hedges[(h & 7) == 0 ? 1 : 0], 1.0f + (h >> 4 & 255) / 255f * 0.25f);
       // inside the hedge, a border: two bed tiles, a shrub, a gap of 4 m, round and round (thinned like the verge bushes on low presets)
       var bed = Beds[(h >> 12 & 255) % Beds.Length];
       var k = 0;
@@ -93,7 +94,7 @@ internal static class Planting {
     foreach (var f in footpaths.Where(f => f.Kind != "pavement"))
       foreach (var (e, n, h) in Understorey.Tufts(f.Points, TuftStepM, (e, n) => inside(e, n) && isLand(e, n, grass) && Free(e, n, 0.2) && !walks.Near(e, n, TuftPathM))) // ankle-high: a fringe walkers may brush
         if (BushThinning.Keep(h >> 7, kit.BushDensity))
-          Put($"grass-tuft-{(h >> 18 & 255) % 3}", e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
+          Put(Tufts[(h >> 18 & 255) % Tufts.Length], e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
 
     foreach (var ((model, x, z), list) in groups) {
       var tuft = model.StartsWith("grass-tuft");

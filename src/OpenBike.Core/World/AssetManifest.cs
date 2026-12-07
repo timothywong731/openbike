@@ -4,15 +4,20 @@ using System.Text.RegularExpressions;
 namespace OpenBike.Core.World;
 
 /// <summary>One asset a manifest lists: <c>Dir + Name + ".glb"</c>. Group: a set placement picks from by index (shrub, groundcover);
-/// KitOnly: loaded only for the dev kit view, never in a ride; KitRow: the kit view's row; Lod1: a far LOD <c>Name-lod1.glb</c> sits beside it.</summary>
-public sealed record AssetEntry(string Name, string Dir, string Family, string? Group = null, bool KitOnly = false, int? KitRow = null, bool Lod1 = false)
+/// KitOnly: loaded only for the dev kit view, never in a ride; KitRow: the kit view's row; Lod1: a far LOD <c>Name-lod1.glb</c> sits beside it;
+/// Far: the far LOD it shares instead, another entry's <c>-lod1</c> (a tree variant's species LOD, so the far batches merge).</summary>
+public sealed record AssetEntry(string Name, string Dir, string Family, string? Group = null, bool KitOnly = false, int? KitRow = null, bool Lod1 = false,
+    string? Far = null)
 {
     public string Path => Dir + Name + ".glb";
+
+    /// <summary>The far LOD's name: its shared one, else its own, else null (none).</summary>
+    public string? FarName => Far ?? (Lod1 ? Name + "-lod1" : null);
 }
 
 /// <summary>The game's asset lists, from <c>game/assets/manifest/*.json</c> (art bible section 6): one file per family, so a new asset stream
 /// adds a file instead of editing a C# list. A file is <c>{ "dir": "res://.../", "assets": [{ "name", "group"?, "kit_only"?, "kit_row"?,
-/// "lod1"? }] }</c>; unknown keys are ignored. Files join in file-name order and entries keep their order, so a group's order (which a
+/// "lod1"?, "far"? }] }</c>; unknown keys are ignored. Files join in file-name order and entries keep their order, so a group's order (which a
 /// placement hash indexes) only changes when a file adds to it.</summary>
 public sealed partial class AssetManifest
 {
@@ -20,7 +25,7 @@ public sealed partial class AssetManifest
 
     AssetManifest(List<AssetEntry> assets) => Assets = assets;
 
-    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1);
+    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1, string? Far);
     sealed record File(string? Dir, Entry[]? Assets);
 
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
@@ -29,7 +34,8 @@ public sealed partial class AssetManifest
     private static partial Regex Kebab();
 
     /// <summary>The manifest of these files (name, contents). Throws a JsonException naming the file for a broken one: no dir (or one not
-    /// ending in '/'), an entry without a kebab-case name, a negative kit row, or a name some file already listed.</summary>
+    /// ending in '/'), an entry without a kebab-case name, a negative kit row, a far LOD that is not some entry's own <c>-lod1</c>, or a
+    /// name some file already listed.</summary>
     public static AssetManifest Parse(IEnumerable<(string File, string Json)> files)
     {
         var assets = new List<AssetEntry>();
@@ -47,9 +53,12 @@ public sealed partial class AssetManifest
                 if (!Kebab().IsMatch(name)) throw new JsonException($"{file}: \"{name}\" is not a kebab-case name");
                 if (e.KitRow < 0) throw new JsonException($"{file}: {name}'s kit_row is negative");
                 if (!seen.TryAdd(name, file)) throw new JsonException($"{name} is listed by {seen[name]} and by {file}");
-                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1));
+                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1, e.Far));
             }
         }
+        foreach (var a in assets.Where(a => a.Far is not null))
+            if (!assets.Any(o => o.Lod1 && o.Name + "-lod1" == a.Far && o.Dir == a.Dir))
+                throw new JsonException($"{a.Family}.json: {a.Name}'s far LOD {a.Far} is no entry's own -lod1 in {a.Dir}");
         return new AssetManifest(assets);
     }
 
@@ -61,8 +70,9 @@ public sealed partial class AssetManifest
     /// <summary>The kit view's row, in manifest order.</summary>
     public string[] KitRow(int row) => [.. Assets.Where(a => a.KitRow == row).Select(a => a.Name)];
 
-    /// <summary>What to load (name, folder): every asset, without the kit-only ones unless <paramref name="all"/>, each followed by its
-    /// far LOD when it has one.</summary>
-    public IEnumerable<(string Name, string Dir)> LoadNames(bool all) =>
-        Assets.Where(a => all || !a.KitOnly).SelectMany(a => a.Lod1 ? new[] { (a.Name, a.Dir), (a.Name + "-lod1", a.Dir) } : [(a.Name, a.Dir)]);
+    /// <summary>What to load (name, folder): every asset (of the families <paramref name="family"/> passes, when given), without the
+    /// kit-only ones unless <paramref name="all"/>, each followed by its own far LOD when it has one.</summary>
+    public IEnumerable<(string Name, string Dir)> LoadNames(bool all, Func<string, bool>? family = null) =>
+        Assets.Where(a => (all || !a.KitOnly) && family?.Invoke(a.Family) != false)
+            .SelectMany(a => a.Lod1 ? new[] { (a.Name, a.Dir), (a.Name + "-lod1", a.Dir) } : [(a.Name, a.Dir)]);
 }

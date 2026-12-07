@@ -13,13 +13,26 @@ public static class AssetLibrary {
   /// <summary>Every asset family's list (game/assets/manifest/*.json, art bible section 6): what the kit loads, its groups and kit-view rows.</summary>
   public static AssetManifest Manifest => manifest.Value;
 
+  /// <summary>The families with a loader of their own, in both worlds (WorldKit.Trees, Planting.Load): not part of the street kit.</summary>
+  internal static bool OwnLoader(string family) => family is "trees" or "understorey";
+
   /// <summary>The manifests' London kit, by name (far LODs as name-lod1), for a ride, or with <paramref name="all"/> the kit-only pieces
-  /// too (the kit view). Kept origin, vertex colour as albedo; an asset whose GLB is missing is left out.</summary>
-  public static Dictionary<string, ArrayMesh> LoadKit(bool all) {
+  /// too (the kit view); only the families <paramref name="family"/> passes, when given. Kept origin, vertex colour as albedo; an asset
+  /// whose GLB is missing is left out.</summary>
+  public static Dictionary<string, ArrayMesh> LoadKit(bool all, Func<string, bool>? family = null) {
     var meshes = new Dictionary<string, ArrayMesh>();
-    foreach (var (name, dir) in Manifest.LoadNames(all))
+    foreach (var (name, dir) in Manifest.LoadNames(all, family))
       if (ResourceLoader.Exists(dir + name + ".glb")) meshes[name] = Load(name, centreXZ: false, urban: true, dir: dir);
     return meshes;
+  }
+
+  /// <summary>A family's assets by name, each with its far LOD (its own -lod1 or the one it shares: the manifest's far). A shared far
+  /// mesh loads once, so its users can batch together.</summary>
+  public static Dictionary<string, (ArrayMesh Near, ArrayMesh Far)> LoadLods(string family) {
+    var far = new Dictionary<string, ArrayMesh>();
+    ArrayMesh Far(AssetEntry a) => far.TryGetValue(a.FarName!, out var m) ? m : far[a.FarName!] = Load(a.FarName!, centreXZ: false, urban: true, dir: a.Dir);
+    return Manifest.Assets.Where(a => a.Family == family && a.FarName is not null)
+      .ToDictionary(a => a.Name, a => (Load(a.Name, centreXZ: false, urban: true, dir: a.Dir), Far(a)));
   }
 
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>

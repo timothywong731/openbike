@@ -10,9 +10,10 @@ internal static class UrbanDressing {
   internal static readonly string[] Shrubs = AssetLibrary.Manifest.Group("shrub");
   static readonly string[] Groundcover = AssetLibrary.Manifest.Group("groundcover");
 
-  /// <summary>The kit the manifests list (none with --nearby-off); <paramref name="all"/> adds the kit-view-only pieces.</summary>
+  /// <summary>The kit the manifests list (none with --nearby-off), but the trees and understorey (AssetLibrary.OwnLoader);
+  /// <paramref name="all"/> adds the kit-view-only pieces.</summary>
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) =>
-    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all);
+    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all, f => !AssetLibrary.OwnLoader(f));
 
   internal static QuadMesh FlagCloth() {
     using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/union_flag.gdshader") };
@@ -20,19 +21,15 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    // Rows 4, 7, 9 and 10-14 are the trees (TreeSizing.Models), row 15 the understorey; the rest are the manifests' kit_row, in manifest order.
-    var groups = Enumerable.Range(0, 16).Select(r => r switch {
-      4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3).Take(3)], 9 => [.. TreeSizing.Models.Take(6).Select(m => m + "-lod1")],
-      >= 10 and <= 14 => [.. TreeSizing.Models.Skip(6 + (r - 10) * 3).Take(3)], // the other species, three variants each
-      15 => [.. Planting.Names],
-      _ => AssetLibrary.Manifest.KitRow(r),
-    }).ToArray();
+    // The manifests' kit_row, in manifest order (trees: 4, 7, 10-14; understorey: 15); row 9 is the trees' far LODs.
+    var groups = Enumerable.Range(0, 16).Select(r => r == 9
+      ? [.. AssetLibrary.Manifest.Assets.Where(a => a.Family == "trees" && a.Lod1).Select(a => a.Name + "-lod1")]
+      : AssetLibrary.Manifest.KitRow(r)).ToArray();
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
     var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
-    if (row == 15) foreach (var n in Planting.Names) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true);
-    if (trees) // the unit-height trees, at a mature 16 m
-      foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
+    foreach (var n in groups[row].Where(n => !assets.ContainsKey(n))) // the trees and understorey: the unit-height trees at a mature 16 m
+      assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true);
     var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
