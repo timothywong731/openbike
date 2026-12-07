@@ -85,6 +85,44 @@ def inside(poly, x, y):
     return hit
 
 
+class Neighbours:
+    """The other OSM buildings round one (the world data's footprints, in its frame): the game draws them, so nothing stands out of a
+    party wall into one (no window, pilaster or course; the cornices stop at the neighbour's face)."""
+    CHUNKS = ("1059_360", "1060_360", "1059_361", "1060_361")
+
+    def __init__(self, frame, own, poly):
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        self.outlines = []
+        for chunk in self.CHUNKS:
+            for found in json.loads((kit.DATA / f"chunks/{chunk}/world.json").read_text(encoding="utf-8"))["buildings"]:
+                o = [frame.local(*p[:2]) for p in found["footprint"]]
+                if (found["id"] != own and len(o) > 2 and min(p[0] for p in o) < max(xs) + 5 and max(p[0] for p in o) > min(xs) - 5
+                        and min(p[1] for p in o) < max(ys) + 5 and max(p[1] for p in o) > min(ys) - 5):
+                    self.outlines.append(o)
+
+    def near(self, x, y, d=.5):
+        """Is (x, y) inside another building, or within d of one?"""
+        for o in self.outlines:
+            if inside(o, x, y):
+                return True
+            for (ax, ay), (bx, by) in zip(o, o[1:] + o[:1]):
+                dx, dy = bx - ax, by - ay
+                t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / max(dx * dx + dy * dy, 1e-12)))
+                if math.hypot(x - ax - t * dx, y - ay - t * dy) < d:
+                    return True
+        return False
+
+    def party(self, poly):
+        """Each edge of an anticlockwise polygon: does a neighbour run along most of it?"""
+        return [sum(self.near(a[0] + (c[0] - a[0]) * k / 10, a[1] + (c[1] - a[1]) * k / 10, .3) for k in range(1, 10)) > 4
+                for a, c in zip(poly, poly[1:] + poly[:1])]
+
+
+def grow(party, d):
+    """An offset for annulus(): d out of every edge, and on a party wall 3 cm inside it (a course stops at the neighbour's face)."""
+    return [min(d, -.03) if p else d for p in party] if party else d
+
+
 # ---- solids ----------------------------------------------------------------------------------------------------------------------
 def solid(b, verts, faces, tone):
     """A closed mesh, turned outward if it was built inside out (by its signed volume)."""
@@ -211,15 +249,15 @@ def bays(L, bay):
     return n, [(i + .5) * L / n for i in range(n)]
 
 
-def facade(b, poly, storeys, bay, t, skip=None, edges=None):
+def facade(b, poly, storeys, bay, t, skip=None, edges=None, nb=None):
     """Windows on every face of a mass: so many bays to a face, a window per bay per storey [(sill, height, half width, kind)];
-    none below the ground beside it. skip(wall, s): leave that bay out."""
+    none below the ground beside it, nor where a neighbour (nb) stands against the wall. skip(wall, s): leave that bay out."""
     for w in walls(b, poly):
         if w.L < 2.4 or (edges and not edges(w)):
             continue
         n, places = bays(w.L, bay)
         for s in places:
-            if skip and skip(w, s):
+            if skip and skip(w, s) or nb and nb.near(*w.at(s, .3)):
                 continue
             ground = w.ground(s)
             for z0, h, half, kind in storeys:
@@ -256,11 +294,11 @@ def column(b, x, y, z0, z1, r, t, order="corinthian", yaw=0.0, flutes=True):
         b.obox(x, y, z1 - .14, z1, r * 1.25, r * 1.25, yaw, t.trim)
 
 
-def entablature(b, poly, zc0, zc1, t, cornice=.5, parapet=0.0):
-    """Architrave and frieze, the cornice, and a parapet set back behind it, round a mass."""
+def entablature(b, poly, zc0, zc1, t, cornice=.5, parapet=0.0, party=None):
+    """Architrave and frieze, the cornice, and a parapet set back behind it, round a mass (none of it out of a party wall)."""
     zb = zc0 + (zc1 - zc0) * .55
-    b.annulus(poly, -.3, .09, zc0, zb + .02, t.trim)
-    b.annulus(poly, -.31, cornice, zb, zc1, t.trim)
+    b.annulus(poly, -.3, grow(party, .09), zc0, zb + .02, t.trim)
+    b.annulus(poly, -.31, grow(party, cornice), zb, zc1, t.trim)
     if parapet:
         b.annulus(poly, -.45, -.08, zc1 - .02, zc1 + parapet, t.wall)
         b.annulus(poly, -.5, -.03, zc1 + parapet, zc1 + parapet + .12, t.trim)
@@ -310,11 +348,13 @@ def national_gallery():
             return u, 105.15
         return u, w
     body = tidy([body_line(*p) for p in poly])
+    nb = Neighbours(SQUARE, "osm-1387097848", body)     # the Sainsbury Wing and the National Portrait Gallery
+    party = nb.party(body)
     zc0, zc1 = G + 12.4, G + 14.6
     mass(b, body, zc1 + .1, t)
-    b.annulus(body, -.25, .11, b.lowest(body, 3) - .45, G + 1.0, t.trim)                 # the plinth
-    b.annulus(body, -.25, .14, G + 5.55, G + 5.9, t.trim)                                # the string course
-    entablature(b, body, zc0, zc1, t, parapet=.95)
+    b.annulus(body, -.25, grow(party, .11), b.lowest(body, 3) - .45, G + 1.0, t.trim)    # the plinth
+    b.annulus(body, -.25, grow(party, .14), G + 5.55, G + 5.9, t.trim)                   # the string course
+    entablature(b, body, zc0, zc1, t, parapet=.95, party=party)
     roof_slab(b, body, zc1 + .1, t)
     front = lambda w: w.n.y < -.9 and min(w.a.y, w.a.y + w.d.y * w.L) < 110      # noqa: E731
 
@@ -322,8 +362,8 @@ def national_gallery():
         u, y = w.at(s)
         return front(w) and (-10.5 < u < 12 or -37.5 < u < -24.5 or 26 < u < 39.5)
     storeys = [(G + 1.9, 3.0, .75, "hood"), (G + 7.6, 3.5, .8, "pediment")]
-    facade(b, body, storeys, 4.6, t, skip=in_portico, edges=front)
-    facade(b, body, [(G + 1.9, 2.8, .7, "rect"), (G + 7.6, 3.2, .75, "rect")], 5.5, t, edges=lambda w: not front(w))
+    facade(b, body, storeys, 4.6, t, skip=in_portico, edges=front, nb=nb)
+    facade(b, body, [(G + 1.9, 2.8, .7, "rect"), (G + 7.6, 3.2, .75, "rect")], 5.5, t, edges=lambda w: not front(w), nb=nb)
     for w in walls(b, body):
         if front(w) and w.L > 3:
             for s in (.55, w.L - .55):
@@ -477,12 +517,14 @@ def canada_house():
     t = Tones("Bath Stone", "Bath Stone", "Glass Dark", roof="Roof Slate", dark="Bath Shade")
     poly = footprint("1059_360", "osm-20346396", frame)
     body = tidy([(max(-27.0, min(28.4, x)), y) if y < 3 else (x, y) for x, y in poly])
+    nb = Neighbours(frame, "osm-20346396", body)        # Oceanic House against the west side
+    party = nb.party(body)
     G = sorted(b.ground(x, -22.5) for x in range(-24, 25, 3))[8]
     zc0, zc1 = G + 15.5, G + 17.6         # the DSM's 28-29 m OD over the front range (the street 9.9, its basement areas lower)
     mass(b, body, zc1 + .1, t)
-    b.annulus(body, -.25, .11, b.lowest(body, 3) - .45, G + 1.6, "Bath Shade")                 # the rusticated basement
-    b.annulus(body, -.25, .14, G + 6.95, G + 7.3, t.trim)
-    entablature(b, body, zc0, zc1, t, parapet=1.0)
+    b.annulus(body, -.25, grow(party, .11), b.lowest(body, 3) - .45, G + 1.6, "Bath Shade")    # the rusticated basement
+    b.annulus(body, -.25, grow(party, .14), G + 6.95, G + 7.3, t.trim)
+    entablature(b, body, zc0, zc1, t, parapet=1.0, party=party)
     roof_slab(b, body, zc1 + .1, t)
     centre = Wall(b, *[(p, q) for p, q in zip(body, body[1:] + body[:1]) if p[1] < -20 and q[1] < -20 and q[0] - p[0] > 10][0])
     centre_s = centre.L / 2 + (1.2 - (centre.a.x + centre.L / 2 * centre.d.x))
@@ -494,7 +536,7 @@ def canada_house():
     def behind_portico(w, s):
         x, y = w.at(s)
         return (w.n.x < -.9 and -16.8 < y < -2.9) or (w.n.x > .9 and -18.0 < y < 2.9)
-    facade(b, body, storeys, 3.6, t, skip=lambda w, s: in_centre(w, s) or behind_portico(w, s))
+    facade(b, body, storeys, 3.6, t, skip=lambda w, s: in_centre(w, s) or behind_portico(w, s), nb=nb)
     for s in (centre_s + d for d in (-4.35, -1.45, 1.45, 4.35)):
         column(b, *centre.at(s, .4), G + 1.8, zc0, .72, t, order="ionic", yaw=centre.yaw(), flutes=False)
     for s in (centre_s - 2.9, centre_s, centre_s + 2.9):
@@ -534,19 +576,21 @@ def south_africa_house():
     b = Batch("south-africa-house", (530094.86, 180466.32), frame)
     t = Tones("Limestone Warm", "Limestone Trim", "Glass Dark", roof="Lead")
     poly = footprint("1060_360", "osm-30734455", frame)
+    nb = Neighbours(frame, "osm-30734455", poly)        # osm-2034084 against the east side
+    party = nb.party(poly)
     G = sorted(b.ground(x, 8.0) for x in range(-6, 37, 3))[7]
     zc0, zc1 = G + 17.2, G + 18.6
     mass(b, poly, zc1 + .1, t)
-    b.annulus(poly, -.25, .12, b.lowest(poly, 3) - .45, G + .9, "Granite")
-    b.annulus(poly, -.25, .14, G + 4.95, G + 5.3, t.trim)
-    b.annulus(poly, -.25, .1, G + 12.7, G + 13.8, t.trim)
-    entablature(b, poly, zc0, zc1, t, parapet=.9)
+    b.annulus(poly, -.25, grow(party, .12), b.lowest(poly, 3) - .45, G + .9, "Granite")
+    b.annulus(poly, -.25, grow(party, .14), G + 4.95, G + 5.3, t.trim)
+    b.annulus(poly, -.25, grow(party, .1), G + 12.7, G + 13.8, t.trim)
+    entablature(b, poly, zc0, zc1, t, parapet=.9, party=party)
     roof_slab(b, poly, zc1 + .1, t)
     apex = (-8.4, 2.4)          # the centre of the footprint's rounded southern end
     storeys = [(G + 1.3, 2.9, .78, "rect"), (G + 6.1, 2.7, .75, "pediment"), (G + 9.7, 2.5, .75, "rect"), (G + 14.4, 2.1, .7, "rect")]
-    facade(b, poly, storeys, 3.55, t)
-    for w in walls(b, poly):
-        if w.L > 8 and math.dist(w.at(w.L / 2), apex) > 6:
+    facade(b, poly, storeys, 3.55, t, nb=nb)
+    for w, p in zip(walls(b, poly), party):
+        if w.L > 8 and math.dist(w.at(w.L / 2), apex) > 6 and not p:
             n = round(w.L / 3.55)
             for i in range(1, n):
                 pilaster(w, i * w.L / n, G + 5.3, G + 12.7, .3, t, proj=.16)

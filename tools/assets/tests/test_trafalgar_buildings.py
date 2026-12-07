@@ -104,6 +104,47 @@ def test_grand_buildings_heights():
     assert abs(top_at("grand-buildings", -10, 0) - 43.0) < 1.5               # the mansard
 
 
+def neighbours(model):
+    """Every other OSM building footprint of the square's four chunks (the game draws them, or another landmark stands on them)."""
+    own = BUILDINGS[model][0]
+    for chunk in ("1059_360", "1060_360", "1059_361", "1060_361"):
+        for b in json.loads((DATA / f"chunks/{chunk}/world.json").read_text(encoding="utf-8"))["buildings"]:
+            if b["id"] != own and len(b["footprint"]) > 2:
+                yield b["id"], np.array(b["footprint"])[:, :2]
+
+
+def inside(poly, pts):
+    """Even-odd point in polygon, for many points."""
+    x, y = pts[:, :1], pts[:, 1:2]
+    a, b = poly[None], np.roll(poly, -1, 0)[None]
+    crosses = (a[..., 1] > y) != (b[..., 1] > y)
+    dy = np.where(b[..., 1] == a[..., 1], 1e-12, b[..., 1] - a[..., 1])
+    return ((crosses & (x < a[..., 0] + (y - a[..., 1]) * (b[..., 0] - a[..., 0]) / dy)).sum(1) % 2) == 1
+
+
+def depth(poly, pts):
+    """Each point's distance to the polygon's outline."""
+    a, d = poly[None], (np.roll(poly, -1, 0) - poly)[None]
+    p = pts[:, None, :]
+    t = np.clip(((p - a) * d).sum(2) / np.maximum((d ** 2).sum(2), 1e-12), 0, 1)
+    return np.hypot(*(a + t[..., None] * d - p).transpose(2, 0, 1)).min(1)
+
+
+@pytest.mark.parametrize("model", BUILDINGS)
+def test_keeps_out_of_its_neighbours(model):
+    """No vertex reaches more than 0.1 m into another building's OSM footprint: a party wall carries no windows, pilasters or courses
+    standing out of it (the neighbour is drawn there: the National Gallery against the National Portrait Gallery osm-59161723 and the
+    Sainsbury Wing osm-1387097847, Canada House against Oceanic House osm-369234481, South Africa House against osm-2034084)."""
+    v = mesh(model)[0][:, :2]
+    lo, hi = v.min(0) - 1, v.max(0) + 1
+    for osm, poly in neighbours(model):
+        if (poly.max(0) < lo).any() or (poly.min(0) > hi).any():
+            continue
+        ins = inside(poly, v)
+        d = depth(poly, v[ins])
+        assert not (d > .1).any(), (model, osm, int((d > .1).sum()), round(float(d.max()), 2))
+
+
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_scripted_geometry_in_few_draws(model):
     meshes = glb_inspect.load(MODELS / f"{model}.glb")

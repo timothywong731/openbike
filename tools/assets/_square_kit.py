@@ -81,14 +81,21 @@ TERRAIN = Terrain()
 
 
 def offset(poly, d):
-    """A closed anticlockwise polygon grown outward by d (mitred corners)."""
+    """A closed anticlockwise polygon grown outward by d (mitred corners); d a number, or a list with one per edge (edge i from point i to
+    point i + 1), each corner where its two edges' offset lines meet (the mean of the two where they run nearly straight on)."""
+    ds = list(d) if isinstance(d, (list, tuple)) else [d] * len(poly)
     out = []
     for i, p in enumerate(poly):
         a, b = Vector(poly[i - 1]), Vector(poly[(i + 1) % len(poly)])
         p = Vector(p)
         e1, e2 = (p - a).normalized(), (b - p).normalized()
         n1, n2 = Vector((e1.y, -e1.x)), Vector((e2.y, -e2.x))
-        out.append(tuple(p + (n1 + n2) * (d / (1 + n1.dot(n2)))))
+        d1, d2 = ds[i - 1], ds[i]
+        det = n1.x * n2.y - n1.y * n2.x
+        if d1 == d2 or abs(det) < .2:
+            out.append(tuple(p + (n1 + n2) * ((d1 + d2) / 2 / (1 + n1.dot(n2)))))
+        else:
+            out.append(tuple(p + Vector(((d1 * n2.y - n1.y * d2) / det, (n1.x * d2 - n2.x * d1) / det))))
     return out
 
 
@@ -248,7 +255,8 @@ class Batch:
         self.mesh(verts, faces, tone)
 
     def annulus(self, poly, inner, outer, z0, z1, tone):
-        """A closed wall round an anticlockwise loop: from the loop grown by inner (negative: inside) to the loop grown by outer."""
+        """A closed wall round an anticlockwise loop: from the loop grown by inner (negative: inside) to the loop grown by outer (each a
+        number or one per edge, as offset)."""
         a, b = offset(poly, outer), offset(poly, inner)
         n = len(poly)
         verts = [(x, y, z0) for x, y in a] + [(x, y, z0) for x, y in b] + [(x, y, z1) for x, y in a] + [(x, y, z1) for x, y in b]
