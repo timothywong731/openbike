@@ -441,7 +441,175 @@ def verify_barracks(m):
     print(f"{m.name}: {tris} triangles, top {top:.2f}")
 
 
-BUILDERS = {"hyde-park-barracks": (barracks, verify_barracks)}
+# ---- the Serpentine Lido and its lakeside deck ----------------------------------------------------------------------------------
+# OSM way 27186053 (the lido's buildings) in the building's own frame: s along its lake front (8.64 degrees south of east) from the
+# north-west corner, t north. EA DSM (tile 527000_179500): the pavilion's eaves 19.5, its hipped roof's ridge 21.5-22 and the clock
+# cupola 23.9 m OD; the west wing and the range behind flat at 18.8-19.0; the east wing's roof 18.6-19.2, level with the slope
+# behind it (the DTM's ground there); the lake front 15.8-15.9, the shore 15.4, the lake 14.98.
+LIDO = (527140.0, 179995.0)
+LIDO_ID = "osm-27186053"
+LIDO_P0 = (527118.6, 180010.3)
+LIDO_U = (0.98864, -0.15027)
+LIDO_N = (0.15027, 0.98864)
+# Brick (the lido's dark stock), painted white, slate, glass, iron, gravel, timber, canvas, clock dial, lead
+LIDO_PALETTE = "7b4636 ece8df 5c6269 35424a 26282c b9a98b 8a6a4c f0ece2 2f5f66 6f7378"
+L_BRICK, L_WHITE, L_SLATE, L_GLASS, L_IRON, L_GRAVEL, L_TIMBER, L_CANVAS, L_DIAL, L_LEAD = range(10)
+
+
+def lido_frame(m):
+    o = (LIDO_P0[0]-m.origin[0], LIDO_P0[1]-m.origin[1])
+    def at(s, t, *flag):
+        return (o[0]+s*LIDO_U[0]+t*LIDO_N[0], o[1]+s*LIDO_U[1]+t*LIDO_N[1], *flag)
+    return at
+
+
+def facing(normal):
+    """(u, n) for obox/solid/disc on a face with outward `normal` (u runs with the face, n to its right, as edge() gives them)."""
+    return (-normal[1], normal[0]), normal
+
+
+def slab(m, at, s0, s1, t0, t1, step, lift, tone, part="Slate"):
+    """A closed slab draped on the terrain: its top `lift` over the grade on a grid of about `step` metres, its sides down to 0.3 m
+    under the lowest grade."""
+    ns, nt = max(1, round((s1-s0)/step)), max(1, round((t1-t0)/step))
+    top = [[at(s0+(s1-s0)*i/ns, t0+(t1-t0)*j/nt) for i in range(ns+1)] for j in range(nt+1)]
+    z = [[m.grade(x, y)+lift for x, y in row] for row in top]
+    floor = min(min(r) for r in z)-lift-.3
+    verts = [(x, y, z[j][i]) for j, row in enumerate(top) for i, (x, y) in enumerate(row)]
+    idx = lambda i, j: j*(ns+1)+i
+    faces = [(idx(i, j), idx(i+1, j), idx(i+1, j+1), idx(i, j+1)) for j in range(nt) for i in range(ns)]
+    rim = [(i, 0) for i in range(ns)]+[(ns, j) for j in range(nt)]+[(i, nt) for i in range(ns, 0, -1)]+[(0, j) for j in range(nt, 0, -1)]
+    base = len(verts)
+    verts += [(*top[j][i], floor) for i, j in rim]
+    k = len(rim)
+    faces += [(idx(*rim[(r+1) % k]), idx(*rim[r]), base+r, base+(r+1) % k) for r in range(k)]
+    cx = sum(x for x, _, _ in verts[base:])/k
+    cy = sum(y for _, y, _ in verts[base:])/k
+    verts.append((cx, cy, floor))                         # the floor as a fan: a rim n-gon's collinear points make slivers
+    faces += [(base+k, base+(r+1) % k, base+r) for r in range(k)]
+    m.add(verts, faces, tone, part)
+
+
+def column(m, x, y, foot, head, r=.2):
+    """A white Tuscan column from foot (let into the paving) to head (let into the beam over it)."""
+    m.rings(x, y, [(foot, r*1.4, r*1.4), (foot+.3, r*1.4, r*1.4), (foot+.3, r*1.05, r*1.05), (head-.45, r*.9, r*.9),
+                   (head-.32, r*1.0, r*1.0), (head-.32, r*1.35, r*1.35), (head, r*1.35, r*1.35)], 12, L_WHITE, phase=math.pi/12)
+
+
+def window(m, at, s, t, normal, a, w, z0, z1, door=False):
+    """A white-framed opening on a wall face through (s, t) with outward `normal`, centred `a` metres along the face."""
+    u, n = facing(normal)
+    o = at(s, t)
+    obox(m, o, u, n, a-w/2-.12, a+w/2+.12, -.03, .06, z0-.1, z1+.12, L_WHITE)                 # frame and sill
+    obox(m, o, u, n, a-w/2, a+w/2, .04, .085, z0, z1, L_GLASS, "Slate")                       # glazing, proud of the frame's face
+    for k in (1, 2) if not door else (1,):
+        b = a-w/2+w*k/(3 if not door else 2)
+        obox(m, o, u, n, b-.03, b+.03, .06, .1, z0+.01, z1-.01, L_WHITE)                      # glazing bars
+
+
+def parasol(m, x, y, ground):
+    m.rings(x, y, [(ground-.05, .22, .22), (ground+.06, .22, .22)], 8, L_IRON, "Slate")
+    m.rings(x, y, [(ground+.05, .03, .03), (ground+2.45, .03, .03)], 6, L_IRON, "Slate")
+    m.rings(x, y, [(ground+2.08, 1.35, 1.35), (ground+2.12, 1.35, 1.35), (ground+2.62, .06, .06)], 8, L_CANVAS, "Slate",
+            phase=math.pi/8)
+
+
+def lido():
+    m = Site("serpentine-lido", LIDO, LIDO_PALETTE, parts=("Brick", "Slate"))
+    at = lido_frame(m)
+    N, S, E, W = LIDO_N, (-LIDO_N[0], -LIDO_N[1]), LIDO_U, (-LIDO_U[0], -LIDO_U[1])
+    poly = lambda pts: ccw([at(s, t, *f) for s, t, *f in pts])
+    g = lambda s, t: m.grade(*at(s, t))
+    # The lake front: gravel paving draped on the shore, then the timber deck over the water's edge on posts.
+    slab(m, at, -12.0, 56.0, -12.5, 7.0, 1.0, .1, L_GRAVEL)    # 1 m grid: the terrain humps under the cafe terrace's trees
+    u, n = facing(N)
+    deck0 = at(-4.0, 6.9)
+    obox(m, deck0, (-u[0], -u[1]), (-n[0], -n[1]), 0, 50.0, 0, -5.6, 15.52, 15.72, L_TIMBER, "Slate")    # deck (u, n) mirrored
+    for i in range(21):
+        x, y = at(-3.8+i*2.48, 12.25)[:2]
+        m.rings(x, y, [(14.3, .12, .12), (15.53, .12, .12)], 4, L_TIMBER, "Slate", phase=math.pi/4)
+    # The pavilion: brick round a loggia on the lake side, white Tuscan columns, a deep white entablature, a hipped slate roof and
+    # the clock cupola (DSM 23.9 m OD).
+    ground = min(g(s, t) for s in (0, 25.3) for t in (0, -9.2))
+    prism(m, poly([(0, -9.2), (25.3, -9.2), (25.3, 0), (22.8, 0), (22.8, -2.6), (2.5, -2.6), (2.5, 0), (0, 0)]),
+          ground-.45, 18.97, L_BRICK, "Brick")
+    prism(m, poly([(-.35, -9.55), (25.65, -9.55), (25.65, .35), (-.35, .35)]), 18.95, 19.44, L_WHITE)
+    frustum(m, poly([(-.45, -9.65), (25.75, -9.65), (25.75, .45), (-.45, .45)]), 19.43,
+            poly([(4.6, -4.61), (20.7, -4.61), (20.7, -4.59), (4.6, -4.59)]), 22.0, L_SLATE)
+    for k in range(10):
+        s = 3.25+k*(18.8/9)                               # clear of the brick ends (2.5 and 22.8)
+        x, y = at(s, -.3)[:2]
+        column(m, x, y, g(s, -.3)-.05, 18.96)
+    for s, door in ((5.2, False), (8.6, False), (12.65, True), (16.7, False), (20.1, False)):
+        window(m, at, 0, -2.6, N, -s, 1.5 if door else 1.2, 16.0 if door else 16.6, 18.4 if door else 18.2, door)
+    for t in (-3.2, -6.6):                                # facing() runs a face's own way: west faces south, east faces north
+        window(m, at, 0, 0, W, -t, 1.1, 16.6, 18.2)
+        window(m, at, 25.3, 0, E, t, 1.1, 16.6, 18.2)
+    cx, cy = at(12.65, -4.6)[:2]
+    prism(m, poly([(11.85, -5.4), (13.45, -5.4), (13.45, -3.8), (11.85, -3.8)]), 21.2, 22.9, L_WHITE)
+    prism(m, poly([(11.7, -5.55), (13.6, -5.55), (13.6, -3.65), (11.7, -3.65)]), 22.88, 23.06, L_WHITE)
+    for normal, (s, t) in ((N, (12.65, -3.8)), (S, (12.65, -5.4)), (E, (13.45, -4.6)), (W, (11.85, -4.6))):
+        u, n = facing(normal)
+        disc(m, at(s, t), u, n, 0, 22.1, .45, -.02, .05, L_DIAL, "Slate")
+        disc(m, at(s, t), u, n, 0, 22.1, .5, -.03, .03, L_WHITE)
+    m.rings(cx, cy, [(23.05, .5, .5), (23.55, .5, .5), (23.55, .6, .6), (23.65, .6, .6), (23.95, .12, .12)], 8, L_WHITE,
+            phase=math.pi/8)
+    m.rings(cx, cy, [(23.9, .03, .03), (24.6, .03, .03)], 4, L_IRON, "Slate")
+    # The low range behind the pavilion and the west wing (flat roofs at 18.85, DSM 18.8-19.0), a loggia along the west wing.
+    low_ring = [(-11.9, -6.87), (-11.85, -14.55), (27.6, -14.53), (27.55, -9.0), (.05, -9.0), (.05, -8.6), (-2.64, -8.59),
+                (-2.61, -6.77)]
+    body = clip(poly(low_ring), LIDO_N[0], LIDO_N[1], LIDO_N[0]*at(0, -8.1)[0]+LIDO_N[1]*at(0, -8.1)[1])   # t <= -8.1
+    low_ground = min(g(s, t) for s, t in low_ring)
+    prism(m, body, low_ground-.4, 18.47, L_BRICK, "Brick")
+    prism(m, offset(poly(low_ring), .2), 18.45, 18.85, L_WHITE)
+    for k in range(4):
+        s = -11.2+k*2.6
+        x, y = at(s, -7.2)[:2]
+        column(m, x, y, g(s, -7.2)-.05, 18.47, .18)
+    for s in (-9.9, -7.3, -4.7):
+        window(m, at, 0, -8.1, N, -s, 1.0, 16.6, 18.0)
+    # The east wing, built into the slope (its roof terrace level with the ground behind, 18.6-19.1): the cafe's front faces the
+    # lake terrace between white pilasters (the game's terrain, the DTM's, climbs to the roof behind it, so no loggia), a railing
+    # round the roof terrace.
+    wing_ring = [(25.3, -9.21), (27.9, -9.21), (27.88, -7.09), (32.65, -7.18), (37.4, -7.16), (37.36, -10.91), (52.74, -10.9),
+                 (56.38, -16.21), (49.58, -22.71), (27.43, -23.44), (27.5, -14.6), (25.3, -14.6)]
+    wing_ground = min(g(s, t) for s, t in wing_ring)
+    prism(m, poly(wing_ring), wing_ground-.45, 18.82, L_BRICK, "Brick")
+    prism(m, offset(poly(wing_ring), .2), 18.8, 19.2, L_WHITE)
+    u, n = facing(N)
+    for k in range(5):
+        s = 38.5+k*3.5
+        obox(m, at(0, -10.9), u, n, -s-.2, -s+.2, -.03, .12, g(s, -10.9)-.3, 18.81, L_WHITE)      # pilasters
+    for s, door in ((40.25, True), (43.75, False), (47.25, True), (50.75, False)):
+        foot = g(s, -10.9)
+        window(m, at, 0, -10.9, N, -s, 1.5 if door else 1.2, foot+.05 if door else max(16.6, foot+.6), 18.3, door)
+    for s in (29.6, 32.4, 35.4):
+        window(m, at, 0, -7.17, N, -s, 1.1, 16.6, 18.2)
+    rail_pts = [(27.95, -7.29), (37.25, -7.27), (37.22, -11.0), (52.6, -11.0)]
+    for (s0, t0), (s1, t1) in zip(rail_pts, rail_pts[1:]):
+        a, b = at(s0, t0), at(s1, t1)
+        m.beam((*a, 19.2+.95), (*b, 19.2+.95), .05, L_IRON, "Slate")
+        m.beam((*a, 19.2+.5), (*b, 19.2+.5), .03, L_IRON, "Slate")
+        steps = max(1, round(math.dist(a, b)/1.2))
+        for i in range(steps+1):
+            x, y = a[0]+(b[0]-a[0])*i/steps, a[1]+(b[1]-a[1])*i/steps
+            m.rings(x, y, [(19.15, .03, .03), (20.17, .03, .03)], 4, L_IRON, "Slate")
+    # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion)
+    for s, t in ((31.5, 4.0), (35.5, 4.0), (43.5, .5), (47.5, .5), (51.5, -1.5), (41.5, -5.5), (46.5, -6.0)):
+        x, y = at(s, t)[:2]
+        parasol(m, x, y, g(s, t)+.1)
+    return m
+
+
+def verify_lido(m):
+    _, verts, tris = bvh(m)
+    assert 3000 < tris <= 50000, tris
+    top = max(v[2] for v in verts)
+    assert 23.8 < top < 24.8, top                        # the cupola (DSM 23.9 m OD) and its vane
+    print(f"{m.name}: {tris} triangles, top {top:.2f}")
+
+
+BUILDERS = {"hyde-park-barracks": (barracks, verify_barracks), "serpentine-lido": (lido, verify_lido)}
 
 
 if __name__ == "__main__":

@@ -183,3 +183,53 @@ def test_deck_spans_the_mapped_ways(bridge):
     assert -12.0 < y[deck].min() < -11.8 and 5.5 < y[deck].max() < 5.7
     road = first_hits(whole, origin, [bridge_point(x, 0) for x in (-30, 0, 30)], 19.0)
     assert all(abs(h[0] - 19.33) < .01 for h in road)              # under the game's road ribbon (19.29 + its lift)
+
+
+# The Serpentine Lido (hyde_west.lido): OSM way 27186053, the EA DSM (tile 527000_179500).
+LIDO_P0, LIDO_U, LIDO_N = (527118.6, 180010.3), (0.98864, -0.15027), (0.15027, 0.98864)
+
+
+def lido_point(s, t):
+    """hyde_west's lido frame: s along the lake front from the OSM north-west corner, t north."""
+    return LIDO_P0[0] + s * LIDO_U[0] + t * LIDO_N[0], LIDO_P0[1] + s * LIDO_U[1] + t * LIDO_N[1]
+
+
+@pytest.fixture(scope="module")
+def lido():
+    return model("serpentine-lido")
+
+
+def test_lido_is_one_asset_in_three_materials(lido):
+    meshes, whole, _ = lido
+    assert sorted(m.name for m in meshes) == ["Brick", "Slate", "Stone"]
+    assert len(whole.faces) <= 50000
+    assert 23.8 < whole.vertices[:, 1].max() < 24.8               # the clock cupola (DSM 23.9 m OD) and its vane
+
+
+@pytest.mark.parametrize("where, s, t, dsm, tol", [
+    ("pavilion ridge", 6.0, -4.6, 21.7, .4),       # DSM 21.5-22 along the ridge
+    ("pavilion eaves over the loggia", 12.0, .2, 19.6, .3),
+    ("low range", 10.0, -12.0, 18.85, .25),        # DSM 18.5-19.0
+    ("west wing", -7.0, -11.0, 18.85, .25),
+    ("east wing", 45.0, -17.0, 19.2, .2),          # DSM 18.6-19.2, level with the slope behind
+])
+def test_lido_roofs_at_their_dsm_heights(lido, where, s, t, dsm, tol):
+    _, whole, origin = lido
+    roof = tops(whole, origin, [lido_point(s, t)])[0]
+    assert abs(roof - dsm) < tol, (where, roof)
+
+
+def test_lido_brick_stands_on_its_osm_footprint(lido):
+    meshes, _, origin = lido
+    brick = next(m for m in meshes if m.name == "Brick")
+    e, n, _ = bng(brick, origin)
+    s = (e - LIDO_P0[0]) * LIDO_U[0] + (n - LIDO_P0[1]) * LIDO_U[1]
+    t = (e - LIDO_P0[0]) * LIDO_N[0] + (n - LIDO_P0[1]) * LIDO_N[1]
+    assert -12.0 < s.min() < -11.7 and 56.2 < s.max() < 56.5      # OSM: s -11.9 ... 56.38
+    assert -23.6 < t.min() < -23.3 and t.max() < .05                # OSM: t -23.44 ... 0 (the lake front)
+
+
+def test_lido_deck_stands_over_the_waters_edge(lido):
+    _, whole, origin = lido
+    deck = tops(whole, origin, [lido_point(s, 10.0) for s in (0, 20, 40)])
+    assert np.all(np.abs(deck - 15.72) < .01), deck                 # 0.74 m over the lake (14.98)
