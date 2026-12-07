@@ -500,6 +500,7 @@ public partial class Main : Control {
     if (what != NotificationWMCloseRequest) return;
     _summary?.ReleaseUploads(); // quitting from the summary: its title is kept, and the uploads are due at the next launch
     if (_ride is null) return;
+    _closing = true; // OnRideFinished must not await a frame now: the tree is quitting and its continuation (the upload queue) would never run
     try { _ride.FinishRide(); } catch (Exception e) { GD.PushError($"Saving ride on close failed: {e}"); } // App still disposes devices (bounded 2 s)
   }
 
@@ -600,11 +601,13 @@ public partial class Main : Control {
     AddChild(d);
   }
 
+  bool _closing; // set when the window closes mid-ride (see _Notification)
+
   async void OnRideFinished(FinishedRide fin) {
     var rs = _ride; _ride = null;
     _raceDialog?.QueueFree(); _raceDialog = null; // the summary shows the race too
     var stats = rs?.LastStats;
-    if (rs is not null) { // hide the HUD, the pause card and the handlebars, wait a frame: the blurred backdrop is just the world
+    if (rs is not null && !_closing) { // hide the HUD, the pause card and the handlebars, wait a frame: the blurred backdrop is just the world
       foreach (var c in rs.GetChildren()) {
         if (c is CanvasLayer cl) cl.Visible = false;
         else if (c is ChaseCamera cam) foreach (var k in cam.GetChildren()) if (k is Node3D n) n.Visible = false;
