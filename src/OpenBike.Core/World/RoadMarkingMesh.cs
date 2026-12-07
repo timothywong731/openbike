@@ -27,9 +27,9 @@ public static class RoadMarkingMesh
         Paint.Yellow => new(0.66f, 0.40f, 0.035f),
         Paint.Red => new(0.36f, 0.025f, 0.022f),
         Paint.BusRed => new(0.20f, 0.045f, 0.040f),
-        Paint.Granite => new(0.30f, 0.295f, 0.28f),
-        Paint.TactileBuff => new(0.50f, 0.36f, 0.20f),
-        _ => new(0.32f, 0.06f, 0.05f),   // TactileRed
+        Paint.Granite => new(0.24f, 0.235f, 0.225f),
+        Paint.TactileBuff => new(0.40f, 0.30f, 0.17f),
+        _ => new(0.22f, 0.07f, 0.055f),  // TactileRed
     };
 
     /// <summary>The mesh of <paramref name="road"/>'s marks and kerbs. lift: its ribbon's height over the track; ground(e, n): the

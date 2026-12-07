@@ -13,10 +13,11 @@ public class RoadMarkingsTests
         new(id, [.. Enumerable.Range(0, (int)(length / 2) + 1).Select(k => new[] { E0, N0 + 2.0 * k, 10 })], width,
             [new MarkSpan(0, tags ?? Street, rev)], 0);
 
-    static LineIndex Index(MarkRoad r, params (double[][] Pts, double Width)[] others)
+    static Carriageways Index(MarkRoad r, params (double[][] Pts, double Width)[] others)
     {
-        var ix = new LineIndex().Add(r.Points, r.WidthM / 2, r.Tag);
-        foreach (var (p, w) in others) ix.Add(p, w / 2, 99);
+        var ix = new Carriageways().Add(r.Tag, r.Points, r.WidthM / 2, RoadMarkings.RankOf(r.Spans[0].Tags));
+        var k = 99;
+        foreach (var (p, w) in others) ix.Add(k++, p, w / 2);
         return ix;
     }
 
@@ -99,7 +100,7 @@ public class RoadMarkingsTests
         var stripes = ms.Where(m => m.W == RoadMarkings.StripeW && m.Glyph == Glyph.Solid).ToList();
         Assert.Equal(6, stripes.Count);                       // 0.6 m white, 0.6 m road, across 6.9 m
         Assert.All(stripes, m => { Assert.Equal(98.5, m.S0, 6); Assert.Equal(101.5, m.S1, 6); });
-        var zigs = ms.Where(m => m.S0 != m.S1 && Math.Abs(m.O1 - m.O0) > 0.3 && m.W == RoadMarkings.LineW).ToList();
+        var zigs = ms.Where(m => m.S0 != m.S1 && Math.Abs(m.O1 - m.O0) > 0.2 && m.W == RoadMarkings.LineW).ToList();
         Assert.Equal(2 * 3 * 8, zigs.Count);                  // both sides, both kerbs and the centre, 8 marks of 2 m
         Assert.All(zigs, m => Assert.Equal(RoadMarkings.ZigM, m.S1 - m.S0, 6));
         Assert.DoesNotContain(At(ms, 0), m => m.S1 > 84 && m.S0 < 116);   // the zig-zags replace the centre line
@@ -201,6 +202,30 @@ public class RoadMarkingsTests
         Assert.All(ms, m => Assert.Equal(Paint.White, m.Paint));
         var plaza = Road(width: 15, tags: WayTags.None);
         Assert.Empty(RoadMarkings.Place(plaza, None, Index(plaza)).Marks);
+    }
+
+    [Fact]
+    public void TheNextWayOfTheSameStreetIsNeitherAJunctionNorAnOverlap()
+    {
+        var r = Road(tags: Street with { Giveway = [[E0, N0 + 200]] });
+        double[][] next = [[E0, N0 + 200], [E0, N0 + 300]];          // straight on from the road's end
+        var ix = Index(r);
+        ix.Add(50, next, 3.5, 4);
+        var ms = RoadMarkings.Place(r, None, ix).Marks;
+        Assert.DoesNotContain(ms, m => m.Glyph == Glyph.GiveWay || m.W == RoadMarkings.TransverseW);
+        Assert.Contains(At(ms, 0), m => m.S1 > 195);                  // the centre line runs on to the end
+    }
+
+    [Fact]
+    public void ABusierRoadAcrossOwnsThePaintWhereItCrossesAndAQuieterOneDoesNot()
+    {
+        var r = Road();
+        double[][] across = [[E0 - 60, N0 + 100], [E0 + 60, N0 + 100]];
+        var busy = Index(r); busy.Add(50, across, 6, 7);
+        var quiet = Index(r); quiet.Add(50, across, 6, 2);
+        static bool InBox(Mark m) => (m.S0 + m.S1) / 2 is > 94.5 and < 105.5;
+        Assert.DoesNotContain(RoadMarkings.Place(r, None, busy).Marks, InBox);
+        Assert.Contains(RoadMarkings.Place(r, None, quiet).Marks, InBox);
     }
 
     [Fact]

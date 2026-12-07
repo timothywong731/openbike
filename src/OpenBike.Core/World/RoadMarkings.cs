@@ -99,6 +99,60 @@ public sealed class Track
     }
 }
 
+/// <summary>The carriageways around the roads being marked (BNG): where each runs, its half width and rank, so a road knows where another
+/// one crosses or joins it, which is busier, and which roads merely continue it (the next OSM way of the same street, straight on).</summary>
+public sealed class Carriageways
+{
+    readonly LineIndex _index = new();
+    readonly Dictionary<int, (double[][] Pts, int Rank)> _roads = [];
+
+    public Carriageways Add(int tag, IReadOnlyList<double[]> pts, double halfM, int rank = -1)
+    {
+        if (pts.Count < 2) return this;
+        _index.Add(pts, halfM, tag); _roads[tag] = ([.. pts], rank);
+        return this;
+    }
+
+    public int Rank(int tag) => _roads.TryGetValue(tag, out var r) ? r.Rank : -1;
+
+    public bool Near(double e, double n, double marginM, Func<int, bool> include) => _index.Near(e, n, marginM, include);
+
+    // the unit direction from a to b, and a point about 6 m in from an end (at == 0: the first point)
+    static (double, double) Dir(double[] a, double[] b) { var d = Math.Max(double.Hypot(b[0] - a[0], b[1] - a[1]), 1e-9); return ((b[0] - a[0]) / d, (b[1] - a[1]) / d); }
+    static double[] Inward(IReadOnlyList<double[]> p, bool first)
+    {
+        var walked = 0.0;
+        for (var k = 1; k < p.Count; k++)
+        {
+            double[] a = p[first ? k - 1 : p.Count - k], b = p[first ? k : p.Count - 1 - k];
+            walked += double.Hypot(b[0] - a[0], b[1] - a[1]);
+            if (walked >= 6) return b;
+        }
+        return p[first ? p.Count - 1 : 0];
+    }
+
+    /// <summary>The roads (tags) that carry this one straight on at either end: an end within 2 m of its end, heading on within 40 degrees.</summary>
+    public HashSet<int> Continuations(int self, IReadOnlyList<double[]> pts)
+    {
+        var res = new HashSet<int>();
+        foreach (var first in new[] { true, false })
+        {
+            var end = first ? pts[0] : pts[^1];
+            var (oe, on) = Dir(Inward(pts, first), end);   // leaving this road at that end
+            foreach (var (tag, r) in _roads)
+                if (tag != self)
+                    foreach (var rf in new[] { true, false })
+                    {
+                        var rend = rf ? r.Pts[0] : r.Pts[^1];
+                        if (double.Hypot(rend[0] - end[0], rend[1] - end[1]) > 2) continue;
+                        var (de, dn) = Dir(rend, Inward(r.Pts, rf));
+                        if (oe * de + on * dn > 0.766) res.Add(tag);
+                    }
+        }
+        return res;
+    }
+}
+
 /// <summary>Road markings and kerbs after the Traffic Signs Regulations and General Directions 2016 (TSRGD, Crown copyright, OGL v3) at
 /// the nominal sizes of the Traffic Signs Manual chapter 5 for streets up to 40 mph. Marks lie flat on the road: never a lane obstacle.
 /// Kerbs stand KerbUpM over the road, under the lane corridor's 0.15 m floor.</summary>
@@ -112,7 +166,7 @@ public static class RoadMarkings
     public const double StopLineW = 0.2, StopBackM = 3.0, AslDepthM = 5.0;   // 1001 stop line; 1001.2 advanced stop line box
     // Crossings: 1048 zebra stripes (0.6 m white, 0.6 m gap), crossing 3 m wide; 1003.1 give way 1.1 m before; 1001.3 zig-zags 8 x 2 m;
     // 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
-    public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.2;
+    public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.12;
     public const double SquareM = 0.5, SquarePitchM = 1.0;
     // Kerbside (1018.1 double yellow, 1017 single, red routes the same in red; 1028.4 bays): from the kerb face.
     public const double KerbLine1M = 0.25, KerbLine2M = 0.45, BayM = 2.0;
@@ -126,6 +180,13 @@ public static class RoadMarkings
         ["motorway"] = 9, ["trunk"] = 8, ["primary"] = 7, ["secondary"] = 6, ["tertiary"] = 5, ["busway"] = 5, ["unclassified"] = 4,
         ["residential"] = 4, ["living_street"] = 3, ["service"] = 2,
     };
+
+    /// <summary>The Royal Parks' ceremonial red asphalt, by name (OSM tags almost none of it; worldbuild/markings.py RED_NAMES).</summary>
+    public static bool RedRoad(string name) => name is "The Mall" or "Constitution Hill" or "Queen's Gardens" or "Spur Road";
+
+    /// <summary>A way's rank among carriageways (trunk 8 ... service 2; -1 for a track, footway or plaza): where two roads overlap, the
+    /// higher (or either of two equal) owns the paint there.</summary>
+    public static int RankOf(WayTags t) => Rank.TryGetValue(t.Hw.EndsWith("_link") ? t.Hw[..^5] : t.Hw, out var r) ? r : -1;
 
     /// <summary>Does this way carry motor traffic (its markings: centre and lane lines, kerbside lines, bus lanes)?</summary>
     public static bool Carriageway(WayTags t) => Rank.ContainsKey(t.Hw.EndsWith("_link") ? t.Hw[..^5] : t.Hw);
@@ -148,8 +209,10 @@ public static class RoadMarkings
 
     /// <summary>The marks and kerbs of one road. <paramref name="others"/>: every carriageway near it (this road tagged road.Tag): where
     /// another one is, kerbs and kerbside lines stop and a road end meets a junction. <paramref name="kerbOk"/>(e, n): may a kerb stand here
-    /// (not where an authored landmark already has its own).</summary>
-    public static (List<Mark> Marks, List<KerbRun> Kerbs) Place(MarkRoad road, MarkingsData data, LineIndex others, Func<double, double, bool>? kerbOk = null)
+    /// (not where an authored landmark already has its own). No paint lies where a road of the same or a higher rank overlaps this one (a
+    /// junction's box belongs to the busier road), no tactile paving on any other carriageway; the roads that only continue this one are
+    /// neither junctions nor overlaps.</summary>
+    public static (List<Mark> Marks, List<KerbRun> Kerbs) Place(MarkRoad road, MarkingsData data, Carriageways others, Func<double, double, bool>? kerbOk = null)
     {
         var marks = new List<Mark>(); var kerbs = new List<KerbRun>();
         var t = new Track(road.Points);
@@ -157,7 +220,8 @@ public static class RoadMarkings
         double Half(double s) => (road.WidthAt?.Invoke(s) ?? road.WidthM) / 2;
         var spans = road.Spans.Count > 0 ? road.Spans : [new MarkSpan(0, WayTags.None)];
         (int I, double From, double To) SpanAt(double s) { var i = 0; while (i + 1 < spans.Count && spans[i + 1].From <= s) i++; return (i, i == 0 ? 0 : spans[i].From, i + 1 < spans.Count ? spans[i + 1].From : len); }
-        bool OnOther(double e, double n, double margin) => others.Near(e, n, margin, road.Tag);
+        var cont = others.Continuations(road.Tag, road.Points);
+        bool OnOther(double e, double n, double margin) => others.Near(e, n, margin, tg => tg != road.Tag && !cont.Contains(tg));
         bool CentreOnOther(double s, double margin) { var (e, n, _, _, _) = t.At(s); return OnOther(e, n, margin); }
 
         // Where the road ends at a junction: walk in from the end until the centreline leaves the other carriageway (its kerb line).
@@ -190,6 +254,8 @@ public static class RoadMarkings
             clear[side] = [.. runs.Select(r => (A: r.Item1 + (r.Item1 > 0 ? 0.5 : 0), B: r.Item2 - (r.Item2 < len ? 0.5 : 0))).Where(r => r.B - r.A >= 2)];
         }
         bool KerbAt(int side, double s) => clear[side].Any(r => s >= r.A && s <= r.B);
+        var myRank = spans.Max(sp => RankOf(sp.Tags));
+        bool Covered(double e, double n, double margin) => others.Near(e, n, margin, tg => tg != road.Tag && !cont.Contains(tg) && others.Rank(tg) >= myRank);
 
         // Crossings over this road.
         var crossings = new List<(double S, CrossingLine C)>();
@@ -198,7 +264,11 @@ public static class RoadMarkings
         foreach (var c in data.CrossingsNear(box.E0 - 20, box.N0 - 20, box.E1 + 20, box.N1 + 20))
             for (var i = 0; i + 1 < c.Points.Length; i++)
                 if (t.Cross(c.Points[i], c.Points[i + 1]) is { } s && s > 2 && s < len - 2 && !crossings.Any(x => Math.Abs(x.S - s) < 4))
-                { crossings.Add((s, c)); break; }
+                {
+                    var (ce, cn, _, _, _) = t.At(s);
+                    if (!Covered(ce, cn, -0.3)) crossings.Add((s, c));   // where a busier road overlaps, that road marks it
+                    break;
+                }
         crossings.Sort((a, b) => a.S.CompareTo(b.S));
 
         var blockedCentre = new List<(double, double)>(); var hazard = new List<(double, double)>(); var blockedKerbside = new List<(double, double)>();
@@ -263,7 +333,7 @@ public static class RoadMarkings
             // tactile paving behind the dropped kerbs: red blister at controlled crossings, buff at the rest (DfT guidance)
             if (c.Tactile != 0)
                 foreach (var side in new[] { -1, 1 })
-                    if (KerbAt(side, s))
+                    if (KerbAt(side, s) && t.Offset(s, side * (Half(s) + KerbW + 0.6)) is var (te0, tn0) && !OnOther(te0, tn0, 0))
                     {
                         var depth = controlled ? BlisterRedM : BlisterBuffM;
                         double o0 = side * (h + KerbW), o1 = side * (h + KerbW + depth);
@@ -432,6 +502,7 @@ public static class RoadMarkings
             }
         }
 
+        marks.RemoveAll(m => m.Layer != Layer.Footway && t.Offset((m.S0 + m.S1) / 2, (m.O0 + m.O1) / 2) is var (me, mn) && Covered(me, mn, -0.3));
         foreach (var side in new[] { -1, 1 })
             foreach (var (a, z) in clear[side])
                 kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));

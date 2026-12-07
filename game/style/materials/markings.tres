@@ -1,0 +1,32 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/urban/surface-detail.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/markings.png" id="2"]
+
+[sub_resource type="Shader" id="Shader_markings"]
+code = "shader_type spatial;
+// Road markings, kerbs and tactile paving (RoadMarkings, RoadMarkingMesh): vertex colour = the paint's linear albedo, the atlas cell its
+// shape (alpha cut at 0.5, no blending to sort), worn by the shared surface detail so paint and granite carry the road's grain.
+uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float shade_lift = 1.2; // as the road's (road.tres)
+uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
+varying vec2 world_xz;
+void vertex() { world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+void fragment() {
+	vec4 a = texture(atlas, UV);
+	float grain = texture(detail, world_xz / 2.1).r - 0.5;
+	float wear = texture(detail, world_xz / 23.0).g - 0.5;
+	ALBEDO = COLOR.rgb * a.rgb * (1.0 + 0.24 * grain + 0.12 * wear);
+	EMISSION = ALBEDO * lift_tint * shade_lift;
+	ALPHA = a.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.5;
+	ROUGHNESS = 0.78 + 0.1 * grain;
+	SPECULAR = 0.3;
+}
+"
+
+[resource]
+shader = SubResource("Shader_markings")
+shader_parameter/atlas = ExtResource("2")
+shader_parameter/detail = ExtResource("1")

@@ -5,7 +5,9 @@
 [sub_resource type="Shader" id="Yorkstone"]
 code = "shader_type spatial;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
-uniform vec3 stone : source_color = vec3(0.65, 0.60, 0.53);
+uniform vec3 stone : source_color = vec3(0.53, 0.51, 0.50); // York stone, as the terrain's paving (docs/art/surfaces.md)
+uniform float shade_lift = 0.6; // the ground's bounce into the shade (road.tres)
+uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
 void fragment() {
 	vec2 slab = UV / vec2(0.62, 0.87);
 	slab.y += mod(floor(slab.x), 2.0) * 0.5;
@@ -17,6 +19,7 @@ void fragment() {
 	float shade = texture(detail, (floor(slab) + vec2(4.5, 14.5)) / 47.0).g - 0.5;
 	float kerb = smoothstep(0.00, 0.19, UV.x) - smoothstep(0.17, 0.28, UV.x);
 	ALBEDO = stone * (1.0 + grain * 0.22 + shade * .24 * far_fade - joint * .29 + kerb * .11);
+	EMISSION = ALBEDO * lift_tint * shade_lift;
 	ROUGHNESS = 0.93;
 	SPECULAR = 0.20;
 }

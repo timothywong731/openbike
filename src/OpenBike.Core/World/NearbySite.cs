@@ -41,6 +41,21 @@ public static class NearbySite
         east is >= 529937 and <= 530057 &&
         north >= 180397 + (east - 529937) * .30 && north <= 180497 + (east - 529937) * .30;
 
+    // Horse Guards Parade's gravel: between Horse Guards Road's east kerb and the Horse Guards building's west front (OSM ways 1336792887,
+    // 2263981 and 133153176), from the Treasury garden wall to the Admiralty.
+    static readonly (double E, double N)[] Parade = [(529950, 180030), (530055, 180038), (530055, 180140), (529930, 180135), (529938, 180080)];
+
+    public static bool HorseGuardsParade(double east, double north)
+    {
+        if (east < 529925 || east > 530060 || north < 180025 || north > 180145) return false;
+        var inside = false;
+        for (int i = 0, j = Parade.Length - 1; i < Parade.Length; j = i++)
+            if ((Parade[i].N > north) != (Parade[j].N > north)
+                && east < Parade[j].E + (Parade[i].E - Parade[j].E) * (north - Parade[j].N) / (Parade[i].N - Parade[j].N))
+                inside = !inside;
+        return inside;
+    }
+
     public static bool DressEdge(string id, double along, double length) =>
         along >= 12 && along <= length - 12 && id switch
         {

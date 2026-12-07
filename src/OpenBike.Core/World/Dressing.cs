@@ -193,7 +193,10 @@ public sealed class LineIndex
     }
 
     /// <summary>Is (e, n) within some line's reach plus <paramref name="marginM"/>, other than the lines tagged <paramref name="except"/>?</summary>
-    public bool Near(double e, double n, double marginM, int except = int.MinValue)
+    public bool Near(double e, double n, double marginM, int except = int.MinValue) => Near(e, n, marginM, t => t != except);
+
+    /// <summary>Is (e, n) within the reach plus <paramref name="marginM"/> of some line whose tag passes <paramref name="include"/>?</summary>
+    public bool Near(double e, double n, double marginM, Func<int, bool> include)
     {
         var r = (int)Math.Ceiling((_maxReach + marginM) / Cell);
         int cx = Key(e), cy = Key(n);
@@ -203,7 +206,7 @@ public sealed class LineIndex
                     foreach (var k in l)
                     {
                         var (ae, an, be, bn, reach, tag) = _segs[k];
-                        if (tag == except) continue;
+                        if (!include(tag)) continue;
                         double de = be - ae, dn = bn - an, len2 = de * de + dn * dn;
                         var t = len2 < 1e-12 ? 0 : Math.Clamp(((e - ae) * de + (n - an) * dn) / len2, 0, 1);
                         if (double.Hypot(e - ae - de * t, n - an - dn * t) <= reach + marginM) return true;

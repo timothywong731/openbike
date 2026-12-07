@@ -5,25 +5,63 @@
 [sub_resource type="Shader" id="Shader_road"]
 code = "shader_type spatial;
 render_mode cull_disabled;
-uniform vec3 road_color : source_color = vec3(0.28, 0.30, 0.335);
+// Asphalt (warm grey, aged: albedo ~0.14), red asphalt (The Mall's ceremonial red) and, for side streets, granite setts, York stone flags
+// or gravel (docs/art/surfaces.md). lines: the shader's own centre, edge and yellow lines (the single-loop world); the London network
+// draws TSRGD markings as meshes (RoadMarkings) instead. UV.x runs 0..1 across, UV.y metres along; a side street's COLOR.g is its width / 16.
+// shade_lift: the warm light sunlit facades and pavements bounce into the shade, as emission (docs/art/surfaces.md: the concept's
+// shade is ~1/2.4 of its sunlit value, the sky fill alone gives ~1/12, so ground in shadow read navy)
+uniform vec3 road_color : source_color = vec3(0.30, 0.29, 0.30);
+uniform float shade_lift = 1.2; // asphalt; setts 1.0, flags and gravel 0.6 (the terrain's)
+uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
 uniform vec3 line_color : source_color = vec3(1.0, 1.0, 1.0);
 uniform float dashes = 1.0;
+uniform bool lines = true;
 uniform bool palace = false;
 uniform bool mall_lanes = false;
+uniform int surface = 0; // 0 asphalt, 1 setts, 2 flags, 3 gravel
 uniform float street_width = 0.0;
 uniform float street_length = 1.0;
-uniform vec3 palace_color : source_color = vec3(0.45, 0.235, 0.225);
+uniform vec3 palace_color : source_color = vec3(0.30, 0.21, 0.23);
+uniform vec3 sett_color : source_color = vec3(0.40, 0.39, 0.40);
+uniform vec3 flag_color : source_color = vec3(0.53, 0.51, 0.50);
+uniform vec3 gravel_color : source_color = vec3(0.60, 0.55, 0.47);
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec2 world_xz;
 void vertex() { world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// a running-bond block pattern in road terms (across, along metres): per-block tone, joint darkness faded out with distance
+vec2 blocks(vec2 p, vec2 size) {
+	vec2 b = p / size;
+	b.x += mod(floor(b.y), 2.0) * 0.5;
+	vec2 e = abs(fract(b) - 0.5);
+	vec2 aa = fwidth(b);
+	float near = 1.0 - smoothstep(0.08, 0.3, max(aa.x, aa.y));
+	float joint = smoothstep(0.5 - 2.0 * max(aa.x, aa.y) - 0.03, 0.5, max(e.x, e.y)) * near;
+	return vec2(hash(floor(b)) - 0.5, joint);
+}
 void fragment() {
 	float centre = 1.0 - smoothstep(0.012, 0.02, abs(UV.x - 0.5));
 	float dash = step(fract(UV.y / 8.0), 0.5);
 	float edge = 1.0 - smoothstep(0.02, 0.03, min(UV.x, 1.0 - UV.x));
-	vec3 surface = palace ? mix(road_color, palace_color, COLOR.r) : road_color;
 	float aggregate = texture(detail, world_xz / 3.2).r - 0.5;
 	float variation = texture(detail, world_xz / 72.0).g - 0.5;
-	surface *= 1.0 + 0.34 * aggregate + 0.12 * variation;
+	vec3 surface_c = palace ? mix(road_color, palace_color, COLOR.r) : road_color;
+	surface_c *= 1.0 + 0.30 * aggregate + 0.12 * variation;
+	vec2 road_p = vec2((UV.x - 0.5) * COLOR.g * 16.0, UV.y);
+	float lift = shade_lift;
+	if (surface == 1) { // granite setts 100 x 200 mm in courses across the road
+		vec2 s = blocks(road_p, vec2(0.2, 0.1));
+		surface_c = sett_color * (1.0 + 0.22 * s.x + 0.2 * aggregate + 0.1 * variation - 0.45 * s.y);
+		lift = shade_lift * 0.83;
+	} else if (surface == 2) { // York stone flags 600 x 900 mm
+		vec2 f = blocks(road_p, vec2(0.6, 0.9));
+		surface_c = flag_color * (1.0 + 0.12 * f.x + 0.14 * aggregate + 0.1 * variation - 0.25 * f.y);
+		lift = shade_lift * 0.5;
+	} else if (surface == 3) { // bound gravel
+		float grit = texture(detail, world_xz / 0.9).b - 0.5;
+		surface_c = gravel_color * (1.0 + 0.35 * grit + 0.15 * aggregate + 0.14 * variation);
+		lift = shade_lift * 0.5;
+	}
 	float stripes = centre;
 	if (mall_lanes) {
 		float thin = mix(0.019, 0.0095, max(COLOR.g, COLOR.b));
@@ -32,20 +70,22 @@ void fragment() {
 		float right = (1.0 - smoothstep(0.0045, 0.008, abs(UV.x - 0.75))) * COLOR.b;
 		stripes = max(stripes, max(left, right) * 0.77);
 	}
-	vec3 c = mix(surface, line_color * (0.95 + 0.08 * aggregate), max(stripes * dash * dashes, edge * 0.5 * dashes));
+	float drawn = lines ? 1.0 : 0.0;
+	vec3 c = mix(surface_c, line_color * (0.95 + 0.08 * aggregate), max(stripes * dash * dashes, edge * 0.5 * dashes) * drawn);
 	if (street_width > 0.0) {
 		float from_kerb = min(UV.x, 1.0 - UV.x) * street_width;
 		float gutter = 1.0 - smoothstep(0.09, 0.62, from_kerb);
 		float resurfaced = texture(detail, world_xz / 8.5).g - .5;
-		vec3 asphalt = surface * (1.0 - gutter * .18 + resurfaced * .19);
+		vec3 asphalt = surface_c * (1.0 - gutter * .18 + resurfaced * .19);
 		float stripe_dist = min(abs(from_kerb - .31), abs(from_kerb - .47));
 		float aa = max(fwidth(from_kerb), .006);
 		float restriction = (1.0 - smoothstep(.042 - aa*.38, .042 + aa, stripe_dist))
-			* smoothstep(8.0, 13.0, UV.y) * smoothstep(8.0, 13.0, street_length - UV.y);
+			* smoothstep(8.0, 13.0, UV.y) * smoothstep(8.0, 13.0, street_length - UV.y) * drawn;
 		c = mix(asphalt, vec3(.79, .53, .10), restriction * (.88 + aggregate * .18));
-		c = mix(c, line_color * (.81 + aggregate * .12), centre * dash);
+		c = mix(c, line_color * (.81 + aggregate * .12), centre * dash * drawn);
 	}
 	ALBEDO = c;
+	EMISSION = c * lift_tint * lift;
 	ROUGHNESS = 0.85 + 0.16 * aggregate;
 	SPECULAR = 0.23;
 }
@@ -53,7 +93,7 @@ void fragment() {
 
 [resource]
 shader = SubResource("Shader_road")
-shader_parameter/road_color = Color(0.28, 0.30, 0.335, 1)
+shader_parameter/road_color = Color(0.30, 0.29, 0.30, 1)
 shader_parameter/line_color = Color(1, 1, 1, 1)
 shader_parameter/dashes = 1.0
 shader_parameter/detail = ExtResource("1")

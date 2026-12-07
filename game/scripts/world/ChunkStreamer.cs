@@ -175,6 +175,7 @@ public partial class ChunkStreamer : Node3D {
     var barriers = ChunkIndex.Barriers(Godot.FileAccess.FileExists(d + "barriers.json") ? Godot.FileAccess.GetFileAsString(d + "barriers.json") : null);
     var steps = new Steps();
     WorldLoader.Ground(steps, w, hm, lc, _kit);
+    RoadMarks.Chunk(steps, w, hm, _edges, c, _kit);
     var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
     SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths);
     object? life = null;
