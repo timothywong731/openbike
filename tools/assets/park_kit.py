@@ -112,15 +112,15 @@ def annulus(m, x, y, z0, z1, r_in, r_out, c, sides, under=None):
     m.add(verts, faces, colours)
 
 
-def ball(m, x, y, z, rx, rz, subdivisions, flowers=(), every=3):
+def ball(m, x, y, z, rx, rz, subdivisions, flowers=(), every=3, low=-.05):
     """A faceted shrub or flower mound (urban.ico: 1 the icosahedron, 2 its 80 faces): faces looking up the sky-facing leaf, faces looking down or in the underside
-    (art bible 3: by the face's up-component only), some upper faces flowers."""
+    (art bible 3: by the face's up-component only), one face in every few above `low` a flower."""
     verts, faces = urban.ico(subdivisions)
     colours = []
     for k, f in enumerate(faces):
         up = sum(verts[i].z for i in f) / 3
         c = "pk-leaf" if up > -.2 else "pk-leaf-under"
-        if flowers and up > -.05 and k % every == 0:
+        if flowers and up > low and k % every == 0:
             c = flowers[k % len(flowers)]
         colours.append(c)
     m.add([(x + v.x * rx, y + v.y * rx, z + v.z * rz) for v in verts], faces, colours)
@@ -286,16 +286,16 @@ def k2_kiosk(m, lod):
 
 
 def shopfront_planter(m, lod):
-    """0.66 m square, 1.25 m to the top of its ball."""
+    """0.66 m square, 1.15 m to the top of its ball."""
     if lod:
         rect(m, 0, 0, [(0, .62, .62), (.07, .62, .62)], "pk-planter")
         rect(m, 0, 0, [(.06, .56, .56), (.52, .62, .62)], "pk-planter")
-        ball(m, 0, 0, .84, .40, .36, 1)
+        ball(m, 0, 0, .82, .42, .33, 1)
         return
     rect(m, 0, 0, [(0, .62, .62), (.05, .62, .62), (.07, .58, .58)], "pk-planter")
     rect(m, 0, 0, [(.06, .56, .56), (.50, .60, .60)], "pk-planter")
     rect(m, 0, 0, [(.49, .66, .66), (.55, .66, .66)], "pk-planter")                   # the rim
-    ball(m, 0, 0, .87, .38, .34, 2)
+    ball(m, 0, 0, .84, .40, .31, 2)   # wider than tall, as the concepts clip them
 
 
 def hanging_baskets(m, lod):
@@ -308,10 +308,10 @@ def hanging_baskets(m, lod):
             m.beam((side * .05, 0, .57), (side * .40, 0, .635), .012, "pk-iron", 4)    # brace
             m.beam((x, 0, .64), (x, 0, .38), .008, "pk-iron", 4)                        # hanger
             lathe(m, x, 0, [(.06, .07), (.18, .20), (.27, .25), (.30, .24)], "pk-iron", 8, under="pk-iron-in")   # the basket
-            ball(m, x, 0, .34, .27, .22, 2, FLOWERS, every=3)                            # planted over its rim, flowering on top
+            ball(m, x, 0, .34, .31, .25, 2, FLOWERS, every=2, low=-.4)                   # planted over its rim, flowers trailing down its sides
         else:
             m.beam((x, 0, .64), (x, 0, .40), .012, "pk-iron", 4)
-            ball(m, x, 0, .32, .29, .26, 1, FLOWERS[:2], every=3)
+            ball(m, x, 0, .33, .33, .27, 1, FLOWERS[:3], every=2, low=-.4)
 
 
 def bandstand(m, lod):

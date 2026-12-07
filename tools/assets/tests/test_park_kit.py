@@ -16,8 +16,8 @@ URBAN = ROOT / "game/assets/models/urban"
 KIT = {
     "park-kiosk": (3.45, (3.38, 3.58), False), "park-pavilion": (6.42, (10.5, 8.5), False), "park-hut": (2.89, (3.95, 3.0), False),
     "cabmen-shelter": (3.72, (5.5, 2.64), False), "k2-kiosk": (2.74, (1.22, 1.22), False), "bandstand": (7.3, (11.5, 11.94), False),
-    "park-fountain": (2.75, (4.16, 4.16), False), "shopfront-planter": (1.21, (.72, .76), True),
-    "hanging-baskets": (.62, (1.61, .54), True), "drinking-fountain": (1.15, (.62, .62), True), "pay-and-display": (1.52, (.48, .35), True),
+    "park-fountain": (2.75, (4.16, 4.16), False), "shopfront-planter": (1.15, (.80, .80), True),
+    "hanging-baskets": (.62, (1.72, .62), True), "drinking-fountain": (1.15, (.62, .62), True), "pay-and-display": (1.52, (.48, .35), True),
 }
 SWATCHES = {   # park_kit.SWATCHES
     "pk-green": "2b5236", "pk-green-dark": "1f3a28", "pk-green-light": "3c6b47", "pk-cream": "eadcc1", "pk-timber": "9e7856",
