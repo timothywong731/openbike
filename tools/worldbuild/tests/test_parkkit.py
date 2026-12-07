@@ -51,9 +51,10 @@ def test_park_kit_needs_a_park_but_street_kit_does_not():
 
 
 def test_modern_booths_and_trafalgar_fountains_left_out():
-    chunks = CHUNKS | {(1059, 360)}
+    chunks = CHUNKS | {(1059, 360), (1060, 360), (1060, 361)}   # the square's chunks: the box, not the chunks, leaves its fountains out
     out = run(node(1, 528100, 183100, amenity="telephone", booth="KXPlus"), node(2, 528100, 183110, amenity="telephone"),
-              node(3, 530000, 180500, amenity="fountain"), node(4, 529900, 180400, amenity="fountain"), chunks=chunks)
+              node(3, 530000, 180500, amenity="fountain"), node(4, 529900, 180400, amenity="fountain"),
+              node(5, 530024, 180457, amenity="fountain"), chunks=chunks)   # 5: one of the two by the column
     assert [(i["kind"], i["e"]) for i in out] == [("fountain", 529900.0)]
 
 

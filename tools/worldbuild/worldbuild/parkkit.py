@@ -39,7 +39,7 @@ MAX_W = {"kiosk": 8, "pavilion": 20, "hut": 9}   # the longest footprint a model
 MAX_ASPECT = 2.6
 PARK_M2 = 5_000            # leisure=park shapes smaller than this are squares, not parks
 FACE_M = 40                # a front turns to the nearest path or road this close
-TRAFALGAR = (529938, 180471, 530065, 180546)   # the square's fountains are M11's (UrbanDressing.InMonument's box)
+TRAFALGAR = (529938, 180400, 530065, 180546)   # the whole square (its fountains, by the column, are M11's; InMonument's box is the terrace)
 CAFE = {"cafe", "kiosk", "ice_cream"}
 BOOTHS = {"K2": "k2", "K6": "k6"}
 
