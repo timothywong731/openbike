@@ -1,0 +1,80 @@
+{
+ "name": "nelson",
+ "statue": "Nelson atop Nelson's Column, Trafalgar Square (E. H. Baily, 1843-44, carved from three blocks of Craigleith sandstone): the admiral standing in a bicorne hat worn athwartships, a long dress coat with epaulettes and a sash, breeches and buckled shoes; the empty right sleeve pinned across his chest (he lost the arm in 1797); his left hand on the hilt of his sword, its point down beside his left foot; a big coil of ship's cable behind his right leg. Finish: sandstone (pale weathered buff-grey), not bronze.",
+ "facing": "Nelson faces south-south-east, compass bearing about 163 deg: down Whitehall towards the Admiralty, Parliament and, symbolically, Portsmouth and Cape Trafalgar, with The Mall on his right and his back to the National Gallery. 163 deg is the square's north-south axis (OpenStreetMap square and column footprint edges at 73.3/163.3 deg, the frame tools/assets/tests/test_nelson.py already uses). In this GLB his front is +Z (glTF; Blender -Y), so in the game turn +Z to bearing 163 deg.",
+ "scale_note": "The monument is 51.59 m from the bottom of the pedestal to the top of the hat (2006 laser survey); the statue is 5.5 m (18 ft, Britannica; Wikipedia gives 17 ft). Here the figure is 5.4 m to the hat, standing 0.03 m into a 0.15 m base disc: 5.52 m in all. He stands on a bell-shaped stone drum, about 2.3 m tall (scaled from photographs against the statue), on the bronze capital's abacus: the drum top, the statue's real mounting height, is about 51.59 - 5.5 = 46.1 m, and the capital's abacus top about 43.8 m. plinth_m is the drum top, where his feet are. The game column (route_landmarks.py) puts its drum top at 46.34 m. The coil is 1.3 m tall here (about 1.4 m in photographs). The base disc is 2.56 m across, about 0.16 m proud of the game drum's 2.24 m top: the generated stance and sword are a little wider than Baily's.",
+ "lod0": 4000,
+ "lod1": 1500,
+ "plinth_m": 46.1,
+ "generation": {
+  "image_workflow": "../comfy/concept_flux2_klein4b.json",
+  "shape_workflow": "../comfy/image_to_3d_trellis2.json",
+  "archive": "D:/Repositories/openbike-research/assets/statues/nelson/ (concept PNGs, cut-outs and raw 150k-face TRELLIS GLBs, not in git)",
+  "elements": {
+   "nelson": {
+    "prompt_file": "raw/a3/nelson-concept.workflow.json",
+    "image_seed": 503,
+    "shape_file": "raw/a3/nelson-solid.workflow.json",
+    "shape_seed": 1,
+    "shape": "raw/a3/nelson-solid.SaveGLB.glb",
+    "source": "sources/nelson.glb (facet.py --shrink); parts.py splits it into sources/figure.glb and sources/rope.glb and builds sources/base.glb"
+   }
+  }
+ },
+ "parts": [
+  {
+   "glb": "sources/figure.glb",
+   "finish": "sandstone",
+   "share": 0.815,
+   "height_m": 5.4,
+   "at": [
+    0,
+    0,
+    0.12
+   ],
+   "cut_boxes": [
+    [
+     [
+      -2,
+      0.525,
+      4.98
+     ],
+     [
+      2,
+      2,
+      6
+     ]
+    ]
+   ],
+   "share_lod1": 0.795
+  },
+  {
+   "glb": "sources/rope.glb",
+   "finish": "sandstone",
+   "share": 0.17,
+   "height_m": 1.3,
+   "at": [
+    -0.5,
+    0.6,
+    0.12
+   ]
+  },
+  {
+   "glb": "sources/base.glb",
+   "finish": "sandstone",
+   "procedural": true,
+   "share": 0.012,
+   "share_lod1": 0.03
+  }
+ ],
+ "concepts": [
+  "raw/a3/nelson-concept.SaveImage.png"
+ ],
+ "attempts": [
+  "a1 (klein 4B seed 501 -> TRELLIS.2 seed 1): standing admiral with a coil, but both arms hang, the sword is in his right hand, the coil is a loose tangle trailing a strand to his hand and the hat is a tricorne. Usable only mirrored; rejected.",
+  "a2 (seed 502, 'one-armed', sides named in picture terms): sword now in his left hand and a tidy stacked coil behind his right leg, but his right arm still hangs at his side. Rejected for a3.",
+  "a3 (seed 503, right forearm folded across the body with the hand in the coat): kept. The folded forearm gives the pinned-sleeve silhouette; left hand on the sword hilt, point down by his left foot; stacked coil behind his right leg.",
+  "fix (no generation; all three attempts used): parts.py splits the coil island from the figure; the recipe shrinks the coil from 1.9 m to 1.3 m and moves it from 1.5 m behind him to against the back of his right leg, and adds a low 12-sided base disc sized to the feet, coil and sword tip. One cut box trims the rear point of the generated tricorne to the back of the head, so from the side it reads closer to a bicorne worn athwartships (a matching front cut left a notch in the brim, so the small front point stays)."
+ ],
+ "copyright": "E. H. Baily (died 22 May 1867): UK copyright long expired."
+}
