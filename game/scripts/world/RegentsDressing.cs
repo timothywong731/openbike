@@ -4,11 +4,12 @@ using OpenBike.Core.World;
 namespace OpenBike.World;
 
 /// <summary>Regent's Park's Nash terraces, Park Crescent and lodges (tools/assets/regents.py, game/assets/manifest/regents.json): each
-/// GLB stands at its site with its heights in metres OD, as the landmarks do, and the GLBs of a batch merge into one mesh under the
-/// stucco shader, one draw a batch instead of one a terrace. SceneryBuilder leaves out the buildings they replace (RegentsSet).</summary>
+/// GLB stands at its site with its heights in metres OD, as the landmarks do, under the stucco shader. Each keeps its own mesh and its
+/// import LODs: merged into one mesh a batch, they drew fewer calls but every triangle into every shadow cascade, and the 1% low fell
+/// 3-4 fps (M11 perf). SceneryBuilder leaves out the buildings they replace (RegentsSet).</summary>
 public partial class RegentsDressing : Node3D {
   const string ManifestPath = "res://assets/manifest/regents.json";
-  const float RangeM = 2000; // a batch spans ~800 m: measured from its centre, every terrace in it stays in view to its landmark range
+  const float RangeM = 2000; // the landmarks' range: a terrace stays on the skyline across the park
 
   /// <summary>The origin the sites are placed against: the legacy world's when SceneryBuilder builds it (M1's loop, its screenshots,
   /// the lane check), else the ride's world (london_p1's chunks, game/world/london_p1/regents.tscn).</summary>
@@ -23,29 +24,18 @@ public partial class RegentsDressing : Node3D {
     var origin = Origin ?? (App.I.World.World.Origin.E, App.I.World.World.Origin.N);
     var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/regents_stucco.gdshader") };
     material.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
-    foreach (var batch in set.Sites.GroupBy(s => s.Batch)) {
-      var centre = WorldFrame.ToLocal(batch.Average(s => s.E), batch.Average(s => s.N), 0, origin.E, origin.N);
-      var st = new SurfaceTool();
-      foreach (var s in batch) {
-        var at = WorldFrame.ToLocal(s.E, s.N, 0, origin.E, origin.N);
-        var shift = new Transform3D(Basis.Identity, new Vector3(at.X - centre.X, 0, at.Z - centre.Z));
-        using var packed = GD.Load<PackedScene>(set.Dir + s.Name + ".glb");
-        var root = packed.Instantiate<Node3D>();
-        void Walk(Node n, Transform3D parent) {
-          var xf = n is Node3D n3 && n != root ? parent * n3.Transform : parent;
-          if (n is MeshInstance3D { Mesh: { } mesh })
-            for (var i = 0; i < mesh.GetSurfaceCount(); i++) st.AppendFrom(mesh, i, xf);
-          foreach (var c in n.GetChildren()) Walk(c, xf);
-        }
-        Walk(root, shift);
-        root.Free();
+    foreach (var s in set.Sites) {
+      var at = WorldFrame.ToLocal(s.E, s.N, 0, origin.E, origin.N);
+      var root = GD.Load<PackedScene>(set.Dir + s.Name + ".glb").Instantiate<Node3D>();
+      root.Name = s.Name;
+      void Dress(Node n) {
+        if (n is MeshInstance3D mi) { mi.MaterialOverride = material; mi.VisibilityRangeEnd = RangeM; mi.VisibilityRangeEndMargin = 50; }
+        foreach (var c in n.GetChildren()) Dress(c);
       }
-      var merged = st.Commit();
-      merged.SurfaceSetMaterial(0, material);
-      var node = new MeshInstance3D { Name = "Regents_" + batch.Key, Mesh = merged, VisibilityRangeEnd = RangeM, VisibilityRangeEndMargin = 50 };
-      AddChild(node);
-      node.GlobalPosition = new Vector3(centre.X, 0, centre.Z);
-      GD.Print($"[regents] {batch.Key}: {string.Join(", ", batch.Select(s => s.Name))}");
+      Dress(root);
+      AddChild(root);
+      root.GlobalPosition = new Vector3(at.X, 0, at.Z);
     }
+    GD.Print($"[regents] {string.Join(", ", set.Sites.Select(s => s.Name))}");
   }
 }
