@@ -92,6 +92,10 @@ def test_front_faces_the_nearest_path_else_the_long_side():
     assert (item["fe"], item["fn"]) == pytest.approx((0, 1), abs=1e-3)
     (lone,) = run(way(2, square(528100, 183100, 6, 3), amenity="cafe", building="yes"))
     assert abs(lone["fe"]) == pytest.approx(0, abs=1e-3) and abs(lone["fn"]) == pytest.approx(1, abs=1e-3)   # the long side's normal
+    east = LineString([(528108, 183000), (528108, 183400)])   # a path 8 m east of a 6 x 3 kiosk lying east-west
+    (side,) = run(way(3, square(528100, 183100, 6, 3), amenity="cafe", building="yes"), paths=[east])
+    assert (side["fe"], side["fn"]) == pytest.approx((1, 0), abs=1e-3)   # squared to its east end...
+    assert (side["w"], side["d"]) == pytest.approx((3, 6), abs=0.05)     # ...which is 3 m across and 6 m deep
 
 
 def test_only_inside_the_chunks_but_cabmens_shelters_everywhere():

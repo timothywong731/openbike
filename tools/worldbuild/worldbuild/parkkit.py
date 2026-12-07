@@ -11,7 +11,7 @@ placed by the game's ParkKitDressing). One list, `items: [{kind, e, n, fe, fn, w
             drinking  amenity=drinking_water outside buildings
             fountain  amenity=fountain outside buildings, a node or a basin up to FOUNTAIN_M2; never Trafalgar Square's (M11 builds them)
   fe, fn    the unit direction the front faces: toward the nearest path or road within FACE_M, else the footprint's long side's normal
-  w, d      the footprint's minimum rectangle (long side w), or 0 for a point
+  w, d      the footprint's minimum rectangle, w across the front and d deep (the front squared to its side nearest the path), or 0
   replaces  the world.json building id ("osm-<way>") the model stands in for: the game leaves that extrusion out
 A kiosk, pavilion or hut footprint longer than its model stretches (MAX_W, a pavilion over MAX_ASPECT) keeps its own building. Only
 items inside the area's chunks are kept (the game has no ground elsewhere), but the cabmen's shelters all are: london_p1 has none
@@ -158,6 +158,12 @@ def build(kit, parks, buildings, paths, chunks):
         if kind in ("drinking", "k2", "k6"):   # small: a point, and whatever footprint it sits in stays
             replaces, w, d = None, 0, 0
         fe, fn = facing(centre, path_index, axis)
+        if axis and w:   # a footprint: square the front to the side nearest that way, w across it and d deep
+            normals = [(-axis[1], axis[0]), (axis[1], -axis[0]), axis, (-axis[0], -axis[1])]
+            k = max(range(4), key=lambda i: normals[i][0] * fe + normals[i][1] * fn)
+            fe, fn = normals[k]
+            if k >= 2:
+                w, d = d, w
         item = {"kind": kind, "e": _r(centre.x), "n": _r(centre.y), "fe": round(fe, 4), "fn": round(fn, 4), "w": _r(w), "d": _r(d),
                 "osm": f"{el['type']}/{el['id']}"}
         if replaces:
