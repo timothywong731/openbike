@@ -180,16 +180,16 @@ public partial class Main : Control {
     var go = new HBoxContainer(); go.AddThemeConstantOverride("separation", 12); info.AddChild(go);
     _rideBtn = Ui.Hero(RideText(), StartRide, minW: 0, minH: 72); _rideBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     _rideBtn.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _rideBtn.ClipText = true; go.AddChild(_rideBtn);
-    _pairBtn = Ui.Button("Pair devices", () => _pairing.Open(), minW: 190, minH: 72); go.AddChild(_pairBtn);
+    _pairBtn = Ui.Button("Pair devices", () => _pairing.Open(), minW: 190, minH: 72, sfx: ""); go.AddChild(_pairBtn);
     _heroCard = Ui.Card(hero);
     var heroBox = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; heroBox.AddChild(_heroCard); page.AddChild(heroBox);
     Resized += FitHero; FitHero();
 
     var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 12);
     var tag = Ui.Label("Indoor cycling for your Wattbike Atom", "Num", Ui.Navy); tag.SizeFlagsHorizontal = SizeFlags.ExpandFill; tag.VerticalAlignment = VerticalAlignment.Center; foot.AddChild(tag);
-    foot.AddChild(Ui.Button("Audio & world", ShowAudioWorld, minW: 180));
-    foot.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 160));
-    foot.AddChild(Ui.Button("Credits", ShowCredits, minW: 120));
+    foot.AddChild(Ui.Button("Audio & world", ShowAudioWorld, minW: 180, sfx: "")); // these open cards: ui_open alone
+    foot.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 160, sfx: ""));
+    foot.AddChild(Ui.Button("Credits", ShowCredits, minW: 120, sfx: ""));
     page.AddChild(foot);
     Ui.Mark(_freeBtn, true);
     ShowRoute(); ShowProfileChip(); ShowMode();
@@ -201,7 +201,7 @@ public partial class Main : Control {
 
   /// <summary>A rounded chip in the top bar (the devices and profile buttons): an HBox inside for its content, or plain text.</summary>
   static Button Chip(string text, Action onPress, int minW) {
-    var b = Ui.Button(minW > 0 ? "" : text, onPress, minW: minW, minH: 44); b.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    var b = Ui.Button(minW > 0 ? "" : text, onPress, minW: minW, minH: 44, sfx: ""); b.SizeFlagsVertical = SizeFlags.ShrinkCenter; // both open a card: its ui_open is the sound
     var st = Ui.Flat(new Color(1, 1, 1, 0.1f), 22, 16, 4); var hv = Ui.Flat(new Color(1, 1, 1, 0.2f), 22, 16, 4);
     b.AddThemeStyleboxOverride("normal", st); b.AddThemeStyleboxOverride("hover", hv); b.AddThemeStyleboxOverride("pressed", hv);
     if (minW > 0) {

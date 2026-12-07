@@ -46,12 +46,12 @@ public static partial class Ui {
   }
 
   /// <param name="sfx">The press sound; by default from the label: Close and × the card closing (ui_close), Back to menu ui_back, ERG
-  /// ui_toggle, else ui_click.</param>
+  /// ui_toggle, else ui_click. "" = none: a button that opens a card, whose own ui_open is its sound (a click on top would bury it).</param>
   public static Button Button(string text, Action onPress, bool primary = false, int minW = 0, int minH = MinTap, string? sfx = null) {
     var b = new Button { Text = text, CustomMinimumSize = new Vector2(minW, minH), FocusMode = Control.FocusModeEnum.None };
     if (primary) b.ThemeTypeVariation = "Primary";
     sfx ??= text is "Close" or "×" ? "ui_close" : text is "Back to menu" ? "ui_back" : text is "ERG" ? "ui_toggle" : "ui_click";
-    b.Pressed += () => Sfx(sfx);
+    if (sfx != "") b.Pressed += () => Sfx(sfx);
     b.Pressed += onPress;
     return b;
   }

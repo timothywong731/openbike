@@ -200,7 +200,7 @@ public partial class Hud : Control {
   HBoxContainer _bar = null!; Button _graphBtn = null!, _ridersBtn = null!; double _barS = BarFirstS; bool _graphOn = true, _ridersOn = true;
 
   void BuildMenuAndBar() {
-    var menu = Ui.Button("Menu", () => Menu?.Invoke(), primary: true, minW: (int)MenuW, minH: 52);
+    var menu = Ui.Button("Menu", () => Menu?.Invoke(), primary: true, minW: (int)MenuW, minH: 52, sfx: ""); // the ride menu plays ui_open
     menu.Name = "PauseButton"; menu.Theme = Ui.Theme; menu.AddThemeFontSizeOverride("font_size", 22);
     AddChild(Place(menu, Edge, Edge + 52, bottom: true));
     // Ui.Button is FocusMode.None: a clicked button never takes focus, so Tab/Space/Enter can't move focus or re-press it.

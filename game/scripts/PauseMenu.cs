@@ -16,7 +16,7 @@ public partial class PauseMenu : CanvasLayer {
     col.AddChild(Ui.Label("Ride menu", "Mid"));
     col.AddChild(Ui.Label("Your ride keeps recording while this is open.", "Unit", wrap: true));
     col.AddChild(Ui.Button("Resume", () => Resume?.Invoke(), primary: true, minH: 56));
-    col.AddChild(Ui.Button("Audio & world", () => AudioWorld?.Invoke(), minH: 56));
+    col.AddChild(Ui.Button("Audio & world", () => AudioWorld?.Invoke(), minH: 56, sfx: "")); // the card plays ui_open
     col.AddChild(Ui.Button("End ride", () => EndRide?.Invoke(), minH: 56));
     var card = Ui.Card(col);
     var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);

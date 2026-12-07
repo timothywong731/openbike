@@ -72,3 +72,46 @@ def test_highpass_removes_dc_and_seam_step_flags_a_click():
     x = sine(441.7, 1, 0.5) + 0.3
     assert abs(m.highpass(x)[SR // 4: -SR // 4].mean()) < 1e-3
     assert m.seam_step(x) > 2 and m.seam_step(m.loop_seam(x, 0.2)) < 1.1
+
+
+def test_lowpass_cuts_the_top_and_keeps_a_loop_seamless():
+    x = sine(1000, 1, 0.3) + sine(15000, 1, 0.3)  # whole cycles of both in 1 s: the raw loop is seamless
+    y = m.lowpass(x, 12000, loop=True)
+    top = np.abs(np.fft.rfft(y))[15000]  # 1 s at 44.1 kHz: bin k is k Hz
+    assert top < np.abs(np.fft.rfft(x))[15000] * 0.01  # the 15 kHz tone is 40 dB down
+    assert m.seam_step(y) < 1.1  # and filtering round the seam left no step there
+
+
+def test_even_bands_add_back_up_and_steady_a_top_that_comes_and_goes():
+    rng = np.random.default_rng(3)
+    n = rng.standard_normal(SR * 6) * 0.05
+    low, high = m.lowpass(n, 6000, loop=True), n - m.lowpass(n, 6000, loop=True)
+    gate = np.where(np.arange(len(n)) < SR * 2, 1.0, 0.15)  # bright for 2 s, then 16 dB duller: the tyre takes' fault
+    x = low + high * m._moving(gate, SR // 5, "mean")
+    assert np.allclose(m.even_bands(x, max_db=0), x)  # no gain: the band split is exact
+    assert m.top_swing(x, hz=8000) > 10
+    assert m.top_swing(m.even_bands(x), hz=8000) < 3
+
+
+SFX = Path(__file__).parents[3] / "game" / "assets" / "sfx"
+
+
+def read_wav(path):
+    import wave
+    with wave.open(str(path)) as w:
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float64) / 32768
+
+
+def test_tyre_loops_keep_one_tone_all_the_way_round():
+    # these play all ride long: a top band that bursts in once a loop (one take swung 15 dB) is heard every ~6 s
+    for p in sorted(SFX.glob("roll_*_loop.wav")):
+        assert m.top_swing(read_wav(p)) <= 3, p.name
+
+
+def test_pass_bys_peak_about_where_car_pass_does():
+    # a pass-by plays once, where the car is when it comes within 15 m: the loudest moment wants to land as it passes, ~1.3 s on
+    for name in ("bus_pass.wav", "cab_pass.wav"):
+        x = read_wav(SFX / name)
+        k = int(0.1 * SR)
+        rms = [np.mean(x[i: i + k] ** 2) for i in range(0, len(x) - k, k // 2)]
+        assert 1.0 <= np.argmax(rms) * 0.05 <= 1.5, name

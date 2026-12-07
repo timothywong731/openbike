@@ -74,10 +74,10 @@ Generated with ElevenLabs Sound Effects for OpenBike (owner's account), 2026-12-
 
 ### 2026-12-07 batch (audio track J)
 
-Generated with ElevenLabs Sound Effects v3 (model `eleven_text_to_sound_v3`) for OpenBike on the owner's ElevenLabs account, 2026-12-07, through the ElevenLabs connector (Creative flow "OpenBike sfx 2026-12-07 (audio track J)"), one take each, prompt influence 0.5 (the second takes of `cab_pass` and `bike_creak`: 0.6). Mastered by `tools/sfx/master.py` (`tools/sfx/master_2026-12-07.ps1` holds the exact options): 30 Hz high-pass, mono, one-shots trimmed, loops crossfaded at the seam, -16 LUFS integrated (BS.1770-4), true peak -1 dBTP or under; 16-bit mono 44.1 kHz WAV. Prompts:
+Generated with ElevenLabs Sound Effects v3 (model `eleven_text_to_sound_v3`) for OpenBike on the owner's ElevenLabs account, 2026-12-07, through the ElevenLabs connector (Creative flow "OpenBike sfx 2026-12-07 (audio track J)"), one take each, prompt influence 0.5 (the second takes of `cab_pass` and `bike_creak`: 0.6). Mastered by `tools/sfx/master.py` (`tools/sfx/master_2026-12-07.ps1` holds the exact options): 30 Hz high-pass, mono, one-shots trimmed, loops crossfaded at the seam (the asphalt, setts and gravel tyres also evened per band and cut at 12 kHz, so their tone holds all the way round), -16 LUFS integrated (BS.1770-4), true peak -1 dBTP or under; 16-bit mono 44.1 kHz WAV. Prompts:
 
-- `bus_pass` (5 s), prompt: London double-decker hybrid bus driving past close on a city street, deep diesel engine rumble with faint electric whine, rises and fades, tyre noise, no music
-- `cab_pass` (4 s; second take, the first had no pass-by shape), prompt: Diesel taxi drives past close, rattling diesel engine getting louder then fading away, doppler pass-by, tyre noise on asphalt, no music
+- `bus_pass` (3.8 s; the take's 1.2-5 s, so it peaks as the bus passes), prompt: London double-decker hybrid bus driving past close on a city street, deep diesel engine rumble with faint electric whine, rises and fades, tyre noise, no music
+- `cab_pass` (3 s; second take, the first had no pass-by shape; its 1-4 s, so it peaks as the cab passes), prompt: Diesel taxi drives past close, rattling diesel engine getting louder then fading away, doppler pass-by, tyre noise on asphalt, no music
 - `bus_brakes` (3 s), prompt: City bus stopping, air brakes hissing then a sharp pneumatic release sigh, outdoor street, no music
 - `clock_chime_far` (8 s), prompt: Large bronze clock tower bell tolling slowly far away across a city, deep resonant strikes, distant, outdoor, no music
 - `pigeons` (3 s), prompt: Pigeons cooing and a few wings flapping as they take off, city square, close, no music
