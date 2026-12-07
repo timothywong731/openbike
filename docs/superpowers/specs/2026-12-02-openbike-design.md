@@ -48,7 +48,8 @@ Why: the owner wants their own local, offline version of a commercial indoor-cyc
 **Platform:** Windows 11, a Godot 4.6 .NET build, and C# (.NET 10 installed; Godot 4.6 needs .NET ≥ 8). The world spans roughly 22 km east–west (Ealing to the Isle of Dogs) by 18 km north–south (Highgate to Richmond Park), which is beyond comfortable single-precision range. Use a **floating origin** (or Godot's double-precision build).
 
 **Project licence (owner: "free open source project", used just by the owner):**
-- **Code:** MIT (*my call*). It's compatible with Godot (MIT), with CC BY assets, and with using Garmin's FIT SDK as a test-only dependency.
+- **Code:** MIT. This was my call, then the owner's decision on 2026-12-07: others may sell closed forks, and the owner wants to sell a paid, extended version one day. It's compatible with Godot (MIT), with CC BY assets, and with using Garmin's FIT SDK as a test-only dependency.
+- **Original art:** CC BY-SA 4.0 (`LICENSE-ASSETS`; owner's decision, 2026-12-07: reuse with credit, changed versions stay open). The ElevenLabs sound effects, the owner's music and third-party files are excluded; README, section Licence, has the map.
 - **World data built from OSM:** ODbL. The road graph, the per-point lat/lon and GPX exports are a derivative database.
 - **EA-derived terrain:** carries the OGL attribution.
 - **Third-party assets:** CC0 or CC BY only; no NC or NoAI.
