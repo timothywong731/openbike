@@ -1,5 +1,5 @@
 shader_type sky;
-// OpenBike's painted sky (Look.cs fills the uniforms from the time of day's LightRig): a zenith-to-horizon gradient that warms toward the
+// OpenBike's painted sky (RideLook.cs fills the uniforms from the time of day's LightRig): a zenith-to-horizon gradient that warms toward the
 // sun's side of the horizon, a sun disc with an HDR halo for the glow pass, and a layer of faceted low-poly clouds. The clouds are made of
 // Voronoi cells on a dome over the camera: a cell is one flat facet, in the cloud when a broad noise field is above the cover threshold at
 // its centre (so outlines are polygons), shaded from where it sits on its cloud (top or belly, toward or away from the sun) with a little

@@ -63,7 +63,10 @@ public class GraphicsPresetTests {
   [Fact] public void RendererSwitch_NoArgs_JustTheFlag() =>
     Assert.Equal(["--rendering-method", "forward_plus"], RendererSwitch.RelaunchArgs("mobile", "forward_plus", [])!);
 
-  [Theory] [InlineData("--e2e")] [InlineData("--e2e-sync")] [InlineData("--perf")] [InlineData("--lane-check")]
+  // Every run that quits by itself (a scripted check, a capture, a perf run): its exit code and output must be its own, not a parent's.
+  [Theory] [InlineData("--e2e")] [InlineData("--e2e-sync")] [InlineData("--perf")] [InlineData("--lane-check")] [InlineData("--input-check")]
+  [InlineData("--junction-check")] [InlineData("--screenshot")] [InlineData("--menu-shot")] [InlineData("--hud-shot")] [InlineData("--connections-shot")]
+  [InlineData("--credits-shot")] [InlineData("--cam-strip")] [InlineData("--auto-lap")]
   public void RendererSwitch_HarnessRun_NeverRelaunches(string flag) =>
     Assert.Null(RendererSwitch.RelaunchArgs("forward_plus", "mobile", ["--path", "game", "--", flag]));
 

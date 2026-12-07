@@ -1,7 +1,7 @@
 namespace OpenBike.Core.World;
 
 /// <summary>What a Graphics setting (AppSettings.WorldDetail: Low | Medium | High | Ultra) switches in the renderer. The game maps the
-/// numbers onto Godot (Look.cs): quality levels are RenderingServer's enums (SSAO/SSIL 0 very low..4 ultra, soft shadows 0 hard..5 ultra).
+/// numbers onto Godot (RideLook.cs): quality levels are RenderingServer's enums (SSAO/SSIL 0 very low..4 ultra, soft shadows 0 hard..5 ultra).
 /// Low runs the Mobile renderer for weak PCs (it applies at the next start, RendererSwitch); the rest run Forward+.</summary>
 /// <param name="ShadowDistanceM">The sun's shadow reach; the golden-hour sun throws shadows about twice an object's height.</param>
 /// <param name="Msaa">MSAA samples: 0, 2, 4 or 8.</param>
@@ -29,12 +29,17 @@ public static class RendererSwitch {
   /// executable (Godot strips the engine flags it consumed from its own list, so the caller passes the process's): the flag goes before
   /// the "--" that starts the user arguments. A fallback renderer (gl_compatibility: no Vulkan or D3D12) is never switched.</summary>
   public static string[]? RelaunchArgs(string running, string wanted, IReadOnlyList<string> args, bool relaunched = false) {
-    // a harness run (--e2e*, --perf, --lane-check) must be the process that does the work, or a scripted gate passes on the parent's exit 0
-    if (relaunched || args.Any(a => a.StartsWith("--e2e") || a is "--perf" or "--lane-check")) return null;
+    if (relaunched || args.Any(IsHarness)) return null;
     if (running == wanted || running is not (Mobile or ForwardPlus) || args.Contains(Flag)) return null;
     var user = args.ToList().IndexOf("--") is var i and >= 0 ? i : args.Count;
     return [.. args.Take(user), Flag, wanted, .. args.Skip(user)];
   }
+
+  /// <summary>A flag of a run that quits by itself (a scripted check, a capture, a perf run, a Ride.tscn --auto-lap). Such a run is never
+  /// relaunched: it must be the process that does the work, or a script would read the parent's exit 0 and empty output while a child did
+  /// the work. With a saved Low it therefore runs on Forward+; pass --rendering-method mobile to check Low.</summary>
+  public static bool IsHarness(string arg) => arg.StartsWith("--e2e") || arg.EndsWith("-shot")
+    || arg is "--perf" or "--auto-lap" or "--lane-check" or "--input-check" or "--junction-check" or "--screenshot" or "--cam-strip";
 
   const string Mobile = GraphicsPreset.Mobile, ForwardPlus = GraphicsPreset.ForwardPlus;
 }

@@ -695,7 +695,7 @@ public partial class Main : Control {
     var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!;
     Shot(dir, System.IO.Path.GetFileName(png));
     _creditsScroll!.ScrollVertical = 1_000_000; await Wait(0.5); // clamps to the end
-    Shot(dir, "finalfix-credits-end.png"); GetTree().Quit();
+    Shot(dir, "finalfix-credits-end.png"); App.QuitQuietly(GetTree());
   }
 
   async Task ConnectionsShot(string png) {
@@ -703,7 +703,7 @@ public partial class Main : Control {
     if (App.I.SyncBase is not null) { using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) }; await _connections.DevConnect(http); }
     await Wait(1.5);
     GD.Print("[connections] " + Texts(_connections));
-    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); App.QuitQuietly(GetTree());
   }
 
   async Task MenuShot(string png, string[] args) { // dev: saves the menu after 13 s (device-not-found hint), or the library / race picker after 2 s, and quits
@@ -759,7 +759,7 @@ public partial class Main : Control {
         else foreach (var tab in _summary.Tabs.Tabs) { // all: one shot per tab, <png>-<tab>.png
           _summary.Tabs.Select(tab); await Wait(1.5);
           if (_summary.CurveChart is { } ch && ch.IsVisibleInTree()) { // the pointer over the chart moves its cursor
-            var at = ch.GetGlobalRect().Position + new Vector2(ch.Size.X * 0.55f, ch.Size.Y / 2);
+            var at = GetViewport().GetFinalTransform() * (ch.GetGlobalRect().Position + new Vector2(ch.Size.X * 0.55f, ch.Size.Y / 2)); // window pixels, as the OS sends
             Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at }); await Frames(3);
             GD.Print($"[menu-shot] power curve: pointer at x {at.X:0} puts the cursor on {ch.CursorS} s");
           }
@@ -767,15 +767,18 @@ public partial class Main : Control {
         }
       }
     }
-    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); GetTree().Quit();
+    Shot(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(png))!, System.IO.Path.GetFileName(png)); App.QuitQuietly(GetTree());
   }
 
   /// <summary>Dev --route-map-input (with --routes): drives the open route map with input events as the OS would send them (hover, three
   /// taps on route 1's first road, a double tap there, the wheel, a drag, a two-finger pinch, a part wheel notch and its rest, a double
-  /// click, a finger lifted while the picker is hidden, then Down and Enter), printing the map's state after each, and times a second Open.</summary>
+  /// click, a finger lifted while the picker is hidden, then Down and Enter), printing the map's state after each, and times a second Open.
+  /// Positions are window pixels, as the OS sends them: the UI's canvas is stretched (1.5x at 1080p), so map points go through the
+  /// viewport's final transform; the drag and pinch distances are canvas pixels.</summary>
   async Task RouteMapInput() {
-    var m = _routePicker.Map; var p = m.DevPoint(Math.Min(1, App.I.World.Routes.Count - 1));
-    void Log(string what) => GD.Print($"[route-map] {what}: {m.DevState()} card lit={_routePicker.DevHoverCard} route={App.I.Route().RouteId}");
+    var m = _routePicker.Map; var pc = m.DevPoint(Math.Min(1, App.I.World.Routes.Count - 1));
+    var k = GetViewport().GetFinalTransform(); Vector2 W(Vector2 off) => k * (pc + off); var p = W(Vector2.Zero);
+    void Log(string what) => GD.Print($"[route-map] {what}: {m.DevState()} card lit={_routePicker.DevHoverCard} list scroll={_routePicker.DevScroll} route={App.I.Route().RouteId}");
     async Task Send(params InputEvent[] es) { foreach (var e in es) { Input.ParseInputEvent(e); await Frames(2); } }
     InputEventMouseButton Btn(Vector2 at, bool down, MouseButton b = MouseButton.Left, bool dbl = false) =>
       new() { ButtonIndex = b, Pressed = down, Position = at, GlobalPosition = at, DoubleClick = dbl, Factor = 1, ButtonMask = down && b == MouseButton.Left ? MouseButtonMask.Left : 0 };
@@ -785,11 +788,12 @@ public partial class Main : Control {
     await Send(Btn(p, true), Btn(p, false), Btn(p, true, dbl: true), Btn(p, false)); await Wait(0.5); Log("double tap on the shared road (route kept)");
     for (var i = 0; i < 3; i++) await Send(Btn(p, true, MouseButton.WheelUp), Btn(p, false, MouseButton.WheelUp));
     Log("wheel up x3");
-    var to = p + new Vector2(60, 40);
+    var to = W(new Vector2(60, 40));
     await Send(Btn(p, true), new InputEventMouseMotion { Position = to, GlobalPosition = to, Relative = to - p, ButtonMask = MouseButtonMask.Left }, Btn(to, false)); Log("drag 60,40");
-    await Send(new InputEventScreenTouch { Index = 0, Pressed = true, Position = p }, new InputEventScreenTouch { Index = 1, Pressed = true, Position = p + new Vector2(80, 0) },
-      new InputEventScreenDrag { Index = 1, Position = p + new Vector2(120, 0), Relative = new Vector2(40, 0) },
-      new InputEventScreenTouch { Index = 1, Pressed = false, Position = p + new Vector2(120, 0) }, new InputEventScreenTouch { Index = 0, Pressed = false, Position = p });
+    var (f80, f120) = (W(new Vector2(80, 0)), W(new Vector2(120, 0)));
+    await Send(new InputEventScreenTouch { Index = 0, Pressed = true, Position = p }, new InputEventScreenTouch { Index = 1, Pressed = true, Position = f80 },
+      new InputEventScreenDrag { Index = 1, Position = f120, Relative = f120 - f80 },
+      new InputEventScreenTouch { Index = 1, Pressed = false, Position = f120 }, new InputEventScreenTouch { Index = 0, Pressed = false, Position = p });
     Log("pinch 80 to 120 px");
     var smooth = Btn(p, true, MouseButton.WheelUp); smooth.Factor = 0.4f; // a smooth-scrolling wheel's part notch: 1.2^0.4, about x1.075
     await Send(smooth); Log("part wheel notch (layer stretched)");
@@ -837,7 +841,7 @@ public partial class Main : Control {
   }
 
   async Task E2E(string dir) {
-    if (App.DevRidesDirError(OS.GetCmdlineUserArgs(), "--e2e") is { } err) { GD.Print("[e2e] FAIL " + err); GetTree().Quit(1); return; }
+    if (App.DevRidesDirError(OS.GetCmdlineUserArgs(), "--e2e") is { } err) { GD.Print("[e2e] FAIL " + err); App.QuitQuietly(GetTree(), 1); return; }
     dir = System.IO.Path.GetFullPath(dir);
     GD.Print($"[e2e] start; settings={App.I.SettingsPath} rides={App.I.RidesDir} sim={App.I.Settings.UseSimulatedBike}");
     await Wait(1.5); Shot(dir, "task15-start.png");
@@ -849,7 +853,7 @@ public partial class Main : Control {
     for (var n = 1; n <= 2; n++) {
       GD.Print($"[e2e] ride {n}: nodes before = {GetTree().GetNodeCount()} objs={Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
       StartRide(); await Wait(6);
-      if (_ride is null) { GD.Print("[e2e] FAIL ride did not start"); GetTree().Quit(1); return; }
+      if (_ride is null) { GD.Print("[e2e] FAIL ride did not start"); App.QuitQuietly(GetTree(), 1); return; }
       await Wait(n == 1 ? 6 : 2);
       Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, Pressed = true }); await Wait(0.6);
       if (n == 1) Shot(dir, "task15-pause.png");
@@ -859,7 +863,7 @@ public partial class Main : Control {
       GD.Print($"[e2e] pause open={_pause is not null}");
       _pause?.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "End ride").EmitSignal(BaseButton.SignalName.Pressed);
       await Wait(1.0);
-      if (_summary is null) { GD.Print("[e2e] FAIL no summary"); GetTree().Quit(1); return; }
+      if (_summary is null) { GD.Print("[e2e] FAIL no summary"); App.QuitQuietly(GetTree(), 1); return; }
       var texts = string.Join(" | ", _summary.FindChildren("*", "Label", true, false).OfType<Label>().Select(l => l.Text));
       GD.Print($"[e2e] summary: {texts}");
       if (n == 1) Shot(dir, "task15-summary.png");
@@ -909,7 +913,7 @@ public partial class Main : Control {
   async Task E2EWorkout(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-workout] " + s);
-    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void Fail(string why) { Log("FAIL " + why); App.QuitQuietly(GetTree(), 1); }
     void ShotW(string name) { Shot(dir, name); Log("screenshot " + name); }
     if (App.Arg(args, "--settings-path") is null || App.DevRidesDirError(args, "--e2e-workout") is not null) { Fail("pass scratch --settings-path and a --rides-dir under the temp folder: it saves an FTP and rides"); return; }
     if (_workout is not { } tinyEntry) { Fail("pass --workout-xml <tiny .zwo>"); return; }
@@ -991,7 +995,7 @@ public partial class Main : Control {
     if (!cap.Contains("New FTP 600 W (was 120 W)") || !cap.Contains("Capped at 600 W") || cap.Contains("New FTP 660")) { Fail("capped dialog shows a value Save wouldn't store"); return; }
     Press(_rampDialog!, "Keep 120 W"); await Frames(3);
     Log($"Keep closes it={_rampDialog is null}; settings.json FtpW still {SettingsStore.Load(App.I.SettingsPath).Profile.FtpW}");
-    Log("OK"); GetTree().Quit();
+    Log("OK"); App.QuitQuietly(GetTree());
   }
 
   // --e2e-race <evidence-dir> --settings-path <scratch> --rides-dir <empty, under temp> --workouts-dir <scratch> [--time-scale 6]:
@@ -1003,7 +1007,7 @@ public partial class Main : Control {
   async Task E2ERace(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-race] " + s);
-    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void Fail(string why) { Log("FAIL " + why); App.QuitQuietly(GetTree(), 1); }
     if (App.Arg(args, "--settings-path") is null || App.Arg(args, "--workouts-dir") is null || App.DevRidesDirError(args, "--e2e-race") is not null) {
       Fail("pass scratch --settings-path and --workouts-dir and a --rides-dir under the temp folder: it saves settings and rides"); return;
     }
@@ -1101,7 +1105,7 @@ public partial class Main : Control {
     if (!sum2.Contains("Free ride") || !sum2.Contains($"LAP | TIME | PB | Δ | RANK | 1 | {RacePicker.LapTime(lap!.TimeS)} | ")) { Fail("free ride summary lacks the lap table"); return; }
     Shot(dir, "m3-summary-laps-free.png");
     Press(_summary!, "Back to menu"); await Frames(3);
-    Log("OK"); GetTree().Quit();
+    Log("OK"); App.QuitQuietly(GetTree());
   }
 
   // --e2e-sync <evidence-dir> --sync-base http://127.0.0.1:<port>/ --allow-sim-uploads --settings-path <temp> --rides-dir <temp> --workouts-dir <temp>:
@@ -1117,7 +1121,7 @@ public partial class Main : Control {
   async Task E2ESync(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-sync] " + s);
-    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void Fail(string why) { Log("FAIL " + why); App.QuitQuietly(GetTree(), 1); }
     if (App.I.SyncBase is not { } sb || !App.I.AllowSimUploads || App.Arg(args, "--workouts-dir") is null || App.DevRidesDirError(args, "--e2e-sync") is not null) {
       Fail("pass --sync-base <loopback url>, --allow-sim-uploads, and --settings-path, --rides-dir and --workouts-dir under the temp folder"); return;
     }
@@ -1247,6 +1251,6 @@ public partial class Main : Control {
     if (doc.Root?.Name != ns + "gpx" || pts.Count < 2 || doc.Root.Element(ns + "trk")?.Element(ns + "name")?.Value != App.I.Route().Name) { Fail("GPX shape"); return; }
     await Wait(0.5);
     Shot(dir, "m4-gpx-saved.png"); Log("screenshot m4-gpx-saved.png");
-    Log("OK"); GetTree().Quit();
+    Log("OK"); App.QuitQuietly(GetTree());
   }
 }

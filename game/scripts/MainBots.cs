@@ -21,7 +21,7 @@ public partial class Main {
   async Task E2EBots(string dir, string[] args) {
     dir = System.IO.Path.GetFullPath(dir);
     static void Log(string s) => GD.Print("[e2e-bots] " + s);
-    void Fail(string why) { Log("FAIL " + why); GetTree().Quit(1); }
+    void Fail(string why) { Log("FAIL " + why); App.QuitQuietly(GetTree(), 1); }
     void ShotB(string name) { Shot(dir, name); Log("screenshot " + name); }
     if (App.Arg(args, "--settings-path") is null || App.Arg(args, "--workouts-dir") is null || App.DevRidesDirError(args, "--e2e-bots") is not null) {
       Fail("pass scratch --settings-path and --workouts-dir and a --rides-dir under the temp folder: it saves settings and rides"); return;
@@ -176,6 +176,6 @@ public partial class Main {
     Log($"company sidecar bots \"{Sidecar()}\"");
     if (Sidecar() != "company") { Fail("the company ride's sidecar must say company"); return; }
     Press(_summary!, "Back to menu"); await Frames(3);
-    Log("OK"); GetTree().Quit();
+    Log("OK"); App.QuitQuietly(GetTree());
   }
 }

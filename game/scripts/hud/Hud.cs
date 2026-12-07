@@ -184,7 +184,8 @@ public partial class Hud : Control {
   // Every control ignores the mouse (taps go through to the world) except buttons: the Menu pill, the action bar, the junction prompt.
   static void IgnoreMouse(Node n) { foreach (var c in n.GetChildren()) { if (c is BaseButton) continue; if (c is Control ctl) ctl.MouseFilter = MouseFilterEnum.Ignore; IgnoreMouse(c); } }
 
-  // Scale the 720p design to the viewport height so panels and fonts grow on 1080p and Android.
+  // Scale the 720p design to the viewport height. The project's canvas_items stretch already scales the 2D canvas with the window (1280x720
+  // at 16:9, so k = 1 there); a taller window (16:10, 4:3) gets a taller canvas, and this keeps the HUD's height fit.
   void Fit() {
     var vp = GetViewportRect().Size; var k = vp.Y / DesignH;
     Scale = new Vector2(k, k); Position = Vector2.Zero; Size = vp / k;
@@ -202,7 +203,7 @@ public partial class Hud : Control {
   void BuildMenuAndBar() {
     var menu = Ui.Button("Menu", () => Menu?.Invoke(), primary: true, minW: (int)MenuW, minH: 52, sfx: ""); // the ride menu plays ui_open
     menu.Name = "PauseButton"; menu.Theme = Ui.Theme; menu.AddThemeFontSizeOverride("font_size", 22);
-    AddChild(Place(menu, Edge, Edge + 52, bottom: true));
+    AddChild(Place(menu, Edge, Edge + (BottomRowH - 52) / 2, bottom: true)); // centred in the bottom row's band, beside the graph
     // Ui.Button is FocusMode.None: a clicked button never takes focus, so Tab/Space/Enter can't move focus or re-press it.
     _bar = Row(10); _bar.Theme = Ui.Theme; _bar.MouseFilter = MouseFilterEnum.Ignore;
     _bar.AddChild(_graphBtn = Ui.Button("Graph", () => { _graphOn = !_graphOn; ShowGraphs(); }, minW: 96, minH: Ui.MinTap));

@@ -1,5 +1,6 @@
 using OpenBike.Ble.Windows;
 using OpenBike.Core.Devices;
+using OpenBike.Core.Display;
 using OpenBike.Core.Sync;
 
 namespace OpenBike;
@@ -11,6 +12,11 @@ public static class Platform {
   public static IHeartRateConnector CreateHeartRate(ulong address, LinkPreset linkPreset) => new WinHeartRate(address, linkPreset);
   /// <summary>DPAPI (CurrentUser) secrets file; <paramref name="warning"/> is set when an unreadable file was moved aside and the store starts empty.</summary>
   public static ISecretStore CreateSecretStore(string path, out string? warning) { var s = new DpapiSecretStore(path); warning = s.LoadWarning; return s; }
+  /// <summary>The Windows double-click time (Mouse settings), read each time it is asked for: a double tap's window. 500 ms when it can't be
+  /// read (DoubleTap.WindowMs).</summary>
+  public static uint DoubleClickMs { get { try { return DoubleTap.WindowMs(GetDoubleClickTime()); } catch (Exception) { return DoubleTap.WindowMs(null); } } }
+  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetDoubleClickTime();
+
   /// <summary>Opens the file's folder in Explorer with the file selected; just the folder if Explorer can't be started.</summary>
   public static void RevealFile(string path) {
     try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"")?.Dispose(); }

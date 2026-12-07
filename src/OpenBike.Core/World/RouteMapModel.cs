@@ -161,8 +161,9 @@ public sealed class RouteMapModel
     public MapBounds RouteBounds(int i) => MapBounds.Of(RouteRoads[i].SelectMany(id => Roads[id]));
 
     /// <summary>The route a tap at (e, n) picks, or -1 when none is within <paramref name="tolM"/>: the nearest; where several share the
-    /// road there, the one after <paramref name="current"/> (round again) when it is one of them, else the first.</summary>
-    public int HitTest(double e, double n, double tolM, int current)
+    /// road there, the one after <paramref name="current"/> (round again) when it is one of them, else the nearest.</summary>
+    /// <param name="cycle">False for a hover: <paramref name="current"/> itself when it is one of them (its line is drawn on top there).</param>
+    public int HitTest(double e, double n, double tolM, int current, bool cycle = true)
     {
         var road = new Dictionary<string, double>();
         double RoadDist(string id)
@@ -177,7 +178,7 @@ public sealed class RouteMapModel
         if (best > tolM) return -1;
         var near = Enumerable.Range(0, dist.Length).Where(i => dist[i] <= Math.Min(tolM, best + SharedM)).ToList();
         var at = near.IndexOf(current);
-        return at >= 0 ? near[(at + 1) % near.Count] : near.MinBy(i => dist[i]);
+        return at < 0 ? near.MinBy(i => dist[i]) : cycle ? near[(at + 1) % near.Count] : current;
     }
 
     static double SegmentDist(double e, double n, (double E, double N) a, (double E, double N) b)
@@ -192,13 +193,24 @@ public sealed class RouteMapModel
         [.. Enumerable.Range(0, samples + 1).Select(i => { var d = t.LengthM * i / samples; return (d, t.Sample(d).H); })];
 
     /// <summary>Direction marks midway through every <paramref name="everyM"/> of the lap (none on the start line), each with the way
-    /// the route goes there (radians clockwise from north).</summary>
-    public static IReadOnlyList<(double E, double N, double HeadingRad)> Chevrons(RouteTrack t, double everyM = 500)
+    /// the route goes there (radians clockwise from north) and whether the lap rides that road both ways (each way's marks then go
+    /// beside the line, on its own side).</summary>
+    public static IReadOnlyList<(double E, double N, double HeadingRad, bool BothWays)> Chevrons(RouteTrack t, double everyM = 500)
     {
-        var l = new List<(double, double, double)>();
-        for (var d = everyM / 2; d < t.LengthM; d += everyM) { var s = t.Sample(d); l.Add((s.E, s.N, s.HeadingRad)); }
+        var both = BothWays(t); var l = new List<(double, double, double, bool)>();
+        for (var d = everyM / 2; d < t.LengthM; d += everyM) { var s = t.Sample(d); l.Add((s.E, s.N, s.HeadingRad, both.Contains(s.RoadId))); }
         return l;
     }
+
+    /// <summary>The roads the lap rides both ways.</summary>
+    static HashSet<string> BothWays(RouteTrack t)
+    {
+        var s = t.Plan.Segments;
+        return [.. s.Where(a => s.Any(b => b.Edge == a.Edge && b.Dir == -a.Dir)).Select(a => a.Edge)];
+    }
+
+    /// <summary>An out-and-back: the lap rides every one of its roads both ways. A loop with an out-and-back up a spur is a loop.</summary>
+    public static bool IsOutAndBack(RouteTrack t) { var both = BothWays(t); return t.Plan.Segments.All(a => both.Contains(a.Edge)); }
 
     /// <summary>Where the route turns back on itself: a road ridden out then straight back (an out-and-back's far end, and its start).</summary>
     public static (double E, double N)[] UTurns(RouteTrack t)

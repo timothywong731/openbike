@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 
 from worldbuild import overview as ov
 
@@ -76,6 +76,29 @@ def test_park_label_only_for_big_named_park():
                         _way(2, {"leisure": "park", "name": "Mid"}, _closed(527000, 181000, 200, 200))]}
     names = [l["text"] for l in ov.build(osm, NET)["labels"] if l["kind"] == "park"]
     assert names == ["Big Park"]
+
+
+def test_holes_kept():
+    # A 600 m park with a 100 m lake in it (a multipolygon's inner ring) and a 10 m pond (under MIN_HOLE_M2: filled). The map's
+    # triangulator takes simple rings, so the park comes out as hole-free pieces that tile it and leave the lake open.
+    lake = _closed(527200, 181200, 100, 100)
+    rel = {"type": "relation", "id": 7, "tags": {"leisure": "park", "name": "Lake Park"}, "members": [
+        {"role": "outer", "geometry": _geom(_closed(527000, 181000, 600, 600))},
+        {"role": "inner", "geometry": _geom(lake)},
+        {"role": "inner", "geometry": _geom(_closed(527450, 181450, 10, 10))}]}
+    parks = [Polygon(p) for p in ov.build({"elements": [rel]}, NET)["parks"]]
+    assert len(parks) >= 2 and all(p.is_valid for p in parks)
+    assert sum(p.area for p in parks) == pytest.approx(600 * 600 - 100 * 100, rel=0.01)
+    assert not any(p.contains(Point(527250, 181250)) for p in parks)      # the lake stays open
+    assert any(p.contains(Point(527455, 181455)) for p in parks)          # the pond is filled
+    assert sum(p.intersection(q).area for i, p in enumerate(parks) for q in parks[i + 1:]) < 1   # no overlaps
+    rings = ov.build({"elements": [rel]}, NET)["parks"]
+    assert all(a != b for r in rings for a, b in zip(r, r[1:]))                # no point twice in a row
+
+    # Pieces of a polygon with two holes side by side tile it too.
+    two = Polygon(_closed(0, 0, 500, 100), [_closed(50, 25, 50, 50), _closed(300, 25, 50, 50)])
+    pieces = ov.holeless(two)
+    assert all(not p.interiors for p in pieces) and sum(p.area for p in pieces) == pytest.approx(two.area)
 
 
 def test_size_under_1mb():
