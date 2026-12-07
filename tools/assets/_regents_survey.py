@@ -7,7 +7,8 @@ footprints, ODbL) and the EA LiDAR 1 m composite tiles (tools/worldbuild/data/ra
 ./build.ps1 -World. regents.py and mosque.py (Blender) read only the JSON, so they build without either. Each terrace part is the
 union of its OSM ways (tools/assets/_regents.py), counter-clockwise, simplified by 0.25 m, in metres east and north of the terrace's
 origin. Heights are metres OD:
-- ground: the DTM's median 2 m in front of the dressed (front) edges; base: the DTM's lowest point on the footprint;
+- ground: the pavement the raised ground floor stands over: the DTM's 90th percentile 3-7 m in front of the dressed (front) edges,
+  past the basement area, or its median 2 m out where that is higher; base: the DTM's lowest point on the footprint;
 - cornice: the median of the front's skyline (the DSM's highest point 0.5-5 m inside the front, every 2 m), the parapet line;
 - top: the DSM's 90th percentile 2-10 m behind the front (the attic or mansard a rider sees; rear wings and mews left out).
 """
@@ -144,7 +145,14 @@ def part_survey(poly, front, lid, origin, cupolas=False):
         for x, y in along(a, b, 1.0):
             inside.append((x - nx * 1.5, y - ny * 1.5))
             outside.append((x + nx * 2.0, y + ny * 2.0))
-    ground = float(np.nanmedian(lid.at("dtm", outside)))
+    ground = float(np.nanmedian(lid.at("dtm", outside)))   # 2 m out: the basement area's floor where a terrace has one
+    # Nash's raised ground floor stands over the pavement, beyond the area: the pavement 3-7 m out (its 90th percentile) when it is
+    # higher; the walls still go down to the lowest ground (base), so the area shows the plinth with no gap.
+    pavement = []
+    for a, b in edges:
+        nx, ny = outward(a, b)
+        pavement += [(x + nx * d, y + ny * d) for x, y in along(a, b, 1.0) for d in range(3, 8)]
+    ground = max(ground, float(np.nanpercentile(lid.at("dtm", pavement), 90)))
     band = []  # the roof a rider sees: 2-10 m behind the front
     for a, b in edges:
         nx, ny = outward(a, b)

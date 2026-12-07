@@ -180,7 +180,7 @@ The builder may choose mesh subdivision, exact tile/atlas layout, repeating-bay 
 
 ## Research record
 
-Research date: 2026-12-05. User photographs are the four attached images, copied above for this design only; two bear stock watermarks and are never to be embedded into runtime assets. Google Street View is observation only, not a texture/mesh source. Useful panoramas inspected: *Superseded in M10 (0.14): not a source for the rebuilt Palace group, Hyde Park Corner group, Mall or Admiralty Arch; those rest on open references only, see `content/landmarks/SOURCES.md`. The Marble Arch panorama remains an M11 item.*
+Research date: 2026-12-05. User photographs are the four attached images, copied above for this design only; two bear stock watermarks and are never to be embedded into runtime assets. Google Street View is observation only, not a texture/mesh source. Useful panoramas inspected: *Superseded in M10 (0.14): not a source for the rebuilt Palace group, Hyde Park Corner group, Mall or Admiralty Arch; those rest on open references only, see `content/landmarks/SOURCES.md`. Marble Arch's panorama was superseded in M11 (0.15; Marble Arch rebuilt from open references); see `content/landmarks/SOURCES.md`.*
 
 - Admiralty: `HBjPndKv9BH9nlEr8aYwAQ`, 2022-06, 51.5068051,-0.1284558. Reverse heading 225° shows tunnel depth/soffits; forward heading shows the Trafalgar-side context and temporary construction, not a full facade survey.
 - Constitution Hill: `Yz3rSARv1XWRlGzHNhtbwA`, 2022-06, 51.5022943,-0.1451170, heading 120°. Mature planes, rail boundary and the relationship between road and park-side path.

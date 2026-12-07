@@ -72,7 +72,7 @@ def test_tower_stands_on_its_footprint_at_its_lidar_height(barracks):
     ("riding school", [(527370, 179720), (527395, 179722)], 24.0),
     ("379084043 east", [(527415, 179720), (527425, 179725)], 31.0),
     ("379084044 west range", [(527425, 179699), (527435, 179700)], 23.0),
-    ("main range ridge", [(527465, 179703), (527495, 179706)], 40.3),
+    ("main range mansard", [(527465, 179703), (527495, 179706)], 39.8),   # DSM 39.5-39.8 (a plant strip 41 along it)
     ("north wing", [(527505, 179725), (527515, 179730)], 36.0),
     ("633596102 south-west", [(527550, 179715), (527560, 179725)], 31.0),
     ("stables", [(527580, 179715), (527585, 179740)], 25.5),
@@ -305,11 +305,12 @@ def joy():
     return model("joy-of-life-fountain")
 
 
-def test_joy_is_stone_bronze_and_water(joy):
+def test_joy_is_stone_water_and_plain_jets(joy):
+    """The 1963 bronze group is in copyright (Huxley-Jones, d. 1968) and omitted: no bronze, the central jet is the top."""
     meshes, whole, _ = joy
-    assert sorted(m.name for m in meshes) == ["Iron", "Stone", "Water"]
+    assert sorted(m.name for m in meshes) == ["Fountain spray", "Stone", "Water"]
     assert len(whole.faces) <= 20000
-    assert 31.0 < whole.vertices[:, 1].max() < 31.8               # the dancers' raised hands
+    assert 29.1 < whole.vertices[:, 1].max() < 29.3               # the central jet, 2 m over the bowl's water
 
 
 @pytest.mark.parametrize("where, r, dsm, tol", [
@@ -319,7 +320,7 @@ def test_joy_is_stone_bronze_and_water(joy):
 ])
 def test_joy_kerbs_at_their_dsm_heights(joy, where, r, dsm, tol):
     _, whole, origin = joy
-    pts = [(JOY[0] + r * math.cos(a), JOY[1] + r * math.sin(a)) for a in (.3, 2.0, 3.4, 5.0)]   # clear of the rocks
+    pts = [(JOY[0] + r * math.cos(a), JOY[1] + r * math.sin(a)) for a in (.3, 2.0, 3.4, 5.0)]   # between the jets
     assert np.all(np.abs(tops(whole, origin, pts) - dsm) < tol), where
 
 

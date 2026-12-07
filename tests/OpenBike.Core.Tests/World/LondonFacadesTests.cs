@@ -365,6 +365,18 @@ public class LondonFacadesTests
         var blocks = Enumerable.Range(0, 60).Select(i => LondonFacades.SignBlock("food", 0, (uint)i * 2654435761u)).ToHashSet();
         Assert.Equal([8, 16, 24], blocks.Order());
     }
+
+    [Fact]
+    public void ADepartmentStoresFasciasReadItsOwnNamesWhateverItsRestaurants()
+    {
+        // Selfridges (osm-39814415) maps shop=food from its in-store restaurants: its fronts still read the store's own block.
+        for (uint seed = 0; seed < 20; ++seed)
+        {
+            Assert.Equal(40, LondonFacades.SignBlock("food", 40, seed, LondonBay.DepartmentStore));
+            Assert.Equal(40, LondonFacades.SignBlock("fashion", 40, seed, LondonBay.DepartmentStore));
+            Assert.Equal(32, LondonFacades.SignBlock("fashion", 40, seed, LondonBay.BrickShop));
+        }
+    }
 }
 
 /// <summary>F2 on the built london_p1 world and its facades.json: every styled street gets frontages, in more than one family, and the
@@ -424,6 +436,20 @@ public class LondonFacadesDataTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.True(stats.TryGetValue(street, out var s) && s.Bays > 0, $"{street}: no fitted frontage");
             Assert.True(s.Families.Count >= 2 || s.Bays < 6, $"{street}: one bay family only");
         }
+    }
+
+    [LondonFacadesData]
+    public void AWallABackdropWinsOffItsOwnStreetFallsBackToItsNearerRoad()
+    {
+        // The Park Lane corner blocks on South Street and Aldford Street are not on a fitted street: their Park Lane fronts keep
+        // the 0.14 ParkMansion bays though a backdrop street is nearer.
+        var facades = LondonFacadeData.Parse(File.ReadAllText(Path.Combine(London.Dir, "facades.json")));
+        var edges = RoadGraph.Load(London.Data.Value.World).Edges.Values.ToArray();
+        var chunk = WorldData.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "1056_360", "world.json")));
+        var site = new LondonFrontages(edges, chunk.Roads, facades);
+        foreach (var id in new[] { "osm-135706345", "osm-8589514" })
+            Assert.Contains(site.Walls(chunk.Buildings.Single(b => b.Id == id)),
+                w => w.Bay == LondonBay.ParkMansion && !w.Backdrop && w.OutEast < -.5); // facing west, to Park Lane
     }
 }
 

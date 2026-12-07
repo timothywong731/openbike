@@ -48,6 +48,8 @@ Statue shapes made with Microsoft TRELLIS.2 (MIT) from concept images made with 
 
 The seven statues (Wellington Arch quadriga, Victory, Queen Victoria, Victoria Memorial lion group, Nelson, Landseer lion, Achilles) live in `tools/assets/statues/<name>/`. Concept images came from text-only prompts, never from photos of the real statues. Model files, licences, per-statue recipes and rebuild commands: `tools/assets/statues/README.md` and each statue's `recipe.json`.
 
+The Landseer lions' finish changed in 0.15 from `bronze` to `dark-bronze` (`tools/assets/statues/facet.py`): the Trafalgar lions are near-black weathered bronze, and the warm bronze read gold in the square. Only the vertex colours and material changed; the meshes (LOD0 and LOD1) were rebuilt from the existing `lion-straight.glb` source with no new generation.
+
 ## Music (`game/assets/music/`)
 
 Supplied by the OpenBike owner. The tracks are the owner's local files: the folder is git-ignored and packed into the installer by the export preset. Any mp3 or ogg the owner adds there joins the shuffled playlist.
