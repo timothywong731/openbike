@@ -30,7 +30,7 @@ R = .5                                  # column radius
 CAPITAL, CORNICE, ATTIC = 12.2, 13.6, 15.0
 PLINTH_TOP = GROUND + 19.6              # the quadriga stands here (statues-hpc.json)
 # tones: Portland stone, its lit and shaded faces, bronze plaques, gate green, dark openings
-PALETTE = "e7dac2 efe4cf b8ab97 59504e 2f4a3c 30302e"
+PALETTE = "cec0a5 e2d4b8 b9aa90 59504e 2f4a3c 30302e"   # Apsley Gate's Portland stone: both are Decimus Burton's
 LAYERS = [(0, .16, .01, 2), (.16, .23, .12, 0), (.39, .13, .22, 1), (.52, .065, .28, 2), (.585, .095, .25, 1)]
 
 

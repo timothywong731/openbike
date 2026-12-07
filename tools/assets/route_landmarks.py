@@ -273,10 +273,12 @@ def memorial():
         g=m.grade(x,y)
         m.box(x-1.48,x+1.48,y-1.42,y+1.42,g-.55,g+.19,3,"Paving")
         m.box(x-1.29,x+1.29,y-1.27,y+1.27,g+.19,g+.52,1)
-        m.rings(x,y,[(g+.52,1.20,1.20),(g+1.4,1.16,1.16),(g+6.67,.88,.88)],4,0)
+        # Square shafts with their faces to the road, as OSM's outlines and the concept (they were diamonds), 2 m across at the foot.
+        sq = dict(phase=math.pi/4)
+        m.rings(x,y,[(g+.52,1.41,1.41),(g+1.4,1.37,1.37),(g+6.67,1.04,1.04)],4,0,**sq)
         for h in (1.5,5.98):
-            m.rings(x,y,[(g+h,1.01,1.01),(g+h+.105,1.01,1.01)],4,1)
-        m.rings(x,y,[(g+6.64,.96,.96),(g+6.96,.98,.98),(g+7.12,.81,.81)],4,1)
+            m.rings(x,y,[(g+h,1.19,1.19),(g+h+.105,1.19,1.19)],4,1,**sq)
+        m.rings(x,y,[(g+6.64,1.13,1.13),(g+6.96,1.16,1.16),(g+7.12,.96,.96)],4,1,**sq)
         m.rings(x,y,[(g+7.13,.53,.53),(g+7.26,.62,.62),(g+7.44,.52,.52),
                      (g+7.84,.85,.85),(g+8.07,.84,.84),(g+8.17,.73,.73)],16,5,"Iron")
         for i in range(8):

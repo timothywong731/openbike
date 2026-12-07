@@ -81,11 +81,11 @@ class Landmark:
         assert x1 > x0 and y1 > y0 and z1 > z0
         self.profile([(x0,z0), (x1,z0), (x1,z1), (x0,z1)], y0, y1, tone, part)
 
-    def rings(self, x, y, rings, sides, tone, part="Stone", fluted=False):
+    def rings(self, x, y, rings, sides, tone, part="Stone", fluted=False, phase=0):
         vertices = []
         for z, rx, ry in rings:
             for i in range(sides):
-                angle = math.tau*i/sides
+                angle = math.tau*i/sides+phase
                 radius = .945 if fluted and i%2 else 1
                 vertices.append((x+radius*rx*math.cos(angle), y+radius*ry*math.sin(angle), z))
         last = len(vertices)-sides
