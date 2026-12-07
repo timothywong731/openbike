@@ -125,8 +125,15 @@ England list entry 1231392 (the Hyde Park bandstand on Serpentine Road: octagona
 railing under an ogee roof); the surviving green cabmen's shelters (timber, panelled, a louvred roof vent) and K2 kiosks as seen on
 Wikimedia Commons and Geograph photographs. Placement comes from OpenStreetMap (ODbL) through `tools/worldbuild/worldbuild/parkkit.py`.
 Triangles (LOD0/LOD1): bandstand 1,528/400, K2 860/204, pavilion 712/264, cabmen's shelter 664/128, park fountain 632/172, kiosk
-416/120, basket pair 384/128, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
+416/120, basket pair 388/140, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
 errors on all 22.
+
+The hanging baskets were redrawn in M12 (2026-12-07), a design call made by realism: London's council summer baskets are mounds of
+trailing petunias with white bacopa, their stems hanging well below the bowl. Each mound is lumped by a hashed radius per facet
+corner and flowers in hashed clusters of one to four facets in petunia pink and purple and bacopa white (about 30 % of the planting,
+both LODs), and a skirt of eight leafy stems (three in the far LOD), some flowering, trails 0.17-0.35 m below the bowl. The asset's
+base is now the longest stem's tip, so `HangingBaskets.MountM` went from 2.75 to 2.40 m: the bowls hang where they did, the tips
+0.1 m above the lane corridor's 2.3 m. One material, as before.
 
 ## The Mall's garden wall
 
