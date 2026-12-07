@@ -1,0 +1,48 @@
+{
+ "name": "landseer-lion",
+ "statue": "One of the four Landseer lions at the foot of Nelson's Column, Trafalgar Square (designed by Sir Edwin Landseer, cast in bronze by Carlo Marochetti, unveiled 1867): a recumbent male lion, sphinx-like, the forelegs stretched straight forward with the paws side by side, hind legs tucked under, the tail curled round beside the hindquarters, the head held high on an upright neck and looking straight ahead, a heavy mane over the neck, chest and shoulders. One model, reused 4x (mirror where needed); the granite pedestal is the landmark track's.",
+ "scale_note": "6.1 m long (forepaws to rump) and 3.2 m high (crown above the slab) on a 0.15 m bronze slab (3.32 m overall); the forepaw tips reach 1.3 m past the snout and the face sits over the chest, as in the 1878 profile. Sources: 20 ft (6.1 m) long (victorianweb.org, ianvisits.co.uk), which sets height_m; 11 ft (3.3 m) high (2015 press reports of a fall from a lion). plinth_m 3.3 is an estimate of the lion's base above the square (podium steps plus granite pedestal): Victorian Web gives 22 ft (6.7 m) high, which only fits as square-to-crown, so 6.7 - 3.4 m. The landmark track should take the real figure from its survey.",
+ "lod0": 4000,
+ "lod1": 1500,
+ "attempt": 1,
+ "plinth_m": 3.3,
+ "generation": {
+  "image_workflow": "../comfy/concept_flux2_klein4b.json",
+  "image_note": "FLUX.2 klein 4B (Apache-2.0), text-only prompt, no reference images, no artist names.",
+  "shape_workflow": "../comfy/image_to_3d_trellis2.json",
+  "archive": "D:/Repositories/openbike-research/assets/statues/landseer-lion/ (concept PNGs and raw 150k-face TRELLIS GLBs, a1 and a2, not in git)",
+  "elements": {
+   "lion": {
+    "prompt_file": "raw/a1/lion-concept.workflow.json",
+    "image_seed": 601,
+    "shape_seed": 1,
+    "shape": "raw/a1/lion-solid.SaveGLB.glb",
+    "source": "sources/lion.glb (--shrink of the a1 shape); straighten.py derives sources/lion-straight.glb: head turned 25 deg back in line with the body, then set 0.65 m back over the chest and the forelegs stretched 0.5 m forward (at 3.4 m tall)"
+   }
+  }
+ },
+ "base": {
+  "size": [3.2, 6.6, 0.15],
+  "at": [0, 0, 0],
+  "finish": "bronze"
+ },
+ "parts": [
+  {
+   "glb": "sources/lion-straight.glb",
+   "finish": "bronze",
+   "share": 0.99,
+   "height_m": 3.25,
+   "cut_below_m": 0.04,
+   "at": [0, 0, 0.1]
+  }
+ ],
+ "concepts": [
+  "raw/a1/lion-concept.SaveImage.png"
+ ],
+ "attempts": [
+  "a1: lion concept (klein 4B seed 601, three-quarter view from the front left) -> TRELLIS.2 seed 1. Kept: long low body, forepaws forward, head high, full mane; the head came out turned about 20 deg toward the camera.",
+  "a2: lion concept (seed 602, 'head straight ahead in line with the body, tail against the flank') -> TRELLIS.2 seed 1. Rejected: the head still turned, the body set diagonally and curved, a wide tail arc, a thinner lioness-like mane and big ears.",
+  "fix (no generation; a3 not needed): straighten.py twists the a1 head 25 deg back about a vertical axis through the neck, ramped over z 1.5-2.4 m so the mesh stays closed; the lion sits 0.05 m into a 3.2 x 6.4 x 0.15 m bronze slab.",
+  "fix round 1 (no generation; a3 kept in reserve): judges found the side profile generic (paws 0.2 m ahead of the snout, the head jutting 0.6 m past the chest). straighten.py now also moves the head 0.65 m back (ramped z 1.2-2.0 m and y +0.4 to -1.6 m) and stretches the forelegs 0.5 m forward (z below 0.7-1.0 m, y -1.85 to -2.45 m); each step keeps y' monotonic in y, so the mesh stays closed and unfolded. height_m 3.25 gives the 6.1 m length; slab 3.2 x 6.6 m. Built LOD0: paw tip 1.29 m ahead of the snout."
+ ]
+}
