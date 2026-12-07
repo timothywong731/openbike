@@ -29,7 +29,7 @@
     { "name": "pedestrian-signal", "kit_only": true, "kit_row": 0 },
     { "name": "signal-button", "kit_only": true, "kit_row": 0 },
     { "name": "signal-cabinet", "kit_only": true, "kit_row": 0 },
-    { "name": "k6-kiosk", "kit_only": true, "kit_row": 0 },
+    { "name": "k6-kiosk", "kit_row": 0 },
     { "name": "hydrant-cover", "kit_row": 0 },
     { "name": "hydrant-marker", "kit_row": 0 },
     { "name": "kerb-straight", "kit_row": 3 },

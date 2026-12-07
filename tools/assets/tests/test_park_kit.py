@@ -1,0 +1,135 @@
+"""The park and high-street kit (tools/assets/park_kit.py, delivery plan D P2): the art bible's rules, checked on the exported GLBs.
+
+D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe -m pytest tools/assets/tests/test_park_kit.py
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import _glb_helpers as raw
+
+ROOT = Path(__file__).resolve().parents[3]
+URBAN = ROOT / "game/assets/models/urban"
+# name: (height m, footprint across the front x deep, small prop?) as built (park_kit.py's docstrings)
+KIT = {
+    "park-kiosk": (3.45, (3.38, 3.58), False), "park-pavilion": (6.42, (10.5, 8.5), False), "park-hut": (2.89, (3.95, 3.0), False),
+    "cabmen-shelter": (3.72, (5.5, 2.64), False), "k2-kiosk": (2.74, (1.22, 1.22), False), "bandstand": (7.3, (11.5, 11.94), False),
+    "park-fountain": (2.75, (4.16, 4.16), False), "shopfront-planter": (1.21, (.72, .76), True),
+    "hanging-baskets": (.62, (1.61, .54), True), "drinking-fountain": (1.15, (.62, .62), True), "pay-and-display": (1.52, (.48, .35), True),
+}
+SWATCHES = {   # park_kit.SWATCHES
+    "pk-green": "2b5236", "pk-green-dark": "1f3a28", "pk-green-light": "3c6b47", "pk-cream": "eadcc1", "pk-timber": "9e7856",
+    "pk-timber-dark": "75553d", "pk-slate": "897f80", "pk-lead": "b0aeb7", "pk-iron": "1c1b20", "pk-gilt": "d9a52a", "pk-stone": "ebddc4",
+    "pk-york": "e7c9ae", "pk-granite": "a99e8e", "pk-red": "b82424", "pk-red-edge": "d43e32", "pk-red-shadow": "7f2426",
+    "pk-glass": "4d6876", "pk-glass-dark": "3b515c", "pk-water": "5f8ea0", "pk-leaf": "a5b721", "pk-leaf-under": "304f11",
+    "pk-flower-red": "d8483a", "pk-flower-pink": "e47aa0", "pk-flower-white": "f2e8d8", "pk-flower-purple": "8a5fb0",
+    "pk-flower-yellow": "eac536", "pk-planter": "2f3236", "pk-blue": "2463a5", "pk-screen": "9aa7a6", "pk-galv": "94968c",
+    "pk-ink": "22272d", "pk-brass": "a28b52",
+}
+GLBS = [n + s for n in KIT for s in ("", "-lod1")]
+
+
+def linear(hexcode):
+    c = np.array([int(hexcode[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+
+LINEAR = {k: linear(v) for k, v in SWATCHES.items()}
+
+
+def parts(name):
+    gltf, binary = raw.read(URBAN / f"{name}.glb")
+    mesh, = gltf["meshes"]
+    out = []
+    for p in mesh["primitives"]:
+        a = p["attributes"]
+        out.append(dict(material=gltf["materials"][p["material"]]["name"], positions=raw.accessor(gltf, binary, a["POSITION"]),
+                        normals=raw.accessor(gltf, binary, a["NORMAL"]), rgba=raw.accessor(gltf, binary, a["COLOR_0"]),
+                        triangles=raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)))
+    return out
+
+
+def tris(name):
+    return sum(len(p["triangles"]) for p in parts(name))
+
+
+def is_swatch(rgb):
+    """Is a linear vertex colour one swatch x occlusion (contact 0.82-1 x cavity 0.88-1: 0.72-1.0)?"""
+    for s in LINEAR.values():
+        k = float(np.dot(rgb, s) / np.dot(s, s))
+        if .70 <= k <= 1.01 and np.abs(rgb - s * k).max() < .006:
+            return True
+    return False
+
+
+@pytest.mark.parametrize("name", GLBS)
+def test_one_mesh_one_material_on_the_ground_round_its_pivot(name):
+    ps = parts(name)
+    assert [p["material"] for p in ps] == ["London Finish"], "one material: one draw call per batch"
+    pos = np.concatenate([p["positions"] for p in ps])
+    lo, hi = pos.min(0), pos.max(0)
+    height, (across, deep), _ = KIT[name.removesuffix("-lod1")]
+    assert abs(lo[1]) < 1e-6, "the lowest vertex at 0"
+    assert abs(hi[1] - height) < .02 or name.endswith("-lod1") and hi[1] <= height + .02, (hi[1], height)
+    grown = 1.1 if name.endswith("-lod1") else 1   # a LOD1 with fewer sides keeps the apothem, so its corners reach a little further
+    assert hi[0] - lo[0] <= across * grown + .05 and hi[2] - lo[2] <= deep * grown + .05, (hi - lo)
+    assert lo[0] < 0 < hi[0] and lo[2] < 0 < hi[2], "the pivot inside the footprint"
+    if not name.startswith("hanging-baskets"):
+        foot = pos[pos[:, 1] < .01]
+        if name.startswith("bandstand"):
+            foot = foot[foot[:, 2] > -5.6]   # the octagon (OSM's footprint), not its steps out in front
+        assert np.abs((foot[:, [0, 2]].min(0) + foot[:, [0, 2]].max(0)) / 2).max() < .03, "the pivot is the footprint's centre"
+
+
+@pytest.mark.parametrize("name", KIT)
+def test_triangle_budgets(name):
+    near, far = tris(name), tris(name + "-lod1")
+    cap0, cap1 = (400, 150) if KIT[name][2] else (2500, 800)
+    assert near <= cap0 and far <= min(cap1, .4 * near), (near, far)
+
+
+@pytest.mark.parametrize("name", GLBS)
+def test_flat_shaded_and_rigid(name):
+    for p in parts(name):
+        t, pos, n = p["triangles"], p["positions"], p["normals"]
+        face = np.cross(pos[t[:, 1]] - pos[t[:, 0]], pos[t[:, 2]] - pos[t[:, 0]])
+        face /= np.linalg.norm(face, axis=1, keepdims=True)
+        for k in range(3):
+            assert (np.einsum("ij,ij->i", n[t[:, k]], face) > .999).all(), "every corner carries its face's normal"
+        assert np.allclose(p["rgba"][:, 3], 1), "rigid: alpha 1"
+
+
+@pytest.mark.parametrize("name", GLBS)
+def test_colours_are_the_swatches_with_occlusion(name):
+    for p in parts(name):
+        bad = [c for c in np.unique(p["rgba"][:, :3].round(5), axis=0) if not is_swatch(c)]
+        assert not bad, f"colours that are no swatch: {bad[:3]}"
+
+
+def test_the_front_is_plus_y_in_blender_minus_z_in_gltf():
+    """The kiosk's awning, the planter's ... reach out toward glTF -Z: the side placement turns to the path or street."""
+    kiosk = np.concatenate([p["positions"] for p in parts("park-kiosk")])
+    assert -kiosk[:, 2].min() > kiosk[:, 2].max() + .3, "the awning stands out over the front"
+    steps = np.concatenate([p["positions"] for p in parts("bandstand")])
+    assert -steps[:, 2].min() > steps[:, 2].max() + .3, "the bandstand's steps lead up from the front"
+
+
+def test_k2_has_no_crown_or_mark():
+    """The K2 is drawn without the crown and the lettering (brand and royal marks rule): no gilt and nothing above its fascia but the
+    roof's own reds."""
+    for p in parts("k2-kiosk"):
+        cols = np.unique(p["rgba"][:, :3].round(5), axis=0)
+        assert not any(np.abs(c / LINEAR["pk-gilt"] - (c / LINEAR["pk-gilt"]).mean()).max() < .02 for c in cols)
+
+
+def test_manifest_lists_every_asset_with_its_far_lod_and_k6_rides():
+    doc = json.loads((ROOT / "game/assets/manifest/park-kit.json").read_text(encoding="utf-8"))
+    assert doc["dir"] == "res://assets/models/urban/"
+    entries = {a["name"]: a for a in doc["assets"]}
+    assert set(entries) == set(KIT)
+    assert all(a.get("lod1") is True and not a.get("kit_only") and a.get("kit_row") in (16, 17, 18) for a in entries.values())
+    urban = json.loads((ROOT / "game/assets/manifest/urban-kit.json").read_text(encoding="utf-8"))
+    k6, = [a for a in urban["assets"] if a["name"] == "k6-kiosk"]
+    assert not k6.get("kit_only"), "OSM's K6 kiosks stand in the rides (ParkKit.Model)"

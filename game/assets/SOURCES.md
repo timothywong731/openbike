@@ -2,7 +2,7 @@
 
 ## Nearby London expansion
 
-Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street pieces and the trees (`tree-*`) in `models/urban/`, the surface tile in `textures/urban/` and the Union Flag shader are original OpenBike assets. Layout uses the existing OSM/EA data. Editable sources and rebuild commands live in `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md`.
+Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street pieces, the park and high-street kit (`park-kit.json`) and the trees (`tree-*`) in `models/urban/`, the surface tile in `textures/urban/` and the Union Flag shader are original OpenBike assets. Layout uses the existing OSM/EA data. Editable sources and rebuild commands live in `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md`.
 
 ## First-person handlebars
 
