@@ -31,8 +31,13 @@ OSM = {
 }
 BARRACKS_IDS = ["osm-33849701", "osm-633596100", "osm-633596101", "osm-379084043", "osm-379084044", "osm-633596102"]
 BARRACKS = (527420.0, 179720.0)
-GATE_E = 527462.0          # the pediment gate's centre on the frontage (DSM: 527452-527471 E, 10 m off the drive's centreline)
+# the pediment gate's centre on the frontage: the DSM's gate spans 527445-527463 E, its apex at 527454, which the DSM's 1.5 m shift
+# west of OSM (M10, and the tower here) puts at 527455.5; its opening takes the barracks' drive (OSM 447322474, 527456.9 E)
+GATE_E = 527456.0
 WALL_OFF = 10.0            # the boundary wall's face from South Carriage Drive's centreline (DSM, and the pediment's photo)
+# the wall ends where its line meets the east block's north face (OSM 633596102): east of there the stables' own face is the
+# boundary (the line runs 0-1.1 m in front of it), and Park Close (OSM 19851861) beyond the block is open (the DSM at ground)
+WALL_END = 527573.5
 
 # Brick (art bible red brick), dark brick, pale concrete, exposed aggregate, glass, zinc, Portland stone, iron, clock face, roof
 BARRACKS_PALETTE = "cd673d a3523a d8d0c1 8d7a66 3a4750 857e80 d6c9b0 26282c ece4d0 5f6266"
@@ -296,6 +301,27 @@ def wall_line():
         a, b = pts[max(0, i-1)], pts[min(len(pts)-1, i+1)]
         u, right, _ = edge(a, b)
         out.append((e+right[0]*WALL_OFF, n+right[1]*WALL_OFF, h))
+    return [p for p in out if p[0] < WALL_END]
+
+
+def crossings(line, chunks=("1054_359", "1055_359")):
+    """(e, n, half width) where a mapped road (world.json) or footpath (footpaths.json, taken as 2 m) crosses the BNG polyline."""
+    ways = []
+    for key in chunks:
+        folder = DATA / "chunks" / key
+        ways += [(r["points"], r["width_m"]/2) for r in json.loads((folder / "world.json").read_bytes())["roads"]]
+        ways += [(p["points"], 1.0) for p in json.loads((folder / "footpaths.json").read_bytes())["paths"]]
+    out = []
+    for points, half in ways:
+        for a, b in zip(points, points[1:]):
+            for p, q in zip(line, line[1:]):
+                d = (b[0]-a[0])*(q[1]-p[1])-(b[1]-a[1])*(q[0]-p[0])
+                if abs(d) < 1e-12:
+                    continue
+                t = ((p[0]-a[0])*(q[1]-p[1])-(p[1]-a[1])*(q[0]-p[0]))/d
+                s = ((p[0]-a[0])*(b[1]-a[1])-(p[1]-a[1])*(b[0]-a[0]))/d
+                if 0 <= t <= 1 and 0 <= s <= 1:
+                    out.append((a[0]+t*(b[0]-a[0]), a[1]+t*(b[1]-a[1]), half))
     return out
 
 
@@ -321,8 +347,11 @@ def tube(m, line, low, high, width, tone, part, extend=0):
 
 
 def frontage(m, buildings):
-    """The brick boundary wall along the park (3 m, coped), broken by the buildings that stand on the line, and the pediment gate."""
-    line = [(*m.local(e, n), h) for e, n, h in wall_line()]
+    """The brick boundary wall along the park (3 m, coped), broken by the buildings that stand on the line, by every mapped road and
+    footpath that crosses it (the path's width and 0.5 m each side) and by the pediment gate."""
+    bng_line = wall_line()
+    line = [(*m.local(e, n), h) for e, n, h in bng_line]
+    ways = [(*m.local(e, n), half+.5) for e, n, half in crossings(bng_line)]
     g = min(range(len(line)-1), key=lambda i: abs(line[i][0]+m.origin[0]-GATE_E))
     a, b = line[g], line[g+1]
     u, n, _ = edge(a, b)
@@ -331,6 +360,8 @@ def frontage(m, buildings):
     o = (a[0]+u[0]*s, a[1]+u[1]*s)
     def clear(p):
         if any(inside(offset(poly, .4), *p[:2]) for poly in buildings):
+            return False
+        if any(math.hypot(p[0]-x, p[1]-y) < half for x, y, half in ways):
             return False
         return abs((p[0]-o[0])*u[0]+(p[1]-o[1])*u[1]) > 8.8          # the gate's side panels take over
     dense = []

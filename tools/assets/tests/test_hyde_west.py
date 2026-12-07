@@ -2,8 +2,10 @@
 
 References: OSM ways 33849701, 633596100, 633596101, 379084043, 379084044, 633596102 (Hyde Park Barracks), the EA DSM (tiles
 527000_179500 and 527500_179500: the tower's roof 106 m OD and its blades to 114.4 m; the blocks' roofs 30-31, 24, 23, 36, 40-41 and
-25 m), the pediment gate in the DSM (527452-527471 E, 10-11 m off South Carriage Drive's centreline), content/landmarks/SOURCES.md.
+25 m), the pediment gate in the DSM (527445-527463 E, its apex at 527454, 10-11 m off South Carriage Drive's centreline), the ways
+that cross the boundary wall (OSM 447322474, 1561941733, 447322479, 19851861), content/landmarks/SOURCES.md.
 """
+import json
 import math
 import re
 from pathlib import Path
@@ -85,15 +87,74 @@ def test_park_gate_and_wall_stand_on_the_frontage(barracks):
     meshes, _, origin = barracks
     stone = next(m for m in meshes if m.name == "Stone")
     e, n, up = bng(stone, origin)
-    pediment = (np.abs(e - 527462) < 10) & (up > 24)
-    # the pediment: 18 m wide, its apex 11 m over the pavement (DSM 12-13 m over the DTM's 17), 10 m off the centreline
-    assert 527452 < e[pediment].min() < 527454 and 527470 < e[pediment].max() < 527472
+    pediment = (np.abs(e - 527456) < 10) & (up > 24)
+    # the pediment: 18.9 m over its raking cornices, centred 527456 E (the DSM's apex at 527454 plus its 1.5 m shift west of OSM),
+    # its apex 11 m over the pavement (DSM 11.2 m over the DTM), 10 m off the centreline
+    assert 527446 < e[pediment].min() < 527447 and 527465 < e[pediment].max() < 527466
     assert 28.5 < up[pediment].max() < 30.5
-    assert 179734 < n[pediment].min() and n[pediment].max() < 179738
+    assert 179733 < n[pediment].min() and n[pediment].max() < 179738
     brick = next(m for m in meshes if m.name == "Brick")
     e, n, up = bng(brick, origin)
-    wall = (n > 179728) & (e > 527440) & (e < 527452)            # the wall west of the gate, along the drive
+    wall = (n > 179728) & (e > 527430) & (e < 527445)            # the wall west of the gate, along the drive
     assert wall.any() and 3.0 < up[wall].max() - up[wall].min() < 4.5
+
+
+DATA = ROOT / "game/world_data/london_p1"
+
+
+def wall_line():
+    """South Carriage Drive's centreline moved 10 m to its south (hyde_west.wall_line), BNG."""
+    road = next(e for e in json.loads((DATA / "graph.json").read_bytes())["edges"] if e["id"] == "south-carriage-drive-1")
+    pts = np.array([(p["e"], p["n"]) for p in road["points"] if 527230 < p["e"] < 527615])
+    du = np.gradient(pts, axis=0)
+    du /= np.linalg.norm(du, axis=1)[:, None]
+    return pts + 10 * np.stack([du[:, 1], -du[:, 0]], axis=1)
+
+
+def wall_crossings():
+    """Where each mapped road (world.json) and footpath (footpaths.json) of the barracks' chunks crosses the wall's line."""
+    line = wall_line()
+    out = []
+    for key in ("1054_359", "1055_359"):
+        folder = DATA / "chunks" / key
+        ways = [(r["id"], r["points"]) for r in json.loads((folder / "world.json").read_bytes())["roads"]]
+        ways += [(p["id"], p["points"]) for p in json.loads((folder / "footpaths.json").read_bytes())["paths"]]
+        for way, points in ways:
+            for a, b in zip(points, points[1:]):
+                for p, q in zip(line, line[1:]):
+                    d = (b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0])
+                    if abs(d) < 1e-12:
+                        continue
+                    t = ((p[0] - a[0]) * (q[1] - p[1]) - (p[1] - a[1]) * (q[0] - p[0])) / d
+                    s = ((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / d
+                    if 0 <= t <= 1 and 0 <= s <= 1:
+                        u = (q - p) / np.linalg.norm(q - p)
+                        out.append((way, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2]), u))
+    return out
+
+
+def test_wall_opens_wherever_a_mapped_way_crosses_it(barracks):
+    """No brick or stone from 0.3 to 4 m over the way, 1 m either side of its centreline: the drives (447322474 through the park
+    gate, 1561941733 between the west blocks, 447322479 past the east block) and the Park Close footway (19851861)."""
+    meshes, _, origin = barracks
+    solid = glb_inspect.combine([m for m in meshes if m.name in ("Brick", "Stone")])
+    tris = solid.vertices[solid.faces]
+    crossings = wall_crossings()
+    assert {w.split("/")[-1] for w, *_ in crossings} >= {"osm-447322474", "osm-1561941733", "osm-447322479", "osm-19851861"}
+    for way, e, n, h, u in crossings:
+        probes = np.array([(e + u[0] * k - origin[0], 0, -(n + u[1] * k - origin[1])) for k in np.linspace(-1, 1, 9)])
+        hits = glb_inspect._vertical_hits(probes, tris)[0]
+        assert not np.any((hits > h + .3) & (hits < h + 4.0)), (way, e, n)
+
+
+def test_wall_ends_at_the_barracks_east_block(barracks):
+    """Nothing stands on the Park Close footway (OSM 19851861, the DSM at ground level there): the wall ends at 633596102."""
+    meshes, _, origin = barracks
+    for mesh in meshes:
+        if mesh.name in ("Brick", "Stone"):
+            e, n, _ = bng(mesh, origin)
+            assert not np.any((e > 527598) & (e < 527612) & (n > 179748) & (n < 179762)), mesh.name
+            assert e.max() < 527597, mesh.name
 
 
 # Marble Arch (M11 refit, park_landmarks.marble): Historic England 1239534, the EA DSM (tile 527500_180500), OSM way 41772567.
