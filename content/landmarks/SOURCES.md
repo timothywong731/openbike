@@ -69,13 +69,12 @@ Refitted with open data only: OpenStreetMap (ODbL) ways 185548919 (the Screen), 
 
 ## London park and square models
 
-The London route additions are authored low-poly meshes, fitted against the existing OpenStreetMap footprints and Environment Agency terrain. The supplied OpenBike concepts set the direction for silhouette, colours, reveal depth, materials and shadows. The landmark sources and their matching GLBs cover Apsley House, the two Serpentine galleries, Serpentine Bridge, the Commonwealth Memorial Gates, Nelson's Column and the Trafalgar Square fountains and National Gallery frontage. The facade and planting kits remain editable in `content/urban`.
+The London route additions are authored low-poly meshes, fitted against the existing OpenStreetMap footprints and Environment Agency terrain. The supplied OpenBike concepts set the direction for silhouette, colours, reveal depth, materials and shadows. The landmark sources and their matching GLBs cover Apsley House, the two Serpentine galleries, Serpentine Bridge, and the Commonwealth Memorial Gates; Trafalgar Square has its own section below (M11). The facade and planting kits remain editable in `content/urban`.
 
 - Apsley House portico, sash rhythm and forecourt ironwork. [English Heritage](https://www.english-heritage.org.uk/visit/places/apsley-house/history/description/) · [Historic England forecourt listing](https://historicengland.org.uk/listing/the-list/list-entry/1265623)
 - Serpentine South tea-room massing and cupola, and the Magazine and curving canopy at Serpentine North. [Serpentine Galleries](https://www.serpentinegalleries.org/our-history/)
 - Serpentine Bridge stonework with five segmental spans and two shore footways. [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1217600)
 - Commonwealth Memorial Gates' four stone pillars and domed pavilion. [The Royal Parks](https://www.royalparks.org.uk/visit/parks/green-park/monuments) · [Imperial War Museums](https://memorials.iwm.org.uk/memorial/47929)
-- Nelson's Column, its four lions and bronze reliefs, the memorial fountains and the National Gallery portico. [Historic England column listing](https://historicengland.org.uk/listing/the-list/list-entry/1276052/) · [City Hall square plan](https://www.london.gov.uk/media/36242/download) · [Historic England gallery listing](https://historicengland.org.uk/listing/the-list/list-entry/1066236)
 - Regent's Park stucco terraces and railings. [Historic England park listing](https://historicengland.org.uk/listing/the-list/list-entry/1000246) · [Cornwall Terrace listing](https://historicengland.org.uk/listing/the-list/list-entry/1356971)
 
 With the London world data present, generate them from the repository root in Blender 5.3:
@@ -86,7 +85,57 @@ blender -b --factory-startup --python-exit-code 1 --python tools/assets/frontage
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/high_street.py
 ```
 
-The National Gallery model covers the visible south frontage and dome. Sculpture and rear elevations use simplified shapes sized for the game's cameras.
+## Trafalgar Square (M11)
+
+Rebuilt in M11 from open references only, all scripted Blender geometry (`tools/assets/trafalgar.py` for Nelson's Column and the
+square, `tools/assets/trafalgar_buildings.py` for the buildings round it, with their shared primitives in `_square_kit.py`), checked
+by `tools/assets/tests/test_nelson.py`, `test_trafalgar.py` and `test_trafalgar_buildings.py`. Plans follow OpenStreetMap (ODbL),
+heights the EA LiDAR 1 m DSM and DTM (OGL v3), and the ground the game's own terrain; composition follows the Historic England
+list descriptions, read through the [British Listed Buildings mirror](https://britishlistedbuildings.co.uk/); Wikimedia Commons
+photographs were looked at, never traced. No Google imagery of any kind was used. Rebuild with
+`blender -b --factory-startup --python-exit-code 1 --python tools/assets/trafalgar.py` and `... trafalgar_buildings.py` (the London
+world data must be present).
+
+- Nelson's Column ([Historic England 1276052](https://historicengland.org.uk/listing/the-list/list-entry/1276052/)): OSM way 150920358
+  and its building:parts give the podium (1.7 m, with the four diagonal lion plinths), the three tiers, the 14 m pedestal and the
+  46 m column; the LiDAR gives the square at 9.3 m OD and the podium at 11.0. Fluted granite shaft, bronze Corinthian capital, and
+  four bronze reliefs in scripted low relief (figure groups, masts and rigging: compositions of our own, not copies). The ring-fenced
+  Nelson statue stands on the drum facing Whitehall (163°) and the four Landseer lions on their OSM nodes (346364635, ..721, ..767,
+  ..819; 13.35 m out on the diagonals, within 0.21 m of each node), each facing outward along its diagonal
+  (`game/assets/manifest/statues-trafalgar.json`).
+- The square: Lutyens's two fountains on the OSM basins (multipolygons 5257684 and 13047719), the Napier and Havelock pedestals
+  (OSM 153342464, 153342457; 2 m), George IV on the north-east plinth (node 12877095810), the north terrace wall and balustrade (OSM
+  267205319, 267212515), the central and corner steps (150915471, 267217552), the side walls (221671316, 221671318), and lamps on
+  the square's 20 OSM `highway=street_lamp` nodes. The lamp design is OpenBike's own.
+- The National Gallery ([Historic England 1066236](https://historicengland.org.uk/listing/the-list/list-entry/1066236)): OSM 1387097848 and
+  its building:parts (portico columns 13 m, entablature 13-15 m, pediment to 17 m, the dome 15-27 m, the cupolas to 23 m, the wing
+  porticoes); LiDAR: the dome 40.2 m OD, the east cupola 36.0, the front 28.5-30, the glazed gallery roofs 29-32. 32 windows wide,
+  two storeys on a plinth, the octastyle portico two columns deep with flanking steps, the terminal pavilions' paired pilasters.
+  Rear elevations are simplified.
+- St Martin-in-the-Fields ([Historic England 1217661](https://historicengland.org.uk/listing/the-list/list-entry/1217661)): OSM 30734422;
+  LiDAR eaves 28-29 m OD, ridge 31-32, the spire 59 m OD within 2 m of its axis (68 at its top: the LiDAR misses the thin tip).
+  The hexastyle Corinthian portico two columns deep on its steps, its pediment the leaded roof's gable; the tower bays' columns in
+  antis; five bays of two tiers of round-headed windows in Gibbs surrounds; the staged steeple (clock stage, belfry, two octagonal
+  stages, obelisk spire) to 58.5 m. This replaces the 0.12 model and its Street View citation (E8).
+- Canada House ([Historic England 1217724](https://historicengland.org.uk/listing/the-list/list-entry/1217724)): OSM 20346396; Bath stone,
+  fifteen windows wide to the square, the giant engaged Ionic tetrastyle in antis at the centre with the attic over it (LiDAR 33 m
+  OD), the main entablature and balustrade (28-29 m), the Cockspur Street and Pall Mall East porticoes. The LiDAR shows a taller
+  block behind (43-46 m OD) inside the same OSM outline: it stands as plain masonry with windows.
+- South Africa House ([Historic England 1066238](https://historicengland.org.uk/listing/the-list/list-entry/1066238)): OSM 30734455;
+  Portland stone on a granite base, thirteen windows wide, the giant order through the first and second storeys, the convex
+  Corinthian screen round the southern apex, four Corinthian columns carrying the central balcony, two attic storeys above the
+  cornice and balustrade (LiDAR 29-30 m OD, then 36).
+- Grand Buildings: OSM 179717015 (the 1880 Grand Hotel's front, rebuilt 1986-91; not listed). LiDAR 42-44 m OD over the mansard.
+  Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers.
+
+Design calls made under "be realistic" (open data and copyright decide):
+- The Fourth Plinth stands empty: its rotating commissions are recent works still in copyright.
+- The fountains keep Lutyens's basins and bowls, with jets in place of the 1948 bronze groups (Sir Charles Wheeler, died 1974, and
+  William McMillan, died 1977: still in copyright).
+- South Africa House's springbok (Wheeler, 1930s) is left off for the same reason.
+- The north plinths stand 6.6 m (the LiDAR over George IV, 16.3-16.8 m OD) and the south pedestals 2 m (OSM).
+- The Landseer lions, Nelson, Chantrey's George IV, Adams's Napier and Behnes's Havelock, and the architecture of Wilkins, Gibbs,
+  Smirke, Baker and Lutyens are long out of copyright.
 ## London building variety
 
 The London network uses one batched building material with deterministic facade families for York and Portland-style stone, warm stock brick, Georgian and red-brick masonry, stucco, modern stone and glass, mews and utility buildings. Building outlines remain based on the existing OpenStreetMap data. Only near-rectangular footprints receive a raised, inset roof. Known historic buildings use distinct finishes and, where appropriate, authored facade modules.
@@ -100,10 +149,10 @@ The London network uses one batched building material with deterministic facade 
 
 ## Horse Guards, St Martin-in-the-Fields and London Central Mosque
 
-The supplied London concepts guided the deep window surrounds, warm masonry, crisp rooflines and shadowed shopfronts. The landmark models use existing OpenStreetMap placements and terrain heights. For St Martin-in-the-Fields and the mosque, Street View was used to check elevations and street context.
+The supplied London concepts guided the deep window surrounds, warm masonry, crisp rooflines and shadowed shopfronts. The landmark models use existing OpenStreetMap placements and terrain heights. For the mosque, Street View was used to check elevations and street context.
 
 - Horse Guards was rebuilt in M10 (`tools/assets/horse_guards.py`, checked by `tools/assets/tests/test_horse_guards.py`) from open references only. Its plan follows the cached OSM footprint (way 133153176, ODbL) and the EA LiDAR 1 m DSM (OGL v3), which also gives every height: the Parade at 3.9 m OD, the cupola at 35.4, the corner towers' pyramids at 23.9, the pavilion ridges at 20.3, the links at 17.6 behind single-storey fronts at 9.5. The 0.12 model stood 16 m east of the real Parade front. The composition follows [Historic England list entry 1066100](https://historicengland.org.uk/listing/the-list/list-entry/1066100), read through the [British Listed Buildings mirror](https://britishlistedbuildings.co.uk/101066100-horse-guards-st-jamess-ward): Portland stone, slate roofs, the centre block with inscribed Venetian windows and a balustraded parapet, the vaulted carriage archway with side footways, the octagonal domed clock tower with a cupola lantern, set-back five-window wings with arcaded ground floors, pedimented terminal pavilions with Venetian windows, and pyramidal slate roofs over the towers.
-- St Martin-in-the-Fields uses a stepped six-column portico, arched side windows, stacked clock tower and spire. [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1217661) · [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=51.508408%2C-0.127177&heading=40&pitch=15)
+- St Martin-in-the-Fields was rebuilt in M11 from open references only: see Trafalgar Square (M11) above.
 - London Central Mosque uses a stone arcade and courtyard, a ribbed golden dome and a separate minaret. [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1452906) · [Street View](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=51.529261%2C-0.164407&heading=247&pitch=12)
 - The reusable frontage kit adds stock-brick shops with produce displays and dormers, Edwardian houses with projecting bays, and terracotta retail blocks with ribbon windows. [Baker Street](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=51.520634%2C-0.156833&heading=164&pitch=9) · [Oxford Street](https://www.google.com/maps/@?api=1&map_action=pano&pano=-dsu5384fIH0q9CaSj9mLQ&heading=263&pitch=14)
 
