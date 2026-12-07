@@ -20,6 +20,12 @@ void fragment() {
 	float near_detail = 1.0 - smoothstep(0.015, 0.085, max(fwidth(slabs.x), fwidth(slabs.y)));
 	float stone = smoothstep(0.007, 0.024, base.r-base.g);
 	ALBEDO = base * (1.0 + 0.19 * grain + 0.23 * patches - joints * near_detail * stone * 0.18);
+	// Grass (lawn and wood, never paving): warm and cool drifts tens of metres across, and faint mowing stripes 3 m wide that fade out
+	// before they would shimmer.
+	float lawn = smoothstep(0.03, 0.09, base.g - max(base.r, base.b));
+	float drift = texture(detail, UV / 31.0 + vec2(0.37, 0.11)).g - 0.5;
+	float stripe = (step(0.5, fract(UV.x / 6.0 + 0.13 * floor(UV.y / 90.0))) - 0.5) * (1.0 - smoothstep(0.08, 0.3, fwidth(UV.x / 6.0)));
+	ALBEDO *= mix(vec3(1.0), mix(vec3(0.86, 0.98, 1.06), vec3(1.14, 1.07, 0.78), drift + 0.5) * (1.0 + 0.12 * stripe), lawn);
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.16;
 }
