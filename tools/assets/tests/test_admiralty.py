@@ -71,6 +71,11 @@ def test_measured_heights(parts):
     assert abs(slate[:, 1].max() - 26.0) < .01, "the dormered mansards: LiDAR 26.0 m OD"
     letters = finish["positions"][tone(finish, BRONZE)]
     assert 25.4 < letters[:, 1].min() and letters[:, 1].max() < 27.2, "the bronze inscription on the attic"
+    # The impost under each arch's springing tops out 0.02 m below it (admiralty.passage): the springings measured on Diliff's photograph
+    impost = stone[tone(parts["Portland Stone"], "d9d0be")][:, 1]
+    for spring, what in ((14.13, "the carriage arches"), (10.60, "the pedestrian arches")):
+        assert np.any(np.abs(impost - (spring - .02)) < .003), f"{what}' impost under their {spring} m springing"
+    assert not np.any(np.abs(impost - (9.71 - .02)) < .003), "the 0.12 pedestrian springing, fitted to a supplied photo, is gone"
 
 
 def test_the_ridden_passage_is_clear(parts):

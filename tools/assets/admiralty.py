@@ -2,18 +2,28 @@
 
 blender --background --factory-startup --python-exit-code 1 --python tools/assets/admiralty.py
 
-Open references only (content/landmarks/SOURCES.md): the plan from the cached OSM footprint (osm-17074208, its two crescent faces in
-SECTIONS); heights from the EA LiDAR 1 m DSM/DTM composites (the street 7.35-7.5 m OD under the arch, the centrepiece's blind attic and
-its end blocks 29.2-29.3 m, the wings' mansard roofs a flat 26.0 m); the storeys, orders and parapets from Historic England's list
-entry 1238982 (two storeys, an attic storey, a dormered slate mansard and a basement; the centrepiece's banded triple carriage arches
-under engaged giant Corinthian columns, the wings' giant pilasters; a balustraded parapet; a blind attic with the bronze inscription;
-channelled, pedimented end pavilions facing the Mall); the levels between from look-only Wikimedia Commons photographs scaled to
-those heights (the main cornice 12.7 m above the street, the attic storey and balustrade above it). Art bible palette as vertex
-colour (`Finish`, linear) in three materials: Portland Stone (the game's ashlar shader), London Finish, London Glazing.
+Open references only (content/landmarks/SOURCES.md): the plan from the cached OSM footprint (relation 17074208, a multipolygon; its
+two crescent faces in SECTIONS); heights from the EA LiDAR 1 m DSM/DTM composites (the street 7.35-7.5 m OD under the arch, the
+centrepiece's blind attic and its end blocks 29.2-29.3 m, the wings' mansard roofs a flat 26.0 m); the storeys, orders and parapets
+from Historic England's list entry 1238982 (two storeys, an attic storey, a dormered slate mansard and a basement; the centrepiece's
+banded triple carriage arches under engaged giant Corinthian columns, the wings' giant pilasters; a balustraded parapet; a blind attic
+with the bronze inscription; channelled, pedimented end pavilions facing the Mall); the levels between from look-only Wikimedia Commons
+photographs scaled to those heights (the main cornice 12.7 m above the street, the attic storey and balustrade above it). Art bible
+palette as vertex colour (`Finish`, linear) in three materials: Portland Stone (the game's ashlar shader), London Finish, London Glazing.
 
-The one deliberate departure: the three carriage arches span 10.30 m (the real ones about 6.2 m) so the Mall's 9 m ride passes
-through the northern one, and the arcade is centred on that ridden arch, so the centrepiece runs about 4.7 m further south than the
-LiDAR attic does. Their springing and crown keep the real heights.
+The arcade was measured on Diliff's frontal, perspective-corrected Commons photograph (June 2009), scaled from the street at the
+central arch's piers (7.5 m) to the blind attic's top (29.25 m), 40.4 px/m; the pedestrian bays stand nearer the camera, so they were
+scaled by the giant column beside each (pedestal top 9.70 m to capitals, 4 % larger there). Reading error about 0.1 m:
+- carriage arches: semicircular, 6.07 m span, springing 14.13 m OD, crown 17.16 m (SPRING, SPRING + CARRIAGE_RISE);
+- pedestrian arches: semicircular heads, spans 2.28 m (north) and 2.16 m (south), springing 10.49 and 10.70 m (PEDESTRIAN_SPRING
+  takes 10.60), heads 1.17 and 1.10 m (PEDESTRIAN_RISE takes 1.17);
+- the central gate (gate()): its transom 14.1 m, its gilt crest centred at 15.7 m.
+
+Gameplay fits, not measurements: the three carriage arches span 10.30 m (CARRIAGE_RADIUS; the real ones 6.07 m) so the Mall's 9 m
+ride passes through the northern one, with the measured springing and crown, so their heads are segmental; their pitch (11.95 m, the
+real one 8.0 m) and the pedestrian arches' places follow from the widened spans, and the arcade is centred on the ridden arch, so the
+centrepiece runs about 4.7 m further south than the LiDAR attic does; the south pedestrian arch spans 2.06 m to keep a pier beside the
+widened southern carriage arch.
 """
 import bisect
 import json
@@ -34,9 +44,11 @@ ANGLE = 1.084553
 SIN, COS = math.sin(ANGLE), math.cos(ANGLE)
 BASE = 4.85      # the basement areas' floor (m OD, as every height here)
 STREET = 7.5     # the Mall under the arch (LiDAR DTM 7.35-7.5)
-SPRING = 14.03
-CARRIAGE_RADIUS = 5.15
-CARRIAGE_RISE = 3.28
+SPRING = 14.13           # the carriage arches' springing and head (measured; the docstring)
+CARRIAGE_RADIUS = 5.15   # their half-span: a gameplay fit (the real arches 3.03 m)
+CARRIAGE_RISE = 3.03
+PEDESTRIAN_SPRING = 10.60
+PEDESTRIAN_RISE = 1.17
 ORDER = 18.50    # the giant order's capitals: its entablature starts (11.0 m above the street)
 CORNICE = 20.20  # the main cornice's top (12.7 m: the wing photographs, scaled to the LiDAR roofs)
 ATTIC = 23.10    # the attic storey's cornice
@@ -73,11 +85,11 @@ SECTIONS = (
 STATIONS = tuple(s[0] for s in SECTIONS)
 NORTH_END, SOUTH_END = STATIONS[0], STATIONS[-1]
 OPENINGS = (
-    (-8.02, 1.14, 9.71, 1.17),
+    (-8.02, 1.14, PEDESTRIAN_SPRING, PEDESTRIAN_RISE),
     (0.10, CARRIAGE_RADIUS, SPRING, CARRIAGE_RISE),
     (12.05, CARRIAGE_RADIUS, SPRING, CARRIAGE_RISE),
     (23.95, CARRIAGE_RADIUS, SPRING, CARRIAGE_RISE),
-    (30.82, 1.03, 9.71, 1.17),
+    (30.82, 1.03, PEDESTRIAN_SPRING, PEDESTRIAN_RISE),
 )
 STONE = ("Limestone", "Limestone Warm", "Limestone Pale")
 STONE_MAT, FINISH_MAT, GLAZING_MAT = "Portland Stone", "London Finish", "London Glazing"
