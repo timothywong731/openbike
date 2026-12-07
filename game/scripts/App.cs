@@ -385,15 +385,19 @@ public partial class App : Node {
   }
 
   /// <summary>Quits with the sound stopped first: every player stops (the music too, for good) and the tree quits a tenth of a second
-  /// later. A player freed mid-sound hands its playback to the audio server to delete on its next mix, which never comes once the
+  /// and two frames later. A stopped playback is let go by the audio server over its next mix and frame, which never come once the
   /// engine is shutting down: the playback and its stream outlive the engine (a perf run quitting mid-ride left up to 40 objects and 18
   /// streams, its bike and ambience loops and the music, "leaked at exit"; the menu's music alone is the "1 resources still in use at
-  /// exit" every run that quit straight away ended with). Every quit goes through here: harness runs, and the window's close (_Notification).</summary>
+  /// exit" every run that quit straight away ended with). Every quit goes through here: harness runs, and the window's close (_Notification).
+  /// Wall clock, not a scene timer: the frame that saved a screenshot has a long delta, and a 0.1 s timer then fired on the next frame
+  /// with the music still held (about half the menu captures leaked).</summary>
   public static void QuitQuietly(SceneTree tree, int code = 0) {
     AudioDirector.I?.Silence();
     foreach (var n in tree.Root.FindChildren("*", nameof(AudioStreamPlayer), true, false)) ((AudioStreamPlayer)n).Stop();
     foreach (var n in tree.Root.FindChildren("*", nameof(AudioStreamPlayer3D), true, false)) ((AudioStreamPlayer3D)n).Stop();
-    tree.CreateTimer(0.1, processAlways: true, processInPhysics: false, ignoreTimeScale: true).Timeout += () => tree.Quit(code);
+    var until = Time.GetTicksMsec() + 100; var frames = 0;
+    void Tick() { if (++frames < 2 || Time.GetTicksMsec() < until) return; tree.ProcessFrame -= Tick; tree.Quit(code); }
+    tree.ProcessFrame += Tick;
   }
 
   public override void _Notification(int what) {
