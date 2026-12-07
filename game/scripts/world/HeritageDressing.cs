@@ -23,6 +23,10 @@ public partial class HeritageDressing : Node3D {
     ("horse-guards", 530088.6, 180090),
     ("st-martin-in-the-fields", 530102.7, 180541.3),
     ("london-central-mosque", 527382, 182715.23),
+    ("hyde-park-barracks", 527420, 179720),   // Hyde Park west (M11): tools/assets/hyde_west.py
+    ("serpentine-lido", 527140, 179995),
+    ("joy-of-life-fountain", 528076.5, 180452.6),
+    ("cumberland-gate-lodge", 527675, 180885.5),
   ];
 
   [Export] public bool Mall { get; set; }
