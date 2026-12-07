@@ -467,7 +467,8 @@ def memorial(batch, data):
         batch.box((u,v,(floor-.05+WATER_H+.6)/2),(3.3,3.6,WATER_H+.6-floor+.05),"marble:granite")
         batch.box((u,v,(WATER_H+.58+lion_h-.35)/2),(2.9,3.2,lion_h-.35-WATER_H-.58),"marble")
         batch.box((u,v,lion_h-.19),(3.2,3.5,.38),"marble:warm")
-        batch.box((u+.0,v+fv*1.61,(WATER_H+.58+lion_h-.35)/2+.3),(1.8,.05,1.6),"marble:shadow")
+        body = lion_h-.35-WATER_H-.58   # the sunk panel on its outer face: half the body's height, a tenth above its middle
+        batch.box((u+.0,v+fv*1.61,(WATER_H+.58+lion_h-.35)/2+.1*body),(1.8,.05,.5*body),"marble:shadow")
         STATUE_MARKERS.append(("memorial-lion",u,v,lion_h,(0,fv)))
 
 
