@@ -376,7 +376,7 @@ public partial class Hud : Control {
     UpdateRiders(s, s.Workout is null ? s.Ghosts ?? [] : []);
     UpdateBots(s);
     _barS -= dt; Fade(_bar, _barS > 0 || _endArmS > 0, dt); // an armed End stays up until it times out
-    var chips = _gapChip.Visible || _draft is { Modulate.A: > 0 };
+    var chips = _gapChip.Visible || _draft is not null; // not the draft's alpha: the row must not jump when it fades in and out
     if (_chips.Visible != chips) _chips.Visible = chips;
     Stack();
   }

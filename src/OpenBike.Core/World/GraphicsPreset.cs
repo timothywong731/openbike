@@ -23,16 +23,24 @@ public sealed record GraphicsPreset(string Renderer, bool Ssao, int SsaoQuality,
 /// <summary>Godot picks its renderer at start-up (project.godot: Forward+). A preset that wants the other one relaunches the game once with
 /// Godot's own --rendering-method flag. Any explicit flag on the command line wins, so a relaunch can never loop.</summary>
 public static class RendererSwitch {
-  public const string Flag = "--rendering-method";
+  public const string Flag = "--rendering-method", RelaunchedEnv = "OPENBIKE_RELAUNCHED";
 
   /// <summary>The arguments to relaunch with, or null to carry on as running. <paramref name="args"/> is the whole command line after the
   /// executable (Godot strips the engine flags it consumed from its own list, so the caller passes the process's): the flag goes before
   /// the "--" that starts the user arguments. A fallback renderer (gl_compatibility: no Vulkan or D3D12) is never switched.</summary>
-  public static string[]? RelaunchArgs(string running, string wanted, IReadOnlyList<string> args) {
+  public static string[]? RelaunchArgs(string running, string wanted, IReadOnlyList<string> args, bool relaunched = false) {
+    // a harness run (--e2e*, --perf, --lane-check) must be the process that does the work, or a scripted gate passes on the parent's exit 0
+    if (relaunched || args.Any(a => a.StartsWith("--e2e") || a is "--perf" or "--lane-check")) return null;
     if (running == wanted || running is not (Mobile or ForwardPlus) || args.Contains(Flag)) return null;
     var user = args.ToList().IndexOf("--") is var i and >= 0 ? i : args.Count;
     return [.. args.Take(user), Flag, wanted, .. args.Skip(user)];
   }
 
   const string Mobile = GraphicsPreset.Mobile, ForwardPlus = GraphicsPreset.ForwardPlus;
+}
+
+/// <summary>Verge bushes sit on one fixed grid; a preset keeps a candidate when its independent position hash falls under the density,
+/// so a lower preset's bushes are always a subset of a higher one's (the lane gate checks High).</summary>
+public static class BushThinning {
+  public static bool Keep(int hash, float density) => (hash & 0xFFFF) / 65535.0 <= density;
 }

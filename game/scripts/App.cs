@@ -122,7 +122,8 @@ public partial class App : Node {
     var cmd = System.Environment.GetCommandLineArgs()[1..];
     for (var i = 0; i + 1 < cmd.Length && cmd[i] != "--"; i++) // Godot has moved into the project folder: a relative --path would miss
       if (cmd[i] == "--path") cmd[i + 1] = ProjectSettings.GlobalizePath("res://");
-    if (RendererSwitch.RelaunchArgs(running, wanted, cmd) is not { } args) return false;
+    if (RendererSwitch.RelaunchArgs(running, wanted, cmd, OS.GetEnvironment(RendererSwitch.RelaunchedEnv) == "1") is not { } args) return false;
+    OS.SetEnvironment(RendererSwitch.RelaunchedEnv, "1"); // CreateProcess inherits it: the child never relaunches
     var pid = OS.CreateProcess(OS.GetExecutablePath(), args);
     DiagLog.Write($"renderer {running}, Graphics {Settings.WorldDetail} wants {wanted}: relaunch [{string.Join(' ', args)}] -> pid {pid}");
     if (pid <= 0) return false; // could not start it: carry on as running

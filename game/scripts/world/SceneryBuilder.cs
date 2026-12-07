@@ -483,8 +483,9 @@ public static class SceneryBuilder {
             // within 17.5 m), on straights only
             if (banners && (mall && (dressed is null || !kit.Urban.ContainsKey("flagpole")) || loop && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1)) Keep(flags, Tile(pos.X, pos.Z), light * onPost);
           }
-          for (; (loop || park) && nextBush < dist + seg; nextBush += 8 / kit.BushDensity) {
-            var f = nextBush - dist; var h = Hash(a[0] + te * f + (s < 0 ? 0.5 : 0), a[1] + tn * f); // the left side's bushes are not the right's mirrored
+          for (; (loop || park) && nextBush < dist + seg; nextBush += 8) { // the fixed High grid, thinned: every preset's bushes are a subset of High's, which the lane gate checks
+            var f = nextBush - dist;
+            if (!BushThinning.Keep(Hash(a[0] + te * f + 3.7, a[1] + tn * f - 1.3 + s), kit.BushDensity)) continue; var h = Hash(a[0] + te * f + (s < 0 ? 0.5 : 0), a[1] + tn * f); // the left side's bushes are not the right's mirrored
             var off = halfRoad + 2f + (h & 1023) / 1023f * 13f;
             var e2 = a[0] + te * f + tn * (s * off); var n2 = a[1] + tn * f - te * (s * off);
             if (!isLand(e2, n2, [1])) continue;

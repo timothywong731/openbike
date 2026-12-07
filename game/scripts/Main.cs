@@ -581,7 +581,7 @@ public partial class Main : Control {
     }
   }
 
-  void ClosePause() { _pause?.QueueFree(); _pause = null; CloseAudioWorld(); }
+  void ClosePause() { if (_pause is not null) _pause.Visible = false; _pause?.QueueFree(); _pause = null; CloseAudioWorld(); }
 
   void ShowRampResult(RampResult r) {
     var d = _rampDialog = new RampResultDialog(r, App.I.Settings.Profile.FtpW);
@@ -600,10 +600,17 @@ public partial class Main : Control {
     AddChild(d);
   }
 
-  void OnRideFinished(FinishedRide fin) {
+  async void OnRideFinished(FinishedRide fin) {
     var rs = _ride; _ride = null;
     _raceDialog?.QueueFree(); _raceDialog = null; // the summary shows the race too
     var stats = rs?.LastStats;
+    if (rs is not null) { // hide the HUD, the pause card and the handlebars, wait a frame: the blurred backdrop is just the world
+      foreach (var c in rs.GetChildren()) {
+        if (c is CanvasLayer cl) cl.Visible = false;
+        else if (c is ChaseCamera cam) foreach (var k in cam.GetChildren()) if (k is Node3D n) n.Visible = false;
+      }
+      await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
     var frame = GetViewport().GetTexture().GetImage(); // the ride's last frame, blurred behind the report
     rs?.QueueFree(); // frees the world, rider, HUD; the connectors stay with App
     _summary = GD.Load<PackedScene>("res://scenes/RideSummary.tscn").Instantiate<RideSummary>();

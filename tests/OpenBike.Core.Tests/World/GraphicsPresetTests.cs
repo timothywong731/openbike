@@ -62,4 +62,19 @@ public class GraphicsPresetTests {
 
   [Fact] public void RendererSwitch_NoArgs_JustTheFlag() =>
     Assert.Equal(["--rendering-method", "forward_plus"], RendererSwitch.RelaunchArgs("mobile", "forward_plus", [])!);
+
+  [Theory] [InlineData("--e2e")] [InlineData("--e2e-sync")] [InlineData("--perf")] [InlineData("--lane-check")]
+  public void RendererSwitch_HarnessRun_NeverRelaunches(string flag) =>
+    Assert.Null(RendererSwitch.RelaunchArgs("forward_plus", "mobile", ["--path", "game", "--", flag]));
+
+  [Fact] public void RendererSwitch_RelaunchedChild_NeverRelaunches() =>
+    Assert.Null(RendererSwitch.RelaunchArgs("forward_plus", "mobile", ["--path", "game"], relaunched: true));
+
+  [Fact] public void BushThinning_LowerDensityIsASubsetOfHigher() {
+    float[] ds = [0.25f, 0.5f, 0.75f, 1f];
+    for (var h = 0; h < 200000; h += 7)
+      for (var k = 0; k + 1 < ds.Length; k++)
+        if (BushThinning.Keep(h * 2654435761u.GetHashCode(), ds[k])) Assert.True(BushThinning.Keep(h * 2654435761u.GetHashCode(), ds[k + 1]));
+    Assert.True(BushThinning.Keep(0xFFFF, 1f));
+  }
 }
