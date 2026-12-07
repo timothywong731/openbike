@@ -51,14 +51,16 @@ internal static class UrbanDressing {
       [.. TreeSizing.Models.Skip(3).Take(3)],
       [.. Shrubs, .. Groundcover],
       [.. TreeSizing.Models.Take(6).Select(m => m + "-lod1")],
-      .. TreeSizing.Models.Skip(6).Chunk(3) // rows 10-14: the other species, three variants each
+      .. TreeSizing.Models.Skip(6).Chunk(3), // rows 10-14: the other species, three variants each
+      Planting.Names // row 15: the understorey
     ];
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
-    var trees = row is 4 or 7 or 9 or >= 10;
+    var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
+    if (row == 15) foreach (var n in Planting.Names) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true);
     if (trees) // the unit-height trees, at a mature 16 m
       foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
-    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, _ => 2.45f };
+    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -74,7 +76,8 @@ internal static class UrbanDressing {
     using var floor = new PlaneMesh { Size = new Vector2(220, 220), Material = mat };
     root.AddChild(new MeshInstance3D { Position = new Vector3(0, -.008f, 0), Mesh = floor });
     return row switch {
-      4 or 7 or >= 10 => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      4 or 7 or (>= 10 and <= 14) => (new Vector3(2, 8, -44), new Vector3(0, 6, 0)),
+      15 => (new Vector3(1, 4.6f, -12.5f), new Vector3(0, .3f, 0)),
       9 => (new Vector3(2, 8, -110), new Vector3(0, 6, 0)), // the far LOD, from its distance
       1 or 5 => (new Vector3(2, 5, -12), new Vector3(0, 3.05f, 0)),
       8 => (new Vector3(1, 4.2f, -13), new Vector3(0, .4f, 0)),

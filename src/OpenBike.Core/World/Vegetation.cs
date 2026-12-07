@@ -67,7 +67,7 @@ public sealed class VegetationData
 /// pieces whose centre is inside it and neighbouring chunks agree.</summary>
 public static class Understorey
 {
-    public const double SectionM = 2, TileM = 2, TuftNearM = 0.4, TuftFarM = 1.3;
+    public const double SectionM = 2, TileM = 2, TuftNearM = 0.3, TuftFarM = 1.0; // a fringe along the path edge, not weeds across the lawn
 
     /// <summary>Each segment of the line cut into equal sections of SectionM or a little less (centre, direction, length), kept where
     /// <paramref name="ok"/> holds at its centre and both ends.</summary>

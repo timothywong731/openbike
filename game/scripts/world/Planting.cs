@@ -13,8 +13,8 @@ internal static class Planting {
   internal static readonly string[] Names = ["hedge-0", "hedge-1", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple",
     "grass-tuft-0", "grass-tuft-1", "grass-tuft-2"];
   static readonly string[] Beds = ["flowerbed-red", "flowerbed-red", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple"];
-  const float CellM = 250, TuftCellM = 50, HedgeRange = 320, BedRange = 260, TuftRange = 55, Fade = 15;
-  const double RoadMarginM = 1.0, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 1.0;
+  const float CellM = 250, TuftCellM = 50, HedgeRange = 320, BedRange = 260, TuftRange = 45, Fade = 15;
+  const double RoadMarginM = 1.0, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 0.8;
   // understorey.py sinks each base a little under the ground; AssetLibrary lifts a mesh's lowest point to y = 0, so it goes back down here
   static float Sink(string name) => name.StartsWith("flowerbed") ? 0.08f : 0.045f;
 
@@ -71,9 +71,9 @@ internal static class Planting {
       var bed = Beds[(h >> 12 & 255) % Beds.Length];
       var k = 0;
       foreach (var edge in Understorey.InsetEdges(ring, GardenBorderM))
-        foreach (var (e, n, te, tn, _) in Understorey.Sections(edge, (e, n) => Clear(e, n, 1.0))) {
+        foreach (var (e, n, te, tn, _) in Understorey.Sections(edge, (_, _) => true)) { // the pattern counts every slot, so chunks agree on it
           var slot = k++ % 5;
-          if (slot > 2 || !inside(e, n) || !BushThinning.Keep(TreeSizing.Seed(e, n), kit.BushDensity)) continue;
+          if (slot > 2 || !inside(e, n) || !Clear(e, n, 1.5) || !BushThinning.Keep(TreeSizing.Seed(e, n), kit.BushDensity)) continue; // a tile's corners are 1.41 m out
           if (slot < 2) Put(bed, e, n, new Basis(Vector3.Up, MathF.Atan2((float)tn, (float)te)), CellM);
           else if (kit.Urban.Count > 0) {
             var s = TreeSizing.Seed(e + 0.5, n);
@@ -85,12 +85,12 @@ internal static class Planting {
     foreach (var ring in veg.Meeting(veg.Flowerbeds, e0, n0, e1, n1)) {
       var bed = Beds[(TreeSizing.Seed(ring[0][0], ring[0][1]) >> 12 & 255) % Beds.Length];
       foreach (var (e, n, yaw, scale) in Understorey.BedTiles(ring))
-        if (inside(e, n) && Clear(e, n, 0.8 * scale)) Put(bed, e, n, new Basis(Vector3.Up, (float)yaw).Scaled(new Vector3((float)scale, 1, (float)scale)), CellM);
+        if (inside(e, n) && Clear(e, n, 1.5 * scale)) Put(bed, e, n, new Basis(Vector3.Up, (float)yaw).Scaled(new Vector3((float)scale, 1, (float)scale)), CellM);
     }
     foreach (var f in footpaths.Where(f => f.Kind != "pavement"))
       foreach (var (e, n, h) in Understorey.Tufts(f.Points, TuftStepM, (e, n) => inside(e, n) && isLand(e, n, grass) && Clear(e, n, 0.2)))
         if (BushThinning.Keep(h >> 7, kit.BushDensity))
-          Put($"grass-tuft-{(h >> 18 & 255) % 3}", e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.55f + (h >> 26 & 31) / 31f * 0.45f)), TuftCellM);
+          Put($"grass-tuft-{(h >> 18 & 255) % 3}", e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
 
     foreach (var ((model, x, z), list) in groups) {
       var tuft = model.StartsWith("grass-tuft");
