@@ -10,4 +10,14 @@ public static class ListWindow {
     if (count <= max) return (0, count);
     return (Math.Clamp(Math.Clamp(focus, 0, count - 1) - lead, 0, count - max), max);
   }
+
+  /// <summary>The HUD's rider list: up to <paramref name="max"/> lines of the <paramref name="rows"/> built round the rider (row
+  /// <paramref name="me"/>), half of them above. When fewer than <paramref name="riding"/> (everyone in the ride) show, the last line says
+  /// "+N more", so one row fewer shows and the list never runs past max lines. More: the riders not shown.</summary>
+  public static (int Start, int Count, int More) Riders(int rows, int me, int riding, int max) {
+    var (s, c) = Around(rows, me, max, max / 2);
+    if (riding <= c) return (s, c, 0);
+    (s, c) = Around(rows, me, max - 1, (max - 1) / 2);
+    return (s, c, riding - c);
+  }
 }

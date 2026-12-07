@@ -202,7 +202,7 @@ public partial class Hud : Control {
   void BuildMenuAndBar() {
     var menu = Ui.Button("Menu", () => Menu?.Invoke(), primary: true, minW: (int)MenuW, minH: 52, sfx: ""); // the ride menu plays ui_open
     menu.Name = "PauseButton"; menu.Theme = Ui.Theme; menu.AddThemeFontSizeOverride("font_size", 22);
-    AddChild(Place(menu, Edge, Edge + 52, bottom: true));
+    AddChild(Place(menu, Edge, Edge + (BottomRowH - 52) / 2, bottom: true)); // centred in the bottom row's band, beside the graph
     // Ui.Button is FocusMode.None: a clicked button never takes focus, so Tab/Space/Enter can't move focus or re-press it.
     _bar = Row(10); _bar.Theme = Ui.Theme; _bar.MouseFilter = MouseFilterEnum.Ignore;
     _bar.AddChild(_graphBtn = Ui.Button("Graph", () => { _graphOn = !_graphOn; ShowGraphs(); }, minW: 96, minH: Ui.MinTap));
