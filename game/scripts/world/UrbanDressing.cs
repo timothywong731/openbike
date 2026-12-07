@@ -78,7 +78,9 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("duke-of-york-column") && double.Hypot(e - 529758.75, n - 180251.88) < 4
     || kit.Heritage.Contains("mall-artillery-memorial") && double.Hypot(e - 529809.61, n - 180158.84) < 6.5
     || kit.Heritage.Contains("trafalgar-square") && e is > 529938 and < 530065 && n is > 180471 and < 180546
-    || kit.Heritage.Contains("horse-guards") && e is > 530076 and < 530103 && n is > 180047 and < 180134
+    // Horse Guards on its OSM footprint, in horse_guards.py's frame (x along the Parade front, y toward Whitehall)
+    || kit.Heritage.Contains("horse-guards") && Math.Abs((e - 530088.6) * .2198 - (n - 180090) * .9755 + 2.5) < 48
+      && (e - 530088.6) * .9755 + (n - 180090) * .2198 is > -28.5 and < 26
     || kit.Heritage.Contains("st-martin-in-the-fields") && e is > 530079 and < 530127 && n is > 180529 and < 180554
     || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18;
 

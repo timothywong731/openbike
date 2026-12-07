@@ -84,7 +84,7 @@
   "game/assets/models/landmarks/apsley-gate.glb": {"floating": 58, "zfighting": 144, "error_count": 60},
   "game/assets/models/landmarks/buckingham-palace.glb": {"floating": 97, "inside_out": 26, "zfighting": 4, "error_count": 102},
   "game/assets/models/landmarks/duke-of-york-column.glb": {"floating": 1, "error_count": 1},
-  "game/assets/models/landmarks/horse-guards.glb": {"floating": 169, "error_count": 169},
+  "game/assets/models/landmarks/horse-guards.glb": {"floating": 78, "error_count": 80},
   "game/assets/models/landmarks/marble-arch.glb": {"floating": 32, "zfighting": 180, "error_count": 34},
   "game/assets/models/landmarks/palace-furniture.glb": {"floating": 187, "zfighting": 36, "error_count": 192},
   "game/assets/models/landmarks/st-martin-in-the-fields.glb": {"floating": 81, "error_count": 81},

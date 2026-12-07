@@ -19,6 +19,7 @@ REBUILT = {   # rebuilt whole: their own tests check them
     "landmarks/victoria-memorial": "Task 1, test_memorial.py",
     "landmarks/nelson-column": "Task 2, test_nelson.py",
     "landmarks/admiralty-arch": "Mall Task 5, test_admiralty.py",
+    "landmarks/horse-guards": "Mall Task 6, test_horse_guards.py",
 }
 RETIRED = {f"urban/{n}" for n in ("plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
                                   "copper-beech", "horse-chestnut", "poplar-tree")} \
