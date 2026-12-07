@@ -180,6 +180,9 @@ public static class RoadMarkings
     public const double BeaconAlongM = CrossingHalfM + 0.3;        // ... and this far from the crossing's centre line: clear of the blister (1.4) and the flush dropped kerb (DropHalfM)
     // Kerbs: BS EN 1340 granite, 0.19 m wide here (tools/assets/urban.py kerb()), 0.10 m upstand, 0.02 m dropped, 1 m ramps.
     public const double KerbUpM = 0.10, KerbDropM = 0.02, KerbW = 0.19, DropHalfM = 1.6, RampM = 1.0, BlisterRedM = 1.2, BlisterBuffM = 0.8;
+    /// <summary>Landcover classes (worldbuild terrain.py): urban paving (footways are not rasterised, so they read as it), water, and the
+    /// road raster's asphalt.</summary>
+    public const byte Paving = 0, Water = 2, Asphalt = 4;
 
     static readonly Dictionary<string, int> Rank = new()
     {
@@ -223,9 +226,11 @@ public static class RoadMarkings
     /// (not where an authored landmark already has its own). No paint lies where a road of the same or a higher rank overlaps this one (a
     /// junction's box belongs to the busier road), no tactile paving on any other carriageway; the roads that only continue this one are
     /// neither junctions nor overlaps. Beacons: the Belisha beacons' placement points (road terms) at the zebras, one on each kerb at each
-    /// end of the crossing, on the footway behind the kerb (never on a carriageway, so never in a lane).</summary>
+    /// end of the crossing, on the footway behind the kerb (never on a carriageway, so never in a lane). <paramref name="ground"/>(e, n): the
+    /// landcover class there (null off the grid): a kerb needs ground behind it that is not asphalt or water, where the road raster and
+    /// the mapped carriageways disagree (Hyde Park Corner), and tactile paving needs footway paving under it.</summary>
     public static (List<Mark> Marks, List<KerbRun> Kerbs, List<(double S, double O)> Beacons) Place(MarkRoad road, MarkingsData data, Carriageways others,
-        Func<double, double, bool>? kerbOk = null)
+        Func<double, double, bool>? kerbOk = null, Func<double, double, byte?>? ground = null)
     {
         var marks = new List<Mark>(); var kerbs = new List<KerbRun>(); var beacons = new List<(double S, double O)>();
         var t = new Track(road.Points);
@@ -251,7 +256,10 @@ public static class RoadMarkings
             return null;
         }
 
-        // Kerb lines: clear where no other carriageway is and a kerb may stand.
+        // Kerb lines: clear where no other carriageway is and a kerb may stand, and not where the ground 0.5 m and 1.5 m behind the kerb is
+        // asphalt or water (two depths: a narrow island the raster only half covers keeps its kerb).
+        bool Bare(double s, int side, double back) => t.Offset(Math.Min(s, len), side * (Half(s) + KerbW + back)) is var (ge, gn)
+            && ground?.Invoke(ge, gn) is Asphalt or Water;
         var clear = new Dictionary<int, List<(double A, double B)>>();
         foreach (var side in new[] { -1, 1 })
         {
@@ -259,7 +267,7 @@ public static class RoadMarkings
             for (var s = 0.0; s <= len + 1e-6; s += 1)
             {
                 var (e, n) = t.Offset(Math.Min(s, len), side * (Half(s) + 0.1));
-                var ok = !OnOther(e, n, 0.05) && kerbOk?.Invoke(e, n) != false;
+                var ok = !OnOther(e, n, 0.05) && kerbOk?.Invoke(e, n) != false && !(Bare(s, side, 0.5) && Bare(s, side, 1.5));
                 if (ok) { start ??= s; last = Math.Min(s, len); }
                 else if (start is { } a) { runs.Add((a, last)); start = null; }
             }
@@ -354,7 +362,8 @@ public static class RoadMarkings
             // tactile paving behind the dropped kerbs: red blister at controlled crossings, buff at the rest (DfT guidance)
             if (c.Tactile != 0)
                 foreach (var side in new[] { -1, 1 })
-                    if (KerbAt(side, s) && t.Offset(s, side * (Half(s) + KerbW + 0.6)) is var (te0, tn0) && !OnOther(te0, tn0, 0))
+                    if (KerbAt(side, s) && t.Offset(s, side * (Half(s) + KerbW + 0.6)) is var (te0, tn0) && !OnOther(te0, tn0, 0)
+                        && ground?.Invoke(te0, tn0) is null or Paving)
                     {
                         var depth = controlled ? BlisterRedM : BlisterBuffM;
                         double o0 = side * (h + KerbW), o1 = side * (h + KerbW + depth);

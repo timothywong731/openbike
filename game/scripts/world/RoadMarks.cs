@@ -21,9 +21,25 @@ internal static class RoadMarks {
 
   public static bool Red(string roadName) => RoadMarkings.RedRoad(roadName);
 
-  public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, IReadOnlyList<GraphEdge> edges, ChunkInfo c, WorldKit kit) {
+  public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, byte[] lc, IReadOnlyList<GraphEdge> edges, ChunkInfo c, WorldKit kit) {
     var data = kit.Markings;
     if (!data.Any || chunk.Area != WorldLoader.NetworkArea) return;
+    // The ground behind a kerb (RoadMarkings.Place's ground) as the terrain shader shows it (it filters the 2 m landcover bilinearly): asphalt
+    // where that is at least three quarters of the mix (plain tarmac), else the heaviest other class; null off this chunk's grid.
+    var g = chunk.Terrain;
+    byte? Ground(double e, double n) {
+      double fx = (e - g.E0) / g.CellM, fy = (n - g.N0) / g.CellM;
+      int x0 = (int)Math.Floor(fx), y0 = (int)Math.Floor(fy);
+      if (x0 < 0 || y0 < 0 || x0 + 1 >= g.Cols || y0 + 1 >= g.Rows) return null;
+      double tx = fx - x0, ty = fy - y0;
+      Span<double> w = stackalloc double[256];
+      w[lc[y0 * g.Cols + x0]] += (1 - tx) * (1 - ty); w[lc[y0 * g.Cols + x0 + 1]] += tx * (1 - ty);
+      w[lc[(y0 + 1) * g.Cols + x0]] += (1 - tx) * ty; w[lc[(y0 + 1) * g.Cols + x0 + 1]] += tx * ty;
+      if (w[RoadMarkings.Asphalt] >= 0.75) return RoadMarkings.Asphalt;
+      byte best = 0;
+      for (var k = 1; k < RoadMarkings.Asphalt; k++) if (w[k] > w[best]) best = (byte)k;
+      return best;
+    }
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
     bool Near(double e, double n, double m) => e >= c.E0 - m && e < c.E1 + m && n >= c.N0 - m && n < c.N1 + m;
@@ -48,7 +64,7 @@ internal static class RoadMarks {
     static (int, int) Tile(double e, double n) => ((int)Math.Floor(e / TileM), (int)Math.Floor(n / TileM));
     void Add(MarkRoad road, Func<double, double, bool> kerbOk, float lift) {
       if (road.Points.Select(p => (p[0], p[1])).Distinct().Count() < 2) return; // a degenerate piece clipped at the chunk's edge
-      var (marks, kerbs, beacons) = RoadMarkings.Place(road, data, index, kerbOk);
+      var (marks, kerbs, beacons) = RoadMarkings.Place(road, data, index, kerbOk, Ground);
       if (beacons.Count > 0) {
         var t = new Track(road.Points);
         foreach (var (bs, bo) in beacons) {

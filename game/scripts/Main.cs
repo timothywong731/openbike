@@ -513,6 +513,8 @@ public partial class Main : Control {
       + "Kenney (kenney.nl): Animated Characters (walkers and the crowd) and Car Kit (traffic)\n"
       + "Quaternius, via Poly Pizza: bushes, street lights, benches, bins and traffic barriers\n"
       + "Kay Lousberg, via Poly Pizza: iron fences\n"
+      + "\nSTATUES\nStatue shapes made with Microsoft TRELLIS.2 (MIT) from concept images made with FLUX.2 [klein] 4B by Black Forest Labs "
+      + "(Apache-2.0); BiRefNet (MIT) cut-outs; Built with DINOv3.\n"
       + "\nSOUND EFFECTS\nGenerated with ElevenLabs Sound Effects for OpenBike on the owner's ElevenLabs account: the 2026-12-03 set and the "
       + "2026-12-07 set (Sound Effects v3: pass-bys, London ambience, tyres on each surface, interface sounds). Used inside the game under "
       + "ElevenLabs' sound-effects terms, not as standalone files; every file and prompt is listed under ASSET SOURCES below.\n"
