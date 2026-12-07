@@ -26,6 +26,7 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             _ when building.Style == "civic" => LondonMasonry.Stone,
             _ when building.Style == "nash_stucco" => LondonMasonry.Stucco,
             _ when building.Style == "modern" => seed % 3 == 0 ? LondonMasonry.Glass : LondonMasonry.ModernStone,
+            _ when building.HeightM < 3.8 && tags is { Colour: "white" } => LondonMasonry.Stucco, // a white lodge or kiosk, not a grey box
             _ when building.HeightM < 3.8 => LondonMasonry.Service,
             _ when building.HeightM < 8.3 => seed % 4 == 0 ? LondonMasonry.Service : LondonMasonry.Mews,
             _ when LondonFacades.Masonry(tags, seed, building.HeightM) is { } street => street,
