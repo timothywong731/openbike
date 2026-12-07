@@ -20,6 +20,9 @@ public partial class BotRiders : Node3D {
   static readonly Color[] Jerseys = [new("e63946"), new("3a86ff"), new("2ec27e"), new("ffd23f"), new("b23fd6"), new("f2f2f2"), new("1d2b4f"), new("ff5fa2")];
   /// <summary>A BotView.Jersey's colour: 8 kits, none the human's orange or a ghost's cyan or lilac.</summary>
   public static Color Jersey(int i) => Jerseys[(i % Jerseys.Length + Jerseys.Length) % Jerseys.Length];
+  /// <summary>A BotView.Jersey's helmet, one in three each: white, the jersey's colour, black (RiderShader's INSTANCE_CUSTOM.a 0, 0.5, 1).</summary>
+  static int HelmetKind(int i) => (i % 3 + 3) % 3;
+  static Color Helmet(int i) => HelmetKind(i) switch { 0 => RiderAvatar.Helmet, 1 => Jersey(i), _ => new Color("1d1b1f") };
 
   const int Capacity = 32; // bots drawn (the nearest): instances per pose, and blobs; ponytail: the director keeps at most 24 alive
   const float TagW = 240, HeadM = 2.05f;
@@ -30,10 +33,19 @@ public partial class BotRiders : Node3D {
 
   const string RiderShader = """
     shader_type spatial;
-    // A baked rider (RiderPoses): COLOR.rgb = the part's colour (linear), COLOR.a = 1 on the jersey, painted INSTANCE_CUSTOM.rgb.
+    // A baked rider (RiderPoses): COLOR.rgb = the part's colour (linear), COLOR.a = 1 on the jersey, painted INSTANCE_CUSTOM.rgb, 0.5 on
+    // the helmet, white, the jersey's colour or black by INSTANCE_CUSTOM.a (0, 0.5, 1). Flat-shaded: each face lit by its own normal,
+    // turned to the side the vertex normals face (the derivatives' handedness is the API's), so the low-poly rider reads faceted.
     varying vec3 col;
-    void vertex() { col = mix(COLOR.rgb, INSTANCE_CUSTOM.rgb, COLOR.a); }
-    void fragment() { ALBEDO = col; ROUGHNESS = 0.7; }
+    void vertex() {
+      vec3 helmet = INSTANCE_CUSTOM.a < 0.25 ? COLOR.rgb : INSTANCE_CUSTOM.a < 0.75 ? INSTANCE_CUSTOM.rgb : vec3(0.012);
+      col = COLOR.a > 0.75 ? INSTANCE_CUSTOM.rgb : COLOR.a > 0.25 ? helmet : COLOR.rgb;
+    }
+    void fragment() {
+      vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+      NORMAL = dot(face, NORMAL) < 0.0 ? -face : face;
+      ALBEDO = col; ROUGHNESS = 0.7;
+    }
     """;
   const string BlobShader = """
     shader_type spatial;
@@ -124,7 +136,7 @@ public partial class BotRiders : Node3D {
       if (!b.Drawn) continue;
       var s = (float)PackRender.FadeScale(_dist[i]); var at = s < 1 ? b.At.ScaledLocal(new Vector3(s, s, s)) : b.At;
       if (b.Full) {
-        if (b.Rig is null) { b.Rig = _free.Pop(); b.Rig.SetJersey(Jersey(b.View.Jersey)); b.Rig.Visible = true; b.SeenThrough = -1; }
+        if (b.Rig is null) { b.Rig = _free.Pop(); b.Rig.SetJersey(Jersey(b.View.Jersey)); b.Rig.SetHelmet(Helmet(b.View.Jersey)); b.Rig.Visible = true; b.SeenThrough = -1; }
         b.Rig.Transform = at; b.Rig.Pose(b.Crank, b.View.SpeedMps, dt);
         // On the rider's wheel it sits between the camera and the rider: see through it (nearer the camera, and near the line to the rider).
         var o = b.At.Origin; var side = Math.Abs((o.X - c.X) * line.Y - (o.Z - c.Z) * line.X);
@@ -132,7 +144,8 @@ public partial class BotRiders : Node3D {
         if (see != b.SeenThrough) { b.SeenThrough = see; b.Rig.SeeThrough(see); }
       } else {
         var p = PackRender.PoseFor(b.Crank);
-        _poses[p].SetInstanceTransform(_count[p], at); _poses[p].SetInstanceCustomData(_count[p]++, Jersey(b.View.Jersey).SrgbToLinear());
+        _poses[p].SetInstanceTransform(_count[p], at);
+        _poses[p].SetInstanceCustomData(_count[p]++, Jersey(b.View.Jersey).SrgbToLinear() with { A = HelmetKind(b.View.Jersey) * .5f });
       }
       _blobs.SetInstanceTransform(blobs++, at * BlobAt);
     }

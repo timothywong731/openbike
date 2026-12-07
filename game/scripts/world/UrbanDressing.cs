@@ -21,8 +21,8 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    // The manifests' kit_row, in manifest order (trees: 4, 7, 10-14; understorey: 15; street kit: 16, 17; park kit: 18-20); row 9 is the trees' far LODs.
-    var groups = Enumerable.Range(0, 21).Select(r => r == 9
+    // The manifests' kit_row, in manifest order (trees: 4, 7, 10-14; understorey: 15; street kit: 16, 17; park kit: 18-20; traffic: 21; pedestrians: 22); row 9 is the trees' far LODs.
+    var groups = Enumerable.Range(0, 23).Select(r => r == 9
       ? [.. AssetLibrary.Manifest.Assets.Where(a => a.Family == "trees" && a.Lod1).Select(a => a.Name + "-lod1")]
       : AssetLibrary.Manifest.KitRow(r)).ToArray();
     var assets = Load(all: true);
@@ -30,7 +30,7 @@ internal static class UrbanDressing {
     var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
     foreach (var n in groups[row].Where(n => !assets.ContainsKey(n))) // the trees and understorey: the unit-height trees at a mature 16 m
       assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true);
-    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, 17 => 7f, 18 => 2.1f, 19 => 6.6f, 20 => 13f, _ => 2.45f };
+    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, 17 => 7f, 18 => 2.1f, 19 => 6.6f, 20 => 13f, 21 => 4.5f, 22 => .9f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -55,6 +55,8 @@ internal static class UrbanDressing {
       18 => (new Vector3(1, 2.6f, -7.6f), new Vector3(0, .85f, 0)),
       19 => (new Vector3(3, 7, -22), new Vector3(0, 1.6f, 0)),
       20 => (new Vector3(4, 10, -27), new Vector3(0, 3, 0)),
+      21 => (new Vector3(-8, 3.2f, -13), new Vector3(0, 1.8f, -1)), // the vehicles' fronts and kerb sides
+      22 => (new Vector3(-1.5f, 1.7f, -7.5f), new Vector3(0, 1, 0)),
       _ => (new Vector3(1, 3.5f, -11.5f), new Vector3(0, 1, 0))
     };
   }

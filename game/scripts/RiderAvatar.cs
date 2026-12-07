@@ -3,14 +3,15 @@ using OpenBike.Core.Riders;
 
 namespace OpenBike;
 
-// Road bike + rider from primitives. Local -Z is forward, origin at ground level under the bottom bracket. The human's, a ghost's
+// Road bike + rider from primitives, faceted. Local -Z is forward, origin at ground level under the bottom bracket. The human's, a ghost's
 // (GhostRider) and a computer rider's (BotRiders: the jersey in its colour, the cranks at its own angle; RiderPoses bakes it).
 public partial class RiderAvatar : Node3D {
   const float WheelR = 0.335f, CrankLen = 0.17f, Thigh = 0.45f, Shin = 0.45f, Upper = 0.30f, Fore = 0.30f, SideX = 0.10f;
   static readonly Vector3 Bb = new(0, 0.28f, 0), RearAxle = new(0, WheelR, 0.42f), FrontAxle = new(0, WheelR, -0.60f),
     Hip = new(0, 1.02f, 0.12f), Shoulder = new(0, 1.42f, -0.20f), Hand = new(0, 0.96f, -0.50f);
   internal static readonly Color Jersey = new("ff7a1a");
-  static readonly Color Shorts = new("1a1a1a"), Helmet = new("ffffff"), Skin = new("e0ac8a");
+  static readonly Color Shorts = new("1a1a1a"), Skin = new("e0ac8a");
+  internal static readonly Color Helmet = new("ffffff");
   protected static readonly Color Frame = new("2b2f36"), Tyre = new("222222"), Metal = new("9aa0a6"); // the bike's colours
 
   readonly Dictionary<Color, StandardMaterial3D> _mats = new();
@@ -21,6 +22,8 @@ public partial class RiderAvatar : Node3D {
   /// <summary>The jersey's colour: set before adding to the tree, or later with SetJersey.</summary>
   public Color JerseyColor = Jersey;
   public void SetJersey(Color c) { JerseyColor = c; Mat(Jersey).AlbedoColor = c; }
+  /// <summary>The helmet's colour (a computer rider's: BotRiders.Helmet); white as built.</summary>
+  public void SetHelmet(Color c) => Mat(Helmet).AlbedoColor = c;
 
   /// <summary>Makes the whole rider see-through, 0 (solid, as built) to 1: a computer rider near the chase camera (BotRiders). Through its
   /// materials: the Mobile renderer ignores GeometryInstance3D.Transparency.</summary>
@@ -56,7 +59,33 @@ public partial class RiderAvatar : Node3D {
     Part(new SphereMesh { Radius = 0.10f, Height = 0.20f }, Skin, Shoulder + new Vector3(0, 0.12f, -0.08f));
     var helmet = Part(new SphereMesh { Radius = 0.115f, Height = 0.23f }, Helmet, Shoulder + new Vector3(0, 0.17f, -0.08f));
     helmet.Scale = new Vector3(1, 0.85f, 1.35f);
+    // Faceted (art bible section 1): 8 sides under 0.25 m across, 10 above, each face flat-shaded. RiderPoses bakes these same parts.
+    foreach (var mi in FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) {
+      switch (mi.Mesh) {
+        case CapsuleMesh m: m.RadialSegments = m.Radius > 0.125f ? 10 : 8; m.Rings = 2; break;
+        case SphereMesh m: m.RadialSegments = 8; m.Rings = 4; break;
+        case CylinderMesh m: m.RadialSegments = 6; m.Rings = 0; break;
+        case TorusMesh m: m.RingSegments = 6; break;
+      }
+      mi.Mesh = Flat(mi.Mesh);
+    }
     Apply(0, 0, 0);
+  }
+
+  // A flat-shaded copy of a part, its material kept: each face lit by its own normal, turned to the side the part's normals face.
+  static ArrayMesh Flat(Mesh mesh) {
+    var a = mesh.SurfaceGetArrays(0);
+    var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var n = a[(int)Mesh.ArrayType.Normal].AsVector3Array(); var ix = a[(int)Mesh.ArrayType.Index].AsInt32Array();
+    var fv = new Vector3[ix.Length]; var fn = new Vector3[ix.Length];
+    for (var t = 0; t < ix.Length; t += 3) {
+      var f = (v[ix[t + 1]] - v[ix[t]]).Cross(v[ix[t + 2]] - v[ix[t]]).Normalized();
+      if (f.Dot(n[ix[t]] + n[ix[t + 1]] + n[ix[t + 2]]) < 0) f = -f;
+      for (var k = t; k < t + 3; k++) { fv[k] = v[ix[k]]; fn[k] = f; }
+    }
+    var arrays = new Godot.Collections.Array(); arrays.Resize((int)Mesh.ArrayType.Max);
+    arrays[(int)Mesh.ArrayType.Vertex] = fv; arrays[(int)Mesh.ArrayType.Normal] = fn;
+    var flat = new ArrayMesh(); flat.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays); flat.SurfaceSetMaterial(0, mesh.SurfaceGetMaterial(0));
+    return flat;
   }
 
   /// <summary>Pedals at cadenceRpm and rolls at speedMps for dtS.</summary>

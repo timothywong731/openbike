@@ -62,16 +62,15 @@ public class WorldAudioTests {
     Assert.Equal(creaks, BikeLoops.Creaks(grade, cadence, paused));
 
   // ---------- traffic ----------
-  [Theory]
-  [InlineData("bus", 0.9, "bus_pass")]
-  [InlineData("delivery", 0.9, "bus_pass")]
-  [InlineData("cab", 0.9, "cab_pass")]
-  [InlineData("van", 0.9, "cab_pass")]
-  [InlineData("sedan", 0.2, "cab_pass")]   // a London saloon is often a cab: one in three
-  [InlineData("sedan", 0.5, "car_pass")]
-  [InlineData("suv", 0.0, "car_pass")]
-  [InlineData("hatchback-sports", 0.0, "car_pass")]
-  public void PassBy_PicksByModel(string model, double roll, string id) => Assert.Equal(id, PassBy.Sound(model, roll));
+  [Theory]   // by the vehicle you see, every pass the same: the bus the double-decker, the cab the diesel cab, every other car car_pass
+  [InlineData("bus", "bus_pass")]
+  [InlineData("cab", "cab_pass")]
+  [InlineData("delivery", "car_pass")]
+  [InlineData("van", "car_pass")]
+  [InlineData("sedan", "car_pass")]
+  [InlineData("suv", "car_pass")]
+  [InlineData("hatchback-sports", "car_pass")]
+  public void PassBy_PicksByModel(string model, string id) => Assert.Equal(id, PassBy.Sound(model));
 
   // ---------- places ----------
   [Fact] public void Spots_OnlyInLondon() {
