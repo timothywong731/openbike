@@ -93,6 +93,25 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - london_p1 (2026-12-07): 926 KB, 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
   960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
 
+## Street furniture (`street_furniture.py`)
+
+- `.venv/Scripts/python -m worldbuild.street_furniture london_p1 --out ../../game/world_data/london_p1 [--raw <OSM cache folder>]` writes
+  `street_furniture.json` beside `graph.json` (`./build.ps1 -World` runs it; `build.ps1` refuses to package a release without it). It needs
+  `chunks/index.json` (the extent), the cached `data/raw/osm_<area>.json` (the highway ways, for the derived signs) and one Overpass query
+  for the street items, cached as `data/raw/osm_<area>_street.json` (post boxes, bus stops, cycle parking and docking stations, traffic
+  signs; fetched 2026-12-07).
+- Items: OSM's own post boxes, bus stops (`shelter=yes`), cycle parking (stands and racks, `capacity`) and docking stations (`capacity`),
+  never invented; mapped `traffic_sign` nodes of the kit's six (GB:670 20/30, 616, 652/810, 955, 801); and signs the ways imply: a
+  one-way street's entry (one way, nearside) and exit (a no-entry pair facing wrong-way traffic), a maxspeed change (the new limit for the
+  traffic entering), a cycle track's end on a carriageway (cycle route), a parking lane's start (parking). A point mapped on a
+  carriageway's centreline moves to the nearside of its traffic when `direction` says which, else it is left out. No brand, operator or
+  cypher tag is carried.
+- Schema (BNG metres, 2 dp): `{attribution, items: [{k: post_box|bus_stop|bicycle_parking|bicycle_rental|sign, e, n, cap?, shelter?,
+  sign?: 20|30|no_entry|one_way|cycle_route|parking, face?}], counts, dropped_on_centreline}`; `face`: the bearing (radians clockwise from
+  north) a sign's face looks along. Read by `OpenBike.Core.World.StreetFurnitureData`; placed by `StreetFurniture` (snapped to the kerb).
+- london_p1 (2026-12-07): 348 KB, 5362 items: 270 post boxes, 396 bus stops, 1370 cycle parking, 156 docking stations; signs: 1990 no
+  entry, 967 one way, 123 parking, 88 cycle route, one each 20 and 30 mph (OSM tags the limits on the ways: few changes inside the area).
+
 ## Vegetation layer (`vegetation.py`)
 
 - `.venv/Scripts/python -m worldbuild.vegetation <area> --out ../../game/world_data/<area>` writes `vegetation.json` beside `world.json` (regents_park) or `graph.json` (london_p1); `./build.ps1 -World` runs it for both. Optional for the game: without it, tree species come from the place alone and no OSM hedges or flowerbeds are planted; `build.ps1` refuses to package a release without it.
