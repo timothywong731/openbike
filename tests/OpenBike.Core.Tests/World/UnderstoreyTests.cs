@@ -1,0 +1,73 @@
+using OpenBike.Core.World;
+
+namespace OpenBike.Core.Tests.World;
+
+public class UnderstoreyTests
+{
+    static double[][] Line(params (double E, double N)[] pts) => [.. pts.Select(p => new[] { p.E, p.N })];
+
+    [Fact] public void Sections_CutTheLineIntoButtingTwoMetrePieces()
+    {
+        var s = Understorey.Sections(Line((0, 0), (10, 0)), (_, _) => true).ToList();
+        Assert.Equal([1.0, 3, 5, 7, 9], s.Select(x => Math.Round(x.E, 6)));
+        Assert.All(s, x => { Assert.Equal(2, x.LenM, 6); Assert.Equal((1.0, 0.0), (x.Te, x.Tn)); Assert.Equal(0, x.N, 6); });
+        var odd = Understorey.Sections(Line((0, 0), (0, 9)), (_, _) => true).ToList();   // 9 m: five sections of 1.8 m, no gap at the end
+        Assert.Equal(5, odd.Count);
+        Assert.All(odd, x => Assert.Equal(1.8, x.LenM, 6));
+        Assert.Equal(9 - 0.9, odd[^1].N, 6);
+    }
+
+    [Fact] public void Sections_LeaveOutAnyPieceWithAnEndOrMiddleWhereNotOk()
+    {
+        // A road crosses at 4 < e < 6: the two sections reaching into it go, their neighbours stay.
+        var s = Understorey.Sections(Line((0, 0), (10, 0)), (e, _) => e is <= 4 or >= 6).Select(x => x.E).ToList();
+        Assert.Equal([1.0, 3, 7, 9], s.Select(e => Math.Round(e, 6)));
+    }
+
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public void InsetEdges_RunInsideTheRingAtTheInset(bool clockwise)
+    {
+        (double, double)[] corners = [(0, 0), (60, 0), (60, 40), (0, 40), (0, 0)];
+        var ring = Line(clockwise ? [.. corners.Reverse()] : corners);
+        var edges = Understorey.InsetEdges(ring, 1).ToList();
+        Assert.Equal(4, edges.Count);
+        Assert.Equal([38.0, 38, 58, 58], edges.Select(l => Math.Round(double.Hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]), 6)).Order());
+        foreach (var p in edges.SelectMany(l => l))
+        {
+            Assert.True(VegetationData.Inside(ring, p[0], p[1]));
+            Assert.Equal(1, Math.Min(Math.Min(p[0], 60 - p[0]), Math.Min(p[1], 40 - p[1])), 6);
+        }
+    }
+
+    [Fact] public void BedTiles_FillThePolygonAlongItsLongSide()
+    {
+        // A 10 x 4 m bed turned 30 degrees: five by two 2 m tiles, square to it, every corner inside.
+        double c = Math.Cos(Math.PI / 6), s = Math.Sin(Math.PI / 6);
+        (double, double) R(double x, double y) => (528000 + x * c - y * s, 183000 + x * s + y * c);
+        var ring = Line(R(0, 0), R(10, 0), R(10, 4), R(0, 4), R(0, 0));
+        var tiles = Understorey.BedTiles(ring).ToList();
+        Assert.Equal(10, tiles.Count);
+        foreach (var t in tiles)
+        {
+            Assert.Equal(1, t.Scale);
+            Assert.Equal(0, Math.Sin(2 * (t.YawRad - Math.PI / 6)), 6);   // square to the long side (either way round)
+            foreach (var (dx, dy) in new[] { (-0.99, -0.99), (0.99, -0.99), (0.99, 0.99), (-0.99, 0.99) })
+                Assert.True(VegetationData.Inside(ring, t.E + dx * Math.Cos(t.YawRad) - dy * Math.Sin(t.YawRad), t.N + dx * Math.Sin(t.YawRad) + dy * Math.Cos(t.YawRad)));
+        }
+        var small = Understorey.BedTiles(Line((0, 0), (1.5, 0), (1.5, 1.5), (0, 1.5), (0, 0))).Single(); // too small for a tile: one, scaled down
+        Assert.Equal((0.75, 0.75), (Math.Round(small.E, 6), Math.Round(small.N, 6)));
+        Assert.Equal(0.75, small.Scale, 6);
+    }
+
+    [Fact] public void Tufts_BothSidesOfThePathOnOkGroundOnly()
+    {
+        var path = Line((528000, 183000), (528100, 183000));
+        var tufts = Understorey.Tufts(path, 1.5, (_, _) => true).ToList();
+        Assert.InRange(tufts.Count, 120, 134);   // two per 1.5 m
+        Assert.All(tufts, t => Assert.InRange(Math.Abs(t.N - 183000), Understorey.TuftNearM, Understorey.TuftFarM));
+        Assert.Contains(tufts, t => t.N > 183000);
+        Assert.Contains(tufts, t => t.N < 183000);
+        Assert.Equal(tufts, Understorey.Tufts(path, 1.5, (_, _) => true).ToList());   // the same every build
+        Assert.Empty(Understorey.Tufts(path, 1.5, (_, n) => n < 182000));
+    }
+}

@@ -1,0 +1,106 @@
+using Godot;
+using OpenBike.Core.World;
+
+namespace OpenBike.World;
+
+/// <summary>The understorey under the trees (delivery plan C3), from the area's vegetation.json and footpaths: clipped hedges where OSM
+/// maps them and just inside every garden square's edge, a border of flower beds and shrubs inside that, the OSM flowerbeds filled with
+/// bed tiles (one colour a bed, mostly the Memorial Gardens' red), and grass tufts beside the park footpaths. Meshes from
+/// tools/assets/understorey.py, swaying like the trees (foliage_sway); everything is a MultiMesh with a visibility range. Nothing
+/// stands within a carriageway's reach plus RoadMarginM, on a footpath, in water, or where the Palace site or a monument owns the
+/// ground. Core's Understorey lays each shape out from its own start; a chunk keeps the pieces whose centre is inside it.</summary>
+internal static class Planting {
+  internal static readonly string[] Names = ["hedge-0", "hedge-1", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple",
+    "grass-tuft-0", "grass-tuft-1", "grass-tuft-2"];
+  static readonly string[] Beds = ["flowerbed-red", "flowerbed-red", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple"];
+  const float CellM = 250, TuftCellM = 50, HedgeRange = 320, BedRange = 260, TuftRange = 55, Fade = 15;
+  const double RoadMarginM = 1.0, GardenHedgeM = 1.0, GardenBorderM = 2.6, TuftStepM = 1.0;
+  // understorey.py sinks each base a little under the ground; AssetLibrary lifts a mesh's lowest point to y = 0, so it goes back down here
+  static float Sink(string name) => name.StartsWith("flowerbed") ? 0.08f : 0.045f;
+
+  /// <summary>The meshes that exist (the kit loads them once, swaying).</summary>
+  internal static Dictionary<string, ArrayMesh> Load() {
+    var meshes = Names.Where(n => ResourceLoader.Exists(UrbanDressing.Dir + n + ".glb"))
+      .ToDictionary(n => n, n => AssetLibrary.Load(n, centreXZ: false, urban: true));
+    SceneryBuilder.Sway([.. meshes.Values]);
+    return meshes;
+  }
+
+  /// <param name="inside">Is (e, n) this chunk's (or the single loop's) to place?</param>
+  /// <param name="roads">Every carriageway, with its half width as reach.</param>
+  /// <param name="paths">The footpaths walkers follow (their reach 0).</param>
+  internal static void Add(Steps steps, WorldData world, Heightmap hm, WorldKit kit, Func<double, double, bool> inside, LineIndex roads,
+      LineIndex paths, IEnumerable<Footpath> footpaths, Func<double, double, byte[], bool> isLand) {
+    if (kit.Planting.Count == 0) return;
+    var veg = kit.Vegetation; var t = world.Terrain;
+    double e0 = t.E0, n0 = t.N0, e1 = t.E0 + (t.Cols - 1) * t.CellM, n1 = t.N0 + (t.Rows - 1) * t.CellM, oe = world.Origin.E, on = world.Origin.N;
+    var palace = kit.Palace && world.Area == WorldLoader.NetworkArea;
+    var dressed = world.Area == WorldLoader.NetworkArea;
+    byte[] land = [0, 1, 3], grass = [1];
+    bool Clear(double e, double n, double r) => isLand(e, n, land) && !roads.Near(e, n, RoadMarginM + r) && !paths.Near(e, n, r + 0.3)
+      && !(palace && PalaceSite.ReplaceVegetation(e, n)) && !(dressed && UrbanDressing.InMonument(kit, e, n));
+    var groups = new Dictionary<(string Model, int X, int Z), List<Transform3D>>();
+    void Put(string model, double e, double n, Basis basis, float cell) {
+      if (!kit.Planting.ContainsKey(model) && !kit.Urban.ContainsKey(model)) return;
+      var v = WorldFrame.ToLocal(e, n, hm.HeightAt(e, n), oe, on);
+      var pos = new Vector3(v.X, v.Y - (kit.Planting.ContainsKey(model) ? Sink(model) : 0.02f), v.Z);
+      var key = (model, (int)MathF.Floor(pos.X / cell), (int)MathF.Floor(pos.Z / cell));
+      if (!groups.TryGetValue(key, out var l)) groups[key] = l = [];
+      l.Add(new Transform3D(basis, pos));
+    }
+    // a section along (te, tn): the hedge's x along it (stretched to the section and sheared to the ground's slope between its ends, so
+    // sections meet end to end with their walls upright), y up (its height), z across
+    Basis Along(double e, double n, double te, double tn, double lenM, float height) {
+      var rise = hm.HeightAt(e + te * lenM / 2, n + tn * lenM / 2) - hm.HeightAt(e - te * lenM / 2, n - tn * lenM / 2);
+      var x = new Vector3((float)te, (float)(rise / lenM), (float)-tn);
+      return new Basis(x * (float)(lenM / Understorey.SectionM), Vector3.Up * height, new Vector3((float)tn, 0, (float)te));
+    }
+    void Hedge(IReadOnlyList<double[]> line, string model, float height) {
+      foreach (var (e, n, te, tn, len) in Understorey.Sections(line, (e, n) => Clear(e, n, 0.5)))
+        if (inside(e, n)) Put(model, e, n, Along(e, n, te, tn, len, height), CellM);
+    }
+
+    foreach (var line in veg.Meeting(veg.Hedges, e0, n0, e1, n1)) {
+      var h = TreeSizing.Seed(line[0][0], line[0][1]);
+      Hedge(line, (h & 3) == 0 ? "hedge-1" : "hedge-0", 0.85f + (h >> 4 & 255) / 255f * 0.4f);
+    }
+    foreach (var ring in veg.Meeting(veg.Gardens, e0, n0, e1, n1)) {
+      var h = TreeSizing.Seed(ring[0][0], ring[0][1]);
+      foreach (var edge in Understorey.InsetEdges(ring, GardenHedgeM)) Hedge(edge, (h & 7) == 0 ? "hedge-1" : "hedge-0", 1.0f + (h >> 4 & 255) / 255f * 0.25f);
+      // inside the hedge, a border: two bed tiles, a shrub, a gap of 4 m, round and round (thinned like the verge bushes on low presets)
+      var bed = Beds[(h >> 12 & 255) % Beds.Length];
+      var k = 0;
+      foreach (var edge in Understorey.InsetEdges(ring, GardenBorderM))
+        foreach (var (e, n, te, tn, _) in Understorey.Sections(edge, (e, n) => Clear(e, n, 1.0))) {
+          var slot = k++ % 5;
+          if (slot > 2 || !inside(e, n) || !BushThinning.Keep(TreeSizing.Seed(e, n), kit.BushDensity)) continue;
+          if (slot < 2) Put(bed, e, n, new Basis(Vector3.Up, MathF.Atan2((float)tn, (float)te)), CellM);
+          else if (kit.Urban.Count > 0) {
+            var s = TreeSizing.Seed(e + 0.5, n);
+            Put(UrbanDressing.Shrubs[(s >> 8 & 255) % UrbanDressing.Shrubs.Length], e, n,
+              new Basis(Vector3.Up, (s & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.8f + (s >> 16 & 255) / 255f * 0.35f)), CellM);
+          }
+        }
+    }
+    foreach (var ring in veg.Meeting(veg.Flowerbeds, e0, n0, e1, n1)) {
+      var bed = Beds[(TreeSizing.Seed(ring[0][0], ring[0][1]) >> 12 & 255) % Beds.Length];
+      foreach (var (e, n, yaw, scale) in Understorey.BedTiles(ring))
+        if (inside(e, n) && Clear(e, n, 0.8 * scale)) Put(bed, e, n, new Basis(Vector3.Up, (float)yaw).Scaled(new Vector3((float)scale, 1, (float)scale)), CellM);
+    }
+    foreach (var f in footpaths.Where(f => f.Kind != "pavement"))
+      foreach (var (e, n, h) in Understorey.Tufts(f.Points, TuftStepM, (e, n) => inside(e, n) && isLand(e, n, grass) && Clear(e, n, 0.2)))
+        if (BushThinning.Keep(h >> 7, kit.BushDensity))
+          Put($"grass-tuft-{(h >> 18 & 255) % 3}", e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.55f + (h >> 26 & 31) / 31f * 0.45f)), TuftCellM);
+
+    foreach (var ((model, x, z), list) in groups) {
+      var tuft = model.StartsWith("grass-tuft");
+      var cell = tuft ? TuftCellM : CellM;
+      var centre = new Vector3((x + 0.5f) * cell, 0, (z + 0.5f) * cell);
+      var buffer = SceneryBuilder.Packed(list, centre);
+      var mesh = kit.Planting.TryGetValue(model, out var m) ? m : kit.Urban[model];
+      var range = tuft ? TuftRange : model.StartsWith("hedge") ? HedgeRange : BedRange;
+      var shadow = kit.Detail > 0 && model.StartsWith("hedge");
+      steps.Add(p => SceneryBuilder.Multi(p, $"Plant_{model}_{x}_{z}", mesh, buffer, centre, range, shadow, endFade: Fade));
+    }
+  }
+}
