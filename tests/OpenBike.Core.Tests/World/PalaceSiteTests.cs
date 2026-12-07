@@ -72,6 +72,19 @@ public class PalaceSiteTests
         Assert.False(PalaceSite.ReplaceVegetation(double.NaN, 179739));
     }
 
+    [Fact] public void TheCanadaGateMouthIsClearOfTrees()
+    {
+        // OSM trees on the service way through the central portal (570086237), in front of and just behind the screen (u -93.5).
+        Assert.True(PalaceSite.ReplaceVegetation(529105.68, 179809.15));
+        Assert.True(PalaceSite.ReplaceVegetation(529104.06, 179798.81));
+        Assert.True(PalaceSite.ReplaceVegetation(529101.34, 179817.01));
+        foreach (var (u, v) in new[] { (-115.0, 97.0), (-93.5, 125.0), (-60.0, 97.0) })   // Green Park, along the screen, the plaza
+        {
+            var (e, n) = PalaceSite.Bng(u, v);
+            Assert.False(PalaceSite.ReplaceVegetation(e, n));
+        }
+    }
+
     [Theory]
     [InlineData(0, 1)] [InlineData(250, 1)] [InlineData(275, 0.5)]
     [InlineData(300, 0)] [InlineData(500, 0)]

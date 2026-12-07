@@ -46,10 +46,12 @@ public static class PalaceSite
     /// <summary>A FootpathNet.Roads entry that keeps walkers off the memorial, which they would otherwise cross on the
     /// heightmap, above its steps and basin.</summary>
     public static (double[][] Points, bool Closed, float ClearM) MemorialWalkClearing => ([[MemorialE, MemorialN], [MemorialE, MemorialN]], false, (float)MemorialM);
+    /// <summary>Ground the authored site replaces or keeps open: the forecourt, the Memorial, the gardens' strip, and the Canada Gate's
+    /// mouth (its 22 m screen at u -93.5, v 86-108, palace.py CANADA, and about 8 m each way along its axis: the service way through it).</summary>
     public static bool ReplaceVegetation(double e, double n)
     {
         var (u, v) = Local(e, n);
-        return Forecourt(u, v) || InMemorial(e, n) || Math.Abs(u) <= 85 && v >= 155 && v <= 440;
+        return Forecourt(u, v) || InMemorial(e, n) || Math.Abs(u) <= 85 && v >= 155 && v <= 440 || u is > -102 and < -75 && v is > 84 and < 110;
     }
     public static bool ReplaceFurniture(double e, double n)
     {

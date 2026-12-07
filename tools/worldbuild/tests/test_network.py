@@ -267,3 +267,19 @@ def test_side_carriageways_keep_the_car_road_beside_a_ridden_cycle_track():
         return [i for _, _, i in network.side_streets(lines, roads, 25.0)]
     assert side() == []
     assert side(side_carriageways=True) == [2]
+
+
+def test_side_carriageways_run_alongside_so_no_barrier_closes_them():
+    """The car road beside the ridden Constitution Hill track, split into several ways near it, is never a junction: only a
+    real side street meeting the track is closed (one barrier), not each way end of the car road alongside."""
+    from shapely.geometry import LineString, MultiLineString
+    from worldbuild import chunks
+    lines = [way(1, "Hill", [(0, 0), (400, 0)], hw="cycleway"), way(2, "Hill", [(0, 8), (200, 8)]), way(3, "Hill", [(200, 8), (218, 8)]),
+             way(4, "Hill", [(218, 8), (400, 8)]), way(5, "Beta Street", [(300, -6), (300, -200)])]
+    roads = network.centrelines(lines, [road("hill", "Hill", (0, 0), (400, 0), highways=["cycleway"], side_carriageways=True)])
+    side = network.side_streets(lines, roads, 25.0)
+    assert network.alongside(lines, roads, 25.0) == {2, 3, 4}
+    net = MultiLineString([[(X0 + x, Y0) for x in (0, 400)]])
+    bs = chunks.barriers([s for s in side if s[2] not in network.alongside(lines, roads, 25.0)], net, net.buffer(2 + chunks.CLEAR_M),
+                         lambda xy: np.zeros(len(xy)))
+    assert [b["road"] for b in bs] == ["Beta Street"]

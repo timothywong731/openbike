@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec3 blue : source_color = vec3(0.018, 0.079, 0.30);
-uniform vec3 white : source_color = vec3(0.96, 0.95, 0.91);
-uniform vec3 red : source_color = vec3(0.78, 0.023, 0.072);
+uniform vec3 blue : source_color = vec3(0.02, 0.10, 0.33);
+uniform vec3 white : source_color = vec3(0.80, 0.79, 0.76);
+uniform vec3 red : source_color = vec3(0.62, 0.03, 0.08);
 
 void vertex() {
 	float drop = UV.y;
@@ -29,4 +29,5 @@ void fragment() {
 	vec3 saltire = mix(mix(blue, white, white_diag), red, red_diag * white_diag);
 	ALBEDO = mix(mix(saltire, white, cross_white), red, cross_red);
 	ROUGHNESS = 0.92;
+	SPECULAR = 0.1; // matte bunting: with the white below 0.8 the sunlit cloth stays under the bloom threshold
 }

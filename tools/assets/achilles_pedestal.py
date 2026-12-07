@@ -1,4 +1,4 @@
-"""Build the granite pedestal of the Achilles statue (the Wellington Monument, Hyde Park; Westmacott 1822; NHLE 1231514).
+"""Build the granite pedestal of the Achilles statue (Hyde Park; Westmacott 1822; NHLE 1231393).
 
 Historic England: a three-staged base of grey Dartmoor and pink Peterhead granite, its inscribed front to the south. The LiDAR DSM puts
 the pedestal's top 3.7 m above the grass round its low mound (24.5 m), centred at E 528307.0, N 180014.0, square to the OSM enclosure

@@ -227,7 +227,7 @@ public static class RoadMarkings
     /// junction's box belongs to the busier road), no tactile paving on any other carriageway; the roads that only continue this one are
     /// neither junctions nor overlaps. Beacons: the Belisha beacons' placement points (road terms) at the zebras, one on each kerb at each
     /// end of the crossing, on the footway behind the kerb (never on a carriageway, so never in a lane). <paramref name="ground"/>(e, n): the
-    /// landcover class there (null off the grid): a kerb needs ground behind it that is not asphalt or water, where the road raster and
+    /// landcover class there (null off the grid): a kerb (not a car edge's) needs ground behind it that is not asphalt or water, where the road raster and
     /// the mapped carriageways disagree (Hyde Park Corner), and tactile paving needs footway paving under it.</summary>
     public static (List<Mark> Marks, List<KerbRun> Kerbs, List<(double S, double O)> Beacons) Place(MarkRoad road, MarkingsData data, Carriageways others,
         Func<double, double, bool>? kerbOk = null, Func<double, double, byte?>? ground = null)
@@ -256,25 +256,28 @@ public static class RoadMarkings
             return null;
         }
 
-        // Kerb lines: clear where no other carriageway is and a kerb may stand, and not where the ground 0.5 m and 1.5 m behind the kerb is
-        // asphalt or water (two depths: a narrow island the raster only half covers keeps its kerb).
+        // Kerb lines: clear (the kerbside paint) where no other carriageway is and a kerb may stand. The kerb itself also drops where the
+        // ground 0.5 m and 1.5 m behind it is asphalt or water (two depths: a narrow island the raster only half covers keeps its kerb), but
+        // never on a car edge (kerbed end to end: the Serpentine Bridge, the Mall), and its edge line runs on over the at-grade apron.
         bool Bare(double s, int side, double back) => t.Offset(Math.Min(s, len), side * (Half(s) + KerbW + back)) is var (ge, gn)
             && ground?.Invoke(ge, gn) is Asphalt or Water;
-        var clear = new Dictionary<int, List<(double A, double B)>>();
-        foreach (var side in new[] { -1, 1 })
+        var clear = new Dictionary<int, List<(double A, double B)>>(); var kerbClear = new Dictionary<int, List<(double A, double B)>>();
+        List<(double A, double B)> Runs(Func<double, bool> ok)
         {
             var runs = new List<(double, double)>(); double? start = null; var last = 0.0;
             for (var s = 0.0; s <= len + 1e-6; s += 1)
-            {
-                var (e, n) = t.Offset(Math.Min(s, len), side * (Half(s) + 0.1));
-                var ok = !OnOther(e, n, 0.05) && kerbOk?.Invoke(e, n) != false && !(Bare(s, side, 0.5) && Bare(s, side, 1.5));
-                if (ok) { start ??= s; last = Math.Min(s, len); }
+                if (ok(s)) { start ??= s; last = Math.Min(s, len); }
                 else if (start is { } a) { runs.Add((a, last)); start = null; }
-            }
             if (start is { } a2) runs.Add((a2, len));
-            clear[side] = [.. runs.Select(r => (A: r.Item1 + (r.Item1 > 0 ? 0.5 : 0), B: r.Item2 - (r.Item2 < len ? 0.5 : 0))).Where(r => r.B - r.A >= 2)];
+            return [.. runs.Select(r => (A: r.Item1 + (r.Item1 > 0 ? 0.5 : 0), B: r.Item2 - (r.Item2 < len ? 0.5 : 0))).Where(r => r.B - r.A >= 2)];
         }
-        bool KerbAt(int side, double s) => clear[side].Any(r => s >= r.A && s <= r.B);
+        foreach (var side in new[] { -1, 1 })
+        {
+            bool Ok(double s) => t.Offset(Math.Min(s, len), side * (Half(s) + 0.1)) is var (e, n) && !OnOther(e, n, 0.05) && kerbOk?.Invoke(e, n) != false;
+            clear[side] = Runs(Ok);
+            kerbClear[side] = road.Cars || ground is null ? clear[side] : Runs(s => Ok(s) && !(Bare(s, side, 0.5) && Bare(s, side, 1.5)));
+        }
+        bool KerbAt(int side, double s) => kerbClear[side].Any(r => s >= r.A && s <= r.B);
         var myRank = spans.Max(sp => RankOf(sp.Tags));
         bool Covered(double e, double n, double margin) => others.Near(e, n, margin, tg => tg != road.Tag && !cont.Contains(tg) && others.Rank(tg) >= myRank);
 
@@ -557,7 +560,7 @@ public static class RoadMarkings
         var bare = road.Cars ? [] : spans.Select((sp, i) => (Sp: sp, From: i == 0 ? 0 : sp.From, To: i + 1 < spans.Count ? spans[i + 1].From : len))
             .Where(x => !Carriageway(x.Sp.Tags) && !(x.Sp.Tags.Red == 1 && x.Sp.Tags.Surf is null)).Select(x => (x.From, x.To)).ToList();
         foreach (var side in new[] { -1, 1 })
-            foreach (var (a, z) in Subtract(clear[side], bare).Where(r => r.Item2 - r.Item1 >= 2))
+            foreach (var (a, z) in Subtract(kerbClear[side], bare).Where(r => r.Item2 - r.Item1 >= 2))
                 kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));
         return (marks, kerbs, beacons);
     }

@@ -181,6 +181,29 @@ public class RoadMarkingsTests
     }
 
     [Fact]
+    public void ACarRoadKeepsBothKerbsOverAsphaltOrWaterBehind()
+    {
+        // The Serpentine Bridge: water behind one kerb, the raster's asphalt behind the other; the Mall's apron by Admiralty Arch.
+        var r = Road() with { Cars = true };
+        byte? Ground(double e, double n) => e < E0 ? RoadMarkings.Water : RoadMarkings.Asphalt;
+        var kerbs = RoadMarkings.Place(r, None, Index(r), ground: Ground).Kerbs;
+        foreach (var side in new[] { -1, 1 })
+            Assert.Equal([(0.0, 200.0)], kerbs.Where(k => k.Side == side).Select(k => (k.S0, k.S1)));
+    }
+
+    [Fact]
+    public void AnEdgeLineRunsOnWhereTheKerbDropsOverAsphaltBehind()
+    {
+        // The Hyde Park Corner island: the kerb drops over the at-grade apron, the 1012.1 edge line still marks the ridden carriageway.
+        var r = Road(edge: true);
+        byte? Ground(double e, double n) => e > E0 && n - N0 is > 40 and < 100 ? RoadMarkings.Asphalt : RoadMarkings.Paving;
+        var (ms, kerbs, _) = RoadMarkings.Place(r, None, Index(r), ground: Ground);
+        Assert.Equal(2, kerbs.Count(k => k.Side == 1));
+        var edge = At(ms, 3.5 - RoadMarkings.EdgeLineM);
+        Assert.Equal(200, edge.Sum(m => m.S1 - m.S0), 3);
+    }
+
+    [Fact]
     public void AKerbNeedsGroundThatIsNotAsphaltBehindIt_AndABlisterNeedsFootwayPaving()
     {
         // Hyde Park Corner: the road raster's asphalt runs on past a carriageway's mapped edge. Behind the right (east) kerb the ground is

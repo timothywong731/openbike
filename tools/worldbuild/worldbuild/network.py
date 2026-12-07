@@ -116,6 +116,13 @@ def side_streets(lines, roads, duplicate_m):
     return [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p))]
 
 
+def alongside(lines, roads, duplicate_m):
+    """The side streets only `side_carriageways` keeps (the car road beside a ridden cycle track): they run beside the
+    network, never into it, so no junction barrier closes them where their ways split near it."""
+    plain = {i for _, _, i in side_streets(lines, [r | {"side_carriageways": False} for r in roads], duplicate_m)}
+    return {i for _, _, i in side_streets(lines, roads, duplicate_m)} - plain
+
+
 def _ease(pts, h):
     """Moving average (twice) of an open polyline, mirrored through each end so the ends stay pinned yet the metres next
     to them are eased too; resampled back to 2 m."""
