@@ -143,7 +143,7 @@ public class AssetManifestTests
     // names in the same order, so what is loaded and placed does not change.
     static readonly string[] Species = [TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Oak, TreeSizing.Poplar, TreeSizing.Cherry, TreeSizing.Beech];
 
-    [Fact] public void ShippedTrees_AreEveryModelTreeSizingPicks_WithAFarLodEach()
+    [Fact] public void ShippedTrees_AreEveryModelTreeSizingPicks_WithAFarLodPerLook()
     {
         var m = Shipped();
         var trees = m.Assets.Where(a => a.Family == "trees").ToArray();
@@ -153,7 +153,9 @@ public class AssetManifestTests
             var picked = Enumerable.Range(0, 3000).Select(i => TreeSizing.Model(species, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
             Assert.Equal(picked.Order(), m.Group(species).Order());
         }
-        Assert.All(trees, a => Assert.NotNull(a.FarName));
+        // one far LOD per look (a species' variants share variant 0's; the blossoming cherry keeps its own), so far trees batch by species
+        Assert.Equal(Species.Select(s => $"tree-{s}-0-lod1").Append("tree-cherry-2-lod1").Order(), trees.Select(a => a.FarName!).Distinct().Order());
+        Assert.All(trees, a => Assert.StartsWith(a.Name[..a.Name.LastIndexOf('-')], a.FarName));
         Assert.All(trees, a => Assert.False(a.KitOnly));
         Assert.Equal([4, 7, 10, 11, 12, 13, 14], trees.Select(a => a.KitRow!.Value).Distinct());
     }

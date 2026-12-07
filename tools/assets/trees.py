@@ -1,8 +1,9 @@
 """One tree style for every tree in the game: seven London species (TreeSizing and TreeSpecies in Core pick them by place).
 
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/trees.py
-Writes game/assets/models/urban/tree-<species>-<n>.glb (LOD0) and tree-<species>-<n>-lod1.glb (far LOD), plus the
-editable content/urban/london-trees.blend. Each tree is one mesh with one material, unit height, origin at the trunk
+Writes game/assets/models/urban/tree-<species>-<n>.glb (LOD0) and a far LOD per look, tree-<species>-0-lod1.glb (and the
+blossoming cherry's tree-cherry-2-lod1.glb), which the species' variants share (game/assets/manifest/trees.json "far"), so the far
+trees of a tile batch by species, not by variant; plus the editable content/urban/london-trees.blend. Each tree is one mesh with one material, unit height, origin at the trunk
 base, Blender +Z up (glTF +Y). Vertex colour RGB is the finish; alpha is the sway weight: 0 below 2 m, rising to 1 at
 the top, so foliage_sway bends the whole tree from the root and nothing slides off its branch. UV is the leaf mask: u = 1 on
 leaf faces (0 on bark) and v a phase per leaf cluster, for the shader's translucency and leaf flutter.
@@ -369,6 +370,12 @@ def finish(plan, bark, leaves):
     return colours
 
 
+def far_variant(species, variant):
+    """The variant whose far LOD this one shares: its own if it is in blossom, else variant 0's. From 320 m the variants' few per cent
+    of crown and lean cannot be told apart, and the cross-fade hides the change."""
+    return variant if variant == 2 and "blossom" in SPECIES[species] else 0
+
+
 def build(species, variant, lod, material, scale=None):
     plan = Plan(species, variant)
     bark = bark_mesh(plan, lod)
@@ -446,7 +453,7 @@ def main():
         bpy.context.scene.collection.children.link(collection)
         for variant in range(3):
             height = None
-            for lod in (0, 1):
+            for lod in (0, 1) if far_variant(species, variant) == variant else (0,):
                 ob, height = build(species, variant, lod, material, height)
                 collection.objects.link(ob)
                 for other in bpy.context.scene.objects:

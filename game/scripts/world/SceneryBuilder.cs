@@ -131,6 +131,18 @@ public static class SceneryBuilder {
             p => Multi(p, name + "_far", model.Far, buffer, centre, TreeRange, shadow, TreeNearM, beginFade: TreeFadeM)];
   }
 
+  /// <summary>One tile's trees: a near batch per model (TreeSteps' first step) and a far batch per far mesh, which a species' variants
+  /// share (trees.json), so a tile draws at most one far batch per species beyond TreeNearM. Same centre and ranges as TreeSteps: the
+  /// near and far batches cross-fade as one.</summary>
+  static List<Action<Node3D>> TileTreeSteps(string name, WorldKit kit, List<(string Model, List<Transform3D> Xf)> models, Vector3 centre, bool shadow) {
+    var steps = new List<Action<Node3D>>();
+    foreach (var (model, xf) in models) { var buffer = Packed(xf, centre); var mesh = kit.Trees[model].Near;
+      steps.Add(p => Multi(p, $"{name}_{model}", mesh, buffer, centre, TreeNearM, shadow, endFade: TreeFadeM)); }
+    foreach (var far in models.GroupBy(m => kit.Trees[m.Model].Far)) { var buffer = Packed([.. far.SelectMany(m => m.Xf)], centre);
+      steps.Add(p => Multi(p, $"{name}_{far.Key.ResourceName}", far.Key, buffer, centre, TreeRange, shadow, TreeNearM, beginFade: TreeFadeM)); }
+    return steps;
+  }
+
   /// <summary>Props with a far LOD (a manifest's lod1) as two steps, as TreeSteps: LOD0 to PropLodM from the batch, LOD1 from there to
   /// PropRange, cross-fading over ±PropLodFadeM. The batch must fit in a 250 m tile (PropLodM is sized for one).</summary>
   internal static Action<Node3D>[] LodPropSteps(string name, Mesh near, Mesh far, List<Transform3D> xf, Vector3 centre, bool shadow) {
@@ -335,8 +347,8 @@ public static class SceneryBuilder {
       var sc = TreeSizing.Size(t[3], seed, species);
       Put(tb, (Tile(p.X, p.Z), TreeSizing.Model(species, seed)), new Transform3D(Basis.FromEuler(new Vector3(0, TreeSizing.YawRad(seed), 0)).Scaled(Vector3.One * sc), p));
     }
-    foreach (var ((tile, model), l) in tb)
-      steps.AddRange(TreeSteps($"Tr_{tile.Item1}_{tile.Item2}_{model}", kit.Trees[model], l, TileCentre(tile), kit.Detail > 0));
+    foreach (var tile in tb.GroupBy(kv => kv.Key.Item1))
+      steps.AddRange(TileTreeSteps($"Tr_{tile.Key.Item1}_{tile.Key.Item2}", kit, [.. tile.Select(kv => (kv.Key.Item2, kv.Value))], TileCentre(tile.Key), kit.Detail > 0));
 
     // Railings: a segment every ~2 m along each run, yawed to the run direction. Where OSM draws a run across a ridden road (a park gate
     // standing open, a crossing mapped as one line), the sections reaching onto the carriageway are left out: the lanes stay clear.
