@@ -39,8 +39,9 @@ WALL_OFF = 10.0            # the boundary wall's face from South Carriage Drive'
 # boundary (the line runs 0-1.1 m in front of it), and Park Close (OSM 19851861) beyond the block is open (the DSM at ground)
 WALL_END = 527573.5
 
-# Brick (art bible red brick), dark brick, pale concrete, exposed aggregate, glass, zinc, Portland stone, iron, clock face, roof
-BARRACKS_PALETTE = "cd673d a3523a d8d0c1 8d7a66 3a4750 857e80 d6c9b0 26282c ece4d0 5f6266"
+# Brick (Spence's dark red-brown: the concept and photographs), dark brick, pale concrete, exposed aggregate, glass (dark grey),
+# zinc, Portland stone, iron, clock face, roof
+BARRACKS_PALETTE = "6f3f35 573132 d8d0c1 8d7a66 363c41 857e80 d6c9b0 26282c ece4d0 5f6266"
 BRICK, DARK_BRICK, CONCRETE, AGGREGATE, GLASS, ZINC, STONE, IRON, CLOCK, ROOF = range(10)
 
 
@@ -506,12 +507,28 @@ def facing(normal):
     return (-normal[1], normal[0]), normal
 
 
-def slab(m, at, s0, s1, t0, t1, step, lift, tone, part="Slate"):
+def slab(m, at, s0, s1, t0, t1, step, lift, tone, part="Slate", flat=False):
     """A closed slab draped on the terrain: its top `lift` over the grade on a grid of about `step` metres, its sides down to 0.3 m
-    under the lowest grade."""
+    under the lowest grade. flat: a paved terrace, level on a plane fitted to the grade (refitted without the rises standing 0.3 m
+    over it) and 0.2 m over it, so the ground's small undulations do not show through; where the ground rises higher, it follows.
+    Returns the flat slab's top at (s, t), for what stands on it."""
     ns, nt = max(1, round((s1-s0)/step)), max(1, round((t1-t0)/step))
     top = [[at(s0+(s1-s0)*i/ns, t0+(t1-t0)*j/nt) for i in range(ns+1)] for j in range(nt+1)]
     z = [[m.grade(x, y)+lift for x, y in row] for row in top]
+    if flat:
+        import numpy as np
+        g = np.array(z)-lift
+        jj, ii = np.mgrid[0:nt+1, 0:ns+1]
+        keep = np.ones(g.shape, bool)
+        for _ in range(4):
+            a = np.linalg.lstsq(np.c_[np.ones(keep.sum()), ii[keep], jj[keep]], g[keep], rcond=None)[0]
+            plane = a[0]+a[1]*ii+a[2]*jj
+            keep = g-plane < .3
+        z = (np.maximum(plane+.2, g)+lift).tolist()
+
+        def level(s, t):
+            i, j = (s-s0)/(s1-s0)*ns, (t-t0)/(t1-t0)*nt
+            return max(a[0]+a[1]*i+a[2]*j+.2, m.grade(*at(s, t)))+lift
     floor = min(min(r) for r in z)-lift-.3
     verts = [(x, y, z[j][i]) for j, row in enumerate(top) for i, (x, y) in enumerate(row)]
     idx = lambda i, j: j*(ns+1)+i
@@ -526,6 +543,7 @@ def slab(m, at, s0, s1, t0, t1, step, lift, tone, part="Slate"):
     verts.append((cx, cy, floor))                         # the floor as a fan: a rim n-gon's collinear points make slivers
     faces += [(base+k, base+(r+1) % k, base+r) for r in range(k)]
     m.add(verts, faces, tone, part)
+    return level if flat else None
 
 
 def column(m, x, y, foot, head, r=.2):
@@ -559,7 +577,7 @@ def lido():
     poly = lambda pts: ccw([at(s, t, *f) for s, t, *f in pts])
     g = lambda s, t: m.grade(*at(s, t))
     # The lake front: gravel paving draped on the shore, then the timber deck over the water's edge on posts.
-    slab(m, at, -12.0, 56.0, -12.5, 7.0, 1.0, .1, L_GRAVEL)    # 1 m grid: the terrain humps under the cafe terrace's trees
+    pave = slab(m, at, -12.0, 56.0, -12.5, 7.0, 1.0, .1, L_GRAVEL, flat=True)   # level, following the rise to the cafe's end
     u, n = facing(N)
     deck0 = at(-4.0, 6.9)
     obox(m, deck0, (-u[0], -u[1]), (-n[0], -n[1]), 0, 50.0, 0, -5.6, 15.52, 15.72, L_TIMBER, "Slate")    # deck (u, n) mirrored
@@ -577,7 +595,7 @@ def lido():
     for k in range(10):
         s = 3.25+k*(18.8/9)                               # clear of the brick ends (2.5 and 22.8)
         x, y = at(s, -.3)[:2]
-        column(m, x, y, g(s, -.3)-.05, 18.96)
+        column(m, x, y, pave(s, -.3)-.05, 18.96)
     for s, door in ((5.2, False), (8.6, False), (12.65, True), (16.7, False), (20.1, False)):
         window(m, at, 0, -2.6, N, -s, 1.5 if door else 1.2, 16.0 if door else 16.6, 18.4 if door else 18.2, door)
     for t in (-3.2, -6.6):                                # facing() runs a face's own way: west faces south, east faces north
@@ -603,7 +621,7 @@ def lido():
     for k in range(4):
         s = -11.2+k*2.6
         x, y = at(s, -7.2)[:2]
-        column(m, x, y, g(s, -7.2)-.05, 18.47, .18)
+        column(m, x, y, pave(s, -7.2)-.05, 18.47, .18)
     for s in (-9.9, -7.3, -4.7):
         window(m, at, 0, -8.1, N, -s, 1.0, 16.6, 18.0)
     # The east wing, built into the slope (its roof terrace level with the ground behind, 18.6-19.1): the cafe's front faces the
@@ -635,7 +653,7 @@ def lido():
     # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion)
     for s, t in ((31.5, 4.0), (35.5, 4.0), (43.5, .5), (47.5, .5), (51.5, -1.5), (41.5, -5.5), (46.5, -6.0)):
         x, y = at(s, t)[:2]
-        parasol(m, x, y, g(s, t)+.1)
+        parasol(m, x, y, pave(s, t))
     return m
 
 
@@ -649,46 +667,21 @@ def verify_lido(m):
 
 # ---- the Joy of Life Fountain ---------------------------------------------------------------------------------------------------
 # OSM way 554688834 (the outer pool, 8.6 m across the radius); the game's pool water at 26.44 m OD over its carved floor (25.9).
-# EA DSM (tile 528000_180000): the pavement 26.4-26.5, the outer kerb's coping 26.8-26.9, the inner bowl's rim 27.3 m OD. The bronze
-# group (T. B. Huxley-Jones, 1963: a man and a woman dancing on an entwined stem, four children on rocks at the bowl's edge) is too
-# slender for the DSM; its proportions come from look-only photographs (SOURCES.md).
+# EA DSM (tile 528000_180000): the pavement 26.4-26.5, the outer kerb's coping 26.8-26.9, the inner bowl's rim 27.3 m OD. The 1963
+# bronze group is in copyright (T. B. Huxley-Jones, d. 1968) and is omitted, as the 1948 bronzes are at Trafalgar Square: the bowl
+# plays plain jets.
 JOY = (528076.5, 180452.6)
-# Stone, coping, rock, bronze, dark bronze
-JOY_PALETTE = "dcd4c2 e6dfcf 9d978c 4f6b63 3b4a45"
-J_STONE, J_COPING, J_ROCK, J_BRONZE, J_DARK = range(5)
+# Stone, coping, spray
+JOY_PALETTE = "dcd4c2 e6dfcf e6eef0"
+J_STONE, J_COPING, J_SPRAY = range(3)
 
 
 def circle(r, sides=48, cx=0.0, cy=0.0, phase=0.0):
     return [(cx+r*math.cos(phase+math.tau*i/sides), cy+r*math.sin(phase+math.tau*i/sides)) for i in range(sides)]
 
 
-def limb(m, a, b, width):
-    m.beam(a, b, width, J_BRONZE, "Iron")
-
-
-def child(m, x, y, z, heading, lean):
-    """A child in flight, about 0.9 m long, its body tilted `lean` from level along `heading` (radians)."""
-    c, s = math.cos(heading), math.sin(heading)
-    at = lambda f, side, up: (x+c*f-s*side, y+s*f+c*side, z+up+f*lean)
-    m.oval(*at(0, 0, 0), .24, .24, .2, J_BRONZE, "Iron")                    # body (the beam ends meet inside it)
-    m.oval(*at(.29, 0, .04), .1, .1, .11, J_BRONZE, "Iron")                 # head
-    limb(m, at(0, 0, 0), at(.29, 0, .04), .07)                               # neck (body centre to head centre)
-    for side in (-.08, .08):
-        limb(m, at(-.1, side, -.02), at(-.42, side*2.2, -.12), .07)          # legs
-        limb(m, at(.12, side, .04), at(.44, side*3.5, .2), .055)            # arms, reaching
-    return at(-.05, 0, -.08)
-
-
-def helix(m, x0, y0, z0, z1, r, turns, width, phase=0.0, steps=14):
-    pts = [(x0+r*math.cos(phase+math.tau*turns*i/steps), y0+r*math.sin(phase+math.tau*turns*i/steps), z0+(z1-z0)*i/steps)
-           for i in range(steps+1)]
-    for a, b in zip(pts, pts[1:]):
-        m.beam(a, b, width, J_DARK, "Iron")
-    return pts[-1]
-
-
 def joy_of_life():
-    m = Site("joy-of-life-fountain", JOY, JOY_PALETTE, parts=("Water",))
+    m = Site("joy-of-life-fountain", JOY, JOY_PALETTE, parts=("Water", "Fountain spray"))
     floor = 25.8
     # the outer pool's kerb and broad coping (the pool's own water is the world's, 26.44)
     ring(m, circle(8.62), circle(8.0), floor, 26.62, J_STONE)
@@ -698,42 +691,21 @@ def joy_of_life():
     m.rings(0, 0, [(floor-.05, 2.6, 2.6), (26.75, 2.6, 2.6), (26.75, 2.9, 2.9), (27.12, 4.75, 4.75), (27.3, 4.95, 4.95),
                    (27.3, 4.78, 4.78), (27.0, 4.5, 4.5)], 48, J_STONE)
     m.rings(0, 0, [(27.03, 4.6, 4.6), (27.2, 4.75, 4.75)], 48, 0, "Water")
-    # the bronze group: an entwined stem from the bowl's centre, the man upright, the woman held leaping at his side
-    for k in range(2):
-        helix(m, 0, 0, 26.95, 29.2, .2, 1.25, .11, phase=math.pi*k)
-    m.rings(0, 0, [(29.12, .2, .2), (29.3, .2, .2)], 10, J_DARK, "Iron")
-    # every limb starts inside the body it leaves, so the group is one piece
-    for side, foot in ((-1, (-.08, .1, 29.2)), (1, (.16, -.3, 29.55))):
-        knee = (side*.1, .1 if side < 0 else -.32, 29.65 if side < 0 else 29.95)
-        limb(m, (side*.06, 0, 30.12), knee, .12)
-        limb(m, knee, foot, .1)
-    m.oval(0, 0, 30.4, .2, .15, .42, J_BRONZE, "Iron")                       # torso
-    m.oval(.02, 0, 30.95, .12, .12, .14, J_BRONZE, "Iron")                   # head
-    limb(m, (0, 0, 30.5), (.02, 0, 30.95), .09)                              # neck
-    limb(m, (-.06, 0, 30.62), (-.42, .05, 31.15), .08)                       # left arm up
-    limb(m, (.06, 0, 30.62), (.5, .1, 30.95), .08)                           # right arm to the woman
-    m.oval(.82, .12, 30.95, .42, .14, .15, J_BRONZE, "Iron")                 # her body, nearly level
-    m.oval(1.28, .14, 31.08, .11, .11, .12, J_BRONZE, "Iron")
-    limb(m, (.5, .1, 30.9), (.05, .32, 30.55), .09)                          # her legs trailing
-    limb(m, (.5, .14, 30.95), (.02, -.15, 31.2), .09)
-    limb(m, (1.15, .12, 31.0), (1.45, .25, 31.35), .07)                      # her arm, reaching on
-    # four children on rocks at the bowl's edge, each on a short entwined stem
-    for k in range(4):
-        a = math.pi/4+k*math.pi/2
-        x, y = 4.35*math.cos(a), 4.35*math.sin(a)
-        m.oval(x, y, 27.3, .62, .5, .42, J_ROCK)
-        m.oval(x*1.04+.15, y*1.04-.1, 27.45, .38, .34, .32, J_ROCK)
-        top = helix(m, x, y, 27.55, 28.25, .09, 1.0, .07, phase=a)
-        base = child(m, x, y, 28.45, a+math.pi/2*(1 if k % 2 else -1), .25 if k % 2 else -.15)
-        limb(m, top, base, .07)
+    # plain jets: a central plume and eight low arcs from the bowl's rim toward it
+    m.rings(0, 0, [(26.97, .12, .12), (28.3, .08, .08), (29.2, .03, .03)], 8, J_SPRAY, "Fountain spray")   # from the dish
+    for k in range(8):
+        a = math.tau*k/8
+        p, q, r = ((d*math.cos(a), d*math.sin(a)) for d in (4.3, 3.2, 2.2))
+        m.beam((*p, 26.97), (*q, 27.95), .06, J_SPRAY, "Fountain spray")
+        m.beam((*q, 27.95), (*r, 26.97), .06, J_SPRAY, "Fountain spray")
     return m
 
 
 def verify_joy(m):
     _, verts, tris = bvh(m)
-    assert 2000 < tris <= 20000, tris
+    assert 500 < tris <= 20000, tris
     top = max(v[2] for v in verts)
-    assert 31.0 < top < 31.8, top                        # the group's raised hands and heads
+    assert 29.1 < top < 29.3, top                        # the central jet
     print(f"{m.name}: {tris} triangles, top {top:.2f}")
 
 

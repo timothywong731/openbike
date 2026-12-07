@@ -12,13 +12,14 @@ Kit vocabulary, per part:
 - ground: "rusticated" (channelled), "loggia" (a Greek Doric colonnade screening the ground floor, balustraded on top), "arcade"
   (a segmental arcaded loggia), "colonnade" (coupled Ionic columns on square plinths, balustraded: Park Crescent), "engaged" (engaged
   Ionic columns: Ulster Terrace).
-- balcony: a continuous cast-iron balcony at the first floor.  attic: "mansard" (slate, dormered) or "storey" (stucco, arched windows).
+- balcony: a continuous cast-iron balcony at the first floor.  attic: "mansard" (slate, no dormers) or "storey" (stucco, arched
+  windows).
 - features, each centred at a fraction "at" of the part's front with a width "w" in metres:
   portico (giant columns on the podium, free-standing "free" or attached, "cols" of them, the entablature breaking forward,
   "pediment", "statues" on it), pilasters (giant pilasters, "n" of them), pavilion (giant pilasters paired at the angles under a raised
   attic block, "pediment" optional; "pilasters": False for a plain advanced block under its attic, as Park Square's).
 - arches: triumphal arch screens joining consecutive parts (Chester and Cumberland Terraces).
-- order: the giant order (corinthian unless named); batch: the mesh RegentsDressing merges the terrace into (one draw a batch).
+- order: the giant order (corinthian unless named); batch: descriptive only (the east/south/west group); not used for merging.
 - domes: Sussex Place's pointed domes over its canted bay-turrets, where the DSM peaks.
 """
 
@@ -56,14 +57,14 @@ TERRACES = [
     ]),
     # Cambridge Terrace (NHLE 1244296, Nash, 1825): a 26-window range, rusticated ground floor, projecting bays with paired Doric
     # porches carrying a first-floor balustrade, pilaster strips through the upper floors, continuous cast-iron balcony, dentil cornice
-    # over the third floor, slate mansard with dormers.
+    # over the third floor, slate mansard (its dormers not modelled).
     dict(name="cambridge-terrace", batch="east", front=267, parts=[
         dict(ways=[634233417, 634233418, 634233419, 634233420, 634233421, 634233422, 634233423], storeys=4, ground="rusticated",
              balcony=True, attic="mansard",
              features=[dict(kind="pilasters", at=f, w=7, n=2) for f in (.08, .5, .92)]),
     ]),
-    # Gloucester Gate (Nos 2-11, Nash and J J Scoles, 1827): its own list entry was not reachable; the front follows the park's
-    # register (NHLE 1000246) and the set's vocabulary: rusticated podium, a giant Ionic centre under a pediment, pilastered ends.
+    # Gloucester Gate (Nos 2-11, NHLE 1078322, Grade I, Nash and J J Scoles, 1827): rusticated ground floor, a hexastyle Ionic portico
+    # on No 6 under a pediment, the end houses advanced under their attics (their tetrastyle porticoes are simplified to pavilions).
     dict(name="gloucester-gate", batch="east", order="ionic", front=251, parts=[
         dict(ways=[211497181], storeys=3, ground="rusticated", balcony=True, attic="mansard",
              features=[dict(kind="portico", at=.5, w=22, cols=6, free=False, pediment=True),
@@ -82,8 +83,8 @@ TERRACES = [
     ]),
     # Park Square West (NHLE 1265975, Nos 1-12, Nash, 1823-25), the mirror of Park Square East across the square: an engaged Ionic
     # colonnade framing the ground floor's doors and windows, arcaded first-floor windows, the end and centre blocks advanced and
-    # four storeys with their attic (the centre seven windows, the ends three), dormered mansards between them behind balustraded
-    # parapets. Its front faces the square's garden; OSM draws it house by house (No 1, the London Clinic, to No 11).
+    # four storeys with their attic (the centre seven windows, the ends three), slate mansards (dormers not modelled) between them
+    # behind balustraded parapets. Its front faces the square's garden; OSM draws it house by house (No 1 to No 11).
     dict(name="park-square-west", batch="south", order="ionic", front=78, parts=[
         dict(ways=[683993586, 683993585, 683993584, 683993583, 683993582, 683993581, 683993580, 683993579, 683993578, 683993577,
                    683993576], storeys=3, ground="engaged", balcony=False, attic="mansard",
@@ -91,8 +92,8 @@ TERRACES = [
     ]),
     # Park Square East (NHLE 1322054, Nos 13-24, Nash, c.1823-25): the same composition, three windows at each end and a centre of
     # seven advanced to four storeys, an attached Ionic order on the ground floor under a continuous cast-iron balcony, dentil
-    # cornice, balustraded parapets screening dormered mansards. OSM draws it house by house (No 13 to the south end); No 12's
-    # outline (way 129373081) stands apart in the garden, outside the listed terrace, and is left as it is.
+    # cornice, balustraded parapets screening slate mansards (dormers not modelled). OSM draws it house by house (No 13 to the
+    # south end); No 12's outline (way 129373081) stands apart in the garden, outside the listed terrace, and is left as it is.
     dict(name="park-square-east", batch="south", order="ionic", front=258, parts=[
         dict(ways=[672994211, 673507810, 673507809, 673507808, 673507807, 673507806, 673507805], storeys=3, ground="engaged",
              balcony=True, attic="mansard",
@@ -100,13 +101,13 @@ TERRACES = [
     ]),
     # St Andrew's Place (NHLE 1246155, Nos 1-8, Nash, c.1823): Park Square East's north return, No 1 part of its No 13. As Ulster
     # Terrace: an attached Ionic order on the arcaded ground floor, paired bows at each end (the OSM outline draws them), dentil
-    # cornice and balustraded parapet before dormered mansards. It faces north across St Andrew's Place.
+    # cornice and balustraded parapet before a slate mansard (dormers not modelled). It faces north across St Andrew's Place.
     dict(name="st-andrews-place", batch="south", front=342, parts=[
         dict(ways=[672994228, 672994227, 672994226, 672994225, 672994224, 672994223, 672994222, 672994220], storeys=3,
              ground="engaged", balcony=False, attic="mansard", features=[]),
     ]),
     # Ulster Terrace (NHLE 1357331, Nash, c.1824): an engaged Ionic colonnade on the ground floor as Park Crescent's, three-storey
-    # bows on the end pairs (the OSM outline draws them), balustraded parapet screening the dormers.
+    # bows on the end pairs (the OSM outline draws them), balustraded parapet before a slate mansard (dormers not modelled).
     dict(name="ulster-terrace", batch="south", front=355, parts=[
         dict(ways=[502371367], storeys=3, ground="engaged", balcony=False, attic="mansard", features=[]),
     ]),
@@ -125,7 +126,8 @@ TERRACES = [
     ]),
     # Cornwall Terrace (NHLE 1356971, Decimus Burton under Nash, 1821-23): channelled ground floor, a giant hexastyle Corinthian
     # portico at the centre with its pediment against the attic, tetrastyle porticoes on the end pavilions, first-floor cast-iron
-    # balcony, balustraded parapets screening the dormers, a two-storey bow on No. 1's north return (the OSM outline draws it).
+    # balcony, balustraded parapets before a slate mansard (dormers not modelled), a two-storey bow on No. 1's north return (the OSM
+    # outline draws it).
     dict(name="cornwall-terrace", batch="west", front=35, parts=[
         dict(ways=[438285386], storeys=3, ground="rusticated", balcony=True, attic="mansard",
              features=[dict(kind="portico", at=.5, w=15, cols=6, free=True, pediment=True),
@@ -134,7 +136,7 @@ TERRACES = [
     ]),
     # Clarence Terrace (NHLE 1357311, Decimus Burton under Nash, 1823, rebuilt 1965): a 15-window main range with a hexastyle giant
     # Corinthian portico and shallow pediment, links set back behind screens of giant paired Ionic columns, advanced pavilions with
-    # giant Corinthian pilasters paired at the angles, channelled podium, balustraded parapet, dormered mansards.
+    # giant Corinthian pilasters paired at the angles, channelled podium, balustraded parapet, slate mansards (dormers not modelled).
     dict(name="clarence-terrace", batch="west", front=60, parts=[
         dict(ways=[684901993], storeys=3, ground="rusticated", balcony=True, attic="mansard",
              features=[dict(kind="portico", at=.5, w=14, cols=6, free=True, pediment=True),
@@ -151,7 +153,7 @@ TERRACES = [
     ]),
     # Hanover Terrace (NHLE 1279085, Nash, 1822-23): a segmental arcaded, rusticated loggia with a Grecian cast-iron balustrade, a
     # hexastyle pedimented Roman Doric centre portico with a high-relief tympanum and three acroteria statues, tetrastyle porticoes
-    # on the terminal pavilions, pedimented first-floor windows, dormers behind the blocking course.
+    # on the terminal pavilions, pedimented first-floor windows, a slate mansard behind the blocking course (dormers not modelled).
     dict(name="hanover-terrace", batch="west", order="doric", front=45, parts=[
         dict(ways=[684940107], storeys=3, ground="arcade", balcony=False, attic="mansard", hoods="pediment",
              features=[dict(kind="portico", at=.5, w=15, cols=6, free=False, pediment=True, statues=3),

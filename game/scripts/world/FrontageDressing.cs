@@ -82,7 +82,7 @@ internal sealed class FrontageDressing : IDisposable {
           if (style.Meshes[variant] is null) variant = 0;
           // Each elevation fits its roofline's top (a mansard's ridge, a parapet's coping) to the building's height.
           var basis = new Basis(along * (width / style.Width), Vector3.Up * ((float)height / style.Files[variant].Height), -normal);
-          var signRow = (uint)LondonFacades.SignBlock(trade, style.Files[variant].SignBase, sign) + sign % 8;
+          var signRow = (uint)LondonFacades.SignBlock(trade, style.Files[variant].SignBase, sign, type) + sign % 8;
           var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), type, variant);
           if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
           var pos = origin + along * ((i + .5f - wall.Count / 2f) * width);

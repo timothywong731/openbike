@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace OpenBike.Core.World;
 
-/// <summary>One Regent's Park model (tools/assets/regents.py): its GLB's origin at BNG (E, N) (heights are OD in the model), the batch
-/// RegentsDressing merges it into, and the OSM buildings it stands in for.</summary>
+/// <summary>One Regent's Park model (tools/assets/regents.py): its GLB's origin at BNG (E, N) (heights are OD in the model), its batch
+/// (descriptive only: the east/south/west group; not used for merging), and the OSM buildings it stands in for.</summary>
 public sealed record RegentsSite(string Name, string Batch, double E, double N, string[] Replaces);
 
 /// <summary>The Regent's Park terraces, Park Crescent and lodges of <c>game/assets/manifest/regents.json</c>, as far as their GLBs are

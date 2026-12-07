@@ -314,6 +314,28 @@ def serpentine_bridge():
     m.box(-BRIDGE_ENDS+.06, BRIDGE_ENDS-.06, -6.92, -6.78, deck+.062, deck+.16, 1)
     m.box(-BRIDGE_ENDS+.07, BRIDGE_ENDS-.07, -9.92, -6.86, deck+.055, deck+.088, 9, "Slate")
     m.box(-BRIDGE_ENDS+.04, BRIDGE_ENDS-.04, east+.6, -9.88, deck+.067, deck+.158, 9, "Slate")
+    # The approaches: the DTM is bare earth, so past each abutment the game's grade falls 1-4 m under the deck where the side paths
+    # (OSM, to -56 and +50) run on to the banks. Stone wing walls carry them out until the grade meets the deck, under a coped
+    # parapet; the carriageway between them stays the game's road (the walls start under its edge, below its ribbon).
+    for end in (-1, 1):
+        for face, side in ((east, -1), (west, 1)):
+            inner, outer = side*3.4, face
+            ys = [inner+(outer-inner)*k/6 for k in range(7)]
+            length = next((k for k in range(1, 21) if min(m.grade(end*(BRIDGE_ENDS+k), y) for y in ys) > deck-.4), 20)
+            x0, x1 = sorted((end*BRIDGE_ENDS, end*(BRIDGE_ENDS+length)))
+            low = min(m.grade(x0+(x1-x0)*i/8, y) for i in range(9) for y in ys)-.4
+            m.box(x0, x1, *sorted((inner, outer)), low, deck+.07, 0)
+            a, b = x0+(.02 if end > 0 else .01), x1-(.01 if end > 0 else .02)   # a joint at the abutment; no shared end planes
+            line = face-side*.32
+            m.box(a, b, line-.25, line+.25, deck+.07, deck+1.0, 3)
+            m.box(a-.03 if end < 0 else a, b+.03 if end > 0 else b, line-.3, line+.3, deck+1.0, deck+1.16, 1)
+            if side > 0:                                                         # the deck's surfaces, carried on
+                m.box(a, b, 3.79, line-.25, deck+.065, deck+.158, 9, "Slate")
+            else:
+                m.box(a, b, -6.82, -3.79, deck+.06, deck+.09, 9, "Slate")
+                m.box(a+.01, b-.01, -6.92, -6.78, deck+.062, deck+.16, 1)
+                m.box(a+.02, b-.02, -9.92, -6.86, deck+.055, deck+.088, 9, "Slate")
+                m.box(a+.03, b-.03, line+.25, -9.88, deck+.067, deck+.158, 9, "Slate")
     return m
 
 
@@ -359,6 +381,6 @@ if __name__ == "__main__":
             bridge = asset.name == 'serpentine-bridge'
             road = next(e for e in GRAPH['edges'] if e['id'] == ('west-carriage-drive' if bridge else 'constitution-hill'))
             points = [(p['e'],p['n'],p['h']) for p in road['points']]
-            check_ribbon(asset,mesh,points,road['widthM'],4.5,(-5,5,-44,44) if bridge else (-3,25,-14,14))
+            check_ribbon(asset,mesh,points,road['widthM'],4.5,(-5,5,-64,64) if bridge else (-3,25,-14,14))
         print(f'{asset.name}: {tris} triangles')
         write(asset, prepare_mesh)

@@ -305,11 +305,12 @@ def joy():
     return model("joy-of-life-fountain")
 
 
-def test_joy_is_stone_bronze_and_water(joy):
+def test_joy_is_stone_water_and_plain_jets(joy):
+    """The 1963 bronze group is in copyright (Huxley-Jones, d. 1968) and omitted: no bronze, the central jet is the top."""
     meshes, whole, _ = joy
-    assert sorted(m.name for m in meshes) == ["Iron", "Stone", "Water"]
+    assert sorted(m.name for m in meshes) == ["Fountain spray", "Stone", "Water"]
     assert len(whole.faces) <= 20000
-    assert 31.0 < whole.vertices[:, 1].max() < 31.8               # the dancers' raised hands
+    assert 29.1 < whole.vertices[:, 1].max() < 29.3               # the central jet, 2 m over the bowl's water
 
 
 @pytest.mark.parametrize("where, r, dsm, tol", [
@@ -319,7 +320,7 @@ def test_joy_is_stone_bronze_and_water(joy):
 ])
 def test_joy_kerbs_at_their_dsm_heights(joy, where, r, dsm, tol):
     _, whole, origin = joy
-    pts = [(JOY[0] + r * math.cos(a), JOY[1] + r * math.sin(a)) for a in (.3, 2.0, 3.4, 5.0)]   # clear of the rocks
+    pts = [(JOY[0] + r * math.cos(a), JOY[1] + r * math.sin(a)) for a in (.3, 2.0, 3.4, 5.0)]   # between the jets
     assert np.all(np.abs(tops(whole, origin, pts) - dsm) < tol), where
 
 

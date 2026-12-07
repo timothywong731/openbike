@@ -85,7 +85,9 @@ public sealed class LondonFrontages
             var outEast = winding * dn / width;
             var outNorth = -winding * de / width;
             var road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco");
-            if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street)) continue;
+            // Off a fitted street a backdrop street is not this wall's: fall back to the road it faced before F2.
+            if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street))
+                road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco", backdrops: false);
             var bay = NamedBay(building, outNorth, width);
             if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
                 building.HeightM >= 8 && (width >= 8 || i == primaryWall))
@@ -219,13 +221,15 @@ public sealed class LondonFrontages
         return inside ? nearest : 0;
     }
 
-    string? Facing(double east, double north, double outEast, double outNorth, double baseH, double heightM, double width, bool nash)
+    string? Facing(double east, double north, double outEast, double outNorth, double baseH, double heightM, double width, bool nash,
+        bool backdrops = true)
     {
         string? nearest = null;
         var best = double.PositiveInfinity;
         foreach (var road in _roads)
         foreach (var p in road.Points)
         {
+            if (!backdrops && road.Id == Backdrop) continue;
             var outerCircle = road.Id is "outer-circle-1" or "outer-circle-2";
             if (outerCircle && !nash) continue;
             var mall = road.Id == "the-mall";

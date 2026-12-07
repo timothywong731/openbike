@@ -167,7 +167,7 @@ people, landmarks) switch on their own distance.
 | railing / fence, per 2 m section | 250 m tile | 900 | 250 | 217 m +-20 | 400 m | High only | 596-828 |
 | shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
 | tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TileTreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
-| frontage module | 125 m | 4500 | 1500 | 250 m | 1500 m | on | 810-4507 |
+| frontage module | 500 m (a chunk, `FrontageDressing`) | 4500 | 1500 (not built: needs per-tile switching inside the 500 m batch) | 250 m | 1500 m + the batch's radius (`FrontageDressing`) | on | 810-4507 |
 | hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
 | vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
 

@@ -32,12 +32,12 @@
    0,
    0
   ],
-  "finish": "bronze"
+  "finish": "dark-bronze"
  },
  "parts": [
   {
    "glb": "sources/lion-straight.glb",
-   "finish": "bronze",
+   "finish": "dark-bronze",
    "share": 0.99,
    "height_m": 3.25,
    "cut_below_m": 0.04,

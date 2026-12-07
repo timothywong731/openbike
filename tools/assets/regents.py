@@ -675,7 +675,8 @@ def write(name, m, origin):
 
 def manifest():
     """game/assets/manifest/regents.json: each GLB's site (its origin; heights are OD, so h 0; the model's axes are the world's, bearing
-    180 in StatueSite's convention), the batch RegentsDressing merges it into, and the OSM buildings it replaces."""
+    180 in StatueSite's convention), its batch (descriptive only: the east/south/west group; not used for merging), and the OSM
+    buildings it replaces."""
     assets = []
     for t in spec.TERRACES:
         o = SURVEY["terraces"][t["name"]]["origin"]

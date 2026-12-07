@@ -76,15 +76,36 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("apsley-house") && Math.Abs(e - 528381) < 20 && Math.Abs(n - 179900) < 20
     || kit.Heritage.Contains("serpentine-south") && Math.Abs(e - 526761) < 16 && Math.Abs(n - 179994) < 17
     || kit.Heritage.Contains("serpentine-north") && e is > 526976 and < 527026 && n is > 180251 and < 180289
-    || kit.Heritage.Contains("nelson-column") && double.Hypot(e - 530018.74, n - 180419.57) < 10
+    // the column's podium (trafalgar.py): its lion plinths reach 16.9 m out on the diagonals, the lowest step 1.6 m beyond
+    || kit.Heritage.Contains("nelson-column") && double.Hypot(e - 530018.74, n - 180419.57) < 19
     || kit.Heritage.Contains("duke-of-york-column") && double.Hypot(e - 529758.75, n - 180251.88) < 4
     || kit.Heritage.Contains("mall-artillery-memorial") && double.Hypot(e - 529809.61, n - 180158.84) < 6.5
-    || kit.Heritage.Contains("trafalgar-square") && e is > 529938 and < 530065 && n is > 180471 and < 180546
+    || kit.Heritage.Contains("trafalgar-square") && (e is > 529938 and < 530065 && n is > 180471 and < 180546
+      // the square inside its side walls, north of the south carriageway (fountains, corner plinths, terrace), in trafalgar.py's frame
+      || TrafalgarSite.Local(e, n) is var (x, y) && x is > -52 and < 54 && y is > 8 and < 72)
     // Horse Guards on its OSM footprint, in horse_guards.py's frame (x along the Parade front, y toward Whitehall)
     || kit.Heritage.Contains("horse-guards") && Math.Abs((e - 530088.6) * .2198 - (n - 180090) * .9755 + 2.5) < 48
       && (e - 530088.6) * .9755 + (n - 180090) * .2198 is > -28.5 and < 26
     || kit.Heritage.Contains("st-martin-in-the-fields") && e is > 530079 and < 530127 && n is > 180529 and < 180554
-    || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18;
+    || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18
+    // Hyde Park Barracks' boundary wall (hyde_west.wall_line: South Carriage Drive's centreline 10 m south) and the gate's apron
+    || kit.Heritage.Contains("hyde-park-barracks") && e is > 527230 and < 527573.5 && n is > 179715 and < 179760
+      && BarracksWall(e, n) is var wall && (wall < .9 || Math.Abs(e - 527456) < 9 && wall < 5.5);
+
+  // hyde_west.wall_line() simplified to 0.15 m (BNG).
+  static readonly (double E, double N)[] BarracksLine = [(527231.01, 179722.43), (527374.72, 179728.85), (527392.82, 179729.83),
+    (527408.95, 179731.04), (527446.91, 179734.44), (527480.87, 179738.26), (527504.78, 179741.31), (527572.1, 179750.64)];
+
+  static double BarracksWall(double e, double n) {
+    var best = double.MaxValue;
+    for (var i = 0; i + 1 < BarracksLine.Length; i++) {
+      var (a, b) = (BarracksLine[i], BarracksLine[i + 1]);
+      double de = b.E - a.E, dn = b.N - a.N;
+      var t = Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / (de * de + dn * dn), 0, 1);
+      best = Math.Min(best, double.Hypot(e - a.E - t * de, n - a.N - t * dn));
+    }
+    return best;
+  }
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
       WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand,
@@ -320,10 +341,6 @@ internal static class UrbanDressing {
           Add("cycle-road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, MathF.PI / 2));
           break;
         }
-    if (kit.Heritage.Contains("trafalgar-square"))
-      foreach (var (e, n) in new[] { (529961d, 180483d), (529975d, 180486d), (530009d, 180496d), (530029d, 180502d) })
-        if (Legal(e, n, .7))
-          Add("ceremonial-lantern", At(e, n, hm.HeightAt(e, n)), Basis.Identity);
     if (kit.Urban.ContainsKey("mall-garden-wall")) {
       // The two garden boundaries are mapped separately from the pedestrian railings along The Mall.
       (double Height, (double E, double N)[] Points)[] gardenWalls = [
