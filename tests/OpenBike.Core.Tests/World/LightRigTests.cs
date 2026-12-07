@@ -35,6 +35,13 @@ public class LightRigTests {
     Assert.True(Overcast.CloudCover > Golden.CloudCover);
   }
 
+  [Fact] public void GrassLift_SunlitRigsKeepThe012Lawn_OvercastLiftsLess() {
+    // the lawn's bounce lift (terrain.tres grass_lift) stands in for sunlit facades lighting the shade: 0.25 under a sun (0.12's lawn);
+    // an overcast sky has no sunlit facades and already fills the shade (ambient 1.6), so the lawn takes less (0.11's Overcast lawn)
+    Assert.Equal(0.25f, Golden.GrassLift); Assert.Equal(0.25f, Midday.GrassLift);
+    Assert.InRange(Overcast.GrassLift, 0.05f, Golden.GrassLift - 0.05f);
+  }
+
   [Fact] public void SunRotation_MatchesGodotsLightFrame() {
     // the 0.10.0 sun: 44 deg up at azimuth 236 (WSW) was RotationDegrees (-44, 304, 0) in RideScene
     var (x, y) = LightRig.SunRotationDeg(44, 236);

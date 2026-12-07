@@ -51,7 +51,9 @@ shade, which the rig's sky fill does not carry. The hard surfaces emit `albedo x
 red asphalt 1.2 x `red_lift` 1.6, setts 1.0, flags and gravel 0.6 (their concept sunlit/shade ratios are higher). Grass and the wood
 floor take `grass_lift` 0.25 of their albedo half-greyed: at 0.6 of the full albedo the lawn in shade came out nearly as bright as in
 the sun and neon green, and the tree shadows vanished (lawn sun/shade ~2.2 and saturation ~0.75 now, the concept's 1.3-2.4 and
-0.6-0.8, its shaded lawn a muted green). Fitted to the concept: with the measured response of this renderer (sunlit roughly 3x
+0.6-0.8, its shaded lawn a muted green). The lift is the light rig's (`LightRig.GrassLift`, set on each ride's terrain): golden
+hour and midday keep 0.25; Overcast takes 0.15, as its sky lights the shade itself and no sunlit facade bounces into it, and at
+0.25 its lawn read brighter than 0.11's (green p50 161 against 156; 0.15 gives 156, saturation 0.81). Fitted to the concept: with the measured response of this renderer (sunlit roughly 3x
 albedo, sky-only shade roughly 0.2x after AgX), a lift of about 1.2 brings the asphalt's sun/shade ratio from ~12 to ~2.5.
 `shade_lift` is a material uniform: if a later light rig gives the shade more fill, lower it there, not the albedos. Open for that
 work: park paths are asphalt and keep its 1.2, so tree shadows on them stay faint (0.12 review, the Hyde Park paths).
