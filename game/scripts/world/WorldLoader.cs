@@ -229,7 +229,7 @@ public static class WorldLoader {
 
   /// <summary>The terrain shader's surface weights per landcover cell (RGBA: paving, grass, wood, gravel; none = asphalt). Water's banks
   /// read as grass; the Palace gardens' woods as lawn; the Trafalgar Square precinct as paving; Horse Guards Parade as gravel.
-  /// <paramref name="red"/>: where the asphalt is the Mall's red (the roundabout round the Memorial, PalaceSite.InRedRing), one byte a
+  /// <paramref name="red"/>: where the asphalt is the Mall's red (the roundabout round the Memorial, PalaceSite.InRedRing; the plaza before the Palace, InRedPlaza), one byte a
   /// cell; null where there is none.</summary>
   static byte[] LandcoverWeights(byte[] lc, TerrainInfo info, bool palace, bool square, out byte[]? red) {
     var rgba = new byte[info.Cols * info.Rows * 4];
@@ -243,7 +243,9 @@ public static class WorldLoader {
         if (palace && cls == 3) { var blend = (float)PalaceSite.GardenBlend(e, n); (g, b) = (blend, 1 - blend); }
         if (square && cls != 2 && NearbySite.TrafalgarPrecinct(e, n)) (r, g, b, a) = (1, 0, 0, 0);
         if (cls is 0 or 4 && NearbySite.HorseGuardsParade(e, n)) (r, g, b, a) = (0, 0, 0, 1);
-        if (palace && cls == 4 && PalaceSite.InRedRing(e, n)) (red ??= new byte[info.Cols * info.Rows])[y * info.Cols + x] = 255;
+        var plaza = palace && cls is 0 or 4 && PalaceSite.InRedPlaza(e, n);   // the plaza before the Palace: red asphalt, paved or road
+        if (plaza) (r, g, b, a) = (0, 0, 0, 0);
+        if (palace && cls == 4 && PalaceSite.InRedRing(e, n) || plaza) (red ??= new byte[info.Cols * info.Rows])[y * info.Cols + x] = 255;
         var o = (y * info.Cols + x) * 4;
         rgba[o] = (byte)(r * 255); rgba[o + 1] = (byte)(g * 255); rgba[o + 2] = (byte)(b * 255); rgba[o + 3] = (byte)(a * 255);
       }
@@ -307,8 +309,8 @@ public static class WorldLoader {
         if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
         var ribbon = MeshBuilders.RoadRibbon(pts, width, r.Closed, SideLift);
         for (var k = 1; k < ribbon.Colors.Length; k += 4) ribbon.Colors[k] = width / 16f; // the shader lays setts and flags across it
-        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]) || PalaceSite.InMemorial(p[0], p[1])))
-          ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on);
+        if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]) || PalaceSite.InMemorial(p[0], p[1]) || surface != 1 && PalaceSite.InRedPlaza(p[0], p[1])))
+          ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on, plaza: surface != 1);
         if (ribbon.Indices.Length > 0) l.Add(ribbon);
       }
     }

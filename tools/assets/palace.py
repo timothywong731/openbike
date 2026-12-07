@@ -32,8 +32,11 @@ def site(e, n):
     return (e - E0) * UE + (n - N0) * UN, -(e - E0) * UN + (n - N0) * UE
 
 
-MU, MV = site(529154, 179739)   # Victoria Memorial centre
-MEMORIAL_GROUND_R = 34          # Core.World.PalaceSite.MemorialGroundRadius: the basin lip plus one terrain cell
+MU, MV = site(529157.1, 179739.2)   # Victoria Memorial centre, Core.World.PalaceSite.MemorialE/N: OSM 374945234 and its pools
+MEMORIAL_GROUND_R = 30              # Core.World.PalaceSite.MemorialGroundRadius: the pools' outer wall plus one terrain cell
+MEMORIAL_M = 37                     # Core.World.PalaceSite.MemorialM: the paved surround's kerb, before the roundabout
+STATUES = ROOT / "tools/assets/statues"
+ROAD_H = 5.8   # the pavement round the memorial (EA LiDAR DTM 5.7-5.9 m AOD), which the statues' recipes measure plinth_m from
 
 
 def xyz(p):
@@ -50,27 +53,34 @@ PALETTE = {
     "glass": "526674", "glasslight": "718694", "iron": "20272a", "gold": "d8a537",
     "bronze": "4b4a3e", "roof": "777e80", "paving": "b4ac9d", "pavinglight": "bbb4a5",
     "joint": "a49c8f", "water": "4e9eaf", "soil": "5b4835", "lawn": "7f9d43",
-    "red": "c64535", "flowerlight": "e9674c", "white": "f0e2c2",
+    "red": "a82329", "flowerlight": "dd3236", "white": "f0e2c2", "marble": "f2ead8",   # red: scarlet geraniums
 }
+# The memorial is one marble surface: granite steps and walls and shadowed panels are vertex tints ("Finish", linear, multiplied
+# into the marble by the game's landmark_stone shader), so its stonework costs one draw rather than four. Material "marble:granite".
+TINTS = {"": (1, 1, 1), "granite": (.6, .58, .58), "shadow": (.34, .32, .31), "warm": (.95, .91, .84)}
+VERTEX_COLOURED = {"marble"}
 MATERIALS = {}
 BASE_CHECKS = []
 CLEARANCE_CHECKS = []
 TREES = []
 LAMPS = []   # (u, v, h) of the forecourt's lamp markers
+STATUE_MARKERS = []   # (name, u, v, h, (fu, fv)): where the game stands a ring-fenced statue (tools/assets/statues), front toward (fu, fv)
 
 
 class Batch:
     """One mesh per material, with repeated details baked together rather than thousands of nodes."""
     def __init__(self, name):
         self.name = name
-        self.parts = defaultdict(lambda: ([], []))
+        self.parts = defaultdict(lambda: ([], [], []))
         self.objects = []
 
     def mesh(self, vertices, faces, material):
-        verts, polys = self.parts[material]
+        material, _, tint = material.partition(":")
+        verts, polys, tints = self.parts[material]
         start = len(verts)
         verts.extend(xyz(p) for p in vertices)
         polys.extend(tuple(start + i for i in f) for f in faces)
+        tints.extend([TINTS[tint]] * len(faces))
 
     def box(self, p, size, material, yaw=0):
         u, v, z = p
@@ -114,12 +124,12 @@ class Batch:
     def pediment(self, u, v, z, width, height, depth, material):
         self.mesh([(u-width/2,v,z),(u+width/2,v,z),(u,v,z+height),
                    (u-width/2,v-depth,z),(u+width/2,v-depth,z),(u,v-depth,z+height)],
-                  [(0,1,2),(5,4,3),(0,3,4,1),(1,4,5,2),(2,5,3,0)], material)
+                  [(2,1,0),(3,4,5),(1,4,3,0),(2,5,4,1),(0,3,5,2)], material)   # outward: the front, at v, faces +v
 
     def finish(self):
         collection = bpy.data.collections.new(self.name)
         bpy.context.scene.collection.children.link(collection)
-        for material, (vertices, faces) in self.parts.items():
+        for material, (vertices, faces, tints) in self.parts.items():
             if not faces:
                 continue
             assert all(math.isfinite(x) for v in vertices for x in v), self.name
@@ -131,11 +141,16 @@ class Batch:
                 for loop in mesh.loops:
                     p = mesh.vertices[loop.vertex_index].co
                     uv.data[loop.index].uv = p.x, p.y
+            if material in VERTEX_COLOURED:
+                finish = mesh.color_attributes.new(name="Finish", type="BYTE_COLOR", domain="CORNER")
+                for poly in mesh.polygons:
+                    for loop in poly.loop_indices:
+                        finish.data[loop].color = (*tints[poly.index], 1)
             mesh.update()
             obj = bpy.data.objects.new(mesh.name, mesh)
             collection.objects.link(obj)
             self.objects.append(obj)
-        return sum(len(f)-2 for _, faces in self.parts.values() for f in faces)
+        return sum(len(f)-2 for _, faces, _ in self.parts.values() for f in faces)
 
 
 def ico():
@@ -208,6 +223,12 @@ class SiteData:
                 return False
         return True
 
+    def surround(self, r, t):
+        """The memorial's paved surround, r m out at t degrees (polar): the unlowered ground, held flat inside 29.5 m where the
+        pools' carve dips it, 0.1 m up."""
+        a = math.radians(t); r = max(r, 29.5)
+        return self.terrain(MU + r * math.cos(a), MV + r * math.sin(a)) + .1
+
     def height(self, u, v):
         """Ground to build on: inside the memorial no higher than its basin floor, as Core PalaceSite.MemorialGround draws it."""
         h = self.terrain(u, v)
@@ -227,11 +248,21 @@ class SiteData:
         return a*(1-fy)+b*fy
 
 
+# The east front is authored to its old 20.2 m and stretched upright about its floor: its parapet then meets the EA LiDAR's
+# 30.2-30.5 m AOD over the 6.35 m forecourt, the published 24 m (Wikipedia), the bays keeping their 4.15 m pitch.
+PALACE_FLOOR, PALACE_STRETCH = 5.85, (30.35 - 5.85) / (26.075 - 5.85)
+
+
+def stretch(batch, floor, k):
+    for verts, _, _ in batch.parts.values():
+        verts[:] = [(x, y, floor + (z - floor) * k) for x, y, z in verts]
+
+
 def palace(batch, data):
-    floor = 5.85
+    floor = PALACE_FLOOR
     # Keep the actual rear footprint as a quieter complete volume, behind the detailed east front.
     ring = [(u,min(v,-2)) for u,v in (site(*p) for p in data.palace["footprint"])]
-    vertices = [(u,v,min(floor-1,data.palace["base_h"])) for u,v in ring] + [(u,v,24) for u,v in ring]
+    vertices = [(u,v,min(floor-1,data.palace["base_h"])) for u,v in ring] + [(u,v,24.6) for u,v in ring]
     n = len(ring)
     batch.mesh(vertices, [tuple(reversed(range(n))),tuple(range(n,n*2))] +
                [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)], "shade")
@@ -261,7 +292,7 @@ def palace(batch, data):
         u = (i-12)*4.15
         for z,h in [(9.05,2.5),(14.45,3.8),(19.45,2.8),(23.15,1.15)]:
             w = 1.65 if z<22 else 1.4
-            batch.box((u,-.61,z),(w,.18,h),"glass" if (i%4) else "glasslight")
+            batch.box((u,-.605,z),(w,.21,h),"glass" if (i%4) else "glasslight")   # its face meets the mullions
             for side in (-1,1):
                 batch.box((u+side*(w/2+.12),-.02,z),(.24,.65,h+.36),"trim")
             batch.box((u,.04,z-h/2-.16),(w+.65,.85,.25),"trim")
@@ -327,101 +358,117 @@ def robed_figure(batch, p, size, material, seated=False, facing=(0,1)):
         if seated:
             batch.ellipsoid(at(side*size*.14,size*.24,size*.3),scale(size*.12,size*.25,size*.12),material)
     if seated:
-        batch.box(at(0,-size*.12,size*.4),(size*.68,size*.3,size*.8),material,math.atan2(-fu,fv))
+        batch.box(at(0,-size*.12,size*.4+.01),(size*.68,size*.3,size*.8),material,math.atan2(-fu,fv))   # 1 cm up: no coplanar base
 
 
-def lion(batch, u, v, z, side):
-    # Broad mane, muzzle, forward paws and tail keep the bronze groups readable at riding distance.
-    batch.ellipsoid((u,v,z+1.4),(1.05,2.05,1.3),"bronze",True)
-    batch.ellipsoid((u,v+side*1.35,z+2.25),(1.1,1.0,1.15),"bronze",True)
-    batch.ellipsoid((u,v+side*1.9,z+2.35),(.65,.65,.7),"bronze",True)
-    batch.ellipsoid((u,v+side*2.35,z+2.1),(.48,.45,.32),"bronze")
-    for x in (-.65,.65):
-        batch.beam((u+x,v+side*1.1,z+1.3),(u+x,v+side*1.65,z+.24),.4,"bronze")
-        batch.ellipsoid((u+x,v+side*1.9,z+.2),(.42,.65,.24),"bronze")
-        batch.ellipsoid((u+x,v+side*1.6,z+3.1),(.23,.2,.3),"bronze")
-    batch.beam((u+.7,v-side*1.2,z+1),(u+1.3,v-side*2.1,z+.3),.17,"bronze")
-    batch.ellipsoid((u+1.3,v-side*2.1,z+.3),(.22,.23,.22),"bronze")
+def polar(r, t, h):
+    """A point r m from the memorial's centre, t degrees from +u toward +v (90 = east, down The Mall)."""
+    a = math.radians(t)
+    return (MU + r * math.cos(a), MV + r * math.sin(a), h)
+
+
+def sweep(batch, profile, t0, t1, segs, material, caps=None):
+    """A solid turned about the memorial's axis from t0 to t1 degrees. profile(t) is the closed (r, h) outline at angle t,
+    counter-clockwise with r to the right and the same number of points at every t. caps: index tuples splitting the outline
+    into convex pieces for the two end faces (default: the outline itself); a full turn has none."""
+    full = t1 - t0 >= 360
+    rows = segs if full else segs + 1
+    rings = [[polar(r, t, h) for r, h in profile(t)] for t in (t0 + (t1 - t0) * j / segs for j in range(rows))]
+    n = len(rings[0])
+    assert all(len(ring) == n for ring in rings)
+    faces = [(j * n + i, (j + 1) % rows * n + i, (j + 1) % rows * n + (i + 1) % n, j * n + (i + 1) % n)
+             for j in range(segs) for i in range(n)]
+    if not full:
+        pieces = caps or [tuple(range(n))]
+        faces += pieces + [tuple(segs * n + i for i in reversed(piece)) for piece in pieces]
+    batch.mesh([p for ring in rings for p in ring], faces, material)
+
+
+def plinth(name):
+    """The statue's mounting height above the road, from its recipe (tools/assets/statues/<name>/recipe.json)."""
+    return json.loads((STATUES / name / "recipe.json").read_text())["plinth_m"]
+
+
+# The memorial's plan, from OSM and the EA LiDAR (docs/superpowers/plans/2026-12-07-palace-group.md): the podium to 16 m at 7.6 m AOD,
+# crescent pools from 16 to 26 m (water 5.4 m) either side, a flight of steps east and west between them, the stepped pylon with the
+# four seated groups, the gilt upper stage and Victory, and the four lion groups at the pools' ends flanking the flights.
+POOLS = [(-66, 66), (114, 246)]    # OSM 374945232 (south-east) and 374945230 (north-west), degrees from +u toward +v
+FLIGHTS = [(66, 114), (246, 294)]  # the east and west steps between them
+PLATFORM_H, WATER_H = 7.6, 5.4
+POOL_IN, POOL_OUT, WALL_OUT = 16.0, 26.0, 26.6
+LIONS = [(60, 1), (120, 1), (240, -1), (300, -1)]   # pedestal bearing, facing +v (The Mall) or -v (the Palace)
+LION_R = 22.5
 
 
 def memorial(batch, data):
-    mu,mv = MU,MV
-    floor = data.memorial_base  # the rim's lowest ground: the pools' floor, as the terrain pipeline carves it under the water
-    base = floor + 1.04         # the raised podium's datum, so the top step meets the DTM platform (7.6-7.8 m)
-    # Three steps rise out of the pool to the podium; the lowest one's 0.3 m skirt stays in the ground where the rim is higher.
-    for i,(r,mat) in enumerate([(27.9,"stone"),(27.2,"trim"),(26.5,"stone")]):
-        z = -.3 if i == 0 else i*(base-floor)/3
-        batch.cylinder((mu,mv,floor+z),r,(i+1)*(base-floor)/3-z,mat,sides=64)
-    for r,z,h,mat in [(25.8,0,.24,"shade"),(24.9,.24,.25,"trim"),(23.8,.49,.25,"stone"),
-                      (22.5,.74,.28,"trim"),(20.8,1.02,.35,"stone"),(18.8,1.37,.35,"trim")]:
-        batch.cylinder((mu,mv,base+z),r,h,mat,sides=64)
-    batch.box((mu,mv,base+3.1),(10,9,2.8),"stone")
-    batch.box((mu,mv,base+4.7),(8.2,7.8,.5),"trim")
-    batch.box((mu,mv,base+9.5),(5.4,5.1,9.2),"stone")
-    # The cornice collars stack flush from the shaft top (base+14.1) to the platform (base+15.35).
-    for z,w,h in [(5.1,7.2,.5),(13.9,6.1,.45),(14.425,5.4,.6),(15.0375,4.8,.625)]:
-        batch.box((mu,mv,base+z),(w,w,h),"trim")
+    floor = data.memorial_base   # the pools' carved bed, the lowest ground inside the outer wall (Core PalaceSite.MemorialBase)
+    plat = PLATFORM_H
+    batch.cylinder((MU,MV,floor),POOL_IN,plat-floor,"marble",sides=72)   # the podium, its side the pools' inner retaining wall
+    # The pylon on its two granite steps; the main block, the upper stage and the drum Victory's globe stands on.
+    for (w,z0,z1,mat) in [(16,plat-.05,7.95,"marble:granite"),(14,7.9,8.3,"marble:granite"),(9,8.25,17.4,"marble"),
+                          (10,17.35,17.9,"marble:warm"),(6.4,17.85,21.0,"marble"),(7.2,20.95,21.35,"marble:warm")]:
+        batch.box((MU,MV,(z0+z1)/2),(w,w,z1-z0),mat)
+    victory_h = ROAD_H + plinth("victory")
+    batch.cylinder((MU,MV,21.3),1.6,victory_h-.5-21.3,"marble",top=1.25,sides=16)
+    batch.cylinder((MU,MV,victory_h-.55),1.35,.55,"gold",top=1.1,sides=16)
+    STATUE_MARKERS.append(("victory",MU,MV,victory_h,(0,1)))
+    # Queen Victoria enthroned on the east face, looking down The Mall, before a shadowed niche under a pediment.
+    queen_h = ROAD_H + plinth("queen-victoria")
+    # Her group is 5.0 x 3.3 m (the statue's bounds): its back 1.67 m behind her pivot, which stands 1.72 m out from the pylon.
+    batch.box((MU,MV+4.4+1.8,(8.27+queen_h-.35)/2),(5.3,3.6,queen_h-.35-8.27),"marble")
+    batch.box((MU,MV+4.3+1.95,queen_h-.2),(5.7,3.9,.4),"marble:warm")
+    batch.box((MU,MV+4.52,15.4),(4.4,.06,4.6),"marble:shadow")
+    batch.pediment(MU,MV+5.05,17.88,6.2,1.3,.65,"marble:warm")
+    STATUE_MARKERS.append(("queen-victoria",MU,MV+4.5+1.72,queen_h,(0,1)))
+    # Motherhood toward the Palace, Justice toward Green Park, Truth toward St James's Park: seated marble groups on pedestals.
+    for fu,fv in ((0,-1),(-1,0),(1,0)):
+        batch.box((MU+fu*5.95,MV+fv*5.95,(8.27+11.6)/2),(5.0 if fv else 3.1,3.1 if fv else 5.0,11.6-8.27),"marble")
+        robed_figure(batch,(MU+fu*5.6,MV+fv*5.6,11.6-.02),3.8,"marble",True,(fu,fv))
+    # Courage and Constancy, gilt, seated at the foot of Victory's drum.
+    for du in (-2.6,2.6):
+        robed_figure(batch,(MU+du,MV,21.33),2.6,"gold",True)
     if BLOCKOUT:
-        batch.cylinder((mu,mv,base+15.4),2.3,8.1,"gold",top=.4,sides=8)
         return
-    # Dark plaques and recessed panels, with a large seated Queen facing The Mall.
-    batch.box((mu,mv+2.59,base+7.7),(3.8,.07,4.8),"shade")
-    robed_figure(batch,(mu,mv+3.1,base+5.0),5.2,"trim",True)
-    batch.cylinder((mu,mv+3.13,base+10.9),.61,.3,"stone",top=.55,sides=10)
-    # The other three faces: a figure facing outward with its back to the shaft, on a pedestal projecting from the base.
-    # The pedestal starts at the 7.2 m slab's edge, so its top abuts the slab's top rather than z-fighting with it.
-    for fu,fv in ((-1,0),(1,0),(0,-1)):
-        face = 2.7 if fu else 2.55
-        mid, depth = (3.6+face+2.9)/2, face+2.9-3.6
-        batch.box((mu+fu*mid,mv+fv*mid,base+3.535),(depth if fu else 2.6,2.6 if fu else depth,3.63),"stone")
-        robed_figure(batch,(mu+fu*(face+1),mv+fv*(face+1),base+5.35),3.7,"stone",True,(fu,fv))
-    batch.cylinder((mu,mv,base+15.35),2.5,.75,"shade",top=1.8,sides=10)
-    for du in (-2.25,2.25):
-        robed_figure(batch,(mu+du,mv,base+15.7),2.6,"gold",True)
-    # A drum carries the Victory from the platform up to her feet; she keeps her height for the skyline.
-    batch.cylinder((mu,mv,base+16.1),1.3,1.9,"stone",top=1.25,sides=10)
-    robed_figure(batch,(mu,mv,base+18),4.3,"gold")
-    # Layered swept feather solids, rather than a flat angel-shaped card.
-    for side in (-1,1):
-        for j in range(7):
-            a = (mu+side*.65,mv-.2,base+20.55-j*.1)
-            b = (mu+side*(3.25+j*.12),mv-.8-j*.07,base+23.4-j*.37)
-            batch.beam(a,b,.38,"gold",depth=.18)
-            batch.ellipsoid(b,(.18,.13,.34),"gold")
-    batch.beam((mu-.6,mv+.1,base+21.0),(mu-1.15,mv+.3,base+23.6),.2,"gold")
-    batch.beam((mu+.6,mv+.1,base+21.0),(mu+1.5,mv+.6,base+21.8),.2,"gold")
-    for du in (-.23,0,.23):
-        batch.beam((mu-1.15,mv+.3,base+23.45),(mu-1.15+du,mv+.3,base+24.3),.06,"gold")
-    # The fountain ring at the real pools' level, over the floor and the lowest step. Core's MemorialGround lowers the ground
-    # to the floor out to 34 m, and no 2 m terrain or 4 m paving grid can follow the step at the lip. So a paved surround that
-    # follows the plaza covers the ring from 30.7 m to 36 m, with a basin wall inside and a kerb outside. The ring is
-    # continuous, because the lowered ground would leave the old quadrant gaps as pits (OSM's two pools: M10 Palace rebuild).
-    def plaza(r, t):
-        return data.terrain(mu+r*math.cos(t), mv+r*math.sin(t)) + .1
-    for j in range(64):
-        a, b = j*math.tau/64, (j+1)*math.tau/64
-        batch.mesh([(mu+r*math.cos(t),mv+r*math.sin(t),floor+.45) for r,t in ((27.1,a),(31,a),(31,b),(27.1,b))],
-                   [(0,1,2,3)],"water")
-        batch.beam((mu+31*math.cos(a),mv+31*math.sin(a),plaza(31,a)+.05),
-                   (mu+31*math.cos(b),mv+31*math.sin(b),plaza(31,b)+.05),.6,"trim",depth=.5)
-    rings, angles = (30.7,31.5,32.5,33.5,34.5,35.3,36), [j*math.tau/128 for j in range(128)]
-    n = len(rings)
-    batch.mesh([(mu+r*math.cos(t),mv+r*math.sin(t),plaza(r,t)) for t in angles for r in rings],
-               [(j*n+i,j*n+i+1,(j+1)%128*n+i+1,(j+1)%128*n+i) for j in range(128) for i in range(n-1)],"paving")
-    def wall(r, bottom, inward):
-        """A ring wall from the surround's edge at radius r down to bottom(t), facing the centre or away from it."""
-        batch.mesh([p for t in angles for p in ((mu+r*math.cos(t),mv+r*math.sin(t),plaza(r,t)),
-                                                (mu+r*math.cos(t),mv+r*math.sin(t),bottom(t)))],
-                   [(2*j,2*k,2*k+1,2*j+1) if inward else (2*j,2*j+1,2*k+1,2*k)
-                    for j in range(128) for k in [(j+1)%128]],"trim")
-    wall(30.7, lambda t: floor-.05, True)      # the basin wall, down to the floor
-    wall(36, lambda t: plaza(36,t)-.4, False)  # the kerb, 0.3 m into the plaza
-    for du in (-14.5,14.5):
-        for dv in (-14,14):
-            batch.box((mu+du,mv+dv,base+2),(5.2,6.5,2.8),"stone")
-            batch.box((mu+du,mv+dv,base+3.5),(5.6,6.8,.25),"trim")
-            lion(batch,mu+du,mv+dv,base+3.65,1 if dv>0 else -1)
-            robed_figure(batch,(mu+du-2.0,mv+dv-.5,base+3.65),2.7,"bronze")
+    # The pools: the podium's granite parapet along them, the water, the outer wall 0.35 m above the paved surround (furniture()).
+    parapet = lambda t: [(15.3,plat-.1),(16.08,plat-.1),(16.08,8.5),(16.18,8.5),(16.18,8.68),(15.2,8.68),(15.2,8.5),(15.3,8.5)]
+    for t0,t1 in POOLS:
+        segs = int((t1-t0)/3)
+        sweep(batch,parapet,t0,t1,segs,"marble:granite",caps=[(0,1,2,7),(7,2,3,4,5,6)])
+        sweep(batch,lambda t: [(POOL_OUT,floor-.05),(WALL_OUT,floor-.05),(WALL_OUT,data.surround(WALL_OUT,t)+.35),
+                               (POOL_OUT,data.surround(WALL_OUT,t)+.35)],t0,t1,segs,"marble:granite")
+        verts = [polar(r,t0+(t1-t0)*j/segs,WATER_H) for j in range(segs+1) for r in (POOL_IN,POOL_OUT)]
+        batch.mesh(verts,[(2*j,2*j+1,2*j+3,2*j+2) for j in range(segs)],"water")
+    # The flights: eleven granite steps from the podium's edge to the surround, a stepped solid down to the floor at each end.
+    n = 11
+    rs = [POOL_IN-.1+(WALL_OUT-POOL_IN+.1)*k/n for k in range(n+1)]
+    for t0,t1 in FLIGHTS:
+        low = max(data.surround(WALL_OUT,t0+(t1-t0)*j/16) for j in range(17))+.12
+        zs = [plat-(plat-low)*(k+1)/n for k in range(n)]
+        outline = [(r,floor-.05) for r in rs] + [p for k in range(n-1,-1,-1) for p in ((rs[k+1],zs[k]),(rs[k],zs[k]))]
+        at = {p:i for i,p in enumerate(outline)}
+        caps = [(at[rs[k],zs[k]],k,k+1,at[rs[k+1],zs[k+1]]) if k < n-1 else (at[rs[k],zs[k]],k,k+1,at[rs[k+1],zs[k]])
+                for k in range(n)]
+        caps += [(at[rs[k],zs[k]],at[rs[k+1],zs[k+1]],at[rs[k+1],zs[k]]) for k in range(n-1)]
+        sweep(batch,lambda t: outline,t0,t1,16,"marble:granite",caps=caps)
+    # The fountain groups in the pools' far ends: Art and Science (north-west), Naval and Military Power (south-east), bronze on granite.
+    for t,(fu,fv) in ((180,(-1,0)),(0,(1,0))):
+        sweep(batch,lambda _: [(POOL_IN-.05,floor-.05),(19.7,floor-.05),(19.7,WATER_H+.45),(POOL_IN-.05,WATER_H+.45)],
+              t-7,t+7,6,"marble:granite")
+        u,v,_ = polar(17.7,t,0)
+        robed_figure(batch,(u,v,WATER_H+.43),2.6,"bronze",False,(fu,fv))
+        for side in (-1,1):
+            a,b,_ = polar(18.2,t+side*4.2,0)
+            batch.ellipsoid((a,b,WATER_H+.75),(.75,.75,.4),"bronze",True)
+            batch.ellipsoid((a+fu*.45,b+fv*.45,WATER_H+1.25),(.32,.32,.42),"bronze")
+    # The lion groups' pedestals at the pools' ends, in the water beside each flight (the groups are statues: Statue_ markers).
+    lion_h = ROAD_H + plinth("memorial-lion")
+    for t,fv in LIONS:
+        u,v,_ = polar(LION_R,t,0)
+        batch.box((u,v,(floor-.05+WATER_H+.6)/2),(3.3,3.6,WATER_H+.6-floor+.05),"marble:granite")
+        batch.box((u,v,(WATER_H+.58+lion_h-.35)/2),(2.9,3.2,lion_h-.35-WATER_H-.58),"marble")
+        batch.box((u,v,lion_h-.19),(3.2,3.5,.38),"marble:warm")
+        batch.box((u+.0,v+fv*1.61,(WATER_H+.58+lion_h-.35)/2+.3),(1.8,.05,1.6),"marble:shadow")
+        STATUE_MARKERS.append(("memorial-lion",u,v,lion_h,(0,fv)))
 
 
 def crown(batch, u, v, z, size=.45):
@@ -430,7 +477,7 @@ def crown(batch, u, v, z, size=.45):
         a = i*math.tau/5
         batch.beam((u+math.cos(a)*size*.6,v+math.sin(a)*size*.6,z+size*.2),
                    (u+math.cos(a)*size*.25,v+math.sin(a)*size*.25,z+size*.8),size*.13,"gold")
-    batch.ellipsoid((u,v,z+size*.8),(size*.2,size*.2,size*.18),"gold")
+    batch.ellipsoid((u,v,z+size*.8),(size*.24,size*.24,size*.18),"gold")
 
 
 def pier(batch, u, v, h):
@@ -448,10 +495,15 @@ def gate(batch, a, b, v, data, royal=False):
     def base(u):
         return data.height(u,v)+.055
     for u in [a+i*.45 for i in range(int(width/.45)+1)]:
+        end = min(u-a,b-u)
+        if end < .7:
+            continue   # inside the pier's shaft
         h=base(u)
         arch = .7*math.sin((u-a)/width*math.pi) if royal else 0
-        batch.box((u,v,h+1.85+arch/2),(.055,.065,3.7+arch),"iron")
-        batch.cylinder((u,v,h+3.75+arch),.095,.27,"gold",top=0,sides=5)
+        top = h+3.7+arch
+        foot = h+.01 if end > .97 else base(a if u-a < b-u else b)+.41   # on the pier's plinth beside it; 1 cm clear of shared faces
+        batch.box((u,v,(foot+top)/2),(.055,.065,top-foot),"iron")
+        batch.cylinder((u,v,top),.095,.27,"gold",top=0,sides=5)
     for z in (.35,1.5,3.25):
         batch.beam((a,v,base(a)+z),(b,v,base(b)+z),.11,"iron")
     if royal:
@@ -463,17 +515,17 @@ def gate(batch, a, b, v, data, royal=False):
         h=base(c)
         # A crowned quartered shield and flanking heraldic silhouettes read as royal ironwork at riding distance.
         batch.ellipsoid((c,v+.1,h+2.5),(.9,.09,1.05),"gold",True)
-        batch.mesh([(c-.5,v+.23,h+3.1),(c+.5,v+.23,h+3.1),(c+.45,v+.23,h+2.4),
-                    (c,v+.23,h+1.85),(c-.45,v+.23,h+2.4)],[(4,3,2,1,0)],"iron")
-        batch.box((c,v+.27,h+2.65),(.06,.05,.85),"gold")
-        batch.box((c,v+.27,h+2.65),(.85,.05,.06),"gold")
+        batch.mesh([(c-.5,v+.18,h+3.1),(c+.5,v+.18,h+3.1),(c+.45,v+.18,h+2.4),
+                    (c,v+.18,h+1.85),(c-.45,v+.18,h+2.4)],[(4,3,2,1,0)],"iron")
+        batch.box((c,v+.2,h+2.65),(.06,.05,.85),"gold")
+        batch.box((c,v+.2,h+2.65),(.85,.05,.06),"gold")
         for du,dz in ((-.23,.22),(.23,.22),(-.23,-.2),(.23,-.2)):
-            batch.ellipsoid((c+du,v+.3,h+2.65+dz),(.12,.06,.16),"gold")
+            batch.ellipsoid((c+du,v+.23,h+2.65+dz),(.12,.06,.16),"gold")
         for side in (-1,1):
             batch.ellipsoid((c+side*.8,v+.12,h+2.5),(.2,.1,.48),"gold")
             batch.ellipsoid((c+side*.72,v+.12,h+2.95),(.2,.1,.22),"gold")
             batch.beam((c+side*.75,v+.1,h+2.5),(c+side*.42,v+.12,h+2.75),.1,"gold")
-        crown(batch,c,v,h+4.4,.55)
+        crown(batch,c,v,h+4.43,.55)   # clear of the middle bar's tip
 
 
 def ground_patch(batch, data, bounds, inside, material, step=4, forecourt=False):
@@ -547,33 +599,233 @@ def road_edges(batch, data, edge_id, start, end):
                 CLEARANCE_CHECKS.extend(("drain",x,y) for x,y in footprint)
 
 
+# The forecourt railings, OSM 153405712 in the east-front frame: the front line 39 m out with the three gates, and the returns
+# round the wings' corners to the grounds' boundaries.
+FRONT_V = 39.0
+FRONT = [(-72.7,-50,False),(-50,-42,True),(-42,-7,False),(-7,7,True),(7,42,False),(42,50,True),(50,71.6,False)]
+RAIL_NORTH = [(-72.7,39.0),(-72.7,32.6),(-76.3,30.8),(-78.0,29.5),(-80.1,27.8),(-81.3,26.5),(-83.5,23.3),(-84.5,21.9),(-86.0,18.1),
+              (-86.5,15.3),(-86.6,12.7),(-86.6,11.2),(-92.4,11.2),(-93.1,-21.6)]
+RAIL_SOUTH = [(71.6,39.0),(71.3,32.9),(73.6,32.6),(76.1,31.6),(79.9,28.4),(81.8,26.6),(83.6,24.0),(85.8,19.4),(86.6,14.3),
+              (91.5,14.3),(91.3,9.9),(91.2,1.8),(90.7,-21.7)]
+SENTRIES = [(-13.5,5.0),(13.5,5.0)]   # the two guard posts before the centre of the east front
+# Canada Gate (Green Park; WGS84 51.50253 N 0.14135 W, (-92.7, 96.9) here), its screen along the park's boundary facing the Memorial;
+# the Australia Gate's two pedestrian gates either side of Spur Road, between OSM's piers (374947926/923, 374947921/922).
+CANADA = ((-93.5,86.0),(-93.5,108.0))
+AUSTRALIA = [((91.6,82.9),(91.6,89.15)),((91.1,106.15),(91.25,112.25))]
+# The Memorial Gardens' flower beds, OSM leisure=garden 374951657-663 (south-east) and 1173052793-799 (north-west), planted red.
+GARDEN_BEDS = [
+    [(21.2,169.4),(21.2,171.4),(26.1,169.8),(33.2,166.8),(39.8,163.2),(46.3,158.6),(51.8,153.7),(54.2,156.5),(48.5,161.5),(41.7,166.0),
+     (34.3,170.1),(27.1,173.3),(21.0,175.7),(17.6,176.1),(17.4,169.6)],
+    [(71.7,114.5),(78.9,114.6),(76.5,122.4),(73.8,128.7),(70.6,136.0),(67.1,141.5),(63.5,146.7),(59.3,151.6),(56.2,148.9),(60.9,143.6),
+     (65.5,136.9),(69.2,130.1),(72.1,123.1),(74.0,117.9),(71.7,117.9)],
+    [(66.8,117.8),(62.5,117.8),(60.7,119.8),(58.7,121.2),(57.2,122.1),(55.9,122.6),(53.3,127.9),(50.6,132.2),(47.7,136.1),(45.2,138.8),
+     (42.5,136.2),(46.4,131.5),(49.3,127.2),(51.4,123.4),(52.3,120.6),(55.8,118.9),(58.3,116.8),(60.5,114.3),(66.9,114.4)],
+    [(17.3,164.1),(17.1,157.9),(19.3,156.0),(21.0,153.9),(22.0,152.0),(22.8,149.9),(26.2,148.6),(31.5,145.3),(35.9,142.3),(39.5,139.6),
+     (41.9,142.3),(37.1,146.1),(31.9,149.6),(28.6,151.4),(26.3,152.7),(24.7,155.6),(22.9,157.8),(21.2,159.2),(21.2,163.8)],
+    [(36.8,152.7),(40.2,153.7),(39.5,156.9),(31.4,161.7),(28.1,160.7),(28.6,157.5)],
+    [(55.7,134.1),(56.4,137.4),(59.6,136.8),(64.8,127.9),(63.3,124.9),(60.0,126.2)],
+    [(43.0,147.9),(46.7,144.5),(50.6,140.5),(54.1,140.6),(53.9,144.2),(50.5,148.0),(46.3,151.6),(43.0,151.1)],
+    [(-80.9,115.3),(-76.6,126.4),(-72.0,136.5),(-67.2,144.0),(-60.4,152.1),(-57.8,149.7),(-64.6,141.3),(-68.9,134.5),(-75.8,119.0),
+     (-73.9,118.8),(-73.8,115.4)],
+    [(-68.5,118.9),(-63.2,118.9),(-61.3,121.0),(-58.7,123.0),(-56.9,123.5),(-54.2,128.8),(-50.8,134.2),(-46.4,139.3),(-43.8,136.8),
+     (-50.2,128.9),(-53.0,123.4),(-54.7,120.5),(-57.4,119.5),(-60.1,117.3),(-61.7,115.4),(-68.4,115.5)],
+    [(-22.4,164.6),(-19.0,164.6),(-19.0,158.0),(-22.1,155.7),(-23.8,152.9),(-24.2,150.6),(-32.6,146.5),(-40.5,140.1),(-43.0,142.9),
+     (-39.3,146.1),(-36.1,148.3),(-31.1,151.3),(-27.0,153.5),(-26.3,155.2),(-25.3,156.8),(-24.2,158.4),(-22.6,159.7)],
+    [(-55.6,156.7),(-53.0,154.0),(-44.9,161.2),(-39.5,164.2),(-29.7,169.1),(-22.8,171.7),(-22.5,170.1),(-19.0,169.5),(-18.6,176.9),
+     (-30.2,172.7),(-38.5,168.9),(-45.4,164.9),(-49.4,161.8)],
+    [(-40.9,157.1),(-41.6,153.7),(-38.5,152.8),(-30.4,157.7),(-29.7,161.0),(-32.7,162.1)],
+    [(-66.0,129.5),(-65.1,126.0),(-61.9,126.7),(-56.9,134.8),(-57.9,138.0),(-61.0,137.6)],
+    [(-51.9,140.7),(-48.4,144.3),(-44.2,148.1),(-44.3,151.5),(-47.9,151.5),(-51.8,148.2),(-55.4,144.0),(-55.1,140.8)],
+]
+
+
+def triangulate(poly):
+    """Ear clipping of a simple polygon [(u, v)], either winding: triangles as index triples, counter-clockwise."""
+    area = sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(poly,poly[1:]+poly[:1]))
+    idx = list(range(len(poly))) if area > 0 else list(range(len(poly)))[::-1]
+    def cross(o,a,b): return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0])
+    out = []
+    while len(idx) > 3:
+        for k in range(len(idx)):
+            i,j,l = idx[k-1],idx[k],idx[(k+1)%len(idx)]
+            a,b,c = poly[i],poly[j],poly[l]
+            if cross(a,b,c) <= 1e-9:
+                continue
+            if any(cross(a,b,poly[m]) >= 0 and cross(b,c,poly[m]) >= 0 and cross(c,a,poly[m]) >= 0 for m in idx if m not in (i,j,l)):
+                continue
+            out.append((i,j,l)); idx.pop(k)
+            break
+        else:
+            raise ValueError("polygon is not simple")
+    return out + [tuple(idx)]
+
+
+def inside(poly, u, v):
+    hit = False
+    for (au,av),(bu,bv) in zip(poly,poly[1:]+poly[:1]):
+        if (av > v) != (bv > v) and u < au+(v-av)*(bu-au)/(bv-av):
+            hit = not hit
+    return hit
+
+
+def garden_bed(batch, data, poly, k):
+    """A bed of red geraniums: the planted top 0.26 m up, soil sides down into the lawn, flower heads scattered over it."""
+    top = [(u,v,data.height(u,v)+.26) for u,v in poly]
+    batch.mesh(top,triangulate(poly),"red")   # flat between OSM's vertices: the flower heads follow it (surface)
+    n = len(poly)
+    ccw = sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(poly,poly[1:]+poly[:1])) > 0
+    for i in range(n):
+        j = (i+1)%n
+        (au,av,ah),(bu,bv,bh) = top[i],top[j]
+        quad = [(au,av,ah),(bu,bv,bh),(bu,bv,data.height(bu,bv)-.08),(au,av,data.height(au,av)-.08)]
+        batch.mesh(quad,[(3,2,1,0)] if ccw else [(0,1,2,3)],"soil")
+    tris = triangulate(poly)
+    def surface(u, v):
+        for i,j,l in tris:
+            (au,av),(bu,bv),(cu,cv) = poly[i],poly[j],poly[l]
+            d = (bv-cv)*(au-cu)+(cu-bu)*(av-cv)
+            wa = ((bv-cv)*(u-cu)+(cu-bu)*(v-cv))/d; wb = ((cv-av)*(u-cu)+(au-cu)*(v-cv))/d
+            if min(wa,wb,1-wa-wb) >= 0:
+                return wa*top[i][2]+wb*top[j][2]+(1-wa-wb)*top[l][2]
+        return data.height(u,v)+.26
+    rng = random.Random(500+k)
+    placed = []
+    us, vs = [u for u,_ in poly], [v for _,v in poly]
+    for _ in range(int(abs(sum(a[0]*b[1]-b[0]*a[1] for a,b in zip(poly,poly[1:]+poly[:1])))/2/2.5)):   # one try per 2.5 m2
+        u, v = rng.uniform(min(us),max(us)), rng.uniform(min(vs),max(vs))
+        if inside(poly,u,v) and min(math.hypot(u-a,v-b) for a,b in poly+placed) > .6:
+            placed.append((u,v))
+            batch.ellipsoid((u,v,surface(u,v)+.02),(.42,.42,.13),"flowerlight")
+
+
+def railing(batch, pts, data, h=3.2):
+    """Black railings with gilt spear tips along a polyline (u, v): bars every 0.45 m, three rails."""
+    for (au,av),(bu,bv) in zip(pts,pts[1:]):
+        length = math.hypot(bu-au,bv-av)
+        yaw = math.atan2(bv-av,bu-au)
+        k = max(1,round(length/.45))
+        for i in range(k):
+            u,v = au+(bu-au)*i/k,av+(bv-av)*i/k
+            g = data.height(u,v)+.055
+            batch.box((u,v,g+h/2+.005),(.065,.055,h-.01),"iron",yaw)
+            batch.cylinder((u,v,g+h),.095,.27,"gold",top=0,sides=5)
+        for z in (.35,1.5,h-.45):
+            batch.beam((au,av,data.height(au,av)+.055+z),(bu,bv,data.height(bu,bv)+.055+z),.11,"iron")
+
+
+def gilt_screen(batch, a, b, data, h, arch=0.0):
+    """Gilded wrought-iron gates between a and b (u, v): bars every 0.3 m under an arched top rail, a crest at the middle."""
+    (au,av),(bu,bv) = a,b
+    yaw = math.atan2(bv-av,bu-au)
+    k = max(2,round(math.hypot(bu-au,bv-av)/.3))
+    def at(t):
+        u,v = au+(bu-au)*t,av+(bv-av)*t
+        return u,v,data.height(u,v)
+    for i in range(1,k):
+        u,v,g = at(i/k); top = h+arch*math.sin(i/k*math.pi)
+        batch.box((u,v,g+top/2),(.05,.05,top),"gold",yaw)
+    for z in (.3,1.3):
+        p,q = at(0),at(1)
+        batch.beam((p[0],p[1],p[2]+z),(q[0],q[1],q[2]+z),.08,"gold")
+    for j in range(12):
+        p,q = at(j/12),at((j+1)/12)
+        batch.beam((p[0],p[1],p[2]+h+arch*math.sin(j/12*math.pi)),(q[0],q[1],q[2]+h+arch*math.sin((j+1)/12*math.pi)),.1,"gold")
+    u,v,g = at(.5)
+    batch.ellipsoid((u,v,g+h*.55),(.4,.4,.55),"gold",True)
+
+
+def stone_pier(batch, u, v, w, h, data, finial=True):
+    """A Portland stone gate pier w m square and h m tall, with a cornice and a gilt crown."""
+    g = data.height(u,v)
+    BASE_CHECKS.append(("gatepier",u,v,g+.055 if abs(u)<=74 and 0<=v<=50 else g))
+    batch.box((u,v,g+h/2-.02),(w,w,h),"stone")
+    batch.box((u,v,g+h+.15),(w+.35,w+.35,.34),"trim")
+    if finial:
+        batch.ellipsoid((u,v,g+h+.6),(w*.28,w*.28,w*.25),"stone")
+        crown(batch,u,v,g+h+.6+w*.23,w*.25)
+
+
+def sentry_box(batch, u, v, data):
+    """A guardsman's sentry box: dark painted timber on a plinth, a gabled roof and gilt finial, open toward The Mall (+v)."""
+    g = data.height(u,v)+.055
+    BASE_CHECKS.append(("sentry",u,v,g))
+    batch.box((u,v,g+.06),(1.4,1.4,.12),"iron")
+    for du in (-.6,.6):
+        batch.box((u+du,v,g+1.4),(.12,1.25,2.6),"iron")
+    batch.box((u,v-.57,g+1.4),(1.2,.12,2.6),"iron")
+    batch.box((u,v-.49,g+1.4),(1.05,.05,2.4),"recess")
+    batch.box((u,v,g+2.78),(1.5,1.45,.2),"iron")
+    batch.pediment(u,v+.72,g+2.86,1.55,.62,1.45,"iron")
+    batch.cylinder((u,v,g+3.46),.08,.3,"gold",top=0,sides=6)
+
+
+def canada_gate(batch, data):
+    """Canada Gate: a five-portal gilded screen between two massive Portland pillars topped with statuary; four inner iron columns
+    crowned by lanterns."""
+    (u0,v0),(_,v1) = CANADA
+    for v in (v0+1.1,v1-1.1):
+        stone_pier(batch,u0,v,2.2,5.6,data,finial=False)
+        g = data.height(u0,v)
+        batch.box((u0,v,g+6.45),(1.7,1.7,.7),"stone")
+        robed_figure(batch,(u0,v,g+6.79),2.2,"gold",False,(1,0))
+        batch.ellipsoid((u0+1.12,v,g+3.6),(.06,.55,.7),"gold",True)
+    widths = [3.0,3.5,5.0,3.5,3.0]
+    scale = (v1-v0-4.4)/sum(widths)
+    edges = [v0+2.2+scale*sum(widths[:i]) for i in range(6)]
+    for i in range(5):
+        tall = i == 2
+        gilt_screen(batch,(u0,edges[i]+.25),(u0,edges[i+1]-.25),data,3.9 if tall else 3.2,.9 if tall else .4)
+    for v in edges[1:5]:
+        g = data.height(u0,v)
+        batch.cylinder((u0,v,g-.05),.3,4.6,"iron",top=.22,sides=8)
+        batch.box((u0,v,g+4.85),(.42,.42,.55),"glasslight")
+        batch.cylinder((u0,v,g+5.1),.3,.3,"gold",top=.05,sides=8)
+
+
+def australia_gate(batch, data):
+    """The Australia Gate's two pedestrian gates on Spur Road's pavements: Portland piers on OSM's footprints, gilded gates between."""
+    for (au,av),(bu,bv) in AUSTRALIA:
+        for u,v in ((au,av),(bu,bv)):
+            stone_pier(batch,u,v,2.2,3.4,data)
+        gilt_screen(batch,(au,av+1.15),(bu,bv-1.15),data,2.6,.35)
+
+
+def memorial_surround(batch, data):
+    """The memorial's paved surround, from the pools' outer wall and the flights (memorial()) to its kerb before the roundabout
+    (Core PalaceSite.MemorialM), on the unlowered ground: inside Core's 30 m ground clamp it covers the lowered terrain."""
+    rings, segs = (WALL_OUT,27.6,29.5,31.5,33.5,35.5,MEMORIAL_M), 144
+    angles = [j*360/segs for j in range(segs)]
+    n = len(rings)
+    for k,mat in enumerate(("paving","pavinglight")):
+        batch.mesh([polar(r,t,data.surround(r,t)) for t in angles for r in rings],
+                   [(j*n+i,j*n+i+1,(j+1)%segs*n+i+1,(j+1)%segs*n+i) for j in range(segs) for i in range(n-1) if (i+j//4)%2==k],mat)
+    # The kerb: a granite face from the surround's edge 0.4 m into the roundabout's ground.
+    batch.mesh([p for t in angles for p in (polar(MEMORIAL_M,t,data.surround(MEMORIAL_M,t)),polar(MEMORIAL_M,t,data.surround(MEMORIAL_M,t)-.5))],
+               [(2*j,2*j+1,2*k+1,2*k) for j in range(segs) for k in [(j+1)%segs]],"trim")
+
+
 def furniture(batch, data):
-    ground_patch(batch,data,(-74,0,74,51),lambda u,v:True,"paving",forecourt=True)
-    mu,mv=site(529154,179739)
-    ground_patch(batch,data,(-40,56,40,136),lambda u,v:math.hypot(u-mu,v-mv)<37,"paving")
+    ground_patch(batch,data,(-74,0,74,50),lambda u,v:True,"paving",forecourt=True)
+    memorial_surround(batch,data)
     road_edges(batch,data,"the-mall",0,300)
     road_edges(batch,data,"constitution-hill",490,684)
     if BLOCKOUT:
         return
-    # Continuous forecourt boundary with three ceremonial gates.
-    for a,b in [(-66,-48),(-48,-39),(-39,-9),(-9,9),(9,39),(39,48),(48,66)]:
-        gate(batch,a,b,43,data,royal=(b-a<20))
-    for u in (-67,-48,-39,-9,9,39,48,67):
-        pier(batch,u,43,data.height(u,43)+.055)
+    # The forecourt railings on OSM's line, the three gilded gates in the front, the returns round the wings; two sentry boxes.
+    for a,b,royal in FRONT:
+        gate(batch,a,b,FRONT_V,data,royal=royal)
+    for u in sorted({x for a,b,_ in FRONT for x in (a,b)}):
+        pier(batch,u,FRONT_V,data.height(u,FRONT_V)+.055)
+    railing(batch,RAIL_NORTH,data)
+    railing(batch,RAIL_SOUTH,data)
+    for u,v in SENTRIES:
+        sentry_box(batch,u,v,data)
+    canada_gate(batch,data)
+    australia_gate(batch,data)
     # The forecourt's lamps are markers: the game stands The Mall's crowned standard (tools/assets/mall_lamp.py) on each, its front
     # (+Y) to the road. Along The Mall itself the game's own placement runs them on at one pitch (SceneryBuilder.Furniture).
     for u in (-61,-31,31,61):
         LAMPS.append((u,48,data.height(u,48)+.055))
-    for side in (-1,1):
-        # Forecourt side returns, ending before the north cycle track.
-        for j in range(18):
-            v=j*2.35
-            h=data.height(side*68,v)+.055
-            batch.box((side*68,v,h+1.75),(.07,.07,3.5),"iron")
-            batch.cylinder((side*68,v,h+3.5),.1,.25,"gold",top=0,sides=5)
-        for z in (.5,2.8):
-            batch.beam((side*68,0,data.height(side*68,0)+.055+z),
-                       (side*68,42,data.height(side*68,42)+.055+z),.12,"iron")
     checked=[]
     # Simple park-side rails: two horizontal bars and capped posts, kept outside every carriageway.
     for side in (-1,1):
@@ -590,31 +842,9 @@ def furniture(batch, data):
                 for z in (.5,.95):
                     batch.beam((u,last[0],last[1]+z),(u,v,h+z),.065,"iron")
             last=v,h
-    # Paired curved beds echo the formal semicircle around the memorial; the red mass reads before individual flowers.
-    for side in (-1,1):
-        def bed_point(r,a):
-            u,v=side*r*math.cos(a),147+r*math.sin(a)
-            return u,v,data.height(u,v)
-        for r0,r1,a0,a1,mat,lift in [(36,55,.18,1.36,"soil",.12),(38,53,.22,1.32,"red",.28)]:
-            rings=math.ceil((r1-r0)/2)
-            for k in range(rings):
-                ra=r0+(r1-r0)*k/rings; rb=r0+(r1-r0)*(k+1)/rings
-                for j in range(32):
-                    a=a0+(a1-a0)*j/32; b=a0+(a1-a0)*(j+1)/32
-                    corners=[bed_point(r,t) for r,t in ((ra,a),(rb,a),(rb,b),(ra,b))]
-                    if all(data.clear(u,v,.3) for u,v,_ in corners):
-                        batch.mesh([(u,v,z+lift) for u,v,z in corners],[(0,1,2,3)] if side==1 else [(3,2,1,0)],mat)
-        for i in range(90):
-            a=.24+1.06*((i*.61803398875)%1); r=39+13*((i+.5)/90)
-            u,v,h=bed_point(r,a)
-            if data.clear(u,v,.5):
-                batch.ellipsoid((u,v,h+.4),(.7,.7,.32),"red" if i%4 else "flowerlight")
-        for r in (36,55):
-            for j in range(32):
-                a=.18+1.18*j/32; b=.18+1.18*(j+1)/32
-                p,q=bed_point(r,a),bed_point(r,b)
-                if data.clear(*p[:2],.3) and data.clear(*q[:2],.3):
-                    batch.beam((p[0],p[1],p[2]+.14),(q[0],q[1],q[2]+.14),.12,"trim")
+    # The Memorial Gardens' beds, on OSM's outlines.
+    for k,poly in enumerate(GARDEN_BEDS):
+        garden_bed(batch,data,poly,k)
     # Deliberately spaced mature avenue trees; all stand inside the vegetation replacement strip.
     for side in (-1,1):
         for j,v in enumerate(range(162,438,26)):
@@ -661,7 +891,8 @@ def save_and_export(batches, stats):
         path=OUT/(batch.name+".glb")
         bpy.ops.export_scene.gltf(filepath=str(path),export_format='GLB',use_selection=True,
                                   export_animations=False,export_cameras=False,export_lights=False,
-                                  export_yup=True,export_apply=True,export_copyright="OpenBike original geometry, MIT; OSM/EA layout attribution in SOURCES.md")
+                                  export_yup=True,export_apply=True,export_vertex_color="NAME",export_vertex_color_name="Finish",
+                                  export_copyright="OpenBike original geometry, MIT; OSM/EA layout attribution in SOURCES.md")
         assert path.stat().st_size>1000,path
     (SOURCE/"asset-stats.json").write_text(json.dumps({"blockout":BLOCKOUT,"triangles":stats,"anchor_bng":[E0,N0]},indent=2)+"\n")
     print("PALACE_ASSETS "+json.dumps(stats),flush=True)
@@ -683,11 +914,12 @@ def main():
         MATERIALS[name]=mat
     data=SiteData()
     assert abs(site(529045.47,179727.79)[1]-.7)<.2
-    assert data.clear(*site(529154,179739),.3), "memorial centre is on a generated carriageway"
+    assert data.clear(MU,MV,.3), "memorial centre is on a generated carriageway"
     batches=[Batch("buckingham-palace"),Batch("victoria-memorial"),Batch("palace-furniture")]
-    palace(batches[0],data); memorial(batches[1],data); furniture(batches[2],data)
-    errors=[f"{kind} base {u:.1f},{v:.1f}: {h-data.height(u,v)-(.055 if abs(u)<=74 and 0<=v<=51 else 0):.2f} m"
-            for kind,u,v,h in BASE_CHECKS if abs(h-data.height(u,v)-(.055 if abs(u)<=74 and 0<=v<=51 else 0))>.08]
+    palace(batches[0],data); stretch(batches[0],PALACE_FLOOR,PALACE_STRETCH)
+    memorial(batches[1],data); furniture(batches[2],data)
+    errors=[f"{kind} base {u:.1f},{v:.1f}: {h-data.height(u,v)-(.055 if abs(u)<=74 and 0<=v<=50 else 0):.2f} m"
+            for kind,u,v,h in BASE_CHECKS if abs(h-data.height(u,v)-(.055 if abs(u)<=74 and 0<=v<=50 else 0))>.08]
     errors.extend(f"{kind} on road {u:.2f},{v:.2f}" for kind,u,v in CLEARANCE_CHECKS if not data.clear(u,v,0))
     assert not errors, errors[:20]
     stats={b.name:b.finish() for b in batches}
@@ -705,6 +937,14 @@ def main():
             marker.scale=(height,)*3
             bpy.data.collections['palace-furniture'].objects.link(marker)
             batches[2].objects.append(marker)
+        # The ring-fenced statues (tools/assets/statues): their front (glTF +Z, Blender -Y) toward the marker's facing.
+        for i,(name,u,v,h,(fu,fv)) in enumerate(STATUE_MARKERS):
+            marker=bpy.data.objects.new(f"Statue_{name}_{i:02}",None)
+            marker.location=xyz((u,v,h))
+            dx,dy,_=xyz((fu,fv,0))
+            marker.rotation_euler=(0,0,math.atan2(dx,-dy))
+            bpy.data.collections['victoria-memorial'].objects.link(marker)
+            batches[1].objects.append(marker)
         for i,(u,v,h) in enumerate(LAMPS):
             marker=bpy.data.objects.new(f"Lamp_{i:02}",None)
             marker.location=xyz((u,v,h))

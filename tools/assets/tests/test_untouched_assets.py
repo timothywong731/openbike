@@ -16,20 +16,18 @@ MODELS = "game/assets/models/"
 
 # The allowed-change table, keyed by path under game/assets/models without ".glb".
 REBUILT = {   # rebuilt whole: their own tests check them
-    "landmarks/victoria-memorial": "Task 1, test_memorial.py",
+    "landmarks/victoria-memorial": "Task 1, test_memorial.py; M10 palace-group",
     "landmarks/nelson-column": "Task 2, test_nelson.py",
+    "landmarks/buckingham-palace": "M10 palace-group, test_palace.py",
+    "landmarks/palace-furniture": "M10 palace-group, test_palace.py and test_memorial.py",
 }
 RETIRED = {f"urban/{n}" for n in ("plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
-                                  "copper-beech", "horse-chestnut", "poplar-tree")} \
-    | {f"polypizza/tree_{c}" for c in "abc"}   # Task 3: trees.py replaces them, so they must be gone
-DROPPED = {"landmarks/palace-furniture": ("leafdark", "leaf", "leaflight", "bark")}   # Task 3: baked crowns, now Tree_ markers
-MOVED = {"landmarks/palace-furniture": ("paving", "pavinglight")}   # Task 1: MemorialGround, within MemorialGroundRadius only
+                                  "copper-beech", "horse-chestnut", "poplar-tree")}     | {f"polypizza/tree_{c}" for c in "abc"}   # Task 3: trees.py replaces them, so they must be gone
+DROPPED = {}   # mesh suffixes a GLB may lose whole
+MOVED = {}   # mesh suffixes whose vertices may move, within MemorialGroundRadius of the memorial only
 # Parts taken out of meshes: what is left keeps its vertices, in order, and every vertex that went stood within the radius of a site
-# (the GLB's Godot x, z). The asset pipeline's crowned lamp (mall_lamp.py) replaced palace.py's lamps on The Mall (u +-11.6 m, every
-# 35 m from v 160 m) and on the forecourt (v 48 m); palace.py lamp's farthest part was 1.1 m from its post.
-_PALACE_LAMPS = [(u, v) for v in range(160, 441, 35) for u in (-11.6, 11.6)] + [(u, 48) for u in (-61, -31, 31, 61)]
-REMOVED = {"landmarks/palace-furniture": (("iron", "white", "gold"),
-                                          [(u * UE - v * UN, -(u * UN + v * UE)) for u, v in _PALACE_LAMPS], 1.2)}
+# (the GLB's Godot x, z): key -> (mesh suffixes, sites, radius).
+REMOVED = {}
 
 
 def _git(*args):

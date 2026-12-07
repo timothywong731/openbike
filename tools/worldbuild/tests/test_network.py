@@ -246,3 +246,24 @@ def test_out_and_back_route_closes_through_u_turn_nodes():
     network.check_route(r, nodes, edges)
     with pytest.raises(ValueError, match="no node"):
         network.mark_uturns(nodes, [[X0 + 600, Y0]])   # a misplaced turn-around point is an error, not the nearest node
+
+
+def test_side_streets_drop_a_roads_own_other_carriageway():
+    """A way named like a road and lying alongside it is that road's other carriageway, not a side street; a way of another
+    name, or of the same name but away from the road, is a side street."""
+    lines = [way(1, "Alpha Road", [(0, 0), (400, 0)]), way(2, "Alpha Road", [(0, 12), (400, 12)]),
+             way(3, "Alpha Road", [(0, 200), (400, 200)]), way(4, "Beta Street", [(0, 10), (400, 10)])]
+    roads = network.centrelines(lines, [road("alpha", "Alpha Road", (0, 0), (400, 0))])
+    assert [i for _, _, i in network.side_streets(lines, roads, 25.0)] == [3, 4]
+
+
+def test_side_carriageways_keep_the_car_road_beside_a_ridden_cycle_track():
+    """Constitution Hill: the network rides the cycle track; with side_carriageways the same-name car carriageway beside
+    it stays a side street (drawn, barriered), while a same-name cycle track piece alongside is still the road's own."""
+    lines = [way(1, "Hill", [(0, 0), (400, 0)], hw="cycleway"), way(2, "Hill", [(0, 10), (400, 10)]),
+             way(3, "Hill", [(0, -6), (400, -6)], hw="cycleway")]
+    def side(**kw):
+        roads = network.centrelines(lines, [road("hill", "Hill", (0, 0), (400, 0), highways=["cycleway"], **kw)])
+        return [i for _, _, i in network.side_streets(lines, roads, 25.0)]
+    assert side() == []
+    assert side(side_carriageways=True) == [2]

@@ -152,11 +152,12 @@ public static class SceneryBuilder {
   }
 
   /// <summary>Props with a far LOD (a manifest's lod1) as two steps, as TreeSteps: LOD0 to PropLodM from the batch, LOD1 from there to
-  /// PropRange, cross-fading over ±PropLodFadeM. The batch must fit in a 250 m tile (PropLodM is sized for one).</summary>
-  internal static Action<Node3D>[] LodPropSteps(string name, Mesh near, Mesh far, List<Transform3D> xf, Vector3 centre, bool shadow) {
+  /// PropRange (or <paramref name="range"/>: a landmark's statues, seen as far as it is), cross-fading over ±PropLodFadeM. The batch must
+  /// fit in a 250 m tile (PropLodM is sized for one).</summary>
+  internal static Action<Node3D>[] LodPropSteps(string name, Mesh near, Mesh far, List<Transform3D> xf, Vector3 centre, bool shadow, float range = PropRange) {
     var buffer = Packed(xf, centre);
     return [p => Multi(p, name, near, buffer, centre, PropLodM, shadow, endFade: PropLodFadeM),
-            p => Multi(p, name + "_far", far, buffer, centre, PropRange, shadow, PropLodM, beginFade: PropLodFadeM)];
+            p => Multi(p, name + "_far", far, buffer, centre, range, shadow, PropLodM, beginFade: PropLodFadeM)];
   }
   static void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
 
