@@ -78,7 +78,7 @@ public class AssetManifestTests
         "swan-neck-lamp", "crown-lantern", "compact-road-signal", "cycle-road-signal", "stone-bollard", "banded-bollard",
         "round-manhole", "split-manhole", "hoop-fence", "finial-fence", "crowd-barrier", "works-barrier"];
     static readonly string[] KitOnly = ["rail-end", "rail-corner", "iron-gate", "keep-left-bollard", "signal-button", "pedestrian-signal",
-        "signal-cabinet", "k6-kiosk", "kerb-return", "paving-slab", "utility-cover"];
+        "signal-cabinet", "kerb-straight", "kerb-return", "kerb-dropped", "paving-slab", "utility-cover"];   // the kerbs: RoadMarks sweeps them; the K6 rides since D P2 (OSM's kiosks, ParkKitDressing)
     static readonly Dictionary<int, string[]> KitRows = new() {
         [0] = ["k6-kiosk", "road-signal", "pedestrian-signal", "signal-button", "signal-cabinet", "street-bin", "hydrant-marker", "hydrant-cover"],
         [1] = ["park-lantern", "ceremonial-lantern", "modern-lamp", "flagpole"],
@@ -89,14 +89,8 @@ public class AssetManifestTests
         [8] = [.. Shrubs, .. Groundcover],
     };
 
-    static AssetManifest Shipped()
-    {
-        var dir = AppContext.BaseDirectory;
-        while (dir != null && !File.Exists(Path.Combine(dir, "OpenBike.sln"))) dir = Path.GetDirectoryName(dir);
-        Assert.NotNull(dir);
-        return AssetManifest.Parse(Directory.GetFiles(Path.Combine(dir, "game/assets/manifest"), "*.json")
-            .Select(f => (Path.GetFileName(f), File.ReadAllText(f))));
-    }
+    static AssetManifest Shipped() => AssetManifest.Parse(Directory.GetFiles(Path.Combine(Root(), "game/assets/manifest"), "*.json")
+        .Select(f => (Path.GetFileName(f), File.ReadAllText(f))));
 
     [Fact] public void ShippedUrbanKit_IsTheOldLists()
     {
@@ -109,7 +103,15 @@ public class AssetManifestTests
         Assert.Equal(KitOnly.Order(), kit.Where(a => a.KitOnly).Select(a => a.Name).Order());
         Assert.All(kit, a => Assert.False(a.Lod1));
         foreach (var (row, names) in KitRows) Assert.Equal(names.Order(), m.KitRow(row).Where(n => kit.Any(a => a.Name == n)).Order());
-        Assert.DoesNotContain(kit, a => a.KitRow is 4 or 7 or 9); // the tree rows (TreeSizing.Models)
+        Assert.DoesNotContain(kit, a => a.KitRow is 4 or 7 or 9); // the tree rows (trees.json)
+    }
+
+    [Fact] public void ShippedParkKit_RidesWithFarLodsOnRowsEighteenToTwenty()
+    {
+        var kit = Shipped().Assets.Where(a => a.Family == "park-kit").ToArray();
+        Assert.Equal(11, kit.Length);
+        Assert.All(kit, a => Assert.True(a.Lod1 && !a.KitOnly && a.KitRow is 18 or 19 or 20 && a.Dir == "res://assets/models/urban/", a.Name));
+        Assert.All(ParkKit.Kinds.Select(ParkKit.Model).Where(m => m != "k6-kiosk"), m => Assert.Contains(kit, a => a.Name == m));
     }
 
     [Fact] public void ShippedManifests_ParseAndEveryFileHasAnEntry()
@@ -117,6 +119,86 @@ public class AssetManifestTests
         var m = Shipped();
         Assert.All(m.Assets.GroupBy(a => a.Family), g => Assert.NotEmpty(g));
         Assert.All(m.Assets, a => Assert.StartsWith("res://assets/models/", a.Dir));
+    }
+
+    [Fact] public void Far_SharesAnotherEntrysLod1_AndLoadNamesLoadsItOnce()
+    {
+        const string trees = """
+            { "dir": "res://u/", "assets": [ { "name": "tree-a-0", "group": "a", "lod1": true },
+              { "name": "tree-a-1", "group": "a", "far": "tree-a-0-lod1" }, { "name": "tree-b-0" } ] }
+            """;
+        var m = AssetManifest.Parse([("trees.json", trees), ("urban-kit.json", Kit)]);
+        Assert.Equal("tree-a-0-lod1", m.Find("tree-a-1")!.FarName);
+        Assert.Equal("tree-a-0-lod1", m.Find("tree-a-0")!.FarName);
+        Assert.Null(m.Find("tree-b-0")!.FarName);
+        Assert.Equal(["tree-a-0", "tree-a-0-lod1", "tree-a-1", "tree-b-0"], m.LoadNames(false, f => f == "trees").Select(x => x.Name));
+        Assert.DoesNotContain(m.LoadNames(false, f => f != "trees"), x => x.Name.StartsWith("tree-"));
+        // a far LOD must be some entry's own: not a missing one, nor one without lod1
+        foreach (var far in new[] { "tree-x-0-lod1", "tree-b-0-lod1" })
+        {
+            var e = Assert.ThrowsAny<JsonException>(() => AssetManifest.Parse([("trees.json", trees.Replace("tree-a-0-lod1", far))]));
+            Assert.Contains("tree-a-1", e.Message);
+        }
+    }
+
+    // The trees and the understorey moved out of C# lists (TreeSizing.Models, Planting.Names at 0.12.0) into their manifests: the same
+    // names in the same order, so what is loaded and placed does not change.
+    static readonly string[] Species = [TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Oak, TreeSizing.Poplar, TreeSizing.Cherry, TreeSizing.Beech];
+
+    [Fact] public void ShippedTrees_AreEveryModelTreeSizingPicks_WithAFarLodPerLook()
+    {
+        var m = Shipped();
+        var trees = m.Assets.Where(a => a.Family == "trees").ToArray();
+        Assert.Equal(Species.SelectMany(s => Enumerable.Range(0, 3).Select(i => $"tree-{s}-{i}")), trees.Select(a => a.Name));
+        foreach (var species in Species)
+        {
+            var picked = Enumerable.Range(0, 3000).Select(i => TreeSizing.Model(species, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
+            Assert.Equal(picked.Order(), m.Group(species).Order());
+        }
+        Assert.Equal(["tree-cherry-2"], m.Group("cherry-blossom"));   // the summer scene never places it: the kit view's spring look
+        // one far LOD per look (a species' variants share variant 0's; the blossoming cherry keeps its own), so far trees batch by species
+        Assert.Equal(Species.Select(s => $"tree-{s}-0-lod1").Append("tree-cherry-2-lod1").Order(), trees.Select(a => a.FarName!).Distinct().Order());
+        Assert.All(trees, a => Assert.StartsWith(a.Name[..a.Name.LastIndexOf('-')], a.FarName));
+        Assert.Equal(["tree-cherry-2"], trees.Where(a => a.KitOnly).Select(a => a.Name)); // a ride never loads the spring look (WorldKit.Trees)
+        Assert.Equal([4, 7, 10, 11, 12, 13, 14], trees.Select(a => a.KitRow!.Value).Distinct());
+    }
+
+    [Fact] public void ShippedUnderstorey_IsPlantingsOldList_InItsGroups()
+    {
+        var m = Shipped();
+        Assert.Equal(["hedge-0", "hedge-1", "flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple", "grass-tuft-0", "grass-tuft-1", "grass-tuft-2"],
+            m.Assets.Where(a => a.Family == "understorey").Select(a => a.Name));
+        Assert.Equal(["hedge-0", "hedge-1"], m.Group("hedge"));
+        Assert.Equal(["flowerbed-red", "flowerbed-pink", "flowerbed-yellow", "flowerbed-purple"], m.Group("flowerbed"));
+        Assert.Equal(["grass-tuft-0", "grass-tuft-1", "grass-tuft-2"], m.Group("grass-tuft"));
+        Assert.Equal(m.Assets.Where(a => a.Family == "understorey").Select(a => a.Name), m.KitRow(15));
+    }
+
+    [Fact] public void ShippedManifests_EveryEntryAndItsFarLodIsOnDisk()
+    {
+        // AssetLibrary.LoadKit leaves out an entry whose GLB is missing, silently: catch it here instead.
+        string OnDisk(string res) => Path.Combine(Root(), "game", res["res://".Length..]);
+        var missing = Shipped().Assets.SelectMany(a => a.Lod1 ? new[] { a.Path, a.Dir + a.Name + "-lod1.glb" } : [a.Path])
+            .Where(p => !File.Exists(OnDisk(p))).ToArray();
+        Assert.Empty(missing);
+    }
+
+    [Fact] public void RequiredGroup_NamesTheGroupWhenItIsShort()
+    {
+        var m = AssetManifest.Parse([("urban-kit.json", Kit)]);
+        Assert.Equal(["laurel-shrub", "yew-shrub"], m.RequiredGroup("shrub"));
+        var e = Assert.Throws<InvalidOperationException>(() => m.RequiredGroup("groundcover"));
+        Assert.Contains("groundcover", e.Message);
+        Assert.Contains("game/assets/manifest", e.Message);
+        Assert.Throws<InvalidOperationException>(() => m.RequiredGroup("shrub", 3));
+    }
+
+    static string Root()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (dir != null && !File.Exists(Path.Combine(dir, "OpenBike.sln"))) dir = Path.GetDirectoryName(dir);
+        Assert.NotNull(dir);
+        return dir;
     }
 
     [Fact] public void Parse_IgnoresUnknownKeys()

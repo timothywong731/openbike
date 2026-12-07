@@ -93,11 +93,51 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - london_p1 (2026-12-07): 926 KB, 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
   960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
 
+## Street furniture (`street_furniture.py`)
+
+- `.venv/Scripts/python -m worldbuild.street_furniture london_p1 --out ../../game/world_data/london_p1 [--raw <OSM cache folder>]` writes
+  `street_furniture.json` beside `graph.json` (`./build.ps1 -World` runs it; `build.ps1` refuses to package a release without it). It needs
+  `chunks/index.json` (the extent), the cached `data/raw/osm_<area>.json` (the highway ways, for the derived signs) and one Overpass query
+  for the street items, cached as `data/raw/osm_<area>_street.json` (post boxes, bus stops, cycle parking and docking stations, traffic
+  signs; fetched 2026-12-07).
+- Items: OSM's own post boxes, bus stops (`shelter=yes`), cycle parking (stands and racks, `capacity`) and docking stations (`capacity`),
+  never invented; mapped `traffic_sign` nodes of the kit's six (GB:670 20/30, 616, 652/810, 955, 801); and signs the ways imply: a
+  one-way street's entry (one way, nearside) and exit (a no-entry pair facing wrong-way traffic), at the street's real ends (on through
+  its short same-name pieces) and only where another carriageway can bring traffic in (a two-way way, one passing through, a one-way
+  ending there), a maxspeed change (the new limit for the
+  traffic entering), a cycle track's end on a carriageway (cycle route), a parking lane's start (parking). A point mapped on a
+  carriageway's centreline moves to the nearside of its traffic when `direction` says which, else it is left out. No brand, operator or
+  cypher tag is carried.
+- Schema (BNG metres, 2 dp): `{attribution, items: [{k: post_box|bus_stop|bicycle_parking|bicycle_rental|sign, e, n, cap?, shelter?,
+  sign?: 20|30|no_entry|one_way|cycle_route|parking, face?}], counts, dropped_on_centreline}`; `face`: the bearing (radians clockwise from
+  north) a sign's face looks along. Read by `OpenBike.Core.World.StreetFurnitureData`; placed by `StreetFurniture` (snapped to the kerb).
+- london_p1 (2026-12-07): 283 KB, 4439 items: 270 post boxes, 396 bus stops, 1370 cycle parking, 156 docking stations; signs: 1314 no
+  entry, 720 one way, 123 parking, 88 cycle route, one each 20 and 30 mph (OSM tags the limits on the ways: few changes inside the area).
+
 ## Vegetation layer (`vegetation.py`)
 
 - `.venv/Scripts/python -m worldbuild.vegetation <area> --out ../../game/world_data/<area>` writes `vegetation.json` beside `world.json` (regents_park) or `graph.json` (london_p1); `./build.ps1 -World` runs it for both. Optional for the game: without it, tree species come from the place alone and no OSM hedges or flowerbeds are planted; `build.ps1` refuses to package a release without it.
-- Schema: `{genera: {genus: [[e, n], ...]}, hedges: [[[e, n], ...]], flowerbeds: [[[e, n], ...]], gardens: [[[e, n], ...]]}`. `genera` holds the OSM trees tagged `genus`, `species` or `taxon` (first word, lower case) or `leaf_type=needleleaved`, at exactly the (e, n) `scatter.trees` writes into world.json (2 dp), so the game matches them by value; Core's `TreeSpecies.FromOsm` maps the genus to a species. `gardens` are the garden squares: `leisure=garden` outer rings over 150 m2 without `garden:type` residential/private (back gardens), `tourism=park` or a whole shape over 10 ha (landscaped grounds such as Buckingham Palace Garden, which the game would otherwise plant as a square). Lines and rings are rounded to 0.1 m and clipped to the area bbox.
+- Schema: `{genera: {genus: [[e, n], ...]}, hedges: [[[e, n], ...]], flowerbeds: [[[e, n], ...]], gardens: [[[e, n], ...]], flowerbed_holes: [[[e, n], ...]], garden_holes: [[[e, n], ...]]}` (the holes: the inner rings of the beds and gardens, kept unplanted). `genera` holds the OSM trees tagged `genus`, `species` or `taxon` (first word, lower case) or `leaf_type=needleleaved`, at exactly the (e, n) `scatter.trees` writes into world.json (2 dp), so the game matches them by value; Core's `TreeSpecies.FromOsm` maps the genus to a species. `gardens` are the garden squares: `leisure=garden` outer rings over 150 m2 without `garden:type` residential/private (back gardens), `tourism=park` or a whole shape over 10 ha (landscaped grounds such as Buckingham Palace Garden, which the game would otherwise plant as a square). Lines and rings are rounded to 0.1 m and clipped to the area bbox.
 - Hedges (`barrier=hedge`) and flowerbeds (`landuse=flowerbed`) need one extra Overpass query, cached as `data/raw/osm_<area>_vegetation.json` (fetched 2026-12-07); the trees and gardens come from `build_area`'s caches. london_p1: 292 tagged trees in 20 genera, 167 hedges (9.2 km), 161 flowerbeds, 245 gardens.
+
+## Park and street kit (`parkkit.py`)
+
+- `.venv/Scripts/python -m worldbuild.parkkit london_p1 --out ../../game/world_data/london_p1` writes `park_kit.json` beside `graph.json`
+  (`./build.ps1 -World` runs it): where OSM puts delivery plan D P2's kit, read by Core's `ParkKitData` and placed by the game's
+  `ParkKitDressing`. It needs `chunks/index.json`, `build_area`'s caches (parks, paths, buildings) and one extra Overpass query, cached as
+  `data/raw/osm_<area>_parkkit.json` (fetched 2026-12-07).
+- Schema: `{attribution, items: [{kind, e, n, fe, fn, w, d, replaces?, osm}]}`. Kinds: `kiosk` and `pavilion` (amenity=cafe/kiosk/
+  ice_cream or shop=kiosk/ice_cream inside a leisure=park over 0.5 ha: a point or a building up to 40 m2 a kiosk, 40-220 m2 a pavilion,
+  bigger cafes keep their building), `hut` (building=hut/shed/kiosk in a park, up to 60 m2), `cabmen` (name ~ Cabmen), `k2`/`k6`
+  (amenity=telephone, booth K2/K6; the modern booths are not drawn), `bandstand` (leisure=bandstand), `drinking` (amenity=drinking_water
+  outside buildings), `fountain` (amenity=fountain outside buildings, up to 160 m2, free-standing: never Trafalgar Square's, nor one in
+  a natural=water polygon or mapped as water itself, nor a named, wikidata, historic or memorial one (a statue fountain), nor an area
+  filling under 60 % of its minimum rectangle (a water wall or channel)). `fe, fn`: the front's
+  direction, toward the nearest path or road within 40 m, else the long side's normal. `w, d`: the footprint's minimum rectangle.
+  `replaces`: the world.json building the model stands in for. Items inside the chunks only, but every cabmen's shelter.
+- london_p1 (2026-12-07): 197 items (5 bandstands, 14 kiosks, 13 pavilions, 4 huts, 14 fountains, 21 drinking fountains, 111 K6 and
+  9 K2 booths, 6 cabmen's shelters), 36 standing in for a building. No cabmen's shelter lies inside the chunks: the nearest, Grosvenor
+  Gardens, is 0.5 km from Constitution Hill.
 
 ## Overview map context (`overview.py`)
 

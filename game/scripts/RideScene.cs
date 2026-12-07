@@ -141,6 +141,13 @@ public partial class RideScene : Node3D {
         Look(L(s.E, s.N, s.H + 2.45), L(to.E, to.N, to.H + 2.25));
         return;
       }
+      // at:e,n,h,te,tn,th: a camera at BNG (e, n), h m OD, looking at (te, tn, th) (dev captures anywhere in the network)
+      if (_palaceView.StartsWith("at:") && _palaceView[3..].Split(',') is { Length: 6 } spot
+          && spot.Select(x => double.TryParse(x, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN).ToArray() is var q && !q.Any(double.IsNaN)) {
+        _streamer.LoadAround(q[0], q[1]);
+        Look(L(q[0], q[1], q[2]), L(q[3], q[4], q[5]));
+        return;
+      }
       var nearby = _palaceView switch {
         "admiralty" => (529911d, 180267d, 10d, 529971d, 180300d, 15d),
         "admiralty-east" => (530002d, 180352d, 11d, 529984d, 180303d, 15d),
@@ -161,6 +168,8 @@ public partial class RideScene : Node3D {
         "horse-guards" => (530019d, 180104d, 6.7d, 530081d, 180090d, 17d),
         "st-martin" => (530049d, 180488d, 14.4d, 530092d, 180541d, 37d),
         "mosque" => (527443d, 182745d, 36d, 527383d, 182715d, 49d),
+        "park-lane-zebra" => (528156.9d, 180430.4d, 27d, 528165.6d, 180419.4d, 26d),   // the Belisha beacons on the footway
+        "park-lane-zebra-low" => (528162.7d, 180424.7d, 26.3d, 528163.6d, 180417.8d, 25.6d),
         _ => default,
       };
       if (nearby != default) {
@@ -460,7 +469,7 @@ public partial class RideScene : Node3D {
 
   void DevFinish() { // dev harness only: print the FIT path and quit
     if (FinishRide() is { } fin) GD.Print($"FIT: {fin.FitPath}");
-    GetTree().Quit();
+    App.QuitQuietly(GetTree());
   }
 
   public override void _ExitTree() {
@@ -627,7 +636,7 @@ public partial class RideScene : Node3D {
       + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
     if (_botsFrames > 0) GD.Print($"[perf] bots: {_botsSum / _botsFrames:0.0} alive on average, at most {_botsMax}");
     if (_streamer is { } st) GD.Print($"[perf] chunks: {st.Loads} loaded, {st.Unloads} unloaded, {st.GetChildCount()} nodes under the streamer, longest step {st.MaxStepMs:0.0} ms, most chunk work in a frame {st.MaxFrameMs:0.0} ms, longest free {st.MaxFreeMs:0.0} ms, frames on an unbuilt chunk {st.Holes}; objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
-    GetTree().Quit();
+    App.QuitQuietly(GetTree());
   }
 
   bool WorkoutKey(Key k) {
@@ -666,7 +675,7 @@ public partial class RideScene : Node3D {
       System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(_shotPath))!);
       GetViewport().GetTexture().GetImage().SavePng(_shotPath);
       _shotPath = null;
-      GetTree().Quit();
+      App.QuitQuietly(GetTree());
     }
   }
 }

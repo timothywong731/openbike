@@ -867,7 +867,7 @@ public partial class Main : Control {
       GC.Collect(); GC.WaitForPendingFinalizers(); await Frames(3); // wrappers the GC had yet to release: freed now, so what is left is real
       GD.Print($"[e2e] ride {n} done: menu visible={_menu.Visible} connectors unchanged={ReferenceEquals(devices.Bike, App.I.Bike) && ReferenceEquals(devices.Hr, App.I.Hr)} nodes after = {GetTree().GetNodeCount()} objs={objs} objs after a GC={Performance.GetMonitor(Performance.Monitor.ObjectCount)} orphans={Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
     }
-    GD.Print("[e2e] OK"); GetTree().Quit();
+    GD.Print("[e2e] OK"); App.QuitQuietly(GetTree());
   }
 
   async Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }

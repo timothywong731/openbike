@@ -7,6 +7,7 @@ vegetation.json beside world.json / chunks/: what OSM says about the plants, for
   flowerbeds: [[[e, n], ...]]         landuse=flowerbed outer rings
   gardens:    [[[e, n], ...]]         leisure=garden outer rings: garden squares, without residential/private back gardens, specks,
                                       and landscaped grounds (tourism=park or over 10 ha, such as Buckingham Palace Garden)
+  flowerbed_holes, garden_holes: [[[[e, n], ...], ...]]  each ring's inner rings (a multipolygon's, 1 m² or more), in the rings' order
 Hedges and flowerbeds come from one extra Overpass query, cached as data/raw/osm_<area>_vegetation.json; the trees and gardens from
 build_area's caches. The file is optional: without it the game picks species by place alone and plants no OSM hedges or beds."""
 import argparse
@@ -14,7 +15,7 @@ import json
 import tomllib
 from pathlib import Path
 
-from shapely.geometry import LineString, box
+from shapely.geometry import LineString, Polygon, box
 
 from . import osm as osmmod, scatter
 
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 QUERY = ['way["barrier"="hedge"]', 'way["landuse"="flowerbed"]', 'relation["landuse"="flowerbed"]']
 BACK_GARDENS = {"residential", "private"}
 MIN_GARDEN_M2, MAX_GARDEN_M2 = 150, 100_000   # Queen Mary's Gardens (5.8 ha) and Belgrave Square stay; the Palace's 18 ha goes
+MIN_HOLE_M2 = 1
 
 
 def genus(tags):
@@ -58,17 +60,20 @@ def build_layers(veg, base, bbox):
             hedges += [_coords(g) for g in getattr(cut, "geoms", [cut]) if g.geom_type == "LineString" and g.length >= 1]
 
     def rings(osm, keep, min_m2, max_m2=float("inf")):
-        out = []
+        out, holes = [], []
         for tags, geom, _ in osmmod.polygons(osm):
             if keep(tags) and geom.area <= max_m2:   # the whole shape's area, before the clip
                 cut = geom.intersection(clip)
-                out += [_coords(p.exterior) for p in getattr(cut, "geoms", [cut]) if p.geom_type == "Polygon" and p.area >= min_m2]
-        return out
+                for p in getattr(cut, "geoms", [cut]):
+                    if p.geom_type == "Polygon" and p.area >= min_m2:
+                        out.append(_coords(p.exterior))
+                        holes.append([_coords(r) for r in p.interiors if Polygon(r).area >= MIN_HOLE_M2])
+        return out, holes
 
-    return {"hedges": hedges,
-            "flowerbeds": rings(veg, lambda t: t.get("landuse") == "flowerbed", 1),
-            "gardens": rings(base, lambda t: t.get("leisure") == "garden" and t.get("garden:type") not in BACK_GARDENS
-                             and t.get("tourism") != "park", MIN_GARDEN_M2, MAX_GARDEN_M2)}
+    beds, bed_holes = rings(veg, lambda t: t.get("landuse") == "flowerbed", 1)
+    gardens, garden_holes = rings(base, lambda t: t.get("leisure") == "garden" and t.get("garden:type") not in BACK_GARDENS
+                                  and t.get("tourism") != "park", MIN_GARDEN_M2, MAX_GARDEN_M2)
+    return {"hedges": hedges, "flowerbeds": beds, "gardens": gardens, "flowerbed_holes": bed_holes, "garden_holes": garden_holes}
 
 def build(area, out_dir):
     bbox = tuple(tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))["bbox_bng"])

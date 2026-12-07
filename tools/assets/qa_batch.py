@@ -25,7 +25,7 @@ def load(path):
     for collection in (bpy.data.meshes, bpy.data.materials, bpy.data.armatures, bpy.data.images, bpy.data.actions):
         for block in list(collection):
             collection.remove(block)
-    bpy.ops.import_scene.gltf(filepath=path)
+    bpy.ops.import_scene.gltf(filepath=path, disable_bone_shape=True)   # a skinned GLB: no display icosphere for its bones
     obs = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     for ob in obs:
         bm = bmesh.new()

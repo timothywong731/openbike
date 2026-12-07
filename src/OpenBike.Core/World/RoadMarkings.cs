@@ -25,9 +25,10 @@ public sealed record MarkSpan(double From, WayTags Tags, bool Rev = false);
 
 /// <summary>A road to mark: its centreline (BNG e, n, h), carriageway width (WidthAt: a width that changes along it), its stretches of
 /// tags (sorted by From; none: an untagged road) and its tag in the carriageway index (its own ribbon is never "another road").
-/// EdgeLines: a park or ceremonial road, with edge lines along the kerbs that carry no other line (<see cref="RoadMarkings.ParkRoad"/>).</summary>
+/// EdgeLines: a park or ceremonial road, with edge lines along the kerbs that carry no other line (<see cref="RoadMarkings.ParkRoad"/>).
+/// Cars: a network edge that carries motor traffic, kerbed end to end whatever way each stretch matched.</summary>
 public sealed record MarkRoad(string Id, double[][] Points, double WidthM, IReadOnlyList<MarkSpan> Spans, int Tag, Func<double, double>? WidthAt = null,
-    bool EdgeLines = false);
+    bool EdgeLines = false, bool Cars = false);
 
 /// <summary>A centreline: arc length, points and frames along it (BNG). Right of travel is (tn, -te).</summary>
 public sealed class Track
@@ -176,6 +177,7 @@ public static class RoadMarkings
     public const double ArrowM = 4, ArrowW = 1.0;
     public const double EdgeLineM = 0.225;                         // 1012.1 edge line: 100 mm, its centre this far in from the kerb face
     public const double BeaconBackM = 0.55;                        // a Belisha beacon's post: on the footway, this far behind the kerb face
+    public const double BeaconAlongM = CrossingHalfM + 0.3;        // ... and this far from the crossing's centre line: clear of the blister (1.4) and the flush dropped kerb (DropHalfM)
     // Kerbs: BS EN 1340 granite, 0.19 m wide here (tools/assets/urban.py kerb()), 0.10 m upstand, 0.02 m dropped, 1 m ramps.
     public const double KerbUpM = 0.10, KerbDropM = 0.02, KerbW = 0.19, DropHalfM = 1.6, RampM = 1.0, BlisterRedM = 1.2, BlisterBuffM = 0.8;
 
@@ -213,7 +215,7 @@ public static class RoadMarkings
         return (f, b, -1 + 2.0 * f / (f + b));
     }
 
-    static string? Side(string? v, int side, bool rev) => v is null ? null :
+    internal static string? Side(string? v, int side, bool rev) => v is null ? null :
         v == "both" || v == (side < 0 != rev ? "left" : "right") ? v : null;
 
     /// <summary>The marks and kerbs of one road. <paramref name="others"/>: every carriageway near it (this road tagged road.Tag): where
@@ -335,7 +337,7 @@ public static class RoadMarkings
                 for (var o = -h + 0.15 + StripeW / 2; o + StripeW / 2 <= h - 0.15; o += StripePitchM)
                     marks.Add(new Mark(s - CrossingHalfM, o, s + CrossingHalfM, o, StripeW, Paint.White));
                 foreach (var side in new[] { -1, 1 })
-                    foreach (var q in new[] { s - CrossingHalfM, s + CrossingHalfM })
+                    foreach (var q in new[] { s - BeaconAlongM, s + BeaconAlongM })
                     {
                         var o = side * (Half(q) + BeaconBackM);
                         if (KerbAt(side, q) && t.Offset(q, o) is var (be, bn) && !OnOther(be, bn, 0)) beacons.Add((q, o));
@@ -540,8 +542,13 @@ public static class RoadMarkings
         }
 
         marks.RemoveAll(m => m.Layer != Layer.Footway && t.Offset((m.S0 + m.S1) / 2, (m.O0 + m.O1) / 2) is var (me, mn) && Covered(me, mn, -0.3));
+        // Kerbs line a carriageway or the ceremonial red asphalt (Constitution Hill is a cycleway in OSM, kerbed in life); a stretch over
+        // a park path (footway, untagged, a cycle track, the paved plaza by Wellington Arch even where it is named red) has none. A car
+        // edge is a carriageway end to end: its kerbs never break where a stretch matched a side way (the Serpentine Bridge's cycle track).
+        var bare = road.Cars ? [] : spans.Select((sp, i) => (Sp: sp, From: i == 0 ? 0 : sp.From, To: i + 1 < spans.Count ? spans[i + 1].From : len))
+            .Where(x => !Carriageway(x.Sp.Tags) && !(x.Sp.Tags.Red == 1 && x.Sp.Tags.Surf is null)).Select(x => (x.From, x.To)).ToList();
         foreach (var side in new[] { -1, 1 })
-            foreach (var (a, z) in clear[side])
+            foreach (var (a, z) in Subtract(clear[side], bare).Where(r => r.Item2 - r.Item1 >= 2))
                 kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));
         return (marks, kerbs, beacons);
     }

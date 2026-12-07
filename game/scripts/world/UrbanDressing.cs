@@ -7,12 +7,13 @@ namespace OpenBike.World;
 internal static class UrbanDressing {
   internal const string Dir = "res://assets/models/urban/";
   /// <summary>The shrubs and groundcover placements pick from by index: the manifests' groups (game/assets/manifest).</summary>
-  internal static readonly string[] Shrubs = AssetLibrary.Manifest.Group("shrub");
-  static readonly string[] Groundcover = AssetLibrary.Manifest.Group("groundcover");
+  internal static readonly string[] Shrubs = AssetLibrary.Manifest.RequiredGroup("shrub");
+  static readonly string[] Groundcover = AssetLibrary.Manifest.RequiredGroup("groundcover", 4); // flower rows index [1..3]
 
-  /// <summary>The kit the manifests list (none with --nearby-off); <paramref name="all"/> adds the kit-view-only pieces.</summary>
+  /// <summary>The kit the manifests list (none with --nearby-off), but the trees and understorey (AssetLibrary.OwnLoader);
+  /// <paramref name="all"/> adds the kit-view-only pieces.</summary>
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) =>
-    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all);
+    OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all, f => !AssetLibrary.OwnLoader(f));
 
   internal static QuadMesh FlagCloth() {
     using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/union_flag.gdshader") };
@@ -20,20 +21,16 @@ internal static class UrbanDressing {
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {
-    // Rows 4, 7, 9 and 10-14 are the trees (TreeSizing.Models), row 15 the understorey; the rest are the manifests' kit_row, in manifest order.
-    var groups = Enumerable.Range(0, 16).Select(r => r switch {
-      4 => [.. TreeSizing.Models.Take(3)], 7 => [.. TreeSizing.Models.Skip(3).Take(3)], 9 => [.. TreeSizing.Models.Take(6).Select(m => m + "-lod1")],
-      >= 10 and <= 14 => [.. TreeSizing.Models.Skip(6 + (r - 10) * 3).Take(3)], // the other species, three variants each
-      15 => [.. Planting.Names],
-      _ => AssetLibrary.Manifest.KitRow(r),
-    }).ToArray();
+    // The manifests' kit_row, in manifest order (trees: 4, 7, 10-14; understorey: 15; street kit: 16, 17; park kit: 18-20; traffic: 21; pedestrians: 22); row 9 is the trees' far LODs.
+    var groups = Enumerable.Range(0, 23).Select(r => r == 9
+      ? [.. AssetLibrary.Manifest.Assets.Where(a => a.Family == "trees" && a.Lod1).Select(a => a.Name + "-lod1")]
+      : AssetLibrary.Manifest.KitRow(r)).ToArray();
     var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
     var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
-    if (row == 15) foreach (var n in Planting.Names) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true);
-    if (trees) // the unit-height trees, at a mature 16 m
-      foreach (var tree in groups[row]) assets[tree] = AssetLibrary.Load(tree, height: 16, centreXZ: false, urban: true);
-    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, _ => 2.45f };
+    foreach (var n in groups[row].Where(n => !assets.ContainsKey(n))) // the trees and understorey: the unit-height trees at a mature 16 m
+      assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true);
+    var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, 17 => 7f, 18 => 2.1f, 19 => 6.6f, 20 => 13f, 21 => 4.5f, 22 => .9f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
       if (!assets.TryGetValue(name, out var mesh)) continue;
@@ -55,6 +52,11 @@ internal static class UrbanDressing {
       1 or 5 => (new Vector3(2, 5, -12), new Vector3(0, 3.05f, 0)),
       8 => (new Vector3(1, 4.2f, -13), new Vector3(0, .4f, 0)),
       3 => (new Vector3(1, 5, -7.5f), new Vector3(0, 0, 0)),
+      18 => (new Vector3(1, 2.6f, -7.6f), new Vector3(0, .85f, 0)),
+      19 => (new Vector3(3, 7, -22), new Vector3(0, 1.6f, 0)),
+      20 => (new Vector3(4, 10, -27), new Vector3(0, 3, 0)),
+      21 => (new Vector3(-8, 3.2f, -13), new Vector3(0, 1.8f, -1)), // the vehicles' fronts and kerb sides
+      22 => (new Vector3(-1.5f, 1.7f, -7.5f), new Vector3(0, 1, 0)),
       _ => (new Vector3(1, 3.5f, -11.5f), new Vector3(0, 1, 0))
     };
   }
@@ -83,7 +85,10 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18;
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
-      WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand) {
+      WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand,
+      LineIndex? props = null, // props: the roadside lamps, benches and bins (Furniture) and the street kit, which nothing here stands on;
+                               // it gets the benches and lamps placed here too (Planting keeps off them)
+      LineIndex? streetKit = null) { // the street kit's pieces (StreetKit, BNG): OSM's mapped kit, which nothing here stands in
     if (world.Area != "london_p1" || kit.Urban.Count == 0) return;
     var origin = world.Origin;
     var placements = new Dictionary<(string Name, int X, int Z), List<Transform3D>>();
@@ -97,12 +102,16 @@ internal static class UrbanDressing {
       var p = WorldFrame.ToLocal(e, n, h, origin.E, origin.N);
       return new Vector3(p.X, p.Y, p.Z);
     }
-    bool Legal(double e, double n, double radius, bool avoidTrees = true) => inside(e, n)
+    // Props keep out of the crossings' dropped-kerb mouths and blisters (CrossingZones); drains and the crossing's own signals may stand there.
+    var zones = new CrossingZones(kit.Markings); var mouthDrops = 0;
+    bool Legal(double e, double n, double radius, bool avoidTrees = true, bool mouth = true) => inside(e, n)
       && !InMonument(kit, e, n) && !roads.Near(e, n, radius)
       && !paths.Near(e, n, radius + .45) && (!avoidTrees || !trees.Near(e, n, radius))
-      && isLand(e, n, [0, 1, 3, 4]);
+      && isLand(e, n, [0, 1, 3, 4]) && streetKit?.Near(e, n, radius) != true && props?.Near(e, n, radius) != true
+      && !(mouth && zones.InMouth(e, n, radius) && ++mouthDrops > 0);
     void Add(string name, Vector3 pos, Basis basis) {
       if (name != "UnionFlag" && !kit.Urban.ContainsKey(name)) return;
+      if (Planting.Reach(name) is { } r) props?.Add([[pos.X + origin.E, origin.N - pos.Z], [pos.X + origin.E + .01, origin.N - pos.Z]], r);
       var key = (name, (int)MathF.Floor(pos.X / 150), (int)MathF.Floor(pos.Z / 150));
       if (!placements.TryGetValue(key, out var group)) placements[key] = group = [];
       group.Add(new Transform3D(basis, pos));
@@ -159,24 +168,7 @@ internal static class UrbanDressing {
           var (ae, an) = KerbPoint(i, side);
           var (be, bn) = KerbPoint(i + 1, side);
           var (ke, kn) = ((ae + be) / 2, (an + bn) / 2);
-          if (!kit.Markings.Any && edgeDressed && !PalaceOwns(ke, kn) && Legal(ke, kn, .125, avoidTrees: false)) { // with markings.json: RoadMarks' swept kerbs
-            if (!roads.Near(ae, an, .10) && !roads.Near(be, bn, .10)
-                && !paths.Near(ae, an, .55) && !paths.Near(be, bn, .55)) {
-              // Tie the top to the road edge and sink enough skirt to meet the terrain.
-              double start = Math.Min(a.H + WorldLoader.RideableLift + .02, hm.HeightAt(ae, an));
-              double end = Math.Min(b.H + WorldLoader.RideableLift + .02, hm.HeightAt(be, bn));
-              if (a.H - start < .27 && b.H - end < .27) {
-                var span = new Vector3((float)(be - ae), (float)(end - start), (float)(an - bn));
-                var dropAtEnd = paths.Near(be, bn, 1.65) && !paths.Near(ae, an, 1.65);
-                var dropAtStart = paths.Near(ae, an, 1.65) && !paths.Near(be, bn, 1.65);
-                var lowered = (dropAtEnd || dropAtStart) && kit.Urban.ContainsKey("kerb-dropped");
-                var axis = span.Normalized() * (lowered ? (dropAtEnd ? 1 : -1) : side);
-                var lateral = axis.Cross(Vector3.Up).Normalized();
-                var kerb = new Basis(axis * span.Length(), Vector3.Up, lateral);
-                Add(lowered ? "kerb-dropped" : "kerb-straight", At(ke, kn, (start + end) / 2), kerb);
-              }
-            }
-          }
+          // The kerbs are RoadMarks' (swept along the edge from markings.json); kerb-straight and kerb-dropped are kit-view pieces.
           if (street && edgeDressed && inside(ke, kn))
             paving.Add((ae, an), (be, bn), KerbPoint(i, side, pavementWidth),
               KerbPoint(i + 1, side, pavementWidth), a.H, b.H, pavementWidth, (float)a.RoadOffsetM, (float)b.RoadOffsetM);
@@ -213,7 +205,7 @@ internal static class UrbanDressing {
           }
           if (edgeDressed && drain) {
             var (e, n) = EN((nextDrain - a.RoadOffsetM) / segment, Half(nextDrain) + .55);
-            if (!PalaceOwns(e, n) && Legal(e, n, .36)) Add("drain-grate", At(e, n, hm.HeightAt(e, n) + .022), face);
+            if (!PalaceOwns(e, n) && Legal(e, n, .36, mouth: false)) Add("drain-grate", At(e, n, hm.HeightAt(e, n) + .022), face);
           }
           if (edgeDressed && bollard && edge.Id is "marble-arch" or "wellington-arch" or "charing-cross") {
             var (e, n) = EN((nextBollard - a.RoadOffsetM) / segment, Half(nextBollard) + 1.15);
@@ -229,7 +221,7 @@ internal static class UrbanDressing {
           var re = e + dn * off; var rn = n - de * off;
           // Cross-street spans need both supports clear. The centre owns the cable even at a chunk seam.
           bool Clear(double x, double y) => !roads.Near(x, y, .49) && !paths.Near(x, y, .8)
-            && !trees.Near(x, y, .5) && !buildings.Near(x, y, .52) && isLand(x, y, [0, 4]);
+            && !trees.Near(x, y, .5) && !buildings.Near(x, y, .52) && streetKit?.Near(x, y, .3) != true && isLand(x, y, [0, 4]);
           if (inside(e, n) && inside(le, ln) && inside(re, rn) && Clear(le, ln) && Clear(re, rn)) {
             var axis = new Vector3((float)dn, 0, (float)de);
             var toward = new Vector3((float)de, 0, (float)-dn);
@@ -312,17 +304,17 @@ internal static class UrbanDressing {
       foreach (var (e, n, yaw, signal) in new[] {
         (528338d, 179845d, -0.75f, "compact-road-signal"), (528326d, 179841d, 2.4f, "road-signal")
       })
-        if (Legal(e, n, .7)) {
+        if (Legal(e, n, .7, mouth: false)) {
           Add(kit.Urban.ContainsKey(signal) ? signal : "road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, yaw));
           var tactileE = e + Math.Sin(yaw) * .85;
           var tactileN = n + Math.Cos(yaw) * .85;
-          if (Legal(tactileE, tactileN, .58))
+          if (Legal(tactileE, tactileN, .58, mouth: false))
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
         }
     // A compact signal faces the park-side cycle approach to the Cumberland Gate crossing.
     if (edges.Any(edge => edge.Id == "cumberland-gate") && kit.Urban.ContainsKey("cycle-road-signal"))
       foreach (var (e, n) in new[] { (527854d, 180894.6d), (527851d, 180895.3d), (527849d, 180896.4d) })
-        if (Legal(e, n, .34) && !buildings.Near(e, n, .64)) {
+        if (Legal(e, n, .34, mouth: false) && !buildings.Near(e, n, .64)) {
           Add("cycle-road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, MathF.PI / 2));
           break;
         }
@@ -359,6 +351,7 @@ internal static class UrbanDressing {
         }
     }
     paving.Emit(steps, kit.StreetPaving);
+    if (mouthDrops > 0) GD.Print($"[street] urban dressing: {mouthDrops} placements kept out of crossing mouths");
     foreach (var (key, transforms) in placements) {
       var (name, x, z) = key;
       var mesh = name == "UnionFlag" ? (Mesh)kit.UnionFlag! : kit.Urban[name];

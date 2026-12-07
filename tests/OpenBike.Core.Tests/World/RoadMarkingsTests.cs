@@ -152,6 +152,35 @@ public class RoadMarkingsTests
     }
 
     [Fact]
+    public void KerbsLineOnlyTheCarriagewayAndTheRedAsphalt_NotAParkPathsFootwayFlagsOrCycleTrack()
+    {
+        // A network edge that starts on a park footway (untagged: the Broadwalk, the Park Lane path), runs down a street, then a paved
+        // cycle track (Cumberland Gate), the paved plaza named Constitution Hill, then its red asphalt (a cycleway in OSM, kerbed in life).
+        var r = Road() with { Spans = [new MarkSpan(0, WayTags.None), new MarkSpan(40, Street), new MarkSpan(70, Street with { Lanes = 2 }),
+            new MarkSpan(100, new WayTags(Hw: "cycleway", Surf: "flags")), new MarkSpan(120, new WayTags(Hw: "cycleway", Surf: "flags", Red: 1)),
+            new MarkSpan(150, new WayTags(Hw: "cycleway", Red: 1))] };
+        var kerbs = RoadMarkings.Place(r, None, Index(r)).Kerbs;
+        foreach (var side in new[] { -1, 1 })
+        {
+            var runs = kerbs.Where(k => k.Side == side).OrderBy(k => k.S0).ToList();
+            Assert.Equal(2, runs.Count);   // the street's two spans make one run
+            Assert.Equal((40.0, 100.0), (runs[0].S0, runs[0].S1));
+            Assert.Equal((150.0, 200.0), (runs[1].S0, runs[1].S1));
+        }
+        Assert.Empty(RoadMarkings.Place(Road(tags: WayTags.None), None, Index(Road(tags: WayTags.None))).Kerbs);   // an untagged path: none
+    }
+
+    [Fact]
+    public void ACarRoadKeepsItsKerbsOverAnUntaggedStretch()
+    {
+        // West Carriage Drive over the Serpentine Bridge: the span matched the bridge's cycle track, which markings.json leaves out.
+        var r = Road() with { Spans = [new MarkSpan(0, Street), new MarkSpan(80, WayTags.None), new MarkSpan(140, Street)], Cars = true };
+        var kerbs = RoadMarkings.Place(r, None, Index(r)).Kerbs;
+        foreach (var side in new[] { -1, 1 })
+            Assert.Equal([(0.0, 200.0)], kerbs.Where(k => k.Side == side).Select(k => (k.S0, k.S1)));
+    }
+
+    [Fact]
     public void ABusLaneIsRedWithItsLineAndTextAndACycleLaneHasItsLineAndSymbol()
     {
         var r = Road(width: 10, tags: Street with { Hw = "primary", Bus = "left", Cycle = "right" });
@@ -205,7 +234,9 @@ public class RoadMarkingsTests
         var r = Road(width: 7);
         var beacons = RoadMarkings.Place(r, zebra, Index(r)).Beacons;
         Assert.Equal(4, beacons.Count);
-        Assert.Equal([98.5, 98.5, 101.5, 101.5], beacons.Select(b => Math.Round(b.S, 6)).Order());
+        Assert.Equal([98.2, 98.2, 101.8, 101.8], beacons.Select(b => Math.Round(b.S, 6)).Order());
+        // the post (0.052 m) stands clear of the blister (1.4 m either side of the line) and of the flush dropped kerb
+        Assert.All(beacons, b => Assert.True(Math.Abs(b.S - 100) - 0.052 > Math.Max(1.4, RoadMarkings.DropHalfM)));
         Assert.All(beacons, b => Assert.Equal(3.5 + RoadMarkings.BeaconBackM, Math.Abs(b.O), 6));   // on the footway, off the carriageway
         Assert.Equal(2, beacons.Count(b => b.O < 0));
         var signals = Data("""{"crossings":[{"kind":"signals","points":[[528990,180100],[529010,180100]]}]}""");

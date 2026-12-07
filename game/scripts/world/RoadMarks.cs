@@ -53,7 +53,7 @@ internal static class RoadMarks {
         var t = new Track(road.Points);
         foreach (var (bs, bo) in beacons) {
           var (be, bn) = t.Offset(bs, bo);
-          if (Inside(be, bn)) beaconAt.Add(WorldFrame.ToLocal(be, bn, Math.Max(hm.HeightAt(be, bn), t.At(bs).H + lift + RoadMarkings.KerbUpM), oe, on));
+          if (Inside(be, bn)) beaconAt.Add(WorldFrame.ToLocal(be, bn, hm.HeightAt(be, bn), oe, on));   // the footway behind the kerb: the bare ground
         }
       }
       var touched = road.Points.Where(p => Near(p[0], p[1], 20)).SelectMany(p => new[] { Tile(p[0] - 20, p[1] - 20), Tile(p[0] + 20, p[1] + 20),
@@ -77,7 +77,7 @@ internal static class RoadMarks {
       WayTags Kerbed(WayTags t) => town && RoadMarkings.Carriageway(t) ? t with { KerbL = t.KerbL ?? "dy", KerbR = t.KerbR ?? "dy" } : t;
       var spans = runs.Select((run, k) => new MarkSpan(k == 0 ? 0 : run.From, Kerbed(data.Way(run.Way)), run.Rev == 1)).ToList();
       var road = new MarkRoad(e.Id, [.. e.Points.Select(p => new[] { p.E, p.N, p.H })], e.WidthM, spans, i,
-        mall ? s => NearbySite.MallWidth(e.WidthM, s) : null, RoadMarkings.ParkRoad(e.RoadName));
+        mall ? s => NearbySite.MallWidth(e.WidthM, s) : null, RoadMarkings.ParkRoad(e.RoadName), e.Cars);
       // The Palace kit's authored kerbs own the Mall's first 300 m and the end of Constitution Hill (NearbySite.PalaceRoadEdge).
       var palaceEnd = kit.Palace && e.Id is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
       bool KerbOk(double x, double y) => !Authored(x, y) && (palaceEnd is null || !NearbySite.PalaceRoadEdge(e.Id, palaceEnd.Nearest(x, y).S, true));
@@ -104,5 +104,6 @@ internal static class RoadMarks {
           p.AddChild(m);
         }
       });
+    StreetKit.Beacons(steps, beaconAt, c.Id, kit); // the beacons themselves (street kit)
   }
 }

@@ -6,32 +6,36 @@ using V3 = System.Numerics.Vector3;
 
 namespace OpenBike.World;
 
-/// <summary>Cars from Kenney's Car Kit (CC0) laid out by TrafficPlan: oncoming cars driving the lane toward the rider, wheels turning,
+/// <summary>Cars from Kenney's Car Kit (CC0), and the generic London bus and cab (tools/assets/vehicles.py; VehicleFleet says which
+/// vehicle is which), laid out by TrafficPlan: oncoming cars driving the lane toward the rider, wheels turning,
 /// kept round the camera (LaneTraffic.Recycle: they appear SpawnMinM-SpawnMaxM ahead, out of sight, and leave BehindM behind); parked
 /// cars at the left kerb; cars both ways on the distant roads. Oncoming cars are pooled instances of their GLB (the wheels are nodes);
 /// parked and distant cars are one merged mesh each. Every car is drawn within VisibleM. An oncoming car coming within PassM of the
-/// camera plays its pass-by, by model (PassBy.Sound: car_pass, cab_pass or bus_pass; AmbientField cools each down; the far traffic hum
+/// camera plays its pass-by, by model (PassBy.Sound: bus_pass for the bus, cab_pass for the cab, car_pass for the rest; AmbientField
+/// cools each down; the far traffic hum
 /// and the horn are its emitters already). Sits at the scene
 /// origin: local positions are world positions. Network mode (Network): RiderTraffic places the same pooled oncoming cars and a pool of
 /// parked ones round the rider each frame (Ride gives it the rider's cursor and distance); the distant cars drive the area's ambient roads
 /// (TrafficPlan.NetworkDistant), cut short where they meet a network road, so there a car fades out within EndFadeM of its road's end, and
-/// in again at its start, instead of popping.</summary>
+/// in again at its start, instead of popping. The bus and cab face the other way to the kit and are true size, so they are turned and
+/// scaled into the kit's frame; a moving one draws its LOD1 (one surface) beyond LodM, the distant ones always, parked cabs their LOD0.
+/// Their vertex colour is their albedo, as the London kit's (AssetLibrary).</summary>
 public partial class Traffic : Node3D {
   public const float VisibleM = 250, PassM = 15, EndFadeM = 40;
-  const string Dir = "res://assets/models/cars/";
+  const string Dir = "res://assets/models/cars/", OwnDir = "res://assets/models/vehicles/";
   const float CarScale = TrafficPlan.CarHalfM * 2 / 1.5f;   // the kit's cars are 1.5 units wide (sports cars 1.3)
-  const float WheelR = 0.3f * CarScale, SpawnMinM = 280, SpawnMaxM = 520, BehindM = 260;
-  static readonly string[] Models = ["sedan", "sedan-sports", "hatchback-sports", "suv", "suv-luxury", "van", "delivery"];
+  const float WheelR = 0.3f * CarScale, SpawnMinM = 280, SpawnMaxM = 520, BehindM = 260, LodM = 80;
+  static readonly Dictionary<string, float> OwnWheelR = new() { [VehicleFleet.Bus] = .5f, [VehicleFleet.Cab] = .34f }; // vehicles.py
 
   /// <summary>The ride's sound (RideScene.StartRide); car_pass plays through it while it lives.</summary>
   public AmbientField? Ambient;
   readonly TrafficPlan? _plan;
-  readonly ArrayMesh[] _merged;
+  readonly ArrayMesh[] _parked, _distantMeshes; // merged, one per VehicleFleet.Parked / Distant model
   readonly Node3D[] _cars;
   readonly MeshInstance3D[][] _wheels;
-  readonly float[] _roll;
+  readonly float[] _roll, _wheelR; // _wheelR: metres, negative for a vehicle that faces -z (its wheels turn the other way about x)
   readonly bool[] _near;
-  readonly string[] _model; // each pooled oncoming car's model (Models): its pass-by sound
+  readonly string[] _model; // each pooled oncoming car's model (VehicleFleet): its pass-by sound
   readonly MeshInstance3D[][] _distant;
   readonly IReadOnlyList<LaneTraffic> _distantLanes;
   float _at = float.NaN;
@@ -53,33 +57,46 @@ public partial class Traffic : Node3D {
 
   Traffic(TrafficPlan plan, Random rng) : this(plan.Oncoming?.Count ?? 0, rng) {
     _plan = plan;
-    foreach (var (p, f) in plan.Parked) AddChild(Car(_merged[rng.Next(_merged.Length)], true, p, f));
+    foreach (var (p, f) in plan.Parked) AddChild(Car(_parked[rng.Next(_parked.Length)], true, p, f));
     (_distantLanes, _distant) = (plan.Distant, DistantCars(plan.Distant, rng));
   }
 
-  Traffic(RiderTraffic rt, Origin o, IReadOnlyList<LaneTraffic> distant, Random rng) : this(rt.Count, rng) {
+  Traffic(RiderTraffic rt, Origin o, IReadOnlyList<LaneTraffic> distant, Random rng) : this(rt.Count, rng, Enumerable.Range(0, rt.Count).Count(rt.Bus)) {
     Rider = rt; _o = o;
     foreach (var car in _cars) car.Visible = false;
     (_distantLanes, _distant) = (distant, DistantCars(distant, rng));
   }
 
   MeshInstance3D[][] DistantCars(IReadOnlyList<LaneTraffic> lanes, Random rng) {
-    var cars = lanes.Select(l => Enumerable.Range(0, l.Count).Select(_ => Car(_merged[rng.Next(_merged.Length)], false)).ToArray()).ToArray();
+    var cars = lanes.Select(l => Enumerable.Range(0, l.Count).Select(_ => Car(_distantMeshes[rng.Next(_distantMeshes.Length)], false)).ToArray()).ToArray();
     foreach (var c in cars.SelectMany(c => c)) AddChild(c);
     return cars;
   }
 
-  // The pooled oncoming cars (instances of their GLB, wheels turning) and every model merged to one mesh (parked and distant cars).
-  Traffic(int n, Random rng) {
+  // The pooled oncoming cars (instances of their GLB, wheels turning; the first `buses` are RiderTraffic's buses) and every model merged
+  // to one mesh (parked and distant cars).
+  Traffic(int n, Random rng, int buses = 0) {
     Name = "Traffic";
-    var scenes = Models.Select(m => GD.Load<PackedScene>($"{Dir}{m}.glb")).ToArray();
-    _merged = scenes.Select(Merge).ToArray();
-    _cars = new Node3D[n]; _wheels = new MeshInstance3D[n][]; _roll = new float[n]; _near = new bool[n]; _model = new string[n];
+    var scenes = new Dictionary<string, PackedScene>();
+    PackedScene Scene(string m) => scenes.TryGetValue(m, out var s) ? s : scenes[m] = GD.Load<PackedScene>(Own(m) ? $"{OwnDir}{m}.glb" : $"{Dir}{m}.glb");
+    var far = new Dictionary<string, ArrayMesh>();   // the bus's and cab's LOD1, merged: distant cars and a moving one's far LOD
+    ArrayMesh Far(string m) => far.TryGetValue(m, out var f) ? f : far[m] = Own(m) ? Merge(GD.Load<PackedScene>($"{OwnDir}{m}-lod1.glb"), true) : Merge(Scene(m), false);
+    _parked = [.. VehicleFleet.Parked.Select(m => Merge(Scene(m), Own(m)))];
+    _distantMeshes = [.. VehicleFleet.Distant.Select(Far)];
+    _model = VehicleFleet.Oncoming(n, buses, rng);
+    _cars = new Node3D[n]; _wheels = new MeshInstance3D[n][]; _roll = new float[n]; _wheelR = new float[n]; _near = new bool[n];
     for (var i = 0; i < n; i++) {
-      var m = rng.Next(scenes.Length); _model[i] = Models[m];
-      var car = _cars[i] = scenes[m].Instantiate<Node3D>();
+      var m = _model[i];
+      var car = _cars[i] = Own(m) ? new Node3D() : Scene(m).Instantiate<Node3D>();
       car.Scale = Vector3.One * CarScale;
-      foreach (var mi in Parts(car)) mi.VisibilityRangeEnd = VisibleM;
+      if (Own(m)) { // turned and scaled into the kit's frame; LOD0 near, LOD1 (one surface) beyond LodM
+        var model = Scene(m).Instantiate<Node3D>();
+        model.Rotation = new Vector3(0, Mathf.Pi, 0); model.Scale = Vector3.One / CarScale;
+        car.AddChild(model);
+        foreach (var mi in Parts(model)) { mi.VisibilityRangeEnd = LodM; VertexColour(mi); }
+        car.AddChild(new MeshInstance3D { Name = "far", Mesh = Far(m), VisibilityRangeBegin = LodM, VisibilityRangeEnd = VisibleM });
+      } else foreach (var mi in Parts(car)) mi.VisibilityRangeEnd = VisibleM;
+      _wheelR[i] = Own(m) ? -OwnWheelR[m] : WheelR;
       // the four road wheels (the SUV's spare on its tailgate is "wheel-back"); their meshes are centred on the axle
       var wheels = Parts(car).Where(m => m.Name.ToString() is var s && s.StartsWith("wheel-") && (s.Contains("left") || s.Contains("right"))).ToArray();
       foreach (var w in wheels) w.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // under the body's shadow anyway: 4 fewer shadow draws a car
@@ -88,6 +105,8 @@ public partial class Traffic : Node3D {
     }
     (_distantLanes, _distant) = ([], []);
   }
+
+  static bool Own(string model) => model is VehicleFleet.Bus or VehicleFleet.Cab;
 
   /// <summary>Null when lanes.json is missing (an older pipeline run) or its lanes give no cars.</summary>
   public static Traffic? Build(LifeData life, WorldData world, RouteTrack track, WorldDetailLevel detail) {
@@ -139,12 +158,12 @@ public partial class Traffic : Node3D {
   // Oncoming car i at p facing fwd (local x, z): its wheels turn, and passing the camera it plays its pass-by.
   void Drive(int i, Vector3 p, V2 fwd, float speed, float dt, Vector3 cam) {
     Put(_cars[i], p, fwd);
-    _roll[i] = (_roll[i] + speed * dt / WheelR) % Mathf.Tau;
+    _roll[i] = (_roll[i] + speed * dt / _wheelR[i]) % Mathf.Tau;
     foreach (var w in _wheels[i]) w.Rotation = new Vector3(_roll[i], 0, 0);   // about the axle (x): forward is +z
     var d = p.DistanceTo(cam);
     if (d < PassM && !_near[i]) {
       _near[i] = true;
-      if (Ambient is { } a && IsInstanceValid(a)) a.TryPlayAt(PassBy.Sound(_model[i], Random.Shared.NextDouble()), p);
+      if (Ambient is { } a && IsInstanceValid(a)) a.TryPlayAt(PassBy.Sound(_model[i]), p);
     } else if (d > 2 * PassM) _near[i] = false;
   }
 
@@ -183,10 +202,10 @@ public partial class Traffic : Node3D {
     for (var j = 0; j < n; j++) {
       if (_kept[j]) continue;
       var pm = _parkedCars.Find(x => x.Edge is null && !x.Leaving);
-      if (pm is null) { _parkedCars.Add(pm = new ParkedMesh(Car(_merged[0], true))); AddChild(pm.Mi); }
+      if (pm is null) { _parkedCars.Add(pm = new ParkedMesh(Car(_parked[0], true))); AddChild(pm.Mi); }
       var (spot, seed, edge, slot) = rt.Parked[j];
       (pm.Edge, pm.Slot, pm.At) = (edge, slot, At(spot));
-      pm.Mi.Mesh = _merged[seed % _merged.Length];
+      pm.Mi.Mesh = _parked[seed % _parked.Length];
       Put(pm.Mi, pm.At, Fwd(spot));
       pm.Fade?.Kill();
       pm.Mi.Transparency = Seen(pm.At) ? 1 : 0;
@@ -217,20 +236,35 @@ public partial class Traffic : Node3D {
 
   static IEnumerable<MeshInstance3D> Parts(Node car) => car.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>();
 
-  // One surface for the whole car (every part shares the kit's colormap material), so a parked or distant car is one draw call.
-  static ArrayMesh Merge(PackedScene scene) {
+  // One surface for the whole car (every part shares the kit's colormap material), so a parked or distant car is one draw call. The bus
+  // and cab (own) are turned and scaled into the kit's frame, their glazing merged into their finish (its sheen is lost; one draw call).
+  static ArrayMesh Merge(PackedScene scene, bool own) {
     var car = scene.Instantiate<Node3D>();
     var st = new SurfaceTool();
     Material? mat = null;
+    var frame = own ? new Transform3D(Basis.FromEuler(new Vector3(0, Mathf.Pi, 0)).Scaled(Vector3.One / CarScale), Vector3.Zero) : Transform3D.Identity;
     foreach (var mi in Parts(car)) {
       var xf = mi.Transform;
       for (var n = mi.GetParent(); n != car && n is Node3D p; n = n.GetParent()) xf = p.Transform * xf;
-      for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++) st.AppendFrom(mi.Mesh, s, xf);
-      mat ??= mi.GetActiveMaterial(0);
+      for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++) st.AppendFrom(mi.Mesh, s, frame * xf);
+      mat ??= own ? VertexColour(mi.GetActiveMaterial(0)) : mi.GetActiveMaterial(0);
     }
     var mesh = st.Commit();
     mesh.SurfaceSetMaterial(0, mat);
     car.Free();
     return mesh;
+  }
+
+  // The bus's and cab's materials as the London kit's: vertex colour (linear) as albedo (AssetLibrary.Load). One copy per material.
+  static readonly Dictionary<Material, Material> Coloured = [];
+  static Material VertexColour(Material m) {
+    if (Coloured.TryGetValue(m, out var c)) return c;
+    if (m is not BaseMaterial3D b) return Coloured[m] = m;
+    b = (BaseMaterial3D)b.Duplicate();
+    (b.VertexColorUseAsAlbedo, b.VertexColorIsSrgb) = (true, false);
+    return Coloured[m] = b;
+  }
+  static void VertexColour(MeshInstance3D mi) {
+    for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++) mi.SetSurfaceOverrideMaterial(s, VertexColour(mi.Mesh.SurfaceGetMaterial(s)));
   }
 }

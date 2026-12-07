@@ -36,6 +36,15 @@ static class London {
 
 /// <summary>World life on the real London network: what the synthetic tests in NetworkLifeTests check, on the data the game rides.</summary>
 public class LondonNetworkTests {
+  [LondonData] public void Graph_CarriesTheCarFlag_AndNoParkPathThatLosesItsKerbsCarriesCars() {
+    // RoadMarks kerbs a car edge end to end (MarkRoad.Cars): West Carriage Drive over the Serpentine Bridge keeps both kerbs.
+    var g = RoadGraph.Load(London.Data.Value.World);
+    Assert.Equal(London.CarEdges.Order(), g.Edges.Values.Where(e => e.Cars).Select(e => e.Id).Order());
+    Assert.Contains("west-carriage-drive", London.CarEdges);
+    foreach (var id in new[] { "the-broadwalk", "park-lane", "cumberland-gate", "marble-arch", "wellington-arch", "constitution-hill" })
+      Assert.DoesNotContain(id, London.CarEdges);
+  }
+
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {
     // Each route's arch stands across the road the rider comes in on, both pillars clear of every carriageway (+ the pillar's half-width),
     // within MaxBackM of the line. Three of the four start at junctions where another road passes the line.
@@ -80,6 +89,74 @@ public class LondonNetworkTests {
       Assert.True(picked, $"{route}: never reached {pick.Node}");
       Assert.True(shown > 0, $"{route}: no cars");
     }
+  }
+
+  [LondonData] public void ParkedCars_KeepToTheMarkings_EveryRoute() {
+    // The 0.12 review's finding: parked cars stood on the Outer Circle's double yellows at the default route's start. Every route for a
+    // lap with the markings' rule: each parked car is checked from where it stands (which side of its edge, how far along), against the
+    // OSM runs there: a bay or an untagged kerb (not on a town street), no bus lane on that side, and well clear of every crossing (its
+    // centre at least CrossingClearM from the crossing line). Some cars still park.
+    var m = MarkingsData.Parse(File.ReadAllText(Path.Combine(London.Dir, "markings.json")));
+    Assert.True(m.Any);
+    var parked = 0;
+    foreach (var r in London.Data.Value.World.NetworkRoutes!) {
+      var track = London.Track(r.Id);
+      var t = new RiderTraffic(track.Graph, London.CarEdges, 8, 12, new Random(7), KerbParking.For(m, track.Graph.Edges.Values), KerbParking.BusRoad(m), 2);
+      t.SetBays(London.Data.Value.Bays); t.SetCarFree(London.Data.Value.Arches);
+      var c = new NetworkCursor(track.Graph, track.Plan, false);
+      double d = 0; var version = -1;
+      while (d < track.LengthM) {
+        c.Advance(2); d += 2; t.Tick(0.2, c, d);
+        if (t.ParkedVersion == version) continue;
+        version = t.ParkedVersion;
+        foreach (var pc in t.Parked) {
+          parked++;
+          var e = track.Graph.Edges[pc.Edge];
+          var (s, lat, _) = NetworkLifeTests.Project(e, 1, pc.At.E, pc.At.N);
+          var side = lat > 0 ? -1 : 1;
+          var runs = m.Edges.GetValueOrDefault(pc.Edge) ?? [];
+          for (var k = 0; k < runs.Length; k++) {
+            var (from, to) = (k == 0 ? 0 : runs[k].From, k + 1 < runs.Length ? runs[k + 1].From : double.MaxValue);
+            if (to <= s - 3 || from >= s + 3) continue;
+            var w = m.Way(runs[k].Way); var rev = runs[k].Rev == 1;
+            var kerb = (side < 0) != rev ? w.KerbL : w.KerbR;
+            var where = $"{r.Id}: a parked car on {pc.Edge} {s:0} m along, {(side < 0 ? "left" : "right")} kerb, way {runs[k].Way}";
+            Assert.True(kerb is null or "bay", $"{where}: kerb '{kerb}'");
+            Assert.False(kerb is null && LondonFrontages.IsRoad(pc.Edge), $"{where}: an untagged town kerb (painted double yellow)");
+            Assert.True(w.Bus is null || (w.Bus != "both" && w.Bus != ((side < 0) != rev ? "left" : "right")), $"{where}: in a bus lane");
+          }
+          foreach (var x in m.CrossingsNear(pc.At.E - 30, pc.At.N - 30, pc.At.E + 30, pc.At.N + 30))
+            for (var i = 0; i + 1 < x.Points.Length; i++) {
+              double[] a = x.Points[i], b = x.Points[i + 1];
+              double dx = b[0] - a[0], dn = b[1] - a[1], u = Math.Clamp(((pc.At.E - a[0]) * dx + (pc.At.N - a[1]) * dn) / (dx * dx + dn * dn), 0, 1);
+              var gap = double.Hypot(a[0] + dx * u - pc.At.E, a[1] + dn * u - pc.At.N);
+              Assert.True(gap >= KerbParking.CrossingClearM, $"{r.Id}: a parked car on {pc.Edge} {gap:0.0} m from a {x.Kind} crossing");
+            }
+        }
+      }
+    }
+    Assert.True(parked > 0, "no car parked anywhere");
+  }
+
+  [LondonData] public void Buses_OnTheTownMainRoads_NotInTheParks() {
+    // G1: a bus runs where markings.json makes the road a bus road (an OSM bus lane, or secondary and up): on regents-hyde-park, Baker
+    // Street, Orchard Street and Oxford Street; never the Outer Circle or the Hyde Park drives. Over a lap at High (two bus slots) one shows.
+    var m = MarkingsData.Parse(File.ReadAllText(Path.Combine(London.Dir, "markings.json")));
+    var busRoad = KerbParking.BusRoad(m)!;
+    var track = London.Track("regents-hyde-park");
+    var t = new RiderTraffic(track.Graph, London.CarEdges, 8, 0, new Random(11), null, busRoad, VehicleFleet.Buses(8));
+    var c = new NetworkCursor(track.Graph, track.Plan, false);
+    var on = new HashSet<string>();
+    for (double d = 0; d < track.LengthM; ) {
+      c.Advance(2); d += 2; t.Tick(0.2, c, d);
+      for (var i = 0; i < t.Count; i++)
+        if (t.Bus(i) && t.Shown(i)) on.Add(t.Way.First(s => t.D(i) >= s.D0 && t.D(i) <= s.End).Edge.Id);
+    }
+    Assert.NotEmpty(on);
+    Assert.Subset(new HashSet<string> { "baker-street", "orchard-street", "oxford-street" }, on);
+    Assert.All(new[] { "baker-street", "orchard-street", "oxford-street" }, e => Assert.True(busRoad(e, 150), e)); // Baker Street: its first 84 m are unclassified
+    Assert.All(new[] { "outer-circle-1", "outer-circle-2", "north-carriage-drive", "west-carriage-drive", "south-carriage-drive-1" },
+      e => Assert.False(busRoad(e, 50), e));
   }
 
   [LondonData] public void DistantTraffic_MaryleboneRoadWhole_NeverOnANetworkRoad() {

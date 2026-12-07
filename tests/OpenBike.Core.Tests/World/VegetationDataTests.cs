@@ -28,6 +28,21 @@ public class VegetationDataTests
         Assert.False(v.InGarden(528205, 183205));   // a flowerbed is not a garden
     }
 
+    [Fact] public void Holes_AreOutOfTheirGardenAndBed_AndFoundFromTheRingMeetingGives()
+    {
+        // vegetation.py's *_holes line up with the rings: the garden has a pond, the bed none
+        var v = VegetationData.Parse(Json[..Json.LastIndexOf('}')] +
+            """, "garden_holes": [[[[528320, 183310], [528330, 183310], [528330, 183320], [528320, 183320], [528320, 183310]]]], "flowerbed_holes": [[]]}""");
+        Assert.False(v.InGarden(528325, 183315));   // in the pond
+        Assert.True(v.InGarden(528340, 183330));
+        var garden = Assert.Single(v.Meeting(v.Gardens, 528300, 183300, 528400, 183400));
+        Assert.Single(v.HolesOf(garden));
+        Assert.True(v.InHole(garden, 528325, 183315)); Assert.False(v.InHole(garden, 528340, 183330));
+        Assert.Empty(v.HolesOf(v.Flowerbeds[0]));
+        var old = VegetationData.Parse(Json);
+        Assert.Empty(old.HolesOf(old.Gardens[0]));   // an older file: no holes
+    }
+
     [Fact] public void Meeting_KeepsTheShapesWhoseBoundsMeetTheBox()
     {
         var v = VegetationData.Parse(Json);

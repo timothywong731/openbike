@@ -113,8 +113,9 @@ public partial class LaneCheck : Node3D {
   async Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
 
   /// <summary>The ground the routes ride on, not scenery standing on it: terrain tiles, road ribbons (the network's, side streets, the
-  /// Admiralty approach), water and the far ground.</summary>
-  static bool Ground(string name) => name.StartsWith("Road_") || name.StartsWith("Side_") || name.StartsWith("Water") || name is "FarGround" or "Beyond" or "AdmiraltySouthApproach"
+  /// Admiralty approach), water and the far ground. Not the road marks: their meshes carry the granite kerbs, which stand like any prop
+  /// (paint lies flat under the corridor's floor, so it never counts).</summary>
+  static bool Ground(string name) => name.StartsWith("Road_") && !name.StartsWith("Road_Marks_") || name.StartsWith("Side_") || name.StartsWith("Water") || name is "FarGround" or "Beyond" or "AdmiraltySouthApproach"
     || name.Length > 4 && name[0] == 'T' && char.IsAsciiDigit(name[1]) && name[^3..] is "_L0" or "_L1";
 
   sealed record Item(string Node, Transform3D Xf, Mesh Mesh);

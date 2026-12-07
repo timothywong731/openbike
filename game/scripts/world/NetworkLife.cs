@@ -17,6 +17,8 @@ public partial class NetworkLife : Node {
   readonly RoadGraph _g;
   readonly string[] _carEdges;
   readonly FootpathNet.Roads _roads;
+  readonly Func<string, double, double, int, bool>? _kerbOk; // where the markings let a car park (KerbParking; null without markings.json)
+  readonly Func<string, double, bool> _busRoad; // where a bus runs: OSM bus lanes and main roads (KerbParking.BusRoad), else the town streets
   (V2 At, float WithinM)[] _stops = [];
   Walkers? _walkers; Traffic? _traffic;
   Task<FootpathNet>? _joining;
@@ -26,7 +28,9 @@ public partial class NetworkLife : Node {
   public NetworkLife(ChunkStreamer streamer, ChunkIndex ix, WorldData world, RoadGraph graph) {
     Name = "NetworkLife"; _chunkM = ix.ChunkM; _o = world.Origin; _g = graph;
     _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
-    var cuts = graph.Edges.Values.Select(e => (e.Points.Select(p => new[] { p.E, p.N }).ToArray(), false, (float)(e.WidthM / 2) + FootpathNet.PadM));
+    _kerbOk = KerbParking.For(streamer.Kit.Markings, graph.Edges.Values);
+    _busRoad = KerbParking.BusRoad(streamer.Kit.Markings) ?? ((edge, _) => LondonFrontages.IsRoad(edge));
+    var cuts = WalkerClearance.Cuts(graph.Edges.Values, streamer.Kit.WideMall); // The Mall by its drawn width: no walker in its carriageway
     if (ix.Area == "london_p1" && PalaceDressing.Available) cuts = cuts.Append(PalaceSite.MemorialWalkClearing);
     var roads = _roads = new FootpathNet.Roads(cuts, _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";
@@ -64,7 +68,8 @@ public partial class NetworkLife : Node {
   /// area's ambient roads (WorldLoader.NetworkAmbientRoads), clear of every network road (TrafficPlan.NetworkDistant).</summary>
   public Traffic? MakeTraffic(WorldDetailLevel detail, IEnumerable<AmbientRoad> ambientRoads) {
     var rng = new Random();
-    var rt = new RiderTraffic(_g, _carEdges, detail.Oncoming, detail.Parked, rng);
+    var buses = VehicleFleet.Buses(detail.Oncoming);   // on top of the cars: their slots stay empty off the bus roads
+    var rt = new RiderTraffic(_g, _carEdges, detail.Oncoming + buses, detail.Parked, rng, _kerbOk, _busRoad, buses);
     var distant = TrafficPlan.NetworkDistant(ambientRoads, _g, _o.E, _o.N, detail.Distant, rng);
     _trafficDirty = true; Feed(rt);
     GD.Print($"[traffic] network: {rt.Count} moving, up to {detail.Parked} parked, on {_carEdges.Length} car roads of {_g.Edges.Count}; "

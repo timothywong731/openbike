@@ -4,9 +4,10 @@ namespace OpenBike.Core.Audio;
 public enum RoadSurface { Asphalt, Red, Setts, Gravel }
 
 public static class RoadSurfaces {
-  /// <summary>The Mall and Constitution Hill are red tarmac (their real coarse red chippings); every other road asphalt, until surface
-  /// data says otherwise (FromTag).</summary>
-  public static RoadSurface ForRoad(string? roadName) => roadName is "The Mall" or "Constitution Hill" ? RoadSurface.Red : RoadSurface.Asphalt;
+  /// <summary>The Royal Parks' red roads (RoadMarkings.RedRoad: the Mall, Constitution Hill, ...) are red tarmac (their real coarse red
+  /// chippings); every other road asphalt, until surface data says otherwise (FromTag).</summary>
+  public static RoadSurface ForRoad(string? roadName) =>
+    roadName is not null && World.RoadMarkings.RedRoad(roadName) ? RoadSurface.Red : RoadSurface.Asphalt;
 
   /// <summary>An OSM <c>surface</c> tag (or a name: "red", "setts"), for surface data from the world (the ground track) or the dev flag;
   /// null for anything else, so the road's default stands.</summary>
@@ -24,13 +25,11 @@ public static class RoadSurfaces {
 }
 
 public static class PassBy {
-  /// <summary>The sound an oncoming car makes passing (Traffic's model names; "bus" and "cab" are the generic London bus and cab still to
-  /// come, G1): a bus or delivery lorry the double-decker, a cab or van the diesel cab, a saloon the cab one time in three (London's
-  /// saloons are often cabs), the rest car_pass. <paramref name="roll"/> is uniform in [0, 1).</summary>
-  public static string Sound(string model, double roll) => model switch {
-    "bus" or "delivery" => "bus_pass",
-    "cab" or "van" => "cab_pass",
-    "sedan" when roll < 1 / 3.0 => "cab_pass",
+  /// <summary>The sound an oncoming vehicle makes passing, by the model you see (VehicleFleet's names), the same every pass: the bus the
+  /// double-decker, the cab the diesel cab, every other car car_pass.</summary>
+  public static string Sound(string model) => model switch {
+    "bus" => "bus_pass",
+    "cab" => "cab_pass",
     _ => "car_pass",
   };
 }
