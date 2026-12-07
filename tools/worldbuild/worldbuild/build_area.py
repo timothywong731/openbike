@@ -172,7 +172,7 @@ def _build_network(area, cfg, out):
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
-    along = network.alongside(lines, roads, DUPLICATE_M)      # the car road beside a ridden track: no junction, no barrier
+    along = network.alongside(lines, roads)      # the car road a ridden track is named after: an open road, no barrier
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
     xyz = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
     parking = {"elements": [el for el in osm["elements"] if el["type"] == "way" and any(k.startswith("parking") for k in el.get("tags", {}))]}

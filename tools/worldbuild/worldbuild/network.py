@@ -116,11 +116,12 @@ def side_streets(lines, roads, duplicate_m):
     return [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p))]
 
 
-def alongside(lines, roads, duplicate_m):
-    """The side streets only `side_carriageways` keeps (the car road beside a ridden cycle track): they run beside the
-    network, never into it, so no junction barrier closes them where their ways split near it."""
-    plain = {i for _, _, i in side_streets(lines, [r | {"side_carriageways": False} for r in roads], duplicate_m)}
-    return {i for _, _, i in side_streets(lines, roads, duplicate_m)} - plain
+def alongside(lines, roads):
+    """The car road a `side_carriageways` track is named after (its same-name ways of other highway classes), beside the
+    track or carrying on round from it (Queen's Gardens round the Victoria Memorial): an open road, never a closed side
+    street, so no junction barrier closes it where its ways split or leave the track."""
+    car = [(set(r["osm_names"]), set(r.get("highways", []))) for r in roads if r.get("side_carriageways")]
+    return {i for t, _, i in lines if any(t.get("name", "") in n and t["highway"] not in h for n, h in car)}
 
 
 def _ease(pts, h):
