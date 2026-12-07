@@ -86,7 +86,9 @@ internal static class UrbanDressing {
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
       WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand,
-      LineIndex? props = null) { // props: gets the benches, bins and lamps placed here (Planting keeps off them)
+      LineIndex? props = null, // props: the roadside lamps, benches and bins (Furniture) and the street kit, which nothing here stands on;
+                               // it gets the benches and lamps placed here too (Planting keeps off them)
+      LineIndex? streetKit = null) { // the street kit's pieces (StreetKit, BNG): OSM's mapped kit, which nothing here stands in
     if (world.Area != "london_p1" || kit.Urban.Count == 0) return;
     var origin = world.Origin;
     var placements = new Dictionary<(string Name, int X, int Z), List<Transform3D>>();
@@ -105,7 +107,8 @@ internal static class UrbanDressing {
     bool Legal(double e, double n, double radius, bool avoidTrees = true, bool mouth = true) => inside(e, n)
       && !InMonument(kit, e, n) && !roads.Near(e, n, radius)
       && !paths.Near(e, n, radius + .45) && (!avoidTrees || !trees.Near(e, n, radius))
-      && isLand(e, n, [0, 1, 3, 4]) && !(mouth && zones.InMouth(e, n, radius) && ++mouthDrops > 0);
+      && isLand(e, n, [0, 1, 3, 4]) && streetKit?.Near(e, n, radius) != true && props?.Near(e, n, radius) != true
+      && !(mouth && zones.InMouth(e, n, radius) && ++mouthDrops > 0);
     void Add(string name, Vector3 pos, Basis basis) {
       if (name != "UnionFlag" && !kit.Urban.ContainsKey(name)) return;
       if (Planting.Reach(name) is { } r) props?.Add([[pos.X + origin.E, origin.N - pos.Z], [pos.X + origin.E + .01, origin.N - pos.Z]], r);
@@ -218,7 +221,7 @@ internal static class UrbanDressing {
           var re = e + dn * off; var rn = n - de * off;
           // Cross-street spans need both supports clear. The centre owns the cable even at a chunk seam.
           bool Clear(double x, double y) => !roads.Near(x, y, .49) && !paths.Near(x, y, .8)
-            && !trees.Near(x, y, .5) && !buildings.Near(x, y, .52) && isLand(x, y, [0, 4]);
+            && !trees.Near(x, y, .5) && !buildings.Near(x, y, .52) && streetKit?.Near(x, y, .3) != true && isLand(x, y, [0, 4]);
           if (inside(e, n) && inside(le, ln) && inside(re, rn) && Clear(le, ln) && Clear(re, rn)) {
             var axis = new Vector3((float)dn, 0, (float)de);
             var toward = new Vector3((float)de, 0, (float)-dn);

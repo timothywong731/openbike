@@ -25,7 +25,7 @@ SWATCHES = {   # park_kit.SWATCHES
     "pk-york": "e7c9ae", "pk-granite": "a99e8e", "pk-red": "b82424", "pk-red-edge": "d43e32", "pk-red-shadow": "7f2426",
     "pk-glass": "4d6876", "pk-glass-dark": "3b515c", "pk-water": "5f8ea0", "pk-leaf": "a5b721", "pk-leaf-under": "304f11",
     "pk-flower-red": "d8483a", "pk-flower-pink": "e47aa0", "pk-flower-white": "f2e8d8", "pk-flower-purple": "8a5fb0",
-    "pk-flower-yellow": "eac536", "pk-planter": "2f3236", "pk-blue": "2463a5", "pk-screen": "9aa7a6", "pk-galv": "94968c",
+    "pk-flower-yellow": "eac536", "pk-basket-leaf": "466f24", "pk-basket-under": "263f12", "pk-planter": "2f3236", "pk-blue": "2463a5", "pk-screen": "9aa7a6", "pk-galv": "94968c",
     "pk-ink": "22272d", "pk-brass": "a28b52",
 }
 GLBS = [n + s for n in KIT for s in ("", "-lod1")]

@@ -172,4 +172,42 @@ public class StreetFurnitureTests
         var spec = StreetFurniture.Spec("bicycle_rental");
         Assert.True(Math.Abs(dock.N - (N0 + 200)) - spec.HalfLenM >= CrossingZones.MouthHalfM + spec.RadiusM);
     }
+
+    [Fact]
+    public void EveryPlacedPieceIsReportedWithItsCapsule()
+    {
+        // what the street kit stands goes to took (its ends along the kerb and its radius), so the high-street dressing keeps off it
+        var took = new List<((double E, double N) A, (double E, double N) B, double R)>();
+        var placed = StreetFurniture.Place([new StreetItem("bus_stop", E0 + 5, N0 + 100, Shelter: 1), new StreetItem("bicycle_rental", E0 + 5, N0 + 160, Cap: 12)],
+            Road(), Zones(), (_, _, _) => true, took: (a, b, r) => took.Add((a, b, r)));
+        Assert.Equal(placed.Count, took.Count);
+        Assert.Contains(placed, p => p.Model == "bus-shelter");
+        for (var i = 0; i < placed.Count; i++)
+        {
+            var (a, b, r) = took[i];
+            Assert.Equal((placed[i].E, placed[i].N), (Math.Round((a.E + b.E) / 2, 6), Math.Round((a.N + b.N) / 2, 6)));
+            var half = double.Hypot(b.E - a.E, b.N - a.N) / 2;
+            var spec = placed[i].Model switch { "bus-shelter" => (1.5, 0.75), "bus-stop-flag" => (0, StreetFurniture.Spec("bus_stop").RadiusM),
+                _ => (StreetFurniture.Spec("bicycle_rental").HalfLenM, StreetFurniture.Spec("bicycle_rental").RadiusM) };
+            Assert.Equal(spec, (Math.Round(half, 6), r));
+        }
+    }
+
+    [Theory]
+    [InlineData(0.0, false)]               // faces north, along the ridden road: it would gate the rider's lane
+    [InlineData(Math.PI, false)]           // faces south: the same
+    [InlineData(Math.PI / 6, false)]       // 30 degrees off the road's line
+    [InlineData(3 * Math.PI / 2, true)]    // faces west across the road: a side road's mouth, kept
+    [InlineData(Math.PI / 3, true)]        // 60 degrees off: across
+    public void ANoEntrySignGatingARiddenRoadIsLeftOut(double face, bool kept)
+    {
+        var ridden = Road();
+        var item = new StreetItem("sign", E0 + 5, N0 + 100, Sign: "no_entry", Face: face);
+        Assert.Equal(kept ? 1 : 0, StreetFurniture.Place([item], Road(), Zones(), (_, _, _) => true, ridden).Count);
+        Assert.Single(Place(Road(), Zones(), item));   // no ridden road: placed
+        // a one-way sign facing the rider is kept (it does not bar the lane); a no-entry sign on a road nobody rides is kept
+        Assert.Single(StreetFurniture.Place([item with { Sign = "one_way" }], Road(), Zones(), (_, _, _) => true, ridden));
+        var far = new LineIndex().Add([[E0 + 30, N0], [E0 + 30, N0 + 400]], 3.5, 0);
+        Assert.Single(StreetFurniture.Place([item], Road(), Zones(), (_, _, _) => true, far));
+    }
 }

@@ -66,9 +66,19 @@ def test_a_point_on_a_carriageway_moves_to_the_nearside_of_its_traffic_or_is_lef
     assert _items([unknown], [road])["items"] == [] and _items([unknown], [road])["dropped_on_centreline"] == {"bus_stop": 1}
 
 
+def _cross(i, n, node):
+    """A two-way road crossing x = E0 at northing n through node `node`: traffic can come into the one-way there."""
+    return _way(i, {"highway": "residential", "name": f"Cross {i}"}, [(E0 - 50, n), (E0, n), (E0 + 50, n)], [100 + i, node, 200 + i])
+
+
+def _signs(*ways):
+    return [i for i in _items(roads=ways)["items"] if i["k"] == "sign"]
+
+
 def test_a_one_way_street_gets_one_way_at_its_entry_and_a_no_entry_pair_at_its_exit():
     one = _way(1, {"highway": "residential", "oneway": "yes", "name": "A Street"}, [(E0, N0), (E0, N0 + 100)], [1, 2])
-    signs = [i for i in _items(roads=[one])["items"] if i["k"] == "sign"]
+    ends = [_cross(8, N0, 1), _cross(9, N0 + 100, 2)]
+    signs = [s for s in _signs(one, *ends) if s["sign"] in ("one_way", "no_entry")]
     entry = [s for s in signs if s["sign"] == "one_way"]
     exits = [s for s in signs if s["sign"] == "no_entry"]
     assert len(entry) == 1 and len(exits) == 2
@@ -78,12 +88,43 @@ def test_a_one_way_street_gets_one_way_at_its_entry_and_a_no_entry_pair_at_its_e
     assert {s["e"] < E0 for s in exits} == {True, False}, "a pair, one each side"
     # the same street continuing in a second way: no signs at the join
     two = _way(2, {"highway": "residential", "oneway": "yes", "name": "A Street"}, [(E0, N0 + 100), (E0, N0 + 200)], [2, 3])
-    signs = [i for i in _items(roads=[one, two])["items"] if i["k"] == "sign"]
+    signs = _signs(one, two, _cross(8, N0, 1), _cross(9, N0 + 200, 3))
     assert sum(s["sign"] == "one_way" for s in signs) == 1 and sum(s["sign"] == "no_entry" for s in signs) == 2
     # a oneway=-1 runs against its nodes
     rev = _way(3, {"highway": "residential", "oneway": "-1"}, [(E0, N0), (E0, N0 + 100)], [1, 2])
-    entry, = [i for i in _items(roads=[rev])["items"] if i.get("sign") == "one_way"]
+    entry, = [i for i in _signs(rev, *ends) if i.get("sign") == "one_way"]
     assert _near(entry["n"], N0 + 100 - sf.INSET_M)
+
+
+def test_no_entry_and_one_way_signs_only_where_traffic_can_come_in():
+    one = _way(1, {"highway": "residential", "oneway": "yes", "name": "A Street"}, [(E0, N0), (E0, N0 + 100)], [1, 2])
+    # alone, nothing can drive in at either end: no sign faces traffic that cannot exist
+    assert not [s for s in _signs(one) if s["sign"] in ("one_way", "no_entry")]
+    # a one-way ending at the exit brings traffic in; one starting there takes it away
+    into = _way(5, {"highway": "residential", "oneway": "yes", "name": "B Street"}, [(E0 + 60, N0 + 100), (E0, N0 + 100)], [7, 2])
+    out = _way(6, {"highway": "residential", "oneway": "yes", "name": "C Street"}, [(E0, N0 + 100), (E0 - 60, N0 + 100)], [2, 8])
+    assert sum(s["sign"] == "no_entry" and _near(s["n"], N0 + 100 - sf.INSET_M) for s in _signs(one, into)) == 2
+    assert not [s for s in _signs(one, out) if s["sign"] == "no_entry" and _near(s["n"], N0 + 100 - sf.INSET_M)]
+
+
+def test_a_short_same_name_continuation_carries_the_exit_pair_to_the_streets_real_end():
+    # Portland Place / Regent Street: the one-way's last 12 m are their own way (shorter than MIN_WAY_M); the pair stands INSET_M
+    # back from where the street really ends, and none mid-street at the join
+    one = _way(1, {"highway": "primary", "oneway": "yes", "name": "A Street"}, [(E0, N0), (E0, N0 + 100)], [1, 2])
+    stub = _way(2, {"highway": "primary", "oneway": "yes", "name": "A Street"}, [(E0, N0 + 100), (E0, N0 + 112)], [2, 3])
+    exits = [s for s in _signs(one, stub, _cross(8, N0, 1), _cross(9, N0 + 112, 3)) if s["sign"] == "no_entry"]
+    assert len(exits) == 2 and all(_near(s["n"], N0 + 112 - sf.INSET_M) for s in exits)
+    # a short first piece the same: one entry sign, INSET_M into the street from its real start
+    head = _way(3, {"highway": "primary", "oneway": "yes", "name": "A Street"}, [(E0, N0 - 8), (E0, N0)], [4, 1])
+    entry = [s for s in _signs(head, one, _cross(8, N0 - 8, 4), _cross(9, N0 + 100, 2)) if s["sign"] == "one_way"]
+    assert len(entry) == 1 and _near(entry[0]["n"], N0 - 8 + sf.INSET_M)
+
+
+def test_a_one_way_flowing_into_a_differently_named_one_way_gets_no_dead_pair_at_the_join():
+    one = _way(1, {"highway": "primary", "oneway": "yes", "name": "A Street"}, [(E0, N0), (E0, N0 + 100)], [1, 2])
+    two = _way(2, {"highway": "primary", "oneway": "yes", "name": "B Street"}, [(E0, N0 + 100), (E0, N0 + 200)], [2, 3])
+    exits = [s for s in _signs(one, two, _cross(8, N0, 1), _cross(9, N0 + 200, 3)) if s["sign"] == "no_entry"]
+    assert len(exits) == 2 and all(_near(s["n"], N0 + 200 - sf.INSET_M) for s in exits)
 
 
 def test_a_maxspeed_change_gets_the_new_limit_for_traffic_entering_each_way():

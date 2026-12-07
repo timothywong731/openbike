@@ -4,7 +4,8 @@ OSM's own points, never invented: post boxes (amenity=post_box), bus stops (high
 docking stations (amenity=bicycle_parking / bicycle_rental, their capacity; areas by their centre) and the mapped traffic signs of the six
 the kit has (traffic_sign=GB:670[20]/[30] or maxspeed, GB:616 no entry, GB:652/810 one way, GB:955 cycle route, GB:801 parking). And the
 signs the road ways imply: a one-way street's entry (one way, on the left of the traffic entering) and exit (no entry, a pair, facing
-traffic that would enter there), a change of maxspeed between two ways (the new limit's roundel on the left of the traffic entering it),
+traffic that would enter there), at the street's real ends (through its short same-name pieces) and only where another carriageway can
+bring traffic in, a change of maxspeed between two ways (the new limit's roundel on the left of the traffic entering it),
 a cycle track's end at a carriageway (cycle route, facing cyclists entering) and a parking lane's first metres (parking).
 A point mapped on a way's centreline (a sign or stop node of the way) is moved to the left of the traffic it serves (UK: drive on the
 left), half the carriageway plus a metre out, when its direction is known; else it is left out. The game snaps each item to the kerb.
@@ -102,27 +103,53 @@ def derived_signs(roads):
     """Signs the carriageways imply. roads: [(tags, [(e, n)], way id, [node ids])]."""
     items = []
     cars = [(t, p, i, nd) for t, p, i, nd in roads if t.get("highway") in CARRIAGEWAY and len(p) >= 2 and _length(p) >= MIN_WAY_M]
-    starts, ends = defaultdict(list), defaultdict(list)   # one-way chains by name: a way that continues another implies no sign
-    for t, p, _, nd in cars:
-        if _flow(t, p) is not None:
-            a, b = (nd[0], nd[-1]) if t.get("oneway") != "-1" else (nd[-1], nd[0])
-            starts[a].append(t.get("name"))
-            ends[b].append(t.get("name"))
-    for t, p, _, nd in cars:
-        flow = _flow(t, p)
-        if flow is None:
+    # One-way streets, every piece whatever its length: a street goes on through its same-name pieces, and its entry and exit signs
+    # stand at its real ends, only where another carriageway can bring traffic in (a two-way way there, a way passing through, a
+    # one-way ending there), so none faces traffic that cannot exist.
+    feeds = defaultdict(int)   # node -> the carriageways that bring traffic into it
+    ones, starts, ends = [], defaultdict(list), defaultdict(list)
+    for t, p, _, nd in roads:
+        if t.get("highway") not in CARRIAGEWAY or len(p) < 2 or len(nd) != len(p):
             continue
-        a, b = (nd[0], nd[-1]) if t.get("oneway") != "-1" else (nd[-1], nd[0])
+        flow = _flow(t, p)
+        order = nd[::-1] if flow is not None and t.get("oneway") == "-1" else nd
+        for x in set(order if flow is None else order[1:]):
+            feeds[x] += 1
+        if flow is not None:
+            w = (t, flow, order[0], order[-1])
+            ones.append(w)
+            starts[w[2]].append(w)
+            ends[w[3]].append(w)
+
+    def street(w, forward):
+        """w's flow points and its same-name pieces on from its end (forward) or back from its start, until MIN_WAY_M long."""
+        pts, seen = list(w[1]), {id(w)}
+        while _length(pts) < MIN_WAY_M:
+            nxt = [v for v in (starts[w[3]] if forward else ends[w[2]]) if v[0].get("name") == w[0].get("name") and id(v) not in seen]
+            if not nxt:
+                break
+            w = nxt[0]
+            seen.add(id(w))
+            pts = pts + list(w[1][1:]) if forward else list(w[1][:-1]) + pts
+        return pts
+
+    for w in ones:
+        t, _, a, b = w
         half = _half(t)
-        if t.get("name") not in ends[a]:   # the entry: one sign on the left of the traffic entering, facing it
-            q, brg = _along(flow, INSET_M)
-            items.append({"k": "sign", "e": _left(q, brg, half + 1)[0], "n": _left(q, brg, half + 1)[1], "sign": "one_way",
-                          "face": (brg + math.pi) % math.tau})
-        if t.get("name") not in starts[b]:   # the exit: a pair facing the wrong way in (along the flow)
-            q, brg = _along(flow[::-1], INSET_M)   # brg runs against the flow here
-            for side in (1, -1):
-                e, n = _left(q, brg, side * (half + 1))
-                items.append({"k": "sign", "e": e, "n": n, "sign": "no_entry", "face": (brg + math.pi) % math.tau})
+        name = t.get("name")
+        if feeds[a] > 0 and not any(v[0].get("name") == name for v in ends[a]):   # the entry: one sign, on the left of the traffic entering
+            pts = street(w, True)
+            if _length(pts) >= MIN_WAY_M:
+                q, brg = _along(pts, INSET_M)
+                e, n = _left(q, brg, half + 1)
+                items.append({"k": "sign", "e": e, "n": n, "sign": "one_way", "face": (brg + math.pi) % math.tau})
+        if feeds[b] > 1 and not any(v[0].get("name") == name for v in starts[b]):   # the exit: a pair facing the wrong way in
+            pts = street(w, False)
+            if _length(pts) >= MIN_WAY_M:
+                q, brg = _along(pts[::-1], INSET_M)   # brg runs against the flow here
+                for side in (1, -1):
+                    e, n = _left(q, brg, side * (half + 1))
+                    items.append({"k": "sign", "e": e, "n": n, "sign": "no_entry", "face": (brg + math.pi) % math.tau})
     # maxspeed changes: at a node shared by ways of different limits, the new limit on the left of the traffic entering each way
     at = defaultdict(list)
     for t, p, _, nd in cars:

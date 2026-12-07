@@ -96,7 +96,9 @@ streets up to 40 mph:
 | edge line | 1012.1 | 100 mm solid, 0.225 m in from the kerb face, cut at crossings, zig-zags and junction mouths | the Royal Parks' roads and tracks (`RoadMarkings.ParkRoad`: The Mall, Constitution Hill, Queen's Gardens, Spur Road, the Outer Circle, the Carriage Drives, Serpentine Road, the Wellington Arch track), on kerbs with no yellow, red, bay, bus or cycle line, as the concepts show |
 
 London's town streets take no edge lines: their kerbs carry yellow lines or bays instead. Markings are flat
-(6 mm over the road) in one mesh per chunk (`Road_Marks_<chunk>`), so the lane check counts them as ground, never as obstacles. Where two
+(6 mm over the road) in one mesh per chunk (`Road_Marks_<chunk>`). The lane check does not count that mesh as ground
+(`LaneCheck.Ground` leaves `Road_Marks_` out): it also carries the granite kerbs, which stand like any prop, while the paint lies flat
+under the corridor's floor and so never counts as an obstacle. Where two
 carriageways overlap, the busier one owns the paint; the next OSM way of the same street is neither a junction nor an overlap.
 
 ## 5. Kerbs and tactile paving (B5)

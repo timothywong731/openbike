@@ -36,12 +36,12 @@ public static class TreeSizing
         return (float)Math.Clamp(dsmHeightM * (0.9 + 0.2 * ((seed >> 20 & 255) / 255.0)), lo, hi);
     }
 
-    /// <summary>The mesh: one of the species' three variants; a cherry's third (in blossom) only one time in six, so pink is an accent
-    /// among summer greens.</summary>
+    /// <summary>The mesh: one of the species' three variants. The scene is summer, so a cherry is in leaf (variant 0 or 1); its third, in
+    /// pink blossom, is the kit view's spring look and never placed.</summary>
     public static string Model(string species, int seed)
     {
         var v = (seed >> 10 & 255) % (species == Cherry ? 6 : 3);
-        return $"tree-{species}-{(species == Cherry ? (v == 5 ? 2 : v % 2) : v)}";
+        return $"tree-{species}-{(species == Cherry ? v % 2 : v)}";
     }
 
     /// <summary>Yaw from bits the variant and size don't use, so repeats of a model don't line up.</summary>
@@ -68,28 +68,41 @@ public static class TreeSpecies
         "quercus" => TreeSizing.Oak,
         "populus" or "needleleaved" => TreeSizing.Poplar,
         "prunus" or "pyrus" or "malus" or "sorbus" or "crataegus" or "magnolia" or "amelanchier" or "cercis" => TreeSizing.Cherry,
-        "fagus" => TreeSizing.Beech,
-        _ => null,
+        _ => null,   // fagus too: most beeches are green and the kit's is the copper beech, a specimen (Pick)
     };
 
-    // Per place, species and their share in percent (planes on streets; limes, oaks and chestnuts in the parks with the odd copper beech;
-    // poplars along water; cherries in the garden squares).
+    // Per place, species and their share in percent (planes on streets; limes, oaks and chestnuts in the parks; poplars along water;
+    // cherries in the garden squares). 0.12's beech shares (park 8, garden 15) went to the plane and the lime: the kit has no green beech.
     static readonly (string Species, int Share)[] Park = [(TreeSizing.Lime, 30), (TreeSizing.Oak, 25), (TreeSizing.Chestnut, 25),
-        (TreeSizing.Beech, 8), (TreeSizing.Plane, 12)];
+        (TreeSizing.Plane, 20)];
     static readonly (string Species, int Share)[] Water = [(TreeSizing.Poplar, 55), (TreeSizing.Lime, 25), (TreeSizing.Chestnut, 20)];
-    static readonly (string Species, int Share)[] Garden = [(TreeSizing.Cherry, 40), (TreeSizing.Plane, 25), (TreeSizing.Lime, 20),
-        (TreeSizing.Beech, 15)];
+    static readonly (string Species, int Share)[] Garden = [(TreeSizing.Cherry, 40), (TreeSizing.Plane, 25), (TreeSizing.Lime, 35)];
 
-    /// <summary>The species: the OSM genus when it maps to one, else a plane on an avenue, a cherry for a small canopy, else a seeded pick
-    /// from the place's mix. The pick hashes the position seed again, so it is independent of the variant, size and yaw bits.</summary>
-    public static string Pick(string? osmGenus, TreeSite site, double canopyM, int seed)
+    /// <summary>The copper beech is a specimen: one spot per SpecimenCellM square, hashed into the square's middle half (so two spots are
+    /// at least half a cell apart), and only a park or garden tree within SpecimenM of a spot is one: about 1 tree in 90, roughly 1 beech
+    /// in 10, never in rows or clumps (two trees sharing a spot at most).</summary>
+    public const double SpecimenCellM = 50, SpecimenM = 3;
+
+    public static bool Specimen(double e, double n)
+    {
+        long i = (long)Math.Floor(e / SpecimenCellM), j = (long)Math.Floor(n / SpecimenCellM);
+        var h = Mix(unchecked((uint)(i * 73856093L ^ j * 19349663L)));
+        double se = (i + .25 + .5 * (h & 0xffff) / 65535.0) * SpecimenCellM, sn = (j + .25 + .5 * (h >> 16) / 65535.0) * SpecimenCellM;
+        return double.Hypot(e - se, n - sn) < SpecimenM;
+    }
+
+    /// <summary>The species of the tree at (e, n): the OSM genus when it maps to one, else a plane on an avenue, a cherry for a small
+    /// canopy, a copper beech on a park or garden specimen spot, else a seeded pick from the place's mix. The pick hashes the position
+    /// seed again, so it is independent of the variant, size and yaw bits.</summary>
+    public static string Pick(string? osmGenus, TreeSite site, double canopyM, double e, double n)
     {
         if (FromOsm(osmGenus) is { } tagged) return tagged;
         if (site == TreeSite.Avenue) return TreeSizing.Plane;
         if (canopyM < SmallM) return TreeSizing.Cherry;
         var mix = site switch { TreeSite.Park => Park, TreeSite.Waterside => Water, TreeSite.Garden => Garden, _ => null };
         if (mix is null) return TreeSizing.Plane;
-        var roll = (int)(Mix((uint)seed) % 100);
+        if (site is TreeSite.Park or TreeSite.Garden && Specimen(e, n)) return TreeSizing.Beech;
+        var roll = (int)(Mix((uint)TreeSizing.Seed(e, n)) % 100);
         foreach (var (species, share) in mix)
             if ((roll -= share) < 0) return species;
         return mix[^1].Species;
