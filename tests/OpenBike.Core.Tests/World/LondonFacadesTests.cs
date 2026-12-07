@@ -214,6 +214,27 @@ public class LondonFacadesTests
             Assert.Equal(2, mansard.Count);
         }
     }
+
+    [Theory]
+    [InlineData("pub", 0, 0)]
+    [InlineData("fashion", 56, 32)]
+    [InlineData("books", 0, 40)]
+    [InlineData("florist", 8, 48)]
+    [InlineData("grocer", 16, 56)]
+    [InlineData("shop", 40, 40)]
+    [InlineData(null, 24, 24)]
+    public void AShopsSignReadsItsOsmTrade(string? trade, int elevation, int block)
+    {
+        for (uint seed = 0; seed < 20; ++seed)
+            Assert.Equal(block, LondonFacades.SignBlock(trade, elevation, seed));
+    }
+
+    [Fact]
+    public void FoodShopsAreCafesDiningRoomsAndTeaRooms()
+    {
+        var blocks = Enumerable.Range(0, 60).Select(i => LondonFacades.SignBlock("food", 0, (uint)i * 2654435761u)).ToHashSet();
+        Assert.Equal([8, 16, 24], blocks.Order());
+    }
 }
 
 /// <summary>F2 on the built london_p1 world and its facades.json: every styled street gets frontages, in more than one family, and the

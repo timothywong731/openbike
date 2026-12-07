@@ -270,7 +270,9 @@ class Bay(KitMesh):
                  [(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],
                  ["paint", "sign", "paint", "paint", "paint", "paint"])
         self.box(0, .22, h+.54, w+.19, .40, .125, "stone", bevel=.023)
-        if fabric:
+        # F3: every painted shopfront carries its awning (the shader winds a third of them in, unit by unit); a store's plate
+        # glass has none.
+        if fabric or framed:
             self.profile([
                 [(-w*.48,.18,h-.52), (w*.48,.18,h-.52), (w*.48,.81,h-.52), (-w*.48,.81,h-.52)],
                 [(-w*.48,.19,h-.032), (w*.48,.19,h-.032), (w*.48,.36,h-.032), (-w*.48,.36,h-.032)],
@@ -889,7 +891,7 @@ class DetailedBay(Bay):
             self.front(face,[(-w*.50,top+.13),(w*.50,top+.13),(w*.50,top+.50),(-w*.50,top+.50)],material)
         self.box(0,.192,top+.038,w+.20,.398,.081,finish,bevel=.013)
         self.box(0,.196,top+.521,w+.23,.430,.121,"gold" if layout=="panelled" else finish,bevel=.018)
-        if layout in ("corner","folding"):
+        if layout in ("corner","folding") or trade!="pub":   # F3: a pub keeps its lanterns and baskets instead
             z=top+.017
             self.profile([
                 [(-w*.47,.304,z-.49),(w*.47,.304,z-.49),(w*.47,.786,z-.49),(-w*.47,.786,z-.49)],

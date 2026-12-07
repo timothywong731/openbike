@@ -156,6 +156,20 @@ public static class LondonFacades
         return tags.Street is { } s && Streets.TryGetValue(s, out var p) && Roll(seed, 5) < p.Shops;
     }
 
+    /// <summary>F3: the sign atlas's block of eight invented names (tools/assets/frontage_signs.py) a shop unit's fascia reads, from
+    /// the trade OSM maps in its building: pubs 0, food as cafes 8, dining rooms 16 or tea rooms 24 (by the unit's seed), fashion 32,
+    /// books 40, florists 48, grocers 56; else the elevation's own block.</summary>
+    public static int SignBlock(string? trade, int elevation, uint unitSeed) => trade switch
+    {
+        "pub" => 0,
+        "food" => 8 + 8 * (int)(Roll(unitSeed, 23) * 3),
+        "fashion" => 32,
+        "books" => 40,
+        "florist" => 48,
+        "grocer" => 56,
+        _ => elevation,
+    };
+
     /// <summary>The bay family for a building's masonry, shopfront, trade and height (metres); null: no fitted frontage (the
     /// building's own extrusion stays).</summary>
     public static LondonBay? Bay(FacadeTags? tags, LondonMasonry masonry, bool shop, double height, uint seed)
