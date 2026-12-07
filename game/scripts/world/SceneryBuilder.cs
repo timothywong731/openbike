@@ -93,6 +93,7 @@ public static class SceneryBuilder {
   internal const string MallLamp = "mall-crown-lamp", WestminsterLamp = "westminster-lamp";
   const float MallLampM = (float)MallFlags.LampPitchM, PropLodFadeM = 20, MallLampCellM = TileM / 2;
   const double MouthClearM = 0.6, MallLampSlideM = 4; // furniture keeps this radius out of a crossing mouth; a Mall lamp pair slides at most this far
+  const double RowSlideM = 8; // a kerb lamp slides at most this far along the kerb out of an OSM stand row's gap, else it is left out
   // Footprints the street kit keeps off (the models' bounds): a lamp's base, a bin (and a bench's depth), half a bench, a railing section;
   // a town street's lamp with the reach of the hanging baskets ParkKitDressing hangs on most of them (0.86 m along the kerb), so a bus
   // shelter's roof stands clear of them.
@@ -294,13 +295,15 @@ public static class SceneryBuilder {
     bool Clear(Vector3 p) => !(zones.InMouth(p.X + oe, on - p.Z, MouthClearM) && ++mouthDrops > 0);
     var kerbside = new LineIndex(); // the lamps, bins, benches and railings placed here (BNG): the street kit keeps off them
     var streetLamps = new List<Transform3D>();
+    var racks = StreetKit.Racks(chunk, hm, edges, c, kit, footpaths, ground);   // OSM's stand rows keep their nodes: the lamps keep their gap
     var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
       p => Free(p) && !(palace && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)) && Clear(p),
       banners, NearOsm, carriageways, paths, chunk.Area == "london_p1" ? Dressed : null,
       // The crowned lamps run on through the Palace's stretch of The Mall (palace.py has none there), clear of its forecourt and memorial.
       keepMallLamp: p => Free(p) && !(palace && (PalaceSite.InForecourt(p.X + oe, on - p.Z) || PalaceSite.InMemorial(p.X + oe, on - p.Z))) && Clear(p),
       mouth: zones.InMouth, streetLamp: i => edgeIds[i] == "baker-street" ? WestminsterLamp : null,
-      took: (a, b, r) => kerbside.Add([[a.X + oe, on - a.Z], [b.X + oe, on - b.Z]], r), lamps: lamps, streetLamps: streetLamps);
+      took: (a, b, r) => kerbside.Add([[a.X + oe, on - a.Z], [b.X + oe, on - b.Z]], r), lamps: lamps, streetLamps: streetLamps,
+      rowGap: racks.Count == 0 ? null : (e, n) => racks.Any(r => StreetFurniture.InRowGap(e, n, r.A, r.B)));
     if (mouthDrops > 0) GD.Print($"[street] chunk {c.Id}: {mouthDrops} lamps, bins, benches or railings kept out of crossing mouths");
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
     var props = Planting.Props(oe, on, lamps, benches, bins);
@@ -529,7 +532,7 @@ public static class SceneryBuilder {
       Func<double, double, double, Vector3> L, Func<Vector3, bool> keep, bool banners, Func<double, double, bool>? osmRail = null,
       LineIndex? carriageways = null, LineIndex? paths = null, Func<double, double, bool>? dressed = null, Func<Vector3, bool>? keepMallLamp = null,
       Func<double, double, double, bool>? mouth = null, Func<int, string?>? streetLamp = null, Action<Vector3, Vector3, float>? took = null,
-      List<Vector3>? lamps = null, List<Transform3D>? streetLamps = null) {
+      List<Vector3>? lamps = null, List<Transform3D>? streetLamps = null, Func<double, double, bool>? rowGap = null) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
     var urbanLights = new Dictionary<((int, int), string), List<Transform3D>>();
     var flags = new Dictionary<(int, int), List<Transform3D>>(); var rails = new Dictionary<(int, int), List<Transform3D>>();
@@ -577,6 +580,11 @@ public static class SceneryBuilder {
                   mouth(a[0] + te * (f + t) + tn * o, a[1] + tn * (f + t) - te * o, MouthClearM)), MallLampSlideM) is { } slide && slide != 0) {
               f += slide; slid = true;
             }
+            // A kerb lamp slides along the kerb out of an OSM stand row's gap (StreetFurniture.InRowGap; RowSlideM at most, else it is left
+            // out): the rows keep their nodes. ponytail: per side, so a Mall pair could part at a rack (none on The Mall's kerbs)
+            var clear = rowGap is null ? 0 : CrossingZones.Slide(t => !rowGap(a[0] + te * (f + t) + tn * (s * lightOff), a[1] + tn * (f + t) - te * (s * lightOff)), RowSlideM);
+            if (clear is not { } along) continue;
+            f += along;
             var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, lightOff, 0, s);
             double le = a[0] + te * f + tn * (s * lightOff), ln = a[1] + tn * f - te * (s * lightOff);
             if (!isLand(le, ln, lightLand) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;

@@ -20,12 +20,22 @@ internal static class StreetKit {
   static readonly Lazy<StreetFurnitureData> Data = new(() =>
     StreetFurnitureData.Parse(Godot.FileAccess.FileExists(File) ? Godot.FileAccess.GetFileAsString(File) : null));
 
-  public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
+  /// <summary>Where OSM's cycle stands and hire docks will stand, planned before the lamps (each module's ends along the kerb, BNG): a kerb
+  /// lamp keeps out of a row's gap (StreetFurniture.InRowGap), so the rows keep their nodes.</summary>
+  public static List<((double E, double N) A, (double E, double N) B)> Racks(WorldData chunk, Heightmap hm, IEnumerable<GraphEdge> edges,
+      ChunkInfo c, WorldKit kit, Footpath[] footpaths, Func<double, double, byte[], bool> isLand) {
+    var racks = new List<((double E, double N) A, (double E, double N) B)>();
+    Chunk(null, chunk, hm, edges, c, kit, footpaths, isLand, null, (a, b, _) => racks.Add((a, b)), i => i.K is "bicycle_parking" or "bicycle_rental");
+    return racks;
+  }
+
+  public static void Chunk(Steps? steps, WorldData chunk, Heightmap hm, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
       Footpath[] footpaths, Func<double, double, byte[], bool> isLand, LineIndex? kerbside = null,
-      Action<(double E, double N), (double E, double N), double>? took = null) {   // took: each placed piece's capsule (BNG)
+      Action<(double E, double N), (double E, double N), double>? took = null,   // took: each placed piece's capsule (BNG)
+      Func<StreetItem, bool>? only = null) {   // steps null: plan these items only (Racks)
     if (chunk.Area != WorldLoader.NetworkArea || kit.Urban.Count == 0) return;
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
-    var items = Data.Value.Items.Where(i => Inside(i.E, i.N)).ToList();
+    var items = Data.Value.Items.Where(i => Inside(i.E, i.N) && only?.Invoke(i) != false).ToList();
     if (items.Count == 0) return;
     // the kerbs to snap to: the network's carriageways (The Mall at its modelled width, as RoadMarks) and the chunk's motor roads
     var carriageways = new LineIndex(); var all = new LineIndex(); var ridden = new LineIndex();
@@ -56,6 +66,7 @@ internal static class StreetKit {
       && !(kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n)))
       && isLand(e, n, [0, 1, 3, 4]);
     var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took);
+    if (steps is null) return;
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf)>>();
     foreach (var p in placed) {

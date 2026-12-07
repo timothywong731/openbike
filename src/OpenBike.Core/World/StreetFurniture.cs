@@ -208,13 +208,14 @@ public static class StreetFurniture
         return placed;
     }
 
-    /// <summary>A kerb lamp keeps RowGapM along the kerb clear of a stand row's ends, and never stands beside it (in front of the stands):
-    /// a lamp on the row's own footway, within RowAcrossM of its line.</summary>
-    public const double RowGapM = 1.5, RowAcrossM = 2.5;
+    /// <summary>A kerb lamp keeps RowGapM along the kerb between its footprint (LampR: a hanging-basket lamp's baskets) and a stand row's
+    /// ends, and never stands beside the row (in front of the stands): a lamp on the row's own footway, within RowAcrossM of its line.</summary>
+    public const double RowGapM = 1.5, LampR = 0.9, RowAcrossM = 2.5;
 
     /// <summary>Is a kerb lamp at (e, n) beside the stand row from <paramref name="a"/> to <paramref name="b"/> (its ends along the kerb), or
-    /// within <paramref name="gapM"/> of either end along it?</summary>
-    public static bool InRowGap(double e, double n, (double E, double N) a, (double E, double N) b, double gapM = RowGapM, double acrossM = RowAcrossM)
+    /// within <paramref name="gapM"/> plus its own radius of either end along it?</summary>
+    public static bool InRowGap(double e, double n, (double E, double N) a, (double E, double N) b, double gapM = RowGapM + LampR,
+        double acrossM = RowAcrossM)
     {
         double de = b.E - a.E, dn = b.N - a.N, len = double.Hypot(de, dn);
         if (len < 1e-9) return double.Hypot(e - a.E, n - a.N) < Math.Min(gapM, acrossM);
