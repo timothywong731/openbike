@@ -1,7 +1,7 @@
 {
  "name": "memorial-lion",
  "statue": "Victoria Memorial bronze lion group (Sir Thomas Brock, 1911, bronze), one model reused at the memorial's four corners. Representative group: Peace. A great lion strides forward on all four paws, head held level, mouth open, heavy mane; Peace, a semi-draped woman in a flowing robe and cloak, laurel-crowned, strides beside it on its right flank at the shoulder, her outer (right) arm raised high with an olive branch. The other groups (Progress: a youth with a torch; Agriculture: a peasant woman with a sickle and sheaf; Manufacture: a blacksmith with a hammer) share the striding lion and the figure-beside-it composition.",
- "scale_note": "The Victorian Web gives Peace and Progress as 11 ft 6 in (3.5 m) high: the bronze self-base (0.2 m) plus Peace 3.3 m to the olive branch, so her head is at about 2.85 m (1.6x life). Photographs (viewed only) put the lion's head top at about the figure's chin and its back at about 1.5 m: lion 2.4 m to the head top (its back at about 1.8 m), about 3.1 m nose to tail. plinth_m is the game's pedestal: tools/assets/palace.py stands each group at the memorial podium datum + 3.65 m (stone pedestal and cornice); no published figure for the real pedestal was found.",
+ "scale_note": "The Victorian Web gives Peace and Progress as 11 ft 6 in (3.5 m) high: the bronze self-base (0.2 m) plus Peace 3.3 m to the olive branch, so her head is at about 2.85 m (1.6x life). Photographs (viewed only: Victorian Web 18c, 18d and the rear view) put the top of the lion's mane at Peace's chest or waist and its back at her hip, about 0.55 of her height (about 1.45 m): lion 1.95 m to the head top (its back at about 1.45 m), about 2.5 m nose to tail, so Peace clearly dominates the group and her head and torso clear the mane from every side. plinth_m is the game's pedestal: tools/assets/palace.py stands each group at the memorial podium datum + 3.65 m (stone pedestal and cornice); no published figure for the real pedestal was found.",
  "front": "the lion walks toward -Y (glTF +Z); Peace on its -X flank (its right)",
  "lod0": 4000,
  "lod1": 1500,
@@ -31,13 +31,13 @@
  },
  "base": {
   "size": [
-   2.4,
-   2.9,
+   2.2,
+   2.45,
    0.2
   ],
   "at": [
-   -0.43,
-   0.17,
+   -0.45,
+   0.12,
    0
   ],
   "finish": "bronze"
@@ -47,7 +47,7 @@
    "glb": "sources/lion.glb",
    "finish": "bronze",
    "share": 0.52,
-   "height_m": 2.4,
+   "height_m": 1.95,
    "at": [
     0,
     0,
@@ -60,8 +60,8 @@
    "share": 0.45,
    "height_m": 3.3,
    "at": [
-    -0.8,
-    -0.25,
+    -0.67,
+    -0.3,
     0.17
    ]
   }
@@ -73,7 +73,8 @@
  "attempts": [
   "a1: lion and Peace concepts (klein 4B seeds 401/402) -> TRELLIS.2 seed 1. Peace kept (striding, right arm raised with the olive branch, laurel wreath, robe and cloak). The lion stood on all fours but roared straight up with a splayed, crouched stance.",
   "a2: lion only (seed 411, 'walking slowly, head held level, mouth slightly open, legs close under its body'): a calm striding lion with a heavy mane, square to the axes. Kept.",
-  "Composition (no generation): lion 2.4 m to the head top (about 3.1 m nose to tail), walking toward -Y; Peace 3.3 m to the olive branch on its right (-X) flank at the shoulder, her cloak touching its side; both on a 2.4 x 2.9 x 0.2 m bronze self-base. One attempt left unused."
+  "Composition (no generation): lion 1.95 m to the head top (about 2.5 m nose to tail), walking toward -Y; Peace 3.3 m to the olive branch on its right (-X) flank at the shoulder, her cloak touching its side; both on a 2.2 x 2.45 x 0.2 m bronze self-base. One attempt left unused.",
+  "Fix round 1 (recipe only, no generation): the lion was about 25% too big beside Peace (its head reached her chin). Lion 2.4 -> 1.95 m, Peace moved to [-0.67, -0.3] to keep her cloak on the narrower flank, base 2.4 x 2.9 -> 2.2 x 2.45 m at [-0.45, 0.12]."
  ],
  "attempt": 2
 }
