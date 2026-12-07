@@ -31,7 +31,7 @@ public partial class RouteMap : Control {
   (Vector2[] Pairs, float W)[] _ctxRoads = [];
   Vector2[][] _net = [];
   (string Text, double E, double N, int Size, Color C, Vector2 Side)[] _labelList = []; // Side: off its road that way (screen, unit)
-  (IReadOnlyList<(double E, double N, double HeadingRad)> Chevrons, (double E, double N)[] UTurns, (double E, double N) Start)[] _marks = [];
+  (IReadOnlyList<(double E, double N, double HeadingRad, bool BothWays)> Chevrons, (double E, double N)[] UTurns, (double E, double N) Start)[] _marks = [];
   readonly Node2D _base, _routes, _labels; // Node2D: moving or scaling one keeps its drawing, and it is culled by what it drew
   Vector2[]? _labelSizes;                  // each label's text size (+ a little air), measured on the first draw
 
@@ -170,10 +170,11 @@ public partial class RouteMap : Control {
 
   void Pan(Vector2 by) { StopFly(); _homed = false; SetView(Clamp(_view with { CenterE = _view.CenterE - by.X / _view.PxPerM, CenterN = _view.CenterN + by.Y / _view.PxPerM })); }
 
-  int RouteAt(Vector2 p, double px) {
+  // A tap on a road several routes share moves on to the next of them; a hover stays on the line drawn on top there (cycle false).
+  int RouteAt(Vector2 p, double px, bool cycle = true) {
     if (_m is null) return -1;
     var (e, n) = _view.ToMap(p.X, p.Y);
-    return _m.HitTest(e, n, px / _view.PxPerM, _sel);
+    return _m.HitTest(e, n, px / _view.PxPerM, _sel, cycle);
   }
 
   public override void _GuiInput(InputEvent ev) {
@@ -184,7 +185,7 @@ public partial class RouteMap : Control {
       case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
         if (b.Pressed && b.DoubleClick) { // only resets the view: a route its first tap picked (on a shared road, the next one) is put back
           _press = null;
-          if (_tapPrev >= 0 && Time.GetTicksMsec() - _tapMs < 500) Picked?.Invoke(_tapPrev);
+          if (_tapPrev >= 0 && Time.GetTicksMsec() - _tapMs < Platform.DoubleClickMs) Picked?.Invoke(_tapPrev); // the Windows setting, as the OS's double click
           _tapPrev = -1; ShowAll();
         } else if (b.Pressed) { _press = b.Position; _dragged = false; }
         else {
@@ -199,7 +200,7 @@ public partial class RouteMap : Control {
         if (_press is { } p && mm.ButtonMask.HasFlag(MouseButtonMask.Left)) {
           _dragged |= (mm.Position - p).Length() > 8;
           if (_dragged && !_pinch) Pan(mm.Relative);
-        } else if (RouteAt(mm.Position, HoverPx) is var h && h != _hover) {
+        } else if (RouteAt(mm.Position, HoverPx, cycle: false) is var h && h != _hover) {
           SetHover(h); Hovered?.Invoke(h);
           MouseDefaultCursorShape = h >= 0 ? CursorShape.PointingHand : CursorShape.Arrow;
         }
@@ -231,7 +232,7 @@ public partial class RouteMap : Control {
 
   /// <summary>Dev (--route-map-input): a viewport point halfway along route <paramref name="route"/>'s first road, and the map's state.</summary>
   internal Vector2 DevPoint(int route) { var p = _m!.Roads[_m.RouteRoads[route][0]]; var q = p[p.Length / 2]; return GetGlobalTransformWithCanvas() * S(q.E, q.N); }
-  internal string DevState() => $"selected={_sel} hover={_hover} zoom={_view.PxPerM / _home.PxPerM:0.00}x centre=({_view.CenterE:0}, {_view.CenterN:0}) layer scale={_base.Scale.X:0.00} touches={_touch.Count}";
+  internal string DevState() => $"selected={_sel} hover={_hover} zoom={_view.PxPerM / _home.PxPerM:0.00}x centre=({_view.CenterE:0}, {_view.CenterN:0}) layer scale={_base.Scale.X:0.00} touches={_touch.Count} double tap={Platform.DoubleClickMs} ms";
 
   // ---------- drawing ----------
   public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), Land);
@@ -241,7 +242,7 @@ public partial class RouteMap : Control {
   void DrawBase(CanvasItem c) {
     if (_m is null) return;
     var sw = Stopwatch.StartNew();
-    foreach (var (fill, col) in new[] { (_water, WaterC), (_parks, ParkC) })
+    foreach (var (fill, col) in new[] { (_parks, ParkC), (_water, WaterC) }) // a lake in a park shows; its islands are holes (overview.py)
       if (fill.Idx.Length > 0) RenderingServer.CanvasItemAddTriangleArray(c.GetCanvasItem(), fill.Idx, Scaled(fill.Pts, _k0), [col]);
     foreach (var (pairs, w) in _ctxRoads) if (pairs.Length > 0) c.DrawMultiline(Scaled(pairs, _k0), CtxRoad, w, true);
     var clear = new Color(Land, 0);
@@ -293,10 +294,9 @@ public partial class RouteMap : Control {
     foreach (var l in lines) c.DrawPolyline(l, _hover == _sel ? new Color("ffa357") : Ui.Orange, 7, true);
 
     var (chev, uturns, start) = _marks[_sel];
-    var oab = uturns.Length > 0;
-    foreach (var (e, n, h) in chev) {
+    foreach (var (e, n, h, both) in chev) {
       var d = new Vector2((float)Math.Sin(h), (float)-Math.Cos(h)); var left = new Vector2(d.Y, -d.X);
-      var p = S(e, n) + (oab ? left * 12 : Vector2.Zero); // out and back: each way's marks beside the line on its own (left) side
+      var p = S(e, n) + (both ? left * 12 : Vector2.Zero); // a road ridden both ways: each way's marks beside the line on its own (left) side
       Vector2[] v = [p - d * 4.5f + left * 6, p + d * 4.5f, p - d * 4.5f - left * 6];
       c.DrawPolyline(v, Navy, 5, true); c.DrawPolyline(v, Colors.White, 2.5f, true); // white on a dark edge: clear on the orange and off it
     }

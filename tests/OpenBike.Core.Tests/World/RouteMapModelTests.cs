@@ -7,14 +7,16 @@ public class RouteMapModelTests
 {
     // NetworkCursorTests' synthetic network (A (0,0), B (1000,0), C (1000,1000), D (0,1000); a spur C > G (1000,1500), East Rd B > E
     // (2000,0) and Loop Rd round E > (2400,0) > (2400,400) > E). Three routes share A > B: 0 the square, 1 the square with an out-and-back
-    // up the spur (a U-turn at its dead end G), 2 the square by way of East Rd and Loop Rd.
+    // up the spur (a U-turn at its dead end G), 2 the square by way of East Rd and Loop Rd. A fourth, oab, rides D > C > G and straight back (U-turns at the dead end
+    // G and at D, which allows them).
     const string Routes = """
         [{"id":"square","name":"Square","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cd","dir":1},
           {"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}]},
          {"id":"spur","name":"Spur","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cg","dir":1},{"edge":"cg","dir":-1},
           {"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}]},
          {"id":"east","name":"East","segments":[{"edge":"ab","dir":1},{"edge":"be","dir":1},{"edge":"loop","dir":1},{"edge":"be","dir":-1},
-          {"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}]}]
+          {"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}]},
+         {"id":"oab","name":"Out and back","segments":[{"edge":"cd","dir":-1},{"edge":"cg","dir":1},{"edge":"cg","dir":-1},{"edge":"cd","dir":1}]}]
         """;
 
     static readonly WorldData W = WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), Routes);
@@ -94,6 +96,32 @@ public class RouteMapModelTests
         Assert.Equal(2, m.HitTest(1003, 500, 20, 1));
         Assert.Equal(2, m.HitTest(1500, 2, 20, 2));
         Assert.Equal(2, m.HitTest(1500, 2, 20, 0));
+    }
+
+    [Fact] public void HitTest_Hover_LightsTheLineOnTop()
+    {
+        var m = Model();
+        // A > B is on all three: a hover there stays on the selected route (its line is drawn on top), where a tap moves on to the next.
+        Assert.Equal(1, m.HitTest(500, 3, 20, 1, cycle: false));
+        Assert.Equal(2, m.HitTest(500, 3, 20, 1));
+        Assert.Equal(0, m.HitTest(500, 3, 20, -1, cycle: false)); // nothing selected: the nearest
+        Assert.Equal(2, m.HitTest(1500, 2, 20, 0, cycle: false)); // East Rd is East's alone
+        Assert.Equal(-1, m.HitTest(1500, 500, 20, 0, cycle: false));
+    }
+
+    [Fact] public void OutAndBack_OnlyWhenEveryRoadIsRiddenBothWays()
+    {
+        Assert.True(RouteMapModel.IsOutAndBack(Track("oab")));
+        Assert.False(RouteMapModel.IsOutAndBack(Track("square")));
+        Assert.False(RouteMapModel.IsOutAndBack(Track("spur"))); // a loop with an out-and-back up a spur is still a loop
+        Assert.False(RouteMapModel.IsOutAndBack(Track("east"))); // East Rd both ways, round Loop Rd between
+        Assert.Single(RouteMapModel.UTurns(Track("spur")));      // (it does turn back once, at the spur's end)
+
+        // Chevrons go beside the line (each way on its own side) only where the lap rides a road both ways: the spur's, not the square's.
+        var c = RouteMapModel.Chevrons(Track("spur"), 100);
+        Assert.Contains(c, x => x.BothWays);
+        Assert.All(c, x => Assert.Equal(x.N > 1000.5, x.BothWays));
+        Assert.All(RouteMapModel.Chevrons(Track("oab"), 100), x => Assert.True(x.BothWays));
     }
 
     [Fact] public void Profile_MatchesRouteTrack()

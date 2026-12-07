@@ -775,7 +775,7 @@ public partial class Main : Control {
   /// click, a finger lifted while the picker is hidden, then Down and Enter), printing the map's state after each, and times a second Open.</summary>
   async Task RouteMapInput() {
     var m = _routePicker.Map; var p = m.DevPoint(Math.Min(1, App.I.World.Routes.Count - 1));
-    void Log(string what) => GD.Print($"[route-map] {what}: {m.DevState()} card lit={_routePicker.DevHoverCard} route={App.I.Route().RouteId}");
+    void Log(string what) => GD.Print($"[route-map] {what}: {m.DevState()} card lit={_routePicker.DevHoverCard} list scroll={_routePicker.DevScroll} route={App.I.Route().RouteId}");
     async Task Send(params InputEvent[] es) { foreach (var e in es) { Input.ParseInputEvent(e); await Frames(2); } }
     InputEventMouseButton Btn(Vector2 at, bool down, MouseButton b = MouseButton.Left, bool dbl = false) =>
       new() { ButtonIndex = b, Pressed = down, Position = at, GlobalPosition = at, DoubleClick = dbl, Factor = 1, ButtonMask = down && b == MouseButton.Left ? MouseButtonMask.Left : 0 };
