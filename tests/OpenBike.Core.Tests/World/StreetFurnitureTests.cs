@@ -130,4 +130,13 @@ public class StreetFurnitureTests
         Assert.Equal(2, Place(Road(), Zones(), new StreetItem("post_box", E0 + 5, N0 + 100), new StreetItem("post_box", E0 + 5, N0 + 130)).Count);
         Assert.Empty(StreetFurniture.Place([new StreetItem("post_box", E0 + 5, N0 + 100)], Road(), Zones(), (_, _, _) => false));
     }
+
+    [Fact]
+    public void ADockStandsWholeOutOfACrossingMouthNotJustItsCentre()
+    {
+        // a 6 m dock mapped 3 m from a zebra: its centre alone would clear the mouth, its end would stand in it
+        var dock = Assert.Single(Place(Road(), Zones(Zebra), new StreetItem("bicycle_rental", E0 + 5, N0 + 203.5)));
+        var spec = StreetFurniture.Spec("bicycle_rental");
+        Assert.True(Math.Abs(dock.N - (N0 + 200)) - spec.HalfLenM >= CrossingZones.MouthHalfM + spec.RadiusM);
+    }
 }

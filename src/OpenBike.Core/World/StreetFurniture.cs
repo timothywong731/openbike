@@ -98,9 +98,10 @@ public sealed record StreetPlacement(string Model, double E, double N, double Fa
 
 /// <summary>How each kind stands: its model, its centre's setback behind the kerb face, its radius (kept off every carriageway, crossing
 /// mouth and whatever <c>free</c> rules out), the spacing between two of a model, how far it may slide along the kerb to find room,
-/// and for racks and docks the module length, the most modules and the bikes a module holds.</summary>
+/// for racks and docks the module length, the most modules and the bikes a module holds, and for a long model the half length along the
+/// kerb its ends are checked at as well as its centre.</summary>
 public sealed record StreetSpec(string? Model, double SetbackM, double RadiusM, double GapM, double SlideM,
-    double ModuleM = 0, int MaxModules = 1, int CapPerModule = 0);
+    double ModuleM = 0, int MaxModules = 1, int CapPerModule = 0, double HalfLenM = 0);
 
 /// <summary>D P1's street furniture, placed from OSM's own points (never invented where OSM has none), by rule: snapped to the footway
 /// side of the nearest carriageway's kerb (within MaxFromKerbM), facing the road (a sign faces its traffic when OSM or the road says
@@ -115,8 +116,8 @@ public static class StreetFurniture
         ["post_box"] = new("pillar-box", 0.75, 0.35, 10, 3),
         ["bus_stop"] = new("bus-stop-flag", 0.5, 0.25, 12, 24), // far enough to leave a zig-zag zone
         ["sign"] = new(null, 0.6, 0.3, 6, 2),
-        ["bicycle_parking"] = new("cycle-stands", 1.3, 0.6, 3, 3, 3.2, 3, 6),
-        ["bicycle_rental"] = new("cycle-hire-dock", 1.2, 0.7, 6, 3, 6.4, 4, 6),
+        ["bicycle_parking"] = new("cycle-stands", 1.3, 0.6, 3, 3, 3.2, 3, 6, 1.2),
+        ["bicycle_rental"] = new("cycle-hire-dock", 1.2, 0.7, 6, 3, 6.4, 4, 6, 2.6),
     };
 
     /// <summary>The TSRGD signs the kit has, by street_furniture.json's code.</summary>
@@ -148,15 +149,18 @@ public static class StreetFurniture
                 && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r);
             var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
             var bus = item.K == "bus_stop";
-            if (CrossingZones.Slide(s => At(s, spec.SetbackM) is var (e, n) && Clear(e, n, spec.RadiusM, bus)
-                    && Spaced(model, e, n, spec.GapM), spec.SlideM) is not { } slide) continue;
+            bool Fits(double along) => (spec.HalfLenM > 0 ? new[] { -spec.HalfLenM, 0, spec.HalfLenM } : [0.0])
+                .All(x => At(along + x, spec.SetbackM) is var (e, n) && Clear(e, n, spec.RadiusM, bus));
+            if (CrossingZones.Slide(s => Fits(s) && At(s, spec.SetbackM) is var (e, n) && Spaced(model, e, n, spec.GapM), spec.SlideM)
+                is not { } slide) continue;
             var (e0, n0) = At(slide, spec.SetbackM);
             placed.Add(new(model, e0, n0, fe, fn));
             var modules = spec.CapPerModule > 0 ? Math.Clamp((item.Cap + spec.CapPerModule - 1) / spec.CapPerModule, 1, spec.MaxModules) : 1;
             for (int k = 1, count = 1; count < modules && k <= 2 * modules; k++)
             {
-                var (e, n) = At(slide + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1), spec.SetbackM);   // +m, -m, +2m, ...
-                if (Clear(e, n, spec.RadiusM) && Spaced(model, e, n, spec.ModuleM - 0.01)) { placed.Add(new(model, e, n, fe, fn)); count++; }
+                var along = slide + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1);   // +m, -m, +2m, ...
+                var (e, n) = At(along, spec.SetbackM);
+                if (Fits(along) && Spaced(model, e, n, spec.ModuleM - 0.01)) { placed.Add(new(model, e, n, fe, fn)); count++; }
             }
             if (bus && item.Shelter == 1)
                 foreach (var a in new[] { ShelterAlongM, -ShelterAlongM })
