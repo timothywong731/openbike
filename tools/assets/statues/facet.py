@@ -1,18 +1,26 @@
-"""Turn TRELLIS.2 shapes into one faceted, flat-shaded, vertex-coloured low-poly statue GLB (LOD0 + LOD1).
+"""Turn TRELLIS.2 shapes into one faceted, flat-shaded, vertex-coloured low-poly statue (LOD0 and LOD1 GLBs).
 
     blender -b --factory-startup --python-exit-code 1 --python tools/assets/statues/facet.py -- <statue>/recipe.json [--review]
+    blender -b --factory-startup --python-exit-code 1 --python tools/assets/statues/facet.py -- --shrink <raw.glb> <statue>/sources/<element>.glb
 
-The recipe (paths relative to it) lists the parts: each is a shape GLB from comfy/image_to_3d_trellis2.json, turned
-upright (rotate_deg, XYZ Euler, applied first), scaled to height_m, optionally mirrored and turned (yaw_deg), and set
-down with its base centre at `at` (metres, Blender axes: -Y is the statue's front, Z up); cut_below_m trims a plinth
-the image model added. Each part is stripped of crumbs and collapse-decimated to `share` of the LOD0 budget and
-`share_lod1` (default `share`) of the LOD1 budget; voxel_m > 0 voxel-remeshes it first (chunky shapes only). An optional
-base slab ties the parts together. Each face gets one colour (bronze: dark green-brown patina, lighter on worn ridges, verdigris on
-rain-washed tops; gilt: warm gold), so the facets read under any light with no textures.
+The recipe (paths relative to it) lists the parts: each is a shape GLB from comfy/image_to_3d_trellis2.json (or its
+--shrink copy in sources/), turned upright (rotate_deg, XYZ Euler, applied first), scaled to height_m, optionally mirrored
+and turned (yaw_deg), and set down with its base centre at `at` (metres, Blender axes: -Y is the statue's front, Z up);
+cut_below_m trims a plinth the image model added. cut_boxes ([[x0, y0, z0], [x1, y1, z1]] each, in those placed axes)
+boolean out whatever lies inside them (extra wheels, stray plinths). A part with "procedural": true is a GLB a
+per-statue Blender helper built in place, in metres: it skips the placing and keeps all its islands. Each other part is
+stripped of crumbs; all are collapse-decimated to `share` of the LOD0 budget and `share_lod1` (default `share`) of the
+LOD1 budget; voxel_m > 0 voxel-remeshes it first (chunky shapes only). An optional base slab ties the parts together.
+Every cut is closed over, so each island stays a closed solid and the material can cull back faces. Each face gets one
+colour (bronze: dark green-brown patina, lighter on worn ridges, verdigris on rain-washed tops; gilt: warm gold; marble:
+warm off-white, pale grey creases; sandstone: pale weathered buff-grey), so the facets read under any light with no
+textures.
 
-Output: <recipe dir>/<name>.glb with nodes <name>_LOD0 and <name>_LOD1, glTF +Y up, pivot at the base centre, front +Z.
---review also renders <name>-review.png: front, right side, three-quarter, top (LOD0), three-quarter LOD1, then the
-concept images, under a low warm sun with a 1.8 m figure for scale.
+Output: <recipe dir>/<name>.glb (LOD0) and <name>-lod1.glb (LOD1), like the trees' -lod1 files, glTF +Y up, pivot at the
+base centre, front +Z. --review also renders <name>-review.jpg (at most 800 KB): front, right side, rear; three-quarter,
+top, three-quarter LOD1; two road-level views (eye 1.5 m, 30 m and 60 m out, on a stand-in plinth `plinth_m` high) and
+the concept images, under a low warm sun with a 1.8 m figure for scale.
+--shrink collapse-decimates a raw TRELLIS GLB to at most SOURCE_TRIS triangles for git, so facet.py rebuilds without a GPU.
 """
 import json
 import math
@@ -27,9 +35,15 @@ from mathutils import Euler, Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 
-FINISH = {  # sRGB: (cavity, body, worn ridge), plus material roughness/metallic like the repo's landmark Iron/Dome gold
-    "bronze": dict(cols=("1e2019", "2f3226", "6f5f40"), green="3a4636", rough=.53, metal=.25),
-    "gilt": dict(cols=("8a5a1a", "c8952f", "f3cf6a"), green=None, rough=.34, metal=.5),
+SOURCE_TRIS = 25000
+# sRGB: (cavity, body, worn ridge), plus material roughness/metallic like the repo's landmark Iron/Dome gold. The bodies are
+# the art bible albedos (docs/art/art-bible.md section 2): bronze (statuary), gilt (checked) and, for marble, which it does
+# not list, Portland stone, its measured warm off-white. Sandstone has no entry: a weathered, greyer take on frontages.py's.
+FINISH = {
+    "bronze": dict(cols=("1e2019", "59504e", "8a7654"), green="4e5a47", rough=.53, metal=.25),
+    "gilt": dict(cols=("8a5a1a", "d9a52a", "f3cf6a"), green=None, rough=.34, metal=.5),
+    "marble": dict(cols=("aaa59d", "ebddc4", "f7f0e3"), green=None, rough=.45, metal=0),
+    "sandstone": dict(cols=("857c6c", "c2b49a", "dcd0b8"), green=None, rough=.85, metal=0),
 }
 
 
@@ -155,6 +169,35 @@ def slab(w, d, h):
     return new_mesh("base", np.array(co), faces)
 
 
+def cut_below(me, z):
+    """Drop everything under z (a concept plinth) and cap the cut, so the part stays closed."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1),
+                           clear_inner=True)
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    bm.to_mesh(me)
+    bm.free()
+
+
+def cut_box(me, lo, hi):
+    """Boolean the axis-aligned box lo..hi out of the mesh; the exact solver closes the cut with the box's faces."""
+    lo, hi = Vector(lo), Vector(hi)
+    box = bpy.data.objects.new("cut", slab(*(hi - lo)))
+    box.location = ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)
+    bpy.context.scene.collection.objects.link(box)
+    out = evaluate(me, "BOOLEAN", operation="DIFFERENCE", solver="EXACT", object=box)
+    bpy.data.objects.remove(box)
+    return out
+
+
+def open_edges(me):
+    """Edges with one face: 0 when every island is closed."""
+    ei = np.empty(len(me.loops), int)
+    me.loops.foreach_get("edge_index", ei)
+    return int((np.bincount(ei, minlength=len(me.edges)) == 1).sum())
+
+
 def face_colours(me, finish, seed):
     """One colour per face from convexity (worn ridges lighter, hollows darker) and facing (verdigris on tops)."""
     f = FINISH[finish]
@@ -202,6 +245,7 @@ def material(finish):
     mat.node_tree.links.new(vc.outputs["Color"], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = FINISH[finish]["rough"]
     bsdf.inputs["Metallic"].default_value = FINISH[finish]["metal"]
+    mat.use_backface_culling = True  # exported as doubleSided false: every island is closed
     return mat
 
 
@@ -235,26 +279,25 @@ def build(recipe, root):
     pieces = {k: [] for k in lods}
     base = recipe.get("base")
     for i, part in enumerate(recipe["parts"]):
-        raw = import_shape(root / part["glb"])
-        place(raw, {**part, "at": (0, 0, 0), "yaw_deg": 0, "mirror": False})
-        cut = part.get("cut_below_m", 0)  # drops a concept plinth; the open cut sinks into the base slab
-        if cut:
-            bm = bmesh.new()
-            bm.from_mesh(raw)
-            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, cut),
-                                   plane_no=(0, 0, 1), clear_inner=True)
-            bm.to_mesh(raw)
-            bm.free()
+        solid = import_shape(root / part["glb"])
+        if not part.get("procedural"):  # a helper's GLB is already in place, in metres
+            place(solid, {**part, "at": (0, 0, 0), "yaw_deg": 0, "mirror": False})
+            cut = part.get("cut_below_m", 0)  # drops a concept plinth; the capped cut sinks into the base slab
+            if cut:
+                cut_below(solid, cut)
+            place(solid, {"height_m": part["height_m"] - cut, "at": part.get("at", (0, 0, 0)),
+                          "yaw_deg": part.get("yaw_deg", 0), "mirror": part.get("mirror", False)})
+        for lo, hi in part.get("cut_boxes", []):
+            solid = cut_box(solid, lo, hi)
         # The ComfyUI graph already makes a watertight solid, so voxel_m defaults to 0 (keep it); a Blender voxel
         # remesh only suits chunky shapes: anything thinner than voxel_m (wings, reins) falls apart.
         vox = part.get("voxel_m", recipe.get("voxel_m", 0))
-        solid = evaluate(raw, "REMESH", mode="VOXEL", voxel_size=vox, adaptivity=0) if vox else raw
-        islands, kept = drop_crumbs(solid)
-        print(f"part {i} {part['glb']}: {tris_of(solid)} tris, islands {islands} -> {kept}")
+        if vox:
+            solid = evaluate(solid, "REMESH", mode="VOXEL", voxel_size=vox, adaptivity=0)
+        islands = "all islands kept" if part.get("procedural") else "islands {} -> {}".format(*drop_crumbs(solid))
+        print(f"part {i} {part['glb']}: {tris_of(solid)} tris, {islands}")
         for lod, budget in lods.items():
             me = decimate_to(solid, int(budget * part.get("share_" + lod.lower(), part["share"])))
-            place(me, {"height_m": part["height_m"] - cut, "at": part.get("at", (0, 0, 0)),
-                       "yaw_deg": part.get("yaw_deg", 0), "mirror": part.get("mirror", False)})
             face_colours(me, part["finish"], i)
             pieces[lod].append((me, part["finish"]))
     if base:
@@ -263,37 +306,43 @@ def build(recipe, root):
             me.transform(Matrix.Translation(Vector(base.get("at", (0, 0, 0)))))
             face_colours(me, base["finish"], 99)
             pieces[lod].append((me, base["finish"]))
-    obs = {lod: join(f"{recipe['name']}_{lod}", pieces[lod]) for lod in lods}
+    obs = {lod: join(recipe["name"] + ("-lod1" if lod == "LOD1" else ""), pieces[lod]) for lod in lods}
     co = arrays(obs["LOD0"].data)[0]
     lo, hi = co.min(0), co.max(0)
     shift = Matrix.Translation(-Vector(((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2])))
-    for ob in obs.values():
+    for lod, ob in obs.items():
         ob.data.transform(shift)
-        assert tris_of(ob.data) <= lods[ob.name.rsplit("_", 1)[1]], (ob.name, tris_of(ob.data))
+        assert tris_of(ob.data) <= lods[lod], (ob.name, tris_of(ob.data))
     return obs
 
 
-def export(obs, path):
+def export(ob, path, **opts):
+    """Write one object as a GLB and check it carries no textures; returns its node's triangles and bounds."""
     for o in bpy.data.objects:
-        o.select_set(o in obs.values())
+        o.select_set(o == ob)
     bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", use_selection=True, export_yup=True,
-                              export_animations=False, export_cameras=False, export_lights=False,
-                              export_vertex_color="NAME", export_vertex_color_name="Finish")
+                              export_animations=False, export_cameras=False, export_lights=False, **opts)
     raw = path.read_bytes()
     _, _, length, jlen = struct.unpack_from("<4sIII", raw)
     gltf = json.loads(raw[20:20 + jlen])
     assert length == len(raw) and not gltf.get("images"), "GLB must carry no textures"
-    report = {}
-    for node in gltf["nodes"]:
-        mesh = gltf["meshes"][node["mesh"]]
-        prims = mesh["primitives"]
-        assert all("COLOR_0" in p["attributes"] for p in prims), node["name"]
-        pos = [gltf["accessors"][p["attributes"]["POSITION"]] for p in prims]
-        report[node["name"]] = dict(
-            tris=sum(gltf["accessors"][p["indices"]]["count"] // 3 for p in prims),
-            min=[round(min(a["min"][k] for a in pos), 3) for k in range(3)],
-            max=[round(max(a["max"][k] for a in pos), 3) for k in range(3)])
-    return report
+    assert not any(m.get("doubleSided") for m in gltf.get("materials", [])), "materials must cull back faces"
+    node, = gltf["nodes"]
+    prims = gltf["meshes"][node["mesh"]]["primitives"]
+    pos = [gltf["accessors"][p["attributes"]["POSITION"]] for p in prims]
+    return {node["name"]: dict(
+        tris=sum(gltf["accessors"][p["indices"]]["count"] // 3 for p in prims), open_edges=open_edges(ob.data),
+        colour=all("COLOR_0" in p["attributes"] for p in prims), kib=len(raw) >> 10,
+        min=[round(min(a["min"][k] for a in pos), 3) for k in range(3)],
+        max=[round(max(a["max"][k] for a in pos), 3) for k in range(3)])}
+
+
+def shrink(src, dst, target=SOURCE_TRIS):
+    """A raw TRELLIS GLB as a git-sized source: collapse-decimated to `target` triangles, positions and indices only."""
+    ob = bpy.data.objects.new(dst.stem, decimate_to(import_shape(src), target))
+    bpy.context.scene.collection.objects.link(ob)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    return export(ob, dst, export_normals=False, export_texcoords=False, export_materials="NONE")
 
 
 # ---------------------------------------------------------------- review sheet
@@ -335,10 +384,11 @@ def review(obs, recipe, root, path):
     scene.collection.objects.link(sun)
     lo = Vector(np.min(np.array(obs["LOD0"].bound_box), 0))
     hi = Vector(np.max(np.array(obs["LOD0"].bound_box), 0))
+    top, foot = hi.z, hi - lo
     fig = human(hi.x + .8, hi.y + .8)  # rear right: beside the statue in the front, side and top views
     hi = Vector((hi.x + 1.2, hi.y + 1.0, max(hi.z, 1.8)))
     size, centre = hi - lo, (hi + lo) / 2
-    ground = new_mesh("ground", np.array([(-60, -60, 0), (60, -60, 0), (60, 60, 0), (-60, 60, 0)]), [(0, 1, 2, 3)])
+    ground = new_mesh("ground", np.array([(-400, -400, 0), (400, -400, 0), (400, 400, 0), (-400, 400, 0)]), [(0, 1, 2, 3)])
     gm = bpy.data.materials.new("ground")
     next(n for n in gm.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (.36, .33, .28, 1)
     ground.materials.append(gm)
@@ -346,38 +396,67 @@ def review(obs, recipe, root, path):
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     scene.collection.objects.link(cam)
     scene.camera = cam
+    cam.data.clip_end = 1000
     radius = size.length / 2
     views = [("front", (0, -1, 0), max(size.x, size.z)), ("right", (1, 0, 0), max(size.y, size.z)),
-             ("three-quarter", (.75, -1, .45), 0), ("top", (0, -.001, 1), max(size.x, size.y)),
-             ("LOD1 three-quarter", (.75, -1, .45), 0)]
+             ("rear", (0, 1, 0), max(size.x, size.z)), ("three-quarter", (.75, -1, .45), 0),
+             ("top", (0, -.001, 1), max(size.x, size.y)), ("LOD1 three-quarter", (.75, -1, .45), 0)]
     tiles = []
     tmp = Path(bpy.app.tempdir)
-    for i, (label, d, extent) in enumerate(views):
+
+    def shot():
+        scene.render.filepath = str(tmp / f"view{len(tiles)}.png")
+        bpy.ops.render.render(write_still=True)
+        tiles.append(load_px(scene.render.filepath, 720))
+
+    for label, d, extent in views:
         lod1 = label.startswith("LOD1")
         obs["LOD0"].hide_render, obs["LOD1"].hide_render = lod1, not lod1
         d = Vector(d).normalized()
         cam.data.type = "ORTHO" if extent else "PERSP"
         cam.data.ortho_scale = extent * 1.08
         cam.data.lens = 50
-        cam.data.clip_end = 1000
         cam.location = centre + d * radius * (3 if extent else 2.6)
         cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
-        scene.render.filepath = str(tmp / f"view{i}.png")
-        bpy.ops.render.render(write_still=True)
-        tiles.append(load_px(scene.render.filepath, 720))
-    concepts = [load_px(str(root / c), 720 // max(1, len(recipe["concepts"]))) for c in recipe.get("concepts", [])]
+        shot()
+    # Road level: a rider's eye (1.5 m) 30 m and 60 m out in front, the statue on a stand-in plinth at its real mounting
+    # height; each tile is a 720 px crop of the game's 70 degree, 1080 px tall view, so the statue shows at its true size.
+    plinth = recipe.get("plinth_m", 0)
+    obs["LOD0"].hide_render, obs["LOD1"].hide_render = False, True
+    obs["LOD0"].location.z = plinth
+    if plinth:
+        pm = bpy.data.materials.new("plinth")
+        next(n for n in pm.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (*lin("ebddc4"), 1)
+        stand = slab(foot.x + .4, foot.y + .4, plinth)  # the statue's footprint is centred on the origin
+        stand.materials.append(pm)
+        stand = bpy.data.objects.new("plinth", stand)
+        scene.collection.objects.link(stand)
+    cam.data.type = "PERSP"
+    cam.data.angle = 2 * math.atan(math.tan(math.radians(35)) * 720 / 1080)
+    aim = Vector((0, 0, plinth + top / 2))
+    for dist in (30, 60):
+        cam.location = (0, -dist, 1.5)
+        cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+        shot()
+    obs["LOD0"].location.z = 0
+    concepts = [root / c for c in recipe.get("concepts", []) if (root / c).exists()]  # raw/ may be archived away
     panel = np.ones((720, 720, 4), np.float32)
     x = 0
     for c in concepts:
+        c = load_px(str(c), 720 // len(concepts))
         panel[:c.shape[0], x:x + c.shape[1]] = c
         x += c.shape[1]
     tiles.append(panel)
-    rows = [np.concatenate(tiles[r * 3:r * 3 + 3], axis=1) for r in range(2)]
+    rows = [np.concatenate(tiles[r * 3:r * 3 + 3], axis=1) for r in range(3)]
     sheet = np.concatenate(rows[::-1], axis=0)  # Blender images are bottom-up: first row on top
     img = bpy.data.images.new("sheet", sheet.shape[1], sheet.shape[0])
     img.pixels.foreach_set(sheet.ravel())
-    img.filepath_raw, img.file_format = str(path), "PNG"
-    img.save()
+    img.file_format = "JPEG"
+    for quality in (90, 80, 70, 60, 50):
+        img.save(filepath=str(path), quality=quality)
+        if path.stat().st_size <= 800 << 10:
+            break
+    assert path.stat().st_size <= 800 << 10, path
     bpy.data.objects.remove(fig)
 
 
@@ -396,16 +475,22 @@ def load_px(file, width):
 
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if args[0] == "--shrink":
+        print("@@JSON@@" + json.dumps(shrink(Path(args[1]), Path(args[2]))))
+        return
     recipe_path = Path(args[0]).resolve()
     recipe = json.loads(recipe_path.read_text(encoding="utf-8"))
     root = recipe_path.parent
-    bpy.ops.wm.read_factory_settings(use_empty=True)
     obs = build(recipe, root)
-    out = root / f"{recipe['name']}.glb"
-    print("@@JSON@@" + json.dumps({"glb": str(out), "nodes": export(obs, out)}))
+    report = {}
+    for ob in obs.values():
+        report.update(export(ob, root / f"{ob.name}.glb", export_vertex_color="NAME", export_vertex_color_name="Finish"))
+    print("@@JSON@@" + json.dumps(report))
+    assert all(r["colour"] for r in report.values()), "every primitive needs COLOR_0"
     if "--review" in args:
-        review(obs, recipe, root, root / f"{recipe['name']}-review.png")
-        print("review", root / f"{recipe['name']}-review.png")
+        review(obs, recipe, root, root / f"{recipe['name']}-review.jpg")
+        print("review", root / f"{recipe['name']}-review.jpg")
 
 
 if __name__ == "__main__":
