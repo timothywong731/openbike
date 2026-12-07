@@ -510,26 +510,27 @@ def facing(normal):
 def slab(m, at, s0, s1, t0, t1, step, lift, tone, part="Slate", flat=False):
     """A closed slab draped on the terrain: its top `lift` over the grade on a grid of about `step` metres, its sides down to 0.3 m
     under the lowest grade. flat: a paved terrace, level on a plane fitted to the grade (refitted without the rises standing 0.3 m
-    over it) and 0.2 m over it, so the ground's small undulations do not show through; where the ground rises higher, it follows.
-    Returns the flat slab's top at (s, t), for what stands on it."""
+    over it) and 0.2 m over it, so the ground's small undulations do not show through; where the ground rises higher, the terrain
+    comes up through it as a grass bank (not paved over). Returns the flat slab's top at (s, t), or the bank's, for what stands on it."""
     ns, nt = max(1, round((s1-s0)/step)), max(1, round((t1-t0)/step))
     top = [[at(s0+(s1-s0)*i/ns, t0+(t1-t0)*j/nt) for i in range(ns+1)] for j in range(nt+1)]
-    z = [[m.grade(x, y)+lift for x, y in row] for row in top]
+    grade = [[m.grade(x, y) for x, y in row] for row in top]
+    z = [[h+lift for h in row] for row in grade]
     if flat:
         import numpy as np
-        g = np.array(z)-lift
+        g = np.array(grade)
         jj, ii = np.mgrid[0:nt+1, 0:ns+1]
         keep = np.ones(g.shape, bool)
         for _ in range(4):
             a = np.linalg.lstsq(np.c_[np.ones(keep.sum()), ii[keep], jj[keep]], g[keep], rcond=None)[0]
             plane = a[0]+a[1]*ii+a[2]*jj
             keep = g-plane < .3
-        z = (np.maximum(plane+.2, g)+lift).tolist()
+        z = (plane+.2+lift).tolist()
 
         def level(s, t):
             i, j = (s-s0)/(s1-s0)*ns, (t-t0)/(t1-t0)*nt
-            return max(a[0]+a[1]*i+a[2]*j+.2, m.grade(*at(s, t)))+lift
-    floor = min(min(r) for r in z)-lift-.3
+            return max(a[0]+a[1]*i+a[2]*j+.2+lift, m.grade(*at(s, t)))
+    floor = min(min(r) for r in grade)-.3
     verts = [(x, y, z[j][i]) for j, row in enumerate(top) for i, (x, y) in enumerate(row)]
     idx = lambda i, j: j*(ns+1)+i
     faces = [(idx(i, j), idx(i+1, j), idx(i+1, j+1), idx(i, j+1)) for j in range(nt) for i in range(ns)]
@@ -577,7 +578,7 @@ def lido():
     poly = lambda pts: ccw([at(s, t, *f) for s, t, *f in pts])
     g = lambda s, t: m.grade(*at(s, t))
     # The lake front: gravel paving draped on the shore, then the timber deck over the water's edge on posts.
-    pave = slab(m, at, -12.0, 56.0, -12.5, 7.0, 1.0, .1, L_GRAVEL, flat=True)   # level, following the rise to the cafe's end
+    pave = slab(m, at, -12.0, 56.0, -12.5, 7.0, 1.0, .1, L_GRAVEL, flat=True)   # level; the DTM's rise at the cafe's end is grass
     u, n = facing(N)
     deck0 = at(-4.0, 6.9)
     obox(m, deck0, (-u[0], -u[1]), (-n[0], -n[1]), 0, 50.0, 0, -5.6, 15.52, 15.72, L_TIMBER, "Slate")    # deck (u, n) mirrored
@@ -650,8 +651,9 @@ def lido():
         for i in range(steps+1):
             x, y = a[0]+(b[0]-a[0])*i/steps, a[1]+(b[1]-a[1])*i/steps
             m.rings(x, y, [(19.15, .03, .03), (20.17, .03, .03)], 4, L_IRON, "Slate")
-    # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion)
-    for s, t in ((31.5, 4.0), (35.5, 4.0), (43.5, .5), (47.5, .5), (51.5, -1.5), (41.5, -5.5), (46.5, -6.0)):
+    # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion; the three over the DTM's rise in front of the cafe
+    # stand on the level terrace beside it)
+    for s, t in ((31.5, 4.0), (35.5, 4.0), (40.5, 0.0), (44.5, -2.5), (51.0, -5.5), (41.5, -5.5), (46.5, -6.0)):
         x, y = at(s, t)[:2]
         parasol(m, x, y, pave(s, t))
     return m
@@ -691,13 +693,13 @@ def joy_of_life():
     m.rings(0, 0, [(floor-.05, 2.6, 2.6), (26.75, 2.6, 2.6), (26.75, 2.9, 2.9), (27.12, 4.75, 4.75), (27.3, 4.95, 4.95),
                    (27.3, 4.78, 4.78), (27.0, 4.5, 4.5)], 48, J_STONE)
     m.rings(0, 0, [(27.03, 4.6, 4.6), (27.2, 4.75, 4.75)], 48, 0, "Water")
-    # plain jets: a central plume and eight low arcs from the bowl's rim toward it
+    # plain jets: a central plume and eight low parabolic arcs from the bowl's rim toward it (peak 27.95)
     m.rings(0, 0, [(26.97, .12, .12), (28.3, .08, .08), (29.2, .03, .03)], 8, J_SPRAY, "Fountain spray")   # from the dish
     for k in range(8):
         a = math.tau*k/8
-        p, q, r = ((d*math.cos(a), d*math.sin(a)) for d in (4.3, 3.2, 2.2))
-        m.beam((*p, 26.97), (*q, 27.95), .06, J_SPRAY, "Fountain spray")
-        m.beam((*q, 27.95), (*r, 26.97), .06, J_SPRAY, "Fountain spray")
+        arc = [((4.3-2.1*u)*math.cos(a), (4.3-2.1*u)*math.sin(a), 26.97+3.92*u*(1-u)) for u in (i/6 for i in range(7))]
+        for p, q in zip(arc, arc[1:]):
+            m.beam(p, q, .06, J_SPRAY, "Fountain spray")
     return m
 
 

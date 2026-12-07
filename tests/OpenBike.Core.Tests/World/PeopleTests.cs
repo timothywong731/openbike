@@ -119,12 +119,18 @@ public class PeopleTests {
     var people = new Pedestrians(net, 12, new Vector2(200, 0), new Random(2));
     var rng = new Random(1);
     for (var i = 0; i < 100; i++) { people.Tick(0.1f, new Vector2(i * 4, 0), Vector2.UnitX); net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX); } // warm up
-    var before = GC.GetAllocatedBytesForCurrentThread();
-    for (var i = 0; i < 1000; i++) { // the camera rides away, so walkers are recycled (one Pick a tick) as in the game
-      people.Tick(0.1f, new Vector2(i * 4 % 800, 0), Vector2.UnitX);
-      Assert.NotNull(net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX));
+    // A real allocation shows in every pass; the runtime (tiering, the tests running beside this one) can put a few KB on this thread
+    // once (seen in a full run), so a pass that shows any is run again, up to twice (as BotDirectorTests and RiderListTests do).
+    long bytes = 0;
+    for (var pass = 0; pass < 3 && (pass == 0 || bytes != 0); pass++) {
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      for (var i = 0; i < 1000; i++) { // the camera rides away, so walkers are recycled (one Pick a tick) as in the game
+        people.Tick(0.1f, new Vector2(i * 4 % 800, 0), Vector2.UnitX);
+        Assert.NotNull(net.Pick(rng, new Vector2(200, 0), 50, 150, Vector2.UnitX));
+      }
+      bytes = GC.GetAllocatedBytesForCurrentThread() - before;
     }
-    Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+    Assert.Equal(0, bytes);
   }
 
   [Fact] public void CrowdExcitement_RisesFor4sThenSettles() {

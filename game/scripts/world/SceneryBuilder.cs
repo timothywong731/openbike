@@ -391,12 +391,14 @@ public static class SceneryBuilder {
     // standing open, a crossing mapped as one line), the sections reaching onto the carriageway are left out: the lanes stay clear.
     bool OnRoad(Vector3 p) => ridden?.Invoke(p.X + oe, on - p.Z) == true;
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();
+    var kept = new List<(((int, int), string) Key, Transform3D Xf)>();
     foreach (var run in world.Railings) {
       var pts = run.Select(p => L(p[0], p[1], p[2])).ToList();
       var fence = pts.Count < 2 ? "iron-rail" : (Hash(pts[0].X + oe, on - pts[0].Z) & 7) switch {
         0 or 1 => "hoop-fence", 2 or 3 => "finial-fence", _ => "iron-rail",
       };
       if (!kit.Urban.ContainsKey(fence)) fence = "iron-rail";
+      kept.Clear(); var inMonument = 0;
       for (var i = 0; i + 1 < pts.Count; i++) {
         var a = pts[i]; var d = pts[i + 1] - a; var len = new Vector3(d.X, 0, d.Z).Length();
         if (len < 0.1f) continue;
@@ -406,12 +408,16 @@ public static class SceneryBuilder {
         for (var s = 0; s < count; s++) {
           var pos = a + d * ((s + 0.5f) / count);
           if (OnRoad(pos) || OnRoad(pos - half) || OnRoad(pos + half)) continue;
-          if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, pos.X + oe, on - pos.Z)) continue;
+          if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, pos.X + oe, on - pos.Z)) { inMonument++; continue; }
           if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceFurniture(pos.X + oe, on - pos.Z)) continue;
           var model = dressed?.Invoke(pos.X + oe, on - pos.Z) == true && kit.Urban.ContainsKey(fence) ? fence : "";
-          Put(rb, (Tile(pos.X, pos.Z), model), new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, model.Length > 0 ? 1f : 1.3f, 1)), pos));   // stretch along the run so it has no gaps
+          kept.Add(((Tile(pos.X, pos.Z), model), new Transform3D(yaw * Basis.FromScale(new Vector3(len / count / 2f, model.Length > 0 ? 1f : 1.3f, 1)), pos)));   // stretch along the run so it has no gaps
         }
       }
+      // a run mostly inside a monument's clearing is the monument's own (the fences mapped round Nelson's podium): all of it goes, not
+      // leaving its ends as orphan stubs
+      if (inMonument > kept.Count) continue;
+      foreach (var (key, xf) in kept) Put(rb, key, xf);
     }
     foreach (var ((tile, model), l) in rb)
       steps.Add(p => Multi(p, $"Rail_{tile.Item1}_{tile.Item2}_{model}", model.Length > 0 ? kit.Urban[model] : kit.Rail, l, TileCentre(tile), RailRange, model.Length > 0 && kit.Detail == 2));
