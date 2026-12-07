@@ -86,6 +86,10 @@ public static class SceneryBuilder {
   static int Hash(double e, double n) => TreeSizing.Seed(e, n);
 
   const string Bollard = "black-bollard";
+  // The Mall's crowned lamp standards (tools/assets/mall_lamp.py): paired across the road every 55 m, as Historic England's 44 standards
+  // (list entry 1239084) line its 1 km both sides and the Memorial circus. Near LOD to 150 m from a batch's centre, then LOD1 (art bible 5).
+  const string MallLamp = "mall-crown-lamp";
+  const float MallLampM = 55, PropLodM = 150, PropLodFadeM = 20;
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
 
@@ -467,13 +471,14 @@ public static class SceneryBuilder {
           var seg = Math.Sqrt((b[0] - a[0]) * (b[0] - a[0]) + (b[1] - a[1]) * (b[1] - a[1]));
           if (seg < 1e-4) continue;
           double te = (b[0] - a[0]) / seg, tn = (b[1] - a[1]) / seg;
-          for (; nextLight < dist + seg; nextLight += street ? 30 : 35) {
+          var mallLamp = mall && kit.Urban.ContainsKey(MallLamp);
+          for (; nextLight < dist + seg; nextLight += street ? 30 : mallLamp ? MallLampM : 35) {
             if (wide) lightOff = (float)NearbySite.MallWidth(widthM, nextLight) / 2 + 1.5f;
             var f = nextLight - dist; var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, lightOff, 0, s);
             double le = a[0] + te * f + tn * (s * lightOff), ln = a[1] + tn * f - te * (s * lightOff);
             if (!isLand(le, ln, lightLand) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;
             var light = new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos);   // model's arm points +Z
-            var model = mall ? "ceremonial-lantern" : street ? "modern-lamp" : "park-lantern";
+            var model = mall ? mallLamp ? MallLamp : "ceremonial-lantern" : street ? "modern-lamp" : "park-lantern";
             var alternate = mall ? model : street ? "swan-neck-lamp" : "crown-lantern";
             if ((tag + (int)(nextLight / 105)) % 3 != 0 && kit.Urban.ContainsKey(alternate)) model = alternate;
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model))
@@ -521,8 +526,14 @@ public static class SceneryBuilder {
       }
     }
     foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange, shadow: kit.Detail == 2));
-    foreach (var ((tile, model), l) in urbanLights)
-      steps.Add(p => Multi(p, $"Light_{tile.Item1}_{tile.Item2}_{model}", kit.Urban[model], l, TileCentre(tile), PropRange, shadow: kit.Detail == 2));
+    foreach (var ((tile, model), l) in urbanLights) {
+      var name = $"Light_{tile.Item1}_{tile.Item2}_{model}";
+      if (kit.Urban.TryGetValue(model + "-lod1", out var far)) { // a lamp with a far LOD: the two cross-fade at PropLodM
+        var buffer = Packed(l, TileCentre(tile));
+        steps.Add(p => Multi(p, name, kit.Urban[model], buffer, TileCentre(tile), PropLodM, kit.Detail == 2, endFade: PropLodFadeM));
+        steps.Add(p => Multi(p, name + "_far", far, buffer, TileCentre(tile), PropRange, kit.Detail == 2, PropLodM, beginFade: PropLodFadeM));
+      } else steps.Add(p => Multi(p, name, kit.Urban[model], l, TileCentre(tile), PropRange, shadow: kit.Detail == 2));
+    }
     foreach (var ((tile, type, model), l) in bushes)
       steps.Add(p => Multi(p, $"Bush_{tile.Item1}_{tile.Item2}_{type}_{model}",
         model.Length > 0 ? kit.Urban[model] : kit.Bushes[type], l, TileCentre(tile), PropRange));

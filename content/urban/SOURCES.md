@@ -55,3 +55,12 @@ Blender's game asset check passed for all eight bays. The modules use deliberate
 The second pass adds projecting bay windows and visible iron balcony rails, plus recessed windows with shelves, goods, display lights and distinct fashion silhouettes. Brick joints, upper light catches, cloth stripes and cornice depth are modelled or shaded at cycling distance. The Oxford Street ceremonial flag spans are inspired by the supplied concept. The double yellow kerb markings and bike stands use the actual street photos for reference. [Baker Street kerb view](https://www.google.com/maps/@?api=1&map_action=pano&pano=HsTR0mQQ95nesN_eDm3bCg&heading=140&pitch=-6) · [Oxford Street kerb view](https://www.google.com/maps/@?api=1&map_action=pano&pano=jezelcYOt7v4gn2tUmuSqA&heading=264&pitch=-7)
 
 [High-street kit](high-street.blend) contains a bicycle rack with two parked bikes, a planted box, a café table and chairs, and the Oxford Street flag cable. The same rack, planter and café modules are placed at staggered intervals around building edges, trees and crossing paths. Run `blender -b --factory-startup --python-exit-code 1 --python tools/assets/high_street.py` from the repository root to regenerate them. The café is an arrangement of separate ground-supported furniture, checked with a contact tolerance appropriate to the chair clearance. The pavement strips sample the existing terrain and the road markings use the existing carriageway dimensions.
+
+## The Mall's crowned lamp standard
+
+`mall-crown-lamp.glb` and `mall-crown-lamp-lod1.glb` are original OpenBike geometry from `tools/assets/mall_lamp.py` (no source
+file; run `python tools/assets/build_assets.py mall_lamp`), the art bible's reference asset (`docs/art/art-bible.md`). The form follows
+the concept image "Buckingham Palace.png" (an octagonal pedestal, a tall faceted column, twin bracketed lanterns, a cup and a gilded
+crown). Look-only reference: Historic England list entry 1239084 (44 lamp standards lining the road and circus in front of the Palace,
+1911, Sir Aston Webb: twin bracketed lamps, fluted stem; theirs carry a ship over a cypher, the concept a crown), which also gives the
+count behind their 55 m pitch along The Mall. 1,904 triangles (LOD0) and 508 (LOD1); qa_check passed with no errors.

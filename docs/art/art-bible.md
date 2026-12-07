@@ -38,8 +38,11 @@ quarter) and shade (darkest quarter) colours as they appear in the frame. The sh
 
 **Albedo** is the colour to author: the vertex colour that lands on the concept's sunlit colour in game under the golden-hour rig. It
 is the sunlit colour scaled, in linear light, by the one calibration point we have: the frontages' stone vertex colour `#ded0b6`
-renders as `#f0dac0` sunlit on High (light chapter, section 4). Re-check a new material in a capture and correct its albedo if its
-sunlit faces miss the concept by more than about 10 % (section 8 does this for gilt and cast iron).
+renders as `#f0dac0` sunlit on High (light chapter, section 4). That point is a light material; AgX is not linear, so the scaled value
+is only a first guess for dark and saturated ones. **Check every new material in a game capture** (sunlit and shaded sides) and
+correct its albedo until both sides sit near the concept's columns. The Mall lamp did this (section 8): the scaled cast iron
+(#383234) rendered a mid brown in sun (#926544 against the concept's #3d3537) and the scaled gilt clipped to pale yellow; the values
+in bold italics below are the checked ones.
 
 | material | sunlit | median | shade | **albedo** | sampled from |
 |---|---|---|---|---|---|
@@ -49,23 +52,27 @@ sunlit faces miss the concept by more than about 10 % (section 8 does this for g
 | red brick | #de6c41 | #b0563d | #844438 | **#cd673d** | Hyde Park Barracks, Oxford Street |
 | slate | #958587 | #7e7371 | #3b3b42 | **#897f80** | Hyde Park Barracks mansards, Westminster roofs |
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
-| gilt | #fcde4b | #ecaa1e | #c27f0c | **#e9d447** | Victoria Memorial, Park Crescent and Mall crowns |
+| gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial, Park Crescent and Mall crowns |
 | bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
-| cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | **#383234** | Mall lamp column, Westminster bollards, Park Crescent gates |
+| cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234) | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
 | asphalt | #8b7b80 | #7b707b | #6f6674 | **#807579** | Westminster, Whitehall |
 | York stone paving | #fad3b8 | #deb6a2 | #b89a92 | **#e7c9ae** | Buckingham Palace, Horse Guards, Trafalgar Square pavements |
 | foliage, sky-facing | #b3c023 | #547218 | | **#a5b721** | Constitution Hill, Baker Street, Buckingham Palace canopies |
 | foliage, underside | | | #355313 | **#304f11** | (same crops) |
 | foliage highlight | #f3f435 | | | translucency, not a vertex colour | backlit leaves (Baker Street): the foliage shader's job |
+| lantern glass (lit) | #fcecc2 | #e0c597 | | ***#d6c9a2*** + emission #ffd9a0 x 0.45 | the Mall lamps' glass (Buckingham Palace) |
 
 What the table says:
 - **Warm everywhere.** Even the greys lean mauve (asphalt #7b707b, slate #7e7371): the warm sun and the cool sky meet in the shade.
   A neutral grey asset reads cold next to the concept; author greys a touch warm or mauve.
 - **The shade is cooler than the light.** Shade swatches drop red more than blue (red tarmac shade #674f5f). That is the light's
   work (sky fill), not the albedo's: never paint cool shadows into vertex colour.
-- **Gilt is a saturated warm yellow**, not a brownish gold; bronze is a dark warm grey, nearly black, not green.
-- **Cast iron is not pure black**: #383234 albedo keeps the facets readable in shade.
+- **Gilt is a saturated warm yellow** that goes orange in shade (#c27f0c), not a brownish or lemon gold: author it orange enough
+  (#d9a52a) that the blue sky fill does not turn its shaded faces olive. Bronze is a dark warm grey, nearly black, not green.
+- **Cast iron reads black in sun and shade alike** (#3d3537 / #1d1a1d): its albedo must be near black (#1c1b20) or the golden sun
+  turns it brown.
+- **The lanterns glow**, even at golden hour: lit glass is a warm cream, kept there by a faint emission (section 3).
 - **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
   translucent highlight belongs to the foliage shader.
 
@@ -83,7 +90,7 @@ Every London asset is shaded by vertex colour with no image textures (section 4 
 - **RGB = albedo x occlusion.** Occlusion is the product of:
   - *contact*: 0.82 at the ground rising linearly to 1.0 at 0.45 m (the urban kit's value), so props sit on the pavement;
   - *cavity*: 0.85-0.92 on faces inside a recess or under an overhang (the underside of a lantern roof, a cornice soffit, the
-    inside of a crown's band). Constant per face, chosen by the script from the part it builds.
+    inside of a crown). Constant per face, chosen by the script from the part it builds.
 - **Sky exposure, the sun/shade bake.** Only where the renderer cannot do it (foliage clusters lit through each other): faces that
   look at the sky take the sky-facing swatch, faces looking down or inside the crown take the underside swatch (M7 trees). It depends
   on the face's up-component only, so it holds at any yaw and time of day. **Never bake the sun's direction**: the light rig, the asset's
@@ -91,7 +98,9 @@ Every London asset is shaded by vertex colour with no image textures (section 4 
 - **Alpha = sway weight.** 0 = rigid, 1 = free. Trees: 0 below 2 m rising to 1 at the top with power 1.6 (`trees.py`), read by
   `foliage_sway.gdshader`. Rigid props write 1.0 and are never given a sway material.
 - **One material, two at most**: `London Finish` (roughness 0.81, metallic 0.06) and, only where glass or gilding needs a sheen,
-  `London Glazing` (roughness 0.33). Each extra material is an extra draw call per MultiMesh.
+  `London Glazing` (roughness 0.33). Each extra material is an extra draw call per MultiMesh. **A third only for an emissive part**:
+  a lamp's glass (`Lamp Glass`, roughness 0.33, emission #ffd9a0 x 0.45; the emission is a material constant, so it cannot share a
+  material with the gilt).
 
 ## 4. Textures and trim sheets
 
@@ -131,7 +140,7 @@ MultiMesh batch (`SceneryBuilder.TreeSteps` pattern).
 |---|---|---|---|---|---|---|
 | ground-flush detail (drain, cover, kerb) | 300 | - | - | 120-290 m | off | 20-908 |
 | small prop (bollard, bin, button, sign) | 400 | 150 | 60 m | 290 m | High only | 120-592 |
-| medium prop (lamp, signal, bench, kiosk, shelter) | 2500 | 40 % of LOD0, <= 800 | 120 m +-20 | 350 m | High only | 316-1964 |
+| medium prop (lamp, signal, bench, kiosk, shelter) | 2500 | 40 % of LOD0, <= 800 | 150 m +-20 (from the batch centre) | 350 m | High only | 316-1964 |
 | railing / fence, per 2 m section | 900 | 250 | 60 m | 400 m | High only | 596-828 |
 | shrub, groundcover | 1500 | 500 | 60 m | 350 m | off | 518-1476 |
 | tree (M7) | 3500 | 1200 | 320 m +-40 | 800 m | Medium+ | 3350-3454 / 1104-1160 |
@@ -191,4 +200,15 @@ Every new asset passes the same gate before it goes in-game (`build_assets.py` r
 5. placed by rule, the lane check at 0, and a capture in-game compared with the concept.
 
 **The Mall's crowned lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
-its test and its review sheets show each rule in code.
+its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show each rule in code:
+- after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
+  with a collar and a capital, two bracketed lanterns hanging either side of the stem along the kerb, a cup and a gilded crown, 6.8 m;
+- 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 150 m, merged six-sided profiles at the same apothem): medium-prop budget;
+- three materials (Finish, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
+  occlusion, alpha 1, flat shaded, pivot at the pedestal's centre, front +Y;
+- QA clean (0 floating, 0 inside-out, 0 z-fighting, 0 errors), after three fixes the gate caught: an orb floating above the far
+  LOD's crown, two bracket arms sharing their start caps, and a cross bar 1 mm from the upright's faces;
+- placed along The Mall paired across the road every 55 m (Historic England's 44 standards, list entry 1239084, line its 1 km on both
+  sides and the Memorial circus), replacing the generic ceremonial lantern there; 23 stand, lane check 0.
+- The real 1911 standards (Aston Webb) carry a ship over a cypher on top; the concept and the owner's brief crown them, and the
+  crown is what we built.

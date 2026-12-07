@@ -28,7 +28,7 @@ def test_gate_allows_none_for_a_new_asset_and_the_listed_counts_for_old_ones():
 
 def test_scripts_are_the_asset_builds_only():
     names = ba.scripts()
-    assert {"urban", "trees", "palace"} <= set(names)
+    assert {"urban", "trees", "palace", "mall_lamp"} <= set(names)
     assert not set(names) & (ba.HELPERS | set(ba.EXTERNAL)), "helpers and external-input scripts are not built by default"
     assert all(not n.startswith("_") for n in names)
 
