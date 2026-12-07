@@ -1,7 +1,8 @@
 import math
 
 import numpy as np
-from worldbuild.roads import smooth_loop, chain_loop, orient_clockwise, resample, rotate_to_nearest, signed_area
+from worldbuild.roads import (chain_loop, highway_width, measured_widths, orient_clockwise, resample, rotate_to_nearest, signed_area,
+                              smooth_loop)
 
 
 def test_chain_loop_joins_reversed_ways():
@@ -52,3 +53,12 @@ def test_smooth_loop_removes_spur():
     h = np.arctan2(*np.diff(np.vstack([a, a[:1]]), axis=0).T[::-1])
     turn = np.abs(np.degrees(np.angle(np.exp(1j * (np.roll(h, -3) - h)))))
     assert turn.max() <= 45
+
+
+def test_measured_widths_fill_untagged_ways_and_leave_osm_widths():
+    osm = {"elements": [{"type": "way", "id": 1, "tags": {"highway": "residential"}},
+                        {"type": "way", "id": 2, "tags": {"highway": "residential", "width": "7"}},
+                        {"type": "node", "id": 1, "lat": 51.5, "lon": -0.1}]}
+    measured_widths(osm, [{"osm_id": 1, "width_m": 4.0}, {"osm_id": 2, "width_m": 4.0}])
+    assert [highway_width(el.get("tags", {})) for el in osm["elements"][:2]] == [4.0, 7.0]
+    assert "tags" not in osm["elements"][2]

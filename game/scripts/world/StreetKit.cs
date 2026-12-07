@@ -6,7 +6,8 @@ namespace OpenBike.World;
 
 /// <summary>D P1's street kit in a streamed London chunk: OSM's post boxes, bus stops and shelters, cycle stands and hire docks and the
 /// TSRGD signs (street_furniture.json, worldbuild/street_furniture.py), placed by Core <see cref="StreetFurniture"/>: snapped to the
-/// footway side of the nearest carriageway's kerb, out of crossing mouths and zig-zags (<see cref="CrossingZones"/>), off every road,
+/// footway side of the nearest carriageway's kerb (one with no room there, mapped on a pedestrian street, on its paving by its node), out
+/// of crossing mouths and zig-zags (<see cref="CrossingZones"/>), off every road,
 /// building (never inside one; 0.6 m clear of a landmark's face), monument, footpath and OSM tree, the lamps, bins, benches and railings
 /// already beside the roads, and each other; no no-entry sign bars a ridden road (riders ride it both ways). It stands before the high
 /// streets' dressing (UrbanDressing keeps off its pieces: OSM's mapped kit wins over the generated filler). Drawn as one merged mesh
@@ -38,7 +39,7 @@ internal static class StreetKit {
     var items = Data.Value.Items.Where(i => Inside(i.E, i.N) && only?.Invoke(i) != false).ToList();
     if (items.Count == 0) return;
     // the kerbs to snap to: the network's carriageways (The Mall at its modelled width, as RoadMarks) and the chunk's motor roads
-    var carriageways = new LineIndex(); var all = new LineIndex(); var ridden = new LineIndex();
+    var carriageways = new LineIndex(); var all = new LineIndex(); var ridden = new LineIndex(); var paved = new LineIndex();
     foreach (var e in edges) {
       var half = (e.Id == "the-mall" && kit.WideMall ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;
       double[][] pts = [.. e.Points.Select(p => new[] { p.E, p.N })];
@@ -46,8 +47,11 @@ internal static class StreetKit {
     }
     foreach (var r in chunk.Roads.Where(r => !r.Rideable && r.Points.Length >= 2)) {
       var half = (r.WidthM > 0 ? r.WidthM : 6) / 2;
-      all.Add(r.Points, half);   // cycle tracks, pedestrian streets and the rest: kept off, not snapped to
-      if (!kit.Markings.Any || RoadMarkings.Carriageway(kit.Markings.Way(RoadMarks.WayId(r.Id)))) carriageways.Add(r.Points, half);
+      // cycle tracks, pedestrian streets and the rest: kept off, not snapped to (a piece with no room by its kerb, mapped on a pedestrian
+      // street, stands on its paving)
+      var way = kit.Markings.Way(RoadMarks.WayId(r.Id));
+      (way.Hw == "pedestrian" ? paved : all).Add(r.Points, half);
+      if (!kit.Markings.Any || RoadMarkings.Carriageway(way)) carriageways.Add(r.Points, half);
     }
     // the buildings: never inside one, and further off a landmark's face (a model on an OSM footprint, standing proud of its outline)
     var buildings = StreetFurniture.ClearOfBuildings(chunk.Buildings.Select(b => (b.Footprint, NearbySite.Replaces(chunk.Area, b.Id, kit.Heritage))));
@@ -65,7 +69,7 @@ internal static class StreetKit {
       && !across.Near(e, n, r + .45) && !trees.Near(e, n, r) && kerbside?.Near(e, n, r) != true && !UrbanDressing.InMonument(kit, e, n)
       && !(kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n)))
       && isLand(e, n, [0, 1, 3, 4]);
-    var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took);
+    var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took, paved);
     if (steps is null) return;
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf)>>();

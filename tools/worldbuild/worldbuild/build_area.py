@@ -15,7 +15,7 @@ from shapely.ops import unary_union
 
 from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, scatter
 from .geo import road_points
-from .roads import NON_ROAD, chain_loop, orient_clockwise, resample, smooth_loop, start_near
+from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
 ROOT = Path(__file__).resolve().parents[1]
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
@@ -34,10 +34,11 @@ def _tiles(pattern, bbox):
     return out
 
 
-def _osm(area, bbox):
+def _osm(area, bbox, widths=()):
+    """The area's OSM ways and features, with its measured carriageway widths (the area's `widths`) where OSM has none."""
     osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
     feats = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
-    return {"elements": osm["elements"] + feats["elements"]}
+    return measured_widths({"elements": osm["elements"] + feats["elements"]}, widths)
 
 
 def _check_loop(rc, pts, enclosed_pts):
@@ -89,7 +90,7 @@ def build(area, out_dir):
             lidar.ensure(bbox, Path(pattern).parent, kind)
     dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
     dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
-    osm = _osm(area, bbox)
+    osm = _osm(area, bbox, cfg.get("widths", []))
     lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
 
     roads, burn, rideable_names = [], [], set()
@@ -158,7 +159,7 @@ def _build_network(area, cfg, out):
     """graph.json, routes.json and chunks/<cx>_<cz>/ for the roads in cfg; LiDAR only along the road corridors."""
     t0 = time.monotonic()
     bbox = tuple(cfg["bbox_bng"])
-    osm = _osm(area, bbox)
+    osm = _osm(area, bbox, cfg.get("widths", []))
     lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
     roads = network.centrelines(lines, cfg["roads"])
     corridor = unary_union([LineString(r["line"]) for r in roads]).buffer(cfg["network"]["corridor_m"])

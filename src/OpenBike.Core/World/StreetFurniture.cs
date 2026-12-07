@@ -157,38 +157,53 @@ public static class StreetFurniture
     /// bar the rider's own lane, which is ridden both ways: it is left out.</summary>
     public const double GateM = 3, GateRad = Math.PI / 4;
 
+    /// <summary>A piece with no room by its kerb, mapped within this of a pedestrian street's paving (its half width), stands on that
+    /// paving beside its node instead: as near the node as it stands clear, moved toward the street's middle PavedStepM at a time.</summary>
+    public const double OnPavingM = 1.0, PavedStepM = 0.25;
+
     /// <param name="roads">Every carriageway, its half width as reach.</param>
     /// <param name="free">May something r m in radius stand at (e, n) (no building, water, monument, lamp, tree...)?</param>
     /// <param name="ridden">The ridden roads, their half width as reach: a no-entry sign mapped within GateM of one's kerb and facing along
     /// it is left out (one at a side road's mouth faces across and stays).</param>
     /// <param name="took">Gets each placed piece's capsule (its ends along the kerb, its radius), for what is placed after it.</param>
+    /// <param name="paved">The pedestrian streets, their half width as reach: a piece by a kerb keeps off their paving; one with no room by
+    /// its kerb, mapped on or by their paving (OnPavingM), stands on it beside its node, facing the street's middle.</param>
     /// <remarks>Every piece keeps clear of every other item's pieces: each is a capsule (its HalfLenM along the kerb either side of its
     /// centre, RadiusM round that), and two never come closer than their radii; a rack's or dock's own modules only keep their module
     /// spacing.</remarks>
     public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free,
-        LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null)
+        LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null, LineIndex? paved = null)
     {
         var placed = new List<StreetPlacement>();
         // ponytail: a linear scan of the chunk's pieces (a few hundred at most); a LineIndex if a chunk ever holds thousands
         var taken = new List<((double E, double N) A, (double E, double N) B, double R, int Item)>();
-        bool Spaced(string model, double e, double n, double gap) => !placed.Any(p => p.Model == model && double.Hypot(p.E - e, p.N - n) < gap);
+        // a model's spacing runs along a kerb: one across a carriageway (their midpoint on it: a one-way street's no-entry pair) is apart
+        bool Spaced(string model, double e, double n, double gap) => !placed.Any(p => p.Model == model && double.Hypot(p.E - e, p.N - n) < gap
+            && !roads.Near((p.E + e) / 2, (p.N + n) / 2, 0));
         var index = -1;
         foreach (var item in items)
         {
             index++;
             if (!Specs.TryGetValue(item.K, out var spec)) continue;
             var model = item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
-            if (model is null || roads.Nearest(item.E, item.N, MaxFromKerbM + 20) is not { } near) continue;
+            var kerb = roads.Nearest(item.E, item.N, MaxFromKerbM + 20);
+            var paving = paved?.Nearest(item.E, item.N, OnPavingM + 20);
+            if (paving is { } q && q.D > q.Reach + OnPavingM) paving = null;
+            if (model is null || kerb is null && paving is null) continue;
             if (item.Sign == "no_entry" && item.Face is { } gate && ridden?.Nearest(item.E, item.N, 40) is { } r && r.D <= r.Reach + GateM
                 && Math.Abs(Math.Sin(gate) * r.Te + Math.Cos(gate) * r.Tn) >= Math.Cos(GateRad)) continue;
-            var (pe, pn, te, tn, d, reach, _) = near;
-            if (d < OnCentreM || d - reach > MaxFromKerbM) continue;
-            var side = (item.E - pe) * tn - (item.N - pn) * te >= 0 ? 1 : -1;   // right of the line's direction is (tn, -te)
-            double ne = side * tn, nn = -side * te;
+            // the line the piece stands beside: a kerb (reach: its half width), or a pedestrian street's middle (reach 0)
+            double pe = 0, pn = 0, te = 0, tn = 0, reach = 0, ne = 0, nn = 0;
+            var onPaving = false;
+            void Beside((double Pe, double Pn, double Te, double Tn, double D, double Reach, int Tag) l, bool middle)
+            {
+                (pe, pn, te, tn, reach, onPaving) = (l.Pe, l.Pn, l.Te, l.Tn, middle ? 0 : l.Reach, middle);
+                var side = (item.E - pe) * tn - (item.N - pn) * te >= 0 ? 1 : -1;   // right of the line's direction is (tn, -te)
+                (ne, nn) = (side * tn, -side * te);
+            }
             (double E, double N) At(double along, double setback) => (pe + te * along + ne * (reach + setback), pn + tn * along + nn * (reach + setback));
             bool Clear(double e, double n, double r, bool busStop) => !roads.Near(e, n, r) && !zones.InMouth(e, n, r)
-                && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r);
-            var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
+                && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r) && (onPaving || paved?.Near(e, n, r) != true);
             var bus = item.K == "bus_stop";
             // Does a piece of s stand clear here: every point along its length (SampleM apart at most, as free() and the zones are point
             // tests: between two, an obstacle may reach SampleM^2 / 8r inside, a few cm) off the roads, the mouths, a stop's zig-zags
@@ -207,23 +222,36 @@ public static class StreetFurniture
                 taken.Add((At(along - s.HalfLenM, s.SetbackM), At(along + s.HalfLenM, s.SetbackM), s.RadiusM, index));
                 took?.Invoke(taken[^1].A, taken[^1].B, s.RadiusM);
             }
-            if (CrossingZones.Slide(s => Stands(s, spec, bus) && At(s, spec.SetbackM) is var (e, n) && Spaced(model, e, n, spec.GapM), spec.SlideM)
-                is not { } slide) continue;
-            Put(model, slide, spec, fe, fn);
+            double? Room(StreetSpec s) => CrossingZones.Slide(a => Stands(a, s, bus) && At(a, s.SetbackM) is var (e, n) && Spaced(model, e, n, s.GapM), s.SlideM);
+            double? slide = null;
+            if (kerb is { } k0 && k0.D >= OnCentreM && k0.D - k0.Reach <= MaxFromKerbM)
+            {
+                Beside(k0, false);
+                slide = Room(spec);
+            }
+            if (slide is null && paving is { } p0)
+            {
+                Beside(p0, true);
+                for (var setback = p0.D; setback >= 0 && slide is null; setback -= PavedStepM)
+                    slide = Room(spec = spec with { SetbackM = setback });
+            }
+            if (slide is not { } at) continue;
+            var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
+            Put(model, at, spec, fe, fn);
             var modules = spec.CapPerModule > 0 ? Math.Clamp((item.Cap + spec.CapPerModule - 1) / spec.CapPerModule, 1, spec.MaxModules) : 1;
             for (int k = 1, count = 1; count < modules && k <= 2 * modules; k++)
             {
-                var along = slide + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1);   // +m, -m, +2m, ...
+                var along = at + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1);   // +m, -m, +2m, ...
                 var (e, n) = At(along, spec.SetbackM);
                 if (Stands(along, spec, bus) && Spaced(model, e, n, spec.ModuleM - 0.01)) { Put(model, along, spec, fe, fn); count++; }
             }
             if (bus && item.Shelter == 1)
                 foreach (var a in new[] { ShelterAlongM, -ShelterAlongM })
                 {
-                    var (e, n) = At(slide + a, Shelter.SetbackM);
-                    if (Spaced(Shelter.Model!, e, n, Shelter.GapM) && Stands(slide + a, Shelter, true))
+                    var (e, n) = At(at + a, Shelter.SetbackM);
+                    if (Spaced(Shelter.Model!, e, n, Shelter.GapM) && Stands(at + a, Shelter, true))
                     {
-                        Put(Shelter.Model!, slide + a, Shelter, -ne, -nn);
+                        Put(Shelter.Model!, at + a, Shelter, -ne, -nn);
                         break;
                     }
                 }

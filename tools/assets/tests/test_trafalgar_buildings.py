@@ -153,18 +153,30 @@ def depth(poly, pts):
     return np.hypot(*(a + t[..., None] * d - p).transpose(2, 0, 1)).min(1)
 
 
+def along(a, b, step):
+    """Points along each segment a[i]-b[i], its ends included, step apart at most."""
+    k = np.maximum(1, np.ceil(np.hypot(*(b - a).T) / step)).astype(int)
+    i = np.repeat(np.arange(len(a)), k + 1)
+    t = (np.arange(len(i)) - np.repeat(np.cumsum(k + 1) - (k + 1), k + 1)) / np.repeat(k, k + 1)
+    return a[i] + t[:, None] * (b[i] - a[i])
+
+
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_keeps_out_of_its_neighbours(model):
-    """No vertex reaches more than 0.1 m into another building's OSM footprint: a party wall carries no windows, pilasters or courses
-    standing out of it (the neighbour is drawn there: the National Gallery against the National Portrait Gallery osm-59161723 and the
-    Sainsbury Wing osm-1387097847, Canada House against Oceanic House osm-369234481, South Africa House against osm-2034084)."""
-    v = mesh(model)[0][:, :2]
-    lo, hi = v.min(0) - 1, v.max(0) + 1
+    """No part of the model, in plan, reaches more than 0.1 m into another building's OSM footprint: every triangle edge sampled every
+    0.2 m (a long face whose ends stand clear can still cross a neighbour's corner), so a party wall carries no windows, pilasters or
+    courses standing out of it, and a cornice stops at the neighbour's face (the neighbour is drawn there: the National Gallery against
+    the National Portrait Gallery osm-59161723 and the Sainsbury Wing osm-1387097847, Canada House against Oceanic House osm-369234481,
+    South Africa House against osm-2034084)."""
+    v, f = mesh(model)
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
+    a, b = v[e[:, 0], :2], v[e[:, 1], :2]
     for osm, poly in neighbours(model):
-        if (poly.max(0) < lo).any() or (poly.min(0) > hi).any():
+        meets = (np.minimum(a, b) <= poly.max(0)).all(1) & (np.maximum(a, b) >= poly.min(0)).all(1)
+        if not meets.any():
             continue
-        ins = inside(poly, v)
-        d = depth(poly, v[ins])
+        pts = along(a[meets], b[meets], .2)
+        d = depth(poly, pts[inside(poly, pts)])
         assert not (d > .1).any(), (model, osm, int((d > .1).sum()), round(float(d.max()), 2))
 
 

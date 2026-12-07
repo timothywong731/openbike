@@ -118,10 +118,82 @@ class Neighbours:
         return [sum(self.near(a[0] + (c[0] - a[0]) * k / 10, a[1] + (c[1] - a[1]) * k / 10, .3) for k in range(1, 10)) > 4
                 for a, c in zip(poly, poly[1:] + poly[:1])]
 
+    def runs(self, poly, step=.25, reach=.45):
+        """The free stretches of an anticlockwise outline, for its courses: open polylines, each from where one party wall ends round to
+        where the next begins, or None when no neighbour stands against it. A party wall is wherever the wall comes within reach of a
+        neighbour (sampled every step at most; a step more either side, and free bits under 0.5 m taken in), however short: the
+        Sainsbury Wing meets 6.5 m of the National Gallery's 27.5 m west wall, the National Portrait Gallery's corner one point of it."""
+        pieces = []     # (point, does a party wall run from it to the next)
+        for a, c in zip(poly, poly[1:] + poly[:1]):
+            L = math.dist(a, c)
+            k = max(1, math.ceil(L / step))
+            spans = []
+            for i in range(k + 1):
+                if self.near(a[0] + (c[0] - a[0]) * i / k, a[1] + (c[1] - a[1]) * i / k, reach):
+                    s0, s1 = max(0.0, (i - 1) * L / k), min(L, (i + 1) * L / k)
+                    if spans and s0 <= spans[-1][1] + .5:
+                        spans[-1][1] = s1
+                    else:
+                        spans.append([s0, s1])
+            for sp in spans:
+                sp[0], sp[1] = (0.0 if sp[0] < .5 else sp[0]), (L if sp[1] > L - .5 else sp[1])
+            at = lambda s: (a[0] + (c[0] - a[0]) * s / L, a[1] + (c[1] - a[1]) * s / L)     # noqa: E731
+            pieces.append((tuple(a), bool(spans) and spans[0][0] == 0))
+            for s0, s1 in spans:
+                if s0 > 0:
+                    pieces.append((at(s0), True))
+                if s1 < L:
+                    pieces.append((at(s1), False))
+        if not any(f for _, f in pieces):
+            return None
+        k0 = next(i for i, (_, f) in enumerate(pieces) if f)
+        pieces = pieces[k0:] + pieces[:k0]
+        runs, cur = [], None
+        for i, (p, f) in enumerate(pieces):
+            if f:
+                if cur:
+                    runs.append(cur)
+                cur = None
+            else:
+                cur = (cur or [p]) + [pieces[(i + 1) % len(pieces)][0]]
+        return runs + ([cur] if cur else [])
 
-def grow(party, d):
-    """An offset for annulus(): d out of every edge, and on a party wall 3 cm inside it (a course stops at the neighbour's face)."""
-    return [min(d, -.03) if p else d for p in party] if party else d
+
+def open_offset(line, d):
+    """An open polyline (running as an anticlockwise outline does) grown out by d: mitred at its bends, cut square at its ends."""
+    out = []
+    for i, p in enumerate(line):
+        if 0 < i < len(line) - 1:
+            out.append(offset([line[i - 1], p, line[i + 1]], d)[1])
+        else:
+            a, c = line[:2] if i == 0 else line[-2:]
+            L = math.dist(a, c)
+            out.append((p[0] + (c[1] - a[1]) / L * d, p[1] - (c[0] - a[0]) / L * d))
+    return out
+
+
+def course(b, poly, runs, inner, outer, z0, z1, tone):
+    """A plinth, string course or cornice from inner to outer out of a mass's faces: round it whole when no neighbour stands against
+    it (runs None), else along each free run (Neighbours.runs) on its own, cut square 3 cm short of its ends: none on a party wall,
+    and no mitre swings into the neighbour where a party wall begins."""
+    if runs is None:
+        b.annulus(poly, inner, outer, z0, z1, tone)
+        return
+    for run in runs:
+        run = list(run)
+        for k, j in ((0, 1), (-1, -2)):     # 3 cm short of each end, off the party wall's plane
+            (ax, ay), (cx, cy) = run[k], run[j]
+            L = math.hypot(cx - ax, cy - ay)
+            run[k] = (ax + (cx - ax) * .03 / L, ay + (cy - ay) * .03 / L)
+        o, i, m = open_offset(run, outer), open_offset(run, inner), len(run)
+        verts = [(x, y, z0) for x, y in o] + [(x, y, z0) for x, y in i] + [(x, y, z1) for x, y in o] + [(x, y, z1) for x, y in i]
+        O0, I0, O1, I1 = 0, m, 2 * m, 3 * m
+        faces = [(O0, O1, I1, I0), (O0 + m - 1, I0 + m - 1, I1 + m - 1, O1 + m - 1)]       # the two ends
+        for k in range(m - 1):
+            j = k + 1
+            faces += [(O0 + k, O0 + j, O1 + j, O1 + k), (I0 + j, I0 + k, I1 + k, I1 + j),
+                      (O1 + k, O1 + j, I1 + j, I1 + k), (O0 + j, O0 + k, I0 + k, I0 + j)]
+        b.mesh(verts, faces, tone)
 
 
 # ---- solids ----------------------------------------------------------------------------------------------------------------------
@@ -295,11 +367,11 @@ def column(b, x, y, z0, z1, r, t, order="corinthian", yaw=0.0, flutes=True):
         b.obox(x, y, z1 - .14, z1, r * 1.25, r * 1.25, yaw, t.trim)
 
 
-def entablature(b, poly, zc0, zc1, t, cornice=.5, parapet=0.0, party=None):
-    """Architrave and frieze, the cornice, and a parapet set back behind it, round a mass (none of it out of a party wall)."""
+def entablature(b, poly, zc0, zc1, t, cornice=.5, parapet=0.0, runs=None):
+    """Architrave and frieze, the cornice, and a parapet set back behind it, round a mass (along its free runs: none on a party wall)."""
     zb = zc0 + (zc1 - zc0) * .55
-    b.annulus(poly, -.3, grow(party, .09), zc0, zb + .02, t.trim)
-    b.annulus(poly, -.31, grow(party, cornice), zb, zc1, t.trim)
+    course(b, poly, runs, -.3, .09, zc0, zb + .02, t.trim)
+    course(b, poly, runs, -.31, cornice, zb, zc1, t.trim)
     if parapet:
         b.annulus(poly, -.45, -.08, zc1 - .02, zc1 + parapet, t.wall)
         b.annulus(poly, -.5, -.03, zc1 + parapet, zc1 + parapet + .12, t.trim)
@@ -350,12 +422,12 @@ def national_gallery():
         return u, w
     body = tidy([body_line(*p) for p in poly])
     nb = Neighbours(SQUARE, "osm-1387097848", body)     # the Sainsbury Wing and the National Portrait Gallery
-    party = nb.party(body)
+    runs = nb.runs(body)
     zc0, zc1 = G + 12.4, G + 14.6
     mass(b, body, zc1 + .1, t)
-    b.annulus(body, -.25, grow(party, .11), b.lowest(body, 3) - .45, G + 1.0, t.trim)    # the plinth
-    b.annulus(body, -.25, grow(party, .14), G + 5.55, G + 5.9, t.trim)                   # the string course
-    entablature(b, body, zc0, zc1, t, parapet=.95, party=party)
+    course(b, body, runs, -.25, .11, b.lowest(body, 3) - .45, G + 1.0, t.trim)    # the plinth
+    course(b, body, runs, -.25, .14, G + 5.55, G + 5.9, t.trim)                   # the string course
+    entablature(b, body, zc0, zc1, t, parapet=.95, runs=runs)
     roof_slab(b, body, zc1 + .1, t)
     front = lambda w: w.n.y < -.9 and min(w.a.y, w.a.y + w.d.y * w.L) < 110      # noqa: E731
 
@@ -519,13 +591,13 @@ def canada_house():
     poly = footprint("1059_360", "osm-20346396", frame)
     body = tidy([(max(-27.0, min(28.4, x)), y) if y < 3 else (x, y) for x, y in poly])
     nb = Neighbours(frame, "osm-20346396", body)        # Oceanic House against the west side
-    party = nb.party(body)
+    runs = nb.runs(body)
     G = sorted(b.ground(x, -22.5) for x in range(-24, 25, 3))[8]
     zc0, zc1 = G + 15.5, G + 17.6         # the DSM's 28-29 m OD over the front range (the street 9.9, its basement areas lower)
     mass(b, body, zc1 + .1, t)
-    b.annulus(body, -.25, grow(party, .11), b.lowest(body, 3) - .45, G + 1.6, "Bath Shade")    # the rusticated basement
-    b.annulus(body, -.25, grow(party, .14), G + 6.95, G + 7.3, t.trim)
-    entablature(b, body, zc0, zc1, t, parapet=1.0, party=party)
+    course(b, body, runs, -.25, .11, b.lowest(body, 3) - .45, G + 1.6, "Bath Shade")    # the rusticated basement
+    course(b, body, runs, -.25, .14, G + 6.95, G + 7.3, t.trim)
+    entablature(b, body, zc0, zc1, t, parapet=1.0, runs=runs)
     roof_slab(b, body, zc1 + .1, t)
     centre = Wall(b, *[(p, q) for p, q in zip(body, body[1:] + body[:1]) if p[1] < -20 and q[1] < -20 and q[0] - p[0] > 10][0])
     centre_s = centre.L / 2 + (1.2 - (centre.a.x + centre.L / 2 * centre.d.x))
@@ -578,14 +650,14 @@ def south_africa_house():
     t = Tones("Limestone Warm", "Limestone Trim", "Glass Dark", roof="Lead")
     poly = footprint("1060_360", "osm-30734455", frame)
     nb = Neighbours(frame, "osm-30734455", poly)        # osm-2034084 against the east side
-    party = nb.party(poly)
+    party, runs = nb.party(poly), nb.runs(poly)
     G = sorted(b.ground(x, 8.0) for x in range(-6, 37, 3))[7]
     zc0, zc1 = G + 17.2, G + 18.6
     mass(b, poly, zc1 + .1, t)
-    b.annulus(poly, -.25, grow(party, .12), b.lowest(poly, 3) - .45, G + .9, "Granite")
-    b.annulus(poly, -.25, grow(party, .14), G + 4.95, G + 5.3, t.trim)
-    b.annulus(poly, -.25, grow(party, .1), G + 12.7, G + 13.8, t.trim)
-    entablature(b, poly, zc0, zc1, t, parapet=.9, party=party)
+    course(b, poly, runs, -.25, .12, b.lowest(poly, 3) - .45, G + .9, "Granite")
+    course(b, poly, runs, -.25, .14, G + 4.95, G + 5.3, t.trim)
+    course(b, poly, runs, -.25, .1, G + 12.7, G + 13.8, t.trim)
+    entablature(b, poly, zc0, zc1, t, parapet=.9, runs=runs)
     roof_slab(b, poly, zc1 + .1, t)
     apex = (-8.4, 2.4)          # the centre of the footprint's rounded southern end
     storeys = [(G + 1.3, 2.9, .78, "rect"), (G + 6.1, 2.7, .75, "pediment"), (G + 9.7, 2.5, .75, "rect"), (G + 14.4, 2.1, .7, "rect")]

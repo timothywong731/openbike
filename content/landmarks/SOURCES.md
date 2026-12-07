@@ -147,10 +147,17 @@ world data must be present).
   with four Corinthian columns standing on it and carrying a projecting balcony at the attic floor (the list text, via the British
   Listed Buildings mirror; the DSM's projection, 12 m wide, up to the main balustrade: none of it on the pavement), two attic
   storeys above the cornice and balustrade (LiDAR 29-30 m OD, then 36). Where an OSM neighbour shares a wall (the National
-  Gallery's Sainsbury Wing and the National Portrait Gallery, Canada House's and South Africa House's party walls) the plinths,
-  courses and pilasters stop at it: no model reaches more than 0.1 m into another OSM building (`test_trafalgar_buildings.py`).
+  Gallery's Sainsbury Wing, along 6.5 m of its 27.5 m west wall, and the National Portrait Gallery, Canada House's and South Africa
+  House's party walls) the windows and pilasters stop at it, and the plinths, courses and cornices run along the free walls only, cut
+  square where the party wall begins: no model reaches more than 0.1 m into another OSM building in plan, every triangle edge
+  sampled every 0.2 m (`test_trafalgar_buildings.py`).
 - Grand Buildings: OSM 179717015 (the 1880 Grand Hotel's front, rebuilt 1986-91; not listed). LiDAR 42-44 m OD over the mansard.
-  Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers.
+  Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers. Northumberland Street beside it
+  (OSM 450558287 and 603992626: one way, `sidewalk=both`, no width) is 4 m wide in the world data, not the residential default 6 m
+  whose kerb reached Grand Buildings' wall: the EA LiDAR DTM's flat carriageway has its kerb rises 1.75-2 m off the OSM line on
+  Grand Buildings' side and 2.75-3 m on the other, the buildings 9.8-10.6 m apart (`tools/worldbuild/areas/london_p1.toml`). So the
+  OSM no-entry sign (node at 530162.26, 180398.08) stands on Grand Buildings' footway at the kerb, and the cycle stands (OSM node
+  4471699480) on the street's paved north end (way 1222903662, `highway=pedestrian`) beside their node, 1.7 m off the outline.
 
 Design calls made under "be realistic" (open data and copyright decide):
 - The Fourth Plinth stands empty: its rotating commissions are recent works still in copyright.

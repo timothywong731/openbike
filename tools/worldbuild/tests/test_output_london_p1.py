@@ -281,3 +281,15 @@ def test_pavements_stand_clear_of_their_edges_walker_margin(graph, index):
             assert min(line.distance(Point(q[0], q[1])) for q in p["points"]) >= w / 2 + 1.9, p["id"]
     assert seen == set(lines)   # every edge has its pavements
 
+
+
+def test_northumberland_street_has_its_measured_width():
+    """OSM gives Northumberland Street beside Grand Buildings no width; areas/london_p1.toml's `widths` give the LiDAR's 4 m, so Grand
+    Buildings' side keeps a footway (the residential 6 m ran its kerb to the wall)."""
+    world = load("chunks/1060_360/world.json")
+    roads = {r["id"]: r for r in world["roads"]}
+    gb = Polygon(next(b for b in world["buildings"] if b["id"] == "osm-179717015")["footprint"])
+    for way in ("osm-450558287", "osm-603992626"):
+        assert roads[way]["width_m"] == 4.0
+    line = LineString([p[:2] for p in roads["osm-603992626"]["points"]])
+    assert min(gb.exterior.distance(line.interpolate(s)) for s in range(12, 44, 2)) - 2.0 > 1.5   # its footway, 1.5-2.1 m
