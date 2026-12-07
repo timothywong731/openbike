@@ -84,7 +84,8 @@ drip. 96 triangles; qa_check passed with no errors. `tools/assets/tests/test_mal
 Core `MallFlags` places the kit's flagpole and Union flag cloth (`flagpole.glb`, `union_flag.gdshader`) along The Mall. No open dataset
 maps the poles: OSM has none, and the plane trees hide them from the LiDAR. The rule comes from look-only photographs, none traced:
 white poles with a blue foot in the kerb line, in pairs across the road, two in every gap between the crowned lamps (which stand
-further back), with the gaff arm over the road, along the full-width Mall. The photographs:
+further back), with the gaff arm over the road, from past the Memorial to Admiralty Arch. Where the road narrows for the arch
+the poles step back onto the pavement so the arm stays clear of the lane. The photographs:
 [Peter Trimming, *Flags Along the Mall, London*, 16 September 2010](https://www.geograph.org.uk/photo/2068712), CC BY-SA 2.0;
 [Richard Humphrey, *Flags lining the Mall, London*, 31 May 2009](https://www.geograph.org.uk/photo/2161406), CC BY-SA 2.0;
 [LondonHistoryatHome, *Union flags on the mall*, 20 February 2021](https://commons.wikimedia.org/wiki/File:Union_flags_on_the_mall.jpg),

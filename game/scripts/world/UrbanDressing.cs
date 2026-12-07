@@ -123,7 +123,7 @@ internal static class UrbanDressing {
         var offset = side * (Half(here.RoadOffsetM) + .18 + extra) / Math.Max(.001, double.Hypot(e, n));
         return (here.E + n * offset, here.N - e * offset);
       }
-      double nextFlag = MallFlags.Next(0, edge.WidthM, edge.LengthM), nextDrain = 25, nextBollard = 27, nextFurniture = 18, nextSpan = 64;
+      double nextFlag = MallFlags.Next(0, edge.LengthM), nextDrain = 25, nextBollard = 27, nextFurniture = 18, nextSpan = 64;
       var furnitureRow = 0;
       for (var i = 0; i + 1 < edge.Points.Count; i++) {
         var a = edge.Points[i];
@@ -249,7 +249,7 @@ internal static class UrbanDressing {
         }
         if (furnish) { nextFurniture += 19.5; furnitureRow++; }
         if (festoon) nextSpan += 92;
-        if (flag) nextFlag = MallFlags.Next(nextFlag, edge.WidthM, edge.LengthM);
+        if (flag) nextFlag = MallFlags.Next(nextFlag, edge.LengthM);
         if (drain) nextDrain += 68;
         if (bollard) nextBollard += 14;
       }
