@@ -280,8 +280,8 @@ public class LondonFacadesDataTests(Xunit.Abstractions.ITestOutputHelper output)
                     if (w.Roof == LondonRoof.Mansard) s.Mansard += w.Count;
                     if (ShopFamilies.Contains(w.Bay)) s.Shops += w.Count;
                     var seed = LondonFrontages.AppearanceSeed(b.Id);
-                    for (var i = 0; i < w.Count; i++) // the game batches per 125 m tile, family and elevation (FrontageDressing)
-                        s.Batches.Add(((int)Math.Floor(w.East / 125), (int)Math.Floor(w.North / 125), w.Bay,
+                    for (var i = 0; i < w.Count; i++) // the game batches per 500 m tile, family and elevation (FrontageDressing)
+                        s.Batches.Add(((int)Math.Floor(w.East / 500), (int)Math.Floor(w.North / 500), w.Bay,
                             LondonFrontages.Appearance(seed, w, i, w.Roof).Variant));
                 }
             }
