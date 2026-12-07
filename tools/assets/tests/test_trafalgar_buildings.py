@@ -71,7 +71,8 @@ def top_at(model, x, y):
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_stands_on_its_osm_footprint(model):
     v, fp = mesh(model)[0], footprint(model)
-    # out to its footprint's edges (porticoes inside them); South Africa House's balcony stands 2 m out over the pavement
+    # out to its footprint's edges (porticoes inside them); South Africa House's entrance base stands 2.3 m out (the DSM's front
+    # stands 3 m west of the OSM outline)
     for k in (0, 1):
         assert fp[:, k].min() - 2.3 < v[:, k].min() < fp[:, k].min() + 1.0, (model, "min", k)
         assert fp[:, k].max() - 1.0 < v[:, k].max() < fp[:, k].max() + 2.3, (model, "max", k)
@@ -98,6 +99,28 @@ def test_canada_house_heights():
 def test_south_africa_house_heights():
     assert abs(top_at("south-africa-house", 0, 6.0) - 29.8) < 1.0            # the front's balustrade
     assert abs(top_at("south-africa-house", 28, -6) - 36.3) < 1.0            # the attic storeys
+
+
+def test_south_africa_house_columns_stand_on_its_entrance_base():
+    """HE 1066238: the four Corinthian columns at the centre of the square front rest on a projecting base, the main entrance, and
+    carry a projecting balcony; the DSM's projection is 12 m wide about frame x 18. None of it is a column on the pavement."""
+    e, n, a = BUILDINGS["south-africa-house"][2]
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    def frame(p):
+        return np.column_stack([(p[:, 0] - e) * c + (p[:, 1] - n) * s, -(p[:, 0] - e) * s + (p[:, 1] - n) * c])
+    fp, v = frame(footprint("south-africa-house")), mesh("south-africa-house")[0]
+    p, q = max(((p, q) for p, q in zip(fp, np.roll(fp, -1, 0)) if (p[0] - 18) * (q[0] - 18) < 0), key=lambda e: e[0][1] + e[1][1])
+    d = (q - p) / np.linalg.norm(q - p)                                         # the front's OSM edge, the square to its +y side
+    normal = np.array([-d[1], d[0]])
+    f = frame(v[:, :2])
+    x, out, z = f[:, 0], (f - p) @ (normal if normal[1] > 0 else -normal), v[:, 2]
+    base = (out > 2.0) & (z < 13.0) & (abs(x - 18) < 8)                         # the street (10.7 m OD) to the base's top (15.2)
+    assert base.any() and x[base].min() < 12.8 and x[base].max() > 23.2         # a solid front, the projection's width
+    street = (out > .5) & (z < 14.0) & (abs(x - 18) < 12)
+    assert (abs(x[street] - 18) < 5.7).all()                                    # nothing else stands out on the pavement
+    shafts = (out > .7) & (out < 1.9) & (z > 25) & (z < 27)                     # up to the main entablature (27.4)
+    for col in (13.8, 16.6, 19.4, 22.2):
+        assert (abs(x[shafts] - col) < .6).any(), col
 
 
 def test_grand_buildings_heights():

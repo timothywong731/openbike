@@ -23,8 +23,9 @@ photographs were looked at, never traced. No Google imagery of any kind.
   the taller block behind (DSM 43-46 m OD) as plain masonry.
 - South Africa House (HE 1066238; OSM 30734455): Portland stone on a granite base, seven storeys with two attic storeys above the
   cornice and balustrade (DSM 29-30 m OD, then 36 m), thirteen windows wide, the giant order through the first and second storeys,
-  the convex screen of Corinthian columns round the southern apex, and four Corinthian columns carrying the central balcony. The
-  springbok on the apex is a 1930s bronze still in copyright: left out.
+  the convex screen of Corinthian columns round the southern apex, and at the centre of the square front four Corinthian columns
+  standing on the projecting base of the main entrance and carrying a projecting balcony (the BLB mirror's list text; the DSM's
+  projection). The springbok on the apex is a 1930s bronze still in copyright: left out.
 - Grand Buildings (OSM 179717015; the 1880 Grand Hotel's front, rebuilt 1986-91): six storeys of stone with shopfronts and a slate
   mansard with dormers (DSM 42-44 m OD) round the curved prow on the square. Shopfronts carry no names.
 """
@@ -600,13 +601,26 @@ def south_africa_house():
     for i in range(6):
         a = math.radians(98 + i * 24.5)
         column(b, apex[0] + 5.05 * math.cos(a), apex[1] + 5.05 * math.sin(a), G + 5.3, G + 12.75, .42, t)
-    # the central balcony on four Corinthian columns
+    # the centre of the square front (HE 1066238: four Corinthian columns carry a projecting balcony and rest on a projecting base,
+    # the main entrance; EA LiDAR DSM: the projection 12 m wide about frame x 18, its top at the main balustrade's height): the
+    # rusticated base with the arched entrance, the columns standing on it through three storeys, the entablature broken forward
+    # over them as the balcony, its balustrade at the attic floor
     front = max(walls(b, poly), key=lambda w: w.L if w.n.y > .9 else 0)
     s_mid = (18.0 - front.a.x) / front.d.x
+    base = Wall(b, front.at(s_mid - 5.5, 2.2), front.at(s_mid + 5.5, 2.2))
+    low = min(base.ground(s) for s in (0, base.L / 2, base.L)) - .45
+    front.plate(rect(s_mid - 5.5, s_mid + 5.5, low, G + 5.0), -.2, 2.2, t.wall)        # (each level clear of the front's courses)
+    front.plate(rect(s_mid - 5.62, s_mid + 5.62, low - .05, G + .93), -.15, 2.3, "Granite")
+    front.plate(rect(s_mid - 5.64, s_mid + 5.64, G + 4.92, G + 5.37), -.15, 2.34, t.trim)
+    window(base, base.L / 2, base.ground(base.L / 2) + .15, 4.2, 1.2, "arch", t)           # the entrance
+    for s in (base.L / 2 - 3.55, base.L / 2 + 3.55):
+        window(base, s, G + 1.3, 2.9, .7, "rect", t)
     for d in (-4.2, -1.4, 1.4, 4.2):
-        column(b, *front.at(s_mid + d, 1.5), G + .15, G + 4.75, .32, t)
-    front.plate(rect(s_mid - 5.0, s_mid + 5.0, G + 4.75, G + 5.25), -.2, 2.05, t.trim)
-    balustrade(front, s_mid - 4.9, s_mid + 4.9, G + 5.25, .95, t, front=1.98)
+        column(b, *front.at(s_mid + d, 1.3), G + 5.35, zc0, .55, t)
+    front.plate(rect(s_mid - 5.2, s_mid + 5.2, zc0 - .03, zc1 + .04), -.2, 2.15, t.trim)
+    balustrade(front, s_mid - 5.1, s_mid + 5.1, zc1 + .04, 1.0, t, front=2.12)
+    for d in (-5.03, 5.03):                                                                 # its returns
+        b.obox(*front.at(s_mid + d, 1.2), zc1 + .04, zc1 + .97, .09, .9, front.yaw(), t.trim)
     # the attic storeys behind the balustrade, and the roof
     attic = offset(poly, -2.4)
     mass(b, attic, G + 25.9, t, base=zc1)
