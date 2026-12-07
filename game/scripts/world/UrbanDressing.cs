@@ -307,7 +307,7 @@ internal static class UrbanDressing {
         }
       }
     }
-    // Fit the crossing furniture to the game's road edges after locating the island in Street View.
+    // The Apsley Gate crossing's signals on the island (OSM crossing node and island, fitted to the game's road edges).
     if (kit.Heritage.Contains("apsley-gate"))
       foreach (var (e, n, yaw, signal) in new[] {
         (528338d, 179845d, -0.75f, "compact-road-signal"), (528326d, 179841d, 2.4f, "road-signal")
@@ -316,7 +316,7 @@ internal static class UrbanDressing {
           Add(kit.Urban.ContainsKey(signal) ? signal : "road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, yaw));
           var tactileE = e + Math.Sin(yaw) * .85;
           var tactileN = n + Math.Cos(yaw) * .85;
-          if (Legal(tactileE, tactileN, .58))
+          if (Legal(tactileE, tactileN, .58) && isLand(tactileE, tactileN, [0])) // blister on footway paving only, never the road raster's asphalt
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
         }
     // A compact signal faces the park-side cycle approach to the Cumberland Gate crossing.
