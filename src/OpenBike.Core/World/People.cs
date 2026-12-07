@@ -198,19 +198,29 @@ public sealed class FootpathNet {
     return [.. o];
   }
 
-  /// <summary>A random path point between minM and maxM from c: one ahead of it (along fwd) if there is any. Null when there is none.</summary>
-  public (int Path, float D)? Pick(Random rng, Vector2 c, float minM, float maxM, Vector2 fwd) {
+  /// <summary>A random path point between minM and maxM from c: one ahead of it (along fwd) if there is any. A point within one of
+  /// <paramref name="spots"/> (landmarks: local centre, radius) is LandmarkWeight times as likely, or with <paramref name="inSpots"/>
+  /// the only choice. Null when there is none.</summary>
+  public (int Path, float D)? Pick(Random rng, Vector2 c, float minM, float maxM, Vector2 fwd, IReadOnlyList<(Vector2 At, float R)>? spots = null,
+      bool inSpots = false) {
     _ahead.Clear(); _any.Clear();
     foreach (var g in Around(c, maxM)) {
       var p = _paths[g.Path].Points[g.I];
       var d = Vector2.Distance(p, c);
-      if (d < minM || d > maxM) continue;
+      if (d < minM || d > maxM || inSpots && (spots is null || !Pedestrians.In(spots, p))) continue;
       _any.Add(g);
       if (Vector2.Dot(p - c, fwd) > 0) _ahead.Add(g);
     }
     var from = _ahead.Count > 0 ? _ahead : _any;
     if (from.Count == 0) return null;
     var (q, i) = from[rng.Next(from.Count)];
+    if (spots is { Count: > 0 }) { // weighted: each point 1, or LandmarkWeight within a landmark (no closures: Pick allocates nothing)
+      var total = 0;
+      foreach (var g in from) total += Pedestrians.In(spots, _paths[g.Path].Points[g.I]) ? Pedestrians.LandmarkWeight : 1;
+      var pick = rng.Next(total);
+      foreach (var g in from)
+        if ((pick -= Pedestrians.In(spots, _paths[g.Path].Points[g.I]) ? Pedestrians.LandmarkWeight : 1) < 0) { (q, i) = g; break; }
+    }
     return (q, _paths[q].Cum[i]);
   }
 
@@ -288,6 +298,40 @@ public sealed class Walker(FootpathNet net, int path, float d, int dir, float sp
 /// distance at which walkers are drawn, so the rider keeps meeting people. Pure: a seeded Random, time advanced by Tick.</summary>
 public sealed class Pedestrians {
   public const float MinSpeed = 1.2f, MaxSpeed = 1.6f, PairSideM = 0.4f, SpawnM = 180, RecycleM = 230;
+  /// <summary>Landmarks draw crowds: a path point within one is this many times as likely a place to start or respawn, and a walker
+  /// leaving one turns back MillChance of the time (it mills about).</summary>
+  public const int LandmarkWeight = 12;
+  public const double MillChance = 0.8;
+  /// <summary>While a landmark is in the respawn ring ahead, a walker this far behind the camera (out of its sight) goes ahead too, so
+  /// the crowd is there when the rider arrives, until the landmarks hold CrowdShare of everyone (the streets keep some).</summary>
+  public const float BehindM = 30, CrowdShare = 0.55f;
+
+  /// <summary>A landmark crowd (BNG centre, radius).</summary>
+  public sealed record Landmark(string Name, double E, double N, double RadiusM);
+
+  /// <summary>London's crowds (delivery plan G2), at AmbientSpots' plaza crowds (OSM): Buckingham Palace's railings and the Victoria
+  /// Memorial, Trafalgar Square, Hyde Park Corner (Wellington Arch) and Marble Arch.</summary>
+  public static readonly Landmark[] London = [
+    new("buckingham-palace", 529095, 179705, 90), new("trafalgar-square", 530014, 180440, 70),
+    new("hyde-park-corner", 528441, 179796, 70), new("marble-arch", 527856, 180963, 60),
+  ];
+
+  int InLandmarks() { var n = 0; foreach (var w in _w) if (In(_spots, w.Position)) n++; return n; }
+
+  bool LandmarkAhead(Vector2 camera, Vector2 forward) { // a landmark crossing the respawn ring, ahead
+    for (var k = 0; k < _spots.Count; k++) {
+      var (at, r) = _spots[k]; var d = Vector2.Distance(at, camera);
+      if (d + r > SpawnM && d - r < RecycleM - 10 && Vector2.Dot(at - camera, forward) > 0) return true;
+    }
+    return false;
+  }
+
+  internal static bool In(IReadOnlyList<(Vector2 At, float R)> spots, Vector2 p) {
+    for (var k = 0; k < spots.Count; k++) if (Vector2.DistanceSquared(p, spots[k].At) < spots[k].R * spots[k].R) return true;
+    return false;
+  }
+
+  readonly IReadOnlyList<(Vector2 At, float R)> _spots;
 
   /// <summary>One person: where, which way they face (unit), walking or standing, and their Walker (a pair shares one).</summary>
   public readonly record struct Figure(Vector2 Position, Vector2 Facing, bool Walking, int Walker);
@@ -302,12 +346,13 @@ public sealed class Pedestrians {
   public IReadOnlyList<Figure> Figures => _f;
 
   /// <param name="figures">How many people (a pair is two).</param>
-  public Pedestrians(FootpathNet net, int figures, Vector2 camera, Random rng) {
-    _net = net; _rng = rng;
+  /// <param name="landmarks">Where crowds gather (local centre, radius; London's: Landmarks).</param>
+  public Pedestrians(FootpathNet net, int figures, Vector2 camera, Random rng, IReadOnlyList<(Vector2 At, float R)>? landmarks = null) {
+    _net = net; _rng = rng; _spots = landmarks ?? [];
     if (net.Count == 0) return;
     var pairs = figures / 4;
     for (var i = 0; i < figures - pairs; i++) {
-      var (p, d) = net.Pick(rng, camera, 0, SpawnM, Vector2.Zero) ?? (rng.Next(net.Count), 0);
+      var (p, d) = net.Pick(rng, camera, 0, SpawnM, Vector2.Zero, _spots) ?? (rng.Next(net.Count), 0);
       _w.Add(new Walker(net, p, d, rng.Next(2) * 2 - 1, MinSpeed + (float)rng.NextDouble() * (MaxSpeed - MinSpeed), i < pairs));
     }
     Update();
@@ -315,10 +360,16 @@ public sealed class Pedestrians {
 
   /// <param name="forward">The camera's heading (local x, z): respawns go ahead of it.</param>
   public void Tick(float dt, Vector2 camera, Vector2 forward) {
-    foreach (var w in _w) w.Tick(dt, _rng);
+    foreach (var w in _w) {
+      var inside = _spots.Count > 0 && In(_spots, w.Position);
+      w.Tick(dt, _rng);
+      if (inside && !In(_spots, w.Position) && _rng.NextDouble() < MillChance) w.MoveTo(w.Path, w.D, -w.Dir); // milling about the landmark
+    }
     if (_w.Count > 0) { // one walker a tick may move, so a far walker costs one Pick, not one a frame
       var w = _w[_next = (_next + 1) % _w.Count];
-      if (Vector2.DistanceSquared(w.Position, camera) > RecycleM * RecycleM && _net.Pick(_rng, camera, SpawnM, RecycleM - 10, forward) is { } at)
+      var far = Vector2.DistanceSquared(w.Position, camera) > RecycleM * RecycleM;
+      var crowd = !far && Vector2.Dot(w.Position - camera, forward) < -BehindM && LandmarkAhead(camera, forward) && InLandmarks() < CrowdShare * _w.Count;
+      if ((far || crowd) && _net.Pick(_rng, camera, SpawnM, RecycleM - 10, forward, _spots, inSpots: crowd) is { } at)
         w.MoveTo(at.Path, at.D, _rng.Next(2) * 2 - 1);
     }
     Update();
@@ -331,7 +382,7 @@ public sealed class Pedestrians {
     if (net.Count == 0) return;
     _net = net;
     foreach (var w in _w) {
-      var (p, d) = net.Locate(w.Position, 0.1f) ?? net.Pick(_rng, camera, SpawnM, RecycleM - 10, forward) ?? (_rng.Next(net.Count), 0);
+      var (p, d) = net.Locate(w.Position, 0.1f) ?? net.Pick(_rng, camera, SpawnM, RecycleM - 10, forward, _spots) ?? (_rng.Next(net.Count), 0);
       w.Rebind(net, p, d, Vector2.Dot(net.Paths[p].Tangent(d), w.Forward) >= 0 ? 1 : -1);
     }
     Update();

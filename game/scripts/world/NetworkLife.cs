@@ -30,7 +30,7 @@ public partial class NetworkLife : Node {
     _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
     _kerbOk = KerbParking.For(streamer.Kit.Markings, graph.Edges.Values);
     _busRoad = KerbParking.BusRoad(streamer.Kit.Markings) ?? ((edge, _) => LondonFrontages.IsRoad(edge));
-    var cuts = graph.Edges.Values.Select(e => (e.Points.Select(p => new[] { p.E, p.N }).ToArray(), false, (float)(e.WidthM / 2) + FootpathNet.PadM));
+    var cuts = WalkerClearance.Cuts(graph.Edges.Values, streamer.Kit.WideMall); // The Mall by its drawn width: no walker in its carriageway
     if (ix.Area == "london_p1" && PalaceDressing.Available) cuts = cuts.Append(PalaceSite.MemorialWalkClearing);
     var roads = _roads = new FootpathNet.Roads(cuts, _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";

@@ -5,7 +5,8 @@ namespace OpenBike.World;
 
 /// <summary>The rider model (RiderAvatar) baked into one mesh per crank pose, for the instanced computer riders (BotRiders): pose k is the
 /// rig posed at PackRender.PoseAngle(k), the angles the rig itself turns through when pedalling, so stepping the poses up pedals forward.
-/// Vertex colour = the part's colour (linear); alpha 1 marks the jersey, which BotRiders' shader paints in the instance's colour. The
+/// Vertex colour = the part's colour (linear); alpha 1 marks the jersey, which BotRiders' shader paints in the instance's colour, 0.5 the
+/// helmet (white, the jersey's colour or black by the instance's alpha). The
 /// wheels are not turned, and the round parts have fewer sides.</summary>
 public static class RiderPoses {
   public static ArrayMesh[] Bake() {
@@ -26,7 +27,7 @@ public static class RiderPoses {
         for (Node n = mi; n != rig; n = n.GetParent()) xf = ((Node3D)n).Transform * xf;
         var nb = xf.Basis.Inverse().Transposed();
         var albedo = ((StandardMaterial3D)((PrimitiveMesh)mi.Mesh).Material).AlbedoColor;
-        var c = albedo.SrgbToLinear(); c.A = albedo == RiderAvatar.Jersey ? 1 : 0;
+        var c = albedo.SrgbToLinear(); c.A = albedo == RiderAvatar.Jersey ? 1 : albedo == RiderAvatar.Helmet ? .5f : 0;
         var a = mi.Mesh.SurfaceGetArrays(0); var b = v.Count;
         foreach (var p in a[(int)Mesh.ArrayType.Vertex].AsVector3Array()) { v.Add(xf * p); col.Add(c); }
         foreach (var q in a[(int)Mesh.ArrayType.Normal].AsVector3Array()) nrm.Add((nb * q).Normalized());

@@ -10,7 +10,8 @@ public partial class RiderAvatar : Node3D {
   static readonly Vector3 Bb = new(0, 0.28f, 0), RearAxle = new(0, WheelR, 0.42f), FrontAxle = new(0, WheelR, -0.60f),
     Hip = new(0, 1.02f, 0.12f), Shoulder = new(0, 1.42f, -0.20f), Hand = new(0, 0.96f, -0.50f);
   internal static readonly Color Jersey = new("ff7a1a");
-  static readonly Color Shorts = new("1a1a1a"), Helmet = new("ffffff"), Skin = new("e0ac8a");
+  static readonly Color Shorts = new("1a1a1a"), Skin = new("e0ac8a");
+  internal static readonly Color Helmet = new("ffffff");
   protected static readonly Color Frame = new("2b2f36"), Tyre = new("222222"), Metal = new("9aa0a6"); // the bike's colours
 
   readonly Dictionary<Color, StandardMaterial3D> _mats = new();
@@ -21,6 +22,8 @@ public partial class RiderAvatar : Node3D {
   /// <summary>The jersey's colour: set before adding to the tree, or later with SetJersey.</summary>
   public Color JerseyColor = Jersey;
   public void SetJersey(Color c) { JerseyColor = c; Mat(Jersey).AlbedoColor = c; }
+  /// <summary>The helmet's colour (a computer rider's: BotRiders.Helmet); white as built.</summary>
+  public void SetHelmet(Color c) => Mat(Helmet).AlbedoColor = c;
 
   /// <summary>Makes the whole rider see-through, 0 (solid, as built) to 1: a computer rider near the chase camera (BotRiders). Through its
   /// materials: the Mobile renderer ignores GeometryInstance3D.Transparency.</summary>

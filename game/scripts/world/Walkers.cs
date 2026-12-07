@@ -4,8 +4,8 @@ using V2 = System.Numerics.Vector2;
 
 namespace OpenBike.World;
 
-/// <summary>The six people (tools/assets/people.py, from Kenney's Animated Characters, CC0): a body and a skin each. Walkers and the
-/// gantry crowd both use them.</summary>
+/// <summary>The six people (tools/assets/people.py, from Kenney's Animated Characters, CC0): a body and a skin each. The gantry crowd and
+/// the Palace's visitors use them; the walkers have their own figures (pedestrians.json).</summary>
 static class People {
   public const string Dir = "res://assets/models/people/";
   public static readonly (string Body, string Skin)[] Variants = [
@@ -16,16 +16,15 @@ static class People {
 }
 
 /// <summary>People walking the footpaths and pavements round the camera (Pedestrians: pairs chat at benches and lake viewpoints), the
-/// count from the World detail setting. Each is an instance of a skinned body in one of the People variants; the instances of a body
-/// share its imported AnimationLibrary (walk, idle). Within AnimatedM they run their AnimationPlayer (the walk clip at the pace they walk,
+/// count from the World detail setting. Each is an instance of one of the pedestrian figures (tools/assets/pedestrians.py, listed in
+/// pedestrians.json: ten adults, two children; faceted, vertex coloured, facing -Z); the instances of a figure share its imported
+/// AnimationLibrary (walk, idle), every walk made to move WalkMps at speed 1. Within AnimatedM they run their AnimationPlayer (the walk clip at the pace they walk,
 /// idle while they stand) and cast shadows; out to VisibleM they hold a frozen frame; beyond that they are hidden. Each pair gives a
 /// chatter_loop emitter its position. Sits at the scene origin: local positions are world positions.</summary>
 public partial class Walkers : Node3D {
   public const float VisibleM = 180, AnimatedM = 60;
   const float TurnRadS = 4, MaxAnimSpeed = 2.5f, ChatterDb = -10, ChatterRangeM = 30;
-  // How fast each body's walk clip moves over the ground at speed 1 (printed by tools/assets/people.py). The child's short legs would
-  // need 3-4x to keep up with an adult, so MaxAnimSpeed caps it and its feet slide a little.
-  static readonly Dictionary<string, float> StrideMps = new() { ["large"] = 1.17f, ["feminine"] = 1.05f, ["small"] = 0.41f };
+  const float WalkMps = 1.4f; // every figure's walk at speed 1 (pedestrians.py WALK_MPS; a child takes quicker steps)
 
   enum Mode { Hidden, Frozen, Walk, Idle }
   sealed class Person(Node3D node, AnimationPlayer anim, GeometryInstance3D mesh, float stride) {
@@ -45,20 +44,19 @@ public partial class Walkers : Node3D {
 
   Walkers(Pedestrians sim, Func<double, double, double> height, double oe, double on, Random rng) {
     Name = "Walkers"; _sim = sim; _height = height; _oe = oe; _on = on;
-    var skins = Enumerable.Range(0, People.Variants.Length).Select(v => new StandardMaterial3D {
-      AlbedoTexture = People.Skin(v), Roughness = 1, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps }).ToArray();
+    var m = AssetLibrary.Manifest;
+    var figures = m.Group("pedestrian").Concat(m.Group("pedestrian-child")).Select(n => GD.Load<PackedScene>(m.Find(n)!.Dir + n + ".glb")).ToArray();
+    var finish = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = false, Roughness = .9f }; // the London kit's way
     _people = new Person[sim.Figures.Count];
     for (var i = 0; i < _people.Length; i++) {
-      var v = rng.Next(People.Variants.Length);
-      var body = People.Variants[v].Body;
-      var node = GD.Load<PackedScene>($"{People.Dir}walker-{body}.glb").Instantiate<Node3D>();
+      var node = figures[rng.Next(figures.Length)].Instantiate<Node3D>();
       node.Visible = false;
       AddChild(node);
       var anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().First();
       var mesh = node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First();
-      mesh.MaterialOverride = skins[v];
+      mesh.MaterialOverride = finish;
       mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-      _people[i] = new Person(node, anim, mesh, StrideMps[body]);
+      _people[i] = new Person(node, anim, mesh, WalkMps);
     }
     _rng = rng;
   }
@@ -96,7 +94,8 @@ public partial class Walkers : Node3D {
   public static Walkers? Network(FootpathNet net, Func<double, double, double> height, Origin o, int count, Vector3 near) {
     if (count <= 0) return null;
     var rng = new Random();
-    var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng);
+    var landmarks = Pedestrians.London.Select(l => { var v = WorldFrame.ToLocal(l.E, l.N, 0, o.E, o.N); return (new V2(v.X, v.Z), (float)l.RadiusM); }).ToArray();
+    var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng, landmarks); // crowds gather at the landmarks
     GD.Print($"[walkers] {sim.Figures.Count} people ({sim.Walkers.Count(w => w.Pair)} pairs) on {net.Count} streamed paths near the start");
     return sim.Figures.Count == 0 ? null : new Walkers(sim, height, o.E, o.N, rng) { _palace = PalaceDressing.Available };
   }
@@ -130,7 +129,7 @@ public partial class Walkers : Node3D {
         if (p.Mode != Mode.Hidden) { p.Node.Visible = false; p.Anim.Pause(); p.Mode = Mode.Hidden; }
         continue;
       }
-      var yaw = Mathf.Atan2(fig.Facing.X, fig.Facing.Y); // the bodies face +Z
+      var yaw = Mathf.Atan2(fig.Facing.X, fig.Facing.Y) + Mathf.Pi; // the figures face -Z
       p.Yaw = p.Mode == Mode.Hidden ? yaw : p.Yaw + Mathf.Clamp(Mathf.AngleDifference(p.Yaw, yaw), -TurnRadS * (float)delta, TurnRadS * (float)delta);
       p.Node.Position = new Vector3(fig.Position.X, (float)_height(fig.Position.X + _oe, _on - fig.Position.Y), fig.Position.Y);
       p.Node.Rotation = new Vector3(0, p.Yaw, 0);
