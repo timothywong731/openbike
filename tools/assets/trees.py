@@ -77,7 +77,7 @@ SPECIES = {
     # A big dome sweeping low; copper-purple leaves catching orange in the sun, smooth grey bark.
     "copper-beech": dict(height=20, habit="fork", fork=.22, leader=.70, centre=.55, across=.37, up=.34, low=-.70, limbs=(6, 7, 5),
                          clusters=31, radius=(1.9, 2.4), flat=.84, trunk=.58, flare=.82, fork_limbs=(.05, (-.05, .4), .9, .66, .64),
-                         leaves=("26101a", "381722", "4c1f29", "64292e", "844034", "a65a3c"),
+                         leaves=("2a1022", "3d172b", "521f33", "6a2939", "883a41", "a6524a"),
                          bark=("6a6a66", "767570", "83817b", "908d86")),
 }
 PLANE_LIMBS = (.05, (.05, .4), 1.0, .62, .68)          # the London plane's fork_limbs (and the default)
