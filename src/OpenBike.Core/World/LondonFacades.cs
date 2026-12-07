@@ -81,7 +81,7 @@ public static class LondonFacades
 
     // The streets delivery plan F2 names: their buildings get fitted frontages along their whole length, beyond the ridden district.
     static readonly HashSet<string> Fitted = ["Baker Street", "Gloucester Place", "Marylebone Road", "Oxford Street", "Park Lane",
-        "Portman Square", "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall"];
+        "Portman Square", "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall", "St James's Square", "Waterloo Place"];
 
     /// <summary>Is the street one whose buildings get frontages along its whole length (F2's streets)?</summary>
     public static bool IsFittedStreet(string? street) => street is not null && Fitted.Contains(street);

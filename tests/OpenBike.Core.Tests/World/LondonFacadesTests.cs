@@ -173,6 +173,9 @@ public class LondonFacadesTests
         Assert.True(Assert.Single(site.Walls(new Building("osm-77", "", Ring, 24, 22, "brick"))).Backdrop);
         Assert.Empty(site.Walls(new Building("osm-78", "", Ring, 24, 22, "brick")));
         Assert.False(LondonFacades.IsFittedStreet("Montagu Square"));
+        // "Pall Mall/St James's": the square and Waterloo Place close Pall Mall's views.
+        Assert.True(LondonFacades.IsFittedStreet("St James's Square"));
+        Assert.True(LondonFacades.IsFittedStreet("Waterloo Place"));
         Assert.True(LondonFacades.IsStyledStreet("Montagu Square"));
     }
 
