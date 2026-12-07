@@ -213,7 +213,7 @@ public static class RoadMarkings
         return (f, b, -1 + 2.0 * f / (f + b));
     }
 
-    static string? Side(string? v, int side, bool rev) => v is null ? null :
+    internal static string? Side(string? v, int side, bool rev) => v is null ? null :
         v == "both" || v == (side < 0 != rev ? "left" : "right") ? v : null;
 
     /// <summary>The marks and kerbs of one road. <paramref name="others"/>: every carriageway near it (this road tagged road.Tag): where
