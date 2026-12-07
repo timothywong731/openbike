@@ -184,7 +184,8 @@ public partial class Hud : Control {
   // Every control ignores the mouse (taps go through to the world) except buttons: the Menu pill, the action bar, the junction prompt.
   static void IgnoreMouse(Node n) { foreach (var c in n.GetChildren()) { if (c is BaseButton) continue; if (c is Control ctl) ctl.MouseFilter = MouseFilterEnum.Ignore; IgnoreMouse(c); } }
 
-  // Scale the 720p design to the viewport height so panels and fonts grow on 1080p and Android.
+  // Scale the 720p design to the viewport height. The project's canvas_items stretch already scales the 2D canvas with the window (1280x720
+  // at 16:9, so k = 1 there); a taller window (16:10, 4:3) gets a taller canvas, and this keeps the HUD's height fit.
   void Fit() {
     var vp = GetViewportRect().Size; var k = vp.Y / DesignH;
     Scale = new Vector2(k, k); Position = Vector2.Zero; Size = vp / k;

@@ -60,7 +60,7 @@ public partial class RideSummary : CanvasLayer {
       if (_curve is not null) _bestTask = Task.Run(() => PowerCurve.Load(dir, sim));
     }
     var vp = GetViewport().GetVisibleRect().Size;
-    var pageH = Math.Clamp(vp.Y - 392, 300, 560); // the tab pages: 1280x720 leaves 328 px, 1920x1080 gets 560
+    var pageH = Math.Clamp(vp.Y - 392, 300, 560); // the tab pages: the 1280x720 canvas (any 16:9 window, stretch canvas_items) leaves 328 px, a 16:10 one 408
 
     var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 10);
     if (_stats is { } s) {
