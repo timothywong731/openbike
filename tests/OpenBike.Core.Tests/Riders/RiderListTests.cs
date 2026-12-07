@@ -59,9 +59,14 @@ public class RiderListTests {
     var rows = new List<RiderRow>();
     long One(int i) { var a0 = GC.GetAllocatedBytesForCurrentThread(); RiderList.Fill(rows, 400 + i, ghosts, bots, 4400); return GC.GetAllocatedBytesForCurrentThread() - a0; }
     for (int i = 0; i < 3000; i++) One(i); // warm up: the list grows once, the methods tier up
-    long sum = 0; var at = new List<(int, long)>(); for (int i = 0; i < 200; i++) { var a = One(i); sum += a; if (a != 0) at.Add((i, a)); }
+    // A real allocation shows in every pass; the runtime (tiering, the tests running beside this one) can put a few KB on this thread
+    // once (8168 B at one call, seen in a full run), so a pass that shows any is run again, up to twice (as NetworkLifeTests does).
+    long sum = 0; var at = new List<(int, long)>();
+    for (var pass = 0; pass < 3 && (pass == 0 || sum != 0); pass++) {
+      sum = 0; at.Clear();
+      for (int i = 0; i < 200; i++) { var a = One(i); sum += a; if (a != 0) at.Add((i, a)); }
+    }
     Assert.True(sum == 0, string.Join(",", at));
-    Assert.Equal(0, sum);
   }
 
   [Fact] public void ShortName_AndOrdinal() {

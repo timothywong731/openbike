@@ -116,6 +116,14 @@ def side_streets(lines, roads, duplicate_m):
     return [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p))]
 
 
+def alongside(lines, roads):
+    """The car road a `side_carriageways` track is named after (its same-name ways of other highway classes), beside the
+    track or carrying on round from it (Queen's Gardens round the Victoria Memorial): an open road, never a closed side
+    street, so no junction barrier closes it where its ways split or leave the track."""
+    car = [(set(r["osm_names"]), set(r.get("highways", []))) for r in roads if r.get("side_carriageways")]
+    return {i for t, _, i in lines if any(t.get("name", "") in n and t["highway"] not in h for n, h in car)}
+
+
 def _ease(pts, h):
     """Moving average (twice) of an open polyline, mirrored through each end so the ends stay pinned yet the metres next
     to them are eased too; resampled back to 2 m."""

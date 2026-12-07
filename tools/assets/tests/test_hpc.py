@@ -1,6 +1,6 @@
 """Hyde Park Corner group (M10, E1): the rebuilt Wellington Arch and the two installed statues.
 
-References: OSM way 24923117 (the arch) and 643034011 (the Wellington Monument enclosure), the EA 1 m LiDAR DSM (cornice 15.0 m, attic
+References: OSM way 24923117 (the arch) and 643034011 (the Achilles statue enclosure), the EA 1 m LiDAR DSM (cornice 15.0 m, attic
 18.6-18.9 m, the quadriga plinth 19.6-19.9 m above the pavement; the Achilles pedestal 3.7 m above the grass), Commons photos look-only
 (content/landmarks/SOURCES.md).
 """

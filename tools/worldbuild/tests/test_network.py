@@ -259,7 +259,7 @@ def test_side_streets_drop_a_roads_own_other_carriageway():
 
 def test_side_carriageways_keep_the_car_road_beside_a_ridden_cycle_track():
     """Constitution Hill: the network rides the cycle track; with side_carriageways the same-name car carriageway beside
-    it stays a side street (drawn, barriered), while a same-name cycle track piece alongside is still the road's own."""
+    it stays a side street (drawn, never barriered: network.alongside), while a same-name cycle track piece alongside is still the road's own."""
     lines = [way(1, "Hill", [(0, 0), (400, 0)], hw="cycleway"), way(2, "Hill", [(0, 10), (400, 10)]),
              way(3, "Hill", [(0, -6), (400, -6)], hw="cycleway")]
     def side(**kw):
@@ -267,3 +267,21 @@ def test_side_carriageways_keep_the_car_road_beside_a_ridden_cycle_track():
         return [i for _, _, i in network.side_streets(lines, roads, 25.0)]
     assert side() == []
     assert side(side_carriageways=True) == [2]
+
+
+def test_side_carriageways_run_alongside_so_no_barrier_closes_them():
+    """The car road beside the ridden Constitution Hill track, split into several ways near it, is never a junction: only a
+    real side street meeting the track is closed (one barrier), not each way end of the car road alongside, nor where it
+    carries on round, away from the track (Queen's Gardens round the Victoria Memorial, an open road)."""
+    from shapely.geometry import LineString, MultiLineString
+    from worldbuild import chunks
+    lines = [way(1, "Hill", [(0, 0), (400, 0)], hw="cycleway"), way(2, "Hill", [(0, 8), (200, 8)]), way(3, "Hill", [(200, 8), (218, 8)]),
+             way(4, "Hill", [(218, 8), (400, 8)]), way(5, "Beta Street", [(300, -6), (300, -200)]),
+             way(6, "Hill", [(400, 8), (430, 60)], hw="tertiary")]
+    roads = network.centrelines(lines, [road("hill", "Hill", (0, 0), (400, 0), highways=["cycleway"], side_carriageways=True)])
+    side = network.side_streets(lines, roads, 25.0)
+    assert network.alongside(lines, roads) == {2, 3, 4, 6}
+    net = MultiLineString([[(X0 + x, Y0) for x in (0, 400)]])
+    bs = chunks.barriers([s for s in side if s[2] not in network.alongside(lines, roads)], net, net.buffer(2 + chunks.CLEAR_M),
+                         lambda xy: np.zeros(len(xy)))
+    assert [b["road"] for b in bs] == ["Beta Street"]
