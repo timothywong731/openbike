@@ -21,6 +21,7 @@ REBUILT = {   # rebuilt whole: their own tests check them
     "landmarks/buckingham-palace": "M10 palace-group, test_palace.py",
     "landmarks/palace-furniture": "M10 palace-group, test_palace.py and test_memorial.py",
     "landmarks/apsley-gate": "M10 Hyde Park Corner: QA fit, park_landmarks.verify",
+    "landmarks/marble-arch": "M11 hyde-west: measured elevation, test_hyde_west.py",
     "landmarks/apsley-house": "M10 Hyde Park Corner: OSM/LiDAR fit, test_hpc.py",
     "landmarks/memorial-gates": "M10 Hyde Park Corner: piers on OSM, test_hpc.py",
     "landmarks/wellington-arch": "M10 Hyde Park Corner, test_hpc.py",

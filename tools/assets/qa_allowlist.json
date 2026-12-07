@@ -84,7 +84,6 @@
   "game/assets/models/landmarks/buckingham-palace.glb": {"floating": 1, "zfighting": 4, "error_count": 4},
   "game/assets/models/landmarks/duke-of-york-column.glb": {"floating": 1, "error_count": 1},
   "game/assets/models/landmarks/horse-guards.glb": {"floating": 78, "error_count": 80},
-  "game/assets/models/landmarks/marble-arch.glb": {"floating": 32, "zfighting": 180, "error_count": 34},
   "game/assets/models/landmarks/palace-furniture.glb": {"floating": 23, "zfighting": 6, "error_count": 26},
   "game/assets/models/landmarks/st-martin-in-the-fields.glb": {"floating": 81, "error_count": 81},
   "game/assets/models/landmarks/trafalgar-square.glb": {"floating": 130, "error_count": 131},

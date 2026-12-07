@@ -94,3 +94,36 @@ def test_park_gate_and_wall_stand_on_the_frontage(barracks):
     e, n, up = bng(brick, origin)
     wall = (n > 179728) & (e > 527440) & (e < 527452)            # the wall west of the gate, along the drive
     assert wall.any() and 3.0 < up[wall].max() - up[wall].min() < 4.5
+
+
+# Marble Arch (M11 refit, park_landmarks.marble): Historic England 1239534, the EA DSM (tile 527500_180500), OSM way 41772567.
+MARBLE_AZIMUTH = math.radians(12.77)
+
+
+def marble_point(x, y):
+    """park_landmarks' local frame (x along the arch, y through it) in BNG."""
+    c, s = math.cos(MARBLE_AZIMUTH), math.sin(MARBLE_AZIMUTH)
+    return 527852.0 + x * c - y * s, 180968.0 + x * s + y * c
+
+
+@pytest.fixture(scope="module")
+def marble():
+    return model("marble-arch")
+
+
+def test_marble_arch_attic_at_its_lidar_height(marble):
+    meshes, whole, origin = marble
+    assert len(whole.faces) <= 25000                            # the London design's ceiling
+    assert 40.3 < whole.vertices[:, 1].max() < 40.6              # DSM attic 40.45 m OD
+    assert {m.name for m in meshes} <= {"Stone", "Iron", "Lantern glass"}
+
+
+@pytest.mark.parametrize("x, crown", [(2.12, 36.10), (-3.31, 32.65), (7.54, 32.65)])
+def test_marble_arch_openings_rise_to_their_measured_crowns(marble, x, crown):
+    """Through each archway the first surface over the pavement is its soffit (the lanterns hang at y -0.75)."""
+    _, whole, origin = marble
+    tris = whole.vertices[whole.faces]
+    e, n = marble_point(x, 1.5)
+    hits = glb_inspect._vertical_hits(np.array([(e - origin[0], 0, -(n - origin[1]))]), tris)[0][0]
+    hits = np.sort(hits[~np.isnan(hits)])
+    assert abs(hits[hits > 28.0][0] - crown) < .15, hits[:4]

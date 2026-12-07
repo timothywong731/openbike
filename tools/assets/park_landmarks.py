@@ -201,8 +201,8 @@ def scroll(m, x, y, z, size, turn, facing, tone):
     m.add(points,[face[::-1] for face in faces] if turn == facing else faces,tone)
 
 
-def column(m, x, y, ground, top, r, corinthian=False, display_faces=(-1,1), lift=0):
-    pedestal = 1.72 if corinthian else .5
+def column(m, x, y, ground, top, r, corinthian=False, display_faces=(-1,1), lift=0, pedestal=None):
+    pedestal = pedestal or (1.72 if corinthian else .5)
     shaft = ground+pedestal
     base = r*1.72
     m.base(x-base,x+base,y-base,y+base,ground+.12)
@@ -337,69 +337,92 @@ def lantern(m,x,y,top):
     m.oval(x,y,z+.065,.075,.075,.10,4,"Iron")
 
 
+def roundel(m, x, y, z, r, side, depth=.12, back=-.02, tone=1):
+    """A disc on an end face (the YZ plane at x), from `back` to `depth` proud toward `side`."""
+    ring = [(y+r*math.cos(a*math.tau/16), z+r*math.sin(a*math.tau/16)) for a in range(16)]
+    verts = [(x+side*d, v, w) for d in (back, depth) for v, w in ring]
+    faces = [tuple(range(15, -1, -1)), tuple(range(16, 32))]+[(i, (i+1)%16, (i+1)%16+16, i+16) for i in range(16)]
+    m.add(verts, faces if side > 0 else [f[::-1] for f in faces], tone)
+
+
 def marble():
+    # M11 (hyde-west): the elevation measured, the plan kept. Carrara white (the marble's sunlit white scaled for the game's light,
+    # art bible section 2). Heights from the EA 1 m DSM over the arch (tile 527500_180500: attic 40.45 m OD) and Historic England
+    # list entry 1239534 (three archways, Corinthian columns on pedestals, attic), the openings scaled on look-only Commons photos
+    # (SOURCES.md): the centre arch 4.6 m wide springing at 33.77 with its crown at 36.10, the side arches 2.67 m springing at 31.3
+    # under 32.65, the capitals at 37.47, the pedestals 2.33 m, the entablature to 39.04.
     m = Landmark("marble-arch",(527852.0,180968.0),12.77,"1055_361",
-                 "d5d2c9 e5e2d9 bdbbb4 b3b0a7 303739 a79773")
+                 "dbd8d0 e4e2db c3c0b8 b8b5ad 303739 a79773")
     # Centre and plinth axes fitted to the projections in OSM way 41772567.
     x0,x1,y0,y1 = -6.62,10.78,-3.02,3.20
     floor = 27.64
-    upper = 37.08
-    arches = [(-3.31,1.43,31.20,1.34),(2.12,2.51,33.07,2.33),(7.54,1.42,31.20,1.34)]
+    upper = 37.65
+    arches = [(-3.31,1.335,31.30,1.35),(2.12,2.30,33.77,2.33),(7.54,1.335,31.30,1.35)]
     end = x0
     for cx,rx,spring,rise in arches:
         m.base(end,cx-rx,y0,y1,floor)
-        pier(m,end,cx-rx,y0,y1,floor,upper)
-        opening(m,cx,rx,spring,rise,upper,y0,y1,.19)
+        pier(m,end,cx-rx,y0,y1,floor,upper,lift=.001)
+        opening(m,cx,rx,spring,rise,upper,y0,y1,.19,joints=True)   # trims let into the wall: no coplanar faces (QA)
         for side in (-1,1):
             x = cx+side*(rx-.09)
-            rail(m,(x,y0+.25),(x,y0+1.97),floor-.18,2.60 if cx==2.12 else 2.25,True)
+            rail(m,(x,y0+.25),(x,y0+1.97),floor-.18,2.60 if cx==2.12 else 2.25,True,tip=.03)   # the gates, folded to the jambs
         lantern(m,cx,-.75,spring+rise)
         end = cx+rx
     m.base(end,x1,y0,y1,floor)
-    pier(m,end,x1,y0,y1,floor,upper)
+    pier(m,end,x1,y0,y1,floor,upper,lift=.001)
     column_x = (-5.61,-1.03,5.25,9.73)
     for x in column_x:
         for y in (-3.55,3.83):
-            column(m,x,y,floor-.04,upper-.18,.455,True)
+            column(m,x,y,floor-.04,upper-.18,.42,True,lift=.001,pedestal=2.33)
     for cx,rx,spring,rise in arches:
         for side in (-1,1):
             y = y0 if side<0 else y1
             height = .84 if cx==2.12 else .48
             for mirror in (-1,1):
-                x = cx+mirror*rx*.75
-                z = spring+rise*.77
+                x = cx+mirror*rx*.78
+                z = spring+rise*.80
                 figure(m,x,y+side*.13,z,height,mirror*.38,1)
-                m.oval(x+mirror*height*.42,y+side*.11,z+height*.56,height*.54,.09,height*.23,1)
+                lean = mirror*.38
+                m.beam((x+lean*.57*height,y+side*.13,z+height*.6),(x+lean*height,y+side*.13,z+height*.94),height*.07,1,"Stone")   # neck
+                m.oval(x+mirror*height*.42,y+side*.07,z+height*.56,height*.54,.09,height*.23,1)   # let into the spandrel
             if cx != 2.12:
-                relief_panel(m,cx,y,34.77,side)
+                # the centre arch's impost level runs on over the side arches as a band, the relief panels above it
+                relief_panel(m,cx,y,35.15,side)
                 a,b = sorted((y,y+side*.19))
-                m.box(cx-rx-.23,cx+rx+.23,a,b,32.97,33.13,1)
+                m.box(cx-rx-.23,cx+rx+.23,a,b,33.61,33.77,1)
     # Entablature projects over the column axes and supports the blind attic.
-    m.box(x0,x1,y0,y1,upper,upper+.95,0)
-    cornice(m,x0,x1,y0,y1,upper+.95,.85)
-    m.box(x0+.15,x1-.14,y0+.10,y1-.08,upper+1.52,40.31,0)
-    cornice(m,x0+.10,x1-.09,y0+.06,y1-.04,40.31,.57)
+    m.box(x0,x1,y0,y1,upper,upper+.82,0)
+    cornice(m,x0,x1,y0,y1,upper+.82,.85)
+    m.box(x0+.15,x1-.14,y0+.10,y1-.08,upper+1.39,40.06,0)
+    cornice(m,x0+.10,x1-.09,y0+.06,y1-.04,40.06,.57)
     for side in (-1,1):
         y = y0 if side < 0 else y1
         for i in range(45):
             x = x0+.29+i*(x1-x0-.58)/44
             a,b = sorted((y,y+side*.25))
-            m.box(x-.065,x+.065,a,b,upper+1.04,upper+1.23,1)
+            m.box(x-.065,x+.065,a,b,upper+.92,upper+1.10,1)
         for x in column_x:
             a,b = sorted((y,y+side*1.18))
-            m.box(x-.64,x+.64,a,b,upper-.05,upper+.97,0)
-            cornice(m,x-.68,x+.68,a,b,upper+.90,.78)
+            m.box(x-.64,x+.64,a,b,upper-.05,upper+.84,0)
+            cornice(m,x-.68,x+.68,a,b,upper+.77,.78)
             ai,bi = sorted((y,y+side*.82))
-            m.profile([(x-.46,upper+1.41),(x+.46,upper+1.41),(x+.33,40.36),(x-.33,40.36)],ai,bi,1)
-            scroll(m,x,y+side*.83,39.00,.24,side,side,2)
-            cornice(m,x-.44,x+.44,ai,bi,40.30,.60)
+            m.profile([(x-.46,upper+1.28),(x+.46,upper+1.28),(x+.33,40.11),(x-.33,40.11)],ai,bi,1)
+            scroll(m,x,y+side*.83,38.95,.24,side,side,2)
+            cornice(m,x-.44,x+.44,ai,bi,40.05,.60)
+        # the attic's panel between the centre pair of columns
+        a,b = sorted((y-side*.2,y+side*.06))     # let into the attic's face (0.1 m behind the entablature's)
+        m.box(-.2,4.44,a,b,39.22,39.88,2)
+    # Roundels on the end faces, between the entablature and the side arches' heads
+    for x,side in ((x0,-1),(x1,1)):
+        roundel(m,x,.09,35.1,.82,side,tone=2)
+        roundel(m,x,.09,35.1,.64,side,depth=.2,back=.08)
     # The game path clips the mapped southeast corner. Keep the centre bays
     # registered and taper the eastern return into its remaining clearance.
     for vertices, _, _ in m.parts.values():
         for i,(x,y,z) in enumerate(vertices):
             limit = min(11.02,10.36+.292*y)
-            if x > 8.86 and limit < 11.02:
-                vertices[i] = (8.86+(x-8.86)*(limit-8.86)/(11.02-8.86),y,z)
+            if x > 8.9 and limit < 11.02:   # clear of the east arch's jamb (8.875), which stays plumb
+                vertices[i] = (8.9+(x-8.9)*(limit-8.9)/(11.02-8.9),y,z)
     return m
 
 
