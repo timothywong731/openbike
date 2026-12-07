@@ -1,0 +1,50 @@
+{
+ "name": "queen-victoria",
+ "statue": "Queen Victoria enthroned (Thomas Brock, Victoria Memorial, unveiled 1911): Lasa marble, seated, crowned and veiled, sceptre in the right hand, orb in the left, robes of state spilling over the throne base, on the memorial's east face looking down The Mall",
+ "lod0": 4000,
+ "lod1": 1500,
+ "plinth_m": 7.2,
+ "plinth_note": "No published size. Scaled from a frontal photo (Wikimedia Commons, 'London - The Mall - View SW on Victoria Memorial') against the memorial's 25 m to Victory's wingtip: the drum her throne stands on tops out about 7.2 m above the road and her crown about 12.4 m, so the seated group is about 5 m tall (Brock's 1/10 model of the figure is 55 cm, V&A). Facing: the statue's front (glTF +Z) points east down The Mall.",
+ "generation": {
+  "image_workflow": "../comfy/concept_flux2_klein4b.json",
+  "shape_workflow": "../comfy/image_to_3d_trellis2.json",
+  "elements": {
+   "queen": {
+    "prompt_file": "raw/a1/queen-concept.workflow.json",
+    "image_seed": 301,
+    "shape_seed": 1,
+    "shape": "raw/a1/queen-solid.SaveGLB.glb",
+    "source": "sources/queen.glb"
+   }
+  }
+ },
+ "parts": [
+  {
+   "glb": "sources/queen.glb",
+   "finish": "marble",
+   "share": 1.0,
+   "height_m": 5.0,
+   "cut_boxes": [
+    [
+     [
+      -3.0,
+      1.1,
+      -1.0
+     ],
+     [
+      3.0,
+      3.0,
+      6.0
+     ]
+    ]
+   ],
+   "cut_note": "Flat back: drops the cape the concept draped behind the throne (and the train spread on the floor behind it) just inside the throne back, so the statue sits flush in the pylon's niche."
+  }
+ ],
+ "concepts": [
+  "raw/a1/queen-concept.SaveImage.png"
+ ],
+ "attempts": [
+  "a1: queen concept (klein 4B seed 301, front view, text only) -> TRELLIS.2 seeds 1/1. Kept: crown and veil, lion-head armrests, sceptre across the lap with the orb in her left hand, robes spilling over the throne base. The cape draped behind the throne is cut away flush with the throne back (it sits in the pylon niche). The figure is slimmer than Brock's and her right hand rests on the lion head rather than holding the sceptre; invisible at road distance."
+ ]
+}
