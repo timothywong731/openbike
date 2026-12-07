@@ -1,15 +1,20 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace OpenBike.Core.World;
 
 /// <summary>An area's vegetation.json (tools/worldbuild/worldbuild/vegetation.py): the OSM genus of the tagged trees, keyed by their
-/// world.json position, and the hedges, flowerbeds and garden squares as BNG lines and rings. Read once per area; read-only after, so
-/// chunk workers share it. A missing file is <see cref="Empty"/>: species by place alone, no OSM hedges or beds.</summary>
+/// world.json position, and the hedges, flowerbeds and garden squares as BNG lines and rings (each ring's inner rings beside it: HolesOf).
+/// Read once per area; read-only after, so chunk workers share it. A missing file is <see cref="Empty"/>: species by place alone, no OSM
+/// hedges or beds.</summary>
 public sealed class VegetationData
 {
-    sealed record File(Dictionary<string, double[][]>? Genera, double[][][]? Hedges, double[][][]? Flowerbeds, double[][][]? Gardens);
+    sealed record File(Dictionary<string, double[][]>? Genera, double[][][]? Hedges, double[][][]? Flowerbeds, double[][][]? Gardens,
+        [property: JsonPropertyName("flowerbed_holes")] double[][][][]? FlowerbedHoles = null,
+        [property: JsonPropertyName("garden_holes")] double[][][][]? GardenHoles = null);
 
     public static readonly VegetationData Empty = new(new File(null, null, null, null));
+    readonly Dictionary<double[][], double[][][]> _holes = new(ReferenceEqualityComparer.Instance);
 
     readonly Dictionary<(long, long), string> _genus = [];
     readonly (double E0, double N0, double E1, double N1)[] _gardenBox;
@@ -23,7 +28,16 @@ public sealed class VegetationData
             foreach (var p in points) _genus[Key(p[0], p[1])] = genus;
         Hedges = f.Hedges ?? []; Flowerbeds = f.Flowerbeds ?? []; Gardens = f.Gardens ?? [];
         _gardenBox = [.. Gardens.Select(Box)];
+        foreach (var (rings, holes) in new[] { (Flowerbeds, f.FlowerbedHoles), (Gardens, f.GardenHoles) })
+            for (var i = 0; i < Math.Min(rings.Count, holes?.Length ?? 0); i++)
+                if (holes![i].Length > 0) _holes[rings[i]] = holes[i];
     }
+
+    /// <summary>The inner rings of a flowerbed or garden ring (this data's own array, as Meeting gives it); none for an older file.</summary>
+    public IReadOnlyList<double[][]> HolesOf(double[][] ring) => _holes.GetValueOrDefault(ring) ?? [];
+
+    /// <summary>Is (e, n) in one of the ring's inner rings?</summary>
+    public bool InHole(double[][] ring, double e, double n) => HolesOf(ring).Any(h => Inside(h, e, n));
 
     public static VegetationData Parse(string? json) => json is null ? Empty
         : new(JsonSerializer.Deserialize<File>(json, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new File(null, null, null, null));
@@ -40,7 +54,7 @@ public sealed class VegetationData
         for (var i = 0; i < Gardens.Count; i++)
         {
             var b = _gardenBox[i];
-            if (e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && Inside(Gardens[i], e, n)) return true;
+            if (e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && Inside(Gardens[i], e, n) && !InHole(Gardens[i], e, n)) return true;
         }
         return false;
     }
@@ -127,9 +141,9 @@ public static class Understorey
         }
     }
 
-    /// <summary>TileM tiles filling the bed on a grid square to its longest side, each wholly inside; a bed too small for one gets one at
-    /// its middle, scaled down to its size (at least half a tile).</summary>
-    public static IEnumerable<(double E, double N, double YawRad, double Scale)> BedTiles(IReadOnlyList<double[]> ring)
+    /// <summary>TileM tiles filling the bed on a grid square to its longest side, each wholly inside and clear of its
+    /// <paramref name="holes"/>; a bed too small for one gets one at its middle, scaled down to its size (at least half a tile).</summary>
+    public static IEnumerable<(double E, double N, double YawRad, double Scale)> BedTiles(IReadOnlyList<double[]> ring, IReadOnlyList<double[][]>? holes = null)
     {
         var (yaw, best) = (0.0, 0.0);
         for (var i = 0; i + 1 < ring.Count; i++)
@@ -139,7 +153,9 @@ public static class Understorey
         }
         double c = Math.Cos(yaw), s = Math.Sin(yaw), o0 = ring[0][0], o1 = ring[0][1];
         (double, double) ToBng(double u, double v) => (o0 + u * c - v * s, o1 + u * s + v * c);
-        var local = ring.Select(p => ((p[0] - o0) * c + (p[1] - o1) * s, -(p[0] - o0) * s + (p[1] - o1) * c)).ToList();
+        (double U, double V) Local(double[] p) => ((p[0] - o0) * c + (p[1] - o1) * s, -(p[0] - o0) * s + (p[1] - o1) * c);
+        var local = ring.Select(Local).ToList();
+        var holeCorners = (holes ?? []).SelectMany(h => h).Select(Local).ToList();   // a hole smaller than a tile sits between its test points
         double u0 = local.Min(p => p.Item1), u1 = local.Max(p => p.Item1), v0 = local.Min(p => p.Item2), v1 = local.Max(p => p.Item2);
         var found = false;
         const double half = TileM / 2 - 0.01;
@@ -147,7 +163,9 @@ public static class Understorey
             for (var v = v0 + TileM / 2; v <= v1 - TileM / 2 + 1e-6; v += TileM)
             {
                 if (!new[] { (0.0, 0.0), (-half, -half), (half, -half), (half, half), (-half, half) }
-                        .All(d => ToBng(u + d.Item1, v + d.Item2) is var (e, n) && VegetationData.Inside(ring, e, n))) continue;
+                        .All(d => ToBng(u + d.Item1, v + d.Item2) is var (e, n) && VegetationData.Inside(ring, e, n)
+                            && holes?.Any(h => VegetationData.Inside(h, e, n)) != true)
+                    || holeCorners.Any(q => Math.Abs(q.U - u) < half && Math.Abs(q.V - v) < half)) continue;
                 found = true;
                 var (te, tn) = ToBng(u, v);
                 yield return (te, tn, yaw, 1);
@@ -159,7 +177,7 @@ public static class Understorey
             var cross = ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
             area += cross; ce += (ring[i][0] + ring[i + 1][0]) * cross; cn += (ring[i][1] + ring[i + 1][1]) * cross;
         }
-        if (Math.Abs(area) < 1e-9) yield break;
+        if (Math.Abs(area) < 1e-9 || holes?.Any(h => VegetationData.Inside(h, ce / (3 * area), cn / (3 * area))) == true) yield break;
         yield return (ce / (3 * area), cn / (3 * area), yaw, Math.Clamp(Math.Sqrt(Math.Abs(area) / 2) / TileM, 0.5, 1));
     }
 

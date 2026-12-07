@@ -80,7 +80,8 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18;
 
   internal static void Chunk(Steps steps, WorldData world, Heightmap hm, IEnumerable<GraphEdge> edges,
-      WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand) {
+      WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand,
+      LineIndex? props = null) { // props: gets the benches, bins and lamps placed here (Planting keeps off them)
     if (world.Area != "london_p1" || kit.Urban.Count == 0) return;
     var origin = world.Origin;
     var placements = new Dictionary<(string Name, int X, int Z), List<Transform3D>>();
@@ -100,6 +101,7 @@ internal static class UrbanDressing {
       && isLand(e, n, [0, 1, 3, 4]);
     void Add(string name, Vector3 pos, Basis basis) {
       if (name != "UnionFlag" && !kit.Urban.ContainsKey(name)) return;
+      if (Planting.Reach(name) is { } r) props?.Add([[pos.X + origin.E, origin.N - pos.Z], [pos.X + origin.E + .01, origin.N - pos.Z]], r);
       var key = (name, (int)MathF.Floor(pos.X / 150), (int)MathF.Floor(pos.Z / 150));
       if (!placements.TryGetValue(key, out var group)) placements[key] = group = [];
       group.Add(new Transform3D(basis, pos));

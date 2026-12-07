@@ -82,6 +82,17 @@ public class UnderstoreyTests
         Assert.Equal(0.75, small.Scale, 6);
     }
 
+    [Fact] public void BedTiles_LeaveAHoleBare()
+    {
+        // a 10 x 4 m bed round a 2 x 2 m plinth at its middle: the two tiles over the plinth go, the rest stay
+        var ring = Line((0, 0), (10, 0), (10, 4), (0, 4), (0, 0));
+        var tiles = Understorey.BedTiles(ring, [Line((4, 1), (6, 1), (6, 3), (4, 3), (4, 1))]).ToList();
+        Assert.Equal(8, tiles.Count);
+        Assert.DoesNotContain(tiles, t => t.E > 3.5 && t.E < 6.5);
+        var speck = Understorey.BedTiles(ring, [Line((1.4, 0.4), (1.7, 0.4), (1.7, 0.7), (1.4, 0.7), (1.4, 0.4))]).ToList();   // a post off every test point
+        Assert.Equal(9, speck.Count);
+    }
+
     [Fact] public void Tufts_BothSidesOfThePathOnOkGroundOnly()
     {
         var path = Line((528000, 183000), (528100, 183000));

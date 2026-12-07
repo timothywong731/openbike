@@ -63,3 +63,26 @@ def test_gardens_drop_back_gardens_and_specks():
     out = vegetation.build_layers({"elements": []}, base, (526900, 181900, 529000, 184000))
     (garden,) = out["gardens"]
     assert abs(Polygon(garden).area - 2400) < 2
+
+
+def test_multipolygon_holes_kept_beside_their_rings():
+    """A garden square or bed mapped as a multipolygon keeps its inner rings (a lawn's pond, a bed round a fountain): *_holes lines up
+    with the rings, one list of holes each, so nothing is planted in a hole."""
+    def rel(i, outer, inners, **tags):
+        member = lambda role, pts: {"type": "way", "role": role, "geometry": [_ll(e, n) for e, n in pts]}
+        return {"type": "relation", "id": i, "tags": {"type": "multipolygon", **tags},
+                "members": [member("outer", outer), *(member("inner", r) for r in inners)]}
+    sq = lambda e, n, s: [(e, n), (e + s, n), (e + s, n + s), (e, n + s), (e, n)]
+    base = {"elements": [rel(20, sq(528000, 183000, 60), [sq(528020, 183020, 10)], leisure="garden"),
+                         _way(21, sq(528200, 183000, 40), leisure="garden")]}
+    veg = {"elements": [rel(30, sq(528400, 183000, 20), [sq(528405, 183005, 4), sq(528412, 183012, 0.5)], landuse="flowerbed")]}
+    out = vegetation.build_layers(veg, base, (527900, 182900, 529000, 184000))
+    assert len(out["gardens"]) == 2 and len(out["garden_holes"]) == 2
+    holed = [i for i, g in enumerate(out["gardens"]) if abs(Polygon(g).area - 3600) < 2]
+    assert len(holed) == 1
+    (hole,) = out["garden_holes"][holed[0]]
+    assert abs(Polygon(hole).area - 100) < 1
+    assert out["garden_holes"][1 - holed[0]] == []
+    (bed,) = out["flowerbeds"]
+    (bed_hole,) = out["flowerbed_holes"][0]   # the 0.25 m² speck is no hole worth keeping
+    assert abs(Polygon(bed).area - 400) < 1 and abs(Polygon(bed_hole).area - 16) < 0.5
