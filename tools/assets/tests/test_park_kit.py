@@ -3,6 +3,7 @@
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe -m pytest tools/assets/tests/test_park_kit.py
 """
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,7 @@ KIT = {
     "park-kiosk": (3.45, (3.38, 3.58), False), "park-pavilion": (6.42, (10.5, 8.5), False), "park-hut": (2.89, (3.95, 3.0), False),
     "cabmen-shelter": (3.72, (5.5, 2.64), False), "k2-kiosk": (2.74, (1.22, 1.22), False), "bandstand": (7.3, (11.5, 11.94), False),
     "park-fountain": (2.75, (4.16, 4.16), False), "shopfront-planter": (1.15, (.80, .80), True),
-    "hanging-baskets": (.62, (1.72, .62), True), "drinking-fountain": (1.15, (.62, .62), True), "pay-and-display": (1.52, (.48, .35), True),
+    "hanging-baskets": (.97, (1.80, .72), True), "drinking-fountain": (1.15, (.62, .62), True), "pay-and-display": (1.52, (.48, .35), True),
 }
 SWATCHES = {   # park_kit.SWATCHES
     "pk-green": "2b5236", "pk-green-dark": "1f3a28", "pk-green-light": "3c6b47", "pk-cream": "eadcc1", "pk-timber": "9e7856",
@@ -133,3 +134,60 @@ def test_manifest_lists_every_asset_with_its_far_lod_and_k6_rides():
     urban = json.loads((ROOT / "game/assets/manifest/urban-kit.json").read_text(encoding="utf-8"))
     k6, = [a for a in urban["assets"] if a["name"] == "k6-kiosk"]
     assert not k6.get("kit_only"), "OSM's K6 kiosks stand in the rides (ParkKit.Model)"
+
+
+def which(rgb):
+    """The swatch a linear vertex colour is (occlusion divided out)."""
+    for name, s in LINEAR.items():
+        k = float(np.dot(rgb, s) / np.dot(s, s))
+        if .70 <= k <= 1.01 and np.abs(rgb - s * k).max() < .006:
+            return name
+
+
+BASKETS = ["hanging-baskets", "hanging-baskets-lod1"]
+BLOOM = {"pk-flower-pink", "pk-flower-purple", "pk-flower-white"}   # trailing petunias in two colours and white bacopa
+
+
+def basket_faces(name):
+    """Per triangle: its corners' positions and its swatch."""
+    p, = parts(name)
+    names = [which(c) for c in p["rgba"][:, :3]]
+    return p["positions"][p["triangles"]], [names[t[0]] for t in p["triangles"]]
+
+
+@pytest.mark.parametrize("name", BASKETS)
+def test_stems_trail_well_below_each_bowl_which_hangs_where_it_did(name):
+    """Stems trail 0.3-0.45 m below the bowl's iron underside; HangingBaskets.MountM drops by what they add, so the bowl stays 2.75 m
+    above the column's foot (where it hung before M12) and the stems' tips stay above the lane corridor."""
+    corners, swatches = basket_faces(name)
+    iron = corners[[s == "pk-iron" for s in swatches]]
+    bowl = iron[:, :, 1].min()
+    assert .30 <= bowl - corners[:, :, 1].min() <= .45, bowl
+    mount = float(re.search(r"MountM = ([\d.]+)", (ROOT / "src/OpenBike.Core/World/ParkKit.cs").read_text(encoding="utf-8"))[1])
+    assert abs(mount + bowl - 2.75) < .01, (mount, bowl)
+
+
+@pytest.mark.parametrize("name", BASKETS)
+def test_flowers_in_hashed_clusters_of_three_bedding_colours(name):
+    """The flowers are pink, purple and white only, in clusters of different sizes, and the two baskets are not one another's mirror."""
+    corners, swatches = basket_faces(name)
+    flower = [i for i, s in enumerate(swatches) if s and s.startswith("pk-flower")]
+    assert {swatches[i] for i in flower} == BLOOM
+    keys = [{tuple(v) for v in corners[i].round(4)} for i in flower]
+    seen, sizes = set(), []
+    for i in range(len(flower)):   # clusters: flower faces sharing a corner
+        if i in seen:
+            continue
+        todo, size = [i], 0
+        seen.add(i)
+        while todo:
+            j = todo.pop(); size += 1
+            for k in range(len(flower)):
+                if k not in seen and keys[j] & keys[k]:
+                    seen.add(k); todo.append(k)
+        sizes.append(size)
+    assert len(set(sizes)) >= 2, sizes
+    centres = [corners[i].mean(0).round(3) for i in flower]
+    left = {(-c[0], c[1], c[2]) for c in centres if c[0] < 0}
+    right = {tuple(c) for c in centres if c[0] > 0}
+    assert left and right and left != right, "the two baskets bloom differently"
