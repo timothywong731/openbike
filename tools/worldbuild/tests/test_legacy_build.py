@@ -8,7 +8,7 @@ from worldbuild import build_area
 
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
 PINNED = {  # sha256 of the regents_park build at 8fc8cc9, before the network pipeline; changed on purpose since (each says why)
-    "world.json": "18e05c481f1289bc1405adccdf3eeedf97c00563c8a98a2c28ff195786331eac",   # M12: trees off drawn roads and walls; side streets under the loop
+    "world.json": "c9ff6c26960b723708561d1728805afc2aa64613e4722ccbbbfdf1cac041d5d8",   # M12: trees off drawn roads and walls; side streets (edges too) under the loop
     "footpaths.json": "f87c0cc06c2f17ac718772077c64b94f31a08dd047dec72f1c31b69272b729d0",
     "lanes.json": "6d14e93d57f377802844ce3dc7c7d11c5a34f66744dccc79049d915b6185ac40",
     "poi.json": "462a5f026198ffb12f62d9184429529a5064c6b8d856fde4dead72a248dcc33f",   # M12: the trees moved (tree clusters)
