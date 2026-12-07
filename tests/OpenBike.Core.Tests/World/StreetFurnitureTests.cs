@@ -132,6 +132,39 @@ public class StreetFurnitureTests
     }
 
     [Fact]
+    public void DifferentKindsKeepClearOfEachOther()
+    {
+        // worldbuild derives a one-way entry sign and a parking sign at the same spot: one post each, never two plates on one
+        var signs = Place(Road(), Zones(), new StreetItem("sign", E0 - 6, N0 + 100, Sign: "one_way"), new StreetItem("sign", E0 - 6, N0 + 100, Sign: "parking"));
+        var r = StreetFurniture.Spec("sign").RadiusM;
+        Assert.True(signs.Count == 1 || double.Hypot(signs[0].E - signs[1].E, signs[0].N - signs[1].N) >= 2 * r);
+        // a sign mapped by a rack's end keeps clear of the whole rack, not just its centre
+        var rack = StreetFurniture.Spec("bicycle_parking");
+        var ps = Place(Road(), Zones(), new StreetItem("bicycle_parking", E0 + 5, N0 + 100), new StreetItem("sign", E0 + 5, N0 + 100.6, Sign: "parking"));
+        var stands = Assert.Single(ps, p => p.Model == "cycle-stands");
+        var sign = Assert.Single(ps, p => p.Model == "sign-parking");
+        var along = Math.Max(0, Math.Abs(sign.N - stands.N) - rack.HalfLenM);
+        Assert.True(double.Hypot(sign.E - stands.E, along) >= rack.RadiusM + r);
+    }
+
+    [Fact]
+    public void APostBoxBesideALampMovesAlongTheKerb()
+    {
+        // a street lamp (0.35 m base) at kerb + 0.6 m, where free() says no; the box mapped beside it slides clear
+        double le = E0 + 3.5 + 0.6, ln = N0 + 100, box = StreetFurniture.Spec("post_box").RadiusM;
+        var p = Assert.Single(StreetFurniture.Place([new StreetItem("post_box", E0 + 5, N0 + 100)], Road(), Zones(),
+            (e, n, rr) => double.Hypot(e - le, n - ln) >= rr + 0.35));
+        Assert.NotEqual(N0 + 100, p.N, 3);
+        Assert.True(double.Hypot(p.E - le, p.N - ln) >= box + 0.35);
+        // a lamp between a dock's centre and its end: the dock is tested along its whole length, not at its ends and centre alone
+        var dock = StreetFurniture.Spec("bicycle_rental");
+        double de = E0 + 3.5 + dock.SetbackM, dn = N0 + 101.3;
+        var d = Assert.Single(StreetFurniture.Place([new StreetItem("bicycle_rental", E0 + 5, N0 + 100)], Road(), Zones(),
+            (e, n, rr) => double.Hypot(e - de, n - dn) >= rr + 0.35));
+        Assert.True(double.Hypot(d.E - de, Math.Max(0, Math.Abs(d.N - dn) - dock.HalfLenM)) >= dock.RadiusM + 0.35 - 0.03);
+    }
+
+    [Fact]
     public void ADockStandsWholeOutOfACrossingMouthNotJustItsCentre()
     {
         // a 6 m dock mapped 3 m from a zebra: its centre alone would clear the mouth, its end would stand in it

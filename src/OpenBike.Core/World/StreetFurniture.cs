@@ -97,19 +97,20 @@ public sealed class CrossingZones
 public sealed record StreetPlacement(string Model, double E, double N, double FaceE, double FaceN);
 
 /// <summary>How each kind stands: its model, its centre's setback behind the kerb face, its radius (kept off every carriageway, crossing
-/// mouth and whatever <c>free</c> rules out), the spacing between two of a model, how far it may slide along the kerb to find room,
-/// for racks and docks the module length, the most modules and the bikes a module holds, and for a long model the half length along the
-/// kerb its ends are checked at as well as its centre.</summary>
+/// mouth, other piece and whatever <c>free</c> rules out), the spacing between two of a model, how far it may slide along the kerb to find
+/// room, for racks and docks the module length, the most modules and the bikes a module holds, and for a long model the half length along
+/// the kerb it is checked along, end to end.</summary>
 public sealed record StreetSpec(string? Model, double SetbackM, double RadiusM, double GapM, double SlideM,
     double ModuleM = 0, int MaxModules = 1, int CapPerModule = 0, double HalfLenM = 0);
 
 /// <summary>D P1's street furniture, placed from OSM's own points (never invented where OSM has none), by rule: snapped to the footway
 /// side of the nearest carriageway's kerb (within MaxFromKerbM), facing the road (a sign faces its traffic when OSM or the road says
-/// which), slid along the kerb out of crossing mouths, bus stops out of zig-zags, never on any carriageway, a model's spacing kept.</summary>
+/// which), slid along the kerb out of crossing mouths, bus stops out of zig-zags, never on any carriageway nor on another piece, a model's
+/// spacing kept.</summary>
 public static class StreetFurniture
 {
-    public const double MaxFromKerbM = 8, OnCentreM = 0.3, ShelterAlongM = 3.0;
-    static readonly StreetSpec Shelter = new("bus-shelter", 1.75, 0.75, 12, 0);
+    public const double MaxFromKerbM = 8, OnCentreM = 0.3, ShelterAlongM = 3.0, SampleM = 0.5;
+    static readonly StreetSpec Shelter = new("bus-shelter", 1.75, 0.75, 12, 0, HalfLenM: 1.5);
 
     static readonly Dictionary<string, StreetSpec> Specs = new()
     {
@@ -130,13 +131,20 @@ public static class StreetFurniture
     public static StreetSpec Spec(string kind) => Specs[kind];
 
     /// <param name="roads">Every carriageway, its half width as reach.</param>
-    /// <param name="free">May something r m in radius stand at (e, n) (no building, water, monument...)?</param>
+    /// <param name="free">May something r m in radius stand at (e, n) (no building, water, monument, lamp, tree...)?</param>
+    /// <remarks>Every piece keeps clear of every other item's pieces: each is a capsule (its HalfLenM along the kerb either side of its
+    /// centre, RadiusM round that), and two never come closer than their radii; a rack's or dock's own modules only keep their module
+    /// spacing.</remarks>
     public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free)
     {
         var placed = new List<StreetPlacement>();
+        // ponytail: a linear scan of the chunk's pieces (a few hundred at most); a LineIndex if a chunk ever holds thousands
+        var taken = new List<((double E, double N) A, (double E, double N) B, double R, int Item)>();
         bool Spaced(string model, double e, double n, double gap) => !placed.Any(p => p.Model == model && double.Hypot(p.E - e, p.N - n) < gap);
+        var index = -1;
         foreach (var item in items)
         {
+            index++;
             if (!Specs.TryGetValue(item.K, out var spec)) continue;
             var model = item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
             if (model is null || roads.Nearest(item.E, item.N, MaxFromKerbM + 20) is not { } near) continue;
@@ -145,34 +153,56 @@ public static class StreetFurniture
             var side = (item.E - pe) * tn - (item.N - pn) * te >= 0 ? 1 : -1;   // right of the line's direction is (tn, -te)
             double ne = side * tn, nn = -side * te;
             (double E, double N) At(double along, double setback) => (pe + te * along + ne * (reach + setback), pn + tn * along + nn * (reach + setback));
-            bool Clear(double e, double n, double r, bool busStop = false) => !roads.Near(e, n, r) && !zones.InMouth(e, n, r)
+            bool Clear(double e, double n, double r, bool busStop) => !roads.Near(e, n, r) && !zones.InMouth(e, n, r)
                 && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r);
             var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
             var bus = item.K == "bus_stop";
-            bool Fits(double along) => (spec.HalfLenM > 0 ? new[] { -spec.HalfLenM, 0, spec.HalfLenM } : [0.0])
-                .All(x => At(along + x, spec.SetbackM) is var (e, n) && Clear(e, n, spec.RadiusM, bus));
-            if (CrossingZones.Slide(s => Fits(s) && At(s, spec.SetbackM) is var (e, n) && Spaced(model, e, n, spec.GapM), spec.SlideM)
+            // Does a piece of s stand clear here: every point along its length (SampleM apart at most, as free() and the zones are point
+            // tests: between two, an obstacle may reach SampleM^2 / 8r inside, a few cm) off the roads, the mouths, a stop's zig-zags
+            // and what free() rules out, and its capsule off every other item's pieces?
+            bool Stands(double along, StreetSpec s, bool busStop)
+            {
+                var k = (int)Math.Ceiling(2 * s.HalfLenM / SampleM);
+                return Enumerable.Range(0, k + 1).All(i => At(along + (k == 0 ? 0 : s.HalfLenM * (2.0 * i / k - 1)), s.SetbackM) is var (e, n)
+                        && Clear(e, n, s.RadiusM, busStop))
+                    && taken.All(t => t.Item == index || Apart(At(along - s.HalfLenM, s.SetbackM), At(along + s.HalfLenM, s.SetbackM), t.A, t.B) >= s.RadiusM + t.R);
+            }
+            void Put(string m, double along, StreetSpec s, double fe, double fn)
+            {
+                var (e, n) = At(along, s.SetbackM);
+                placed.Add(new(m, e, n, fe, fn));
+                taken.Add((At(along - s.HalfLenM, s.SetbackM), At(along + s.HalfLenM, s.SetbackM), s.RadiusM, index));
+            }
+            if (CrossingZones.Slide(s => Stands(s, spec, bus) && At(s, spec.SetbackM) is var (e, n) && Spaced(model, e, n, spec.GapM), spec.SlideM)
                 is not { } slide) continue;
-            var (e0, n0) = At(slide, spec.SetbackM);
-            placed.Add(new(model, e0, n0, fe, fn));
+            Put(model, slide, spec, fe, fn);
             var modules = spec.CapPerModule > 0 ? Math.Clamp((item.Cap + spec.CapPerModule - 1) / spec.CapPerModule, 1, spec.MaxModules) : 1;
             for (int k = 1, count = 1; count < modules && k <= 2 * modules; k++)
             {
                 var along = slide + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1);   // +m, -m, +2m, ...
                 var (e, n) = At(along, spec.SetbackM);
-                if (Fits(along) && Spaced(model, e, n, spec.ModuleM - 0.01)) { placed.Add(new(model, e, n, fe, fn)); count++; }
+                if (Stands(along, spec, bus) && Spaced(model, e, n, spec.ModuleM - 0.01)) { Put(model, along, spec, fe, fn); count++; }
             }
             if (bus && item.Shelter == 1)
                 foreach (var a in new[] { ShelterAlongM, -ShelterAlongM })
                 {
                     var (e, n) = At(slide + a, Shelter.SetbackM);
-                    if (Spaced(Shelter.Model!, e, n, Shelter.GapM) && new[] { -1.5, 0, 1.5 }.All(x => Clear(e + te * x, n + tn * x, Shelter.RadiusM, true)))
+                    if (Spaced(Shelter.Model!, e, n, Shelter.GapM) && Stands(slide + a, Shelter, true))
                     {
-                        placed.Add(new(Shelter.Model!, e, n, -ne, -nn));
+                        Put(Shelter.Model!, slide + a, Shelter, -ne, -nn);
                         break;
                     }
                 }
         }
         return placed;
+    }
+
+    // The distance between segments ab and cd: 0 when they cross, else the nearest of each one's ends to the other.
+    static double Apart((double E, double N) a, (double E, double N) b, (double E, double N) c, (double E, double N) d)
+    {
+        static double Side((double E, double N) p, (double E, double N) q, (double E, double N) x) => (q.E - p.E) * (x.N - p.N) - (q.N - p.N) * (x.E - p.E);
+        if (Side(a, b, c) * Side(a, b, d) < 0 && Side(c, d, a) * Side(c, d, b) < 0) return 0;
+        return Math.Min(Math.Min(ArchGeometry.SegDist(a, b, c.E, c.N), ArchGeometry.SegDist(a, b, d.E, d.N)),
+            Math.Min(ArchGeometry.SegDist(c, d, a.E, a.N), ArchGeometry.SegDist(c, d, b.E, b.N)));
     }
 }

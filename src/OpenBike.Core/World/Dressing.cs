@@ -69,7 +69,7 @@ public static class ArchGeometry
         return inside;
     }
 
-    static double SegDist((double E, double N) a, (double E, double N) b, double e, double n)
+    internal static double SegDist((double E, double N) a, (double E, double N) b, double e, double n)
     {
         double de = b.E - a.E, dn = b.N - a.N, len2 = de * de + dn * dn;
         var t = len2 < 1e-12 ? 0 : Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / len2, 0, 1);

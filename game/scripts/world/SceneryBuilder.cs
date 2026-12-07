@@ -92,6 +92,8 @@ public static class SceneryBuilder {
   internal const string MallLamp = "mall-crown-lamp", WestminsterLamp = "westminster-lamp";
   const float MallLampM = 55, PropLodFadeM = 20;
   const double MouthClearM = 0.6, MallLampSlideM = 4; // furniture keeps this radius out of a crossing mouth; a Mall lamp pair slides at most this far
+  // Footprints the street kit keeps off (the models' bounds): a lamp's base, a bin (and a bench's depth), half a bench, a railing section.
+  const float LampR = 0.35f, BinR = 0.3f, BenchHalfM = 0.9f, RailR = 0.05f, RailHalfM = 1.0f;
   static readonly float PropLodM = BatchLod.SwitchM(TileM, PropLodFadeM);
   static (int, int) Tile(float x, float z) => ((int)MathF.Floor(x / TileM), (int)MathF.Floor(z / TileM));
   static Vector3 TileCentre((int, int) t) => new((t.Item1 + 0.5f) * TileM, 0, (t.Item2 + 0.5f) * TileM);
@@ -260,16 +262,18 @@ public static class SceneryBuilder {
     // Lamps, bins, benches and kerb railings keep out of the crossings' dropped-kerb mouths and blisters (a Mall lamp pair slides instead).
     var zones = new CrossingZones(kit.Markings); var mouthDrops = 0; var edgeIds = edges.Select(e => e.Id).ToArray();
     bool Clear(Vector3 p) => !(zones.InMouth(p.X + oe, on - p.Z, MouthClearM) && ++mouthDrops > 0);
+    var kerbside = new LineIndex(); // the lamps, bins, benches and railings placed here (BNG): the street kit keeps off them
     var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
       p => Free(p) && !(palace && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)) && Clear(p),
       banners, NearOsm, carriageways, paths, chunk.Area == "london_p1" ? Dressed : null,
       // The crowned lamps run on through the Palace's stretch of The Mall (palace.py has none there), clear of its forecourt and memorial.
       keepMallLamp: p => Free(p) && !(palace && (PalaceSite.InForecourt(p.X + oe, on - p.Z) || PalaceSite.InMemorial(p.X + oe, on - p.Z))) && Clear(p),
-      mouth: zones.InMouth, streetLamp: i => edgeIds[i] == "baker-street" ? WestminsterLamp : null);
+      mouth: zones.InMouth, streetLamp: i => edgeIds[i] == "baker-street" ? WestminsterLamp : null,
+      took: (a, b, r) => kerbside.Add([[a.X + oe, on - a.Z], [b.X + oe, on - b.Z]], r));
     if (mouthDrops > 0) GD.Print($"[street] chunk {c.Id}: {mouthDrops} lamps, bins, benches or railings kept out of crossing mouths");
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
     UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground);
-    StreetKit.Chunk(steps, chunk, hm, edges, c, kit, footpaths, ground); // OSM's post boxes, bus stops, cycle docks and signs
+    StreetKit.Chunk(steps, chunk, hm, edges, c, kit, footpaths, ground, kerbside); // OSM's post boxes, bus stops, cycle docks and signs
     Planting.Add(steps, chunk, hm, kit, Inside, carriageways, footpaths, ground);
   }
 
@@ -476,7 +480,7 @@ public static class SceneryBuilder {
       IEnumerable<(double[][] Points, double WidthM, RoadDressing Style)> roads, Heightmap hm, Func<double, double, byte[], bool> isLand, WorldKit kit,
       Func<double, double, double, Vector3> L, Func<Vector3, bool> keep, bool banners, Func<double, double, bool>? osmRail = null,
       LineIndex? carriageways = null, LineIndex? paths = null, Func<double, double, bool>? dressed = null, Func<Vector3, bool>? keepMallLamp = null,
-      Func<double, double, double, bool>? mouth = null, Func<int, string?>? streetLamp = null) {
+      Func<double, double, double, bool>? mouth = null, Func<int, string?>? streetLamp = null, Action<Vector3, Vector3, float>? took = null) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
     var urbanLights = new Dictionary<((int, int), string), List<Transform3D>>();
     var flags = new Dictionary<(int, int), List<Transform3D>>(); var rails = new Dictionary<(int, int), List<Transform3D>>();
@@ -485,7 +489,12 @@ public static class SceneryBuilder {
     var onPost = new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(0, 3.3f, kit.LightBox.Position.Z + 0.2f + 0.15f + BannerW / 2));
     var bushes = new Dictionary<((int, int), int, string), List<Transform3D>>();
     var mallSlides = 0;
-    void Keep<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (keep(xf.Origin)) Put(d, key, xf); }
+    // r > 0: the piece's footprint (r round its centre, half along its X either side) goes to took, for the street kit to keep off
+    void Keep<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf, float r = 0, float half = 0) where K : notnull {
+      if (!keep(xf.Origin)) return;
+      Put(d, key, xf);
+      if (r > 0) took?.Invoke(xf.Origin - xf.Basis.X * half, xf.Origin + xf.Basis.X * half, r);
+    }
     // Point beside the road: off m to side s of the centreline (right: EN tangent (te,tn) -> (tn,-te)); yaw so the model's -Z faces the road.
     (Vector3 pos, Basis face) Beside(double e, double n, double te, double tn, float off, float along = 0, int s = 1) {
       var e2 = e + s * tn * off + te * along; var n2 = n - s * te * off + tn * along;
@@ -529,9 +538,10 @@ public static class SceneryBuilder {
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
                 Put(urbanLights, (Tile(pos.X, pos.Z), model), new Transform3D(face, pos));
+                took?.Invoke(pos, pos, LampR);
                 if (slid) mallSlides++;
               }
-            } else Keep(lights, Tile(pos.X, pos.Z), light);
+            } else Keep(lights, Tile(pos.X, pos.Z), light, LampR);
             // banners: The Mall's flags on every post; M1's on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is
             // within 17.5 m), on straights only
             if (banners && (mall && (dressed is null || !kit.Urban.ContainsKey("flagpole")) || loop && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1)) Keep(flags, Tile(pos.X, pos.Z), light * onPost);
@@ -553,14 +563,14 @@ public static class SceneryBuilder {
             if (street) { // a bin on the pavement beside a lamp
               if (!isLand(e0 + tn * (s * lightOff), n0 - te * (s * lightOff), dry) || carriageways?.Near(e0 + tn * (s * lightOff) + te * 2.2, n0 - te * (s * lightOff) + tn * 2.2, 0.5, tag) == true) continue;
               var (sp, sf) = Beside(e0, n0, te, tn, lightOff, 2.2f, s);
-              Keep(bins, Tile(sp.X, sp.Z), new Transform3D(sf, sp));
+              Keep(bins, Tile(sp.X, sp.Z), new Transform3D(sf, sp), BinR);
               continue;
             }
             if (!isLand(e0 + tn * (s * (halfRoad + 2.5)), n0 - te * (s * (halfRoad + 2.5)), [1, 3])) continue;
             var (bp, bf) = Beside(e0, n0, te, tn, halfRoad + 2.5f, 0, s);
-            Keep(benches, Tile(bp.X, bp.Z), new Transform3D(bf, bp));
+            Keep(benches, Tile(bp.X, bp.Z), new Transform3D(bf, bp), BinR, BenchHalfM);
             var (np, nf) = Beside(e0, n0, te, tn, halfRoad + 2.5f, 2.2f, s);
-            Keep(bins, Tile(np.X, np.Z), new Transform3D(nf, np));
+            Keep(bins, Tile(np.X, np.Z), new Transform3D(nf, np), BinR);
           }
           dist += seg;
         }
@@ -569,7 +579,7 @@ public static class SceneryBuilder {
           foreach (var (re, rn, te, tn) in KerbRailings.Sections(pts, railOff, s, (e, n) => isLand(e, n, grassWood) && osmRail?.Invoke(e, n) != true, paths)) {
             var pos = L(re, rn, hm.HeightAt(re, rn));
             if (wide && (UrbanDressing.InMonument(kit, re, rn) || carriageways?.Near(re, rn, .35, tag) == true)) continue;
-            Keep(rails, Tile(pos.X, pos.Z), new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2((float)tn, (float)te), 0)), pos));
+            Keep(rails, Tile(pos.X, pos.Z), new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2((float)tn, (float)te), 0)), pos), RailR, RailHalfM);
           }
       }
     }
