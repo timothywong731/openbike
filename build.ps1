@@ -1,6 +1,6 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1
 # world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.10.0')
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.10.1')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
@@ -21,10 +21,17 @@ $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
 Run dotnet @('test')
+# The lane check runs the game from the project, which loads game/.godot/mono's Debug assembly: `dotnet test` doesn't rebuild it, so build
+# the solution first or the check runs yesterday's game (which ignores --lane-check and sits in the menu until the watchdog fires).
+if (-not $NoLaneCheck) { Run dotnet @('build', 'OpenBike.sln') }
 if (-not $NoLaneCheck) { # the owner's lane rule (game/scripts/LaneCheck.cs): nothing static in any rideable lane, or no release
   $lane = Join-Path ([IO.Path]::GetTempPath()) "openbike-lane-check-$PID"
   New-Item -ItemType Directory $lane -Force | Out-Null; Set-Content "$lane/settings.json" '{}'
-  Run $godot @('--headless', '--path', 'game', '--import') # current imports: the check loads the models as the game will
+  # current imports: the check loads the models as the game will; watched like the lane check (10 minutes at most)
+  $i = Start-Process $godot -ArgumentList @('--headless', '--path', 'game', '--import') -NoNewWindow -PassThru
+  $null = $i.Handle
+  if (-not $i.WaitForExit(600000)) { Stop-Process $i -Force; throw 'Godot --import timed out (10 min) and was stopped' }
+  if ($i.ExitCode -ne 0) { throw "Godot --import failed ($($i.ExitCode))" }
   # A window, not --headless: the dummy renderer keeps no mesh or MultiMesh data to test. Watched like the export: 10 minutes at most.
   # (Start-Process joins its arguments into one line: the paths, which may hold spaces, are quoted)
   $c = Start-Process $godot -ArgumentList @('--path', 'game', '--disable-vsync', '--audio-driver', 'Dummy', '--', '--settings-path', "`"$lane/settings.json`"",

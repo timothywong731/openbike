@@ -106,13 +106,14 @@ public static class SceneryBuilder {
   }
 
   /// <summary>One MultiMesh node from a <see cref="Packed"/> buffer, seen from <paramref name="begin"/> to <paramref name="range"/> m
-  /// (its centre's distance); a fade cross-fades that threshold over ±fade m instead of switching at once.</summary>
+  /// (its centre's distance); a fade cross-fades that threshold over ±fade m instead of switching at once.
+  /// Self fade is Forward+ only: on Mobile it acts as Disabled without hysteresis, so there the ± margins are the hysteresis of one clean switch.</summary>
   internal static void Multi(Node parent, string name, Mesh mesh, float[] buffer, Vector3 centre, float range, bool shadow,
       float begin = 0, float beginFade = 0, float endFade = 0) {
     using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = buffer.Length / 12, Buffer = buffer }; // the node holds it
     parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeBegin = begin, VisibilityRangeEnd = range,
       VisibilityRangeBeginMargin = beginFade, VisibilityRangeEndMargin = endFade,
-      VisibilityRangeFadeMode = beginFade + endFade > 0 ? GeometryInstance3D.VisibilityRangeFadeModeEnum.Self : GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
+      VisibilityRangeFadeMode = beginFade + endFade > 0 && RenderingServer.GetCurrentRenderingMethod() == "forward_plus" ? GeometryInstance3D.VisibilityRangeFadeModeEnum.Self : GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
       CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off });
   }
 
