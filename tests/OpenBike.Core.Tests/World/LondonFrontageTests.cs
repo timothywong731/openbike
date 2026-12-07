@@ -75,6 +75,31 @@ public class LondonFrontageTests
         Assert.Equal(first, Enumerable.Range(0, wall.Count).Select(i => LondonFrontages.Appearance(seed, wall, i)));
     }
 
+    [Theory]
+    [InlineData(LondonBay.TerracottaRetail, "food")]
+    [InlineData(LondonBay.DepartmentStore, null)]
+    [InlineData(LondonBay.BrickShop, "fashion")]
+    [InlineData(LondonBay.BrickShop, null)]
+    public void NeighbouringUnitsNeverShareAName(LondonBay bay, string? trade)
+    {
+        // M12 (0.15 review: Oxford Street's "PORTMAN TEA ROOMS" four times running): a wall's shop units read consecutive names of
+        // their block, so a three-bay unit shows its name three times and the next unit another.
+        for (uint seed = 0; seed < 400; seed += 3)
+        {
+            var wall = new LondonWall((int)(seed % 5), bay, 0, 0, 1, 0, 60, 12);
+            var names = Enumerable.Range(0, wall.Count).Select(i =>
+            {
+                var a = LondonFrontages.Appearance(seed * 2654435761u, wall, i, LondonRoof.Parapet);
+                return LondonFacades.SignBlock(trade, 24, a.Sign, bay) + a.Sign % 8;
+            }).ToArray();
+            for (var i = 0; i + 3 < names.Length; i++)
+                Assert.False(names[i] == names[i + 1] && names[i] == names[i + 2] && names[i] == names[i + 3], $"seed {seed}: {string.Join(",", names)}");
+            var grouped = bay is LondonBay.TerracottaRetail or LondonBay.DepartmentStore;
+            for (var i = 1; i < names.Length; i++)
+                if (!grouped || i % 3 == 0) Assert.NotEqual(names[i - 1], names[i]);
+        }
+    }
+
     [Fact]
     public void RetainsOriginalWallsOutsideTheSampledAreaAndNextToTheCarriageway()
     {

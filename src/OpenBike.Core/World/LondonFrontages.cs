@@ -344,9 +344,10 @@ public sealed class LondonFrontages
         // Cycle through all four distinct elevations in a row of shops, starting at a seeded offset.
         if (individual) style = unchecked(style + (uint)unit * ((styleSeed & 4) == 0 ? 1u : 3u));
         var variant = wall.Elevation ?? (roof is { } r ? (r == LondonRoof.Mansard ? 2 : 0) + (wall.Backdrop ? 0 : (int)(style & 1)) : (int)(style & 3));
-        return (variant,
-            ((unitSeed >> 6) ^ unitSeed) % 12, ((unitSeed >> 15) ^ (unitSeed >> 2)) % 32,
-            ((unitSeed >> 13) + (uint)(bay * 73)) & 255);
+        // M12: the wall's units read consecutive names (five apart in 32: a block's eight names in turn), so neighbouring units never
+        // share one; a unit's three bays keep its name.
+        var sign = (((rowSeed >> 15) ^ (rowSeed >> 2)) + (uint)unit * 5) % 32;
+        return (variant, ((unitSeed >> 6) ^ unitSeed) % 12, sign, ((unitSeed >> 13) + (uint)(bay * 73)) & 255);
     }
 
     static uint CellSeed(LondonWall wall) =>
