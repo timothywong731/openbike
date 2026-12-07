@@ -87,6 +87,7 @@ public sealed class WorldKit : IDisposable {
     UnionFlag?.Dispose();
     Frontages?.Dispose();
     foreach (var mesh in Urban.Values.Concat(Planting.Values)) mesh.Dispose();
+    ParkModels?.Finish?.Dispose(); // our handle on the kit's finish (the tiles' meshes hold their own)
     Side.Dispose();
     PalaceRoad.Dispose();
     foreach (var m in new[] { SideRed, SideSett, SideFlags, SideGravel }) m.Dispose();
