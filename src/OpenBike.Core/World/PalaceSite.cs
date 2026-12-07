@@ -11,24 +11,34 @@ public static class PalaceSite
         (E + u * Ue - v * Un, N + u * Un + v * Ue);
     public static bool ReplacesBuilding(string area, string id, bool available) =>
         available && area == "london_p1" && id is "osm-5208404" or "osm-374945234" or "osm-554703202" or "osm-554703205";
-    static bool Forecourt(double u, double v) => Math.Abs(u) <= 74 && v >= 0 && v <= 51;
+    /// <summary>The forecourt inside the railings (OSM 153405712, 39 m out) and the pavement islands before them (374946373 etc., to 50 m).</summary>
+    static bool Forecourt(double u, double v) => Math.Abs(u) <= 74 && v >= 0 && v <= 50;
     public static bool InForecourt(double e, double n) { var (u, v) = Local(e, n); return Forecourt(u, v); }
-    public static bool InMemorial(double e, double n) => double.Hypot(e - 529154, n - 179739) <= 36;
+    /// <summary>The Victoria Memorial's centre: its OSM footprint (374945234) and crescent pools (374945230, 374945232), at (0.45, 98.7).</summary>
+    public const double MemorialE = 529157.1, MemorialN = 179739.2;
+    /// <summary>The Memorial's own ground: podium, steps, pools and the paved surround out to the roundabout's kerb (its carriageway's
+    /// centreline is 41 m out, OSM 48049629 and 34428365).</summary>
+    public const double MemorialM = 37;
+    public static bool InMemorial(double e, double n) => double.Hypot(e - MemorialE, n - MemorialN) <= MemorialM;
+    /// <summary>The pedestrian plaza before the Palace, between the railings' islands and the Memorial, out to the Constitution Hill and
+    /// Spur Road mouths: the Mall's red asphalt over every ground cell (the ring's own cells are road only, so its lawns stay green).</summary>
+    public static bool InRedPlaza(double e, double n) { var (u, v) = Local(e, n); return Math.Abs(u) <= 70 && v > 50 && v <= 75 && !InMemorial(e, n); }
     /// <summary>The roundabout round the Memorial (Queen's Gardens and the Mall's mouth into it), laid in the Mall's red asphalt: within
     /// RedRingM of the Memorial, off its own ground and the Palace forecourt. The terrain shows its road cells red there, so the gaps the
     /// road ribbons leave at the junctions read as the one red surface.</summary>
     public const double RedRingM = 58;
-    public static bool InRedRing(double e, double n) => double.Hypot(e - 529154, n - 179739) <= RedRingM && !InMemorial(e, n) && !InForecourt(e, n);
-    /// <summary>The memorial's pool floor: the lowest ground on its 25.8 m rim, where palace.py starts its steps.
-    /// The radius is the basin lip (31.3 m) plus one terrain cell's diagonal, so no ground triangle tilts up into the water.</summary>
-    public const double MemorialBase = 4.86, MemorialGroundRadius = 34;
+    public static bool InRedRing(double e, double n) => double.Hypot(e - MemorialE, n - MemorialN) <= RedRingM && !InMemorial(e, n) && !InForecourt(e, n);
+    /// <summary>The memorial's floor: the pools' carved bed, the lowest ground inside their 26 m outer wall, which palace.py builds on.
+    /// The radius is that wall (26.5 m) plus one terrain cell's diagonal, so no ground triangle tilts up into the water or the steps;
+    /// the paved surround beyond follows the unlowered ground.</summary>
+    public const double MemorialBase = 4.86, MemorialGroundRadius = 30;
     /// <summary>Terrain height to draw: inside the memorial no higher than its floor, so the heightmap's mound under the
     /// monument never pokes through the steps or the basin. palace.py's SiteData.height mirrors it for the paving.</summary>
     public static double MemorialGround(double e, double n, double terrainH) =>
-        double.Hypot(e - 529154, n - 179739) <= MemorialGroundRadius ? Math.Min(terrainH, MemorialBase) : terrainH;
+        double.Hypot(e - MemorialE, n - MemorialN) <= MemorialGroundRadius ? Math.Min(terrainH, MemorialBase) : terrainH;
     /// <summary>A FootpathNet.Roads entry that keeps walkers off the memorial, which they would otherwise cross on the
     /// heightmap, above its steps and basin.</summary>
-    public static (double[][] Points, bool Closed, float ClearM) MemorialWalkClearing => ([[529154, 179739], [529154, 179739]], false, 36f);
+    public static (double[][] Points, bool Closed, float ClearM) MemorialWalkClearing => ([[MemorialE, MemorialN], [MemorialE, MemorialN]], false, (float)MemorialM);
     public static bool ReplaceVegetation(double e, double n)
     {
         var (u, v) = Local(e, n);
@@ -58,8 +68,8 @@ public static class PalaceSite
     }
 
     /// <summary>Remove the quads the authored forecourt or memorial replace from one intact RoadRibbon, preserving its bends,
-    /// closing seam and metre UVs.</summary>
-    public static MeshData ClearAuthoredGround(MeshData road, double originE, double originN)
+    /// closing seam and metre UVs. <paramref name="plaza"/>: also those on the red plaza (a street not laid red there: the red ground shows).</summary>
+    public static MeshData ClearAuthoredGround(MeshData road, double originE, double originN, bool plaza = false)
     {
         var kept = new List<int>(road.Indices.Length);
         for (var q = 0; q < road.Indices.Length; q += 6)
@@ -68,7 +78,7 @@ public static class PalaceSite
             double x = 0, z = 0;
             for (var i = 0; i < 4; i++) { x += road.Positions[(row + i) * 3]; z += road.Positions[(row + i) * 3 + 2]; }
             double e = originE + x / 4, n = originN - z / 4;
-            if (!InForecourt(e, n) && !InMemorial(e, n))
+            if (!InForecourt(e, n) && !InMemorial(e, n) && !(plaza && InRedPlaza(e, n)))
                 for (var i = 0; i < 6; i++) kept.Add(road.Indices[q + i]);
         }
         return kept.Count == road.Indices.Length ? road : road with { Indices = kept.ToArray() };
