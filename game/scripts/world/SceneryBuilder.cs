@@ -308,7 +308,7 @@ public static class SceneryBuilder {
     var streetKit = new LineIndex();
     StreetKit.Chunk(steps, chunk, hm, edges, c, kit, footpaths, ground, kerbside,
       (a, b, r) => { streetKit.Add([[a.E, a.N], [b.E, b.N]], r); props.Add([[a.E, a.N], [b.E, b.N]], r); });
-    UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground, props, streetKit);
+    UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground, props, streetKit, [.. lamps.Select(p => (p.X + oe, on - p.Z))]);
     Planting.Add(steps, chunk, hm, kit, Inside, carriageways, footpaths, ground, props);
     ParkKitDressing.Chunk(steps, chunk, hm, edges, c, kit, carriageways, streetLamps);
   }

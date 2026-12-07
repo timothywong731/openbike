@@ -90,7 +90,8 @@ internal static class UrbanDressing {
       WorldKit kit, Func<double, double, bool> inside, LineIndex roads, LineIndex paths, Func<double, double, byte[], bool> isLand,
       LineIndex? props = null, // props: the roadside lamps, benches and bins (Furniture) and the street kit, which nothing here stands on;
                                // it gets the benches and lamps placed here too (Planting keeps off them)
-      LineIndex? streetKit = null) { // the street kit's pieces (StreetKit, BNG): OSM's mapped kit, which nothing here stands in
+      LineIndex? streetKit = null, // the street kit's pieces (StreetKit, BNG): OSM's mapped kit, which nothing here stands in
+      IReadOnlyList<(double E, double N)>? lamps = null) { // the kerb lamps (BNG): a stand row keeps clear of them (StreetFurniture.InRowGap)
     if (world.Area != "london_p1" || kit.Urban.Count == 0) return;
     var origin = world.Origin;
     var placements = new Dictionary<(string Name, int X, int Z), List<Transform3D>>();
@@ -191,7 +192,8 @@ internal static class UrbanDressing {
               if (!wideProp ||
                   Legal(pe - de * 1.55, pn - dn * 1.55, .52) && Legal(pe + de * 1.08, pn + dn * 1.08, .52)
                   && !buildings.Near(pe - de * 1.13, pn - dn * 1.13, .52)
-                  && !buildings.Near(pe + de * 1.13, pn + dn * 1.13, .52))
+                  && !buildings.Near(pe + de * 1.13, pn + dn * 1.13, .52)
+                  && !(model == "cycle-stands" && lamps?.Any(l => StreetFurniture.InRowGap(l.E, l.N, (pe - de * 1.55, pn - dn * 1.55), (pe + de * 1.08, pn + dn * 1.08))) == true))
                 Add(model, At(pe, pn, hm.HeightAt(pe, pn) + .042), face);
             }
           }
