@@ -585,7 +585,7 @@ def gate_pier():
     origin, front +Y; no wider than 1.15 m, as the generic pier it replaces, so it stands where that did, clear of the lane."""
     m = Mesh()
     f = lambda x, d, z: (x, d, z)
-    m.box(f, -.5, .5, -.5, .5, -.3, .45, "stucco", back=True)
+    m.box(f, -.5, .5, -.5, .5, 0.0, .45, "stucco", back=True)
     m.box(f, -.42, .42, -.42, .42, .4, 2.85, "stucco", back=True)
     for side in range(4):
         ang = side * math.pi / 2

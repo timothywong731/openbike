@@ -44,6 +44,9 @@ public sealed class WorldKit : IDisposable {
   public readonly ArrayMesh[] Bushes;
   /// <summary>park_kit.json (worldbuild.parkkit, delivery plan D P2) and its models as data for ParkKitDressing: none off the network.</summary>
   public readonly ParkKitData ParkKit;
+  /// <summary>Regent's Park's terraces, Park Crescent and lodges (RegentsDressing): the buildings they replace; and the park's gate pier.</summary>
+  public readonly RegentsSet Regents;
+  public readonly ArrayMesh ParkPier;
   internal readonly ParkKitDressing.Models? ParkModels;
   /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
   public readonly VegetationData Vegetation;
@@ -65,6 +68,9 @@ public sealed class WorldKit : IDisposable {
     Markings = area == WorldLoader.NetworkArea ? WorldLoader.ReadMarkings(area) : MarkingsData.Empty;
     ParkKit = area == WorldLoader.NetworkArea ? WorldLoader.ReadParkKit(area) : ParkKitData.Empty;
     ParkModels = ParkKitDressing.Load(Urban);
+    Regents = area is WorldLoader.NetworkArea or WorldLoader.LegacyArea ? RegentsDressing.Load() : RegentsSet.Empty;
+    ParkPier = Regents.Sites.Count > 0 && ResourceLoader.Exists(Regents.Dir + "regents-gate-pier.glb")
+      ? AssetLibrary.Load("regents-gate-pier", dir: Regents.Dir, urban: true) : Pier;
     var road = GD.Load<ShaderMaterial>("res://style/materials/road.tres");
     if (Markings.Any) { road = (ShaderMaterial)road.Duplicate(); road.SetShaderParameter("lines", false); _ownRoad = true; } // the meshes draw them
     Road = road;
@@ -82,7 +88,7 @@ public sealed class WorldKit : IDisposable {
   }
 
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
-    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct().Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier])) o.Dispose();
+    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct().Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier, ParkPier]).Distinct()) o.Dispose(); // ParkPier is Pier without the Nash one
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();
