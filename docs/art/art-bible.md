@@ -167,7 +167,7 @@ people, landmarks) switch on their own distance.
 | railing / fence, per 2 m section | 250 m tile | 900 | 250 | 217 m +-20 | 400 m | High only | 596-828 |
 | shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
 | tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TileTreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
-| frontage module | 125 m | 4500 | 1500 | 250 m | 1500 m | on | 810-4507 |
+| frontage module | 500 m (a chunk, `FrontageDressing`) | 4500 | 1500 (not built: needs per-tile switching inside the 500 m batch) | 250 m | 1500 m + the batch's radius (`FrontageDressing`) | on | 810-4507 |
 | hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
 | vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
 
@@ -210,7 +210,9 @@ survey (`research_notes/Visual overhaul/london_street_assets.md`: lamps every 25
 | park drive (Outer Circle, Hyde Park drives) | Hyde Park Barracks, Apsley Gate | 8-14 (irregular) | 3 (park side, ~33 m) | 0-2 | 1 | 1 | 5-10 | lamps 5.7, benches 1, bushes 25 |
 
 Reading: today's lamp pitch matches everywhere except The Mall, where the 0.12 crowned lamps stand paired every 55 m (~3.6 per
-100 m, below the 4-6 above; an estimate from Historic England's count, which the owner is to confirm, section 8). The gaps are trees
+100 m, below the 4-6 above; an estimate from Historic England's count). M11 checked it against OpenStreetMap: no
+`highway=street_lamp` node lies within 18 m of The Mall (61 in the area, all elsewhere), so nothing mapped contradicts Historic
+England's 44 standards over the road and the circus, and the pitch stays 55 m (content/urban/SOURCES.md). The gaps are trees
 on the Georgian and ceremonial streets (we place OSM's real trees only), civic bollard rows (a factor of 3-4 short) and people on
 the high streets and at the landmarks. These are targets for the street dressing rules, not a licence to block a lane: the owner's
 lane rule (nothing static in a rideable lane) wins, and `--lane-check` gates it.

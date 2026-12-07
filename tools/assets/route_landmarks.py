@@ -218,50 +218,124 @@ def serpentine(south):
     return m
 
 
+# Serpentine Bridge (M11 rebuild, hyde-west). Plan: OSM's five parallel bridge ways (161783490 carriageway at the model's y 0,
+# 174625711 footway +3.9, 574792157 cycleway -4.8, 419720394 bridleway -8.3, 161783987 footway -11.4) and the EA 1 m DSM: the
+# deck 17.5 m between its faces (west +5.6, east -11.9), 87.6 m between the banks. Elevation: Historic England 1217600 (five
+# segmental arches, a dry arch at each end behind pilaster buttresses, a console cornice and a balustrade with dies) with the
+# spans scaled on look-only Commons photographs (SOURCES.md): five arches of 12.2 m on 1.4 m piers with rounded cutwaters.
+# The deck stays at the game road's datum (19.26 m; the DSM reads 20.3) so the ridden road meets it; the lake is the world's water.
+BRIDGE_FACES = (-11.9, 5.6)
+BRIDGE_ENDS = 43.8
+BRIDGE_ARCHES = (-27.2, -13.6, 0.0, 13.6, 27.2)    # 12.2 m spans on a 13.6 m pitch
+BRIDGE_DRY = 38.6                                   # the dry (footway) arches' axes, +/-
+
+
+def segment(cx, half, spring, rise, steps):
+    """A segmental arch's intrados from left to right, and its radius, centre height and half angle."""
+    radius = (half*half+rise*rise)/(2*rise)
+    centre = spring+rise-radius
+    phi = math.asin(half/radius)
+    return [(cx+radius*math.sin(-phi+2*phi*i/steps), centre+radius*math.cos(-phi+2*phi*i/steps)) for i in range(steps+1)],         radius, centre, phi
+
+
 def serpentine_bridge():
     m,_ = site("serpentine-bridge",526919.5,180172.8,64.9)
-    deck=19.26
-    for x in (-34.8,-23.25,-11.65,0,11.65,23.25,34.8):
-        middle=abs(x)<29
-        rx=4.61 if middle else 3.28
-        rise=2.92 if middle else 2.85
-        spring=deck-3.54
-        arch = [(x+rx*math.cos(math.pi*(1-i/18)),spring+rise*math.sin(math.pi*i/18))
-                for i in range(19)]
-        m.profile(arch+[(arch[-1][0],deck+.11),(arch[0][0],deck+.11)],-5.69,5.69,0)
-        for side in (-1,1):
-            y=side*5.69
-            for i in range(18):
-                a,b=(math.pi*(1-k/18) for k in (i,i+1))
-                def arc(t,outer):
-                    return x+(rx+outer)*math.cos(t),spring+(rise+outer)*math.sin(t)
-                m.profile([arc(a-.001,.01),arc(b+.001,.01),arc(b+.001,.4),arc(a-.001,.4)],
-                          y-.13,y+.129,1 if i%3 else 3)
-            m.profile([(x-.18,spring+rise),(x+.18,spring+rise),
-                       (x+.27,spring+rise+.50),(x-.27,spring+rise+.50)],
-                      y-.20,y+.204,1)
-    gap=[(-43.8,-38.08),(-31.52,-27.86),(-18.64,-16.26),(-7.04,-4.61),
-         (4.61,7.04),(16.26,18.64),(27.86,31.52),(38.08,43.8)]
-    for a,b in gap:
-        m.box(a-.012,b+.012,-5.71,5.71,deck-6.94,deck+.07,0)
-        if abs(a)<38:
-            for y in (-5.85,5.85):
-                m.rings((a+b)/2,y,[(deck-7.06,(b-a)*.48,.98),(deck-4.19,(b-a)*.52,.98),
-                                   (deck-3.26,(b-a)*.49,.78)],12,0)
-    for y in (-5.97,5.97):
-        s = 1 if y > 0 else -1
-        a,b=sorted((s*3.79,s*6.04))
-        m.box(-43.78,43.78,a,b,deck-.046,deck+.158,3,"Paving")
-        m.box(-43.8,43.8,y-.32,y+.32,deck-.05,deck+.23,0)
-        m.box(-43.8,43.8,y-.28,y+.28,deck+1.00,deck+1.17,1)
-        for i in range(-48,49):
-            x=i*.9
-            if i%11==0:
-                m.box(x-.28,x+.28,y-.29,y+.29,deck+.22,deck+1.05,0)
+    deck = 19.26
+    bed, spring, rise, half = 13.95, 15.4, 2.9, 6.1
+    dry_r, dry_spring = 1.6, 15.6
+    east, west = BRIDGE_FACES
+    # One elevation for the whole body (no internal faces): along the top, then back along the bed through every opening.
+    outline = [(-BRIDGE_ENDS, deck+.07), (BRIDGE_ENDS, deck+.07), (BRIDGE_ENDS, bed)]
+    openings = [("dry", -BRIDGE_DRY)]+[("river", x) for x in BRIDGE_ARCHES]+[("dry", BRIDGE_DRY)]
+    for kind, cx in reversed(openings):
+        if kind == "river":
+            arc = segment(cx, half, spring, rise, 20)[0]
+        else:
+            arc = [(cx+dry_r*math.cos(math.pi*i/12), dry_spring+dry_r*math.sin(math.pi*i/12)) for i in range(13)]
+            arc = arc[::-1]
+        outline += [(arc[-1][0], bed)]+arc[::-1]+[(arc[0][0], bed)]
+    outline.append((-BRIDGE_ENDS, bed))
+    m.profile(outline, east, west, 0)
+    for face, side in ((east, -1), (west, 1)):
+        def proud(depth, back=.02):
+            return sorted((face-side*back, face+side*depth))
+        # voussoirs, let 2 cm into the face, with true joints between them, their soffits 3 cm under the vault's
+        for kind, cx in openings:
+            if kind == "river":
+                _, radius, centre, phi = segment(cx, half, spring, rise, 20)
+                ring = [(-phi+2*phi*i/17, -phi+2*phi*(i+1)/17) for i in range(17)]
+                for i, (a, b) in enumerate(ring):
+                    a, b = a+.002, b-.002
+                    pts = [(cx+r*math.sin(t), centre+r*math.cos(t)) for r, t in ((radius-.03, a), (radius-.03, b), (radius+.5, b), (radius+.5, a))]
+                    m.profile(pts, *proud(.05 if i % 2 else .07), 1 if i == 8 else 0)
+                crown = spring+rise
+                y0, y1 = proud(.16, .025)
+                m.profile([(cx-.2, crown-.02), (cx+.2, crown-.02), (cx+.34, deck-.39), (cx-.34, deck-.39)], y0, y1, 1)   # keystone
             else:
-                m.rings(x,y,[(deck+.22,.15,.15),(deck+.36,.155,.155),
-                             (deck+.56,.09,.09),(deck+.72,.13,.13),
-                             (deck+.88,.085,.085),(deck+1.0,.13,.13)],6,1)
+                for i in range(9):
+                    a, b = math.pi*i/9+.003, math.pi*(i+1)/9-.003
+                    pts = [(cx+r*math.cos(t), dry_spring+r*math.sin(t)) for r, t in ((dry_r-.03, a), (dry_r-.03, b), (dry_r+.45, b), (dry_r+.45, a))]
+                    m.profile(pts, *proud(.09 if i % 2 else .05), 1)
+        # rounded cutwaters on the piers, capped at the springing
+        for cx in BRIDGE_ARCHES[:-1]:
+            px = cx+6.8
+            m.rings(px, face, [(bed-.05, .68, .68), (spring+.15, .68, .68), (spring+.75, .06, .06)], 12, 0, phase=math.pi/12)
+        # pilaster buttresses either side of each dry arch
+        for x0 in (33.4, 41.1):
+            for sign in (-1, 1):
+                a, b = sorted((sign*x0, sign*(x0+1.25)))
+                m.box(a, b, *proud(.32, .03), bed, deck-.43, 3)
+        # console cornice and its fascia
+        m.box(-BRIDGE_ENDS-.15, BRIDGE_ENDS+.15, *proud(.30, .03), deck-.40, deck-.10, 1)
+        m.box(-BRIDGE_ENDS-.12, BRIDGE_ENDS+.12, *proud(.14, .03), deck-.10, deck+.06, 0)
+        for i in range(-39, 40):
+            x = i*1.1
+            if min(abs(x-c) for c in BRIDGE_ARCHES) < .9 or 32.9 < abs(x) < 35.0 or 40.6 < abs(x) < 42.7:
+                continue   # the keystones and the buttresses
+            m.box(x-.08, x+.08, *proud(.22, .04), deck-.72, deck-.39, 2)
+        # balustrade: a plinth, dies over the piers and buttresses, turned balusters and a rail
+        line = face-side*.32
+        m.box(-BRIDGE_ENDS+.02, BRIDGE_ENDS-.02, line-.30, line+.30, deck+.05, deck+.25, 3)
+        m.box(-BRIDGE_ENDS+.02, BRIDGE_ENDS-.02, line-.25, line+.25, deck+1.00, deck+1.16, 1)
+        dies = sorted({0.0, *(cx+6.8 for cx in BRIDGE_ARCHES[:-1]), *(s*x for s in (-1, 1) for x in (34.02, 41.72, 43.4))})
+        for x in dies:
+            m.box(x-.29, x+.29, line-.31, line+.31, deck+.24, deck+1.22, 0)
+        for a, b in zip(dies, dies[1:]):
+            count = max(1, round((b-a-.58)/.55))
+            for k in range(count):
+                x = a+.29+(b-a-.58)*(k+.5)/count
+                m.rings(x, line, [(deck+.24, .12, .12), (deck+.36, .13, .13), (deck+.55, .08, .08), (deck+.72, .125, .125),
+                                  (deck+.88, .075, .075), (deck+1.01, .12, .12)], 6, 1)
+    # the deck's surfaces (all asphalt, OSM): footways raised, the cycleway and bridleway with a kerb between; the carriageway
+    # between +/-3.5 is the game's road ribbon
+    # (their ends stop short of the plinths' and of each other's, so no two end faces share a plane)
+    m.box(-BRIDGE_ENDS+.04, BRIDGE_ENDS-.04, 3.79, west-.6, deck+.065, deck+.158, 9, "Slate")
+    m.box(-BRIDGE_ENDS+.05, BRIDGE_ENDS-.05, -6.82, -3.79, deck+.06, deck+.09, 9, "Slate")
+    m.box(-BRIDGE_ENDS+.06, BRIDGE_ENDS-.06, -6.92, -6.78, deck+.062, deck+.16, 1)
+    m.box(-BRIDGE_ENDS+.07, BRIDGE_ENDS-.07, -9.92, -6.86, deck+.055, deck+.088, 9, "Slate")
+    m.box(-BRIDGE_ENDS+.04, BRIDGE_ENDS-.04, east+.6, -9.88, deck+.067, deck+.158, 9, "Slate")
+    # The approaches: the DTM is bare earth, so past each abutment the game's grade falls 1-4 m under the deck where the side paths
+    # (OSM, to -56 and +50) run on to the banks. Stone wing walls carry them out until the grade meets the deck, under a coped
+    # parapet; the carriageway between them stays the game's road (the walls start under its edge, below its ribbon).
+    for end in (-1, 1):
+        for face, side in ((east, -1), (west, 1)):
+            inner, outer = side*3.4, face
+            ys = [inner+(outer-inner)*k/6 for k in range(7)]
+            length = next((k for k in range(1, 21) if min(m.grade(end*(BRIDGE_ENDS+k), y) for y in ys) > deck-.4), 20)
+            x0, x1 = sorted((end*BRIDGE_ENDS, end*(BRIDGE_ENDS+length)))
+            low = min(m.grade(x0+(x1-x0)*i/8, y) for i in range(9) for y in ys)-.4
+            m.box(x0, x1, *sorted((inner, outer)), low, deck+.07, 0)
+            a, b = x0+(.02 if end > 0 else .01), x1-(.01 if end > 0 else .02)   # a joint at the abutment; no shared end planes
+            line = face-side*.32
+            m.box(a, b, line-.25, line+.25, deck+.07, deck+1.0, 3)
+            m.box(a-.03 if end < 0 else a, b+.03 if end > 0 else b, line-.3, line+.3, deck+1.0, deck+1.16, 1)
+            if side > 0:                                                         # the deck's surfaces, carried on
+                m.box(a, b, 3.79, line-.25, deck+.065, deck+.158, 9, "Slate")
+            else:
+                m.box(a, b, -6.82, -3.79, deck+.06, deck+.09, 9, "Slate")
+                m.box(a+.01, b-.01, -6.92, -6.78, deck+.062, deck+.16, 1)
+                m.box(a+.02, b-.02, -9.92, -6.86, deck+.055, deck+.088, 9, "Slate")
+                m.box(a+.03, b-.03, line+.25, -9.88, deck+.067, deck+.158, 9, "Slate")
     return m
 
 
@@ -299,186 +373,14 @@ def memorial():
     return m
 
 
-def nelson():
-    m,z = site("nelson-column",530018.74,180419.57,16.7)  # Trafalgar Square frame (trafalgar() uses +16.7)
-    for i in range(5):
-        r=9.38-i*.39
-        g=z+i*.36
-        m.box(-r,r,-r,r,g-(1.3 if i==0 else .03),g+.33,3 if i%2 else 0,"Paving")
-    cornice(m,-3.12,3.12,-3.12,3.12,z+1.86,.85)
-    m.box(-2.8,2.8,-2.8,2.8,z+2.417,z+7.29,0)
-    cornice(m,-3,3,-3,3,z+7.29,1.03)
-    for axis in (0,1):
-        for s in (-1,1):
-            wall=lambda u,v,h: (u,v,h) if axis == 0 else (v,u,h)
-            if axis == 0:
-                ys=sorted((s*2.805,s*2.99))
-                m.box(-2.27,2.27,*ys,z+3.35,z+6.16,5,"Iron")
-            else:
-                xs=sorted((s*2.805,s*2.99))
-                m.box(*xs,-2.27,2.27,z+3.35,z+6.16,5,"Iron")
-            for i in range(7):
-                u=(i-3)*.51
-                h=z+4.2+.22*math.sin(i*1.7)
-                m.oval(*wall(u,s*3.012,h),.23 if axis==0 else .11,.11 if axis==0 else .23,.45,6,"Iron")
-                m.oval(*wall(u,s*3.062,h+.53),.14,.11,.15,6,"Iron")
-    m.rings(0,0,[(z+7.98,2.77,2.77),(z+8.49,2.79,2.79),(z+9.01,2.27,2.27),
-                 (z+9.45,2.31,2.31),(z+9.71,2.01,2.01)],32,1)
-    m.rings(0,0,[(z+9.69,2.01,2.01),(z+10.52,1.92,1.92),(z+26,1.78,1.78),
-                 (z+42.37,1.52,1.52)],48,0,"Stone",True)
-    m.rings(0,0,[(z+42.24,1.56,1.56),(z+43.1,1.61,1.61),
-                 (z+44.15,2.03,2.03),(z+45.16,2.36,2.36)],24,5,"Iron")
-    for i in range(12):
-        a=i*math.tau/12
-        m.beam((1.57*math.cos(a),1.57*math.sin(a),z+42.87),
-               (2.12*math.cos(a),2.12*math.sin(a),z+44.84),.21,6,"Iron")
-        m.oval(2.14*math.cos(a),2.14*math.sin(a),z+44.8,.29,.26,.24,6,"Iron")
-    cornice(m,-2.31,2.31,-2.31,2.31,z+45.12,.92)
-    m.rings(0,0,[(z+45.65,1.19,1.19),(z+46.34,1.12,1.12)],12,3)
-    for side in (-1,1):
-        m.beam((side*.38,-.1,z+46.31),(side*.46,0,z+48.13),.44,0,"Stone")
-        m.oval(side*.38,-.14,z+46.46,.32,.5,.21,1)
-    m.oval(0,0,z+48.70,.86,.54,1.34,0)
-    m.oval(0,-.16,z+50.27,.41,.38,.55,1)
-    m.profile([(-.69,z+50.44),(.65,z+50.53),(.51,z+50.81),(-.32,z+51.07)],
-              -.45,.38,0)
-    m.beam((-.62,.28,z+48.14),(-1.07,-.04,z+47.56),.27,1,"Stone")
-    m.beam((-.63,-.12,z+49.22),(-1.02,-.20,z+46.53),.09,2,"Stone")
-    for side in (-1,1):
-        for row in (-1,1):
-            x,y=side*5.36,row*5.87
-            # Landseer's lions crouch on corner plinths facing outward along the diagonals
-            # (Historic England 1276052: "lions at angles"). Built facing +y, then turned about their centre.
-            turn=math.atan2(-side,row)
-            marks={k:len(v[0]) for k,v in m.parts.items()}
-            m.box(x-1.63,x+1.63,y-2.48,y+2.48,z+1.28,z+2.03,3)
-            m.oval(x,y-.42,z+2.79,.94,1.55,.64,5,"Iron")
-            m.oval(x,y-.98,z+2.65,1.06,.87,.61,5,"Iron")
-            m.oval(x,y+.88,z+3.23,.83,.75,1.02,5,"Iron")
-            m.oval(x,y+1.33,z+3.48,.57,.53,.58,5,"Iron")
-            m.oval(x,y+1.77,z+3.35,.49,.43,.27,6,"Iron")
-            for paw in (-1,1):
-                m.oval(x+paw*.47,y+1.44,z+2.42,.34,.73,.41,6,"Iron")
-                m.oval(x+paw*.46,y+1.26,z+3.82,.21,.23,.22,6,"Iron")
-            m.beam((x+side*.3,y-1.55,z+2.55),(x+side*1.04,y-1.79,z+2.22),.16,5,"Iron")
-            c,s=math.cos(turn),math.sin(turn)
-            for part,start in marks.items():
-                verts=m.parts[part][0]
-                verts[start:]=[(x+(vx-x)*c-(vy-y)*s,y+(vx-x)*s+(vy-y)*c,vz) for vx,vy,vz in verts[start:]]
-    return m
-
-
-def basin(m,x,y,z,rx,ry):
-    stacks=((z-.7,0),(z+.38,0),(z+.48,.19),(z+.48,.69),(z+.25,.79))
-    vertices=[]
-    for h,inset in stacks:
-        for i in range(24):
-            a=math.tau*i/24
-            vertices.append((x+(rx-inset)*math.cos(a),y+(ry-inset)*math.sin(a),h))
-    for j in range(len(stacks)-1):
-        a,b=j*24,(j+1)*24
-        for i in range(24):
-            k=(i+1)%24
-            m.add([vertices[k+a],vertices[i+a],vertices[i+b],vertices[k+b]],[(0,1,2,3)],1 if j in (1,2) else 3,"Paving")
-
-
-def trafalgar():
-    m,z = site("trafalgar-square",529989,180525,16.7)
-    for east,north,g in ((529985,180445.24,9.51),(530033.45,180459.75,9.48)):
-        x,y=m.local(east,north)
-        basin(m,x,y,g,14.18,13.97)
-        m.rings(x,y,[(g+.255,13.66,13.42),(g+.284,13.66,13.42)],24,11,"Water")
-        m.rings(x,y,[(g+.14,2.35,2.35),(g+.62,2.35,2.35),(g+.86,1.68,1.68),
-                     (g+1.62,1.2,1.2),(g+2.46,2.07,2.07),(g+2.75,2.53,2.53),
-                     (g+3.02,2.65,2.65)],24,5,"Iron")
-        m.rings(x,y,[(g+3.021,2.24,2.24),(g+3.035,2.24,2.24)],24,11,"Water")
-        m.rings(x,y,[(g+3.008,.20,.20),(g+4.22,.12,.12),(g+4.41,.032,.032)],10,11,"Water")
-        for i in range(7):
-            a=i*math.tau/7
-            dx,dy=math.cos(a),math.sin(a)
-            for k in range(9):
-                r=.11+k*.226
-                rad=.018+(k%3)*.008
-                m.oval(x+r*dx,y+r*dy,g+4.36-r*r*.29,rad,rad,rad*2.7,1,"Fountain spray")
-        for side in (-1,1):
-            m.oval(x+side*2.12,y,g+.66,.95,.32,.50,5,"Iron")
-            m.oval(x+side*2.59,y-.43,g+1.02,.52,.33,.32,6,"Iron")
-    # Treads follow the rise between the lower square and the north terrace.
-    for i in range(15):
-        h=9.78+.184*i
-        m.box(-8.8+i*.007,8.8-i*.008,-50.6+i*.88,-37.4+i*.009,h-.28,h,3,"Paving")
-    for x0,x1 in ((-9.18,-8.8),(8.8,9.18)):
-        for y0,y1,low,high in ((-50.7,-44.3,9.42,11.31),(-44.31,-37.61,10.89,12.67)):
-            m.add([(x,y0,low+dz) for x in (x0,x1) for dz in (-.43,.31)] +
-                  [(x,y1,high+dz) for x in (x0,x1) for dz in (-.53,.10)],
-                  [(0,2,6,4),(1,5,7,3),(0,4,5,1),(2,3,7,6),(0,1,3,2),(4,6,7,5)],1)
-    for x0,x1 in ((-53,-14),(14,56)):
-        m.box(x0,x1,-28.3,-26.1,10.06,12.72,0)
-        m.box(x0-.08,x1+.08,-28.44,-25.99,12.72,12.94,1)
-        m.box(x0-.08,x1+.08,-28.44,-25.99,13.61,13.77,1)
-        for i in range(math.floor((x1-x0)/.68)+1):
-            x=x0+i*.68
-            if i%10==0:
-                m.box(x-.21,x+.21,-28.37,-26.03,12.91,13.64,1)
-            else:
-                m.rings(x,-27.23,[(12.926,.13,.15),(13.01,.105,.125),(13.18,.15,.17),
-                                   (13.34,.10,.12),(13.622,.095,.13)],5,1)
-    for i in range(7):
-        h=z-1.47+.25*i
-        m.box(-19+i*.013,19-i*.014,-19+i*.55,-9+i*.027,h-.31,h,3,"Paving")
-    m.box(-67,66,-10,32,z-2.9,z+14,0)
-    for x in (-51,-31,31,51):
-        m.box(x-7,x+7,-11,11,z-.8,z+15.2,0)
-        m.box(x-7.03,x+7.03,-11.23,-10.65,z+10.8,z+11.09,1)
-        for side in (-1,1):
-            m.box(x+side*6.4-.29,x+side*6.4+.29,-11.36,-10.91,z+.31,z+14.92,1)
-        cornice(m,x-7,x+7,-11,11,z+14.96,.9)
-    for i in range(-14,15):
-        x=i*3.94
-        if abs(x) < 14:
-            continue
-        y=-11.09 if any(abs(x-o)<7 for o in (-51,-31,31,51)) else -10.09
-        sash(m,x,y,z+1.41,1.74,3.84,4,True)
-        sash(m,x,y,z+7.13,1.62,3.31,13)
-    cornice(m,-60,60,-10.1,11,z+13.82,1.25)
-    cornice(m,-60,60,-10.19,11,z+5.89,.52)
-    for i in range(-7,8):
-        if i%2 == 0:
-            order(m,i*1.96,-13.62,z+.55,z+12.32,.42)
-    m.box(-15.8,15.8,-14.53,-9.9,z+12.28,z+13.57,0)
-    for x in (-7.82,0,7.82):
-        sash(m,x,-10.08,z+.81,2.37,5.87,4,True,bars=3)
-    for x in range(-18,19):
-        xx=x*.82
-        m.box(xx-.16,xx+.16,-14.59,-14.38,z+12.85,z+13.16,1)
-    for x in range(-5,6):
-        xx=x*1.33
-        h=z+15.01+(.52 if abs(x)<3 else 0)
-        m.oval(xx,-14.54,h,.59,.22,.48,1)
-        m.oval(xx,-14.54,h+.57,.17,.19,.19,1)
-    cornice(m,-16,16,-14.47,-9.84,z+13.55,.87)
-    m.profile([(-16.2,z+14.12),(16.2,z+14.12),(0,z+18.56)],-14.4,-9,1)
-    m.profile([(-14.1,z+14.4),(14.1,z+14.4),(0,z+18.1)],-14.5,-14.407,0)
-    m.rings(0,2,[(z+14.05,6.50,6.50),(z+17.91,6.2,6.2),
-                 (z+18.44,6.37,6.37)],24,1)
-    for i in range(16):
-        a=i*math.tau/16
-        order(m,6.2*math.cos(a),2+6.2*math.sin(a),z+14.46,z+18.27,.22)
-    m.rings(0,2,[(z+18.44,6.34,6.34),(z+19.57,6,6),(z+21.41,4.64,4.64),
-                 (z+22.64,2.63,2.63),(z+23.17,1.4,1.4)],32,9,"Slate")
-    m.rings(0,2,[(z+23.16,1.41,1.41),(z+25.08,1.2,1.2),
-                 (z+25.4,1.46,1.46),(z+26.29,.19,.19)],16,1)
-    return m
-
-
 if __name__ == "__main__":
-    for asset in (apsley(),serpentine(True),serpentine(False),serpentine_bridge(),memorial(),nelson(),trafalgar()):
+    for asset in (apsley(),serpentine(True),serpentine(False),serpentine_bridge(),memorial()):   # Nelson's Column and the square: trafalgar.py
         mesh, _, tris = bvh(asset)
         assert 750 <= tris <= 27000, (asset.name, tris)
         if asset.name in ('serpentine-bridge','memorial-gates'):
             bridge = asset.name == 'serpentine-bridge'
             road = next(e for e in GRAPH['edges'] if e['id'] == ('west-carriage-drive' if bridge else 'constitution-hill'))
             points = [(p['e'],p['n'],p['h']) for p in road['points']]
-            check_ribbon(asset,mesh,points,road['widthM'],4.5,(-5,5,-44,44) if bridge else (-3,25,-14,14))
+            check_ribbon(asset,mesh,points,road['widthM'],4.5,(-5,5,-64,64) if bridge else (-3,25,-14,14))
         print(f'{asset.name}: {tris} triangles')
         write(asset, prepare_mesh)

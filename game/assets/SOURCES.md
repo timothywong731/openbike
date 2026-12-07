@@ -4,6 +4,8 @@
 
 Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street pieces, the park and high-street kit (`park-kit.json`) and the trees (`tree-*`) in `models/urban/`, the surface tile in `textures/urban/` and the Union Flag shader are original OpenBike assets. Layout uses the existing OSM/EA data. Editable sources and rebuild commands live in `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md`.
 
+Hyde Park Barracks, the Serpentine Lido, the Joy of Life Fountain and Cumberland Gate Lodge in `models/landmarks/` (M11) are original scripted OpenBike geometry (`tools/assets/hyde_west.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data; their look-only photo references are listed in `content/landmarks/SOURCES.md`.
+
 ## First-person handlebars
 
 `models/rider/handlebars.glb` (the first-person view's drop bar in bar tape, stem, hoods and levers, fingerless gloves, wrists and jersey sleeves) is original OpenBike geometry (project licence), swept low-poly tubes generated headless in Blender 5.3 by `tools/assets/handlebars.py`; editable source `content/rider/handlebars.blend`. No external model or texture was used.
@@ -45,6 +47,8 @@ No model is CC BY, so no model needs a Credits screen entry; the Credits screen 
 Statue shapes made with Microsoft TRELLIS.2 (MIT) from concept images made with FLUX.2 [klein] 4B by Black Forest Labs (Apache-2.0); BiRefNet (MIT) cut-outs; Built with DINOv3.
 
 The seven statues (Wellington Arch quadriga, Victory, Queen Victoria, Victoria Memorial lion group, Nelson, Landseer lion, Achilles) live in `tools/assets/statues/<name>/`. Concept images came from text-only prompts, never from photos of the real statues. Model files, licences, per-statue recipes and rebuild commands: `tools/assets/statues/README.md` and each statue's `recipe.json`.
+
+The Landseer lions' finish changed in 0.15 from `bronze` to `dark-bronze` (`tools/assets/statues/facet.py`): the Trafalgar lions are near-black weathered bronze, and the warm bronze read gold in the square. Only the vertex colours and material changed; the meshes (LOD0 and LOD1) were rebuilt from the existing `lion-straight.glb` source with no new generation.
 
 ## Music (`game/assets/music/`)
 

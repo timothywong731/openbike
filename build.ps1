@@ -1,6 +1,6 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1
 # world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.14.0')
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.15.0')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
@@ -15,6 +15,7 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
     Run '.venv/Scripts/python' @('-m', 'worldbuild.markings', 'london_p1', '--out', '../../game/world_data/london_p1') # road markings and kerbs
     Run '.venv/Scripts/python' @('-m', 'worldbuild.street_furniture', 'london_p1', '--out', '../../game/world_data/london_p1') # post boxes, bus stops, signs
     Run '.venv/Scripts/python' @('-m', 'worldbuild.parkkit', 'london_p1', '--out', '../../game/world_data/london_p1') # park and street kit (D P2)
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.facades', 'london_p1', '--out', '../../game/world_data/london_p1') # facade styles (F2)
   } finally { Pop-Location }
 }
 # game/world_data and game/assets/music are gitignored: a checkout without them would export a game that silently falls back to the
@@ -25,7 +26,7 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
 # the release must not.)
 $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_park/lanes.json', 'regents_park/poi.json', 'regents_park/vegetation.json',
   'london_p1/graph.json', 'london_p1/routes.json', 'london_p1/chunks/index.json', 'london_p1/overview.json', 'london_p1/markings.json', 'london_p1/vegetation.json',
-  'london_p1/street_furniture.json', 'london_p1/park_kit.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
+  'london_p1/street_furniture.json', 'london_p1/park_kit.json', 'london_p1/facades.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
 Run dotnet @('test')

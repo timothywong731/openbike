@@ -7,7 +7,9 @@ public enum LondonMasonry { StockBrick, RedBrick, Georgian, Stucco, Stone, Moder
 /// <summary>Stable finishes for the London buildings that share a streamed mesh.</summary>
 public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint Seed)
 {
-    public static LondonArchitecture For(Building building, double e, double n)
+    /// <summary>The building's finish; tags (facades.json, F2): OSM's material and colour win over the style rules, the street's mix
+    /// over the seeded fallbacks.</summary>
+    public static LondonArchitecture For(Building building, double e, double n, FacadeTags? tags = null)
     {
         var seed = LondonFrontages.AppearanceSeed(building.Id);
         var masonry = building.Id switch
@@ -19,11 +21,14 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             "osm-20350084" or "osm-161800467" or "osm-161800469" or "osm-1185170787" => LondonMasonry.RedBrick,
             "osm-545040" => LondonMasonry.Tudor,
             "osm-37743403" => LondonMasonry.Service,
+            _ when tags is { Material: not null } or { Colour: not null } && building.HeightM >= 8.3 &&
+                LondonFacades.Masonry(tags, seed, building.HeightM) is { } tagged => tagged,
             _ when building.Style == "civic" => LondonMasonry.Stone,
             _ when building.Style == "nash_stucco" => LondonMasonry.Stucco,
             _ when building.Style == "modern" => seed % 3 == 0 ? LondonMasonry.Glass : LondonMasonry.ModernStone,
             _ when building.HeightM < 3.8 => LondonMasonry.Service,
             _ when building.HeightM < 8.3 => seed % 4 == 0 ? LondonMasonry.Service : LondonMasonry.Mews,
+            _ when LondonFacades.Masonry(tags, seed, building.HeightM) is { } street => street,
             _ when building.HeightM > 34 => seed % 4 == 0 ? LondonMasonry.RedBrick : LondonMasonry.ModernStone,
             _ when e is > 529105 and < 530105 && n is > 179743 and < 180450 =>
                 (seed % 7) switch { 0 => LondonMasonry.StockBrick, 1 => LondonMasonry.RedBrick,
@@ -31,6 +36,9 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             _ => (seed % 8) switch { 0 => LondonMasonry.RedBrick, 1 or 2 => LondonMasonry.Georgian,
                 3 => LondonMasonry.Stucco, 4 => LondonMasonry.Stone, 5 => LondonMasonry.ModernStone, _ => LondonMasonry.StockBrick },
         };
+        // A listed building is historic fabric: only OSM's own material makes it glass or modern (worldbuild's modern style or the
+        // tall-block rules do not).
+        if (tags is { Listed: true } && masonry is LondonMasonry.Glass or LondonMasonry.ModernStone) masonry = LondonFacades.Historic(tags);
         return new(masonry, seed);
     }
 

@@ -27,13 +27,21 @@ public static class NearbySite
         "osm-27186032" => models.Contains("serpentine-south"),
         "osm-161783824" or "osm-645526167" => models.Contains("serpentine-north"),
         "osm-1185531228" or "osm-1185531229" or "osm-1185531230" or "osm-1185531231" => models.Contains("memorial-gates"),
-        "osm-1387097848" => models.Contains("trafalgar-square"),
+        "osm-1387097848" => models.Contains("national-gallery"),
+        "osm-20346396" => models.Contains("canada-house"),
+        "osm-30734455" => models.Contains("south-africa-house"),
+        "osm-179717015" => models.Contains("grand-buildings"),
         "osm-150920358" => models.Contains("nelson-column"),
         "osm-297204228" => models.Contains("duke-of-york-column"),
         "osm-1187551170" => models.Contains("mall-artillery-memorial"),
         "osm-133153176" => models.Contains("horse-guards"),
         "osm-30734422" => models.Contains("st-martin-in-the-fields"),
         "osm-5983916" => models.Contains("london-central-mosque"),
+        // Hyde Park west (M11): the barracks' tower and blocks, the Serpentine Lido, Cumberland Gate Lodge
+        "osm-33849701" or "osm-633596100" or "osm-633596101" or "osm-379084043" or "osm-379084044" or "osm-633596102"
+            => models.Contains("hyde-park-barracks"),
+        "osm-27186053" => models.Contains("serpentine-lido"),
+        "osm-186635648" => models.Contains("cumberland-gate-lodge"),
         _ => false
     };
 

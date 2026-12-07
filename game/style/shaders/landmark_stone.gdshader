@@ -21,6 +21,15 @@ void fragment() {
 	vec2 seam = abs(fract(tiles) - 0.5);
 	float joint = smoothstep(0.477, 0.499, max(seam.x, seam.y));
 	float fade = 1.0 - smoothstep(0.016, 0.075, max(fwidth(tiles.x), fwidth(tiles.y)));
+	if (brick) {
+		// 10 mm joints round 215 by 65 mm bricks, box-filtered over the pixel: the courses read down to about two pixels a course
+		// (some 12 m off at 1080p) without shimmer, then settle to the joints' mean share of the wall
+		vec2 fw = max(fwidth(tiles), vec2(1e-4));
+		vec2 half_joint = vec2(0.022, 0.066);
+		vec2 j = mix(smoothstep(0.5 - half_joint - fw, 0.5 - half_joint + fw, seam), 2.0 * half_joint, smoothstep(0.2, 0.5, fw));
+		joint = max(j.x, j.y);
+		fade = 1.0;
+	}
 	float grain = texture(detail, xy / 3.2).b - 0.5;
 	float variation = texture(detail, (floor(tiles) + 0.5) / 73.0).g - 0.5;
 	ALBEDO = stone * COLOR.rgb * (1.0 + 0.16 * grain + 0.11 * variation - joint * fade * (brick ? 0.24 : 0.12));

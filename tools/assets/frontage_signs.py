@@ -1,4 +1,9 @@
-"""Generate the original shop fascia lettering for the London frontage atlas."""
+"""Generate the original shop fascia lettering for the London frontage atlas.
+
+Invented names only, eight a trade (LondonFacades.SignBlock: pubs, cafes, dining rooms, tea rooms, tailors and outfitters, books and
+records, florists, grocers): no real shop, chain or brand. Set in Nunito ExtraBold (OFL), each name as large as its row allows, so a
+fascia reads from the saddle across a London street (delivery plan F3).
+"""
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -7,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 NAMES = (
     "THE LANTERN & OAK",
     "THE COPPER HART",
-    "THE PORTMAN ARMS",
+    "THE QUILL & ANCHOR",
     "ROSE & FINCH",
     "THE GILDED STOAT",
     "THE STOCKBRICK INN",
@@ -19,7 +24,7 @@ NAMES = (
     "EARLY BIRD CAFE",
     "THE BAKER'S TABLE",
     "THE FINCH BAKERY",
-    "NORTH STAR COFFEE",
+    "WAGTAIL COFFEE",
     "HINDE ST. CAFE",
     "TABLE ON WIGMORE",
     "THE SOUTH WINDOW",
@@ -52,7 +57,7 @@ NAMES = (
     "MARYLEBONE BOOKS",
     "PAPER & INK",
     "LANE RECORDS",
-    "RED LION RECORDS",
+    "BRASS NEEDLE RECORDS",
     "DAHLIA STUDIO",
     "PETAL & THORN",
     "HINDE STREET BLOOMS",
@@ -74,11 +79,20 @@ assert len(NAMES) == 64
 WIDTH, ROW = 512, 64
 image = Image.new("L", (WIDTH, len(NAMES) * ROW))
 draw = ImageDraw.Draw(image)
-fonts = [ImageFont.truetype(str(ROOT / "game/assets/fonts/Nunito.ttf"), size) for size in (27,32,36)]
+
+
+def font(size):
+    f = ImageFont.truetype(str(ROOT / "game/assets/fonts/Nunito.ttf"), size)
+    f.set_variation_by_axes([800])   # ExtraBold: the variable font defaults to ExtraLight, too thin to read at riding distance
+    return f
+
+
+FONTS = {size: font(size) for size in range(24, 41)}
 for i, name in enumerate(NAMES):
     y = ROW * (i + .5)
-    font = fonts[(i * 5) % 3]
-    draw.text((WIDTH / 2, y), name, font=font, anchor="mm", fill=255)
+    room = WIDTH - (100 if i % 4 == 2 else 56)   # clear of the lozenges
+    size = max(s for s in FONTS if s == 24 or draw.textlength(name, font=FONTS[s]) <= room)
+    draw.text((WIDTH / 2, y), name, font=FONTS[size], anchor="mm", fill=255)
     if i % 4 == 1:
         draw.line((84,y+22,WIDTH-84,y+22), fill=168, width=2)
     if i % 4 == 2:
