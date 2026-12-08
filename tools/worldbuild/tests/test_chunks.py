@@ -255,3 +255,12 @@ def test_pavements_run_two_metres_beyond_each_edges_kerb():
             assert d and min(d) == pytest.approx(e["widthM"] / 2 + chunks.PAVEMENT_OUT_M, abs=0.01), (e["id"], side)
 
 
+
+def test_a_highway_area_is_not_drawn_as_a_street(monkeypatch):
+    """Marble Arch's island (OSM 249179470: highway=pedestrian, area=yes) was drawn as a 4 m paved ribbon round its outline, a
+    raised paving slab over the carriageway beside it. A highway area is ground (landcover paves it), not a street."""
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
+    ring = [(0, 0), (30, 0), (30, 20), (0, 20), (0, 0)]
+    lines = [({"highway": "pedestrian", "area": "yes"}, [(X0 + x, Y0 + y) for x, y in ring], 1), side(2, [(0, 40), (60, 40)], "Real Street")]
+    got = chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 10, X0 + 100, Y0 + 100), "dtm")
+    assert [r["name"] for r in got] == ["Real Street"]

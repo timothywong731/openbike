@@ -56,10 +56,12 @@ def test_paved_highway_areas_are_never_grass():
         _way({"highway": "footway", "area": "yes", "surface": "gravel"}, sq(50, 10, 10)),
         _way({"highway": "footway", "surface": "asphalt"}, sq(10, 40, 10)),         # a closed footpath loop, not an area
         _way({"highway": "pedestrian", "area": "yes", "surface": "asphalt"}, sq(80, 80, 10)),
+        _way({"highway": "pedestrian", "area": "yes", "surface": "paving_stones"}, sq(61, 41, 10)),
     ]}
     lc = rasterize(osm, info)
     at = lambda e, n: lc[int(n / 2), int(e / 2)]
     assert at(15, 15) == 4 and at(35, 15) == 0 and at(55, 15) == 1 and at(15, 45) == 1 and at(85, 85) == 0
+    assert at(60, 46) == 1 and at(66, 46) == 0                      # an area's outline is no road ring (Marble Arch's island)
 
 
 def test_the_decks_the_network_rides_are_paved_underneath():

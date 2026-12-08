@@ -147,7 +147,7 @@ def side_streets(lines, skip, extent, dtm, under=(), cts=None):
     cts = contacts(lines, skip, under) if cts is None else cts
     out = []
     for t, p, i in lines:
-        if skip(t, i) or len(p) < 2:
+        if skip(t, i) or len(p) < 2 or t.get("area") == "yes":   # a highway area is ground (landcover), not a street
             continue
         clipped = LineString(p).intersection(extent)
         for k, piece in enumerate(getattr(clipped, "geoms", [clipped])):
@@ -173,7 +173,7 @@ def contacts(lines, skip, under):
         roads.append((r, LineString(r[:, :2]), width, np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(r[:, :2], axis=0).T))])))
     out = []
     for t, p, i in lines:
-        if skip(t, i) or len(p) < 2 or _grade_separated(t):
+        if skip(t, i) or len(p) < 2 or t.get("area") == "yes" or _grade_separated(t):
             continue
         reach = highway_width(t) / 2 + 2.0
         line, q = LineString(p), None

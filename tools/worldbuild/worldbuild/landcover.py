@@ -63,10 +63,11 @@ UNPAVED = {"unpaved", "grass", "dirt", "earth", "ground", "mud", "sand", "gravel
 
 
 def _paved_areas(osm):
-    """(asphalt?, polygon) for each paved highway area (area=yes footway, pedestrian, path, cycleway; no surface tag reads paved)."""
+    """(asphalt?, polygon) for each paved highway area (area=yes footway, pedestrian, path, cycleway, service; no surface tag reads
+    paved). side_streets draws none of them: their outline is no street."""
     for el in osm["elements"]:
         t, g = el.get("tags", {}), el.get("geometry", [])
-        if (el["type"] == "way" and t.get("area") == "yes" and t.get("highway") in ("footway", "pedestrian", "path", "cycleway")
+        if (el["type"] == "way" and t.get("area") == "yes" and t.get("highway") in ("footway", "pedestrian", "path", "cycleway", "service", "services")
                 and t.get("surface") not in UNPAVED and len(g) >= 4 and g[0] == g[-1]):
             yield t.get("surface") == "asphalt", Polygon(osmmod._bng(g)).buffer(0)
 
@@ -85,7 +86,7 @@ def rasterize(osm, info) -> np.ndarray:
         elif tags.get("leisure") in ("park", "garden") or tags.get("landuse") == "grass":
             shapes[GRASS].append(poly)
     for tags, pts, _ in osmmod.lines(osm):
-        if tags["highway"] not in NON_ROAD:
+        if tags["highway"] not in NON_ROAD and tags.get("area") != "yes":   # an area's outline is no street (_paved_areas)
             shapes[ROAD].append(LineString(pts).buffer(highway_width(tags) / 2))
     out = np.zeros((rows, cols), dtype=np.uint8)
     paint = lambda geoms: _rasterize([(g, 1) for g in geoms], out_shape=(rows, cols), transform=tf, dtype="uint8") == 1
