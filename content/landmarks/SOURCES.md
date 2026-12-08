@@ -152,7 +152,10 @@ world data must be present).
   square where the party wall begins: no model reaches more than 0.1 m into another OSM building in plan, every triangle edge
   sampled every 0.2 m (`test_trafalgar_buildings.py`).
 - Grand Buildings: OSM 179717015 (the 1880 Grand Hotel's front, rebuilt 1986-91; not listed). LiDAR 42-44 m OD over the mansard.
-  Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers. Northumberland Street beside it
+  Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers. Since wave G each shopfront between
+  the stone piers is a shopfront rather than one 3 by 4 m dark pane (the 0.17 review's "large flat blue window panels"): a painted
+  stallriser and blank fascia, display lights onto the lit shop with the sky caught slantwise in their upper glass (the frontage
+  kit's tones), two glazing bars, a transom and transom lights, all in the London Finish draw. Northumberland Street beside it
   (OSM 450558287 and 603992626: one way, `sidewalk=both`, no width) is 4 m wide in the world data, not the residential default 6 m
   whose kerb reached Grand Buildings' wall: the EA LiDAR DTM's flat carriageway has its kerb rises 1.75-2 m off the OSM line on
   Grand Buildings' side and 2.75-3 m on the other, the buildings 9.8-10.6 m apart (`tools/worldbuild/areas/london_p1.toml`). So the

@@ -714,14 +714,28 @@ def grand_buildings():
     mass(b, poly, zc1 + .1, t)
     b.annulus(poly, -.25, .12, G + 5.0, G + 5.45, t.trim)
     entablature(b, poly, zc0, zc1, t, parapet=.6)
-    for w in walls(b, poly):            # shopfronts: dark glazing between stone piers
+    for w in walls(b, poly):            # shopfronts between stone piers
         if w.L < 3:
             continue
         n, places = bays(w.L, 4.2)
         for s in places:
             g = w.ground(s)
             half = min(1.5, w.L / n / 2 - .5)
-            w.plate(rect(s - half, s + half, g + .35, G + 4.35), -.2, .03, t.glass)
+            # wave G (Northumberland Street): one 3 by 4 m pane read as a flat blue panel. A shopfront is a painted stallriser, display
+            # lights onto the lit shop with the sky caught slantwise in their upper glass (as the frontage kit's cut_glass), between
+            # glazing bars, a transom with dark lights over it and a fascia board, its sign left blank. The sky band overlaps the shop
+            # 2 cm and stands 5 mm behind it, so no two faces share a plane; the transom lights stop 2 cm clear inside the transom.
+            rise = G + 3.05 - (g + .62)
+            low, high = g + .62 + .5 * rise, g + .62 + .62 * rise
+            w.plate([(s - half, g + .35), (s + half, g + .35), (s + half, high), (s - half, low)], -.19, .035, "Shop Window")
+            w.plate([(s - half, low - .02), (s + half, high - .02), (s + half, G + 3.05), (s - half, G + 3.05)], -.2, .03, "Glass Sky")
+            w.plate(rect(s - half, s + half, G + 3.07, G + 4.35), -.2, .03, t.glass)
+            # Their ends run 2 cm into the piers and no face lies in another's plane (the QA gate's z-fighting rule).
+            w.plate(rect(s - half - .02, s + half + .02, g - .28, g + .62), -.18, .08, "Door")
+            w.plate(rect(s - half - .02, s + half + .02, G + 3.62, G + 4.37), -.18, .11, "Door")
+            w.plate(rect(s - half - .02, s + half + .02, G + 3.0, G + 3.12), -.045, .065, "Bronze")
+            for k in (-1, 1):
+                w.plate(rect(s + k * half / 3 - .04, s + k * half / 3 + .04, g + .6, G + 3.64), -.03, .05, "Bronze")
             w.plate([(s + half + .25, g - .3), (s + half + .25, G + 4.6), (s - half - .25, G + 4.6), (s - half - .25, g - .3),
                      (s - half, g - .3), (s - half, G + 4.35), (s + half, G + 4.35), (s + half, g - .3)], -.12, .13, t.trim)
     storeys = [(G + 6.3 + 3.6 * k, 2.3, .68, "pediment" if k == 0 else "hood" if k < 3 else "rect") for k in range(5)]

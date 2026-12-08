@@ -33,6 +33,8 @@ TONES = {
     "Window Sash": (FINISH, "eee5d3"), "Lead": (FINISH, "b0aeb7"), "Slate": (FINISH, "897f80"), "Roof Slate": (FINISH, "5c6370"), "Iron": (FINISH, "1c1b20"),
     "Bronze": (FINISH, "59504e"), "Bronze Light": (FINISH, "6b605c"), "Brick": (FINISH, "cd673d"), "Door": (FINISH, "3a302c"),
     "Glass Dark": (FINISH, "4a5f70"),   # glass in a two-material building (no London Glazing draw)
+    "Shop Window": (FINISH, "a47463"),  # a shop's lit display through its glass (the frontage kit's displaylo), in the same draw
+    "Glass Sky": (FINISH, "a8c1c9"),    # the sky caught in a shop window's glass (the frontage kit's glasshi)
     "Window Glass": (GLAZING, "526b7e"), "Gilt": (GLAZING, "d9a52a"), "Lantern Glass": (GLAZING, "d6c9a2"),
     "Spray": (GLAZING, "e6eef0"), "Water": (WATER, "4e9eaf"),
 }
