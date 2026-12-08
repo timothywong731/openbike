@@ -87,10 +87,11 @@ def test_park_gate_and_wall_stand_on_the_frontage(barracks):
     meshes, _, origin = barracks
     stone = next(m for m in meshes if m.name == "Stone")
     e, n, up = bng(stone, origin)
-    pediment = (np.abs(e - 527456) < 10) & (up > 24)
-    # the pediment: 18.9 m over its raking cornices, centred 527456 E (the DSM's apex at 527454 plus its 1.5 m shift west of OSM),
-    # its apex 11 m over the pavement (DSM 11.2 m over the DTM), 10 m off the centreline
-    assert 527446 < e[pediment].min() < 527447 and 527465 < e[pediment].max() < 527466
+    pediment = (np.abs(e - 527457) < 10) & (up > 24)
+    # the pediment: 18.9 m over its raking cornices, centred 527456.9 E on the crossing of the drive OSM 447322474 (the DSM's apex
+    # at 527454 plus its 1.5 m shift west of OSM, within a metre), its apex 11 m over the pavement (DSM 11.2 m over the DTM), 10 m
+    # off the centreline
+    assert 527447.2 < e[pediment].min() < 527448.2 and 527465.8 < e[pediment].max() < 527466.8
     assert 28.5 < up[pediment].max() < 30.5
     assert 179733 < n[pediment].min() and n[pediment].max() < 179738
     brick = next(m for m in meshes if m.name == "Brick")
@@ -103,23 +104,24 @@ DATA = ROOT / "game/world_data/london_p1"
 
 
 def wall_line():
-    """South Carriage Drive's centreline moved 10 m to its south (hyde_west.wall_line), BNG."""
+    """South Carriage Drive's centreline moved 10 m to its south (hyde_west.wall_line): BNG e, n and the drive's graph height."""
     road = next(e for e in json.loads((DATA / "graph.json").read_bytes())["edges"] if e["id"] == "south-carriage-drive-1")
-    pts = np.array([(p["e"], p["n"]) for p in road["points"] if 527230 < p["e"] < 527615])
-    du = np.gradient(pts, axis=0)
+    pts = np.array([(p["e"], p["n"], p["h"]) for p in road["points"] if 527230 < p["e"] < 527615])
+    du = np.gradient(pts[:, :2], axis=0)
     du /= np.linalg.norm(du, axis=1)[:, None]
-    return pts + 10 * np.stack([du[:, 1], -du[:, 0]], axis=1)
+    return np.column_stack([pts[:, :2] + 10 * np.stack([du[:, 1], -du[:, 0]], axis=1), pts[:, 2]])
 
 
 def wall_crossings():
-    """Where each mapped road (world.json) and footpath (footpaths.json) of the barracks' chunks crosses the wall's line."""
+    """Where each mapped road (world.json) and footpath (footpaths.json) of the barracks' chunks crosses the wall's line:
+    (way, e, n, the way's height, South Carriage Drive's height there, the line's direction, the way's half width)."""
     line = wall_line()
     out = []
     for key in ("1054_359", "1055_359"):
         folder = DATA / "chunks" / key
-        ways = [(r["id"], r["points"]) for r in json.loads((folder / "world.json").read_bytes())["roads"]]
-        ways += [(p["id"], p["points"]) for p in json.loads((folder / "footpaths.json").read_bytes())["paths"]]
-        for way, points in ways:
+        ways = [(r["id"], r["points"], r["width_m"] / 2) for r in json.loads((folder / "world.json").read_bytes())["roads"]]
+        ways += [(p["id"], p["points"], 1.0) for p in json.loads((folder / "footpaths.json").read_bytes())["paths"]]
+        for way, points, half in ways:
             for a, b in zip(points, points[1:]):
                 for p, q in zip(line, line[1:]):
                     d = (b[0] - a[0]) * (q[1] - p[1]) - (b[1] - a[1]) * (q[0] - p[0])
@@ -128,23 +130,112 @@ def wall_crossings():
                     t = ((p[0] - a[0]) * (q[1] - p[1]) - (p[1] - a[1]) * (q[0] - p[0])) / d
                     s = ((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / d
                     if 0 <= t <= 1 and 0 <= s <= 1:
-                        u = (q - p) / np.linalg.norm(q - p)
-                        out.append((way, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2]), u))
+                        u = (q[:2] - p[:2]) / np.linalg.norm(q[:2] - p[:2])
+                        out.append((way, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2]),
+                                    p[2] + s * (q[2] - p[2]), u, half))
     return out
 
 
 def test_wall_opens_wherever_a_mapped_way_crosses_it(barracks):
-    """No brick or stone from 0.3 to 4 m over the way, 1 m either side of its centreline: the drives (447322474 through the park
-    gate, 1561941733 between the west blocks, 447322479 past the east block) and the Park Close footway (19851861)."""
+    """No brick or stone from 0.3 m over the way to 4 m over the higher of the way and South Carriage Drive (the wall's coping
+    follows the drive), across the way's width (a footpath taken as 2 m): the drives (447322474 through the park gate, 1561941733
+    between the west blocks, 447322479 past the east block) and the Park Close footway (19851861)."""
     meshes, _, origin = barracks
     solid = glb_inspect.combine([m for m in meshes if m.name in ("Brick", "Stone")])
     tris = solid.vertices[solid.faces]
     crossings = wall_crossings()
     assert {w.split("/")[-1] for w, *_ in crossings} >= {"osm-447322474", "osm-1561941733", "osm-447322479", "osm-19851861"}
-    for way, e, n, h, u in crossings:
-        probes = np.array([(e + u[0] * k - origin[0], 0, -(n + u[1] * k - origin[1])) for k in np.linspace(-1, 1, 9)])
+    for way, e, n, h, road, u, half in crossings:
+        k = np.linspace(-(half - .05), half - .05, 17)
+        probes = np.array([(e + u[0] * j - origin[0], 0, -(n + u[1] * j - origin[1])) for j in k])
         hits = glb_inspect._vertical_hits(probes, tris)[0]
-        assert not np.any((hits > h + .3) & (hits < h + 4.0)), (way, e, n)
+        assert not np.any((hits > h + .3) & (hits < max(h, road) + 4.0)), (way, e, n)
+
+
+def solid_along_wall(barracks, step=.05):
+    """(e, solid?) along the wall's line every `step` m, 2.4 m over the drive's height (between the wall's foot and its coping):
+    solid where anything of the barracks has a face 0.3-2.9 m over the drive there, the point lies inside a closed solid (more
+    top faces than bottom faces above it) or a face stands within 0.3 m either side of the line."""
+    meshes, whole, origin = barracks
+    tris = whole.vertices[whole.faces]
+    line = wall_line()
+    pts = []
+    for p, q in zip(line, line[1:]):
+        steps = max(1, int(np.ceil(np.hypot(*(q[:2] - p[:2])) / step)))
+        pts += [p + (q - p) * i / steps for i in range(steps)]
+    pts = np.array([p for p in pts if 527231 < p[0] < 527573])
+    probes = np.column_stack([pts[:, 0] - origin[0], np.zeros(len(pts)), -(pts[:, 1] - origin[1])])
+    solid = np.zeros(len(pts), bool)
+    for i in range(0, len(pts), 400):
+        y, up = glb_inspect._vertical_hits(probes[i:i + 400], tris)
+        h = pts[i:i + 400, 2:3]
+        window = np.any((y > h + .3) & (y < h + 2.9), axis=1)
+        inside = np.where(y > h + 2.4, up, 0).sum(1) > 0               # closed solids: one more top than bottom above it
+        solid[i:i + 400] = window | inside
+    for i in np.flatnonzero(~solid):          # a block's face beside the line (its spandrels stand 0.22 m behind its footprint)
+        j = min(i, len(pts) - 2)
+        d = pts[j + 1, :2] - pts[j, :2]
+        side = np.array((-d[1], d[0])) / np.linalg.norm(d) * .3
+        a, b = pts[i, :2] - side, pts[i, :2] + side
+        z = pts[i, 2] + 2.4
+        solid[i] = glb_inspect._segment_hits(np.array([[a[0] - origin[0], z, -(a[1] - origin[1])]]),
+                                             np.array([[b[0] - origin[0], z, -(b[1] - origin[1])]]), tris)
+    return pts[:, 0], solid
+
+
+def test_wall_meets_the_blocks_and_the_gate_without_slots(barracks):
+    """The wall's line is closed (wall, gate or building) everywhere but at the mapped ways that cross it: no slot where the wall
+    meets a block or the gate's side panels (0.15: 1-2 m slots from the 2 m sampling and the 0.4 m footprint offset)."""
+    e, solid = solid_along_wall(barracks)
+    edges = np.flatnonzero(np.diff(solid.astype(int)))
+    starts = [0] if not solid[0] else []
+    opens = []
+    for i in edges:
+        if solid[i]:
+            starts.append(i + 1)
+        elif starts:
+            opens.append((e[starts.pop()], e[i]))
+    if starts:
+        opens.append((e[starts.pop()], e[-1]))
+    ways = [(ce, half) for _, ce, _, _, _, _, half in wall_crossings()]
+    for a, b in opens:
+        # an opening is a way's: it takes a crossing and is no wider than the way plus 0.5 m each side (and a sample)
+        assert any(a - .1 <= ce <= b + .1 and b - a <= 2 * (half + .5) + .15 for ce, half in ways), (round(a, 2), round(b, 2))
+
+
+def test_low_blocks_have_brick_spandrels_and_ribbon_windows(barracks):
+    """Spence's low blocks: brick spandrels and horizontal ribbon windows between the piers, not a full-height glazed core. A
+    horizontal probe into the park face of OSM 633596101 at mid-bay finds brick 0.28 m in (proud of the glazing) on the
+    spandrels and nothing but glass, 0.4 m in, at the windows."""
+    meshes, _, origin = barracks
+    brick = next(m for m in meshes if m.name == "Brick")
+    glass = next(m for m in meshes if m.name == "Slate")                 # the glazing is in the Slate surface
+    stone = next(m for m in meshes if m.name == "Stone")                 # the concrete floor bands
+    bt, gt, st = brick.vertices[brick.faces], glass.vertices[glass.faces], stone.vertices[stone.faces]
+    a, b = np.array((527319.7, 179720.4)), np.array((527274.2, 179718.0))   # the north (park) face, east to west
+    u = (b - a) / np.linalg.norm(b - a)
+    out = np.array((-u[1], u[0])) * -1                                      # outward: north
+    out = out if out[1] > 0 else -out
+    bay = np.linalg.norm(b - a) / round(np.linalg.norm(b - a) / 3.4)
+    p = a + u * bay * 2.5                                                   # mid-bay, between the second and third piers
+    def probe(z, depth, tris):
+        s = np.array([[p[0] + out[0] - origin[0], z, -(p[1] + out[1] - origin[1])]])
+        t = np.array([[p[0] - out[0] * depth - origin[0], z, -(p[1] - out[1] * depth - origin[1])]])
+        return glb_inspect._segment_hits(s, t, tris)
+    zs = np.arange(19.5, 28.9, .05)
+    kind = np.array(["band" if probe(z, .28, st) else "brick" if probe(z, .28, bt) else "glass" if probe(z, .4, gt) else "other"
+                     for z in zs])
+    windows, run = [], []
+    for z, k in zip(zs, [*kind, "end"]):
+        if k == "glass":
+            run.append(z)
+        elif run:
+            if run[0] > zs[0] and k != "end":                                # only windows bounded above and below
+                windows.append(run[-1] - run[0])
+            run = []
+    assert len(windows) >= 2 and all(1.2 < w < 1.7 for w in windows), windows          # ribbon windows about 1.45 m tall
+    assert (kind == "brick").mean() > .35, (kind == "brick").mean()                     # brick reads over glass on the face
+    assert (kind == "glass").mean() < .55, (kind == "glass").mean()
 
 
 def test_wall_ends_at_the_barracks_east_block(barracks):
@@ -218,20 +309,62 @@ def test_bridge_parts_and_budget(bridge):
     assert len(whole.faces) <= 27000
 
 
-@pytest.mark.parametrize("x", [-27.2, -13.6, 0.0, 13.6, 27.2])
+# The arches' axes along the deck: five equal segmental arches spanning the lake between the LiDAR banks (centred 3 m south of
+# the origin, 14.68 m spans on a 16.58 m pitch), the dry (footway) arches on the banks where OSM's tunnel footways pass under the
+# deck (186647531 at -49.1, 161784850 at +44.85).
+RIVER_ARCHES = (-36.16, -19.58, -3.0, 13.58, 30.16)
+DRY_ARCHES = (-50.85, 44.85)
+
+
+@pytest.mark.parametrize("x", RIVER_ARCHES)
 def test_five_segmental_arches_rise_to_their_crowns(bridge, x):
     """Under each river arch the first surface over the lake is the vault's crown, 18.3 m OD; beside it the vault is lower."""
     _, whole, origin = bridge
     crown, side = first_hits(whole, origin, [bridge_point(x, -3), bridge_point(x + 4.5, -3)], 15.0)
     assert abs(crown[0] - 18.3) < .05, crown[:3]
-    assert 16.0 < side[0] < 17.5, side[:3]                       # segmental: radius 7.87 m, centre 10.43 m OD
+    assert 16.0 < side[0] < 17.5, side[:3]                       # segmental: radius 10.74 m, centre 7.56 m OD
 
 
-@pytest.mark.parametrize("x", [-38.6, 38.6])
+@pytest.mark.parametrize("x", DRY_ARCHES)
 def test_dry_arches_at_each_end(bridge, x):
     _, whole, origin = bridge
     (crown,) = first_hits(whole, origin, [bridge_point(x, -3)], 14.0)
-    assert abs(crown[0] - 17.2) < .05, crown[:3]                 # semicircular, 3.2 m across, springing at 15.6
+    assert abs(crown[0] - 17.8) < .05, crown[:3]                 # semicircular, 3.4 m across, springing at 16.1 over the bank
+
+
+def water_rings(keys=("1053_360", "1053_359", "1054_360")):
+    rings = []
+    for key in keys:
+        folder = DATA / "chunks" / key
+        if folder.exists():
+            rings += [np.array(w["polygon"]) for w in json.loads((folder / "world.json").read_bytes())["water"]]
+    return rings
+
+
+def in_ring(ring, e, n):
+    x0, y0, x1, y1 = ring[:, 0], ring[:, 1], np.roll(ring[:, 0], -1), np.roll(ring[:, 1], -1)
+    cross = (y0 > n) != (y1 > n)
+    return bool(np.sum(cross & (e < x0 + (x1 - x0) * (n - y0) / np.where(y1 == y0, 1, y1 - y0))) % 2)
+
+
+@pytest.mark.parametrize("x", DRY_ARCHES)
+def test_dry_arches_stand_on_the_banks(x):
+    """No game water (the OSM lake, which the LiDAR's banks confirm) reaches under a footway arch, face to face."""
+    rings = water_rings()
+    assert rings
+    for dx in np.linspace(-1.7, 1.7, 7):
+        for y in np.linspace(-11.9, 5.6, 8):
+            e, n = bridge_point(x + dx, y)
+            assert not any(in_ring(r, e, n) for r in rings), (x + dx, y)
+
+
+@pytest.mark.parametrize("x", [RIVER_ARCHES[0] - 7.0, RIVER_ARCHES[-1] + 7.0])
+def test_end_arches_span_the_water_to_the_banks(x):
+    """The lake runs under the outer river arches up to their springings: the abutments meet the banks (0.15's arches stopped
+    9 m short of the south bank)."""
+    rings = water_rings()
+    for y in (-11.5, -3.0, 5.2):
+        assert any(in_ring(r, *bridge_point(x, y)) for r in rings), (x, y)
 
 
 def test_deck_spans_the_mapped_ways(bridge):

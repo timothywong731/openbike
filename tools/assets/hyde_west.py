@@ -32,8 +32,9 @@ OSM = {
 BARRACKS_IDS = ["osm-33849701", "osm-633596100", "osm-633596101", "osm-379084043", "osm-379084044", "osm-633596102"]
 BARRACKS = (527420.0, 179720.0)
 # the pediment gate's centre on the frontage: the DSM's gate spans 527445-527463 E, its apex at 527454, which the DSM's 1.5 m shift
-# west of OSM (M10, and the tower here) puts at 527455.5; its opening takes the barracks' drive (OSM 447322474, 527456.9 E)
-GATE_E = 527456.0
+# west of OSM (M10, and the tower here) puts at 527455.5; it is centred on the crossing of the barracks' drive (OSM 447322474, its
+# 4 m ribbon crossing the wall line at 527454.9-527458.9 E), so the drive runs clear between the piers' plinths (4.1 m apart)
+GATE_E = 527456.9
 WALL_OFF = 10.0            # the boundary wall's face from South Carriage Drive's centreline (DSM, and the pediment's photo)
 # the wall ends where its line meets the east block's north face (OSM 633596102): east of there the stables' own face is the
 # boundary (the line runs 0-1.1 m in front of it), and Park Close (OSM 19851861) beyond the block is open (the DSM at ground)
@@ -195,13 +196,23 @@ def disc(m, o, u, n, t, z, r, d0, d1, tone, part="Stone", sides=16):
 
 
 # ---- buildings ------------------------------------------------------------------------------------------------------------------
-def floors(top, pitch, first, band, tone, part="Stone", head=.3):
-    """Spandrel bands: one per floor line from `first` up while a full window still fits under the parapet (1 m below `top`)."""
-    out, z = [], first
-    while z+band-head+1.4 < top-1.0:
-        out.append((z-head, z+band-head, tone, part))
+SILL, WINDOW = .9, 1.45      # a ribbon window's sill over its floor line, and its height
+
+
+def floors(top, pitch, ground, first):
+    """Spence's elevation between the piers (the concept, the photographs): brick spandrels and horizontal ribbon windows, not a
+    full-height glazed core. Per floor line z, from `first` up while a whole window fits under the parapet (1 m below `top`): a pale
+    concrete slab band (z-0.3 to z+0.05) and a window from z+SILL, WINDOW tall; the ground storey's window ends 0.35 m under the
+    first band. Brick fills the rest from the plinth to the parapet, 0.13 m proud of the glazed core (which shows only at the
+    windows), the bands proud of the brick. Rings: (z0, z1, tone, part, outer offset, inner offset)."""
+    lines, z = [], first
+    while z+SILL+WINDOW < top-1.1:
+        lines.append(z)
         z += pitch
-    return out
+    windows = [(first-.65-WINDOW, first-.65)]+[(z+SILL, z+SILL+WINDOW) for z in lines]
+    solid = [ground+.88, *(e for w in windows for e in w), top-.98]
+    out = [(a, b, BRICK, "Brick", -.22, -.38) for a, b in zip(solid[::2], solid[1::2])]   # -.38: not a party wall's -.4 plane
+    return out+[(z-.3, z+.05, CONCRETE, "Stone", -.08, -.45) for z in lines]
 
 
 def block(m, poly, top, bands, bay=3.4, pier=(.8, BRICK, "Brick"), parapet=(1.0, CONCRETE, "Stone"), plinth=(.9, DARK_BRICK, "Brick"),
@@ -216,8 +227,9 @@ def block(m, poly, top, bands, bay=3.4, pier=(.8, BRICK, "Brick"), parapet=(1.0,
     prism(m, offset(plain, -.34), top-.75, top-.5, roof, "Slate")
     if plinth:
         ring(m, offset(plain, -.02), offset(plain, -.42), ground-.3, ground+plinth[0], plinth[1], plinth[2])
-    for z0, z1, tone, part in bands:
-        ring(m, offset(plain, -.08), offset(plain, -.45), z0, z1, tone, part)
+    for z0, z1, tone, part, *depth in bands:
+        outer, inner = depth or (-.08, -.45)
+        ring(m, offset(plain, outer), offset(plain, inner), z0, z1, tone, part)
     ring(m, offset(plain, .12), offset(plain, -.5), top-parapet[0], top, parapet[1], parapet[2])
     k = len(poly)
     for i in range(k):
@@ -349,7 +361,9 @@ def tube(m, line, low, high, width, tone, part, extend=0):
 
 def frontage(m, buildings):
     """The brick boundary wall along the park (3 m, coped), broken by the buildings that stand on the line, by every mapped road and
-    footpath that crosses it (the path's width and 0.5 m each side) and by the pediment gate."""
+    footpath that crosses it (the path's width and 0.5 m each side) and by the pediment gate. The line is searched every 0.1 m so the
+    wall runs exactly to each break: 0.1 m into a block's face and into the gate's side panels (0.15's 2 m samples and 0.4 m
+    clearance left 1-2 m slots), with a cross-section about every 2 m between."""
     bng_line = wall_line()
     line = [(*m.local(e, n), h) for e, n, h in bng_line]
     ways = [(*m.local(e, n), half+.5) for e, n, half in crossings(bng_line)]
@@ -359,27 +373,33 @@ def frontage(m, buildings):
     n = (-n[0], -n[1])                                       # toward the road
     s = ((GATE_E-m.origin[0])-a[0])/u[0]
     o = (a[0]+u[0]*s, a[1]+u[1]*s)
+    blocks = [offset(poly, -.1) for poly in buildings]
     def clear(p):
-        if any(inside(offset(poly, .4), *p[:2]) for poly in buildings):
+        if any(inside(b, *p[:2]) for b in blocks):
             return False
         if any(math.hypot(p[0]-x, p[1]-y) < half for x, y, half in ways):
             return False
-        return abs((p[0]-o[0])*u[0]+(p[1]-o[1])*u[1]) > 8.8          # the gate's side panels take over
-    dense = []
+        return abs((p[0]-o[0])*u[0]+(p[1]-o[1])*u[1]) > 8.8          # the gate's side panels (to 8.9) take over
+    dense = []                                                       # (point, keep: a corner of the line or a 2 m section)
     for p, q in zip(line, line[1:]):
-        steps = max(1, math.ceil(math.hypot(q[0]-p[0], q[1]-p[1])/2))
-        dense += [tuple(a+(b-a)*i/steps for a, b in zip(p, q)) for i in range(steps)]
-    dense.append(line[-1])
+        steps = max(1, math.ceil(math.hypot(q[0]-p[0], q[1]-p[1])/.1))
+        dense += [(tuple(a+(b-a)*i/steps for a, b in zip(p, q)), i == 0 or i % 20 == 0) for i in range(steps)]
+    dense.append((line[-1], True))
     runs, run = [], []
-    for p in dense:
+    for p, keep in dense:
         if clear(p):
-            run.append(p)
+            run.append((p, keep))
         elif run:
             runs.append(run)
             run = []
     runs.append(run)
     for run in runs:
-        if len(run) > 2:
+        run = [p for i, (p, keep) in enumerate(run) if keep or i in (0, len(run)-1)]
+        while len(run) > 2 and math.dist(run[-1][:2], run[-2][:2]) < .5:
+            del run[-2]                                              # no sliver section just short of either end
+        while len(run) > 2 and math.dist(run[0][:2], run[1][:2]) < .5:
+            del run[1]
+        if len(run) > 1 and math.dist(run[0][:2], run[-1][:2]) > .5:
             # the pavement follows the drive (its graph height): the wall's top runs level with it, its foot below the terrain too
             foot = lambda p: min(m.grade(*p[:2]), p[2])-.45
             tube(m, run, foot, lambda p: p[2]+2.95, .45, BRICK, "Brick")
@@ -437,7 +457,7 @@ def barracks():
     tower(m)
     for key, top in (("west-a", 31.0), ("west-b", 30.0)):                   # DSM 30-31 (and a 35 m plant room, left out)
         poly = m.bng(OSM[key])
-        block(m, poly, top, floors(top, 3.0, low(m, poly)+4.0, 1.05, CONCRETE))
+        block(m, poly, top, floors(top, 3.0, low(m, poly), low(m, poly)+4.0))
     # 379084043: the riding school (DSM 24 m OD) west of 527405.5 E, a four-storey block (31 m) east of it
     school = m.bng(OSM["school"])
     cut = 527405.5-m.origin[0]
@@ -445,7 +465,7 @@ def barracks():
     block(m, hall, 22.6, [(low(m, hall)+.9, 20.75, BRICK, "Brick")], bay=5.2, roof=ZINC)
     span = [p[:2] for p in clip(hall, 0, -1, -(179711.2-m.origin[1]))]
     frustum(m, offset(span, -.2), 22.3, offset(span, -7.6), 24.2, ZINC)
-    block(m, east, 31.0, floors(31.0, 3.1, low(m, east)+3.9, 1.05, CONCRETE), party=22.62)  # windowed over the hall's roof
+    block(m, east, 31.0, floors(31.0, 3.1, low(m, east), low(m, east)+3.9), party=22.62)  # windowed over the hall's roof
     # 379084044: the low range to the west (DSM 23 m), the main range along Knightsbridge (eaves 31, zinc mansard to 39.9 m; DSM
     # 40-41) and its north wing (36 m). Split on the OSM corners; "party" marks an edge shared with the next part.
     o = m.origin
@@ -455,7 +475,7 @@ def barracks():
                L(527441.0, 179708.4)])
     wing = ccw([L(527500.1, 179713.7, "party"), L(527523.15, 179713.9), L(527520.8, 179740.0), L(527497.9, 179738.0)])
     for poly, top, first in ((nub, 23.0, 3.6), (rng, 31.0, 4.4), (wing, 36.0, 4.4)):
-        block(m, poly, top, floors(top, 3.15, low(m, poly)+first, 1.1, CONCRETE))
+        block(m, poly, top, floors(top, 3.15, low(m, poly), low(m, poly)+first))
     mansard(m, rng, 31.0, 39.9, 3.6, (31.55, 35.25))
     # 633596102: the east block, four storeys (DSM 31 m) to the south-west, the stables lower (25.5 m) to the north and east
     east_block = m.bng(OSM["east"])
@@ -464,7 +484,7 @@ def barracks():
     south = clip(west_part, 0, 1, 179736.5-o[1])
     north = clip(west_part, 0, -1, -(179736.5-o[1]))
     for poly, top in ((south, 31.0), (north, 25.42), (stables, 25.5)):   # 8 cm apart: their parapets cross the party line
-        block(m, poly, top, floors(top, 3.0, low(m, poly)+3.8, 1.0, CONCRETE), party=25.5 if top > 30 else None)
+        block(m, poly, top, floors(top, 3.0, low(m, poly), low(m, poly)+3.8), party=25.5 if top > 30 else None)
     frontage(m, [m.bng(OSM[k]) for k in OSM])
     return m
 
