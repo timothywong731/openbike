@@ -16,6 +16,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "assets"))
 import glb_inspect  # noqa: E402
+import _glb_helpers as raw  # noqa: E402
 
 MODELS = ROOT / "game/assets/models/landmarks"
 DATA = ROOT / "game/world_data/london_p1"
@@ -49,6 +50,44 @@ def footprint(model):
     return np.array(next(b for b in world["buildings"] if b["id"] == osm)["footprint"])[:, :2]
 
 
+def linear(hexcode):
+    c = np.array([int(hexcode[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+
+def tone_faces(model):
+    """Each triangle's centroid in BNG metres (as mesh()) and its tone's linear colour (the kit's Finish attribute, one per face)."""
+    e0, n0 = site(model)
+    gltf, binary = raw.read(MODELS / f"{model}.glb")
+    cents, cols = [], []
+    for m, mesh_doc in zip(glb_inspect.load(MODELS / f"{model}.glb"), gltf["meshes"]):
+        prim, = mesh_doc["primitives"]
+        rgb = raw.accessor(gltf, binary, prim["attributes"]["COLOR_0"])[:, :3]
+        v = np.column_stack([m.vertices[:, 0] + e0, -m.vertices[:, 2] + n0, m.vertices[:, 1]])
+        cents.append(v[m.faces].mean(1))
+        cols.append(rgb[m.faces[:, 0]])
+    return np.vstack(cents), np.vstack(cols)
+
+
+def is_tone(cols, hexcode):
+    return np.abs(cols - linear(hexcode)).max(1) < .01
+
+
+def sah_front():
+    """South Africa House's frame (x along its square front, as the script lays it out) and its front's OSM edge: a point of it and
+    its unit normal out toward the square."""
+    e, n, a = BUILDINGS["south-africa-house"][2]
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+
+    def frame(p):
+        return np.column_stack([(p[:, 0] - e) * c + (p[:, 1] - n) * s, -(p[:, 0] - e) * s + (p[:, 1] - n) * c])
+    fp = frame(footprint("south-africa-house"))
+    p, q = max(((p, q) for p, q in zip(fp, np.roll(fp, -1, 0)) if (p[0] - 18) * (q[0] - 18) < 0), key=lambda e: e[0][1] + e[1][1])
+    d = (q - p) / np.linalg.norm(q - p)
+    normal = np.array([-d[1], d[0]])
+    return frame, p, normal if normal[1] > 0 else -normal
+
+
 def top_at(model, x, y):
     """The highest surface of the model over a point of its script's frame (metres OD)."""
     e, n, a = BUILDINGS[model][2]
@@ -67,14 +106,23 @@ def top_at(model, x, y):
     return (l1 * a_[:, 2] + l2 * b_[:, 2] + l3 * c_[:, 2])[hit].max()
 
 
+ENTRANCE_OUT = 2.34   # South Africa House's entrance base (and its granite foot) out of the square front, along the front's normal
+
+
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_stands_on_its_osm_footprint(model):
+    """Out to its footprint's edges and 1 m past them at most (cornices, courses; the porticoes stand inside them). South Africa House's
+    entrance base stands ENTRANCE_OUT out of its square front (the DSM's front stands 3 m west of the OSM outline): measured along the
+    front's normal (the front is not on a grid axis), and the rest of the house as the others."""
     v, fp = mesh(model)[0], footprint(model)
-    # out to its footprint's edges (porticoes inside them); South Africa House's entrance base stands 2.3 m out (the DSM's front
-    # stands 3 m west of the OSM outline)
+    if model == "south-africa-house":
+        frame, p, normal = sah_front()
+        out = (frame(v[:, :2]) - p) @ normal
+        assert 2.2 < out.max() <= ENTRANCE_OUT + .05, out.max()   # 2.34 from the modelled front, 2.37 from the OSM edge
+        v = v[out <= 1.0]
     for k in (0, 1):
-        assert fp[:, k].min() - 2.3 < v[:, k].min() < fp[:, k].min() + 1.0, (model, "min", k)
-        assert fp[:, k].max() - 1.0 < v[:, k].max() < fp[:, k].max() + 2.3, (model, "max", k)
+        assert fp[:, k].min() - 1.0 < v[:, k].min() < fp[:, k].min() + 1.0, (model, "min", k)
+        assert fp[:, k].max() - 1.0 < v[:, k].max() < fp[:, k].max() + 1.0, (model, "max", k)
 
 
 def test_national_gallery_heights():
@@ -103,16 +151,10 @@ def test_south_africa_house_heights():
 def test_south_africa_house_columns_stand_on_its_entrance_base():
     """HE 1066238: the four Corinthian columns at the centre of the square front rest on a projecting base, the main entrance, and
     carry a projecting balcony; the DSM's projection is 12 m wide about frame x 18. None of it is a column on the pavement."""
-    e, n, a = BUILDINGS["south-africa-house"][2]
-    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
-    def frame(p):
-        return np.column_stack([(p[:, 0] - e) * c + (p[:, 1] - n) * s, -(p[:, 0] - e) * s + (p[:, 1] - n) * c])
-    fp, v = frame(footprint("south-africa-house")), mesh("south-africa-house")[0]
-    p, q = max(((p, q) for p, q in zip(fp, np.roll(fp, -1, 0)) if (p[0] - 18) * (q[0] - 18) < 0), key=lambda e: e[0][1] + e[1][1])
-    d = (q - p) / np.linalg.norm(q - p)                                         # the front's OSM edge, the square to its +y side
-    normal = np.array([-d[1], d[0]])
+    frame, p, normal = sah_front()                                              # the front's OSM edge, the square to its +y side
+    v = mesh("south-africa-house")[0]
     f = frame(v[:, :2])
-    x, out, z = f[:, 0], (f - p) @ (normal if normal[1] > 0 else -normal), v[:, 2]
+    x, out, z = f[:, 0], (f - p) @ normal, v[:, 2]
     base = (out > 2.0) & (z < 13.0) & (abs(x - 18) < 8)                         # the street (10.7 m OD) to the base's top (15.2)
     assert base.any() and x[base].min() < 12.8 and x[base].max() > 23.2         # a solid front, the projection's width
     street = (out > .5) & (z < 14.0) & (abs(x - 18) < 12)
@@ -122,17 +164,32 @@ def test_south_africa_house_columns_stand_on_its_entrance_base():
         assert (abs(x[shafts] - col) < .6).any(), col
 
 
+def test_south_africa_house_main_entrance_is_a_doorway():
+    """HE 1066238: the projecting base at the centre of the square front is the main entrance: a round-headed doorway, its doors
+    down to the street (10.7 m OD) and a fanlight in its head, not a glazed window. On the base's face, within 0.9 m of its centre
+    line and 11.0-13.2 m OD: door leaves, no glass."""
+    frame, p, normal = sah_front()
+    cents, cols = tone_faces("south-africa-house")
+    f = frame(cents[:, :2])
+    zone = (np.abs(f[:, 0] - 18) < .9) & ((f - p) @ normal > 2.0) & (cents[:, 2] > 11.0) & (cents[:, 2] < 13.2)
+    assert is_tone(cols[zone], "3a302c").sum() >= 4, "door leaves"
+    assert not is_tone(cols[zone], "4a5f70").any(), "no glass below the fanlight"
+    head = (np.abs(f[:, 0] - 18) < .9) & ((f - p) @ normal > 2.0) & (cents[:, 2] > 14.0) & (cents[:, 2] < 15.3)
+    assert is_tone(cols[head], "4a5f70").any(), "the fanlight"
+
+
 def test_grand_buildings_heights():
     assert abs(top_at("grand-buildings", -10, 0) - 43.0) < 1.5               # the mansard
 
 
 def neighbours(model):
-    """Every other OSM building footprint of the square's four chunks (the game draws them, or another landmark stands on them)."""
+    """Every other OSM building footprint of the square's four chunks (the game draws them, or another landmark stands on them), with
+    the top the game draws it to (base_h + height_m, m OD)."""
     own = BUILDINGS[model][0]
     for chunk in ("1059_360", "1060_360", "1059_361", "1060_361"):
         for b in json.loads((DATA / f"chunks/{chunk}/world.json").read_text(encoding="utf-8"))["buildings"]:
             if b["id"] != own and len(b["footprint"]) > 2:
-                yield b["id"], np.array(b["footprint"])[:, :2]
+                yield b["id"], np.array(b["footprint"])[:, :2], b["base_h"] + b["height_m"]
 
 
 def inside(poly, pts):
@@ -162,21 +219,34 @@ def along(a, b, step):
 
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_keeps_out_of_its_neighbours(model):
-    """No part of the model, in plan, reaches more than 0.1 m into another building's OSM footprint: every triangle edge sampled every
-    0.2 m (a long face whose ends stand clear can still cross a neighbour's corner), so a party wall carries no windows, pilasters or
-    courses standing out of it, and a cornice stops at the neighbour's face (the neighbour is drawn there: the National Gallery against
-    the National Portrait Gallery osm-59161723 and the Sainsbury Wing osm-1387097847, Canada House against Oceanic House osm-369234481,
-    South Africa House against osm-2034084)."""
+    """No part of the model below a neighbour's drawn top reaches, in plan, more than 0.1 m into that building's OSM footprint: every
+    triangle edge sampled every 0.2 m (a long face whose ends stand clear can still cross a neighbour's corner), so a party wall carries
+    no windows, pilasters or courses standing out of it, and a cornice stops at the neighbour's face (the neighbour is drawn there: the
+    National Gallery against the National Portrait Gallery osm-59161723 and the Sainsbury Wing osm-1387097847, Canada House against
+    Oceanic House osm-369234481, South Africa House against osm-2034084). Above a lower neighbour's top (the Sainsbury Wing's link,
+    drawn to 19.8 m OD) the wall is open air, and its windows stand out of it as anywhere."""
     v, f = mesh(model)
     e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
-    a, b = v[e[:, 0], :2], v[e[:, 1], :2]
-    for osm, poly in neighbours(model):
-        meets = (np.minimum(a, b) <= poly.max(0)).all(1) & (np.maximum(a, b) >= poly.min(0)).all(1)
+    a, b = v[e[:, 0]], v[e[:, 1]]
+    for osm, poly, top in neighbours(model):
+        meets = (np.minimum(a, b)[:, :2] <= poly.max(0)).all(1) & (np.maximum(a, b)[:, :2] >= poly.min(0)).all(1)
         if not meets.any():
             continue
         pts = along(a[meets], b[meets], .2)
+        pts = pts[pts[:, 2] < top, :2]
         d = depth(poly, pts[inside(poly, pts)])
         assert not (d > .1).any(), (model, osm, int((d > .1).sum()), round(float(d.max()), 2))
+
+
+def test_national_gallery_west_end_keeps_its_upper_window_over_the_sainsbury_link():
+    """Where the Sainsbury Wing (osm-1387097847, drawn to base_h + height_m, 19.8 m OD) meets the National Gallery's west end, only the
+    storeys below its top are left out: the window above it comes back (0.17 left the whole bay blank), and none stands below it."""
+    poly, top = next((poly, top) for osm, poly, top in neighbours("national-gallery") if osm == "osm-1387097847")
+    cents, cols = tone_faces("national-gallery")
+    glass = cents[is_tone(cols, "526b7e")]
+    near = glass[depth(poly, glass[:, :2]) < 1.0]
+    assert (near[:, 2] > top).any(), "the upper window over the link"
+    assert not (near[:, 2] < top).any(), "no window below the link's top"
 
 
 @pytest.mark.parametrize("model", BUILDINGS)
