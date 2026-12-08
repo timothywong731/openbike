@@ -222,9 +222,10 @@ public sealed class LondonFrontages
     /// alternatives (InStone: the mansion, or the stone arcade), then the picked family and (not in Clubland) its alternatives, first on
     /// height and storeys, then on height alone; else the elevation nearest its height, stretched or squashed (0.17: The Cumberland at
     /// Marble Arch, 33 m, lost every front to the bare shell, far worse than its front a storey off, as 0.16 had it), for a stone
-    /// building among the stone families only (the mansion, the palazzo and the Nash stucco terrace, or the stone arcade and balconied
-    /// retail), pinned to that elevation where the others stand further off. Without the kit, or for the families with fixed heights
-    /// (the Tudor court, the pavilions), the picked family.</summary>
+    /// building among the stone families only (the mansion, the Portland-stone hotel, the palazzo and the Nash stucco terrace, or the
+    /// stone arcade, the balconied retail and the hotel), in Clubland among its own family and the hotel, pinned to that elevation where
+    /// the others stand further off. Without the kit, or for the families with fixed heights (the Tudor court, the pavilions), the
+    /// picked family.</summary>
     (LondonBay Bay, int? Elevation) Fits(LondonBay picked, int? pinned, LondonRoof? roof, bool backdrop, double height, FacadeTags? tags,
         bool clubland, LondonMasonry masonry)
     {
