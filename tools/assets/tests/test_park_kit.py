@@ -26,7 +26,7 @@ SWATCHES = {   # park_kit.SWATCHES
     "pk-york": "e7c9ae", "pk-granite": "a99e8e", "pk-red": "b82424", "pk-red-edge": "d43e32", "pk-red-shadow": "7f2426",
     "pk-glass": "4d6876", "pk-glass-dark": "3b515c", "pk-water": "5f8ea0", "pk-leaf": "a5b721", "pk-leaf-under": "304f11",
     "pk-flower-red": "d8483a", "pk-flower-pink": "e47aa0", "pk-flower-white": "f2e8d8", "pk-flower-purple": "8a5fb0",
-    "pk-flower-yellow": "eac536", "pk-basket-leaf": "466f24", "pk-basket-under": "263f12", "pk-planter": "2f3236", "pk-blue": "2463a5", "pk-screen": "9aa7a6", "pk-galv": "94968c",
+    "pk-flower-yellow": "eac536", "pk-basket-leaf": "4f8030", "pk-basket-under": "2f4f1a", "pk-planter": "2f3236", "pk-blue": "2463a5", "pk-screen": "9aa7a6", "pk-galv": "94968c",
     "pk-ink": "22272d", "pk-brass": "a28b52",
 }
 GLBS = [n + s for n in KIT for s in ("", "-lod1")]
@@ -168,11 +168,68 @@ def test_the_planting_drapes_a_little_below_each_bowl_which_hangs_where_it_did(n
     assert abs(mount + bowl - 2.75) < .01, (mount, bowl)
 
 
-@pytest.mark.parametrize("name", BASKETS)
-def test_flowers_in_hashed_clusters_of_three_bedding_colours(name):
-    """The flowers are pink, purple and white only, in clusters of different sizes (white single facets: bacopa, not grey blocks), and
-    the two baskets are not one another's mirror."""
-    corners, swatches = basket_faces(name)
+def inside(p, tris):
+    """Is point p inside the closed triangles (n, 3, 3)? Parity of a ray's crossings (Moller-Trumbore), along a skew direction."""
+    d = np.array([.137, .271, .953])
+    e1, e2 = tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    h = np.cross(d, e2)
+    a = np.einsum("ij,ij->i", e1, h)
+    ok = np.abs(a) > 1e-12
+    f = np.where(ok, 1 / np.where(ok, a, 1), 0)
+    s = p - tris[:, 0]
+    u = f * np.einsum("ij,ij->i", s, h)
+    q = np.cross(s, e1)
+    v = f * (q @ d)
+    t = f * np.einsum("ij,ij->i", e2, q)
+    return int((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-9)).sum()) % 2 == 1
+
+
+def flower_groups(corners, faces):
+    """The flower faces grouped by shared corners: [(face indices)]."""
+    keys = [{tuple(v) for v in corners[i].round(4)} for i in faces]
+    seen, groups = set(), []
+    for i in range(len(faces)):
+        if i in seen:
+            continue
+        todo, group = [i], []
+        seen.add(i)
+        while todo:
+            j = todo.pop(); group.append(faces[j])
+            for k in range(len(faces)):
+                if k not in seen and keys[j] & keys[k]:
+                    seen.add(k); todo.append(k)
+        groups.append(group)
+    return groups
+
+
+def test_near_baskets_are_dotted_with_small_flowers():
+    """Wave G (0.17 review: "dark faceted planter balls" at Trafalgar Square): the near basket's flowers are no longer whole facets of
+    the leaf but small closed tufts standing out of it, as the concept's dotted baskets: each a group of four triangles at most 0.18 m
+    across, set in the leaf and standing out of it, at least 12 a basket, in the three bedding colours, the two baskets unlike."""
+    corners, swatches = basket_faces("hanging-baskets")
+    flower = [i for i, s in enumerate(swatches) if s and s.startswith("pk-flower")]
+    assert {swatches[i] for i in flower} == BLOOM
+    groups = flower_groups(corners, flower)
+    assert all(len(g) == 4 for g in groups), [len(g) for g in groups]
+    leaf = corners[[s in ("pk-basket-leaf", "pk-basket-under") for s in swatches]]   # the two closed mounds
+    sides = {-1: [], 1: []}
+    for g in groups:
+        pts = np.unique(corners[g].reshape(-1, 3).round(5), axis=0)
+        assert np.ptp(pts, 0).max() <= .18, np.ptp(pts, 0)
+        side = 1 if pts[:, 0].mean() > 0 else -1
+        centre = np.array([side * .55, .38, 0])   # the mound's: 0.55 m out along the bar, 0.32 m over the bowl's foot + DRAPE
+        tip = np.linalg.norm(pts - centre, axis=1).argmax()
+        foot = np.delete(pts, tip, 0).mean(0)
+        assert inside(foot, leaf) and not inside(pts[tip], leaf), "set in the leaf, its tip standing out of it"
+        sides[side].append(tuple(pts.mean(0).round(2) * [-side, 1, 1]))
+    assert len(sides[-1]) >= 12 and len(sides[1]) >= 12, {k: len(v) for k, v in sides.items()}
+    assert set(sides[-1]) != set(sides[1]), "the two baskets bloom differently"
+
+
+def test_far_basket_flowers_in_hashed_clusters_of_three_bedding_colours():
+    """LOD1's flowers are pink, purple and white only, in clusters of different sizes (white single facets: bacopa, not grey blocks),
+    and the two baskets are not one another's mirror."""
+    corners, swatches = basket_faces("hanging-baskets-lod1")
     flower = [i for i, s in enumerate(swatches) if s and s.startswith("pk-flower")]
     assert {swatches[i] for i in flower} == BLOOM
     keys = [{tuple(v) for v in corners[i].round(4)} for i in flower]

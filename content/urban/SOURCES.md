@@ -154,7 +154,7 @@ England list entry 1231392 (the Hyde Park bandstand on Serpentine Road: octagona
 railing under an ogee roof); the surviving green cabmen's shelters (timber, panelled, a louvred roof vent) and K2 kiosks as seen on
 Wikimedia Commons and Geograph photographs. Placement comes from OpenStreetMap (ODbL) through `tools/worldbuild/worldbuild/parkkit.py`.
 Triangles (LOD0/LOD1): bandstand 1,528/400, K2 860/204, pavilion 712/264, cabmen's shelter 664/128, park fountain 632/172, kiosk
-416/120, basket pair 260/100, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
+416/120, basket pair 396/100, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
 errors on all 22.
 
 The hanging baskets were redrawn in M12 (2026-12-07), a design call made by realism: London's council summer baskets are mounds of
@@ -165,6 +165,13 @@ tentacles from the saddle; since the fix round its underside is instead draped i
 hanging 0.12 m below the bowl, leafy: flowers are seeded only above the drape (its stretched facets read as flat flower panels from
 below), so the two LODs match. The asset's base is that lowest point, so `HangingBaskets.MountM` is 2.63 m: the bowls hang at 2.75 m,
 where they always did, and the planting's lowest point 0.33 m above the lane corridor's 2.3 m. One material, as before.
+Wave G (0.18) answered the 0.17 review's "dark faceted planter balls" at Trafalgar Square (C-trafalgar-eye), again by realism and
+the concept "Trafalgar Square.png" (a fresh green mound dotted with many small pink blooms): a petunia is far smaller than one of
+the mound's facets, so whole flowering facets read as painted panels on a ball. The near basket's flowers are now 17 small closed
+tufts each (four triangles, 0.055-0.08 m in radius, set in the leaf at hashed corners on the mound's lumps above the drape, the tip
+standing 0.03 m out), pink, purple and bacopa white in turn, and its leaf is all green; LOD1 keeps its flowering facets, in clusters
+of one to three (were four). The leaf is a fresher green (#4f8030, under #2f4f1a, were #466f24 and #263f12) and each mound lumpier
+(its corners' radii hashed over 26 %, were 16 %). 396 / 100 triangles (were 260 / 100), within the small-kit budget of 400 / 150.
 
 ## The Mall's garden wall
 
