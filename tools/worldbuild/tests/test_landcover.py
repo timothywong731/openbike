@@ -116,3 +116,23 @@ def test_a_sliver_of_grass_ringed_by_road_is_road():
     want[2:4, 2:4] = R
     got = islands_to_road(lc)
     assert (got == want).all(), np.argwhere(got != want)
+
+
+def test_a_park_tree_on_road_ground_off_the_ribbons_stands_in_grass():
+    """West Carriage Drive: kept OSM trees stood on the asphalt-coloured strip that islands_to_road and the road paint left between the
+    drawn carriageway and the lawn. Road cells within TREE_GRASS_M of a tree in a park, off every drawn ribbon, are grass; under a
+    ribbon, outside a park and on paving they keep their class."""
+    import numpy as np
+    from shapely.geometry import LineString, box
+    from worldbuild.landcover import grass_under_trees
+    G, R, U = 1, 4, 0
+    info = dict(e0=0.0, n0=0.0, cell_m=2.0, cols=41, rows=21)
+    lc = np.full((21, 41), R, np.uint8)
+    lc[:, 28:] = U                                                    # paving from e 55
+    ribbon = LineString([(0, 10), (80, 10)]).buffer(3.5)               # the drawn carriageway, n 6.5-13.5
+    park = box(0, 0, 40, 40)
+    grass_under_trees(lc, info, [(10, 16), (50, 16), (58, 16)], [park, box(56, 0, 80, 40)], ribbon)
+    assert lc[8, 5] == G and lc[9, 5] == G and lc[7, 5] == G          # round the park tree (n 14-18)...
+    assert lc[6, 5] == R and lc[5, 5] == R                            # ...but not under the ribbon (n 12, 10)
+    assert lc[8, 25] == R                                             # a tree outside the parks: no grass
+    assert lc[8, 29] == U and lc[8, 30] == U                          # paving keeps its class

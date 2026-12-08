@@ -178,8 +178,30 @@ public static class StreetFurniture
     /// <summary>A building's face allowance for ClearOfBuildings: the FaceM of the model standing in its stead (a hero whose GLB is there,
     /// or a Regent's model), else 0 (a plain building, drawn from its outline).</summary>
     public static double FaceM(string area, string buildingId, IReadOnlySet<string> heroes, RegentsSet regents) =>
-        (NearbySite.ReplacedBy(area, buildingId) is { } hero && heroes.Contains(hero) ? hero : regents.ReplacedBy(area, buildingId)) is { } model
-            ? FaceMs.GetValueOrDefault(model, LandmarkFaceM) : 0;
+        Model(area, buildingId, heroes, regents) is { } model ? FaceMs.GetValueOrDefault(model, LandmarkFaceM) : 0;
+
+    static string? Model(string area, string buildingId, IReadOnlySet<string> heroes, RegentsSet regents) =>
+        NearbySite.ReplacedBy(area, buildingId) is { } hero && heroes.Contains(hero) ? hero : regents.ReplacedBy(area, buildingId);
+
+    /// <summary>Where an OSM railing (a run of sections at 0-1.5 m) keeps off a model otherwise than the street kit does, its parts at
+    /// railing height measured against the GLB: Cumberland Terrace's arches between its blocks stand 6.42 m proud, further than its
+    /// porticos (FaceM 3.5), and Apsley House stands 0.99 m proud but for its forecourt screens (ApsleyFront), which its 7.71 m is for:
+    /// a railing along its east elevation, where the model has none, stays.</summary>
+    static readonly Dictionary<string, double> RailFaceMs = new() { ["cumberland-terrace"] = 6.5, ["apsley-house"] = 1.0 };
+
+    /// <summary>Apsley House's forecourt front (apsley-house.glb 0-3 m over the ground): a screen wall between two gate piers each side
+    /// of the portico, all in one line 5.1-7.7 m proud of its OSM outline, from the SW pier's west face to the SE pier's east face.</summary>
+    static readonly double[][] ApsleyFront = [[528372.72, 179876.30], [528372.41, 179877.12], [528402.15, 179888.54], [528402.46, 179887.72]];
+
+    /// <summary>For ClearOfBuildings, what an OSM railing keeps off on a building's footprint: nothing on a plain building; where a model
+    /// stands in its stead, the footprint its RailFaceMs proud (else its FaceM), and Apsley House's forecourt front.</summary>
+    public static IEnumerable<(double[][] Footprint, double FaceM)> RailOutlines(string area, string buildingId, double[][] footprint,
+        IReadOnlySet<string> heroes, RegentsSet regents)
+    {
+        if (Model(area, buildingId, heroes, regents) is not { } model) yield break;
+        yield return (footprint, RailFaceMs.TryGetValue(model, out var rail) ? rail : FaceMs.GetValueOrDefault(model, LandmarkFaceM));
+        if (model == "apsley-house") yield return (ApsleyFront, 0);
+    }
 
     /// <summary>For <c>free</c>: may a piece r in radius stand at (e, n) as far as the buildings go? Never inside a footprint (where a
     /// kerb's footway side runs into a building, the footway is not there), and BuildingClearM off each building's face, FaceM proud of

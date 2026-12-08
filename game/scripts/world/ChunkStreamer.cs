@@ -49,6 +49,9 @@ public partial class ChunkStreamer : Node3D {
   public event Action<ChunkInfo, Heightmap, object?>? Added;
   public event Action<ChunkInfo>? Dropped;
   readonly System.Collections.Concurrent.ConcurrentDictionary<string, (Heightmap Hm, object? Life)> _life = new(); // built, not yet added
+  // Each chunk's landmark footprints (SceneryBuilder.Models), read once: a chunk's railings keep off its neighbours' too, as a model's
+  // outline is centred in one chunk (Hanover Terrace's west end stands over the seam)
+  readonly System.Collections.Concurrent.ConcurrentDictionary<string, (double[][] Footprint, double FaceM)[]> _models = new();
   void Event(string e) { if (Events.Count < 1000) Events.Add($"{DateTime.Now:HH:mm:ss.fff} {e}"); }
 
   /// <summary>The kit its chunks are built with (the hand-placed dressing scenes place their trees from it).</summary>
@@ -178,7 +181,11 @@ public partial class ChunkStreamer : Node3D {
     WorldLoader.Ground(steps, w, hm, lc, _kit);
     RoadMarks.Chunk(steps, w, hm, lc, _edges, c, _kit);
     var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
-    SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths);
+    _models.TryAdd(c.Id, SceneryBuilder.Models(w, _kit));
+    var (cx, cz) = (int.Parse(c.Id.Split('_')[0]), int.Parse(c.Id.Split('_')[1]));
+    var models = _ix.Chunks.Where(n => n.Id.Split('_') is [var x, var z] && Math.Abs(int.Parse(x) - cx) <= 1 && Math.Abs(int.Parse(z) - cz) <= 1)
+      .SelectMany(n => _models.GetOrAdd(n.Id, id => SceneryBuilder.Models(WorldData.Parse(Godot.FileAccess.GetFileAsString(_dir + id + "/world.json")), _kit)));
+    SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths, [.. models]);
     object? life = null;
     try { life = BuildLife?.Invoke(c, json, w.Terrain, lc, paths); }
     catch (Exception e) { GD.PushError($"Chunk {c.Id}: its world life failed; the chunk loads without it: {e}"); } // never the ground's fault

@@ -22,7 +22,7 @@ public readonly record struct LondonBayLook(LondonBay Bay, int Variant, uint Pai
 /// <summary>Fits sourced architectural bays to the road-facing walls of existing BNG building footprints.</summary>
 public sealed class LondonFrontages
 {
-    readonly (string Id, double Width, double[][] Points)[] _roads;
+    readonly (string Id, double Width, double[][] Points, string Name)[] _roads;
     readonly LineIndex _routeViews = new();
     readonly LineIndex _streets = new();   // every carriageway the chunk knows: does a corner block's side wall face a street?
     readonly LondonFacadeData? _facades;
@@ -40,7 +40,7 @@ public sealed class LondonFrontages
         foreach (var e in all)
             _routeViews.Add(e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), Math.Max(4, e.WidthM) / 2);
         var main = all.Where(e => IsRoad(e.Id))
-            .Select(e => (e.Id, e.WidthM, e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray())).ToArray();
+            .Select(e => (e.Id, e.WidthM, e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), e.RoadName)).ToArray();
         var district = new LineIndex();
         foreach (var road in main) district.Add(road.Item3, 0);
         var side = (sideStreets ?? []).Where(r => r.WidthM >= 5 && !string.IsNullOrEmpty(r.Name));
@@ -48,12 +48,12 @@ public sealed class LondonFrontages
         foreach (var r in side) _streets.Add(r.Points, r.WidthM / 2);
         var park = all.Where(e => IsParkFrontage(e.Id) || e.Id == "the-mall")
             .Select(e => (e.Id, e.WidthM, e.Points.Where((_, i) => i % 4 == 0)
-                .Select(p => new[] { p.E, p.N, p.H }).ToArray()));
+                .Select(p => new[] { p.E, p.N, p.H }).ToArray(), e.RoadName));
         // With facades.json, F2's streets beyond the district are a backdrop: only their own buildings get frontages there.
         var backdrop = facades is null ? [] : side.Where(r => LondonFacades.IsFittedStreet(r.Name))
-            .Select(r => (Backdrop, r.WidthM, r.Points.Where(p => !district.Near(p[0], p[1], 58)).ToArray()));
+            .Select(r => (Backdrop, r.WidthM, r.Points.Where(p => !district.Near(p[0], p[1], 58)).ToArray(), r.Name));
         _roads = [.. main, .. park, .. side.Select(r => ("side-street", r.WidthM, r.Points
-            .Where(p => district.Near(p[0], p[1], 58)).ToArray())), .. backdrop];
+            .Where(p => district.Near(p[0], p[1], 58)).ToArray(), r.Name)), .. backdrop];
         _roads = [.. _roads.Where(r => r.Points.Length > 0)];
     }
 
@@ -110,10 +110,11 @@ public sealed class LondonFrontages
                         Elevation: 0, Height: ShellHeight(building, tags));
                 continue;
             }
-            var road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco");
+            var road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco", out var street);
             // Off a fitted street a backdrop street is not this wall's: fall back to the road it faced before F2.
             if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street))
-                road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco", backdrops: false);
+                road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco", out street,
+                    backdrops: false);
             var bay = NamedBay(building, outNorth, width);
             if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
                 building.HeightM >= 8 && (width >= 8 || i == primaryWall))
@@ -139,10 +140,11 @@ public sealed class LondonFrontages
             // M12: a front sourced one by one keeps its family; any other fits its building as best its character can (Fits).
             var (style, elevation) = sourced is not null || named is not null ? (picked, pinned)
                 : Fits(picked, pinned, roof, road == Backdrop, building.HeightM, tags, clubland, masonry, mews);
-            // Wave G: the hotel's two elevations of a roofline differ by their ground floor, not their height: the shop podium for a
-            // building with shopfronts, else the hotel or mansion entrance.
+            // Wave G: the hotel's two elevations of a roofline differ by their ground floor, not their height: the shop podium where the
+            // wall has shopfronts, else the hotel or mansion entrance. By the street the wall faces (its address's where it faces none):
+            // the Oxford Street front of osm-200228189, its address North Row, had lost its three shops to the entrance floor.
             if (style == LondonBay.MansionHotel)
-                elevation = (elevation ?? (roof == LondonRoof.Mansard ? 2 : 0)) & ~1 | (shop ? 0 : 1);
+                elevation = (elevation ?? (roof == LondonRoof.Mansard ? 2 : 0)) & ~1 | (LondonFacades.Shopfront(tags, seed, street) ? 0 : 1);
             var expectedWidth = style switch
             {
                 LondonBay.DepartmentStore => 6.6,
@@ -362,10 +364,12 @@ public sealed class LondonFrontages
         return inside ? nearest : 0;
     }
 
+    // The road id the wall faces (street: its name), or null.
     string? Facing(double east, double north, double outEast, double outNorth, double baseH, double heightM, double width, bool nash,
-        bool backdrops = true)
+        out string? street, bool backdrops = true)
     {
         string? nearest = null;
+        street = null;
         var best = double.PositiveInfinity;
         foreach (var road in _roads)
         foreach (var p in road.Points)
@@ -390,6 +394,7 @@ public sealed class LondonFrontages
             var score = outward * outward + along * along;
             if (score >= Math.Min(best, maxDistance * maxDistance)) continue;
             nearest = road.Id;
+            street = road.Name;
             best = score;
         }
         return nearest;

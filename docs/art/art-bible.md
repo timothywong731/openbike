@@ -61,7 +61,7 @@ material name (`AssetLibrary.Specular`).
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
 | gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial and Park Crescent |
 | bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups (the albedo of the Memorial groups and the other statues: `facet.py` bronze) |
-| dark bronze (Landseer lions) | #886849 (golden hour) | #3d3c3b (midday) | #32373c (overcast) | **#2c2b29** (cavity #121311, worn ridge #44453f: `facet.py` dark-bronze; wave G, was #2c2925 / #4a4136) | the lions' near-black patina, as Napier's and George IV's read: at #59504e the golden-hour sun read their broad flanks gold, at #2c2925 orange-brown (saturation 0.53), and a neutral #2a2c2b read blue-steel under overcast; the columns here are the sunlit flank in each preset (C-trafalgar-eye). Higher specular, lower roughness and metallic variants (wave G, measured in `game/assets/SOURCES.md`) took the golden-hour flank under saturation 0.4 only by turning the lions pale tan, glinting or blue-black at midday, so the material stays at specular 0.5, roughness 0.7, metallic 0.1: the concept's lions (0.10-0.13) are under a high sun, where the midday flank reads 0.03 |
+| dark bronze (Landseer lions) | #886849 (golden hour) | #3d3c3b (midday) | #32373c (overcast) | **#2c2b29** (cavity #121311, worn ridge #44453f: `facet.py` dark-bronze; wave G, was #2c2925 / #4a4136) | the lions' near-black patina, as Napier's and George IV's read: at #59504e the golden-hour sun read their broad flanks gold, at #2c2925 orange-brown (saturation 0.53), and a neutral #2a2c2b read blue-steel under overcast; the columns here are the sunlit flank in each preset (C-trafalgar-eye). Higher specular, lower roughness and higher metallic variants (wave G, measured in `game/assets/SOURCES.md`) took the golden-hour flank under saturation 0.4 only by turning the lions pale tan, glinting or blue-black at midday, so the material stays at specular 0.5, roughness 0.7, metallic 0.1: the concept's lions (0.10-0.13) are under a high sun, where the midday flank reads 0.03 |
 | cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234), as London Iron | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
 | asphalt | #8b7b80 | #7b707b | #6f6674 | **#807579** | Westminster, Whitehall |
@@ -200,10 +200,13 @@ people, landmarks) switch on their own distance.
 preset's 1 px threshold). Audited with a scratch harness: each GLB alone in golden-hour light from the WSW, 1920x1080, the camera 1.7 m
 above its base at 150, 300, 600 and 1000 m, triangles drawn with the LOD threshold at 1 px and at 0, and the two frames compared. Wave
 G re-ran it on main (e09ebd2, with this wave's South Africa House and National Gallery rebuilds) over all 51 heroes, the three
-Regent's Park pieces added since (`doric-villa`, `york-terrace-east-21-22`, `park-square-garden-office`) among them. The import LOD
-never visibly breaks a hero (mean pixel difference from LOD0 at most 1.36/255, on the 3 px gate pier at 1000 m; every other hero
-under 0.9), but on these flat-shaded, hard-edged meshes it seldom drops anything before 1000 m: 23 of the 51 are over 15 000 at 150 m
-and 37 over 4 000 at 600 m. In the 0.17 perf profile the heroes cost 1.5-5.5 % of the rendered primitives (regents-hyde-park 0.12 M of
+Regent's Park pieces added since (`doric-villa`, `york-terrace-east-21-22`, `park-square-garden-office`) among them; the 0.18 fix
+wave re-ran it on the shipped GLBs (release-0.18, after the wave's Grand Buildings, barracks, lido and Regent's rebuilds), and the
+table is that run. The import LOD never visibly breaks a hero (mean pixel difference from LOD0 at most 1.36/255, on the 3 px gate
+pier at 1000 m; every other hero under 0.9), but on these flat-shaded, hard-edged meshes it seldom drops anything before 1000 m: 24
+of the 51 are over 15 000 at 150 m and 37 over 4 000 at 600 m. `hyde-park-barracks` is one of them since wave G's massing (16 048,
+from 13 384): recorded over budget, not cut, by the decision below.
+In the 0.17 perf profile the heroes cost 1.5-5.5 % of the rendered primitives (regents-hyde-park 0.12 M of
 7.90 M, regents-park-outer-circle 0.18 M of 6.87 M, hyde-park-corner-charing-cross 0.48 M of 8.72 M, with heroes hidden for the
 difference) and 12-75 draw calls, with no GPU-time difference above the load noise and the gate met. Wave G's moving-camera pass
 (the perf gate's laps past Wellington Arch and Trafalgar Square on hyde-park-corner-charing-cross and past Marble Arch on
@@ -232,37 +235,37 @@ regents-hyde-park) is below. **Decision: none authored.** A hero gets a `<name>-
 | national-gallery | Heritage | 24,890 | 24,890 over | 24,890 over | 14,554 |
 | canada-house | Heritage | 28,404 | 28,404 over | 28,404 over | 22,316 |
 | south-africa-house | Heritage | 18,668 | 18,668 over | 18,668 over | 15,788 |
-| grand-buildings | Heritage | 38,056 | 38,056 over | 38,056 over | 38,056 |
+| grand-buildings | Heritage | 43,432 | 43,432 over | 43,432 over | 43,432 |
 | london-central-mosque | Heritage | 5,560 | 5,560 pass | 5,560 over | 5,560 |
-| hyde-park-barracks | Heritage | 13,384 | 13,384 pass | 13,384 over | 13,384 |
-| serpentine-lido | Heritage | 8,572 | 6,050 pass | 6,050 over | 6,050 |
+| hyde-park-barracks | Heritage | 16,048 | 16,048 over | 16,048 over | 16,048 |
+| serpentine-lido | Heritage | 9,456 | 6,922 pass | 6,922 over | 6,922 |
 | joy-of-life-fountain | Heritage | 2,244 | 1,384 pass | 414 pass | 414 |
 | cumberland-gate-lodge | Heritage | 816 | 816 pass | 816 pass | 144 |
 | buckingham-palace | Palace | 20,960 | 20,960 over | 20,960 over | 20,960 |
 | victoria-memorial | Palace | 7,592 | 4,582 pass | 4,134 over | 3,366 |
 | palace-furniture | Palace | 45,124 | 45,052 over | 37,748 over | 35,244 |
-| cumberland-terrace | Regents | 31,161 | 31,161 over | 31,161 over | 31,161 |
-| chester-terrace | Regents | 40,996 | 40,996 over | 40,996 over | 19,678 |
-| cambridge-terrace | Regents | 9,363 | 9,363 pass | 9,363 over | 2,784 |
-| gloucester-gate | Regents | 15,422 | 15,422 over | 15,422 over | 15,422 |
-| park-crescent-west | Regents | 31,094 | 31,094 over | 31,094 over | 31,094 |
-| park-crescent-east | Regents | 29,478 | 29,478 over | 29,478 over | 29,478 |
-| park-square-west | Regents | 10,506 | 10,506 pass | 10,506 over | 10,506 |
-| park-square-east | Regents | 12,181 | 12,181 pass | 12,181 over | 12,181 |
-| st-andrews-place | Regents | 7,128 | 7,128 pass | 7,128 over | 7,128 |
-| ulster-terrace | Regents | 7,392 | 7,392 pass | 7,392 over | 3,270 |
-| york-terrace-east | Regents | 21,692 | 21,692 over | 21,692 over | 9,030 |
-| york-terrace-west | Regents | 26,987 | 26,987 over | 26,987 over | 11,399 |
-| cornwall-terrace | Regents | 23,439 | 23,439 over | 23,439 over | 23,439 |
-| clarence-terrace | Regents | 13,591 | 13,591 pass | 13,591 over | 5,045 |
+| cumberland-terrace | Regents | 31,637 | 31,637 over | 31,637 over | 31,637 |
+| chester-terrace | Regents | 41,712 | 41,712 over | 41,712 over | 18,648 |
+| cambridge-terrace | Regents | 9,553 | 9,553 pass | 9,553 over | 3,678 |
+| gloucester-gate | Regents | 15,772 | 15,772 over | 15,772 over | 15,772 |
+| park-crescent-west | Regents | 31,724 | 31,724 over | 31,724 over | 31,724 |
+| park-crescent-east | Regents | 30,208 | 30,208 over | 30,208 over | 30,208 |
+| park-square-west | Regents | 10,756 | 10,756 pass | 10,756 over | 10,756 |
+| park-square-east | Regents | 12,471 | 12,471 pass | 12,471 over | 12,471 |
+| st-andrews-place | Regents | 7,318 | 7,318 pass | 7,318 over | 7,318 |
+| ulster-terrace | Regents | 7,584 | 7,584 pass | 7,584 over | 3,526 |
+| york-terrace-east | Regents | 21,702 | 21,702 over | 21,702 over | 8,440 |
+| york-terrace-west | Regents | 26,987 | 26,987 over | 26,987 over | 10,639 |
+| cornwall-terrace | Regents | 23,935 | 23,935 over | 23,935 over | 23,935 |
+| clarence-terrace | Regents | 13,762 | 13,762 pass | 13,762 over | 6,749 |
 | sussex-place | Regents | 25,437 | 25,437 over | 25,437 over | 25,437 |
-| hanover-terrace | Regents | 18,341 | 18,341 over | 18,341 over | 8,679 |
-| clarence-gate-lodge | Regents | 760 | 760 pass | 760 pass | 760 |
+| hanover-terrace | Regents | 18,761 | 18,761 over | 18,761 over | 8,115 |
+| clarence-gate-lodge | Regents | 716 | 716 pass | 716 pass | 716 |
 | hanover-gate-lodge | Regents | 1,406 | 1,406 pass | 614 pass | 614 |
 | gloucester-gate-lodge | Regents | 2,016 | 2,016 pass | 2,016 pass | 2,016 |
 | regents-gate-pier | Regents | 144 | 144 pass | 144 pass | 12 |
-| doric-villa | Regents | 1,486 | 1,486 pass | 1,486 pass | 572 |
-| york-terrace-east-21-22 | Regents | 6,008 | 6,008 pass | 6,008 over | 2,966 |
+| doric-villa | Regents | 1,506 | 1,506 pass | 1,506 pass | 654 |
+| york-terrace-east-21-22 | Regents | 6,018 | 6,018 pass | 6,018 over | 2,716 |
 | park-square-garden-office | Regents | 602 | 602 pass | 602 pass | 140 |
 
 **Moving-camera pass (wave G).** The perf gate's laps (Forward+ High, 1920x1080, a fresh rides folder, 300 W at time scale 6) ride

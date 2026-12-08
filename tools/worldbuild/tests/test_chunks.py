@@ -66,7 +66,9 @@ def test_grade_separated_side_streets_get_no_barriers():
     lines = [({"highway": "residential", "name": "Under", "tunnel": "yes"}, [(X0 + 100, Y0 - 100), (X0 + 100, Y0 + 100)], 1),
              ({"highway": "residential", "name": "Over", "bridge": "yes", "layer": "1"}, [(X0 + 200, Y0 - 100), (X0 + 200, Y0 + 100)], 2),
              ({"highway": "residential", "name": "Raised", "layer": "1"}, [(X0 + 250, Y0 - 100), (X0 + 250, Y0)], 3),
-             ({"highway": "residential", "name": "Level", "layer": "0"}, [(X0 + 300, Y0 - 100), (X0 + 300, Y0)], 4)]
+             ({"highway": "residential", "name": "Level", "layer": "0"}, [(X0 + 300, Y0 - 100), (X0 + 300, Y0)], 4),
+             ({"highway": "pedestrian", "area": "yes"}, [(X0 + 340, Y0 - 3), (X0 + 380, Y0 - 3), (X0 + 380, Y0 - 90), (X0 + 340, Y0 - 90),
+                                                         (X0 + 340, Y0 - 3)], 5)]   # a highway area's outline: ground, no street to close
     bs = chunks.barriers(lines, net, net.buffer(4.5), lambda xy: np.zeros(len(xy)))
     assert [b["road"] for b in bs] == ["Level"]
 
@@ -200,10 +202,25 @@ def test_the_bed_never_raises_the_ground_against_a_wall():
     g = np.full((21, 21), 10.0)
     chunks.bed(g, info, drawn, lines, keep=box(0, 0, 0, 0), walls=wall)
     assert g[12, 5] == 10.0                             # 0.5 m off the wall: not raised
-    assert g[11, 5] == 12.0 and g[10, 5] == 12.0 and g[8, 5] == 12.0    # 2.5 m off and under the ribbon: its height
+    assert g[11, 5] == 12.0 and g[10, 5] == 12.0 and g[9, 5] == 12.0    # 2.5 m off and under the ribbon: its height
     g = np.full((21, 21), 13.0)
     chunks.bed(g, info, drawn, lines, keep=box(0, 0, 0, 0), walls=wall)
     assert g[12, 5] == 12.0                             # but lowered, so it never stands through the ribbon
+
+
+def test_the_bed_raises_the_ground_only_under_the_ribbon():
+    """Past a side street's kerb the bed only lowers: ground falling away beside it stays down. Raised to the ribbon out to the burn's
+    2 m reach, it stood as a ridge up the foot of Trafalgar Square's west wall beside the 9 m street osm-4082588 (0.18)."""
+    info = {"e0": 0.0, "n0": 0.0, "cell_m": 2.0, "rows": 21, "cols": 21}
+    drawn = [{"id": "osm-1", "width_m": 6.0, "points": [[0.0, 20.0, 12.0], [40.0, 20.0, 12.0]]}]   # kerbs at n 17 and 23
+    lines = [({"highway": "primary"}, [], 1)]
+    g = np.full((21, 21), 10.0)
+    chunks.bed(g, info, drawn, lines, keep=box(0, 0, 0, 0))
+    assert g[10, 5] == 12.0 and g[11, 5] == 12.0 and g[9, 5] == 12.0    # under it: its height
+    assert g[12, 5] == 10.0 and g[8, 5] == 10.0                         # 1 m past its kerbs, in its reach: not raised
+    g = np.full((21, 21), 13.0)
+    chunks.bed(g, info, drawn, lines, keep=box(0, 0, 0, 0))
+    assert g[12, 5] == 12.0 and g[13, 5] == 13.0                        # lowered to it out to its 2 m reach (n 25), never through it
 
 
 def edge(eid, xy, closed=False, cars=True, width=7.0):

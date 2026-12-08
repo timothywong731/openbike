@@ -175,14 +175,14 @@ public static class LondonFacades
             !tags.Listed && tags.Street is { } s && Streets.TryGetValue(s, out var p) && Roll(seed, 37) < p.Domes);
 
     /// <summary>Does the building have a shopfront: OSM maps a shop or food place in it, else (not a residential building) its
-    /// street's share of shops.</summary>
-    public static bool Shopfront(FacadeTags? tags, uint seed)
+    /// street's share of shops: <paramref name="street"/>'s (the street a wall faces) where given, else its address's.</summary>
+    public static bool Shopfront(FacadeTags? tags, uint seed, string? street = null)
     {
         if (tags is null) return false;
         if (tags.Shop is not null) return true;
         if (tags.Use is "residential" or "apartments" or "house" or "hotel" or "church" or "embassy" or "government" or "museum")
             return false;
-        return tags.Street is { } s && Streets.TryGetValue(s, out var p) && Roll(seed, 5) < p.Shops;
+        return (street ?? tags.Street) is { } s && Streets.TryGetValue(s, out var p) && Roll(seed, 5) < p.Shops;
     }
 
     /// <summary>F3: the sign atlas's block of eight invented names (tools/assets/frontage_signs.py) a shop unit's fascia reads, from

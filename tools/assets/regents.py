@@ -477,8 +477,6 @@ def door(m, frame, x, part, zt):
         m.quad(frame, x - .55, x + .55, .023, zt - .3, zt - .25, "bar")
     if kind != "engaged":
         m.box(frame, x - .85, x + .85, -.06, .22, zt + .16, zt + .34, "stucco")        # cornice head
-    if any(a < x < b for a, b in part.porches.get(id(frame), [])):
-        return
     if kind in ("colonnade", "arcade"):   # up from the colonnade's or arcade's floor, clear of its columns and piers
         steps(m, frame, x, .7, floor, part.g + .15, 1.2, part.g - .95)
     else:                                 # down over the basement area to the pavement, within its 1.83 m

@@ -2,7 +2,7 @@ import numpy as np
 import shapely
 from rasterio.features import rasterize as _rasterize, sieve
 from rasterio.transform import from_origin
-from shapely.geometry import LineString, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from . import osm as osmmod
@@ -11,6 +11,7 @@ from .roads import NON_ROAD, highway_width, underground
 URBAN, GRASS, WATER, WOOD, ROAD = 0, 1, 2, 3, 4
 ALONG_M = 3.0   # a bridge way lying wholly this close to a ridden centreline carries that road (its deck)
 ISLAND_CELLS = 4   # grass or wood this small ringed by road (16 m2) is a junction's island or corner, not a lawn
+TREE_GRASS_M = 3.0   # a park tree on road ground off every drawn ribbon stands in grass this far round its trunk
 DECK_M = 3.0    # a deck reaches this far past its way's half width: over elevation.burn_road's 2 m, with the centreline's wander
 CLASSES = {"0": "urban", "1": "grass", "2": "water", "3": "wood", "4": "road"}
 
@@ -30,6 +31,16 @@ def park_side_to_grass(lc, info, centre, reach=25.0):
     """Urban cells within `reach` m of the loop centreline, on the inside of the loop, become grass (road/water kept)."""
     band = Polygon(centre).intersection(LineString(list(centre) + [centre[0]]).buffer(reach))
     lc[_mask([band], info) & (lc == URBAN)] = GRASS
+
+
+def grass_under_trees(lc, info, trees, parks, ribbons):
+    """Road cells within TREE_GRASS_M of a tree (trees: [(e, n)]) in a park (parks: polygons), off every drawn ribbon (ribbons: their
+    union), made grass. An OSM tree is kept where it is mapped, or stepped just past a kerb (scatter.trees), and the road paint
+    (wider than a network edge's drawn ribbon) and islands_to_road left it on bare asphalt-coloured ground in the park: West Carriage
+    Drive's verge, Alexandra Gate's junction (0.18)."""
+    discs = [Point(e, n).buffer(TREE_GRASS_M) for e, n in trees if any(p.contains(Point(e, n)) for p in parks)]
+    if discs:
+        lc[_mask([unary_union(discs).difference(ribbons)], info) & (lc == ROAD)] = GRASS
 
 
 def decks(osm, net):

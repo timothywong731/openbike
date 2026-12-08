@@ -23,6 +23,18 @@ def test_trees_stay_off_road_and_inside_parks(monkeypatch):
         assert h == 100.0 and ht == 15.0
 
 
+def test_the_tree_grid_leaves_bare_ground_to_osm(monkeypatch):
+    """bare (the ways in a tunnel) is no-grid ground only: the Hyde Park Corner island's lawn over the Piccadilly Underpass had 11 invented
+    trees, one hiding Wellington Arch's quadriga from the island approach (0.18)."""
+    monkeypatch.setattr(scatter.elevation, "sample", lambda paths, pts: np.full(len(np.asarray(pts).reshape(-1, 2)), 100.0 if paths == "dtm" else 115.0))
+    road = [(0.0, float(y)) for y in range(0, 401, 2)]
+    park = Polygon([(-100, 0), (100, 0), (100, 400), (-100, 400)])
+    tunnel = LineString([(40, -10), (40, 410)]).buffer(10)
+    t = scatter.trees({"elements": []}, road, [park], "dtm", "dsm", bbox=(-1e6, -1e6, 1e6, 1e6), bare=tunnel)
+    assert len(t) > 40 and not any(tunnel.contains(Point(e, n)) for e, n, _, _ in t)
+    assert any(tunnel.contains(Point(e, n)) for e, n, _, _ in scatter.trees({"elements": []}, road, [park], "dtm", "dsm", bbox=(-1e6, -1e6, 1e6, 1e6)))
+
+
 def test_railings_near_road_only(monkeypatch):
     monkeypatch.setattr(scatter.elevation, "sample", lambda paths, pts: np.full(len(np.asarray(pts).reshape(-1, 2)), 7.0))
     lat, lon = bng_to_wgs84(np.array([528000.0, 528000.0, 528000.0, 528000.0]), np.array([183000.0, 183100.0, 183500.0, 183600.0]))

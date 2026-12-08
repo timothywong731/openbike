@@ -22,6 +22,7 @@ BARRIER_MAX_M = 40.0  # ...or further in, 2 m at a time, until it stands clear; 
 CLEAR_M = 1.0         # a barrier keeps this far off every network carriageway (edge half width + this)
 JOIN_M = 10.0         # a side street ending this close to the network meets it
 MEET_M = 20.0         # a side street eases to the height of the network road it meets over this far along it
+RAISE_M = 0.3         # the bed raises the ground only this far past a side street's kerb; out to the burn's 2 m reach it only lowers
 MIN_PIECE_M = 0.5     # a side street's piece in a chunk shorter than this is a sliver, not drawn (a longer one runs on to its junction)
 CORRIDOR_M = 3.5      # no building is extruded within an edge's half width, nor this close to a narrow track's centreline
 PAVEMENT_OUT_M = 2.0  # a network pavement runs this far beyond its edge's kerb (M1's 5.5 m on a 7 m road), clear of walkers' road margin
@@ -79,7 +80,7 @@ def _across(q, heading, width):
 def barriers(lines, net, clear, z, every=None):
     """Where a side street (lines: (tags, [(e, n)], id)) meets the network (shapely lines), a barrier 12 m in along it, or
     further in until the whole barrier stands outside `clear` (the carriageways plus a margin). Side streets on a bridge,
-    in a tunnel or on another layer never meet the network. Nor does one lying wholly within JOIN_M of it (a split that rejoins
+    in a tunnel or on another layer never meet the network, nor does a highway area's outline (ground, not a street: side_streets). Nor does one lying wholly within JOIN_M of it (a split that rejoins
     the track beside it, never leading away), and a short dead end (its far end, more than JOIN_M off, on no other carriageway
     of `every`, default lines; the way BARRIER_MAX_M + JOIN_M long at most) is closed by its own gate or fence: no row either.
     -> [{e, n, z, heading_rad, width_m, road, gate}]; heading is the bearing along the side street away from the junction
@@ -92,7 +93,7 @@ def barriers(lines, net, clear, z, every=None):
     found = []
     for t, p, i in lines:
         g = LineString(p)
-        if len(p) < 2 or _grade_separated(t) or not near.intersects(g) or near.contains(g):
+        if len(p) < 2 or _grade_separated(t) or t.get("area") == "yes" or not near.intersects(g) or near.contains(g):
             continue
         far = max((p[0], p[-1]), key=lambda q: net.distance(Point(q)))
         if g.length <= BARRIER_MAX_M + JOIN_M and verts[key(far)] <= 1 and net.distance(Point(far)) > JOIN_M:
@@ -207,19 +208,24 @@ def _meet(pts, h, cts):
 
 
 def bed(grid, info, drawn, lines, keep, hold=None, walls=None):
-    """Sets the terrain within reach of the drawn side streets (world.json roads; elevation.burn_road's half width + 2 m) to their
-    ribbons' height: their profile is smoothed over 15 m and eased to the network where they meet it (_meet), so the ground stood
-    through them on a crest and left them on a skirt where they climb a fill bank. Where two reach a cell the lowest wins: no
-    ribbon has ground through it, and the chunks sharing a node agree whatever the order. Not under one on a bridge, in a tunnel
-    or on another layer, nor in keep (the network's burn reach: its ground is the road's). In hold (the terrain pads: their ground is
-    the survey's) and within elevation.OTHERS_M of walls (the buildings: a base is the lowest ground under it, so ground raised
-    against a wall stands as a bank up it) only lowered. Before lower_under_water, which wins. lines: the OSM (tags, pts, id)
-    they come from."""
+    """Sets the terrain under the drawn side streets (world.json roads), to RAISE_M past their kerbs, to their ribbons' height, and
+    lowers it to that out to their reach (elevation.burn_road's half width + 2 m): their profile is smoothed over 15 m and eased to
+    the network where they meet it (_meet), so the ground stood through them on a crest and left them on a skirt where they climb a
+    fill bank. Past the kerb it is never raised: ground falling away beside a street (the foot of Trafalgar Square's west wall
+    below its 9 m street, 0.18) stood raised to the ribbon as a ridge up it. Where two reach a cell the lowest wins: no ribbon has
+    ground through it, and the chunks sharing a node agree whatever the order. Not under one on a bridge, in a tunnel or on another
+    layer, nor in keep (the network's burn reach: its ground is the road's). In hold (the terrain pads: their ground is the survey's)
+    and within elevation.OTHERS_M of walls (the buildings: a base is the lowest ground under it, so ground raised against a wall
+    stands as a bank up it) only lowered. Before lower_under_water, which wins. lines: the OSM (tags, pts, id) they come from."""
     sep = {i for t, _, i in lines if _grade_separated(t)}
     bed_h = np.full(grid.shape, np.inf)
+    under = np.full(grid.shape, np.inf)   # finite under a ribbon, to RAISE_M past its kerb
     for r in drawn:
         if int(r["id"].split("-")[1]) not in sep:
-            elevation.burn_road(bed_h, info, [q[:3] for q in r["points"]], r["width_m"] / 2, keep=keep, lower=True)
+            pts = [q[:3] for q in r["points"]]
+            elevation.burn_road(bed_h, info, pts, r["width_m"] / 2, keep=keep, lower=True)
+            elevation.burn_road(under, info, pts, r["width_m"] / 2, keep=keep, lower=True, out_m=RAISE_M)
+    only_lower = ~np.isfinite(under)
     held = [] if hold is None else [hold]
     if walls is not None:
         m, x0, y0 = elevation.OTHERS_M, info["e0"], info["n0"]
@@ -227,7 +233,8 @@ def bed(grid, info, drawn, lines, keep, hold=None, walls=None):
         held.append(shapely.clip_by_rect(walls, x0 - m, y0 - m, x1 + m, y1 + m).buffer(m + 0.05))   # + the footprints' 1 cm rounding and the buffer's arcs
     if held:
         ee, nn = np.meshgrid(info["e0"] + np.arange(grid.shape[1]) * info["cell_m"], info["n0"] + np.arange(grid.shape[0]) * info["cell_m"])
-        bed_h = np.where(shapely.contains_xy(unary_union(held), ee, nn), np.minimum(grid, bed_h), bed_h)
+        only_lower |= shapely.contains_xy(unary_union(held), ee, nn)
+    bed_h = np.where(only_lower, np.minimum(grid, bed_h), bed_h)
     np.copyto(grid, bed_h, where=np.isfinite(bed_h))
 
 
@@ -344,10 +351,15 @@ def write(out, cid, c):
              "water": water,
              "buildings": built,
              "arches": arched,
-             "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls),
+             "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls,
+                                    bare=unary_union([LineString(p).buffer(highway_width(t) / 2) for t, p, _ in c["side"]
+                                                      if underground(t) and len(p) >= 2 and meets(LineString(p).bounds, reach)])),
              "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb, gardens=[p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden")],
                                           blockers=[x["footprint"] for k, (bs, _) in c["built"].items() if meets(bounds(k), scatter.GARDEN_RAIL_M) for x in bs]),
              "attribution": c["attribution"]}
+    m = landcover.TREE_GRASS_M
+    landcover.grass_under_trees(lc, terrain, [t[:2] for t in world["trees"]], parks,
+                                unary_union([g.buffer(w / 2) for g, w in drawn + list(c["edges"]) if meets(g.bounds, m + w)]))
 
     fp = life.osm_paths(sub, dtm, bb) + [
         {"id": f"pavement-{side}-{edge}", "kind": "pavement", "closed": False, "points": r}

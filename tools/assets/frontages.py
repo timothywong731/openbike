@@ -250,6 +250,7 @@ class Bay(KitMesh):
     def shown(self, slot, states):
         """The faces added inside show only in the given states (0-2) of display slot `slot` (0-6). frontages.gdshader rolls one state
         per slot per bay and folds the other states' faces away, so the bays of one elevation dress their windows differently."""
+        assert 0 <= slot <= 6 and states and all(0 <= s <= 2 for s in states), (slot, states)   # slot 7 reaches UV2.y 0.25: every state shows
         start = len(self.faces)
         yield
         self.slots.append((start, len(self.faces), 1 + 8*slot + sum(1 << s for s in states)))
@@ -991,8 +992,8 @@ def oxford_ionic_store():
 # elevations of one height a roofline, as the other families.
 #
 # MansionHotel: the Portland-stone hotel and mansion block of 1900-1935 (The Cumberland at Marble Arch, 1933; the Knightsbridge,
-# Bryanston Street and Northumberland Avenue blocks): eight storeys over a two-storey podium, paired windows under architraves, iron
-# balconettes on the first floor and below the main cornice, an attic storey and a balustrade, or a slate mansard. The first of each
+# Bryanston Street and Northumberland Avenue blocks): six storeys over a podium storey, paired windows (architraves on the lower two),
+# iron balconettes on the first and sixth, the main cornice, then an attic storey and a balustrade, or a slate mansard. The first of each
 # roofline's pair has the shop podium (plate glass between stone piers, as the concept's Oxford Street stone block); the second a
 # rusticated hotel or mansion entrance floor (LondonFrontages pins the one the building's shops call for).
 HOTEL_W = 6.0
@@ -1027,7 +1028,7 @@ def portland_hotel(shops, roof, giant=False):
             b.balcony(z-.31, w-.5)
         b.band(z-.39, .07, .17, "stone")   # clear of the podium cornice's top band (5.55)
     b.dress = dress
-    b.cornice(25.0, k == 5)
+    b.cornice(25.0, True)
     if roof == "parapet":
         for x in (-1.42, 1.42):
             b.sash(x, 25.75, 1.2, 1.35, frame="sash", rows=1, lintel=False)

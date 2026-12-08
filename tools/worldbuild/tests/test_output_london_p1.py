@@ -362,12 +362,16 @@ DEEP_TREES = [(530069.7, 180441.9), (530066.7, 180457.9),   # 1.8-2 m inside the
               (530092.5, 180381.4)]                         # 1.3 m inside Northumberland Avenue's (osm-377367118)
 
 
+REAL_STEP_M = 7.0   # the furthest a real tree steps today is 6.58 m (wave G): further is a dropped tree matched to another, or a new step
+
+
 def test_every_real_osm_tree_in_the_chunks_stands(index):
     """An OSM tree with LiDAR canopy over 3 m within a metre of it is never dropped: it stands at its mapped point or stepped out of a
-    drawn road or the ridden corridor (at most STEP_REACH_M), unless it is mapped inside a building the game extrudes (a courtyard
-    or a roof garden: roofed over). Most stand within a metre; the Trafalgar Square rows are all there."""
+    drawn road or the ridden corridor (REAL_STEP_M at most), unless it is mapped inside a building the game extrudes (a courtyard
+    or a roof garden: roofed over). Each has its own planted tree, matched one to one nearest first (vegetation.snap), so a dropped
+    tree is not passed by a neighbour's. Most stand within a metre; the Trafalgar Square rows are all there."""
     from shapely import STRtree, points, distance
-    from worldbuild import build_area, elevation, scatter
+    from worldbuild import build_area, elevation, scatter, vegetation
     raw = Path(__file__).resolve().parents[1] / "data" / "raw"
     if not (raw / "osm_london_p1_features.json").exists():
         pytest.skip("no OSM cache")
@@ -393,6 +397,11 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     crown = np.nan_to_num(elevation.sample(dsm, ring) - elevation.sample(dtm, ring)).reshape(-1, 5).max(axis=1)
     roofed = unary_union([Polygon(b["footprint"]) for w in worlds for b in w["buildings"] + w.get("arches", [])])
     real = mapped[(crown > scatter.HEIGHT_FLOOR_M) & ~np.array([roofed.contains(Point(p)) for p in mapped])]
-    d = near(real)
-    assert len(real) > 3000 and (d <= scatter.STEP_REACH_M + scatter.STEP_OUT_M).all(), real[d > scatter.STEP_REACH_M + scatter.STEP_OUT_M]
-    assert (d <= scatter.STEP_OUT_M + 1).mean() > 0.98
+    flat = [t[:2] for w in worlds for t in w["trees"]]
+    stands = set(map(tuple, flat))
+    got = vegetation.snap({"real": real.tolist()}, flat)["real"]
+    own = np.array([tuple(p) in stands for p in got])
+    step = np.hypot(*(np.array(got) - real).T)
+    assert len(real) > 3000 and own.all(), real[~own]
+    assert step.max() <= REAL_STEP_M, real[step > REAL_STEP_M]
+    assert (near(real) <= scatter.STEP_OUT_M + 1).mean() > 0.98

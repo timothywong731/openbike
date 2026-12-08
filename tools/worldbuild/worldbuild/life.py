@@ -8,7 +8,7 @@ from shapely.ops import linemerge
 from shapely.geometry import LineString, Point, Polygon, box
 
 from . import elevation, osm as osmmod
-from .roads import resample, signed_area
+from .roads import resample, signed_area, underground
 
 STEP_M = 2.0
 FOOTPATH_HW = {"footway", "path", "pedestrian"}
@@ -77,11 +77,12 @@ class _Route:
 
 
 def osm_paths(osm, dtm, bbox):
-    """OSM footways/paths/pedestrian ways clipped to bbox, pieces >= 20 m, 2 m dense, z from the DTM."""
+    """OSM footways/paths/pedestrian ways clipped to bbox, pieces >= 20 m, 2 m dense, z from the DTM; never one underground (a subway:
+    its walkers would cross the surface over it, Hyde Park Corner's island among them)."""
     clip = box(*bbox)
     paths = []
     for tags, p, i in osmmod.lines(osm):
-        if tags["highway"] not in FOOTPATH_HW or len(p) < 2:
+        if tags["highway"] not in FOOTPATH_HW or len(p) < 2 or underground(tags):
             continue
         for piece in _pieces(LineString(p).intersection(clip)):
             if piece.length < MIN_PATH_M:

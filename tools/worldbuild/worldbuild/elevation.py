@@ -165,12 +165,12 @@ def level_array(arr, tf, pads, *, keep_out=None, others=None):
         sub[m] = np.where(np.isnan(old), new, old + (new - old) * w)
 
 
-def burn_road(grid, info, road_pts_h, half_width_m, keep=None, lower=False):
-    """Set cells within half_width_m+2 of the polyline to the height interpolated along it (nearest segment wins). Cells in keep
+def burn_road(grid, info, road_pts_h, half_width_m, keep=None, lower=False, out_m=2.0):
+    """Set cells within half_width_m+out_m (2) of the polyline to the height interpolated along it (nearest segment wins). Cells in keep
     (the bridge decks the road rides, landcover.decks) stay the LiDAR's: the ground under a deck is the bank, not the road.
     lower: a cell is only ever lowered, to the height at its nearest segment (a drawn side street: the ground never stands
     through its ribbon)."""
-    reach = half_width_m + 2.0
+    reach = half_width_m + out_m
     c, e0, n0 = info["cell_m"], info["e0"], info["n0"]
     best = np.full(grid.shape, np.inf)
     val = np.full(grid.shape, np.inf) if lower else grid

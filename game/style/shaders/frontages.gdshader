@@ -17,7 +17,7 @@ void vertex() {
 		VERTEX = vec3(0.0);
 	}
 	// Wave G: a shop window's display props stand in slots, each prop shown in some of three states (frontages.py Bay.shown: UV2.y =
-	// code / 256, code = 1 + 8 * slot + a mask of its states). Each bay rolls a state per slot, so no two windows dress alike.
+	// code / 256, code = 1 + 8 * slot + a mask of its states). Each bay rolls a state per slot, so neighbouring windows seldom dress alike.
 	if (UV2.y < 0.25 && abs(UV2.x - 0.72) > 0.01) {
 		uint code = uint(UV2.y * 256.0 + 0.5) - 1u;
 		uint h = (uint(variation.a * 255.0 + 0.5) + uint(variation.r * 255.0 + 0.5) * 256u) * 747796405u + (code / 8u) * 2891336453u;
