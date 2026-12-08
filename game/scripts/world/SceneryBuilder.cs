@@ -707,7 +707,7 @@ public static class SceneryBuilder {
   const double MosqueE = 527382, MosqueN = 182715.23;
   static void Mosque(Node parent, Building b, Func<double, double, double, Vector3> L, WorldKit kit) {
     if (!OS.GetCmdlineUserArgs().Contains("--nearby-off") && ResourceLoader.Exists(MosqueGlb)) {
-      using var scene = GD.Load<PackedScene>(MosqueGlb);
+      var scene = GD.Load<PackedScene>(MosqueGlb);
       var node = scene.Instantiate<Node3D>();
       node.Name = "LondonCentralMosque";
       node.Position = L(MosqueE, MosqueN, 0);

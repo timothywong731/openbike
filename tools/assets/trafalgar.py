@@ -260,8 +260,9 @@ def fountain(b, outline, pool):
         jet(b, cx, cy, i * math.tau / 8 + math.pi / 8, r - .4, floor + .69, .8, 5.0, floor + 3.1)
 
 
-def jet(b, cx, cy, a, r0, z0, run, rise, z1, radii=(.015, .035, .055), steps=16, sides=6):
-    """A thin water jet (the water draw: the game's water shader) in the radial plane at angle a round (cx, cy): a parabola from r0 at
+def jet(b, cx, cy, a, r0, z0, run, rise, z1, radii=(.025, .06, .09), steps=16, sides=6):
+    """A water jet (Spray, pale like the central plume: the water shader drew 0.17's thin jets as dark-blue wire at riding distance)
+    in the radial plane at angle a round (cx, cy): a parabola from r0 at
     height z0, inward to its peak run metres in and rise metres up, then down to height z1; a round stream of radii[0] at the nozzle,
     radii[1] at the peak and radii[2] at its end (it spreads as it breaks up), steps rings of so many sides, closed at both ends."""
     ca, sa = math.cos(a), math.sin(a)
@@ -279,7 +280,7 @@ def jet(b, cx, cy, a, r0, z0, run, rise, z1, radii=(.015, .035, .055), steps=16,
     for i in range(steps):   # (side, normal, tangent) is right-handed: each quad's ring order turns its face outward
         faces += [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j) for j in range(sides)]
     faces += [tuple(reversed(range(sides))), tuple(steps * sides + j for j in range(sides))]
-    b.mesh(verts, faces, "Water")
+    b.mesh(verts, faces, "Spray")
 
 
 def pedestal(b, cx, cy, hx, hy, top, courses):

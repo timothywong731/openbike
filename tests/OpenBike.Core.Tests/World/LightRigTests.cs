@@ -16,10 +16,13 @@ public class LightRigTests {
 
   [Fact] public void GoldenHour_LowWarmSun_CoolSkyFill_SunDiscOn() {
     Assert.InRange(Golden.SunElevationDeg, 25, 32);
-    // warm key, not orange: a 28 degree sun is about 5000 K (#ffe6d0); 0.13-0.16's #ffdcb0 (4300 K) turned the near-neutral bronze of
-    // the Trafalgar lions brown (flank #7d5936 against the concept's #615453) and the barracks' dark brick orange (#e06533)
+    // warm key, not orange: 0.13-0.16's #ffdcb0 (4300 K) under saturation 1.25 turned the near-neutral bronze of the Trafalgar lions
+    // brown (flank #7d5936 against the concept's #615453) and the barracks' dark brick orange (#e06533); M12's #ffe6d0 (5000 K) made
+    // golden hour the coolest rig (frame warmth +0.002 against 0.16's +0.028, a lilac road). The 0.17 fix's #ffd8b0 (about 4200 K, a
+    // shade warmer than #ffdcb0) under saturation 1.1 and warm air brings the warmth back and keeps the bronze and brick between the two
+    // (lion flank saturation 0.49, 0.16: 0.57, M12: 0.34; barracks brick 0.72, 0.16: 0.77, M12: 0.65)
     Assert.Equal(1f, Golden.SunColor.R);
-    Assert.InRange(Golden.SunColor.R - Golden.SunColor.B, 0.12f, 0.22f);
+    Assert.InRange(Golden.SunColor.R - Golden.SunColor.B, 0.26f, 0.32f);
     Assert.True(Golden.SkyZenith.B > Golden.SkyZenith.R + 0.3f); // cool fill from a blue sky
     Assert.True(Golden.SkyWarm.R > Golden.SkyWarm.B); // the horizon warms toward the sun
     Assert.True(Golden.SunDisc);
@@ -34,6 +37,15 @@ public class LightRigTests {
     // block: half the 0.16 density keeps the glow toward the sun and the arch's form
     Assert.InRange(Golden.VolumetricDensity, 0.0002f, 0.0004f);
     Assert.True(Overcast.VolumetricDensity > Golden.VolumetricDensity);
+  }
+
+  [Fact] public void GoldenHour_HazeAndAirAreWarm_TheOtherRigsKeepGameStylesAir() {
+    // 0.17 fix: the grey-lilac haze (#d9d4cf) and GameStyle's near-white air read lavender toward the low sun; an amber-cream haze and
+    // warm air (the volumetric fog's albedo) bring the glow back without a warmer sun on the bronze. Midday and Overcast keep their own
+    // haze and GameStyle's air (null).
+    Assert.True(Golden.FogColor.R - Golden.FogColor.B > 0.1f);
+    Assert.True(Golden.AirAlbedo is { } air && air.R - air.B > 0.1f && air.R == 1f);
+    Assert.Null(Midday.AirAlbedo); Assert.Null(Overcast.AirAlbedo);
   }
 
   [Fact] public void Midday_SunHigherAndWhiterThanGoldenHour() {

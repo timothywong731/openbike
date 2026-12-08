@@ -60,7 +60,8 @@ material name (`AssetLibrary.Specular`).
 | slate | #958587 | #7e7371 | #3b3b42 | **#897f80** | Hyde Park Barracks mansards, Westminster roofs |
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
 | gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial and Park Crescent |
-| bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
+| bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups (the albedo of the Memorial groups and the other statues: `facet.py` bronze) |
+| dark bronze (Landseer lions) | - | - | - | **#2c2925** (cavity #121311, worn ridge #4a4136: `facet.py` dark-bronze) | the lions' near-black patina, as Napier's and George IV's read: at #59504e the golden-hour sun read their broad flanks gold |
 | cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234), as London Iron | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
 | asphalt | #8b7b80 | #7b707b | #6f6674 | **#807579** | Westminster, Whitehall |
@@ -98,7 +99,9 @@ What the table says:
   luma 0.15; Overcast's 0.25, 0.15's 0.44). Sun, sky and lift together now stay under that unlifted golden-hour peak in every
   light (`LightRigTests`). Jersey median (luma), fix round 2026-12-07: golden hour sunlit #ff913c (0.64; the ground round the rider
   as bright as at 0.4: no glow of its own), in shade #b44406 (0.34, 0.15's 0.34); midday in shade #c55106 (0.39); Overcast in shade
-  #dd640f (0.47, above The Mall's red road at 0.40). Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow
+  #dd640f (0.47, above The Mall's red road at 0.40). Re-measured under M12's #ffe6d0 sun (0.17 gates): golden hour sunlit #f4954a,
+  in shade #a6400c (0.32); under the 0.17 fix's #ffd8b0: sunlit #fe9243 (0.64), in shade #a64007 (0.32), so neither sun lifts the rider
+  past the 2026-12-07 values. Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow
   (the road's by more than half) and left the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not
   change.
 

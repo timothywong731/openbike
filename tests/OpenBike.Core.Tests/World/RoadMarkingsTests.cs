@@ -105,7 +105,7 @@ public class RoadMarkingsTests
         Assert.All(zigs, m => Assert.Equal(RoadMarkings.ZigM, m.S1 - m.S0, 6));
         Assert.All(zigs, m => Assert.Equal(0.5, Math.Abs(m.O1 - m.O0) + m.W, 6));   // 500 mm across the 100 mm line's outer edges (1001.3)
         var kerbEdge = zigs.Max(m => Math.Max(Math.Abs(m.O0), Math.Abs(m.O1))) + RoadMarkings.LineW / 2;
-        Assert.InRange(3.6 - kerbEdge, 0.05, 0.25);           // ... and within 250 mm of the kerb
+        Assert.Equal(0.25, 3.6 - kerbEdge, 6);                // ... and 250 mm from the kerb (SI 1997/2400 diagram 1)
         Assert.DoesNotContain(At(ms, 0), m => m.S1 > 84 && m.S0 < 116);   // the zig-zags replace the centre line
         var gw = ms.Where(m => m.S0 == m.S1 && m.W == RoadMarkings.TransverseW).ToList();
         Assert.Contains(gw, m => Math.Abs(m.S0 - (100 - 1.5 - 1.1)) < 1e-6 && m.O1 <= 0.001);
@@ -120,7 +120,7 @@ public class RoadMarkingsTests
         Assert.Contains(om, m => m.Glyph == Glyph.LookRight && m.O0 < 0);
     }
 
-    // the 1001.3 zig-zag marks (the white 100 mm diagonals) on one line: centre (0) or a kerb's (+-(half - 0.45))
+    // the 1001.3 zig-zag marks (the white 100 mm diagonals) on one line: centre (0) or a kerb's (+-(half - 0.50))
     static List<Mark> Zigs(List<Mark> ms, double line) => [.. ms.Where(m => m.S0 != m.S1 && m.W == RoadMarkings.LineW && Math.Abs(m.O1 - m.O0) > 0.2
         && Math.Abs((m.O0 + m.O1) / 2 - line) < 0.05).OrderBy(m => m.S0)];
 
@@ -132,12 +132,12 @@ public class RoadMarkingsTests
         // (worldbuild markings.py): how far its street runs clear of another road, left and right of the crossing as drawn.
         var r = Road(tags: Street with { KerbL = "dy" });
         var alone = RoadMarkings.Place(r, Data("""{"crossings":[{"kind":"signals","points":[[528990,180100],[529010,180100]]}]}"""), Index(r)).Marks;
-        foreach (var line in new[] { -3.05, 0, 3.05 }) Assert.Equal(16, Zigs(alone, line).Count);
+        foreach (var line in new[] { -3.0, 0, 3.0 }) Assert.Equal(16, Zigs(alone, line).Count);
         // a side road joins from the east 10 m north: its 7 m carriageway's edge 6.45 m on (ahead along the road: the crossing's left)
         var data = Data("""{"crossings":[{"kind":"signals","points":[[528990,180100],[529010,180100]],"clear":[6.45,25]}]}""");
         double[][] side = [[E0, N0 + 110], [E0 + 80, N0 + 110]];
         var junction = RoadMarkings.Place(r, data, Index(r, (side, 7))).Marks;
-        foreach (var line in new[] { -3.05, 0, 3.05 }) Assert.Empty(Zigs(junction, line));
+        foreach (var line in new[] { -3.0, 0, 3.0 }) Assert.Empty(Zigs(junction, line));
         Assert.Contains(junction, m => m.S0 == m.S1 && Math.Abs(m.S0 - 95.5) < 1e-6 && m.W == RoadMarkings.StopLineW);   // its stop line stays
         Assert.Contains(At(junction, 0), m => m.S1 > 90 && m.S1 < 95.5);                                                    // the centre line runs up to it
         Assert.Contains(At(junction, -3.5 + RoadMarkings.KerbLine1M), m => m.S1 > 94 && m.S1 < 95.5);                        // and the yellows
@@ -160,7 +160,7 @@ public class RoadMarkingsTests
             var data = Data(json);
             var with = RoadMarkings.Place(r, data, Index(r, (side, 7))).Marks;
             var without = RoadMarkings.Place(r, data, Index(r)).Marks;
-            foreach (var line in new[] { -3.15, 0, 3.15 }) Assert.Equal(Zigs(without, line), Zigs(with, line));
+            foreach (var line in new[] { -3.1, 0, 3.1 }) Assert.Equal(Zigs(without, line), Zigs(with, line));
         }
         var cut = RoadMarkings.Place(r, Data("""{"crossings":[{"kind":"zebra","points":[[529010,180100],[528990,180100]],"clear":[25,6.45]}]}"""), Index(r)).Marks;
         Assert.DoesNotContain(Zigs(cut, 0), m => m.S0 > 100);       // the side road's 6.45 m leaves no room for two marks north
@@ -188,7 +188,7 @@ public class RoadMarkingsTests
         var data = Data("""{"crossings":[{"kind":"zebra","points":[[528990,180100],[529010,180100]]},{"kind":"zebra","points":[[528990,180130],[529010,180130]]}]}""");
         var r = Road(width: 7.2);
         var ms = RoadMarkings.Place(r, data, Index(r)).Marks;
-        foreach (var line in new[] { -3.15, 0, 3.15 })
+        foreach (var line in new[] { -3.1, 0, 3.1 })
         {
             var between = Zigs(ms, line).Where(m => m.S0 > 100 && m.S1 < 130).ToList();
             Assert.True(between.Count >= 2);
@@ -212,7 +212,7 @@ public class RoadMarkingsTests
         var r = Road(width: 7.2);
         double[][] side = [[E0, N0 + 120], [E0 + 80, N0 + 120]];
         var ms = RoadMarkings.Place(r, data, Index(r, (side, 6))).Marks;
-        foreach (var line in new[] { -3.15, 0, 3.15 })
+        foreach (var line in new[] { -3.1, 0, 3.1 })
         {
             var beyond = Zigs(ms, line).Where(m => m.S0 > 100).ToList();
             Assert.True(beyond.Count >= 2, $"{beyond.Count} marks");

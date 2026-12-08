@@ -13,7 +13,7 @@ public partial class PalaceDressing : Node3D {
     if (!Available) return;
     Node3D? furniture = null, memorial = null;
     foreach (var name in Models) {
-      using var scene = GD.Load<PackedScene>(Dir + name + ".glb");
+      var scene = GD.Load<PackedScene>(Dir + name + ".glb");
       var model = scene.Instantiate<Node3D>();
       AddChild(model);
       if (name == "palace-furniture") furniture = model;

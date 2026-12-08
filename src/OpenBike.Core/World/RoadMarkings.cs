@@ -169,7 +169,7 @@ public static class RoadMarkings
     public const double StopLineW = 0.2, StopBackM = 3.0, AslDepthM = 5.0;   // 1001 stop line; 1001.2 advanced stop line box
     // Crossings: 1048 zebra stripes (0.6 m white, 0.6 m gap), crossing 3 m wide; 1003.1 give way 1.1 m before; 1001.3 zig-zags 8 x 2 m,
     // 500 mm across the 100 mm line's outer edges (the Pedestrian Crossing Regulations 1997 drawing TSRGD 2016 carries on: apexes 0.2 m
-    // either side of the line's centre), within 250 mm of the kerb; 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
+    // either side of the line's centre), 250 mm from the kerb; 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
     public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.20;
     public const double SquareM = 0.5, SquarePitchM = 1.0;
     /// <summary>A signal crossing with another road this close along the street (a junction's crossing, set back by the corner's
@@ -387,7 +387,8 @@ public static class RoadMarkings
             blockedKerbside.Add((a, z)); blockedCentre.Add((a, z));
             var span = spans[SpanAt((a + z) / 2).I];
             var (f, b, _) = Lanes(span.Tags, span.Rev, Half((a + z) / 2) * 2);
-            var lines = new List<Func<double, double>> { q => -Half(q) + 0.45, q => Half(q) - 0.45 };
+            // the kerb lines' outer edges 250 mm from the kerb (0.50 - ZigAmpM - LineW / 2: SI 1997/2400 diagram 1)
+            var lines = new List<Func<double, double>> { q => -Half(q) + 0.50, q => Half(q) - 0.50 };
             if (f > 0 && b > 0) lines.Add(q => Lanes(span.Tags, span.Rev, Half(q) * 2).CentreFrac * Half(q));
             var count = Math.Max(2, (int)Math.Round((z - a) / ZigM));
             foreach (var o in lines)
