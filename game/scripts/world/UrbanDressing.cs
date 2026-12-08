@@ -25,11 +25,13 @@ internal static class UrbanDressing {
     var groups = Enumerable.Range(0, 23).Select(r => r == 9
       ? [.. AssetLibrary.Manifest.Assets.Where(a => a.Family == "trees" && a.Lod1).Select(a => a.Name + "-lod1")]
       : AssetLibrary.Manifest.KitRow(r)).ToArray();
-    var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
     var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
-    foreach (var n in groups[row].Where(n => !assets.ContainsKey(n))) // the trees and understorey: the unit-height trees at a mature 16 m
-      assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true);
+    var assets = new Dictionary<string, ArrayMesh>(); // the row's own models only (not every kit-only GLB: the heroes, the Regent's set)
+    foreach (var n in groups[row])
+      if (AssetLibrary.Manifest.Find(n) is { } a && !AssetLibrary.OwnLoader(a.Family)) {
+        if (ResourceLoader.Exists(a.Dir + n + ".glb")) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true, dir: a.Dir);
+      } else assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true); // the trees and understorey: the unit-height trees at a mature 16 m
     var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, 17 => 7f, 18 => 2.1f, 19 => 6.6f, 20 => 13f, 21 => 4.5f, 22 => .9f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
