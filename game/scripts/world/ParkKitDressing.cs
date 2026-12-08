@@ -95,7 +95,8 @@ internal static class ParkKitDressing {
     if (kit.Frontages is { Available: true }) {
       var site = kit.Frontages.Site(edges, chunk.Roads);
       foreach (var b in chunk.Buildings) {
-        if (PalaceSite.ReplacesBuilding(chunk.Area, b.Id, kit.Palace) || NearbySite.Replaces(chunk.Area, b.Id, kit.Heritage) || kit.ParkKit.Replaces(b.Id)) continue;
+        if (PalaceSite.ReplacesBuilding(chunk.Area, b.Id, kit.Palace) || NearbySite.Replaces(chunk.Area, b.Id, kit.Heritage) || kit.ParkKit.Replaces(b.Id)
+          || kit.Regents.Replaces(chunk.Area, b.Id)) continue; // a Nash terrace stands in: its walls are not the OSM block's
         foreach (var wall in site.Walls(b))
           foreach (var (e, n, fe, fn) in ShopfrontPlanters.For(wall))
             if (Clear(e, n, PlanterR, CrossingClearM)) Put(Planter, Facing(fe, fn), At(e, n, hm.HeightAt(e, n)));

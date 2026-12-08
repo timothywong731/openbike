@@ -13,7 +13,7 @@ from shapely import contains_xy
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, scatter
+from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, scatter
 from .geo import road_points
 from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
@@ -79,6 +79,13 @@ def _water(osm, dtm, bbox):
     return out
 
 
+def _level(dtm, bbox, roads, water):
+    """Levels the area's terrain pads (pads.py) into its DTM, clear of the ridden carriageways' burn reach (roads: [(centreline
+    points, width_m)]) and the water, so the routes' heights and the lakes' levels never change."""
+    keep_out = unary_union([LineString([q[:2] for q in p]).buffer(w / 2 + 2.0) for p, w in roads] + [Polygon(x["polygon"]) for x in water])
+    elevation.level(dtm, pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy)), keep_out)
+
+
 def build(area, out_dir):
     cfg = tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))
     if "network" in cfg:
@@ -108,6 +115,8 @@ def build(area, out_dir):
                       "width_m": rc["width_m"], "points": road_points(pts, h)})
         burn.append((pts + ([pts[0]] if rc["closed"] else []), list(h) + ([h[0]] if rc["closed"] else []), rc["width_m"]))
 
+    water = _water(osm, dtm, bbox)
+    _level(dtm, bbox, [(pts, width) for pts, h, width in burn], water)
     roads += chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm,   # drawn, not rideable
                                  [([(x, y, z) for (x, y), z in zip(pts, h)], width) for pts, h, width in burn])
 
@@ -115,7 +124,6 @@ def build(area, out_dir):
     g = elevation.grid(dtm, bbox, 2.0)
     for pts, h, width in burn:
         elevation.burn_road(g, terrain, [(x, y, z) for (x, y), z in zip(pts, h)], width / 2)
-    water = _water(osm, dtm, bbox)
     landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in water])
     lc = landcover.rasterize(osm, terrain)
 
@@ -172,6 +180,8 @@ def _build_network(area, cfg, out):
     nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m))
     network.mark_uturns(nodes, cfg["network"].get("uturn", []))
     routes = network.routes(cfg["routes"], nodes, edges)
+    water = _water(osm, dtm, bbox)
+    _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water)
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
@@ -183,7 +193,7 @@ def _build_network(area, cfg, out):
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
     shared = {
         "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
-        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": _water(osm, dtm, bbox),
+        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,

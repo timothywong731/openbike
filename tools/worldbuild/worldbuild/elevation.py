@@ -2,6 +2,7 @@ import warnings
 
 import numpy as np
 import rasterio
+import shapely
 from numpy.lib.stride_tricks import sliding_window_view
 from rasterio.merge import merge
 
@@ -97,6 +98,36 @@ def grid(raster_paths, bbox, cell_m=2.0) -> np.ndarray:
         warnings.warn(f"{bad.sum()} terrain cells ({pct:.2f}%) have no LiDAR data; filled with the median height")
         g[bad] = np.nanmedian(g)
     return g.astype(np.float32)
+
+
+def level(paths, pads, keep_out=None):
+    """Levels the cached DTM mosaic of `paths` in place under each pad (level_array), so everything sampled from it afterwards (the
+    terrain grid, trees, footpaths, railings, side streets, building bases) stands on the same levelled ground."""
+    arr, tf = _mosaic(paths)
+    level_array(arr, tf, pads, keep_out)
+
+
+def level_array(arr, tf, pads, keep_out=None):
+    """pads: [(region polygon, level(e, n) -> heights, blend_m)]. Each cell centre inside a region takes the level; within blend_m
+    outside it eases back to the DTM (smoothstep); a cell in keep_out (the ridden carriageways' burn reach) is never touched."""
+    for region, z, blend in pads:
+        x0, y0, x1, y1 = region.buffer(blend).bounds
+        c0, c1 = max(0, int((x0 - tf.c) / tf.a)), min(arr.shape[1], int(np.ceil((x1 - tf.c) / tf.a)) + 1)
+        r0, r1 = max(0, int((tf.f - y1) / -tf.e)), min(arr.shape[0], int(np.ceil((tf.f - y0) / -tf.e)) + 1)
+        if c0 >= c1 or r0 >= r1:
+            continue
+        ee, nn = np.meshgrid(tf.c + (np.arange(c0, c1) + .5) * tf.a, tf.f + (np.arange(r0, r1) + .5) * tf.e)
+        u = np.clip(shapely.distance(region, shapely.points(ee, nn)) / blend, 0, 1) if blend else \
+            np.where(shapely.contains_xy(region, ee, nn), 0.0, 1.0)
+        w = 1 - u * u * (3 - 2 * u)
+        if keep_out is not None:
+            w[shapely.contains_xy(keep_out, ee, nn)] = 0
+        m = w > 0
+        if not m.any():
+            continue
+        sub = arr[r0:r1, c0:c1]
+        old, new = sub[m], z(ee[m], nn[m])
+        sub[m] = np.where(np.isnan(old), new, old + (new - old) * w[m])
 
 
 def burn_road(grid, info, road_pts_h, half_width_m):
