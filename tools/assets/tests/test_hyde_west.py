@@ -151,10 +151,14 @@ def test_wall_opens_wherever_a_mapped_way_crosses_it(barracks):
         assert not np.any((hits > h + .3) & (hits < max(h, road) + 4.0)), (way, e, n)
 
 
+THROUGH = (.6, 1.5, 2.4)    # the through-rays' heights over the drive: between the wall's foot and its coping (2.85)
+
+
 def solid_along_wall(barracks, step=.05):
-    """(e, solid?) along the wall's line every `step` m, 2.4 m over the drive's height (between the wall's foot and its coping):
-    solid where anything of the barracks has a face 0.3-2.9 m over the drive there, the point lies inside a closed solid (more
-    top faces than bottom faces above it) or a face stands within 0.3 m either side of the line."""
+    """(e, solid?) along the wall's line every `step` m: solid where, at each height in THROUGH over the drive's height, a
+    horizontal ray through the line (across it, 0.6 m either side) meets a face, or the point lies inside a closed solid (one more
+    top face than bottom faces above it: a block's core). The 0.17 test took any face 0.3-2.9 m over the drive for wall, so a
+    coping, the gate's beam or a plinth's top over a slot read as closed; the through-rays see under them."""
     meshes, whole, origin = barracks
     tris = whole.vertices[whole.faces]
     line = wall_line()
@@ -163,22 +167,19 @@ def solid_along_wall(barracks, step=.05):
         steps = max(1, int(np.ceil(np.hypot(*(q[:2] - p[:2])) / step)))
         pts += [p + (q - p) * i / steps for i in range(steps)]
     pts = np.array([p for p in pts if 527231 < p[0] < 527573])
-    probes = np.column_stack([pts[:, 0] - origin[0], np.zeros(len(pts)), -(pts[:, 1] - origin[1])])
-    solid = np.zeros(len(pts), bool)
+    def godot(p, z):
+        return np.column_stack([p[:, 0] - origin[0], np.broadcast_to(z, len(p)), -(p[:, 1] - origin[1])])
+    inside = np.zeros((len(pts), len(THROUGH)), bool)
     for i in range(0, len(pts), 400):
-        y, up = glb_inspect._vertical_hits(probes[i:i + 400], tris)
-        h = pts[i:i + 400, 2:3]
-        window = np.any((y > h + .3) & (y < h + 2.9), axis=1)
-        inside = np.where(y > h + 2.4, up, 0).sum(1) > 0               # closed solids: one more top than bottom above it
-        solid[i:i + 400] = window | inside
-    for i in np.flatnonzero(~solid):          # a block's face beside the line (its spandrels stand 0.22 m behind its footprint)
-        j = min(i, len(pts) - 2)
-        d = pts[j + 1, :2] - pts[j, :2]
-        side = np.array((-d[1], d[0])) / np.linalg.norm(d) * .3
-        a, b = pts[i, :2] - side, pts[i, :2] + side
-        z = pts[i, 2] + 2.4
-        solid[i] = glb_inspect._segment_hits(np.array([[a[0] - origin[0], z, -(a[1] - origin[1])]]),
-                                             np.array([[b[0] - origin[0], z, -(b[1] - origin[1])]]), tris)
+        y, up = glb_inspect._vertical_hits(godot(pts[i:i + 400], 0), tris)
+        for k, z in enumerate(THROUGH):
+            inside[i:i + 400, k] = np.where(y > pts[i:i + 400, 2:3] + z, up, 0).sum(1) > 0
+    d = np.gradient(pts[:, :2], axis=0)
+    across = np.stack([-d[:, 1], d[:, 0]], 1) / np.linalg.norm(d, axis=1)[:, None] * .6
+    solid = np.ones(len(pts), bool)
+    for k, z in enumerate(THROUGH):
+        h = pts[:, 2] + z
+        solid &= inside[:, k] | glb_inspect._segment_hits(godot(pts[:, :2] - across, h), godot(pts[:, :2] + across, h), tris, each=True)
     return pts[:, 0], solid
 
 
@@ -198,8 +199,11 @@ def test_wall_meets_the_blocks_and_the_gate_without_slots(barracks):
         opens.append((e[starts.pop()], e[-1]))
     ways = [(ce, half) for _, ce, _, _, _, _, half in wall_crossings()]
     for a, b in opens:
-        # an opening is a way's: it takes a crossing and is no wider than the way plus 0.5 m each side (and a sample)
-        assert any(a - .1 <= ce <= b + .1 and b - a <= 2 * (half + .5) + .15 for ce, half in ways), (round(a, 2), round(b, 2))
+        # an opening is a way's: it lies within the way plus 0.5 m each side (and a sample) of a crossing; the through-rays see
+        # between the gate leaves' bars, so the drive's opening at the gate comes in pieces
+        assert any(ce - half - .65 <= a and b <= ce + half + .65 for ce, half in ways), (round(a, 2), round(b, 2))
+    for ce, half in ways:                                      # and every way's crossing on the wall's run is open somewhere
+        assert not e[0] < ce < e[-1] or any(a - .1 <= ce + half and ce - half <= b + .1 for a, b in opens), ce
 
 
 def test_low_blocks_have_brick_spandrels_and_ribbon_windows(barracks):

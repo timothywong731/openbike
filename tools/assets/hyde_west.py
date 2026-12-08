@@ -362,8 +362,10 @@ def tube(m, line, low, high, width, tone, part, extend=0):
 def frontage(m, buildings):
     """The brick boundary wall along the park (3 m, coped), broken by the buildings that stand on the line, by every mapped road and
     footpath that crosses it (the path's width and 0.5 m each side) and by the pediment gate. The line is searched every 0.1 m so the
-    wall runs exactly to each break: 0.1 m into a block's face and into the gate's side panels (0.15's 2 m samples and 0.4 m
-    clearance left 1-2 m slots), with a cross-section about every 2 m between."""
+    wall runs exactly to each break: 0.1 m into a block's footprint, then on 0.35 m where it meets the block, past its brick face
+    (which stands 0.22 m behind the footprint: wave G's through-rays found a 0.12 m slot there; a 0.45 m stop instead ran the wall
+    along the riding school's face, which the line meets at 5 degrees), and into the gate's side panels (0.15's 2 m samples and
+    0.4 m clearance left 1-2 m slots), with a cross-section about every 2 m between."""
     bng_line = wall_line()
     line = [(*m.local(e, n), h) for e, n, h in bng_line]
     ways = [(*m.local(e, n), half+.5) for e, n, half in crossings(bng_line)]
@@ -399,6 +401,12 @@ def frontage(m, buildings):
             del run[-2]                                              # no sliver section just short of either end
         while len(run) > 2 and math.dist(run[0][:2], run[1][:2]) < .5:
             del run[1]
+        if len(run) > 1:
+            def into(a, b):                                          # b, pushed on 0.35 m if the line meets a block there
+                u, _, _ = edge(a, b)
+                q = (b[0]+u[0]*.35, b[1]+u[1]*.35, b[2])
+                return q if any(inside(k, *q[:2]) for k in blocks) else b
+            run[0], run[-1] = into(run[1], run[0]), into(run[-2], run[-1])
         if len(run) > 1 and math.dist(run[0][:2], run[-1][:2]) > .5:
             # the pavement follows the drive (its graph height): the wall's top runs level with it, its foot below the terrain too
             foot = lambda p: min(m.grade(*p[:2]), p[2])-.45
