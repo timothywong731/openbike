@@ -134,11 +134,12 @@ def test_a_side_street_meets_the_network_at_its_height(monkeypatch):
     """By Serpentine Road West Carriage Drive's profile bridges the Serpentine Bridge's pit 1.5 m over the dip, and the streets
     meeting it stood on the dip with a grass bank up to the road. A street eases to the height of the road it meets, from the
     road's burn reach (half width + 2 m, plus its own half width) out over MEET_M along it, then keeps its own profile; one on a
-    bridge or in a tunnel does not."""
+    bridge does not (a tunnel is not drawn at all)."""
     monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
     under = [([(X0, Y0, 10.5), (X0 + 200, Y0, 10.5)], 9.0)]                                       # the road 1.5 m over the dip
     lines = [side(1, [(100, 60), (100, 0)], "Low Street"),
-             ({"highway": "residential", "name": "Under Street", "tunnel": "yes"}, [(X0 + 150, Y0 + 60), (X0 + 150, Y0 - 60)], 2)]
+             ({"highway": "residential", "name": "Over Street", "bridge": "yes", "layer": "1"}, [(X0 + 150, Y0 + 60), (X0 + 150, Y0 - 60)], 2),
+             ({"highway": "residential", "name": "Under Street", "tunnel": "yes"}, [(X0 + 170, Y0 + 60), (X0 + 170, Y0 - 60)], 3)]
     got = {r["name"]: r["points"] for r in chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 70, X0 + 210, Y0 + 70), "dtm", under)}
     h = {round(q[1] - Y0): q[2] for q in got["Low Street"]}
     reach = 4.5 + 2.0 + 3.0
@@ -146,7 +147,7 @@ def test_a_side_street_meets_the_network_at_its_height(monkeypatch):
     assert all(z == pytest.approx(9.0) for y, z in h.items() if y >= reach + chunks.MEET_M)       # past MEET_M: its own
     eased = [h[y] for y in sorted(h)]
     assert all(a >= b for a, b in zip(eased, eased[1:]))                                          # a ramp, not a step
-    assert all(q[2] == 9.0 for q in got["Under Street"])
+    assert all(q[2] == 9.0 for q in got["Over Street"]) and "Under Street" not in got
 
 
 def test_a_street_that_carries_on_as_another_way_meets_the_network_without_a_step(monkeypatch):
