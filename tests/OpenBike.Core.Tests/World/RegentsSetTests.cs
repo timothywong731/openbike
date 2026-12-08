@@ -7,6 +7,7 @@ public class RegentsSetTests
     const string Json = """
     {
      "dir": "res://assets/models/landmarks/",
+     "park": {"e0": 527250, "n0": 182000, "e1": 528950, "n1": 183700},
      "assets": [
       {"name": "chester-terrace", "kit_only": true, "batch": "east", "replaces": ["osm-26709927", "osm-211683014"],
        "site": {"e": 528754.4, "n": 182758.1, "h": 0, "bearing": 180}},
@@ -59,7 +60,24 @@ public class RegentsSetTests
     [InlineData(528245.94, 182175.28, true)]    // York Gate
     [InlineData(527000.0, 180200.0, false)]     // Hyde Park's gates keep the generic pier
     [InlineData(529500.0, 182500.0, false)]
-    public void ThePark(double e, double n, bool inside) => Assert.Equal(inside, RegentsSet.InPark(e, n));
+    public void ThePark(double e, double n, bool inside) => Assert.Equal(inside, RegentsSet.Parse(Json, _ => true).InPark(e, n));
+
+    [Fact]
+    public void TheParkComesFromTheManifest()
+    {
+        var set = RegentsSet.Parse("""
+            {"dir": "res://x/", "park": {"e0": 0, "n0": 0, "e1": 10, "n1": 10}, "assets": []}
+            """, _ => true);
+        Assert.True(set.InPark(5, 5));
+        Assert.False(set.InPark(527468.18, 182683.52));
+    }
+
+    [Fact]
+    public void WithoutBoundsNoGateIsInThePark()
+    {
+        Assert.False(RegentsSet.Parse("""{"dir": "res://x/", "assets": []}""", _ => true).InPark(527468.18, 182683.52));
+        Assert.False(RegentsSet.Empty.InPark(527468.18, 182683.52));
+    }
 
     [Fact]
     public void ASiteWithoutCoordinatesIsAnError() =>

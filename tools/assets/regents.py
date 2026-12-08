@@ -13,12 +13,16 @@ generic building stood. The kit, per part:
   mansard or a 3 m attic storey), scaled together so the roof meets the LiDAR's roof line;
 - the front (the edges facing the park): sash windows every 2.55 m (three a house) with surrounds, sills and glazing bars, a first-floor
   string course or cast-iron balcony, the main entablature, a balustraded parapet; the ground floor as the entry says (rustication, a
-  Greek Doric loggia, a segmental arcade, Park Crescent's coupled Ionic colonnade, engaged Ionic columns);
+  Greek Doric loggia, a segmental arcade, Park Crescent's coupled Ionic colonnade, engaged Ionic columns); where the entry has them,
+  front doors (fanlight, cornice head, steps over the basement area) and cast-iron area railings;
 - porticoes (giant Corinthian or Ionic columns on the podium, free-standing or attached, the entablature breaking forward, a low pediment,
   statues), giant pilasters, end pavilions (paired pilasters under a raised attic), triumphal arches between blocks (a carriage arch,
-  open, 5.5 m clear, between footway arches), Sussex Place's pointed domes where the DSM peaks;
-- the roof: a slate mansard (or a flat roof behind the attic's parapet) with stucco chimney stacks on the party walls.
-Other edges get plain sash windows. One material; the finish is the vertex colour "Finish", its alpha the stucco class the game's shader
+  open, 5.5 m clear, between footway arches; Chester Terrace's across its road, as tall as the LiDAR has them), Sussex Place's
+  pointed domes where the DSM peaks;
+- the roof: a slate mansard (dormers where the entry has them; or a flat roof behind the attic's parapet; or a low slate roof behind
+  a blocking course) with stucco chimney stacks on the party walls.
+Other edges get plain sash windows. Nothing stands in the buildings beside a part (the survey's neighbours, the terrace's other parts):
+there the cornice keeps to the wall's plane, and windows, balconies and railings stop. One material; the finish is the vertex colour "Finish", its alpha the stucco class the game's shader
 reads (1 lined ashlar, 0.75 channelled rustication, 0.5 plain, 0 glass and iron).
 """
 import json
@@ -39,6 +43,8 @@ MANIFEST = ROOT / "game/assets/manifest/regents.json"
 PITCH = 2.55          # window pitch along a front: three windows to a 7.65 m house
 FLOORS = (4.4, 4.6, 3.6, 3.1)   # raised ground floor (with the podium), piano nobile, second, third
 ENTAB, MANSARD, ATTIC, PARAPET = 1.2, 3.3, 3.0, .95
+LOW_ROOF = 1.6        # attic "none": the blocking course and a low slate roof behind it (Doric Villa)
+AREA = 1.45           # the basement area's width: its railings stand 0.15 m inside it, 1.30 m out from the front
 
 
 def linear(code):
@@ -59,22 +65,30 @@ class Mesh:
     """Faces with a finish each; x east, y north, z up (metres)."""
 
     def __init__(self):
-        self.verts, self.faces, self.finish = [], [], []
+        self.verts, self.faces, self.finish, self.fixed = [], [], [], []
 
-    def add(self, verts, faces, finish):
+    def add(self, verts, faces, finish, fixed=False):
+        """fixed: lone faces (a door leaf, a railing's bar) keep the winding given (front-facing); write() orients the rest."""
         o = len(self.verts)
         self.verts.extend(verts)
         for f in faces:
             self.faces.append(tuple(o + i for i in f))
             self.finish.append(finish)
+            self.fixed.append(fixed)
+
+    def quad(self, frame, x0, x1, d, z0, z1, finish):
+        """One face d metres out from an edge, facing out (a panel, a pane: no thickness)."""
+        self.add([frame(x0, d, z0), frame(x1, d, z0), frame(x1, d, z1), frame(x0, d, z1)], [(0, 1, 2, 3)], finish, fixed=True)
 
     def box(self, frame, x0, x1, d0, d1, z0, z1, finish, back=False, keep=None):
         """A box in an edge's frame: x along it, d out from its face, z up. Without its back (inside a wall) unless back; keep "x" or
-        "z": only the front and the sides across x (a thin upright: a glazing bar, a baluster) or across z (a thin rail)."""
+        "z": only the front and the sides across x (a thin upright: a glazing bar, a baluster) or across z (a thin rail); "cap": the
+        front, the sides across x and the top (a dormer standing in a roof slope)."""
         assert x1 > x0 and d1 > d0 and z1 > z0, (x0, x1, d0, d1, z0, z1)
         v = [frame(x, d, z) for z in (z0, z1) for d in (d0, d1) for x in (x0, x1)]
         # 0 (x0,d0,z0) 1 (x1,d0,z0) 2 (x0,d1,z0) 3 (x1,d1,z0) 4..7 the same at z1
-        faces = [(2, 3, 7, 6)] + {"x": [(0, 2, 6, 4), (3, 1, 5, 7)], "z": [(4, 6, 7, 5), (0, 1, 3, 2)]}.get(
+        faces = [(2, 3, 7, 6)] + {"x": [(0, 2, 6, 4), (3, 1, 5, 7)], "z": [(4, 6, 7, 5), (0, 1, 3, 2)],
+                                  "cap": [(0, 2, 6, 4), (3, 1, 5, 7), (4, 6, 7, 5)]}.get(
             keep, [(0, 2, 6, 4), (3, 1, 5, 7), (4, 6, 7, 5), (0, 1, 3, 2)])
         if back:
             faces.append((1, 0, 4, 5))
@@ -114,14 +128,17 @@ class Mesh:
             f.append(tuple(range(n, 2 * n)))
         self.add(v, f, finish)
 
-    def band(self, outer, inner, z0, z1, finish):
-        """A wall ring between two rings of as many points (a parapet): outer face, inner face, top."""
+    def band(self, outer, inner, z0, z1, finish, bottom=False):
+        """A wall ring between two rings of as many points (a parapet): outer face, inner face, top (and its underside: a course
+        projecting over a wall a rider looks up at)."""
         n = len(outer)
         v = [(x, y, z) for z in (z0, z1) for x, y in outer] + [(x, y, z) for z in (z0, z1) for x, y in inner]
         o, i_ = 0, 2 * n
         f = [(o + i, o + (i + 1) % n, o + n + (i + 1) % n, o + n + i) for i in range(n)]
         f += [(i_ + (i + 1) % n, i_ + i, i_ + n + i, i_ + n + (i + 1) % n) for i in range(n)]
         f += [(o + n + i, o + n + (i + 1) % n, i_ + n + (i + 1) % n, i_ + n + i) for i in range(n)]
+        if bottom:
+            f += [(o + (i + 1) % n, o + i, i_ + i, i_ + (i + 1) % n) for i in range(n)]
         self.add(v, f, finish)
 
     def tris(self):
@@ -159,6 +176,58 @@ def inset(ring, d):
         if (b[0] - a[0]) * (e[0] - c[0]) + (b[1] - a[1]) * (e[1] - c[1]) <= .05:
             return None
     return out
+
+
+def offset(ring, ds):
+    """The counter-clockwise ring with edge i (ring[i] -> ring[i + 1]) moved ds[i] metres outward, each corner where its two moved
+    edges meet: a cornice that projects on the free edges and stays in the wall plane on a party wall. Near-parallel neighbours
+    take the smaller move. None where inset() would turn an edge over."""
+    if inset(ring, -max(ds)) is None or inset(ring, -min(ds)) is None:
+        return None
+    n = len(ring)
+    normals = []
+    for i in range(n):
+        (ax, ay), (bx, by) = ring[i], ring[(i + 1) % n]
+        length = math.hypot(bx - ax, by - ay)
+        normals.append(((by - ay) / length, -(bx - ax) / length))
+    out = []
+    for i in range(n):
+        (n0x, n0y), d0 = normals[i - 1], ds[i - 1]
+        (n1x, n1y), d1 = normals[i], ds[i]
+        det = n0x * n1y - n0y * n1x
+        if abs(det) < .05:   # (near) parallel: a straight run, or a step the smaller move keeps flush
+            d = min(d0, d1)
+            ux, uy = (n0x + n1x) / 2 * d, (n0y + n1y) / 2 * d
+        else:                # u . n0 = d0, u . n1 = d1
+            ux, uy = (d0 * n1y - d1 * n0y) / det, (n0x * d1 - n1x * d0) / det
+        out.append((ring[i][0] + ux, ring[i][1] + uy))
+    return out
+
+
+def inside(p, ring):
+    """Is the point in the ring (even-odd)?"""
+    x, y = p[0], p[1]
+    c = False
+    for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+        if (ay > y) != (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax:
+            c = not c
+    return c
+
+
+def to_ring(p, ring):
+    """The point's distance to the ring's outline."""
+    best = math.inf
+    for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+        dx, dy = bx - ax, by - ay
+        t = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / (dx * dx + dy * dy or 1.0)))
+        best = min(best, math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy))
+    return best
+
+
+def clear(part, frame, xs, d):
+    """Do these points d out from an edge all stand outside the buildings beside the part (its neighbours, the terrace's other
+    parts)?"""
+    return not any(inside(frame(x, d, 0), r) for x in xs for r in part.others)
 
 
 def ccw(ring):
@@ -217,7 +286,7 @@ class Part:
         g, top = data["ground"], data["top"]
         storeys = comp["storeys"]
         nominal = sum(FLOORS[:storeys]) + ENTAB
-        attic = MANSARD if comp["attic"] == "mansard" else ATTIC + PARAPET
+        attic = {"mansard": MANSARD, "storey": ATTIC + PARAPET, "none": LOW_ROOF}[comp["attic"]]
         self.s = max(.75, min(1.35, (top - g - attic) / nominal))
         s = self.s
         self.g, self.top = g, top
@@ -229,8 +298,22 @@ class Part:
             z += h * s
         self.cornice = z                         # the main entablature's foot
         self.ent = z + ENTAB * s                 # its top
-        self.wall = self.ent if comp["attic"] == "mansard" else self.ent + ATTIC * s
+        self.wall = self.ent + (ATTIC * s if comp["attic"] == "storey" else 0.0)
         self.heights = [FLOORS[0] * s - .9 * s] + [h * s for h in FLOORS[1:storeys]]
+
+
+def half_disc(m, frame, x, zc, r, d, finish):
+    """A front-facing half-disc d out from an edge, centred at x, zc, 6 segments: a niche's head, or an arched window's glass or
+    rim."""
+    pts = [(x + r * math.cos(math.pi * q / 6), zc + r * math.sin(math.pi * q / 6)) for q in range(7)]
+    m.add([frame(u, d, z) for u, z in pts] + [frame(x, d, zc)], [(7, q, q + 1) for q in range(6)], finish, fixed=True)
+
+
+def round_head(m, frame, x, zr, rr, zg, rg):
+    """A semicircular head over an opening at x: a half-disc of glass (centre height zg, radius rg) 1.5 cm in front of its painted
+    rim (zr, rr)."""
+    half_disc(m, frame, x, zr, rr, .015, "bar")
+    half_disc(m, frame, x, zg, rg, .03, "glass")
 
 
 def windows(m, frame, length, part, front):
@@ -251,22 +334,90 @@ def windows(m, frame, length, part, front):
         w = 1.1 if piano else 1.0 if not attic else .95
         zb = z + (.55 if piano else .75 if not attic else .55) * part.s
         zt = min(zb + frac * h, z + h - .45)
-        for x in xs:
+        for j, x in enumerate(xs):
             if any(abs(x - q) < r for q, r in skip):
                 continue
             if not front:
                 m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, zt, "glass")
                 continue
-            m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, zt + .16, "bar")            # surround
-            m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, zt, "glass")                                   # glass
-            m.box(frame, x - .03, x + .03, -.06, .05, zb + .01, zt - .01, "bar", keep="x")                   # glazing bar
-            m.box(frame, x - w / 2 + .01, x + w / 2 - .01, -.06, .056, (zb + zt) / 2 - .035, (zb + zt) / 2 + .035, "bar", keep="z")
+            if ground and part.c.get("doors") and j % 3 == 0 and part.c["ground"] != "loggia" and                     clear(part, frame, (x - .9, x + .9), AREA + .4):   # the first window of each house, its steps clear
+                door(m, frame, x, part, zt)
+                part.doors.setdefault(id(frame), []).append(x)
+                continue
+            arched = ground and part.c.get("ground_heads") == "arched"
+            top = zt - w / 2 if arched else zt   # a semicircular head springs from the sash's top, its crown at zt
+            if arched:   # the surround stops at the springing, open on top (its top would lie in the glass box's)
+                m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, top, "bar", keep="x")
+            else:
+                m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, zt + .16, "bar")        # surround
+            m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, top, "glass")                                  # glass
+            m.box(frame, x - .03, x + .03, -.06, .05, zb + .01, top - .01, "bar", keep="x")                  # glazing bar
+            m.box(frame, x - w / 2 + .01, x + w / 2 - .01, -.06, .056, (zb + top) / 2 - .035, (zb + top) / 2 + .035, "bar", keep="z")
             m.box(frame, x - w / 2 - .26, x + w / 2 + .26, -.06, .13, zb - .2, zb - .1, "stucco")          # sill
-            if piano or (ground and part.c["ground"] not in ("rusticated", "engaged")):   # engaged: the entablature heads them
+            if arched:
+                round_head(m, frame, x, top, w / 2 + .12, top, w / 2)
+            elif piano or (ground and part.c["ground"] not in ("rusticated", "engaged", "plain")):   # engaged: the entablature heads them
                 m.box(frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .2, zt + .36, "stucco")      # cornice hood
                 if piano and part.c.get("hoods") == "pediment":
                     pediment(m, frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .36, .42, "stucco", "stucco")
     return xs
+
+
+def door(m, frame, x, part, zt):
+    """A front door in a ground-floor window's slot, as the list entries describe them: a black panelled leaf under a fanlight in a
+    painted architrave, a cornice head (none under an engaged order's entablature), and steps from the pavement over the basement
+    area to the raised ground floor (inside a colonnade or arcade, one step up from its floor; under a free portico, its porch).
+    The leaf and the fanlight are faces 1.5 mm proud of the architrave (QA: in contact, not z-fighting)."""
+    floor, kind = part.levels[0], part.c["ground"]
+    m.box(frame, x - .75, x + .75, -.06, .02, floor - .05, zt + .16, "bar")             # architrave
+    m.quad(frame, x - .55, x + .55, .0215, floor, zt - .62, "iron")                      # the door
+    m.quad(frame, x - .55, x + .55, .0215, zt - .55, zt, "glass")                        # its fanlight
+    m.quad(frame, x - .03, x + .03, .023, zt - .55, zt, "bar")                           # the fanlight's glazing
+    m.quad(frame, x - .55, x + .55, .023, zt - .3, zt - .25, "bar")
+    if kind != "engaged":
+        m.box(frame, x - .85, x + .85, -.06, .22, zt + .16, zt + .34, "stucco")        # cornice head
+    if any(a < x < b for a, b in part.porches.get(id(frame), [])):
+        return
+    if kind in ("colonnade", "arcade"):
+        m.box(frame, x - .7, x + .7, -.06, .6, part.g, floor, "stone")
+    else:   # (their feet below the ground, clear of the porches' and the floors' at 1 m)
+        m.box(frame, x - .8, x + .8, -.06, AREA, part.g - .95, floor, "stone")         # the steps' landing over the area
+        m.box(frame, x - .9, x + .9, AREA - .02, AREA + .38, part.g - .9, (part.g + floor) / 2, "stone")
+
+
+def railing(m, frame, x0, x1, d, z, ends=(None, None)):
+    """Cast-iron area railings from x0 to x1, d out, standing at z: a bottom and a top rail and a spearheaded bar every 0.25 m (one
+    front-facing spike each, cheap at riding distance). ends: at each end, None for a rail back to the wall (it meets nothing else),
+    else how far to run on (into a landing, a porch, the next edge's railing)."""
+    a, b = x0 - (ends[0] or 0.0), x1 + (ends[1] or 0.0)
+    if b - a < .5:
+        return
+    for zr in (z + .08, z + .95):
+        m.box(frame, a, b, d - .02, d + .02, zr, zr + .05, "iron", keep="z")
+    lo, hi = max(x0, a), min(x1, b)   # (a concave corner's run-on is negative: the rail stops short)
+    n = max(1, int((hi - lo - .1) / .25))
+    for k in range(n):
+        x = lo + .05 + (k + .5) * (hi - lo - .1) / n
+        m.add([frame(x - .022, d, z + .02), frame(x + .022, d, z + .02), frame(x, d, z + 1.15)], [(0, 1, 2)], "iron", fixed=True)
+    for x, e in zip((a, b), ends):
+        if e is None:   # a return to the wall, inside the rail (no shared faces)
+            for zr in (z + .09, z + .96):
+                m.box(frame, x - .02, x + .02, -.04, d, zr, zr + .03, "iron")
+
+
+def area_railings(m, frame, length, part, z, ends):
+    """The front's area railings at AREA - 0.15 m, broken by each door's steps and each free portico's porch (running into them)."""
+    d = AREA - .15
+    gaps = sorted([(x - .8, x + .8) for x in part.doors.get(id(frame), [])] + part.porches.get(id(frame), []) +
+                  [(x - .3, x + .3) for x in (k * .25 for k in range(int(length / .25) + 1))
+                   if not clear(part, frame, (x,), d) or not clear(part, frame, (x,), .3)])   # (and its returns to the wall)
+    x, start = (0.0, ends[0]) if ends[0] is not None else (.3, None)
+    for g0, g1 in gaps:
+        if g1 <= x:
+            continue
+        railing(m, frame, x, max(x, g0), d, z, (start, .05))
+        x, start = g1, .05
+    railing(m, frame, x, length if ends[1] is not None else length - .3, d, z, (start, ends[1]))
 
 
 def balustrade(m, frame, x0, x1, d0, d1, z, h=PARAPET):
@@ -293,10 +444,12 @@ def snap(xs, length):
 
 
 def portico(m, frame, length, part, x, w, f):
-    """Giant columns on the podium from the first floor to the cornice; the entablature breaks forward; a pediment and statues."""
+    """Giant columns on the podium from the first floor to the cornice (from the ground: "full"); the entablature breaks forward; a
+    pediment and statues. Behind free columns the wall is in shade, so the portico reads deep in the sun."""
     cols, free = f["cols"], f.get("free", False)
     order = f.get("order") or part.c.get("order", "corinthian")
-    hc = part.cornice - part.podium
+    foot = part.g + .02 if f.get("full") else part.podium
+    hc = part.cornice - foot
     r = min(.5, hc / 20)
     depth = 2.6 if free else .05
     cd = depth - 1.3 * r - .15 if free else r * .25
@@ -304,14 +457,18 @@ def portico(m, frame, length, part, x, w, f):
     if free:   # the podium projects under a free portico: a porch on the ground floor
         m.box(frame, x0 - .2, x1 + .2, -.06, depth + .25, part.g - 1.0, part.podium, "rustic")
         balustrade(m, frame, x0 - .15, x1 + .15, depth - .2, depth + .2, part.podium - .02, .8)
+        m.quad(frame, x0 + .1, x1 - .1, .0015, part.podium + .05, part.cornice - .05, "shade")   # the recess behind the columns
+        part.porches.setdefault(id(frame), []).append((x0 - .2, x1 + .2))
     cols = max(2, min(cols, int((w - 1.4) / (2.6 * r + .3)) + 1))   # never closer than their plinths
     xs = [x0 + .7 + i * (w - 1.4) / (cols - 1) for i in range(cols)]
     if not free:
         xs = snap(xs, length)
         x0, x1 = min(xs) - .7, max(xs) + .7
+    if f.get("pediment"):
+        part.nodormer.setdefault(id(frame), []).append((x0 - .35, x1 + .35))
     for cx in xs:
         p = frame(cx, cd, 0)
-        column(m, p[0], p[1], part.podium + (.0 if free else .02), part.cornice, r, order)
+        column(m, p[0], p[1], foot + (.0 if free else .02), part.cornice, r, order)
     m.box(frame, x0 - .25, x1 + .25, -.06, depth + .32, part.cornice - .01, part.ent + .08, "stucco")   # entablature
     m.box(frame, x0 - .35, x1 + .35, -.06, depth + .48, part.ent - .25, part.ent + .1, "stucco")       # its cornice
     if not free:
@@ -358,8 +515,9 @@ def pavilion(m, frame, length, part, x, w, f):
         pediment(m, frame, x0, x1, -1.0, .4, part.wall + .05, .13 * w)
 
 
-def ground_floor(m, frame, length, part, xs, jz=0.0):
-    """The ground floor's treatment in front of the wall, and the balcony or string course over it."""
+def ground_floor(m, frame, length, part, xs, jz=0.0, ends=(None, None)):
+    """The ground floor's treatment in front of the wall, the balcony or string course over it, and the area railings (in a
+    colonnade, between its column pairs, open before each door)."""
     kind = part.c["ground"]
     e0, e1 = .02, length - .02           # continuous elements stop short of a neighbouring wall's plane
     z0, z1 = part.g + jz, part.podium + jz   # jz: a centimetre or two per edge, so elements meeting at a corner never share a face
@@ -385,33 +543,74 @@ def ground_floor(m, frame, length, part, xs, jz=0.0):
         m.box(frame, e0, e1, -.06, depth + .02, top - beam, top, "stucco")                             # entablature
         m.box(frame, e0 + .03, e1 - .03, depth + .02 - .3, depth + .18, top - .25, top + .04, "stucco")
         balustrade(m, frame, e0, e1, depth - .35, depth + .1, top + .02, .9)
+        if kind == "colonnade" and part.c.get("railings"):   # Park Crescent: "area railings in the intercolumniations"
+            doors = part.doors.get(id(frame), [])
+            for a, b in zip(posts, posts[1:]):
+                if not any(a < x < b for x in doors):
+                    railing(m, frame, a + .72, b - .72, depth - .45, z0 + .15, (.05, .05))
         return
+    # where a neighbour stands against the front, the string course and the balcony stop at it (probes 0.8 m out, every 0.25 m)
+    spans = [(e0, e1)]
+    if id(frame) in part.party_frames:
+        ok = [clear(part, frame, (x,), .8) for x in (e0 + k * .25 for k in range(int((e1 - e0) / .25) + 1))]
+        spans, start = [], None
+        for k, c in enumerate(ok + [False]):
+            x = min(e1, e0 + k * .25)
+            if c and start is None:
+                start = x
+            elif not c and start is not None:
+                if x - .25 - start > .6:
+                    spans.append((start, x - .25))
+                start = None
     if kind == "engaged":
         posts = [(a + b) / 2 for a, b in zip(xs, xs[1:])]
         for px in posts:
-            p = frame(px, .08, 0)
-            column(m, p[0], p[1], z0 + .3, z1 - .5, .3, "ionic")
-        m.box(frame, e0, e1, -.06, .4, z1 - .52, z1 - .05, "stucco")
+            if any(a < px < b for a, b in spans):
+                p = frame(px, .08, 0)
+                column(m, p[0], p[1], z0 + .3, z1 - .5, .3, "ionic")
+        for a, b in spans:
+            m.box(frame, a, b, -.06, .4, z1 - .52, z1 - .05, "stucco")
     else:   # a string course over the ground floor
-        m.box(frame, e0, e1, -.06, .2, z1 - .28, z1 - .04, "stucco")
+        for a, b in spans:
+            m.box(frame, a, b, -.06, .2, z1 - .28, z1 - .04, "stucco")
     # a continuous cast-iron balcony
     if part.c.get("balcony") and length > 2:
-        m.box(frame, e0, e1, -.06, .72, z1 - .02, z1 + .12, "stucco")
-        m.box(frame, e0, e1, .62, .68, z1 + .95, z1 + 1.01, "iron", keep="z")
-        m.box(frame, e0, e1, .62, .68, z1 + .16, z1 + .22, "iron", keep="z")
-        for k in range(max(1, int(length / .9))):
-            x = (k + .5) * length / max(1, int(length / .9))
-            m.box(frame, x - .025, x + .025, .63, .67, z1 + .11, z1 + .96, "iron", keep="x")
+        for a, b in spans:
+            m.box(frame, a, b, -.06, .72, z1 - .02, z1 + .12, "stucco")
+            m.box(frame, a, b, .62, .68, z1 + .95, z1 + 1.01, "iron", keep="z")
+            m.box(frame, a, b, .62, .68, z1 + .16, z1 + .22, "iron", keep="z")
+            n = max(1, int((b - a) / .9))
+            for k in range(n):
+                x = a + (k + .5) * (b - a) / n
+                m.box(frame, x - .025, x + .025, .63, .67, z1 + .11, z1 + .96, "iron", keep="x")
+    if part.c.get("railings") and length > 2:
+        area_railings(m, frame, length, part, part.g - .02 + jz, ends)
+
+
+def run_on(u, v, d):
+    """How far a railing d out from an edge runs past its end to meet the next edge's (the turn from direction u to v): the corner
+    of their offset lines (plus 3 cm, so they cross); None (a return to the wall instead) at a sharp corner."""
+    turn = math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])
+    return d * math.tan(turn / 2) + .03 if abs(turn) < math.radians(100) else None
 
 
 def facade(m, part):
     """Dress one part: walls, front, roof."""
     d = part.d
     ring = [tuple(p) for p in d["footprint"]]
-    part.skip, part.solid = {}, {}
-    m.prism(ring, d["base"] - .3, part.wall, "rustic", bands=[(part.podium - .3, "stucco")])
-    # entablature band round the whole block (cornice over the frieze) and the parapet
-    out = inset(ring, -.45)
+    part.skip, part.solid, part.doors, part.porches, part.nodormer, part.slots = {}, {}, {}, {}, {}, []
+    m.prism(ring, d["base"] - .3, part.wall, "stucco" if part.c["ground"] == "plain" else "rustic", bands=[(part.podium - .3, "stucco")])
+    # entablature band round the whole block (cornice over the frieze) and the parapet; where an edge meets a neighbour (a probe
+    # 0.6 m out, every metre along it, in another building) the cornice stays in the wall's plane, so nothing stands in it
+    n = len(ring)
+    party = set()
+    for i in range(n):
+        frame, length = frame_of(ring[i], ring[(i + 1) % n]) if math.dist(ring[i], ring[(i + 1) % n]) > 1e-6 else (None, 0)
+        if frame and not clear(part, frame, [length * (k + .5) / max(1, round(length)) for k in range(max(1, round(length)))] +
+                               [0.0, length], .6):
+            party.add(i)
+    part.party_frames = set()
+    out = offset(ring, [.02 if i in party else .45 for i in range(n)])
     inn = inset(ring, .05)
     if out and inn:
         m.band(out, inn, part.cornice + .55 * part.s, part.ent + .02, "stucco")
@@ -446,19 +645,28 @@ def facade(m, part):
     for f, frame, length, x, w in placed:
         if f["kind"] == "portico":
             portico(m, frame, length, part, x, w, f)
-    # windows and the ground floor, edge by edge
-    n = len(ring)
+    # windows and the ground floor, edge by edge; none where a sill or a hood would stand in a neighbour
+    unit = lambda e: ((e[1][0] - e[0][0]) / math.dist(*e), (e[1][1] - e[0][1]) / math.dist(*e))
     for i in range(n):
         a, b = ring[i], ring[(i + 1) % n]
         if math.dist(a, b) < 1.0:
             continue
         e = (a, b)
         front = e in fronts
-        frame, length = frames.get(e) or frame_of(a, b)
+        frame, length = frames.setdefault(e, frame_of(a, b))   # (kept: the lists keyed by id(frame) must not outlive it)
+        if i in party:
+            part.party_frames.add(id(frame))
+            k = int(length / PITCH)
+            part.skip.setdefault(id(frame), []).extend(
+                (x, .05) for x in ((j + .5) * length / k for j in range(k)) if not clear(part, frame, (x - .9, x, x + .9), .3))
         xs = windows(m, frame, length, part, front)
         if front:
             jz = .013 * (i % 3)
-            ground_floor(m, frame, length, part, xs, jz)
+            k = edges.index(e)   # the railing runs on round a corner into the next front edge's
+            ends = (run_on(unit(edges[k - 1]), unit(e), AREA - .15) if k > 0 and edges[k - 1][1] == a else None,
+                    run_on(unit(e), unit(edges[k + 1]), AREA - .15) if k + 1 < len(edges) and edges[k + 1][0] == b else None)
+            ground_floor(m, frame, length, part, xs, jz, ends)
+            part.slots.append((frame, length, xs))
             if length > 1.5:   # the parapet's balusters on the front, in front of a shaded screen
                 z = part.wall + .2 + jz
                 m.box(frame, .12, length - .12, -.06, .045, z, z + PARAPET - .42, "shade")
@@ -474,13 +682,15 @@ def facade(m, part):
 def roof(m, part, ring):
     d = part.d
     roofring = ccw([tuple(p) for p in d["roof"]])
-    if part.c["attic"] == "mansard":
+    if part.c["attic"] in ("mansard", "none"):   # "none": a low slate roof behind the blocking course
         upper = inset(roofring, 1.5)
         if upper:
             m.loft(roofring, upper, part.wall - .1, part.top, "slate")
         else:
             m.prism(roofring, part.wall - .1, part.top - .4, "slate")
         stack_top = part.top + 1.5
+        if part.c.get("dormers") and part.c["attic"] == "mansard":
+            dormers(m, part, roofring, sloped=upper is not None)
     else:
         m.prism(roofring, part.wall - .1, part.wall + .45, "lead")
         stack_top = part.wall + 2.2
@@ -504,58 +714,173 @@ def roof(m, part, ring):
         m.ring(x, y, [(h - .05, .06), (h + 1.1, .0)], 4, "iron", cap=False)
 
 
-def arch(m, a, b, g, s):
+def dormers(m, part, roofring, sloped):
+    """Dormers in the mansard behind the front's parapet, one over each window slot clear of the edge's ends, a pavilion's attic
+    and a pediment, where the roof stands its 1.6 m behind the front: lead cheeks and top, a painted front, a glazed sash. Their
+    foot stands in the flat roof inside the parapet; their back in the slope (rising 1.5 m inward), or, where the outline is too
+    ragged for a slope and the mansard is upright, in its face."""
+    rise = part.top - part.wall
+    z1 = part.wall + min(2.0, .62 * rise, rise - .6)
+    if z1 - (part.wall + PARAPET) < .6:   # nothing would show over the parapet
+        return
+    d0, d1 = (-3.2, -1.75) if sloped else (-1.8, -1.45)
+    for frame, length, xs in part.slots:
+        keep_out = part.solid.get(id(frame), []) + part.nodormer.get(id(frame), [])
+        for x in xs:
+            if x < 2.4 or x > length - 2.4 or any(a - .7 < x < b + .7 for a, b in keep_out):
+                continue
+            if max(to_ring(frame(x + u, -1.6, 0), roofring) for u in (-.65, 0, .65)) > .3:   # the roof is not behind it here
+                continue
+            m.box(frame, x - .65, x + .65, d0, d1, part.wall - .05, z1, "lead", keep="cap")
+            m.quad(frame, x - .55, x + .55, d1 + .0015, part.wall + .5, z1 - .1, "bar")
+            m.quad(frame, x - .42, x + .42, d1 + .003, part.wall + .95, z1 - .22, "glass")
+
+
+def arch(m, a, b, g, s, top=None, inner=None):
     """A triumphal arch screen from a to b (the blocks' front corners, its ends inside them): an open carriage arch 5.5 m clear,
     a footway arch either side, rusticated screen walls to the blocks, paired Ionic columns flanking the carriage arch on both
-    faces, the entablature and an attic."""
+    faces, the entablature and an attic. Chester Terrace's links (top: their entablature's foot, from the LiDAR; inner: the side
+    their attached Corinthian columns face, +1 or -1 in the arch's frame) rise with their height and have pilasters outside."""
     frame, length = frame_of(a, b)
     if length < 7.0:
         return
     t = .9   # half the screen's thickness
     c0, c1 = (length - 5.0) / 2, (length + 5.0) / 2
-    clear, top = g + 5.5, g + max(8.0, 9.5 * s)
+    clear, top = g + 5.5, top or g + max(8.0, 9.5 * s)
+    if inner:
+        clear = g + max(5.5, .55 * (top - g))
     f0, f1 = max(.9, c0 - 3.0), min(length - .9, c1 + 3.0)        # the footway arches' outer jambs
     for x0, x1, fin in ((-.3, f0, "rustic"), (c0 - 1.0, c0, "stucco"), (c1, c1 + 1.0, "stucco"), (f1, length + .3, "rustic")):
         m.box(frame, x0, x1, -t, t, g - 1.0, top, fin, back=True)
     for x0, x1 in ((f0, c0 - 1.0), (c1 + 1.0, f1)):              # the footway arches' heads, 3.4 m clear
         if x1 - x0 > .5:
-            m.box(frame, x0 - .02, x1 + .02, -t + .02, t - .02, g + 3.4, top - .02, "stucco", back=True)
+            m.box(frame, x0 - .02, x1 + .02, -t + .02, t - .02, g + (3.4 if not inner else max(3.4, .35 * (top - g))), top - .02,
+                  "stucco", back=True)
     m.box(frame, c0 - .02, c1 + .02, -t + .03, t - .03, clear, top - .01, "stucco", back=True)
     m.box(frame, -.35, length + .35, -t - .25, t + .25, top - .02, top + s, "stucco", back=True)            # entablature
     m.box(frame, c0 - 1.6, c1 + 1.6, -t + .2, t - .2, top + s - .02, top + 2.6 * s, "stucco", back=True)  # attic
     for side in (-1, 1):
         for cx in (c0 - .5, c0 - 1.5, c1 + .5, c1 + 1.5):
-            p = frame(cx, side * (t + .45), 0)
-            column(m, p[0], p[1], g, top, .36, "ionic")
+            if not inner:
+                p = frame(cx, side * (t + .45), 0)
+                column(m, p[0], p[1], g, top, .36, "ionic")
+            elif side == inner:   # attached Corinthian columns
+                p = frame(cx, side * (t + .09), 0)   # (as thick as the Ionic pairs: their capitals a metre apart, their abaci
+                column(m, p[0], p[1], g, top - .01, .36, "corinthian")   # a centimetre under the piers' tops, in the entablature)
+            else:                 # pilasters, a cap under the entablature
+                f = lambda x, d, z, side=side: frame(x, side * d, z)   # the outer face, d outward
+                m.box(f, cx - .35, cx + .35, t - .02, t + .14, g, top - .45, "stucco")      # (its top inside the cap)
+                m.box(f, cx - .42, cx + .42, t - .02, t + .22, top - .5, top - .01, "stucco")   # (the cap's inside the entablature)
 
 
 def terrace(t):
     m = Mesh()
     data = SURVEY["terraces"][t["name"]]
-    parts = [Part(p, {**c, "order": c.get("order", t.get("order", "corinthian"))}) for p, c in zip(data["parts"], t["parts"])]
-    for p in parts:
+    flags = {k: t[k] for k in ("dormers", "doors", "railings") if k in t}   # the terrace's, unless a part says otherwise
+    parts = [Part(p, {**flags, **c, "order": c.get("order", t.get("order", "corinthian"))}) for p, c in zip(data["parts"], t["parts"])]
+    for p in parts:   # the buildings beside each part: no cornice, window or railing of ours stands in them
+        p.others = [[tuple(q) for q in n["footprint"]] for n in data["neighbours"]] +                    [[tuple(q) for q in o.d["footprint"]] for o in parts if o is not p]
         facade(m, p)
     for (i, j), a in zip(t.get("arches", []), data["arches"]):
         s = (parts[i].s + parts[j].s) / 2
         arch(m, tuple(a["a"]), tuple(a["b"]), a["ground"], s)
+    for (i, j), a in zip(t.get("links", []), data["links"]):   # Chester Terrace's arches across its road
+        s = (parts[i].s + parts[j].s) / 2
+        frame, _ = frame_of(tuple(a["a"]), tuple(a["b"]))
+        o, q = frame(0, 0, 0), frame(0, 1, 0)   # which face of the arch looks along the road to the block's middle
+        inner = 1 if (q[0] - o[0]) * a["inner"][0] + (q[1] - o[1]) * a["inner"][1] > 0 else -1
+        arch(m, tuple(a["a"]), tuple(a["b"]), a["ground"], s, top=a["top"] - 2.6 * s, inner=inner)
     return m, data["origin"]
 
 
 def lodge(lg):
     """A park lodge: each of its outlines a stucco block to the eaves, cornice and parapet, a low hipped roof (or a flat one), a
-    chimney stack, sash windows on every side, a row a storey (OSM building:levels)."""
+    chimney stack, tall sash windows on every side from the sill to under the cornice (round-headed where arched); or, at two
+    storeys, Hanover Gate Lodge (lodge2)."""
     d = SURVEY["lodges"][lg["name"]]
     m = Mesh()
     g = d["ground"]
-    # Hanover Gate's LiDAR there is tree canopy: the heights follow Clarence Gate's
-    eaves = 4.7 if lg.get("canopy") else d["eaves"] - g
-    top = 7.6 if lg.get("canopy") else d["top"] - g
     for footprint in d["footprints"]:
-        lodge_block(m, ccw([tuple(p) for p in footprint]), g, d["base"], eaves, top, lg.get("storeys", 1))
+        ring = ccw([tuple(p) for p in footprint])
+        if lg.get("storeys") == 2:
+            lodge2(m, ring, g, d["base"], lg["blind"])
+        else:
+            lodge_block(m, ring, g, d["base"], d["eaves"] - g, d["top"] - g, lg.get("arched", False), lg.get("bays"),
+                        stack=not lg.get("under_canopy"))
     return m, d["origin"]
 
 
-def lodge_block(m, ring, g, base, eaves, top, storeys):
+# lodge2's heights over the ground, chosen (its LiDAR is canopy; _regents.LODGES): the ground storey to 4.0 m, its blocking course
+# to 4.6 m (Clarence Gate Lodge's measured storey), the eaves 7.5 m, the pyramid's apex 8.8 m, the stack 10.2 m
+L2_GROUND, L2_COURSE, L2_EAVES, L2_APEX = 4.0, 4.6, 7.5, 8.8
+
+
+def lodge2(m, ring, g, base, blind):
+    """Hanover Gate Lodge (list entry 1066689): two storeys on a square plan with chamfered corners. The channelled ground storey
+    has a doorway with a fanlight in each face and a semicircular-arched niche (a shaded panel) in each built-out corner; a
+    blocking course carries the first storey, set in, with one window to each face on a pair of consoles (plain blocks for the
+    entry's scrolled ones) with a panel for the swag between, the two windows turned most nearly to the bearing `blind` blind (a
+    painted panel in the surround); a dentil cornice; a leaded pyramidal roof to an octagonal central stack."""
+    assert len(ring) == 4, "a four-sided outline"
+    oct_ = []   # the outline's corners chamfered 0.75 m back along each side
+    for i in range(4):
+        p1 = ring[i]
+        for q in (ring[i - 1], ring[(i + 1) % 4]):
+            k = .75 / math.dist(p1, q)
+            oct_.append((p1[0] + (q[0] - p1[0]) * k, p1[1] + (q[1] - p1[1]) * k))
+    upper = inset(oct_, .2)
+    gf, bc, eaves = g + L2_GROUND, g + L2_COURSE, g + L2_EAVES
+    m.prism(oct_, base - .3, gf + .02, "rustic", top=False)                       # the channelled ground storey
+    m.prism(upper, bc - .05, eaves - .3, "stucco", top=False)                     # the first storey
+    m.band(inset(oct_, -.12), inset(oct_, .3), gf, bc, "stucco", bottom=True)     # the blocking course
+    m.band(inset(upper, -.3), inset(upper, .15), eaves - .45, eaves, "stucco", bottom=True)   # the cornice
+    rr = inset(upper, .1)
+    cx, cy = sum(p[0] for p in rr) / 8, sum(p[1] for p in rr) / 8
+    m.add([(x, y, eaves - .02) for x, y in rr] + [(cx, cy, g + L2_APEX)], [(i, (i + 1) % 8, 8) for i in range(8)], "lead")
+    # the octagonal stack, square to the walls, its cap and two pots
+    t = math.atan2(oct_[2][1] - oct_[1][1], oct_[2][0] - oct_[1][0])
+    m.ring(cx, cy, [(g + L2_APEX - .4, .5), (g + 9.95, .5), (g + 9.95, .6), (g + 10.2, .6)], 8, "stucco", phase=t + math.pi / 8)
+    for k in (-1, 1):
+        m.ring(cx + .25 * k * math.cos(t), cy + .25 * k * math.sin(t), [(g + 10.15, .14), (g + 10.6, .11)], 6, "pot")
+    # oct_ alternates a corner's chamfer (i even: oct_[i] -> oct_[i + 1]) and a main face; upper (inset) keeps its order
+    edge = lambda ring, i: frame_of(ring[i], ring[(i + 1) % len(ring)])
+    bearing = lambda i: math.degrees(math.atan2(oct_[(i + 1) % 8][1] - oct_[i][1], oct_[i][0] - oct_[(i + 1) % 8][0])) % 360
+    mains = range(1, 8, 2)
+    shut = sorted(mains, key=lambda i: abs((bearing(i) - blind + 180) % 360 - 180))[:2]
+    for i in range(0, 8, 2):   # each corner built out, a plain semicircular-arched niche in it
+        fr, L = edge(oct_, i)
+        m.box(fr, .05, L - .05, -.3, .12, base - .3, gf + .01, "rustic")
+        m.quad(fr, L / 2 - .3, L / 2 + .3, .1215, g + .7, g + 2.3, "shade")
+        half_disc(m, fr, L / 2, g + 2.3, .3, .1215, "shade")
+    for i in mains:            # each face's doorway: step, architrave, door, fanlight, cornice head
+        fr, L = edge(oct_, i)
+        x = L / 2
+        m.box(fr, x - .8, x + .8, -.06, .35, base - .3, g + .15, "stone")
+        m.box(fr, x - .75, x + .75, -.06, .02, g + .14, g + 3.35, "bar")
+        m.quad(fr, x - .55, x + .55, .0215, g + .15, g + 2.62, "iron")
+        m.quad(fr, x - .55, x + .55, .0215, g + 2.72, g + 3.2, "glass")
+        m.box(fr, x - .85, x + .85, -.06, .22, g + 3.34, g + 3.53, "stucco")
+        # its first-floor window (or a blind panel in the surround) on a pair of consoles with a swag between
+        fr, L = edge(upper, i)
+        x, zb, zt = L / 2, bc + .55, eaves - .75
+        m.box(fr, x - .62, x + .62, -.06, .015, zb - .12, zt + .12, "bar")
+        m.box(fr, x - .5, x + .5, -.06, .03, zb, zt, "shade" if i in shut else "glass")
+        if i not in shut:
+            m.box(fr, x - .03, x + .03, -.06, .05, zb + .01, zt - .01, "bar", keep="x")
+            m.box(fr, x - .49, x + .49, -.06, .056, (zb + zt) / 2 - .035, (zb + zt) / 2 + .035, "bar", keep="z")
+        m.box(fr, x - .76, x + .76, -.06, .13, zb - .2, zb - .1, "stucco")
+        for u in (-.55, .55):
+            m.box(fr, x + u - .09, x + u + .09, -.06, .2, bc - .02, zb - .19, "stone")
+        m.box(fr, x - .4, x + .4, -.06, .07, zb - .45, zb - .25, "stone")
+    for i in range(8):         # the dentils under the cornice, on every face
+        fr, L = edge(upper, i)
+        k = max(1, int((L - .2) / .28))
+        for j in range(k):
+            u = .1 + (j + .5) * (L - .2) / k
+            m.box(fr, u - .06, u + .06, -.06, .16, eaves - .62, eaves - .44, "stucco")
+
+
+def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True):
     apex = max(top - 1.2, eaves + 1.2)   # a low roof, chimneys above it
     top = max(top, apex + .9)
     m.prism(ring, base - .3, g + eaves, "stucco", bands=[])
@@ -571,31 +896,37 @@ def lodge_block(m, ring, g, base, eaves, top, storeys):
         cy = sum(p[1] for p in rr) / 4
         v = [(x, y, g + eaves + .2) for x, y in rr] + [(cx, cy, g + apex)]
         m.add(v, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], "slate")
-        stack = (cx, cy)
+        stack = stack and (cx, cy)
     else:
         m.prism(rr or ring, g + eaves - .1, g + eaves + .3, "lead")
-        stack = (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
-    f = lambda x, dd, z: (stack[0] + x, stack[1] + dd, z)
-    m.box(f, -.5, .5, -.9, .9, g + eaves, g + top, "stucco", back=True)
-    for k in range(2):
-        m.ring(stack[0], stack[1] - .4 + .8 * k, [(g + top - .05, .15), (g + top + .5, .12)], 6, "pot")
-    # sash windows on the sides long enough, a row a storey
-    h = eaves / storeys
-    rows = [(g + 1.0, g + 3.1)] if storeys == 1 else [(g + k * h + .7, g + (k + 1) * h - .75) for k in range(storeys)]
+        stack = stack and (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
+    if stack:   # (the garden office has none)
+        f = lambda x, dd, z: (stack[0] + x, stack[1] + dd, z)
+        m.box(f, -.5, .5, -.9, .9, g + eaves, g + top, "stucco", back=True)
+        for k in range(2):
+            m.ring(stack[0], stack[1] - .4 + .8 * k, [(g + top - .05, .15), (g + top + .5, .12)], 6, "pot")
+    # tall sashes on the sides long enough: from 0.9 m over the ground to under the cornice; arched, a semicircular head (a fan of
+    # glass over the sash, its painted rim)
+    zb, zt = g + .9, g + eaves - .7
+    if zt - zb < 1.2:
+        return
     n = len(ring)
     for i in range(n):
         a, b = ring[i], ring[(i + 1) % n]
         fr, L = frame_of(a, b)
         if L < 1.8:
             continue
-        k = max(1, int(L / 2.6))
+        k = bays or max(1, int(L / 2.6))
         for j in range(k):
             x = (j + .5) * L / k
-            for zb, zt in rows:
-                m.box(fr, x - .7, x + .7, -.06, .015, zb - .15, zt + .15, "bar")
-                m.box(fr, x - .55, x + .55, -.06, .03, zb, zt, "glass")
-                m.box(fr, x - .03, x + .03, -.06, .05, zb + .01, zt - .01, "bar")
-                m.box(fr, x - .75, x + .75, -.06, .13, zb - .22, zb - .12, "stucco")
+            spring = zt - .55 if arched else zt
+            m.box(fr, x - .7, x + .7, -.06, .015, zb - .15, spring + .15, "bar")
+            m.box(fr, x - .55, x + .55, -.06, .03, zb, spring, "glass")
+            m.box(fr, x - .03, x + .03, -.06, .05, zb + .01, spring - .01, "bar", keep="x")
+            m.box(fr, x - .53, x + .53, -.06, .05, (zb + spring) / 2 - .03, (zb + spring) / 2 + .03, "bar", keep="z")
+            m.box(fr, x - .75, x + .75, -.06, .13, zb - .22, zb - .12, "stucco")
+            if arched:
+                round_head(m, fr, x, spring + .15, .7, spring, .55)
 
 
 def gate_pier():
@@ -635,11 +966,15 @@ def write(name, m, origin):
         rgb, alpha = FINISH[key]
         for li in poly.loop_indices:
             finish.data[li].color = (*rgb, alpha)
+    keep = mesh.attributes.new("fixed", "INT", "FACE")
+    keep.data.foreach_set("value", [int(f) for f in m.fixed])
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0005)
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    fixed = bm.faces.layers.int.get("fixed")
+    bmesh.ops.recalc_face_normals(bm, faces=[f for f in bm.faces if not f[fixed]])   # lone faces keep the winding they were given
     bm.to_mesh(mesh)
+    mesh.attributes.remove(mesh.attributes["fixed"])
     bm.free()
     mesh.update()
     uv = mesh.uv_layers.new(name="Stucco coordinates")
@@ -674,7 +1009,7 @@ def write(name, m, origin):
 
 
 def manifest():
-    """game/assets/manifest/regents.json: each GLB's site (its origin; heights are OD, so h 0; the model's axes are the world's, bearing
+    """game/assets/manifest/regents.json: the park's bounds (RegentsSet.InPark: the gates in it get the Nash pier); each GLB's site (its origin; heights are OD, so h 0; the model's axes are the world's, bearing
     180 in StatueSite's convention), its batch (descriptive only: the east/south/west group; not used for merging), and the OSM
     buildings it replaces."""
     assets = []
@@ -689,7 +1024,9 @@ def manifest():
                            site=dict(e=o[0], n=o[1], h=0, bearing=180)))
     assets.append(dict(name="regents-gate-pier", kit_only=True))
     lines = ",\n".join("  " + json.dumps(a) for a in assets)
-    MANIFEST.write_text('{\n "dir": "res://assets/models/landmarks/",\n "assets": [\n' + lines + "\n ]\n}\n", encoding="utf-8")
+    park = json.dumps(dict(zip(("e0", "n0", "e1", "n1"), spec.PARK)))   # the park's bounds: _regents.PARK reads them from here
+    MANIFEST.write_text('{\n "dir": "res://assets/models/landmarks/",\n "park": ' + park + ',\n "assets": [\n' + lines + "\n ]\n}\n",
+                        encoding="utf-8")
 
 
 def main():
