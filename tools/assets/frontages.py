@@ -1210,7 +1210,7 @@ M12 = {
 # block): for the families with a roofline (LondonFacades.HasRoofline) the two parapets first, then the two mansards.
 FAMILIES = {
     "BrickShop": [("baker-tiled-public-house", 0), ("baker-cafe-terrace", 8), ("baker-brick", 56), ("baker-cream-bakery", 8)],
-    "StoneArch": [("marylebone-venetian", 0), ("marylebone-brasserie", 16), ("baker-arch", 0), ("portman-restaurant", 16)],
+    "StoneArch": [("marylebone-venetian", 32), ("marylebone-brasserie", 16), ("baker-arch", 32), ("portman-restaurant", 16)],
     "DepartmentStore": [("orchard-stone", 32), ("oxford-beaux-arts", 40), ("oxford-strand-dining", 16), ("oxford-silk-emporium", 32)],
     "BrickRetail": [("oxford-polychrome-brick", 40), ("oxford-terracotta-grill", 16), ("oxford-brick", 32), ("oxford-books-arcade", 40)],
     "CurtainWall": [("oxford-glass", 32), ("oxford-smoked-glass", 32), ("oxford-modern-plate-glass", 8), ("oxford-modernes-fin", 32)],

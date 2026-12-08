@@ -46,7 +46,7 @@
     {
      "file": "marylebone-venetian",
      "height": 18.44,
-     "sign_base": 0,
+     "sign_base": 32,
      "roof": "parapet",
      "storeys": 5,
      "eaves": 17.4
@@ -62,7 +62,7 @@
     {
      "file": "baker-arch",
      "height": 18.05,
-     "sign_base": 0,
+     "sign_base": 32,
      "roof": "mansard",
      "storeys": 5,
      "eaves": 15.75

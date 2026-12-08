@@ -123,3 +123,16 @@ def test_a_fascias_lettering_faces_the_street(family, f):
             sign = tri[(np.abs(col[tri[:, 0]] - SIGN) < .004).all(1)]
             normal = np.cross(pos[sign[:, 1]] - pos[sign[:, 0]], pos[sign[:, 2]] - pos[sign[:, 0]])
             assert (normal[:, 2] < 0).all(), f"{(normal[:, 2] >= 0).sum()} sign triangles face the wall"
+
+
+PUB_FRONTS = {"baker-tiled-public-house", "oxford-oxblood-tavern"}   # LondonFacades.PubFront
+
+
+def test_only_a_pub_front_reads_the_pub_names():
+    """Wave G: in a family whose fronts carry lettering, only the pub fronts take the sign atlas's pub block (0); the others read
+    their trade's block (StoneArch's marylebone-venetian and baker-arch read the fashion block, 32), so no untraded or plain-shop
+    unit reads a pub's name."""
+    for family in KIT["families"]:
+        lettered = [f for f in family["files"] if (np.abs(bay(f["file"])[1] - SIGN) < .004).all(1).any()]
+        if lettered:
+            assert [f["file"] for f in family["files"] if f["sign_base"] == 0 and f["file"] not in PUB_FRONTS] == [], family["bay"]
