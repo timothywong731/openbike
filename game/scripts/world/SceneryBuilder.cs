@@ -269,7 +269,7 @@ public static class SceneryBuilder {
       var w = MathF.Round((float)(b.WidthM > 0 ? b.WidthM : 6));
       var xf = new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2, 0)), pos + new Vector3(0, 0.1f, 0));
       BarrierUnits(bxf, xf, w, kit, SideStreetClosure.Row(b.E, b.N, b.HeadingRad, w, SideStreetClosure.HeightNear(sides, b.E, b.N, 3) + WorldLoader.SideLift, hm.HeightAt));
-      if (b.Gate) GatePiers(RegentsSet.InPark(b.E, b.N) ? rxf : gxf, xf, w); // the park's gates: Nash piers
+      if (b.Gate) GatePiers(kit.Regents.InPark(b.E, b.N) ? rxf : gxf, xf, w); // the park's gates: Nash piers
     }
     AddBarriers(steps, bxf, kit);
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
