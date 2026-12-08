@@ -12,7 +12,7 @@ PINNED = {  # sha256 of the regents_park build at 8fc8cc9, before the network pi
     "footpaths.json": "23a203b79d263f33eec88bb610f5e3f53d3299bff789ec0ee9828fde076ee833",   # M12 terrain pads: paths on the levelled aprons (second-pass survey); G: the pads' new blend
     "lanes.json": "4e85cc24b1c749b4b06d16de0766999b235547b4ab57e8a2a9b8aefb0cde92fe",   # M12 terrain pads: Marylebone Road by Park Crescent; G: the pad mound at Marylebone Road's kerb by Park Crescent is gone (3 ambient points, up to 0.39 m lower)
     "poi.json": "282abcc42fbb7af453efceae640f75bc7e8a98817389abcc1a3f168f24d3c7f4",   # M12: the trees moved (tree clusters); terrain pads; G: tree clusters off the changed side streets; pads
-    "terrain.r32": "858b0cfeaceecdbe1c9c37e45825c3c524c284468caee514e02995d5313d7cc5",   # M12: terrain pads level the terraces' basement areas (second-pass survey); G: pads' slope blend and wall guard; the terrain beds the side streets (their ribbons' height, never raised on a pad)
+    "terrain.r32": "4efdd60bc3f334518e38ea6360219d00ac49a399263c83fc93b8f3b403b8faab",   # M12: terrain pads level the terraces' basement areas (second-pass survey); G: pads' slope blend and wall guard; the terrain beds the side streets (their ribbons' height, never raised on a pad)
     "landcover.u8": "3cf6bd078c8aeec4d44827b2aa18fa929e7fce19257f72e37945b8f87b71905d",   # M12: paved highway areas are never grass; G: grass islands of 4 cells or fewer ringed by road are road; a highway area's outline is no road ring
 }
 

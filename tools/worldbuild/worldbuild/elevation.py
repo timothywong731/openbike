@@ -168,11 +168,12 @@ def level_array(arr, tf, pads, *, keep_out=None, others=None):
 def burn_road(grid, info, road_pts_h, half_width_m, keep=None, lower=False):
     """Set cells within half_width_m+2 of the polyline to the height interpolated along it (nearest segment wins). Cells in keep
     (the bridge decks the road rides, landcover.decks) stay the LiDAR's: the ground under a deck is the bank, not the road.
-    lower: a cell is only ever lowered, to the lowest height reaching it (a drawn side street: the ground never stands
+    lower: a cell is only ever lowered, to the height at its nearest segment (a drawn side street: the ground never stands
     through its ribbon)."""
     reach = half_width_m + 2.0
     c, e0, n0 = info["cell_m"], info["e0"], info["n0"]
     best = np.full(grid.shape, np.inf)
+    val = np.full(grid.shape, np.inf) if lower else grid
     p = np.asarray(road_pts_h, dtype=float)
     for a, b in zip(p[:-1], p[1:]):
         c_lo = max(0, int(np.floor((min(a[0], b[0]) - reach - e0) / c)))
@@ -186,9 +187,10 @@ def burn_road(grid, info, road_pts_h, half_width_m, keep=None, lower=False):
         t = np.clip(((ee - a[0]) * d[0] + (nn - a[1]) * d[1]) / max(d @ d, 1e-12), 0, 1)
         dist = np.hypot(ee - (a[0] + t * d[0]), nn - (a[1] + t * d[1]))
         win = (slice(r_lo, r_hi + 1), slice(c_lo, c_hi + 1))
-        hit = (dist <= reach) & ((dist < best[win]) | lower)
+        hit = (dist <= reach) & (dist < best[win])
         if keep is not None:
             hit &= ~shapely.contains_xy(keep, ee, nn)
-        z = a[2] + t * (b[2] - a[2])
-        grid[win] = np.where(hit, np.minimum(grid[win], z) if lower else z, grid[win])
+        val[win] = np.where(hit, a[2] + t * (b[2] - a[2]), val[win])
         best[win] = np.where(hit, dist, best[win])
+    if lower:
+        np.minimum(grid, val, out=grid)

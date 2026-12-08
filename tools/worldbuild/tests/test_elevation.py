@@ -117,3 +117,6 @@ def test_burn_road_lower_only_ever_lowers():
     g[:, 6:] = 14.0
     burn_road(g, info, [(0.0, 10.0, 14.5), (20.0, 10.0, 14.5)], 1.0, lower=True)
     assert g[5, 2] == 14.5 and g[5, 8] == 14.0 and g[0, 2] == 15.0
+    g = np.full((11, 11), 30.0)                                      # a street climbing 1 m in 20 m, every 4 m (Gloucester Gate Mews)
+    burn_road(g, info, [(x, 10.0, 10.0 + x / 20) for x in range(0, 21, 4)], 3.0, lower=True)
+    assert np.allclose(g[5, :10], 10.0 + np.arange(10) * 2.0 / 20)    # its height at the nearest segment, no stairs from the one before
