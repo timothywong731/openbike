@@ -98,7 +98,7 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   like the street (a dual carriageway's other half), not a driveway or parking aisle; never a cycle track or footway. The game's
   RoadMarkings takes a signal crossing within 15 m of a road as a junction's (no zig-zags) and ends zig-zag runs short of the next road,
   from this, the same in every chunk (a chunk's road index holds only its own side roads).
-- london_p1 (2026-12-08): 946 KB (1042 of 1188 controlled crossings with a clearance), 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
+- london_p1 (2026-12-08): 946 KB (1025 of 1188 controlled crossings with a clearance), 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
   960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
 
 ## Street furniture (`street_furniture.py`)
@@ -167,6 +167,7 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   `roof:shape` as mansard, pitched, flat or dome; else the LiDAR: `mansard` where the roof's top, more than 3.5 m back, stands 1.8 m or
   more above the street front's eaves, `flat` within 0.8 m of them), `eaves` (DSM - DTM in a band 0.5-2 m inside the front wall) and
   `ridge` (the 95th percentile), and `shop`/`units` (the ground floor's trade, food, pub, fashion, books, florist, grocer or shop, from
-  the building's tags and the shop nodes inside it). Unknown keys are left out. `streets`: buildings per street.
-- london_p1 (2026-12-07): 591 KB, 5496 buildings; Gloucester Place 150 (70 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
+  the building's tags and the shop nodes inside it: the most common, a tie against the pub; only `amenity=pub` is a pub, a bar is food
+  and an off-licence a shop). Unknown keys are left out. `streets`: buildings per street.
+- london_p1 (2026-12-08): 562 KB, 5496 buildings (51 pubs); Gloucester Place 150 (54 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
   37, Park Lane 34, Knightsbridge 32, Oxford Street 28, Marylebone Road 27, Whitehall 26, Piccadilly 16, Portman Square 13.

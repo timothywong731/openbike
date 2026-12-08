@@ -29,6 +29,7 @@ public static class RideLook {
     env.AmbientLightEnergy = rig.AmbientEnergy;
     env.FogLightColor = C(rig.FogColor); env.FogDensity = rig.FogDensity; env.FogDepthBegin = rig.FogBeginM; env.FogDepthEnd = rig.FogEndM;
     env.VolumetricFogEnabled = gfx.VolumetricFog; env.VolumetricFogDensity = rig.VolumetricDensity;
+    if (rig.AirAlbedo is { } air) env.VolumetricFogAlbedo = C(air);
     env.SsaoEnabled = gfx.Ssao; env.SsilEnabled = gfx.Ssil; env.GlowEnabled = gfx.Glow;
     env.AdjustmentColorCorrection = Lut();
     RenderingServer.EnvironmentSetSsaoQuality((RenderingServer.EnvironmentSsaoQuality)gfx.SsaoQuality, gfx.SsaoQuality < 2, 0.5f, 2, 50, 300);

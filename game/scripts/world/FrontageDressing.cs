@@ -48,7 +48,7 @@ internal sealed class FrontageDressing : IDisposable {
   static Mesh? LoadMesh(string dir, string file) {
     var path = dir + file + ".glb";
     if (!ResourceLoader.Exists(path)) return null;
-    using var scene = GD.Load<PackedScene>(path);
+    var scene = GD.Load<PackedScene>(path);
     var node = scene.Instantiate<Node3D>();
     // Keep imported LODs and the shadow mesh on the shared, origin-aligned bay.
     var mesh = (node as MeshInstance3D ?? node.GetChildren().OfType<MeshInstance3D>().SingleOrDefault())?.Mesh;

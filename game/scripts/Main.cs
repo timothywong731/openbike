@@ -501,7 +501,9 @@ public partial class Main : Control {
     if (what != NotificationWMCloseRequest) return;
     _summary?.ReleaseUploads(); // quitting from the summary: its title is kept, and the uploads are due at the next launch
     if (_ride is null) return;
-    _closing = true; // OnRideFinished must not await a frame now: the tree is quitting and its continuation (the upload queue) would never run
+    _closing = true; // OnRideFinished must not await a frame now: App (an autoload, so told first) has already disposed the devices and Sync, so the
+                     // ride is saved and queued here at once (an upload Sync no longer runs stays Pending for the next launch); the tree itself still
+                     // runs two frames and 100 ms before it quits (App.QuitQuietly)
     try { _ride.FinishRide(); } catch (Exception e) { GD.PushError($"Saving ride on close failed: {e}"); } // App still disposes devices (bounded 2 s)
   }
 

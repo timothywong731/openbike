@@ -309,8 +309,9 @@ def test_bridge_parts_and_budget(bridge):
 
 
 # The arches' axes along the deck: five equal segmental arches spanning the lake between the LiDAR banks (centred 3 m south of
-# the origin, 14.68 m spans on a 16.58 m pitch), the dry (footway) arches on the banks where OSM's tunnel footways pass under the
-# deck (186647531 at -49.1, 161784850 at +44.85).
+# the origin, 14.68 m spans on a 16.58 m pitch), the dry (footway) arches on the banks, symmetric about the lake's centre (-3 +/-
+# 47.85) as Rennie's bridge is: OSM's tunnel footways pass under the deck at -49.1 (186647531, on the south arch's jamb, 1.7 m off
+# its axis: kept symmetric by realism, as route_landmarks.py records) and +44.85 (161784850).
 RIVER_ARCHES = (-36.16, -19.58, -3.0, 13.58, 30.16)
 DRY_ARCHES = (-50.85, 44.85)
 

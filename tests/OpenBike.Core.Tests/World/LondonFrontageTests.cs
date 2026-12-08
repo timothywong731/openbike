@@ -111,26 +111,27 @@ public class LondonFrontageTests
     public void ModulesAreNotStretchedPastAStorey()
     {
         // M12 (0.15 review): a seven-level Baker Street cafe is not the four-storey brick shop stretched 1.4 times but the six-storey
-        // brick retail block; a 30 m block on Gloucester Place keeps its shell rather than a townhouse or office twice its height.
+        // brick retail block; a 30 m block on Gloucester Place is the office (the family of its character nearest its height) stretched
+        // 1.41 times, not a townhouse twice its height and not the bare shell (0.17 fix: The Cumberland at Marble Arch lost its front).
         var cafe = new FacadeTags("Baker Street", Levels: 7, Material: "brick", Roof: "flat", Shop: "food");
         Assert.Equal(LondonBay.BrickShop, Assert.Single(Fronts(cafe, 22.4, kit: false)).Bay);   // without the kit, as before
         Assert.Equal(LondonBay.BrickRetail, Assert.Single(Fronts(cafe, 22.4)).Bay);
         Assert.Equal(LondonBay.BrickShop, Assert.Single(Fronts(cafe with { Levels = 4 }, 14.5)).Bay);
         var house = new FacadeTags("Gloucester Place", Levels: 4, Material: "brick", Roof: "flat", Use: "residential");
         Assert.Equal(LondonBay.Townhouse, Assert.Single(Fronts(house, 14.5)).Bay);
-        Assert.Empty(Fronts(house with { Levels = 9 }, 30));
+        Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = 9 }, 30)).Bay);
         // OSM's levels pick the storeys where the height would pass: six levels in 17 m is the five-storey office, not the house.
         Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = 6 }, 17)).Bay);
         // Without levels the LiDAR eaves, measured in the elevation's own storeys: 19.5 m is six of the townhouse's 3.25 m storeys.
         Assert.Equal(LondonBay.Townhouse, Assert.Single(Fronts(house with { Levels = null, Eaves = 13.5 }, 16)).Bay);
         Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = null, Eaves = 19.5 }, 18.5)).Bay);
-        // Clubland keeps its palazzo or the shell.
+        // Clubland keeps its palazzo, stretched where it is taller.
         var club = new FacadeTags("Pall Mall", Levels: 9, Use: "residential", Material: "stone", Roof: "flat");
         Assert.Equal(LondonBay.CarltonTerrace, Assert.Single(Fronts(club, 24)).Bay);
-        Assert.Empty(Fronts(club, 34));
-        // Whatever it picks, no fitted front stretches past 1.33 or squashes below 0.55 of its elevation.
+        Assert.Equal(LondonBay.CarltonTerrace, Assert.Single(Fronts(club, 34)).Bay);
+        // Where a family of its character fits, no front stretches past 1.33 or squashes below 0.55 of its elevation.
         var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
-        foreach (var height in new[] { 9.0, 12, 15, 18, 21, 24, 27, 30, 33 })
+        foreach (var height in new[] { 15.0, 18, 21, 24, 27 })
             foreach (var t in new[] { cafe with { Levels = null }, house with { Levels = null }, club with { Levels = null } })
                 foreach (var w in Fronts(t, height))
                 {

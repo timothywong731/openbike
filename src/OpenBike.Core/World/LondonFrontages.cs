@@ -25,7 +25,7 @@ public sealed class LondonFrontages
 
     /// <summary>facades: the area's facades.json (F2). With it, the streets LondonFacades styles get frontages along their whole
     /// length and their buildings' bays follow the building's own tags. kit: frontages.json's families; with it (M12) a family must
-    /// fit its building's height and storeys (Fits), else a taller or lower one of its character stands in, else the shell stays.</summary>
+    /// fit its building's height and storeys (Fits), else a taller or lower one of its character stands in, else the nearest in height.</summary>
     public LondonFrontages(IEnumerable<GraphEdge> edges, IEnumerable<Road>? sideStreets = null, LondonFacadeData? facades = null,
         IEnumerable<FrontageFamily>? kit = null)
     {
@@ -119,10 +119,9 @@ public sealed class LondonFrontages
                 (building.HeightM >= 8 || masonry == LondonMasonry.Mews && width >= 3.8))
                 bay = ResidentialBay(masonry, building);
             if (bay is not { } picked) continue;
-            // M12: a front sourced one by one keeps its family; any other must fit its building (Fits), else the shell stays.
-            var fitted = sourced is not null || NamedBay(building, outNorth, width) is not null ? picked
+            // M12: a front sourced one by one keeps its family; any other fits its building as best its character can (Fits).
+            var style = sourced is not null || NamedBay(building, outNorth, width) is not null ? picked
                 : Fits(picked, roof, building.HeightM, tags, LondonFacades.IsClubland(tags?.Street));
-            if (fitted is not { } style) continue;
             var expectedWidth = style switch
             {
                 LondonBay.DepartmentStore => 6.6,
@@ -187,9 +186,10 @@ public sealed class LondonFrontages
     /// <summary>M12: the family a front takes so its modules are not stretched or squashed past a storey: the picked family, else
     /// (not in Clubland) its alternatives, the first whose elevation (on the building's roofline) fits the building's height within
     /// 0.55-1.33 and whose storeys are within one of OSM's building:levels, else of the LiDAR eaves measured in its own storeys; else the
-    /// first that fits the height; else null (the shell stays). Without the kit, or for the families with fixed heights (mews, the
-    /// Tudor court, the pavilions), the picked family.</summary>
-    LondonBay? Fits(LondonBay picked, LondonRoof? roof, double height, FacadeTags? tags, bool clubland)
+    /// first that fits the height; else the one nearest its height, stretched or squashed (0.17: The Cumberland at Marble Arch, 33 m,
+    /// lost every front to the bare shell, far worse than its front a storey off, as 0.16 had it). Without the kit, or for the families
+    /// with fixed heights (mews, the Tudor court, the pavilions), the picked family.</summary>
+    LondonBay Fits(LondonBay picked, LondonRoof? roof, double height, FacadeTags? tags, bool clubland)
     {
         if (_kit is null || picked is LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion) return picked;
         LondonBay[] candidates = clubland ? [picked] : [picked, .. Alternatives(picked)];
@@ -205,7 +205,8 @@ public sealed class LondonFrontages
         }
         foreach (var bay in candidates) if (Height(bay) && Storeys(bay)) return bay;
         foreach (var bay in candidates) if (Height(bay)) return bay;
-        return null;
+        var kitted = candidates.Where(b => File(b) is not null).ToArray();
+        return kitted.Length == 0 ? picked : kitted.MinBy(b => Math.Abs(Math.Log(height / File(b)!.Height)));
     }
 
     // The Edwardian store and office families whose corner blocks carry lead domes (stone, red brick and terracotta).

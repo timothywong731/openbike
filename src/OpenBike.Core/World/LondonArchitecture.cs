@@ -16,7 +16,8 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
         {
             "osm-4266524" or "osm-4266528" or "osm-177208772" or "osm-183993054" or "osm-369241364" or
             "osm-157534204" or "osm-157534206" or "osm-160537348" or "osm-38446815" or "osm-2147869" or
-            "osm-228853238" or "osm-107945685" or "osm-161800470" or "osm-297204228" => LondonMasonry.Stone,
+            "osm-228853238" or "osm-107945685" or "osm-161800470" or "osm-297204228" or
+            "osm-107065569" => LondonMasonry.Stone,   // The Cumberland, Marble Arch (1933, Portland stone; OSM has no material)
             "osm-54478457" => LondonMasonry.Stucco,
             "osm-20350084" or "osm-161800467" or "osm-161800469" or "osm-1185170787" => LondonMasonry.RedBrick,
             "osm-545040" => LondonMasonry.Tudor,

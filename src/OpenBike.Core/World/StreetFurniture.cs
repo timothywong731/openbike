@@ -131,9 +131,11 @@ public static class StreetFurniture
     public static StreetSpec Spec(string kind) => Specs[kind];
 
     /// <summary>How far a piece keeps off a building (its radius beyond): BuildingClearM off a plain building's OSM outline (its face);
-    /// LandmarkClearM off a landmark's face, a model standing on an OSM footprint the game leaves out (NearbySite.Replaces), whose
-    /// street-level face stands up to LandmarkFaceM proud of that outline (plinths, shopfront piers, pilaster bases: trafalgar_buildings.py).
-    /// A piece mapped on a landmark's wall slides along the kerb clear of it.</summary>
+    /// LandmarkClearM off a landmark's face, a model standing on an OSM footprint the game leaves out (NearbySite.Replaces). LandmarkFaceM
+    /// covers the plinths, shopfront piers and pilaster bases that stand proud of that outline; the larger projections are not covered
+    /// (trafalgar_buildings.py: South Africa House's entrance base 2.37 m, Canada House 1.35 m, St Martin's 0.93 m, the National
+    /// Gallery's steps several metres) but stand clear of every mapped street item today (the nearest 5.2 m); a guard test is 1.0
+    /// backlog. A piece mapped on a landmark's wall slides along the kerb clear of it.</summary>
     public const double BuildingClearM = 0.1, LandmarkFaceM = 0.3, LandmarkClearM = 0.6;
 
     /// <summary>For <c>free</c>: may a piece r in radius stand at (e, n) as far as the buildings go? Never inside a footprint (where a

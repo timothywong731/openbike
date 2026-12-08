@@ -13,7 +13,7 @@ Per building of the area's chunks, what OSM and the EA LiDAR say about its stree
   above ground; an eaves sample below EAVES_SHARE of the ridge hit a podium, porch, area or the street, not the eaves: unknown (no
   eaves, so no LiDAR roof);
 - shop: the trade of its ground floor (food, pub, fashion, books, florist, grocer, shop) from the building's own shop/amenity tags and
-  the OSM shop and food nodes inside it (the most common), and units, how many of those there are.
+  the OSM shop and food nodes inside it (the most common; a tie goes against the pub), and units, how many of those there are.
 A building with nothing known beyond its street is listed by street alone. Schema: {attribution, buildings: {id: {...}}, streets: {name:
 count}}. Keys are left out when unknown.
 """
@@ -56,9 +56,10 @@ STEP_RISE_M, FLAT_RISE_M = 1.8, 0.8   # LiDAR: a roof top this far above the str
 # A London street front's eaves stand at least this share of the building's LiDAR height (a mansard or attic adds two storeys at
 # most): lower, the sample hit a podium (Carlton House Terrace's colonnade, 4.4 m of 28.6), a porch or the street, not the eaves.
 EAVES_SHARE = .4
+# Only OSM's pubs get a pub front (0.17: a hotel's bar made a row of taverns); a bar is a cafe-bar, an off-licence (wine, alcohol) a shop.
 TRADES = (("food", {"cafe", "restaurant", "fast_food", "ice_cream", "bakery", "pastry", "confectionery", "deli", "coffee", "tea",
-                    "chocolate"}),
-          ("pub", {"pub", "bar", "wine", "alcohol"}),
+                    "chocolate", "bar"}),
+          ("pub", {"pub"}),
           ("fashion", {"clothes", "shoes", "jewelry", "boutique", "bag", "fashion_accessories", "tailor", "watches", "fabric",
                        "cosmetics", "perfumery", "beauty", "hairdresser", "optician"}),
           ("books", {"books", "newsagent", "stationery", "art", "gift", "music", "musical_instrument", "antiques", "frame", "games",
@@ -128,6 +129,13 @@ def trade(tags):
         if key == "shop":
             return "shop"
     return None
+
+
+def main_trade(trades):
+    """A building's trade from its own and its shop nodes': the most common; a tie goes against the pub, so a pub front is one only
+    a pub's own building, or a block mostly of pubs, wears on every unit."""
+    counts = Counter(trades)
+    return max(counts, key=lambda t: (counts[t], t != "pub"))
 
 
 def grade(tags):
@@ -241,7 +249,7 @@ def build(chunk_buildings, features, roads, shops, dtm, dsm):
         if node_tree is not None:
             trades += [t for t in (trade(nodes[i][1]) for i in node_tree.query(poly, predicate="contains")) if t]
         if trades:
-            rec["shop"] = Counter(trades).most_common(1)[0][0]
+            rec["shop"] = main_trade(trades)
             rec["units"] = len(trades)
         if rec:
             out[b["id"]] = rec

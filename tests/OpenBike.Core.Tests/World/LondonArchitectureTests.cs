@@ -19,6 +19,16 @@ public class LondonArchitectureTests
     }
 
     [Fact]
+    public void TheCumberlandHotelIsPortlandStone()
+    {
+        // 0.17: The Cumberland (osm-107065569, 1933, faced in Portland stone) has no OSM material, so Great Cumberland Place's mix
+        // made its 33 m shell a red-brick slab behind Marble Arch.
+        var b = new Building("osm-107065569", "The Cumberland Hotel", [[527830, 181000], [527920, 181000], [527920, 181080], [527830, 181080]], 30, 33, "brick");
+        var tags = new FacadeTags("Great Cumberland Place", Eaves: 30.7, Ridge: 37.9, Roof: "flat", Shop: "food", Units: 3);
+        Assert.Equal(LondonMasonry.Stone, LondonArchitecture.For(b, 527875, 181040, tags).Masonry);
+    }
+
+    [Fact]
     public void ASmallWhiteGardenBuildingIsStuccoNotAServiceBox()
     {
         // Park Crescent Gardens' single-storey building (OSM 163827146: building:colour white, 1 level; the LiDAR's 2.9 m flat roof)

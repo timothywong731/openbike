@@ -226,12 +226,15 @@ def serpentine(south):
 # Elevation: Historic England 1217600 (five segmental arches, a footway arch at each end behind pilaster buttresses, semicircular
 # cutwaters, a console cornice and a balustrade with dies). The five equal arches span the lake bank to bank (rise/span 0.2, as the
 # look-only Commons photographs show), their outer springings 2 m inside the water's edge so the game terrain's rise to the road
-# beyond the water stays inside the abutments; the footway arches stand on the banks under OSM's tunnels.
+# beyond the water stays inside the abutments; the footway arches stand on the banks, symmetric about the lake's centre (-3 +/- 47.85)
+# as Rennie's bridge is. Decision (realism): OSM's hand-traced tunnels are within 2 m of them (the north one on its axis, the south
+# one crossing the centreline at -49.12, on the south arch's jamb, 1.7 m off its axis), and no walker uses the under-deck path because
+# FootpathNet cuts it at the ridden road, so the arches stay symmetric.
 # The deck stays at the game road's datum (19.26 m; the DSM reads 20.3) so the ridden road meets it; the lake is the world's water.
 BRIDGE_FACES = (-11.9, 5.6)
 BRIDGE_PITCH = 16.58                                # 14.68 m spans on 1.9 m piers
 BRIDGE_ARCHES = tuple(round(-3.0+k*BRIDGE_PITCH, 2) for k in range(-2, 3))   # centred 3 m south of the origin, on the lake
-BRIDGE_DRY = (-50.85, 44.85)                        # the footway arches' axes, on the banks
+BRIDGE_DRY = (-50.85, 44.85)                        # the footway arches' axes, on the banks (OSM's south tunnel 1.7 m off -50.85)
 BRIDGE_ENDS = (-56.05, 50.05)                       # 5.2 m past each footway arch, where OSM's bridge ways end
 
 

@@ -26,10 +26,12 @@ public readonly record struct Rgb(float R, float G, float B) {
 /// 0.4 peak; measured in game against 0.15's shaded jersey (docs/art/art-bible.md, riders).</param>
 /// <param name="Saturation">The Environment's adjustment saturation (GameStyle.tres has 1.25): a warm sun already saturates warm surfaces, so
 /// golden hour boosts colour less.</param>
+/// <param name="AirAlbedo">The volumetric fog's albedo, the colour the near air scatters; null keeps GameStyle.tres's near-white. Golden
+/// hour's is warm, so the air glows amber toward the low sun (0.17 fix: docs/art/light-and-palette.md, section 6).</param>
 public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb SunColor, float SunEnergy, bool SunDisc, float ShadowOpacity,
     float AmbientEnergy, Rgb SkyZenith, Rgb SkyHorizon, Rgb SkyWarm, Rgb CloudLit, Rgb CloudShade, float CloudCover,
     Rgb FogColor, float FogDensity, float FogBeginM, float FogEndM, float VolumetricDensity, float Exposure, float GrassLift = 0.25f,
-    float RiderScale = 0.35f, float RiderLift = 0.65f, float Saturation = 1.25f) {
+    float RiderScale = 0.35f, float RiderLift = 0.65f, float Saturation = 1.25f, Rgb? AirAlbedo = null) {
   public static readonly string[] Names = ["GoldenHour", "Midday", "Overcast"];
   public static readonly string[] Labels = ["Golden hour", "Midday", "Overcast"];
 
@@ -43,9 +45,9 @@ public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb Su
     2 => new(40, 220, Rgb.Hex(0xe4e8ee), 0.9f, false, 0.35f, 1.6f,
       Rgb.Hex(0x8a98ab), Rgb.Hex(0xc4cad2), Rgb.Hex(0xcfd0d0), Rgb.Hex(0xe6e8ec), Rgb.Hex(0x9ea6b3), 0.95f,
       Rgb.Hex(0xb8bec6), 0.8f, 60, 1800, 0.002f, 1.25f, GrassLift: 0.15f, RiderScale: 0.85f, RiderLift: 0.2f),
-    _ => new(28, 240, Rgb.Hex(0xffe6d0), 4.0f, true, 1f, 0.6f,
+    _ => new(28, 240, Rgb.Hex(0xffd8b0), 4.0f, true, 1f, 0.6f,
       Rgb.Hex(0x1a62d8), Rgb.Hex(0x86c4fb), Rgb.Hex(0xffd4a3), Rgb.Hex(0xfff3ea), Rgb.Hex(0xc9c3dc), 0.6f,
-      Rgb.Hex(0xd9d4cf), 0.6f, 80, 2400, 0.0003f, 1.1f, Saturation: 1.1f),
+      Rgb.Hex(0xe6d0b4), 0.6f, 80, 2400, 0.0003f, 1.1f, Saturation: 1.1f, AirAlbedo: Rgb.Hex(0xffdcb4)),
   };
 
   /// <summary>DirectionalLight3D RotationDegrees (x, y) for a sun at this elevation and azimuth: the light shines along its -Z, Godot's -Z is

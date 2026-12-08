@@ -40,7 +40,7 @@ public static class AssetLibrary {
 
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
   public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null, bool urban = false, string? dir = null) {
-    using var packed = GD.Load<PackedScene>((dir ?? (urban ? UrbanDressing.Dir : Dir)) + name + ".glb");
+    var packed = GD.Load<PackedScene>((dir ?? (urban ? UrbanDressing.Dir : Dir)) + name + ".glb");
     var scene = packed.Instantiate<Node3D>();
     var parts = new List<(Mesh mesh, Transform3D xf)>();
     void Walk(Node n, Transform3D parent) {

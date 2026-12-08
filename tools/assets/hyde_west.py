@@ -598,7 +598,7 @@ def lido():
     poly = lambda pts: ccw([at(s, t, *f) for s, t, *f in pts])
     g = lambda s, t: m.grade(*at(s, t))
     # The lake front: gravel paving draped on the shore, then the timber deck over the water's edge on posts.
-    pave = slab(m, at, -12.0, 56.0, -12.5, 7.0, 1.0, .1, L_GRAVEL, flat=True)   # level; the DTM's rise at the cafe's end is grass
+    pave = slab(m, at, -12.0, 56.0, -12.5, 7.0, 1.0, .1, L_GRAVEL, flat=True)   # level; pads.py levels the terrain to it up to the cafe
     u, n = facing(N)
     deck0 = at(-4.0, 6.9)
     obox(m, deck0, (-u[0], -u[1]), (-n[0], -n[1]), 0, 50.0, 0, -5.6, 15.52, 15.72, L_TIMBER, "Slate")    # deck (u, n) mirrored
@@ -646,8 +646,8 @@ def lido():
     for s in (-9.9, -7.3, -4.7):
         window(m, at, 0, -8.1, N, -s, 1.0, 16.6, 18.0)
     # The east wing, built into the slope (its roof terrace level with the ground behind, 18.6-19.1): the cafe's front faces the
-    # lake terrace between white pilasters (the game's terrain, the DTM's, climbs to the roof behind it, so no loggia), a railing
-    # round the roof terrace.
+    # lake terrace between white pilasters (built while the game's terrain still climbed to its roof; pads.py now levels the
+    # terrace up to the front, and a loggia from the photographs is 1.0 backlog), a railing round the roof terrace.
     wing_ring = [(25.3, -9.21), (27.9, -9.21), (27.88, -7.09), (32.65, -7.18), (37.4, -7.16), (37.36, -10.91), (52.74, -10.9),
                  (56.38, -16.21), (49.58, -22.71), (27.43, -23.44), (27.5, -14.6), (25.3, -14.6)]
     wing_ground = min(g(s, t) for s, t in wing_ring)

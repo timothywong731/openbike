@@ -102,6 +102,15 @@ def test_trades_and_grades():
     assert fc.trade({"shop": "florist"}) == "florist"
     assert fc.trade({"shop": "convenience"}) == "grocer"
     assert fc.trade({"amenity": "pub"}) == "pub"
+    # 0.17: only OSM's pubs get a pub front: a bar (a hotel's, say) is a cafe-bar, an off-licence a shop
+    assert fc.trade({"amenity": "bar"}) == "food"
+    assert fc.trade({"shop": "wine"}) == "shop"
+    assert fc.trade({"shop": "alcohol"}) == "shop"
+    # a building's trade is its most common; a tie goes against the pub (0.17: Thistle Marble Arch's one pub, the City of Quebec, made
+    # every unit of its Oxford Street front a tavern beside a perfumery and TK Maxx)
+    assert fc.main_trade(["pub", "fashion", "shop"]) == "fashion"
+    assert fc.main_trade(["pub"]) == "pub"
+    assert fc.main_trade(["food", "pub", "pub"]) == "pub"
     assert fc.trade({"shop": "mobile_phone"}) == "shop"
     assert fc.trade({"shop": "vacant"}) is None
     assert fc.trade({"office": "company"}) is None
