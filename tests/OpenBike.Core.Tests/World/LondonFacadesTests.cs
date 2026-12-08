@@ -59,7 +59,6 @@ public class LondonFacadesTests
     [Theory]
     [InlineData("Gloucester Place", LondonMasonry.StockBrick, .7)]
     [InlineData("Whitehall", LondonMasonry.Stone, .6)]   // E8: 70 per cent, the brick of its north end the rest
-    [InlineData("Pall Mall", LondonMasonry.Stone, .5)]
     [InlineData("Baker Street", LondonMasonry.StockBrick, .35)]
     [InlineData("Oxford Street", LondonMasonry.Stone, .3)]
     public void UntaggedBuildingsFollowTheirStreetsMix(string street, LondonMasonry main, double share)
@@ -108,9 +107,26 @@ public class LondonFacadesTests
             Assert.DoesNotContain(LondonFacades.Masonry(tags, seed * 2654435761u, 34), new LondonMasonry?[] { LondonMasonry.Glass, LondonMasonry.ModernStone });
             Assert.NotEqual(LondonBay.CurtainWall, LondonFacades.Bay(tags, LondonMasonry.Glass, false, 34, seed));
         }
-        Assert.Equal(LondonMasonry.Glass, LondonFacades.Masonry(tags with { Material = "glass" }, 0, height)); // OSM's word stands
         Assert.Contains(Enumerable.Range(0, 400).Select(i => LondonFacades.Masonry(tags with { Grade = null, Nhle = null },
             LondonFrontages.AppearanceSeed($"osm-{i}"), 34)), m => m is LondonMasonry.Glass or LondonMasonry.ModernStone);
+    }
+
+    [Theory]
+    [InlineData("glass")]
+    [InlineData("modern")]
+    public void AListedGlassOrConcreteBuildingKeepsAStoneShellUnderItsStoneFront(string material)
+    {
+        // M12: Bay fronts a listed building OSM calls glass or concrete in stone, so its shell is stone too (no glass shell under a
+        // stone front). None in today's data; Dover House's tags stand in.
+        var tags = new FacadeTags("Whitehall", Material: material, Grade: "I", Nhle: "1066101");
+        Assert.Equal(LondonMasonry.Stone, LondonFacades.Masonry(tags, 0, 14.5));
+        Assert.Equal(LondonMasonry.Stone, LondonFacades.Historic(tags));
+        var building = new Building("osm-1902531", "", Ring, 24, 14.5, "modern");
+        Assert.Equal(LondonMasonry.Stone, LondonArchitecture.For(building, -5, -2, tags).Masonry);
+        Assert.NotEqual(LondonBay.CurtainWall, LondonFacades.Bay(tags, LondonMasonry.Stone, false, 14.5, 0));
+        // Unlisted, OSM's word stands.
+        var plain = tags with { Grade = null, Nhle = null };
+        Assert.Equal(material == "glass" ? LondonMasonry.Glass : LondonMasonry.ModernStone, LondonFacades.Masonry(plain, 0, 14.5));
     }
 
     [Fact]
@@ -237,7 +253,7 @@ public class LondonFacadesTests
     [Fact]
     public void StoneWithoutShopsIsAMansionOrAClubhouse()
     {
-        var club = Enumerable.Range(0, 60).Select(i => LondonFacades.Bay(new FacadeTags("Pall Mall"), LondonMasonry.Stone, false, 22,
+        var club = Enumerable.Range(0, 60).Select(i => LondonFacades.Bay(new FacadeTags("Waterloo Place"), LondonMasonry.Stone, false, 22,
             LondonFrontages.AppearanceSeed($"osm-{i}"))).ToHashSet();
         Assert.Equal(new HashSet<LondonBay?> { LondonBay.ParkMansion, LondonBay.CarltonTerrace }, club);
         Assert.Equal(LondonBay.ParkMansion, LondonFacades.Bay(new FacadeTags("Park Lane"), LondonMasonry.Stone, false, 22, 0));
@@ -245,6 +261,48 @@ public class LondonFacadesTests
         Assert.Contains(Enumerable.Range(0, 60).Select(i => LondonFacades.Bay(new FacadeTags("Whitehall"), LondonMasonry.Stone, false, 22,
             LondonFrontages.AppearanceSeed($"osm-{i}"))), b => b == LondonBay.CarltonTerrace);
         Assert.Null(LondonFacades.Bay(new FacadeTags("Baker Street"), LondonMasonry.ModernStone, false, 9, 0));
+    }
+
+    [Fact]
+    public void PallMallIsStoneClubhouseFronts()
+    {
+        // M12 (0.15 review, Pall Mall west): Clubland's pool is the stone Italianate palazzo, not Marylebone's yellow-brick houses or the
+        // Park Lane mansion. Untagged buildings are Portland stone; whatever OSM's colour (three stock-brick blocks today), a front is a
+        // clubhouse (CarltonTerrace) or, with a shop, a stone arcade; a parapet keeps the palazzo elevation, not Nash's Mall front.
+        for (var i = 0; i < 400; i++)
+        {
+            var seed = LondonFrontages.AppearanceSeed($"osm-{i}");
+            Assert.Equal(LondonMasonry.Stone, LondonFacades.Masonry(new FacadeTags("Pall Mall"), seed, 16));
+            foreach (var masonry in new[] { LondonMasonry.Stone, LondonMasonry.Stucco, LondonMasonry.StockBrick, LondonMasonry.RedBrick, LondonMasonry.Georgian })
+            {
+                Assert.Equal(LondonBay.CarltonTerrace, LondonFacades.Bay(new FacadeTags("Pall Mall"), masonry, false, 9 + i % 25, seed));
+                Assert.Equal(LondonBay.StoneArch, LondonFacades.Bay(new FacadeTags("Pall Mall", Shop: "food"), masonry, true, 9 + i % 25, seed));
+            }
+        }
+        var tags = new FacadeTags("Pall Mall", Levels: 5, Colour: "stock", Roof: "flat");
+        var site = new LondonFrontages([], [new Road("osm-9", "Pall Mall", false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]])],
+            new LondonFacadeData(new() { ["osm-415467413"] = tags }));
+        var wall = Assert.Single(site.Walls(new Building("osm-415467413", "", Ring, 24, 19, "brick")));
+        Assert.Equal((LondonBay.CarltonTerrace, LondonRoof.Parapet, 1), (wall.Bay, wall.Roof!.Value, wall.Elevation!.Value));
+        Assert.Equal(LondonMasonry.StockBrick, LondonFacades.Masonry(tags, 0, 19)); // its shell keeps OSM's brick
+    }
+
+    [Fact]
+    public void ThePubFrontIsOnlyWhereOsmMapsAPub()
+    {
+        // M12 (0.15 review): the tiled public house (BrickShop 0) and the oxblood tavern (TerracottaRetail 3) front a building OSM maps
+        // a pub in, and only that; anyone else gets the other elevation of the roofline (a cafe or a tea room).
+        foreach (var trade in new string?[] { null, "food", "fashion", "shop" })
+        {
+            Assert.Equal(1, LondonFacades.Elevation(LondonBay.BrickShop, 0, trade));
+            Assert.Equal(2, LondonFacades.Elevation(LondonBay.TerracottaRetail, 3, trade));
+            foreach (var v in new[] { 1, 2, 3 }) Assert.Equal(v, LondonFacades.Elevation(LondonBay.BrickShop, v, trade));
+            foreach (var v in new[] { 0, 1, 2 }) Assert.Equal(v, LondonFacades.Elevation(LondonBay.TerracottaRetail, v, trade));
+        }
+        // A mapped pub takes its roofline's pub front; other families and the other roofline keep theirs.
+        Assert.Equal(new[] { 0, 0, 2, 3 }, Enumerable.Range(0, 4).Select(v => LondonFacades.Elevation(LondonBay.BrickShop, v, "pub")));
+        Assert.Equal(new[] { 0, 1, 3, 3 }, Enumerable.Range(0, 4).Select(v => LondonFacades.Elevation(LondonBay.TerracottaRetail, v, "pub")));
+        Assert.Equal(new[] { 0, 1, 2, 3 }, Enumerable.Range(0, 4).Select(v => LondonFacades.Elevation(LondonBay.StoneArch, v, null)));
     }
 
     [Fact]
@@ -258,11 +316,11 @@ public class LondonFacadesTests
         var site = new LondonFrontages([], [new Road("osm-9", "Pall Mall", false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]])],
             new LondonFacadeData(new() { ["osm-77"] = new FacadeTags("Pall Mall", Material: "stone") }));
         var wall = Assert.Single(site.Walls(new Building("osm-77", "", Ring, 24, 22, "brick")));
-        Assert.Contains(wall.Bay, new[] { LondonBay.ParkMansion, LondonBay.CarltonTerrace });
-        // ...and the sourced overrides (Selfridges, the Admiralty's red brick) keep theirs.
+        Assert.Equal(LondonBay.CarltonTerrace, wall.Bay);
+        // ...and the sourced overrides (Orchard House, the Admiralty's red brick; Selfridges: LondonFrontageTests) keep theirs.
         var oxford = new LondonFrontages([Edge("oxford-street")], null,
-            new LondonFacadeData(new() { ["osm-39814415"] = new FacadeTags("Oxford Street", Material: "brick", Colour: "red") }));
-        Assert.Equal(LondonBay.DepartmentStore, Assert.Single(oxford.Walls(new Building("osm-39814415", "", Ring, 24, 22, "civic"))).Bay);
+            new LondonFacadeData(new() { ["osm-350425951"] = new FacadeTags("Oxford Street", Material: "brick", Colour: "red") }));
+        Assert.Equal(LondonBay.DepartmentStore, Assert.Single(oxford.Walls(new Building("osm-350425951", "", Ring, 24, 22, "civic"))).Bay);
     }
 
     [Fact]

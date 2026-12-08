@@ -354,7 +354,8 @@ public static class SceneryBuilder {
         : (LondonArchitecture?)null;
       if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
       var replacement = frontages?.Fit(b, world);
-      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM, omitWalls: replacement, architecture: finish));
+      var top = london ? LondonFrontages.ShellHeight(b, kit.Frontages?.Facades.Tags(b.Id)) : b.HeightM;   // M12: Selfridges to its LiDAR eaves
+      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)top + SinkM, omitWalls: replacement, architecture: finish));
     }
     foreach (var (k, l) in buckets) {
       var a = MeshConvert.Arrays(MeshBuilders.Merge(l), out var centre); var name = $"B_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}";

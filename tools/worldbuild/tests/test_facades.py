@@ -44,12 +44,23 @@ def test_material_and_colour_families():
 
 def test_roof_from_osm_then_from_the_lidar_step_behind_the_front():
     assert fc.roof({"roof:shape": "gambrel"}, None, None) == "mansard"
-    assert fc.roof({"roof:shape": "hipped"}, 12, 12.5) == "pitched", "a mapped shape wins over the LiDAR"
+    assert fc.roof({"roof:shape": "dome"}, 12, 12.5) == "dome", "a mapped shape wins over the LiDAR"
     assert fc.roof({}, 12.0, 14.6) == "mansard", "the roof steps up 2.6 m behind the front's eaves"
     assert fc.roof({}, 18.0, 18.6) == "flat"
     assert fc.roof({}, 18.0, 17.5) == "flat"
     assert fc.roof({}, 12.0, 13.3) is None, "between the thresholds the LiDAR does not say"
     assert fc.roof({}, 12.0, None) is None
+
+
+def test_a_gabled_or_hipped_roof_is_behind_a_parapet_unless_the_lidar_sees_its_ridge():
+    """M12: London's Georgian and Victorian roofs sit behind parapets (valley or M roofs), so OSM's gabled or hipped roof is a parapet
+    from the street unless the LiDAR ridge stands STEP_RISE_M (1.8 m) or more above the street front's eaves."""
+    for shape in ("gabled", "hipped", "half-hipped", "pyramidal", "skillion"):
+        assert fc.roof({"roof:shape": shape}, 12.0, 12.6, 13.5) == "flat", shape
+        assert fc.roof({"roof:shape": shape}, 12.0, 12.6, 13.8) == "pitched", shape
+        assert fc.roof({"roof:shape": shape}, None, None, 15.0) == "flat", "no eaves line: no step to see"
+        assert fc.roof({"roof:shape": shape}, 12.0, None, None) == "flat"
+    assert fc.roof({"roof:shape": "mansard"}, 12.0, 12.2, 12.4) == "mansard", "only pitched shapes need the step"
 
 
 def test_an_eaves_sample_off_a_podium_is_unknown(monkeypatch):
