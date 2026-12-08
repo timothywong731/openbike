@@ -91,12 +91,13 @@ class Mesh:
         """One face d metres out from an edge, facing out (a panel, a pane: no thickness)."""
         self.add([frame(x0, d, z0), frame(x1, d, z0), frame(x1, d, z1), frame(x0, d, z1)], [(0, 1, 2, 3)], finish, fixed=True)
 
-    def box(self, frame, x0, x1, d0, d1, z0, z1, finish, back=False, keep=None):
+    def box(self, frame, x0, x1, d0, d1, z0, z1, finish, back=False, keep=None, slant=(0.0, 0.0)):
         """A box in an edge's frame: x along it, d out from its face, z up. Without its back (inside a wall) unless back; keep "x" or
         "z": only the front and the sides across x (a thin upright: a glazing bar, a baluster) or across z (a thin rail); "cap": the
-        front, the sides across x and the top (a dormer standing in a roof slope)."""
+        front, the sides across x and the top (a dormer standing in a roof slope). slant: each end's x moves slant * d at d out (a
+        cornice's end mitred to the next edge's: past_corners())."""
         assert x1 > x0 and d1 > d0 and z1 > z0, (x0, x1, d0, d1, z0, z1)
-        v = [frame(x, d, z) for z in (z0, z1) for d in (d0, d1) for x in (x0, x1)]
+        v = [frame(x + s * d, d, z) for z in (z0, z1) for d in (d0, d1) for x, s in zip((x0, x1), slant)]
         # 0 (x0,d0,z0) 1 (x1,d0,z0) 2 (x0,d1,z0) 3 (x1,d1,z0) 4..7 the same at z1
         faces = [(2, 3, 7, 6)] + {"x": [(0, 2, 6, 4), (3, 1, 5, 7)], "z": [(4, 6, 7, 5), (0, 1, 3, 2)],
                                   "cap": [(0, 2, 6, 4), (3, 1, 5, 7), (4, 6, 7, 5)]}.get(
@@ -243,18 +244,36 @@ def clear(part, frame, xs, d):
 
 def free_spans(part, frame, e0, e1, d):
     """The runs from e0 to e1 along an edge whose probes d out, every 0.25 m, stand clear of the buildings beside the part (each
-    longer than 0.6 m, its ends a probe inside the clear ones)."""
+    longer than 0.6 m, from its first clear probe to its last)."""
     ok = [clear(part, frame, (x,), d) for x in (e0 + k * .25 for k in range(int((e1 - e0) / .25) + 1))]
     spans, start = [], None
     for k, c in enumerate(ok + [False]):
-        x = min(e1, e0 + k * .25)
+        x = e0 + k * .25
         if c and start is None:
             start = x
         elif not c and start is not None:
             if x - .25 - start > .6:
-                spans.append((start, x - .25))
+                spans.append((start, x - .25))   # (the last clear probe: the edge's last one, not e1 - 0.25, at its end)
             start = None
     return spans
+
+
+def past_corners(ring, i, party, a, b, length, out):
+    """The ends (x, slant: box()'s) of a cornice's free run a..b along party edge i: an end at a convex corner (30-150 degrees) of
+    a free edge, whose own cornice projects `out`, runs on past it to that edge's cornice plane 1 cm further out, so the two meet
+    with no bite out of the corner and share no face."""
+    def turn(p, q, r):
+        u, v = (q[0] - p[0], q[1] - p[1]), (r[0] - q[0], r[1] - q[1])
+        return math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])
+    n, d = len(ring), out + .01
+    (x0, s0), (x1, s1) = (a, 0.0), (b, 0.0)
+    t = turn(ring[i - 1], ring[i], ring[(i + 1) % n])
+    if a < .125 and (i - 1) % n not in party and math.sin(t) > .5:
+        x0, s0 = -d / math.sin(t), 1 / math.tan(t)
+    t = turn(ring[i], ring[(i + 1) % n], ring[(i + 2) % n])
+    if b > length - .25 and (i + 1) % n not in party and math.sin(t) > .5:
+        x1, s1 = length + d / math.sin(t), -1 / math.tan(t)
+    return x0, x1, (s0, s1)
 
 
 def ccw(ring):
@@ -728,14 +747,15 @@ def facade(m, part):
     for f, frame, length, x, w in placed:
         if f["kind"] == "portico":
             portico(m, frame, length, part, x, w, f)
-    # on an edge only partly against a neighbour, the cornice projects along its free runs (stopping a probe short of it; a
-    # centimetre higher or lower per edge, so two meeting at a corner never share a face)
+    # on an edge only partly against a neighbour, the cornice projects along its free runs (stopping a probe short of it, running
+    # on round a free corner; a centimetre higher or lower per edge, so two meeting at a corner never share a face)
     for i in party:
         frame, length = frame_of(ring[i], ring[(i + 1) % n])
         jz = .01 * (i % 3 if i < n - 1 or n % 3 != 1 else 1)   # (a ring of 3k + 1 edges: its last between a 2 and the first's 0)
         for a, b in free_spans(part, frame, 0.0, length, .6):
             if b - a > 1.0:
-                m.box(frame, a, b, -.06, .45, part.cornice + .55 * part.s + jz, part.ent + .03 + jz, "stucco")
+                x0, x1, slant = past_corners(ring, i, party, a, b, length, .45)
+                m.box(frame, x0, x1, -.06, .45, part.cornice + .55 * part.s + jz, part.ent + .03 + jz, "stucco", slant=slant)
     # windows and the ground floor, edge by edge; none where a sill or a hood would stand in a neighbour
     unit = lambda e: ((e[1][0] - e[0][0]) / math.dist(*e), (e[1][1] - e[0][1]) / math.dist(*e))
     for i in range(n):
@@ -999,7 +1019,8 @@ def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True, others=(
         jz = .01 * (i % 3 if i < n - 1 or n % 3 != 1 else 1)   # (as the terraces': two meeting at a corner share no face)
         for a, b in free_spans(beside, fr, 0.0, L, .6):
             if b - a > 1.0:
-                m.box(fr, a, b, -.06, .3, g + eaves - .45 + jz, g + eaves - .04 + jz, "stucco")
+                x0, x1, slant = past_corners(ring, i, party, a, b, L, .3)
+                m.box(fr, x0, x1, -.06, .3, g + eaves - .45 + jz, g + eaves - .04 + jz, "stucco", slant=slant)
     po, pi = inset(ring, -.02), inset(ring, .3)
     if po and pi:
         m.band(po, pi, g + eaves - .05, g + eaves + .55, "stucco")

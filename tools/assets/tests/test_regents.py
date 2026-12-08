@@ -265,8 +265,70 @@ def test_party_edges_keep_their_cornice_where_free(t):
                 along, off = (band[:, :2] - a) @ u, (band[:, :2] - a) @ nrm
                 assert ((np.abs(along - mid) < .5) & (np.abs(off - .45) < .05)).any(), (t["name"], a.tolist(), round(mid, 2))
                 checked += 1
+        gaps = corner_gaps(tris[np.all(np.abs(rgba[:, :3] - STUCCO) < 2 / 255, axis=1)], p["footprint"], others,
+                           cornice + .55 * sc - .05, cornice + ENTAB * sc + .05)
+        assert not gaps, (t["name"], gaps)
     if t["name"] in ("clarence-terrace", "cornwall-terrace"):
         assert checked, t["name"]
+
+
+@pytest.mark.parametrize("lg", [lg for lg in spec.LODGES if lg.get("storeys") != 2], ids=lambda lg: lg["name"])
+def test_lodge_party_edges_keep_their_cornice_round_free_corners(lg):
+    """As the terraces': Clarence Gate Lodge's edge 8 (against Clarence Terrace) turns its free run's cornice round the corner."""
+    tris, rgba = tris_of(lg["name"])
+    d = SURVEY["lodges"][lg["name"]]
+    stucco = tris[np.all(np.abs(rgba[:, :3] - STUCCO) < 2 / 255, axis=1)]
+    for fp in d["footprints"]:
+        ring = fp if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(fp, fp[1:] + fp[:1])) > 0 else fp[::-1]
+        gaps = corner_gaps(stucco, ring, [n["footprint"] for n in d["neighbours"]], d["eaves"] - .5, d["eaves"] + .01)
+        assert not gaps, (lg["name"], gaps)
+
+
+def corner_gaps(tris, ring, others, z0, z1):
+    """Where a free run along a party edge (regents.free_spans: a probe 0.6 m out every 0.25 m clear of the buildings beside it,
+    longer than 1 m) reaches a convex corner (30-150 degrees) whose next edge is free (regents.facade: no probe 0.6 m out, mid each
+    metre and at its ends, in one), the points 0.25 m out, from 0.1 m short of the corner to 0.3 m past it along the run's line,
+    that no flat face between z0 and z1 covers, looking down (wave G's first per-span cornices: a 0.45 m bite out of the cornice
+    there, and up to 0.25 m more short of it where the run ended a probe early)."""
+    flat = tris[(np.ptp(tris[:, :, 2], axis=1) < 1e-3) & (tris[:, 0, 2] > z0) & (tris[:, 0, 2] < z1)][:, :, :2]
+    ring = [np.array(q, float) for q in ring]
+    n = len(ring)
+
+    def edge(i):
+        a, b = ring[i % n], ring[(i + 1) % n]
+        length = np.linalg.norm(b - a)
+        u = (b - a) / length
+        return a, b, length, u, np.array([u[1], -u[0]])
+
+    def hits(i, xs):
+        a, _, _, u, nrm = edge(i)
+        return np.any([near_ring(a + np.outer(xs, u) + .6 * nrm, o) == 0 for o in others], axis=0)
+
+    def party(i):
+        length = edge(i)[2]
+        k = max(1, round(length))
+        return hits(i, np.r_[(np.arange(k) + .5) * length / k, 0.0, length]).any()
+
+    def covered(p):
+        a, b, c = flat[:, 0], flat[:, 1], flat[:, 2]
+        s = np.stack([(q[:, 0] - o[:, 0]) * (p[1] - o[:, 1]) - (q[:, 1] - o[:, 1]) * (p[0] - o[:, 0])
+                      for o, q in ((a, b), (b, c), (c, a))], 1)
+        return ((s >= 0).all(1) | (s <= 0).all(1)).any()
+
+    gaps = []
+    for i in range(n):
+        a, b, length, u, nrm = edge(i)
+        if length < 1e-6 or not party(i):
+            continue
+        xs = np.arange(int(length / .25) + 1) * .25
+        h = hits(i, xs)
+        for corner, run, j, v0, v1, sign in ((a, np.argmax(np.r_[h, True]), i - 1, edge(i - 1)[3], u, -1),   # (run: its probes)
+                                            (b, np.argmax(np.r_[h[::-1], True]), i + 1, u, edge(i + 1)[3], 1)):
+            turn = math.degrees(math.atan2(v0[0] * v1[1] - v0[1] * v1[0], v0 @ v1))
+            if (run - 1) * .25 <= 1.0 or party(j) or not 30 < turn < 150:
+                continue
+            gaps += [(i, sign, s) for s in (-.1, .1, .2, .3) if not covered(corner + sign * s * u + .25 * nrm)]
+    return gaps
 
 
 PORCH = 2.85   # regents.PORCH: a free portico's porch face, out from the front
