@@ -177,6 +177,13 @@ public partial class RouteMap : Control {
     return _m.HitTest(e, n, px / _view.PxPerM, _sel, cycle);
   }
 
+  void HoverAt(Vector2 p) { // the route drawn on top under the pointer
+    var h = RouteAt(p, HoverPx, cycle: false);
+    if (h == _hover) return;
+    SetHover(h); Hovered?.Invoke(h);
+    MouseDefaultCursorShape = h >= 0 ? CursorShape.PointingHand : CursorShape.Arrow;
+  }
+
   public override void _GuiInput(InputEvent ev) {
     switch (ev) {
       case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } w:
@@ -195,15 +202,15 @@ public partial class RouteMap : Control {
           }
           _press = null;
         }
+        // A pick (or a double tap putting one back) changes the line on top: no stale white route under the pointer. Touch has no
+        // pointer: its emulated release (a pan or pinch ending on another route) must not light that route.
+        if (b.Device != InputEvent.DeviceIdEmulation) HoverAt(b.Position);
         AcceptEvent(); break;
       case InputEventMouseMotion mm:
         if (_press is { } p && mm.ButtonMask.HasFlag(MouseButtonMask.Left)) {
           _dragged |= (mm.Position - p).Length() > 8;
           if (_dragged && !_pinch) Pan(mm.Relative);
-        } else if (RouteAt(mm.Position, HoverPx, cycle: false) is var h && h != _hover) {
-          SetHover(h); Hovered?.Invoke(h);
-          MouseDefaultCursorShape = h >= 0 ? CursorShape.PointingHand : CursorShape.Arrow;
-        }
+        } else HoverAt(mm.Position);
         break;
       case InputEventMagnifyGesture g: Zoom(g.Factor, g.Position); AcceptEvent(); break;
       case InputEventPanGesture pg: Pan(-pg.Delta * 8); AcceptEvent(); break;

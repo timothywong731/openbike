@@ -86,7 +86,7 @@ public static class SceneryBuilder {
   static int Hash(double e, double n) => TreeSizing.Seed(e, n);
 
   const string Bollard = "black-bollard";
-  // The Mall's crowned lamp standards (tools/assets/mall_lamp.py): paired across the road every 55 m, as Historic England's 44 standards
+  // The Mall's ship-topped lamp standards (tools/assets/mall_lamp.py): paired across the road every 55 m, as Historic England's 44 standards
   // (list entry 1239084) line its 1 km both sides and the Memorial circus, through the Palace's stretch too (palace.py's forecourt has
   // its own four, PalaceDressing). They batch in half tiles at the tiles' prop switch: a whole tile only keeps a lamp in a rider's reach
   // at LOD0, so one 40-60 m ahead could cross-fade near a tile's corner; a half tile keeps every lamp within 100 m sharp (BatchLodTests).
@@ -299,7 +299,7 @@ public static class SceneryBuilder {
     var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
       p => Free(p) && !(palace && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)) && Clear(p),
       banners, NearOsm, carriageways, paths, chunk.Area == "london_p1" ? Dressed : null,
-      // The crowned lamps run on through the Palace's stretch of The Mall (palace.py has none there), clear of its forecourt and memorial.
+      // The Mall lamp standards run on through the Palace's stretch of The Mall (palace.py has none there), clear of its forecourt and memorial.
       keepMallLamp: p => Free(p) && !(palace && (PalaceSite.InForecourt(p.X + oe, on - p.Z) || PalaceSite.InMemorial(p.X + oe, on - p.Z))) && Clear(p),
       mouth: zones.InMouth, streetLamp: i => edgeIds[i] == "baker-street" ? WestminsterLamp : null,
       took: (a, b, r) => kerbside.Add([[a.X + oe, on - a.Z], [b.X + oe, on - b.Z]], r), lamps: lamps, streetLamps: streetLamps,
@@ -528,7 +528,7 @@ public static class SceneryBuilder {
   /// sides, and railings along the kerb on the grass where OSM has none near (<paramref name="osmRail"/>), with a gap at every footpath
   /// (<paramref name="paths"/>; KerbRailings). Street: lamps on both pavements, a bin every 90 m. Mall: lamps both sides each flying a
   /// banner, railings on the grass beyond the pavements. A lamp or a street's bin never stands within half a metre of another
-  /// carriageway (<paramref name="carriageways"/>, tagged by the roads' order: a network road's mouth, a side street's). The Mall's crowned
+  /// carriageway (<paramref name="carriageways"/>, tagged by the roads' order: a network road's mouth, a side street's). The Mall's ship-topped
   /// lamps stand where <paramref name="keepMallLamp"/> holds, when given, instead of <paramref name="keep"/>. The town streets' kit lamps
   /// also go to <paramref name="streetLamps"/> (their baskets hang from them, ParkKitDressing).
   /// Lights, bushes, railings and banners (with <paramref name="banners"/>) are added as steps; the bench and bin transforms are returned

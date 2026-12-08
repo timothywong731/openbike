@@ -97,7 +97,8 @@ def test_two_materials_and_only_the_glass_glows(name):
 @pytest.mark.parametrize("name", LODS)
 def test_a_ship_crowns_it_broadside_to_the_road(name):
     """Above the knop, a nef: long along the lanterns' axis (glTF z: broadside to a rider on the road, as the lanterns stand side by
-    side to her), thin along the road (x), its masts taller than its hull is long, as the Commons photographs show it."""
+    side to her; the head turned 90 degrees from the real standards', as the concept draws it), thin along the road (x), its masts
+    taller than its hull is long, as the Commons photographs show it."""
     p = np.concatenate([part["positions"] for part in lamp(name)[0]])
     ship = p[p[:, 1] > MEDALLION + .03]
     lo, hi = ship.min(0), ship.max(0)

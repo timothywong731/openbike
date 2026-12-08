@@ -219,7 +219,7 @@ internal static class UrbanDressing {
             }
           }
           if (flag && kit.Urban.ContainsKey("flagpole")) {
-            // Ceremonial poles in the kerb line, two between each pair of crowned lamps (MallFlags). Their arms point toward the road.
+            // Ceremonial poles in the kerb line, two between each pair of Mall lamp standards (MallFlags). Their arms point toward the road.
             var (e, n) = EN((nextFlag - a.RoadOffsetM) / segment, MallFlags.PoleOffsetM(Half(nextFlag)));
             if (Legal(e, n, .48)) {
               var pole = face.Rotated(Vector3.Up, MathF.PI / 2);

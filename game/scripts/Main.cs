@@ -509,7 +509,8 @@ public partial class Main : Control {
   void ShowCredits() {
     var lines = WorldLoader.Attribution(); // every shipped area's (Regent's Park and the London network), not only the ride world's
     var text = "WORLD DATA\n" + string.Join("\n", lines)
-      + "\n\n3D MODELS\nNo CC BY models are used. Every model is CC0 1.0 (public domain), credited with thanks:\n"
+      + "\n\n3D MODELS\nOpenBike's own models, textures and statues: CC BY-SA 4.0, (c) OpenBike contributors (LICENSE-ASSETS, beside OpenBike.exe).\n"
+      + "Third-party models (none CC BY), each CC0 1.0 (public domain), credited with thanks:\n"
       + "Kenney (kenney.nl): Animated Characters (walkers and the crowd) and Car Kit (traffic)\n"
       + "Quaternius, via Poly Pizza: bushes, street lights, benches, bins and traffic barriers\n"
       + "Kay Lousberg, via Poly Pizza: iron fences\n"

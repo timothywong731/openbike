@@ -4,14 +4,15 @@ blender -b --factory-startup --python-exit-code 1 --python tools/assets/mall_lam
 (or: python tools/assets/build_assets.py mall_lamp, which also QA's it and renders its review sheet)
 
 Writes game/assets/models/urban/mall-crown-lamp.glb (LOD0) and mall-crown-lamp-lod1.glb (from 217 m; the name is the asset's id,
-kept from when it carried the concept's crown). Original geometry after the concept "Buckingham Palace.png": a tall faceted cast-iron
-standard on an octagonal pedestal, a capital, two bracketed lanterns hanging either side of the stem across the kerb. On top, since M12
-(owner, 2026-12-07), the real finial of Aston Webb's 1911 standards in place of the concept's urn and gilded crown: Historic England
-1239084 gives "a nef over a cypher"; Commons photographs (look-only, content/urban/SOURCES.md) give its form and size: a round
-medallion between the lanterns' tops (left blank here: no cypher, the project's marks rule), a knop, and a small carrack painted black
-like the standard, broadside to the road: a deep hull with fore and stern castles, a mainmast with a fighting top and a spire, bellied
-square sails on the fore and main, a lateen mizzen, a bowsprit and a stern lantern, 0.56 m long and 0.63 m from keel to spire against
-the lanterns' 0.52 m glass.
+kept from when it carried the concept's crown). Original geometry after the concept "Buckingham Palace.png": a tall faceted
+standard (cast bronze, painted black: Historic England 1239084) on an octagonal pedestal, a capital, two bracketed lanterns hanging
+either side of the stem across the kerb. On top, since M12 (owner, 2026-12-07), the real finial of Aston Webb's 1911 standards in
+place of the concept's urn and gilded crown: Historic England 1239084 gives "a nef over a cypher"; Commons photographs (look-only,
+content/urban/SOURCES.md) give its form and size: a round medallion between the lanterns' tops (left blank here: no cypher, the
+project's marks rule), a knop, and a small carrack painted black like the standard, broadside to a rider (the head turned 90
+degrees from the real standards': build()): a deep hull with fore and stern castles, a mainmast with a fighting top and a spire,
+bellied square sails on the fore and main, a lateen mizzen, a bowsprit and a stern lantern, 0.55 m long and 0.63 m from keel to
+spire against the lanterns' 0.52 m glass.
 
 Conventions (art bible): metres; Blender +Z up; origin at the centre of the pedestal's foot; the front (+Y, glTF -Z) faces the road and
 the lanterns run along Y, across the kerb: side by side to a rider, as in the concept. One mesh, two materials: London Iron (fully
@@ -113,7 +114,7 @@ def sail(m, x, z0, z1, half, belly, colour=IRON):
 
 
 def ship(m):
-    """The 1911 finial's carrack, 0.56 m from bowsprit to lateen yard, keel at 6.47 in the knop, spire at HEIGHT (near LOD): the hull
+    """The 1911 finial's carrack, 0.55 m from bowsprit to lateen yard, keel at 6.47 in the knop, spire at HEIGHT (near LOD): the hull
     in four rings, the castles, three masts with the main's top and spire, the fore and main courses, the lateen mizzen."""
     rings(m, HULL, [(6.47, 0, .12, .03), (6.52, 0, .30, .09), (6.58, 0, .42, .14), (6.65, 0, .48, .16)], IRON, IRON_IN)   # V keel
     # The castles rise above the waist and flare out over the hull's ends (a carrack's sheer, as the photographs' hull rises to both).
@@ -150,7 +151,7 @@ def near(m):
     m.lathe(0, 0, [(1.83, .17), (1.88, .19), (1.93, .17), (2.06, .155), (2.07, .178), (2.15, .178), (2.16, .15), (4.92, .108)], IRON, 8)
     m.lathe(0, 0, [(4.91, .10), (5.05, .17)], IRON_IN, 8)
     m.lathe(0, 0, [(5.04, .18), (5.12, .18), (5.16, .12)], IRON, 8)
-    m.lathe(0, 0, [(5.15, .072), (6.24, .072)], IRON, 8)   # the stem between the lanterns, up to the urn
+    m.lathe(0, 0, [(5.15, .072), (6.24, .072)], IRON, 8)   # the stem between the lanterns, up to the knop
     # One bracket bar through the stem to both lanterns' hangers (two arms from the stem's centre would share their start caps), each
     # side braced from below.
     m.beam((-.38, 0, 6.21), (.38, 0, 6.21), .036, IRON, 4)
@@ -202,7 +203,8 @@ def build(lod):
     m = urban.KitMesh()
     (far if lod else near)(m)
     # Built with the lanterns along x; turn them across the kerb (one over the road side, one behind), as the concept draws them: side by
-    # side seen from the road. The octagonal stem, cup and crown map onto themselves.
+    # side seen from the road. The octagonal stem maps onto itself. The real standards run their arm, medallion and keel along the kerb,
+    # 90 degrees from this (content/urban/SOURCES.md).
     m.verts = [(-y, x, z) for x, y, z in m.verts]
     return m.finish(NAME + ("-lod1" if lod else ""), BUDGET[lod])   # London Iron, and the glass as its sheen material
 

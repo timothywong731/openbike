@@ -100,10 +100,15 @@ the count behind their 55 m pitch along the whole of The Mall, both sides, the P
 Palace forecourt, where palace.py's older lamps stood.
 
 Since M12 (2026-12-07) the lamp carries the real finial in place of the concept's cup and gilded crown, by the owner's call: a
-round medallion between the lanterns' tops, a knop and a small black-painted carrack (the nef), broadside to the road, with fore
-and stern castles, a mainmast with a fighting top and spire, bellied square courses on the fore and main, a lateen mizzen, a
-bowsprit and a stern lantern, 0.55 m long and 0.63 m from keel to spire, 7.10 m to the top. Its form and size come from
-photographs viewed look-only, never traced, sampled or used as texture: No Swan So Fine, *Lamp post on south side of The Mall,
+round medallion between the lanterns' tops, a knop and a small black-painted carrack (the nef), with fore and stern castles, a
+mainmast with a fighting top and spire, bellied square courses on the fore and main, a lateen mizzen, a bowsprit and a stern
+lantern, 0.55 m long and 0.63 m from keel to spire, 7.10 m to the top. The whole head (lanterns, medallion and nef) is turned 90
+degrees from the real standards: on them the bracket arm runs along the kerb, with the medallion and the nef's broadside to the
+carriageway (the north-side photograph 01 below, taken from the road, shows the lanterns side by side and the nef broadside;
+Geograph 2823544 shows the keel in the arm's plane). The model draws it across the kerb, as the concept does, so a rider on the
+road sees the lanterns side by side and the medallion and the ship side-on, where a real rider sees them edge-on and bow-on
+(rotating the asset is in the backlog). The standards are cast bronze, painted black (Historic England 1239084). Its form and size
+come from photographs viewed look-only, never traced, sampled or used as texture: No Swan So Fine, *Lamp post on south side of The Mall,
 June 2023* [01](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_01.jpg),
 [02](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_02.jpg) and
 [03](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_03.jpg) and *Lamp post on north side
@@ -133,15 +138,17 @@ England list entry 1231392 (the Hyde Park bandstand on Serpentine Road: octagona
 railing under an ogee roof); the surviving green cabmen's shelters (timber, panelled, a louvred roof vent) and K2 kiosks as seen on
 Wikimedia Commons and Geograph photographs. Placement comes from OpenStreetMap (ODbL) through `tools/worldbuild/worldbuild/parkkit.py`.
 Triangles (LOD0/LOD1): bandstand 1,528/400, K2 860/204, pavilion 712/264, cabmen's shelter 664/128, park fountain 632/172, kiosk
-416/120, basket pair 388/140, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
+416/120, basket pair 260/100, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
 errors on all 22.
 
 The hanging baskets were redrawn in M12 (2026-12-07), a design call made by realism: London's council summer baskets are mounds of
-trailing petunias with white bacopa, their stems hanging well below the bowl. Each mound is lumped by a hashed radius per facet
-corner and flowers in hashed clusters of one to four facets in petunia pink and purple and bacopa white (about 30 % of the planting,
-both LODs), and a skirt of eight leafy stems (three in the far LOD), some flowering, trails 0.17-0.35 m below the bowl. The asset's
-base is now the longest stem's tip, so `HangingBaskets.MountM` went from 2.75 to 2.40 m: the bowls hang where they did, the tips
-0.1 m above the lane corridor's 2.3 m. One material, as before.
+trailing petunias with white bacopa, hanging below the bowl and hiding it. Each mound is lumped by a hashed radius per facet corner
+and flowers in hashed clusters of one to four facets in petunia pink and purple, with bacopa white as single facets (one flower in
+seven: in clusters it read as grey blocks); both LODs. 0.16 hung a skirt of eight long pointed stems below each bowl, which read as
+tentacles from the saddle; since the fix round its underside is instead draped in lobes of trailing growth, the mound's round bottom
+hanging 0.12 m below the bowl, leafy: flowers are seeded only above the drape (its stretched facets read as flat flower panels from
+below), so the two LODs match. The asset's base is that lowest point, so `HangingBaskets.MountM` is 2.63 m: the bowls hang at 2.75 m,
+where they always did, and the planting's lowest point 0.33 m above the lane corridor's 2.3 m. One material, as before.
 
 ## The Mall's garden wall
 

@@ -18,7 +18,7 @@ KIT = {
     "park-kiosk": (3.45, (3.38, 3.58), False), "park-pavilion": (6.42, (10.5, 8.5), False), "park-hut": (2.89, (3.95, 3.0), False),
     "cabmen-shelter": (3.72, (5.5, 2.64), False), "k2-kiosk": (2.74, (1.22, 1.22), False), "bandstand": (7.3, (11.5, 11.94), False),
     "park-fountain": (2.75, (4.16, 4.16), False), "shopfront-planter": (1.15, (.80, .80), True),
-    "hanging-baskets": (.97, (1.80, .72), True), "drinking-fountain": (1.15, (.62, .62), True), "pay-and-display": (1.52, (.48, .35), True),
+    "hanging-baskets": (.74, (1.80, .72), True), "drinking-fountain": (1.15, (.62, .62), True), "pay-and-display": (1.52, (.48, .35), True),
 }
 SWATCHES = {   # park_kit.SWATCHES
     "pk-green": "2b5236", "pk-green-dark": "1f3a28", "pk-green-light": "3c6b47", "pk-cream": "eadcc1", "pk-timber": "9e7856",
@@ -156,20 +156,22 @@ def basket_faces(name):
 
 
 @pytest.mark.parametrize("name", BASKETS)
-def test_stems_trail_well_below_each_bowl_which_hangs_where_it_did(name):
-    """Stems trail 0.3-0.45 m below the bowl's iron underside; HangingBaskets.MountM drops by what they add, so the bowl stays 2.75 m
-    above the column's foot (where it hung before M12) and the stems' tips stay above the lane corridor."""
+def test_the_planting_drapes_a_little_below_each_bowl_which_hangs_where_it_did(name):
+    """The draped underside hangs 0.06-0.13 m below the bowl's iron underside (0.16's 0.17-0.35 m pointed stems read as tentacles from
+    the saddle); HangingBaskets.MountM drops by what it adds, so the bowl stays 2.75 m above the column's foot (where it hung before
+    M12) and the planting stays above the lane corridor."""
     corners, swatches = basket_faces(name)
     iron = corners[[s == "pk-iron" for s in swatches]]
     bowl = iron[:, :, 1].min()
-    assert .30 <= bowl - corners[:, :, 1].min() <= .45, bowl
+    assert .06 <= bowl - corners[:, :, 1].min() <= .13, bowl
     mount = float(re.search(r"MountM = ([\d.]+)", (ROOT / "src/OpenBike.Core/World/ParkKit.cs").read_text(encoding="utf-8"))[1])
     assert abs(mount + bowl - 2.75) < .01, (mount, bowl)
 
 
 @pytest.mark.parametrize("name", BASKETS)
 def test_flowers_in_hashed_clusters_of_three_bedding_colours(name):
-    """The flowers are pink, purple and white only, in clusters of different sizes, and the two baskets are not one another's mirror."""
+    """The flowers are pink, purple and white only, in clusters of different sizes (white single facets: bacopa, not grey blocks), and
+    the two baskets are not one another's mirror."""
     corners, swatches = basket_faces(name)
     flower = [i for i, s in enumerate(swatches) if s and s.startswith("pk-flower")]
     assert {swatches[i] for i in flower} == BLOOM
@@ -187,6 +189,8 @@ def test_flowers_in_hashed_clusters_of_three_bedding_colours(name):
                     seen.add(k); todo.append(k)
         sizes.append(size)
     assert len(set(sizes)) >= 2, sizes
+    white = [keys[n] for n, i in enumerate(flower) if swatches[i] == "pk-flower-white"]
+    assert not any(len(a & b) >= 2 for n, a in enumerate(white) for b in white[n + 1:]), "bacopa in single facets, no white block"
     centres = [corners[i].mean(0).round(3) for i in flower]
     left = {(-c[0], c[1], c[2]) for c in centres if c[0] < 0}
     right = {tuple(c) for c in centres if c[0] > 0}

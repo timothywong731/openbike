@@ -22,7 +22,8 @@ public partial class BotRiders : Node3D {
   public static Color Jersey(int i) => Jerseys[(i % Jerseys.Length + Jerseys.Length) % Jerseys.Length];
   /// <summary>A BotView.Jersey's helmet, one in three each: white, the jersey's colour, black (RiderShader's INSTANCE_CUSTOM.a 0, 0.5, 1).</summary>
   static int HelmetKind(int i) => (i % 3 + 3) % 3;
-  static Color Helmet(int i) => HelmetKind(i) switch { 0 => RiderAvatar.Helmet, 1 => Jersey(i), _ => new Color("1d1b1f") };
+  static readonly Color Black = new("1d1b1f");
+  static Color Helmet(int i) => HelmetKind(i) switch { 0 => RiderAvatar.Helmet, 1 => Jersey(i), _ => Black };
 
   const int Capacity = 32; // bots drawn (the nearest): instances per pose, and blobs; ponytail: the director keeps at most 24 alive
   const float TagW = 240, HeadM = 2.05f;
@@ -34,18 +35,21 @@ public partial class BotRiders : Node3D {
   const string RiderShader = """
     shader_type spatial;
     // A baked rider (RiderPoses): COLOR.rgb = the part's colour (linear), COLOR.a = 1 on the jersey, painted INSTANCE_CUSTOM.rgb, 0.5 on
-    // the helmet, white, the jersey's colour or black by INSTANCE_CUSTOM.a (0, 0.5, 1), all as RiderAvatar.Albedo (black 1d1b1f: 0.0067).
+    // the helmet, white, the jersey's colour or black by INSTANCE_CUSTOM.a (0, 0.5, 1), all as RiderAvatar.Paint: black is the ride's
+    // Albedo of 1d1b1f, lift its RiderLift (emission), as the full rigs'.
     // Flat-shaded: each face lit by its own normal, turned to the side the vertex normals face (the derivatives' handedness is the API's),
     // so the low-poly rider reads faceted.
+    uniform vec3 black;
+    uniform float lift;
     varying vec3 col;
     void vertex() {
-      vec3 helmet = INSTANCE_CUSTOM.a < 0.25 ? COLOR.rgb : INSTANCE_CUSTOM.a < 0.75 ? INSTANCE_CUSTOM.rgb : vec3(0.0067);
+      vec3 helmet = INSTANCE_CUSTOM.a < 0.25 ? COLOR.rgb : INSTANCE_CUSTOM.a < 0.75 ? INSTANCE_CUSTOM.rgb : black;
       col = COLOR.a > 0.75 ? INSTANCE_CUSTOM.rgb : COLOR.a > 0.25 ? helmet : COLOR.rgb;
     }
     void fragment() {
       vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
       NORMAL = dot(face, NORMAL) < 0.0 ? -face : face;
-      ALBEDO = col; ROUGHNESS = 0.7;
+      ALBEDO = col; ROUGHNESS = 0.7; EMISSION = col * lift;
     }
     """;
   const string BlobShader = """
@@ -70,6 +74,7 @@ public partial class BotRiders : Node3D {
   readonly Label[] _tags = new Label[PackRender.Tags]; readonly string[] _tagText = new string[PackRender.Tags];
   readonly int[] _near = new int[PackRender.Tags]; readonly Rect2[] _placed = new Rect2[PackRender.Tags];
   readonly int _rigs; int _frame, _fontPx = 17;
+  readonly Color[] _kits; // each jersey's Albedo in linear light (the instances' INSTANCE_CUSTOM.rgb)
 
   /// <param name="rigs">Full rigs (WorldDetailLevel.BotRigs).</param>
   public BotRiders(RouteTrack track, Origin o, int rigs) {
@@ -78,6 +83,8 @@ public partial class BotRiders : Node3D {
     for (var i = 0; i < rigs; i++) { var r = new RiderAvatar { Visible = false }; AddChild(r); _free.Push(r); }
     if (rigs > 0) AddChild(_warm = new RiderAvatar { Visible = false });
     var mat = new ShaderMaterial { Shader = new Shader { Code = RiderShader } };
+    mat.SetShaderParameter("black", RiderAvatar.Albedo(Black).SrgbToLinear()); mat.SetShaderParameter("lift", RiderAvatar.Light.RiderLift);
+    _kits = [.. Jerseys.Select(c => RiderAvatar.Albedo(c).SrgbToLinear())]; // the ride's light is fixed: once, not per bot per frame
     var baked = RiderPoses.Bake();
     for (var k = 0; k < _poses.Length; k++) {
       _poses[k] = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = baked[k], InstanceCount = Capacity, VisibleInstanceCount = 0 };
@@ -146,7 +153,7 @@ public partial class BotRiders : Node3D {
       } else {
         var p = PackRender.PoseFor(b.Crank);
         _poses[p].SetInstanceTransform(_count[p], at);
-        _poses[p].SetInstanceCustomData(_count[p]++, RiderAvatar.Albedo(Jersey(b.View.Jersey)).SrgbToLinear() with { A = HelmetKind(b.View.Jersey) * .5f });
+        _poses[p].SetInstanceCustomData(_count[p]++, _kits[(b.View.Jersey % _kits.Length + _kits.Length) % _kits.Length] with { A = HelmetKind(b.View.Jersey) * .5f });
       }
       _blobs.SetInstanceTransform(blobs++, at * BlobAt);
     }
