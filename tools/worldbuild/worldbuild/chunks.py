@@ -21,6 +21,7 @@ BARRIER_IN_M = 12.0   # set back along the side street from the junction, as M1'
 BARRIER_MAX_M = 40.0  # ...or further in, 2 m at a time, until it stands clear; a side street alongside never does
 CLEAR_M = 1.0         # a barrier keeps this far off every network carriageway (edge half width + this)
 JOIN_M = 10.0         # a side street ending this close to the network meets it
+MEET_M = 20.0         # a side street eases to the height of the network road it meets over this far along it
 MIN_PIECE_M = 0.5     # a side street's piece in a chunk shorter than this is a sliver, not drawn (a longer one runs on to its junction)
 CORRIDOR_M = 3.5      # no building is extruded within an edge's half width, nor this close to a narrow track's centreline
 PAVEMENT_OUT_M = 2.0  # a network pavement runs this far beyond its edge's kerb (M1's 5.5 m on a 7 m road), clear of walkers' road margin
@@ -139,24 +140,116 @@ def _below(pts, h, under, half=0.0):
     return h
 
 
-def side_streets(lines, skip, extent, dtm, under=()):
+def side_streets(lines, skip, extent, dtm, under=(), cts=None):
     """Visible, non-rideable roads clipped to extent (Overpass returns whole ways; the DTM only covers the area), every 4 m; never an
-    underground one (roads.underground: the Piccadilly Underpass under Hyde Park Corner's island). Inside a network carriageway (under: [([(e, n, h)], width_m)]) a side street never stands above the road, so the ridden
-    ribbon stays on top (the DTM put Spring Gardens' mouth 10 cm over The Mall's smoothed height: a raised slab on the route)."""
+    underground one (roads.underground: the Piccadilly Underpass under Hyde Park Corner's island). Inside a network carriageway
+    (under: [([(e, n, h)], width_m)]) a side street never stands above the road, so the ridden ribbon stays on top (the DTM put
+    Spring Gardens' mouth 10 cm over The Mall's smoothed height: a raised slab on the route).
+    Each eases to the network's height near where a street meets it (_meet; cts: contacts', from these lines if not given)."""
+    cts = contacts(lines, skip, under) if cts is None else cts
     out = []
     for t, p, i in lines:
-        if skip(t, i) or len(p) < 2 or underground(t):
+        if skip(t, i) or len(p) < 2 or t.get("area") == "yes" or underground(t):   # a highway area is ground (landcover), not a street
             continue
         clipped = LineString(p).intersection(extent)
         for k, piece in enumerate(getattr(clipped, "geoms", [clipped])):
             if piece.geom_type != "LineString" or piece.length < MIN_PIECE_M:
                 continue
             pts = resample(list(piece.coords), 4.0, closed=False)
+            h = elevation.profile(dtm, pts, False, 15.0, 4.0)
+            if not _grade_separated(t):
+                h = _meet(pts, h, cts)
             out.append({"id": f"osm-{i}" + (f"-{k}" if k else ""), "name": t.get("name", ""), "rideable": False,
                         "closed": False, "width_m": highway_width(t),
-                        "points": road_points(pts, _below(pts, elevation.profile(dtm, pts, False, 15.0, 4.0), under,
-                                                          highway_width(t) / 2))})
+                        "points": road_points(pts, _below(pts, h, under, highway_width(t) / 2))})
     return out
+
+
+def contacts(lines, skip, under):
+    """(n, 3) [e, n, h]: where the side streets in lines (whole ways, every 2 m; none on a bridge, in a tunnel or on another layer)
+    come within a network carriageway's burn reach plus their own half width (under: [([(e, n, h)], width_m)]; there the
+    terrain is the road's), at the road's height there."""
+    roads = []
+    for road, width in under:
+        r = np.asarray(road, float)
+        roads.append((r, LineString(r[:, :2]), width, np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(r[:, :2], axis=0).T))])))
+    out = []
+    for t, p, i in lines:
+        if skip(t, i) or len(p) < 2 or t.get("area") == "yes" or _grade_separated(t):
+            continue
+        reach = highway_width(t) / 2 + 2.0
+        line, q = LineString(p), None
+        for r, rl, width, s in roads:
+            if line.distance(rl) > width / 2 + reach:
+                continue
+            q = shapely.points(resample(list(line.coords), 2.0, closed=False)) if q is None else q
+            near = shapely.distance(rl, q) <= width / 2 + reach
+            hc = np.interp(shapely.line_locate_point(rl, q[near]), s, r[:, 2])
+            out += [(x, y, z) for (x, y), z in zip(shapely.get_coordinates(q[near]), hc)]
+    return np.asarray(out, float).reshape(-1, 3)
+
+
+def _meet(pts, h, cts):
+    """h eased to the height of the nearest contact (contacts: where a street meets a network carriageway) by smoothstep over MEET_M
+    from it, so a street joins the road it meets at its height (West Carriage Drive's profile bridges the Serpentine Bridge's pit
+    1.5 m over the dip by Serpentine Road, whose streets stood below it with a grass bank between). By distance from the contact,
+    not along the way, so a way that carries on from the one that meets the road (a 12 m stub of Serpentine Road) agrees with it
+    where they join."""
+    p = np.asarray(pts, float)[:, :2]
+    c = cts[(cts[:, 0] > p[:, 0].min() - MEET_M) & (cts[:, 0] < p[:, 0].max() + MEET_M)
+            & (cts[:, 1] > p[:, 1].min() - MEET_M) & (cts[:, 1] < p[:, 1].max() + MEET_M)]
+    if not len(c):
+        return h
+    d = np.hypot(p[:, None, 0] - c[None, :, 0], p[:, None, 1] - c[None, :, 1])
+    k = d.argmin(axis=1)
+    u = np.clip(d[np.arange(len(p)), k] / MEET_M, 0, 1)
+    return h + (c[k, 2] - h) * (1 - u * u * (3 - 2 * u))
+
+
+def bed(grid, info, drawn, lines, keep, hold=None, walls=None):
+    """Sets the terrain within reach of the drawn side streets (world.json roads; elevation.burn_road's half width + 2 m) to their
+    ribbons' height: their profile is smoothed over 15 m and eased to the network where they meet it (_meet), so the ground stood
+    through them on a crest and left them on a skirt where they climb a fill bank. Where two reach a cell the lowest wins: no
+    ribbon has ground through it, and the chunks sharing a node agree whatever the order. Not under one on a bridge, in a tunnel
+    or on another layer, nor in keep (the network's burn reach: its ground is the road's). In hold (the terrain pads: their ground is
+    the survey's) and within elevation.OTHERS_M of walls (the buildings: a base is the lowest ground under it, so ground raised
+    against a wall stands as a bank up it) only lowered. Before lower_under_water, which wins. lines: the OSM (tags, pts, id)
+    they come from."""
+    sep = {i for t, _, i in lines if _grade_separated(t)}
+    bed_h = np.full(grid.shape, np.inf)
+    for r in drawn:
+        if int(r["id"].split("-")[1]) not in sep:
+            elevation.burn_road(bed_h, info, [q[:3] for q in r["points"]], r["width_m"] / 2, keep=keep, lower=True)
+    held = [] if hold is None else [hold]
+    if walls is not None:
+        m, x0, y0 = elevation.OTHERS_M, info["e0"], info["n0"]
+        x1, y1 = x0 + (grid.shape[1] - 1) * info["cell_m"], y0 + (grid.shape[0] - 1) * info["cell_m"]
+        held.append(shapely.clip_by_rect(walls, x0 - m, y0 - m, x1 + m, y1 + m).buffer(m + 0.05))   # + the footprints' 1 cm rounding and the buffer's arcs
+    if held:
+        ee, nn = np.meshgrid(info["e0"] + np.arange(grid.shape[1]) * info["cell_m"], info["n0"] + np.arange(grid.shape[0]) * info["cell_m"])
+        bed_h = np.where(shapely.contains_xy(unary_union(held), ee, nn), np.minimum(grid, bed_h), bed_h)
+    np.copyto(grid, bed_h, where=np.isfinite(bed_h))
+
+
+def drawn_streets(cid, c):
+    """The side streets chunk cid draws, cached in c (build_area's shared data): a chunk's terrain beds its neighbours'
+    too, so the nodes two chunks share agree."""
+    cache = c.setdefault("drawn", {})
+    if cid not in cache:
+        bb = bounds(cid)
+        meets = lambda b, m=0.0: b[0] <= bb[2] + m and b[2] >= bb[0] - m and b[1] <= bb[3] + m and b[3] >= bb[1] - m
+        ids = {el["id"] for el, b in c["index"] if meets(b) and el["type"] == "way"}
+        near = {el["id"] for el, b in c["index"] if meets(b, MEET_M) and el["type"] == "way"}   # their contacts reach in
+        under = [(pts, width) for pts, width, b in c["burn"] if meets(b, 2 * width + MEET_M)]
+        cache[cid] = side_streets([s for s in c["side"] if s[2] in ids], lambda t, i: False, box(*bb), c["dtm"], under,
+                                  contacts([s for s in c["side"] if s[2] in near], lambda t, i: False, under))
+    return cache[cid]
+
+
+def neighbours(cid, built):
+    """cid and the built chunks round it."""
+    cx, cz = map(int, cid.split("_"))
+    return [n for n in (f"{cx + dx}_{cz + dz}" for dz in (-1, 0, 1) for dx in (-1, 0, 1)) if n == cid or n in built]
 
 
 def edge_life(osm, edges, names, no_parking=()):
@@ -224,9 +317,12 @@ def write(out, cid, c):
     g = elevation.grid(dtm, bb, 2.0)
     for pts, width, b in c["burn"]:
         if meets(b, width):
-            elevation.burn_road(g, terrain, pts, width / 2)
+            elevation.burn_road(g, terrain, pts, width / 2, keep=c["decks"])
+    reach = unary_union([LineString([q[:2] for q in pts]).buffer(width / 2 + 2.0) for pts, width, b in c["burn"] if meets(b, width + 2.0)])
+    bed(g, terrain, [r for n in neighbours(cid, c["chunks"]) for r in drawn_streets(n, c)], c["side"], reach, c["pads"], c["walls"])
     landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in c["water"]])
     lc = landcover.rasterize(sub, terrain)
+    landcover.under_decks(lc, terrain, c["decks"])
     for loop in c["loops"]:
         landcover.park_side_to_grass(lc, terrain, loop)
 
@@ -235,7 +331,6 @@ def write(out, cid, c):
         piece = Polygon(w["polygon"]).buffer(0).intersection(clip)
         water += [{"polygon": [[round(x, 2), round(y, 2)] for x, y in q.exterior.coords[:-1]], "h": w["h"]}
                   for q in getattr(piece, "geoms", [piece]) if q.geom_type == "Polygon" and q.area > 1]
-    ids = {el["id"] for el in sub["elements"] if el["type"] == "way"}
     parks = [p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
     reach = TREE_SEAM_M + scatter.STEP_REACH_M   # the no-trunk zone wherever a tree the chunk steps can go
     drawn = [(LineString(p), highway_width(t)) for t, p, _ in c["side"]
@@ -244,8 +339,7 @@ def write(out, cid, c):
                                     [x["footprint"] for k, (bs, ar) in c["built"].items() if meets(bounds(k), reach) for x in bs + ar],
                                     ride=[(g, w) for g, w in c["edges"] if meets(g.bounds, reach)])
     world = {"area": c["area"], "crs": "EPSG:27700", "origin": c["origin"],
-             "roads": side_streets([s for s in c["side"] if s[2] in ids], lambda t, i: False, clip, dtm,
-                                   [(pts, width) for pts, width, b in c["burn"] if meets(b, width)]),
+             "roads": drawn_streets(cid, c),
              "routes": [], "terrain": terrain, "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
              "water": water,
              "buildings": built,
@@ -264,6 +358,7 @@ def write(out, cid, c):
              "bays": [{**b, "points": r, "edge": edge} for edge, b in c["bays"] for r in runs(b["points"], bb)],
              "ambient_roads": life.ambient_roads(sub, dtm, bb),
              "edge_oncoming": [{"edge": edge, "offset_m": life.ONCOMING_M, "points": r} for edge, pts in c["oncoming"] for r in runs(pts, bb)]}
+
 
     d = Path(out) / cid
     d.mkdir(parents=True, exist_ok=True)

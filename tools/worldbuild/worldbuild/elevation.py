@@ -7,6 +7,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 from rasterio.merge import merge
 
 _mosaics = {}
+_levelled = set()   # mosaic keys level() has levelled in place
 
 
 def _mosaic(paths):
@@ -100,41 +101,79 @@ def grid(raster_paths, bbox, cell_m=2.0) -> np.ndarray:
     return g.astype(np.float32)
 
 
-def level(paths, pads, keep_out=None):
+def level(paths, pads, *, keep_out=None, others=None):
     """Levels the cached DTM mosaic of `paths` in place under each pad (level_array), so everything sampled from it afterwards (the
-    terrain grid, trees, footpaths, railings, side streets, building bases) stands on the same levelled ground."""
+    terrain grid, trees, footpaths, railings, side streets, building bases) stands on the same levelled ground. Once per mosaic: a
+    second pass would level the levelled DTM again (the pads read their pavement from it), so it is refused."""
+    key = tuple(map(str, paths))
+    if key in _levelled:
+        raise RuntimeError("this DTM mosaic is already levelled: one build per process")
     arr, tf = _mosaic(paths)
-    level_array(arr, tf, pads, keep_out)
+    level_array(arr, tf, pads, keep_out=keep_out, others=others)
+    _levelled.add(key)
 
 
-def level_array(arr, tf, pads, keep_out=None):
-    """pads: [(region polygon, level(e, n) -> heights, blend_m)]. Each cell centre inside a region takes the level; within blend_m
-    outside it eases back to the DTM (smoothstep); a cell in keep_out (the ridden carriageways' burn reach) is never touched."""
-    for region, z, blend in pads:
-        x0, y0, x1, y1 = region.buffer(blend).bounds
+SLOPE = 6.0          # a blend at least this times the step it eases: smoothstep's steepest is 1.5 step / blend, about 0.5 m a 2 m cell
+BLEND_MAX_M = 16.0   # and no wider (a step over 2.7 m eases steeper)
+OTHERS_M = 2.0       # the ground is not raised within this of another building's wall
+
+
+def _smoothstep(u):
+    return u * u * (3 - 2 * u)
+
+
+def level_array(arr, tf, pads, *, keep_out=None, others=None):
+    """pads: [(region polygon, level(e, n) -> heights, blend_m[, wide])]. Each cell centre inside a region takes the level; outside
+    it eases back to the DTM (smoothstep) over blend_m (0: a hard edge). Within wide (a front's: out in front of it, never round
+    its ends or behind the block) the blend widens to SLOPE times the step at the region's nearest edge, up to BLEND_MAX_M, so the
+    pad's edge is a bank, not a mound; a pad with no wide zone keeps blend_m (the lido backs into the bank). A cell in keep_out
+    (the ridden carriageways' burn reach) is never touched, and the ground is never raised within OTHERS_M of others (the
+    buildings that are not a pad's own: a building's base is the lowest ground under it, so ground raised against its wall stands
+    as a hump)."""
+    for region, z, blend, *wide in pads:
+        reach = (BLEND_MAX_M if wide else blend) if blend else 0.0
+        x0, y0, x1, y1 = region.buffer(reach).bounds
         c0, c1 = max(0, int((x0 - tf.c) / tf.a)), min(arr.shape[1], int(np.ceil((x1 - tf.c) / tf.a)) + 1)
         r0, r1 = max(0, int((tf.f - y1) / -tf.e)), min(arr.shape[0], int(np.ceil((tf.f - y0) / -tf.e)) + 1)
         if c0 >= c1 or r0 >= r1:
             continue
         ee, nn = np.meshgrid(tf.c + (np.arange(c0, c1) + .5) * tf.a, tf.f + (np.arange(r0, r1) + .5) * tf.e)
-        u = np.clip(shapely.distance(region, shapely.points(ee, nn)) / blend, 0, 1) if blend else \
-            np.where(shapely.contains_xy(region, ee, nn), 0.0, 1.0)
-        w = 1 - u * u * (3 - 2 * u)
+        p = shapely.points(ee, nn)
+        d = shapely.distance(region, p)
+        m = d < reach if blend else shapely.contains_xy(region, ee, nn)
         if keep_out is not None:
-            w[shapely.contains_xy(keep_out, ee, nn)] = 0
-        m = w > 0
+            m &= ~shapely.contains_xy(keep_out, ee, nn)
         if not m.any():
             continue
         sub = arr[r0:r1, c0:c1]
-        old, new = sub[m], z(ee[m], nn[m])
-        sub[m] = np.where(np.isnan(old), new, old + (new - old) * w[m])
+        before, old, new, w = sub.copy(), sub[m], z(ee[m], nn[m]), np.ones(int(m.sum()))
+        out = d[m] > 0
+        if blend and out.any():
+            b = blend
+            if wide:
+                q = shapely.get_coordinates(shapely.shortest_line(region, p[m][out]))[0::2]   # the region's nearest point
+                qc = np.clip(((q[:, 0] - tf.c) / tf.a).astype(int) - c0, 0, sub.shape[1] - 1)
+                qr = np.clip(((q[:, 1] - tf.f) / tf.e).astype(int) - r0, 0, sub.shape[0] - 1)
+                step = np.nan_to_num(np.abs(z(q[:, 0], q[:, 1]) - before[qr, qc]))
+                b = np.where(shapely.contains_xy(wide[0], ee[m][out], nn[m][out]), np.clip(SLOPE * step, blend, BLEND_MAX_M), blend)
+            w[out] = 1 - _smoothstep(np.clip(d[m][out] / b, 0, 1))
+        if others is not None:
+            near = shapely.clip_by_rect(others, x0 - OTHERS_M, y0 - OTHERS_M, x1 + OTHERS_M, y1 + OTHERS_M)
+            up = (new > old) & (w > 0)
+            if not near.is_empty and up.any():
+                w[up] *= _smoothstep(np.clip(shapely.distance(near, shapely.points(ee[m][up], nn[m][up])) / OTHERS_M, 0, 1))
+        sub[m] = np.where(np.isnan(old), new, old + (new - old) * w)
 
 
-def burn_road(grid, info, road_pts_h, half_width_m):
-    """Set cells within half_width_m+2 of the polyline to the height interpolated along it (nearest segment wins)."""
+def burn_road(grid, info, road_pts_h, half_width_m, keep=None, lower=False):
+    """Set cells within half_width_m+2 of the polyline to the height interpolated along it (nearest segment wins). Cells in keep
+    (the bridge decks the road rides, landcover.decks) stay the LiDAR's: the ground under a deck is the bank, not the road.
+    lower: a cell is only ever lowered, to the height at its nearest segment (a drawn side street: the ground never stands
+    through its ribbon)."""
     reach = half_width_m + 2.0
     c, e0, n0 = info["cell_m"], info["e0"], info["n0"]
     best = np.full(grid.shape, np.inf)
+    val = np.full(grid.shape, np.inf) if lower else grid
     p = np.asarray(road_pts_h, dtype=float)
     for a, b in zip(p[:-1], p[1:]):
         c_lo = max(0, int(np.floor((min(a[0], b[0]) - reach - e0) / c)))
@@ -149,5 +188,9 @@ def burn_road(grid, info, road_pts_h, half_width_m):
         dist = np.hypot(ee - (a[0] + t * d[0]), nn - (a[1] + t * d[1]))
         win = (slice(r_lo, r_hi + 1), slice(c_lo, c_hi + 1))
         hit = (dist <= reach) & (dist < best[win])
-        grid[win] = np.where(hit, a[2] + t * (b[2] - a[2]), grid[win])
+        if keep is not None:
+            hit &= ~shapely.contains_xy(keep, ee, nn)
+        val[win] = np.where(hit, a[2] + t * (b[2] - a[2]), val[win])
         best[win] = np.where(hit, dist, best[win])
+    if lower:
+        np.minimum(grid, val, out=grid)
