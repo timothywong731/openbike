@@ -21,8 +21,9 @@ Kit vocabulary, per part:
   the main block: (pavilion part, block part)).
 - features, each centred at a fraction "at" of the part's front with a width "w" in metres:
   portico (giant columns on the podium, free-standing "free" or attached, "cols" of them, the entablature breaking forward,
-  "pediment", "statues" on it, "full": its columns rise from the ground floor, as Doric Villa's), pilasters (giant pilasters, "n" of them), pavilion (giant pilasters paired at the angles under a raised
-  attic block, "pediment" optional; "pilasters": False for a plain advanced block under its attic, as Park Square's).
+  "pediment", "statues" on it, "full": its columns rise from the ground floor, as Doric Villa's), pilasters (giant pilasters, "n" of
+  them), pavilion (giant pilasters paired at the angles under a raised attic block, "pediment" optional; "pilasters": False for a plain
+  advanced block under its attic, as Park Square's).
 - arches: triumphal arch screens joining consecutive parts (Chester and Cumberland Terraces).
 - order: the giant order (corinthian unless named); batch: descriptive only (the east/south/west group); not used for merging.
 - domes: Sussex Place's pointed domes over its canted bay-turrets, where the DSM peaks.

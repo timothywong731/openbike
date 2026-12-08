@@ -22,8 +22,9 @@ generic building stood. The kit, per part:
 - the roof: a slate mansard (dormers where the entry has them; or a flat roof behind the attic's parapet; or a low slate roof behind
   a blocking course) with stucco chimney stacks on the party walls.
 Other edges get plain sash windows. Nothing stands in the buildings beside a part (the survey's neighbours, the terrace's other parts):
-there the cornice keeps to the wall's plane, and windows, balconies and railings stop. One material; the finish is the vertex colour "Finish", its alpha the stucco class the game's shader
-reads (1 lined ashlar, 0.75 channelled rustication, 0.5 plain, 0 glass and iron).
+there the cornice keeps to the wall's plane, and windows, balconies and railings stop. One material; the finish is the vertex colour
+"Finish", its alpha the stucco class the game's shader reads (1 lined ashlar, 0.75 channelled rustication, 0.5 plain, 0 glass and
+iron).
 """
 import json
 import math
@@ -340,7 +341,8 @@ def windows(m, frame, length, part, front):
             if not front:
                 m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, zt, "glass")
                 continue
-            if ground and part.c.get("doors") and j % 3 == 0 and part.c["ground"] != "loggia" and                     clear(part, frame, (x - .9, x + .9), AREA + .4):   # the first window of each house, its steps clear
+            # the first window of each house, its steps clear
+            if ground and part.c.get("doors") and j % 3 == 0 and clear(part, frame, (x - .9, x + .9), AREA + .4):
                 door(m, frame, x, part, zt)
                 part.doors.setdefault(id(frame), []).append(x)
                 continue
@@ -709,8 +711,8 @@ def roof(m, part, ring):
         z0 = part.wall - .2
         r = 2.1
         m.ring(x, y, [(z0, r), (part.wall + 1.0, r)], 8, "stucco", phase=math.pi / 8)
-        m.ring(x, y, [(part.wall + .8, r - .1), (part.wall + 1.1, r + .15), (part.wall + 1.3, r + .15), (part.wall + 1.3, r), (h - 1.6, r * .72),
-                      (h - .5, r * .3), (h, .05)], 8, "lead", phase=math.pi / 8)
+        m.ring(x, y, [(part.wall + .8, r - .1), (part.wall + 1.1, r + .15), (part.wall + 1.3, r + .15), (part.wall + 1.3, r),
+                      (h - 1.6, r * .72), (h - .5, r * .3), (h, .05)], 8, "lead", phase=math.pi / 8)
         m.ring(x, y, [(h - .05, .06), (h + 1.1, .0)], 4, "iron", cap=False)
 
 
@@ -779,7 +781,8 @@ def terrace(t):
     flags = {k: t[k] for k in ("dormers", "doors", "railings") if k in t}   # the terrace's, unless a part says otherwise
     parts = [Part(p, {**flags, **c, "order": c.get("order", t.get("order", "corinthian"))}) for p, c in zip(data["parts"], t["parts"])]
     for p in parts:   # the buildings beside each part: no cornice, window or railing of ours stands in them
-        p.others = [[tuple(q) for q in n["footprint"]] for n in data["neighbours"]] +                    [[tuple(q) for q in o.d["footprint"]] for o in parts if o is not p]
+        p.others = ([[tuple(q) for q in n["footprint"]] for n in data["neighbours"]] +
+                    [[tuple(q) for q in o.d["footprint"]] for o in parts if o is not p])
         facade(m, p)
     for (i, j), a in zip(t.get("arches", []), data["arches"]):
         s = (parts[i].s + parts[j].s) / 2
@@ -1009,9 +1012,9 @@ def write(name, m, origin):
 
 
 def manifest():
-    """game/assets/manifest/regents.json: the park's bounds (RegentsSet.InPark: the gates in it get the Nash pier); each GLB's site (its origin; heights are OD, so h 0; the model's axes are the world's, bearing
-    180 in StatueSite's convention), its batch (descriptive only: the east/south/west group; not used for merging), and the OSM
-    buildings it replaces."""
+    """game/assets/manifest/regents.json: the park's bounds (RegentsSet.InPark: the gates in it get the Nash pier); each GLB's site
+    (its origin; heights are OD, so h 0; the model's axes are the world's, bearing 180 in StatueSite's convention), its batch
+    (descriptive only: the east/south/west group; not used for merging), and the OSM buildings it replaces."""
     assets = []
     for t in spec.TERRACES:
         o = SURVEY["terraces"][t["name"]]["origin"]
