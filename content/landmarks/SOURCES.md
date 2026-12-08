@@ -146,11 +146,14 @@ world data must be present).
   Corinthian screen round the southern apex, at the centre of the square front the projecting rusticated base of the main entrance
   with four Corinthian columns standing on it and carrying a projecting balcony at the attic floor (the list text, via the British
   Listed Buildings mirror; the DSM's projection, 12 m wide, up to the main balustrade: none of it on the pavement), two attic
-  storeys above the cornice and balustrade (LiDAR 29-30 m OD, then 36). Where an OSM neighbour shares a wall (the National
-  Gallery's Sainsbury Wing, along 6.5 m of its 27.5 m west wall, and the National Portrait Gallery, Canada House's and South Africa
+  storeys above the cornice and balustrade (LiDAR 29-30 m OD, then 36). Since wave G (0.18) the entrance in that base is a
+  round-headed doorway, its door leaves down to the street and a fanlight in its head (the list's "main entrance"; until 0.17 a
+  glazed arched window). Where an OSM neighbour shares a wall (the National Portrait Gallery, Canada House's and South Africa
   House's party walls) the windows and pilasters stop at it, and the plinths, courses and cornices run along the free walls only, cut
-  square where the party wall begins: no model reaches more than 0.1 m into another OSM building in plan, every triangle edge
-  sampled every 0.2 m (`test_trafalgar_buildings.py`).
+  square where the party wall begins: no model reaches more than 0.1 m into another OSM building in plan below that building's
+  drawn top, every triangle edge sampled every 0.2 m (`test_trafalgar_buildings.py`). The National Gallery's west end is an end
+  elevation, not a party wall: where the Sainsbury Wing's link meets 6.5 m of its 27.5 m west wall, only the storeys below the
+  link's drawn top (19.8 m OD, its world-data base and height) are left out, so the upper window stands above it (wave G).
 - Grand Buildings: OSM 179717015 (the 1880 Grand Hotel's front, rebuilt 1986-91; not listed). LiDAR 42-44 m OD over the mansard.
   Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers. Northumberland Street beside it
   (OSM 450558287 and 603992626: one way, `sidewalk=both`, no width) is 4 m wide in the world data, not the residential default 6 m
