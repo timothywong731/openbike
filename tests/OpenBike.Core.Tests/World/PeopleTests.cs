@@ -162,14 +162,34 @@ public class PeopleTests {
     Assert.False(precinct(12, 5));
   }
 
-  [Fact] public void Cut_DropsPathsOverLawn() {
-    // A path 50 m north of the road from e 0 to 300; the ground is lawn from e 100 to 200: walkers keep the two paved ends.
+  [Fact] public void Cut_KeepsMappedPathsOverLawnButNotPavementsAndNeitherOverWater() {
+    // An OSM path and an invented pavement 50 m north of the road from e 0 to 300, over lawn from e 100 to 200 and a lake from 230 to 260:
+    // a walker walks a mapped park path on the grass (its ribbon is not drawn yet), never a pavement over a lawn, and neither crosses water.
     var roads = new FootpathNet.Roads([(Road, false, FootpathNet.ClearM)], 0, 0);
-    var path = P(false, [.. Enumerable.Range(0, 151).Select(i => (i * 2.0, 50.0))]);
-    var pieces = FootpathNet.Cut([path], roads, 0, 0, (e, _) => e < 100 || e > 200);
-    Assert.Equal(2, pieces.Count);
-    Assert.All(pieces.SelectMany(p => p.Points), p => Assert.True(p.X <= 100 || p.X >= 200, $"{p} is on the lawn"));
-    Assert.Single(FootpathNet.Cut([path], roads, 0, 0));   // all paved: one path
+    var xy = Enumerable.Range(0, 151).Select(i => new[] { i * 2.0, 50.0, 0 }).ToArray();
+    Footpath osm = new("osm-1", "osm", false, xy), pavement = new("pavement-left-e", "pavement", false, xy);
+    Func<double, double, bool> paved = (e, _) => e < 100 || e > 200 && (e < 230 || e > 260), dry = (e, _) => e < 230 || e > 260;
+    var o = FootpathNet.Cut([osm], roads, 0, 0, paved, dry);
+    Assert.Equal(2, o.Count);                                                        // over the lawn, cut only at the lake
+    Assert.All(o.SelectMany(p => p.Points), p => Assert.True(p.X <= 230 || p.X >= 260, $"{p} is in the lake"));
+    Assert.Contains(o.SelectMany(p => p.Points), p => p.X is > 120 and < 180);
+    var v = FootpathNet.Cut([pavement], roads, 0, 0, paved, dry);
+    Assert.Equal(3, v.Count);                                                        // off the lawn and the lake
+    Assert.All(v.SelectMany(p => p.Points), p => Assert.True(p.X <= 100 || p.X >= 200 && p.X <= 230 || p.X >= 260, $"{p} is off the paving"));
+    Assert.Single(FootpathNet.Cut([pavement], roads, 0, 0));                         // no ground given: one path
+  }
+
+  [Fact] public void DryGround_IsFalseOnlyWhereWaterIsHalfTheMix() {
+    var g = new TerrainInfo("", 0, 0, 2, 10, 10);
+    var lc = new byte[100];
+    for (var y = 0; y < 10; y++) for (var x = 0; x < 10; x++) lc[y * 10 + x] = (byte)(x < 5 ? 1 : x < 8 ? 2 : 0);   // grass, water, paving
+    var dry = FootpathNet.DryGround(lc, g);
+    Assert.True(dry(4, 5));               // lawn
+    Assert.True(dry(8.9, 5));             // mostly grass (cells 4 and 5 at 55:45)
+    Assert.False(dry(9.1, 5));            // mostly water
+    Assert.False(dry(12, 5));
+    Assert.True(dry(16, 5));              // paving
+    Assert.True(dry(50, 50));             // off the grid: the neighbouring chunk decides
   }
 
   [Fact] public void CrowdExcitement_RisesFor4sThenSettles() {

@@ -140,7 +140,7 @@ public partial class Traffic : Node3D {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var dt = (float)Math.Min(delta, 0.1);
     var c = cam.GlobalPosition;
-    var chase = cam is not ChaseCamera { View: CameraView.FirstPerson }; // the rider's eye never comes up against a car
+    var chase = cam is not ChaseCamera { View: CameraView.FirstPerson }; // first person keeps the cars solid: the ones ahead are what the rider watches (NearCamera)
     if (Rider is { } rt) Network(rt, dt, c, chase);
     else if (_plan!.Oncoming is { } on) {
       var at = on.Lane.Project(new V2(c.X, c.Z));

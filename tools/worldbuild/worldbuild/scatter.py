@@ -56,14 +56,16 @@ def _step_off(p, avoid, grown, deep):
     return out.x, out.y
 
 
-def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None, avoid=None, walls=None) -> list:
+def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None, avoid=None, walls=None,
+          bare=None) -> list:
     """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road (points, or any shapely lines).
     avoid: where no trunk stands (no_trunk). An OSM tree in it steps out (_step_off): one with LiDAR canopy over HEIGHT_FLOOR_M within
     CROWN_M of its mapped point is a real tree and steps out at any depth unless it lies in walls (a drawn building: never moved through it), any
     other only from STEP_M or less; else it goes. An OSM tree is kept where its stepped point lies in bbox (half-open, as the game's
     chunk test), so give the OSM trees round a chunk too: a tree stepping over a seam is its new chunk's. The scatter never puts a
     tree in avoid, nor in a paved highway area (landcover paints it asphalt or paving), where only the OSM trees mapped in it stand
-    (Canada Gate's apron)."""
+    (Canada Gate's apron), nor in bare (more ground it leaves to OSM's trees: the ways in a tunnel, so the Hyde Park Corner island's
+    lawn over the Piccadilly Underpass, under 3 m of LiDAR canopy, has no invented tree before Wellington Arch)."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(BAND_M)
     min_d = setback_m - jitter_m
@@ -88,7 +90,7 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
     real_pts = MultiPoint([q for q in stepped if q is not None]) if any(q is not None for q in stepped) else None
     rng = np.random.default_rng(seed)
     pts = list(real)
-    no_grid = unary_union([g for _, g in landcover._paved_areas(osm)] + ([avoid] if avoid is not None else []))
+    no_grid = unary_union([g for _, g in landcover._paved_areas(osm)] + [x for x in (avoid, bare) if x is not None])
     prepare(no_grid)
     for g in park_polys:
         g = g.intersection(near)

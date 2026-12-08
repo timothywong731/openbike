@@ -221,7 +221,7 @@ public static class SceneryBuilder {
   /// barriers.json, and the furniture each network road is dressed with (RoadDressings) where it crosses the chunk; banners with
   /// World detail Medium and High. Safe off the main thread.</summary>
   public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, byte[] landcover, ChunkBarrier[] barriers, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
-      bool banners, Footpath[] footpaths) {
+      bool banners, Footpath[] footpaths, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     _grid = WorldFrame.Grid(oe, on, TileM);
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
@@ -246,7 +246,7 @@ public static class SceneryBuilder {
     foreach (var e in edges.Where(e => e.Id is "the-mall" or "constitution-hill" or "park-lane"))
       avenues.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + AvenueM);
     Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages,
-      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues);
+      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models);
     frontages?.Add(steps);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
@@ -326,13 +326,19 @@ public static class SceneryBuilder {
     return (e, n) => index.Near(e, n, 0);
   }
 
+  /// <summary>The world's footprints a landmark model stands on in their stead (a hero whose GLB is there, a Regent's model), with how far
+  /// it stands proud of them (StreetFurniture.FaceM).</summary>
+  public static (double[][] Footprint, double FaceM)[] Models(WorldData world, WorldKit kit) =>
+    [.. world.Buildings.Select(b => (b.Footprint, StreetFurniture.FaceM(world.Area, b.Id, kit.Heritage, kit.Regents))).Where(b => b.Item2 > 0)];
+
   /// <summary>Buildings, trees, railings and (with <paramref name="landmarks"/>) the dressed landmarks of a world.json, each kept where
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it). <paramref name="park"/>: is
   /// (e, n) park ground (grass or wood). <paramref name="ridden"/>: is (e, n) on a road the routes ride (Ridden), which no railing section
-  /// touches. <paramref name="avenues"/>: the tree-lined roads, whose trees are planes.</summary>
+  /// touches. <paramref name="avenues"/>: the tree-lined roads, whose trees are planes. <paramref name="models"/>: the footprints a landmark
+  /// model stands on (Models; default the world's), which no railing section touches.</summary>
   static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, Func<double, double, bool> park, bool landmarks = true,
       Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null, Func<double, double, bool>? ridden = null,
-      LineIndex? avenues = null) {
+      LineIndex? avenues = null, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -395,6 +401,11 @@ public static class SceneryBuilder {
     // Railings: a segment every ~2 m along each run, yawed to the run direction. Where OSM draws a run across a ridden road (a park gate
     // standing open, a crossing mapped as one line), the sections reaching onto the carriageway are left out: the lanes stay clear.
     bool OnRoad(Vector3 p) => ridden?.Invoke(p.X + oe, on - p.Z) == true;
+    // A landmark model on OSM footprints the game leaves out (a hero, a Regent's model) stands FaceM proud of them, with its own area
+    // railings: an OSM wall or fence there runs through its porticos and arches (Cumberland Terrace's, Apsley House's pier), so no
+    // section stands in a replaced footprint or within its FaceM (StreetKit keeps the street kit off the same faces)
+    var clear = StreetFurniture.ClearOfBuildings(models ?? Models(world, kit));
+    bool InModel(Vector3 p) => !clear(p.X + oe, on - p.Z, 0);
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();
     var kept = new List<(((int, int), string) Key, Transform3D Xf)>();
     foreach (var run in world.Railings) {
@@ -413,6 +424,7 @@ public static class SceneryBuilder {
         for (var s = 0; s < count; s++) {
           var pos = a + d * ((s + 0.5f) / count);
           if (OnRoad(pos) || OnRoad(pos - half) || OnRoad(pos + half)) continue;
+          if (InModel(pos) || InModel(pos - half) || InModel(pos + half)) continue;
           if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, pos.X + oe, on - pos.Z)) { inMonument++; continue; }
           if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceFurniture(pos.X + oe, on - pos.Z)) continue;
           var model = dressed?.Invoke(pos.X + oe, on - pos.Z) == true && kit.Urban.ContainsKey(fence) ? fence : "";

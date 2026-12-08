@@ -345,6 +345,25 @@ public class LondonFrontageTests
     }
 
     [Fact]
+    public void AHotelWallsShopPodiumIsTheStreetItFaces()
+    {
+        // 0.18 review: osm-200228189 at Marble Arch, its address North Row (no shop, no use), fronts Oxford Street: its Oxford Street wall
+        // keeps its shops (Oxford Street's share), its North Row wall the entrance floor. Mapped as a hotel, both are the entrance.
+        var tags = new FacadeTags("North Row", Levels: 9, Material: "stone", Roof: "flat");
+        var oxford = new GraphEdge("oxford-street", "Oxford Street", "a", "b",
+            [.. Enumerable.Range(0, 41).Select(i => new TrackSample(-40 + 2 * i, -18, 24, 0, 0, 0, "oxford-street", 2 * i, 1))], 80, 12);
+        var row = new Road("osm-1", "North Row", false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]]);
+        LondonWall[] Walls(FacadeTags t) => [.. new LondonFrontages([oxford], [row], new LondonFacadeData(new() { ["osm-5"] = t }),
+            FrontageKitTests.Shipped()).Walls(new Building("osm-5", "", Plot, 24, 30, "brick"))];
+        var walls = Walls(tags);
+        var south = Assert.Single(walls, w => w.OutNorth < -.9);
+        var east = Assert.Single(walls, w => w.OutEast > .9);
+        Assert.Equal((LondonBay.MansionHotel, (int?)0), (south.Bay, south.Elevation));   // on Oxford Street: the shop podium
+        Assert.Equal((LondonBay.MansionHotel, (int?)1), (east.Bay, east.Elevation));     // on North Row: the entrance
+        Assert.All(Walls(tags with { Use = "hotel" }), w => Assert.Equal(1, w.Elevation));
+    }
+
+    [Fact]
     public void TheKitReachesTheHeightsItMissed()
     {
         // Wave G (0.17 review): 376 bays were stretched past 1.33 and 160 squashed below 0.55, for want of families at those heights.

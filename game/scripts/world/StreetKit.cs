@@ -21,6 +21,8 @@ internal static class StreetKit {
   static readonly Lazy<StreetFurnitureData> Data = new(() =>
     StreetFurnitureData.Parse(Godot.FileAccess.FileExists(File) ? Godot.FileAccess.GetFileAsString(File) : null));
 
+  // ponytail: Racks plans with no kerbside and without the bins and benches (it only needs the rows' ends), and the row-gap checks are
+  // per chunk: a lamp in the next chunk is not seen across the seam. Pass the neighbours' racks if a seam lamp ever stands in a row
   /// <summary>Where OSM's cycle stands and hire docks will stand, planned before the lamps (each module's ends along the kerb, BNG): a kerb
   /// lamp keeps out of a row's gap (StreetFurniture.InRowGap), so the rows keep their nodes.</summary>
   public static List<((double E, double N) A, (double E, double N) B)> Racks(WorldData chunk, Heightmap hm, IEnumerable<GraphEdge> edges,
@@ -65,8 +67,9 @@ internal static class StreetKit {
       }
     var trees = new LineIndex();   // OSM's trees: a trunk and its pit (UrbanDressing keeps the same reach)
     foreach (var t in chunk.Trees) trees.Add([t, t], .55);
-    // a monument's keep-out (a point test) keeps the whole piece off: its centre and the four points r out; Apsley Gate's piers and
-    // lodges stand south of its band (no OSM outline to keep off), for the street kit only
+    // a monument's keep-out (a point test) keeps the piece off: its centre and the four points r out (between them a sliver up to
+    // r(1 - 1/sqrt 2) of the disc can still overlap an outline's corner); Apsley Gate's piers and lodges stand south of its band (no
+    // OSM outline to keep off), for the street kit only
     bool Monument(double e, double n, double r) => UrbanDressing.InMonument(kit, e, n) || UrbanDressing.InMonument(kit, e + r, n)
       || UrbanDressing.InMonument(kit, e - r, n) || UrbanDressing.InMonument(kit, e, n + r) || UrbanDressing.InMonument(kit, e, n - r)
       || kit.Heritage.Contains("apsley-gate") && StreetFurniture.ByApsleyGate(e, n, r);
