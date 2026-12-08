@@ -7,7 +7,6 @@ the ring-fenced statues' recipes (tools/assets/statues/nelson, landseer-lion). (
 """
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
@@ -30,9 +29,9 @@ OSM_LIONS = {346364635: (530012.20, 180407.85), 346364721: (530006.84, 180425.87
 
 
 def heritage_site(model):
-    text = (ROOT / "game/scripts/world/HeritageDressing.cs").read_text(encoding="utf-8")
-    e, n = re.search(rf'\("{model}", ([\d.]+), ([\d.]+)\)', text).groups()
-    return float(e), float(n)
+    doc = json.loads((ROOT / "game/assets/manifest/heritage.json").read_text(encoding="utf-8"))
+    site = next(a["site"] for a in doc["assets"] if a["name"] == model)   # HeritageDressing's site
+    return float(site["e"]), float(site["n"])
 
 
 SITE = heritage_site("nelson-column")

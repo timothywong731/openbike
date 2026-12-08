@@ -16,10 +16,24 @@ public class LightRigTests {
 
   [Fact] public void GoldenHour_LowWarmSun_CoolSkyFill_SunDiscOn() {
     Assert.InRange(Golden.SunElevationDeg, 25, 32);
-    Assert.True(Golden.SunColor.R > Golden.SunColor.B + 0.2f); // warm key
+    // warm key, not orange: a 28 degree sun is about 5000 K (#ffe6d0); 0.13-0.16's #ffdcb0 (4300 K) turned the near-neutral bronze of
+    // the Trafalgar lions brown (flank #7d5936 against the concept's #615453) and the barracks' dark brick orange (#e06533)
+    Assert.Equal(1f, Golden.SunColor.R);
+    Assert.InRange(Golden.SunColor.R - Golden.SunColor.B, 0.12f, 0.22f);
     Assert.True(Golden.SkyZenith.B > Golden.SkyZenith.R + 0.3f); // cool fill from a blue sky
     Assert.True(Golden.SkyWarm.R > Golden.SkyWarm.B); // the horizon warms toward the sun
     Assert.True(Golden.SunDisc);
+  }
+
+  [Fact] public void GoldenHour_LessSaturationBoost_ThinnerAir_ThanTheOtherRigs() {
+    // the warm light already saturates warm surfaces: golden hour boosts colour less (frame mean saturation 0.45 -> 0.39, the concept's
+    // 0.387), the others keep GameStyle's 1.25
+    Assert.InRange(Golden.Saturation, 1.0f, 1.15f);
+    Assert.Equal(1.25f, Midday.Saturation); Assert.Equal(1.25f, Overcast.Saturation);
+    // looking into the low sun, the air's in-scatter veiled a backlit landmark 120 m away (Marble Arch from Oxford Street) into a pale
+    // block: half the 0.16 density keeps the glow toward the sun and the arch's form
+    Assert.InRange(Golden.VolumetricDensity, 0.0002f, 0.0004f);
+    Assert.True(Overcast.VolumetricDensity > Golden.VolumetricDensity);
   }
 
   [Fact] public void Midday_SunHigherAndWhiterThanGoldenHour() {

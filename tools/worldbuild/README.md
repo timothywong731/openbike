@@ -82,7 +82,7 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   from Overpass into `data/raw/osm_<area>_nodes.json`; when Overpass is at capacity the file is written without them (the markings stand).
 - Schema (BNG metres, sides left/right of the way's node order): `{attribution, ways: {"osm-<id>": {hw, oneway, round, lanes, fwd, bwd,
   nolines, bus, cycle, kerb_l, kerb_r, turn_f, turn_b, surf, red, giveway: [[e, n]]}}, edges: {<edge>: [{from, to, way, rev}]},
-  crossings: [{kind: zebra|signals|cycle|plain, points, island, tactile}], signals: [[e, n]], boxes: [[e, n]]}`. Keys at their default
+  crossings: [{kind: zebra|signals|cycle|plain, points, island, tactile, clear}], signals: [[e, n]], boxes: [[e, n]]}`. Keys at their default
   (0, absent) are left out. Read by `OpenBike.Core.World.MarkingsData`; placement by `RoadMarkings` (TSRGD 2016, Crown copyright, OGL v3).
 - Kerbside: `parking:<side>:restriction` no_parking = double yellow (single with a `:conditional`), no_stopping = red route; `parking:<side>`
   lane/street_side = bays, `no` = double yellow; the older `parking:lane:<side>` likewise. Bus and cycle lanes from `busway:*` and
@@ -92,7 +92,13 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   "Queens Gardens", Spur Road: OSM tags almost none of it). Surface: sett/cobblestone = setts, paving_stones = flags, gravel/fine_gravel/compacted = gravel.
 - Give-way ends: a carriageway's end node shared with a busier road (or the middle of an equal one, a T junction's stem, or a roundabout).
 - Edge runs: the nearest carriageway way (same name first, within half the edge width + 2 m) under each 2 m point of a graph edge, merged.
-- london_p1 (2026-12-07): 926 KB, 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
+- Clearance (`clear`, a zebra's or signal crossing's): `[left, right]` metres along the street it crosses (its road ways, carried on by any
+  way straight on at an end node, within 40 degrees) before another road's carriageway (`highway_width`) meets its centre or a kerb line,
+  left and right of the crossing drawn first point to last, to 25 m (absent: clear both ways). Roads: motor carriageways, not one named
+  like the street (a dual carriageway's other half), not a driveway or parking aisle; never a cycle track or footway. The game's
+  RoadMarkings takes a signal crossing within 15 m of a road as a junction's (no zig-zags) and ends zig-zag runs short of the next road,
+  from this, the same in every chunk (a chunk's road index holds only its own side roads).
+- london_p1 (2026-12-08): 946 KB (1042 of 1188 controlled crossings with a clearance), 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
   960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
 
 ## Street furniture (`street_furniture.py`)

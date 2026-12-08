@@ -10,11 +10,14 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
+import shapely
 from shapely.geometry import LineString, Point, box
+from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from . import osm as osmmod
-from .roads import NON_ROAD
+from .roads import NON_ROAD, highway_width
 
 ROOT = Path(__file__).resolve().parents[1]
 # The Royal Parks' ceremonial red: The Mall's red asphalt runs round the Queen Victoria Memorial (Queen's Gardens, "Queens Gardens" in
@@ -24,6 +27,13 @@ RANK = {"motorway": 9, "trunk": 8, "primary": 7, "secondary": 6, "tertiary": 5, 
         "living_street": 3, "service": 2}
 SETT = {"sett", "cobblestone", "unhewn_cobblestone", "granite"}
 GRAVEL = {"gravel", "fine_gravel", "compacted", "pebblestone"}
+# A controlled crossing's clearance (its "clear"): how far its street runs on, each way, before another road's carriageway, so the game's
+# RoadMarkings decides its zig-zags (a junction's signal crossing has none; a run ends short of a road's mouth) from the whole road set,
+# the same in every chunk the street passes through. Roads: motor carriageways, less private accesses (zig-zags run across a
+# driveway); a cycle track or footway is never a junction. Looked for this far: past the longest zig-zag area.
+CLEAR_LOOK_M = 25.0
+CLEAR_STEP_M = 0.05
+PRIVATE = {"driveway", "parking_aisle", "drive-through"}
 NODE_SELECTORS = ['node["highway"="traffic_signals"]', 'node["junction"="yellow_box"]', 'way["junction"="yellow_box"]']
 ATTRIBUTION = ["Road markings after the Traffic Signs Regulations and General Directions 2016: Crown copyright, "
                "used under the Open Government Licence v3.0",
@@ -160,10 +170,100 @@ def _r(v):
     return round(v, 2)
 
 
+def _leaving(line, at_start, reach=6.0):
+    """The unit heading out of a line at one end, from about reach metres in."""
+    end = np.asarray(line.coords[0 if at_start else -1][:2])
+    q = line.interpolate(min(reach, line.length) if at_start else max(line.length - reach, 0))
+    d = end - (q.x, q.y)
+    return d / max(np.hypot(*d), 1e-9)
+
+
+def _street(key, geoms, ends, by_node, reach=CLEAR_LOOK_M + 10):
+    """The way with the ways that carry it straight on at either end (an end node shared with an end of theirs, heading on within 40
+    degrees), grown about reach metres each way: (one line, its ways)."""
+    keys, coords = [key], list(geoms[key].coords)
+    for at_start in (True, False):
+        cur, first, grown = key, at_start, 0.0
+        while grown < reach and ends[cur][0] != ends[cur][1]:
+            out, nid = _leaving(geoms[cur], first), ends[cur][0 if first else 1]
+            nxt = max(((k, i == 0) for k, i, n in by_node.get(nid, []) if k not in keys and i in (0, n - 1) and ends[k][0] != ends[k][1]),
+                      key=lambda x: -float(out @ _leaving(geoms[x[0]], x[1])), default=None)
+            if nxt is None or -float(out @ _leaving(geoms[nxt[0]], nxt[1])) < 0.766:
+                break
+            k, entered_first = nxt
+            pts = list(geoms[k].coords)[:: 1 if entered_first else -1]   # from the shared node on
+            coords = pts[:0:-1] + coords if at_start else coords + pts[1:]
+            keys.append(k)
+            grown += geoms[k].length
+            cur, first = k, not entered_first
+    return LineString(coords), keys
+
+
+def _clear(street, s0, half, roads, sign):
+    """Metres from s0 along the street (sign: which way) its centre and both kerb lines stay off the roads (a polygon): the last clear
+    step before one; CLEAR_LOOK_M when none comes, or the street ends first."""
+    q = np.arange(0, CLEAR_LOOK_M + CLEAR_STEP_M / 2, CLEAR_STEP_M)
+    s = s0 + sign * q
+    keep = (s >= 0) & (s <= street.length)
+    q, s = q[keep], s[keep]
+    p = shapely.get_coordinates(shapely.line_interpolate_point(street, s))
+    t = shapely.get_coordinates(shapely.line_interpolate_point(street, np.minimum(s + 0.5, street.length))) - \
+        shapely.get_coordinates(shapely.line_interpolate_point(street, np.maximum(s - 0.5, 0)))
+    t /= np.maximum(np.hypot(t[:, 0], t[:, 1]), 1e-9)[:, None]
+    n = np.stack([-t[:, 1], t[:, 0]], axis=1) * (half + 0.1)
+    hit = np.zeros(len(q), bool)
+    for o in (0, 1, -1):
+        hit |= shapely.contains_xy(roads, p[:, 0] + o * n[:, 0], p[:, 1] + o * n[:, 1])
+    if not hit.any():
+        return CLEAR_LOOK_M
+    i = int(np.argmax(hit))
+    return float(q[i - 1]) if i > 0 else 0.0
+
+
+def clearances(crossings, ways, geoms, ends, by_node):
+    """Sets each zebra and signal crossing's "clear" (absent: clear both ways): [left, right], metres along the street it crosses to
+    another road's carriageway on the side left and right of the crossing as drawn (its first point to its last), up to CLEAR_LOOK_M.
+    The street: the road ways the crossing crosses, each carried on straight; another road: a road way not of the street (nor named
+    like it: a dual carriageway's other half) as wide as OSM says (roads.highway_width). A crossing of no road (a cycle track's) has
+    none."""
+    keys = list(geoms)
+    tree = STRtree([geoms[k] for k in keys])
+    road = {k for k, (t, _) in ways.items() if rank(t) >= 0 and t.get("service") not in PRIVATE}
+    for c in crossings:
+        if c["kind"] not in ("zebra", "signals"):
+            continue
+        line = LineString(c["points"])
+        crossed = [k for k in (keys[i] for i in tree.query(line, predicate="intersects")) if k in road]
+        d = np.subtract(c["points"][-1], c["points"][0])
+        clear = [CLEAR_LOOK_M, CLEAR_LOOK_M]
+        for k in crossed:
+            street, own = _street(k, geoms, ends, by_node)
+            x = street.intersection(line)
+            if x.is_empty:
+                continue
+            s0 = street.project(shapely.get_geometry(x, 0) if x.geom_type.startswith("Multi") else x.representative_point())
+            name = ways[k][0].get("name")
+            near = [keys[i] for i in tree.query(Point(street.interpolate(s0)).buffer(CLEAR_LOOK_M + 30))]
+            others = [geoms[o].buffer(highway_width(ways[o][0]) / 2 + 0.05) for o in near
+                      if o in road and o not in own and not (name and ways[o][0].get("name") == name)]
+            if not others:
+                continue
+            roads = unary_union(others)
+            shapely.prepare(roads)
+            ahead = street.interpolate(min(s0 + 0.5, street.length)).coords[0]
+            back = street.interpolate(max(s0 - 0.5, 0)).coords[0]
+            left = float(d[0] * (ahead[1] - back[1]) - d[1] * (ahead[0] - back[0])) > 0   # ahead along the street lies left of the line
+            half = highway_width(ways[k][0]) / 2
+            fwd, bwd = _clear(street, s0, half, roads, 1), _clear(street, s0, half, roads, -1)
+            clear = [min(clear[0], fwd if left else bwd), min(clear[1], bwd if left else fwd)]
+        if min(clear) < CLEAR_LOOK_M:   # absent: clear both ways
+            c["clear"] = [_r(v) for v in clear]
+
+
 def build(osm, graph, extent=None, nodes=None):
     """osm: the area's cached Overpass JSON; graph: graph.json; extent: (e0, n0, e1, n1) to keep; nodes: optional node query JSON."""
     clip = box(*extent) if extent else None
-    ways, geoms, by_node = {}, {}, {}
+    ways, geoms, by_node, ends = {}, {}, {}, {}
     crossings = []
     for el in osm["elements"]:
         t = el.get("tags", {})
@@ -187,6 +287,8 @@ def build(osm, graph, extent=None, nodes=None):
         key = f"osm-{el['id']}"
         ways[key] = (t, way_record(t))
         geoms[key] = line
+        nids = el.get("nodes") or [None]
+        ends[key] = nids[0], nids[-1]
         for i, nid in enumerate(el.get("nodes", [])):
             by_node.setdefault(nid, []).append((key, i, len(el["nodes"])))
     # Give-way ends: a way ends on a busier road (or on the middle of an equal one, a T junction's stem), never at a roundabout's own
@@ -237,6 +339,7 @@ def build(osm, graph, extent=None, nodes=None):
                 s0, s1 = g.project(Point(prev)), g.project(Point(q))
                 runs.append({"from": _r(cum[k]), "to": _r(cum[k]), "way": best, **({"rev": 1} if s1 < s0 else {})})
         edges[e["id"]] = [r for r in runs if r["to"] - r["from"] >= 4 or len(runs) == 1]
+    clearances(crossings, ways, geoms, ends, by_node)
     out = {"attribution": ATTRIBUTION, "ways": out_ways, "edges": edges, "crossings": crossings}
     if nodes:
         signals, boxes = [], []
