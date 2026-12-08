@@ -31,6 +31,7 @@ import math
 import struct
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import bmesh
 import bpy
@@ -873,18 +874,19 @@ def terrace(t):
 
 def lodge(lg):
     """A park lodge: each of its outlines a stucco block to the eaves, cornice and parapet, a low hipped roof (or a flat one), a
-    chimney stack, tall sash windows on every side from the sill to under the cornice (round-headed where arched); or, at two
-    storeys, Hanover Gate Lodge (lodge2)."""
+    chimney stack, tall sash windows on every side from the sill to under the cornice (round-headed where arched), none on a wall
+    against a neighbour (the survey's, within 3 m); or, at two storeys, Hanover Gate Lodge (lodge2)."""
     d = SURVEY["lodges"][lg["name"]]
     m = Mesh()
     g = d["ground"]
+    others = [[tuple(q) for q in n["footprint"]] for n in d["neighbours"]]
     for footprint in d["footprints"]:
         ring = ccw([tuple(p) for p in footprint])
         if lg.get("storeys") == 2:
             lodge2(m, ring, g, d["base"], lg["blind"])
         else:
             lodge_block(m, ring, g, d["base"], d["eaves"] - g, d["top"] - g, lg.get("arched", False), lg.get("bays"),
-                        stack=not lg.get("under_canopy"))
+                        stack=not lg.get("under_canopy"), others=others)
     return m, d["origin"]
 
 
@@ -925,9 +927,9 @@ def lodge2(m, ring, g, base, blind):
     bearing = lambda i: math.degrees(math.atan2(oct_[(i + 1) % 8][1] - oct_[i][1], oct_[i][0] - oct_[(i + 1) % 8][0])) % 360
     mains = range(1, 8, 2)
     shut = sorted(mains, key=lambda i: abs((bearing(i) - blind + 180) % 360 - 180))[:2]
-    for i in range(0, 8, 2):   # each corner built out, a plain semicircular-arched niche in it
+    for i in range(0, 8, 2):   # each corner built out (to the blocking course's foot), a plain semicircular-arched niche in it
         fr, L = edge(oct_, i)
-        m.box(fr, .05, L - .05, -.3, .12, base - .3, gf + .01, "rustic")
+        m.box(fr, .05, L - .05, -.3, .12, base - .3, gf, "rustic")
         m.quad(fr, L / 2 - .3, L / 2 + .3, .1215, g + .7, g + 2.3, "shade")
         half_disc(m, fr, L / 2, g + 2.3, .3, .1215, "shade")
     for i in mains:            # each face's doorway: step, architrave, door, fanlight, cornice head
@@ -958,13 +960,29 @@ def lodge2(m, ring, g, base, blind):
             m.box(fr, u - .06, u + .06, -.06, .16, eaves - .62, eaves - .44, "stucco")
 
 
-def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True):
+def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True, others=()):
+    """One lodge outline; others: the buildings beside it. As a terrace's: on an edge against one (a probe 0.6 m out, every metre,
+    in it) the cornice keeps to the wall's plane but projects along the free runs, and a window whose sill would stand in it goes."""
     apex = max(top - 1.2, eaves + 1.2)   # a low roof, chimneys above it
     top = max(top, apex + .9)
+    n = len(ring)
+    beside = SimpleNamespace(others=others)   # (what clear() and free_spans() read)
+    party = set()
+    for i in range(n):
+        fr, L = frame_of(ring[i], ring[(i + 1) % n])
+        if not clear(beside, fr, [L * (k + .5) / max(1, round(L)) for k in range(max(1, round(L)))] + [0.0, L], .6):
+            party.add(i)
     m.prism(ring, base - .3, g + eaves, "stucco", bands=[])
-    out, inn = inset(ring, -.3), inset(ring, .05)
+    # (on a party edge 1 cm out: the parapet's face stands 2 cm out from the cornice's top edge, so they share no edge)
+    out, inn = offset(ring, [.01 if i in party else .3 for i in range(n)]), inset(ring, .05)
     if out and inn:
         m.band(out, inn, g + eaves - .45, g + eaves - .05, "stucco")
+    for i in party:
+        fr, L = frame_of(ring[i], ring[(i + 1) % n])
+        jz = .01 * (i % 3 if i < n - 1 or n % 3 != 1 else 1)   # (as the terraces': two meeting at a corner share no face)
+        for a, b in free_spans(beside, fr, 0.0, L, .6):
+            if b - a > 1.0:
+                m.box(fr, a, b, -.06, .3, g + eaves - .45 + jz, g + eaves - .04 + jz, "stucco")
     po, pi = inset(ring, -.02), inset(ring, .3)
     if po and pi:
         m.band(po, pi, g + eaves - .05, g + eaves + .55, "stucco")
@@ -988,7 +1006,6 @@ def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True):
     zb, zt = g + .9, g + eaves - .7
     if zt - zb < 1.2:
         return
-    n = len(ring)
     for i in range(n):
         a, b = ring[i], ring[(i + 1) % n]
         fr, L = frame_of(a, b)
@@ -997,6 +1014,8 @@ def lodge_block(m, ring, g, base, eaves, top, arched, bays, stack=True):
         k = bays or max(1, int(L / 2.6))
         for j in range(k):
             x = (j + .5) * L / k
+            if i in party and not clear(beside, fr, (x - .9, x, x + .9), .3):
+                continue
             spring = zt - .55 if arched else zt
             m.box(fr, x - .7, x + .7, -.06, .015, zb - .15, spring + .15, "bar")
             m.box(fr, x - .55, x + .55, -.06, .03, zb, spring, "glass")

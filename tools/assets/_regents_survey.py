@@ -272,11 +272,16 @@ def main():
         # eaves and top: the DSM's 40th and 98th percentiles; under a canopy (No 12 Park Square East's garden office) its own flat
         # roof shows between the branches at the low quartile (its median is the canopy's)
         lo, hi = (25, 50) if lodge.get("under_canopy") else (40, 98)
+        # the buildings within 3 m, as the terraces' (Clarence Gate Lodge stands against Clarence Terrace)
+        near = {w: fp for w, fp in fps.items() if w not in lodge["ways"] and fp.distance(poly) < 3.0}
+        loc = lambda p: [round(p[0] - origin[0], 2), round(p[1] - origin[1], 2)]
         out["lodges"][lodge["name"]] = dict(origin=list(origin), ground=round(ground, 2),
                                            base=round(float(np.nanmin(lid.at("dtm", np.vstack([grid(poly, .5)] + rings)))), 2),
                                            eaves=round(float(np.nanpercentile(h, lo)), 2), top=round(float(np.nanpercentile(h, hi)), 2),
-                                           footprints=[[[round(x - origin[0], 3), round(y - origin[1], 3)] for x, y in ring] for ring in rings])
-        print(lodge["name"], out["lodges"][lodge["name"]])
+                                           footprints=[[[round(x - origin[0], 3), round(y - origin[1], 3)] for x, y in ring] for ring in rings],
+                                           neighbours=[dict(id=f"osm-{w}", footprint=[loc(q) for q in list(fp.exterior.coords)[:-1]])
+                                                       for w, fp in sorted(near.items())])
+        print(lodge["name"], {k: v for k, v in out["lodges"][lodge["name"]].items() if k != "neighbours"})
     # The mosque: its OSM outline (way 5983916), the courtyard ranges' roofs, the dome and the minaret where the DSM peaks
     poly = fps[MOSQUE]
     x0, y0, x1, y1 = poly.bounds

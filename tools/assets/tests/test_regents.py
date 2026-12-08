@@ -144,6 +144,13 @@ def two_storey_lodge(lg, d, verts, rgba, glass):
     # a leaded pyramid rising over the eaves to the stack
     lead = np.all(np.abs(rgba[:, :3] - linear("b0aeb7")) < 2 / 255, axis=1)
     assert abs(h[lead].min() - 7.48) < .05 and abs(h[lead].max() - 8.8) < .05
+    # the built-out corners (rustic, standing out from the chamfers) stop at the blocking course's foot, 4.0 m: none of them rises
+    # into the course's face (0.16: a 1 cm coplanar strip)
+    ring = np.asarray(ring)
+    chamfered = [p + .75 * (q - p) / np.linalg.norm(q - p) for i, p in enumerate(ring) for q in (ring[i - 1], ring[(i + 1) % 4])]
+    rustic = np.all(np.abs(rgba[:, :3] - linear("e2d3b6")) < 2 / 255, axis=1)
+    out = rustic & (near_ring(verts[:, :2], chamfered) > .05)
+    assert out.any() and h[out].max() <= 4.0 + 1e-3, h[out].max()
 
 
 def tris_of(name):
@@ -168,14 +175,15 @@ def depth_inside(points, ring):
     return np.where(inside, edge, 0 * d)
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", NAMES + [lg["name"] for lg in spec.LODGES])
 def test_nothing_stands_in_a_neighbouring_building(name):
-    """The terraces' neighbours stay the network's generic buildings (GPS House beside Park Crescent East, the mews behind Park
-    Square): no cornice, window or railing of ours stands in one (each triangle's corners, edge midpoints and centre, 15 cm grace:
-    the outlines are OSM's, and overlap by up to 12 cm: Doric Villa's west wall). On a party wall the cornice stays in the wall's
-    plane and there are no windows; balconies, courses and railings stop at the neighbour."""
+    """The terraces' and lodges' neighbours stay the network's generic buildings (GPS House beside Park Crescent East, the mews
+    behind Park Square) or are another GLB (Clarence Terrace beside Clarence Gate Lodge): no cornice, window or railing of ours
+    stands in one (each triangle's corners, edge midpoints and centre, 15 cm grace: the outlines are OSM's, and overlap by up to
+    12 cm: Doric Villa's west wall). On a party wall the cornice stays in the wall's plane and there are no windows; balconies,
+    courses and railings stop at the neighbour."""
     pts = samples(tris_of(name)[0])[:, :2]
-    for nb in SURVEY["terraces"][name]["neighbours"]:
+    for nb in (SURVEY["terraces"].get(name) or SURVEY["lodges"][name])["neighbours"]:
         worst = depth_inside(pts, nb["footprint"]).max()
         assert worst <= .15, f"{name}: {worst:.2f} m inside {nb['id']}"
 
