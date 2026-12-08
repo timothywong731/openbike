@@ -100,10 +100,9 @@ What the table says:
   light (`LightRigTests`). Jersey median (luma), fix round 2026-12-07: golden hour sunlit #ff913c (0.64; the ground round the rider
   as bright as at 0.4: no glow of its own), in shade #b44406 (0.34, 0.15's 0.34); midday in shade #c55106 (0.39); Overcast in shade
   #dd640f (0.47, above The Mall's red road at 0.40). Re-measured under M12's #ffe6d0 sun (0.17 gates): golden hour sunlit #f4954a,
-  in shade #a6400c (0.32); under the 0.17 fix's #ffd8b0: sunlit #fe9243 (0.64), in shade #a64007 (0.32), so neither sun lifts the rider
-  past the 2026-12-07 values. Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow
-  (the road's by more than half) and left the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not
-  change.
+  in shade #a6400c (0.32); under the 0.17 fix's #ffd8b0: sunlit #fe9243 (0.64), in shade #a64007 (0.32), so neither sun lifts the
+  rider past the 2026-12-07 values. Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow (the road's by
+  more than half) and left the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not change.
 
 The asset scripts keep their own palette dicts (`tools/assets/*.py`); a new script takes its swatches from this table and names them
 after it.

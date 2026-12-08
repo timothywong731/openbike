@@ -606,9 +606,9 @@ public partial class RideScene : Node3D {
       else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
       else if (_session.Workout is not null && WorkoutKey(k.Keycode)) GetViewport().SetInputAsHandled();
     }
-    if (e is InputEventMouseMotion m && Input.IsMouseButtonPressed(MouseButton.Right)) {
-      _yaw -= m.Relative.X * 0.003f;
-      _pitch = Mathf.Clamp(_pitch - m.Relative.Y * 0.003f, -1.5f, 1.5f);
+    if (e is InputEventMouseMotion m && Input.IsMouseButtonPressed(MouseButton.Right)) { // window pixels: the stretched canvas's Relative shrinks with the window
+      _yaw -= m.ScreenRelative.X * 0.003f;
+      _pitch = Mathf.Clamp(_pitch - m.ScreenRelative.Y * 0.003f, -1.5f, 1.5f);
       _cam.Rotation = new Vector3(_pitch, _yaw, 0);
     }
   }

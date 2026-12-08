@@ -548,6 +548,9 @@ public static class SceneryBuilder {
     var onPost = new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(0, 3.3f, kit.LightBox.Position.Z + 0.2f + 0.15f + BannerW / 2));
     var bushes = new Dictionary<((int, int), int, string), List<Transform3D>>();
     var mallSlides = 0;
+    // the kerb lamps (footprint centre and radius, local) and the street bins beside them: a bin goes in once every lamp stands, as one may
+    // have slid onto it (RowSlideM, out of a stand row's gap)
+    var kerbLamps = new List<(Vector3 P, float R)>(); var streetBins = new List<Transform3D>();
     // r > 0: the piece's footprint (r round its centre, half along its X either side) goes to took, for the street kit to keep off
     bool Keep<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf, float r = 0, float half = 0) where K : notnull {
       if (!keep(xf.Origin)) return false;
@@ -603,11 +606,11 @@ public static class SceneryBuilder {
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
                 Put(urbanLights, (Tile(pos.X, pos.Z, LightCellM(model)), model), new Transform3D(face, pos));
-                took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos);
+                took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos); kerbLamps.Add((pos, street ? BasketLampR : LampR));
                 if (street) streetLamps?.Add(new Transform3D(face, pos));
                 if (slid) mallSlides++;
               }
-            } else if (Keep(lights, Tile(pos.X, pos.Z), light, LampR)) lamps?.Add(pos);
+            } else if (Keep(lights, Tile(pos.X, pos.Z), light, LampR)) { lamps?.Add(pos); kerbLamps.Add((pos, LampR)); }
             // banners: The Mall's flags on every post; M1's on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is
             // within 17.5 m), on straights only
             if (banners && (mall && (dressed is null || !kit.Urban.ContainsKey("flagpole")) || loop && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1)) Keep(flags, Tile(pos.X, pos.Z), light * onPost);
@@ -629,7 +632,7 @@ public static class SceneryBuilder {
             if (street) { // a bin on the pavement beside a lamp
               if (!isLand(e0 + tn * (s * lightOff), n0 - te * (s * lightOff), dry) || carriageways?.Near(e0 + tn * (s * lightOff) + te * 2.2, n0 - te * (s * lightOff) + tn * 2.2, 0.5, tag) == true) continue;
               var (sp, sf) = Beside(e0, n0, te, tn, lightOff, 2.2f, s);
-              Keep(bins, Tile(sp.X, sp.Z), new Transform3D(sf, sp), BinR);
+              streetBins.Add(new Transform3D(sf, sp));
               continue;
             }
             if (!isLand(e0 + tn * (s * (halfRoad + 2.5)), n0 - te * (s * (halfRoad + 2.5)), [1, 3])) continue;
@@ -649,6 +652,9 @@ public static class SceneryBuilder {
           }
       }
     }
+    // ponytail: each bin against every lamp of the chunk (tens of each); a lamp just across a chunk seam is not seen
+    foreach (var bin in streetBins)
+      if (!kerbLamps.Any(l => new Vector2(l.P.X - bin.Origin.X, l.P.Z - bin.Origin.Z).Length() < l.R + BinR)) Keep(bins, Tile(bin.Origin.X, bin.Origin.Z), bin, BinR);
     if (mallSlides > 0) GD.Print($"[street] {mallSlides} Mall lamps slid along the kerb out of crossing mouths");
     foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange, shadow: kit.Detail == 2));
     foreach (var ((tile, model), l) in urbanLights) {
@@ -704,13 +710,13 @@ public static class SceneryBuilder {
   // The London Central Mosque's GLB (tools/assets/mosque.py, its origin at SITE, heights OD), finished as HeritageDressing finishes it in
   // the network; the primitive only without it (or with --nearby-off).
   const string MosqueGlb = "res://assets/models/landmarks/london-central-mosque.glb";
-  const double MosqueE = 527382, MosqueN = 182715.23;
   static void Mosque(Node parent, Building b, Func<double, double, double, Vector3> L, WorldKit kit) {
     if (!OS.GetCmdlineUserArgs().Contains("--nearby-off") && ResourceLoader.Exists(MosqueGlb)) {
       var scene = GD.Load<PackedScene>(MosqueGlb);
       var node = scene.Instantiate<Node3D>();
+      var site = HeritageDressing.Site("london-central-mosque");
       node.Name = "LondonCentralMosque";
-      node.Position = L(MosqueE, MosqueN, 0);
+      node.Position = L(site.E, site.N, 0);
       parent.AddChild(node);
       foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
         mesh.VisibilityRangeEnd = 1500;

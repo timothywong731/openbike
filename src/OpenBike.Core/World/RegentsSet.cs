@@ -13,7 +13,7 @@ public sealed class RegentsSet
 {
     public string Dir { get; }
     public IReadOnlyList<RegentsSite> Sites { get; }
-    readonly HashSet<string> replaced;
+    readonly Dictionary<string, string> replaced;   // OSM building -> the site standing in for it
     readonly Bounds? park;
 
     RegentsSet(string dir, RegentsSite[] sites, Bounds? park)
@@ -21,7 +21,8 @@ public sealed class RegentsSet
         Dir = dir;
         this.park = park;
         Sites = sites;
-        replaced = [.. sites.SelectMany(s => s.Replaces)];
+        replaced = [];
+        foreach (var s in sites) foreach (var id in s.Replaces) replaced.TryAdd(id, s.Name);
     }
 
     public static readonly RegentsSet Empty = new("", [], null);
@@ -46,7 +47,11 @@ public sealed class RegentsSet
         return new RegentsSet(dir, sites, doc.Park);
     }
 
-    public bool Replaces(string area, string buildingId) => area is "london_p1" or "regents_park" && replaced.Contains(buildingId);
+    public bool Replaces(string area, string buildingId) => ReplacedBy(area, buildingId) is not null;
+
+    /// <summary>The model placed in a building's stead, or null.</summary>
+    public string? ReplacedBy(string area, string buildingId) =>
+        area is "london_p1" or "regents_park" && replaced.TryGetValue(buildingId, out var site) ? site : null;
 
     /// <summary>Inside Regent's Park and its terraces: the manifest's "park" box (tools/assets/_regents.py PARK reads the same); never
     /// without one.</summary>

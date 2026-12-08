@@ -24,14 +24,14 @@ public readonly record struct Rgb(float R, float G, float B) {
 /// <param name="RiderLift">The rider's share of the light the world's shade_lift stands for, as emission of its albedo: lit by the sky
 /// alone (0.16), a rider in shade or riding into the sun read rust-brown. Sun, sky and lift together stay under golden hour's unlifted
 /// 0.4 peak; measured in game against 0.15's shaded jersey (docs/art/art-bible.md, riders).</param>
-/// <param name="Saturation">The Environment's adjustment saturation (GameStyle.tres has 1.25): a warm sun already saturates warm surfaces, so
-/// golden hour boosts colour less.</param>
+/// <param name="Saturation">The Environment's adjustment saturation; null keeps GameStyle.tres's (1.25). A warm sun already saturates warm
+/// surfaces, so golden hour boosts colour less.</param>
 /// <param name="AirAlbedo">The volumetric fog's albedo, the colour the near air scatters; null keeps GameStyle.tres's near-white. Golden
 /// hour's is warm, so the air glows amber toward the low sun (0.17 fix: docs/art/light-and-palette.md, section 6).</param>
 public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb SunColor, float SunEnergy, bool SunDisc, float ShadowOpacity,
     float AmbientEnergy, Rgb SkyZenith, Rgb SkyHorizon, Rgb SkyWarm, Rgb CloudLit, Rgb CloudShade, float CloudCover,
     Rgb FogColor, float FogDensity, float FogBeginM, float FogEndM, float VolumetricDensity, float Exposure, float GrassLift = 0.25f,
-    float RiderScale = 0.35f, float RiderLift = 0.65f, float Saturation = 1.25f, Rgb? AirAlbedo = null) {
+    float RiderScale = 0.35f, float RiderLift = 0.65f, float? Saturation = null, Rgb? AirAlbedo = null) {
   public static readonly string[] Names = ["GoldenHour", "Midday", "Overcast"];
   public static readonly string[] Labels = ["Golden hour", "Midday", "Overcast"];
 

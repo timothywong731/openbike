@@ -54,7 +54,11 @@ public sealed class WorldKit : IDisposable {
   public readonly Dictionary<string, ArrayMesh> Planting = OpenBike.World.Planting.Load();
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
-  public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
+  public readonly ArrayMesh Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
+  // The mosque's stand-in, only without its GLB or with --nearby-off: built on first use, at load on the main thread (the legacy
+  // world's landmark step, the network's AreaLandmarks).
+  readonly Lazy<ArrayMesh> _mosque = new(SceneryBuilder.MosqueMesh);
+  public ArrayMesh Mosque => _mosque.Value;
   public readonly QuadMesh Banner = SceneryBuilder.BannerCloth(); // the lamp-post banners' cloth: a streamed chunk's first one took ~17 ms to make
   public readonly float BarrierW;
   public readonly Aabb LightBox; // read on the main thread once: banners hang from the post (workers build chunks)
@@ -88,7 +92,8 @@ public sealed class WorldKit : IDisposable {
   }
 
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
-    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct().Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier, ParkPier]).Distinct()) o.Dispose(); // ParkPier is Pier without the Nash one
+    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct().Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Tower, Aviary, Pier, ParkPier]).Distinct()) o.Dispose(); // ParkPier is Pier without the Nash one
+    if (_mosque.IsValueCreated) _mosque.Value.Dispose();
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();

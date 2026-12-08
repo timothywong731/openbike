@@ -392,6 +392,7 @@ public partial class App : Node {
   /// Wall clock, not a scene timer: the frame that saved a screenshot has a long delta, and a 0.1 s timer then fired on the next frame
   /// with the music still held (about half the menu captures leaked).</summary>
   public static void QuitQuietly(SceneTree tree, int code = 0) {
+    GuardForQuit(); // first: a harness quit's two frames and the shutdown after them pump window messages (0.16 B2.11)
     AudioDirector.I?.Silence();
     foreach (var n in tree.Root.FindChildren("*", nameof(AudioStreamPlayer), true, false)) ((AudioStreamPlayer)n).Stop();
     foreach (var n in tree.Root.FindChildren("*", nameof(AudioStreamPlayer3D), true, false)) ((AudioStreamPlayer3D)n).Stop();
@@ -409,14 +410,18 @@ public partial class App : Node {
   void Shutdown() {
     if (_disposed) return;
     _disposed = true;
-    try { Platform.GuardWindowForQuit(); } // first: the waits below pump window messages too
-    catch (Exception e) { GD.PushWarning($"Quit guard failed: {e.Message}"); } // best effort: the devices and sync below are still disposed
+    GuardForQuit(); // first: the waits below pump window messages too
     var all = new List<IAsyncDisposable?> { _sim, _simHr };
     foreach (var s in new[] { BikeSlot, HrSlot }) if (s is not null) { s.Unsubscribe(); s.Loop.Dispose(); all.Add(s.Device); }
     System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
     Sync?.Dispose(); // cancels an upload in flight (it stays Pending) and waits up to 2 s for the loop
     _http.Dispose();
     DisposeAll(all);
+  }
+
+  static void GuardForQuit() {
+    try { Platform.GuardWindowForQuit(); }
+    catch (Exception e) { GD.PushWarning($"Quit guard failed: {e.Message}"); } // best effort: the quit and the disposals still run
   }
 
   /// <summary>Starts every disposal off the Godot sync context, then waits once (about 2 s overall); failures are logged.</summary>

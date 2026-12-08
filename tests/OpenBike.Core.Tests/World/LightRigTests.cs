@@ -30,9 +30,15 @@ public class LightRigTests {
 
   [Fact] public void GoldenHour_LessSaturationBoost_ThinnerAir_ThanTheOtherRigs() {
     // the warm light already saturates warm surfaces: golden hour boosts colour less (frame mean saturation 0.45 -> 0.39, the concept's
-    // 0.387), the others keep GameStyle's 1.25
-    Assert.InRange(Golden.Saturation, 1.0f, 1.15f);
-    Assert.Equal(1.25f, Midday.Saturation); Assert.Equal(1.25f, Overcast.Saturation);
+    // 0.387), the others keep GameStyle's (null: the environment's own value, not a copy of it)
+    var root = AppContext.BaseDirectory;
+    while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
+    var style = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(Path.Combine(root, "game/style/GameStyle.tres")), @"adjustment_saturation = ([\d.]+)");
+    var gameStyle = float.Parse(style.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+    Assert.Equal(1.25f, gameStyle);
+    Assert.Equal(1.1f, Golden.Saturation);
+    Assert.True(Golden.Saturation < gameStyle);
+    Assert.Null(Midday.Saturation); Assert.Null(Overcast.Saturation);
     // looking into the low sun, the air's in-scatter veiled a backlit landmark 120 m away (Marble Arch from Oxford Street) into a pale
     // block: half the 0.16 density keeps the glow toward the sun and the arch's form
     Assert.InRange(Golden.VolumetricDensity, 0.0002f, 0.0004f);
