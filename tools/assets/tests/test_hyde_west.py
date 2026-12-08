@@ -327,9 +327,56 @@ def test_five_segmental_arches_rise_to_their_crowns(bridge, x):
 
 @pytest.mark.parametrize("x", DRY_ARCHES)
 def test_dry_arches_at_each_end(bridge, x):
+    """Semicircular, 3.4 m across, springing at 16.45: 2.0-2.5 m over the DTM under them (15.5-16.5 m OD), as g-terrain leaves
+    the ground under the deck."""
     _, whole, origin = bridge
     (crown,) = first_hits(whole, origin, [bridge_point(x, -3)], 14.0)
-    assert abs(crown[0] - 17.8) < .05, crown[:3]                 # semicircular, 3.4 m across, springing at 16.1 over the bank
+    assert abs(crown[0] - 18.15) < .05, crown[:3]
+
+
+def bridge_xy(vertices, origin):
+    """Godot-frame vertices of the bridge GLB in route_landmarks' bridge frame: x along the deck, y across (west +), h."""
+    c, s = math.cos(BRIDGE_AZIMUTH), math.sin(BRIDGE_AZIMUTH)
+    e, n = vertices[:, 0] + origin[0] - 526919.5, -vertices[:, 2] + origin[1] - 180172.8
+    return e * c + n * s, -e * s + n * c, vertices[:, 1]
+
+
+@pytest.mark.parametrize("face, side", [(-11.9, -1), (5.6, 1)])
+def test_pilasters_flank_each_footway_arch_evenly(bridge, face, side):
+    """HE 1217600: the footways are 'separated from others by projecting pilaster-buttresses'. Along each face, 0.1-0.5 m proud of
+    it at 17.5 m OD (over the cutwaters, under the consoles), the buttresses are the only solid: the two nearest each footway arch
+    stand at the same distance from its axis, close beside it, and are as wide as each other."""
+    _, whole, origin = bridge
+    tris = whole.vertices[whole.faces]
+    xs = np.arange(-66, 60, .05)
+    def at(y):
+        return np.array([(e - origin[0], 17.5, -(n - origin[1])) for e, n in (bridge_point(x, y) for x in xs)])
+    hit = glb_inspect._segment_hits(at(face + side * .5), at(face + side * .1), tris, each=True)
+    edges = np.flatnonzero(np.diff(hit.astype(int)))
+    runs = [(xs[a + 1], xs[b]) for a, b in zip(edges[::2], edges[1::2])]
+    assert len(runs) == 4, runs                                    # a pair round each footway arch, nothing else proud there
+    for cx in DRY_ARCHES:
+        left = max((r for r in runs if r[1] < cx), key=lambda r: r[1])
+        right = min((r for r in runs if r[0] > cx), key=lambda r: r[0])
+        near = cx - left[1], right[0] - cx
+        assert abs(near[0] - near[1]) < .1 and max(near) < 1.7 + 1.5, (cx, left, right)
+        assert abs((left[1] - left[0]) - (right[1] - right[0])) < .1, (cx, left, right)
+
+
+# OSM's five bridge ways (data/raw/osm_london_p1.json: bridge=yes) end at these x along the deck, south and north.
+OSM_BRIDGE_ENDS = {"161783490 carriageway": (-56.19, 49.77), "174625711 footway": (-55.59, 49.81),
+                   "574792157 cycleway": (-55.84, 50.24), "419720394 bridleway": (-55.95, 50.01), "161783987 footway": (-55.49, 49.51)}
+
+
+def test_deck_ends_within_a_metre_of_the_osm_bridge_ways(bridge):
+    """The deck's ends (the console cornice, 0.3 m proud of the faces, runs 0.15 m past each) against each OSM bridge way's ends;
+    the walled approaches beyond carry the ways on to the banks."""
+    _, whole, origin = bridge
+    x, y, h = bridge_xy(whole.vertices, origin)
+    cornice = (h > 18.85) & (h < 19.17) & ((y > 5.78) | (y < -12.08))   # its box corners at 18.86 and 19.16
+    ends = x[cornice].min() + .15, x[cornice].max() - .15
+    for way, osm in OSM_BRIDGE_ENDS.items():
+        assert abs(ends[0] - osm[0]) < 1 and abs(ends[1] - osm[1]) < 1, (way, ends, osm)
 
 
 def water_rings(keys=("1053_360", "1053_359", "1054_360")):

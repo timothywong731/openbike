@@ -149,11 +149,12 @@ def _gaps(points, tris, buried=True):
     return out
 
 
-def _segment_hits(starts, ends, tris):
-    """True if any segment crosses any triangle (Moller-Trumbore)."""
+def _segment_hits(starts, ends, tris, each=False):
+    """True if any segment crosses any triangle (Moller-Trumbore); each: one bool per segment."""
     step = max(1, 1_000_000 // len(tris))
     if len(starts) > step:
-        return any(_segment_hits(starts[i:i + step], ends[i:i + step], tris) for i in range(0, len(starts), step))
+        parts = [_segment_hits(starts[i:i + step], ends[i:i + step], tris, each) for i in range(0, len(starts), step)]
+        return np.concatenate(parts) if each else any(parts)
     a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
     d = (ends - starts)[:, None, :]
     e1, e2 = (b - a)[None], (c - a)[None]
@@ -166,7 +167,8 @@ def _segment_hits(starts, ends, tris):
     q = np.cross(s, e1)
     v = np.einsum("ijk,ijk->ij", d, q) * inv
     t = np.einsum("ijk,ijk->ij", e2, q) * inv
-    return bool((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)).any())
+    hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t >= 0) & (t <= 1)
+    return hit.any(1) if each else bool(hit.any())
 
 
 def _touch(p, q, tol):

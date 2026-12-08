@@ -88,9 +88,15 @@ internal static class UrbanDressing {
       && (e - 530088.6) * .9755 + (n - 180090) * .2198 is > -28.5 and < 26
     || kit.Heritage.Contains("st-martin-in-the-fields") && e is > 530079 and < 530127 && n is > 180529 and < 180554
     || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18
+    // the Serpentine Bridge's masonry and walled approaches in route_landmarks' frame (x along the deck, y across, west +), but the
+    // carriageway's ribbon (|y| < 3.79, the footway kerb), which keeps West Carriage Drive's paint
+    || kit.Heritage.Contains("serpentine-bridge") && (e - 526919.5) * BridgeC + (n - 180172.8) * BridgeS is > -63.2 and < 57.2
+      && (n - 180172.8) * BridgeC - (e - 526919.5) * BridgeS is > -12.3 and < 6.0 and (< -3.79 or > 3.79)
     // Hyde Park Barracks' boundary wall (hyde_west.wall_line: South Carriage Drive's centreline 10 m south) and the gate's apron
     || kit.Heritage.Contains("hyde-park-barracks") && e is > 527230 and < 527573.5 && n is > 179715 and < 179760
       && BarracksWall(e, n) is var wall && (wall < .9 || Math.Abs(e - 527456.9) < 9 && wall < 5.5);
+
+  static readonly double BridgeC = Math.Cos(64.9 * Math.PI / 180), BridgeS = Math.Sin(64.9 * Math.PI / 180);
 
   // hyde_west.wall_line() simplified to 0.15 m (BNG).
   static readonly (double E, double N)[] BarracksLine = [(527231.01, 179722.43), (527374.72, 179728.85), (527392.82, 179729.83),
