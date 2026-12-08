@@ -123,9 +123,16 @@ public sealed class LondonFrontages
                 (building.HeightM >= 8 || masonry == LondonMasonry.Mews && width >= 3.8))
                 bay = ResidentialBay(masonry, building);
             if (bay is not { } picked) continue;
+            // Carlton House Terrace's Mall front (Grade I, NHLE 1209780/1209794) is Nash's own elevation: the cast-iron Doric colonnade,
+            // the giant order and the balustrade of carlton-terrace (variant 0). Clubland's parapets (M12) keep to the balconied
+            // palazzo (variant 1), not Nash's Mall front.
+            var named = NamedBay(building, outNorth, width);
+            var clubland = LondonFacades.IsClubland(tags?.Street);
+            int? pinned = picked != LondonBay.CarltonTerrace ? null : named == LondonBay.CarltonTerrace ? 0
+                : roof == LondonRoof.Parapet && clubland ? 1 : null;
             // M12: a front sourced one by one keeps its family; any other fits its building as best its character can (Fits).
-            var style = sourced is not null || NamedBay(building, outNorth, width) is not null ? picked
-                : Fits(picked, roof, building.HeightM, tags, LondonFacades.IsClubland(tags?.Street), masonry);
+            var (style, elevation) = sourced is not null || named is not null ? (picked, pinned)
+                : Fits(picked, pinned, roof, road == Backdrop, building.HeightM, tags, clubland, masonry);
             var expectedWidth = style switch
             {
                 LondonBay.DepartmentStore => 6.6,
@@ -151,11 +158,6 @@ public sealed class LondonFrontages
             // M12: a house narrower than 0.65 of the townhouse (4.7 m) is the two-window house, not the three-window one squeezed.
             if (style == LondonBay.Townhouse && width / count < .65 * expectedWidth && (_kit is null || _kit.ContainsKey(LondonBay.NarrowTownhouse)))
                 (style, count) = (LondonBay.NarrowTownhouse, Math.Max(1, (int)Math.Round(width / NarrowWidth)));
-            // Carlton House Terrace's Mall front (Grade I, NHLE 1209780/1209794) is Nash's own elevation: the cast-iron Doric colonnade,
-            // the giant order and the balustrade of carlton-terrace (variant 0). Clubland's parapets (M12) keep to the balconied
-            // palazzo (variant 1), not Nash's Mall front.
-            int? elevation = style == LondonBay.CarltonTerrace && NamedBay(building, outNorth, width) == LondonBay.CarltonTerrace ? 0
-                : style == LondonBay.CarltonTerrace && roof == LondonRoof.Parapet && LondonFacades.IsClubland(tags?.Street) ? 1 : null;
             yield return new(i, style, east, north, outEast, outNorth, width, count, LondonFacades.HasRoofline(style) ? roof : null,
                 road == Backdrop, elevation);
         }
@@ -197,33 +199,52 @@ public sealed class LondonFrontages
         _ => null,
     };
 
-    /// <summary>M12: the family a front takes so its modules are not stretched or squashed past a storey: the picked family, else
-    /// (not in Clubland) its alternatives, the first whose elevation (on the building's roofline) fits the building's height within
-    /// 0.55-1.33 and whose storeys are within one of OSM's building:levels, else of the LiDAR eaves measured in its own storeys; else the
-    /// first that fits the height; else the one nearest its height, stretched or squashed (0.17: The Cumberland at Marble Arch, 33 m,
-    /// lost every front to the bare shell, far worse than its front a storey off, as 0.16 had it), and for a stone building picked a
-    /// brick family the nearest of the stone family of its use (InStone: The Cumberland's Great Cumberland Place front is its palazzo,
-    /// not the red-brick office). Without the kit, or for the families with fixed heights (mews, the Tudor court, the pavilions), the
-    /// picked family.</summary>
-    LondonBay Fits(LondonBay picked, LondonRoof? roof, double height, FacadeTags? tags, bool clubland, LondonMasonry masonry)
+    /// <summary>M12: the family a front takes so its modules are not stretched or squashed past a storey, and (wave G) the elevation it
+    /// is pinned to, if any. A family fits when the elevations its wall may draw (the pinned one, else its roofline's pair, a backdrop's
+    /// first, else all four: Appearance) fit the building's height within 0.55-1.33 and their storeys are within one of OSM's
+    /// building:levels, else of the LiDAR eaves measured in their own storeys; where only some of them fit, the wall is pinned to the
+    /// first that does. Tried in turn: for a Portland-stone building given a brick family the stone family of its use and its
+    /// alternatives (InStone: the mansion, or the stone arcade), then the picked family and (not in Clubland) its alternatives, first on
+    /// height and storeys, then on height alone; else the elevation nearest its height, stretched or squashed (0.17: The Cumberland at
+    /// Marble Arch, 33 m, lost every front to the bare shell, far worse than its front a storey off, as 0.16 had it), for a stone
+    /// building among the stone families only (the mansion, the palazzo and the Nash stucco terrace, or the stone arcade and balconied
+    /// retail), pinned to that elevation where the others stand further off. Without the kit, or for the families with fixed heights
+    /// (the Tudor court, the pavilions), the picked family.</summary>
+    (LondonBay Bay, int? Elevation) Fits(LondonBay picked, int? pinned, LondonRoof? roof, bool backdrop, double height, FacadeTags? tags,
+        bool clubland, LondonMasonry masonry)
     {
-        if (_kit is null || picked is LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion) return picked;
-        LondonBay[] candidates = clubland ? [picked] : [picked, .. Alternatives(picked)];
-        FrontageFile? File(LondonBay bay) => _kit.TryGetValue(bay, out var f)
-            ? f.Files[roof == LondonRoof.Mansard && LondonFacades.HasRoofline(bay) ? 2 : 0] : null;
-        bool Height(LondonBay bay) => File(bay) is { } f && height / f.Height is >= .55 and <= 1.33;
-        bool Storeys(LondonBay bay)
+        if (_kit is null || picked is LondonBay.TudorCourt or LondonBay.CarltonPavilion) return (picked, pinned);
+        var stone = masonry == LondonMasonry.Stone && !clubland ? InStone(picked) : null;
+        LondonBay[] own = clubland ? [picked] : [picked, .. Alternatives(picked)];
+        LondonBay[] candidates = [.. (stone is { } s ? [s, .. Alternatives(s)] : Array.Empty<LondonBay>()).Concat(own).Distinct()
+            .Where(_kit.ContainsKey)];
+        int? Pin(LondonBay bay) => bay == picked ? pinned : null;
+        int[] Drawn(LondonBay bay) => Pin(bay) is { } p ? [p]
+            : roof is { } r && LondonFacades.HasRoofline(bay) ? (r == LondonRoof.Mansard ? 2 : 0) is var first && backdrop ? [first] : [first, first + 1]
+            : [.. Enumerable.Range(0, _kit[bay].Files.Count)];
+        double Ratio(LondonBay bay, int i) => height / _kit[bay].Files[i].Height;
+        bool Height(LondonBay bay, int i) => Ratio(bay, i) is >= .55 and <= 1.33;
+        bool Storeys(LondonBay bay, int i)
         {
-            if (File(bay) is not { Storeys: > 0 } f) return true;
+            var f = _kit[bay].Files[i];
+            if (f.Storeys <= 0) return true;
             if (tags?.Levels is { } levels) return Math.Abs(levels - f.Storeys) <= 1;
             var rows = f.Storeys - (f.Roof == "mansard" ? 1 : 0);
             return tags?.Eaves is not { } eaves || f.Eaves <= 0 || Math.Abs(eaves * rows / f.Eaves - rows) <= 1;
         }
-        foreach (var bay in candidates) if (Height(bay) && Storeys(bay)) return bay;
-        foreach (var bay in candidates) if (Height(bay)) return bay;
-        if (masonry == LondonMasonry.Stone && InStone(picked) is { } stone) candidates = [stone, .. Alternatives(stone)];
-        var kitted = candidates.Where(b => File(b) is not null).ToArray();
-        return kitted.Length == 0 ? picked : kitted.MinBy(b => Math.Abs(Math.Log(height / File(b)!.Height)));
+        foreach (var storeys in new[] { true, false })
+            foreach (var bay in candidates)
+            {
+                var drawn = Drawn(bay);
+                var fit = drawn.Where(i => Height(bay, i) && (!storeys || Storeys(bay, i))).ToArray();
+                if (fit.Length == drawn.Length) return (bay, Pin(bay));
+                if (fit.Length > 0) return (bay, fit[0]);
+            }
+        if (stone is { } st) candidates = [.. new[] { st }.Concat(Alternatives(st)).Where(_kit.ContainsKey)];
+        if (candidates.Length == 0) return (picked, pinned);
+        var (best, at) = candidates.SelectMany(b => Drawn(b).Select(i => (b, i))).MinBy(x => Math.Abs(Math.Log(Ratio(x.b, x.i))));
+        var spread = Drawn(best).Any(i => Math.Abs(Math.Log(Ratio(best, i) / Ratio(best, at))) > .01);
+        return (best, spread ? at : Pin(best));
     }
 
     // The Edwardian store and office families whose corner blocks carry lead domes (stone, red brick and terracotta).

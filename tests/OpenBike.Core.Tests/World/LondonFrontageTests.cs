@@ -114,6 +114,13 @@ public class LondonFrontageTests
             new LondonFacadeData(new() { [id] = tags }), kit ? FrontageKitTests.Shipped() : null)
             .Walls(new Building(id, "", ring ?? Plot, 24, height, "brick"))];
 
+    // A side street off Oxford Street (in the ridden district, not a backdrop street) and a building on it per (id, tags).
+    static LondonFrontages Street(string street, Dictionary<string, FacadeTags> buildings) =>
+        new([new GraphEdge("oxford-street", "Oxford Street", "a", "b", [
+                new(-40, -50, 24, 0, 0, 0, "oxford-street", 0, 1), new(40, -50, 24, 0, 0, 0, "oxford-street", 80, 1)], 80, 12)],
+            [new Road("osm-1", street, false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]])], new LondonFacadeData(buildings),
+            FrontageKitTests.Shipped());
+
     [Fact]
     public void ModulesAreNotStretchedPastAStorey()
     {
@@ -139,15 +146,50 @@ public class LondonFrontageTests
         // Where a family of its character fits, no front stretches past 1.33 or squashes below 0.55 of its elevation. Where none fits
         // the nearest stands in (0.17), bounded by the heights fronts are fitted on: from 8 m (Clubland's palazzo squashed to 0.35) to
         // Walls' 42 m cap (the red-brick office stretched 1.98 times).
+        // Wave G: measured on every elevation the wall may draw (its roofline's pair, or the one it is pinned to), stone included.
         var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        var stone = house with { Material = "stone", Use = null };
         foreach (var height in new[] { 8.0, 12, 15, 18, 21, 24, 27, 30, 33, 36, 42 })
-            foreach (var t in new[] { cafe with { Levels = null }, house with { Levels = null }, club with { Levels = null } })
+            foreach (var t in new[] { cafe with { Levels = null }, house with { Levels = null }, club with { Levels = null }, stone with { Levels = null } })
                 foreach (var w in Fronts(t, height))
-                {
-                    var file = kit[w.Bay].Files[w.Roof == LondonRoof.Mansard ? 2 : 0];
-                    var fits = height is >= 15 and <= 27;
-                    Assert.InRange(height / file.Height, fits ? .55 : .34, fits ? 1.33 : 2);
-                }
+                    foreach (var file in Drawn(kit[w.Bay], w))
+                    {
+                        var fits = height is >= 15 and <= 27;
+                        Assert.InRange(height / file.Height, fits ? .55 : .34, fits ? 1.33 : 2);
+                    }
+    }
+
+    // The elevations a wall's bays may draw (LondonFrontages.Appearance): the pinned one, else its roofline's pair, else all four.
+    static IEnumerable<FrontageFile> Drawn(FrontageFamily family, LondonWall w) =>
+        w.Elevation is { } e ? [family.Files[e]] : w.Roof is { } r ? family.Files.Skip(r == LondonRoof.Mansard ? 2 : 0).Take(2) : family.Files;
+
+    [Fact]
+    public void AFamilyFitsOnTheElevationsItDraws()
+    {
+        // Wave G (0.17 review): Fits measured a family's first elevation of the roofline, but a wall draws both: the grocer's mansards
+        // stand 15.33 m (stock-grocer) and 19.2 m (marylebone-florist). A 21.5 m grocer keeps its character on the elevation that fits
+        // it (pinned), where it used to take the brick retail block; an 11 m one fits both and keeps both; a 9.5 m one the lower.
+        var grocer = new FacadeTags("Baker Street", Material: "brick", Roof: "mansard", Shop: "grocer");
+        var site = Street("Baker Street", new() { ["osm-5"] = grocer });
+        LondonWall Wall(double height) => Assert.Single(site.Walls(new Building("osm-5", "", Plot, 24, height, "brick")));
+        Assert.Equal((LondonBay.StockGrocer, (int?)3), (Wall(21.5).Bay, Wall(21.5).Elevation));
+        Assert.Equal((LondonBay.StockGrocer, (int?)null), (Wall(11).Bay, Wall(11).Elevation));
+        Assert.Equal((LondonBay.StockGrocer, (int?)2), (Wall(9.5).Bay, Wall(9.5).Elevation));
+        // The bays draw the pinned elevation.
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        Assert.All(LondonFrontages.Looks(Wall(21.5), 7, grocer, kit, [Wall(21.5)]), l => Assert.Equal(3, l.Variant));
+    }
+
+    [Fact]
+    public void AStoneBuildingTakesTheStoneFamilyOfItsUse()
+    {
+        // Wave G (0.17 fix wave): the street rule gives a side-street house the brick townhouse whatever it is built of; a Portland-stone
+        // one takes the stone family of its use (the mansion), as a stone shop takes the stone arcade, where that fits its height.
+        var tags = new FacadeTags("Great Cumberland Place", Roof: "flat", Material: "stone");
+        var site = Street(tags.Street!, new() { ["osm-6"] = tags, ["osm-5"] = tags with { Material = "brick" } });
+        Assert.Equal(LondonBay.ParkMansion, Assert.Single(site.Walls(new Building("osm-6", "", Plot, 24, 14, "brick"))).Bay);
+        Assert.Contains(Assert.Single(site.Walls(new Building("osm-5", "", Plot, 24, 14, "brick"))).Bay,
+            new[] { LondonBay.Townhouse, LondonBay.EdwardianBay });   // the brick house keeps the street rule's brick family
     }
 
     [Fact]
