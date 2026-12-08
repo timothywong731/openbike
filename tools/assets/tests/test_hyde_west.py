@@ -480,6 +480,31 @@ def test_lido_deck_stands_over_the_waters_edge(lido):
     assert np.all(np.abs(deck - 15.72) < .01), deck                 # 0.74 m over the lake (14.98)
 
 
+
+def across(origin, s, t0, t1, h):
+    """Horizontal segments at height h across the lido frame's t from t0 to t1 at each s, as Godot-frame (starts, ends)."""
+    def godot(t):
+        e, n = lido_point(np.asarray(s), t)
+        return np.column_stack([e - origin[0], np.full(len(e), h), -(n - origin[1])])
+    return godot(t0), godot(t1)
+
+
+def test_cafe_front_is_a_colonnade_before_a_recessed_wall(lido):
+    """The east wing's cafe front (photographs, look only): white Tuscan columns between brick end piers before a brick wall 1.5 m
+    back with French doors and windows, under a white entablature (0.17 had pilasters on the brick's face, a workaround from before
+    pads.py levelled the terrace)."""
+    _, whole, origin = lido
+    tris = whole.vertices[whole.faces]
+    s = np.arange(38.0, 52.0, .05)
+    hit = glb_inspect._segment_hits(*across(origin, s, -10.6, -11.5, 17.3), tris, each=True)
+    assert hit[s < 38.9].all() and hit[s > 51.3].all()                        # the brick end piers
+    inner = s[(s > 39.05) & (s < 51.15)]
+    shafts = np.split(inner[hit[(s > 39.05) & (s < 51.15)]], np.flatnonzero(np.diff(inner[hit[(s > 39.05) & (s < 51.15)]]) > .06) + 1)
+    assert len(shafts) == 5 and all(.15 < b[-1] - b[0] < .4 for b in shafts), [(b[0], b[-1]) for b in shafts]
+    bays = np.array([39.0 + 12.2 * (k + .5) / 6 for k in range(6)])
+    assert not glb_inspect._segment_hits(*across(origin, bays, -11.5, -12.25, 17.3), tris, each=True).any()   # open loggia
+    assert glb_inspect._segment_hits(*across(origin, bays, -12.25, -12.7, 17.3), tris, each=True).all()        # the wall behind
+
 # The Joy of Life Fountain (hyde_west.joy_of_life): OSM way 554688834, the EA DSM (tile 528000_180000).
 JOY = (528076.5, 180452.6)
 

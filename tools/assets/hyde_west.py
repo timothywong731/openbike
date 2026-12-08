@@ -653,21 +653,28 @@ def lido():
         column(m, x, y, pave(s, -7.2)-.05, 18.47, .18)
     for s in (-9.9, -7.3, -4.7):
         window(m, at, 0, -8.1, N, -s, 1.0, 16.6, 18.0)
-    # The east wing, built into the slope (its roof terrace level with the ground behind, 18.6-19.1): the cafe's front faces the
-    # lake terrace between white pilasters (built while the game's terrain still climbed to its roof; pads.py now levels the
-    # terrace up to the front, and a loggia from the photographs is 1.0 backlog), a railing round the roof terrace.
+    # The east wing, built into the slope (its roof terrace level with the ground behind, 18.6-19.1), and the cafe's front on the
+    # lake terrace (photographs, look only): white Tuscan columns between brick end piers before a brick wall 1.5 m back with French
+    # doors and windows, under the white entablature that runs the whole front. The loggia's floor is the gravel terrace, which
+    # pads.py levels up to the wall behind (0.17's pilasters on the brick's face were a workaround from when the terrain climbed to
+    # the roof there). A railing round the roof terrace.
     wing_ring = [(25.3, -9.21), (27.9, -9.21), (27.88, -7.09), (32.65, -7.18), (37.4, -7.16), (37.36, -10.91), (52.74, -10.9),
                  (56.38, -16.21), (49.58, -22.71), (27.43, -23.44), (27.5, -14.6), (25.3, -14.6)]
+    loggia = (39.0, 51.2, -12.4)                          # s between the end piers, the wall behind
+    walls = wing_ring[:6]+[(loggia[0], -10.91), (loggia[0], loggia[2]), (loggia[1], loggia[2]), (loggia[1], -10.9)]+wing_ring[6:]
     wing_ground = min(g(s, t) for s, t in wing_ring)
-    prism(m, poly(wing_ring), wing_ground-.45, 18.82, L_BRICK, "Brick")
+    prism(m, poly(walls), wing_ground-.45, 18.82, L_BRICK, "Brick")
     prism(m, offset(poly(wing_ring), .2), 18.8, 19.2, L_WHITE)
-    u, n = facing(N)
-    for k in range(5):
-        s = 38.5+k*3.5
-        obox(m, at(0, -10.9), u, n, -s-.2, -s+.2, -.03, .12, g(s, -10.9)-.3, 18.81, L_WHITE)      # pilasters
-    for s, door in ((40.25, True), (43.75, False), (47.25, True), (50.75, False)):
-        foot = g(s, -10.9)
-        window(m, at, 0, -10.9, N, -s, 1.5 if door else 1.2, foot+.05 if door else max(16.6, foot+.6), 18.3, door)
+    prism(m, poly([(37.42, loggia[2]-.05), (52.7, loggia[2]-.05), (52.7, -10.75), (37.42, -10.75)]), 18.35, 18.81, L_WHITE)
+    bay = (loggia[1]-loggia[0])/6
+    for k in range(1, 6):
+        s = loggia[0]+k*bay
+        x, y = at(s, -11.05)[:2]
+        column(m, x, y, pave(s, -11.05)-.05, 18.4, .15)
+    for k, door in enumerate((False, True, False, False, True, False)):
+        s = loggia[0]+(k+.5)*bay
+        foot = pave(s, loggia[2])
+        window(m, at, 0, loggia[2], N, -s, 1.3 if door else 1.1, foot+.05 if door else max(16.6, foot+.6), 18.2, door)
     for s in (29.6, 32.4, 35.4):
         window(m, at, 0, -7.17, N, -s, 1.1, 16.6, 18.2)
     rail_pts = [(27.95, -7.29), (37.25, -7.27), (37.22, -11.0), (52.6, -11.0)]
@@ -679,8 +686,8 @@ def lido():
         for i in range(steps+1):
             x, y = a[0]+(b[0]-a[0])*i/steps, a[1]+(b[1]-a[1])*i/steps
             m.rings(x, y, [(19.15, .03, .03), (20.17, .03, .03)], 4, L_IRON, "Slate")
-    # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion; the three over the DTM's rise in front of the cafe
-    # stand on the level terrace beside it)
+    # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion; the three that stood over the DTM's rise in front of
+    # the cafe, before pads.py levelled the terrace, stand beside it)
     for s, t in ((31.5, 4.0), (35.5, 4.0), (40.5, 0.0), (44.5, -2.5), (51.0, -5.5), (41.5, -5.5), (46.5, -6.0)):
         x, y = at(s, t)[:2]
         parasol(m, x, y, pave(s, t))
