@@ -86,6 +86,10 @@ M12 (wave F, the 0.15 review's facade backlog). Decisions made by realism and th
 - A listed building that OSM calls glass or concrete keeps a Portland-stone shell under the stone front it already got (none in today's data).
 - The Cumberland (OSM way 107065569, F. J. Wills, opened 1933; 33 m, its LiDAR eaves 30.7 m) is Portland stone, as Robin Sones's *The Cumberland Hotel, Oxford Street W1* (Geograph 3280442, CC BY-SA 2.0; looked at only) shows, though OSM gives no material and Great Cumberland Place's mix made its shell red brick: `LondonArchitecture.For` lists it as stone (0.17). No family of the kit reaches its eight storeys and attic within 1.33, so its fronts are the nearest stone ones stretched 1.43-1.45 times: the balconied retail on Oxford Street and the palazzo on Bryanston and Old Quebec Streets and Great Cumberland Place (0.17 had left all 14 walls bare; the 0.17 fix's first pass gave Great Cumberland Place the red-brick office, the street rule's townhouse a storey up, until `Fits` took a stone building's fallback from the stone families). Its own elevation (the giant order over the Oxford Street entrance, the shops below) is in the 1.0 backlog.
 
+Wave G (the 0.17 review's frontage backlog):
+
+- Glass faces the street. Every pane, display and interior plane is a lone plane (`Bay.front`), and the normal recalculation had turned about a third of them to the wall on the pre-M12 elevations, where the game culls their back faces: fanlights, arch heads and sashes showed the wall or the room behind. `finish_object` now turns each one to the street, as it did the fascia lettering, and `test_frontages.py` checks every glazing triangle of the 77 elevations.
+
 Rebuild from the repository root with Blender 5.3 and Python with Pillow installed.
 
 ~~~powershell

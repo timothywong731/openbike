@@ -123,3 +123,27 @@ def test_a_fascias_lettering_faces_the_street(family, f):
             sign = tri[(np.abs(col[tri[:, 0]] - SIGN) < .004).all(1)]
             normal = np.cross(pos[sign[:, 1]] - pos[sign[:, 0]], pos[sign[:, 2]] - pos[sign[:, 0]])
             assert (normal[:, 2] < 0).all(), f"{(normal[:, 2] >= 0).sum()} sign triangles face the wall"
+
+
+# frontages.FINISH's glazing and window-dressing finishes: Bay.front() faces only, each a lone plane the street must see.
+GLAZING = {name: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4) for name, c in (
+    (name, np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])) for name, h in (
+        ("glass", "7193a6"), ("glasshi", "a8c1c9"), ("glasslo", "526b7e"), ("room-pane", "7d99a7"), ("display", "dca06a"),
+        ("displayhi", "f6cb82"), ("displaylo", "a47463"), ("display-room", "d7a375"), ("interior", "d39a61"), ("menu", "ebdbae")))}
+
+
+@pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
+def test_glazing_faces_the_street(family, f):
+    """wave G: every pane, display and interior plane winds towards the street (-Z in the GLB). The pre-M12 elevations' lone panes
+    had let the normal recalculation turn about a third of them to the wall, where back-face culling hid them from the street."""
+    gltf, binary = raw.read(MODELS / f"{f['file']}.glb")
+    for mesh in gltf["meshes"]:
+        for p in mesh["primitives"]:
+            pos = raw.accessor(gltf, binary, p["attributes"]["POSITION"])
+            col = raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3]
+            tri = raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)
+            for name, rgb in GLAZING.items():
+                pane = tri[(np.abs(col[tri[:, 0]] - rgb) < .004).all(1)]
+                normal = np.cross(pos[pane[:, 1]] - pos[pane[:, 0]], pos[pane[:, 2]] - pos[pane[:, 0]])
+                assert (normal[:, 2] < 0).all(), f"{(normal[:, 2] >= 0).sum()} {name} triangles face the wall"
+

@@ -69,7 +69,12 @@ class Bay(KitMesh):
         # Window dressings: stone and stucco fronts get moulded architraves under cornice hoods, brick ones gauged arches and keystones.
         self.dress = "architrave" if wall in STONE_WALLS else "keystone" if wall in BRICK_WALLS else None
         self.dressed = []         # architrave footprints (x0, x1, z0, z1): a window crowding its neighbour's keeps a plain lintel
+        self.fronts = set()       # the faces front() adds: lone planes, which finish_object keeps facing the street
         self.box(0, .073, -.17, width-.012, .12, .423, "shadow")
+
+    def front(self, y, points, color, sheen=False):
+        self.fronts.add(len(self.faces))
+        super().front(y, points, color, sheen)
 
     stagger = 0   # M12's elevations (main sets it): stacked bands step back a millimetre in turn, so no two share an edge (the QA weld)
 
@@ -350,7 +355,7 @@ class Bay(KitMesh):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.verts, [], self.faces)
         assert not mesh.validate(), name
-        finishes = self.finishes
+        origin = range(len(self.faces))   # each face's index in self.faces
         # Fix primitive winding once here. Each closed component has outward normals.
         import bmesh
         bm = bmesh.new()
@@ -360,14 +365,15 @@ class Bay(KitMesh):
             for i, f in enumerate(bm.faces):
                 f[index] = i
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-            finishes = [self.finishes[f[index]] for f in bm.faces]
+            origin = [f[index] for f in bm.faces]
             bm.faces.layers.int.remove(index)
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-        # M12: a fascia's lettering faces the street. The recalculation can turn a lone face round, which had hidden the names on
-        # half the premises fronts (F3) from the street.
+        # A lone plane (a pane, a display, a fascia's lettering) faces the street. The recalculation turns about a third of them round
+        # (a flat part has no outside), which had hidden the names on half the premises fronts (F3, fixed in M12) and, until wave G,
+        # a third of the pre-M12 elevations' panes, whose back faces the game culls.
         bm.normal_update()
-        for f, (finish, _) in zip(bm.faces, finishes, strict=True):
-            if finish == "sign" and f.normal.y < 0:
+        for f, i in zip(bm.faces, origin, strict=True):
+            if (i in self.fronts or self.finishes[i][0] == "sign") and f.normal.y < 0:
                 f.normal_flip()
         bm.to_mesh(mesh)
         bm.free()
@@ -376,7 +382,8 @@ class Bay(KitMesh):
         uv = mesh.uv_layers.new(name="UVMap")
         finish_uv = mesh.uv_layers.new(name="FinishMask")
         mesh.update()
-        for face, (finish, _) in zip(mesh.polygons, finishes, strict=True):
+        for face, i in zip(mesh.polygons, origin, strict=True):
+            finish = self.finishes[i][0]
             rgb, mask = FINISH[finish]
             rgb = tuple(linear(int(rgb[i:i+2],16)/255) for i in (0,2,4))
             # UVs on all planes, in metres. Only fascia faces use normalized atlas coordinates.
@@ -411,7 +418,7 @@ class Turret(Bay):
 
     def __init__(self):
         KitMesh.__init__(self)
-        self.wall, self.backed, self.dress, self.dressed = "stone", False, None, []
+        self.wall, self.backed, self.dress, self.dressed, self.fronts = "stone", False, None, [], set()
         self.width = self.height = self.foot = 0
         self.roof_kind = "dome"
         r = self.DRUM
@@ -632,7 +639,7 @@ def park_mansion():
     b=Bay(5.3,19.4,"stone")
     b.band(.25,4.15,.13,"shadow",inset=.013,back=.025)
     for step in (0.52,1,1.48,1.96,2.44,2.92,3.40,3.867):
-        b.band(step,.03,.14,"stone",inset=.024,back=.117)
+        b.band(step,.03,.135,"stone",inset=.024,back=.117)   # wave G: 6 mm behind the fanlight, now it faces the street
     b.arch(2.4,2.9,1.2)
     for x in (-.6,.6):
         b.sash(x,.9,.88,2.84,face=.24,frame="bronze",rows=3)
