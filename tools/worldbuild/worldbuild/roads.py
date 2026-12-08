@@ -16,6 +16,16 @@ def highway_width(tags) -> float:
     return float(m.group(1)) if m else float(_DEFAULT_WIDTH.get(tags.get("highway"), 5))
 
 
+def measured_widths(osm, widths):
+    """Write an area's measured carriageway widths ([{osm_id, width_m}]) into its OSM ways' tags where OSM has no width, so every
+    highway_width() (side streets, landcover, trees, barriers) uses them; OSM's own width tag wins. -> osm."""
+    by_id = {w["osm_id"]: w["width_m"] for w in widths}
+    for el in osm["elements"]:
+        if el.get("type") == "way" and el["id"] in by_id:
+            el.setdefault("tags", {}).setdefault("width", str(by_id[el["id"]]))
+    return osm
+
+
 def signed_area(pts) -> float:
     a = np.asarray(pts, dtype=float)
     x, y = a[:, 0], a[:, 1]

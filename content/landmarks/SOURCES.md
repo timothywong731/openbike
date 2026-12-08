@@ -143,15 +143,28 @@ world data must be present).
   block behind (43-46 m OD) inside the same OSM outline: it stands as plain masonry with windows.
 - South Africa House ([Historic England 1066238](https://historicengland.org.uk/listing/the-list/list-entry/1066238)): OSM 30734455;
   Portland stone on a granite base, thirteen windows wide, the giant order through the first and second storeys, the convex
-  Corinthian screen round the southern apex, four Corinthian columns carrying the central balcony, two attic storeys above the
-  cornice and balustrade (LiDAR 29-30 m OD, then 36).
+  Corinthian screen round the southern apex, at the centre of the square front the projecting rusticated base of the main entrance
+  with four Corinthian columns standing on it and carrying a projecting balcony at the attic floor (the list text, via the British
+  Listed Buildings mirror; the DSM's projection, 12 m wide, up to the main balustrade: none of it on the pavement), two attic
+  storeys above the cornice and balustrade (LiDAR 29-30 m OD, then 36). Where an OSM neighbour shares a wall (the National
+  Gallery's Sainsbury Wing, along 6.5 m of its 27.5 m west wall, and the National Portrait Gallery, Canada House's and South Africa
+  House's party walls) the windows and pilasters stop at it, and the plinths, courses and cornices run along the free walls only, cut
+  square where the party wall begins: no model reaches more than 0.1 m into another OSM building in plan, every triangle edge
+  sampled every 0.2 m (`test_trafalgar_buildings.py`).
 - Grand Buildings: OSM 179717015 (the 1880 Grand Hotel's front, rebuilt 1986-91; not listed). LiDAR 42-44 m OD over the mansard.
-  Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers.
+  Six storeys of stone round the prow, shopfronts without names, a slate mansard with dormers. Northumberland Street beside it
+  (OSM 450558287 and 603992626: one way, `sidewalk=both`, no width) is 4 m wide in the world data, not the residential default 6 m
+  whose kerb reached Grand Buildings' wall: the EA LiDAR DTM's flat carriageway has its kerb rises 1.75-2 m off the OSM line on
+  Grand Buildings' side and 2.75-3 m on the other, the buildings 9.8-10.6 m apart (`tools/worldbuild/areas/london_p1.toml`). So the
+  OSM no-entry sign (node at 530162.26, 180398.08) stands on Grand Buildings' footway at the kerb, and the cycle stands (OSM node
+  4471699480) on the street's paved north end (way 1222903662, `highway=pedestrian`) beside their node, 1.7 m off the outline.
 
 Design calls made under "be realistic" (open data and copyright decide):
 - The Fourth Plinth stands empty: its rotating commissions are recent works still in copyright.
 - The fountains keep Lutyens's basins and bowls, with jets in place of the 1948 bronze groups (Sir Charles Wheeler, died 1974, and
-  William McMillan, died 1977: still in copyright).
+  William McMillan, died 1977: still in copyright): the central plume and a crown of eight thin streams (1.5-5.5 cm) arcing from the
+  pool up over the big bowl's rim and down into it, in the water shader (Wikimedia Commons photographs, looked at only: *Fountain in
+  Trafalgar Square - geograph.org.uk - 3104850*, *Fountain in Trafalgar Square 1*, *Fountains Trafalgar square London*).
 - South Africa House's springbok (Wheeler, 1930s) is left off for the same reason.
 - The north plinths stand 6.6 m, from the DSM over George IV (16.2-16.8 m OD: the plinth's top, the 1 m LiDAR missing the
   statue), and the south pedestals 2 m (OSM).
