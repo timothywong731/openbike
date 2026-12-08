@@ -206,6 +206,25 @@ public class StreetFurnitureTests
     }
 
     [Fact]
+    public void ApsleyGate_KeepsAPieceOffItsPiersBases_SouthOfTheMonumentBand()
+    {
+        // 0.17's cycle-stand modules pressed 0.30 and 0.40 m into the east and central piers (their ends, r 0.6; apsley-gate.glb)
+        Assert.True(StreetFurniture.ByApsleyGate(528354.86, 179876.74, 0.6));
+        Assert.True(StreetFurniture.ByApsleyGate(528337.51, 179869.34, 0.6));
+        // their other modules, 2.4 m clear, and a piece by an arch's opening (between two bases: InMonument's band alone)
+        Assert.False(StreetFurniture.ByApsleyGate(528356.10, 179873.80, 0.6));
+        Assert.False(StreetFurniture.ByApsleyGate(528338.60, 179866.30, 0.6));
+        Assert.False(StreetFurniture.ByApsleyGate(528339.0, 179870.9, 0.3));
+        // the central west pier's base reaches 1.94 m south of the band: a piece r off it by a corner is kept off, by more is clear
+        double c = 1 / double.Hypot(1, .364), s = .364 * c;
+        (double E, double N) At(double u, double v) => (528310 + u * c - v * s, 179861 + u * s + v * c);
+        var (e, n) = At(26.54 - .4, -1.94 - .4);
+        Assert.True(StreetFurniture.ByApsleyGate(e, n, 0.6));      // 0.57 m off its corner
+        (e, n) = At(26.54 - .6, -1.94 - .6);
+        Assert.False(StreetFurniture.ByApsleyGate(e, n, 0.6));     // 0.85 m
+    }
+
+    [Fact]
     public void APieceWithNoRoomByTheKerb_MappedOnAPedestrianStreet_StandsOnItsPavingBesideItsNode()
     {
         // a 4 m carriageway ending at N0 + 100, a 4 m pedestrian street carrying on north, a landmark's outline 3 m west of both (OSM:

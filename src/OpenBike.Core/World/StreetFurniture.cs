@@ -137,8 +137,9 @@ public static class StreetFurniture
 
     /// <summary>How far each landmark stands proud of the OSM outlines it replaces at street-kit height (0-3 m over the ground), where
     /// measured beyond LandmarkFaceM: london_p1's outlines against the GLBs (openbike-research evidence/wave-g/g-hygiene), not counting
-    /// what UrbanDressing.InMonument keeps the street kit off (Nelson's podium, the Gallery's steps, Horse Guards' yard, the barracks' wall,
-    /// the Serpentine Lido's lakeside terrace). ponytail: one allowance all round a landmark, so where a part stands further out than its
+    /// what UrbanDressing.InMonument keeps the street kit off, a whole piece (StreetKit tests its centre and the four points r out):
+    /// Nelson's podium, the Gallery's steps, Horse Guards' yard, the barracks' wall, the Serpentine Lido's lakeside terrace (Apsley Gate,
+    /// with no outline, is ByApsleyGate's). ponytail: one allowance all round a landmark, so where a part stands further out than its
     /// front by a mapped item, the allowance is that front's, or the item would be left out: Chester Terrace 1.35 (its area railings,
     /// 0.18 m from its pillar box; its free-standing porticos stand 2.5 m out, its end arches 4.2 m), Cumberland Terrace 3.5 (its porticos;
     /// the arches between its blocks 6.4 m, its pillar box 0.28 m off the south one), Clarence Terrace 2.6 (2.85), Serpentine North 5.4
@@ -159,6 +160,20 @@ public static class StreetFurniture
         ["hanover-terrace"] = 2.31, ["cambridge-terrace"] = 2.05, ["gloucester-gate"] = 1.83, ["park-square-garden-office"] = 0.43,
         ["hanover-gate-lodge"] = 0.35, ["chester-terrace"] = 1.35, ["cumberland-terrace"] = 3.5,
     };
+
+    /// <summary>Apsley Gate's screen has no OSM outline: UrbanDressing.InMonument keeps the street kit off a band along it (south edge
+    /// n = 179861 + (e - 528310) * 0.364), and its piers' and lodges' bases stand up to 1.94 m south of that edge (apsley-gate.glb at
+    /// street-kit height, 0-3 m over the ground; evidence/wave-g/g-hygiene/t5/measure/screen.py). Each base is a box in the band's frame:
+    /// u along the edge from e 528310, from its measured south face V0 to the edge (v, m north of it).</summary>
+    static readonly (double U0, double U1, double V0)[] ApsleyBases =
+        [(8.43, 9.60, -0.53), (16.20, 17.37, -0.52), (26.54, 28.89, -1.94), (35.19, 37.56, -1.92), (46.03, 48.27, -0.82), (53.25, 55.49, -0.80)];
+
+    /// <summary>For the street kit's <c>free</c>: does a piece r in radius at (e, n) come within BuildingClearM of an Apsley Gate base?</summary>
+    public static bool ByApsleyGate(double e, double n, double r)
+    {
+        double c = 1 / double.Hypot(1, .364), s = .364 * c, de = e - 528310, dn = n - 179861, u = de * c + dn * s, v = -de * s + dn * c;
+        return ApsleyBases.Any(b => double.Hypot(Math.Max(0, Math.Max(b.U0 - u, u - b.U1)), Math.Max(0, Math.Max(b.V0 - v, v))) < r + BuildingClearM);
+    }
 
     /// <summary>A building's face allowance for ClearOfBuildings: the FaceM of the model standing in its stead (a hero whose GLB is there,
     /// or a Regent's model), else 0 (a plain building, drawn from its outline).</summary>
