@@ -83,3 +83,26 @@ def test_the_decks_the_network_rides_are_paved_underneath():
     lc[25, 26] = 2
     under_decks(lc, info, d)
     assert lc[25, 24] == 0 and lc[25, 26] == 2 and lc[25, 35] == 1 and lc[10, 24] == 1
+
+
+
+def test_a_sliver_of_grass_ringed_by_road_is_road():
+    """Alexandra Gate: two side streets part from the junction a cell or two apart, and the 2 m cells between them stayed park
+    grass, a green wedge in the junction the shader blurred over both ribbons. Grass or wood of ISLAND_CELLS or fewer ringed by
+    road is road; a verge joined to the park, water, and a patch cut by the grid's edge (it may run on in the next chunk) keep
+    their class."""
+    import numpy as np
+    from worldbuild.landcover import islands_to_road
+    G, R, W = 1, 4, 2
+    lc = np.full((9, 12), G, np.uint8)
+    lc[1:8, 1:11] = R
+    lc[2, 2:4] = G; lc[3, 2:4] = G                                    # a 4-cell island
+    lc[5, 2:7] = G                                                    # a 5-cell one: a lawn
+    lc[2, 6] = W                                                      # a 1-cell pond
+    lc[3:6, 8] = G; lc[3:6, 9] = G; lc[6:9, 9] = G                    # a verge out to the park
+    lc[0:9, 0] = G
+    lc[8, 3] = R; lc[7, 2] = G                                        # a cell on the north edge's row, cut by the grid's edge
+    want = lc.copy()
+    want[2:4, 2:4] = R
+    got = islands_to_road(lc)
+    assert (got == want).all(), np.argwhere(got != want)

@@ -109,3 +109,11 @@ def test_burn_road_leaves_the_cells_under_a_deck():
     at = lambda e, n: g[int(n / 2), int(e / 2)]
     assert at(20, 50) == at(80, 50) == at(28, 54) == np.float32(19.3)   # the approaches, to the deck's ends
     assert at(32, 50) == at(50, 50) == at(50, 54) == at(68, 46) == 15.0  # under the deck: untouched
+
+
+def test_burn_road_lower_only_ever_lowers():
+    info = {"e0": 0.0, "n0": 0.0, "cell_m": 2.0, "rows": 11, "cols": 11}
+    g = np.full((11, 11), 15.0)
+    g[:, 6:] = 14.0
+    burn_road(g, info, [(0.0, 10.0, 14.5), (20.0, 10.0, 14.5)], 1.0, lower=True)
+    assert g[5, 2] == 14.5 and g[5, 8] == 14.0 and g[0, 2] == 15.0

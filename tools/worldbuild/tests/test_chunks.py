@@ -114,12 +114,68 @@ def test_a_side_street_never_stands_above_the_network_inside_its_carriageway(mon
     under = [(road, 9.0)]
     got = {r["name"]: r["points"] for r in chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 50, X0 + 210, Y0 + 50), "dtm", under)}
     for q in got["Mouth Street"]:
-        inside = abs(q[1] - Y0) < 4.5
-        assert q[2] == pytest.approx(10.0 + .002 * 97 if inside else 10.5, abs=1e-3), q        # the road under its lower edge
+        if abs(q[1] - Y0) < 4.5:
+            assert q[2] == pytest.approx(10.0 + .002 * 97, abs=1e-3), q                           # the road under its lower edge
     assert [q[2] for q in got["Kerb Street"]] == pytest.approx([10.0 + .002 * (q[0] - X0) for q in got["Kerb Street"]], abs=1e-3)
+
+
+def test_a_side_street_meets_the_network_at_its_height(monkeypatch):
+    """By Serpentine Road West Carriage Drive's profile bridges the Serpentine Bridge's pit 1.5 m over the dip, and the streets
+    meeting it stood on the dip with a grass bank up to the road. A street eases to the height of the road it meets, from the
+    road's burn reach (half width + 2 m, plus its own half width) out over MEET_M along it, then keeps its own profile; one on a
+    bridge or in a tunnel does not."""
     monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
-    low = chunks.side_streets(lines[1:], lambda t, i: False, box(X0 - 10, Y0 - 50, X0 + 210, Y0 + 50), "dtm", under)
-    assert all(q[2] == 9.0 for q in low[0]["points"])                                             # lower stays: the road covers it
+    under = [([(X0, Y0, 10.5), (X0 + 200, Y0, 10.5)], 9.0)]                                       # the road 1.5 m over the dip
+    lines = [side(1, [(100, 60), (100, 0)], "Low Street"),
+             ({"highway": "residential", "name": "Under Street", "tunnel": "yes"}, [(X0 + 150, Y0 + 60), (X0 + 150, Y0 - 60)], 2)]
+    got = {r["name"]: r["points"] for r in chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 70, X0 + 210, Y0 + 70), "dtm", under)}
+    h = {round(q[1] - Y0): q[2] for q in got["Low Street"]}
+    reach = 4.5 + 2.0 + 3.0
+    assert all(z == pytest.approx(10.5) for y, z in h.items() if y <= reach)                      # on the road's ground: its height
+    assert all(z == pytest.approx(9.0) for y, z in h.items() if y >= reach + chunks.MEET_M)       # past MEET_M: its own
+    eased = [h[y] for y in sorted(h)]
+    assert all(a >= b for a, b in zip(eased, eased[1:]))                                          # a ramp, not a step
+    assert all(q[2] == 9.0 for q in got["Under Street"])
+
+
+def test_a_street_that_carries_on_as_another_way_meets_the_network_without_a_step(monkeypatch):
+    """Serpentine Road's 12 m stub up to West Carriage Drive (OSM 441541736) eased to the road's fill, but the way it carries on
+    as (its own id) kept the dip's height: a 1.1 m step where they join, on a grey skirt. The ease is by distance from where any
+    street meets the road, so two ways meeting at a node agree there; one 30 m off keeps its own profile."""
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
+    under = [([(X0, Y0, 10.5), (X0 + 200, Y0, 10.5)], 9.0)]
+    lines = [side(1, [(100, 12), (100, 0)], "Stub"), side(2, [(100, 12), (100, 40), (60, 40)], "Carry On"),
+             side(3, [(140, 40), (180, 40)], "Far Lane")]
+    got = {r["name"]: r["points"] for r in chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 70, X0 + 210, Y0 + 70), "dtm", under)}
+    end = lambda name, xy: next(q[2] for q in got[name] if (round(q[0] - X0), round(q[1] - Y0)) == xy)
+    assert end("Stub", (100, 12)) == pytest.approx(end("Carry On", (100, 12))) and end("Carry On", (100, 12)) > 9.5
+    assert all(q[2] == 9.0 for q in got["Far Lane"])
+
+
+def test_the_terrain_beds_a_side_street_but_not_the_networks_ground():
+    """The ground under a drawn side street is its ribbon's: never through it (a crest under its 15 m smoothed profile), never
+    below it (Serpentine Road met up to the network's fill bank at rhp 7779 stood on a grey skirt). Where two reach a cell the
+    lowest wins, so neither is poked through and two chunks sharing the cell agree whatever the order."""
+    info = {"e0": 0.0, "n0": 0.0, "cell_m": 2.0, "rows": 21, "cols": 21}
+    g = np.full((21, 21), 10.0)
+    drawn = [{"id": "osm-1", "width_m": 6.0, "points": [[0.0, 20.0, 9.6], [40.0, 20.0, 9.6]]},
+             {"id": "osm-2", "width_m": 6.0, "points": [[20.0, 0.0, 9.0], [20.0, 40.0, 9.0]]},
+             {"id": "osm-3", "width_m": 4.0, "points": [[0.0, 6.0, 10.8], [40.0, 6.0, 10.8]]},
+             {"id": "osm-4", "width_m": 4.0, "points": [[0.0, 0.0, 10.4], [40.0, 0.0, 10.4]]}]
+    lines = [({"highway": "residential"}, [], 1), ({"highway": "residential", "bridge": "yes"}, [], 2),
+             ({"highway": "service"}, [], 3), ({"highway": "service"}, [], 4)]
+    want = g.copy()
+    for order in (drawn, drawn[::-1]):
+        g = want.copy()
+        chunks.bed(g, info, order, lines, keep=box(0, 30, 40, 40))
+        assert g[10, 2] == 9.6 and g[10, 0] == 9.6 and g[8, 2] == 9.6                             # under it and its 2 m reach
+        assert g[6, 6] == 10.0 and g[15, 2] == 10.0                                                # past it, and in keep
+        assert g[10, 10] == 9.6                                                                    # the bridge's: not its
+        assert g[4, 8] == 10.8                                                                     # raised to a ribbon above it
+        assert g[2, 8] == 10.4 and g[1, 8] == 10.4 and g[0, 8] == 10.4                             # two reach: the lower
+    g = want.copy()
+    chunks.bed(g, info, drawn, lines, keep=box(0, 30, 40, 40), hold=box(0, 0, 40, 12))
+    assert g[4, 8] == 10.0 and g[2, 8] == 10.0 and g[10, 2] == 9.6                                # a pad's ground: lowered, never raised
 
 
 def edge(eid, xy, closed=False, cars=True, width=7.0):
@@ -197,4 +253,5 @@ def test_pavements_run_two_metres_beyond_each_edges_kerb():
         for side in ("left", "right"):
             d = [line.distance(Point(q[:2])) for eid, s, pts in pav if eid == e["id"] and s == side for q in pts]
             assert d and min(d) == pytest.approx(e["widthM"] / 2 + chunks.PAVEMENT_OUT_M, abs=0.01), (e["id"], side)
+
 

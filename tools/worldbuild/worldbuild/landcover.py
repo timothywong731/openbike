@@ -1,6 +1,6 @@
 import numpy as np
 import shapely
-from rasterio.features import rasterize as _rasterize
+from rasterio.features import rasterize as _rasterize, sieve
 from rasterio.transform import from_origin
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
@@ -10,6 +10,7 @@ from .roads import NON_ROAD, highway_width
 
 URBAN, GRASS, WATER, WOOD, ROAD = 0, 1, 2, 3, 4
 ALONG_M = 3.0   # a bridge way lying wholly this close to a ridden centreline carries that road (its deck)
+ISLAND_CELLS = 4   # grass or wood this small ringed by road (16 m2) is a junction's island or corner, not a lawn
 DECK_M = 3.0    # a deck reaches this far past its way's half width: over elevation.burn_road's 2 m, with the centreline's wander
 CLASSES = {"0": "urban", "1": "grass", "2": "water", "3": "wood", "4": "road"}
 
@@ -97,4 +98,15 @@ def rasterize(osm, info) -> np.ndarray:
             out[paint(geoms) & np.isin(out, (GRASS, WOOD))] = cls
     if shapes[ROAD]:
         out[paint(shapes[ROAD])] = ROAD
-    return out[::-1].copy()
+    return islands_to_road(out[::-1])
+
+
+def islands_to_road(lc):
+    """lc with each patch of grass or wood of ISLAND_CELLS or fewer cells ringed by road (4-connected) made road: between two
+    ribbons parting at a junction the 2 m cells left a green wedge the shader blurred over both. Not a patch on the grid's edge (it
+    may run on in the next chunk), nor water."""
+    road = np.pad(lc == ROAD, 1).astype(np.uint8)   # a ring of non-road round the grid: an edge patch joins it, never small
+    filled = sieve(road, ISLAND_CELLS + 1, connectivity=4)[1:-1, 1:-1] == 1
+    out = lc.copy()
+    out[filled & np.isin(lc, (GRASS, WOOD))] = ROAD
+    return out
