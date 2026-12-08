@@ -136,8 +136,9 @@ def level_array(arr, tf, pads, keep_out=None):
         sub[m] = np.where(np.isnan(old), new, old + (new - old) * w[m])
 
 
-def burn_road(grid, info, road_pts_h, half_width_m):
-    """Set cells within half_width_m+2 of the polyline to the height interpolated along it (nearest segment wins)."""
+def burn_road(grid, info, road_pts_h, half_width_m, keep=None):
+    """Set cells within half_width_m+2 of the polyline to the height interpolated along it (nearest segment wins). Cells in keep
+    (the bridge decks the road rides, landcover.decks) stay the LiDAR's: the ground under a deck is the bank, not the road."""
     reach = half_width_m + 2.0
     c, e0, n0 = info["cell_m"], info["e0"], info["n0"]
     best = np.full(grid.shape, np.inf)
@@ -155,5 +156,7 @@ def burn_road(grid, info, road_pts_h, half_width_m):
         dist = np.hypot(ee - (a[0] + t * d[0]), nn - (a[1] + t * d[1]))
         win = (slice(r_lo, r_hi + 1), slice(c_lo, c_hi + 1))
         hit = (dist <= reach) & (dist < best[win])
+        if keep is not None:
+            hit &= ~shapely.contains_xy(keep, ee, nn)
         grid[win] = np.where(hit, a[2] + t * (b[2] - a[2]), grid[win])
         best[win] = np.where(hit, dist, best[win])

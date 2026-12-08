@@ -213,9 +213,10 @@ def write(out, cid, c):
     g = elevation.grid(dtm, bb, 2.0)
     for pts, width, b in c["burn"]:
         if meets(b, width):
-            elevation.burn_road(g, terrain, pts, width / 2)
+            elevation.burn_road(g, terrain, pts, width / 2, keep=c["decks"])
     landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in c["water"]])
     lc = landcover.rasterize(sub, terrain)
+    landcover.under_decks(lc, terrain, c["decks"])
     for loop in c["loops"]:
         landcover.park_side_to_grass(lc, terrain, loop)
 

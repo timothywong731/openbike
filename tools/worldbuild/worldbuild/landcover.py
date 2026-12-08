@@ -1,12 +1,16 @@
 import numpy as np
+import shapely
 from rasterio.features import rasterize as _rasterize
 from rasterio.transform import from_origin
 from shapely.geometry import LineString, Polygon
+from shapely.ops import unary_union
 
 from . import osm as osmmod
 from .roads import NON_ROAD, highway_width
 
 URBAN, GRASS, WATER, WOOD, ROAD = 0, 1, 2, 3, 4
+ALONG_M = 3.0   # a bridge way lying wholly this close to a ridden centreline carries that road (its deck)
+DECK_M = 3.0    # a deck reaches this far past its way's half width: over elevation.burn_road's 2 m, with the centreline's wander
 CLASSES = {"0": "urban", "1": "grass", "2": "water", "3": "wood", "4": "road"}
 
 
@@ -25,6 +29,25 @@ def park_side_to_grass(lc, info, centre, reach=25.0):
     """Urban cells within `reach` m of the loop centreline, on the inside of the loop, become grass (road/water kept)."""
     band = Polygon(centre).intersection(LineString(list(centre) + [centre[0]]).buffer(reach))
     lc[_mask([band], info) & (lc == URBAN)] = GRASS
+
+
+def decks(osm, net):
+    """The bridge decks the network rides: each bridge highway way lying wholly within ALONG_M of a centreline in net (not a
+    footway beside it, nor a footbridge across it), buffered flat-capped over the burn's reach, so the burn stops at its ends."""
+    out = []
+    for tags, pts, _ in osmmod.lines(osm):
+        if tags.get("bridge", "no") == "no" or len(pts) < 2:
+            continue
+        way = LineString(pts)
+        if shapely.distance(net, shapely.points(shapely.get_coordinates(way.segmentize(2.0)))).max() <= ALONG_M:
+            out.append(way.buffer(highway_width(tags) / 2 + DECK_M, cap_style="flat"))
+    return unary_union(out) if out else None
+
+
+def under_decks(lc, info, deck):
+    """Land under a deck is paving (the path under a footway arch), its water kept: no lamp, bench or bush stands there."""
+    if deck is not None and not deck.is_empty:
+        lc[_mask([deck], info) & (lc != WATER)] = URBAN
 
 
 def lower_under_water(heights, info, bodies, drop=0.5):

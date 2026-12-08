@@ -60,3 +60,26 @@ def test_paved_highway_areas_are_never_grass():
     lc = rasterize(osm, info)
     at = lambda e, n: lc[int(n / 2), int(e / 2)]
     assert at(15, 15) == 4 and at(35, 15) == 0 and at(55, 15) == 1 and at(15, 45) == 1 and at(85, 85) == 0
+
+
+def test_the_decks_the_network_rides_are_paved_underneath():
+    """landcover.decks: a bridge way the network runs along (not one beside it or across it) gives a flat-capped deck over the
+    burn's reach; under_decks paves its land (the path under a footway arch), never its water."""
+    import numpy as np
+    from shapely.geometry import LineString, MultiLineString
+    from worldbuild.landcover import decks, under_decks
+    osm = {"elements": [
+        _way({"highway": "unclassified", "bridge": "yes"}, [(40, 50), (60, 50)]),          # the ridden carriageway's deck
+        _way({"highway": "footway", "bridge": "yes"}, [(40, 60), (60, 60)]),               # a footway on it, 10 m off
+        _way({"highway": "footway", "bridge": "yes"}, [(80, 20), (80, 80)]),               # a footbridge across the road
+    ]}
+    net = MultiLineString([LineString([(E0, N0 + 50), (E0 + 100, N0 + 50)])])
+    d = decks(osm, net)
+    assert d.contains(LineString([(E0 + 41, N0 + 50), (E0 + 59, N0 + 50)]))
+    assert not d.intersects(LineString([(E0 + 61, N0 + 50), (E0 + 100, N0 + 50)]))   # flat ends: the burn resumes past them
+    assert d.distance(LineString([(E0, N0 + 50), (E0, N0 + 50.1)])) > 30
+    info = dict(e0=E0, n0=N0, cell_m=2.0, cols=51, rows=51)
+    lc = np.full((51, 51), 1, dtype=np.uint8)
+    lc[25, 26] = 2
+    under_decks(lc, info, d)
+    assert lc[25, 24] == 0 and lc[25, 26] == 2 and lc[25, 35] == 1 and lc[10, 24] == 1

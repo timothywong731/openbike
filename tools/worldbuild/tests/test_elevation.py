@@ -97,3 +97,15 @@ def test_level_refuses_a_second_pass_on_the_same_mosaic(tmp_path):
     with pytest.raises(RuntimeError, match="already levelled"):
         level(paths, [(box(2, 2, 8, 8), lambda e, n: np.full(len(e), 9.0), 0.0)])
     assert np.isclose(sample(paths, [(5.0, 5.0)])[0], 6.0)
+
+
+def test_burn_road_leaves_the_cells_under_a_deck():
+    """Under a bridge deck the ground stays the LiDAR's (the Serpentine Bridge's footway arches stand on the banks below it)."""
+    from shapely.geometry import box
+    info = dict(e0=0.0, n0=0.0, cell_m=2.0, cols=51, rows=51)
+    g = np.full((51, 51), 15.0, dtype=np.float32)
+    road = [(x, 50.0, 19.3) for x in np.arange(0, 101, 2.0)]
+    burn_road(g, info, road, 3.5, keep=box(30, 30, 70, 70))
+    at = lambda e, n: g[int(n / 2), int(e / 2)]
+    assert at(20, 50) == at(80, 50) == at(28, 54) == np.float32(19.3)   # the approaches, to the deck's ends
+    assert at(32, 50) == at(50, 50) == at(50, 54) == at(68, 46) == 15.0  # under the deck: untouched
