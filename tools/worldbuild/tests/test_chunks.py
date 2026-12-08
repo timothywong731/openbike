@@ -178,6 +178,22 @@ def test_the_terrain_beds_a_side_street_but_not_the_networks_ground():
     assert g[4, 8] == 10.0 and g[2, 8] == 10.0 and g[10, 2] == 9.6                                # a pad's ground: lowered, never raised
 
 
+def test_the_bed_never_raises_the_ground_against_a_wall():
+    """A building's base is the lowest ground under it, so a bed raised against its wall stood as a pale bank up it (behind
+    Cumberland Terrace, +2.15 m 0.9 m off a wall beside a service way). Within OTHERS_M of a building the bed only lowers."""
+    info = {"e0": 0.0, "n0": 0.0, "cell_m": 2.0, "rows": 21, "cols": 21}
+    drawn = [{"id": "osm-1", "width_m": 6.0, "points": [[0.0, 20.0, 12.0], [40.0, 20.0, 12.0]]}]
+    lines = [({"highway": "service"}, [], 1)]
+    wall = box(0, 24.5, 40, 40)                         # 1.5 m off the kerb (n 23), on ground 2 m below the ribbon
+    g = np.full((21, 21), 10.0)
+    chunks.bed(g, info, drawn, lines, keep=box(0, 0, 0, 0), walls=wall)
+    assert g[12, 5] == 10.0                             # 0.5 m off the wall: not raised
+    assert g[11, 5] == 12.0 and g[10, 5] == 12.0 and g[8, 5] == 12.0    # 2.5 m off and under the ribbon: its height
+    g = np.full((21, 21), 13.0)
+    chunks.bed(g, info, drawn, lines, keep=box(0, 0, 0, 0), walls=wall)
+    assert g[12, 5] == 12.0                             # but lowered, so it never stands through the ribbon
+
+
 def edge(eid, xy, closed=False, cars=True, width=7.0):
     pts = [{"e": X0 + x, "n": Y0 + y, "h": 10.0} for x, y in xy]
     return {"id": eid, "from": "a", "to": "a" if closed else "b", "points": pts, "cars": cars, "_road": eid, "widthM": width}

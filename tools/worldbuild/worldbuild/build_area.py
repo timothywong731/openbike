@@ -82,12 +82,13 @@ def _water(osm, dtm, bbox):
 def _level(dtm, bbox, roads, water, osm):
     """Levels the area's terrain pads (pads.py) into its DTM, clear of the ridden carriageways' burn reach (roads: [(centreline
     points, width_m)]) and the water, so the routes' heights and the lakes' levels never change, and never raising the ground
-    against another building (osm's). Returns the pads' regions and base blends (chunks.bed never raises their ground)."""
+    against another building (osm's). Returns (the pads' regions and base blends, the buildings): chunks.bed never raises the
+    ground in either (within elevation.OTHERS_M of a building)."""
     keep_out = unary_union([LineString([q[:2] for q in p]).buffer(w / 2 + 2.0) for p, w in roads] + [Polygon(x["polygon"]) for x in water])
     blds = [make_valid(g) for t, g, _ in osmmod.polygons(osm) if "building" in t]
     pl, others = pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy), blds)
     elevation.level(dtm, pl, keep_out=keep_out, others=others)
-    return unary_union([r[0].buffer(r[2]) for r in pl])
+    return unary_union([r[0].buffer(r[2]) for r in pl]), unary_union(blds)
 
 
 def build(area, out_dir):
@@ -120,7 +121,7 @@ def build(area, out_dir):
         burn.append((pts + ([pts[0]] if rc["closed"] else []), list(h) + ([h[0]] if rc["closed"] else []), rc["width_m"]))
 
     water = _water(osm, dtm, bbox)
-    held = _level(dtm, bbox, [(pts, width) for pts, h, width in burn], water, osm)
+    held, walls = _level(dtm, bbox, [(pts, width) for pts, h, width in burn], water, osm)
     side = chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm,   # drawn, not rideable
                                [([(x, y, z) for (x, y), z in zip(pts, h)], width) for pts, h, width in burn])
     roads += side
@@ -129,7 +130,7 @@ def build(area, out_dir):
     g = elevation.grid(dtm, bbox, 2.0)
     for pts, h, width in burn:
         elevation.burn_road(g, terrain, [(x, y, z) for (x, y), z in zip(pts, h)], width / 2)
-    chunks.bed(g, terrain, side, lines, unary_union([LineString(pts).buffer(width / 2 + 2.0) for pts, h, width in burn]), held)
+    chunks.bed(g, terrain, side, lines, unary_union([LineString(pts).buffer(width / 2 + 2.0) for pts, h, width in burn]), held, walls)
     landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in water])
     lc = landcover.rasterize(osm, terrain)
 
@@ -187,7 +188,7 @@ def _build_network(area, cfg, out):
     network.mark_uturns(nodes, cfg["network"].get("uturn", []))
     routes = network.routes(cfg["routes"], nodes, edges)
     water = _water(osm, dtm, bbox)
-    held = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm)
+    held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm)
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
@@ -199,7 +200,7 @@ def _build_network(area, cfg, out):
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
     shared = {
         "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
-        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held,
+        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,

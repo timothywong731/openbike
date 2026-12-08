@@ -204,21 +204,28 @@ def _meet(pts, h, cts):
     return h + (c[k, 2] - h) * (1 - u * u * (3 - 2 * u))
 
 
-def bed(grid, info, drawn, lines, keep, hold=None):
+def bed(grid, info, drawn, lines, keep, hold=None, walls=None):
     """Sets the terrain within reach of the drawn side streets (world.json roads; elevation.burn_road's half width + 2 m) to their
     ribbons' height: their profile is smoothed over 15 m and eased to the network where they meet it (_meet), so the ground stood
     through them on a crest and left them on a skirt where they climb a fill bank. Where two reach a cell the lowest wins: no
     ribbon has ground through it, and the chunks sharing a node agree whatever the order. Not under one on a bridge, in a tunnel
     or on another layer, nor in keep (the network's burn reach: its ground is the road's). In hold (the terrain pads: their ground is
-    the survey's) only lowered. Before lower_under_water, which wins. lines: the OSM (tags, pts, id) they come from."""
+    the survey's) and within elevation.OTHERS_M of walls (the buildings: a base is the lowest ground under it, so ground raised
+    against a wall stands as a bank up it) only lowered. Before lower_under_water, which wins. lines: the OSM (tags, pts, id)
+    they come from."""
     sep = {i for t, _, i in lines if _grade_separated(t)}
     bed_h = np.full(grid.shape, np.inf)
     for r in drawn:
         if int(r["id"].split("-")[1]) not in sep:
             elevation.burn_road(bed_h, info, [q[:3] for q in r["points"]], r["width_m"] / 2, keep=keep, lower=True)
-    if hold is not None:
+    held = [] if hold is None else [hold]
+    if walls is not None:
+        m, x0, y0 = elevation.OTHERS_M, info["e0"], info["n0"]
+        x1, y1 = x0 + (grid.shape[1] - 1) * info["cell_m"], y0 + (grid.shape[0] - 1) * info["cell_m"]
+        held.append(shapely.clip_by_rect(walls, x0 - m, y0 - m, x1 + m, y1 + m).buffer(m + 0.05))   # + the footprints' 1 cm rounding and the buffer's arcs
+    if held:
         ee, nn = np.meshgrid(info["e0"] + np.arange(grid.shape[1]) * info["cell_m"], info["n0"] + np.arange(grid.shape[0]) * info["cell_m"])
-        bed_h = np.where(shapely.contains_xy(hold, ee, nn), np.minimum(grid, bed_h), bed_h)
+        bed_h = np.where(shapely.contains_xy(unary_union(held), ee, nn), np.minimum(grid, bed_h), bed_h)
     np.copyto(grid, bed_h, where=np.isfinite(bed_h))
 
 
@@ -300,7 +307,7 @@ def write(out, cid, c):
         if meets(b, width):
             elevation.burn_road(g, terrain, pts, width / 2, keep=c["decks"])
     reach = unary_union([LineString([q[:2] for q in pts]).buffer(width / 2 + 2.0) for pts, width, b in c["burn"] if meets(b, width + 2.0)])
-    bed(g, terrain, [r for n in neighbours(cid, c["chunks"]) for r in drawn_streets(n, c)], c["side"], reach, c["pads"])
+    bed(g, terrain, [r for n in neighbours(cid, c["chunks"]) for r in drawn_streets(n, c)], c["side"], reach, c["pads"], c["walls"])
     landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in c["water"]])
     lc = landcover.rasterize(sub, terrain)
     landcover.under_decks(lc, terrain, c["decks"])
