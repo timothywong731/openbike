@@ -208,11 +208,13 @@ public static class LondonFacades
     /// that roofline (a cafe or a tea room); a mapped pub takes its roofline's pub front.</summary>
     public static int Elevation(LondonBay bay, int variant, string? trade)
     {
-        int? pub = bay switch { LondonBay.BrickShop => 0, LondonBay.TerracottaRetail => 3, _ => null };
-        if (pub is not { } p) return variant;
+        if (PubFront(bay) is not { } p) return variant;
         if (trade == "pub") return variant >> 1 == p >> 1 ? p : variant;
         return variant == p ? variant ^ 1 : variant;
     }
+
+    /// <summary>The family's pub front (frontages.json index), if it has one: the tiled public house, the oxblood tavern.</summary>
+    public static int? PubFront(LondonBay bay) => bay switch { LondonBay.BrickShop => 0, LondonBay.TerracottaRetail => 3, _ => null };
 
     /// <summary>The bay family for a building's masonry, shopfront, trade and height (metres); null: no fitted frontage (the
     /// building's own extrusion stays). A listed building never gets a curtain wall: its glass or modern masonry fronts as stone.
@@ -235,7 +237,10 @@ public static class LondonFacades
                 ? LondonBay.DepartmentStore : LondonBay.StoneArch,
             LondonMasonry.Stone => profile is { Palazzi: true } && Roll(seed, 13) < .5 ? LondonBay.CarltonTerrace : LondonBay.ParkMansion,
             LondonMasonry.RedBrick when shop => height >= 16 ? LondonBay.TerracottaRetail : LondonBay.BrickShop,
-            LondonMasonry.RedBrick => height > 21 ? LondonBay.AdmiraltyOffice : LondonBay.EdwardianBay,
+            // Wave G: a tall red-brick block OSM maps as homes or a hotel is a mansion block (Marylebone's, Knightsbridge's), not an office.
+            LondonMasonry.RedBrick => height <= 21 ? LondonBay.EdwardianBay
+                : tags?.Use is "residential" or "apartments" or "house" or "terrace" or "hotel" ? LondonBay.MansionBlock
+                : LondonBay.AdmiraltyOffice,
             _ when !shop => LondonBay.Townhouse,
             _ => trade switch
             {
