@@ -144,6 +144,13 @@ def two_storey_lodge(lg, d, verts, rgba, glass):
     # a leaded pyramid rising over the eaves to the stack
     lead = np.all(np.abs(rgba[:, :3] - linear("b0aeb7")) < 2 / 255, axis=1)
     assert abs(h[lead].min() - 7.48) < .05 and abs(h[lead].max() - 8.8) < .05
+    # the built-out corners (rustic, standing out from the chamfers) stop at the blocking course's foot, 4.0 m: none of them rises
+    # into the course's face (0.16: a 1 cm coplanar strip)
+    ring = np.asarray(ring)
+    chamfered = [p + .75 * (q - p) / np.linalg.norm(q - p) for i, p in enumerate(ring) for q in (ring[i - 1], ring[(i + 1) % 4])]
+    rustic = np.all(np.abs(rgba[:, :3] - linear("e2d3b6")) < 2 / 255, axis=1)
+    out = rustic & (near_ring(verts[:, :2], chamfered) > .05)
+    assert out.any() and h[out].max() <= 4.0 + 1e-3, h[out].max()
 
 
 def tris_of(name):
@@ -168,14 +175,15 @@ def depth_inside(points, ring):
     return np.where(inside, edge, 0 * d)
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", NAMES + [lg["name"] for lg in spec.LODGES])
 def test_nothing_stands_in_a_neighbouring_building(name):
-    """The terraces' neighbours stay the network's generic buildings (GPS House beside Park Crescent East, the mews behind Park
-    Square): no cornice, window or railing of ours stands in one (each triangle's corners, edge midpoints and centre, 15 cm grace:
-    the outlines are OSM's, and overlap by up to 12 cm: Doric Villa's west wall). On a party wall the cornice stays in the wall's
-    plane and there are no windows; balconies, courses and railings stop at the neighbour."""
+    """The terraces' and lodges' neighbours stay the network's generic buildings (GPS House beside Park Crescent East, the mews
+    behind Park Square) or are another GLB (Clarence Terrace beside Clarence Gate Lodge): no cornice, window or railing of ours
+    stands in one (each triangle's corners, edge midpoints and centre, 15 cm grace: the outlines are OSM's, and overlap by up to
+    12 cm: Doric Villa's west wall). On a party wall the cornice stays in the wall's plane and there are no windows; balconies,
+    courses and railings stop at the neighbour."""
     pts = samples(tris_of(name)[0])[:, :2]
-    for nb in SURVEY["terraces"][name]["neighbours"]:
+    for nb in (SURVEY["terraces"].get(name) or SURVEY["lodges"][name])["neighbours"]:
         worst = depth_inside(pts, nb["footprint"]).max()
         assert worst <= .15, f"{name}: {worst:.2f} m inside {nb['id']}"
 
@@ -183,13 +191,17 @@ def test_nothing_stands_in_a_neighbouring_building(name):
 LEAD, GLASS = linear("b0aeb7"), linear("3a4046")
 
 
+BAR = linear("f1ece0")
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_side_windows_on_every_free_wall(name):
     """Every side or rear wall clear of the buildings beside it (nothing within 0.6 m of it, every metre) keeps a sash at each
     2.55 m slot: only a wall against a neighbour loses its windows (0.16: a slot list keyed by a dead edge's id once took a
-    window from a free wall)."""
+    window from a free wall). Each has a painted frame wider than its glass and a vertical glazing bar on it."""
     tris, rgba = tris_of(name)
     glass = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1)].reshape(-1, 3)[:, :2]
+    bars = tris[np.all(np.abs(rgba[:, :3] - BAR) < 2 / 255, axis=1)][:, :, :2]
     data = SURVEY["terraces"][name]
     for part in data["parts"]:
         others = [n["footprint"] for n in data["neighbours"]] + [q["footprint"] for q in data["parts"] if q is not part]
@@ -205,9 +217,143 @@ def test_side_windows_on_every_free_wall(name):
             if any((near_ring(probes, o) == 0).any() for o in others):
                 continue
             along, off = (glass - a) @ t, (glass - a) @ nrm
+            b_along, b_off = (bars - a) @ t, (bars - a) @ nrm   # (n, 3) each
+            flat = np.abs(b_off).max(1) < .02
             k = int(length / 2.55)
             for x in (np.arange(k) + .5) * length / k:
-                assert ((np.abs(along - x) < .6) & (np.abs(off) < .1)).any(), (name, a.tolist(), b.tolist(), round(x, 2))
+                pane = (np.abs(along - x) < .6) & (np.abs(off) < .1)
+                assert pane.any(), (name, a.tolist(), b.tolist(), round(x, 2))
+                g0, g1 = along[pane].min(), along[pane].max()
+                near = flat & (np.abs(b_along - x).max(1) < 1.0)
+                assert (b_along[near].min() < g0 - .08) and (b_along[near].max() > g1 + .08), (name, "frame", round(x, 2))
+                assert (near & (np.ptp(b_along, axis=1) < .1) & (np.abs(b_along.mean(1) - x) < .05)).any(), (name, "bar", round(x, 2))
+
+
+STUCCO = linear("eadcc1")
+
+
+@pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
+def test_party_edges_keep_their_cornice_where_free(t):
+    """An edge only partly against a neighbour (clarence-terrace's edge 39, cornwall-terrace's 80) keeps its main cornice
+    projecting 0.45 m along each free run longer than 1.5 m (probes 0.6 m out, every 0.25 m); at the neighbour it keeps to the
+    wall's plane (test_nothing_stands_in_a_neighbouring_building)."""
+    tris, rgba = tris_of(t["name"])
+    data = SURVEY["terraces"][t["name"]]
+    pts = samples(tris[np.all(np.abs(rgba[:, :3] - STUCCO) < 2 / 255, axis=1)])
+    checked = 0
+    for p, c in zip(data["parts"], t["parts"]):
+        others = [n["footprint"] for n in data["neighbours"]] + [q["footprint"] for q in data["parts"] if q is not p]
+        sc = scale(p, c)
+        cornice = p["ground"] + sum(FLOORS[:c["storeys"]]) * sc
+        band = pts[(pts[:, 2] > cornice + .55 * sc - .05) & (pts[:, 2] < cornice + ENTAB * sc + .05)]
+        ring = [np.array(q) for q in p["footprint"]]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            length = np.linalg.norm(b - a)
+            if length < 1.5:
+                continue
+            u = (b - a) / length
+            nrm = np.array([u[1], -u[0]])
+            xs = np.arange(.125, length, .25)
+            party = np.any([near_ring(a + np.outer(xs, u) + .6 * nrm, o) == 0 for o in others], axis=0)
+            if not party.any() or party.all():
+                continue
+            edges = np.flatnonzero(np.diff(np.r_[1, party.astype(int), 1]))   # the free runs' starts and ends
+            for k0, k1 in zip(edges[::2], edges[1::2]):
+                if xs[k1 - 1] - xs[k0] < 1.5:
+                    continue
+                mid = (xs[k0] + xs[k1 - 1]) / 2
+                along, off = (band[:, :2] - a) @ u, (band[:, :2] - a) @ nrm
+                assert ((np.abs(along - mid) < .5) & (np.abs(off - .45) < .05)).any(), (t["name"], a.tolist(), round(mid, 2))
+                checked += 1
+        gaps = corner_gaps(tris[np.all(np.abs(rgba[:, :3] - STUCCO) < 2 / 255, axis=1)], p["footprint"], others,
+                           cornice + .55 * sc - .05, cornice + ENTAB * sc + .05)
+        assert not gaps, (t["name"], gaps)
+    if t["name"] in ("clarence-terrace", "cornwall-terrace"):
+        assert checked, t["name"]
+
+
+@pytest.mark.parametrize("lg", [lg for lg in spec.LODGES if lg.get("storeys") != 2], ids=lambda lg: lg["name"])
+def test_lodge_party_edges_keep_their_cornice_round_free_corners(lg):
+    """As the terraces': Clarence Gate Lodge's edge 8 (against Clarence Terrace) turns its free run's cornice round the corner."""
+    tris, rgba = tris_of(lg["name"])
+    d = SURVEY["lodges"][lg["name"]]
+    stucco = tris[np.all(np.abs(rgba[:, :3] - STUCCO) < 2 / 255, axis=1)]
+    for fp in d["footprints"]:
+        ring = fp if sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(fp, fp[1:] + fp[:1])) > 0 else fp[::-1]
+        gaps = corner_gaps(stucco, ring, [n["footprint"] for n in d["neighbours"]], d["eaves"] - .5, d["eaves"] + .01)
+        assert not gaps, (lg["name"], gaps)
+
+
+def corner_gaps(tris, ring, others, z0, z1):
+    """Where a free run along a party edge (regents.free_spans: a probe 0.6 m out every 0.25 m clear of the buildings beside it,
+    longer than 1 m) reaches a convex corner (2.9-150 degrees: from offset()'s own mitre bound) whose next edge is free
+    (regents.facade: no probe 0.6 m out, mid each metre and at its ends, in one), the points 0.25 m out, from 0.1 m short of the
+    corner to 0.3 m past it along the run's line, that no flat face between z0 and z1 covers, looking down (wave G's first
+    per-span cornices: a 0.45 m bite out of the cornice there, and up to 0.25 m more short of it where the run ended a probe
+    early; at a shallow corner, a V-shaped notch where the next edge's band only tapers out: Cumberland part 3's edge 10)."""
+    flat = tris[(np.ptp(tris[:, :, 2], axis=1) < 1e-3) & (tris[:, 0, 2] > z0) & (tris[:, 0, 2] < z1)][:, :, :2]
+    ring = [np.array(q, float) for q in ring]
+    n = len(ring)
+
+    def edge(i):
+        a, b = ring[i % n], ring[(i + 1) % n]
+        length = np.linalg.norm(b - a)
+        u = (b - a) / length
+        return a, b, length, u, np.array([u[1], -u[0]])
+
+    def hits(i, xs):
+        a, _, _, u, nrm = edge(i)
+        return np.any([near_ring(a + np.outer(xs, u) + .6 * nrm, o) == 0 for o in others], axis=0)
+
+    def party(i):
+        length = edge(i)[2]
+        k = max(1, round(length))
+        return hits(i, np.r_[(np.arange(k) + .5) * length / k, 0.0, length]).any()
+
+    def covered(p):
+        a, b, c = flat[:, 0], flat[:, 1], flat[:, 2]
+        s = np.stack([(q[:, 0] - o[:, 0]) * (p[1] - o[:, 1]) - (q[:, 1] - o[:, 1]) * (p[0] - o[:, 0])
+                      for o, q in ((a, b), (b, c), (c, a))], 1)
+        return ((s >= 0).all(1) | (s <= 0).all(1)).any()
+
+    gaps = []
+    for i in range(n):
+        a, b, length, u, nrm = edge(i)
+        if length < 1e-6 or not party(i):
+            continue
+        xs = np.arange(int(length / .25) + 1) * .25
+        h = hits(i, xs)
+        for corner, run, j, v0, v1, sign in ((a, np.argmax(np.r_[h, True]), i - 1, edge(i - 1)[3], u, -1),   # (run: its probes)
+                                            (b, np.argmax(np.r_[h[::-1], True]), i + 1, u, edge(i + 1)[3], 1)):
+            turn = math.degrees(math.atan2(v0[0] * v1[1] - v0[1] * v1[0], v0 @ v1))
+            if (run - 1) * .25 <= 1.0 or party(j) or not 2.9 < turn < 150:
+                continue
+            gaps += [(i, sign, s) for s in (-.1, .1, .2, .3) if not covered(corner + sign * s * u + .25 * nrm)]
+    return gaps
+
+
+PORCH = 2.85   # regents.PORCH: a free portico's porch face, out from the front
+
+
+@pytest.mark.parametrize("t", [t for t in spec.TERRACES if any(f.get("free") for c in t["parts"] for f in c["features"])],
+                         ids=lambda t: t["name"])
+def test_porch_faces_have_windows(t):
+    """Under a free portico the podium projects as a porch (Chester's A bays, Cornwall's and Clarence's porticoes, Cumberland's
+    centre): its face carries the raised ground floor's sashes, two or more a porch, not a blank wall."""
+    tris, rgba = tris_of(t["name"])
+    data = SURVEY["terraces"][t["name"]]
+    glass = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1)].mean(1)
+    porches = sum(1 for c in t["parts"] for f in c["features"] if f.get("free"))
+    found = set()
+    for p in data["parts"]:
+        podium = p["ground"] + FLOORS[0] * scale(p, next(c for q, c in zip(data["parts"], t["parts"]) if q is p))
+        for a, b in p["front"]:
+            a, b = np.array(a), np.array(b)
+            u = (b - a) / np.linalg.norm(b - a)
+            along, off = (glass[:, :2] - a) @ u, (glass[:, :2] - a) @ np.array([u[1], -u[0]])
+            on = (np.abs(off - PORCH - .03) < .05) & (along > 0) & (along < np.linalg.norm(b - a)) & (glass[:, 2] < podium)
+            found |= {(round(float(x) / 2.55), tuple(a)) for x in along[on]}
+    assert len(found) >= 2 * porches, (t["name"], len(found), porches)
 
 
 @pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
@@ -251,13 +397,39 @@ def fans(tris):
     return ok & (np.abs(e[:, 1] - e[:, 2]) < 1e-3) & (np.abs(e[:, 0] - 2 * math.sin(math.pi / 12) * e[:, 2]) < 1e-3)
 
 
+IRON = linear("1c1b20")
+
+
+def door_leaves(tris, rgba):
+    """The front doors' leaves: iron faces taller than 1.5 m (a railing's spike is 1.13 m, a balcony's bar 0.85 m), as (centre x,
+    y, top z) one a door."""
+    iron = np.all(np.abs(rgba[:, :3] - IRON) < 2 / 255, axis=1) & (np.ptp(tris[:, :, 2], axis=1) > 1.5)
+    out = {}
+    for t in tris[iron]:
+        c = t[:, :2].mean(0)
+        key = next((k for k in out if np.hypot(*(np.array(k) - c)) < .5), tuple(c))
+        out[key] = max(out.get(key, -np.inf), t[:, 2].max())
+    return np.array([(x, y, z) for (x, y), z in out.items()]).reshape(-1, 3)
+
+
+def over_a_door(points, leaves):
+    """Which points stand over a door's leaf: within 0.8 m of its centre across, at most 1 m above its top."""
+    if not len(leaves):
+        return np.zeros(len(points), bool)
+    d = np.hypot(points[:, None, 0] - leaves[None, :, 0], points[:, None, 1] - leaves[None, :, 1])
+    dz = points[:, None, 2] - leaves[None, :, 2]
+    return ((d < .8) & (dz > -.1) & (dz < 1.0)).any(1)
+
+
 @pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
 def test_round_headed_ground_floor_windows_only_where_the_list_entry_has_them(t):
     """Nos 21-22 York Terrace East (list entry 1066045): "semicircular arched ground floor windows". Its front's ground-floor
-    windows have round heads (a fan of glass in a painted rim, under the podium); no other terrace's ground floor has one."""
+    windows have round heads (a fan of glass in a painted rim, under the podium); no other terrace's ground floor has one (a round
+    fanlight over a door is a doorway's: the next test)."""
     tris, rgba = tris_of(t["name"])
     data = SURVEY["terraces"][t["name"]]
     heads = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1) & fans(tris)]
+    heads = heads[~over_a_door(heads.mean(1), door_leaves(tris, rgba))]
     for p, c in zip(data["parts"], t["parts"]):
         podium = p["ground"] + FLOORS[0] * scale(p, c)
         front = np.array([near_segment(heads.mean(1)[:, :2], a, b) + 1.5 for a, b in p["front"]]).min(0)   # (near_segment: -1.5)
@@ -266,6 +438,44 @@ def test_round_headed_ground_floor_windows_only_where_the_list_entry_has_them(t)
             assert ground.sum() >= 6 * 4, f"{t['name']}: its ground floor's round-headed windows are missing ({ground.sum() // 6})"
         else:
             assert not ground.any(), f"{t['name']}: round heads its list entry does not give"
+
+
+@pytest.mark.parametrize("t", [t for t in spec.TERRACES if t.get("doors")], ids=lambda t: t["name"])
+def test_round_headed_doorways_only_where_the_list_entry_has_them(t):
+    """Ulster Terrace (list entry 1357331): "semicircular arched doorways": a semicircular fanlight (a fan of glass) over every
+    front door. The other terraces' doorways are square-headed (their fanlights square, under a cornice head or the order's
+    entablature)."""
+    tris, rgba = tris_of(t["name"])
+    leaves = door_leaves(tris, rgba)
+    assert len(leaves) >= 4, f"{t['name']}: its front doors are missing"
+    glass = np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1)
+    fan = tris[glass & fans(tris)].mean(1)
+    per_door = np.array([over_a_door(fan, leaf[None]).sum() for leaf in leaves])
+    if any(c.get("door_heads") == "arched" for c in t["parts"]):
+        assert (per_door >= 6).all(), f"{t['name']}: a doorway without its round fanlight ({per_door.tolist()})"
+    else:
+        assert not per_door.any(), f"{t['name']}: round fanlights its list entry does not give"
+
+
+@pytest.mark.parametrize("t", [t for t in spec.TERRACES if t.get("doors")], ids=lambda t: t["name"])
+def test_door_steps_are_a_flight_of_treads(t):
+    """Each front door's steps are a flight (0.17: two plain cream boxes): stone treads at three or more levels within 2 m in
+    front of the door, the highest at its sill, each a riser (shaded stone, upright) above the next."""
+    tris, rgba = tris_of(t["name"])
+    leaves = door_leaves(tris, rgba)
+    stone = np.all(np.abs(rgba[:, :3] - linear("d9d0bd")) < 2 / 255, axis=1)
+    shade = np.all(np.abs(rgba[:, :3] - linear("cbbc9f")) < 2 / 255, axis=1)
+    up = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])[:, 2] > 0   # (glTF's counter-clockwise front faces)
+    flat, upright = up & (np.ptp(tris[:, :, 2], axis=1) < 1e-3), np.ptp(tris[:, :, 2], axis=1) > .05
+    centre = tris.mean(1)
+    sill = tris[np.all(np.abs(rgba[:, :3] - IRON) < 2 / 255, axis=1)][:, :, 2]
+    for x, y, top in leaves:
+        near = np.hypot(centre[:, 0] - x, centre[:, 1] - y) < 2.0
+        floor = sill[np.hypot(*(tris[np.all(np.abs(rgba[:, :3] - IRON) < 2 / 255, axis=1)][:, :, :2].mean(1) - [x, y]).T) < .6].min()
+        levels = np.unique(np.round(centre[stone & flat & near & (centre[:, 2] < floor + .05), 2], 2))
+        assert len(levels) >= 3 and abs(levels.max() - floor) < .03, (t["name"], (round(x, 1), round(y, 1)), levels.tolist(), floor)
+        risers = shade & upright & near & (centre[:, 2] < floor)
+        assert risers.sum() >= 2 * (len(levels) - 1), (t["name"], (round(x, 1), round(y, 1)), risers.sum(), len(levels))
 
 
 def samples(tris):
@@ -286,6 +496,10 @@ def test_chester_terrace_arches_span_its_road():
         assert abs(v[on, 2].max() - a["top"]) < .6, (a, v[on, 2].max())
         way = on & (np.abs(s - length / 2) < 2.4)
         assert v[way, 2].min() > a["ground"] + 5.0, "the carriageway is open"
+        # "round-arched vehicle entrance": the soffit rises from the springing at the jambs to a crown a radius (2.5 m) higher
+        crown = v[on & (np.abs(s - length / 2) < .3), 2].min()
+        jamb = v[on & (np.abs(np.abs(s - length / 2) - 2.1) < .2), 2].min()
+        assert 1.0 < crown - jamb < 2.0, (a, crown, jamb)
 
 
 BUDGET = {"cumberland-terrace": 29998, "chester-terrace": 36954, "cambridge-terrace": 8754, "gloucester-gate": 14418,
