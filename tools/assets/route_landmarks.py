@@ -223,13 +223,16 @@ def serpentine(south):
 # -11.4) and the EA 1 m DSM: the deck 17.5 m between its faces (west +5.6, east -11.9). Along the deck (x, metres from the origin
 # to the north-north-east): the LiDAR and OSM's lake put the banks at -45.4 and +39.5, OSM's tunnel footways (186647531,
 # 161784850), the bank paths through the footway arches, cross at -49.1 and +44.85, and its bridge ways end at -56 and +50.
-# Elevation: Historic England 1217600 (five segmental arches, a footway arch at each end behind pilaster buttresses, semicircular
-# cutwaters, a console cornice and a balustrade with dies). The five equal arches span the lake bank to bank (rise/span 0.2, as the
-# look-only Commons photographs show), their outer springings 2 m inside the water's edge so the game terrain's rise to the road
-# beyond the water stays inside the abutments; the footway arches stand on the banks, symmetric about the lake's centre (-3 +/- 47.85)
-# as Rennie's bridge is. Decision (realism): OSM's hand-traced tunnels are within 2 m of them (the north one on its axis, the south
-# one crossing the centreline at -49.12, on the south arch's jamb, 1.7 m off its axis), and no walker uses the under-deck path because
-# FootpathNet cuts it at the ridden road, so the arches stay symmetric.
+# Elevation: Historic England 1217600 (five segmental arches, "2 semicircular footways, separated from others by projecting
+# pilaster-buttresses", semicircular cutwaters, a console cornice and a balustrade with dies). The five equal arches span the lake bank
+# to bank (rise/span 0.2, as the look-only Commons photographs show), their outer springings 2 m inside the water's edge so the game
+# terrain's rise to the road beyond the water stays inside the abutments; the footway arches stand on the banks, symmetric about the
+# lake's centre (-3 +/- 47.85) as Rennie's bridge is, each between two pilaster-buttresses 0.9 m off its opening (wave G; before, the
+# inner one stood at the river arch's springing). They spring at 16.45 m (wave G; 16.1 before), so with the ground under the deck at
+# the LiDAR DTM (15.4-16.5 m OD) the crown keeps 2-2.5 m of headroom over the bank paths. Decision (realism): OSM's hand-traced
+# tunnels are within 2 m of them (the north one on its axis, the south one crossing the centreline at -49.12, on the south arch's
+# jamb, 1.7 m off its axis), and no walker uses the under-deck path because FootpathNet cuts it at the ridden road, so the arches stay
+# symmetric.
 # The deck stays at the game road's datum (19.26 m; the DSM reads 20.3) so the ridden road meets it; the lake is the world's water.
 BRIDGE_FACES = (-11.9, 5.6)
 BRIDGE_PITCH = 16.58                                # 14.68 m spans on 1.9 m piers
@@ -250,7 +253,7 @@ def serpentine_bridge():
     m,_ = site("serpentine-bridge",526919.5,180172.8,64.9)
     deck = 19.26
     bed, spring, rise, half = 13.95, 15.4, 2.9, 7.34
-    dry_r, dry_spring = 1.7, 16.1
+    dry_r, dry_spring, dry_ring = 1.7, 16.45, .37   # crown 18.15: 2-2.5 m over the DTM under the deck; the ring under the consoles
     east, west = BRIDGE_FACES
     x0, x1 = BRIDGE_ENDS
     # One elevation for the whole body (no internal faces): along the top, then back along the bed through every opening.
@@ -265,10 +268,9 @@ def serpentine_bridge():
         outline += [(arc[-1][0], bed)]+arc[::-1]+[(arc[0][0], bed)]
     outline.append((x0, bed))
     m.profile(outline, east, west, 0)
-    # pilaster buttresses: one beside each outer river arch's springing and one past each footway arch
-    springs = (BRIDGE_ARCHES[0]-half, BRIDGE_ARCHES[-1]+half)
-    buttresses = [(springs[0]-1.35, springs[0]-.1), (springs[1]+.1, springs[1]+1.35),
-                  (BRIDGE_DRY[0]-dry_r-2.15, BRIDGE_DRY[0]-dry_r-.9), (BRIDGE_DRY[1]+dry_r+.9, BRIDGE_DRY[1]+dry_r+2.15)]
+    # pilaster buttresses: HE 1217600's footways 'separated from others by projecting pilaster-buttresses', one either side of each
+    # footway arch at the same distance (0.15-0.17 had the inner one at the river arch's springing, 4.3 m off, the outer 0.9 m)
+    buttresses = [(cx+side*(dry_r+.9), cx+side*(dry_r+2.15))[::side] for cx in BRIDGE_DRY for side in (-1, 1)]
     for face, side in ((east, -1), (west, 1)):
         def proud(depth, back=.02):
             return sorted((face-side*back, face+side*depth))
@@ -287,7 +289,7 @@ def serpentine_bridge():
             else:
                 for i in range(9):
                     a, b = math.pi*i/9+.003, math.pi*(i+1)/9-.003
-                    pts = [(cx+r*math.cos(t), dry_spring+r*math.sin(t)) for r, t in ((dry_r-.03, a), (dry_r-.03, b), (dry_r+.45, b), (dry_r+.45, a))]
+                    pts = [(cx+r*math.cos(t), dry_spring+r*math.sin(t)) for r, t in ((dry_r-.03, a), (dry_r-.03, b), (dry_r+dry_ring, b), (dry_r+dry_ring, a))]
                     m.profile(pts, *proud(.09 if i % 2 else .05), 1)
         # rounded cutwaters on the piers, capped at the springing
         for cx in BRIDGE_ARCHES[:-1]:

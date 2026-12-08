@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import _glb_helpers as raw
 import glb_inspect
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -99,6 +100,65 @@ def test_park_gate_and_wall_stand_on_the_frontage(barracks):
     assert wall.any() and 3.0 < up[wall].max() - up[wall].min() < 4.5
 
 
+
+def colours(part):
+    """The barracks part's vertex colours as sRGB hue (degrees), saturation and value, in glb_inspect.load's vertex order."""
+    gltf, binary = raw.read(LANDMARKS / "hyde-park-barracks.glb")
+    mesh = next(m for m in gltf["meshes"] if m["name"] == part)
+    rgb = np.vstack([raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3] for p in mesh["primitives"]])
+    srgb = np.where(rgb <= .0031308, rgb * 12.92, 1.055 * np.clip(rgb, 0, 1) ** (1 / 2.4) - .055)
+    v, lo = srgb.max(1), srgb.min(1)
+    s = np.where(v > 0, (v - lo) / np.maximum(v, 1e-9), 0)
+    r, g, b = srgb.T
+    d = np.maximum(v - lo, 1e-9)
+    h = np.where(v == r, (g - b) / d % 6, np.where(v == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    return h, s, v
+
+
+def test_brick_reads_dark_red_brown_not_orange():
+    """Spence's brick in the photographs reads #603832-#6d3932 (hue 0-8 degrees, saturation 0.37-0.54): the most common Brick
+    colour stays red-brown on the cool side (0.17's 6f3f35, hue 10, read orange #d66d4b in the golden-hour sun)."""
+    h, s, v = colours("Brick")
+    key, count = np.unique(np.round(np.c_[h, s, v], 3), axis=0, return_counts=True)
+    h0, s0, v0 = key[count.argmax()]
+    assert (h0 > 352 or h0 < 8) and .35 < s0 < .5 and .33 < v0 < .43, (h0, s0, v0)
+
+
+def test_gate_is_grey_concrete_under_a_pale_carved_tympanum(barracks):
+    """The photographs: the gate's piers (each a pair of posts), beam and cornices grey board-marked concrete, only the carving
+    pale; nothing of the gate near white (0.17's single Portland tone and white clock burnt out at golden hour)."""
+    meshes, _, origin = barracks
+    stone = next(m for m in meshes if m.name == "Stone")
+    e, n, up = bng(stone, origin)
+    h, s, v = colours("Stone")
+    gate = (np.abs(e - 527456.9) < 9.5) & (n > 179733) & (n < 179738.5)
+    line = wall_line()
+    ground = line[np.abs(line[:, 0] - 527456.9).argmin(), 2] + .1
+    posts = gate & (np.abs(np.abs(e - 527456.9) - 3.25) < 1.2) & (up < ground + 4.62)        # the piers and their plinths
+    assert posts.sum() >= 16, posts.sum()
+    assert s[posts].max() < .15 and .45 < v[posts].mean() < .65, (s[posts].max(), v[posts].mean())
+    assert v[gate].max() < .86, v[gate].max()
+
+
+def test_ground_storey_toward_the_park_is_arcaded(barracks):
+    """The photographs' ground storey behind the wall: a segmental arch head in each bay between the brick piers, here on the main
+    range's north wing (OSM 379084044, its north face 527497.9-527520.8 E): just behind the bays' line, the soffit rises over a
+    metre from the jambs to the crown, well over the plinth."""
+    _, whole, origin = barracks
+    a, b = np.array([527497.9, 179738.0]), np.array([527520.8, 179740.0])
+    length = np.linalg.norm(b - a)
+    u = (b - a) / length
+    inward = np.array([u[1], -u[0]])                      # south, into the footprint
+    bay = length / round(length / 3.4)
+    soffit = []
+    for t in (3 * bay + .9, 3.5 * bay, 4 * bay - .9):     # the middle bay's jamb, crown, jamb
+        e, n = a + u * t + inward * .15
+        hits = np.sort(glb_inspect._vertical_hits(np.array([[e - origin[0], 0, -(n - origin[1])]]), whole.vertices[whole.faces])[0][0])
+        hits = hits[~np.isnan(hits)]
+        soffit.append(hits[2])                            # over the plinth's foot and top
+        plinth = hits[1]
+    assert soffit[1] - max(soffit[0], soffit[2]) > .45 and soffit[1] - plinth > 2.0, (soffit, plinth)
+
 DATA = ROOT / "game/world_data/london_p1"
 
 
@@ -151,10 +211,14 @@ def test_wall_opens_wherever_a_mapped_way_crosses_it(barracks):
         assert not np.any((hits > h + .3) & (hits < max(h, road) + 4.0)), (way, e, n)
 
 
+THROUGH = (.6, 1.5, 2.4)    # the through-rays' heights over the drive: between the wall's foot and its coping (2.85)
+
+
 def solid_along_wall(barracks, step=.05):
-    """(e, solid?) along the wall's line every `step` m, 2.4 m over the drive's height (between the wall's foot and its coping):
-    solid where anything of the barracks has a face 0.3-2.9 m over the drive there, the point lies inside a closed solid (more
-    top faces than bottom faces above it) or a face stands within 0.3 m either side of the line."""
+    """(e, solid?) along the wall's line every `step` m: solid where, at each height in THROUGH over the drive's height, a
+    horizontal ray through the line (across it, 0.6 m either side) meets a face, or the point lies inside a closed solid (one more
+    top face than bottom faces above it: a block's core). The 0.17 test took any face 0.3-2.9 m over the drive for wall, so a
+    coping, the gate's beam or a plinth's top over a slot read as closed; the through-rays see under them."""
     meshes, whole, origin = barracks
     tris = whole.vertices[whole.faces]
     line = wall_line()
@@ -163,22 +227,19 @@ def solid_along_wall(barracks, step=.05):
         steps = max(1, int(np.ceil(np.hypot(*(q[:2] - p[:2])) / step)))
         pts += [p + (q - p) * i / steps for i in range(steps)]
     pts = np.array([p for p in pts if 527231 < p[0] < 527573])
-    probes = np.column_stack([pts[:, 0] - origin[0], np.zeros(len(pts)), -(pts[:, 1] - origin[1])])
-    solid = np.zeros(len(pts), bool)
+    def godot(p, z):
+        return np.column_stack([p[:, 0] - origin[0], np.broadcast_to(z, len(p)), -(p[:, 1] - origin[1])])
+    inside = np.zeros((len(pts), len(THROUGH)), bool)
     for i in range(0, len(pts), 400):
-        y, up = glb_inspect._vertical_hits(probes[i:i + 400], tris)
-        h = pts[i:i + 400, 2:3]
-        window = np.any((y > h + .3) & (y < h + 2.9), axis=1)
-        inside = np.where(y > h + 2.4, up, 0).sum(1) > 0               # closed solids: one more top than bottom above it
-        solid[i:i + 400] = window | inside
-    for i in np.flatnonzero(~solid):          # a block's face beside the line (its spandrels stand 0.22 m behind its footprint)
-        j = min(i, len(pts) - 2)
-        d = pts[j + 1, :2] - pts[j, :2]
-        side = np.array((-d[1], d[0])) / np.linalg.norm(d) * .3
-        a, b = pts[i, :2] - side, pts[i, :2] + side
-        z = pts[i, 2] + 2.4
-        solid[i] = glb_inspect._segment_hits(np.array([[a[0] - origin[0], z, -(a[1] - origin[1])]]),
-                                             np.array([[b[0] - origin[0], z, -(b[1] - origin[1])]]), tris)
+        y, up = glb_inspect._vertical_hits(godot(pts[i:i + 400], 0), tris)
+        for k, z in enumerate(THROUGH):
+            inside[i:i + 400, k] = np.where(y > pts[i:i + 400, 2:3] + z, up, 0).sum(1) > 0
+    d = np.gradient(pts[:, :2], axis=0)
+    across = np.stack([-d[:, 1], d[:, 0]], 1) / np.linalg.norm(d, axis=1)[:, None] * .6
+    solid = np.ones(len(pts), bool)
+    for k, z in enumerate(THROUGH):
+        h = pts[:, 2] + z
+        solid &= inside[:, k] | glb_inspect._segment_hits(godot(pts[:, :2] - across, h), godot(pts[:, :2] + across, h), tris, each=True)
     return pts[:, 0], solid
 
 
@@ -198,32 +259,35 @@ def test_wall_meets_the_blocks_and_the_gate_without_slots(barracks):
         opens.append((e[starts.pop()], e[-1]))
     ways = [(ce, half) for _, ce, _, _, _, _, half in wall_crossings()]
     for a, b in opens:
-        # an opening is a way's: it takes a crossing and is no wider than the way plus 0.5 m each side (and a sample)
-        assert any(a - .1 <= ce <= b + .1 and b - a <= 2 * (half + .5) + .15 for ce, half in ways), (round(a, 2), round(b, 2))
+        # an opening is a way's: it lies within the way plus 0.5 m each side (and a sample) of a crossing; the through-rays see
+        # between the gate leaves' bars, so the drive's opening at the gate comes in pieces
+        assert any(ce - half - .65 <= a and b <= ce + half + .65 for ce, half in ways), (round(a, 2), round(b, 2))
+    for ce, half in ways:                                      # and every way's crossing on the wall's run is open somewhere
+        assert not e[0] < ce < e[-1] or any(a - .1 <= ce + half and ce - half <= b + .1 for a, b in opens), ce
 
 
-def test_low_blocks_have_brick_spandrels_and_ribbon_windows(barracks):
-    """Spence's low blocks: brick spandrels and horizontal ribbon windows between the piers, not a full-height glazed core. A
-    horizontal probe into the park face of OSM 633596101 at mid-bay finds brick 0.28 m in (proud of the glazing) on the
-    spandrels and nothing but glass, 0.4 m in, at the windows."""
+def test_low_blocks_have_ribbon_windows_and_pale_spandrels_between_wide_brick_piers(barracks):
+    """Spence's low blocks (the photographs): wide brick piers, and between them window strips with pale concrete spandrels, not a
+    full-height glazed core. A horizontal probe into the park face of OSM 633596101 at mid-bay finds the pale panels and bands 0.28 m
+    in (proud of the glazing) and nothing but glass, 0.4 m in, at the windows; at a pier it finds brick on the face, top to bottom
+    (wave G: 0.8 m piers and brick spandrels, M12's, made a brick box; the piers are now as wide as the strips, 1.7 m)."""
     meshes, _, origin = barracks
     brick = next(m for m in meshes if m.name == "Brick")
     glass = next(m for m in meshes if m.name == "Slate")                 # the glazing is in the Slate surface
-    stone = next(m for m in meshes if m.name == "Stone")                 # the concrete floor bands
+    stone = next(m for m in meshes if m.name == "Stone")                 # the pale panels and concrete floor bands
     bt, gt, st = brick.vertices[brick.faces], glass.vertices[glass.faces], stone.vertices[stone.faces]
     a, b = np.array((527319.7, 179720.4)), np.array((527274.2, 179718.0))   # the north (park) face, east to west
     u = (b - a) / np.linalg.norm(b - a)
     out = np.array((-u[1], u[0])) * -1                                      # outward: north
     out = out if out[1] > 0 else -out
     bay = np.linalg.norm(b - a) / round(np.linalg.norm(b - a) / 3.4)
-    p = a + u * bay * 2.5                                                   # mid-bay, between the second and third piers
-    def probe(z, depth, tris):
-        s = np.array([[p[0] + out[0] - origin[0], z, -(p[1] + out[1] - origin[1])]])
-        t = np.array([[p[0] - out[0] * depth - origin[0], z, -(p[1] - out[1] * depth - origin[1])]])
+    def probe(at, z, depth, tris):
+        s = np.array([[at[0] + out[0] - origin[0], z, -(at[1] + out[1] - origin[1])]])
+        t = np.array([[at[0] - out[0] * depth - origin[0], z, -(at[1] - out[1] * depth - origin[1])]])
         return glb_inspect._segment_hits(s, t, tris)
     zs = np.arange(19.5, 28.9, .05)
-    kind = np.array(["band" if probe(z, .28, st) else "brick" if probe(z, .28, bt) else "glass" if probe(z, .4, gt) else "other"
-                     for z in zs])
+    p = a + u * bay * 2.5                                                   # mid-bay, between the second and third piers
+    kind = np.array(["panel" if probe(p, z, .28, st) else "glass" if probe(p, z, .4, gt) else "other" for z in zs])
     windows, run = [], []
     for z, k in zip(zs, [*kind, "end"]):
         if k == "glass":
@@ -233,8 +297,11 @@ def test_low_blocks_have_brick_spandrels_and_ribbon_windows(barracks):
                 windows.append(run[-1] - run[0])
             run = []
     assert len(windows) >= 2 and all(1.2 < w < 1.7 for w in windows), windows          # ribbon windows about 1.45 m tall
-    assert (kind == "brick").mean() > .35, (kind == "brick").mean()                     # brick reads over glass on the face
+    assert (kind == "panel").mean() > .35, (kind == "panel").mean()                     # pale spandrels between the windows
     assert (kind == "glass").mean() < .55, (kind == "glass").mean()
+    for k in (2, 3):                                                                    # the piers either side, 0.75 m off centre
+        for side in (-.75, .75):
+            assert all(probe(a + u * (bay * k + side), z, .05, bt) for z in zs[::10]), (k, side)
 
 
 def test_wall_ends_at_the_barracks_east_block(barracks):
@@ -327,9 +394,56 @@ def test_five_segmental_arches_rise_to_their_crowns(bridge, x):
 
 @pytest.mark.parametrize("x", DRY_ARCHES)
 def test_dry_arches_at_each_end(bridge, x):
+    """Semicircular, 3.4 m across, springing at 16.45: 2.0-2.5 m over the DTM under them (15.5-16.5 m OD), as g-terrain leaves
+    the ground under the deck."""
     _, whole, origin = bridge
     (crown,) = first_hits(whole, origin, [bridge_point(x, -3)], 14.0)
-    assert abs(crown[0] - 17.8) < .05, crown[:3]                 # semicircular, 3.4 m across, springing at 16.1 over the bank
+    assert abs(crown[0] - 18.15) < .05, crown[:3]
+
+
+def bridge_xy(vertices, origin):
+    """Godot-frame vertices of the bridge GLB in route_landmarks' bridge frame: x along the deck, y across (west +), h."""
+    c, s = math.cos(BRIDGE_AZIMUTH), math.sin(BRIDGE_AZIMUTH)
+    e, n = vertices[:, 0] + origin[0] - 526919.5, -vertices[:, 2] + origin[1] - 180172.8
+    return e * c + n * s, -e * s + n * c, vertices[:, 1]
+
+
+@pytest.mark.parametrize("face, side", [(-11.9, -1), (5.6, 1)])
+def test_pilasters_flank_each_footway_arch_evenly(bridge, face, side):
+    """HE 1217600: the footways are 'separated from others by projecting pilaster-buttresses'. Along each face, 0.1-0.5 m proud of
+    it at 17.5 m OD (over the cutwaters, under the consoles), the buttresses are the only solid: the two nearest each footway arch
+    stand at the same distance from its axis, close beside it, and are as wide as each other."""
+    _, whole, origin = bridge
+    tris = whole.vertices[whole.faces]
+    xs = np.arange(-66, 60, .05)
+    def at(y):
+        return np.array([(e - origin[0], 17.5, -(n - origin[1])) for e, n in (bridge_point(x, y) for x in xs)])
+    hit = glb_inspect._segment_hits(at(face + side * .5), at(face + side * .1), tris, each=True)
+    edges = np.flatnonzero(np.diff(hit.astype(int)))
+    runs = [(xs[a + 1], xs[b]) for a, b in zip(edges[::2], edges[1::2])]
+    assert len(runs) == 4, runs                                    # a pair round each footway arch, nothing else proud there
+    for cx in DRY_ARCHES:
+        left = max((r for r in runs if r[1] < cx), key=lambda r: r[1])
+        right = min((r for r in runs if r[0] > cx), key=lambda r: r[0])
+        near = cx - left[1], right[0] - cx
+        assert abs(near[0] - near[1]) < .1 and max(near) < 1.7 + 1.5, (cx, left, right)
+        assert abs((left[1] - left[0]) - (right[1] - right[0])) < .1, (cx, left, right)
+
+
+# OSM's five bridge ways (data/raw/osm_london_p1.json: bridge=yes) end at these x along the deck, south and north.
+OSM_BRIDGE_ENDS = {"161783490 carriageway": (-56.19, 49.77), "174625711 footway": (-55.59, 49.81),
+                   "574792157 cycleway": (-55.84, 50.24), "419720394 bridleway": (-55.95, 50.01), "161783987 footway": (-55.49, 49.51)}
+
+
+def test_deck_ends_within_a_metre_of_the_osm_bridge_ways(bridge):
+    """The deck's ends (the console cornice, 0.3 m proud of the faces, runs 0.15 m past each) against each OSM bridge way's ends;
+    the walled approaches beyond carry the ways on to the banks."""
+    _, whole, origin = bridge
+    x, y, h = bridge_xy(whole.vertices, origin)
+    cornice = (h > 18.85) & (h < 19.17) & ((y > 5.78) | (y < -12.08))   # its box corners at 18.86 and 19.16
+    ends = x[cornice].min() + .15, x[cornice].max() - .15
+    for way, osm in OSM_BRIDGE_ENDS.items():
+        assert abs(ends[0] - osm[0]) < 1 and abs(ends[1] - osm[1]) < 1, (way, ends, osm)
 
 
 def water_rings(keys=("1053_360", "1053_359", "1054_360")):
@@ -428,6 +542,31 @@ def test_lido_deck_stands_over_the_waters_edge(lido):
     deck = tops(whole, origin, [lido_point(s, 10.0) for s in (0, 20, 40)])
     assert np.all(np.abs(deck - 15.72) < .01), deck                 # 0.74 m over the lake (14.98)
 
+
+
+def across(origin, s, t0, t1, h):
+    """Horizontal segments at height h across the lido frame's t from t0 to t1 at each s, as Godot-frame (starts, ends)."""
+    def godot(t):
+        e, n = lido_point(np.asarray(s), t)
+        return np.column_stack([e - origin[0], np.full(len(e), h), -(n - origin[1])])
+    return godot(t0), godot(t1)
+
+
+def test_cafe_front_is_a_colonnade_before_a_recessed_wall(lido):
+    """The east wing's cafe front (photographs, look only): white Tuscan columns between brick end piers before a brick wall 1.5 m
+    back with French doors and windows, under a white entablature (0.17 had pilasters on the brick's face, a workaround from before
+    pads.py levelled the terrace)."""
+    _, whole, origin = lido
+    tris = whole.vertices[whole.faces]
+    s = np.arange(38.0, 52.0, .05)
+    hit = glb_inspect._segment_hits(*across(origin, s, -10.6, -11.5, 17.3), tris, each=True)
+    assert hit[s < 38.9].all() and hit[s > 51.3].all()                        # the brick end piers
+    inner = s[(s > 39.05) & (s < 51.15)]
+    shafts = np.split(inner[hit[(s > 39.05) & (s < 51.15)]], np.flatnonzero(np.diff(inner[hit[(s > 39.05) & (s < 51.15)]]) > .06) + 1)
+    assert len(shafts) == 5 and all(.15 < b[-1] - b[0] < .4 for b in shafts), [(b[0], b[-1]) for b in shafts]
+    bays = np.array([39.0 + 12.2 * (k + .5) / 6 for k in range(6)])
+    assert not glb_inspect._segment_hits(*across(origin, bays, -11.5, -12.25, 17.3), tris, each=True).any()   # open loggia
+    assert glb_inspect._segment_hits(*across(origin, bays, -12.25, -12.7, 17.3), tris, each=True).all()        # the wall behind
 
 # The Joy of Life Fountain (hyde_west.joy_of_life): OSM way 554688834, the EA DSM (tile 528000_180000).
 JOY = (528076.5, 180452.6)

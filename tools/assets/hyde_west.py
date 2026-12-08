@@ -40,10 +40,13 @@ WALL_OFF = 10.0            # the boundary wall's face from South Carriage Drive'
 # boundary (the line runs 0-1.1 m in front of it), and Park Close (OSM 19851861) beyond the block is open (the DSM at ground)
 WALL_END = 527573.5
 
-# Brick (Spence's dark red-brown: the concept and photographs), dark brick, pale concrete, exposed aggregate, glass (dark grey),
-# zinc, Portland stone, iron, clock face, roof
-BARRACKS_PALETTE = "6f3f35 573132 d8d0c1 8d7a66 363c41 857e80 d6c9b0 26282c ece4d0 5f6266"
-BRICK, DARK_BRICK, CONCRETE, AGGREGATE, GLASS, ZINC, STONE, IRON, CLOCK, ROOF = range(10)
+# Brick (Spence's dark red-brown: the photographs read #603832-#6d3932, hue 0-8 degrees), dark brick, pale concrete, exposed
+# aggregate, glass (dark grey), zinc, the pediment's stone, iron, clock face, roof, the bays' pale spandrel panels, grey concrete (the
+# gate's posts and beam, the blocks' plinths and arcade). Wave G: the brick a shade cooler and greyer (0.17's 6f3f35 read orange,
+# #d66d4b, in the low sun), the pale tones down from near white (d8d0c1, d6c9b0 and ece4d0 burnt out at golden hour).
+BARRACKS_PALETTE = "5f3937 4a2c2a c2b9a8 8d7a66 363c41 857e80 bfb5a0 26282c d6cfbd 5f6266 aba08c 8f887d"
+BRICK, DARK_BRICK, CONCRETE, AGGREGATE, GLASS, ZINC, STONE, IRON, CLOCK, ROOF, PANEL, GREY = range(12)
+PIER = (1.7, BRICK, "Brick")      # the blocks' brick piers: as wide as the window strips between them (photographs)
 
 
 class Terrain:
@@ -200,27 +203,29 @@ SILL, WINDOW = .9, 1.45      # a ribbon window's sill over its floor line, and i
 
 
 def floors(top, pitch, ground, first):
-    """Spence's elevation between the piers (the concept, the photographs): brick spandrels and horizontal ribbon windows, not a
+    """Spence's elevation between the piers (the concept, the photographs): pale spandrel panels and horizontal ribbon windows, not a
     full-height glazed core. Per floor line z, from `first` up while a whole window fits under the parapet (1 m below `top`): a pale
     concrete slab band (z-0.3 to z+0.05) and a window from z+SILL, WINDOW tall; the ground storey's window ends 0.35 m under the
-    first band. Brick fills the rest from the plinth to the parapet, 0.13 m proud of the glazed core (which shows only at the
-    windows), the bands proud of the brick. Rings: (z0, z1, tone, part, outer offset, inner offset)."""
+    first band. Pale concrete panels fill the rest from the plinth to the parapet, 0.13 m proud of the glazed core (which shows only
+    at the windows), the bands proud of them: between block()'s wide brick piers they read as Spence's window strips with pale
+    spandrels (wave G; 0.17's brick spandrels made the elevation a brick box). Rings: (z0, z1, tone, part, outer, inner offset)."""
     lines, z = [], first
     while z+SILL+WINDOW < top-1.1:
         lines.append(z)
         z += pitch
     windows = [(first-.65-WINDOW, first-.65)]+[(z+SILL, z+SILL+WINDOW) for z in lines]
     solid = [ground+.88, *(e for w in windows for e in w), top-.98]
-    out = [(a, b, BRICK, "Brick", -.22, -.38) for a, b in zip(solid[::2], solid[1::2])]   # -.38: not a party wall's -.4 plane
+    out = [(a, b, PANEL, "Stone", -.22, -.38) for a, b in zip(solid[::2], solid[1::2])]   # -.38: not a party wall's -.4 plane
     return out+[(z-.3, z+.05, CONCRETE, "Stone", -.08, -.45) for z in lines]
 
 
 def block(m, poly, top, bands, bay=3.4, pier=(.8, BRICK, "Brick"), parapet=(1.0, CONCRETE, "Stone"), plinth=(.9, DARK_BRICK, "Brick"),
-          roof=ROOF, core=GLASS, party=None):
+          roof=ROOF, core=GLASS, party=None, arcade=None):
     """A flat-roofed block on its footprint: a glazed core 0.35 m in, set-back spandrel rings (bands), piers proud of them at each bay
     on the outer edges, square corner piers, a plinth and a parapet ring whose top is the block's DSM height `top`. Edges made by
     clip() are party walls: a plain brick panel, no piers, up to `party` (the lower neighbour's top) where the block stands higher than
-    its neighbour, its own windows and bands above."""
+    its neighbour, its own windows and bands above. arcade: the first floor's line; the ground storey toward the park (an edge
+    facing north) gets a grey concrete segmental arch head in each bay under it (the photographs' arcade behind the wall)."""
     ground = min(m.grade(x, y) for x, y, *_ in poly)
     plain = [(x, y) for x, y, *_ in poly]
     prism(m, offset(plain, -.35), ground-.35, top-.55, core, "Slate")
@@ -249,12 +254,28 @@ def block(m, poly, top, bands, bay=3.4, pier=(.8, BRICK, "Brick"), parapet=(1.0,
             for j in range(1, count):
                 t = j*length/count
                 obox(m, a, u, n, t-pier[0]/2, t+pier[0]/2, 0, -.55, ground-.25, top-.15, pier[1], pier[2])
+            if arcade is not None and n[1] > .5:
+                for j in range(count):
+                    t0, t1 = max(j*length/count+pier[0]/2, pier[0]+.05), min((j+1)*length/count-pier[0]/2, length-pier[0]-.05)
+                    if t1-t0 > .8:
+                        arch(m, a, u, n, t0, t1, arcade-1.35, arcade-.75, arcade-.29)
         prev = poly[i-1]
         _, _, before = edge(prev, a)
         turn = (a[0]-prev[0])*(b[1]-a[1])-(a[1]-prev[1])*(b[0]-a[0])
         if len(prev) == 2 and len(a) == 2 and turn > 0 and pier and min(before, length) > 2.5:   # a convex corner, no party wall
             w = pier[0]+.1
             obox(m, a, u, n, -.05, w-.05, .05, -(w-.05), ground-.2, top-.1, pier[1], pier[2])
+
+
+def arch(m, o, u, n, t0, t1, spring, crown, top):
+    """A grey concrete segmental arch head across a bay from t0 to t1 (along u from o): its soffit springs at `spring` and rises to
+    `crown`, its face 0.09 m behind the bay's line (in front of the panels, behind the piers), up to `top`."""
+    half, rise = (t1-t0)/2, crown-spring
+    r = (half*half+rise*rise)/(2*rise)
+    mid, z0 = (t0+t1)/2, crown-r
+    a0 = math.asin(half/r)
+    soffit = [(mid+r*math.sin(a0-2*a0*i/8), z0+r*math.cos(a0-2*a0*i/8)) for i in range(9)]    # t1 -> t0 over the crown
+    solid(m, o, u, n, [(t0, top), (t1, top)]+soffit, -.09, -.3, GREY)
 
 
 def mansard(m, poly, eaves, top, bay, rows):
@@ -362,8 +383,10 @@ def tube(m, line, low, high, width, tone, part, extend=0):
 def frontage(m, buildings):
     """The brick boundary wall along the park (3 m, coped), broken by the buildings that stand on the line, by every mapped road and
     footpath that crosses it (the path's width and 0.5 m each side) and by the pediment gate. The line is searched every 0.1 m so the
-    wall runs exactly to each break: 0.1 m into a block's face and into the gate's side panels (0.15's 2 m samples and 0.4 m
-    clearance left 1-2 m slots), with a cross-section about every 2 m between."""
+    wall runs exactly to each break: 0.1 m into a block's footprint, then on 0.35 m where it meets the block, past its brick face
+    (which stands 0.22 m behind the footprint: wave G's through-rays found a 0.12 m slot there; a 0.45 m stop instead ran the wall
+    along the riding school's face, which the line meets at 5 degrees), and into the gate's side panels (0.15's 2 m samples and
+    0.4 m clearance left 1-2 m slots), with a cross-section about every 2 m between."""
     bng_line = wall_line()
     line = [(*m.local(e, n), h) for e, n, h in bng_line]
     ways = [(*m.local(e, n), half+.5) for e, n, half in crossings(bng_line)]
@@ -399,6 +422,12 @@ def frontage(m, buildings):
             del run[-2]                                              # no sliver section just short of either end
         while len(run) > 2 and math.dist(run[0][:2], run[1][:2]) < .5:
             del run[1]
+        if len(run) > 1:
+            def into(a, b):                                          # b, pushed on 0.35 m if the line meets a block there
+                u, _, _ = edge(a, b)
+                q = (b[0]+u[0]*.35, b[1]+u[1]*.35, b[2])
+                return q if any(inside(k, *q[:2]) for k in blocks) else b
+            run[0], run[-1] = into(run[1], run[0]), into(run[-2], run[-1])
         if len(run) > 1 and math.dist(run[0][:2], run[-1][:2]) > .5:
             # the pavement follows the drive (its graph height): the wall's top runs level with it, its foot below the terrain too
             foot = lambda p: min(m.grade(*p[:2]), p[2])-.45
@@ -408,13 +437,18 @@ def frontage(m, buildings):
 
 
 def gate(m, o, u, n, ground):
-    """The park gate: two Portland piers 6.5 m apart carrying a long entablature and an 18 m pediment (apex 11 m) with a clock and two
-    horses' heads among scrolls in the tympanum (no cypher, no arms); brick panels under the entablature's ends; iron gates."""
+    """The park gate: two grey concrete piers 6.5 m apart, each a pair of posts, carrying a long concrete entablature and an 18 m
+    pediment (apex 11 m) whose pale stone tympanum holds a clock and two horses' heads among scrolls (no cypher, no arms); brick
+    panels under the entablature's ends; iron gates. Wave G (photographs, look only): the piers and frame grey board-marked concrete,
+    only the carving pale (0.17 had the whole gate in one near-white Portland tone that burnt out at golden hour)."""
     z0 = min(ground, m.grade(*o))-.4
     for side in (-1, 1):
         t = side*3.25
-        obox(m, o, u, n, t-1.12, t+1.12, .55, -.65, z0+.03, ground+4.6, STONE)                # piers
-        obox(m, o, u, n, t-1.2, t+1.2, .63, -.73, z0, ground+.55, STONE)                       # their plinths
+        a, b = sorted((side*2.13, side*3.25))
+        obox(m, o, u, n, a, b, .55, -.65, z0+.03, ground+4.6, GREY)                           # the inner post (the opening's)
+        a, b = sorted((side*3.2, side*4.37))
+        obox(m, o, u, n, a, b, .45, -.55, z0+.04, ground+4.59, GREY)                          # the outer post, set back 0.1 m
+        obox(m, o, u, n, t-1.2, t+1.2, .63, -.73, z0, ground+.55, GREY)                        # their plinth
         a, b = sorted((side*4.37, side*8.9))
         obox(m, o, u, n, a, b, .2, -.25, z0+.02, ground+4.55, BRICK, "Brick")                 # panels under the beam's ends
         a, b = sorted((side*.05, side*2.15))
@@ -423,15 +457,15 @@ def gate(m, o, u, n, ground):
         for k in range(9):                                                                     # the gate leaves' bars
             x = side*(.25+k*.23)
             obox(m, o, u, n, x-.025, x+.025, .1, -.1, ground+.15, ground+4.35, IRON, "Slate")
-    obox(m, o, u, n, -9.0, 9.0, .62, -.72, ground+4.6, ground+5.3, STONE)                    # entablature
-    obox(m, o, u, n, -9.25, 9.25, .78, -.86, ground+5.3, ground+5.75, STONE)                 # cornice
+    obox(m, o, u, n, -9.0, 9.0, .62, -.72, ground+4.6, ground+5.3, GREY)                     # entablature
+    obox(m, o, u, n, -9.25, 9.25, .78, -.86, ground+5.3, ground+5.75, GREY)                  # cornice
     apex = ground+11.0
     solid(m, o, u, n, [(-9.2, ground+5.75), (9.2, ground+5.75), (0, apex)], .5, -.6, STONE)  # tympanum
     for side in (-1, 1):                                                                       # raking cornices
         if side > 0:   # the two meet at the apex without sharing a vertex (welded, they would wind against each other)
-            obox(m, o, u, n, 0, 9.45, .8, -.84, (apex-.16, ground+5.55), (apex+.31, ground+6.0), STONE)
+            obox(m, o, u, n, 0, 9.45, .8, -.84, (apex-.16, ground+5.55), (apex+.31, ground+6.0), GREY)
         else:
-            obox(m, o, u, n, -9.45, 0, .8, -.84, (ground+5.55, apex-.15), (ground+6.0, apex+.3), STONE)
+            obox(m, o, u, n, -9.45, 0, .8, -.84, (ground+5.55, apex-.15), (ground+6.0, apex+.3), GREY)
     disc(m, o, u, n, 0, ground+7.9, 1.05, .62, .5, CLOCK)                                    # the clock
     disc(m, o, u, n, 0, ground+7.9, 1.22, .58, .45, STONE, sides=20)
     for ang, length in ((30, .72), (240, .52)):                                             # its hands at twenty past eight
@@ -452,12 +486,17 @@ def low(m, poly):
     return min(m.grade(x, y) for x, y, *_ in poly)
 
 
+def spence(m, poly, first):
+    """block()'s Spence elevation for a block of floors(): wide brick piers, a grey concrete plinth, the arcade toward the park."""
+    return dict(pier=PIER, plinth=(.9, GREY, "Stone"), arcade=low(m, poly)+first)
+
+
 def barracks():
     m = Site("hyde-park-barracks", BARRACKS, BARRACKS_PALETTE)
     tower(m)
     for key, top in (("west-a", 31.0), ("west-b", 30.0)):                   # DSM 30-31 (and a 35 m plant room, left out)
         poly = m.bng(OSM[key])
-        block(m, poly, top, floors(top, 3.0, low(m, poly), low(m, poly)+4.0))
+        block(m, poly, top, floors(top, 3.0, low(m, poly), low(m, poly)+4.0), **spence(m, poly, 4.0))
     # 379084043: the riding school (DSM 24 m OD) west of 527405.5 E, a four-storey block (31 m) east of it
     school = m.bng(OSM["school"])
     cut = 527405.5-m.origin[0]
@@ -465,7 +504,7 @@ def barracks():
     block(m, hall, 22.6, [(low(m, hall)+.9, 20.75, BRICK, "Brick")], bay=5.2, roof=ZINC)
     span = [p[:2] for p in clip(hall, 0, -1, -(179711.2-m.origin[1]))]
     frustum(m, offset(span, -.2), 22.3, offset(span, -7.6), 24.2, ZINC)
-    block(m, east, 31.0, floors(31.0, 3.1, low(m, east), low(m, east)+3.9), party=22.62)  # windowed over the hall's roof
+    block(m, east, 31.0, floors(31.0, 3.1, low(m, east), low(m, east)+3.9), party=22.62, **spence(m, east, 3.9))  # windowed over the hall
     # 379084044: the low range to the west (DSM 23 m), the main range along Knightsbridge (eaves 31, zinc mansard to 39.9 m; DSM
     # 40-41) and its north wing (36 m). Split on the OSM corners; "party" marks an edge shared with the next part.
     o = m.origin
@@ -475,7 +514,7 @@ def barracks():
                L(527441.0, 179708.4)])
     wing = ccw([L(527500.1, 179713.7, "party"), L(527523.15, 179713.9), L(527520.8, 179740.0), L(527497.9, 179738.0)])
     for poly, top, first in ((nub, 23.0, 3.6), (rng, 31.0, 4.4), (wing, 36.0, 4.4)):
-        block(m, poly, top, floors(top, 3.15, low(m, poly), low(m, poly)+first))
+        block(m, poly, top, floors(top, 3.15, low(m, poly), low(m, poly)+first), **spence(m, poly, first))
     mansard(m, rng, 31.0, 39.9, 3.6, (31.55, 35.25))
     # 633596102: the east block, four storeys (DSM 31 m) to the south-west, the stables lower (25.5 m) to the north and east
     east_block = m.bng(OSM["east"])
@@ -484,7 +523,7 @@ def barracks():
     south = clip(west_part, 0, 1, 179736.5-o[1])
     north = clip(west_part, 0, -1, -(179736.5-o[1]))
     for poly, top in ((south, 31.0), (north, 25.42), (stables, 25.5)):   # 8 cm apart: their parapets cross the party line
-        block(m, poly, top, floors(top, 3.0, low(m, poly), low(m, poly)+3.8), party=25.5 if top > 30 else None)
+        block(m, poly, top, floors(top, 3.0, low(m, poly), low(m, poly)+3.8), party=25.5 if top > 30 else None, **spence(m, poly, 3.8))
     frontage(m, [m.bng(OSM[k]) for k in OSM])
     return m
 
@@ -645,21 +684,28 @@ def lido():
         column(m, x, y, pave(s, -7.2)-.05, 18.47, .18)
     for s in (-9.9, -7.3, -4.7):
         window(m, at, 0, -8.1, N, -s, 1.0, 16.6, 18.0)
-    # The east wing, built into the slope (its roof terrace level with the ground behind, 18.6-19.1): the cafe's front faces the
-    # lake terrace between white pilasters (built while the game's terrain still climbed to its roof; pads.py now levels the
-    # terrace up to the front, and a loggia from the photographs is 1.0 backlog), a railing round the roof terrace.
+    # The east wing, built into the slope (its roof terrace level with the ground behind, 18.6-19.1), and the cafe's front on the
+    # lake terrace (photographs, look only): white Tuscan columns between brick end piers before a brick wall 1.5 m back with French
+    # doors and windows, under the white entablature that runs the whole front. The loggia's floor is the gravel terrace, which
+    # pads.py levels up to the wall behind (0.17's pilasters on the brick's face were a workaround from when the terrain climbed to
+    # the roof there). A railing round the roof terrace.
     wing_ring = [(25.3, -9.21), (27.9, -9.21), (27.88, -7.09), (32.65, -7.18), (37.4, -7.16), (37.36, -10.91), (52.74, -10.9),
                  (56.38, -16.21), (49.58, -22.71), (27.43, -23.44), (27.5, -14.6), (25.3, -14.6)]
+    loggia = (39.0, 51.2, -12.4)                          # s between the end piers, the wall behind
+    walls = wing_ring[:6]+[(loggia[0], -10.91), (loggia[0], loggia[2]), (loggia[1], loggia[2]), (loggia[1], -10.9)]+wing_ring[6:]
     wing_ground = min(g(s, t) for s, t in wing_ring)
-    prism(m, poly(wing_ring), wing_ground-.45, 18.82, L_BRICK, "Brick")
+    prism(m, poly(walls), wing_ground-.45, 18.82, L_BRICK, "Brick")
     prism(m, offset(poly(wing_ring), .2), 18.8, 19.2, L_WHITE)
-    u, n = facing(N)
-    for k in range(5):
-        s = 38.5+k*3.5
-        obox(m, at(0, -10.9), u, n, -s-.2, -s+.2, -.03, .12, g(s, -10.9)-.3, 18.81, L_WHITE)      # pilasters
-    for s, door in ((40.25, True), (43.75, False), (47.25, True), (50.75, False)):
-        foot = g(s, -10.9)
-        window(m, at, 0, -10.9, N, -s, 1.5 if door else 1.2, foot+.05 if door else max(16.6, foot+.6), 18.3, door)
+    prism(m, poly([(37.42, loggia[2]-.05), (52.7, loggia[2]-.05), (52.7, -10.75), (37.42, -10.75)]), 18.35, 18.81, L_WHITE)
+    bay = (loggia[1]-loggia[0])/6
+    for k in range(1, 6):
+        s = loggia[0]+k*bay
+        x, y = at(s, -11.05)[:2]
+        column(m, x, y, pave(s, -11.05)-.05, 18.4, .15)
+    for k, door in enumerate((False, True, False, False, True, False)):
+        s = loggia[0]+(k+.5)*bay
+        foot = pave(s, loggia[2])
+        window(m, at, 0, loggia[2], N, -s, 1.3 if door else 1.1, foot+.05 if door else max(16.6, foot+.6), 18.2, door)
     for s in (29.6, 32.4, 35.4):
         window(m, at, 0, -7.17, N, -s, 1.1, 16.6, 18.2)
     rail_pts = [(27.95, -7.29), (37.25, -7.27), (37.22, -11.0), (52.6, -11.0)]
@@ -671,8 +717,8 @@ def lido():
         for i in range(steps+1):
             x, y = a[0]+(b[0]-a[0])*i/steps, a[1]+(b[1]-a[1])*i/steps
             m.rings(x, y, [(19.15, .03, .03), (20.17, .03, .03)], 4, L_IRON, "Slate")
-    # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion; the three over the DTM's rise in front of the cafe
-    # stand on the level terrace beside it)
+    # The cafe terrace's parasols (the DSM's 2.5 m canopies east of the pavilion; the three that stood over the DTM's rise in front of
+    # the cafe, before pads.py levelled the terrace, stand beside it)
     for s, t in ((31.5, 4.0), (35.5, 4.0), (40.5, 0.0), (44.5, -2.5), (51.0, -5.5), (41.5, -5.5), (46.5, -6.0)):
         x, y = at(s, t)[:2]
         parasol(m, x, y, pave(s, t))
