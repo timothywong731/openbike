@@ -78,26 +78,33 @@ public class LondonFrontageTests
     [Theory]
     [InlineData(LondonBay.TerracottaRetail, "food")]
     [InlineData(LondonBay.DepartmentStore, null)]
+    [InlineData(LondonBay.BalconyRetail, null)]
+    [InlineData(LondonBay.CurtainWall, "fashion")]
     [InlineData(LondonBay.BrickShop, "fashion")]
     [InlineData(LondonBay.BrickShop, null)]
-    public void NeighbouringUnitsNeverShareAName(LondonBay bay, string? trade)
+    public void AShopUnitLettersOneBayAndNeighboursNeverShareAName(LondonBay bay, string? trade)
     {
-        // M12 (0.15 review: Oxford Street's "PORTMAN TEA ROOMS" four times running): a wall's shop units read consecutive names of
-        // their block, so a three-bay unit shows its name three times and the next unit another.
+        // M12 (0.15 review: Oxford Street's "PORTMAN TEA ROOMS" four times running): a wall's shop units read consecutive names.
+        // Wave G (0.17 review: "LANE & CUP" three times running on Baker Street): a large shop's three-bay unit reads its name once,
+        // over its middle bay (a shorter unit at the wall's end over its first), its other bays a plain fascia of its paint.
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        var tags = new FacadeTags("Oxford Street", Shop: trade);
+        var size = bay is LondonBay.BrickShop ? 1 : 3;
         for (uint seed = 0; seed < 400; seed += 3)
-        {
-            var wall = new LondonWall((int)(seed % 5), bay, 0, 0, 1, 0, 60, 12);
-            var names = Enumerable.Range(0, wall.Count).Select(i =>
+            foreach (var count in new[] { 1, 2, 4, 7, 12 })
             {
-                var a = LondonFrontages.Appearance(seed * 2654435761u, wall, i, LondonRoof.Parapet);
-                return LondonFacades.SignBlock(trade, 24, a.Sign, bay) + a.Sign % 8;
-            }).ToArray();
-            for (var i = 0; i + 3 < names.Length; i++)
-                Assert.False(names[i] == names[i + 1] && names[i] == names[i + 2] && names[i] == names[i + 3], $"seed {seed}: {string.Join(",", names)}");
-            var grouped = bay is LondonBay.TerracottaRetail or LondonBay.DepartmentStore;
-            for (var i = 1; i < names.Length; i++)
-                if (!grouped || i % 3 == 0) Assert.NotEqual(names[i - 1], names[i]);
-        }
+                var wall = new LondonWall((int)(seed % 5), bay, 0, 0, 1, 0, 60, count, LondonRoof.Parapet);
+                var looks = LondonFrontages.Looks(wall, seed * 2654435761u, tags, kit, [wall]).ToArray();
+                Assert.Equal(count, looks.Length);
+                for (var start = 0; start < count; start += size)
+                {
+                    var unit = looks[start..Math.Min(count, start + size)];
+                    Assert.Equal((unit.Length - 1) / 2, Assert.Single(unit.Select((l, i) => (l, i)), x => x.l.Lettered).i);
+                    Assert.All(unit, l => Assert.Equal((unit[0].SignRow, unit[0].Paint), (l.SignRow, l.Paint)));   // one unit, one awning
+                }
+                var names = looks.Where(l => l.Lettered).Select(l => l.SignRow).ToArray();
+                for (var i = 1; i < names.Length; i++) Assert.NotEqual(names[i - 1], names[i]);
+            }
     }
 
     static readonly double[][] Plot = [[-10, -8], [0, -8], [0, 4], [-10, 4]];

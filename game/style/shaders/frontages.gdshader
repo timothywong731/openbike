@@ -4,11 +4,14 @@ uniform sampler2D signs : filter_linear_mipmap, repeat_disable;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying flat vec4 variation;
+varying flat float plain;   // wave G: the unit's other bays carry a plain fascia (sign rows 64-127: LondonFrontages.Looks)
 varying vec3 world_p;
 varying vec3 world_n;
 
 void vertex() {
 	variation = INSTANCE_CUSTOM;
+	plain = step(1.0, variation.b);
+	variation.b = fract(variation.b);
 	// F3: about a third of the shop units have wound their awning in: its fabric folds away into the fascia (per unit: paint, sign).
 	if (UV2.x > 0.145 && UV2.x < 0.17 && fract(variation.g * 7.31 + variation.b * 17.3) < 0.34) {
 		VERTEX = vec3(0.0);
@@ -43,7 +46,7 @@ void fragment() {
 			float stripe = smoothstep(0.44, 0.56, fract((UV.x + 0.08) * mix(2.4, 4.8, variation.b)));
 			c = mix(c, c * 0.48 + vec3(0.34), stripe * 0.74);
 		}
-		if (finish < 0.08) {
+		if (finish < 0.08 && plain < 0.5) {
 			float row = floor(variation.b * 64.0);
 			float ink = texture(signs, vec2(0.04 + UV.x * 0.92, (row + 0.10 + UV.y * 0.80) / 64.0)).r;
 			c = mix(c, vec3(0.89, 0.76, 0.48), ink);

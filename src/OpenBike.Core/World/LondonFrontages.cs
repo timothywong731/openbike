@@ -14,6 +14,10 @@ public readonly record struct LondonWall(int Index, LondonBay Bay, double East, 
 /// corner's bisector).</summary>
 public readonly record struct LondonTurret(double East, double North, double OutEast, double OutNorth);
 
+/// <summary>One bay as FrontageDressing draws it (LondonFrontages.Looks): its family, elevation (frontages.json index), paint, its
+/// unit's sign-atlas row (0-63) and display; Lettered: its fascia reads the name, else it is a plain board.</summary>
+public readonly record struct LondonBayLook(LondonBay Bay, int Variant, uint Paint, int SignRow, uint Display, bool Lettered);
+
 /// <summary>Fits sourced architectural bays to the road-facing walls of existing BNG building footprints.</summary>
 public sealed class LondonFrontages
 {
@@ -421,8 +425,7 @@ public sealed class LondonFrontages
     public static (int Variant, uint Paint, uint Sign, uint Display) Appearance(uint seed, LondonWall wall, int bay, LondonRoof? roof = null)
     {
         // Use the same frontage and signage for contiguous windows in a large shop.
-        var unit = wall.Bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
-            or LondonBay.BalconyRetail or LondonBay.TerracottaRetail ? bay / 3 : bay;
+        var unit = bay / UnitSize(wall.Bay);
         // Formal terraces get a coherent elevation. Small retail units can change on one footprint.
         var individual = wall.Bay is LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace
             or LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
@@ -436,11 +439,40 @@ public sealed class LondonFrontages
         // Cycle through all four distinct elevations in a row of shops, starting at a seeded offset.
         if (individual) style = unchecked(style + (uint)unit * ((styleSeed & 4) == 0 ? 1u : 3u));
         var variant = wall.Elevation ?? (roof is { } r ? (r == LondonRoof.Mansard ? 2 : 0) + (wall.Backdrop ? 0 : (int)(style & 1)) : (int)(style & 3));
-        // M12: the wall's units read consecutive names (five apart in 32: a block's eight names in turn), so neighbouring units never
-        // share one; a unit's three bays keep its name.
+        // M12: the wall's units step five names on (sign % 8 steps 5 in 8), so neighbouring units never share a name: a block's eight
+        // names in turn, or for food (LondonFacades.SignBlock: the cafe, dining-room or tea-room block by the unit's sign) names of
+        // different blocks. A unit's bays keep its sign (Looks letters one of them).
         var sign = (((rowSeed >> 15) ^ (rowSeed >> 2)) + (uint)unit * 5) % 32;
         return (variant, ((unitSeed >> 6) ^ unitSeed) % 12, sign, ((unitSeed >> 13) + (uint)(bay * 73)) & 255);
     }
+
+    /// <summary>The bays FrontageDressing draws along a fitted wall, in order: each one's family (Carlton's pavilions stand in the
+    /// terrace's second and last-but-one bays), elevation (Appearance; LondonFacades.Elevation's pub front), paint, sign-atlas row and
+    /// display. kit: the families (their sign rows); walls: the building's fitted walls.</summary>
+    public static IEnumerable<LondonBayLook> Looks(LondonWall wall, uint seed, FacadeTags? tags, IReadOnlyDictionary<LondonBay, FrontageFamily> kit,
+        IReadOnlyList<LondonWall> walls)
+    {
+        var trade = tags?.Shop;   // F3: the fascias read the trade OSM maps in the building
+        for (var i = 0; i < wall.Count; ++i)
+        {
+            var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
+                && kit.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
+            var (variant, paint, sign, display) = Appearance(seed, wall, i, wall.Roof);
+            variant = LondonFacades.Elevation(type, variant, trade);   // M12: the pub fronts only where OSM maps a pub
+            var files = kit[type].Files;
+            if (variant >= files.Count) variant = 0;
+            var row = LondonFacades.SignBlock(trade, files[variant].SignBase, sign, type) + (int)(sign % 8);
+            // Wave G: a unit reads its name once, over its middle bay (a short unit at the wall's end, its first); its other bays carry
+            // a plain fascia, one board of its paint (frontages.gdshader).
+            var size = UnitSize(wall.Bay);
+            var start = i / size * size;
+            yield return new(type, variant, paint, row, display, i == start + (Math.Min(size, wall.Count - start) - 1) / 2);
+        }
+    }
+
+    // A large shop's unit: three bays of the store, glass or retail families, else one.
+    static int UnitSize(LondonBay bay) => bay is LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
+        or LondonBay.BalconyRetail or LondonBay.TerracottaRetail ? 3 : 1;
 
     // A narrow house takes its terrace's elevation (the townhouse's in its cell).
     static uint CellSeed(LondonWall wall) =>
