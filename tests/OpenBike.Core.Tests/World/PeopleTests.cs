@@ -133,6 +133,16 @@ public class PeopleTests {
     Assert.Equal(0, bytes);
   }
 
+  [Fact] public void Build_CutsPathsOutOfTheExtraClearings() {
+    // A colonnade 60 m north of the road, its column line along e from 100 to 200 at n = 60, as a clearing of 2 m; the path runs along it.
+    (double[][], bool, float)[] colonnade = [([[100, 60], [200, 60]], false, 2f)];
+    var path = P(false, [.. Enumerable.Range(0, 151).Select(i => (i * 2.0, 60.5))]);
+    var net = FootpathNet.Build([path], Road, false, 0, 0, cuts: colonnade);
+    Assert.Equal(2, net.Count);                                           // the two ends, west and east of the colonnade
+    Assert.All(net.Paths.SelectMany(p => p.Points), p => Assert.True(p.X <= 100 - 1.9f || p.X >= 200 + 1.9f, $"{p} is in the colonnade"));
+    Assert.Single(FootpathNet.Build([path], Road, false, 0, 0).Paths);    // and without it, one path straight through
+  }
+
   [Fact] public void CrowdExcitement_RisesFor4sThenSettles() {
     var c = new CrowdExcitement();
     Assert.Equal(1, c.Tick(0.1));

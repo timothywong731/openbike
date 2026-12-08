@@ -89,13 +89,14 @@ public sealed class FootpathNet {
     internal bool Near(Vector2 p) => _near.Contains(CellOf(p, NearCell));
   }
 
-  /// <summary>The M1 loop's net, all at once: Cut against the one route (ClearM), then Join.</summary>
+  /// <summary>The M1 loop's net, all at once: Cut against the one route (ClearM) and any other clearings, then Join.</summary>
   /// <param name="paths">LifeData.Footpaths (BNG e/n); empty when footpaths.json is missing.</param>
   /// <param name="route">The rideable road's centreline (BNG [e, n, ...]).</param>
   /// <param name="stops">Benches and viewpoints (local) with how far from them a path may pass to count.</param>
+  /// <param name="cuts">More Roads entries to keep clear of, as a network area's (RegentsSet.WalkClearings: Park Crescent's colonnades).</param>
   public static FootpathNet Build(IEnumerable<Footpath> paths, double[][] route, bool routeClosed, double originE, double originN,
-      IEnumerable<(Vector2 At, float WithinM)>? stops = null) =>
-    Join(Cut(paths, new Roads([(route, routeClosed, ClearM)], originE, originN), originE, originN), stops);
+      IEnumerable<(Vector2 At, float WithinM)>? stops = null, IEnumerable<(double[][] Points, bool Closed, float ClearM)>? cuts = null) =>
+    Join(Cut(paths, new Roads(cuts is null ? [(route, routeClosed, ClearM)] : cuts.Prepend((route, routeClosed, ClearM)), originE, originN), originE, originN), stops);
 
   /// <summary>The paths near the roads, cut wherever they come within a road's clearance (pieces under MinPieceM dropped) and densified:
   /// the pieces Join makes a net of. Reads <paramref name="roads"/> only, so it is safe on a worker.</summary>

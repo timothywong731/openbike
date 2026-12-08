@@ -82,7 +82,7 @@ public partial class Walkers : Node3D {
     V2 Flat(double e, double n) { var v = WorldFrame.ToLocal(e, n, 0, oe, on); return new(v.X, v.Z); }
     var stops = benches.Select(b => (new V2(b.X, b.Z), 3f))
       .Concat(life.Pois.Lakes.Select(l => (Flat(l.E, l.N), (float)Math.Sqrt(l.AreaM2 / Math.PI) + 40))); // the path point nearest the lake
-    var net = FootpathNet.Build(life.Footpaths, road.Points, road.Closed, oe, on, stops);
+    var net = FootpathNet.Build(life.Footpaths, road.Points, road.Closed, oe, on, stops, RegentsDressing.Load().WalkClearings()); // out of Park Crescent's colonnades, as NetworkLife
     var rng = new Random();
     var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng);
     GD.Print($"[walkers] {sim.Figures.Count} people ({sim.Walkers.Count(w => w.Pair)} pairs) on {net.Count} paths near the route ({life.Footpaths.Length} in footpaths.json), {sw.ElapsedMilliseconds} ms");
