@@ -251,7 +251,8 @@ def write(out, cid, c):
              "buildings": built,
              "arches": arched,
              "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls),
-             "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb),
+             "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb, gardens=[p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden")],
+                                          blockers=[x["footprint"] for k, (bs, _) in c["built"].items() if meets(bounds(k), scatter.GARDEN_RAIL_M) for x in bs]),
              "attribution": c["attribution"]}
 
     fp = life.osm_paths(sub, dtm, bb) + [

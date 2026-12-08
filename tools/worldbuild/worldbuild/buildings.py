@@ -12,7 +12,7 @@ from . import elevation, osm as osmmod
 CIVIC = {"civic", "public", "church", "mosque", "museum"}
 MODERN = {"office", "commercial", "retail"}
 KEEP_STYLE = MODERN | {"industrial", "hospital", "university"}  # never restyled by the Nash proximity rule
-NASH_BAND_M, NEAR_M, TALL_M, H_MIN, H_MAX = 60.0, 300.0, 50.0, 3.0, 60.0
+NASH_BAND_M, NEAR_M, TALL_M, H_MIN, H_MAX = 60.0, 300.0, 50.0, 2.0, 60.0
 ARCH_OPENING_M = 8.0  # an arch's clear opening: OSM tags none (Admiralty Arch's openings are about 8 m); never under the road width
 
 
@@ -22,14 +22,15 @@ def _num(v):
 
 
 def building_height(tags, dsm_dtm_p) -> float:
-    """OSM height > building:levels*3.2 (both trusted) > DSM-DTM p75 clamped to 3-60 m > 10.0."""
+    """OSM height > building:levels*3.2 (both trusted) > DSM-DTM p75 clamped to 2-60 m (an air shaft or a kiosk stands 2.6-3.3 m)
+    > 10.0."""
     h = _num(tags.get("height", ""))
     if h:
         return h
     lv = _num(tags.get("building:levels", ""))
     if lv:
         return round(lv * 3.2, 2)
-    if dsm_dtm_p is not None and dsm_dtm_p >= H_MIN:  # below 3 m the DSM is just noise/trees
+    if dsm_dtm_p is not None and dsm_dtm_p >= H_MIN:  # below 2 m the DSM is just noise
         return float(min(dsm_dtm_p, H_MAX))
     return 10.0
 
@@ -68,6 +69,11 @@ def _measure(tags, poly, dtm_paths, dsm_paths):
     return float(np.nanmin(dtm)), building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
 
 
+def _drawn(tags):
+    """A building the game extrudes: building=no maps an outline that is none (a campus, a site)."""
+    return "building" in tags and tags["building"] != "no"
+
+
 def _footprint(poly):
     fp = orient(Polygon(poly.exterior), 1.0)  # ponytail: exterior only; courtyards are roofed over. Add a holes field to the contract to keep them.
     return [[round(x, 2), round(y, 2)] for x, y in fp.exterior.coords[:-1]]
@@ -83,7 +89,7 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
     near = line if near is None else near
     out = []
     for tags, geom, wid in osmmod.polygons(osm):
-        if "building" not in tags:
+        if not _drawn(tags):
             continue
         for k, poly in enumerate(getattr(geom, "geoms", [geom])):
             if poly.is_empty or poly.area < 10:
@@ -116,7 +122,7 @@ def arches(osm, edges, dtm_paths, dsm_paths) -> list:
     longest passage through the footprint and heading_rad the edge's bearing there (from -> to, as TrackSample.HeadingRad)."""
     out = []
     for tags, geom, wid in osmmod.polygons(osm):
-        if "building" not in tags:
+        if not _drawn(tags):
             continue
         for k, poly in enumerate(getattr(geom, "geoms", [geom])):
             if poly.is_empty or poly.area < 10:

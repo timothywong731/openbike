@@ -13,6 +13,8 @@ STEP_OUT_M = 0.3  # ...to this far past its edge; one further in is dropped, unl
 STEP_REACH_M = 15.0  # how far a stepped OSM tree may have moved, at most (vegetation.snap's reach; a 9 m ribbon's is 4.8 m)
 CROWN_M = 1.0   # OSM maps a trunk to about this: a crown over HEIGHT_FLOOR_M this near the mapped point makes it a real tree
 WALL_M = 0.6      # a trunk keeps this far off a building's wall
+GARDEN_RAIL_M = 160.0  # a park's or garden square's railings are drawn this far from the route when seen across open ground...
+GARDEN_EDGE_M = 15.0   # ...a run lying this close to the park's or garden's edge (OSM maps railings on the pavement's edge)
 RIDE_M = 5.0      # ...and this far off a ridden road's centreline, or its kerb if wider: the lane rule's 1.9 m plus a crown's reach
                   # (OSM trees always kept it; the lane check has passed with it since M5)
 
@@ -116,13 +118,27 @@ def _node_bng(osm):
     return list(zip(map(float, e), map(float, nn)))
 
 
-def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0) -> list:
+def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gardens=(), blockers=()) -> list:
+    """OSM fences, railings and walls (barrier ways, never one that is a building: the Bakerloo air shafts' wall rings) within max_dist_m
+    of the road, and a park's or garden's (gardens: their polygons; a run within GARDEN_EDGE_M of one's edge) out to GARDEN_RAIL_M
+    where the run's middle sees the road: the line to the road's nearest point crosses no building (blockers: footprint rings, as
+    the game draws them). Park Crescent Gardens' railings across Park Square from the Outer Circle. -> [[[e, n, h], ...]]."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(max_dist_m)
+    far = road.buffer(GARDEN_RAIL_M).difference(near) if gardens else None
+    edges = unary_union([g.boundary for g in gardens]).buffer(GARDEN_EDGE_M) if gardens else None
+    walls = unary_union([Polygon(f) for f in blockers if len(f) >= 3])
+    prepare(walls)
     clip = box(*bbox) if bbox else None
     out = []
+
+    def seen(seg):   # ponytail: one sight line, to the road's nearest point; a run seen only obliquely stays out
+        mid = seg.interpolate(0.5, normalized=True)
+        return edges.intersection(seg).length >= 0.5 * seg.length and not walls.intersects(LineString([mid, nearest_points(road, mid)[0]]))
+
     for el in osm["elements"]:
-        if el["type"] != "way" or el.get("tags", {}).get("barrier") not in ("fence", "railing", "wall"):
+        t = el.get("tags", {})
+        if el["type"] != "way" or t.get("barrier") not in ("fence", "railing", "wall") or "building" in t:
             continue
         line = LineString(osmmod._bng(el["geometry"]))
         if clip is not None:
@@ -130,7 +146,11 @@ def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0) -> l
         for piece in getattr(line, "geoms", [line]):
             if piece.geom_type != "LineString" or piece.length < 2:
                 continue
-            for seg in getattr(piece.intersection(near), "geoms", [piece.intersection(near)]):
+            segs = [g for g in getattr(piece.intersection(near), "geoms", [piece.intersection(near)])]
+            if far is not None:
+                x = piece.intersection(far)
+                segs += [g for g in getattr(x, "geoms", [x]) if g.geom_type == "LineString" and g.length >= 2 and seen(g)]
+            for seg in segs:
                 if seg.geom_type != "LineString" or seg.length < 2:
                     continue
                 xy = np.array(resample(list(seg.coords), step_m, closed=False))

@@ -138,7 +138,8 @@ def build(area, out_dir):
     avoid, walls = scatter.no_trunk([line(r) for r in roads if not r["rideable"] and int(r["id"].split("-")[1]) not in outline],
                                     [b["footprint"] for b in bld], ride=[line(r) for r in roads if r["rideable"]])
     tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox, avoid=avoid, walls=walls)
-    rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox)
+    rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox, gardens=[g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden")],
+                          blockers=[b["footprint"] for b in bld])
 
     route = cfg["routes"][0]  # life data follows the ride route (first route; one closed road segment)
     seg = route["segments"][0]

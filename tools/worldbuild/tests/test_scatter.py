@@ -157,3 +157,24 @@ def test_a_stepped_tree_belongs_to_the_chunk_it_steps_into(monkeypatch):
     east = scatter.trees(osm, road, [], "dtm", "dsm", bbox=(E0, N0 - 250, E0 + 500, N0 + 250), avoid=ribbon)
     assert west == [] and len(east) == 1 and east[0][0] - E0 == pytest.approx(scatter.STEP_OUT_M, abs=0.02)
 
+
+def test_a_garden_squares_railings_seen_from_a_route_are_drawn_further_out(monkeypatch):
+    """Park Crescent Gardens' railings (OSM 1301727865) stand about 150 m from the Outer Circle across open ground: a park's or garden's
+    railings are drawn to GARDEN_RAIL_M when their middle sees the route past every drawn building. A plain fence that far is not, nor a
+    garden's railings behind a building, nor a barrier ring that is itself a building (the Bakerloo air shafts' walls)."""
+    monkeypatch.setattr(scatter.elevation, "sample", lambda paths, pts: np.full(len(np.asarray(pts).reshape(-1, 2)), 7.0))
+    E0, N0 = 528000.0, 183000.0
+    def way(i, pts, **tags):
+        lat, lon = bng_to_wgs84(np.array([E0 + x for x, _ in pts]), np.array([N0 + y for _, y in pts]))
+        return {"type": "way", "id": i, "tags": {"barrier": "fence", **tags}, "geometry": [{"lat": float(a), "lon": float(o)} for a, o in zip(lat, lon)]}
+    square = Polygon([(0, 100), (100, 100), (100, 160), (0, 160)])
+    hidden = Polygon([(200, 100), (300, 100), (300, 160), (200, 160)])
+    block = [[190, 60], [310, 60], [310, 90], [190, 90]]                                      # a terrace between the road and the second
+    osm = {"elements": [way(1, [(0, 102), (100, 102)]),                                       # the square's railing, 102 m off: drawn
+                        way(2, [(-200, 120), (-100, 120)]),                                   # a plain fence 120 m off: not
+                        way(3, [(200, 102), (300, 102)]),                                     # the hidden square's: behind the terrace
+                        way(4, [(40, 140), (44, 140), (44, 144), (40, 144), (40, 140)], building="air_shaft", **{"barrier": "wall"})]}
+    road = [(E0 - 300, N0), (E0 + 400, N0)]
+    gardens = [Polygon([(E0 + x, N0 + y) for x, y in p.exterior.coords]) for p in (square, hidden)]
+    r = scatter.railings(osm, road, dtm="dtm", gardens=gardens, blockers=[[[E0 + x, N0 + y] for x, y in block]])
+    assert len(r) == 1 and {round(p[1] - N0) for p in r[0]} == {102} and min(p[0] for p in r[0]) - E0 == pytest.approx(0, abs=0.01)
