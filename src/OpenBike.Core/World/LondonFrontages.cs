@@ -497,12 +497,16 @@ public sealed class LondonFrontages
         // Wave G: Clubland's fronts are each one club's palazzo, without Nash's pavilions (twelve stood on Pall Mall's clubhouses).
         var pavilions = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && kit.ContainsKey(LondonBay.CarltonPavilion)
             && !LondonFacades.IsClubland(tags?.Street);
+        var (head, before) = Run(wall, walls);
+        var first = Appearance(seed, head, 0, head.Roof).Sign;
         for (var i = 0; i < wall.Count; ++i)
         {
             var type = pavilions && (i == 1 || i == wall.Count - 2) ? LondonBay.CarltonPavilion : wall.Bay;
-            var (variant, paint, sign, display) = Appearance(seed, wall, i, wall.Roof);
+            var (variant, paint, _, display) = Appearance(seed, wall, i, wall.Roof);
             var size = UnitSize(wall.Bay);
             var start = i / size * size;
+            // Wave G: the run's units step five names on from its first wall's (Appearance), so no seam repeats a name.
+            var sign = (first + 5 * (uint)(before + i / size)) % 32;
             // M12: the pub fronts only where OSM maps a pub; wave G: on the pub's own units, the building's others untraded.
             var unitTrade = pubs is null ? trade : pubs.Contains((wall.Index, start)) ? "pub" : null;
             variant = LondonFacades.Elevation(type, variant, unitTrade);
@@ -536,6 +540,36 @@ public sealed class LondonFrontages
             }
         }
         return pubs;
+    }
+
+    // Wave G: the run of the building's walls a wall's names continue (0.18 capture: "HOUNDSTOOTH" twice running where a Pall Mall
+    // front breaks into two walls): back from the wall, each wall whose last bay meets the next one's first (within a short edge Walls
+    // skips), to the run's first wall, or round a closed run to the wall after its sharpest corner; and the run's units before the wall.
+    static (LondonWall Head, int Before) Run(LondonWall wall, IReadOnlyList<LondonWall> walls)
+    {
+        // Bays run along the outward normal turned right (FrontageDressing), from the wall's start to its end.
+        static (double E, double N) End(LondonWall w, double side) =>
+            (w.East + side * w.OutNorth * w.Width / 2, w.North - side * w.OutEast * w.Width / 2);
+        List<LondonWall> chain = [wall];
+        while (chain.Count <= walls.Count)
+        {
+            var (start, at) = (End(chain[^1], -1), chain[^1].Index);
+            // LondonWall is a struct: no match must not read as the default wall (index 0).
+            if (walls.Where(p => p.Index != at && double.Hypot(End(p, 1).E - start.E, End(p, 1).N - start.N) < 2.85)
+                    .Cast<LondonWall?>().FirstOrDefault() is not { } previous) break;
+            if (previous.Index == wall.Index)
+            {
+                // A closed run starts after its sharpest corner (then its lowest wall index), where a name repeated across the seam
+                // reads least.
+                var n = chain.Count;
+                var k = Enumerable.Range(0, n).MinBy(k => (chain[k].OutEast * chain[(k + 1) % n].OutEast
+                    + chain[k].OutNorth * chain[(k + 1) % n].OutNorth, chain[k].Index));
+                chain = chain[..(k + 1)];
+                break;
+            }
+            chain.Add(previous);
+        }
+        return (chain[^1], chain.Skip(1).Sum(w => (w.Count + UnitSize(w.Bay) - 1) / UnitSize(w.Bay)));
     }
 
     // A large shop's unit: three bays of the store, glass or retail families, else one.

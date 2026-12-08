@@ -107,6 +107,35 @@ public class LondonFrontageTests
             }
     }
 
+    [Theory]
+    [InlineData(LondonBay.BrickShop)]
+    [InlineData(LondonBay.BrickRetail)]
+    public void TheUnitsEitherSideOfAWallsSeamNeverShareAName(LondonBay bay)
+    {
+        // Wave G (0.18 capture: "HOUNDSTOOTH" twice running where a Pall Mall front breaks into two walls): a building's walls that
+        // meet carry their units' names on along the street and round its corners, so no seam repeats a name. A square block's four
+        // walls, each facing out, its bays running clockwise (FrontageDressing: along the wall's outward normal turned right).
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        var tags = new FacadeTags("Oxford Street", Shop: "fashion");
+        for (uint seed = 0; seed < 600; seed += 7)
+            foreach (var count in new[] { 1, 2, 4, 5 })
+            {
+                const double w = 20;
+                LondonWall[] walls = [
+                    new(0, bay, -w / 2, 0, -1, 0, w, count, LondonRoof.Parapet),    // west: bays run north
+                    new(1, bay, 0, w / 2, 0, 1, w, count, LondonRoof.Parapet),      // north: east
+                    new(2, bay, w / 2, 0, 1, 0, w, count, LondonRoof.Parapet),      // east: south
+                    new(3, bay, 0, -w / 2, 0, -1, w, count, LondonRoof.Parapet)];   // south: west, to the west wall's start
+                string[] Names(LondonWall wall, LondonWall[] building) => [.. LondonFrontages.Looks(wall, seed * 2654435761u, tags, kit,
+                    building).Where(l => l.Lettered).Select(l => l.SignRow.ToString())];
+                // A closed run starts after its sharpest corner, on a tie its lowest wall index (the west wall), so only the south
+                // wall's seam with it may close on a repeat.
+                for (var i = 1; i < 4; i++) Assert.NotEqual(Names(walls[i - 1], walls)[^1], Names(walls[i], walls)[0]);
+                LondonWall[] three = [walls[3], walls[0], walls[1]];   // a run with an end, from the south wall
+                for (var i = 1; i < 3; i++) Assert.NotEqual(Names(three[i - 1], three)[^1], Names(three[i], three)[0]);
+            }
+    }
+
     [Fact]
     public void ClublandKeepsItsPalazziWithoutNashsPavilions()
     {
