@@ -50,18 +50,27 @@ def trees(osm, bbox):
 
 
 def snap(genera, planted):
-    """genera with each point not at a planted tree ([e, n, ...], world.json's) moved onto the nearest within scatter's step
-    (an OSM tree stepped off a road or a wall); one with none that near (a dropped tree) stays, matching nothing."""
+    """genera with each point not at a planted tree ([e, n, ...], world.json's) moved onto a planted tree within scatter's reach (an OSM
+    tree stepped off a road or a wall, at any depth for a real tree), one genus to a planted tree: exact matches first, then the nearest
+    pairs. One with none that near (a dropped tree) stays, matching nothing."""
     xy = np.array([t[:2] for t in planted]).reshape(-1, 2)
-    exact = {tuple(p) for p in xy.tolist()}
-    reach = scatter.STEP_M + scatter.STEP_OUT_M + 0.02
-    out = {}
-    for g, pts in genera.items():
-        out[g] = []
-        for p in pts:
-            d = np.hypot(*(xy - p).T) if len(xy) else np.array([])
-            near = tuple(p) not in exact and len(d) and d.min() <= reach
-            out[g].append(xy[d.argmin()].tolist() if near else p)
+    index = {tuple(p): i for i, p in enumerate(xy.tolist())}
+    pts = [(g, k, p) for g, ps in genera.items() for k, p in enumerate(ps)]
+    out = {g: list(ps) for g, ps in genera.items()}
+    taken = {index[tuple(p)] for _, _, p in pts if tuple(p) in index}
+    pairs = []
+    for j, (_, _, p) in enumerate(pts):
+        if tuple(p) not in index and len(xy):
+            d = np.hypot(*(xy - p).T)
+            pairs += [(float(d[i]), j, int(i)) for i in np.flatnonzero(d <= scatter.STEP_REACH_M)]
+    pairs.sort()
+    moved = set()
+    for d, j, i in pairs:   # ponytail: greedy nearest-first, not an optimal assignment; trees a few metres apart rarely compete
+        if j not in moved and i not in taken:
+            g, k, _ = pts[j]
+            out[g][k] = xy[i].tolist()
+            moved.add(j)
+            taken.add(i)
     return out
 
 

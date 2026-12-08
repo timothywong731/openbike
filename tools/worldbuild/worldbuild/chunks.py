@@ -28,6 +28,7 @@ FAR_M = 50.0          # the far ground's vertex spacing (a multiple of the chunk
 FAR_REACH_M = 2000.0  # ...out this far past the chunks (the fog is total at 1.6 km)
 FAR_BELOW_M = 1.5     # under the lowest chunk ground near each vertex (the game's far terrain LOD is 0.5 m down): never above it
 FAR_DROP_M = 0.5      # past the chunks the ground carries on this much lower (once, not per step: far landmarks stay on it)
+TREE_SEAM_M = 25.0    # a chunk steps the OSM trees this far round it too, and keeps those that step into it (scatter.trees)
 
 
 def bounds(cid):
@@ -197,17 +198,27 @@ def dump(path, data):
     path.write_text(json.dumps(data, separators=(",", ":"), ensure_ascii=False, allow_nan=False), encoding="utf-8")
 
 
+def structures(cid, c):
+    """Chunk cid's extruded buildings (by footprint centre) and the arches the network rides through. -> (buildings, arches)."""
+    bb = bounds(cid)
+    mine = {"elements": [el for el, b in c["index"] if bb[0] <= (b[0] + b[2]) / 2 < bb[2] and bb[1] <= (b[1] + b[3]) / 2 < bb[3]
+                         and "building" in el.get("tags", {})]
+            + [el for el, b in c["index"] if el.get("tags", {}).get("tourism") == "zoo"
+               and b[0] <= bb[2] and b[2] >= bb[0] and b[1] <= bb[3] and b[3] >= bb[1]]}   # buildings by centre; the zoo keeps its style
+    return (buildings.extract(mine, c["dtm"], c["dsm"], c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
+            buildings.arches(mine, c["edges"], c["dtm"], c["dsm"]))
+
+
 def write(out, cid, c):
-    """Writes chunk cid into out/cid. c: the area's shared data (built once in build_area._build_network).
-    -> (its chunks/index.json entry, its world.json data)."""
+    """Writes chunk cid into out/cid. c: the area's shared data (built once in build_area._build_network, with every chunk's
+    `structures` in c["built"]). -> (its chunks/index.json entry, its world.json data)."""
     bb = bounds(cid)
     clip = box(*bb)
     meets = lambda b, m=0.0: b[0] <= bb[2] + m and b[2] >= bb[0] - m and b[1] <= bb[3] + m and b[3] >= bb[1] - m
     sub = {"elements": [el for el, b in c["index"] if meets(b)]}
-    mine = {"elements": [el for el, b in c["index"] if bb[0] <= (b[0] + b[2]) / 2 < bb[2] and bb[1] <= (b[1] + b[3]) / 2 < bb[3]
-                         and "building" in el.get("tags", {})]
-            + [el for el in sub["elements"] if el.get("tags", {}).get("tourism") == "zoo"]}   # buildings by centre; the zoo keeps its style
+    near = {"elements": [el for el, b in c["index"] if meets(b, TREE_SEAM_M)]}   # the OSM trees round the chunk too
     dtm, dsm = c["dtm"], c["dsm"]
+    built, arched = c["built"][cid]
 
     terrain = elevation.grid_info(bb, 2.0)
     g = elevation.grid(dtm, bb, 2.0)
@@ -226,16 +237,20 @@ def write(out, cid, c):
                   for q in getattr(piece, "geoms", [piece]) if q.geom_type == "Polygon" and q.area > 1]
     ids = {el["id"] for el in sub["elements"] if el["type"] == "way"}
     parks = [p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
-    drawn = [(LineString(p), highway_width(t)) for t, p, _ in c["side"]] + c["edges"]
-    no_trunk = scatter.no_trunk([(g, w) for g, w in drawn if meets(g.bounds, 10)], sub)
+    reach = TREE_SEAM_M + scatter.STEP_REACH_M   # the no-trunk zone wherever a tree the chunk steps can go
+    drawn = [(LineString(p), highway_width(t)) for t, p, _ in c["side"]
+             if t.get("area") != "yes" and not underground(t)]   # an area's outline is no ribbon a trunk stands in; a tunnel is not drawn
+    avoid, walls = scatter.no_trunk([(g, w) for g, w in drawn if meets(g.bounds, reach)],
+                                    [x["footprint"] for k, (bs, ar) in c["built"].items() if meets(bounds(k), reach) for x in bs + ar],
+                                    ride=[(g, w) for g, w in c["edges"] if meets(g.bounds, reach)])
     world = {"area": c["area"], "crs": "EPSG:27700", "origin": c["origin"],
              "roads": side_streets([s for s in c["side"] if s[2] in ids], lambda t, i: False, clip, dtm,
                                    [(pts, width) for pts, width, b in c["burn"] if meets(b, width)]),
              "routes": [], "terrain": terrain, "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
              "water": water,
-             "buildings": buildings.extract(mine, dtm, dsm, c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
-             "arches": buildings.arches(mine, c["edges"], dtm, dsm),
-             "trees": scatter.trees(sub, c["net"], parks, dtm, dsm, bbox=bb, avoid=no_trunk),
+             "buildings": built,
+             "arches": arched,
+             "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls),
              "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb),
              "attribution": c["attribution"]}
 

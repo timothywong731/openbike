@@ -93,3 +93,12 @@ def test_genera_follow_a_tree_that_stepped_off_a_road():
     planted = [[0.0, 0.0, 5.0, 9.0], [10.8, 10.5, 5.0, 9.0], [30.0, 30.0, 5.0, 9.0]]
     got = vegetation.snap({"tilia": [[0.0, 0.0], [10.0, 10.0], [50.0, 50.0]], "quercus": [[29.0, 29.9]]}, planted)
     assert got == {"tilia": [[0.0, 0.0], [10.8, 10.5], [50.0, 50.0]], "quercus": [[30.0, 30.0]]}
+
+
+def test_genera_follow_a_tree_stepped_out_of_a_wide_road_one_to_one():
+    """A real tree steps out of a road at any depth (scatter.STEP_REACH_M at most): its genus follows it, nearest pairs first, and a
+    planted tree takes one genus only: an exact match keeps its own, so a stepped neighbour takes the next nearest."""
+    planted = [[0.0, 4.8, 5.0, 9.0], [0.0, 9.0, 5.0, 9.0], [20.0, 4.8, 5.0, 9.0]]
+    got = vegetation.snap({"platanus": [[0.0, 0.0], [0.0, 9.0]], "tilia": [[20.0, 0.5]]}, planted)
+    assert got == {"platanus": [[0.0, 4.8], [0.0, 9.0]], "tilia": [[20.0, 4.8]]}
+
