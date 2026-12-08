@@ -102,3 +102,16 @@ def test_genera_follow_a_tree_stepped_out_of_a_wide_road_one_to_one():
     got = vegetation.snap({"platanus": [[0.0, 0.0], [0.0, 9.0]], "tilia": [[20.0, 0.5]]}, planted)
     assert got == {"platanus": [[0.0, 4.8], [0.0, 9.0]], "tilia": [[20.0, 4.8]]}
 
+
+def test_paved_parks_are_the_paved_highway_areas_inside_a_park():
+    """Canada Gate's apron (a paved pedestrian area in Green Park) is where a park lantern may stand on paving: the paved highway areas'
+    parts inside a park, never a square's paving outside one, nor an unpaved area."""
+    sq = lambda e, n, s: [(e, n), (e + s, n), (e + s, n + s), (e, n + s), (e, n)]
+    base = {"elements": [_way(1, sq(528000, 183000, 100), leisure="park"),
+                         _way(2, [(528080, 183040), (528130, 183040), (528130, 183060), (528080, 183060), (528080, 183040)],
+                              highway="pedestrian", area="yes"),                                   # half in the park
+                         _way(3, sq(528300, 183000, 20), highway="pedestrian", area="yes"),        # a square, no park
+                         _way(4, sq(528010, 183010, 10), highway="footway", area="yes", surface="gravel")]}
+    out = vegetation.build_layers({"elements": []}, base, (527900, 182900, 529000, 184000))
+    (apron,) = out["paved_parks"]
+    assert abs(Polygon(apron).area - 400) < 2 and max(e for e, _ in apron) <= 528100.1

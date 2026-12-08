@@ -594,7 +594,8 @@ public static class SceneryBuilder {
             f += along;
             var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, lightOff, 0, s);
             double le = a[0] + te * f + tn * (s * lightOff), ln = a[1] + tn * f - te * (s * lightOff);
-            if (!isLand(le, ln, lightLand) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;
+            // a park lantern also stands on a paved area inside a park (paved_parks: Canada Gate's apron), never on other paving
+            if (!(isLand(le, ln, lightLand) || lightLand == grassWood && isLand(le, ln, dry) && kit.Vegetation.InPavedPark(le, ln)) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;
             var light = new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos);   // model's arm points +Z
             var model = mall ? mallLamp ? MallLamp : "ceremonial-lantern" : street ? "modern-lamp" : "park-lantern";
             var alternate = mall ? model : street ? "swan-neck-lamp" : "crown-lantern";
