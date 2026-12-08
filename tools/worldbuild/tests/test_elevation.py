@@ -81,3 +81,19 @@ def test_profile_fill_bridges_pits_narrower_than_the_window(monkeypatch):
     assert plain[mid].min() < 16 and np.all(np.abs(filled[mid] - 23) < 0.7)   # deck spans the banks (~22.5-23.5)
     assert filled[(x > 455) & (x < 465)].max() > 26                        # the hump is kept
     assert np.allclose(filled[x < 200], plain[x < 200], atol=0.01)         # elsewhere unchanged
+
+
+def test_level_refuses_a_second_pass_on_the_same_mosaic(tmp_path):
+    """level() levels the cached mosaic in place: a second pass would level the levelled DTM again (the pads read the pavement
+    from it), so it is refused and the heights stay as the first pass left them."""
+    import pytest
+    from shapely.geometry import box
+    from worldbuild.elevation import level
+    _tif(tmp_path / "flat.tif", 0, 10, np.full((10, 10), 5.0))
+    paths = [str(tmp_path / "flat.tif")]
+    pad = [(box(2, 2, 8, 8), lambda e, n: np.full(len(e), 6.0), 0.0)]
+    level(paths, pad)
+    assert np.isclose(sample(paths, [(5.0, 5.0)])[0], 6.0)
+    with pytest.raises(RuntimeError, match="already levelled"):
+        level(paths, [(box(2, 2, 8, 8), lambda e, n: np.full(len(e), 9.0), 0.0)])
+    assert np.isclose(sample(paths, [(5.0, 5.0)])[0], 6.0)

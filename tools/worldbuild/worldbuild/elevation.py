@@ -7,6 +7,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 from rasterio.merge import merge
 
 _mosaics = {}
+_levelled = set()   # mosaic keys level() has levelled in place
 
 
 def _mosaic(paths):
@@ -102,9 +103,14 @@ def grid(raster_paths, bbox, cell_m=2.0) -> np.ndarray:
 
 def level(paths, pads, keep_out=None):
     """Levels the cached DTM mosaic of `paths` in place under each pad (level_array), so everything sampled from it afterwards (the
-    terrain grid, trees, footpaths, railings, side streets, building bases) stands on the same levelled ground."""
+    terrain grid, trees, footpaths, railings, side streets, building bases) stands on the same levelled ground. Once per mosaic: a
+    second pass would level the levelled DTM again (the pads read their pavement from it), so it is refused."""
+    key = tuple(map(str, paths))
+    if key in _levelled:
+        raise RuntimeError("this DTM mosaic is already levelled: one build per process")
     arr, tf = _mosaic(paths)
     level_array(arr, tf, pads, keep_out)
+    _levelled.add(key)
 
 
 def level_array(arr, tf, pads, keep_out=None):
