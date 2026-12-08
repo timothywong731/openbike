@@ -38,7 +38,7 @@ def bay(name):
 
 def test_the_manifest_lists_every_frontage_once():
     assert sorted([f["file"] for _, f in FILES] + [TURRET["file"]]) == sorted(p.stem for p in MODELS.glob("*.glb"))
-    assert len(FILES) == 77 and all(len(family["files"]) == 4 for family in KIT["families"] if family["bay"] != "IonicStore")
+    assert len(FILES) == 89 and all(len(family["files"]) == 4 for family in KIT["families"] if family["bay"] != "IonicStore")
 
 
 @pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])

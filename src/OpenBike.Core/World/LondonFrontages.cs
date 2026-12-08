@@ -1,6 +1,7 @@
 namespace OpenBike.Core.World;
 
-public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail, NarrowTownhouse, IonicStore }
+public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail, NarrowTownhouse, IonicStore,
+    MansionHotel, MansionBlock, LowShop }
 
 /// <summary>A fitted wall; Roof: its building's roofline when facades.json knows the building (F2), else null. Backdrop: a wall on
 /// one of F2's streets beyond the ridden district, which keeps to its roofline's first elevation (fewer batches off the route).
@@ -133,6 +134,10 @@ public sealed class LondonFrontages
             // M12: a front sourced one by one keeps its family; any other fits its building as best its character can (Fits).
             var (style, elevation) = sourced is not null || named is not null ? (picked, pinned)
                 : Fits(picked, pinned, roof, road == Backdrop, building.HeightM, tags, clubland, masonry);
+            // Wave G: the hotel's two elevations of a roofline differ by their ground floor, not their height: the shop podium for a
+            // building with shopfronts, else the hotel or mansion entrance.
+            if (style == LondonBay.MansionHotel)
+                elevation = (elevation ?? (roof == LondonRoof.Mansard ? 2 : 0)) & ~1 | (shop ? 0 : 1);
             var expectedWidth = style switch
             {
                 LondonBay.DepartmentStore => 6.6,
@@ -152,6 +157,9 @@ public sealed class LondonFrontages
                 LondonBay.Townhouse => 7.2,   // E8: one terrace house a module, three windows wide (Gloucester Place's 7.3 m plots)
                 LondonBay.NarrowTownhouse => NarrowWidth,
                 LondonBay.IonicStore => IonicPitch,
+                LondonBay.MansionHotel => 6,
+                LondonBay.MansionBlock => 6.4,
+                LondonBay.LowShop => 5,
                 _ => 4.5,
             };
             var count = Math.Clamp((int)Math.Round(width / expectedWidth), 1, 25);
@@ -174,18 +182,24 @@ public sealed class LondonFrontages
     public static double ShellHeight(Building b, FacadeTags? tags) =>
         Sourced(b.Id) == LondonBay.IonicStore && tags?.Eaves is { } eaves ? Math.Max(b.HeightM, eaves + IonicParapet) : b.HeightM;
 
-    // M12: the family of the same character a step taller or lower, tried in turn when a family does not fit its building.
+    // M12: the family of the same character a step taller or lower, tried in turn when a family does not fit its building. Wave G:
+    // the two-storey shop below the brick shops, the Portland-stone hotel above the stone shops and mansions (before the palazzo, which
+    // is Clubland's character, not Park Lane's or Piccadilly's), the red-brick mansion block above the houses and offices.
     static LondonBay[] Alternatives(LondonBay bay) => bay switch
     {
-        LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace => [LondonBay.BrickRetail],
-        LondonBay.BrickRetail or LondonBay.TerracottaRetail => [LondonBay.BrickShop],
-        LondonBay.StoneArch => [LondonBay.BalconyRetail],
-        LondonBay.BalconyRetail or LondonBay.DepartmentStore => [LondonBay.StoneArch],
-        LondonBay.Townhouse or LondonBay.EdwardianBay => [LondonBay.AdmiraltyOffice],
-        LondonBay.AdmiraltyOffice => [LondonBay.EdwardianBay],
-        LondonBay.NashTerrace => [LondonBay.ParkMansion],
-        LondonBay.ParkMansion => [LondonBay.CarltonTerrace, LondonBay.NashTerrace],
-        LondonBay.CarltonTerrace => [LondonBay.ParkMansion],
+        LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace => [LondonBay.BrickRetail, LondonBay.LowShop],
+        LondonBay.BrickRetail or LondonBay.TerracottaRetail => [LondonBay.BrickShop, LondonBay.LowShop],
+        LondonBay.LowShop => [LondonBay.BrickShop],
+        LondonBay.StoneArch => [LondonBay.BalconyRetail, LondonBay.MansionHotel],
+        LondonBay.BalconyRetail or LondonBay.DepartmentStore => [LondonBay.StoneArch, LondonBay.MansionHotel],
+        LondonBay.Townhouse => [LondonBay.MansionBlock, LondonBay.AdmiraltyOffice],
+        LondonBay.EdwardianBay => [LondonBay.MansionBlock, LondonBay.AdmiraltyOffice],
+        LondonBay.AdmiraltyOffice => [LondonBay.EdwardianBay, LondonBay.MansionBlock],
+        LondonBay.MansionBlock => [LondonBay.EdwardianBay, LondonBay.AdmiraltyOffice],
+        LondonBay.NashTerrace => [LondonBay.ParkMansion, LondonBay.MansionHotel, LondonBay.Mews],
+        LondonBay.ParkMansion => [LondonBay.MansionHotel, LondonBay.CarltonTerrace, LondonBay.NashTerrace],
+        LondonBay.CarltonTerrace => [LondonBay.ParkMansion, LondonBay.MansionHotel],
+        LondonBay.MansionHotel => [LondonBay.ParkMansion, LondonBay.CarltonTerrace],
         _ => [],
     };
 
@@ -193,9 +207,10 @@ public sealed class LondonFrontages
     // whose brick family fits no height (Fits).
     static LondonBay? InStone(LondonBay bay) => bay switch
     {
-        LondonBay.Townhouse or LondonBay.NarrowTownhouse or LondonBay.EdwardianBay or LondonBay.AdmiraltyOffice => LondonBay.ParkMansion,
+        LondonBay.Townhouse or LondonBay.NarrowTownhouse or LondonBay.EdwardianBay or LondonBay.AdmiraltyOffice
+            or LondonBay.MansionBlock => LondonBay.ParkMansion,
         LondonBay.BrickShop or LondonBay.BrickRetail or LondonBay.StockGrocer or LondonBay.OrielTerrace or LondonBay.TerracottaRetail
-            => LondonBay.StoneArch,
+            or LondonBay.LowShop => LondonBay.StoneArch,
         _ => null,
     };
 
@@ -220,7 +235,8 @@ public sealed class LondonFrontages
             .Where(_kit.ContainsKey)];
         int? Pin(LondonBay bay) => bay == picked ? pinned : null;
         int[] Drawn(LondonBay bay) => Pin(bay) is { } p ? [p]
-            : roof is { } r && LondonFacades.HasRoofline(bay) ? (r == LondonRoof.Mansard ? 2 : 0) is var first && backdrop ? [first] : [first, first + 1]
+            : roof is { } r && LondonFacades.HasRoofline(bay)
+                ? (r == LondonRoof.Mansard ? 2 : 0) is var first && backdrop ? [first] : [first, first + 1]
             : [.. Enumerable.Range(0, _kit[bay].Files.Count)];
         double Ratio(LondonBay bay, int i) => height / _kit[bay].Files[i].Height;
         bool Height(LondonBay bay, int i) => Ratio(bay, i) is >= .55 and <= 1.33;
@@ -241,6 +257,8 @@ public sealed class LondonFrontages
                 if (fit.Length > 0) return (bay, fit[0]);
             }
         if (stone is { } st) candidates = [.. new[] { st }.Concat(Alternatives(st)).Where(_kit.ContainsKey)];
+        // Clubland keeps its palazzi and arcades, but a block none fits is (wave G) the Portland-stone hotel where that is nearer.
+        else if (clubland) candidates = [.. candidates.Append(LondonBay.MansionHotel).Distinct().Where(_kit.ContainsKey)];
         if (candidates.Length == 0) return (picked, pinned);
         var (best, at) = candidates.SelectMany(b => Drawn(b).Select(i => (b, i))).MinBy(x => Math.Abs(Math.Log(Ratio(x.b, x.i))));
         var spread = Drawn(best).Any(i => Math.Abs(Math.Log(Ratio(best, i) / Ratio(best, at))) > .01);

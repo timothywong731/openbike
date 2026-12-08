@@ -237,7 +237,10 @@ public static class LondonFacades
                 ? LondonBay.DepartmentStore : LondonBay.StoneArch,
             LondonMasonry.Stone => profile is { Palazzi: true } && Roll(seed, 13) < .5 ? LondonBay.CarltonTerrace : LondonBay.ParkMansion,
             LondonMasonry.RedBrick when shop => height >= 16 ? LondonBay.TerracottaRetail : LondonBay.BrickShop,
-            LondonMasonry.RedBrick => height > 21 ? LondonBay.AdmiraltyOffice : LondonBay.EdwardianBay,
+            // Wave G: a tall red-brick block OSM maps as homes or a hotel is a mansion block (Marylebone's, Knightsbridge's), not an office.
+            LondonMasonry.RedBrick => height <= 21 ? LondonBay.EdwardianBay
+                : tags?.Use is "residential" or "apartments" or "house" or "terrace" or "hotel" ? LondonBay.MansionBlock
+                : LondonBay.AdmiraltyOffice,
             _ when !shop => LondonBay.Townhouse,
             _ => trade switch
             {

@@ -115,7 +115,8 @@ public class LondonFrontageTests
         var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
         var wall = new LondonWall(0, LondonBay.CarltonTerrace, 0, 0, 1, 0, 40, 8, LondonRoof.Parapet);
         LondonBay[] Bays(string street) => [.. LondonFrontages.Looks(wall, 7, new FacadeTags(street), kit, [wall]).Select(l => l.Bay)];
-        Assert.Equal([1, 6], Bays("Carlton House Terrace").Select((b, i) => (b, i)).Where(x => x.b == LondonBay.CarltonPavilion).Select(x => x.i));
+        Assert.Equal([1, 6], Bays("Carlton House Terrace").Select((b, i) => (b, i)).Where(x => x.b == LondonBay.CarltonPavilion)
+            .Select(x => x.i));
         Assert.DoesNotContain(LondonBay.CarltonPavilion, Bays("Pall Mall"));
     }
 
@@ -130,7 +131,8 @@ public class LondonFrontageTests
         var side = new LondonWall(1, LondonBay.BrickShop, 0, 0, 0, 1, 13.5, 3, LondonRoof.Parapet);
         var back = new LondonWall(2, LondonBay.BrickShop, 0, 0, -1, 0, 54, 12, LondonRoof.Parapet);
         LondonWall[] walls = [side, back, main];
-        bool[] Pub(LondonWall w, int units) => [.. LondonFrontages.Looks(w, 11, new FacadeTags("Baker Street", Shop: "pub", Units: units), kit, walls)
+        bool[] Pub(LondonWall w, int units) => [.. LondonFrontages.Looks(w, 11, new FacadeTags("Baker Street", Shop: "pub", Units: units), kit,
+                walls)
             .Select(l => l.Variant == 0 && l.Bay == LondonBay.BrickShop)];
         var fronts = walls.Sum(w => Pub(w, 1).Count(p => p) * w.Width / w.Count);
         Assert.InRange(fronts, LondonFrontages.PubFrontM - 4.5, LondonFrontages.PubFrontM);
@@ -160,24 +162,25 @@ public class LondonFrontageTests
     public void ModulesAreNotStretchedPastAStorey()
     {
         // M12 (0.15 review): a seven-level Baker Street cafe is not the four-storey brick shop stretched 1.4 times but the six-storey
-        // brick retail block; a 30 m block on Gloucester Place is the office (the family of its character nearest its height) stretched
-        // 1.41 times, not a townhouse twice its height and not the bare shell (0.17 fix: The Cumberland at Marble Arch lost its front).
+        // brick retail block; a 30 m block on Gloucester Place is (wave G) the red-brick mansion block, 1.2 times, not the office
+        // stretched 1.41 times, a townhouse twice its height or the bare shell (0.17 fix: The Cumberland at Marble Arch lost its front).
         var cafe = new FacadeTags("Baker Street", Levels: 7, Material: "brick", Roof: "flat", Shop: "food");
         Assert.Equal(LondonBay.BrickShop, Assert.Single(Fronts(cafe, 22.4, kit: false)).Bay);   // without the kit, as before
         Assert.Equal(LondonBay.BrickRetail, Assert.Single(Fronts(cafe, 22.4)).Bay);
         Assert.Equal(LondonBay.BrickShop, Assert.Single(Fronts(cafe with { Levels = 4 }, 14.5)).Bay);
         var house = new FacadeTags("Gloucester Place", Levels: 4, Material: "brick", Roof: "flat", Use: "residential");
         Assert.Equal(LondonBay.Townhouse, Assert.Single(Fronts(house, 14.5)).Bay);
-        Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = 9 }, 30)).Bay);
-        // OSM's levels pick the storeys where the height would pass: six levels in 17 m is the five-storey office, not the house.
-        Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = 6 }, 17)).Bay);
+        Assert.Equal(LondonBay.MansionBlock, Assert.Single(Fronts(house with { Levels = 9 }, 30)).Bay);
+        // OSM's levels pick the storeys where the height would pass: six levels in 17 m is (wave G) the seven-storey mansion block,
+        // the home of its character a storey off, not the four-storey house.
+        Assert.Equal(LondonBay.MansionBlock, Assert.Single(Fronts(house with { Levels = 6 }, 17)).Bay);
         // Without levels the LiDAR eaves, measured in the elevation's own storeys: 19.5 m is six of the townhouse's 3.25 m storeys.
         Assert.Equal(LondonBay.Townhouse, Assert.Single(Fronts(house with { Levels = null, Eaves = 13.5 }, 16)).Bay);
         Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(Fronts(house with { Levels = null, Eaves = 19.5 }, 18.5)).Bay);
-        // Clubland keeps its palazzo, stretched where it is taller.
+        // Clubland keeps its palazzo; a block too tall for it is (wave G) the Portland-stone hotel, not the palazzo stretched 1.46 times.
         var club = new FacadeTags("Pall Mall", Levels: 9, Use: "residential", Material: "stone", Roof: "flat");
         Assert.Equal(LondonBay.CarltonTerrace, Assert.Single(Fronts(club, 24)).Bay);
-        Assert.Equal(LondonBay.CarltonTerrace, Assert.Single(Fronts(club, 34)).Bay);
+        Assert.Equal(LondonBay.MansionHotel, Assert.Single(Fronts(club, 34)).Bay);
         // Where a family of its character fits, no front stretches past 1.33 or squashes below 0.55 of its elevation. Where none fits
         // the nearest stands in (0.17), bounded by the heights fronts are fitted on: from 8 m (Clubland's palazzo squashed to 0.35) to
         // Walls' 42 m cap (the red-brick office stretched 1.98 times).
@@ -185,7 +188,7 @@ public class LondonFrontageTests
         var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
         var stone = house with { Material = "stone", Use = null };
         foreach (var height in new[] { 8.0, 12, 15, 18, 21, 24, 27, 30, 33, 36, 42 })
-            foreach (var t in new[] { cafe with { Levels = null }, house with { Levels = null }, club with { Levels = null }, stone with { Levels = null } })
+            foreach (var t in new[] { cafe, house, club, stone }.Select(t => t with { Levels = null }))
                 foreach (var w in Fronts(t, height))
                     foreach (var file in Drawn(kit[w.Bay], w))
                     {
@@ -196,7 +199,8 @@ public class LondonFrontageTests
 
     // The elevations a wall's bays may draw (LondonFrontages.Appearance): the pinned one, else its roofline's pair, else all four.
     static IEnumerable<FrontageFile> Drawn(FrontageFamily family, LondonWall w) =>
-        w.Elevation is { } e ? [family.Files[e]] : w.Roof is { } r ? family.Files.Skip(r == LondonRoof.Mansard ? 2 : 0).Take(2) : family.Files;
+        w.Elevation is { } e ? [family.Files[e]]
+            : w.Roof is { } r ? family.Files.Skip(r == LondonRoof.Mansard ? 2 : 0).Take(2) : family.Files;
 
     [Fact]
     public void AFamilyFitsOnTheElevationsItDraws()
@@ -232,16 +236,41 @@ public class LondonFrontageTests
     {
         // 0.17 review: The Cumberland (Portland stone, 33 m) on Great Cumberland Place, a side street off Oxford Street, is a townhouse
         // by the street rule; neither the townhouse nor the red-brick office fits its height, so it takes the nearest stone family (the
-        // palazzo its other fronts wear), not the red-brick office stretched 1.55 times.
+        // palazzo its other fronts wear), not the red-brick office stretched 1.55 times. Wave G: the Portland-stone hotel, its entrance
+        // (no shops), 1.14 times.
         var tags = new FacadeTags("Great Cumberland Place", Roof: "flat", Use: "hotel");
         var oxford = new GraphEdge("oxford-street", "Oxford Street", "a", "b", [
             new(-40, -50, 24, 0, 0, 0, "oxford-street", 0, 1), new(40, -50, 24, 0, 0, 0, "oxford-street", 80, 1)], 80, 12);
-        var site = new LondonFrontages([oxford], [new Road("osm-1", tags.Street!, false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]])],
-            new LondonFacadeData(new() { ["osm-107065569"] = tags, ["osm-5"] = tags with { Material = "brick" } }), FrontageKitTests.Shipped());
+        var road = new Road("osm-1", tags.Street!, false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]]);
+        var data = new LondonFacadeData(new() { ["osm-107065569"] = tags, ["osm-5"] = tags with { Material = "brick" } });
+        var site = new LondonFrontages([oxford], [road], data, FrontageKitTests.Shipped());
         var stone = Assert.Single(site.Walls(new Building("osm-107065569", "", Plot, 24, 33, "brick")));
-        Assert.Equal(LondonBay.CarltonTerrace, stone.Bay);
-        // A brick block of the same height keeps its character: the office.
-        Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(site.Walls(new Building("osm-5", "", Plot, 24, 33, "brick"))).Bay);
+        Assert.Equal((LondonBay.MansionHotel, (int?)1), (stone.Bay, stone.Elevation));
+        // A brick block of the same height keeps its character: (wave G) the red-brick mansion block a hotel use reads as.
+        Assert.Equal(LondonBay.MansionBlock, Assert.Single(site.Walls(new Building("osm-5", "", Plot, 24, 33, "brick"))).Bay);
+    }
+
+    [Fact]
+    public void TheKitReachesTheHeightsItMissed()
+    {
+        // Wave G (0.17 review): 376 bays were stretched past 1.33 and 160 squashed below 0.55, for want of families at those heights.
+        // A 30 m Portland-stone block with shops is the stone hotel over its shop podium (The Cumberland, Park Lane's and Knightsbridge's
+        // blocks), one without shops its entrance floor, on its roofline's pair; a 26 m red-brick block of flats is Marylebone's mansion
+        // block, not the office; an 8.5 m brick shop the two-storey shop, not the four-storey one squashed to 0.52.
+        LondonWall Wall(FacadeTags tags, double height) =>
+            Assert.Single(Street(tags.Street!, new() { ["osm-5"] = tags }).Walls(new Building("osm-5", "", Plot, 24, height, "brick")));
+        var hotel = new FacadeTags("Great Cumberland Place", Levels: 9, Material: "stone", Roof: "flat", Shop: "food");
+        (LondonBay, int?) Hotel(FacadeTags tags) => (Wall(tags, 30).Bay, Wall(tags, 30).Elevation);
+        Assert.Equal((LondonBay.MansionHotel, 0), Hotel(hotel));
+        Assert.Equal((LondonBay.MansionHotel, 1), Hotel(hotel with { Shop = null }));
+        Assert.Equal((LondonBay.MansionHotel, 2), Hotel(hotel with { Roof = "mansard" }));
+        var flats = new FacadeTags("Gloucester Place", Levels: 8, Material: "brick", Colour: "red", Roof: "flat", Use: "apartments");
+        Assert.Equal(LondonBay.MansionBlock, Wall(flats, 26).Bay);
+        Assert.Equal(LondonBay.AdmiraltyOffice, LondonFacades.Bay(flats with { Use = "office" }, LondonMasonry.RedBrick, false, 26, 1));
+        Assert.Equal(LondonBay.MansionBlock, LondonFacades.Bay(flats, LondonMasonry.RedBrick, false, 26, 1));
+        var shop = new FacadeTags("Baker Street", Levels: 2, Material: "brick", Roof: "flat", Shop: "food");
+        Assert.Equal(LondonBay.LowShop, Wall(shop, 8.5).Bay);
+        Assert.Equal(LondonBay.BrickShop, Wall(shop with { Levels = 4 }, 14).Bay);
     }
 
     [Fact]
