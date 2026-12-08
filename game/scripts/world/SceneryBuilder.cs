@@ -704,13 +704,13 @@ public static class SceneryBuilder {
   // The London Central Mosque's GLB (tools/assets/mosque.py, its origin at SITE, heights OD), finished as HeritageDressing finishes it in
   // the network; the primitive only without it (or with --nearby-off).
   const string MosqueGlb = "res://assets/models/landmarks/london-central-mosque.glb";
-  const double MosqueE = 527382, MosqueN = 182715.23;
   static void Mosque(Node parent, Building b, Func<double, double, double, Vector3> L, WorldKit kit) {
     if (!OS.GetCmdlineUserArgs().Contains("--nearby-off") && ResourceLoader.Exists(MosqueGlb)) {
       var scene = GD.Load<PackedScene>(MosqueGlb);
       var node = scene.Instantiate<Node3D>();
+      var site = HeritageDressing.Site("london-central-mosque");
       node.Name = "LondonCentralMosque";
-      node.Position = L(MosqueE, MosqueN, 0);
+      node.Position = L(site.E, site.N, 0);
       parent.AddChild(node);
       foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
         mesh.VisibilityRangeEnd = 1500;

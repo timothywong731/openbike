@@ -67,6 +67,8 @@ internal static class UrbanDressing {
     id is "outer-circle-1" or "outer-circle-2" or "cumberland-gate" or "north-carriage-drive"
       or "west-carriage-drive" or "south-carriage-drive-1" or "south-carriage-drive-2" or "serpentine-road" or "the-broadwalk";
 
+  static readonly HeritageSite MosqueSite = HeritageDressing.Site("london-central-mosque");
+
   // Keep the carriage passages and stone bases free of generated lamps, railings and young trees.
   internal static bool InMonument(WorldKit kit, double e, double n) =>
     kit.Heritage.Contains("admiralty-arch") && e is >= 529930 and <= 530022 && n is >= 180265 and <= 180346
@@ -87,7 +89,7 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("horse-guards") && Math.Abs((e - 530088.6) * .2198 - (n - 180090) * .9755 + 2.5) < 48
       && (e - 530088.6) * .9755 + (n - 180090) * .2198 is > -28.5 and < 26
     || kit.Heritage.Contains("st-martin-in-the-fields") && e is > 530079 and < 530127 && n is > 180529 and < 180554
-    || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18
+    || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - MosqueSite.E, n - MosqueSite.N) < 18
     // Hyde Park Barracks' boundary wall (hyde_west.wall_line: South Carriage Drive's centreline 10 m south) and the gate's apron
     || kit.Heritage.Contains("hyde-park-barracks") && e is > 527230 and < 527573.5 && n is > 179715 and < 179760
       && BarracksWall(e, n) is var wall && (wall < .9 || Math.Abs(e - 527456.9) < 9 && wall < 5.5);

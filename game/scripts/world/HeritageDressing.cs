@@ -5,8 +5,12 @@ namespace OpenBike.World;
 
 public partial class HeritageDressing : Node3D {
   /// <summary>The hero landmarks' sites (game/assets/manifest/heritage.json, art bible section 6); none with --nearby-off.</summary>
-  static readonly Lazy<(string Dir, HeritageSite[] Sites)> manifest = new(() => OS.GetCmdlineUserArgs().Contains("--nearby-off") ? ("", [])
-    : HeritageSite.Parse(Godot.FileAccess.GetFileAsString("res://assets/manifest/heritage.json")));
+  static readonly Lazy<(string Dir, HeritageSite[] Sites)> shipped = new(() =>
+    HeritageSite.Parse(Godot.FileAccess.GetFileAsString("res://assets/manifest/heritage.json")));
+  static readonly Lazy<(string Dir, HeritageSite[] Sites)> manifest = new(() => OS.GetCmdlineUserArgs().Contains("--nearby-off") ? ("", []) : shipped.Value);
+
+  /// <summary>A hero's site in the shipped manifest, whatever --nearby-off says (the legacy world's mosque and the kit's keep-outs read it).</summary>
+  internal static HeritageSite Site(string name) => shipped.Value.Sites.Single(s => s.Name == name);
 
   [Export] public bool Mall { get; set; }
 
