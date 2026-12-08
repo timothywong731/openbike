@@ -25,11 +25,13 @@ internal static class UrbanDressing {
     var groups = Enumerable.Range(0, 23).Select(r => r == 9
       ? [.. AssetLibrary.Manifest.Assets.Where(a => a.Family == "trees" && a.Lod1).Select(a => a.Name + "-lod1")]
       : AssetLibrary.Manifest.KitRow(r)).ToArray();
-    var assets = Load(all: true);
     row = Math.Clamp(row, 0, groups.Length - 1);
     var trees = row is 4 or 7 or 9 or (>= 10 and <= 14);
-    foreach (var n in groups[row].Where(n => !assets.ContainsKey(n))) // the trees and understorey: the unit-height trees at a mature 16 m
-      assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true);
+    var assets = new Dictionary<string, ArrayMesh>(); // the row's own models only (not every kit-only GLB: the heroes, the Regent's set)
+    foreach (var n in groups[row])
+      if (AssetLibrary.Manifest.Find(n) is { } a && !AssetLibrary.OwnLoader(a.Family)) {
+        if (ResourceLoader.Exists(a.Dir + n + ".glb")) assets[n] = AssetLibrary.Load(n, centreXZ: false, urban: true, dir: a.Dir);
+      } else assets[n] = AssetLibrary.Load(n, height: trees ? 16 : 0, centreXZ: false, urban: true); // the trees and understorey: the unit-height trees at a mature 16 m
     var spacing = trees ? 15f : row switch { 1 or 5 => 4f, 3 => 1.65f, 8 => 2.15f, 15 => 2.6f, 17 => 7f, 18 => 2.1f, 19 => 6.6f, 20 => 13f, 21 => 4.5f, 22 => .9f, _ => 2.45f };
     for (var i = 0; i < groups[row].Length; i++) {
       var name = groups[row][i];
@@ -67,6 +69,8 @@ internal static class UrbanDressing {
     id is "outer-circle-1" or "outer-circle-2" or "cumberland-gate" or "north-carriage-drive"
       or "west-carriage-drive" or "south-carriage-drive-1" or "south-carriage-drive-2" or "serpentine-road" or "the-broadwalk";
 
+  static readonly HeritageSite MosqueSite = HeritageDressing.Site("london-central-mosque");
+
   // Keep the carriage passages and stone bases free of generated lamps, railings and young trees.
   internal static bool InMonument(WorldKit kit, double e, double n) =>
     kit.Heritage.Contains("admiralty-arch") && e is >= 529930 and <= 530022 && n is >= 180265 and <= 180346
@@ -87,19 +91,30 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("horse-guards") && Math.Abs((e - 530088.6) * .2198 - (n - 180090) * .9755 + 2.5) < 48
       && (e - 530088.6) * .9755 + (n - 180090) * .2198 is > -28.5 and < 26
     || kit.Heritage.Contains("st-martin-in-the-fields") && e is > 530079 and < 530127 && n is > 180529 and < 180554
-    || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18
+    || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - MosqueSite.E, n - MosqueSite.N) < 18
+    // the Serpentine Bridge's masonry and walled approaches in route_landmarks' frame (x along the deck, y across, west +), but the
+    // carriageway's ribbon, which keeps West Carriage Drive's paint: 4.1 m round the road as laid (the footway kerb's 3.79 m plus the
+    // kerb mesh), since the drive bends up to 1.5 m east of the deck's axis over the approaches
+    || kit.Heritage.Contains("serpentine-bridge") && (e - 526919.5) * BridgeC + (n - 180172.8) * BridgeS is > -63.2 and < 57.2
+      && (n - 180172.8) * BridgeC - (e - 526919.5) * BridgeS is > -12.3 and < 6.0 && LineDistance(BridgeDrive, e, n) > 4.1
     // Hyde Park Barracks' boundary wall (hyde_west.wall_line: South Carriage Drive's centreline 10 m south) and the gate's apron
     || kit.Heritage.Contains("hyde-park-barracks") && e is > 527230 and < 527573.5 && n is > 179715 and < 179760
-      && BarracksWall(e, n) is var wall && (wall < .9 || Math.Abs(e - 527456.9) < 9 && wall < 5.5);
+      && LineDistance(BarracksLine, e, n) is var wall && (wall < .9 || Math.Abs(e - 527456.9) < 9 && wall < 5.5);
+
+  static readonly double BridgeC = Math.Cos(64.9 * Math.PI / 180), BridgeS = Math.Sin(64.9 * Math.PI / 180);
 
   // hyde_west.wall_line() simplified to 0.15 m (BNG).
   static readonly (double E, double N)[] BarracksLine = [(527231.01, 179722.43), (527374.72, 179728.85), (527392.82, 179729.83),
     (527408.95, 179731.04), (527446.91, 179734.44), (527480.87, 179738.26), (527504.78, 179741.31), (527572.1, 179750.64)];
 
-  static double BarracksWall(double e, double n) {
+  // graph.json's west-carriage-drive across the bridge and its approaches (bridge x -69 to 63) simplified to 0.15 m (BNG).
+  static readonly (double E, double N)[] BridgeDrive = [(526948.79, 180228.39), (526944.97, 180223.77), (526941.68, 180218.76),
+    (526937.85, 180211.74), (526934.35, 180204.55), (526899.64, 180130.27), (526895.25, 180119.11), (526892.52, 180109.5)];
+
+  static double LineDistance((double E, double N)[] line, double e, double n) {
     var best = double.MaxValue;
-    for (var i = 0; i + 1 < BarracksLine.Length; i++) {
-      var (a, b) = (BarracksLine[i], BarracksLine[i + 1]);
+    for (var i = 0; i + 1 < line.Length; i++) {
+      var (a, b) = (line[i], line[i + 1]);
       double de = b.E - a.E, dn = b.N - a.N;
       var t = Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / (de * de + dn * dn), 0, 1);
       best = Math.Min(best, double.Hypot(e - a.E - t * de, n - a.N - t * dn));

@@ -7,9 +7,9 @@ namespace OpenBike.World;
 /// <summary>D P1's street kit in a streamed London chunk: OSM's post boxes, bus stops and shelters, cycle stands and hire docks and the
 /// TSRGD signs (street_furniture.json, worldbuild/street_furniture.py), placed by Core <see cref="StreetFurniture"/>: snapped to the
 /// footway side of the nearest carriageway's kerb (one with no room there, mapped on a pedestrian street, on its paving by its node), out
-/// of crossing mouths and zig-zags (<see cref="CrossingZones"/>), off every road,
-/// building (never inside one; 0.6 m clear of a landmark's face), monument, footpath and OSM tree, the lamps, bins, benches and railings
-/// already beside the roads, and each other; no no-entry sign bars a ridden road (riders ride it both ways). It stands before the high
+/// of crossing mouths and zig-zags (<see cref="CrossingZones"/>), off every road, building (never inside one; BuildingClearM off a
+/// landmark's measured face), monument (the whole piece), footpath and OSM tree, the lamps, bins, benches and railings already beside
+/// the roads, and each other; no no-entry sign bars a ridden road (riders ride it both ways). It stands before the high
 /// streets' dressing (UrbanDressing keeps off its pieces: OSM's mapped kit wins over the generated filler). Drawn as one merged mesh
 /// per 250 m tile (a draw call per material, whatever the mix of models) to the medium props' LOD switch, and one of the medium models'
 /// LOD1 beyond it (art bible section 5). Safe off the main thread: the merging runs there once the models' surfaces have
@@ -21,6 +21,8 @@ internal static class StreetKit {
   static readonly Lazy<StreetFurnitureData> Data = new(() =>
     StreetFurnitureData.Parse(Godot.FileAccess.FileExists(File) ? Godot.FileAccess.GetFileAsString(File) : null));
 
+  // ponytail: Racks plans with no kerbside and without the bins and benches (it only needs the rows' ends), and the row-gap checks are
+  // per chunk: a lamp in the next chunk is not seen across the seam. Pass the neighbours' racks if a seam lamp ever stands in a row
   /// <summary>Where OSM's cycle stands and hire docks will stand, planned before the lamps (each module's ends along the kerb, BNG): a kerb
   /// lamp keeps out of a row's gap (StreetFurniture.InRowGap), so the rows keep their nodes.</summary>
   public static List<((double E, double N) A, (double E, double N) B)> Racks(WorldData chunk, Heightmap hm, IEnumerable<GraphEdge> edges,
@@ -53,8 +55,8 @@ internal static class StreetKit {
       (way.Hw == "pedestrian" ? paved : all).Add(r.Points, half);
       if (!kit.Markings.Any || RoadMarkings.Carriageway(way)) carriageways.Add(r.Points, half);
     }
-    // the buildings: never inside one, and further off a landmark's face (a model on an OSM footprint, standing proud of its outline)
-    var buildings = StreetFurniture.ClearOfBuildings(chunk.Buildings.Select(b => (b.Footprint, NearbySite.Replaces(chunk.Area, b.Id, kit.Heritage))));
+    // the buildings: never inside one, and off a landmark's face (a hero or a Regent's model on OSM footprints, standing proud of them)
+    var buildings = StreetFurniture.ClearOfBuildings(chunk.Buildings.Select(b => (b.Footprint, StreetFurniture.FaceM(chunk.Area, b.Id, kit.Heritage, kit.Regents))));
     // Walkers' paths across the footway keep it clear; OSM's sidewalks running along the kerb don't block it, as the pavements don't.
     var across = new LineIndex();
     foreach (var f in footpaths.Where(f => f.Kind != "pavement"))
@@ -65,8 +67,14 @@ internal static class StreetKit {
       }
     var trees = new LineIndex();   // OSM's trees: a trunk and its pit (UrbanDressing keeps the same reach)
     foreach (var t in chunk.Trees) trees.Add([t, t], .55);
+    // a monument's keep-out (a point test) keeps the piece off: its centre and the four points r out (between them a sliver up to
+    // r(1 - 1/sqrt 2) of the disc can still overlap an outline's corner); Apsley Gate's piers and lodges stand south of its band (no
+    // OSM outline to keep off), for the street kit only
+    bool Monument(double e, double n, double r) => UrbanDressing.InMonument(kit, e, n) || UrbanDressing.InMonument(kit, e + r, n)
+      || UrbanDressing.InMonument(kit, e - r, n) || UrbanDressing.InMonument(kit, e, n + r) || UrbanDressing.InMonument(kit, e, n - r)
+      || kit.Heritage.Contains("apsley-gate") && StreetFurniture.ByApsleyGate(e, n, r);
     bool Free(double e, double n, double r) => Inside(e, n) && !all.Near(e, n, r) && buildings(e, n, r)
-      && !across.Near(e, n, r + .45) && !trees.Near(e, n, r) && kerbside?.Near(e, n, r) != true && !UrbanDressing.InMonument(kit, e, n)
+      && !across.Near(e, n, r + .45) && !trees.Near(e, n, r) && kerbside?.Near(e, n, r) != true && !Monument(e, n, r)
       && !(kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n)))
       && isLand(e, n, [0, 1, 3, 4]);
     var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took, paved);

@@ -55,8 +55,9 @@ def runs(edges):
 
 
 def front_pad(footprint, front, ground, sample):
-    """(region, level(e, n), blend_m) for one block. footprint: its BNG outline; front: its dressed edges [(a, b)] in the
-    counter-clockwise ring's order (outside on the right); ground: the survey's ground, m OD; sample(points) -> DTM heights."""
+    """(region, level(e, n), blend_m, wide) for one block (elevation.level_array). footprint: its BNG outline; front: its dressed
+    edges [(a, b)] in the counter-clockwise ring's order (outside on the right); ground: the survey's ground, m OD;
+    sample(points) -> DTM heights."""
     lines, profiles = runs(front), []
     for line in lines:
         s = np.r_[np.arange(0, line.length, 1.0), line.length]
@@ -68,8 +69,9 @@ def front_pad(footprint, front, ground, sample):
         h = np.where(np.isnan(h), -np.inf, h).max(axis=1)
         h = np.where(np.isinf(h), ground, h)                                                  # no LiDAR there: the ground
         profiles.append((line, s, np.minimum(elevation.smooth(h, 1.0, SMOOTH_M, closed=False), ground)))
-    band = unary_union([line.buffer(APRON_M, cap_style="flat") for line in lines])
-    region = band.difference(footprint.difference(unary_union([line.buffer(INSIDE_M) for line in lines])))
+    out_band = unary_union([line.buffer(-APRON_M, single_sided=True) for line in lines])   # right of the ring's order: outward
+    strip = unary_union([line.buffer(INSIDE_M) for line in lines])
+    region = out_band.difference(footprint).union(strip.intersection(footprint))   # never behind a shallow block or round a corner
 
     def level(e, n):   # the profile of the nearest front, straight across from it
         p = shapely.points(e, n)
@@ -80,7 +82,8 @@ def front_pad(footprint, front, ground, sample):
             take = d < best
             out[take], best[take] = v[take], d[take]
         return out
-    return region, level, BLEND_M
+    wide = unary_union([line.buffer(-(APRON_M + elevation.BLEND_MAX_M), single_sided=True) for line in lines]).difference(footprint)
+    return region, level, BLEND_M, wide   # the blend widens only out in front, never round the ends or behind the block
 
 
 def regents_pads(survey, sample, bbox):
@@ -108,8 +111,19 @@ def lido_pad():
     return Polygon([lido_bng(s, t) for s, t in LIDO_SLAB]), level, LIDO_BLEND_M
 
 
-def area_pads(bbox, sample):
-    """Every pad meeting the area's bbox. sample: the area's raw DTM (read before any pad levels it)."""
-    out = regents_pads(json.loads(SURVEY.read_text(encoding="utf-8")), sample, bbox)
-    lido = lido_pad()
-    return out + ([lido] if lido[0].intersects(box(*bbox)) else [])
+def others(buildings, survey, own):
+    """The buildings (BNG polygons) that are not a pad's own, as one geometry: less than half of one lies in a surveyed terrace
+    part or in own (the lido's slab)."""
+    mine = unary_union([Polygon([(x + t["origin"][0], y + t["origin"][1]) for x, y in p["footprint"]])
+                        for t in survey["terraces"].values() for p in t["parts"]] + list(own))
+    return unary_union([b for b in buildings if b.intersection(mine).area < 0.5 * b.area])
+
+
+def area_pads(bbox, sample, buildings=()):
+    """(every pad meeting the area's bbox, the buildings near them that are not a pad's own). sample: the area's raw DTM (read
+    before any pad levels it); buildings: the area's OSM building outlines (BNG polygons)."""
+    survey = json.loads(SURVEY.read_text(encoding="utf-8"))
+    out, lido = regents_pads(survey, sample, bbox), lido_pad()
+    out += [lido] if lido[0].intersects(box(*bbox)) else []
+    reach = unary_union([r[0] for r in out]).buffer(elevation.BLEND_MAX_M + elevation.OTHERS_M) if out else Polygon()
+    return out, others([b for b in buildings if b.intersects(reach)], survey, [lido[0]])

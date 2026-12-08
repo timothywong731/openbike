@@ -12,7 +12,7 @@ internal sealed class FrontageDressing : IDisposable {
   readonly Dictionary<LondonBay, (Mesh?[] Meshes, Aabb[] Bounds, FrontageFile[] Files, float Width)> _meshes = [];
   readonly (Mesh Mesh, Aabb Bounds, float Reach)? _turret;   // F1: the lead-dome corner turret
   readonly ShaderMaterial? _finish;
-  readonly IReadOnlyList<FrontageFamily>? _families;   // M12: the kit's heights and storeys, which LondonFrontages fits families by
+  readonly Dictionary<LondonBay, FrontageFamily> _families = [];   // M12: the loaded kit's heights and storeys, which LondonFrontages fits by
 
   public bool Available => _meshes.Count > 0;
 
@@ -20,7 +20,7 @@ internal sealed class FrontageDressing : IDisposable {
   public LondonFacadeData Facades { get; }
 
   /// <summary>The frontage site for a chunk's edges and roads, styled from facades.json.</summary>
-  public LondonFrontages Site(IEnumerable<GraphEdge> edges, IEnumerable<Road> roads) => new(edges, roads, Facades, _families);
+  public LondonFrontages Site(IEnumerable<GraphEdge> edges, IEnumerable<Road> roads) => new(edges, roads, Facades, _families.Count > 0 ? _families.Values : null);
 
   public FrontageDressing() {
     var facades = $"res://world_data/{WorldLoader.NetworkArea}/facades.json";
@@ -35,11 +35,11 @@ internal sealed class FrontageDressing : IDisposable {
     _finish.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
     if (!Godot.FileAccess.FileExists(Manifest)) return;
     var (dir, families, turret) = FrontageKit.Parse(Godot.FileAccess.GetFileAsString(Manifest));
-    _families = families;
     foreach (var family in families) {
       if (LoadMesh(dir, family.Files[0].File) is not { } primary) continue;
       Mesh?[] meshes = [primary, .. family.Files.Skip(1).Select(asset => LoadMesh(dir, asset.File))];
       _meshes[family.Bay] = (meshes, [.. meshes.Select(m => m?.GetAabb() ?? default)], [.. family.Files], family.Width);
+      _families[family.Bay] = family;
     }
     if (turret is not null && LoadMesh(dir, turret.File) is { } dome) _turret = (dome, dome.GetAabb(), turret.Reach);
     GD.Print($"[frontages] {_meshes.Values.Sum(m => m.Meshes.Count(mesh => mesh is not null))} London facade models{(_turret is null ? "" : " and the corner turret")}, {Facades.Count} buildings styled from facades.json");
@@ -75,21 +75,18 @@ internal sealed class FrontageDressing : IDisposable {
         var along = new Vector3(-normal.Z, 0, normal.X);
         var width = (float)(wall.Width / wall.Count);
         var seed = LondonFrontages.AppearanceSeed(b.Id);
-        var trade = kit.Facades.Tags(b.Id)?.Shop;   // F3: the fascias read the trade OSM maps in the building
-        for (var i = 0; i < wall.Count; ++i) {
-          var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
-            && kit._meshes.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
-          var (variant, paint, sign, display) = LondonFrontages.Appearance(seed, wall, i, wall.Roof);
-          variant = LondonFacades.Elevation(type, variant, trade);   // M12: the pub fronts only where OSM maps a pub
-          var style = kit._meshes[type];
-          if (variant >= style.Meshes.Length || style.Meshes[variant] is null) variant = 0;
+        var i = 0;
+        foreach (var look in LondonFrontages.Looks(wall, seed, kit.Facades.Tags(b.Id), kit._families, walls)) {
+          var style = kit._meshes[look.Bay];
+          var variant = style.Meshes[look.Variant] is null ? 0 : look.Variant;
           // Each elevation fits its roofline's top (a mansard's ridge, a parapet's coping) to the building's height.
           var basis = new Basis(along * (width / style.Width), Vector3.Up * ((float)height / style.Files[variant].Height), -normal);
-          var signRow = (uint)LondonFacades.SignBlock(trade, style.Files[variant].SignBase, sign, type) + sign % 8;
-          var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), type, variant);
+          var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), look.Bay, variant);
           if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
-          var pos = origin + along * ((i + .5f - wall.Count / 2f) * width);
-          var pattern = new Color((seed & 255) / 255f, (paint + .5f) / 12, (signRow + .5f) / 64, display / 255f);
+          var pos = origin + along * ((i++ + .5f - wall.Count / 2f) * width);
+          // The sign row's 64 rows; a plain fascia (no name) 64 on (frontages.gdshader).
+          var pattern = new Color((seed & 255) / 255f, (look.Paint + .5f) / 12, (look.SignRow + (look.Lettered ? 0 : 64) + .5f) / 64,
+            look.Display / 255f);
           bays.Add((new(basis, pos), pattern));
         }
         (fitted ??= []).Add(wall.Index);

@@ -65,15 +65,17 @@ def test_lido_gravel_lies_on_the_pads_plane():
 
 
 def test_lido_cafe_front_stands_on_the_levelled_terrace():
-    """The cafe front's five pilasters (t -10.9, s 38.5-52.5) are let 0.3 m into the ground the GLB was built on: the pad's plane,
-    and, with world data, the chunk terrain there."""
+    """The cafe loggia's five columns (t -11.05, s 41.03-49.17; wave G, for 0.17's pilasters on the front) stand 0.05 m into the
+    gravel, 0.3 m over the ground the GLB was built on: the pad's plane, and, with world data, the chunk terrain there."""
     s, t, z = lido("Stone")
-    for k in range(5):
-        at = 38.5 + k * 3.5
-        foot = z[(np.abs(s - at) < .21) & (np.abs(t + 10.9) < .2)].min()
-        assert abs(plane(at, -10.9) - .3 - foot) < .02, (at, foot)
+    for k in range(1, 6):
+        at = 39.0 + k * 12.2 / 6
+        sel = (np.abs(s - at) < .25) & (np.abs(t + 11.05) < .25)
+        assert sel.any(), f"no column at s {at}"
+        foot = z[sel].min()
+        assert abs(plane(at, -11.05) + .25 - foot) < .02, (at, foot)
         if CHUNKS.exists():
-            assert abs(terrain(*pads.lido_bng(at, -10.9)) - .3 - foot) < .02, (at, foot)
+            assert abs(terrain(*pads.lido_bng(at, -11.05)) + .25 - foot) < .02, (at, foot)
 
 
 def test_colonnade_lines_follow_the_surveys_park_crescent_fronts():

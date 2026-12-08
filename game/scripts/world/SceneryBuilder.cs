@@ -221,7 +221,7 @@ public static class SceneryBuilder {
   /// barriers.json, and the furniture each network road is dressed with (RoadDressings) where it crosses the chunk; banners with
   /// World detail Medium and High. Safe off the main thread.</summary>
   public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, byte[] landcover, ChunkBarrier[] barriers, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
-      bool banners, Footpath[] footpaths) {
+      bool banners, Footpath[] footpaths, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     _grid = WorldFrame.Grid(oe, on, TileM);
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
@@ -246,7 +246,7 @@ public static class SceneryBuilder {
     foreach (var e in edges.Where(e => e.Id is "the-mall" or "constitution-hill" or "park-lane"))
       avenues.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + AvenueM);
     Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages,
-      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues);
+      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models);
     frontages?.Add(steps);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
@@ -326,13 +326,19 @@ public static class SceneryBuilder {
     return (e, n) => index.Near(e, n, 0);
   }
 
+  /// <summary>What an OSM railing keeps off where a landmark model stands on the world's footprints in their stead (a hero whose GLB is
+  /// there, a Regent's model): StreetFurniture.RailOutlines.</summary>
+  public static (double[][] Footprint, double FaceM)[] Models(WorldData world, WorldKit kit) =>
+    [.. world.Buildings.SelectMany(b => StreetFurniture.RailOutlines(world.Area, b.Id, b.Footprint, kit.Heritage, kit.Regents))];
+
   /// <summary>Buildings, trees, railings and (with <paramref name="landmarks"/>) the dressed landmarks of a world.json, each kept where
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it). <paramref name="park"/>: is
   /// (e, n) park ground (grass or wood). <paramref name="ridden"/>: is (e, n) on a road the routes ride (Ridden), which no railing section
-  /// touches. <paramref name="avenues"/>: the tree-lined roads, whose trees are planes.</summary>
+  /// touches. <paramref name="avenues"/>: the tree-lined roads, whose trees are planes. <paramref name="models"/>: the footprints a landmark
+  /// model stands on (Models; default the world's), which no railing section touches.</summary>
   static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, Func<double, double, bool> park, bool landmarks = true,
       Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null, Func<double, double, bool>? ridden = null,
-      LineIndex? avenues = null) {
+      LineIndex? avenues = null, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -395,6 +401,11 @@ public static class SceneryBuilder {
     // Railings: a segment every ~2 m along each run, yawed to the run direction. Where OSM draws a run across a ridden road (a park gate
     // standing open, a crossing mapped as one line), the sections reaching onto the carriageway are left out: the lanes stay clear.
     bool OnRoad(Vector3 p) => ridden?.Invoke(p.X + oe, on - p.Z) == true;
+    // A landmark model on OSM footprints the game leaves out (a hero, a Regent's model) stands proud of them, with its own area
+    // railings: an OSM wall or fence there runs through its porticos and arches (Cumberland Terrace's, Apsley House's pier), so no
+    // section stands in a replaced footprint or within the model's parts at railing height (StreetFurniture.RailOutlines)
+    var clear = StreetFurniture.ClearOfBuildings(models ?? Models(world, kit));
+    bool InModel(Vector3 p) => !clear(p.X + oe, on - p.Z, 0);
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();
     var kept = new List<(((int, int), string) Key, Transform3D Xf)>();
     foreach (var run in world.Railings) {
@@ -413,6 +424,7 @@ public static class SceneryBuilder {
         for (var s = 0; s < count; s++) {
           var pos = a + d * ((s + 0.5f) / count);
           if (OnRoad(pos) || OnRoad(pos - half) || OnRoad(pos + half)) continue;
+          if (InModel(pos) || InModel(pos - half) || InModel(pos + half)) continue;
           if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, pos.X + oe, on - pos.Z)) { inMonument++; continue; }
           if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceFurniture(pos.X + oe, on - pos.Z)) continue;
           var model = dressed?.Invoke(pos.X + oe, on - pos.Z) == true && kit.Urban.ContainsKey(fence) ? fence : "";
@@ -548,6 +560,9 @@ public static class SceneryBuilder {
     var onPost = new Transform3D(new Basis(Vector3.Back, Vector3.Up, Vector3.Left), new Vector3(0, 3.3f, kit.LightBox.Position.Z + 0.2f + 0.15f + BannerW / 2));
     var bushes = new Dictionary<((int, int), int, string), List<Transform3D>>();
     var mallSlides = 0;
+    // the kerb lamps (footprint centre and radius, local) and the street bins beside them: a bin goes in once every lamp stands, as one may
+    // have slid onto it (RowSlideM, out of a stand row's gap)
+    var kerbLamps = new List<(Vector3 P, float R)>(); var streetBins = new List<Transform3D>();
     // r > 0: the piece's footprint (r round its centre, half along its X either side) goes to took, for the street kit to keep off
     bool Keep<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf, float r = 0, float half = 0) where K : notnull {
       if (!keep(xf.Origin)) return false;
@@ -594,7 +609,8 @@ public static class SceneryBuilder {
             f += along;
             var (pos, face) = Beside(a[0] + te * f, a[1] + tn * f, te, tn, lightOff, 0, s);
             double le = a[0] + te * f + tn * (s * lightOff), ln = a[1] + tn * f - te * (s * lightOff);
-            if (!isLand(le, ln, lightLand) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;
+            // a park lantern also stands on a paved area inside a park (paved_parks: Canada Gate's apron), never on other paving
+            if (!(isLand(le, ln, lightLand) || lightLand == grassWood && isLand(le, ln, dry) && kit.Vegetation.InPavedPark(le, ln)) || carriageways?.Near(le, ln, 0.5, tag) == true) continue;
             var light = new Transform3D(face.Rotated(Vector3.Up, MathF.PI), pos);   // model's arm points +Z
             var model = mall ? mallLamp ? MallLamp : "ceremonial-lantern" : street ? "modern-lamp" : "park-lantern";
             var alternate = mall ? model : street ? "swan-neck-lamp" : "crown-lantern";
@@ -603,11 +619,11 @@ public static class SceneryBuilder {
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
                 Put(urbanLights, (Tile(pos.X, pos.Z, LightCellM(model)), model), new Transform3D(face, pos));
-                took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos);
+                took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos); kerbLamps.Add((pos, street ? BasketLampR : LampR));
                 if (street) streetLamps?.Add(new Transform3D(face, pos));
                 if (slid) mallSlides++;
               }
-            } else if (Keep(lights, Tile(pos.X, pos.Z), light, LampR)) lamps?.Add(pos);
+            } else if (Keep(lights, Tile(pos.X, pos.Z), light, LampR)) { lamps?.Add(pos); kerbLamps.Add((pos, LampR)); }
             // banners: The Mall's flags on every post; M1's on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is
             // within 17.5 m), on straights only
             if (banners && (mall && (dressed is null || !kit.Urban.ContainsKey("flagpole")) || loop && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1)) Keep(flags, Tile(pos.X, pos.Z), light * onPost);
@@ -629,7 +645,7 @@ public static class SceneryBuilder {
             if (street) { // a bin on the pavement beside a lamp
               if (!isLand(e0 + tn * (s * lightOff), n0 - te * (s * lightOff), dry) || carriageways?.Near(e0 + tn * (s * lightOff) + te * 2.2, n0 - te * (s * lightOff) + tn * 2.2, 0.5, tag) == true) continue;
               var (sp, sf) = Beside(e0, n0, te, tn, lightOff, 2.2f, s);
-              Keep(bins, Tile(sp.X, sp.Z), new Transform3D(sf, sp), BinR);
+              streetBins.Add(new Transform3D(sf, sp));
               continue;
             }
             if (!isLand(e0 + tn * (s * (halfRoad + 2.5)), n0 - te * (s * (halfRoad + 2.5)), [1, 3])) continue;
@@ -649,6 +665,9 @@ public static class SceneryBuilder {
           }
       }
     }
+    // ponytail: each bin against every lamp of the chunk (tens of each); a lamp just across a chunk seam is not seen
+    foreach (var bin in streetBins)
+      if (!kerbLamps.Any(l => new Vector2(l.P.X - bin.Origin.X, l.P.Z - bin.Origin.Z).Length() < l.R + BinR)) Keep(bins, Tile(bin.Origin.X, bin.Origin.Z), bin, BinR);
     if (mallSlides > 0) GD.Print($"[street] {mallSlides} Mall lamps slid along the kerb out of crossing mouths");
     foreach (var (k, l) in lights) steps.Add(p => Multi(p, $"Light_{k.Item1}_{k.Item2}", kit.Light, l, TileCentre(k), PropRange, shadow: kit.Detail == 2));
     foreach (var ((tile, model), l) in urbanLights) {
@@ -704,13 +723,13 @@ public static class SceneryBuilder {
   // The London Central Mosque's GLB (tools/assets/mosque.py, its origin at SITE, heights OD), finished as HeritageDressing finishes it in
   // the network; the primitive only without it (or with --nearby-off).
   const string MosqueGlb = "res://assets/models/landmarks/london-central-mosque.glb";
-  const double MosqueE = 527382, MosqueN = 182715.23;
   static void Mosque(Node parent, Building b, Func<double, double, double, Vector3> L, WorldKit kit) {
     if (!OS.GetCmdlineUserArgs().Contains("--nearby-off") && ResourceLoader.Exists(MosqueGlb)) {
       var scene = GD.Load<PackedScene>(MosqueGlb);
       var node = scene.Instantiate<Node3D>();
+      var site = HeritageDressing.Site("london-central-mosque");
       node.Name = "LondonCentralMosque";
-      node.Position = L(MosqueE, MosqueN, 0);
+      node.Position = L(site.E, site.N, 0);
       parent.AddChild(node);
       foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
         mesh.VisibilityRangeEnd = 1500;

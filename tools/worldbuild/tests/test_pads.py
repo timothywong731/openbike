@@ -43,7 +43,7 @@ def test_front_pad_levels_the_area_to_the_pavement_never_above_ground():
         p = np.asarray(pts, float)
         area = (p[:, 1] > -5) | ((p[:, 1] > -8.5) & (p[:, 0] > 9) & (p[:, 0] < 17))   # 8.5 m wide by the steps at e 9-17
         return np.where(p[:, 1] > 12, 27.5, np.where(area, 27.4, 29.9 - 0.02 * p[:, 0]))
-    region, z, blend = pads.front_pad(fp, [[(0, 0), (20, 0)]], ground=29.8, sample=dtm)
+    region, z, blend, wide = pads.front_pad(fp, [[(0, 0), (20, 0)]], ground=29.8, sample=dtm)
     at = lambda x, y: float(z(np.array([x]), np.array([y]))[0])
     assert np.isclose(at(10, -2), 29.7, atol=.05)                   # the pavement straight out (29.7), not the area floor
     assert np.isclose(at(1, -1), 29.8, atol=.01)                    # capped at the survey's ground where the pavement is higher
@@ -74,6 +74,54 @@ def test_regents_pads_cover_every_surveyed_terrace_part():
         {"ground": 31.0, "footprint": [[30, 0], [40, 0], [40, 12], [30, 12]], "front": []}]}}}
     got = pads.regents_pads(survey, lambda pts: np.full(len(pts), 29.0), bbox=(0, 0, 1000, 1000))
     assert len(got) == 1                                            # a part with no dressed front gets none
-    region, z, _ = got[0]
+    region, z, *_ = got[0]
     assert region.contains(box(105, 196, 115, 199)) and np.isclose(z(np.array([110.0]), np.array([197.0]))[0], 29.0)
     assert pads.regents_pads(survey, lambda pts: np.zeros(len(pts)), bbox=(0, 0, 50, 50)) == []   # outside the area: none
+
+
+def test_front_pad_levels_only_out_from_the_front():
+    """A shallow block (4 m deep): the apron runs out from the front, never behind the block (the two-sided band levelled 3-13 m2
+    slivers behind four fronts), and keeps the wall's base strip inside the footprint."""
+    fp = Polygon([(0, 0), (20, 0), (20, 4), (0, 4)])
+    region, _, _, wide = pads.front_pad(fp, [[(0, 0), (20, 0)]], ground=30.0, sample=lambda pts: np.full(len(pts), 29.5))
+    assert not region.intersects(box(-5, 4.01, 25, 12))                # nothing behind the block
+    assert region.contains(box(1, 0.2, 19, 1.4))                        # the wall's base strip
+    assert region.contains(box(1, -6.9, 19, -0.1))                      # the apron out to APRON_M
+    assert wide.contains(box(1, -20, 19, -0.1)) and not wide.intersects(box(-5, 0.01, 25, 12))   # its blend widens out front only
+    assert not wide.intersects(box(21, -20, 30, -1))                    # not round the end along the street
+
+
+def test_level_blend_widens_with_the_height_difference():
+    """A pad 2.4 m over the DTM eases back at about 0.5 m per 2 m cell within its wide zone, not in the base 2 m blend; a small
+    one keeps it, and so does one with no wide zone (the lido: the cafe backs into the bank, whose ground is the LiDAR's)."""
+    up = lambda h: (lambda e, n: np.full(len(e), h))
+    arr, tf = _dtm(20.0)
+    level_array(arr, tf, [(box(0, 0, 10, 40), up(22.4), 2.0, box(10, 0, 40, 40))])
+    row = arr[20, 10:40]                                               # e 10.5 .. 39.5, out from the pad's east edge
+    assert np.abs(np.diff(row[::2])).max() <= 0.55 and row[0] > 22.3 and np.isclose(row[-1], 20.0)
+    arr, tf = _dtm(20.0)
+    level_array(arr, tf, [(box(0, 0, 10, 40), up(20.2), 2.0, box(10, 0, 40, 40))])
+    assert _at(arr, tf, 12.5, 20.5) == 20.0                             # 0.2 m: the 2 m blend
+    arr, tf = _dtm(20.0)
+    level_array(arr, tf, [(box(0, 0, 10, 40), up(22.4), 2.0, box(10, 0, 40, 20))])
+    assert _at(arr, tf, 12.5, 10.5) > 22.0 and _at(arr, tf, 12.5, 30.5) == 20.0   # widened only within wide
+    arr, tf = _dtm(20.0)
+    level_array(arr, tf, [(box(0, 0, 10, 40), up(22.4), 2.0)])
+    assert _at(arr, tf, 10.5, 20.5) > 22.0 and _at(arr, tf, 12.5, 20.5) == 20.0  # no wide zone: the 2 m blend
+
+
+def test_level_never_raises_the_ground_against_another_building():
+    """Next to a pad, the ground against a building that is not the pad's own stays where it was (no hump up its wall)."""
+    arr, tf = _dtm(20.0)
+    level_array(arr, tf, [(box(0, 0, 10, 40), lambda e, n: np.full(len(e), 21.5), 2.0)], others=box(12, 10, 30, 30))
+    assert _at(arr, tf, 12.5, 20.5) == 20.0 and _at(arr, tf, 11.5, 20.5) < 21.0  # at its wall untouched, easing in before
+    assert _at(arr, tf, 11.5, 2.5) > _at(arr, tf, 11.5, 20.5)                    # away from it, the blend as usual
+
+
+def test_others_are_the_buildings_that_are_not_a_pads_own():
+    survey = {"terraces": {"t": {"origin": [0.0, 0.0], "parts": [
+        {"ground": 30.0, "footprint": [[0, 0], [20, 0], [20, 12], [0, 12]], "front": [[[0, 0], [20, 0]]]}]}}}
+    blds = [Polygon([(0.5, 0.5), (19.5, 0.5), (19.5, 11.5), (0.5, 11.5)]),                 # the terrace's own OSM outline
+            Polygon([(21, 0), (30, 0), (30, 10), (21, 10)])]                               # its neighbour
+    got = pads.others(blds, survey, [])
+    assert got.equals(blds[1])

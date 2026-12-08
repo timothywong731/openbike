@@ -28,6 +28,17 @@ public class VegetationDataTests
         Assert.False(v.InGarden(528205, 183205));   // a flowerbed is not a garden
     }
 
+    [Fact] public void InPavedPark_InsideAPavedParkRingOnly_AndNeverForAnOlderFile()
+    {
+        // vegetation.py's paved_parks: Canada Gate's apron, where a park lantern stands on paving
+        var v = VegetationData.Parse(Json[..Json.LastIndexOf('}')] +
+            """, "paved_parks": [[[529040, 179780], [529070, 179780], [529070, 179800], [529040, 179800], [529040, 179780]]]}""");
+        Assert.True(v.InPavedPark(529056, 179788));
+        Assert.False(v.InPavedPark(529080, 179788));
+        Assert.False(VegetationData.Parse(Json).InPavedPark(529056, 179788));
+        Assert.False(VegetationData.Empty.InPavedPark(529056, 179788));
+    }
+
     [Fact] public void Holes_AreOutOfTheirGardenAndBed_AndFoundFromTheRingMeetingGives()
     {
         // vegetation.py's *_holes line up with the rings: the garden has a pond, the bed none

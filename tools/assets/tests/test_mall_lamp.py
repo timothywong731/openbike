@@ -52,7 +52,7 @@ def test_size_pivot_and_ground(name):
     p = np.concatenate([part["positions"] for part in lamp(name)[0]])
     lo, hi = p.min(0), p.max(0)
     assert abs(lo[1]) < 1e-6 and abs(hi[1] - HEIGHT) < .01, "stands on y = 0, 7.1 m to the ship's spire"
-    assert hi[0] - lo[0] < .8 and hi[2] - lo[2] < 1.5, "footprint: the lanterns across the kerb (z), the pedestal along it"
+    assert hi[0] - lo[0] < 1.5 and hi[2] - lo[2] < .8, "footprint: the lanterns along the kerb (x), the pedestal across it"
     foot = p[p[:, 1] < .01]
     assert np.abs(foot[:, [0, 2]].mean(0)).max() < .01, "the pivot is the pedestal's centre"
 
@@ -95,17 +95,17 @@ def test_two_materials_and_only_the_glass_glows(name):
 
 
 @pytest.mark.parametrize("name", LODS)
-def test_a_ship_crowns_it_broadside_to_the_road(name):
-    """Above the knop, a nef: long along the lanterns' axis (glTF z: broadside to a rider on the road, as the lanterns stand side by
-    side to her; the head turned 90 degrees from the real standards', as the concept draws it), thin along the road (x), its masts
-    taller than its hull is long, as the Commons photographs show it."""
+def test_a_ship_crowns_it_broadside_to_the_carriageway(name):
+    """Above the knop, a nef: long along the lanterns' axis (glTF x, along the kerb, as on the real standards: Historic England
+    1239084, Geograph 2823544; its broadside to the carriageway and the pavement, bow-on to a rider riding along the road), thin
+    across the kerb (z), its masts taller than its hull is long, as the Commons photographs show it."""
     p = np.concatenate([part["positions"] for part in lamp(name)[0]])
     ship = p[p[:, 1] > MEDALLION + .03]
     lo, hi = ship.min(0), ship.max(0)
     size = hi - lo
-    assert .44 <= size[2] <= .60, f"hull {size[2]:.2f} m long"
-    assert size[0] <= .6 * size[2], f"{size[0]:.2f} m across the road"
-    assert size[1] >= 1.05 * size[2], f"{size[1]:.2f} m from keel to spire"
+    assert .44 <= size[0] <= .60, f"hull {size[0]:.2f} m long"
+    assert size[2] <= .6 * size[0], f"{size[2]:.2f} m across the kerb"
+    assert size[1] >= 1.05 * size[0], f"{size[1]:.2f} m from keel to spire"
     assert abs((lo + hi)[[0, 2]] / 2).max() < .06, "over the stem"
 
 

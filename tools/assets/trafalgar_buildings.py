@@ -93,25 +93,31 @@ class Neighbours:
 
     def __init__(self, frame, own, poly):
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-        self.outlines = []
+        self.outlines, self.tops = [], []   # each footprint, and the top the game draws it to (base_h + height_m, m OD)
         for chunk in self.CHUNKS:
             for found in json.loads((kit.DATA / f"chunks/{chunk}/world.json").read_text(encoding="utf-8"))["buildings"]:
                 o = [frame.local(*p[:2]) for p in found["footprint"]]
                 if (found["id"] != own and len(o) > 2 and min(p[0] for p in o) < max(xs) + 5 and max(p[0] for p in o) > min(xs) - 5
                         and min(p[1] for p in o) < max(ys) + 5 and max(p[1] for p in o) > min(ys) - 5):
                     self.outlines.append(o)
+                    self.tops.append(found["base_h"] + found["height_m"])
 
-    def near(self, x, y, d=.5):
-        """Is (x, y) inside another building, or within d of one?"""
-        for o in self.outlines:
-            if inside(o, x, y):
-                return True
+    def top(self, x, y, d=.5):
+        """The highest drawn top of the other buildings (x, y) is inside or within d of, or None."""
+        found = None
+        for o, top in zip(self.outlines, self.tops):
+            hit = inside(o, x, y)
             for (ax, ay), (bx, by) in zip(o, o[1:] + o[:1]):
                 dx, dy = bx - ax, by - ay
                 t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / max(dx * dx + dy * dy, 1e-12)))
-                if math.hypot(x - ax - t * dx, y - ay - t * dy) < d:
-                    return True
-        return False
+                hit = hit or math.hypot(x - ax - t * dx, y - ay - t * dy) < d
+            if hit:
+                found = max(found or top, top)
+        return found
+
+    def near(self, x, y, d=.5):
+        """Is (x, y) inside another building, or within d of one?"""
+        return self.top(x, y, d) is not None
 
     def party(self, poly):
         """Each edge of an anticlockwise polygon: does a neighbour run along most of it?"""
@@ -317,24 +323,41 @@ def window(w, s, z0, h, half, kind, t, f=.2):
                 w.plate(rect(min(inner, outer), max(inner, outer), zb, zb + .34), -.1, .15, t.trim)
 
 
+def doorway(w, s, g, half, h, t, f=.3):
+    """A round-headed doorway from the street g, h to the top of its opening: two dark door leaves with a bronze meeting stile up to
+    a stone transom at the springing, a glazed fanlight in the head, and a stone surround with a keystone standing 0.12-0.13 m out of
+    the wall, as the windows' (the leaves and the glass run in behind it and below it, so no face meets another in a plane)."""
+    zs = g + h - half
+    w.plate(rect(s - half - .06, s + half + .06, g - .14, zs - .06), -.18, .04, "Door")
+    w.plate(rect(s - .035, s + .035, g - .12, zs - .05), -.1, .07, "Bronze")
+    w.plate(rect(s - half - .03, s + half + .03, zs - .1, zs + .04), -.15, .09, t.trim)
+    w.plate([(s - half - .06, zs - .02), (s + half + .06, zs - .02)] + arc(s, zs, half + .06, 0, math.pi), -.18, .03, t.glass)
+    w.plate([(s + half + f, g - .1)] + arc(s, zs, half + f, 0, math.pi) + [(s - half - f, g - .1), (s - half, g - .1)]
+            + arc(s, zs, half, math.pi, 0) + [(s + half, g - .1)], -.12, .12, t.trim)
+    w.plate(rect(s - .2, s + .2, zs + half - .12, zs + half + f + .12), -.09, .13, t.trim)
+
+
 def bays(L, bay):
     n = max(1 if L > 2.4 else 0, round(L / bay))
     return n, [(i + .5) * L / n for i in range(n)]
 
 
-def facade(b, poly, storeys, bay, t, skip=None, edges=None, nb=None):
+def facade(b, poly, storeys, bay, t, skip=None, edges=None, nb=None, over=False):
     """Windows on every face of a mass: so many bays to a face, a window per bay per storey [(sill, height, half width, kind)];
-    none below the ground beside it, nor where a neighbour (nb) stands against the wall. skip(wall, s): leave that bay out."""
+    none below the ground beside it, nor where a neighbour (nb) stands against the wall: with over, only the storeys below that
+    neighbour's drawn top are left out (an end elevation over a lower link: the National Gallery's west end over the Sainsbury Wing's),
+    else the whole bay (a party wall: blank). skip(wall, s): leave that bay out."""
     for w in walls(b, poly):
         if w.L < 2.4 or (edges and not edges(w)):
             continue
         n, places = bays(w.L, bay)
         for s in places:
-            if skip and skip(w, s) or nb and nb.near(*w.at(s, .3)):
+            roof = nb.top(*w.at(s, .3)) if nb else None
+            if skip and skip(w, s) or roof is not None and not over:
                 continue
             ground = w.ground(s)
             for z0, h, half, kind in storeys:
-                if z0 > ground + .45:
+                if z0 > ground + .45 and (roof is None or z0 - .2 > roof):
                     window(w, s, z0, h, min(half, w.L / n / 2 - .55), kind, t)
 
 
@@ -436,7 +459,7 @@ def national_gallery():
         return front(w) and (-10.5 < u < 12 or -37.5 < u < -24.5 or 26 < u < 39.5)
     storeys = [(G + 1.9, 3.0, .75, "hood"), (G + 7.6, 3.5, .8, "pediment")]
     facade(b, body, storeys, 4.6, t, skip=in_portico, edges=front, nb=nb)
-    facade(b, body, [(G + 1.9, 2.8, .7, "rect"), (G + 7.6, 3.2, .75, "rect")], 5.5, t, edges=lambda w: not front(w), nb=nb)
+    facade(b, body, [(G + 1.9, 2.8, .7, "rect"), (G + 7.6, 3.2, .75, "rect")], 5.5, t, edges=lambda w: not front(w), nb=nb, over=True)
     for w in walls(b, body):
         if front(w) and w.L > 3:
             for s in (.55, w.L - .55):
@@ -675,16 +698,17 @@ def south_africa_house():
         column(b, apex[0] + 5.05 * math.cos(a), apex[1] + 5.05 * math.sin(a), G + 5.3, G + 12.75, .42, t)
     # the centre of the square front (HE 1066238: four Corinthian columns carry a projecting balcony and rest on a projecting base,
     # the main entrance; EA LiDAR DSM: the projection 12 m wide about frame x 18, its top at the main balustrade's height): the
-    # rusticated base with the arched entrance, the columns standing on it through three storeys, the entablature broken forward
+    # rusticated base with the round-headed doorway of the main entrance (doors to the street, a fanlight in its head; wave G), the columns standing on it through three storeys, the entablature broken forward
     # over them as the balcony, its balustrade at the attic floor
     front = max(walls(b, poly), key=lambda w: w.L if w.n.y > .9 else 0)
     s_mid = (18.0 - front.a.x) / front.d.x
     base = Wall(b, front.at(s_mid - 5.5, 2.2), front.at(s_mid + 5.5, 2.2))
     low = min(base.ground(s) for s in (0, base.L / 2, base.L)) - .45
     front.plate(rect(s_mid - 5.5, s_mid + 5.5, low, G + 5.0), -.2, 2.2, t.wall)        # (each level clear of the front's courses)
-    front.plate(rect(s_mid - 5.62, s_mid + 5.62, low - .05, G + .93), -.15, 2.3, "Granite")
+    for s0, s1 in ((s_mid - 5.62, s_mid - 1.38), (s_mid + 1.38, s_mid + 5.62)):     # the granite foot, broken by the doorway
+        front.plate(rect(s0, s1, low - .05, G + .93), -.15, 2.3, "Granite")
     front.plate(rect(s_mid - 5.64, s_mid + 5.64, G + 4.92, G + 5.37), -.15, 2.34, t.trim)
-    window(base, base.L / 2, base.ground(base.L / 2) + .15, 4.2, 1.2, "arch", t)           # the entrance
+    doorway(base, base.L / 2, base.ground(base.L / 2), 1.05, 4.0, t)                        # the main entrance
     for s in (base.L / 2 - 3.55, base.L / 2 + 3.55):
         window(base, s, G + 1.3, 2.9, .7, "rect", t)
     for d in (-4.2, -1.4, 1.4, 4.2):
@@ -714,14 +738,28 @@ def grand_buildings():
     mass(b, poly, zc1 + .1, t)
     b.annulus(poly, -.25, .12, G + 5.0, G + 5.45, t.trim)
     entablature(b, poly, zc0, zc1, t, parapet=.6)
-    for w in walls(b, poly):            # shopfronts: dark glazing between stone piers
+    for w in walls(b, poly):            # shopfronts between stone piers
         if w.L < 3:
             continue
         n, places = bays(w.L, 4.2)
         for s in places:
             g = w.ground(s)
             half = min(1.5, w.L / n / 2 - .5)
-            w.plate(rect(s - half, s + half, g + .35, G + 4.35), -.2, .03, t.glass)
+            # wave G (Northumberland Street): one 3 by 4 m pane read as a flat blue panel. A shopfront is a painted stallriser, display
+            # lights onto the lit shop with the sky caught slantwise in their upper glass (as the frontage kit's cut_glass), between
+            # glazing bars, a transom with dark lights over it and a fascia board, its sign left blank. The sky band overlaps the shop
+            # 2 cm and stands 5 mm behind it, so no two faces share a plane; the transom lights stop 2 cm clear inside the transom.
+            rise = G + 3.05 - (g + .62)
+            low, high = g + .62 + .5 * rise, g + .62 + .62 * rise
+            w.plate([(s - half, g + .35), (s + half, g + .35), (s + half, high), (s - half, low)], -.19, .035, "Shop Window")
+            w.plate([(s - half, low - .02), (s + half, high - .02), (s + half, G + 3.05), (s - half, G + 3.05)], -.2, .03, "Glass Sky")
+            w.plate(rect(s - half, s + half, G + 3.07, G + 4.35), -.2, .03, t.glass)
+            # Their ends run 2 cm into the piers and no face lies in another's plane (the QA gate's z-fighting rule).
+            w.plate(rect(s - half - .02, s + half + .02, g - .28, g + .62), -.18, .08, "Door")
+            w.plate(rect(s - half - .02, s + half + .02, G + 3.62, G + 4.37), -.18, .11, "Door")
+            w.plate(rect(s - half - .02, s + half + .02, G + 3.0, G + 3.12), -.045, .065, "Bronze")
+            for k in (-1, 1):
+                w.plate(rect(s + k * half / 3 - .04, s + k * half / 3 + .04, g + .6, G + 3.64), -.03, .05, "Bronze")
             w.plate([(s + half + .25, g - .3), (s + half + .25, G + 4.6), (s - half - .25, G + 4.6), (s - half - .25, g - .3),
                      (s - half, g - .3), (s - half, G + 4.35), (s + half, G + 4.35), (s + half, g - .3)], -.12, .13, t.trim)
     storeys = [(G + 6.3 + 3.6 * k, 2.3, .68, "pediment" if k == 0 else "hood" if k < 3 else "rect") for k in range(5)]

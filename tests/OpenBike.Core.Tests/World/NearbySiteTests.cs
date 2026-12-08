@@ -34,6 +34,15 @@ public class NearbySiteTests
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));
         Assert.False(NearbySite.Replaces(area, feature, new HashSet<string>()));
+        if (replace) Assert.Equal(model, NearbySite.ReplacedBy(area, feature));   // the hero's name, its GLB there or not
+    }
+
+    [Fact]
+    public void ReplacedBy_OnlyTheNetworksMappedFeatures()
+    {
+        Assert.Equal("south-africa-house", NearbySite.ReplacedBy("london_p1", "osm-30734455"));
+        Assert.Null(NearbySite.ReplacedBy("regents_park", "osm-30734455"));
+        Assert.Null(NearbySite.ReplacedBy("london_p1", "osm-1"));
     }
 
     [Fact]

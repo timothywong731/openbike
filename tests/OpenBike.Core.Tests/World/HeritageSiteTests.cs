@@ -47,4 +47,26 @@ public class HeritageSiteTests
         Assert.Contains(new HeritageSite("trafalgar-square", 529989, 180525, false), sites);
         Assert.All(sites, s => Assert.True(s.E is > 525000 and < 532000 && s.N is > 178000 and < 184000, s.Name));   // central London BNG
     }
+
+    static HeritageSite Shipped(string name)
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
+        return Assert.Single(HeritageSite.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json"))).Sites, s => s.Name == name);
+    }
+
+    [Fact]
+    public void ShippedManifest_CarriesTheMosquesSite_TheLegacyWorldAndTheKitsKeepOutReadByName() =>
+        Shipped("london-central-mosque");   // HeritageDressing.Site: SceneryBuilder.Mosque and UrbanDressing.InMonument have no copy of it
+
+    [LondonData]
+    public void TheMosquesSite_StandsOnItsOsmPlot()
+    {
+        // mosque.py's SITE: the GLB's origin in the courtyard between the hall and the north wing, inside the OSM outline's box
+        var site = Shipped("london-central-mosque");
+        var chunk = WorldData.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "1054_365", "world.json")));
+        var fp = Assert.Single(chunk.Buildings, b => b.Id == "osm-5983916").Footprint;
+        Assert.InRange(site.E, fp.Min(p => p[0]), fp.Max(p => p[0]));
+        Assert.InRange(site.N, fp.Min(p => p[1]), fp.Max(p => p[1]));
+    }
 }

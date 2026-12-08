@@ -3,12 +3,19 @@ using OpenBike.Ble.Windows;
 
 namespace OpenBike.Ble.Windows.Tests;
 
+/// <summary>A test of x64 machine code: skipped in any other process (QuitWindowGuard.Install then does nothing).</summary>
+public sealed class X64FactAttribute : FactAttribute
+{
+    public X64FactAttribute() { if (RuntimeInformation.ProcessArchitecture != Architecture.X64) Skip = "the guard's window procedure is x64 code"; }
+}
+
 public sealed class QuitWindowGuardTests
 {
     delegate nint WndProc(nint hwnd, uint msg, nint wParam, nint lParam);
+    const int GwlpWndProc = -4;
     const uint WmClose = 0x0010, WmSysCommand = 0x0112, WmTimer = 0x0113, WmNcLButtonDown = 0x00A1, WmPaint = 0x000F;
 
-    [Fact]
+    [X64Fact]
     public void Proc_IgnoresCloseAndSystemCommands_PassesEverythingElseThroughUntouched()
     {
         var calls = new List<(nint H, uint M, nint W, nint L)>();
@@ -29,14 +36,19 @@ public sealed class QuitWindowGuardTests
         GC.KeepAlive(next);
     }
 
-    [Fact]
-    public void Install_ACloseNoLongerDestroysTheWindow()
+    [X64Fact]
+    public void Install_MakesTheGuardTheWindowProcedure_ACloseNoLongerDestroysTheWindow()
     {
         var hwnd = CreateWindowExW(0, "STATIC", "QuitWindowGuardTests", 0, 0, 0, 10, 10, 0, 0, 0, 0);
         Assert.NotEqual(0, hwnd);
         try
         {
+            var before = GetWindowLongPtrW(hwnd, GwlpWndProc);
             Assert.True(QuitWindowGuard.Install(hwnd));
+            var guard = GetWindowLongPtrW(hwnd, GwlpWndProc);
+            Assert.NotEqual(before, guard);
+            Assert.NotEqual(0, guard);
+            Assert.Equal(0x83, Marshal.ReadByte(guard)); // the thunk's first byte: cmp edx, WM_CLOSE
             SendMessageW(hwnd, WmClose, 0, 0); // DefWindowProc alone would destroy it
             SendMessageW(hwnd, WmSysCommand, 0xF060, 0);
             Assert.True(IsWindow(hwnd));
@@ -50,5 +62,6 @@ public sealed class QuitWindowGuardTests
     static extern nint CreateWindowExW(uint exStyle, string cls, string name, uint style, int x, int y, int w, int h, nint parent, nint menu, nint inst, nint param);
     [DllImport("user32.dll")] static extern nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
     [DllImport("user32.dll")] static extern bool IsWindow(nint hwnd);
+    [DllImport("user32.dll")] static extern nint GetWindowLongPtrW(nint hwnd, int index);
     [DllImport("user32.dll")] static extern bool DestroyWindow(nint hwnd);
 }

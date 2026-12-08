@@ -56,3 +56,33 @@ def test_statue_repo_weight(recipe):
     assert sum(p.stat().st_size for p in files) <= 4 << 20
     for src in recipe.parent.glob("sources/*.glb"):
         assert len(lod(src)[2]) <= 25000, src.name
+
+
+LIONS = Path(__file__).resolve().parents[3] / "game/assets/models/statues"
+
+
+@pytest.mark.parametrize("glb", ["landseer-lion.glb", "landseer-lion-lod1.glb"])
+def test_landseer_lion_patina_is_a_near_neutral_dark_bronze(glb):
+    """Wave G re-finish (0.17 review: the flank read orange-brown, saturation 0.36-0.49 in the golden-hour sun against the concept's
+    0.14): the dark-bronze body is a barely warm black, not 0.17's warm brown (median red 1.36x blue, linear), and not a neutral or
+    greenish black either, which read blue-steel under the overcast sky. The faces' median linear colour has red 1.0-1.2x blue and
+    stays dark (under 0.035), and the game's copy is the ring-fenced build."""
+    gltf, binary = read(LIONS / glb)
+    rgb = np.vstack([accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3] for m in gltf["meshes"] for p in m["primitives"]])
+    r, g, b = np.median(rgb, 0)
+    assert 1.0 <= r / b <= 1.2 and max(r, g, b) < .035, (r, g, b)
+    assert (LIONS / glb).read_bytes() == (Path(__file__).resolve().parents[1] / "statues/landseer-lion" / glb).read_bytes()
+
+
+@pytest.mark.parametrize("glb", ["landseer-lion.glb", "landseer-lion-lod1.glb"])
+def test_landseer_lion_refinish_keeps_its_geometry(glb):
+    """A re-finish only (no regeneration): positions and triangles as at 0.17.0 (e09ebd2)."""
+    import subprocess
+    import tempfile
+    root = Path(__file__).resolve().parents[3]
+    old = subprocess.run(["git", "show", f"e09ebd2:game/assets/models/statues/{glb}"], cwd=root, capture_output=True, check=True).stdout
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / glb).write_bytes(old)
+        _, p0, t0 = lod(Path(tmp) / glb)
+    _, p1, t1 = lod(LIONS / glb)
+    assert np.array_equal(t0, t1) and np.allclose(p0, p1, atol=1e-6)

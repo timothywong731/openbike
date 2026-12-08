@@ -54,7 +54,11 @@ public sealed class WorldKit : IDisposable {
   public readonly Dictionary<string, ArrayMesh> Planting = OpenBike.World.Planting.Load();
   public readonly ArrayMesh Rail, Barrier, Light, Bench, Bin;
   // Built from primitive meshes, slow (tens of ms each): once here, at load, never while a chunk streams in.
-  public readonly ArrayMesh Mosque = SceneryBuilder.MosqueMesh(), Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
+  public readonly ArrayMesh Tower = SceneryBuilder.TowerMesh(), Aviary = SceneryBuilder.AviaryMesh(), Pier = SceneryBuilder.PierMesh();
+  // The mosque's stand-in, only without its GLB or with --nearby-off: built on first use, at load on the main thread (the legacy
+  // world's landmark step, the network's AreaLandmarks).
+  readonly Lazy<ArrayMesh> _mosque = new(SceneryBuilder.MosqueMesh);
+  public ArrayMesh Mosque => _mosque.Value;
   public readonly QuadMesh Banner = SceneryBuilder.BannerCloth(); // the lamp-post banners' cloth: a streamed chunk's first one took ~17 ms to make
   public readonly float BarrierW;
   public readonly Aabb LightBox; // read on the main thread once: banners hang from the post (workers build chunks)
@@ -88,7 +92,8 @@ public sealed class WorldKit : IDisposable {
   }
 
   public void Dispose() { // what this kit made (the loaded .tres materials are shared, cached resources: not ours to release)
-    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct().Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Mosque, Tower, Aviary, Pier, ParkPier]).Distinct()) o.Dispose(); // ParkPier is Pier without the Nash one
+    foreach (var o in Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct().Concat(Bushes).Concat([Rail, Barrier, Light, Bench, Bin, Tower, Aviary, Pier, ParkPier]).Distinct()) o.Dispose(); // ParkPier is Pier without the Nash one
+    if (_mosque.IsValueCreated) _mosque.Value.Dispose();
     Banner.Dispose();
     UnionFlag?.Dispose();
     Frontages?.Dispose();
@@ -233,21 +238,22 @@ public static class WorldLoader {
     steps.Add(p => Instance(p, name, a, c, mat(), rangeEnd, rangeBegin, dropY, fade));
   }
 
-  /// <summary>The terrain shader's surface weights per landcover cell (RGBA: paving, grass, wood, gravel; none = asphalt). Water's banks
-  /// read as grass; the Palace gardens' woods as lawn; the Trafalgar Square precinct as paving; Horse Guards Parade as gravel.
+  /// <summary>The terrain shader's surface weights per landcover cell (RGBA: paving, grass, wood, gravel; none = asphalt). A water cell
+  /// reads as its bank (LandcoverShade: no 2 m grass staircase round a basin in paving); the Palace gardens' woods as lawn; the Trafalgar Square precinct as paving; Horse Guards Parade as gravel.
   /// <paramref name="red"/>: where the asphalt is the Mall's red (the roundabout round the Memorial, PalaceSite.InRedRing; the plaza before the Palace, InRedPlaza), one byte a
   /// cell; null where there is none.</summary>
   static byte[] LandcoverWeights(byte[] lc, TerrainInfo info, bool palace, bool square, out byte[]? red) {
     var rgba = new byte[info.Cols * info.Rows * 4];
+    var shade = LandcoverShade.Classes(lc, info.Cols, info.Rows);
     red = null;
     for (var y = 0; y < info.Rows; y++) {       // texture top = north = last row
       var src = (info.Rows - 1 - y) * info.Cols;
       for (var x = 0; x < info.Cols; x++) {
-        var cls = lc[src + x];
+        var cls = shade[src + x];
         double e = info.E0 + x * info.CellM, n = info.N0 + (info.Rows - 1 - y) * info.CellM;
-        var (r, g, b, a) = cls switch { 0 => (1f, 0f, 0f, 0f), 1 or 2 => (0f, 1f, 0f, 0f), 3 => (0f, 0f, 1f, 0f), _ => (0f, 0f, 0f, 0f) };
+        var (r, g, b, a) = cls switch { 0 => (1f, 0f, 0f, 0f), 1 => (0f, 1f, 0f, 0f), 3 => (0f, 0f, 1f, 0f), _ => (0f, 0f, 0f, 0f) };
         if (palace && cls == 3) { var blend = (float)PalaceSite.GardenBlend(e, n); (g, b) = (blend, 1 - blend); }
-        if (square && cls != 2 && NearbySite.TrafalgarPrecinct(e, n)) (r, g, b, a) = (1, 0, 0, 0);
+        if (square && NearbySite.TrafalgarPrecinct(e, n)) (r, g, b, a) = (1, 0, 0, 0);   // the basins' floors too: paving round them
         if (cls is 0 or 4 && NearbySite.HorseGuardsParade(e, n)) (r, g, b, a) = (0, 0, 0, 1);
         var plaza = palace && cls is 0 or 4 && PalaceSite.InRedPlaza(e, n);   // the plaza before the Palace: red asphalt, paved or road
         if (plaza) (r, g, b, a) = (0, 0, 0, 0);

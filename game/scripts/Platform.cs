@@ -17,9 +17,13 @@ public static class Platform {
   public static uint DoubleClickMs { get { try { return DoubleTap.WindowMs(GetDoubleClickTime()); } catch (Exception) { return DoubleTap.WindowMs(null); } } }
   [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetDoubleClickTime();
 
-  /// <summary>The app is quitting (App.Shutdown: the close request or the tree exiting): from now on the main window ignores further closes,
-  /// drags and timers, and no window message reaches Godot, whose 4.7.2 window procedure can crash the shutdown (QuitWindowGuard).</summary>
+  static bool _guarded;
+  /// <summary>The app is quitting (App.QuitQuietly, App.Shutdown: the close request or the tree exiting): from now on the main window
+  /// ignores further closes, drags and timers, and no window message reaches Godot, whose 4.7.2 window procedure can crash the shutdown
+  /// (QuitWindowGuard). Once per process: a second call does nothing (no second thunk). Main thread.</summary>
   public static void GuardWindowForQuit() {
+    if (_guarded) return;
+    _guarded = true;
     if (!QuitWindowGuard.Install((nint)Godot.DisplayServer.WindowGetNativeHandle(Godot.DisplayServer.HandleType.WindowHandle)))
       OpenBike.Core.Diagnostics.DiagLog.Write("quit guard not installed"); // not x64, or SetWindowLongPtrW failed: a crash at exit is unguarded
   }

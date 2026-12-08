@@ -46,7 +46,7 @@
     {
      "file": "marylebone-venetian",
      "height": 18.44,
-     "sign_base": 0,
+     "sign_base": 32,
      "roof": "parapet",
      "storeys": 5,
      "eaves": 17.4
@@ -62,7 +62,7 @@
     {
      "file": "baker-arch",
      "height": 18.05,
-     "sign_base": 0,
+     "sign_base": 32,
      "roof": "mansard",
      "storeys": 5,
      "eaves": 15.75
@@ -734,6 +734,120 @@
      "roof": "mansard",
      "storeys": 7,
      "eaves": 22.26
+    }
+   ]
+  },
+  {
+   "bay": "MansionHotel",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "portland-hotel",
+     "height": 28.99,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 8,
+     "eaves": 27.95
+    },
+    {
+     "file": "portland-hotel-entrance",
+     "height": 28.99,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 8,
+     "eaves": 27.95
+    },
+    {
+     "file": "portland-hotel-mansard",
+     "height": 28.28,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 8,
+     "eaves": 25.48
+    },
+    {
+     "file": "portland-hotel-entrance-mansard",
+     "height": 28.28,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 8,
+     "eaves": 25.48
+    }
+   ]
+  },
+  {
+   "bay": "MansionBlock",
+   "width": 6.4,
+   "files": [
+    {
+     "file": "marylebone-mansion",
+     "height": 24.94,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 7,
+     "eaves": 23.88
+    },
+    {
+     "file": "marylebone-mansion-gable",
+     "height": 24.94,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 7,
+     "eaves": 24.94
+    },
+    {
+     "file": "marylebone-mansion-mansard",
+     "height": 26.18,
+     "sign_base": 0,
+     "roof": "mansard",
+     "storeys": 8,
+     "eaves": 23.88
+    },
+    {
+     "file": "marylebone-mansion-arched",
+     "height": 26.18,
+     "sign_base": 0,
+     "roof": "mansard",
+     "storeys": 8,
+     "eaves": 23.88
+    }
+   ]
+  },
+  {
+   "bay": "LowShop",
+   "width": 5.0,
+   "files": [
+    {
+     "file": "low-shop-parade",
+     "height": 8.29,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 7.23
+    },
+    {
+     "file": "low-shop-stucco",
+     "height": 8.27,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 7.23
+    },
+    {
+     "file": "low-shop-mansard",
+     "height": 9.53,
+     "sign_base": 56,
+     "roof": "mansard",
+     "storeys": 3,
+     "eaves": 7.23
+    },
+    {
+     "file": "low-shop-red-mansard",
+     "height": 9.53,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 3,
+     "eaves": 7.23
     }
    ]
   }

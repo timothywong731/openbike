@@ -17,6 +17,7 @@ import json
 import math
 import struct
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import bpy
@@ -69,7 +70,13 @@ class Bay(KitMesh):
         # Window dressings: stone and stucco fronts get moulded architraves under cornice hoods, brick ones gauged arches and keystones.
         self.dress = "architrave" if wall in STONE_WALLS else "keystone" if wall in BRICK_WALLS else None
         self.dressed = []         # architrave footprints (x0, x1, z0, z1): a window crowding its neighbour's keeps a plain lintel
+        self.fronts = set()       # the faces front() adds: lone planes, which finish_object keeps facing the street
+        self.slots = []           # display props (start face, end face, code): shown()
         self.box(0, .073, -.17, width-.012, .12, .423, "shadow")
+
+    def front(self, y, points, color, sheen=False):
+        self.fronts.add(len(self.faces))
+        super().front(y, points, color, sheen)
 
     stagger = 0   # M12's elevations (main sets it): stacked bands step back a millimetre in turn, so no two share an edge (the QA weld)
 
@@ -215,22 +222,7 @@ class Bay(KitMesh):
         self.lathe(x,.125,[(top-.53,.129),(top-.40,.061)],"lamp-shade",8)
         self.lathe(x,.125,[(top-.557,.042),(top-.535,.059),(top-.519,.037)],"lamp-bulb",8)
         if display == "fashion":
-            for j in range(3):
-                xx=x+(j-1)*w*.26
-                hem=bottom+h*(.12+.053*j)
-                shoulders=bottom+h*(.57+.026*((j+alternate)%3))
-                w0=min(.145,w*.107)
-                self.box(xx,.133,bottom+.032,w0*1.6,.137,.076,"shelf",bevel=.019)
-                self.beam((xx,.133,bottom+.09),(xx,.133,hem+.045),.018,"iron",4)
-                top=shoulders+.085
-                shape=[(-w0*.79,hem),(w0*.79,hem),(w0,shoulders-.20),(w0*.76,shoulders),
-                       (w0*.36,top),(-w0*.34,top),(-w0*.76,shoulders),(-w0,shoulders-.20)]
-                n=len(shape)
-                self.add([(xx+u,y,z) for y in (.072,.156) for u,z in shape],
-                         [tuple(range(n)),tuple(reversed(range(n,n*2)))]+
-                         [(k,k+n,(k+1)%n+n,(k+1)%n) for k in range(n)],
-                         ("cloth","ochre","book")[(j+alternate)%3])
-                self.box(xx,.164,shoulders-.25,w0*.82,.018,.041,"shelf")
+            self.fashion(x, bottom+.05, w, top, 3*alternate)
         else:
             for row in range(2):
                 rise=bottom+.20+row*h*.24
@@ -253,6 +245,50 @@ class Bay(KitMesh):
                     else:
                         self.box(xx,.13,rise,w*.111,.102,hh,shade,bevel=.008)
             self.box(x,.20,bottom+.012,w*.78,.081,.075,"paint")
+
+    @contextmanager
+    def shown(self, slot, states):
+        """The faces added inside show only in the given states (0-2) of display slot `slot` (0-6). frontages.gdshader rolls one state
+        per slot per bay and folds the other states' faces away, so the bays of one elevation dress their windows differently."""
+        assert 0 <= slot <= 6 and states and all(0 <= s <= 2 for s in states), (slot, states)   # slot 7 reaches UV2.y 0.25: every state shows
+        start = len(self.faces)
+        yield
+        self.slots.append((start, len(self.faces), 1 + 8*slot + sum(1 << s for s in states)))
+
+    def mannequin(self, x, z, tone, legs="sash", hem=.5):
+        """A display figure at life size (1.74 m) whatever the window: legs, a dress or coat from hem up, a head."""
+        self.rectangular(x, .12, [(z, .2, .1), (z+.82, .28, .13)], legs)
+        self.rectangular(x, .12, [(z+hem, .44 if hem < .7 else .36, .16), (z+.98, .28, .13), (z+1.3, .34, .15), (z+1.46, .40, .13)], tone)
+        self.box(x, .12, z+1.44, .16, .17, .3, "sash")
+
+    def fashion(self, x, floor, w, top, slot):
+        """A department store's window, after look-only Commons photographs of Selfridges' windows (content/urban/SOURCES.md): a few
+        life-size figures and props in a scene, never the same in two windows. Three slots across the window (their spacing follows its
+        width, the props do not), each with two alternatives or none, rolled per bay (shown): a figure or a plinth with a bag on the
+        left, a figure on a low plinth or a tall plinth with a bag in the middle, a figure or discs hung on a line on the right."""
+        tones = ("cloth", "book", "ochre", "wine", "ink")
+        sunk = floor - .006   # the other state's props stand 6 mm deeper in the shelf: no coplanar bases where both are kept
+        for k, u in enumerate((-.3, 0, .3)):
+            cx, tone = x + u*w, tones[(k + slot) % 5]
+            if k == 1:
+                with self.shown(slot+k, (0, 2)):
+                    self.box(cx, .12, floor, .56, .17, .14, "sash")
+                    self.mannequin(cx, floor+.12, tone, hem=.75 if slot else .45)
+                with self.shown(slot+k, (1,)):
+                    self.box(cx, .12, sunk, .4, .13, .866, "sash")
+                    self.box(cx+.02, .12, floor+.84, .3, .09, .28, tones[(k + slot + 2) % 5])
+                continue
+            with self.shown(slot+k, (0,)):
+                self.mannequin(cx, floor, tone, legs="ink" if k == 0 else "sash", hem=.75 if k == 0 else .5)
+            with self.shown(slot+k, (1,)):
+                if k == 0:
+                    self.box(cx, .12, sunk, .42, .16, .526, "sash")
+                    self.box(cx-.03, .12, floor+.5, .28, .1, .24, "gold" if slot else "bag")
+                else:   # discs on a line from the window's head
+                    hang = top-.08
+                    self.beam((cx, .12, floor+1.5), (cx, .12, hang), .006, "iron", 4)
+                    for dz, r in ((1.62, .3), (2.25, .22)):
+                        self.beam((cx, .095, floor+dz), (cx, .145, floor+dz), r, tones[(k + slot + 3) % 5], 6)
 
     def shop(self, w, h, fabric=None, framed=True, display="books"):
         self.box(0, .022, .27, w+.16, .019, h-.21, "reveal")
@@ -350,7 +386,7 @@ class Bay(KitMesh):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.verts, [], self.faces)
         assert not mesh.validate(), name
-        finishes = self.finishes
+        origin = range(len(self.faces))   # each face's index in self.faces
         # Fix primitive winding once here. Each closed component has outward normals.
         import bmesh
         bm = bmesh.new()
@@ -360,14 +396,15 @@ class Bay(KitMesh):
             for i, f in enumerate(bm.faces):
                 f[index] = i
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-            finishes = [self.finishes[f[index]] for f in bm.faces]
+            origin = [f[index] for f in bm.faces]
             bm.faces.layers.int.remove(index)
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-        # M12: a fascia's lettering faces the street. The recalculation can turn a lone face round, which had hidden the names on
-        # half the premises fronts (F3) from the street.
+        # A lone plane (a pane, a display, a fascia's lettering) faces the street. The recalculation turns about a third of them round
+        # (a flat part has no outside), which had hidden the names on half the premises fronts (F3, fixed in M12) and, until wave G,
+        # a third of the pre-M12 elevations' panes, whose back faces the game culls.
         bm.normal_update()
-        for f, (finish, _) in zip(bm.faces, finishes, strict=True):
-            if finish == "sign" and f.normal.y < 0:
+        for f, i in zip(bm.faces, origin, strict=True):
+            if (i in self.fronts or self.finishes[i][0] == "sign") and f.normal.y < 0:
                 f.normal_flip()
         bm.to_mesh(mesh)
         bm.free()
@@ -376,7 +413,12 @@ class Bay(KitMesh):
         uv = mesh.uv_layers.new(name="UVMap")
         finish_uv = mesh.uv_layers.new(name="FinishMask")
         mesh.update()
-        for face, (finish, _) in zip(mesh.polygons, finishes, strict=True):
+        # A display prop's slot code (shown) rides in the finish UV's v as code/256, under 0.25: frontages.gdshader reads it there.
+        code = [0] * len(self.faces)
+        for start, end, c in self.slots:
+            code[start:end] = [c] * (end - start)
+        for face, i in zip(mesh.polygons, origin, strict=True):
+            finish = self.finishes[i][0]
             rgb, mask = FINISH[finish]
             rgb = tuple(linear(int(rgb[i:i+2],16)/255) for i in (0,2,4))
             # UVs on all planes, in metres. Only fascia faces use normalized atlas coordinates.
@@ -385,7 +427,8 @@ class Bay(KitMesh):
             if use_local_uv:
                 left, right = min(v.x for v in points), max(v.x for v in points)
                 low, high = min(v.z for v in points), max(v.z for v in points)
-            phase = .5 + .47 * math.sin(left*71.1 + low*26.7) if finish == "room-pane" else .5
+            # glTF stores v flipped (1 - v): a display prop's code reaches the GLB and Godot's UV2.y as code / 256
+            phase = .5 + .47 * math.sin(left*71.1 + low*26.7) if finish == "room-pane" else 1 - code[i] / 256 if code[i] else .5
             for loop in face.loop_indices:
                 p = mesh.vertices[mesh.loops[loop].vertex_index].co
                 colors.data[loop].color = (*rgb,1)
@@ -411,7 +454,7 @@ class Turret(Bay):
 
     def __init__(self):
         KitMesh.__init__(self)
-        self.wall, self.backed, self.dress, self.dressed = "stone", False, None, []
+        self.wall, self.backed, self.dress, self.dressed, self.fronts, self.slots = "stone", False, None, [], set(), []
         self.width = self.height = self.foot = 0
         self.roof_kind = "dome"
         r = self.DRUM
@@ -632,7 +675,7 @@ def park_mansion():
     b=Bay(5.3,19.4,"stone")
     b.band(.25,4.15,.13,"shadow",inset=.013,back=.025)
     for step in (0.52,1,1.48,1.96,2.44,2.92,3.40,3.867):
-        b.band(step,.03,.14,"stone",inset=.024,back=.117)
+        b.band(step,.03,.135,"stone",inset=.024,back=.117)   # wave G: 6 mm behind the fanlight, now it faces the street
     b.arch(2.4,2.9,1.2)
     for x in (-.6,.6):
         b.sash(x,.9,.88,2.84,face=.24,frame="bronze",rows=3)
@@ -943,6 +986,149 @@ def oxford_ionic_store():
     return b
 
 
+# Wave G (0.17 review): three families for the heights the kit did not reach, so fewer fronts are stretched or squashed past a storey
+# (LondonFrontages.Fits). Composed from open references, look-only: Historic England list entries, OSM storey counts, the EA LiDAR
+# eaves and Geograph photographs on Wikimedia Commons (content/urban/SOURCES.md). Each has two parapet (or gable) and two mansard
+# elevations of one height a roofline, as the other families.
+#
+# MansionHotel: the Portland-stone hotel and mansion block of 1900-1935 (The Cumberland at Marble Arch, 1933; the Knightsbridge,
+# Bryanston Street and Northumberland Avenue blocks): six storeys over a podium storey, paired windows (architraves on the lower two),
+# iron balconettes on the first and sixth, the main cornice, then an attic storey and a balustrade, or a slate mansard. The first of each
+# roofline's pair has the shop podium (plate glass between stone piers, as the concept's Oxford Street stone block); the second a
+# rusticated hotel or mansion entrance floor (LondonFrontages pins the one the building's shops call for).
+HOTEL_W = 6.0
+HOTEL_FLOORS = (5.95, 9.15, 12.35, 15.55, 18.75, 21.95)   # six upper storeys of 3.2 m; the main cornice at 25.0
+
+
+def portland_hotel(shops, roof, giant=False):
+    w = HOTEL_W
+    b = Bay(w, 25.0, "stone")
+    if shops:
+        b.shop(w-1.3, 4.3, framed=False, display="records")
+        for edge in (-1, 1):
+            b.box(edge*(w/2-.31), .12, .25, .6, .24, 4.75, "stone", bevel=.02)   # the piers between the shopfronts
+    else:
+        b.band(.23, 4.55, .10, "shadow", inset=.016, back=.012)
+        for z in (.7, 1.4, 2.1, 2.8, 3.5, 4.2):
+            b.band(z, .04, .13, "stone", inset=.03, back=.09)
+        b.box(0, .07, .26, 1.7, .14, 3.2, "reveal")
+        b.box(0, .18, .3, 1.4, .12, 2.86, "paint", bevel=.02)
+        b.box(0, .17, 3.46, 2.3, .26, .3, "cream", bevel=.03)
+        for x in (-1.85, 1.85):
+            b.sash(x, 1.05, 1.15, 2.4, face=.24, frame="bronze", rows=3, lintel=False)
+    b.cornice(5.07, True)
+    if giant:
+        b.pilasters(8.85, 12.7, .26, "stone", .5)   # the giant order through the second to fifth storeys
+    dress = b.dress
+    for k, z in enumerate(HOTEL_FLOORS):
+        b.dress = dress if k < 2 else None   # architraves on the first two storeys, plain stone lintels above
+        for x in (-1.42, 1.42):
+            b.sash(x, z, 1.34, 2.25 if k == 0 else 2.0, frame="sash", rows=2)
+        if k in (0, 5):
+            b.balcony(z-.31, w-.5)
+        b.band(z-.39, .07, .17, "stone")   # clear of the podium cornice's top band (5.55)
+    b.dress = dress
+    b.cornice(25.0, True)
+    if roof == "parapet":
+        for x in (-1.42, 1.42):
+            b.sash(x, 25.75, 1.2, 1.35, frame="sash", rows=1, lintel=False)
+        b.band(27.4, .5, .2, "stone")   # under the balustrade's plinth (27.91)
+        b.roof("parapet", foot=27.95, accent="cream")
+        b.rows = 8
+    else:
+        b.roof("mansard", foot=25.48, accent="cream", xs=(-1.42, 1.42), rise=2.8)
+        b.rows = 7
+    return b
+
+
+# MansionBlock: Marylebone's red-brick mansion flats of 1880-1910 (Portman Mansions, Bickenhall Mansions; the red-brick blocks of
+# Gloucester Place, York Street and Glentworth Street): seven storeys of red brick with stone string courses at each floor, a column
+# of stone-dressed oriels through the first four floors beside a column of single windows, a stone-faced ground floor with the
+# entrance, and a coped parapet, a shaped Dutch gable over the oriel column or a slate mansard.
+BLOCK_W = 6.4
+BLOCK_FLOORS = (4.4, 7.6, 10.8, 14.0, 17.2, 20.4)
+
+
+def mansion_block(roof, oriels=True, wall="brick"):
+    w = BLOCK_W
+    b = Bay(w, 24.94, wall)
+    b.band(.22, 3.48, .10, "stone", inset=.016, back=.012)   # the stone-faced ground floor
+    for z in (.9, 1.6, 2.3, 3.0):
+        b.band(z, .04, .13, "shadow", inset=.03, back=.09)
+    b.box(1.75, .08, .26, 1.4, .16, 2.9, "reveal")   # the entrance: a panelled door under a fanlight in a stone surround
+    b.box(1.75, .2, .3, 1.1, .09, 2.2, "paint", bevel=.02)
+    b.cut_glass(1.75, 2.6, 1.1, .45, .17)
+    b.box(1.75, .17, 2.55, 1.1, .06, .06, "sash")   # the fanlight's transom, on which its glass stands
+    b.box(1.75, .22, 3.16, 1.7, .3, .26, "cream", bevel=.03)
+    b.sash(-1.25, .95, 1.7, 2.2, face=.24, rows=3, lintel=False)
+    b.band(3.7, .22, .25, "cream")
+    for k, z in enumerate(BLOCK_FLOORS):
+        b.band(z-.32, .1, .19, "cream", inset=.024, back=.016)   # a stone string course at each floor's sill line
+        b.sash(1.75, z, 1.25, 2.1 if k < 5 else 1.8, rows=3)
+        if oriels and k < 4:
+            levels = [(z-.18, 3.1, .5), (z-.06, 3.0, .56), (z+2.3, 3.0, .56), (z+2.44, 3.14, .52)]
+            b.rectangular(-1.25, .2, levels, wall, bevel=.16)   # its front at y .48
+            for x, lw in ((-2.25, .62), (-1.25, 1.06), (-.25, .62)):
+                b.box(x, .49, z+.17, lw+.08, .04, 1.98, "reveal")
+                b.cut_glass(x, z+.21, lw, 1.86, .513)
+                for t in (-.5, .5):   # the sash's sides and transom cross the glass, which stands on them
+                    b.box(x+lw*t, .5, z+.18, .05, .04, 1.96, "sash")
+                b.box(x, .5, z+1.3, lw, .04, .05, "sash")
+            b.box(-1.25, .26, z+.06, 3.1, .58, .1, "stone", bevel=.04)   # the transom band, proud of the oriel's sides
+        elif oriels and k == 4:
+            b.sash(-1.25, z, 1.6, 2.1, rows=3)
+            b.box(-1.25, .28, z-.3, 3.1, .56, .16, "cream", bevel=.03)   # the oriel column's balcony slab
+        else:
+            for x in (-2.05, -.45):
+                if not oriels and k == 0:
+                    b.arched_sash(x, z, 1.0, 1.75)   # the first floor's arched windows
+                else:
+                    b.sash(x, z, 1.0, 2.1 if k < 5 else 1.8, rows=3 if oriels else 2)
+    b.cornice(23.45)
+    if roof == "parapet":
+        b.roof("parapet", foot=23.88)
+    elif roof == "gable":
+        # A shaped Dutch gable over the oriel column, coped in stone, with a round window; the rest of the bay a coped parapet.
+        b.box(1.6, .0, 23.84, 3.2-.012, .28, 1.0, wall)
+        b.box(1.6, .0, 24.84, 3.2-.012, .36, .1, "stone", bevel=.02)
+        x0, x1, base = -2.95, .45, 23.88
+        shape = [(x0, base), (x1, base), (x1, base+1.3), (x1-.35, base+1.3), (x1-.35, base+2.3), (x1-.95, base+3.0),
+                 (x0+.95, base+3.0), (x0+.35, base+2.3), (x0+.35, base+1.3), (x0, base+1.3)]
+        n = len(shape)
+        b.add([(x, y, z) for y in (-.06, .2) for x, z in shape],
+              [tuple(range(n)), tuple(reversed(range(n, 2*n)))] + [(i, i+n, (i+1) % n+n, (i+1) % n) for i in range(n)], wall)
+        for (xa, za), (xb, zb) in zip(shape[2:-1], shape[3:]):
+            b.beam((xa, .23, za+.04), (xb, .23, zb+.04), .06, "stone", 4)
+        b.box(-1.25, .2, base+1.25, .9, .06, .9, "reveal")
+        b.cut_glass(-1.25, base+1.3, .8, .8, .232)
+        b.box(-1.25, .232, base+1.68, .8, .03, .04, "sash")
+        b.box(-1.25, .232, base+1.3, .04, .03, .8, "sash")
+        b.roof("gable")
+        b.top = 24.94
+    else:
+        b.roof("mansard", foot=23.88, xs=(-1.25, 1.75))
+    b.rows = 7
+    return b
+
+
+# LowShop: the two-storey shop of a Victorian or inter-war parade (8-11 m, where the four-storey shop squashed below 0.55): a shopfront
+# with its fascia and awning, one storey of two windows over it, a cornice, and a coped or balustraded parapet or a slate mansard.
+LOW_W = 5.0
+
+
+def low_shop(wall, roof, display, accent="stone"):
+    w = LOW_W
+    b = Bay(w, 7.2, wall)
+    b.shop(w-.5, 3.3, fabric=display in ("produce", "bakery"), display=display)
+    b.band(3.98, .2, .24, accent)
+    for x in (-1.2, 1.2):
+        b.sash(x, 4.55, 1.2, 1.9, rows=3)
+    b.cornice(6.75)
+    b.roof(roof, foot=7.23, accent=accent, xs=(-1.2, 1.2))
+    b.rows = 2
+    return b
+
+
 # Window rows below the roofline of the hand-built elevations (the VARIANTS count theirs).
 ROWS = {"stock-grocer": 3, "edwardian-bay": 4, "terracotta-retail": 6, "carlton-terrace": 4, "carlton-pavilion": 4,
         "admiralty-office": 4, "london-mews": 2, "tudor-court": 3, "nash-terrace": 4, "park-mansion": 4, "baker-bay": 4,
@@ -1204,13 +1390,28 @@ M12 = {
     "marylebone-narrow-fanlight": lambda: detailed_front("marylebone-stock-terrace", _FANLIGHT, NARROW_W),
     "oxford-ionic-store": oxford_ionic_store,
 }
+# Wave G: the tall Portland-stone hotel, Marylebone's red-brick mansion block and the two-storey shop, welded as M12's.
+WAVE_G = {
+    "portland-hotel": lambda: portland_hotel(True, "parapet"),
+    "portland-hotel-entrance": lambda: portland_hotel(False, "parapet", giant=True),
+    "portland-hotel-mansard": lambda: portland_hotel(True, "mansard"),
+    "portland-hotel-entrance-mansard": lambda: portland_hotel(False, "mansard", giant=True),
+    "marylebone-mansion": lambda: mansion_block("parapet"),
+    "marylebone-mansion-gable": lambda: mansion_block("gable"),
+    "marylebone-mansion-mansard": lambda: mansion_block("mansard"),
+    "marylebone-mansion-arched": lambda: mansion_block("mansard", oriels=False, wall="terra"),
+    "low-shop-parade": lambda: low_shop("stock", "parapet", "bakery"),
+    "low-shop-stucco": lambda: low_shop("cream", "parapet", "fashion", accent="stone"),
+    "low-shop-mansard": lambda: low_shop("stock", "mansard", "produce", accent="cream"),
+    "low-shop-red-mansard": lambda: low_shop("brick", "mansard", "books"),
+}
 
 
 # The game's bay families (LondonBay) and their four elevations with their sign-atlas rows (frontage_signs.py, eight names a row
 # block): for the families with a roofline (LondonFacades.HasRoofline) the two parapets first, then the two mansards.
 FAMILIES = {
     "BrickShop": [("baker-tiled-public-house", 0), ("baker-cafe-terrace", 8), ("baker-brick", 56), ("baker-cream-bakery", 8)],
-    "StoneArch": [("marylebone-venetian", 0), ("marylebone-brasserie", 16), ("baker-arch", 0), ("portman-restaurant", 16)],
+    "StoneArch": [("marylebone-venetian", 32), ("marylebone-brasserie", 16), ("baker-arch", 32), ("portman-restaurant", 16)],
     "DepartmentStore": [("orchard-stone", 32), ("oxford-beaux-arts", 40), ("oxford-strand-dining", 16), ("oxford-silk-emporium", 32)],
     "BrickRetail": [("oxford-polychrome-brick", 40), ("oxford-terracotta-grill", 16), ("oxford-brick", 32), ("oxford-books-arcade", 40)],
     "CurtainWall": [("oxford-glass", 32), ("oxford-smoked-glass", 32), ("oxford-modern-plate-glass", 8), ("oxford-modernes-fin", 32)],
@@ -1233,6 +1434,11 @@ FAMILIES = {
     "EdwardianBay": [("edwardian-bay", 0), ("edwardian-double-bay", 0), ("edwardian-fanlight-terrace", 0), ("edwardian-stone-oriel", 0)],
     "TerracottaRetail": [("terracotta-retail", 40), ("oxford-green-faience", 8), ("oxford-cream-tile-tearoom", 24),
                          ("oxford-oxblood-tavern", 0)],
+    "MansionHotel": [("portland-hotel", 32), ("portland-hotel-entrance", 32), ("portland-hotel-mansard", 32),
+                     ("portland-hotel-entrance-mansard", 32)],
+    "MansionBlock": [("marylebone-mansion", 0), ("marylebone-mansion-gable", 0), ("marylebone-mansion-mansard", 0),
+                     ("marylebone-mansion-arched", 0)],
+    "LowShop": [("low-shop-parade", 8), ("low-shop-stucco", 32), ("low-shop-mansard", 56), ("low-shop-red-mansard", 40)],
 }
 OWN_ROOFS = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # no roofline split (LondonFacades.HasRoofline)
 TURRET = "lead-dome-turret"
@@ -1275,14 +1481,15 @@ def main():
     models.extend((recipe[0], lambda ref=ref, recipe=recipe: detailed_front(ref, recipe))
                   for ref, pair in DETAILED_FRONTS for recipe in pair)
     models.extend(M12.items())
-    assert len(models) == len({name for name,_ in models}) == 77
+    models.extend(WAVE_G.items())
+    assert len(models) == len({name for name,_ in models}) == 89
     models.append((TURRET, Turret))
     bays = {}
     for i,(name,model) in enumerate(models):
-        Bay.stagger = int(name in M12)
+        Bay.stagger = int(name in M12 or name in WAVE_G)
         bay = bays[name] = model()
         bay.rows = getattr(bay, "rows", None) or ROWS.get(name)
-        ob = bay.finish_object(name, material, weld=name in M12)
+        ob = bay.finish_object(name, material, weld=name in M12 or name in WAVE_G)
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.objects.active = ob
         ob.select_set(True)

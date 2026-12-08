@@ -28,7 +28,7 @@ public class FrontageKitTests
             foreach (var e in f.Files)
             {
                 Assert.True(File.Exists(Path.Combine(Root(), "game/assets/models/frontages", e.File + ".glb")), e.File);
-                Assert.InRange(e.Height, 7, 27);
+                Assert.InRange(e.Height, 7, 30);   // wave G: the Portland-stone hotel stands to 29 m
                 Assert.InRange(e.SignBase, 0, 56);
                 Assert.InRange(e.Storeys, 2, 8);   // M12: storeys and eaves, which LondonFrontages fits families by
                 Assert.InRange(e.Eaves, 6, e.Height);
