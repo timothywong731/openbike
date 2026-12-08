@@ -14,7 +14,7 @@ from shapely.ops import unary_union
 
 from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter
 from .geo import road_points, wgs84_to_bng
-from .roads import highway_width, resample
+from .roads import highway_width, resample, underground
 
 SIZE = lidar.TILE_M
 BARRIER_IN_M = 12.0   # set back along the side street from the junction, as M1's game placed them...
@@ -139,12 +139,12 @@ def _below(pts, h, under, half=0.0):
 
 
 def side_streets(lines, skip, extent, dtm, under=()):
-    """Visible, non-rideable roads clipped to extent (Overpass returns whole ways; the DTM only covers the area), every 4 m.
-    Inside a network carriageway (under: [([(e, n, h)], width_m)]) a side street never stands above the road, so the ridden
+    """Visible, non-rideable roads clipped to extent (Overpass returns whole ways; the DTM only covers the area), every 4 m; never an
+    underground one (roads.underground: the Piccadilly Underpass under Hyde Park Corner's island). Inside a network carriageway (under: [([(e, n, h)], width_m)]) a side street never stands above the road, so the ridden
     ribbon stays on top (the DTM put Spring Gardens' mouth 10 cm over The Mall's smoothed height: a raised slab on the route)."""
     out = []
     for t, p, i in lines:
-        if skip(t, i) or len(p) < 2:
+        if skip(t, i) or len(p) < 2 or underground(t):
             continue
         clipped = LineString(p).intersection(extent)
         for k, piece in enumerate(getattr(clipped, "geoms", [clipped])):

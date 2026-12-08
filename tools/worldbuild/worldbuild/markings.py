@@ -17,7 +17,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 from . import osm as osmmod
-from .roads import NON_ROAD, highway_width
+from .roads import NON_ROAD, highway_width, underground
 
 ROOT = Path(__file__).resolve().parents[1]
 # The Royal Parks' ceremonial red: The Mall's red asphalt runs round the Queen Victoria Memorial (Queen's Gardens, "Queens Gardens" in
@@ -282,7 +282,7 @@ def build(osm, graph, extent=None, nodes=None):
                     c["tactile"] = 0
                 crossings.append(c)
             continue
-        if t["highway"] in NON_ROAD:
+        if t["highway"] in NON_ROAD or underground(t):   # a tunnel is neither drawn (chunks.side_streets) nor marked
             continue
         key = f"osm-{el['id']}"
         ways[key] = (t, way_record(t))

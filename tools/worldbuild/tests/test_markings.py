@@ -92,3 +92,15 @@ def test_a_controlled_crossing_carries_how_far_its_street_runs_clear_of_other_ro
     assert south == mk.CLEAR_LOOK_M                       # the driveway and the cycle track are not roads that make a junction
     assert "clear" not in cs["zebra"]                     # clear both ways: Upper Main carries Main straight on; Side is 84 m back
     assert "clear" not in cs["plain"]                     # only a controlled crossing has zig-zags to place
+
+
+def test_a_tunnel_is_never_marked_nor_an_edge_run():
+    """The Piccadilly Underpass under Hyde Park Corner: no lane lines for it on the island above, and the edge over it never takes its tags."""
+    osm = {"elements": [
+        _way(1, {"highway": "primary", "name": "Piccadilly Underpass", "tunnel": "yes", "layer": "-2", "lanes": "2"},
+             [(528300, 179850), (528500, 179850)], [11, 12]),
+        _way(2, {"highway": "cycleway", "name": "Over"}, [(528300, 179853), (528500, 179853)], [21, 22]),
+    ]}
+    graph = {"edges": [{"id": "over", "roadName": "Over", "widthM": 3, "points": [{"e": 528300 + 2 * k, "n": 179850.0} for k in range(101)]}]}
+    d = mk.build(osm, graph)
+    assert "osm-1" not in d["ways"] and all(r["way"] != "osm-1" for r in d["edges"]["over"])

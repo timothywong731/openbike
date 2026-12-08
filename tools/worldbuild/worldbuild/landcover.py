@@ -4,7 +4,7 @@ from rasterio.transform import from_origin
 from shapely.geometry import LineString, Polygon
 
 from . import osm as osmmod
-from .roads import NON_ROAD, highway_width
+from .roads import NON_ROAD, highway_width, underground
 
 URBAN, GRASS, WATER, WOOD, ROAD = 0, 1, 2, 3, 4
 CLASSES = {"0": "urban", "1": "grass", "2": "water", "3": "wood", "4": "road"}
@@ -48,7 +48,7 @@ def _paved_areas(osm):
 
 
 def rasterize(osm, info) -> np.ndarray:
-    """uint8 [rows, cols] on the terrain grid (row 0 = south). Paint order: grass, wood, water, road. A paved highway area is
+    """uint8 [rows, cols] on the terrain grid (row 0 = south). Paint order: grass, wood, water, road (never a tunnel). A paved highway area is
     never grass or wood: asphalt ones are road, the rest paving (Canada Gate's apron in Green Park)."""
     c, rows, cols = info["cell_m"], info["rows"], info["cols"]
     tf = _tf(info)
@@ -61,7 +61,7 @@ def rasterize(osm, info) -> np.ndarray:
         elif tags.get("leisure") in ("park", "garden") or tags.get("landuse") == "grass":
             shapes[GRASS].append(poly)
     for tags, pts, _ in osmmod.lines(osm):
-        if tags["highway"] not in NON_ROAD:
+        if tags["highway"] not in NON_ROAD and not underground(tags):   # a tunnel's ground is what lies over it
             shapes[ROAD].append(LineString(pts).buffer(highway_width(tags) / 2))
     out = np.zeros((rows, cols), dtype=np.uint8)
     paint = lambda geoms: _rasterize([(g, 1) for g in geoms], out_shape=(rows, cols), transform=tf, dtype="uint8") == 1

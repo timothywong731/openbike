@@ -60,3 +60,11 @@ def test_paved_highway_areas_are_never_grass():
     lc = rasterize(osm, info)
     at = lambda e, n: lc[int(n / 2), int(e / 2)]
     assert at(15, 15) == 4 and at(35, 15) == 0 and at(55, 15) == 1 and at(15, 45) == 1 and at(85, 85) == 0
+
+
+def test_a_tunnel_paints_no_road():
+    """The Piccadilly Underpass lies under Hyde Park Corner's lawn: the ground above it stays grass."""
+    info = dict(e0=E0, n0=N0, cell_m=2.0, cols=51, rows=51)
+    osm = {"elements": [_way({"leisure": "park"}, [(0, 0), (100, 0), (100, 100), (0, 100), (0, 0)]),
+                        _way({"highway": "primary", "tunnel": "yes", "layer": "-2"}, [(0, 50), (100, 50)])]}
+    assert (rasterize(osm, info)[20:30, 5:45] == 1).all()

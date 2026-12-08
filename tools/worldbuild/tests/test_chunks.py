@@ -103,6 +103,17 @@ def test_a_side_street_keeps_its_short_last_piece_over_a_chunk_seam(monkeypatch)
     assert [(r["name"], round(r["points"][-1][0] - r["points"][0][0], 2)) for r in east] == [("Seam Street", 1.75)]
 
 
+def test_a_tunnel_is_not_drawn_but_a_building_passage_and_an_open_cutting_are(monkeypatch):
+    """The Piccadilly Underpass (tunnel=yes, layer=-2) runs under Hyde Park Corner's island: drawn on the DTM it was a phantom street
+    with lane dashes over the grass. A building passage and an open cutting (layer=-1 alone) lie open to the sky: drawn."""
+    monkeypatch.setattr(chunks.elevation, "profile", lambda dtm, pts, closed, *a: np.full(len(pts), 9.0))
+    lines = [({"highway": "primary", "name": "Piccadilly Underpass", "tunnel": "yes", "layer": "-2"}, [(X0, Y0), (X0 + 100, Y0)], 1),
+             ({"highway": "primary", "name": "", "layer": "-1"}, [(X0, Y0 + 20), (X0 + 100, Y0 + 20)], 2),
+             ({"highway": "service", "name": "", "tunnel": "building_passage"}, [(X0, Y0 + 40), (X0 + 100, Y0 + 40)], 3)]
+    got = chunks.side_streets(lines, lambda t, i: False, box(X0 - 10, Y0 - 10, X0 + 200, Y0 + 100), "dtm")
+    assert sorted(r["id"] for r in got) == ["osm-2", "osm-3"]
+
+
 def test_a_side_street_never_stands_above_the_network_inside_its_carriageway(monkeypatch):
     """Spring Gardens' mouth at Admiralty Arch: the DTM put its last points 10 cm over The Mall's smoothed height, so its 6 m end
     lay over the ridden ribbon as a raised slab. Where a side street (drawn flat across) reaches into a network carriageway, at its
