@@ -51,6 +51,7 @@ public sealed class RegentsSet
     /// <summary>Inside Regent's Park and its terraces: the manifest's "park" box (tools/assets/_regents.py PARK reads the same); never
     /// without one.</summary>
     public bool InPark(double e, double n) => park is { } p && e > p.E0 && e < p.E1 && n > p.N0 && n < p.N1;
+
     /// <summary>Park Crescent's colonnades are a wall this thick: tools/assets/regents.py ground_floor "colonnade" stands coupled Ionic
     /// columns on square plinths 2.15 m out, on a floor 2.7 m deep in front of the quadrant's front.</summary>
     public const double ColonnadeM = 2.7;
@@ -73,5 +74,4 @@ public sealed class RegentsSet
     /// the walkers walk through the columns.</summary>
     public IEnumerable<(double[][] Points, bool Closed, float ClearM)> WalkClearings() =>
         Colonnades.Where(c => Sites.Any(s => s.Name == c.Name)).Select(c => (c.Line, false, (float)(ColonnadeM / 2) + FootpathNet.PadM));
-
 }
