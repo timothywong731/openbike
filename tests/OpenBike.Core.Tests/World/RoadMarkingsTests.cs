@@ -203,6 +203,32 @@ public class RoadMarkingsTests
         }
     }
 
+    [Theory]
+    [InlineData("zebra", 15, 2.7)]     // 15 m apart: each one's 16 m area reached over the other's give way line and stripes
+    [InlineData("signals", 18, 4.6)]   // a zebra and a signal crossing: the stop line 3 m back
+    public void TwoCrossingsUnder21mApart_ZigZagOnlyBetweenTheirApproachLines(string second, double apart, double zig0)
+    {
+        // TSM ch. 5: between two controlled crossings the zig-zags run from one's give way or stop line to the other's, never over them
+        var data = Data($$"""{"crossings":[{"kind":"zebra","points":[[528990,180100],[529010,180100]]},{"kind":"{{second}}","points":[[528990,{{180100 + apart}}],[529010,{{180100 + apart}}]]}]}""");
+        var r = Road(width: 7.2);
+        var ms = RoadMarkings.Place(r, data, Index(r)).Marks;
+        foreach (var line in new[] { -3.1, 0, 3.1 })
+        {
+            var zigs = Zigs(ms, line);
+            Assert.DoesNotContain(zigs, m => m.S1 > 100 - 2.7 + 1e-6 && m.S0 < 100 + 2.7 - 1e-6);                       // clear of the first's
+            Assert.DoesNotContain(zigs, m => m.S1 > 100 + apart - zig0 + 1e-6 && m.S0 < 100 + apart + zig0 - 1e-6);   // and the second's
+            var between = zigs.Where(m => m.S0 > 100 && m.S1 < 100 + apart).ToList();
+            Assert.True(between.Count >= 2, $"{between.Count} marks between");
+            Assert.Equal(100 + 2.7, between[0].S0, 6);
+            Assert.Equal(100 + apart - zig0, between[^1].S1, 6);
+            Assert.All(between.Zip(between.Skip(1)), p => Assert.Equal(p.First.S1, p.Second.S0, 6));   // one line, end to end
+            Assert.Equal(16, zigs.Count(m => m.S1 <= 100 || m.S0 >= 100 + apart));                    // the outer sides keep their 8
+        }
+        // 7 m apart: 1.6 m between the approach lines is no room for two marks of 1 m: none between
+        var near = RoadMarkings.Place(r, Data("""{"crossings":[{"kind":"zebra","points":[[528990,180100],[529010,180100]]},{"kind":"zebra","points":[[528990,180107],[529010,180107]]}]}"""), Index(r)).Marks;
+        foreach (var line in new[] { -3.1, 0, 3.1 }) Assert.DoesNotContain(Zigs(near, line), m => m.S0 > 100 && m.S1 < 107);
+    }
+
     [Fact]
     public void AZigZagRunStopsBeforeASideRoadsMouth()
     {
