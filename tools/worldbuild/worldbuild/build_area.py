@@ -9,7 +9,7 @@ import tomllib
 from pathlib import Path
 
 import numpy as np
-from shapely import contains_xy
+from shapely import contains_xy, make_valid
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
@@ -79,11 +79,14 @@ def _water(osm, dtm, bbox):
     return out
 
 
-def _level(dtm, bbox, roads, water):
+def _level(dtm, bbox, roads, water, osm):
     """Levels the area's terrain pads (pads.py) into its DTM, clear of the ridden carriageways' burn reach (roads: [(centreline
-    points, width_m)]) and the water, so the routes' heights and the lakes' levels never change."""
+    points, width_m)]) and the water, so the routes' heights and the lakes' levels never change, and never raising the ground
+    against another building (osm's)."""
     keep_out = unary_union([LineString([q[:2] for q in p]).buffer(w / 2 + 2.0) for p, w in roads] + [Polygon(x["polygon"]) for x in water])
-    elevation.level(dtm, pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy)), keep_out)
+    blds = [make_valid(g) for t, g, _ in osmmod.polygons(osm) if "building" in t]
+    pl, others = pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy), blds)
+    elevation.level(dtm, pl, keep_out=keep_out, others=others)
 
 
 def build(area, out_dir):
@@ -116,7 +119,7 @@ def build(area, out_dir):
         burn.append((pts + ([pts[0]] if rc["closed"] else []), list(h) + ([h[0]] if rc["closed"] else []), rc["width_m"]))
 
     water = _water(osm, dtm, bbox)
-    _level(dtm, bbox, [(pts, width) for pts, h, width in burn], water)
+    _level(dtm, bbox, [(pts, width) for pts, h, width in burn], water, osm)
     roads += chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm,   # drawn, not rideable
                                  [([(x, y, z) for (x, y), z in zip(pts, h)], width) for pts, h, width in burn])
 
@@ -181,7 +184,7 @@ def _build_network(area, cfg, out):
     network.mark_uturns(nodes, cfg["network"].get("uturn", []))
     routes = network.routes(cfg["routes"], nodes, edges)
     water = _water(osm, dtm, bbox)
-    _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water)
+    _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm)
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
