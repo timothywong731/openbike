@@ -35,21 +35,24 @@ public partial class BotRiders : Node3D {
   const string RiderShader = """
     shader_type spatial;
     // A baked rider (RiderPoses): COLOR.rgb = the part's colour (linear), COLOR.a = 1 on the jersey, painted INSTANCE_CUSTOM.rgb, 0.5 on
-    // the helmet, white, the jersey's colour or black by INSTANCE_CUSTOM.a (0, 0.5, 1), all as RiderAvatar.Paint: black is the ride's
-    // Albedo of 1d1b1f, lift its RiderLift (emission), as the full rigs'.
+    // the helmet, white, the jersey's colour or black by INSTANCE_CUSTOM.a (0, 0.5, 1), 0.25 on the skin and other clothes, 0 on the
+    // bike, all as RiderAvatar.Paint: black is the ride's Albedo of 1d1b1f, lift its RiderLift (emission) on all but the bike, as the
+    // full rigs'.
     // Flat-shaded: each face lit by its own normal, turned to the side the vertex normals face (the derivatives' handedness is the API's),
     // so the low-poly rider reads faceted.
     uniform vec3 black;
     uniform float lift;
     varying vec3 col;
+    varying float lit;
     void vertex() {
       vec3 helmet = INSTANCE_CUSTOM.a < 0.25 ? COLOR.rgb : INSTANCE_CUSTOM.a < 0.75 ? INSTANCE_CUSTOM.rgb : black;
-      col = COLOR.a > 0.75 ? INSTANCE_CUSTOM.rgb : COLOR.a > 0.25 ? helmet : COLOR.rgb;
+      col = COLOR.a > 0.75 ? INSTANCE_CUSTOM.rgb : COLOR.a > 0.375 ? helmet : COLOR.rgb;
+      lit = COLOR.a > 0.125 ? 1.0 : 0.0;
     }
     void fragment() {
       vec3 face = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
       NORMAL = dot(face, NORMAL) < 0.0 ? -face : face;
-      ALBEDO = col; ROUGHNESS = 0.7; EMISSION = col * lift;
+      ALBEDO = col; ROUGHNESS = 0.7; EMISSION = col * lift * lit;
     }
     """;
   const string BlobShader = """

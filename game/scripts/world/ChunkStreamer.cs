@@ -41,9 +41,10 @@ public partial class ChunkStreamer : Node3D {
   public string FrameLog { get; private set; } = "";
   /// <summary>Loads and drops, with the wall clock: kept, not printed (a print mid-ride can block on the console pipe for milliseconds).</summary>
   public List<string> Events { get; } = new();
-  /// <summary>Optional per-chunk work on the build worker, given the chunk, its world.json text and its footpaths (parsed once here, for
-  /// the railing gaps too), so it must be thread-safe: world life cuts the footpaths and reads the bays here; its result comes with Added.</summary>
-  public Func<ChunkInfo, string, Footpath[], object?>? BuildLife;
+  /// <summary>Optional per-chunk work on the build worker, given the chunk, its world.json text, its terrain grid and landcover, and its
+  /// footpaths (parsed once here, for the railing gaps too), so it must be thread-safe: world life cuts the footpaths and reads the bays
+  /// here; its result comes with Added.</summary>
+  public Func<ChunkInfo, string, TerrainInfo, byte[], Footpath[], object?>? BuildLife;
   /// <summary>Main thread: a chunk's nodes start going in, with its heights and BuildLife's result; Dropped: a chunk that was Added has gone.</summary>
   public event Action<ChunkInfo, Heightmap, object?>? Added;
   public event Action<ChunkInfo>? Dropped;
@@ -179,7 +180,7 @@ public partial class ChunkStreamer : Node3D {
     var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
     SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths);
     object? life = null;
-    try { life = BuildLife?.Invoke(c, json, paths); }
+    try { life = BuildLife?.Invoke(c, json, w.Terrain, lc, paths); }
     catch (Exception e) { GD.PushError($"Chunk {c.Id}: its world life failed; the chunk loads without it: {e}"); } // never the ground's fault
     _life[c.Id] = (hm, life); // ponytail: a build that ends after its chunk was dropped leaves this until the chunk's next load
     steps.BuildMs = sw.Elapsed.TotalMilliseconds;

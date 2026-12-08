@@ -4,17 +4,19 @@ using System.Text.Json;
 namespace OpenBike.Core.World;
 
 /// <summary>The world life of one streamed chunk of a network area: its footpaths (footpaths.json as LifeData parses it, once, by the
-/// streamer: its railing gaps use them too) cut clear of every network road (FootpathNet.Cut), its parking bays (lanes.json) and its arch
+/// streamer: its railing gaps use them too) cut clear of every network road and off the lawns (FootpathNet.Cut), its parking bays (lanes.json) and its arch
 /// passages (world.json "arches": a circle over each passage, the footprint's depth along its road + 3 m). Parse never throws: a part that
 /// is missing or damaged comes out empty (its reason in Errors) and the others are kept, so a bad life file never costs the chunk its ground.</summary>
 public sealed record ChunkLife(List<(Vector2[] Points, bool Closed)> Paths, ParkingBay[] Bays, (double E, double N, double R)[] Arches, string[] Errors) {
   public static ChunkLife Empty => new([], [], [], []);
 
-  public static ChunkLife Parse(Footpath[] footpaths, string? lanesJson, string? worldJson, FootpathNet.Roads roads, double originE, double originN) {
+  /// <param name="ground">Where a walker may stand (FootpathNet.PavedGround of the chunk's landcover); null: anywhere.</param>
+  public static ChunkLife Parse(Footpath[] footpaths, string? lanesJson, string? worldJson, FootpathNet.Roads roads, double originE, double originN,
+      Func<double, double, bool>? ground = null) {
     var errors = new List<string>();
     T Part<T>(string what, Func<T> f, T none) { try { return f(); } catch (Exception e) { errors.Add($"{what}: {e.Message}"); return none; } }
     var life = Part("life files", () => LifeData.Parse(null, lanesJson, null), LifeData.Empty);
-    var paths = Part("footpaths", () => FootpathNet.Cut(footpaths, roads, originE, originN), []);
+    var paths = Part("footpaths", () => FootpathNet.Cut(footpaths, roads, originE, originN, ground), []);
     // a bay needs 2 points or more, each with a finite e and n (LifeData only drops null bays and null point lists)
     var bays = life.Lanes.Bays.Where(b => b.Points.Length >= 2 && b.Points.All(p => p is { Length: >= 2 } && double.IsFinite(p[0]) && double.IsFinite(p[1]))).ToArray();
     var arches = Part("arches", () => ArchPassages(worldJson, errors), []);
