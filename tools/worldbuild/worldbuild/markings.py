@@ -8,16 +8,17 @@ boxes) when its cache exists or Overpass answers. Sides are the way's own: left/
 """
 import argparse
 import json
+import tomllib
 from pathlib import Path
 
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, box
-from shapely.ops import unary_union
+from shapely.ops import nearest_points, unary_union
 from shapely.strtree import STRtree
 
 from . import osm as osmmod
-from .roads import NON_ROAD, highway_width
+from .roads import NON_ROAD, highway_width, measured_widths, underground
 
 ROOT = Path(__file__).resolve().parents[1]
 # The Royal Parks' ceremonial red: The Mall's red asphalt runs round the Queen Victoria Memorial (Queen's Gardens, "Queens Gardens" in
@@ -32,6 +33,7 @@ GRAVEL = {"gravel", "fine_gravel", "compacted", "pebblestone"}
 # the same in every chunk the street passes through. Roads: motor carriageways, less private accesses (zig-zags run across a
 # driveway); a cycle track or footway is never a junction. Looked for this far: past the longest zig-zag area.
 CLEAR_LOOK_M = 25.0
+MEET_M = 0.05        # a crossing piece this near a road crosses it (OSM splits crossings at the road's node)
 CLEAR_STEP_M = 0.05
 PRIVATE = {"driveway", "parking_aisle", "drive-through"}
 NODE_SELECTORS = ['node["highway"="traffic_signals"]', 'node["junction"="yellow_box"]', 'way["junction"="yellow_box"]']
@@ -233,15 +235,17 @@ def clearances(crossings, ways, geoms, ends, by_node):
         if c["kind"] not in ("zebra", "signals"):
             continue
         line = LineString(c["points"])
-        crossed = [k for k in (keys[i] for i in tree.query(line, predicate="intersects")) if k in road]
+        # dwithin: OSM splits a crossing at the road's node, and a piece may end a few millimetres short of it once projected
+        crossed = [k for k in (keys[i] for i in tree.query(line, predicate="dwithin", distance=MEET_M)) if k in road]
         d = np.subtract(c["points"][-1], c["points"][0])
         clear = [CLEAR_LOOK_M, CLEAR_LOOK_M]
         for k in crossed:
             street, own = _street(k, geoms, ends, by_node)
             x = street.intersection(line)
-            if x.is_empty:
+            if x.is_empty and street.distance(line) > MEET_M:
                 continue
-            s0 = street.project(shapely.get_geometry(x, 0) if x.geom_type.startswith("Multi") else x.representative_point())
+            s0 = street.project(nearest_points(street, line)[0] if x.is_empty
+                                else shapely.get_geometry(x, 0) if x.geom_type.startswith("Multi") else x.representative_point())
             name = ways[k][0].get("name")
             near = [keys[i] for i in tree.query(Point(street.interpolate(s0)).buffer(CLEAR_LOOK_M + 30))]
             others = [geoms[o].buffer(highway_width(ways[o][0]) / 2 + 0.05) for o in near
@@ -282,7 +286,7 @@ def build(osm, graph, extent=None, nodes=None):
                     c["tactile"] = 0
                 crossings.append(c)
             continue
-        if t["highway"] in NON_ROAD:
+        if t["highway"] in NON_ROAD or underground(t):   # a tunnel is neither drawn (chunks.side_streets) nor marked
             continue
         key = f"osm-{el['id']}"
         ways[key] = (t, way_record(t))
@@ -367,7 +371,9 @@ def run(area, out_dir, raw=None):
     ix = json.loads((out_dir / "chunks" / "index.json").read_text(encoding="utf-8"))
     extent = (min(c["e0"] for c in ix["chunks"]), min(c["n0"] for c in ix["chunks"]),
               max(c["e1"] for c in ix["chunks"]), max(c["n1"] for c in ix["chunks"]))
-    osm = json.loads((raw / f"osm_{area}.json").read_text(encoding="utf-8"))
+    toml = ROOT / "areas" / f"{area}.toml"
+    widths = tomllib.loads(toml.read_text(encoding="utf-8")).get("widths", []) if toml.exists() else []
+    osm = measured_widths(json.loads((raw / f"osm_{area}.json").read_text(encoding="utf-8")), widths)   # as build_area draws them
     nodes = None
     try:   # optional: junction signals and yellow boxes (Overpass is often at capacity; the markings stand without them)
         nodes = osmmod.fetch(extent, raw / f"osm_{area}_nodes.json", NODE_SELECTORS)

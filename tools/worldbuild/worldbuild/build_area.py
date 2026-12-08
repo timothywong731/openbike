@@ -133,9 +133,13 @@ def build(area, out_dir):
     road_buf = LineString(centre).buffer(oc["width_m"] / 2)
     parks = [g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
     bld = buildings.extract(osm, dtm, dsm, cfg.get("style_overrides", []), bbox, road_buf, centre)
-    no_trunk = scatter.no_trunk([(LineString([q[:2] for q in r["points"]]), r["width_m"]) for r in roads], osm)
-    tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox, avoid=no_trunk)
-    rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox)
+    outline = {i for t, p, i in lines if t.get("area") == "yes"}   # an area's outline is no ribbon a trunk stands in
+    line = lambda r: (LineString([q[:2] for q in r["points"]]), r["width_m"])
+    avoid, walls = scatter.no_trunk([line(r) for r in roads if not r["rideable"] and int(r["id"].split("-")[1]) not in outline],
+                                    [b["footprint"] for b in bld], ride=[line(r) for r in roads if r["rideable"]])
+    tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox, avoid=avoid, walls=walls)
+    rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox, gardens=[g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden")],
+                          blockers=[b["footprint"] for b in bld])
 
     route = cfg["routes"][0]  # life data follows the ride route (first route; one closed road segment)
     seg = route["segments"][0]
@@ -202,6 +206,7 @@ def _build_network(area, cfg, out):
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
     }
     ids = chunks.tiles(corridor)
+    shared["built"] = {cid: chunks.structures(cid, shared) for cid in ids}   # first: a chunk's trees keep off its neighbours' walls too
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):

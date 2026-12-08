@@ -79,3 +79,102 @@ def test_park_scatter_stays_off_paved_highway_areas(monkeypatch):
     apron = Polygon(ring).buffer(-0.5)
     inside = [t for t in got if apron.contains(Point(t[0], t[1]))]
     assert len(got) > 50 and len(inside) == 1 and math.dist(inside[0][:2], (E0 + 50, N0 + 50)) < 0.01
+
+
+def _osm_trees(pts):
+    lat, lon = bng_to_wgs84(np.array([e for e, _ in pts]), np.array([n for _, n in pts]))
+    return {"elements": [{"type": "node", "lat": float(a), "lon": float(o), "tags": {"natural": "tree"}} for a, o in zip(lat, lon)]}
+
+
+def _canopy(m):
+    """elevation.sample with the ground at 10 m and the DSM m above it everywhere."""
+    return lambda paths, pts: np.full(len(np.asarray(pts).reshape(-1, 2)), 10.0 + (m if paths == "dsm" else 0.0))
+
+
+def test_a_real_tree_deep_in_a_drawn_road_steps_out_at_any_depth_and_keeps_its_canopy(monkeypatch):
+    """An OSM tree with LiDAR canopy over 3 m stands where it is mapped, so it is never dropped: from the middle of a 9 m ribbon (the
+    Trafalgar Square road over Canada House's tree row) it steps straight out to STEP_OUT_M past the nearer kerb, at the mapped tree's
+    canopy height; one in a drawn building deeper than STEP_M (a courtyard the game roofs over) still goes."""
+    monkeypatch.setattr(scatter.elevation, "sample", _canopy(14.0))
+    E0, N0 = 528000.0, 183000.0
+    ribbon = LineString([(E0 - 50, N0), (E0 + 150, N0)]).buffer(4.5)
+    house = Polygon([(E0 + 100, N0 + 20), (E0 + 120, N0 + 20), (E0 + 120, N0 + 40), (E0 + 100, N0 + 40)])
+    avoid, walls = ribbon.union(house.buffer(scatter.WALL_M)), house.buffer(scatter.WALL_M)
+    got = scatter.trees(_osm_trees([(E0 + 10, N0 + 1.0), (E0 + 110, N0 + 30)]), [(E0 - 50, N0 - 80), (E0 + 150, N0 - 80)], [], "dtm", "dsm",
+                        avoid=avoid, walls=walls)
+    assert len(got) == 1
+    e, n, h, ch = got[0]
+    assert (e - E0, n - N0) == (pytest.approx(10, abs=0.02), pytest.approx(4.5 + scatter.STEP_OUT_M, abs=0.02)) and ch == 14.0
+
+
+def test_a_low_tree_keeps_the_one_metre_step(monkeypatch):
+    """Without LiDAR canopy over 3 m a mapped tree may be gone or a sapling: deep in a road it is dropped, as before."""
+    monkeypatch.setattr(scatter.elevation, "sample", _canopy(2.0))
+    E0, N0 = 528000.0, 183000.0
+    avoid = LineString([(E0 - 50, N0), (E0 + 150, N0)]).buffer(4.5)
+    got = scatter.trees(_osm_trees([(E0 + 10, N0 + 1.0), (E0 + 20, N0 + 3.8)]), [(E0 - 50, N0 - 80), (E0 + 150, N0 - 80)], [], "dtm", "dsm",
+                        avoid=avoid)
+    assert [(round(t[0] - E0, 2), round(t[1] - N0, 2)) for t in got] == [(20.0, 4.8)]
+
+
+def test_a_tree_mapped_at_its_crowns_edge_is_a_real_tree(monkeypatch):
+    """OSM maps a trunk to a metre or so: a tree whose crown rises over 3 m within CROWN_M of its mapped point is a real tree (Northumberland
+    Avenue's by South Africa House reads 2.2 m at the point and 6.7 m a metre east), so it steps out at any depth; its height stays the
+    point's reading (seeded where that is low)."""
+    E0, N0 = 528000.0, 183000.0
+    def sample(paths, pts):
+        pts = np.asarray(pts).reshape(-1, 2)
+        return 10.0 + (np.where(pts[:, 0] - E0 >= 10.9, 14.0, 2.0) if paths == "dsm" else np.zeros(len(pts)))
+    monkeypatch.setattr(scatter.elevation, "sample", sample)
+    avoid = LineString([(E0 - 50, N0), (E0 + 150, N0)]).buffer(4.5)
+    got = scatter.trees(_osm_trees([(E0 + 10, N0 + 1.0), (E0 + 30, N0 + 1.0)]), [(E0 - 50, N0 - 80), (E0 + 150, N0 - 80)], [], "dtm", "dsm",
+                        avoid=avoid)
+    assert [(round(t[0] - E0, 2), round(t[1] - N0, 2)) for t in got] == [(10.0, 4.8), (30.0, 4.8)]
+    assert 8.0 <= got[0][3] < 14.0 and got[1][3] == 14.0   # seeded, LiDAR
+
+
+def test_no_trunk_keeps_trees_off_the_rideable_corridor_and_the_extracted_buildings():
+    """The ridden roads are clear to RIDE_M of their centreline (a 3 m track too), the drawn side streets between their kerbs, and the
+    walls are the buildings and arches the game extrudes (footprint rings), not raw OSM: a building=no outline is no wall."""
+    track = LineString([(0, 0), (100, 0)])
+    side_street = LineString([(0, 50), (100, 50)])
+    house = [[40, 20], [60, 20], [60, 30], [40, 30]]
+    avoid, walls = scatter.no_trunk([(side_street, 6.0)], [house], ride=[(track, 3.0)])
+    assert avoid.contains(Point(50, scatter.RIDE_M - 0.1)) and not avoid.contains(Point(50, scatter.RIDE_M + 0.1))
+    assert avoid.contains(Point(50, 52.9)) and not avoid.contains(Point(50, 53.1))
+    assert walls.contains(Point(50, 19.5)) and avoid.contains(Point(50, 19.5)) and not walls.contains(Point(50, 19.3))
+
+
+def test_a_stepped_tree_belongs_to_the_chunk_it_steps_into(monkeypatch):
+    """Chunks list the OSM trees round their edge too and keep the ones whose stepped point lies inside (half-open, as the game's
+    chunk test): a tree mapped in a road ribbon just west of a seam that steps east over it is the east chunk's, never lost."""
+    monkeypatch.setattr(scatter.elevation, "sample", _canopy(12.0))
+    E0, N0 = 528000.0, 183000.0
+    ribbon = LineString([(E0 - 3, N0 - 50), (E0 - 3, N0 + 50)]).buffer(3.0)   # x in [E0 - 6, E0]
+    osm = _osm_trees([(E0 - 1.0, N0)])
+    road = [(E0 - 100, N0 - 80), (E0 + 100, N0 - 80)]
+    west = scatter.trees(osm, road, [], "dtm", "dsm", bbox=(E0 - 500, N0 - 250, E0, N0 + 250), avoid=ribbon)
+    east = scatter.trees(osm, road, [], "dtm", "dsm", bbox=(E0, N0 - 250, E0 + 500, N0 + 250), avoid=ribbon)
+    assert west == [] and len(east) == 1 and east[0][0] - E0 == pytest.approx(scatter.STEP_OUT_M, abs=0.02)
+
+
+def test_a_garden_squares_railings_seen_from_a_route_are_drawn_further_out(monkeypatch):
+    """Park Crescent Gardens' railings (OSM 1301727865) stand about 150 m from the Outer Circle across open ground: a park's or garden's
+    railings are drawn to GARDEN_RAIL_M when their middle sees the route past every drawn building. A plain fence that far is not, nor a
+    garden's railings behind a building, nor a barrier ring that is itself a building (the Bakerloo air shafts' walls)."""
+    monkeypatch.setattr(scatter.elevation, "sample", lambda paths, pts: np.full(len(np.asarray(pts).reshape(-1, 2)), 7.0))
+    E0, N0 = 528000.0, 183000.0
+    def way(i, pts, **tags):
+        lat, lon = bng_to_wgs84(np.array([E0 + x for x, _ in pts]), np.array([N0 + y for _, y in pts]))
+        return {"type": "way", "id": i, "tags": {"barrier": "fence", **tags}, "geometry": [{"lat": float(a), "lon": float(o)} for a, o in zip(lat, lon)]}
+    square = Polygon([(0, 100), (100, 100), (100, 160), (0, 160)])
+    hidden = Polygon([(200, 100), (300, 100), (300, 160), (200, 160)])
+    block = [[190, 60], [310, 60], [310, 90], [190, 90]]                                      # a terrace between the road and the second
+    osm = {"elements": [way(1, [(0, 102), (100, 102)]),                                       # the square's railing, 102 m off: drawn
+                        way(2, [(-200, 120), (-100, 120)]),                                   # a plain fence 120 m off: not
+                        way(3, [(200, 102), (300, 102)]),                                     # the hidden square's: behind the terrace
+                        way(4, [(40, 140), (44, 140), (44, 144), (40, 144), (40, 140)], building="air_shaft", **{"barrier": "wall"})]}
+    road = [(E0 - 300, N0), (E0 + 400, N0)]
+    gardens = [Polygon([(E0 + x, N0 + y) for x, y in p.exterior.coords]) for p in (square, hidden)]
+    r = scatter.railings(osm, road, dtm="dtm", gardens=gardens, blockers=[[[E0 + x, N0 + y] for x, y in block]])
+    assert len(r) == 1 and {round(p[1] - N0) for p in r[0]} == {102} and min(p[0] for p in r[0]) - E0 == pytest.approx(0, abs=0.01)

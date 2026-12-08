@@ -2,7 +2,7 @@ import math
 
 import numpy as np
 from worldbuild.roads import (chain_loop, highway_width, measured_widths, orient_clockwise, resample, rotate_to_nearest, signed_area,
-                              smooth_loop)
+                              smooth_loop, underground)
 
 
 def test_chain_loop_joins_reversed_ways():
@@ -62,3 +62,17 @@ def test_measured_widths_fill_untagged_ways_and_leave_osm_widths():
     measured_widths(osm, [{"osm_id": 1, "width_m": 4.0}, {"osm_id": 2, "width_m": 4.0}])
     assert [highway_width(el.get("tags", {})) for el in osm["elements"][:2]] == [4.0, 7.0]
     assert "tags" not in osm["elements"][2]
+
+
+def test_underground_ways_are_tunnels_and_covered_passages_below_ground():
+    """The Piccadilly Underpass (tunnel=yes, layer=-2) is underground; Wellington Arch's passage (building_passage) and an open cutting
+    (layer=-1 alone: the underpass ramps, the canal towpath, whose cutting the DTM follows) are not; a covered way below ground is."""
+    assert underground({"highway": "primary", "tunnel": "yes", "layer": "-2"})
+    assert underground({"highway": "service", "tunnel": "yes"})
+    assert not underground({"highway": "cycleway", "tunnel": "building_passage"})
+    assert not underground({"highway": "service", "tunnel": "covered"})
+    assert not underground({"highway": "primary", "layer": "-1"})
+    assert underground({"highway": "service", "tunnel": "building_passage", "layer": "-1"})
+    assert underground({"highway": "service", "covered": "yes", "layer": "-1"})
+    assert not underground({"highway": "primary", "bridge": "yes", "layer": "1"})
+    assert not underground({"highway": "service", "layer": "-1;0"}) and not underground({"highway": "service", "layer": "x"})

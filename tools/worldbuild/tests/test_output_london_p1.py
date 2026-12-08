@@ -354,3 +354,45 @@ def test_serpentine_lido_terrace_lies_on_its_plane(index):
             e, n = pads.lido_bng(s, t)
             plane = pads.LIDO_PLANE[0] + pads.LIDO_PLANE[1] * s + pads.LIDO_PLANE[2] * t
             assert abs(at(e, n) - plane) <= .1, (s, t, at(e, n), plane)
+
+
+TRAFALGAR_TREES = [(529963.8, 180413.9), (529960.6, 180425.3), (529957.0, 180436.7), (529953.2, 180449.9),   # Canada House's row
+                   (530061.9, 180472.6), (530058.2, 180486.0)]                                           # South Africa House's
+DEEP_TREES = [(530069.7, 180441.9), (530066.7, 180457.9),   # 1.8-2 m inside the drawn 9 m Trafalgar Square carriageway (osm-267213247)
+              (530092.5, 180381.4)]                         # 1.3 m inside Northumberland Avenue's (osm-377367118)
+
+
+def test_every_real_osm_tree_in_the_chunks_stands(index):
+    """An OSM tree with LiDAR canopy over 3 m within a metre of it is never dropped: it stands at its mapped point or stepped out of a
+    drawn road or the ridden corridor (at most STEP_REACH_M), unless it is mapped inside a building the game extrudes (a courtyard
+    or a roof garden: roofed over). Most stand within a metre; the Trafalgar Square rows are all there."""
+    from shapely import STRtree, points, distance
+    from worldbuild import build_area, elevation, scatter
+    raw = Path(__file__).resolve().parents[1] / "data" / "raw"
+    if not (raw / "osm_london_p1_features.json").exists():
+        pytest.skip("no OSM cache")
+    osm = json.loads((raw / "osm_london_p1_features.json").read_text(encoding="utf-8"))
+    mapped = np.array(scatter._node_bng(osm))
+    worlds = [load(f"chunks/{c['id']}/world.json") for c in index["chunks"]]
+    inside = np.zeros(len(mapped), bool)
+    for c in index["chunks"]:
+        inside |= (mapped[:, 0] >= c["e0"]) & (mapped[:, 0] < c["e1"]) & (mapped[:, 1] >= c["n0"]) & (mapped[:, 1] < c["n1"])
+    mapped = mapped[inside]
+    planted = points(np.array([t[:2] for w in worlds for t in w["trees"]]))
+    near = lambda xy: distance(points(xy), planted[STRtree(planted).nearest(points(xy))])
+    assert (near(np.array(TRAFALGAR_TREES)) <= scatter.STEP_OUT_M + 1).all()
+    assert (near(np.array(DEEP_TREES)) <= 2.0 + scatter.STEP_OUT_M + 0.05).all()
+
+    import tomllib
+    cfg = tomllib.loads((build_area.ROOT / "areas" / "london_p1.toml").read_text(encoding="utf-8"))
+    bb = (*mapped.min(axis=0), *mapped.max(axis=0))
+    dtm, dsm = (build_area._tiles(str(build_area.ROOT / cfg["lidar"][k]), bb) for k in ("dtm", "dsm"))
+    if not dtm or not dsm:
+        pytest.skip("no LiDAR tiles")
+    ring = (mapped[:, None, :] + scatter.CROWN_M * np.array([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]])).reshape(-1, 2)
+    crown = np.nan_to_num(elevation.sample(dsm, ring) - elevation.sample(dtm, ring)).reshape(-1, 5).max(axis=1)
+    roofed = unary_union([Polygon(b["footprint"]) for w in worlds for b in w["buildings"] + w.get("arches", [])])
+    real = mapped[(crown > scatter.HEIGHT_FLOOR_M) & ~np.array([roofed.contains(Point(p)) for p in mapped])]
+    d = near(real)
+    assert len(real) > 3000 and (d <= scatter.STEP_REACH_M + scatter.STEP_OUT_M).all(), real[d > scatter.STEP_REACH_M + scatter.STEP_OUT_M]
+    assert (d <= scatter.STEP_OUT_M + 1).mean() > 0.98
