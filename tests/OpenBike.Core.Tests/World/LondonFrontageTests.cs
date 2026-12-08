@@ -160,17 +160,82 @@ public class LondonFrontageTests
         var side = new LondonWall(1, LondonBay.BrickShop, 0, 0, 0, 1, 13.5, 3, LondonRoof.Parapet);
         var back = new LondonWall(2, LondonBay.BrickShop, 0, 0, -1, 0, 54, 12, LondonRoof.Parapet);
         LondonWall[] walls = [side, back, main];
-        bool[] Pub(LondonWall w, int units) => [.. LondonFrontages.Looks(w, 11, new FacadeTags("Baker Street", Shop: "pub", Units: units), kit,
-                walls)
-            .Select(l => l.Variant == 0 && l.Bay == LondonBay.BrickShop)];
+        bool[] Pub(LondonWall w, int units) =>
+            [.. LondonFrontages.Looks(w, 11, new FacadeTags("Baker Street", Shop: "pub", Units: units), kit, walls)
+                .Select(l => l.Variant == 0 && l.Bay == LondonBay.BrickShop)];
+        // A unit joins while it overshoots what is left by less than a bay: 30 m over 4.5 m bays is seven of them.
         var fronts = walls.Sum(w => Pub(w, 1).Count(p => p) * w.Width / w.Count);
-        Assert.InRange(fronts, LondonFrontages.PubFrontM - 4.5, LondonFrontages.PubFrontM);
-        Assert.All(Pub(back, 1)[..6], Assert.True);   // the widest wall first, from its start
-        Assert.DoesNotContain(true, Pub(back, 1)[6..]);
+        Assert.InRange(fronts, LondonFrontages.PubFrontM, LondonFrontages.PubFrontM + 4.5);
+        Assert.All(Pub(back, 1)[..7], Assert.True);   // the widest wall first, from its start
+        Assert.DoesNotContain(true, Pub(back, 1)[7..]);
         Assert.DoesNotContain(true, Pub(main, 1));
         Assert.All(LondonFrontages.Looks(main, 11, new FacadeTags("Baker Street", Shop: "pub", Units: 1), kit, walls),
             l => Assert.NotInRange(l.SignRow, 0, 7));   // the other units read no pub names
         Assert.Equal(walls.Sum(w => w.Count), walls.Sum(w => Pub(w, 9).Count(p => p)));   // nine mapped pubs front it all
+    }
+
+    [Fact]
+    public void APubReadsOneNameOnAllItsFronts()
+    {
+        // Wave G review: the Globe on Marylebone Road (osm-148155199, one mapped unit, 3 + 2 + 1 bays over 30.02 m) read five pub
+        // names, its sixth bay a cafe. A pub is one house: all its fronts, its building's 30 m of them, read one name of the pub
+        // block, once over each run of its units on a wall (a corner pub names itself on each street), the others a plain fascia.
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        LondonWall[] walls = [
+            new(7, LondonBay.BrickShop, 0, 0, 1, 0, 14.92, 3, LondonRoof.Parapet),
+            new(8, LondonBay.BrickShop, 30, 0, 0, 1, 9.88, 2, LondonRoof.Parapet),
+            new(9, LondonBay.BrickShop, 60, 0, -1, 0, 5.22, 1, LondonRoof.Parapet)];
+        var tags = new FacadeTags("Marylebone Road", Shop: "pub", Units: 1);
+        for (uint seed = 0; seed < 300; seed += 7)
+        {
+            var looks = walls.Select(w => LondonFrontages.Looks(w, seed * 2654435761u, tags, kit, walls).ToArray()).ToArray();
+            Assert.All(looks.SelectMany(l => l), l => Assert.Equal(0, l.Variant));   // all of it the tiled public house, no cafe
+            Assert.All(looks, wall => Assert.Single(wall, l => l.Lettered));
+            Assert.InRange(Assert.Single(looks.SelectMany(l => l).Select(l => l.SignRow).Distinct()), 0, 7);
+        }
+    }
+
+    [Fact]
+    public void APubWhoseRooflineHasNoPubFrontStillReadsItsName()
+    {
+        // Wave G review: Paxton's Head (osm-633865298) is the terracotta block on a parapet, whose roofline has no tavern front
+        // (oxford-oxblood-tavern is a mansard): it keeps its elevation but its fascia reads its pub name, as in 0.17, not a bookshop's.
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        var wall = new LondonWall(0, LondonBay.TerracottaRetail, 0, 0, 1, 0, 12.47, 2, LondonRoof.Parapet);
+        for (uint seed = 0; seed < 300; seed += 7)
+        {
+            var looks = LondonFrontages.Looks(wall, seed * 2654435761u, new FacadeTags("Knightsbridge", Shop: "pub", Units: 1), kit,
+                [wall]).ToArray();
+            Assert.InRange(Assert.Single(looks, l => l.Lettered).SignRow, 0, 7);
+            Assert.All(looks, l => Assert.InRange(l.Variant, 0, 1));
+        }
+    }
+
+    [Fact]
+    public void NashsStuccoStepsDownToAMewsOnlyOnAMews()
+    {
+        // Wave G review: the Nash terrace stepped down to the brick coach-house mews wherever it did not fit, which put Ionic Villa
+        // on the Outer Circle (osm-259749418, detached, three levels, 9.6 m) in brick mews doors. A villa, house or terrace OSM maps,
+        // a named building or one on the Outer Circle keeps the stucco terrace, a storey off; a 9 m stucco block on a mews is a mews.
+        var circle = new GraphEdge("outer-circle-1", "Outer Circle", "a", "b", [
+            new(8, -8, 24, 0, 0, 0, "outer-circle-1", 0, 1), new(8, -2, 24, 0, 0, 0, "outer-circle-1", 6, 1),
+            new(8, 4, 24, 0, 0, 0, "outer-circle-1", 12, 1)], 12, 9);
+        var villa = new FacadeTags("Outer Circle", Levels: 3, Use: "detached", Roof: "mansard");
+        var park = new LondonFrontages([circle], [], new LondonFacadeData(new() { ["osm-5"] = villa }), FrontageKitTests.Shipped());
+        Assert.Equal(LondonBay.NashTerrace, Assert.Single(park.Walls(new Building("osm-5", "", Plot, 24, 9.6, "nash_stucco"))).Bay);
+        park = new LondonFrontages([circle], [], new LondonFacadeData(new() { ["osm-5"] = villa with { Use = null } }),
+            FrontageKitTests.Shipped());
+        Assert.Equal(LondonBay.NashTerrace, Assert.Single(park.Walls(new Building("osm-5", "", Plot, 24, 9.6, "nash_stucco"))).Bay);
+        // Behind the terraces, off any road the ridden district knows: Park Square Mews (osm-683993575).
+        var mews = new FacadeTags("Park Square Mews", Roof: "mansard");
+        double[][] block = [[528600, 182400], [528608, 182400], [528608, 182406], [528600, 182406]];
+        var yard = new LondonFrontages([], [], new LondonFacadeData(new() { ["osm-5"] = mews, ["osm-6"] = mews with { Use = "terrace" } }),
+            FrontageKitTests.Shipped());
+        Assert.All(yard.Walls(new Building("osm-5", "", block, 24, 9, "nash_stucco")), w => Assert.Equal(LondonBay.Mews, w.Bay));
+        Assert.NotEmpty(yard.Walls(new Building("osm-5", "", block, 24, 9, "nash_stucco")));
+        Assert.All(yard.Walls(new Building("osm-6", "", block, 24, 9, "nash_stucco")), w => Assert.Equal(LondonBay.NashTerrace, w.Bay));
+        Assert.All(yard.Walls(new Building("osm-5", "Chester Terrace", block, 24, 9, "nash_stucco")),
+            w => Assert.Equal(LondonBay.NashTerrace, w.Bay));
     }
 
     static readonly double[][] Plot = [[-10, -8], [0, -8], [0, 4], [-10, 4]];

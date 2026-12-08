@@ -84,6 +84,11 @@ public sealed class LondonFrontages
         if (Math.Abs(area) < 1) yield break;
         var winding = Math.Sign(area);
         var sourced = Sourced(building.Id);
+        // Wave G review: the Nash terrace steps down to the coach-house mews (Fits) only for a mews building: not a house, villa or
+        // terrace OSM maps, not a named building, not on the Outer Circle (Ionic Villa, Chester Terrace's block on Chester Gate). By the
+        // building's tags, not the road a wall faces: a mews behind the terraces has walls facing the Outer Circle 40-78 m off.
+        var mews = tags?.Use is not ("house" or "detached" or "terrace") && string.IsNullOrEmpty(building.Name)
+            && tags?.Street != "Outer Circle";
         for (var i = 0; i < ring.Length; i++)
         {
             var a = ring[i];
@@ -133,7 +138,7 @@ public sealed class LondonFrontages
                 : roof == LondonRoof.Parapet && clubland ? 1 : null;
             // M12: a front sourced one by one keeps its family; any other fits its building as best its character can (Fits).
             var (style, elevation) = sourced is not null || named is not null ? (picked, pinned)
-                : Fits(picked, pinned, roof, road == Backdrop, building.HeightM, tags, clubland, masonry);
+                : Fits(picked, pinned, roof, road == Backdrop, building.HeightM, tags, clubland, masonry, mews);
             // Wave G: the hotel's two elevations of a roofline differ by their ground floor, not their height: the shop podium for a
             // building with shopfronts, else the hotel or mansion entrance.
             if (style == LondonBay.MansionHotel)
@@ -184,7 +189,8 @@ public sealed class LondonFrontages
 
     // M12: the family of the same character a step taller or lower, tried in turn when a family does not fit its building. Wave G:
     // the two-storey shop below the brick shops, the Portland-stone hotel above the stone shops and mansions (before the palazzo, which
-    // is Clubland's character, not Park Lane's or Piccadilly's), the red-brick mansion block above the houses and offices.
+    // is Clubland's character, not Park Lane's or Piccadilly's), the red-brick mansion block above the houses and offices, the mews below
+    // the Nash terrace (only on a mews: Fits).
     static LondonBay[] Alternatives(LondonBay bay) => bay switch
     {
         LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace => [LondonBay.BrickRetail, LondonBay.LowShop],
@@ -219,19 +225,19 @@ public sealed class LondonFrontages
     /// first, else all four: Appearance) fit the building's height within 0.55-1.33 and their storeys are within one of OSM's
     /// building:levels, else of the LiDAR eaves measured in their own storeys; where only some of them fit, the wall is pinned to the
     /// first that does. Tried in turn: for a Portland-stone building given a brick family the stone family of its use and its
-    /// alternatives (InStone: the mansion, or the stone arcade), then the picked family and (not in Clubland) its alternatives, first on
-    /// height and storeys, then on height alone; else the elevation nearest its height, stretched or squashed (0.17: The Cumberland at
-    /// Marble Arch, 33 m, lost every front to the bare shell, far worse than its front a storey off, as 0.16 had it), for a stone
-    /// building among the stone families only (the mansion, the Portland-stone hotel, the palazzo and the Nash stucco terrace, or the
-    /// stone arcade, the balconied retail and the hotel), in Clubland among its own family and the hotel, pinned to that elevation where
-    /// the others stand further off. Without the kit, or for the families with fixed heights (the Tudor court, the pavilions), the
-    /// picked family.</summary>
+    /// alternatives (InStone: the mansion, or the stone arcade), then the picked family and (not in Clubland) its alternatives (the mews
+    /// only for a mews building, Walls' mews), first on height and storeys, then on height alone; else the elevation nearest its height,
+    /// stretched or squashed (0.17: The Cumberland at Marble Arch, 33 m, lost every front to the bare shell, far worse than its front a
+    /// storey off, as 0.16 had it), for a stone building among the stone families only (the mansion, the Portland-stone hotel, the
+    /// palazzo and the Nash stucco terrace, or the stone arcade, the balconied retail and the hotel), in Clubland among its own family and
+    /// the hotel, pinned to that elevation where the others stand further off. Without the kit, or for the families with fixed heights
+    /// (the Tudor court, the pavilions), the picked family.</summary>
     (LondonBay Bay, int? Elevation) Fits(LondonBay picked, int? pinned, LondonRoof? roof, bool backdrop, double height, FacadeTags? tags,
-        bool clubland, LondonMasonry masonry)
+        bool clubland, LondonMasonry masonry, bool mews)
     {
         if (_kit is null || picked is LondonBay.TudorCourt or LondonBay.CarltonPavilion) return (picked, pinned);
         var stone = masonry == LondonMasonry.Stone && !clubland ? InStone(picked) : null;
-        LondonBay[] own = clubland ? [picked] : [picked, .. Alternatives(picked)];
+        LondonBay[] own = clubland ? [picked] : [picked, .. Alternatives(picked).Where(b => mews || b != LondonBay.Mews)];
         LondonBay[] candidates = [.. (stone is { } s ? [s, .. Alternatives(s)] : Array.Empty<LondonBay>()).Concat(own).Distinct()
             .Where(_kit.ContainsKey)];
         int? Pin(LondonBay bay) => bay == picked ? pinned : null;
@@ -499,47 +505,63 @@ public sealed class LondonFrontages
             && !LondonFacades.IsClubland(tags?.Street);
         var (head, before) = Run(wall, walls);
         var first = Appearance(seed, head, 0, head.Roof).Sign;
+        var size = UnitSize(wall.Bay);
+        bool Pub(int start) => pubs?.Contains((wall.Index, start)) == true;
         for (var i = 0; i < wall.Count; ++i)
         {
             var type = pavilions && (i == 1 || i == wall.Count - 2) ? LondonBay.CarltonPavilion : wall.Bay;
             var (variant, paint, _, display) = Appearance(seed, wall, i, wall.Roof);
-            var size = UnitSize(wall.Bay);
             var start = i / size * size;
-            // Wave G: the run's units step five names on from its first wall's (Appearance), so no seam repeats a name.
-            var sign = (first + 5 * (uint)(before + i / size)) % 32;
+            // Wave G: the run's units step five names on from its first wall's (Appearance), so no seam repeats a name; a pub is one
+            // house, whose fronts all read its one name (its seed's, of the pub block).
+            var sign = Pub(start) ? (seed >> 11) % 32 : (first + 5 * (uint)(before + i / size)) % 32;
             // M12: the pub fronts only where OSM maps a pub; wave G: on the pub's own units, the building's others untraded.
-            var unitTrade = pubs is null ? trade : pubs.Contains((wall.Index, start)) ? "pub" : null;
+            var unitTrade = pubs is null ? trade : Pub(start) ? "pub" : null;
             variant = LondonFacades.Elevation(type, variant, unitTrade);
             var files = kit[type].Files;
             if (variant >= files.Count) variant = 0;
             var row = LondonFacades.SignBlock(unitTrade, files[variant].SignBase, sign, type) + (int)(sign % 8);
-            // Wave G: a unit reads its name once, over its middle bay (a short unit at the wall's end, its first); its other bays carry
-            // a plain fascia, one board of its paint (frontages.gdshader).
-            yield return new(type, variant, paint, row, display, i == start + (Math.Min(size, wall.Count - start) - 1) / 2);
+            // Wave G: a unit reads its name once, over its middle bay (a short unit at the wall's end, its first), and a pub once over
+            // the middle of its units' run on the wall; the other bays carry a plain fascia, one board of its paint (frontages.gdshader).
+            var (from, to) = (start, Math.Min(start + size, wall.Count));
+            if (Pub(start))
+            {
+                while (Pub(from - size)) from -= size;
+                while (to < wall.Count && Pub(to)) to = Math.Min(to + size, wall.Count);
+            }
+            yield return new(type, variant, paint, row, display, i == from + (to - from - 1) / 2);
         }
     }
 
     /// <summary>Wave G: the street frontage a mapped pub fronts (metres): a corner pub's two shopfronts on each of its streets.</summary>
     public const double PubFrontM = 30;
 
-    // The units (wall index, first bay) a pub building's pub fronts: PubFrontM a mapped unit (facades.json's units, at least one) of
-    // the units that can show the pub front (LondonFacades.PubFront on the elevation Appearance gives them), its widest wall first.
+    // The units (wall index, first bay) a pub building's pub fronts: PubFrontM a mapped unit (facades.json's units, at least one), its
+    // widest wall first, of the units that can show the pub front (LondonFacades.PubFront on the elevation Appearance gives them), else
+    // (wave G review: a roofline with no pub front, Paxton's Head's parapet terracotta block) of any, which keep their elevation and read
+    // the pub's name. A unit joins while it overshoots what is left by less than a bay (the Globe's 30.02 m is all pub).
     static HashSet<(int Wall, int Start)> PubUnits(uint seed, FacadeTags tags, IReadOnlyList<LondonWall> walls)
     {
-        var (left, pubs) = (PubFrontM * Math.Max(1, tags.Units) + 1e-6, new HashSet<(int, int)>());
-        foreach (var w in walls.OrderByDescending(w => w.Width).ThenBy(w => w.Index))
+        foreach (var fronted in new[] { true, false })
         {
-            if (LondonFacades.PubFront(w.Bay) is not { } front) continue;
-            var size = UnitSize(w.Bay);
-            for (var start = 0; start < w.Count; start += size)
+            var (left, pubs) = (PubFrontM * Math.Max(1, tags.Units), new HashSet<(int, int)>());
+            foreach (var w in walls.OrderByDescending(w => w.Width).ThenBy(w => w.Index))
             {
-                var span = Math.Min(size, w.Count - start) * w.Width / w.Count;
-                if (span > left || LondonFacades.Elevation(w.Bay, Appearance(seed, w, start, w.Roof).Variant, "pub") != front) continue;
-                pubs.Add((w.Index, start));
-                left -= span;
+                var front = LondonFacades.PubFront(w.Bay);
+                if (fronted && front is null) continue;
+                var (size, bay) = (UnitSize(w.Bay), w.Width / w.Count);
+                for (var start = 0; start < w.Count; start += size)
+                {
+                    var span = Math.Min(size, w.Count - start) * bay;
+                    if (span - left > bay - 1e-6 ||
+                        fronted && LondonFacades.Elevation(w.Bay, Appearance(seed, w, start, w.Roof).Variant, "pub") != front) continue;
+                    pubs.Add((w.Index, start));
+                    left -= span;
+                }
             }
+            if (pubs.Count > 0) return pubs;
         }
-        return pubs;
+        return [];
     }
 
     // Wave G: the run of the building's walls a wall's names continue (0.18 capture: "HOUNDSTOOTH" twice running where a Pall Mall
