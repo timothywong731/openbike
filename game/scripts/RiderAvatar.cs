@@ -140,10 +140,13 @@ public partial class RiderAvatar : Node3D {
   /// <summary>The ride's light (the Time of day setting): how far a rider's colours are darkened and its shade lifted.</summary>
   internal static LightRig Light => LightRig.For(App.I?.Settings.TimeOfDay);
 
+  /// <summary>The bike's own colours (frame, tyres, metal): authored, never lifted.</summary>
+  internal static bool Bike(Color c) => c == Frame || c == Tyre || c == Metal;
+
   /// <summary>The material colour for one of a rider's colours: clothes, skin and tints through RiderAlbedo (art bible section 2: capped,
   /// and darker than the colour itself so the sunlit rider keeps it and doesn't bloom), the bike's as authored. The HUD shows the colours.</summary>
   internal static Color Albedo(Color c) {
-    if (c == Frame || c == Tyre || c == Metal) return c;
+    if (Bike(c)) return c;
     var l = c.SrgbToLinear(); var (r, g, b) = RiderAlbedo.Of(l.R, l.G, l.B, Light.RiderScale);
     return new Color(r, g, b, l.A).LinearToSrgb();
   }
@@ -152,7 +155,7 @@ public partial class RiderAvatar : Node3D {
   /// emission (the bounce the world's shade_lift stands for), so a rider in shade or riding into the sun keeps its colour.</summary>
   internal static StandardMaterial3D Paint(StandardMaterial3D m, Color c) {
     m.AlbedoColor = Albedo(c);
-    var lift = c == Frame || c == Tyre || c == Metal ? 0 : Light.RiderLift;
+    var lift = Bike(c) ? 0 : Light.RiderLift;
     (m.EmissionEnabled, m.Emission, m.EmissionEnergyMultiplier) = (lift > 0, m.AlbedoColor with { A = 1 }, lift);
     return m;
   }
