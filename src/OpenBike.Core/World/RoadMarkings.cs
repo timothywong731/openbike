@@ -167,9 +167,10 @@ public static class RoadMarkings
     // Give way (1003: two broken lines 0.6 m marks, 0.3 m gaps, 0.2 m wide, 0.3 m apart; 1023 triangle 15 m before it).
     public const double GiveWayDashM = 0.6, GiveWayGapM = 0.3, TransverseW = 0.2, GiveWayPairM = 0.5, TriangleBackM = 15, TriangleM = 2.8, TriangleW = 1.25;
     public const double StopLineW = 0.2, StopBackM = 3.0, AslDepthM = 5.0;   // 1001 stop line; 1001.2 advanced stop line box
-    // Crossings: 1048 zebra stripes (0.6 m white, 0.6 m gap), crossing 3 m wide; 1003.1 give way 1.1 m before; 1001.3 zig-zags 8 x 2 m;
-    // 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
-    public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.12;
+    // Crossings: 1048 zebra stripes (0.6 m white, 0.6 m gap), crossing 3 m wide; 1003.1 give way 1.1 m before; 1001.3 zig-zags 8 x 2 m,
+    // 500 mm across the 100 mm line's outer edges (the Pedestrian Crossing Regulations 1997 drawing TSRGD 2016 carries on: apexes 0.2 m
+    // either side of the line's centre), within 250 mm of the kerb; 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
+    public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.20;
     public const double SquareM = 0.5, SquarePitchM = 1.0;
     // Kerbside (1018.1 double yellow, 1017 single, red routes the same in red; 1028.4 bays): from the kerb face.
     public const double KerbLine1M = 0.25, KerbLine2M = 0.45, BayM = 2.0;

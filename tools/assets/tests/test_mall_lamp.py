@@ -1,5 +1,5 @@
-"""The Mall's crowned lamp standard (tools/assets/mall_lamp.py), the art bible's reference asset: each rule of the bible it follows,
-checked on the exported GLBs.
+"""The Mall's lamp standard (tools/assets/mall_lamp.py), the art bible's reference asset: each rule of the bible it follows, checked
+on the exported GLBs. It carries the real 1911 finial since M12 (a nef over a blank medallion), not the concept's gilded crown.
 
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe -m pytest tools/assets/tests/test_mall_lamp.py
 """
@@ -14,7 +14,9 @@ import _glb_helpers as raw
 ROOT = Path(__file__).resolve().parents[3]
 URBAN = ROOT / "game/assets/models/urban"
 LODS = ["mall-crown-lamp", "mall-crown-lamp-lod1"]
-SWATCHES = {"iron": "1c1b20", "gilt": "d9a52a", "glass": "d6c9a2"}   # mall_lamp.SWATCHES
+SWATCHES = {"iron": "1c1b20", "glass": "d6c9a2"}   # mall_lamp.SWATCHES
+HEIGHT = 7.10   # to the ship's spire
+MEDALLION = 6.42   # the medallion's top: above it, the knop and the ship
 
 
 def linear(hexcode):
@@ -49,7 +51,7 @@ def swatch_of(rgb):
 def test_size_pivot_and_ground(name):
     p = np.concatenate([part["positions"] for part in lamp(name)[0]])
     lo, hi = p.min(0), p.max(0)
-    assert abs(lo[1]) < 1e-6 and abs(hi[1] - 6.80) < .01, "stands on y = 0, 6.8 m to the cross"
+    assert abs(lo[1]) < 1e-6 and abs(hi[1] - HEIGHT) < .01, "stands on y = 0, 7.1 m to the ship's spire"
     assert hi[0] - lo[0] < .8 and hi[2] - lo[2] < 1.5, "footprint: the lanterns across the kerb (z), the pedestal along it"
     foot = p[p[:, 1] < .01]
     assert np.abs(foot[:, [0, 2]].mean(0)).max() < .01, "the pivot is the pedestal's centre"
@@ -81,13 +83,30 @@ def test_vertex_colour_is_bible_swatches_with_occlusion_and_rigid_alpha(name):
 
 
 @pytest.mark.parametrize("name", LODS)
-def test_gilt_is_the_crown_and_only_the_glass_glows(name):
+def test_two_materials_and_only_the_glass_glows(name):
+    """Iron and the lantern glass: the ship is painted black like the standard (the 1911 finials are), so no gilt surface (one draw
+    fewer than the crowned lamp's three)."""
     parts, _ = lamp(name)
+    assert [p["material"]["name"] for p in parts] == ["London Iron", "Lamp Glass"]
     for part in parts:
-        kinds = np.array([swatch_of(c) for c in part["rgba"][:, :3]])
-        assert (part["positions"][kinds == "gilt"][:, 1] >= 6.40).all(), "gilt only on the crown"
+        kinds = {swatch_of(c) for c in part["rgba"][:, :3]}
         glows = any(part["material"].get("emissiveFactor", [0, 0, 0]))
-        assert glows == (set(kinds) == {"glass"}), f"{part['material']['name']}: the glass alone is emissive"
+        assert glows == (kinds == {"glass"}), f"{part['material']['name']}: the glass alone is emissive"
+
+
+@pytest.mark.parametrize("name", LODS)
+def test_a_ship_crowns_it_broadside_to_the_road(name):
+    """Above the knop, a nef: long along the lanterns' axis (glTF z: broadside to a rider on the road, as the lanterns stand side by
+    side to her; the head turned 90 degrees from the real standards', as the concept draws it), thin along the road (x), its masts
+    taller than its hull is long, as the Commons photographs show it."""
+    p = np.concatenate([part["positions"] for part in lamp(name)[0]])
+    ship = p[p[:, 1] > MEDALLION + .03]
+    lo, hi = ship.min(0), ship.max(0)
+    size = hi - lo
+    assert .44 <= size[2] <= .60, f"hull {size[2]:.2f} m long"
+    assert size[0] <= .6 * size[2], f"{size[0]:.2f} m across the road"
+    assert size[1] >= 1.05 * size[2], f"{size[1]:.2f} m from keel to spire"
+    assert abs((lo + hi)[[0, 2]] / 2).max() < .06, "over the stem"
 
 
 def test_manifest_lists_it_with_its_far_lod():

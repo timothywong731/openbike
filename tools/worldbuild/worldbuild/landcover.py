@@ -34,8 +34,22 @@ def lower_under_water(heights, info, bodies, drop=0.5):
         heights[m] = np.minimum(heights[m], h - drop)
 
 
+UNPAVED = {"unpaved", "grass", "dirt", "earth", "ground", "mud", "sand", "gravel", "fine_gravel", "compacted", "pebblestone", "woodchips",
+           "grass_paver"}
+
+
+def _paved_areas(osm):
+    """(asphalt?, polygon) for each paved highway area (area=yes footway, pedestrian, path, cycleway; no surface tag reads paved)."""
+    for el in osm["elements"]:
+        t, g = el.get("tags", {}), el.get("geometry", [])
+        if (el["type"] == "way" and t.get("area") == "yes" and t.get("highway") in ("footway", "pedestrian", "path", "cycleway")
+                and t.get("surface") not in UNPAVED and len(g) >= 4 and g[0] == g[-1]):
+            yield t.get("surface") == "asphalt", Polygon(osmmod._bng(g)).buffer(0)
+
+
 def rasterize(osm, info) -> np.ndarray:
-    """uint8 [rows, cols] on the terrain grid (row 0 = south). Paint order: grass, wood, water, road."""
+    """uint8 [rows, cols] on the terrain grid (row 0 = south). Paint order: grass, wood, water, road. A paved highway area is
+    never grass or wood: asphalt ones are road, the rest paving (Canada Gate's apron in Green Park)."""
     c, rows, cols = info["cell_m"], info["rows"], info["cols"]
     tf = _tf(info)
     shapes = {GRASS: [], WOOD: [], WATER: [], ROAD: []}
@@ -50,8 +64,14 @@ def rasterize(osm, info) -> np.ndarray:
         if tags["highway"] not in NON_ROAD:
             shapes[ROAD].append(LineString(pts).buffer(highway_width(tags) / 2))
     out = np.zeros((rows, cols), dtype=np.uint8)
-    for cls in (GRASS, WOOD, WATER, ROAD):
+    paint = lambda geoms: _rasterize([(g, 1) for g in geoms], out_shape=(rows, cols), transform=tf, dtype="uint8") == 1
+    for cls in (GRASS, WOOD, WATER):
         if shapes[cls]:
-            m = _rasterize([(g, 1) for g in shapes[cls]], out_shape=(rows, cols), transform=tf, dtype="uint8")
-            out[m == 1] = cls
+            out[paint(shapes[cls])] = cls
+    for cls in (URBAN, ROAD):   # paved highway areas, over the park's grass and wood only
+        geoms = [g for asphalt, g in _paved_areas(osm) if asphalt == (cls == ROAD)]
+        if geoms:
+            out[paint(geoms) & np.isin(out, (GRASS, WOOD))] = cls
+    if shapes[ROAD]:
+        out[paint(shapes[ROAD])] = ROAD
     return out[::-1].copy()

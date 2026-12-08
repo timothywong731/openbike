@@ -25,7 +25,8 @@ public partial class RoutePicker : Control {
   Label _name = null!, _stats = null!, _start = null!, _eta = null!;
   readonly List<(Button B, Control Swatch)> _cards = new();
   RouteMapModel? _model; MapOverview _ctx = MapOverview.Empty; bool[] _oab = [];
-  Task<(RouteMapModel Model, MapOverview Ctx)> _prep = null!; // the map's data, read off the main thread from startup (the open stays quick)
+  BackgroundLoad<(RouteMapModel Model, MapOverview Ctx)> _prep = null!; // the map's data, read off the main thread from startup (the open stays quick)
+  ScrollContainer _scroll = null!;
   PhysicsConstants _pc = new();
   IReadOnlyList<(double DistanceM, double H)> _profile = [];
   int _sel = -1, _hover = -1;
@@ -34,7 +35,7 @@ public partial class RoutePicker : Control {
 
   public override void _Ready() {
     var w = App.I.World;
-    _prep = Task.Run(() => (new RouteMapModel(w.Routes), WorldLoader.ReadOverview(w.Area))); // ~70 ms: overview.json is ~0.5 MB
+    _prep = new(() => (new RouteMapModel(w.Routes), WorldLoader.ReadOverview(w.Area))); // ~70 ms: overview.json is ~0.5 MB; a failed read is tried again on the next Open
     Visible = false; SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     AddChild(Ui.Background());
     var margin = new MarginContainer(); margin.SetAnchorsPreset(LayoutPreset.FullRect);
@@ -51,8 +52,8 @@ public partial class RoutePicker : Control {
     var col = new VBoxContainer(); col.AddThemeConstantOverride("separation", 8);
     col.AddChild(Ui.Label("ROUTE · ONE LAP", "Cap"));
     _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _list.AddThemeConstantOverride("separation", 8);
-    var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
-    scroll.AddChild(_list); col.AddChild(scroll);
+    _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
+    _scroll.AddChild(_list); col.AddChild(_scroll);
     var card = Ui.Card(col); card.CustomMinimumSize = new Vector2(390, 0); body.AddChild(card);
 
     var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; right.AddThemeConstantOverride("separation", 12); body.AddChild(right);
@@ -89,9 +90,9 @@ public partial class RoutePicker : Control {
   /// tried afresh on the next Open; a context the map can't draw is dropped (the roads alone) rather than leaving the picker empty.
   /// The data comes from _prep (waited for if the picker opens before it is read).</summary>
   void Build() {
-    var w = App.I.World; var model = _prep.Result.Model; _ctx = _prep.Result.Ctx;
+    var w = App.I.World; (var model, _ctx) = _prep.Get().Result;
     _pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
-    _oab = [.. w.Routes.Select(t => RouteMapModel.UTurns(t).Length > 0)];
+    _oab = [.. w.Routes.Select(RouteMapModel.IsOutAndBack)]; // a loop with a spur ridden up and back is still a loop
     try { _map.SetData(model, _ctx); }
     catch (Exception e) { GD.PushError($"The route map's context failed, drawing the roads alone: {e}"); _ctx = MapOverview.Empty; _map.SetData(model, _ctx); }
     foreach (var c in _list.GetChildren()) { _list.RemoveChild(c); c.QueueFree(); }
@@ -122,6 +123,7 @@ public partial class RoutePicker : Control {
   void Select(int i, bool fit, bool save = true) {
     if (_model is null || i < 0 || i >= _model.Routes.Count) return;
     _sel = i; Looks(); _map.Select(i, fit);
+    var card = _cards[i].B; Callable.From(() => _scroll.EnsureControlVisible(card)).CallDeferred(); // Up/Down, a tap on the map: once the list scrolls
     var t = _model.Routes[i];
     _profile = RouteMapModel.Profile(t); _profileView.QueueRedraw();
     var p = App.I.Settings.Profile; var watts = p.FtpW * PacePct / 100;
@@ -171,6 +173,7 @@ public partial class RoutePicker : Control {
   public void Close() => Visible = false;
 
   internal int DevHoverCard => _hover;
+  internal int DevScroll => _scroll.ScrollVertical;
 
   /// <summary>Dev harness: taps route card <paramref name="i"/>.</summary>
   internal void PickRow(int i) { if (i >= 0 && i < _cards.Count) _cards[i].B.EmitSignal(BaseButton.SignalName.Pressed); }

@@ -27,7 +27,7 @@ public partial class GhostRider : RiderAvatar {
 
   protected override StandardMaterial3D NewMat(Color c) {
     var m = c == Frame || c == Tyre || c == Metal ? base.NewMat(c) : new() {
-      AlbedoColor = new Color(_tint, 0.4f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always,
+      AlbedoColor = Albedo(_tint) with { A = 0.4f }, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, DepthDrawMode = BaseMaterial3D.DepthDrawModeEnum.Always,
       EmissionEnabled = true, Emission = _tint, EmissionEnergyMultiplier = 0.5f, Roughness = 0.7f,
     };
     _looks.Add((m, m.AlbedoColor.A));

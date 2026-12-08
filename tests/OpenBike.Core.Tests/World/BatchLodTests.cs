@@ -58,7 +58,7 @@ public class BatchLodTests
     [Fact]
     public void CellMIsSwitchMTurnedRound() => Assert.Equal(250f, BatchLod.CellM(BatchLod.SwitchM(250, 20), 20, BatchLod.ReachM), 3);
 
-    /// <summary>The Mall's crowned lamps (SceneryBuilder): half a 250 m tile at the tile's prop switch keeps every lamp within 100 m of
+    /// <summary>The Mall's ship-topped lamps (SceneryBuilder): half a 250 m tile at the tile's prop switch keeps every lamp within 100 m of
     /// the rider at LOD0 (a whole tile only keeps the 20 m reach: a lamp 40-60 m ahead could cross-fade near a tile's corner).</summary>
     [Fact]
     public void MallLampsInHalfTileCellsStayAtLod0To100MAhead()

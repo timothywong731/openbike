@@ -1,6 +1,6 @@
 # Asset scripts
 
-Each script builds original geometry in a headless Blender 5.3 and exports GLBs to `game/assets/models/`. Sources and credits are in `content/*/SOURCES.md`. The rules every asset is built to are the art bible, `docs/art/art-bible.md`; `mall_lamp.py` (The Mall's crowned lamp standard) is its worked example.
+Each script builds original geometry in a headless Blender 5.3 and exports GLBs to `game/assets/models/`. Sources and credits are in `content/*/SOURCES.md`. The rules every asset is built to are the art bible, `docs/art/art-bible.md`; `mall_lamp.py` (The Mall's ship-topped lamp standard) is its worked example.
 
 ## Build: `build_assets.py`
 

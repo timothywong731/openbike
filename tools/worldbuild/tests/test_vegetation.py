@@ -86,3 +86,10 @@ def test_multipolygon_holes_kept_beside_their_rings():
     (bed,) = out["flowerbeds"]
     (bed_hole,) = out["flowerbed_holes"][0]   # the 0.25 m² speck is no hole worth keeping
     assert abs(Polygon(bed).area - 400) < 1 and abs(Polygon(bed_hole).area - 16) < 0.5
+
+
+def test_genera_follow_a_tree_that_stepped_off_a_road():
+    """scatter steps an OSM tree up to 1.3 m off a drawn road or wall: its genus moves onto it; an exact one or a dropped one stays."""
+    planted = [[0.0, 0.0, 5.0, 9.0], [10.8, 10.5, 5.0, 9.0], [30.0, 30.0, 5.0, 9.0]]
+    got = vegetation.snap({"tilia": [[0.0, 0.0], [10.0, 10.0], [50.0, 50.0]], "quercus": [[29.0, 29.9]]}, planted)
+    assert got == {"tilia": [[0.0, 0.0], [10.8, 10.5], [50.0, 50.0]], "quercus": [[30.0, 30.0]]}

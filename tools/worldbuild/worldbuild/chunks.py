@@ -3,9 +3,11 @@ directory holds M1's per-area layers (world.json with side streets, water, build
 network rides through; terrain.r32; landcover.u8), barriers.json, and its share of M5a's footpaths.json and lanes.json."""
 import json
 import math
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import shapely
 from shapely import prepare
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
@@ -19,6 +21,7 @@ BARRIER_IN_M = 12.0   # set back along the side street from the junction, as M1'
 BARRIER_MAX_M = 40.0  # ...or further in, 2 m at a time, until it stands clear; a side street alongside never does
 CLEAR_M = 1.0         # a barrier keeps this far off every network carriageway (edge half width + this)
 JOIN_M = 10.0         # a side street ending this close to the network meets it
+MIN_PIECE_M = 0.5     # a side street's piece in a chunk shorter than this is a sliver, not drawn (a longer one runs on to its junction)
 CORRIDOR_M = 3.5      # no building is extruded within an edge's half width, nor this close to a narrow track's centreline
 PAVEMENT_OUT_M = 2.0  # a network pavement runs this far beyond its edge's kerb (M1's 5.5 m on a 7 m road), clear of walkers' road margin
 FAR_M = 50.0          # the far ground's vertex spacing (a multiple of the chunks' 2 m cells)...
@@ -71,20 +74,27 @@ def _across(q, heading, width):
     return LineString([(q.x - dx, q.y - dy), (q.x + dx, q.y + dy)])
 
 
-def barriers(lines, net, clear, z):
+def barriers(lines, net, clear, z, every=None):
     """Where a side street (lines: (tags, [(e, n)], id)) meets the network (shapely lines), a barrier 12 m in along it, or
     further in until the whole barrier stands outside `clear` (the carriageways plus a margin). Side streets on a bridge,
-    in a tunnel or on another layer never meet the network.
+    in a tunnel or on another layer never meet the network. Nor does one lying wholly within JOIN_M of it (a split that rejoins
+    the track beside it, never leading away), and a short dead end (its far end, more than JOIN_M off, on no other carriageway
+    of `every`, default lines; the way BARRIER_MAX_M + JOIN_M long at most) is closed by its own gate or fence: no row either.
     -> [{e, n, z, heading_rad, width_m, road, gate}]; heading is the bearing along the side street away from the junction
     (as TrackSample.HeadingRad), so the barrier lies across it."""
     near = net.buffer(JOIN_M)
     prepare(near)
     prepare(clear)
+    key = lambda q: (round(q[0], 1), round(q[1], 1))
+    verts = Counter(key(q) for _, p, _ in (lines if every is None else every) for q in p)
     found = []
     for t, p, i in lines:
         g = LineString(p)
-        if len(p) < 2 or _grade_separated(t) or not near.intersects(g):
+        if len(p) < 2 or _grade_separated(t) or not near.intersects(g) or near.contains(g):
             continue
+        far = max((p[0], p[-1]), key=lambda q: net.distance(Point(q)))
+        if g.length <= BARRIER_MAX_M + JOIN_M and verts[key(far)] <= 1 and net.distance(Point(far)) > JOIN_M:
+            continue   # ponytail: the whole way counts, so a short way crossing the track to a dead end loses both rows (none in OSM here)
         x = g.intersection(net)
         at = [q.coords[0] for q in getattr(x, "geoms", [x]) if q.geom_type == "Point"]
         for end in (p[0], p[-1]):
@@ -108,20 +118,43 @@ def barriers(lines, net, clear, z):
              "road": t.get("name", ""), "gate": t.get("name", "").endswith(" Gate")} for (e, n, hd, t), h in zip(found, zs)]
 
 
-def side_streets(lines, skip, extent, dtm):
-    """Visible, non-rideable roads clipped to extent (Overpass returns whole ways; the DTM only covers the area), every 4 m."""
+def _below(pts, h, under, half=0.0):
+    """h, but where the ribbon (drawn flat across, half wide) reaches into a network carriageway (under: [([(e, n, h)], width_m)])
+    never above that road's height under its centreline or either edge."""
+    p = np.asarray(pts, float)
+    t = np.gradient(p, axis=0)
+    t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-12
+    across = np.column_stack([-t[:, 1], t[:, 0]]) * half
+    h = np.asarray(h, float).copy()
+    for road, width in under:
+        r = np.asarray(road, float)
+        line = LineString(r[:, :2])
+        s = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(r[:, :2], axis=0).T))])
+        for k in (-1, 0, 1):
+            q = shapely.points(p + k * across)
+            inside = shapely.distance(line, q) < width / 2
+            if inside.any():
+                h[inside] = np.minimum(h[inside], np.interp(shapely.line_locate_point(line, q[inside]), s, r[:, 2]))
+    return h
+
+
+def side_streets(lines, skip, extent, dtm, under=()):
+    """Visible, non-rideable roads clipped to extent (Overpass returns whole ways; the DTM only covers the area), every 4 m.
+    Inside a network carriageway (under: [([(e, n, h)], width_m)]) a side street never stands above the road, so the ridden
+    ribbon stays on top (the DTM put Spring Gardens' mouth 10 cm over The Mall's smoothed height: a raised slab on the route)."""
     out = []
     for t, p, i in lines:
         if skip(t, i) or len(p) < 2:
             continue
         clipped = LineString(p).intersection(extent)
         for k, piece in enumerate(getattr(clipped, "geoms", [clipped])):
-            if piece.geom_type != "LineString" or piece.length < 4:
+            if piece.geom_type != "LineString" or piece.length < MIN_PIECE_M:
                 continue
             pts = resample(list(piece.coords), 4.0, closed=False)
             out.append({"id": f"osm-{i}" + (f"-{k}" if k else ""), "name": t.get("name", ""), "rideable": False,
                         "closed": False, "width_m": highway_width(t),
-                        "points": road_points(pts, elevation.profile(dtm, pts, False, 15.0, 4.0))})
+                        "points": road_points(pts, _below(pts, elevation.profile(dtm, pts, False, 15.0, 4.0), under,
+                                                          highway_width(t) / 2))})
     return out
 
 
@@ -193,13 +226,16 @@ def write(out, cid, c):
                   for q in getattr(piece, "geoms", [piece]) if q.geom_type == "Polygon" and q.area > 1]
     ids = {el["id"] for el in sub["elements"] if el["type"] == "way"}
     parks = [p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
+    drawn = [(LineString(p), highway_width(t)) for t, p, _ in c["side"]] + c["edges"]
+    no_trunk = scatter.no_trunk([(g, w) for g, w in drawn if meets(g.bounds, 10)], sub)
     world = {"area": c["area"], "crs": "EPSG:27700", "origin": c["origin"],
-             "roads": side_streets([s for s in c["side"] if s[2] in ids], lambda t, i: False, clip, dtm),
+             "roads": side_streets([s for s in c["side"] if s[2] in ids], lambda t, i: False, clip, dtm,
+                                   [(pts, width) for pts, width, b in c["burn"] if meets(b, width)]),
              "routes": [], "terrain": terrain, "landcover": {"file": "landcover.u8", "classes": landcover.CLASSES},
              "water": water,
              "buildings": buildings.extract(mine, dtm, dsm, c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
              "arches": buildings.arches(mine, c["edges"], dtm, dsm),
-             "trees": scatter.trees(sub, c["net"], parks, dtm, dsm, bbox=bb),
+             "trees": scatter.trees(sub, c["net"], parks, dtm, dsm, bbox=bb, avoid=no_trunk),
              "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb),
              "attribution": c["attribution"]}
 

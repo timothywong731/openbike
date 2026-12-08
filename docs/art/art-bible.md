@@ -4,7 +4,7 @@ The rules every OpenBike asset is built to. Chapter 1, the light, is [light-and-
 facets, materials, vertex colour, textures, LODs, names and pivots, and how dense the streets are. The target is the 18 concept images
 (faceted low-poly under warm golden-hour light, dense and colourful streets). Delivery plan §3 "Art bible" and "Asset pipeline v2".
 The pipeline that checks these rules is `tools/assets/build_assets.py` (see `tools/assets/README.md`); the reference asset built to the
-whole spec is The Mall's crowned lamp standard (`tools/assets/mall_lamp.py`, section 8).
+whole spec is The Mall's lamp standard (`tools/assets/mall_lamp.py`, section 8).
 
 ## 1. Facets
 
@@ -59,7 +59,7 @@ material name (`AssetLibrary.Specular`).
 | red brick | #de6c41 | #b0563d | #844438 | **#cd673d** | Hyde Park Barracks, Oxford Street |
 | slate | #958587 | #7e7371 | #3b3b42 | **#897f80** | Hyde Park Barracks mansards, Westminster roofs |
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
-| gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial, Park Crescent and Mall crowns |
+| gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial and Park Crescent |
 | bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
 | cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234), as London Iron | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
@@ -86,6 +86,21 @@ What the table says:
 - **The lanterns glow**, even at golden hour: lit glass is a warm cream, kept there by a faint emission (section 3).
 - **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
   translucent highlight belongs to the foliage shader.
+- **Riders keep their colour in the sun and in the shade** (M12): the player, the bots and the ghosts draw clothes and skin through
+  `RiderAlbedo` (`src/OpenBike.Core/Riders`): the rider's colours (the HUD's orange #ff7a1a, the bot kits, white helmets, skin
+  #e0ac8a, a ghost's tint) capped at **0.85 in linear light** (no real dye or paint reflects more), then scaled by the light's
+  `RiderScale` and lifted by its `RiderLift`, that share of the albedo as emission: the bounce the world's `shade_lift` stands for
+  (`Core.World.LightRig`: golden hour 0.35 / 0.65, midday 0.5 / 0.55, Overcast 0.85 / 0.2); the bike keeps its own. The low
+  golden-hour sun lights a rider's back square on: at the colours themselves the whole rider passed the glow threshold (1.4) and
+  bloomed orange in the chase camera, and the jersey rendered a pale peach (median #ffd684, AgX desaturating a bright saturated
+  orange); the cap alone barely moved it (#ffce7a, still blooming). 0.16 scaled every light by a flat 0.4, which kept the sunlit
+  rider from glowing but left a rider lit by the sky alone (in shade, or riding into the sun) rust-brown (jersey median #5a1a09,
+  luma 0.15; Overcast's 0.25, 0.15's 0.44). Sun, sky and lift together now stay under that unlifted golden-hour peak in every
+  light (`LightRigTests`). Jersey median (luma), fix round 2026-12-07: golden hour sunlit #ff913c (0.64; the ground round the rider
+  as bright as at 0.4: no glow of its own), in shade #b44406 (0.34, 0.15's 0.34); midday in shade #c55106 (0.39); Overcast in shade
+  #dd640f (0.47, above The Mall's red road at 0.40). Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow
+  (the road's by more than half) and left the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not
+  change.
 
 The asset scripts keep their own palette dicts (`tools/assets/*.py`); a new script takes its swatches from this table and names them
 after it.
@@ -155,7 +170,7 @@ fade: `Core.World.BatchLod.SwitchM(cell, fade)`, tested in `BatchLodTests`. Near
 dithers, wherever its cell's corner is. So the switch below is the one for the cell the placing code batches the class in; a family that
 wants its LOD1 nearer must batch in smaller cells (more draw calls), not lower the number. The same holds the other way: a 250 m tile
 keeps only a prop within that 20 m reach sharp, so near a tile's corner a lamp 40-60 m ahead can dither. A family that must stay sharp
-further ahead batches in the cell `BatchLod.CellM(switch, fade, ahead)` gives: The Mall's crowned lamps batch in 125 m half tiles at
+further ahead batches in the cell `BatchLod.CellM(switch, fade, ahead)` gives: The Mall's lamp standards batch in 125 m half tiles at
 the tiles' 217 m switch, which keeps every lamp within 100 m of the rider at LOD0 (M10). Props placed one node each (vehicles,
 people, landmarks) switch on their own distance.
 
@@ -227,19 +242,22 @@ Every new asset passes the same gate before it goes in-game (`build_assets.py` r
 4. its own pytest (height, footprint, budgets, colours from this palette, pivot);
 5. placed by rule, the lane check at 0, and a capture in-game compared with the concept.
 
-**The Mall's crowned lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
+**The Mall's lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
 its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show each rule in code:
 - after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
   with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
-  drawn), a cup and a gilded crown, 6.8 m;
-- 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
-- three materials (London Iron, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
-  occlusion, alpha 1, flat shaded, pivot at the pedestal's centre, front +Y;
+  drawn); on top, the real 1911 finial (M12): a blank medallion, a knop and a black carrack, 7.1 m. The head is turned 90 degrees
+  from the real standards, whose arm runs along the kerb with the medallion and the nef's broadside to the carriageway: drawn
+  across the kerb, as the concept draws it, a rider sees them side-on (content/urban/SOURCES.md);
+- 1872 triangles (LOD0, eight-sided), 494 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
+- two materials (London Iron, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity occlusion, alpha 1,
+  flat shaded, pivot at the pedestal's centre, front +Y;
 - QA clean (0 floating, 0 inside-out, 0 z-fighting, 0 errors), after three fixes the gate caught: an orb floating above the far
   LOD's crown, two bracket arms sharing their start caps, and a cross bar 1 mm from the upright's faces;
 - placed along The Mall paired across the road every 55 m, its whole 1 km from the Memorial circus to Admiralty Arch at one pitch
   (Historic England's 44 standards, list entry 1239084, line its 1 km on both sides and the Memorial circus), replacing the generic
   ceremonial lantern and, on the Palace's stretch, palace.py's older three-lantern lamp; four more stand on the Palace forecourt
   (palace.py's `Lamp_` markers). 39 stand (35 on The Mall, 4 on the forecourt), lane check 0.
-- The real 1911 standards (Aston Webb) carry a ship over a cypher on top; the concept and the owner's brief crown them, and the
-  crown is what we built.
+- The concept and the 0.12 lamp crowned it; the real 1911 standards (Aston Webb, list entry 1239084) carry a ship over a cypher,
+  and since M12 the ship is what we build, black like the standard (no gilt, so no third material) over a blank medallion (no
+  cypher: no marks). Its references are in `content/urban/SOURCES.md`.

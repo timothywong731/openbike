@@ -15,7 +15,15 @@ python tools/assets/surface_detail.py
 
 Every tree in the game is one of 21 original meshes in [london-trees.blend](london-trees.blend), three variants of seven species: London plane, common lime, horse chestnut, English oak, Lombardy poplar, ornamental cherry (its third variant in pink blossom) and copper beech. `TreeSpecies` in Core picks the species from the OSM `species`/`genus`/`taxon`/`leaf_type` tags where mapped, otherwise by place (planes on streets and the Park Lane, Mall and Constitution Hill avenues; limes, oaks, horse chestnuts and copper beeches in the parks; poplars along water; cherries in garden squares and for small canopies). Run `& 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe' -b --factory-startup --python-exit-code 1 --python tools/assets/trees.py`. It writes `tree-<species>-<n>.glb` (at most 3,500 triangles) and a far LOD per look, `tree-<species>-0-lod1.glb` plus the blossoming cherry's `tree-cherry-2-lod1.glb` (at most 1,200 and under half the near mesh; the two cross-fade at 320 m; a species' variants share it, `game/assets/manifest/trees.json`, so a tile's far trees draw one batch per species) to `game/assets/models/urban/`, unit height with the origin at the trunk base. Each has a smooth tapering trunk and limbs unioned into one mesh, and a twig ending inside each faceted leaf cluster spread over a crown envelope; the crown's habit (a fork of a few big limbs, or limbs spiralling up a leader) and envelope are per species. The colours follow the owner's Constitution Hill and Wellington Arch concepts and the measured foliage palette in `docs/art/light-and-palette.md`: yellow-green where the canopy faces the sky, deep green beneath and inside, mottled bark. Vertex alpha holds the sway weight (0 below 2 m), which `foliage_sway.gdshader` uses to bend each tree from the root; UV holds the leaf mask (u = 1 on leaves, v a phase per cluster) for its sun translucency and leaf flutter. The Palace avenue places the same planes from markers in `palace-furniture.glb`. `tools/assets/tests/test_trees.py` checks the joined, tapering skeleton, a branch tip in every cluster, the sway weight, the leaf mask, each species' silhouette, the budgets, and that the 0.11.0 plane and lime kept their leaves and far meshes exactly.
 
-`tools/assets/urban.py` checks the exported metre frame, budgets and colour attributes. The 512 px repeat tile uses a fixed seed and script-generated RGB channels for grain and broad variation. Godot imports it with mipmaps. The flag artwork and cloth deformation are in `game/style/shaders/union_flag.gdshader`. The assets and scripts are distributed under the project MIT license.
+`tools/assets/urban.py` checks the exported metre frame, budgets and colour attributes. The 512 px repeat tile uses a fixed seed and script-generated RGB channels for grain and broad variation. Godot imports it with mipmaps. The flag artwork and cloth deformation are in `game/style/shaders/union_flag.gdshader`. The assets are licensed under CC BY-SA 4.0 (`LICENSE-ASSETS`) and the scripts under MIT (`LICENSE`).
+
+## Placement references (M12 world polish)
+
+These placement rules were checked against OpenStreetMap (ODbL) and the Environment Agency's LiDAR DTM/DSM (OGL v3) only. No new asset was added.
+- Canada Gate: service way 570086237 (the gate's road), apron area 288609760 (`area=yes`), the forecourt sidewalks 1128444125/1128444128 and crossing 1128444127, and Green Park's paved area 374952726 behind the gate. The gates are closed to vehicles and walkers use the side gates. A dead-end stub of 50 m or less has no through traffic to close, so it gets no closure row, and the paving runs through the gate mouth.
+- Constitution Hill: the footway split beside the track (the two 3 m rows at 529052/529056, 179790), with Chester Gate, York Bridge and Marylebone Road kept as closures.
+- Spring Gardens (way 31119233, `surface=paving_stones`) meets The Mall at Admiralty Arch. Its last 1.75 m crosses a chunk seam.
+- Trees on drawn roads or within 0.6 m of a building wall: OSM tree nodes (`natural=tree`), with their canopy checked against DSM minus DTM.
 
 ## Understorey
 
@@ -81,15 +89,36 @@ The second pass adds projecting bay windows and visible iron balcony rails, plus
 
 [High-street kit](high-street.blend) contains a bicycle rack with two parked bikes, a planted box, a café table and chairs, and the Oxford Street flag cable. The same rack, planter and café modules are placed at staggered intervals around building edges, trees and crossing paths. Run `blender -b --factory-startup --python-exit-code 1 --python tools/assets/high_street.py` from the repository root to regenerate them. The café is an arrangement of separate ground-supported furniture, checked with a contact tolerance appropriate to the chair clearance. The pavement strips sample the existing terrain and the road markings use the existing carriageway dimensions.
 
-## The Mall's crowned lamp standard
+## The Mall's lamp standard
 
 `mall-crown-lamp.glb` and `mall-crown-lamp-lod1.glb` are original OpenBike geometry from `tools/assets/mall_lamp.py` (no source
-file; run `python tools/assets/build_assets.py mall_lamp`), the art bible's reference asset (`docs/art/art-bible.md`). The form follows
-the concept image "Buckingham Palace.png" (an octagonal pedestal, a tall faceted column, twin bracketed lanterns, a cup and a gilded
-crown). Look-only reference: Historic England list entry 1239084 (44 lamp standards lining the road and circus in front of the Palace,
-1911, Sir Aston Webb: twin bracketed lamps, fluted stem; theirs carry a ship over a cypher, the concept a crown), which also gives the
-count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the Palace
-forecourt, where palace.py's older lamps stood. 1,904 triangles (LOD0) and 508 (LOD1); qa_check passed with no errors.
+file; run `python tools/assets/build_assets.py mall_lamp`), the art bible's reference asset (`docs/art/art-bible.md`). The standard
+follows the concept image "Buckingham Palace.png" (an octagonal pedestal, a tall faceted column, twin bracketed lanterns). Look-only
+reference: Historic England list entry 1239084 (44 lamp standards lining the road and circus in front of the Palace, 1911, Sir Aston
+Webb: twin bracketed lamps, fluted stem, "a nef over a cypher"; read through the British Listed Buildings mirror), which also gives
+the count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the
+Palace forecourt, where palace.py's older lamps stood.
+
+Since M12 (2026-12-07) the lamp carries the real finial in place of the concept's cup and gilded crown, by the owner's call: a
+round medallion between the lanterns' tops, a knop and a small black-painted carrack (the nef), with fore and stern castles, a
+mainmast with a fighting top and spire, bellied square courses on the fore and main, a lateen mizzen, a bowsprit and a stern
+lantern, 0.55 m long and 0.63 m from keel to spire, 7.10 m to the top. The whole head (lanterns, medallion and nef) is turned 90
+degrees from the real standards: on them the bracket arm runs along the kerb, with the medallion and the nef's broadside to the
+carriageway (the north-side photograph 01 below, taken from the road, shows the lanterns side by side and the nef broadside;
+Geograph 2823544 shows the keel in the arm's plane). The model draws it across the kerb, as the concept does, so a rider on the
+road sees the lanterns side by side and the medallion and the ship side-on, where a real rider sees them edge-on and bow-on
+(rotating the asset is in the backlog). The standards are cast bronze, painted black (Historic England 1239084). Its form and size
+come from photographs viewed look-only, never traced, sampled or used as texture: No Swan So Fine, *Lamp post on south side of The Mall,
+June 2023* [01](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_01.jpg),
+[02](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_02.jpg) and
+[03](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_03.jpg) and *Lamp post on north side
+of The Mall, June 2023* [01](https://commons.wikimedia.org/wiki/File:Lamp_post_on_north_side_of_The_Mall,_June_2023_01.jpg) and
+[02](https://commons.wikimedia.org/wiki/File:Lamp_post_on_north_side_of_The_Mall,_June_2023_02.jpg), CC BY-SA 4.0; and
+[*Lamps near Admiralty Arch, London SW1*](https://commons.wikimedia.org/wiki/File:Lamps_near_Admiralty_Arch,_London_SW1_-_geograph.org.uk_-_2823544.jpg)
+(Geograph 2823544), CC BY-SA 2.0. Design calls, by realism: the ship is black like the standard (the photographs show no gilt), so
+the crown's gilt surface went and the lamp draws two materials, not three; the medallion is left blank (no royal cypher, the
+project's marks rule); the asset keeps its id `mall-crown-lamp`. 1,872 triangles (LOD0) and 494 (LOD1); qa_check passed with no
+errors.
 
 The pitch was checked again in M11 (2026-12-07), against OpenStreetMap as well as the listing. An Overpass query (ODbL) for every
 `highway=street_lamp` node between 51.4995 and 51.5075 N, 0.1440 and 0.1270 W returned 61 lamps, none of them within 18 m of any
@@ -109,8 +138,17 @@ England list entry 1231392 (the Hyde Park bandstand on Serpentine Road: octagona
 railing under an ogee roof); the surviving green cabmen's shelters (timber, panelled, a louvred roof vent) and K2 kiosks as seen on
 Wikimedia Commons and Geograph photographs. Placement comes from OpenStreetMap (ODbL) through `tools/worldbuild/worldbuild/parkkit.py`.
 Triangles (LOD0/LOD1): bandstand 1,528/400, K2 860/204, pavilion 712/264, cabmen's shelter 664/128, park fountain 632/172, kiosk
-416/120, basket pair 384/128, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
+416/120, basket pair 260/100, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
 errors on all 22.
+
+The hanging baskets were redrawn in M12 (2026-12-07), a design call made by realism: London's council summer baskets are mounds of
+trailing petunias with white bacopa, hanging below the bowl and hiding it. Each mound is lumped by a hashed radius per facet corner
+and flowers in hashed clusters of one to four facets in petunia pink and purple, with bacopa white as single facets (one flower in
+seven: in clusters it read as grey blocks); both LODs. 0.16 hung a skirt of eight long pointed stems below each bowl, which read as
+tentacles from the saddle; since the fix round its underside is instead draped in lobes of trailing growth, the mound's round bottom
+hanging 0.12 m below the bowl, leafy: flowers are seeded only above the drape (its stretched facets read as flat flower panels from
+below), so the two LODs match. The asset's base is that lowest point, so `HangingBaskets.MountM` is 2.63 m: the bowls hang at 2.75 m,
+where they always did, and the planting's lowest point 0.33 m above the lane corridor's 2.3 m. One material, as before.
 
 ## The Mall's garden wall
 
@@ -125,7 +163,7 @@ drip. 96 triangles; qa_check passed with no errors. `tools/assets/tests/test_mal
 
 Core `MallFlags` places the kit's flagpole and Union flag cloth (`flagpole.glb`, `union_flag.gdshader`) along The Mall. No open dataset
 maps the poles: OSM has none, and the plane trees hide them from the LiDAR. The rule comes from look-only photographs, none traced:
-white poles with a blue foot in the kerb line, in pairs across the road, two in every gap between the crowned lamps (which stand
+white poles with a blue foot in the kerb line, in pairs across the road, two in every gap between the lamp standards (which stand
 further back), with the gaff arm over the road, from past the Memorial to Admiralty Arch. Where the road narrows for the arch
 the poles step back onto the pavement so the arm stays clear of the lane. The photographs:
 [Peter Trimming, *Flags Along the Mall, London*, 16 September 2010](https://www.geograph.org.uk/photo/2068712), CC BY-SA 2.0;

@@ -1,10 +1,27 @@
-# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and london_p1
-# world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.15.0')
+# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-PackSfx] [-Version x.y.z]  (-World rebuilds the regents_park and
+# london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only; -PackSfx only rewrites content/sfx.7z)
+param([switch]$World, [switch]$NoLaneCheck, [switch]$PackSfx, [string]$Version = '0.16.0')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
 function Run($exe, [string[]]$a) { & $exe @a; if ($LASTEXITCODE -ne 0) { throw "$exe failed ($LASTEXITCODE)" } }
+
+# The ElevenLabs sound effects (game/assets/SOURCES.md): their terms forbid making them available as isolated audio files, so git keeps
+# them only inside content/sfx.7z (AES-256, names hidden). The key stays off the repo: $env:OPENBIKE_SFX_KEY names its file, else
+# ~/.openbike/sfx.key. Without it a checkout builds a game with no sound effects (they are silent when missing), as with the music.
+$sevenZip = if ($env:SEVENZIP) { $env:SEVENZIP } elseif (Get-Command 7z -ErrorAction SilentlyContinue) { '7z' } else { 'C:/Program Files/7-Zip/7z.exe' }
+$sfxKeyFile = if ($env:OPENBIKE_SFX_KEY) { $env:OPENBIKE_SFX_KEY } else { Join-Path $HOME '.openbike/sfx.key' }
+$sfxKey = if (Test-Path $sfxKeyFile) { (Get-Content $sfxKeyFile -Raw).Trim() }
+if ($PackSfx) { # after new takes or masters (tools/sfx/README.md): rewrite the archive from the local files, then commit content/sfx.7z
+  if (-not $sfxKey) { throw "no sound key at $sfxKeyFile" }
+  $list = Join-Path ([IO.Path]::GetTempPath()) "openbike-sfx-$PID.txt"
+  @(Get-ChildItem game/assets/sfx -File -Include *.wav, *.mp3, *.ogg -Recurse) + @(Get-ChildItem content/sfx-raw -File -Recurse) |
+    ForEach-Object { [IO.Path]::GetRelativePath($PSScriptRoot, $_.FullName) } | Set-Content $list   # relative paths, stored as listed
+  Remove-Item content/sfx.7z -ErrorAction SilentlyContinue
+  try { Run $sevenZip @('a', '-t7z', '-mhe=on', '-mx=9', '-bso0', '-bsp0', "-p$sfxKey", 'content/sfx.7z', "@$list") } finally { Remove-Item $list }
+  return
+}
+if ($sfxKey -and (Test-Path content/sfx.7z)) { Run $sevenZip @('x', '-aos', '-bso0', '-bsp0', "-p$sfxKey", 'content/sfx.7z', "-o$PSScriptRoot") } # fills in missing files, never overwrites
 
 if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 needs its OSM + LiDAR cache in tools/worldbuild/data
   Push-Location tools/worldbuild
@@ -29,6 +46,7 @@ $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_
   'london_p1/street_furniture.json', 'london_p1/park_kit.json', 'london_p1/facades.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
+if (-not (Get-ChildItem game/assets/sfx -File -Include *.wav, *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning "game/assets/sfx has no sounds (no key at $sfxKeyFile): this build has no sound effects" }
 Run dotnet @('test')
 # The lane check runs the game from the project, which loads game/.godot/mono's Debug assembly: `dotnet test` doesn't rebuild it, so build
 # the solution first or the check runs yesterday's game (which ignores --lane-check and sits in the menu until the watchdog fires).
@@ -68,5 +86,6 @@ while (-not $g.HasExited -and $sw.Elapsed.TotalMinutes -lt 10) {
 if (-not $g.HasExited) { Stop-Process $g -Force; if ($done) { Write-Host 'Godot hung after export; killed' } else { throw 'Godot export timed out (10 min)' } }
 elseif (-not $done -and $g.ExitCode -ne 0) { throw "Godot export failed ($($g.ExitCode))" }
 foreach ($f in 'build/win/OpenBike.exe', 'build/win/OpenBike.pck', 'build/win/data_OpenBike_windows_x86_64/OpenBike.dll', 'build/win/data_OpenBike_windows_x86_64/System.Security.Cryptography.ProtectedData.dll') { if (-not (Test-Path $f)) { throw "Godot export incomplete: $f missing" } }
+Copy-Item LICENSE, LICENSE-ASSETS build/win # the installer ships the code (MIT) and asset (CC BY-SA 4.0) licences
 Run wix @('build', 'installer/OpenBike.wxs', '-arch', 'x64', '-d', "Version=$Version", '-acceptEula', 'wix7', '-o', "build/OpenBike-$Version.msi")
 Get-Item build/OpenBike-$Version.msi | Format-Table Name, Length

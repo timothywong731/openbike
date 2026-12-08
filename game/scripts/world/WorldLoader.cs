@@ -272,6 +272,7 @@ public static class WorldLoader {
     ShaderMaterial terrainMat = null!;
     steps.Add(_ => {
       terrainMat = (ShaderMaterial)kit.Terrain.Duplicate();
+      terrainMat.SetShaderParameter("grass_lift", LightRig.For(App.I.Settings.TimeOfDay).GrassLift); // the ride's light (LightRig.GrassLift)
       using var image = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.Rgba8, rgb);
       using var texture = ImageTexture.CreateFromImage(image);
       terrainMat.SetShaderParameter("landcover", texture);

@@ -31,3 +31,22 @@ public class ListWindowTests {
     Assert.Equal((19, 11), ListWindow.Around(30, 99, 11, 5)); // past the end: clamped
   }
 }
+
+public class RiderListWindowTests {
+  [Fact] public void Riders_AllFit_NoMoreLine() {
+    Assert.Equal((0, 4, 0), ListWindow.Riders(4, 2, 4, 10));   // me + 3 riders: all shown
+    Assert.Equal((0, 10, 0), ListWindow.Riders(10, 9, 10, 10)); // exactly 10: all shown, no "+N more"
+  }
+
+  [Fact] public void Riders_MoreThanFit_TheMoreLineTakesARow() {
+    // 12 rows built (me, 11 nearest bots) of 20 riding: 9 rows round me (4 above), the 10th line says "+11 more"
+    Assert.Equal((2, 9, 11), ListWindow.Riders(12, 6, 20, 10));
+    // 11 rows built, all riding: 9 shown and "+2 more", so the list never grows past 10 lines
+    Assert.Equal((0, 9, 2), ListWindow.Riders(11, 0, 11, 10));
+  }
+
+  [Fact] public void Riders_Degenerate() {
+    Assert.Equal((0, 0, 0), ListWindow.Riders(0, 0, 0, 10));
+    Assert.Equal((0, 1, 0), ListWindow.Riders(1, 0, 0, 10)); // riding under the rows built (bad input): never a negative count
+  }
+}
