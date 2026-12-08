@@ -12,7 +12,8 @@ Kit vocabulary, per part:
 - ground: "rusticated" (channelled), "loggia" (a Greek Doric colonnade screening the ground floor, balustraded on top), "arcade"
   (a segmental arcaded loggia), "colonnade" (coupled Ionic columns on square plinths, balustraded: Park Crescent), "engaged" (engaged
   Ionic columns: Ulster Terrace), "plain" (a stucco ground floor under a string course: Doric Villa).
-- ground_heads: "arched" gives the front's ground-floor windows semicircular heads (21-22 York Terrace East).
+- ground_heads: "arched" gives the front's ground-floor windows semicircular heads (21-22 York Terrace East); door_heads: "arched"
+  gives its front doors semicircular fanlights in round-headed architraves (Ulster Terrace).
 - balcony: a continuous cast-iron balcony at the first floor.  attic: "mansard" (slate), "storey" (stucco, arched windows) or
   "none" (a blocking course before a low roof: Doric Villa).
 - per terrace, from its list entry: dormers (on the mansard, one over each front window, behind the parapet), doors (a front door
@@ -123,10 +124,10 @@ TERRACES = [
              ground="engaged", balcony=False, attic="mansard", features=[]),
     ]),
     # Ulster Terrace (NHLE 1357331, Nash, c.1824): an engaged Ionic colonnade on the ground floor as Park Crescent's, three-storey
-    # bows on the end pairs (the OSM outline draws them), a balustraded parapet screening the dormers of its slate mansard, arched
-    # doorways in the colonnade, Grecian cast-iron area railings.
+    # bows on the end pairs (the OSM outline draws them), a balustraded parapet screening the dormers of its slate mansard,
+    # "semicircular arched doorways" in the colonnade, Grecian cast-iron area railings.
     dict(name="ulster-terrace", batch="south", front=355, dormers=True, doors=True, railings=True, parts=[
-        dict(ways=[502371367], storeys=3, ground="engaged", balcony=False, attic="mansard", features=[]),
+        dict(ways=[502371367], storeys=3, ground="engaged", balcony=False, attic="mansard", door_heads="arched", features=[]),
     ]),
     # York Terrace East and West (NHLE 1066044, 1066047, Nash, c.1821-26): a Greek Doric colonnaded loggia with a balustraded balcony
     # parapet, a pedimented hexastyle centre portico, five-window end pavilions with a giant Ionic order in antis, four storeys with

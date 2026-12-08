@@ -251,13 +251,39 @@ def fans(tris):
     return ok & (np.abs(e[:, 1] - e[:, 2]) < 1e-3) & (np.abs(e[:, 0] - 2 * math.sin(math.pi / 12) * e[:, 2]) < 1e-3)
 
 
+IRON = linear("1c1b20")
+
+
+def door_leaves(tris, rgba):
+    """The front doors' leaves: iron faces taller than 1.5 m (a railing's spike is 1.13 m, a balcony's bar 0.85 m), as (centre x,
+    y, top z) one a door."""
+    iron = np.all(np.abs(rgba[:, :3] - IRON) < 2 / 255, axis=1) & (np.ptp(tris[:, :, 2], axis=1) > 1.5)
+    out = {}
+    for t in tris[iron]:
+        c = t[:, :2].mean(0)
+        key = next((k for k in out if np.hypot(*(np.array(k) - c)) < .5), tuple(c))
+        out[key] = max(out.get(key, -np.inf), t[:, 2].max())
+    return np.array([(x, y, z) for (x, y), z in out.items()]).reshape(-1, 3)
+
+
+def over_a_door(points, leaves):
+    """Which points stand over a door's leaf: within 0.8 m of its centre across, at most 1 m above its top."""
+    if not len(leaves):
+        return np.zeros(len(points), bool)
+    d = np.hypot(points[:, None, 0] - leaves[None, :, 0], points[:, None, 1] - leaves[None, :, 1])
+    dz = points[:, None, 2] - leaves[None, :, 2]
+    return ((d < .8) & (dz > -.1) & (dz < 1.0)).any(1)
+
+
 @pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
 def test_round_headed_ground_floor_windows_only_where_the_list_entry_has_them(t):
     """Nos 21-22 York Terrace East (list entry 1066045): "semicircular arched ground floor windows". Its front's ground-floor
-    windows have round heads (a fan of glass in a painted rim, under the podium); no other terrace's ground floor has one."""
+    windows have round heads (a fan of glass in a painted rim, under the podium); no other terrace's ground floor has one (a round
+    fanlight over a door is a doorway's: the next test)."""
     tris, rgba = tris_of(t["name"])
     data = SURVEY["terraces"][t["name"]]
     heads = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1) & fans(tris)]
+    heads = heads[~over_a_door(heads.mean(1), door_leaves(tris, rgba))]
     for p, c in zip(data["parts"], t["parts"]):
         podium = p["ground"] + FLOORS[0] * scale(p, c)
         front = np.array([near_segment(heads.mean(1)[:, :2], a, b) + 1.5 for a, b in p["front"]]).min(0)   # (near_segment: -1.5)
@@ -266,6 +292,23 @@ def test_round_headed_ground_floor_windows_only_where_the_list_entry_has_them(t)
             assert ground.sum() >= 6 * 4, f"{t['name']}: its ground floor's round-headed windows are missing ({ground.sum() // 6})"
         else:
             assert not ground.any(), f"{t['name']}: round heads its list entry does not give"
+
+
+@pytest.mark.parametrize("t", [t for t in spec.TERRACES if t.get("doors")], ids=lambda t: t["name"])
+def test_round_headed_doorways_only_where_the_list_entry_has_them(t):
+    """Ulster Terrace (list entry 1357331): "semicircular arched doorways": a semicircular fanlight (a fan of glass) over every
+    front door. The other terraces' doorways are square-headed (their fanlights square, under a cornice head or the order's
+    entablature)."""
+    tris, rgba = tris_of(t["name"])
+    leaves = door_leaves(tris, rgba)
+    assert len(leaves) >= 4, f"{t['name']}: its front doors are missing"
+    glass = np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1)
+    fan = tris[glass & fans(tris)].mean(1)
+    per_door = np.array([over_a_door(fan, leaf[None]).sum() for leaf in leaves])
+    if any(c.get("door_heads") == "arched" for c in t["parts"]):
+        assert (per_door >= 6).all(), f"{t['name']}: a doorway without its round fanlight ({per_door.tolist()})"
+    else:
+        assert not per_door.any(), f"{t['name']}: round fanlights its list entry does not give"
 
 
 def samples(tris):
@@ -286,6 +329,10 @@ def test_chester_terrace_arches_span_its_road():
         assert abs(v[on, 2].max() - a["top"]) < .6, (a, v[on, 2].max())
         way = on & (np.abs(s - length / 2) < 2.4)
         assert v[way, 2].min() > a["ground"] + 5.0, "the carriageway is open"
+        # "round-arched vehicle entrance": the soffit rises from the springing at the jambs to a crown a radius (2.5 m) higher
+        crown = v[on & (np.abs(s - length / 2) < .3), 2].min()
+        jamb = v[on & (np.abs(np.abs(s - length / 2) - 2.1) < .2), 2].min()
+        assert 1.0 < crown - jamb < 2.0, (a, crown, jamb)
 
 
 BUDGET = {"cumberland-terrace": 29998, "chester-terrace": 36954, "cambridge-terrace": 8754, "gloucester-gate": 14418,

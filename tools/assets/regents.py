@@ -77,6 +77,14 @@ class Mesh:
             self.finish.append(finish)
             self.fixed.append(fixed)
 
+    def face(self, pts, finish, toward):
+        """One flat face on these points, wound to face the direction `toward` (fixed: write() keeps the winding)."""
+        n = [sum((p[(k + 1) % 3] - q[(k + 1) % 3]) * (p[(k + 2) % 3] + q[(k + 2) % 3]) for p, q in zip(pts, pts[1:] + pts[:1]))
+             for k in range(3)]   # Newell's normal
+        if sum(a * b for a, b in zip(n, toward)) < 0:
+            pts = pts[::-1]
+        self.add(list(pts), [tuple(range(len(pts)))], finish, fixed=True)
+
     def quad(self, frame, x0, x1, d, z0, z1, finish):
         """One face d metres out from an edge, facing out (a panel, a pane: no thickness)."""
         self.add([frame(x0, d, z0), frame(x1, d, z0), frame(x1, d, z1), frame(x0, d, z1)], [(0, 1, 2, 3)], finish, fixed=True)
@@ -310,6 +318,28 @@ def half_disc(m, frame, x, zc, r, d, finish):
     m.add([frame(u, d, z) for u, z in pts] + [frame(x, d, zc)], [(7, q, q + 1) for q in range(6)], finish, fixed=True)
 
 
+def toward(frame, x, d, z):
+    """A direction in an edge's frame (x along it, d out, z up) as a world vector."""
+    o, p = frame(0, 0, 0), frame(x, d, z)
+    return tuple(b - a for a, b in zip(o, p))
+
+
+def arch_head(m, frame, c0, c1, spring, top, t, finish="stucco", n=8):
+    """The masonry over a round-arched opening from c0 to c1 in a screen from -t to t: its two faces, each fanned from its top
+    corners to the semicircle springing at `spring`, and the soffit in n strips."""
+    r, mid = (c1 - c0) / 2, (c0 + c1) / 2
+    arc = [(mid - r * math.cos(math.pi * q / n), spring + r * math.sin(math.pi * q / n)) for q in range(n + 1)]
+    for d in (-t, t):
+        out = toward(frame, 0, d, 0)
+        for q in range(n):
+            u, z = (c0, top) if q < n / 2 else (c1, top)
+            m.face([frame(u, d, z), frame(arc[q][0], d, arc[q][1]), frame(arc[q + 1][0], d, arc[q + 1][1])], finish, out)
+        m.face([frame(c0, d, top), frame(arc[n // 2][0], d, arc[n // 2][1]), frame(c1, d, top)], finish, out)
+    for (u0, z0), (u1, z1) in zip(arc, arc[1:]):   # the soffit, facing the arch's centre
+        m.face([frame(u0, -t, z0), frame(u1, -t, z1), frame(u1, t, z1), frame(u0, t, z0)], finish,
+               toward(frame, mid - (u0 + u1) / 2, 0, spring - (z0 + z1) / 2))
+
+
 def round_head(m, frame, x, zr, rr, zg, rg):
     """A semicircular head over an opening at x: a half-disc of glass (centre height zg, radius rg) 1.5 cm in front of its painted
     rim (zr, rr)."""
@@ -371,11 +401,19 @@ def door(m, frame, x, part, zt):
     area to the raised ground floor (inside a colonnade or arcade, one step up from its floor; under a free portico, its porch).
     The leaf and the fanlight are faces 1.5 mm proud of the architrave (QA: in contact, not z-fighting)."""
     floor, kind = part.levels[0], part.c["ground"]
-    m.box(frame, x - .75, x + .75, -.06, .02, floor - .05, zt + .16, "bar")             # architrave
-    m.quad(frame, x - .55, x + .55, .0215, floor, zt - .62, "iron")                      # the door
-    m.quad(frame, x - .55, x + .55, .0215, zt - .55, zt, "glass")                        # its fanlight
-    m.quad(frame, x - .03, x + .03, .023, zt - .55, zt, "bar")                           # the fanlight's glazing
-    m.quad(frame, x - .55, x + .55, .023, zt - .3, zt - .25, "bar")
+    if part.c.get("door_heads") == "arched":   # a semicircular fanlight in a round-headed architrave, its crown a square one's top
+        spring = zt - .59
+        m.box(frame, x - .75, x + .75, -.06, .02, floor - .05, spring, "bar", keep="x")   # architrave (its head goes on round)
+        half_disc(m, frame, x, spring, .75, .02, "bar")
+        m.quad(frame, x - .55, x + .55, .0215, floor, spring - .07, "iron")                 # the door
+        half_disc(m, frame, x, spring, .55, .0215, "glass")                                  # its fanlight
+        m.quad(frame, x - .03, x + .03, .023, spring, spring + .53, "bar")                   # the fanlight's glazing
+    else:
+        m.box(frame, x - .75, x + .75, -.06, .02, floor - .05, zt + .16, "bar")             # architrave
+        m.quad(frame, x - .55, x + .55, .0215, floor, zt - .62, "iron")                      # the door
+        m.quad(frame, x - .55, x + .55, .0215, zt - .55, zt, "glass")                        # its fanlight
+        m.quad(frame, x - .03, x + .03, .023, zt - .55, zt, "bar")                           # the fanlight's glazing
+        m.quad(frame, x - .55, x + .55, .023, zt - .3, zt - .25, "bar")
     if kind != "engaged":
         m.box(frame, x - .85, x + .85, -.06, .22, zt + .16, zt + .34, "stucco")        # cornice head
     if any(a < x < b for a, b in part.porches.get(id(frame), [])):
@@ -742,7 +780,8 @@ def arch(m, a, b, g, s, top=None, inner=None):
     """A triumphal arch screen from a to b (the blocks' front corners, its ends inside them): an open carriage arch 5.5 m clear,
     a footway arch either side, rusticated screen walls to the blocks, paired Ionic columns flanking the carriage arch on both
     faces, the entablature and an attic. Chester Terrace's links (top: their entablature's foot, from the LiDAR; inner: the side
-    their attached Corinthian columns face, +1 or -1 in the arch's frame) rise with their height and have pilasters outside."""
+    their attached Corinthian columns face, +1 or -1 in the arch's frame) rise with their height and have pilasters outside; their
+    carriage arch is round-headed (list entry 1271885: "round-arched vehicle entrance"), springing at 5.5 m or more."""
     frame, length = frame_of(a, b)
     if length < 7.0:
         return
@@ -750,7 +789,7 @@ def arch(m, a, b, g, s, top=None, inner=None):
     c0, c1 = (length - 5.0) / 2, (length + 5.0) / 2
     clear, top = g + 5.5, top or g + max(8.0, 9.5 * s)
     if inner:
-        clear = g + max(5.5, .55 * (top - g))
+        clear = g + max(5.5, .45 * (top - g))   # the springing: the crown 2.5 m higher, about two thirds of the way up
     f0, f1 = max(.9, c0 - 3.0), min(length - .9, c1 + 3.0)        # the footway arches' outer jambs
     for x0, x1, fin in ((-.3, f0, "rustic"), (c0 - 1.0, c0, "stucco"), (c1, c1 + 1.0, "stucco"), (f1, length + .3, "rustic")):
         m.box(frame, x0, x1, -t, t, g - 1.0, top, fin, back=True)
@@ -758,7 +797,10 @@ def arch(m, a, b, g, s, top=None, inner=None):
         if x1 - x0 > .5:
             m.box(frame, x0 - .02, x1 + .02, -t + .02, t - .02, g + (3.4 if not inner else max(3.4, .35 * (top - g))), top - .02,
                   "stucco", back=True)
-    m.box(frame, c0 - .02, c1 + .02, -t + .03, t - .03, clear, top - .01, "stucco", back=True)
+    if inner:
+        arch_head(m, frame, c0, c1, clear, top - .01, t - .03)
+    else:
+        m.box(frame, c0 - .02, c1 + .02, -t + .03, t - .03, clear, top - .01, "stucco", back=True)
     m.box(frame, -.35, length + .35, -t - .25, t + .25, top - .02, top + s, "stucco", back=True)            # entablature
     m.box(frame, c0 - 1.6, c1 + 1.6, -t + .2, t - .2, top + s - .02, top + 2.6 * s, "stucco", back=True)  # attic
     for side in (-1, 1):
