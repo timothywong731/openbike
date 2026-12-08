@@ -823,7 +823,7 @@ def furniture(batch, data):
         sentry_box(batch,u,v,data)
     canada_gate(batch,data)
     australia_gate(batch,data)
-    # The forecourt's lamps are markers: the game stands The Mall's crowned standard (tools/assets/mall_lamp.py) on each, its front
+    # The forecourt's lamps are markers: the game stands The Mall's ship-topped standard (tools/assets/mall_lamp.py) on each, its front
     # (+Y) to the road. Along The Mall itself the game's own placement runs them on at one pitch (SceneryBuilder.Furniture).
     for u in (-61,-31,31,61):
         LAMPS.append((u,48,data.height(u,48)+.055))

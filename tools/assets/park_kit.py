@@ -310,14 +310,16 @@ def rnd(*keys):
     return (h ^ h >> 13) / 2 ** 32
 
 
-BLOOM = ["pk-flower-pink", "pk-flower-purple", "pk-flower-pink", "pk-flower-purple", "pk-flower-white", "pk-flower-pink",
-         "pk-flower-purple"]   # petunias, a little bacopa (white single facets: in clusters they read as grey blocks)
+BLOOM = ["pk-flower-pink", "pk-flower-purple", "pk-flower-white", "pk-flower-pink", "pk-flower-purple", "pk-flower-pink",
+         "pk-flower-purple"]   # petunias, a little bacopa (white single facets: in clusters they read as grey blocks); white third,
+                               # so LOD1 (two or three clusters a basket) still carries it
 
 
-def mound(m, x, side, subdivisions, rx, rz, z, seeds, low=-.85, bottom=None):
+def mound(m, x, side, subdivisions, rx, rz, z, seeds, low=-.5, bottom=None):
     """A basket's planting: a faceted mound (urban.ico) lumped by a hashed radius per vertex, faces looking up the leaf, down the
     underside; flower clusters of one to four faces sharing edges (white one face), seeded on a hashed `seeds` share of the faces above
-    `low`, in BLOOM's colours in turn. With `bottom`, the trailing growth drapes the underside: the round bottom hangs lower, whole,
+    `low`, in BLOOM's colours in turn (-0.5: none on the drape's stretched lower faces, so the underside reads as trailing green, not
+    flat flower panels, and both LODs alike). With `bottom`, the trailing growth drapes the underside: the round bottom hangs lower, whole,
     the lowest point exactly at `bottom`, and the lower flank between spills out and down in hashed lobes (no point, no stems)."""
     verts, faces = urban.ico(subdivisions)
     pts = [(x + v.x * rx * j, v.y * rx * j, z + v.z * rz * j) for i, v in enumerate(verts) for j in (1 + .16 * (rnd(side, i, 1) - .5),)]

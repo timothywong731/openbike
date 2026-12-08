@@ -202,7 +202,9 @@ public partial class RouteMap : Control {
           }
           _press = null;
         }
-        HoverAt(b.Position); // a pick (or a double tap putting one back) changes the line on top: no stale white route under the pointer
+        // A pick (or a double tap putting one back) changes the line on top: no stale white route under the pointer. Touch has no
+        // pointer: its emulated release (a pan or pinch ending on another route) must not light that route.
+        if (b.Device != InputEvent.DeviceIdEmulation) HoverAt(b.Position);
         AcceptEvent(); break;
       case InputEventMouseMotion mm:
         if (_press is { } p && mm.ButtonMask.HasFlag(MouseButtonMask.Left)) {

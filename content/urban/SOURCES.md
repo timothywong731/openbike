@@ -146,7 +146,8 @@ trailing petunias with white bacopa, hanging below the bowl and hiding it. Each 
 and flowers in hashed clusters of one to four facets in petunia pink and purple, with bacopa white as single facets (one flower in
 seven: in clusters it read as grey blocks); both LODs. 0.16 hung a skirt of eight long pointed stems below each bowl, which read as
 tentacles from the saddle; since the fix round its underside is instead draped in lobes of trailing growth, the mound's round bottom
-hanging 0.12 m below the bowl. The asset's base is that lowest point, so `HangingBaskets.MountM` is 2.63 m: the bowls hang at 2.75 m,
+hanging 0.12 m below the bowl, leafy: flowers are seeded only above the drape (its stretched facets read as flat flower panels from
+below), so the two LODs match. The asset's base is that lowest point, so `HangingBaskets.MountM` is 2.63 m: the bowls hang at 2.75 m,
 where they always did, and the planting's lowest point 0.33 m above the lane corridor's 2.3 m. One material, as before.
 
 ## The Mall's garden wall
