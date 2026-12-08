@@ -20,6 +20,9 @@ SLATE = np.where(SLATE <= .04045, SLATE / 12.92, ((SLATE + .055) / 1.055) ** 2.4
 LEAD = np.array([int("b0aeb7"[i:i + 2], 16) / 255 for i in (0, 2, 4)])   # frontages.FINISH["lead"]
 LEAD = np.where(LEAD <= .04045, LEAD / 12.92, ((LEAD + .055) / 1.055) ** 2.4)
 TURRET = KIT["turret"]
+SIGN = np.array([int("4b5048"[i:i + 2], 16) / 255 for i in (0, 2, 4)])   # frontages.FINISH["sign"]: a fascia's lettering
+SIGN = np.where(SIGN <= .04045, SIGN / 12.92, ((SIGN + .055) / 1.055) ** 2.4)
+OWN = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # LondonFacades.HasRoofline
 
 
 def bay(name):
@@ -35,7 +38,7 @@ def bay(name):
 
 def test_the_manifest_lists_every_frontage_once():
     assert sorted([f["file"] for _, f in FILES] + [TURRET["file"]]) == sorted(p.stem for p in MODELS.glob("*.glb"))
-    assert len(FILES) == 72 and all(len(family["files"]) == 4 for family in KIT["families"])
+    assert len(FILES) == 77 and all(len(family["files"]) == 4 for family in KIT["families"] if family["bay"] != "IonicStore")
 
 
 @pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
@@ -55,10 +58,9 @@ def test_an_elevation_spans_its_bay_within_budget_and_tops_out_at_its_roofline(f
 
 
 def test_each_family_with_a_roofline_has_two_parapets_then_two_mansards():
-    own = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion"}   # LondonFacades.HasRoofline
     for family in KIT["families"]:
         roofs = [f["roof"] for f in family["files"]]
-        if family["bay"] not in own:
+        if family["bay"] not in OWN:
             assert roofs[2:] == ["mansard"] * 2 and "mansard" not in roofs[:2], family["bay"]
 
 
@@ -78,3 +80,46 @@ def test_the_corner_turret_is_a_lead_dome_on_a_drum_that_stands_in_the_roofline(
     # The windows (dark reveals) face the street: out along -Z, none on the back of the drum.
     dark = (colours.max(1) < .06) & (positions[:, 1] < 2.5)   # frontages.FINISH["reveal"]
     assert dark.any() and positions[dark, 2].max() < .5
+
+
+@pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
+def test_an_elevation_gives_its_storeys_and_eaves(family, f):
+    """M12: LondonFrontages fits a family whose storeys match OSM's building:levels and the LiDAR eaves measured in them."""
+    assert 2 <= f["storeys"] <= 8
+    assert 6 < f["eaves"] <= f["height"]
+    assert (f["roof"] == "mansard") == (f["height"] - f["eaves"] > 2), "a mansard's dormers stand above the eaves, a parapet's 1 m"
+
+
+def test_the_narrow_house_is_the_townhouse_two_windows_wide():
+    """M12: walls under 4.7 m (0.65 of the 7.2 m townhouse) take the pre-E8 4.42 m house in the townhouse's four elevations."""
+    families = {family["bay"]: family for family in KIT["families"]}
+    narrow, house = families["NarrowTownhouse"], families["Townhouse"]
+    assert narrow["width"] == 4.42 and house["width"] == 7.2
+    for a, b in zip(narrow["files"], house["files"]):
+        assert (a["roof"], a["storeys"], a["sign_base"]) == (b["roof"], b["storeys"], b["sign_base"])
+        assert a["height"] == pytest.approx(b["height"], abs=.3)
+
+
+def test_selfridges_bay_keeps_its_listed_rhythm_and_no_lettering():
+    """M12: Selfridges (NHLE 1357436) is 21 bays on Oxford Street (OSM's 155 m), 25 m to its balustrade, with no fascia sign."""
+    store = next(family for family in KIT["families"] if family["bay"] == "IonicStore")
+    f, = store["files"]
+    assert store["width"] * 21 == pytest.approx(155, abs=.05)
+    assert f["roof"] == "parapet" and f["storeys"] == 5 and 24 < f["height"] < 27
+    _, colours, _ = bay(f["file"])
+    assert not (np.abs(colours - SIGN) < .004).all(1).any(), "no lettering"
+
+
+@pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
+def test_a_fascias_lettering_faces_the_street(family, f):
+    """M12: every sign face winds towards the street (-Z in the GLB), so the shader's names show (half the premises fronts' had
+    turned to the wall)."""
+    gltf, binary = raw.read(MODELS / f"{f['file']}.glb")
+    for mesh in gltf["meshes"]:
+        for p in mesh["primitives"]:
+            pos = raw.accessor(gltf, binary, p["attributes"]["POSITION"])
+            col = raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3]
+            tri = raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)
+            sign = tri[(np.abs(col[tri[:, 0]] - SIGN) < .004).all(1)]
+            normal = np.cross(pos[sign[:, 1]] - pos[sign[:, 0]], pos[sign[:, 2]] - pos[sign[:, 0]])
+            assert (normal[:, 2] < 0).all(), f"{(normal[:, 2] >= 0).sum()} sign triangles face the wall"

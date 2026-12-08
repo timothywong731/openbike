@@ -48,7 +48,7 @@ public static class LondonFacades
     // its Edwardian corner blocks crowned by a lead dome. From OSM along each street, its Historic England list entries and the
     // Geograph photographs on Wikimedia Commons viewed (look-only) in M11's re-measurement, E8 (content/urban/SOURCES.md).
     sealed record Profile((LondonMasonry Masonry, int Weight)[] Mix, double Shops, double Mansards, LondonMasonry White, bool Palazzi = false,
-        bool Stores = false, double Domes = 0);
+        bool Stores = false, double Domes = 0, bool Clubland = false);
 
     const LondonMasonry Stock = LondonMasonry.StockBrick, Red = LondonMasonry.RedBrick, Georgian = LondonMasonry.Georgian,
         Stucco = LondonMasonry.Stucco, Stone = LondonMasonry.Stone, Modern = LondonMasonry.ModernStone, Glass = LondonMasonry.Glass;
@@ -76,8 +76,8 @@ public static class LondonFacades
         ["Strand"] = new([(Stone, 50), (Stock, 15), (Red, 15), (Modern, 20)], .85, .4, Stone, Stores: true, Domes: .35),
         ["Cockspur Street"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
         ["Pall Mall East"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
-        // Clubland: stone and stucco palazzi, a few brick houses.
-        ["Pall Mall"] = new([(Stone, 60), (Stucco, 20), (Red, 10), (Stock, 10)], .1, .4, Stone, Palazzi: true),
+        // Clubland: Barry's and Smirke's stone Italianate palazzi. M12 (0.15 review): its fronts are all clubhouses, brick-tagged or not.
+        ["Pall Mall"] = new([(Stone, 100)], .1, .4, Stone, Palazzi: true, Clubland: true),
         ["Waterloo Place"] = new([(Stone, 70), (Stucco, 30)], .1, .4, Stone, Palazzi: true),
         ["St James's Square"] = new([(Stone, 50), (Stock, 30), (Stucco, 20)], 0, .5, Stone, Palazzi: true),
         ["Carlton House Terrace"] = new([(Stucco, 80), (Stone, 20)], 0, .3, Stucco, Palazzi: true),
@@ -103,23 +103,24 @@ public static class LondonFacades
     }
 
     /// <summary>The masonry OSM's building:material and building:colour say, else the building's street mix (tall blocks: modern);
-    /// null when neither says. A listed building the mix or the tall-block rule would make post-war is its street's white.</summary>
+    /// null when neither says. A listed building the mix or the tall-block rule would make post-war is its street's white; one OSM
+    /// calls glass or concrete is Portland stone, as Bay fronts it (no glass shell under a stone front).</summary>
     public static LondonMasonry? Masonry(FacadeTags? tags, uint seed, double height)
     {
         if (tags is null) return null;
         var profile = tags.Street is null ? null : Streets.GetValueOrDefault(tags.Street);
-        if (Tagged(tags, profile?.White ?? Stucco) is { } tagged) return tagged;
+        if (Tagged(tags, profile?.White ?? Stucco) is { } tagged) return tags.Listed && tagged is Glass or Modern ? Stone : tagged;
         if (profile is null) return null;
         var pick = height > 30 ? Roll(seed, 11) < .35 ? Glass : Modern : Mixed(profile, seed);
         return tags.Listed && pick is Glass or Modern ? profile.White : pick;
     }
 
-    /// <summary>A listed building's masonry where a rule would make it post-war glass or concrete: OSM's own material, else its
-    /// street's white masonry (Portland stone or painted stucco), else Portland stone.</summary>
+    /// <summary>A listed building's masonry where a rule would make it post-war glass or concrete: OSM's own material (glass or
+    /// concrete: Portland stone), else its street's white masonry (Portland stone or painted stucco), else Portland stone.</summary>
     public static LondonMasonry Historic(FacadeTags tags)
     {
         var white = tags.Street is { } s && Streets.TryGetValue(s, out var p) ? p.White : Stone;
-        return Tagged(tags, white) ?? white;
+        return Tagged(tags, white) switch { Glass or Modern => Stone, { } tagged => tagged, null => white };
     }
 
     static LondonMasonry Mixed(Profile profile, uint seed)
@@ -150,7 +151,7 @@ public static class LondonFacades
     /// <summary>Do the family's four elevations split by roofline (frontages.json: 0-1 parapet, 2-3 mansard)? Glass, mews, the
     /// Tudor court and Carlton's pavilions keep their own roofs.</summary>
     public static bool HasRoofline(LondonBay bay) =>
-        bay is not (LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion);
+        bay is not (LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion or LondonBay.IonicStore);
 
     /// <summary>The roofline: OSM's roof:shape or the LiDAR (facades.json's roof), else the street's share of mansards; glass and
     /// modern blocks are flat.</summary>
@@ -199,13 +200,30 @@ public static class LondonFacades
         _ => elevation,
     };
 
+    /// <summary>Is the street Clubland (Pall Mall), whose fronts keep to the stone palazzo?</summary>
+    public static bool IsClubland(string? street) => street is not null && Streets.GetValueOrDefault(street) is { Clubland: true };
+
+    /// <summary>M12: the elevation a bay shows for its building's OSM trade. The tiled public house and the oxblood tavern
+    /// (frontages.json BrickShop 0, TerracottaRetail 3) front only a building OSM maps a pub in, anyone else the other elevation of
+    /// that roofline (a cafe or a tea room); a mapped pub takes its roofline's pub front.</summary>
+    public static int Elevation(LondonBay bay, int variant, string? trade)
+    {
+        int? pub = bay switch { LondonBay.BrickShop => 0, LondonBay.TerracottaRetail => 3, _ => null };
+        if (pub is not { } p) return variant;
+        if (trade == "pub") return variant >> 1 == p >> 1 ? p : variant;
+        return variant == p ? variant ^ 1 : variant;
+    }
+
     /// <summary>The bay family for a building's masonry, shopfront, trade and height (metres); null: no fitted frontage (the
-    /// building's own extrusion stays). A listed building never gets a curtain wall: its glass or modern masonry fronts as stone.</summary>
+    /// building's own extrusion stays). A listed building never gets a curtain wall: its glass or modern masonry fronts as stone.
+    /// Clubland's masonry fronts are clubhouses, or stone arcades with a shop.</summary>
     public static LondonBay? Bay(FacadeTags? tags, LondonMasonry masonry, bool shop, double height, uint seed)
     {
         if (tags is { Listed: true } && masonry is Glass or Modern) masonry = Stone;
         var trade = tags?.Shop;
         var profile = tags?.Street is { } s ? Streets.GetValueOrDefault(s) : null;
+        if (profile is { Clubland: true } && masonry is Stone or Stucco or Stock or Red or Georgian)
+            return shop ? LondonBay.StoneArch : LondonBay.CarltonTerrace;
         return masonry switch
         {
             LondonMasonry.Tudor => LondonBay.TudorCourt,

@@ -12,6 +12,7 @@ internal sealed class FrontageDressing : IDisposable {
   readonly Dictionary<LondonBay, (Mesh?[] Meshes, Aabb[] Bounds, FrontageFile[] Files, float Width)> _meshes = [];
   readonly (Mesh Mesh, Aabb Bounds, float Reach)? _turret;   // F1: the lead-dome corner turret
   readonly ShaderMaterial? _finish;
+  readonly IReadOnlyList<FrontageFamily>? _families;   // M12: the kit's heights and storeys, which LondonFrontages fits families by
 
   public bool Available => _meshes.Count > 0;
 
@@ -19,7 +20,7 @@ internal sealed class FrontageDressing : IDisposable {
   public LondonFacadeData Facades { get; }
 
   /// <summary>The frontage site for a chunk's edges and roads, styled from facades.json.</summary>
-  public LondonFrontages Site(IEnumerable<GraphEdge> edges, IEnumerable<Road> roads) => new(edges, roads, Facades);
+  public LondonFrontages Site(IEnumerable<GraphEdge> edges, IEnumerable<Road> roads) => new(edges, roads, Facades, _families);
 
   public FrontageDressing() {
     var facades = $"res://world_data/{WorldLoader.NetworkArea}/facades.json";
@@ -34,6 +35,7 @@ internal sealed class FrontageDressing : IDisposable {
     _finish.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
     if (!Godot.FileAccess.FileExists(Manifest)) return;
     var (dir, families, turret) = FrontageKit.Parse(Godot.FileAccess.GetFileAsString(Manifest));
+    _families = families;
     foreach (var family in families) {
       if (LoadMesh(dir, family.Files[0].File) is not { } primary) continue;
       Mesh?[] meshes = [primary, .. family.Files.Skip(1).Select(asset => LoadMesh(dir, asset.File))];
@@ -66,7 +68,7 @@ internal sealed class FrontageDressing : IDisposable {
         if (!kit._meshes.ContainsKey(wall.Bay)) continue;
         var pavement = ground.HeightAt(wall.East + wall.OutEast * .55, wall.North + wall.OutNorth * .55);
         var baseH = Math.Clamp(pavement, b.BaseH - .5, b.BaseH + Math.Min(5, b.HeightM * .24));
-        var height = b.BaseH + b.HeightM - baseH;
+        var height = b.BaseH + (wall.Height ?? b.HeightM) - baseH;
         var p = WorldFrame.ToLocal(wall.East, wall.North, baseH, world.Origin.E, world.Origin.N);
         var origin = new Vector3(p.X, p.Y, p.Z);
         var normal = new Vector3((float)wall.OutEast, 0, (float)-wall.OutNorth);
@@ -78,8 +80,9 @@ internal sealed class FrontageDressing : IDisposable {
           var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
             && kit._meshes.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
           var (variant, paint, sign, display) = LondonFrontages.Appearance(seed, wall, i, wall.Roof);
+          variant = LondonFacades.Elevation(type, variant, trade);   // M12: the pub fronts only where OSM maps a pub
           var style = kit._meshes[type];
-          if (style.Meshes[variant] is null) variant = 0;
+          if (variant >= style.Meshes.Length || style.Meshes[variant] is null) variant = 0;
           // Each elevation fits its roofline's top (a mansard's ridge, a parapet's coping) to the building's height.
           var basis = new Basis(along * (width / style.Width), Vector3.Up * ((float)height / style.Files[variant].Height), -normal);
           var signRow = (uint)LondonFacades.SignBlock(trade, style.Files[variant].SignBase, sign, type) + sign % 8;

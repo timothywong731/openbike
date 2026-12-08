@@ -14,6 +14,10 @@ public class FrontageKitTests
         return dir;
     }
 
+    /// <summary>The shipped kit's families (game/assets/manifest/frontages.json).</summary>
+    internal static IReadOnlyList<FrontageFamily> Shipped() =>
+        FrontageKit.Parse(File.ReadAllText(Path.Combine(Root(), "game/assets/manifest/frontages.json"))).Families;
+
     [Fact]
     public void TheShippedKitHasEveryBayFamilyWithItsRoofsInAppearanceOrder()
     {
@@ -26,7 +30,14 @@ public class FrontageKitTests
                 Assert.True(File.Exists(Path.Combine(Root(), "game/assets/models/frontages", e.File + ".glb")), e.File);
                 Assert.InRange(e.Height, 7, 27);
                 Assert.InRange(e.SignBase, 0, 56);
+                Assert.InRange(e.Storeys, 2, 8);   // M12: storeys and eaves, which LondonFrontages fits families by
+                Assert.InRange(e.Eaves, 6, e.Height);
             }
+        var store = Assert.Single(families.Single(f => f.Bay == LondonBay.IonicStore).Files);
+        Assert.Equal(LondonFrontages.IonicParapet, store.Height - store.Eaves, .01);
+        Assert.Equal(LondonFrontages.IonicPitch, families.Single(f => f.Bay == LondonBay.IonicStore).Width, .01);
+        Assert.Equal(["baker-tiled-public-house", "oxford-oxblood-tavern"],   // LondonFacades.Elevation's pub fronts
+            new[] { families.Single(f => f.Bay == LondonBay.BrickShop).Files[0].File, families.Single(f => f.Bay == LondonBay.TerracottaRetail).Files[3].File });
         var brick = families.Single(f => f.Bay == LondonBay.BrickShop);
         Assert.Equal(["parapet", "parapet", "mansard", "mansard"], brick.Files.Select(e => e.Roof));
         Assert.NotNull(turret);
@@ -41,6 +52,7 @@ public class FrontageKitTests
     [InlineData("""{"dir":"res://f/","families":[{"bay":"Mews","width":5,"files":[{"file":"a","height":7}]}]}""")]
     [InlineData("""{"dir":"res://f/","families":[{"bay":"Townhouse","width":4,"files":[{"file":"a","height":13,"roof":"mansard"},{"file":"b","height":13,"roof":"parapet"},{"file":"c","height":13,"roof":"mansard"},{"file":"d","height":13,"roof":"mansard"}]}]}""")]
     [InlineData("""{"dir":"res://f/","families":[],"turret":{"file":"dome","height":7}}""")]
+    [InlineData("""{"dir":"res://f/","families":[{"bay":"IonicStore","width":7,"files":[{"file":"a","height":25},{"file":"b","height":25}]}]}""")]
     public void ABrokenKitSaysWhat(string json) => Assert.Throws<JsonException>(() => FrontageKit.Parse(json));
 
     [Fact]
