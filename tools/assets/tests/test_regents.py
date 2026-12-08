@@ -221,6 +221,46 @@ def test_side_windows_on_every_free_wall(name):
                 assert (near & (np.ptp(b_along, axis=1) < .1) & (np.abs(b_along.mean(1) - x) < .05)).any(), (name, "bar", round(x, 2))
 
 
+STUCCO = linear("eadcc1")
+
+
+@pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
+def test_party_edges_keep_their_cornice_where_free(t):
+    """An edge only partly against a neighbour (clarence-terrace's edge 39, cornwall-terrace's 80) keeps its main cornice
+    projecting 0.45 m along each free run longer than 1.5 m (probes 0.6 m out, every 0.25 m); at the neighbour it keeps to the
+    wall's plane (test_nothing_stands_in_a_neighbouring_building)."""
+    tris, rgba = tris_of(t["name"])
+    data = SURVEY["terraces"][t["name"]]
+    pts = samples(tris[np.all(np.abs(rgba[:, :3] - STUCCO) < 2 / 255, axis=1)])
+    checked = 0
+    for p, c in zip(data["parts"], t["parts"]):
+        others = [n["footprint"] for n in data["neighbours"]] + [q["footprint"] for q in data["parts"] if q is not p]
+        sc = scale(p, c)
+        cornice = p["ground"] + sum(FLOORS[:c["storeys"]]) * sc
+        band = pts[(pts[:, 2] > cornice + .55 * sc - .05) & (pts[:, 2] < cornice + ENTAB * sc + .05)]
+        ring = [np.array(q) for q in p["footprint"]]
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            length = np.linalg.norm(b - a)
+            if length < 1.5:
+                continue
+            u = (b - a) / length
+            nrm = np.array([u[1], -u[0]])
+            xs = np.arange(.125, length, .25)
+            party = np.any([near_ring(a + np.outer(xs, u) + .6 * nrm, o) == 0 for o in others], axis=0)
+            if not party.any() or party.all():
+                continue
+            edges = np.flatnonzero(np.diff(np.r_[1, party.astype(int), 1]))   # the free runs' starts and ends
+            for k0, k1 in zip(edges[::2], edges[1::2]):
+                if xs[k1 - 1] - xs[k0] < 1.5:
+                    continue
+                mid = (xs[k0] + xs[k1 - 1]) / 2
+                along, off = (band[:, :2] - a) @ u, (band[:, :2] - a) @ nrm
+                assert ((np.abs(along - mid) < .5) & (np.abs(off - .45) < .05)).any(), (t["name"], a.tolist(), round(mid, 2))
+                checked += 1
+    if t["name"] in ("clarence-terrace", "cornwall-terrace"):
+        assert checked, t["name"]
+
+
 PORCH = 2.85   # regents.PORCH: a free portico's porch face, out from the front
 
 

@@ -240,6 +240,22 @@ def clear(part, frame, xs, d):
     return not any(inside(frame(x, d, 0), r) for x in xs for r in part.others)
 
 
+def free_spans(part, frame, e0, e1, d):
+    """The runs from e0 to e1 along an edge whose probes d out, every 0.25 m, stand clear of the buildings beside the part (each
+    longer than 0.6 m, its ends a probe inside the clear ones)."""
+    ok = [clear(part, frame, (x,), d) for x in (e0 + k * .25 for k in range(int((e1 - e0) / .25) + 1))]
+    spans, start = [], None
+    for k, c in enumerate(ok + [False]):
+        x = min(e1, e0 + k * .25)
+        if c and start is None:
+            start = x
+        elif not c and start is not None:
+            if x - .25 - start > .6:
+                spans.append((start, x - .25))
+            start = None
+    return spans
+
+
 def ccw(ring):
     area = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ring, ring[1:] + ring[:1]))
     return ring if area > 0 else ring[::-1]
@@ -610,18 +626,7 @@ def ground_floor(m, frame, length, part, xs, jz=0.0, ends=(None, None)):
                     railing(m, frame, a + .72, b - .72, depth - .45, z0 + .15, (.05, .05))
         return
     # where a neighbour stands against the front, the string course and the balcony stop at it (probes 0.8 m out, every 0.25 m)
-    spans = [(e0, e1)]
-    if id(frame) in part.party_frames:
-        ok = [clear(part, frame, (x,), .8) for x in (e0 + k * .25 for k in range(int((e1 - e0) / .25) + 1))]
-        spans, start = [], None
-        for k, c in enumerate(ok + [False]):
-            x = min(e1, e0 + k * .25)
-            if c and start is None:
-                start = x
-            elif not c and start is not None:
-                if x - .25 - start > .6:
-                    spans.append((start, x - .25))
-                start = None
+    spans = free_spans(part, frame, e0, e1, .8) if id(frame) in part.party_frames else [(e0, e1)]
     if kind == "engaged":
         posts = [(a + b) / 2 for a, b in zip(xs, xs[1:])]
         for px in posts:
@@ -705,6 +710,14 @@ def facade(m, part):
     for f, frame, length, x, w in placed:
         if f["kind"] == "portico":
             portico(m, frame, length, part, x, w, f)
+    # on an edge only partly against a neighbour, the cornice projects along its free runs (stopping a probe short of it; a
+    # centimetre higher or lower per edge, so two meeting at a corner never share a face)
+    for i in party:
+        frame, length = frame_of(ring[i], ring[(i + 1) % n])
+        jz = .01 * (i % 3 if i < n - 1 or n % 3 != 1 else 1)   # (a ring of 3k + 1 edges: its last between a 2 and the first's 0)
+        for a, b in free_spans(part, frame, 0.0, length, .6):
+            if b - a > 1.0:
+                m.box(frame, a, b, -.06, .45, part.cornice + .55 * part.s + jz, part.ent + .03 + jz, "stucco")
     # windows and the ground floor, edge by edge; none where a sill or a hood would stand in a neighbour
     unit = lambda e: ((e[1][0] - e[0][0]) / math.dist(*e), (e[1][1] - e[0][1]) / math.dist(*e))
     for i in range(n):
