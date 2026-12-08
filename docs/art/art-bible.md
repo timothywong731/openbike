@@ -310,12 +310,15 @@ Every new asset passes the same gate before it goes in-game (`build_assets.py` r
 
 **The Mall's lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
 its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show each rule in code:
-- after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
-  with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
-  drawn); on top, the real 1911 finial (M12): a blank medallion, a knop and a black carrack, 7.1 m. The head is turned 90 degrees
-  from the real standards, whose arm runs along the kerb with the medallion and the nef's broadside to the carriageway: drawn
-  across the kerb, as the concept draws it, a rider sees them side-on (content/urban/SOURCES.md);
-- 1872 triangles (LOD0, eight-sided), 494 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
+- after the concept "Buckingham Palace.png" and, since wave G (0.18, by realism), the real standards (Historic England 1239084,
+  Commons and Geograph photographs, look-only): a 1.4 m square pedestal with hollowed corners on a plinth block, its cornice, a bulb
+  of four corner dolphins, a broad dish, a fluted stem tapering to the capital, two bracketed lanterns hanging either side of the
+  stem along the kerb, as on the real standards (the concept drew the head turned across the kerb, and 0.12-0.17 built it so); on
+  top, the real 1911 finial (M12): a blank medallion, a knop and a black carrack, 7.1 m, its keel in the arm's plane, broadside
+  to the carriageway and the pavement, so a rider riding along The Mall sees the head edge-on and the ship bow-on
+  (content/urban/SOURCES.md);
+- 2316 triangles (LOD0), 670 (LOD1 from 217 m, merged six-sided profiles at the same apothem, the pedestal's square with straight
+  cuts): medium-prop budget;
 - two materials (London Iron, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity occlusion, alpha 1,
   flat shaded, pivot at the pedestal's centre, front +Y;
 - QA clean (0 floating, 0 inside-out, 0 z-fighting, 0 errors), after three fixes the gate caught: an orb floating above the far

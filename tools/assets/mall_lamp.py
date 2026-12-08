@@ -5,17 +5,19 @@ blender -b --factory-startup --python-exit-code 1 --python tools/assets/mall_lam
 
 Writes game/assets/models/urban/mall-crown-lamp.glb (LOD0) and mall-crown-lamp-lod1.glb (from 217 m; the name is the asset's id,
 kept from when it carried the concept's crown). Original geometry after the concept "Buckingham Palace.png": a tall faceted
-standard (cast bronze, painted black: Historic England 1239084) on an octagonal pedestal, a capital, two bracketed lanterns hanging
-either side of the stem across the kerb. On top, since M12 (owner, 2026-12-07), the real finial of Aston Webb's 1911 standards in
+standard (cast bronze, painted black: Historic England 1239084), since wave G on the real standards' base (the listing and the
+look-only Commons photographs): a square pedestal with hollowed corners on a plinth block, a cornice, a bulb of four dolphins at its
+corners, a broad dish and a fluted stem; a capital, two bracketed lanterns hanging either side of the stem along the kerb. On top, since M12 (owner, 2026-12-07), the real finial of Aston Webb's 1911 standards in
 place of the concept's urn and gilded crown: Historic England 1239084 gives "a nef over a cypher"; Commons photographs (look-only,
 content/urban/SOURCES.md) give its form and size: a round medallion between the lanterns' tops (left blank here: no cypher, the
-project's marks rule), a knop, and a small carrack painted black like the standard, broadside to a rider (the head turned 90
-degrees from the real standards': build()): a deep hull with fore and stern castles, a mainmast with a fighting top and a spire,
+project's marks rule), a knop, and a small carrack painted black like the standard, its keel along the kerb in the arm's plane
+as on the real standards (wave G, by realism: Historic England 1239084, Geograph 2823544): a deep hull with fore and stern castles, a mainmast with a fighting top and a spire,
 bellied square sails on the fore and main, a lateen mizzen, a bowsprit and a stern lantern, 0.55 m long and 0.63 m from keel to
 spire against the lanterns' 0.52 m glass.
 
 Conventions (art bible): metres; Blender +Z up; origin at the centre of the pedestal's foot; the front (+Y, glTF -Z) faces the road and
-the lanterns run along Y, across the kerb: side by side to a rider, as in the concept. One mesh, two materials: London Iron (fully
+the lanterns run along X, along the kerb, as on the real standards: the medallion's face and the nef's broadside to the carriageway,
+edge-on and bow-on to a rider riding along it (the concept drew the head turned across the kerb; 0.12-0.17 built it so). One mesh, two materials: London Iron (fully
 rough, no metal: black paint; the game sets its specular to 0.2, which glTF does not carry, or the golden sun's reflection turns it
 brown) and Lamp Glass (faintly emissive: the concept's lanterns glow; KitMesh's sheen material, so the glass faces' index 1), flat
 shaded. Vertex colour `Finish` (linear): the bible's albedo swatches x occlusion (contact from the kit's KitMesh, cavity by part),
@@ -143,12 +145,45 @@ def finial(m, sides=12):
     m.lathe(0, 0, [(6.40, .04), (6.43, .065), (6.47, .065), (6.48, .05)], IRON, 8 if sides > 6 else 6)
 
 
+def square(chamfer, notch):
+    """A unit square's plan (half-width 1, anticlockwise from above) with its corners cut back by chamfer, each cut hollowed: its middle
+    pulled in to notch of the chamfer (0.5: a straight cut). The pedestal's concave-cornered square (Historic England 1239084)."""
+    one = [(1, 1 - chamfer), (1 - chamfer * notch, 1 - chamfer * notch), (1 - chamfer, 1)]
+    return [(x * c - y * s, x * s + y * c) for c, s in ((1, 0), (0, 1), (-1, 0), (0, -1)) for x, y in one]
+
+
+def lobed(n, dip):
+    """A round plan of n points bulging toward the four corners (45 degrees): the dolphins' bodies round the base's top."""
+    return [(math.cos(a) * r, math.sin(a) * r) for a, r in
+            ((i * math.tau / n, 1 - dip * (1 - math.cos(4 * (i * math.tau / n - math.pi / 4))) / 2) for i in range(n))]
+
+
+def fluted(n, depth):
+    """A round plan of n flat-bottomed flutes, depth deep, between n arrises (the stem's fluting)."""
+    return [(math.cos(a) * r, math.sin(a) * r) for i in range(n) for a, r in
+            ((i * math.tau / n, 1), ((i + .3) * math.tau / n, 1 - depth), ((i + .7) * math.tau / n, 1 - depth))]
+
+
+def loft(m, plan, levels, colour):
+    """A plan scaled about the axis to each (z, half-width): every side face a planar trapezium."""
+    m.profile([[(r * u, r * v, z) for u, v in plan] for z, r in levels], colour)
+
+
 def near(m):
-    """LOD0: octagonal sections (art bible: 8 sides below 0.25 m across, the pedestal's facets 0.2-0.3 m)."""
-    # The pedestal: an octagonal foot, a tall tapering body, a flared collar (27 % of the height, as in the concept).
-    m.lathe(0, 0, [(0, .36), (.07, .36), (.10, .32), (.16, .30), (1.62, .255), (1.66, .27), (1.74, .33), (1.80, .33), (1.84, .24)], IRON, 8)
-    # The column: a ring above the pedestal, a collar near the bottom, a long taper, then the capital.
-    m.lathe(0, 0, [(1.83, .17), (1.88, .19), (1.93, .17), (2.06, .155), (2.07, .178), (2.15, .178), (2.16, .15), (4.92, .108)], IRON, 8)
+    """LOD0: octagonal sections above the stem (art bible: 8 sides below 0.25 m across); the pedestal and stem as the real standards'
+    (Historic England 1239084 and the look-only Commons photographs, content/urban/SOURCES.md), its facets 0.1-0.3 m."""
+    # The pedestal: a square plinth block, the body's square with hollowed corners flaring out to its foot, its cornice; on it, the
+    # dolphins: a bulb swelling to the four corners, a head at each corner's foot nosing down onto the cornice.
+    loft(m, square(.24, .5), [(0, .37), (.24, .37)], IRON_IN)
+    loft(m, square(.30, .68), [(.23, .345), (.29, .345), (.34, .31), (.44, .28), (1.22, .265), (1.28, .28), (1.30, .315), (1.38, .315),
+                               (1.40, .27)], IRON)
+    loft(m, lobed(16, .26), [(1.39, .22), (1.46, .29), (1.58, .33), (1.72, .30), (1.86, .22), (1.92, .17)], IRON)
+    for k in range(4):
+        c, s = math.cos(math.pi / 4 + k * math.tau / 4), math.sin(math.pi / 4 + k * math.tau / 4)
+        m.beam((.27 * c, .27 * s, 1.56), (.36 * c, .36 * s, 1.43), .045, IRON, 4, tip=.022)
+    # The column: a broad dish over the dolphins, two rings, the fluted stem tapering to the capital.
+    m.lathe(0, 0, [(1.91, .19), (1.95, .27), (1.99, .27), (2.03, .17), (2.08, .17), (2.10, .19), (2.15, .19), (2.17, .16)], IRON, 8)
+    loft(m, fluted(8, .07), [(2.16, .158), (4.92, .11)], IRON)
     m.lathe(0, 0, [(4.91, .10), (5.05, .17)], IRON_IN, 8)
     m.lathe(0, 0, [(5.04, .18), (5.12, .18), (5.16, .12)], IRON, 8)
     m.lathe(0, 0, [(5.15, .072), (6.24, .072)], IRON, 8)   # the stem between the lanterns, up to the knop
@@ -166,15 +201,17 @@ def near(m):
 
 def far(m):
     """LOD1 (from 217 m, the switch of its 250 m tile batch: art bible 5): the same outline as merged hexagonal profiles, a colour per
-    band; no braces; the ship as its hull, mainmast and spire, main course and lateen sail."""
+    band; the pedestal's square with straight cut corners, the dolphins' bulb in eight points, the stem unfluted; no braces; the ship as
+    its hull, mainmast and spire, main course and lateen sail."""
     sides, g = 6, grow(6)
 
     def profile(x, levels, colours):
         bands = [c for c in colours for _ in range(sides)]
         m.lathe(x, 0, [(z, r * g) for z, r in levels], [colours[0]] + bands + [colours[-1]], sides)
 
-    profile(0, [(0, .36), (.10, .32), (1.62, .255), (1.74, .33), (1.80, .33), (1.84, .24)], [IRON] * 5)
-    profile(0, [(1.83, .18), (2.06, .155), (4.92, .108)], [IRON] * 2)
+    loft(m, square(.30, .5), [(0, .37), (.29, .36), (.44, .28), (1.22, .265), (1.30, .315), (1.38, .315), (1.40, .27)], IRON)
+    loft(m, lobed(8, .26), [(1.39, .22), (1.58, .33), (1.92, .17)], IRON)   # the dolphins as the bulb's corners
+    profile(0, [(1.91, .19), (1.95, .27), (1.99, .27), (2.03, .17), (2.16, .158), (4.92, .11)], [IRON] * 5)
     profile(0, [(4.91, .10), (5.05, .17), (5.12, .18), (5.16, .12)], [IRON_IN, IRON, IRON])
     profile(0, [(5.15, .072), (6.24, .072)], [IRON])
     m.beam((-.38, 0, 6.22), (.38, 0, 6.22), .04, IRON, 4)
@@ -201,11 +238,7 @@ def glass_material():
 
 def build(lod):
     m = urban.KitMesh()
-    (far if lod else near)(m)
-    # Built with the lanterns along x; turn them across the kerb (one over the road side, one behind), as the concept draws them: side by
-    # side seen from the road. The octagonal stem maps onto itself. The real standards run their arm, medallion and keel along the kerb,
-    # 90 degrees from this (content/urban/SOURCES.md).
-    m.verts = [(-y, x, z) for x, y, z in m.verts]
+    (far if lod else near)(m)   # the arm, lanterns and keel along x (the kerb), the medallion facing +y (the road)
     return m.finish(NAME + ("-lod1" if lod else ""), BUDGET[lod])   # London Iron, and the glass as its sheen material
 
 

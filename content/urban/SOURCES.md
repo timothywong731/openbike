@@ -105,7 +105,8 @@ The second pass adds projecting bay windows and visible iron balcony rails, plus
 
 `mall-crown-lamp.glb` and `mall-crown-lamp-lod1.glb` are original OpenBike geometry from `tools/assets/mall_lamp.py` (no source
 file; run `python tools/assets/build_assets.py mall_lamp`), the art bible's reference asset (`docs/art/art-bible.md`). The standard
-follows the concept image "Buckingham Palace.png" (an octagonal pedestal, a tall faceted column, twin bracketed lanterns). Look-only
+follows the concept image "Buckingham Palace.png" (a tall faceted column, twin bracketed lanterns) and, since wave G (0.18), the real
+standards' base and stem, as the listing and the photographs below show them. Look-only
 reference: Historic England list entry 1239084 (44 lamp standards lining the road and circus in front of the Palace, 1911, Sir Aston
 Webb: twin bracketed lamps, fluted stem, "a nef over a cypher"; read through the British Listed Buildings mirror), which also gives
 the count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the
@@ -114,12 +115,15 @@ Palace forecourt, where palace.py's older lamps stood.
 Since M12 (2026-12-07) the lamp carries the real finial in place of the concept's cup and gilded crown, by the owner's call: a
 round medallion between the lanterns' tops, a knop and a small black-painted carrack (the nef), with fore and stern castles, a
 mainmast with a fighting top and spire, bellied square courses on the fore and main, a lateen mizzen, a bowsprit and a stern
-lantern, 0.55 m long and 0.63 m from keel to spire, 7.10 m to the top. The whole head (lanterns, medallion and nef) is turned 90
-degrees from the real standards: on them the bracket arm runs along the kerb, with the medallion and the nef's broadside to the
-carriageway (the north-side photograph 01 below, taken from the road, shows the lanterns side by side and the nef broadside;
-Geograph 2823544 shows the keel in the arm's plane). The model draws it across the kerb, as the concept does, so a rider on the
-road sees the lanterns side by side and the medallion and the ship side-on, where a real rider sees them edge-on and bow-on
-(rotating the asset is in the backlog). The standards are cast bronze, painted black (Historic England 1239084). Its form and size
+lantern, 0.55 m long and 0.63 m from keel to spire, 7.10 m to the top. As on the real standards, the bracket arm runs along the
+kerb, with the medallion and the nef's broadside to the carriageway (the north-side photograph 01 below, taken from the road, shows
+the lanterns side by side and the nef broadside; Geograph 2823544 shows the keel in the arm's plane), so a rider riding along The
+Mall sees the head edge-on and the ship bow-on. Until 0.17 the model turned the whole head 90 degrees across the kerb, as the
+concept draws it; wave G (0.18) turned it back by realism. Wave G also gave it the real standards' base and stem (south-side
+photograph 01 below; the listing's "fluted stems" and dolphins): a square cast pedestal with hollowed corners on a plinth block and
+flaring to its foot, a cornice, a bulb of four dolphins at the corners, their heads nosing down at the corners' feet, a broad dish,
+and a fluted stem (eight flutes, so it reads at riding distance), in place of the concept's octagonal pedestal and plain column.
+The standards are cast bronze, painted black (Historic England 1239084). Its form and size
 come from photographs viewed look-only, never traced, sampled or used as texture: No Swan So Fine, *Lamp post on south side of The Mall,
 June 2023* [01](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_01.jpg),
 [02](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_02.jpg) and
@@ -129,7 +133,7 @@ of The Mall, June 2023* [01](https://commons.wikimedia.org/wiki/File:Lamp_post_o
 [*Lamps near Admiralty Arch, London SW1*](https://commons.wikimedia.org/wiki/File:Lamps_near_Admiralty_Arch,_London_SW1_-_geograph.org.uk_-_2823544.jpg)
 (Geograph 2823544), CC BY-SA 2.0. Design calls, by realism: the ship is black like the standard (the photographs show no gilt), so
 the crown's gilt surface went and the lamp draws two materials, not three; the medallion is left blank (no royal cypher, the
-project's marks rule); the asset keeps its id `mall-crown-lamp`. 1,872 triangles (LOD0) and 494 (LOD1); qa_check passed with no
+project's marks rule); the asset keeps its id `mall-crown-lamp`. 2,316 triangles (LOD0) and 670 (LOD1); qa_check passed with no
 errors.
 
 The pitch was checked again in M11 (2026-12-07), against OpenStreetMap as well as the listing. An Overpass query (ODbL) for every
