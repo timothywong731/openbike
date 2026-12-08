@@ -206,6 +206,45 @@ public class StreetFurnitureTests
     }
 
     [Fact]
+    public void ARailingKeepsOffCumberlandTerracesArches_FurtherThanTheStreetKit()
+    {
+        // the arches between Cumberland Terrace's blocks stand 6.42 m proud at railing height, its porticos 3.5 m (the street kit's FaceM):
+        // OSM's railings across the arches kept their middles 5.2-5.4 m out, through the arch feet
+        const string regents = """
+            {"dir": "res://r/", "assets": [{"name": "cumberland-terrace", "replaces": ["osm-26709978"], "site": {"e": 1, "n": 2}}]}
+            """;
+        var set = RegentsSet.Parse(regents, _ => true);
+        double[][] block = [[E0, N0], [E0, N0 + 40], [E0 + 20, N0 + 40], [E0 + 20, N0]];
+        var kit = StreetFurniture.ClearOfBuildings([(block, StreetFurniture.FaceM("regents_park", "osm-26709978", new HashSet<string>(), set))]);
+        var rail = StreetFurniture.ClearOfBuildings(StreetFurniture.RailOutlines("regents_park", "osm-26709978", block, new HashSet<string>(), set));
+        Assert.True(kit(E0 - 5.4, N0 + 20, 0));
+        Assert.False(rail(E0 - 5.4, N0 + 20, 0));
+        Assert.True(rail(E0 - 6.7, N0 + 20, 0));
+        Assert.Empty(StreetFurniture.RailOutlines("regents_park", "osm-1", block, new HashSet<string>(), set));   // a plain building
+    }
+
+    [Fact]
+    public void ARailingKeepsOffApsleyHousesForecourtScreens_NotItsEastElevation()
+    {
+        // osm-120316250 and OSM fence 875842742 east of it, 3.5-8 m out: it passes the forecourt's SE gate pier (apsley-house.glb's screens
+        // and piers stand 5.1-7.7 m proud each side of the portico, the house 0.99 m elsewhere) and runs on along the east elevation, where
+        // the model has no railing; the street kit keeps its 7.71 m all round
+        double[][] outline = [[528370.4, 179883.6], [528379.1, 179886.7], [528379.7, 179885.1], [528391.4, 179889.5], [528390.7, 179891.5],
+            [528399.2, 179894.7], [528398.6, 179896.4], [528400.0, 179896.8], [528394.9, 179905.9], [528399.8, 179907.7], [528394.2, 179922.2],
+            [528383.4, 179918.0], [528385.2, 179913.2], [528372.5, 179908.6], [528370.7, 179913.4], [528360.6, 179909.8]];
+        IReadOnlySet<string> heroes = new HashSet<string> { "apsley-house" };
+        var rail = StreetFurniture.ClearOfBuildings(StreetFurniture.RailOutlines("london_p1", "osm-120316250", outline, heroes, RegentsSet.Empty));
+        Assert.Equal(7.71, StreetFurniture.FaceM("london_p1", "osm-120316250", heroes, RegentsSet.Empty));
+        Assert.False(rail(528401.8, 179887.7, 0));     // the fence's section through the SE pier
+        Assert.True(rail(528402.6, 179888.5, 0));      // the next one's end, 0.4 m past the pier
+        Assert.True(rail(528404.43, 179893.55, 0));    // 5.3 m in front of the east elevation
+        Assert.True(rail(528402.78, 179900.2, 0));     // 4.1 m
+        Assert.False(rail(528399.8, 179907.7, 0));     // where it meets the house
+        Assert.False(rail(528375.25, 179877.75, 0));   // the fence west of the portico, through its SW screen
+        Assert.True(rail(528369.8, 179878.8, 0));      // and on to the SW pier, clear of the model
+    }
+
+    [Fact]
     public void ApsleyGate_KeepsAPieceOffItsPiersBases_SouthOfTheMonumentBand()
     {
         // 0.17's cycle-stand modules pressed 0.30 and 0.40 m into the east and central piers (their ends, r 0.6; apsley-gate.glb)

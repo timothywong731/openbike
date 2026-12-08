@@ -326,10 +326,10 @@ public static class SceneryBuilder {
     return (e, n) => index.Near(e, n, 0);
   }
 
-  /// <summary>The world's footprints a landmark model stands on in their stead (a hero whose GLB is there, a Regent's model), with how far
-  /// it stands proud of them (StreetFurniture.FaceM).</summary>
+  /// <summary>What an OSM railing keeps off where a landmark model stands on the world's footprints in their stead (a hero whose GLB is
+  /// there, a Regent's model): StreetFurniture.RailOutlines.</summary>
   public static (double[][] Footprint, double FaceM)[] Models(WorldData world, WorldKit kit) =>
-    [.. world.Buildings.Select(b => (b.Footprint, StreetFurniture.FaceM(world.Area, b.Id, kit.Heritage, kit.Regents))).Where(b => b.Item2 > 0)];
+    [.. world.Buildings.SelectMany(b => StreetFurniture.RailOutlines(world.Area, b.Id, b.Footprint, kit.Heritage, kit.Regents))];
 
   /// <summary>Buildings, trees, railings and (with <paramref name="landmarks"/>) the dressed landmarks of a world.json, each kept where
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it). <paramref name="park"/>: is
@@ -401,9 +401,9 @@ public static class SceneryBuilder {
     // Railings: a segment every ~2 m along each run, yawed to the run direction. Where OSM draws a run across a ridden road (a park gate
     // standing open, a crossing mapped as one line), the sections reaching onto the carriageway are left out: the lanes stay clear.
     bool OnRoad(Vector3 p) => ridden?.Invoke(p.X + oe, on - p.Z) == true;
-    // A landmark model on OSM footprints the game leaves out (a hero, a Regent's model) stands FaceM proud of them, with its own area
+    // A landmark model on OSM footprints the game leaves out (a hero, a Regent's model) stands proud of them, with its own area
     // railings: an OSM wall or fence there runs through its porticos and arches (Cumberland Terrace's, Apsley House's pier), so no
-    // section stands in a replaced footprint or within its FaceM (StreetKit keeps the street kit off the same faces)
+    // section stands in a replaced footprint or within the model's parts at railing height (StreetFurniture.RailOutlines)
     var clear = StreetFurniture.ClearOfBuildings(models ?? Models(world, kit));
     bool InModel(Vector3 p) => !clear(p.X + oe, on - p.Z, 0);
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();
