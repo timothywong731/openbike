@@ -120,7 +120,8 @@ The second pass adds projecting bay windows and visible iron balcony rails, plus
 
 `mall-crown-lamp.glb` and `mall-crown-lamp-lod1.glb` are original OpenBike geometry from `tools/assets/mall_lamp.py` (no source
 file; run `python tools/assets/build_assets.py mall_lamp`), the art bible's reference asset (`docs/art/art-bible.md`). The standard
-follows the concept image "Buckingham Palace.png" (an octagonal pedestal, a tall faceted column, twin bracketed lanterns). Look-only
+follows the concept image "Buckingham Palace.png" (a tall faceted column, twin bracketed lanterns) and, since wave G (0.18), the real
+standards' base and stem, as the listing and the photographs below show them. Look-only
 reference: Historic England list entry 1239084 (44 lamp standards lining the road and circus in front of the Palace, 1911, Sir Aston
 Webb: twin bracketed lamps, fluted stem, "a nef over a cypher"; read through the British Listed Buildings mirror), which also gives
 the count behind their 55 m pitch along the whole of The Mall, both sides, the Palace's stretch included; four more stand on the
@@ -129,12 +130,15 @@ Palace forecourt, where palace.py's older lamps stood.
 Since M12 (2026-12-07) the lamp carries the real finial in place of the concept's cup and gilded crown, by the owner's call: a
 round medallion between the lanterns' tops, a knop and a small black-painted carrack (the nef), with fore and stern castles, a
 mainmast with a fighting top and spire, bellied square courses on the fore and main, a lateen mizzen, a bowsprit and a stern
-lantern, 0.55 m long and 0.63 m from keel to spire, 7.10 m to the top. The whole head (lanterns, medallion and nef) is turned 90
-degrees from the real standards: on them the bracket arm runs along the kerb, with the medallion and the nef's broadside to the
-carriageway (the north-side photograph 01 below, taken from the road, shows the lanterns side by side and the nef broadside;
-Geograph 2823544 shows the keel in the arm's plane). The model draws it across the kerb, as the concept does, so a rider on the
-road sees the lanterns side by side and the medallion and the ship side-on, where a real rider sees them edge-on and bow-on
-(rotating the asset is in the backlog). The standards are cast bronze, painted black (Historic England 1239084). Its form and size
+lantern, 0.55 m long and 0.63 m from keel to spire, 7.10 m to the top. As on the real standards, the bracket arm runs along the
+kerb, with the medallion and the nef's broadside to the carriageway (the north-side photograph 01 below, taken from the road, shows
+the lanterns side by side and the nef broadside; Geograph 2823544 shows the keel in the arm's plane), so a rider riding along The
+Mall sees the head edge-on and the ship bow-on. Until 0.17 the model turned the whole head 90 degrees across the kerb, as the
+concept draws it; wave G (0.18) turned it back by realism. Wave G also gave it the real standards' base and stem (south-side
+photograph 01 below; the listing's "fluted stems" and dolphins): a square cast pedestal with hollowed corners on a plinth block and
+flaring to its foot, a cornice, a bulb of four dolphins at the corners, their heads nosing down at the corners' feet, a broad dish,
+and a fluted stem (eight flutes, so it reads at riding distance), in place of the concept's octagonal pedestal and plain column.
+The standards are cast bronze, painted black (Historic England 1239084). Its form and size
 come from photographs viewed look-only, never traced, sampled or used as texture: No Swan So Fine, *Lamp post on south side of The Mall,
 June 2023* [01](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_01.jpg),
 [02](https://commons.wikimedia.org/wiki/File:Lamp_post_on_south_side_of_The_Mall,_June_2023_02.jpg) and
@@ -144,7 +148,7 @@ of The Mall, June 2023* [01](https://commons.wikimedia.org/wiki/File:Lamp_post_o
 [*Lamps near Admiralty Arch, London SW1*](https://commons.wikimedia.org/wiki/File:Lamps_near_Admiralty_Arch,_London_SW1_-_geograph.org.uk_-_2823544.jpg)
 (Geograph 2823544), CC BY-SA 2.0. Design calls, by realism: the ship is black like the standard (the photographs show no gilt), so
 the crown's gilt surface went and the lamp draws two materials, not three; the medallion is left blank (no royal cypher, the
-project's marks rule); the asset keeps its id `mall-crown-lamp`. 1,872 triangles (LOD0) and 494 (LOD1); qa_check passed with no
+project's marks rule); the asset keeps its id `mall-crown-lamp`. 2,316 triangles (LOD0) and 670 (LOD1); qa_check passed with no
 errors.
 
 The pitch was checked again in M11 (2026-12-07), against OpenStreetMap as well as the listing. An Overpass query (ODbL) for every
@@ -165,7 +169,7 @@ England list entry 1231392 (the Hyde Park bandstand on Serpentine Road: octagona
 railing under an ogee roof); the surviving green cabmen's shelters (timber, panelled, a louvred roof vent) and K2 kiosks as seen on
 Wikimedia Commons and Geograph photographs. Placement comes from OpenStreetMap (ODbL) through `tools/worldbuild/worldbuild/parkkit.py`.
 Triangles (LOD0/LOD1): bandstand 1,528/400, K2 860/204, pavilion 712/264, cabmen's shelter 664/128, park fountain 632/172, kiosk
-416/120, basket pair 260/100, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
+416/120, basket pair 396/100, hut 324/72, drinking fountain 256/76, planter 124/44, pay-and-display 116/36; qa_check passed with no
 errors on all 22.
 
 The hanging baskets were redrawn in M12 (2026-12-07), a design call made by realism: London's council summer baskets are mounds of
@@ -176,6 +180,13 @@ tentacles from the saddle; since the fix round its underside is instead draped i
 hanging 0.12 m below the bowl, leafy: flowers are seeded only above the drape (its stretched facets read as flat flower panels from
 below), so the two LODs match. The asset's base is that lowest point, so `HangingBaskets.MountM` is 2.63 m: the bowls hang at 2.75 m,
 where they always did, and the planting's lowest point 0.33 m above the lane corridor's 2.3 m. One material, as before.
+Wave G (0.18) answered the 0.17 review's "dark faceted planter balls" at Trafalgar Square (C-trafalgar-eye), again by realism and
+the concept "Trafalgar Square.png" (a fresh green mound dotted with many small pink blooms): a petunia is far smaller than one of
+the mound's facets, so whole flowering facets read as painted panels on a ball. The near basket's flowers are now 17 small closed
+tufts each (four triangles, 0.055-0.08 m in radius, set in the leaf at hashed corners on the mound's lumps above the drape, the tip
+standing 0.03 m out), pink, purple and bacopa white in turn, and its leaf is all green; LOD1 keeps its flowering facets, in clusters
+of one to three (were four). The leaf is a fresher green (#4f8030, under #2f4f1a, were #466f24 and #263f12) and each mound lumpier
+(its corners' radii hashed over 26 %, were 16 %). 396 / 100 triangles (were 260 / 100), within the small-kit budget of 400 / 150.
 
 ## The Mall's garden wall
 

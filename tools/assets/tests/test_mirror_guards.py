@@ -70,7 +70,9 @@ def test_lido_cafe_front_stands_on_the_levelled_terrace():
     s, t, z = lido("Stone")
     for k in range(5):
         at = 38.5 + k * 3.5
-        foot = z[(np.abs(s - at) < .21) & (np.abs(t + 10.9) < .2)].min()
+        sel = (np.abs(s - at) < .21) & (np.abs(t + 10.9) < .2)
+        assert sel.any(), f"no pilaster at s {at}"
+        foot = z[sel].min()
         assert abs(plane(at, -10.9) - .3 - foot) < .02, (at, foot)
         if CHUNKS.exists():
             assert abs(terrain(*pads.lido_bng(at, -10.9)) - .3 - foot) < .02, (at, foot)
