@@ -504,7 +504,7 @@ public partial class Main : Control {
     _closing = true; // OnRideFinished must not await a frame now: App (an autoload, so told first) has already disposed the devices and Sync, so the
                      // ride is saved and queued here at once (an upload Sync no longer runs stays Pending for the next launch); the tree itself still
                      // runs two frames and 100 ms before it quits (App.QuitQuietly)
-    try { _ride.FinishRide(); } catch (Exception e) { GD.PushError($"Saving ride on close failed: {e}"); } // App still disposes devices (bounded 2 s)
+    try { _ride.FinishRide(); } catch (Exception e) { GD.PushError($"Saving ride on close failed: {e}"); }
   }
 
   string _creditsText = ""; ScrollContainer? _creditsScroll;

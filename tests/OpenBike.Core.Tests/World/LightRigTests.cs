@@ -18,9 +18,9 @@ public class LightRigTests {
     Assert.InRange(Golden.SunElevationDeg, 25, 32);
     // warm key, not orange: 0.13-0.16's #ffdcb0 (4300 K) under saturation 1.25 turned the near-neutral bronze of the Trafalgar lions
     // brown (flank #7d5936 against the concept's #615453) and the barracks' dark brick orange (#e06533); M12's #ffe6d0 (5000 K) made
-    // golden hour the coolest rig (frame warmth +0.002 against 0.16's +0.028, a lilac road). The 0.17 fix's #ffd8b0 (about 4300 K)
-    // under saturation 1.1 and warm air brings the warmth back and keeps the bronze and brick between the two (lion flank saturation
-    // 0.49, 0.16: 0.57, M12: 0.34; barracks brick 0.72, 0.16: 0.77, M12: 0.65)
+    // golden hour the coolest rig (frame warmth +0.002 against 0.16's +0.028, a lilac road). The 0.17 fix's #ffd8b0 (about 4200 K, a
+    // shade warmer than #ffdcb0) under saturation 1.1 and warm air brings the warmth back and keeps the bronze and brick between the two
+    // (lion flank saturation 0.49, 0.16: 0.57, M12: 0.34; barracks brick 0.72, 0.16: 0.77, M12: 0.65)
     Assert.Equal(1f, Golden.SunColor.R);
     Assert.InRange(Golden.SunColor.R - Golden.SunColor.B, 0.26f, 0.32f);
     Assert.True(Golden.SkyZenith.B > Golden.SkyZenith.R + 0.3f); // cool fill from a blue sky

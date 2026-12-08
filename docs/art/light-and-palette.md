@@ -80,7 +80,7 @@ Frame: mean luma 0.556, mean saturation 0.387, contrast (luma p95 - p5) 0.658.
 
 | | value | from |
 |---|---|---|
-| Sun | 28 degrees up at azimuth 240 (WSW), colour #ffd8b0 (about 4300 K), energy 4.0 | 20-35 degrees in the brief; the 0.10.0 sun's WSW azimuth kept; warm cream on stone; M12 took it from #ffdcb0 (4300 K, too orange) to #ffe6d0 (5000 K), which left golden hour the coolest rig, and the 0.17 fix back to #ffd8b0 under the lower saturation (section 6) |
+| Sun | 28 degrees up at azimuth 240 (WSW), colour #ffd8b0 (about 4200 K), energy 4.0 | 20-35 degrees in the brief; the 0.10.0 sun's WSW azimuth kept; warm cream on stone; M12 took it from #ffdcb0 (about 4300 K; too orange under the 1.25 saturation boost) to #ffe6d0 (5000 K), which left golden hour the coolest rig, and the 0.17 fix to #ffd8b0, a shade warmer than 0.16's, under the lower saturation (section 6). Kelvin by McCamy's formula on the sRGB colour |
 | Fill | sky light (ambient source Sky), energy 0.6; the radiance pass sees the sky 75 % desaturated | near-neutral shade on the road |
 | Sky | zenith #1a62d8, horizon #86c4fb, warm band under the sun #ffd4a3; gradient power 0.55 | after AgX these land at #55a5ec / #7ab8e2 in frame (concept #62a5f9 / #93c8fc) |
 | Sun disc | radius 0.022 rad, energy 30 (HDR, blooms), halo 0.5 with falloff 14 | glow on the sun |
@@ -184,15 +184,16 @@ not touch. Midday and Overcast are unchanged (their own sun colours, density and
 **0.17 fix: the warmth back.** The pass above left golden hour the coolest light: frame warmth (mean R - B over 352 golden-hour stills) fell
 from +0.028 at 0.16 to +0.002, below Midday's and Overcast's, with lilac-grey roads and a grey haze toward the sun. The sun's colour, the
 lower saturation and half the air together did it. Under the lower saturation a warm sun no longer browns the bronze or the brick as far as
-0.16's, so the sun goes back to #ffd8b0 (about 4300 K) with the saturation kept at 1.1 and the density at 0.0003, the depth haze turns
-amber-cream (#d9d4cf to #e6d0b4) and the near air scatters warm (volumetric albedo #ffdcb4, `LightRig.AirAlbedo`; GameStyle's #fff7eb stays
-in the other rigs). The haze colour alone moved nothing measurable (the depth fog barely reaches eye-level views); the sun carried most of
-it and the warm air the glow toward the sun. Measured over a fixed 37-still subset that tracks the full set (evidence:
-`openbike-research/evidence/0.17/fix/look`):
+0.16's, so the sun goes to #ffd8b0 (about 4200 K, a shade warmer than 0.16's #ffdcb0) with the saturation kept at 1.1 and the density at
+0.0003, the depth haze turns amber-cream (#d9d4cf to #e6d0b4) and the near air scatters warm (volumetric albedo #ffdcb4,
+`LightRig.AirAlbedo`; GameStyle's #fff7eb stays in the other rigs). The haze colour alone moved nothing measurable (the depth fog barely
+reaches eye-level views); the sun carried most of it and the warm air the glow toward the sun. Tuned over a fixed 37-still subset that
+tracks the full set, then measured over all 352 (evidence: `openbike-research/evidence/0.17/fix/look` and `fix/r2/look`):
 
 | | 0.16 | 0.17 (M12) | 0.17 fix |
 |---|---|---|---|
 | 37 stills: warmth, saturation, luma | +0.019, 0.397, 0.561 | -0.009, 0.342, 0.559 | +0.018, 0.374, 0.552 |
+| 352 stills: warmth, saturation, luma | +0.028, 0.410, 0.523 | +0.002, 0.357, 0.522 | +0.025, 0.386, 0.514 |
 | Trafalgar lion, sunlit flank | #7d5936 (0.57) | #6b5747 (0.34) | #6c4e37 (0.49) |
 | barracks brick, sunlit | #e06533 (0.77) | #d86f4c (0.65) | #d8683c (0.72) |
 | Outer Circle haze toward the sun / road | #e8cba2 / #a38577 | #cbb69d / #9e8a88 | #cfa57c / #a08479 |

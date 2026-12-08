@@ -121,7 +121,7 @@ public sealed class LondonFrontages
             if (bay is not { } picked) continue;
             // M12: a front sourced one by one keeps its family; any other fits its building as best its character can (Fits).
             var style = sourced is not null || NamedBay(building, outNorth, width) is not null ? picked
-                : Fits(picked, roof, building.HeightM, tags, LondonFacades.IsClubland(tags?.Street));
+                : Fits(picked, roof, building.HeightM, tags, LondonFacades.IsClubland(tags?.Street), masonry);
             var expectedWidth = style switch
             {
                 LondonBay.DepartmentStore => 6.6,
@@ -183,13 +183,25 @@ public sealed class LondonFrontages
         _ => [],
     };
 
+    // 0.17: the stone family of a brick family's use (house or office: the mansion; shop: the stone arcade), for a stone building
+    // whose brick family fits no height (Fits).
+    static LondonBay? InStone(LondonBay bay) => bay switch
+    {
+        LondonBay.Townhouse or LondonBay.NarrowTownhouse or LondonBay.EdwardianBay or LondonBay.AdmiraltyOffice => LondonBay.ParkMansion,
+        LondonBay.BrickShop or LondonBay.BrickRetail or LondonBay.StockGrocer or LondonBay.OrielTerrace or LondonBay.TerracottaRetail
+            => LondonBay.StoneArch,
+        _ => null,
+    };
+
     /// <summary>M12: the family a front takes so its modules are not stretched or squashed past a storey: the picked family, else
     /// (not in Clubland) its alternatives, the first whose elevation (on the building's roofline) fits the building's height within
     /// 0.55-1.33 and whose storeys are within one of OSM's building:levels, else of the LiDAR eaves measured in its own storeys; else the
     /// first that fits the height; else the one nearest its height, stretched or squashed (0.17: The Cumberland at Marble Arch, 33 m,
-    /// lost every front to the bare shell, far worse than its front a storey off, as 0.16 had it). Without the kit, or for the families
-    /// with fixed heights (mews, the Tudor court, the pavilions), the picked family.</summary>
-    LondonBay Fits(LondonBay picked, LondonRoof? roof, double height, FacadeTags? tags, bool clubland)
+    /// lost every front to the bare shell, far worse than its front a storey off, as 0.16 had it), and for a stone building picked a
+    /// brick family the nearest of the stone family of its use (InStone: The Cumberland's Great Cumberland Place front is its palazzo,
+    /// not the red-brick office). Without the kit, or for the families with fixed heights (mews, the Tudor court, the pavilions), the
+    /// picked family.</summary>
+    LondonBay Fits(LondonBay picked, LondonRoof? roof, double height, FacadeTags? tags, bool clubland, LondonMasonry masonry)
     {
         if (_kit is null || picked is LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion) return picked;
         LondonBay[] candidates = clubland ? [picked] : [picked, .. Alternatives(picked)];
@@ -205,6 +217,7 @@ public sealed class LondonFrontages
         }
         foreach (var bay in candidates) if (Height(bay) && Storeys(bay)) return bay;
         foreach (var bay in candidates) if (Height(bay)) return bay;
+        if (masonry == LondonMasonry.Stone && InStone(picked) is { } stone) candidates = [stone, .. Alternatives(stone)];
         var kitted = candidates.Where(b => File(b) is not null).ToArray();
         return kitted.Length == 0 ? picked : kitted.MinBy(b => Math.Abs(Math.Log(height / File(b)!.Height)));
     }

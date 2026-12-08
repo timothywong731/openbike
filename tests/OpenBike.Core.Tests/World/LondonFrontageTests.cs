@@ -129,15 +129,35 @@ public class LondonFrontageTests
         var club = new FacadeTags("Pall Mall", Levels: 9, Use: "residential", Material: "stone", Roof: "flat");
         Assert.Equal(LondonBay.CarltonTerrace, Assert.Single(Fronts(club, 24)).Bay);
         Assert.Equal(LondonBay.CarltonTerrace, Assert.Single(Fronts(club, 34)).Bay);
-        // Where a family of its character fits, no front stretches past 1.33 or squashes below 0.55 of its elevation.
+        // Where a family of its character fits, no front stretches past 1.33 or squashes below 0.55 of its elevation. Where none fits
+        // the nearest stands in (0.17), bounded by the heights fronts are fitted on: from 8 m (Clubland's palazzo squashed to 0.35) to
+        // Walls' 42 m cap (the red-brick office stretched 1.98 times).
         var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
-        foreach (var height in new[] { 15.0, 18, 21, 24, 27 })
+        foreach (var height in new[] { 8.0, 12, 15, 18, 21, 24, 27, 30, 33, 36, 42 })
             foreach (var t in new[] { cafe with { Levels = null }, house with { Levels = null }, club with { Levels = null } })
                 foreach (var w in Fronts(t, height))
                 {
                     var file = kit[w.Bay].Files[w.Roof == LondonRoof.Mansard ? 2 : 0];
-                    Assert.InRange(height / file.Height, .55, 1.33);
+                    var fits = height is >= 15 and <= 27;
+                    Assert.InRange(height / file.Height, fits ? .55 : .34, fits ? 1.33 : 2);
                 }
+    }
+
+    [Fact]
+    public void AStoneBlockNoFamilyOfItsCharacterFitsTakesAStoneOne()
+    {
+        // 0.17 review: The Cumberland (Portland stone, 33 m) on Great Cumberland Place, a side street off Oxford Street, is a townhouse
+        // by the street rule; neither the townhouse nor the red-brick office fits its height, so it takes the nearest stone family (the
+        // palazzo its other fronts wear), not the red-brick office stretched 1.55 times.
+        var tags = new FacadeTags("Great Cumberland Place", Roof: "flat", Use: "hotel");
+        var oxford = new GraphEdge("oxford-street", "Oxford Street", "a", "b", [
+            new(-40, -50, 24, 0, 0, 0, "oxford-street", 0, 1), new(40, -50, 24, 0, 0, 0, "oxford-street", 80, 1)], 80, 12);
+        var site = new LondonFrontages([oxford], [new Road("osm-1", tags.Street!, false, false, 12, [[8, -40, 24], [8, -2, 24], [8, 40, 24]])],
+            new LondonFacadeData(new() { ["osm-107065569"] = tags, ["osm-5"] = tags with { Material = "brick" } }), FrontageKitTests.Shipped());
+        var stone = Assert.Single(site.Walls(new Building("osm-107065569", "", Plot, 24, 33, "brick")));
+        Assert.Equal(LondonBay.CarltonTerrace, stone.Bay);
+        // A brick block of the same height keeps its character: the office.
+        Assert.Equal(LondonBay.AdmiraltyOffice, Assert.Single(site.Walls(new Building("osm-5", "", Plot, 24, 33, "brick"))).Bay);
     }
 
     [Fact]
