@@ -98,9 +98,11 @@ public sealed class FootpathNet {
       IEnumerable<(Vector2 At, float WithinM)>? stops = null, IEnumerable<(double[][] Points, bool Closed, float ClearM)>? cuts = null) =>
     Join(Cut(paths, new Roads(cuts is null ? [(route, routeClosed, ClearM)] : cuts.Prepend((route, routeClosed, ClearM)), originE, originN), originE, originN), stops);
 
-  /// <summary>The paths near the roads, cut wherever they come within a road's clearance (pieces under MinPieceM dropped) and densified:
-  /// the pieces Join makes a net of. Reads <paramref name="roads"/> only, so it is safe on a worker.</summary>
-  public static List<(Vector2[] Points, bool Closed)> Cut(IEnumerable<Footpath> paths, Roads roads, double originE, double originN) {
+  /// <summary>The paths near the roads, cut wherever they come within a road's clearance or leave <paramref name="ground"/> (pieces under
+  /// MinPieceM dropped) and densified: the pieces Join makes a net of. Reads <paramref name="roads"/> only, so it is safe on a worker.</summary>
+  /// <param name="ground">Where (BNG e, n) a walker may stand, as PavedGround; null: anywhere.</param>
+  public static List<(Vector2[] Points, bool Closed)> Cut(IEnumerable<Footpath> paths, Roads roads, double originE, double originN,
+      Func<double, double, bool>? ground = null) {
     var o = new List<(Vector2[] Points, bool Closed)>();
     void Piece(List<Vector2> run) { if (run.Count >= 2 && Dense(run, false) is var p && Length(p, false) >= MinPieceM) o.Add((p, false)); }
     foreach (var f in paths) {
@@ -117,7 +119,10 @@ public sealed class FootpathNet {
         Vector2 a = pts[s], b = pts[(s + 1) % n];
         var k = Math.Max(1, (int)MathF.Ceiling(Vector2.Distance(a, b) / CheckM));
         ok[s] = true;
-        for (var j = 0; j <= k && ok[s]; j++) ok[s] = roads.Clear(Vector2.Lerp(a, b, (float)j / k));
+        for (var j = 0; j <= k && ok[s]; j++) {
+          var q = Vector2.Lerp(a, b, (float)j / k);
+          ok[s] = roads.Clear(q) && (ground is null || ground(originE + q.X, originN - q.Y));
+        }
       }
       if (closed && Array.TrueForAll(ok, x => x)) { o.Add((Dense(pts, true), true)); continue; }
       var start = closed ? Array.IndexOf(ok, false) + 1 : 0; // a cut ring opens at its first cut
@@ -130,6 +135,25 @@ public sealed class FootpathNet {
       Piece(run);
     }
     return o;
+  }
+
+  /// <summary>Where a walker may stand on a network chunk's ground: what the terrain shader draws as paving (WorldLoader.LandcoverWeights:
+  /// urban and road cells, and the dry cells <paramref name="paved"/> says it paves, Trafalgar's precinct) is at least half of the bilinear
+  /// mix it filters the landcover with. Grass, wood and water (grass under its plane) are lawn: the footways are not drawn (London phase 2
+  /// draws them), so a walker on a path over lawn walks on the grass. Off the grid: true (the chunk there decides). Thread-safe.</summary>
+  /// <param name="landcover">The chunk's landcover.u8 (Cols x Rows, row 0 at N0).</param>
+  public static Func<double, double, bool> PavedGround(byte[] landcover, TerrainInfo g, Func<double, double, bool>? paved = null) {
+    bool Hard(int x, int y) => landcover[y * g.Cols + x] is var c && (c is RoadMarkings.Paving or RoadMarkings.Asphalt
+      || c != RoadMarkings.Water && paved?.Invoke(g.E0 + x * g.CellM, g.N0 + y * g.CellM) == true);
+    return (e, n) => {
+      double fx = (e - g.E0) / g.CellM, fy = (n - g.N0) / g.CellM;
+      int x0 = (int)Math.Floor(fx), y0 = (int)Math.Floor(fy);
+      if (x0 < 0 || y0 < 0 || x0 + 1 >= g.Cols || y0 + 1 >= g.Rows) return true;
+      double tx = fx - x0, ty = fy - y0;
+      var w = (Hard(x0, y0) ? (1 - tx) * (1 - ty) : 0) + (Hard(x0 + 1, y0) ? tx * (1 - ty) : 0)
+        + (Hard(x0, y0 + 1) ? (1 - tx) * ty : 0) + (Hard(x0 + 1, y0 + 1) ? tx * ty : 0);
+      return w >= 0.5;
+    };
   }
 
   /// <summary>A net of Cut's pieces: path ends within JoinM of another path are joined to it; each stop goes to the nearest path point

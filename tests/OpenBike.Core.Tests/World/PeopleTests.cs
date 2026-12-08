@@ -143,6 +143,35 @@ public class PeopleTests {
     Assert.Single(FootpathNet.Build([path], Road, false, 0, 0).Paths);    // and without it, one path straight through
   }
 
+  [Fact] public void PavedGround_FollowsTheTerrainShadersMix() {
+    // A 10 x 10 grid of 2 m cells from (0, 0): paving (0) in columns 0-4, grass (1) in 5-7, water (2) in 8, road (4) in 9; a precinct
+    // over the grass's top row (n 18) draws it paved, but never the water.
+    var g = new TerrainInfo("", 0, 0, 2, 10, 10);
+    var lc = new byte[100];
+    for (var y = 0; y < 10; y++) for (var x = 0; x < 10; x++) lc[y * 10 + x] = (byte)(x < 5 ? 0 : x < 8 ? 1 : x == 8 ? 2 : 4);
+    var ground = FootpathNet.PavedGround(lc, g);
+    Assert.True(ground(4, 5));            // paving
+    Assert.True(ground(8.9, 5));          // the bilinear mix still mostly paving (cells 4 and 5 at 55:45)
+    Assert.False(ground(9.1, 5));         // mostly grass
+    Assert.False(ground(12, 5));          // lawn
+    Assert.False(ground(16, 5));          // water: drawn as grass under its plane
+    Assert.True(ground(50, 50));          // off the grid: the neighbouring chunk decides
+    var precinct = FootpathNet.PavedGround(lc, g, (e, n) => n >= 17);
+    Assert.True(precinct(12, 17.9));      // the precinct's cells read as paving
+    Assert.False(precinct(16.2, 17.9));   // water stays water
+    Assert.False(precinct(12, 5));
+  }
+
+  [Fact] public void Cut_DropsPathsOverLawn() {
+    // A path 50 m north of the road from e 0 to 300; the ground is lawn from e 100 to 200: walkers keep the two paved ends.
+    var roads = new FootpathNet.Roads([(Road, false, FootpathNet.ClearM)], 0, 0);
+    var path = P(false, [.. Enumerable.Range(0, 151).Select(i => (i * 2.0, 50.0))]);
+    var pieces = FootpathNet.Cut([path], roads, 0, 0, (e, _) => e < 100 || e > 200);
+    Assert.Equal(2, pieces.Count);
+    Assert.All(pieces.SelectMany(p => p.Points), p => Assert.True(p.X <= 100 || p.X >= 200, $"{p} is on the lawn"));
+    Assert.Single(FootpathNet.Cut([path], roads, 0, 0));   // all paved: one path
+  }
+
   [Fact] public void CrowdExcitement_RisesFor4sThenSettles() {
     var c = new CrowdExcitement();
     Assert.Equal(1, c.Tick(0.1));
