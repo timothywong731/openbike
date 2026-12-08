@@ -55,16 +55,21 @@ def _rings(g):
     return [g] if g.geom_type == "Polygon" else [p for p in getattr(g, "geoms", []) if p.geom_type == "Polygon"]
 
 
-def holeless(poly):
+HOLELESS_DEPTH = 64   # cuts deep at most: a piece a cut cannot free of its hole (a degenerate split) is drawn without its holes
+
+
+def holeless(poly, depth=0):
     """The polygon as hole-free pieces that tile it: each hole is cut through by a north-south line across its middle. The route map's
     triangulator takes simple rings only, so islands (holes in water) and lakes (holes in parks) stay open this way, and overview.json
-    keeps its schema of plain rings."""
+    keeps its schema of plain rings. Past HOLELESS_DEPTH cuts a piece is its exterior (its holes filled), never endless recursion."""
     if not poly.interiors:
         return [poly]
+    if depth >= HOLELESS_DEPTH:
+        return [Polygon(poly.exterior)]
     x0, _, x1, _ = poly.interiors[0].bounds
     _, y0, _, y1 = poly.bounds
     cut = LineString([((x0 + x1) / 2, y0 - 1), ((x0 + x1) / 2, y1 + 1)])
-    return [q for p in split(poly, cut).geoms if p.geom_type == "Polygon" and p.area > 0 for q in holeless(p)]
+    return [q for p in split(poly, cut).geoms if p.geom_type == "Polygon" and p.area > 0 for q in holeless(p, depth + 1)]
 
 
 def build(osm, graph):

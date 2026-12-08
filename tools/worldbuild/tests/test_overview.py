@@ -101,5 +101,15 @@ def test_holes_kept():
     assert all(not p.interiors for p in pieces) and sum(p.area for p in pieces) == pytest.approx(two.area)
 
 
+def test_holeless_stops_where_a_cut_leaves_its_hole(monkeypatch):
+    """A cut that leaves the hole whole (a degenerate split) no longer recurses for ever: past HOLELESS_DEPTH cuts the piece is drawn
+    without its holes (0.16 B0.3)."""
+    from shapely.geometry import GeometryCollection
+    monkeypatch.setattr(ov, "split", lambda p, cut: GeometryCollection([p]))
+    lake = Polygon(_closed(0, 0, 500, 100), [_closed(50, 25, 50, 50)])
+    (piece,) = ov.holeless(lake)
+    assert not piece.interiors and piece.area == pytest.approx(500 * 100)
+
+
 def test_size_under_1mb():
     assert len(json.dumps(ov.build(_osm(), NET), separators=(",", ":"))) < 1_000_000
