@@ -40,6 +40,16 @@ public class RegentsSetTests
         Assert.Equal(replaced, RegentsSet.Parse(Json, _ => true).Replaces(area, id));
 
     [Fact]
+    public void ReplacedBy_NamesTheModelStandingInTheBuildingsStead()
+    {
+        var set = RegentsSet.Parse(Json, _ => true);
+        Assert.Equal("chester-terrace", set.ReplacedBy("london_p1", "osm-211683014"));
+        Assert.Equal("hanover-gate-lodge", set.ReplacedBy("regents_park", "osm-684995188"));
+        Assert.Null(set.ReplacedBy("london_p1", "osm-5983916"));
+        Assert.Null(set.ReplacedBy("hyde_park", "osm-26709927"));
+    }
+
+    [Fact]
     public void AModelThatIsNotThereReplacesNothing()
     {
         var set = RegentsSet.Parse(Json, path => !path.EndsWith("chester-terrace.glb"));

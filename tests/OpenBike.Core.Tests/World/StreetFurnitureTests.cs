@@ -158,18 +158,51 @@ public class StreetFurnitureTests
         // a building 1.5 m behind the east kerb (E0 + 3.5) from N0 + 80 to N0 + 100.5, a parking sign mapped on its wall at N0 + 100
         double[][] outline = [[E0 + 5, N0 + 80], [E0 + 5, N0 + 100.5], [E0 + 20, N0 + 100.5], [E0 + 20, N0 + 80]];
         var item = new StreetItem("sign", E0 + 5, N0 + 100, Sign: "parking");
-        List<StreetPlacement> At(double[][] footprint, bool landmark) =>
-            StreetFurniture.Place([item], Road(), Zones(), StreetFurniture.ClearOfBuildings([(footprint, landmark)]));
-        var plain = Assert.Single(At(outline, false));             // 0.9 m from a plain building's outline: where its node is
-        Assert.Equal(N0 + 100, plain.N, 6);
-        var sign = Assert.Single(At(outline, true));               // a landmark's face stands up to 0.3 m proud: along the kerb, 0.6 m clear
+        List<StreetPlacement> At(double[][] footprint, double face) =>
+            StreetFurniture.Place([item], Road(), Zones(), StreetFurniture.ClearOfBuildings([(footprint, face)]));
+        foreach (var face in new[] { 0, StreetFurniture.LandmarkFaceM })   // 0.9 m from the outline: clear of a plain or 0.3 m proud face
+            Assert.Equal(N0 + 100, Assert.Single(At(outline, face)).N, 6);
+        var sign = Assert.Single(At(outline, 1.0));                // a landmark's face 1 m proud: along the kerb, past its corner
         var r = StreetFurniture.Spec("sign").RadiusM;
         var gap = double.Hypot(sign.E - (E0 + 5), Math.Max(0, sign.N - (N0 + 100.5)));
-        Assert.True(gap >= r + StreetFurniture.LandmarkFaceM + StreetFurniture.LandmarkClearM - 1e-9, $"{gap}");
-        Assert.InRange(sign.N - (N0 + 100), 0.5, StreetFurniture.Spec("sign").SlideM);
-        Assert.Equal(0.6, StreetFurniture.LandmarkClearM);
+        Assert.True(gap >= r + 1.0 + StreetFurniture.BuildingClearM - 1e-9, $"{gap}");
+        Assert.InRange(sign.N - (N0 + 100), 1.5, StreetFurniture.Spec("sign").SlideM);
         // a building over the whole footway, its outline 0.1 m behind the kerb: the footway spot is half a metre inside it, not free
-        Assert.Empty(At([[E0 + 3.6, N0 + 80], [E0 + 3.6, N0 + 120], [E0 + 20, N0 + 120], [E0 + 20, N0 + 80]], false));
+        Assert.Empty(At([[E0 + 3.6, N0 + 80], [E0 + 3.6, N0 + 120], [E0 + 20, N0 + 120], [E0 + 20, N0 + 80]], 0));
+    }
+
+    [Fact]
+    public void ALandmarkStandingFurtherProud_KeepsAPieceFurtherOff()
+    {
+        // a landmark's outline 2.5 m behind the east kerb (E0 + 3.5), a post box mapped against it: 0.75 m behind the kerb it stands 1.75 m
+        // from the outline, clear of a 0.3 m face; South Africa House's entrance base stands 2.37 m proud, so that spot is not free there
+        double[][] outline = [[E0 + 6, N0 + 80], [E0 + 6, N0 + 120], [E0 + 30, N0 + 120], [E0 + 30, N0 + 80]];
+        var box = new StreetItem("post_box", E0 + 5.5, N0 + 100);
+        var r = StreetFurniture.Spec("post_box").RadiusM;
+        bool Free(double face) => StreetFurniture.ClearOfBuildings([(outline, face)])(E0 + 3.5 + StreetFurniture.Spec("post_box").SetbackM, N0 + 100, r);
+        Assert.True(Free(0));
+        Assert.True(Free(StreetFurniture.LandmarkFaceM));
+        Assert.False(Free(2.37));
+        Assert.Single(StreetFurniture.Place([box], Road(), Zones(), StreetFurniture.ClearOfBuildings([(outline, StreetFurniture.LandmarkFaceM)])));
+        Assert.Empty(StreetFurniture.Place([box], Road(), Zones(), StreetFurniture.ClearOfBuildings([(outline, 4.2)])));   // no room along its kerb
+    }
+
+    [Theory]
+    [InlineData("london_p1", "osm-30734455", true, 2.37)]          // South Africa House: its entrance base
+    [InlineData("london_p1", "osm-30734455", false, 0)]            // its GLB missing: the OSM building is drawn, a plain building
+    [InlineData("london_p1", "osm-5983916", true, 0.3)]            // the mosque: within LandmarkFaceM
+    [InlineData("london_p1", "osm-107176545", false, 2.9)]         // Park Crescent East's colonnade (a Regent's model, whatever the heroes)
+    [InlineData("regents_park", "osm-107176545", false, 2.9)]
+    [InlineData("london_p1", "osm-684901994", false, 0.3)]         // Clarence Gate Lodge
+    [InlineData("london_p1", "osm-1", true, 0)]
+    public void FaceM_TheModelStandingOnTheBuilding_ElseAPlainBuilding(string area, string id, bool heroes, double face)
+    {
+        const string regents = """
+            {"dir": "res://r/", "assets": [{"name": "park-crescent-east", "replaces": ["osm-107176545"], "site": {"e": 1, "n": 2}},
+             {"name": "clarence-gate-lodge", "replaces": ["osm-684901994"], "site": {"e": 1, "n": 2}}]}
+            """;
+        IReadOnlySet<string> all = heroes ? new HashSet<string> { "south-africa-house", "london-central-mosque" } : new HashSet<string>();
+        Assert.Equal(face, StreetFurniture.FaceM(area, id, all, RegentsSet.Parse(regents, _ => true)));
     }
 
     [Fact]
@@ -179,12 +212,12 @@ public class StreetFurnitureTests
         // Northumberland Street's paved end beside Grand Buildings), and cycle stands mapped 0.5 m off that outline
         var roads = new LineIndex().Add([[E0, N0], [E0, N0 + 100]], 2, 0);
         var paved = new LineIndex().Add([[E0, N0 + 100], [E0, N0 + 200]], 2, 1);
-        var free = StreetFurniture.ClearOfBuildings([([[E0 - 20, N0], [E0 - 20, N0 + 200], [E0 - 3, N0 + 200], [E0 - 3, N0]], true)]);
+        var free = StreetFurniture.ClearOfBuildings([([[E0 - 20, N0], [E0 - 20, N0 + 200], [E0 - 3, N0 + 200], [E0 - 3, N0]], StreetFurniture.LandmarkFaceM)]);
         var item = new StreetItem("bicycle_parking", E0 - 2.5, N0 + 104);
         Assert.Empty(StreetFurniture.Place([item], roads, Zones(), free));          // by the kerb its footway is inside the landmark
         var p = Assert.Single(StreetFurniture.Place([item], roads, Zones(), free, paved: paved));
         var spec = StreetFurniture.Spec("bicycle_parking");
-        Assert.InRange(p.E - (E0 - 3), spec.RadiusM + StreetFurniture.LandmarkFaceM + StreetFurniture.LandmarkClearM, 2.5);   // clear, on its side
+        Assert.InRange(p.E - (E0 - 3), spec.RadiusM + StreetFurniture.LandmarkFaceM + StreetFurniture.BuildingClearM, 2.5);   // clear, on its side
         Assert.InRange(p.N, N0 + 104 - spec.SlideM, N0 + 104 + spec.SlideM);
         Assert.False(roads.Near(p.E, p.N, spec.RadiusM));
         Assert.Equal((1, 0), (Math.Round(p.FaceE, 6), Math.Round(p.FaceN, 6)));     // facing across the street
@@ -271,5 +304,84 @@ public class StreetFurnitureTests
         Assert.False(StreetFurniture.InRowGap(E0 + 2.6 + 2.5, N0 - 1.57, a, b)); // 1.6 m: clear
         Assert.False(StreetFurniture.InRowGap(E0 - 2.5, N0 - 1.57, a, b));
         Assert.False(StreetFurniture.InRowGap(E0 + 1.0, N0 - 10, a, b));      // the far kerb's lamp
+    }
+}
+
+/// <summary>The street kit on the built london_p1 world, StreetKit.Chunk's Core part: OSM's items in each chunk, snapped to the network's
+/// carriageways (The Mall at its modelled width) and the chunk's own, kept off its roads, crossings and buildings (not off the trees,
+/// footpaths, monuments and generated kerbside furniture the game also keeps them off, so the game places a few fewer).</summary>
+public class LondonStreetKitTests
+{
+    static string Root => Path.GetFullPath(Path.Combine(London.Dir, "..", "..", ".."));
+
+    // each placed piece's capsule (BNG), with its chunk's buildings
+    static List<((double E, double N) A, (double E, double N) B, double R, Building[] Buildings)> Place(Func<string, double> face)
+    {
+        var ix = ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json")));
+        var markings = MarkingsData.Parse(File.ReadAllText(Path.Combine(London.Dir, "markings.json")));
+        var items = StreetFurnitureData.Parse(File.ReadAllText(Path.Combine(London.Dir, "street_furniture.json"))).Items;
+        var edges = London.Data.Value.World.Graph!.Edges;
+        var pieces = new List<((double E, double N), (double E, double N), double, Building[])>();
+        foreach (var c in ix.Chunks)
+        {
+            bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
+            var mine = items.Where(i => Inside(i.E, i.N)).ToList();
+            if (mine.Count == 0) continue;
+            var chunk = WorldData.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", c.Id, "world.json")));
+            LineIndex carriageways = new(), all = new(), ridden = new(), paved = new();
+            foreach (var e in edges)
+            {
+                var half = (e.Id == "the-mall" ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;
+                double[][] pts = [.. e.Points.Select(p => new[] { p.E, p.N })];
+                carriageways.Add(pts, half); all.Add(pts, half); ridden.Add(pts, half);
+            }
+            foreach (var r in chunk.Roads.Where(r => !r.Rideable && r.Points.Length >= 2))
+            {
+                var half = (r.WidthM > 0 ? r.WidthM : 6) / 2;
+                var dash = r.Id.LastIndexOf('-');   // RoadMarks.WayId: a chunk's piece of a way
+                var way = markings.Way(dash > 4 && r.Id.StartsWith("osm-") && r.Id.IndexOf('-', 4) == dash ? r.Id[..dash] : r.Id);
+                (way.Hw == "pedestrian" ? paved : all).Add(r.Points, half);
+                if (RoadMarkings.Carriageway(way)) carriageways.Add(r.Points, half);
+            }
+            var buildings = StreetFurniture.ClearOfBuildings(chunk.Buildings.Select(b => (b.Footprint, face(b.Id))));
+            StreetFurniture.Place(mine, carriageways, new CrossingZones(markings), (e, n, r) => Inside(e, n) && !all.Near(e, n, r) && buildings(e, n, r),
+                ridden, (a, b, r) => pieces.Add((a, b, r, chunk.Buildings)), paved);
+        }
+        return pieces;
+    }
+
+    static double SegDist((double E, double N) a, (double E, double N) b, double e, double n)
+    {
+        double de = b.E - a.E, dn = b.N - a.N, len2 = de * de + dn * dn;
+        var t = len2 < 1e-12 ? 0 : Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / len2, 0, 1);
+        return double.Hypot(e - a.E - de * t, n - a.N - dn * t);
+    }
+
+    [LondonData]
+    public void NoPieceStandsInALandmarksProudFront_AndTheAllowancesLoseNoOsmItem()
+    {
+        var heroes = HeritageSite.Parse(File.ReadAllText(Path.Combine(Root, "game/assets/manifest/heritage.json"))).Sites.Select(s => s.Name).ToHashSet();
+        var regents = RegentsSet.Parse(File.ReadAllText(Path.Combine(Root, "game/assets/manifest/regents.json")), _ => true);
+        double Face(string id) => StreetFurniture.FaceM("london_p1", id, heroes, regents);
+        var now = Place(Face);
+        // 0.17: only the heroes were landmarks, kept 0.6 m off a face 0.3 m proud of their outlines
+        var before = Place(id => NearbySite.Replaces("london_p1", id, heroes) ? 0.8 : 0);
+        Assert.True(now.Count > 1000, $"{now.Count}");
+        Assert.True(now.Count >= before.Count, $"{before.Count} -> {now.Count}");   // some slide along their kerb, none is left out
+        var near = 0;
+        foreach (var (a, b, r, buildings) in now)
+            foreach (var bld in buildings)
+                if (Face(bld.Id) is var face and > 0)
+                {
+                    var fp = bld.Footprint;
+                    var len = double.Hypot(b.E - a.E, b.N - a.N);
+                    var gap = Enumerable.Range(0, (int)(len / .05) + 1).Select(k => len == 0 ? a : (E: a.E + (b.E - a.E) * k * .05 / len, N: a.N + (b.N - a.N) * k * .05 / len))
+                        .Min(p => Enumerable.Range(0, fp.Length).Min(i => SegDist((fp[i][0], fp[i][1]), (fp[(i + 1) % fp.Length][0], fp[(i + 1) % fp.Length][1]), p.E, p.N)));
+                    if (gap < r + face + 3) near++;
+                    // BuildingClearM off its proud face, less what Place's samples along a piece (SampleM apart) may let an outline's corner in
+                    Assert.True(gap >= r + face + StreetFurniture.BuildingClearM - StreetFurniture.SampleM * StreetFurniture.SampleM / 8 / r,
+                        $"a piece at ({a.E:0.0}, {a.N:0.0}) stands {gap:0.00} m off {bld.Id}, {face} m proud");
+                }
+        Assert.True(near >= 10, $"{near}");   // the test sees the landmarks' street kit (Trafalgar Square's, Park Crescent's, ...)
     }
 }

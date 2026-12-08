@@ -53,8 +53,8 @@ internal static class StreetKit {
       (way.Hw == "pedestrian" ? paved : all).Add(r.Points, half);
       if (!kit.Markings.Any || RoadMarkings.Carriageway(way)) carriageways.Add(r.Points, half);
     }
-    // the buildings: never inside one, and further off a landmark's face (a model on an OSM footprint, standing proud of its outline)
-    var buildings = StreetFurniture.ClearOfBuildings(chunk.Buildings.Select(b => (b.Footprint, NearbySite.Replaces(chunk.Area, b.Id, kit.Heritage))));
+    // the buildings: never inside one, and off a landmark's face (a hero or a Regent's model on OSM footprints, standing proud of them)
+    var buildings = StreetFurniture.ClearOfBuildings(chunk.Buildings.Select(b => (b.Footprint, StreetFurniture.FaceM(chunk.Area, b.Id, kit.Heritage, kit.Regents))));
     // Walkers' paths across the footway keep it clear; OSM's sidewalks running along the kerb don't block it, as the pavements don't.
     var across = new LineIndex();
     foreach (var f in footpaths.Where(f => f.Kind != "pavement"))

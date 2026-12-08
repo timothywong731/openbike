@@ -130,24 +130,52 @@ public static class StreetFurniture
 
     public static StreetSpec Spec(string kind) => Specs[kind];
 
-    /// <summary>How far a piece keeps off a building (its radius beyond): BuildingClearM off a plain building's OSM outline (its face);
-    /// LandmarkClearM off a landmark's face, a model standing on an OSM footprint the game leaves out (NearbySite.Replaces). LandmarkFaceM
-    /// covers the plinths, shopfront piers and pilaster bases that stand proud of that outline; the larger projections are not covered
-    /// (trafalgar_buildings.py: South Africa House's entrance base 2.37 m, Canada House 1.35 m, St Martin's 0.93 m, the National
-    /// Gallery's steps several metres) but stand clear of every mapped street item today (the nearest 5.2 m); a guard test is 1.0
-    /// backlog. A piece mapped on a landmark's wall slides along the kerb clear of it.</summary>
-    public const double BuildingClearM = 0.1, LandmarkFaceM = 0.3, LandmarkClearM = 0.6;
+    /// <summary>How far a piece keeps off a building's face (its radius beyond): a plain building's face is its OSM outline; a landmark's,
+    /// a model standing on OSM footprints the game leaves out (a hero, NearbySite.ReplacedBy, or a Regent's model, RegentsSet.ReplacedBy),
+    /// stands FaceM proud of them (its bases, steps, porticos, area railings): LandmarkFaceM unless measured further.</summary>
+    public const double BuildingClearM = 0.1, LandmarkFaceM = 0.3;
+
+    /// <summary>How far each landmark stands proud of the OSM outlines it replaces at street-kit height (0-3 m over the ground), where
+    /// measured beyond LandmarkFaceM: london_p1's outlines against the GLBs (openbike-research evidence/wave-g/g-hygiene), not counting
+    /// what UrbanDressing.InMonument keeps the street kit off (Nelson's podium, the Gallery's steps, Horse Guards' yard, the barracks' wall,
+    /// the Serpentine Lido's lakeside terrace). ponytail: one allowance all round a landmark, so where a part stands further out than its
+    /// front by a mapped item, the allowance is that front's, or the item would be left out: Chester Terrace 1.35 (its area railings,
+    /// 0.18 m from its pillar box; its free-standing porticos stand 2.5 m out, its end arches 4.2 m), Cumberland Terrace 3.5 (its porticos;
+    /// the arches between its blocks 6.4 m, its pillar box 0.28 m off the south one), Clarence Terrace 2.6 (2.85), Serpentine North 5.4
+    /// (5.8, its west terrace), Park Crescent East 2.9 (2.92). There a new item could stand in a part: per-side allowances, or the models'
+    /// own outlines at street-kit height, if one is ever mapped by one.</summary>
+    static readonly Dictionary<string, double> FaceMs = new()
+    {
+        // Trafalgar Square and The Mall (trafalgar_buildings.py: South Africa House's entrance base, Canada House's front, St Martin's
+        // steps beyond its keep-out)
+        ["south-africa-house"] = 2.37, ["canada-house"] = 1.35, ["st-martin-in-the-fields"] = 0.72, ["grand-buildings"] = 0.43,
+        ["duke-of-york-column"] = 0.8, ["mall-artillery-memorial"] = 3.82,
+        // Hyde Park (the lido's sides but its lakeside terrace)
+        ["apsley-house"] = 7.71, ["serpentine-north"] = 5.4, ["serpentine-south"] = 2.2, ["serpentine-lido"] = 1.95, ["hyde-park-barracks"] = 0.45,
+        // Regent's Park (regents.py: the fronts' area railings 1.3 m out, their porches, porticos and colonnades)
+        ["park-crescent-west"] = 2.71, ["park-crescent-east"] = 2.9, ["park-square-west"] = 1.84, ["park-square-east"] = 1.9,
+        ["st-andrews-place"] = 1.93, ["ulster-terrace"] = 1.87, ["york-terrace-west"] = 2.5, ["york-terrace-east"] = 2.5,
+        ["doric-villa"] = 0.84, ["cornwall-terrace"] = 2.86, ["clarence-terrace"] = 2.6, ["sussex-place"] = 2.39,
+        ["hanover-terrace"] = 2.31, ["cambridge-terrace"] = 2.05, ["gloucester-gate"] = 1.83, ["park-square-garden-office"] = 0.43,
+        ["hanover-gate-lodge"] = 0.35, ["chester-terrace"] = 1.35, ["cumberland-terrace"] = 3.5,
+    };
+
+    /// <summary>A building's face allowance for ClearOfBuildings: the FaceM of the model standing in its stead (a hero whose GLB is there,
+    /// or a Regent's model), else 0 (a plain building, drawn from its outline).</summary>
+    public static double FaceM(string area, string buildingId, IReadOnlySet<string> heroes, RegentsSet regents) =>
+        (NearbySite.ReplacedBy(area, buildingId) is { } hero && heroes.Contains(hero) ? hero : regents.ReplacedBy(area, buildingId)) is { } model
+            ? FaceMs.GetValueOrDefault(model, LandmarkFaceM) : 0;
 
     /// <summary>For <c>free</c>: may a piece r in radius stand at (e, n) as far as the buildings go? Never inside a footprint (where a
-    /// kerb's footway side runs into a building, the footway is not there), BuildingClearM off a plain building's outline, and
-    /// LandmarkClearM off a landmark's face.</summary>
-    public static Func<double, double, double, bool> ClearOfBuildings(IEnumerable<(double[][] Footprint, bool Landmark)> buildings)
+    /// kerb's footway side runs into a building, the footway is not there), and BuildingClearM off each building's face, FaceM proud of
+    /// its outline.</summary>
+    public static Func<double, double, double, bool> ClearOfBuildings(IEnumerable<(double[][] Footprint, double FaceM)> buildings)
     {
         var outlines = new LineIndex();
         var rings = new List<(double[][] Ring, double E0, double N0, double E1, double N1)>();
-        foreach (var (fp, landmark) in buildings.Where(b => b.Footprint.Length > 2))
+        foreach (var (fp, face) in buildings.Where(b => b.Footprint.Length > 2))
         {
-            outlines.Add([.. fp, fp[0]], landmark ? LandmarkFaceM + LandmarkClearM - BuildingClearM : 0);
+            outlines.Add([.. fp, fp[0]], face);
             rings.Add((fp, fp.Min(p => p[0]), fp.Min(p => p[1]), fp.Max(p => p[0]), fp.Max(p => p[1])));
         }
         // ponytail: a scan of the chunk's footprint boxes (hundreds); a grid if a chunk ever holds tens of thousands
