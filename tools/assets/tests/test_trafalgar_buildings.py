@@ -126,6 +126,45 @@ def test_grand_buildings_heights():
     assert abs(top_at("grand-buildings", -10, 0) - 43.0) < 1.5               # the mansard
 
 
+def linear(hex_):
+    c = np.array([int(hex_[i:i + 2], 16) / 255 for i in (0, 2, 4)])
+    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+
+def test_grand_buildings_shopfronts_are_framed():
+    """wave G (Northumberland Street): each shopfront was one dark pane of some 3 by 4 m, read as a flat blue panel. Now its display
+    light shows the lit shop (_square_kit "Shop Window") and in front of it stand a painted stallriser and fascia ("Door") and two
+    glazing bars and a transom ("Bronze")."""
+    import _glb_helpers as raw
+    gltf, binary = raw.read(MODELS / "grand-buildings.glb")
+    pos, col = [], []
+    for m in gltf["meshes"]:
+        for p in m["primitives"]:
+            v = raw.accessor(gltf, binary, p["attributes"]["POSITION"])
+            c = raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3]
+            t = raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)
+            pos.append(v[t])
+            col.append(c[t[:, 0]])
+    tri, col = np.concatenate(pos), np.concatenate(col)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    area = np.linalg.norm(n, axis=1) / 2
+    n /= np.maximum(2 * area, 1e-12)[:, None]
+    centre = tri.mean(1)
+    tone = {k: (np.abs(col - linear(h)) < .01).all(1) for k, h in (("shop", "a47463"), ("door", "3a302c"), ("bronze", "59504e"))}
+    e0, n0 = site("grand-buildings")
+    out = centre + n                                    # a metre out of the face: in the street for a pane's outer face
+    street = ~inside(footprint("grand-buildings"), np.column_stack([out[:, 0] + e0, n0 - out[:, 2]]))
+    panes = np.flatnonzero(tone["shop"] & (area > 1.5) & (np.abs(n[:, 1]) < .01) & street)
+    assert len(panes) >= 40, len(panes)
+    for i in panes:
+        side = np.cross([0, 1, 0], n[i])
+        s, z = tri[i] @ side, tri[i][:, 1]
+        ahead = ((centre - tri[i, 0]) @ n[i])
+        cs, cz = centre @ side, centre[:, 1]
+        front = (n @ n[i] > .99) & (ahead > .01) & (ahead < .2) & (cs > s.min()) & (cs < s.max()) & (cz > z.min() - .7) & (cz < z.min() + 7.5)
+        assert (front & tone["door"]).sum() >= 4 and (front & tone["bronze"]).sum() >= 6, (i, centre[i])
+
+
 def neighbours(model):
     """Every other OSM building footprint of the square's four chunks (the game draws them, or another landmark stands on them)."""
     own = BUILDINGS[model][0]

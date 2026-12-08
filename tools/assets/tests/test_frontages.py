@@ -136,3 +136,74 @@ def test_only_a_pub_front_reads_the_pub_names():
         lettered = [f for f in family["files"] if (np.abs(bay(f["file"])[1] - SIGN) < .004).all(1).any()]
         if lettered:
             assert [f["file"] for f in family["files"] if f["sign_base"] == 0 and f["file"] not in PUB_FRONTS] == [], family["bay"]
+
+
+# frontages.FINISH's glazing and window-dressing finishes: Bay.front() faces only, each a lone plane the street must see.
+GLAZING = {name: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4) for name, c in (
+    (name, np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])) for name, h in (
+        ("glass", "7193a6"), ("glasshi", "a8c1c9"), ("glasslo", "526b7e"), ("room-pane", "7d99a7"), ("display", "dca06a"),
+        ("displayhi", "f6cb82"), ("displaylo", "a47463"), ("display-room", "d7a375"), ("interior", "d39a61"), ("menu", "ebdbae")))}
+
+
+@pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
+def test_glazing_faces_the_street(family, f):
+    """wave G: every pane, display and interior plane winds towards the street (-Z in the GLB). The pre-M12 elevations' lone panes
+    had let the normal recalculation turn about a third of them to the wall, where back-face culling hid them from the street."""
+    gltf, binary = raw.read(MODELS / f"{f['file']}.glb")
+    for mesh in gltf["meshes"]:
+        for p in mesh["primitives"]:
+            pos = raw.accessor(gltf, binary, p["attributes"]["POSITION"])
+            col = raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3]
+            tri = raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)
+            for name, rgb in GLAZING.items():
+                pane = tri[(np.abs(col[tri[:, 0]] - rgb) < .004).all(1)]
+                normal = np.cross(pos[pane[:, 1]] - pos[pane[:, 0]], pos[pane[:, 2]] - pos[pane[:, 0]])
+                assert (normal[:, 2] < 0).all(), f"{(normal[:, 2] >= 0).sum()} {name} triangles face the wall"
+
+
+# The elevations whose shop windows hold a department store's display (frontages.py Bay.fashion).
+FASHION = ["orchard-stone", "oxford-brick", "oxford-glass", "oxford-arcade", "oxford-smoked-glass", "oxford-ionic-store"]
+
+
+def display_props(name):
+    """{slot code: the GLB positions of its triangles' corners} of an elevation's display props: TEXCOORD_1.y = code / 256 (under
+    0.25, off the room panes' 0.72 finish), code = 1 + 8 * slot + the mask of the states it shows in (frontages.gdshader)."""
+    gltf, binary = raw.read(MODELS / f"{name}.glb")
+    found = {}
+    for mesh in gltf["meshes"]:
+        for p in mesh["primitives"]:
+            pos = raw.accessor(gltf, binary, p["attributes"]["POSITION"])
+            uv = raw.accessor(gltf, binary, p["attributes"]["TEXCOORD_1"])
+            tri = raw.accessor(gltf, binary, p["indices"]).reshape(-1, 3)
+            prop = (uv[tri[:, 0], 1] < .25) & (np.abs(uv[tri[:, 0], 0] - .72) > .01)
+            for t in tri[prop]:
+                found.setdefault(int(round(uv[t[0], 1] * 256)), []).extend(pos[t])
+    return {code: np.array(points) for code, points in found.items()}
+
+
+@pytest.mark.parametrize("name", FASHION)
+def test_a_department_store_window_dresses_its_bays_differently(name):
+    """wave G (fix-selfridges-fascias): the windows held the same three boards, stretched to the window, in every bay. Now each of
+    a window's three slots shows a different prop (or none) in at least two of the three states the shader rolls per bay."""
+    props = display_props(name)
+    assert props, "no display props"
+    slots = {}
+    for code in props:
+        slot, mask = divmod(code - 1, 8)
+        assert 1 <= mask <= 7, code
+        slots.setdefault(slot, []).append(mask)
+    assert len(slots) >= 3
+    for slot, masks in slots.items():
+        shown = [frozenset(m for m in masks if m >> state & 1) for state in range(3)]
+        assert len(set(shown)) >= 2, f"slot {slot} looks the same in every bay"
+        assert all(len(s) <= 1 for s in shown), f"slot {slot} shows two props at once"
+
+
+@pytest.mark.parametrize("name", FASHION)
+def test_display_figures_stand_life_size_whatever_the_window(name):
+    """wave G: a figure (a side slot's first state) is 1.74 m from its feet to its head in every window, tall or wide."""
+    figures = [points for code, points in display_props(name).items() if (code - 1) % 8 == 1 and (code - 1) // 8 % 3 != 1]
+    assert figures
+    for points in figures:
+        assert np.ptp(points[:, 1]) == pytest.approx(1.74, abs=.02)
+        assert np.ptp(points[:, 0]) < .5, "one figure, not stretched along the window"

@@ -17,6 +17,7 @@ import json
 import math
 import struct
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import bpy
@@ -69,7 +70,13 @@ class Bay(KitMesh):
         # Window dressings: stone and stucco fronts get moulded architraves under cornice hoods, brick ones gauged arches and keystones.
         self.dress = "architrave" if wall in STONE_WALLS else "keystone" if wall in BRICK_WALLS else None
         self.dressed = []         # architrave footprints (x0, x1, z0, z1): a window crowding its neighbour's keeps a plain lintel
+        self.fronts = set()       # the faces front() adds: lone planes, which finish_object keeps facing the street
+        self.slots = []           # display props (start face, end face, code): shown()
         self.box(0, .073, -.17, width-.012, .12, .423, "shadow")
+
+    def front(self, y, points, color, sheen=False):
+        self.fronts.add(len(self.faces))
+        super().front(y, points, color, sheen)
 
     stagger = 0   # M12's elevations (main sets it): stacked bands step back a millimetre in turn, so no two share an edge (the QA weld)
 
@@ -215,22 +222,7 @@ class Bay(KitMesh):
         self.lathe(x,.125,[(top-.53,.129),(top-.40,.061)],"lamp-shade",8)
         self.lathe(x,.125,[(top-.557,.042),(top-.535,.059),(top-.519,.037)],"lamp-bulb",8)
         if display == "fashion":
-            for j in range(3):
-                xx=x+(j-1)*w*.26
-                hem=bottom+h*(.12+.053*j)
-                shoulders=bottom+h*(.57+.026*((j+alternate)%3))
-                w0=min(.145,w*.107)
-                self.box(xx,.133,bottom+.032,w0*1.6,.137,.076,"shelf",bevel=.019)
-                self.beam((xx,.133,bottom+.09),(xx,.133,hem+.045),.018,"iron",4)
-                top=shoulders+.085
-                shape=[(-w0*.79,hem),(w0*.79,hem),(w0,shoulders-.20),(w0*.76,shoulders),
-                       (w0*.36,top),(-w0*.34,top),(-w0*.76,shoulders),(-w0,shoulders-.20)]
-                n=len(shape)
-                self.add([(xx+u,y,z) for y in (.072,.156) for u,z in shape],
-                         [tuple(range(n)),tuple(reversed(range(n,n*2)))]+
-                         [(k,k+n,(k+1)%n+n,(k+1)%n) for k in range(n)],
-                         ("cloth","ochre","book")[(j+alternate)%3])
-                self.box(xx,.164,shoulders-.25,w0*.82,.018,.041,"shelf")
+            self.fashion(x, bottom+.05, w, top, 3*alternate)
         else:
             for row in range(2):
                 rise=bottom+.20+row*h*.24
@@ -253,6 +245,49 @@ class Bay(KitMesh):
                     else:
                         self.box(xx,.13,rise,w*.111,.102,hh,shade,bevel=.008)
             self.box(x,.20,bottom+.012,w*.78,.081,.075,"paint")
+
+    @contextmanager
+    def shown(self, slot, states):
+        """The faces added inside show only in the given states (0-2) of display slot `slot` (0-6). frontages.gdshader rolls one state
+        per slot per bay and folds the other states' faces away, so the bays of one elevation dress their windows differently."""
+        start = len(self.faces)
+        yield
+        self.slots.append((start, len(self.faces), 1 + 8*slot + sum(1 << s for s in states)))
+
+    def mannequin(self, x, z, tone, legs="sash", hem=.5):
+        """A display figure at life size (1.74 m) whatever the window: legs, a dress or coat from hem up, a head."""
+        self.rectangular(x, .12, [(z, .2, .1), (z+.82, .28, .13)], legs)
+        self.rectangular(x, .12, [(z+hem, .44 if hem < .7 else .36, .16), (z+.98, .28, .13), (z+1.3, .34, .15), (z+1.46, .40, .13)], tone)
+        self.box(x, .12, z+1.44, .16, .17, .3, "sash")
+
+    def fashion(self, x, floor, w, top, slot):
+        """A department store's window, after look-only Commons photographs of Selfridges' windows (content/urban/SOURCES.md): a few
+        life-size figures and props in a scene, never the same in two windows. Three slots across the window (their spacing follows its
+        width, the props do not), each with two alternatives or none, rolled per bay (shown): a figure or a plinth with a bag on the
+        left, a figure on a low plinth or a tall plinth with a bag in the middle, a figure or discs hung on a line on the right."""
+        tones = ("cloth", "book", "ochre", "wine", "ink")
+        sunk = floor - .006   # the other state's props stand 6 mm deeper in the shelf: no coplanar bases where both are kept
+        for k, u in enumerate((-.3, 0, .3)):
+            cx, tone = x + u*w, tones[(k + slot) % 5]
+            if k == 1:
+                with self.shown(slot+k, (0, 2)):
+                    self.box(cx, .12, floor, .56, .17, .14, "sash")
+                    self.mannequin(cx, floor+.12, tone, hem=.75 if slot else .45)
+                with self.shown(slot+k, (1,)):
+                    self.box(cx, .12, sunk, .4, .13, .866, "sash")
+                    self.box(cx+.02, .12, floor+.84, .3, .09, .28, tones[(k + slot + 2) % 5])
+                continue
+            with self.shown(slot+k, (0,)):
+                self.mannequin(cx, floor, tone, legs="ink" if k == 0 else "sash", hem=.75 if k == 0 else .5)
+            with self.shown(slot+k, (1,)):
+                if k == 0:
+                    self.box(cx, .12, sunk, .42, .16, .526, "sash")
+                    self.box(cx-.03, .12, floor+.5, .28, .1, .24, "gold" if slot else "bag")
+                else:   # discs on a line from the window's head
+                    hang = top-.08
+                    self.beam((cx, .12, floor+1.5), (cx, .12, hang), .006, "iron", 4)
+                    for dz, r in ((1.62, .3), (2.25, .22)):
+                        self.beam((cx, .095, floor+dz), (cx, .145, floor+dz), r, tones[(k + slot + 3) % 5], 6)
 
     def shop(self, w, h, fabric=None, framed=True, display="books"):
         self.box(0, .022, .27, w+.16, .019, h-.21, "reveal")
@@ -350,7 +385,7 @@ class Bay(KitMesh):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.verts, [], self.faces)
         assert not mesh.validate(), name
-        finishes = self.finishes
+        origin = range(len(self.faces))   # each face's index in self.faces
         # Fix primitive winding once here. Each closed component has outward normals.
         import bmesh
         bm = bmesh.new()
@@ -360,14 +395,15 @@ class Bay(KitMesh):
             for i, f in enumerate(bm.faces):
                 f[index] = i
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-            finishes = [self.finishes[f[index]] for f in bm.faces]
+            origin = [f[index] for f in bm.faces]
             bm.faces.layers.int.remove(index)
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-        # M12: a fascia's lettering faces the street. The recalculation can turn a lone face round, which had hidden the names on
-        # half the premises fronts (F3) from the street.
+        # A lone plane (a pane, a display, a fascia's lettering) faces the street. The recalculation turns about a third of them round
+        # (a flat part has no outside), which had hidden the names on half the premises fronts (F3, fixed in M12) and, until wave G,
+        # a third of the pre-M12 elevations' panes, whose back faces the game culls.
         bm.normal_update()
-        for f, (finish, _) in zip(bm.faces, finishes, strict=True):
-            if finish == "sign" and f.normal.y < 0:
+        for f, i in zip(bm.faces, origin, strict=True):
+            if (i in self.fronts or self.finishes[i][0] == "sign") and f.normal.y < 0:
                 f.normal_flip()
         bm.to_mesh(mesh)
         bm.free()
@@ -376,7 +412,12 @@ class Bay(KitMesh):
         uv = mesh.uv_layers.new(name="UVMap")
         finish_uv = mesh.uv_layers.new(name="FinishMask")
         mesh.update()
-        for face, (finish, _) in zip(mesh.polygons, finishes, strict=True):
+        # A display prop's slot code (shown) rides in the finish UV's v as code/256, under 0.25: frontages.gdshader reads it there.
+        code = [0] * len(self.faces)
+        for start, end, c in self.slots:
+            code[start:end] = [c] * (end - start)
+        for face, i in zip(mesh.polygons, origin, strict=True):
+            finish = self.finishes[i][0]
             rgb, mask = FINISH[finish]
             rgb = tuple(linear(int(rgb[i:i+2],16)/255) for i in (0,2,4))
             # UVs on all planes, in metres. Only fascia faces use normalized atlas coordinates.
@@ -385,7 +426,8 @@ class Bay(KitMesh):
             if use_local_uv:
                 left, right = min(v.x for v in points), max(v.x for v in points)
                 low, high = min(v.z for v in points), max(v.z for v in points)
-            phase = .5 + .47 * math.sin(left*71.1 + low*26.7) if finish == "room-pane" else .5
+            # glTF stores v flipped (1 - v): a display prop's code reaches the GLB and Godot's UV2.y as code / 256
+            phase = .5 + .47 * math.sin(left*71.1 + low*26.7) if finish == "room-pane" else 1 - code[i] / 256 if code[i] else .5
             for loop in face.loop_indices:
                 p = mesh.vertices[mesh.loops[loop].vertex_index].co
                 colors.data[loop].color = (*rgb,1)
@@ -411,7 +453,7 @@ class Turret(Bay):
 
     def __init__(self):
         KitMesh.__init__(self)
-        self.wall, self.backed, self.dress, self.dressed = "stone", False, None, []
+        self.wall, self.backed, self.dress, self.dressed, self.fronts, self.slots = "stone", False, None, [], set(), []
         self.width = self.height = self.foot = 0
         self.roof_kind = "dome"
         r = self.DRUM
@@ -632,7 +674,7 @@ def park_mansion():
     b=Bay(5.3,19.4,"stone")
     b.band(.25,4.15,.13,"shadow",inset=.013,back=.025)
     for step in (0.52,1,1.48,1.96,2.44,2.92,3.40,3.867):
-        b.band(step,.03,.14,"stone",inset=.024,back=.117)
+        b.band(step,.03,.135,"stone",inset=.024,back=.117)   # wave G: 6 mm behind the fanlight, now it faces the street
     b.arch(2.4,2.9,1.2)
     for x in (-.6,.6):
         b.sash(x,.9,.88,2.84,face=.24,frame="bronze",rows=3)
