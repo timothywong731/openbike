@@ -7,6 +7,8 @@ import pytest
 from worldbuild import build_area
 
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
+# The pins also follow chunks.MIN_PIECE_M and tools/assets/regents_survey.json (read by pads.py for the terraces' pads): change either,
+# re-pin, and say why on the line.
 PINNED = {  # sha256 of the regents_park build at 8fc8cc9, before the network pipeline; changed on purpose since (each says why)
     "world.json": "227ac7814a3fb1e8a2db203fb0636fb2b561b3906f0ff3f4339b5e8aa6a62d36",   # M12: trees off drawn roads and walls; side streets (edges too) under the loop; terrain pads (heights by the terraces), padded at the second-pass survey (Doric Villa, 21-22 York Terrace East)
     "footpaths.json": "d0149f9e7f37d9d41cd6906f22c2472ccf1afdf1347391cf9bedbac1b646eb6c",   # M12 terrain pads: paths on the levelled aprons (second-pass survey)
