@@ -394,6 +394,27 @@ def test_round_headed_doorways_only_where_the_list_entry_has_them(t):
         assert not per_door.any(), f"{t['name']}: round fanlights its list entry does not give"
 
 
+@pytest.mark.parametrize("t", [t for t in spec.TERRACES if t.get("doors")], ids=lambda t: t["name"])
+def test_door_steps_are_a_flight_of_treads(t):
+    """Each front door's steps are a flight (0.17: two plain cream boxes): stone treads at three or more levels within 2 m in
+    front of the door, the highest at its sill, each a riser (shaded stone, upright) above the next."""
+    tris, rgba = tris_of(t["name"])
+    leaves = door_leaves(tris, rgba)
+    stone = np.all(np.abs(rgba[:, :3] - linear("d9d0bd")) < 2 / 255, axis=1)
+    shade = np.all(np.abs(rgba[:, :3] - linear("cbbc9f")) < 2 / 255, axis=1)
+    up = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])[:, 2] > 0   # (glTF's counter-clockwise front faces)
+    flat, upright = up & (np.ptp(tris[:, :, 2], axis=1) < 1e-3), np.ptp(tris[:, :, 2], axis=1) > .05
+    centre = tris.mean(1)
+    sill = tris[np.all(np.abs(rgba[:, :3] - IRON) < 2 / 255, axis=1)][:, :, 2]
+    for x, y, top in leaves:
+        near = np.hypot(centre[:, 0] - x, centre[:, 1] - y) < 2.0
+        floor = sill[np.hypot(*(tris[np.all(np.abs(rgba[:, :3] - IRON) < 2 / 255, axis=1)][:, :, :2].mean(1) - [x, y]).T) < .6].min()
+        levels = np.unique(np.round(centre[stone & flat & near & (centre[:, 2] < floor + .05), 2], 2))
+        assert len(levels) >= 3 and abs(levels.max() - floor) < .03, (t["name"], (round(x, 1), round(y, 1)), levels.tolist(), floor)
+        risers = shade & upright & near & (centre[:, 2] < floor)
+        assert risers.sum() >= 2 * (len(levels) - 1), (t["name"], (round(x, 1), round(y, 1)), risers.sum(), len(levels))
+
+
 def samples(tris):
     """Each triangle's corners, edge midpoints and centre."""
     return np.concatenate([tris, (tris + np.roll(tris, 1, axis=1)) / 2, tris.mean(1, keepdims=True)], axis=1).reshape(-1, 3)

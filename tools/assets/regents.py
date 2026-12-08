@@ -434,8 +434,8 @@ def windows(m, frame, length, part, front):
 
 def door(m, frame, x, part, zt):
     """A front door in a ground-floor window's slot, as the list entries describe them: a black panelled leaf under a fanlight in a
-    painted architrave, a cornice head (none under an engaged order's entablature), and steps from the pavement over the basement
-    area to the raised ground floor (inside a colonnade or arcade, one step up from its floor; under a free portico, its porch).
+    painted architrave, a cornice head (none under an engaged order's entablature), and a flight of steps from the pavement over the
+    basement area to the raised ground floor (inside a colonnade or arcade, from its floor).
     The leaf and the fanlight are faces 1.5 mm proud of the architrave (QA: in contact, not z-fighting)."""
     floor, kind = part.levels[0], part.c["ground"]
     if part.c.get("door_heads") == "arched":   # a semicircular fanlight in a round-headed architrave, its crown a square one's top
@@ -455,11 +455,28 @@ def door(m, frame, x, part, zt):
         m.box(frame, x - .85, x + .85, -.06, .22, zt + .16, zt + .34, "stucco")        # cornice head
     if any(a < x < b for a, b in part.porches.get(id(frame), [])):
         return
-    if kind in ("colonnade", "arcade"):
-        m.box(frame, x - .7, x + .7, -.06, .6, part.g, floor, "stone")
-    else:   # (their feet below the ground, clear of the porches' and the floors' at 1 m)
-        m.box(frame, x - .8, x + .8, -.06, AREA, part.g - .95, floor, "stone")         # the steps' landing over the area
-        m.box(frame, x - .9, x + .9, AREA - .02, AREA + .38, part.g - .9, (part.g + floor) / 2, "stone")
+    if kind in ("colonnade", "arcade"):   # up from the colonnade's or arcade's floor, clear of its columns and piers
+        steps(m, frame, x, .7, floor, part.g + .15, 1.2, part.g - .95)
+    else:                                 # down over the basement area to the pavement, within its 1.83 m
+        steps(m, frame, x, .8, floor, part.g, AREA + .38, part.g - .95)
+
+
+def steps(m, frame, x, half, top, low, d1, foot):
+    """A flight of steps centred at x, `half` wide either side, out from the wall: its landing at the door at `top`, then risers of
+    about 0.17 m down to the last tread's nosing d1 out, a riser over `low` (the pavement, a colonnade's floor). Stone treads,
+    shaded stone risers, stucco cheeks, all down to `foot` (under the ground, which the terrain may lower)."""
+    n = max(2, round((top - low) / .17))
+    rise = (top - low) / n
+    going = min(.3, (d1 - .66) / (n - 1))   # (the landing keeps 0.6 m before the door)
+    up, out = toward(frame, 0, 0, 1), toward(frame, 0, 1, 0)
+    for k in range(n):
+        a, b = (-.06 if k == 0 else d1 - (n - k) * going), d1 - (n - 1 - k) * going
+        z = top - k * rise
+        zr = z - rise if k < n - 1 else foot   # its riser, down to the next tread (the last to the foot)
+        m.face([frame(x - half, a, z), frame(x + half, a, z), frame(x + half, b, z), frame(x - half, b, z)], "stone", up)
+        m.face([frame(x - half, b, zr), frame(x + half, b, zr), frame(x + half, b, z), frame(x - half, b, z)], "shade", out)
+        for u in (x - half, x + half):
+            m.face([frame(u, a, foot), frame(u, b, foot), frame(u, b, z), frame(u, a, z)], "stucco", toward(frame, u - x, 0, 0))
 
 
 def railing(m, frame, x0, x1, d, z, ends=(None, None)):
