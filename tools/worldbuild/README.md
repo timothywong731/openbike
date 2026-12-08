@@ -98,8 +98,10 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   like the street (a dual carriageway's other half), not a driveway or parking aisle; never a cycle track or footway. The game's
   RoadMarkings takes a signal crossing within 15 m of a road as a junction's (no zig-zags) and ends zig-zag runs short of the next road,
   from this, the same in every chunk (a chunk's road index holds only its own side roads).
-- london_p1 (2026-12-08): 946 KB (1025 of 1188 controlled crossings with a clearance), 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
-  960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
+- london_p1 (2026-12-08, wave G): 941 KB (1066 of 1188 controlled crossings with a clearance: a crossing piece within 5 cm of a road crosses
+  it, as OSM splits crossings at the road's node), 8856 ways (280 with bus lanes, 71 red; no tunnel), 3662 give-way ends, 3464 crossings
+  (2238 plain, 228 zebra, 960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped. Widths: the area's measured ones
+  (`areas/<area>.toml` `widths`), as build_area draws the roads.
 
 ## Street furniture (`street_furniture.py`)
 

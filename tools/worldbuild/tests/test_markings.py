@@ -94,6 +94,18 @@ def test_a_controlled_crossing_carries_how_far_its_street_runs_clear_of_other_ro
     assert "clear" not in cs["plain"]                     # only a controlled crossing has zig-zags to place
 
 
+def test_a_crossing_piece_ending_a_few_millimetres_short_of_its_street_still_measures_its_clearance():
+    """OSM splits a crossing way at the road's node: a piece can end 1-4 mm short of the road once projected (Pall Mall's junction
+    crossings at 529724,180367 and 529676,180339; Horse Guards Road's at 529905,179712), and it is a junction crossing all the same."""
+    osm = {"elements": [
+        _way(1, {"highway": "primary", "name": "Main"}, [(529000, 180000), (529000, 180112), (529000, 180200)], [11, 12, 13]),
+        _way(3, {"highway": "residential", "name": "Side"}, [(529080, 180112), (529000, 180112)], [31, 12]),
+        _way(6, {"highway": "footway", "footway": "crossing", "crossing": "traffic_signals"}, [(528990, 180100), (528999.997, 180100)], [61, 62]),
+    ]}
+    (c,) = mk.build(osm, {"edges": []})["crossings"]
+    assert 12 - 3 - 0.2 < c["clear"][0] <= 12 - 3
+
+
 def test_a_tunnel_is_never_marked_nor_an_edge_run():
     """The Piccadilly Underpass under Hyde Park Corner: no lane lines for it on the island above, and the edge over it never takes its tags."""
     osm = {"elements": [
@@ -104,3 +116,24 @@ def test_a_tunnel_is_never_marked_nor_an_edge_run():
     graph = {"edges": [{"id": "over", "roadName": "Over", "widthM": 3, "points": [{"e": 528300 + 2 * k, "n": 179850.0} for k in range(101)]}]}
     d = mk.build(osm, graph)
     assert "osm-1" not in d["ways"] and all(r["way"] != "osm-1" for r in d["edges"]["over"])
+
+
+def test_run_measures_clearances_with_the_areas_measured_widths(tmp_path, monkeypatch):
+    """markings reads the area's measured carriageway widths (areas/<area>.toml widths, as build_area does): Side measured 4 m wide
+    starts 2 m short of its centreline, not the residential default's 3 m."""
+    import json
+    (tmp_path / "areas").mkdir(); (tmp_path / "raw").mkdir(); (tmp_path / "out" / "chunks").mkdir(parents=True)
+    (tmp_path / "areas" / "t.toml").write_text("widths = [{ osm_id = 3, width_m = 4.0 }]\n", encoding="utf-8")
+    osm = {"elements": [
+        _way(1, {"highway": "primary", "name": "Main"}, [(529000, 180000), (529000, 180112), (529000, 180200)], [11, 12, 13]),
+        _way(3, {"highway": "residential", "name": "Side"}, [(529080, 180112), (529000, 180112)], [31, 12]),
+        _way(6, {"highway": "footway", "footway": "crossing", "crossing": "traffic_signals"}, [(528990, 180100), (529010, 180100)], [61, 62]),
+    ]}
+    (tmp_path / "raw" / "osm_t.json").write_text(json.dumps(osm), encoding="utf-8")
+    (tmp_path / "out" / "graph.json").write_text(json.dumps({"edges": []}), encoding="utf-8")
+    (tmp_path / "out" / "chunks" / "index.json").write_text(json.dumps({"chunks": [{"e0": 528500, "n0": 179500, "e1": 529500, "n1": 180500}]}),
+                                                            encoding="utf-8")
+    monkeypatch.setattr(mk, "ROOT", tmp_path)
+    monkeypatch.setattr(mk.osmmod, "fetch", lambda *a, **k: {"elements": []})
+    (c,) = mk.run("t", tmp_path / "out", tmp_path / "raw")["crossings"]
+    assert 12 - 2 - 0.2 < c["clear"][0] <= 12 - 2
