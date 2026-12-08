@@ -1,5 +1,5 @@
 """Constants copied from sources other code owns, checked against those sources (as test_hyde_west's heritage_site reads
-HeritageDressing.cs), so a rebuild or a re-survey there cannot leave the copy silently wrong:
+heritage.json), so a rebuild or a re-survey there cannot leave the copy silently wrong:
 
 - the worldbuild terrain pad's lido frame and plane (tools/worldbuild/worldbuild/pads.py) against hyde_west.py and the
   serpentine-lido.glb built on the levelled terrace (a GLB built on the old terrain stands its cafe front 1-2.4 m over the terrace);
@@ -27,9 +27,10 @@ def source(path):
 
 
 def lido(name):
-    """serpentine-lido.glb's mesh `name` at its HeritageDressing site, as (s, t, height) in the pad's lido frame."""
-    e0, n0 = map(float, re.search(r'\("serpentine-lido", ([\d.]+), ([\d.]+)\)',
-                                  source("game/scripts/world/HeritageDressing.cs")).groups())
+    """serpentine-lido.glb's mesh `name` at its heritage.json site, as (s, t, height) in the pad's lido frame."""
+    site = next(a["site"] for a in json.loads(source("game/assets/manifest/heritage.json"))["assets"]
+                if a["name"] == "serpentine-lido")   # HeritageDressing's site (heritage.json since M12)
+    e0, n0 = float(site["e"]), float(site["n"])
     v = next(m for m in glb_inspect.load(ROOT / "game/assets/models/landmarks/serpentine-lido.glb") if m.name == name).vertices
     de, dn = v[:, 0] + e0 - pads.LIDO_P0[0], -v[:, 2] + n0 - pads.LIDO_P0[1]
     return de * pads.LIDO_U[0] + dn * pads.LIDO_U[1], de * pads.LIDO_N[0] + dn * pads.LIDO_N[1], v[:, 1]
