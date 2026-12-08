@@ -1,5 +1,6 @@
 using Godot;
 using OpenBike.Core.Audio;
+using OpenBike.Core.Camera;
 using OpenBike.Core.World;
 using V2 = System.Numerics.Vector2;
 using V3 = System.Numerics.Vector3;
@@ -19,7 +20,8 @@ namespace OpenBike.World;
 /// (TrafficPlan.NetworkDistant), cut short where they meet a network road, so there a car fades out within EndFadeM of its road's end, and
 /// in again at its start, instead of popping. The bus and cab face the other way to the kit and are true size, so they are turned and
 /// scaled into the kit's frame; a moving one draws its LOD1 (one surface) beyond LodM, the distant ones always, parked cabs their LOD0.
-/// Their vertex colour is their albedo, as the London kit's (AssetLibrary).</summary>
+/// Their vertex colour is their albedo, as the London kit's (AssetLibrary). A moving or parked car the chase camera comes up against
+/// fades (NearCamera), so the camera never shows the inside of one or a frame filled by its side.</summary>
 public partial class Traffic : Node3D {
   public const float VisibleM = 250, PassM = 15, EndFadeM = 40;
   const string Dir = "res://assets/models/cars/", OwnDir = "res://assets/models/vehicles/";
@@ -35,6 +37,10 @@ public partial class Traffic : Node3D {
   readonly MeshInstance3D[][] _wheels;
   readonly float[] _roll, _wheelR; // _wheelR: metres, negative for a vehicle that faces -z (its wheels turn the other way about x)
   readonly bool[] _near;
+  readonly Aabb[] _box; // each pooled oncoming car's parts, in its node's frame (NearCamera)
+  readonly MeshInstance3D[][] _parts;
+  readonly float[] _see;
+  readonly List<MeshInstance3D> _still = []; // the M1 loop's parked cars
   readonly string[] _model; // each pooled oncoming car's model (VehicleFleet): its pass-by sound
   readonly MeshInstance3D[][] _distant;
   readonly IReadOnlyList<LaneTraffic> _distantLanes;
@@ -57,7 +63,7 @@ public partial class Traffic : Node3D {
 
   Traffic(TrafficPlan plan, Random rng) : this(plan.Oncoming?.Count ?? 0, rng) {
     _plan = plan;
-    foreach (var (p, f) in plan.Parked) AddChild(Car(_parked[rng.Next(_parked.Length)], true, p, f));
+    foreach (var (p, f) in plan.Parked) { var mi = Car(_parked[rng.Next(_parked.Length)], true, p, f); _still.Add(mi); AddChild(mi); }
     (_distantLanes, _distant) = (plan.Distant, DistantCars(plan.Distant, rng));
   }
 
@@ -85,6 +91,7 @@ public partial class Traffic : Node3D {
     _distantMeshes = [.. VehicleFleet.Distant.Select(Far)];
     _model = VehicleFleet.Oncoming(n, buses, rng);
     _cars = new Node3D[n]; _wheels = new MeshInstance3D[n][]; _roll = new float[n]; _wheelR = new float[n]; _near = new bool[n];
+    _box = new Aabb[n]; _parts = new MeshInstance3D[n][]; _see = new float[n];
     for (var i = 0; i < n; i++) {
       var m = _model[i];
       var car = _cars[i] = Own(m) ? new Node3D() : Scene(m).Instantiate<Node3D>();
@@ -101,6 +108,8 @@ public partial class Traffic : Node3D {
       var wheels = Parts(car).Where(m => m.Name.ToString() is var s && s.StartsWith("wheel-") && (s.Contains("left") || s.Contains("right"))).ToArray();
       foreach (var w in wheels) w.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off; // under the body's shadow anyway: 4 fewer shadow draws a car
       _wheels[i] = wheels;
+      _parts[i] = [.. Parts(car)];
+      _box[i] = _parts[i].Select(mi => Within(mi, car) * mi.Mesh.GetAabb()).Aggregate((a, b) => a.Merge(b));
       AddChild(car);
     }
     (_distantLanes, _distant) = ([], []);
@@ -131,7 +140,8 @@ public partial class Traffic : Node3D {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var dt = (float)Math.Min(delta, 0.1);
     var c = cam.GlobalPosition;
-    if (Rider is { } rt) Network(rt, dt, c);
+    var chase = cam is not ChaseCamera { View: CameraView.FirstPerson }; // the rider's eye never comes up against a car
+    if (Rider is { } rt) Network(rt, dt, c, chase);
     else if (_plan!.Oncoming is { } on) {
       var at = on.Lane.Project(new V2(c.X, c.Z));
       // a new camera place (the first frame, a ride starting, a dev shot): spread the cars along the road ahead of it, a few behind
@@ -139,8 +149,9 @@ public partial class Traffic : Node3D {
       else if (on.Recycle(at, BehindM, SpawnMinM, SpawnMaxM) is var k and >= 0) _near[k] = false;
       _at = at;
       on.Tick(dt);
-      for (var i = 0; i < on.Count; i++) Drive(i, ToG(on.Position(i)), on.Forward(i), on.SpeedMps(i), dt, c);
+      for (var i = 0; i < on.Count; i++) Drive(i, ToG(on.Position(i)), on.Forward(i), on.SpeedMps(i), dt, c, chase);
     }
+    foreach (var mi in _still) See(mi, c, chase);
     for (var l = 0; l < _distant.Length; l++) {
       var lane = _distantLanes[l];
       lane.Tick(dt);
@@ -156,8 +167,10 @@ public partial class Traffic : Node3D {
   }
 
   // Oncoming car i at p facing fwd (local x, z): its wheels turn, and passing the camera it plays its pass-by.
-  void Drive(int i, Vector3 p, V2 fwd, float speed, float dt, Vector3 cam) {
+  void Drive(int i, Vector3 p, V2 fwd, float speed, float dt, Vector3 cam, bool chase) {
     Put(_cars[i], p, fwd);
+    var see = chase ? NearCamera.Transparency(Clear(_cars[i], _box[i], cam)) : 0;
+    if (see != _see[i]) { _see[i] = see; foreach (var mi in _parts[i]) mi.Transparency = see; }
     _roll[i] = (_roll[i] + speed * dt / _wheelR[i]) % Mathf.Tau;
     foreach (var w in _wheels[i]) w.Rotation = new Vector3(_roll[i], 0, 0);   // about the axle (x): forward is +z
     var d = p.DistanceTo(cam);
@@ -168,16 +181,37 @@ public partial class Traffic : Node3D {
   }
 
   // Network mode: RiderTraffic moves the cars on and says where they are; parked cars are re-placed when its list changes.
-  void Network(RiderTraffic rt, float dt, Vector3 cam) {
+  void Network(RiderTraffic rt, float dt, Vector3 cam, bool chase) {
     if (_cursor is null) return; // the ride hasn't started
     rt.Tick(dt, _cursor, _riderD);
     for (var i = 0; i < rt.Count; i++) {
       if (!rt.Shown(i)) { if (_cars[i].Visible) _cars[i].Visible = false; _near[i] = false; continue; }
       var s = rt.Car(i);
       _cars[i].Visible = true;
-      Drive(i, At(s), Fwd(s), (float)rt.SpeedMps(i), dt, cam);
+      Drive(i, At(s), Fwd(s), (float)rt.SpeedMps(i), dt, cam, chase);
     }
     if (rt.ParkedVersion != _parkedVersion) Park(rt, cam, first: _parkedVersion < 0);
+    foreach (var pm in _parkedCars) // a car fading in or out (Park) keeps its tween
+      if (pm.Mi.Visible && !pm.Leaving && !(pm.Fade?.IsValid() == true && pm.Fade.IsRunning())) See(pm.Mi, cam, chase);
+  }
+
+  // A parked car (one merged mesh) the camera comes up against fades (NearCamera).
+  static void See(MeshInstance3D mi, Vector3 cam, bool chase) {
+    var see = chase ? NearCamera.Transparency(Clear(mi, mi.Mesh.GetAabb(), cam)) : 0;
+    if (mi.Transparency != see) mi.Transparency = see;
+  }
+
+  // How far the camera is from a vehicle's box (in its node's frame), in metres: every vehicle node is scaled by CarScale.
+  static double Clear(Node3D n, Aabb box, Vector3 cam) {
+    var l = n.GlobalTransform.AffineInverse() * cam;
+    return NearCamera.Clearance(new V3(l.X, l.Y, l.Z), new V3(box.Position.X, box.Position.Y, box.Position.Z), new V3(box.End.X, box.End.Y, box.End.Z)) * CarScale;
+  }
+
+  // A part's transform in the frame of the vehicle node it is under.
+  static Transform3D Within(Node3D part, Node3D car) {
+    var xf = part.Transform;
+    for (var n = part.GetParent(); n != car && n is Node3D p; n = n.GetParent()) xf = p.Transform * xf;
+    return xf;
   }
 
   // The parked list changed: a car whose slot stays where it was is left alone; one whose slot went, or now stands at the other kerb (the
@@ -244,8 +278,7 @@ public partial class Traffic : Node3D {
     Material? mat = null;
     var frame = own ? new Transform3D(Basis.FromEuler(new Vector3(0, Mathf.Pi, 0)).Scaled(Vector3.One / CarScale), Vector3.Zero) : Transform3D.Identity;
     foreach (var mi in Parts(car)) {
-      var xf = mi.Transform;
-      for (var n = mi.GetParent(); n != car && n is Node3D p; n = n.GetParent()) xf = p.Transform * xf;
+      var xf = Within(mi, car);
       for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++) st.AppendFrom(mi.Mesh, s, frame * xf);
       mat ??= own ? VertexColour(mi.GetActiveMaterial(0)) : mi.GetActiveMaterial(0);
     }
