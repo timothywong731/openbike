@@ -119,6 +119,29 @@ public class LondonFrontageTests
         Assert.DoesNotContain(LondonBay.CarltonPavilion, Bays("Pall Mall"));
     }
 
+    [Fact]
+    public void APubFrontsOnlyItsOwnUnits()
+    {
+        // Wave G (0.17 review: a hotel with a bar wore pub fronts on all its nineteen walls): a mapped pub fronts its building's
+        // street walls for PubFrontM a mapped unit (a corner pub's two shopfronts on each street), the widest wall first; the rest of
+        // the building's shops are untraded (no pub front, no pub name).
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        var main = new LondonWall(0, LondonBay.BrickShop, 0, 0, 1, 0, 27, 6, LondonRoof.Parapet);
+        var side = new LondonWall(1, LondonBay.BrickShop, 0, 0, 0, 1, 13.5, 3, LondonRoof.Parapet);
+        var back = new LondonWall(2, LondonBay.BrickShop, 0, 0, -1, 0, 54, 12, LondonRoof.Parapet);
+        LondonWall[] walls = [side, back, main];
+        bool[] Pub(LondonWall w, int units) => [.. LondonFrontages.Looks(w, 11, new FacadeTags("Baker Street", Shop: "pub", Units: units), kit, walls)
+            .Select(l => l.Variant == 0 && l.Bay == LondonBay.BrickShop)];
+        var fronts = walls.Sum(w => Pub(w, 1).Count(p => p) * w.Width / w.Count);
+        Assert.InRange(fronts, LondonFrontages.PubFrontM - 4.5, LondonFrontages.PubFrontM);
+        Assert.All(Pub(back, 1)[..6], Assert.True);   // the widest wall first, from its start
+        Assert.DoesNotContain(true, Pub(back, 1)[6..]);
+        Assert.DoesNotContain(true, Pub(main, 1));
+        Assert.All(LondonFrontages.Looks(main, 11, new FacadeTags("Baker Street", Shop: "pub", Units: 1), kit, walls),
+            l => Assert.NotInRange(l.SignRow, 0, 7));   // the other units read no pub names
+        Assert.Equal(walls.Sum(w => w.Count), walls.Sum(w => Pub(w, 9).Count(p => p)));   // nine mapped pubs front it all
+    }
+
     static readonly double[][] Plot = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
 
     static LondonWall[] Fronts(FacadeTags tags, double height, bool kit = true, double[][]? ring = null, string id = "osm-5") =>

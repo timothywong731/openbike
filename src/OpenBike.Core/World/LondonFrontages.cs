@@ -474,6 +474,7 @@ public sealed class LondonFrontages
         IReadOnlyList<LondonWall> walls)
     {
         var trade = tags?.Shop;   // F3: the fascias read the trade OSM maps in the building
+        var pubs = trade == "pub" ? PubUnits(seed, tags!, walls) : null;
         // Wave G: Clubland's fronts are each one club's palazzo, without Nash's pavilions (twelve stood on Pall Mall's clubhouses).
         var pavilions = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && kit.ContainsKey(LondonBay.CarltonPavilion)
             && !LondonFacades.IsClubland(tags?.Street);
@@ -481,16 +482,41 @@ public sealed class LondonFrontages
         {
             var type = pavilions && (i == 1 || i == wall.Count - 2) ? LondonBay.CarltonPavilion : wall.Bay;
             var (variant, paint, sign, display) = Appearance(seed, wall, i, wall.Roof);
-            variant = LondonFacades.Elevation(type, variant, trade);   // M12: the pub fronts only where OSM maps a pub
-            var files = kit[type].Files;
-            if (variant >= files.Count) variant = 0;
-            var row = LondonFacades.SignBlock(trade, files[variant].SignBase, sign, type) + (int)(sign % 8);
-            // Wave G: a unit reads its name once, over its middle bay (a short unit at the wall's end, its first); its other bays carry
-            // a plain fascia, one board of its paint (frontages.gdshader).
             var size = UnitSize(wall.Bay);
             var start = i / size * size;
+            // M12: the pub fronts only where OSM maps a pub; wave G: on the pub's own units, the building's others untraded.
+            var unitTrade = pubs is null ? trade : pubs.Contains((wall.Index, start)) ? "pub" : null;
+            variant = LondonFacades.Elevation(type, variant, unitTrade);
+            var files = kit[type].Files;
+            if (variant >= files.Count) variant = 0;
+            var row = LondonFacades.SignBlock(unitTrade, files[variant].SignBase, sign, type) + (int)(sign % 8);
+            // Wave G: a unit reads its name once, over its middle bay (a short unit at the wall's end, its first); its other bays carry
+            // a plain fascia, one board of its paint (frontages.gdshader).
             yield return new(type, variant, paint, row, display, i == start + (Math.Min(size, wall.Count - start) - 1) / 2);
         }
+    }
+
+    /// <summary>Wave G: the street frontage a mapped pub fronts (metres): a corner pub's two shopfronts on each of its streets.</summary>
+    public const double PubFrontM = 30;
+
+    // The units (wall index, first bay) a pub building's pub fronts: PubFrontM a mapped unit (facades.json's units, at least one) of
+    // the units that can show the pub front (LondonFacades.PubFront on the elevation Appearance gives them), its widest wall first.
+    static HashSet<(int Wall, int Start)> PubUnits(uint seed, FacadeTags tags, IReadOnlyList<LondonWall> walls)
+    {
+        var (left, pubs) = (PubFrontM * Math.Max(1, tags.Units) + 1e-6, new HashSet<(int, int)>());
+        foreach (var w in walls.OrderByDescending(w => w.Width).ThenBy(w => w.Index))
+        {
+            if (LondonFacades.PubFront(w.Bay) is not { } front) continue;
+            var size = UnitSize(w.Bay);
+            for (var start = 0; start < w.Count; start += size)
+            {
+                var span = Math.Min(size, w.Count - start) * w.Width / w.Count;
+                if (span > left || LondonFacades.Elevation(w.Bay, Appearance(seed, w, start, w.Roof).Variant, "pub") != front) continue;
+                pubs.Add((w.Index, start));
+                left -= span;
+            }
+        }
+        return pubs;
     }
 
     // A large shop's unit: three bays of the store, glass or retail families, else one.
