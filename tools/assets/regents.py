@@ -259,19 +259,24 @@ def free_spans(part, frame, e0, e1, d):
 
 
 def past_corners(ring, i, party, a, b, length, out):
-    """The ends (x, slant: box()'s) of a cornice's free run a..b along party edge i: an end at a convex corner (30-150 degrees) of
-    a free edge, whose own cornice projects `out`, runs on past it to that edge's cornice plane 1 cm further out, so the two meet
-    with no bite out of the corner and share no face."""
+    """The ends (x, slant: box()'s) of a cornice's free run a..b along party edge i: an end at a convex corner of a free edge,
+    whose own cornice projects `out`, runs on past it to that edge's cornice plane 1 cm further out, so the two meet with no bite
+    out of the corner and share no face. Corners from 2.9 degrees (offset()'s mitre bound, |det| >= .05, below which it takes the
+    smaller move) to 150: at a shallow one the next edge's band only tapers out from the party edge's line (Cumberland part 3's
+    edge 10, 4.3 degrees: a 0.43 m deep, 5 m long notch), and the run-on fills it along that edge's plane."""
     def turn(p, q, r):
         u, v = (q[0] - p[0], q[1] - p[1]), (r[0] - q[0], r[1] - q[1])
         return math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])
     n, d = len(ring), out + .01
+    convex = lambda t: math.sin(t) >= .05 and math.cos(t) > -.87   # (2.9 to 150 degrees)
+    # ponytail: no cap at the next edge's length; every run-on fits (the longest, Cumberland's 7.0 m, on a 9.1 m edge): cap it
+    # if a survey change makes one outrun its edge (2.9 degrees: up to 10 m)
     (x0, s0), (x1, s1) = (a, 0.0), (b, 0.0)
     t = turn(ring[i - 1], ring[i], ring[(i + 1) % n])
-    if a < .125 and (i - 1) % n not in party and math.sin(t) > .5:
+    if a < .125 and (i - 1) % n not in party and convex(t):
         x0, s0 = -d / math.sin(t), 1 / math.tan(t)
     t = turn(ring[i], ring[(i + 1) % n], ring[(i + 2) % n])
-    if b > length - .25 and (i + 1) % n not in party and math.sin(t) > .5:
+    if b > length - .25 and (i + 1) % n not in party and convex(t):
         x1, s1 = length + d / math.sin(t), -1 / math.tan(t)
     return x0, x1, (s0, s1)
 

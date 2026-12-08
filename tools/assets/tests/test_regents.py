@@ -286,10 +286,11 @@ def test_lodge_party_edges_keep_their_cornice_round_free_corners(lg):
 
 def corner_gaps(tris, ring, others, z0, z1):
     """Where a free run along a party edge (regents.free_spans: a probe 0.6 m out every 0.25 m clear of the buildings beside it,
-    longer than 1 m) reaches a convex corner (30-150 degrees) whose next edge is free (regents.facade: no probe 0.6 m out, mid each
-    metre and at its ends, in one), the points 0.25 m out, from 0.1 m short of the corner to 0.3 m past it along the run's line,
-    that no flat face between z0 and z1 covers, looking down (wave G's first per-span cornices: a 0.45 m bite out of the cornice
-    there, and up to 0.25 m more short of it where the run ended a probe early)."""
+    longer than 1 m) reaches a convex corner (2.9-150 degrees: from offset()'s own mitre bound) whose next edge is free
+    (regents.facade: no probe 0.6 m out, mid each metre and at its ends, in one), the points 0.25 m out, from 0.1 m short of the
+    corner to 0.3 m past it along the run's line, that no flat face between z0 and z1 covers, looking down (wave G's first
+    per-span cornices: a 0.45 m bite out of the cornice there, and up to 0.25 m more short of it where the run ended a probe
+    early; at a shallow corner, a V-shaped notch where the next edge's band only tapers out: Cumberland part 3's edge 10)."""
     flat = tris[(np.ptp(tris[:, :, 2], axis=1) < 1e-3) & (tris[:, 0, 2] > z0) & (tris[:, 0, 2] < z1)][:, :, :2]
     ring = [np.array(q, float) for q in ring]
     n = len(ring)
@@ -325,7 +326,7 @@ def corner_gaps(tris, ring, others, z0, z1):
         for corner, run, j, v0, v1, sign in ((a, np.argmax(np.r_[h, True]), i - 1, edge(i - 1)[3], u, -1),   # (run: its probes)
                                             (b, np.argmax(np.r_[h[::-1], True]), i + 1, u, edge(i + 1)[3], 1)):
             turn = math.degrees(math.atan2(v0[0] * v1[1] - v0[1] * v1[0], v0 @ v1))
-            if (run - 1) * .25 <= 1.0 or party(j) or not 30 < turn < 150:
+            if (run - 1) * .25 <= 1.0 or party(j) or not 2.9 < turn < 150:
                 continue
             gaps += [(i, sign, s) for s in (-.1, .1, .2, .3) if not covered(corner + sign * s * u + .25 * nrm)]
     return gaps
