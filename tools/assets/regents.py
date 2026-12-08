@@ -46,6 +46,7 @@ FLOORS = (4.4, 4.6, 3.6, 3.1)   # raised ground floor (with the podium), piano n
 ENTAB, MANSARD, ATTIC, PARAPET = 1.2, 3.3, 3.0, .95
 LOW_ROOF = 1.6        # attic "none": the blocking course and a low slate roof behind it (Doric Villa)
 AREA = 1.45           # the basement area's width: its railings stand 0.15 m inside it, 1.30 m out from the front
+PORCH = 2.85          # a free portico's porch: its face this far out from the front
 
 
 def linear(code):
@@ -347,8 +348,20 @@ def round_head(m, frame, x, zr, rr, zg, rg):
     half_disc(m, frame, x, zg, rg, .03, "glass")
 
 
+def flat_sash(m, frame, x, w, zb, zt):
+    """A side or rear sash, flat on its wall: a painted frame 1.5 mm proud, the glass on it and the glazing bars on that, the
+    meeting rail either side of the upright bar (each face 1.5 mm from the one under it: QA's contact, not z-fighting); 10 triangles,
+    as many as the plain glazed box it replaces."""
+    m.quad(frame, x - w / 2 - .12, x + w / 2 + .12, .0015, zb - .12, zt + .16, "bar")
+    m.quad(frame, x - w / 2, x + w / 2, .003, zb, zt, "glass")
+    m.quad(frame, x - .03, x + .03, .0045, zb + .01, zt - .01, "bar")
+    for u0, u1 in ((x - w / 2 + .01, x - .03), (x + .03, x + w / 2 - .01)):
+        m.quad(frame, u0, u1, .0045, (zb + zt) / 2 - .035, (zb + zt) / 2 + .035, "bar")
+
+
 def windows(m, frame, length, part, front):
-    """Sash windows along one edge: every PITCH, a storey's height apart. Returns the slots' centres."""
+    """Sash windows along one edge: every PITCH, a storey's height apart (on a free portico's porch, the ground floor's on its
+    face). Returns the slots' centres."""
     n = int(length / PITCH)
     if n < 1:
         return []
@@ -357,6 +370,8 @@ def windows(m, frame, length, part, front):
     if part.c["attic"] == "storey":
         floors.append((part.ent, part.wall - part.ent))
     skip = getattr(part, "skip", {}).get(id(frame), [])
+    porches = getattr(part, "porches", {}).get(id(frame), [])
+    on_porch = lambda x, d, z: frame(x, d + PORCH, z)
     for k, (z, h) in enumerate(floors):
         ground = k == 0
         piano = k == 1
@@ -369,29 +384,34 @@ def windows(m, frame, length, part, front):
             if any(abs(x - q) < r for q, r in skip):
                 continue
             if not front:
-                m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, zt, "glass")
+                flat_sash(m, frame, x, w, zb, zt)
                 continue
+            f = frame
+            if ground and any(a < x < b for a, b in porches):   # under a free portico: on its porch's face (none at its ends)
+                if not any(a + w / 2 + .5 < x < b - w / 2 - .5 for a, b in porches):
+                    continue
+                f = on_porch
             # the first window of each house, its steps clear
-            if ground and part.c.get("doors") and j % 3 == 0 and clear(part, frame, (x - .9, x + .9), AREA + .4):
+            elif ground and part.c.get("doors") and j % 3 == 0 and clear(part, frame, (x - .9, x + .9), AREA + .4):
                 door(m, frame, x, part, zt)
                 part.doors.setdefault(id(frame), []).append(x)
                 continue
             arched = ground and part.c.get("ground_heads") == "arched"
             top = zt - w / 2 if arched else zt   # a semicircular head springs from the sash's top, its crown at zt
             if arched:   # the surround stops at the springing, open on top (its top would lie in the glass box's)
-                m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, top, "bar", keep="x")
+                m.box(f, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, top, "bar", keep="x")
             else:
-                m.box(frame, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, zt + .16, "bar")        # surround
-            m.box(frame, x - w / 2, x + w / 2, -.06, .03, zb, top, "glass")                                  # glass
-            m.box(frame, x - .03, x + .03, -.06, .05, zb + .01, top - .01, "bar", keep="x")                  # glazing bar
-            m.box(frame, x - w / 2 + .01, x + w / 2 - .01, -.06, .056, (zb + top) / 2 - .035, (zb + top) / 2 + .035, "bar", keep="z")
-            m.box(frame, x - w / 2 - .26, x + w / 2 + .26, -.06, .13, zb - .2, zb - .1, "stucco")          # sill
+                m.box(f, x - w / 2 - .12, x + w / 2 + .12, -.06, .015, zb - .12, zt + .16, "bar")        # surround
+            m.box(f, x - w / 2, x + w / 2, -.06, .03, zb, top, "glass")                                  # glass
+            m.box(f, x - .03, x + .03, -.06, .05, zb + .01, top - .01, "bar", keep="x")                  # glazing bar
+            m.box(f, x - w / 2 + .01, x + w / 2 - .01, -.06, .056, (zb + top) / 2 - .035, (zb + top) / 2 + .035, "bar", keep="z")
+            m.box(f, x - w / 2 - .26, x + w / 2 + .26, -.06, .13, zb - .2, zb - .1, "stucco")          # sill
             if arched:
-                round_head(m, frame, x, top, w / 2 + .12, top, w / 2)
+                round_head(m, f, x, top, w / 2 + .12, top, w / 2)
             elif piano or (ground and part.c["ground"] not in ("rusticated", "engaged", "plain")):   # engaged: the entablature heads them
-                m.box(frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .2, zt + .36, "stucco")      # cornice hood
+                m.box(f, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .2, zt + .36, "stucco")      # cornice hood
                 if piano and part.c.get("hoods") == "pediment":
-                    pediment(m, frame, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .36, .42, "stucco", "stucco")
+                    pediment(m, f, x - w / 2 - .3, x + w / 2 + .3, -.06, .17, zt + .36, .42, "stucco", "stucco")
     return xs
 
 
@@ -491,10 +511,10 @@ def portico(m, frame, length, part, x, w, f):
     foot = part.g + .02 if f.get("full") else part.podium
     hc = part.cornice - foot
     r = min(.5, hc / 20)
-    depth = 2.6 if free else .05
+    depth = PORCH - .25 if free else .05
     cd = depth - 1.3 * r - .15 if free else r * .25
     x0, x1 = x - w / 2, x + w / 2
-    if free:   # the podium projects under a free portico: a porch on the ground floor
+    if free:   # the podium projects under a free portico: a porch on the ground floor (its face PORCH out: the windows go on it)
         m.box(frame, x0 - .2, x1 + .2, -.06, depth + .25, part.g - 1.0, part.podium, "rustic")
         balustrade(m, frame, x0 - .15, x1 + .15, depth - .2, depth + .2, part.podium - .02, .8)
         m.quad(frame, x0 + .1, x1 - .1, .0015, part.podium + .05, part.cornice - .05, "shade")   # the recess behind the columns

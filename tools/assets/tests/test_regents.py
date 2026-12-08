@@ -183,13 +183,17 @@ def test_nothing_stands_in_a_neighbouring_building(name):
 LEAD, GLASS = linear("b0aeb7"), linear("3a4046")
 
 
+BAR = linear("f1ece0")
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_side_windows_on_every_free_wall(name):
     """Every side or rear wall clear of the buildings beside it (nothing within 0.6 m of it, every metre) keeps a sash at each
     2.55 m slot: only a wall against a neighbour loses its windows (0.16: a slot list keyed by a dead edge's id once took a
-    window from a free wall)."""
+    window from a free wall). Each has a painted frame wider than its glass and a vertical glazing bar on it."""
     tris, rgba = tris_of(name)
     glass = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1)].reshape(-1, 3)[:, :2]
+    bars = tris[np.all(np.abs(rgba[:, :3] - BAR) < 2 / 255, axis=1)][:, :, :2]
     data = SURVEY["terraces"][name]
     for part in data["parts"]:
         others = [n["footprint"] for n in data["neighbours"]] + [q["footprint"] for q in data["parts"] if q is not part]
@@ -205,9 +209,40 @@ def test_side_windows_on_every_free_wall(name):
             if any((near_ring(probes, o) == 0).any() for o in others):
                 continue
             along, off = (glass - a) @ t, (glass - a) @ nrm
+            b_along, b_off = (bars - a) @ t, (bars - a) @ nrm   # (n, 3) each
+            flat = np.abs(b_off).max(1) < .02
             k = int(length / 2.55)
             for x in (np.arange(k) + .5) * length / k:
-                assert ((np.abs(along - x) < .6) & (np.abs(off) < .1)).any(), (name, a.tolist(), b.tolist(), round(x, 2))
+                pane = (np.abs(along - x) < .6) & (np.abs(off) < .1)
+                assert pane.any(), (name, a.tolist(), b.tolist(), round(x, 2))
+                g0, g1 = along[pane].min(), along[pane].max()
+                near = flat & (np.abs(b_along - x).max(1) < 1.0)
+                assert (b_along[near].min() < g0 - .08) and (b_along[near].max() > g1 + .08), (name, "frame", round(x, 2))
+                assert (near & (np.ptp(b_along, axis=1) < .1) & (np.abs(b_along.mean(1) - x) < .05)).any(), (name, "bar", round(x, 2))
+
+
+PORCH = 2.85   # regents.PORCH: a free portico's porch face, out from the front
+
+
+@pytest.mark.parametrize("t", [t for t in spec.TERRACES if any(f.get("free") for c in t["parts"] for f in c["features"])],
+                         ids=lambda t: t["name"])
+def test_porch_faces_have_windows(t):
+    """Under a free portico the podium projects as a porch (Chester's A bays, Cornwall's and Clarence's porticoes, Cumberland's
+    centre): its face carries the raised ground floor's sashes, two or more a porch, not a blank wall."""
+    tris, rgba = tris_of(t["name"])
+    data = SURVEY["terraces"][t["name"]]
+    glass = tris[np.all(np.abs(rgba[:, :3] - GLASS) < 2 / 255, axis=1)].mean(1)
+    porches = sum(1 for c in t["parts"] for f in c["features"] if f.get("free"))
+    found = set()
+    for p in data["parts"]:
+        podium = p["ground"] + FLOORS[0] * scale(p, next(c for q, c in zip(data["parts"], t["parts"]) if q is p))
+        for a, b in p["front"]:
+            a, b = np.array(a), np.array(b)
+            u = (b - a) / np.linalg.norm(b - a)
+            along, off = (glass[:, :2] - a) @ u, (glass[:, :2] - a) @ np.array([u[1], -u[0]])
+            on = (np.abs(off - PORCH - .03) < .05) & (along > 0) & (along < np.linalg.norm(b - a)) & (glass[:, 2] < podium)
+            found |= {(round(float(x) / 2.55), tuple(a)) for x in along[on]}
+    assert len(found) >= 2 * porches, (t["name"], len(found), porches)
 
 
 @pytest.mark.parametrize("t", spec.TERRACES, ids=lambda t: t["name"])
