@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import _glb_helpers as raw
 import glb_inspect
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -98,6 +99,65 @@ def test_park_gate_and_wall_stand_on_the_frontage(barracks):
     wall = (n > 179728) & (e > 527430) & (e < 527445)            # the wall west of the gate, along the drive
     assert wall.any() and 3.0 < up[wall].max() - up[wall].min() < 4.5
 
+
+
+def colours(part):
+    """The barracks part's vertex colours as sRGB hue (degrees), saturation and value, in glb_inspect.load's vertex order."""
+    gltf, binary = raw.read(LANDMARKS / "hyde-park-barracks.glb")
+    mesh = next(m for m in gltf["meshes"] if m["name"] == part)
+    rgb = np.vstack([raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3] for p in mesh["primitives"]])
+    srgb = np.where(rgb <= .0031308, rgb * 12.92, 1.055 * np.clip(rgb, 0, 1) ** (1 / 2.4) - .055)
+    v, lo = srgb.max(1), srgb.min(1)
+    s = np.where(v > 0, (v - lo) / np.maximum(v, 1e-9), 0)
+    r, g, b = srgb.T
+    d = np.maximum(v - lo, 1e-9)
+    h = np.where(v == r, (g - b) / d % 6, np.where(v == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
+    return h, s, v
+
+
+def test_brick_reads_dark_red_brown_not_orange():
+    """Spence's brick in the photographs reads #603832-#6d3932 (hue 0-8 degrees, saturation 0.37-0.54): the most common Brick
+    colour stays red-brown on the cool side (0.17's 6f3f35, hue 10, read orange #d66d4b in the golden-hour sun)."""
+    h, s, v = colours("Brick")
+    key, count = np.unique(np.round(np.c_[h, s, v], 3), axis=0, return_counts=True)
+    h0, s0, v0 = key[count.argmax()]
+    assert (h0 > 352 or h0 < 8) and .35 < s0 < .5 and .33 < v0 < .43, (h0, s0, v0)
+
+
+def test_gate_is_grey_concrete_under_a_pale_carved_tympanum(barracks):
+    """The photographs: the gate's piers (each a pair of posts), beam and cornices grey board-marked concrete, only the carving
+    pale; nothing of the gate near white (0.17's single Portland tone and white clock burnt out at golden hour)."""
+    meshes, _, origin = barracks
+    stone = next(m for m in meshes if m.name == "Stone")
+    e, n, up = bng(stone, origin)
+    h, s, v = colours("Stone")
+    gate = (np.abs(e - 527456.9) < 9.5) & (n > 179733) & (n < 179738.5)
+    line = wall_line()
+    ground = line[np.abs(line[:, 0] - 527456.9).argmin(), 2] + .1
+    posts = gate & (np.abs(np.abs(e - 527456.9) - 3.25) < 1.2) & (up < ground + 4.62)        # the piers and their plinths
+    assert posts.sum() >= 16, posts.sum()
+    assert s[posts].max() < .15 and .45 < v[posts].mean() < .65, (s[posts].max(), v[posts].mean())
+    assert v[gate].max() < .86, v[gate].max()
+
+
+def test_ground_storey_toward_the_park_is_arcaded(barracks):
+    """The photographs' ground storey behind the wall: a segmental arch head in each bay between the brick piers, here on the main
+    range's north wing (OSM 379084044, its north face 527497.9-527520.8 E): just behind the bays' line, the soffit rises over a
+    metre from the jambs to the crown, well over the plinth."""
+    _, whole, origin = barracks
+    a, b = np.array([527497.9, 179738.0]), np.array([527520.8, 179740.0])
+    length = np.linalg.norm(b - a)
+    u = (b - a) / length
+    inward = np.array([u[1], -u[0]])                      # south, into the footprint
+    bay = length / round(length / 3.4)
+    soffit = []
+    for t in (3 * bay + .9, 3.5 * bay, 4 * bay - .9):     # the middle bay's jamb, crown, jamb
+        e, n = a + u * t + inward * .15
+        hits = np.sort(glb_inspect._vertical_hits(np.array([[e - origin[0], 0, -(n - origin[1])]]), whole.vertices[whole.faces])[0][0])
+        hits = hits[~np.isnan(hits)]
+        soffit.append(hits[2])                            # over the plinth's foot and top
+        plinth = hits[1]
+    assert soffit[1] - max(soffit[0], soffit[2]) > .45 and soffit[1] - plinth > 2.0, (soffit, plinth)
 
 DATA = ROOT / "game/world_data/london_p1"
 
@@ -206,28 +266,28 @@ def test_wall_meets_the_blocks_and_the_gate_without_slots(barracks):
         assert not e[0] < ce < e[-1] or any(a - .1 <= ce + half and ce - half <= b + .1 for a, b in opens), ce
 
 
-def test_low_blocks_have_brick_spandrels_and_ribbon_windows(barracks):
-    """Spence's low blocks: brick spandrels and horizontal ribbon windows between the piers, not a full-height glazed core. A
-    horizontal probe into the park face of OSM 633596101 at mid-bay finds brick 0.28 m in (proud of the glazing) on the
-    spandrels and nothing but glass, 0.4 m in, at the windows."""
+def test_low_blocks_have_ribbon_windows_and_pale_spandrels_between_wide_brick_piers(barracks):
+    """Spence's low blocks (the photographs): wide brick piers, and between them window strips with pale concrete spandrels, not a
+    full-height glazed core. A horizontal probe into the park face of OSM 633596101 at mid-bay finds the pale panels and bands 0.28 m
+    in (proud of the glazing) and nothing but glass, 0.4 m in, at the windows; at a pier it finds brick on the face, top to bottom
+    (wave G: 0.8 m piers and brick spandrels, M12's, made a brick box; the piers are now as wide as the strips, 1.7 m)."""
     meshes, _, origin = barracks
     brick = next(m for m in meshes if m.name == "Brick")
     glass = next(m for m in meshes if m.name == "Slate")                 # the glazing is in the Slate surface
-    stone = next(m for m in meshes if m.name == "Stone")                 # the concrete floor bands
+    stone = next(m for m in meshes if m.name == "Stone")                 # the pale panels and concrete floor bands
     bt, gt, st = brick.vertices[brick.faces], glass.vertices[glass.faces], stone.vertices[stone.faces]
     a, b = np.array((527319.7, 179720.4)), np.array((527274.2, 179718.0))   # the north (park) face, east to west
     u = (b - a) / np.linalg.norm(b - a)
     out = np.array((-u[1], u[0])) * -1                                      # outward: north
     out = out if out[1] > 0 else -out
     bay = np.linalg.norm(b - a) / round(np.linalg.norm(b - a) / 3.4)
-    p = a + u * bay * 2.5                                                   # mid-bay, between the second and third piers
-    def probe(z, depth, tris):
-        s = np.array([[p[0] + out[0] - origin[0], z, -(p[1] + out[1] - origin[1])]])
-        t = np.array([[p[0] - out[0] * depth - origin[0], z, -(p[1] - out[1] * depth - origin[1])]])
+    def probe(at, z, depth, tris):
+        s = np.array([[at[0] + out[0] - origin[0], z, -(at[1] + out[1] - origin[1])]])
+        t = np.array([[at[0] - out[0] * depth - origin[0], z, -(at[1] - out[1] * depth - origin[1])]])
         return glb_inspect._segment_hits(s, t, tris)
     zs = np.arange(19.5, 28.9, .05)
-    kind = np.array(["band" if probe(z, .28, st) else "brick" if probe(z, .28, bt) else "glass" if probe(z, .4, gt) else "other"
-                     for z in zs])
+    p = a + u * bay * 2.5                                                   # mid-bay, between the second and third piers
+    kind = np.array(["panel" if probe(p, z, .28, st) else "glass" if probe(p, z, .4, gt) else "other" for z in zs])
     windows, run = [], []
     for z, k in zip(zs, [*kind, "end"]):
         if k == "glass":
@@ -237,8 +297,11 @@ def test_low_blocks_have_brick_spandrels_and_ribbon_windows(barracks):
                 windows.append(run[-1] - run[0])
             run = []
     assert len(windows) >= 2 and all(1.2 < w < 1.7 for w in windows), windows          # ribbon windows about 1.45 m tall
-    assert (kind == "brick").mean() > .35, (kind == "brick").mean()                     # brick reads over glass on the face
+    assert (kind == "panel").mean() > .35, (kind == "panel").mean()                     # pale spandrels between the windows
     assert (kind == "glass").mean() < .55, (kind == "glass").mean()
+    for k in (2, 3):                                                                    # the piers either side, 0.75 m off centre
+        for side in (-.75, .75):
+            assert all(probe(a + u * (bay * k + side), z, .05, bt) for z in zs[::10]), (k, side)
 
 
 def test_wall_ends_at_the_barracks_east_block(barracks):
