@@ -13,6 +13,16 @@ void vertex() {
 	if (UV2.x > 0.145 && UV2.x < 0.17 && fract(variation.g * 7.31 + variation.b * 17.3) < 0.34) {
 		VERTEX = vec3(0.0);
 	}
+	// Wave G: a shop window's display props stand in slots, each prop shown in some of three states (frontages.py Bay.shown: UV2.y =
+	// code / 256, code = 1 + 8 * slot + a mask of its states). Each bay rolls a state per slot, so no two windows dress alike.
+	if (UV2.y < 0.25 && abs(UV2.x - 0.72) > 0.01) {
+		uint code = uint(UV2.y * 256.0 + 0.5) - 1u;
+		uint h = (uint(variation.a * 255.0 + 0.5) + uint(variation.r * 255.0 + 0.5) * 256u) * 747796405u + (code / 8u) * 2891336453u;
+		h = (h ^ (h >> 16u)) * 2246822519u;
+		if ((((code % 8u) >> ((h >> 13u) % 3u)) & 1u) == 0u) {
+			VERTEX = vec3(0.0);
+		}
+	}
 	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
