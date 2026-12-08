@@ -7,7 +7,6 @@ that cross the boundary wall (OSM 447322474, 1561941733, 447322479, 19851861), c
 """
 import json
 import math
-import re
 from pathlib import Path
 
 import numpy as np
@@ -20,9 +19,9 @@ LANDMARKS = ROOT / "game/assets/models/landmarks"
 
 
 def heritage_site(model):
-    text = (ROOT / "game/scripts/world/HeritageDressing.cs").read_text(encoding="utf-8")
-    e, n = re.search(rf'\("{model}", ([\d.]+), ([\d.]+)\)', text).groups()
-    return float(e), float(n)
+    doc = json.loads((ROOT / "game/assets/manifest/heritage.json").read_text(encoding="utf-8"))
+    site = next(a["site"] for a in doc["assets"] if a["name"] == model)   # HeritageDressing's site
+    return float(site["e"]), float(site["n"])
 
 
 def model(name):

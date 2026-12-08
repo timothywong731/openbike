@@ -4,7 +4,7 @@ blender -b --factory-startup --python-exit-code 1 --python tools/assets/review_s
 
 Writes <out dir>/<folder>--<stem>.png for each GLB: a 2 x 2 sheet, front | side over top | three-quarter, 640 px a view. Front, side
 and top are orthographic (true proportions); the three-quarter view is a 50 mm perspective. The light is the golden-hour rig's
-(docs/art/light-and-palette.md): a warm sun (#ffdcb0) 28 degrees up from the front right, a blue sky fill, AgX, EEVEE with shadows.
+(docs/art/light-and-palette.md): a warm sun (#ffe6d0) 28 degrees up from the front right, a blue sky fill, AgX, EEVEE with shadows.
 The asset stands on a neutral grey ground beside a 1.8 m figure (front left of it) for scale. The GLB's vertex colour drives the base
 colour, as in game.
 """
@@ -80,7 +80,7 @@ def stage():
     bg.inputs["Strength"].default_value = .5
     sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN"))
     sun.data.energy = 6.0
-    sun.data.color = linear("ffdcb0")
+    sun.data.color = linear("ffe6d0")
     sun.data.angle = math.radians(1.5)
     up, az = math.radians(28), math.radians(35)   # from the front right: lights the front and three-quarter faces
     to_sun = Vector((math.sin(az) * math.cos(up), math.cos(az) * math.cos(up), math.sin(up)))
