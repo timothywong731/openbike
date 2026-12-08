@@ -28,7 +28,7 @@ Network area (M5b): `.venv/Scripts/python -m worldbuild.build_area london_p1 --o
 
 - The loop is the largest face enclosed by the OSM ways named `osm_name` (+ `also_osm_names`), so junction slip roads are ignored. The Regent's Park south-east stretch is tagged `Ulster Terrace` in OSM, hence `also_osm_names`.
 - Heights: DTM bilinear, median + 15 m moving average. The terrain grid is sampled at nodes `e0 + i*cell_m` and the road is burned in (half width + 2 m).
-- Non-rideable roads are every other OSM highway except footways/paths/steps, resampled every 4 m. Where a side street (drawn flat across) reaches into a ridden road's carriageway, at its centreline or either edge, it never stands above that road (it takes the road's height there), so the ridden ribbon, 5 cm higher, stays on top: Spring Gardens' mouth at Admiralty Arch lay 5 cm proud of The Mall as a raised slab (23 side streets in london_p1 did so at the centreline, 17 more at an edge, up to 18 cm on Trafalgar Square's south side). Where the ground rises across such a ribbon it can now show through by a few cm (33 samples, up to 9 cm except 30 cm on Trafalgar Square's south side, outside the ridden lane). A side street's piece in a chunk is drawn down to 0.5 m (`MIN_PIECE_M`; it was 4 m, which cut 242 street ends short at chunk seams: Spring Gardens' last 1.75 m into The Mall was one).
+- Non-rideable roads are every other OSM highway except footways/paths/steps, resampled every 4 m, at OSM's `width`, else the area's measured `widths` (london_p1: Northumberland Street 4 m, from the LiDAR DTM's kerbs; M12), else the class default (`roads.py`). Where a side street (drawn flat across) reaches into a ridden road's carriageway, at its centreline or either edge, it never stands above that road (it takes the road's height there), so the ridden ribbon, 5 cm higher, stays on top: Spring Gardens' mouth at Admiralty Arch lay 5 cm proud of The Mall as a raised slab (23 side streets in london_p1 did so at the centreline, 17 more at an edge, up to 18 cm on Trafalgar Square's south side). Where the ground rises across such a ribbon it can now show through by a few cm (33 samples, up to 9 cm except 30 cm on Trafalgar Square's south side, outside the ridden lane). A side street's piece in a chunk is drawn down to 0.5 m (`MIN_PIECE_M`; it was 4 m, which cut 242 street ends short at chunk seams: Spring Gardens' last 1.75 m into The Mall was one).
 - Trees (`scatter.trees`): OSM `natural=tree` plus a jittered 12 m grid in parks within 60 m of the road, at least 5 m off its centreline. No trunk stands on a drawn road (between its kerbs) or within 0.6 m of a building as the game draws it (exterior only): an OSM tree up to 1 m in steps straight out to 0.3 m past the edge, one deeper is dropped, and the grid never plants there. london_p1 (M12): 91 OSM trees stepped, 117 dropped, 174 grid trees not planted; regents_park: 77, 81, 15. Nor does the grid plant in a paved highway area (`landcover._paved_areas`, painted asphalt or paving), where only its OSM trees stand: london_p1 41 fewer grid trees (Canada Gate apron 19, way 441542419 10, Speakers' Corner 6, 6 elsewhere); regents_park none.
 - Landcover (`landcover.py`): grass (parks, gardens, `landuse=grass`), wood (wood, scrub), water, then road under every non-footway highway at its width. A paved highway area (`area=yes` footway, pedestrian, path or cycleway whose `surface` is not an unpaved one) is never grass or wood: asphalt ones are road, the rest paving (Canada Gate's asphalt apron in Green Park, OSM 288609760, was lawn up to the gate screen).
 - World life (`life.py`): `footpaths.json`, `lanes.json`, `poi.json` beside `world.json` (BNG e,n,z; lateral offsets positive to the left of travel, so the oncoming lane is -2.5 m; parked bays are left kerb only, +2.6 m, since a right-hand bay would overlap the oncoming lane). Read as optional files by `OpenBike.Core.World.LifeData`.
@@ -82,7 +82,7 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   from Overpass into `data/raw/osm_<area>_nodes.json`; when Overpass is at capacity the file is written without them (the markings stand).
 - Schema (BNG metres, sides left/right of the way's node order): `{attribution, ways: {"osm-<id>": {hw, oneway, round, lanes, fwd, bwd,
   nolines, bus, cycle, kerb_l, kerb_r, turn_f, turn_b, surf, red, giveway: [[e, n]]}}, edges: {<edge>: [{from, to, way, rev}]},
-  crossings: [{kind: zebra|signals|cycle|plain, points, island, tactile}], signals: [[e, n]], boxes: [[e, n]]}`. Keys at their default
+  crossings: [{kind: zebra|signals|cycle|plain, points, island, tactile, clear}], signals: [[e, n]], boxes: [[e, n]]}`. Keys at their default
   (0, absent) are left out. Read by `OpenBike.Core.World.MarkingsData`; placement by `RoadMarkings` (TSRGD 2016, Crown copyright, OGL v3).
 - Kerbside: `parking:<side>:restriction` no_parking = double yellow (single with a `:conditional`), no_stopping = red route; `parking:<side>`
   lane/street_side = bays, `no` = double yellow; the older `parking:lane:<side>` likewise. Bus and cycle lanes from `busway:*` and
@@ -92,7 +92,13 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   "Queens Gardens", Spur Road: OSM tags almost none of it). Surface: sett/cobblestone = setts, paving_stones = flags, gravel/fine_gravel/compacted = gravel.
 - Give-way ends: a carriageway's end node shared with a busier road (or the middle of an equal one, a T junction's stem, or a roundabout).
 - Edge runs: the nearest carriageway way (same name first, within half the edge width + 2 m) under each 2 m point of a graph edge, merged.
-- london_p1 (2026-12-07): 926 KB, 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
+- Clearance (`clear`, a zebra's or signal crossing's): `[left, right]` metres along the street it crosses (its road ways, carried on by any
+  way straight on at an end node, within 40 degrees) before another road's carriageway (`highway_width`) meets its centre or a kerb line,
+  left and right of the crossing drawn first point to last, to 25 m (absent: clear both ways). Roads: motor carriageways, not one named
+  like the street (a dual carriageway's other half), not a driveway or parking aisle; never a cycle track or footway. The game's
+  RoadMarkings takes a signal crossing within 15 m of a road as a junction's (no zig-zags) and ends zig-zag runs short of the next road,
+  from this, the same in every chunk (a chunk's road index holds only its own side roads).
+- london_p1 (2026-12-08): 946 KB (1025 of 1188 controlled crossings with a clearance), 8985 ways (280 with bus lanes, 71 red), 3671 give-way ends, 3464 crossings (2238 plain, 228 zebra,
   960 signals, 38 cycle), 1232 junction signals, no yellow boxes mapped.
 
 ## Street furniture (`street_furniture.py`)
@@ -161,6 +167,7 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   `roof:shape` as mansard, pitched, flat or dome; else the LiDAR: `mansard` where the roof's top, more than 3.5 m back, stands 1.8 m or
   more above the street front's eaves, `flat` within 0.8 m of them), `eaves` (DSM - DTM in a band 0.5-2 m inside the front wall) and
   `ridge` (the 95th percentile), and `shop`/`units` (the ground floor's trade, food, pub, fashion, books, florist, grocer or shop, from
-  the building's tags and the shop nodes inside it). Unknown keys are left out. `streets`: buildings per street.
-- london_p1 (2026-12-07): 591 KB, 5496 buildings; Gloucester Place 150 (70 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
+  the building's tags and the shop nodes inside it: the most common, a tie against the pub; only `amenity=pub` is a pub, a bar is food
+  and an off-licence a shop). Unknown keys are left out. `streets`: buildings per street.
+- london_p1 (2026-12-08): 562 KB, 5496 buildings (51 pubs); Gloucester Place 150 (54 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
   37, Park Lane 34, Knightsbridge 32, Oxford Street 28, Marylebone Road 27, Whitehall 26, Piccadilly 16, Portman Square 13.

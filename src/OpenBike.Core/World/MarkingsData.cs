@@ -16,8 +16,10 @@ public sealed record WayTags(string Hw = "", int Oneway = 0, int Round = 0, int?
 /// <summary>A stretch of a graph edge (metres along it) over one OSM way; Rev = 1: the way runs the other way.</summary>
 public sealed record EdgeRun(double From, double To, string Way, int Rev = 0);
 
-/// <summary>A crossing's line across the road. Kind: "zebra", "signals", "cycle" (squares) or "plain" (dropped kerbs and tactile only).</summary>
-public sealed record CrossingLine(string Kind, double[][] Points, int Island = 0, int Tactile = 1);
+/// <summary>A crossing's line across the road. Kind: "zebra", "signals", "cycle" (squares) or "plain" (dropped kerbs and tactile only).
+/// Clear (a zebra's or signal crossing's; null: clear both ways): metres along the street it crosses to another road's carriageway, on
+/// the side left and right of the line drawn from its first point to its last, measured by worldbuild over the whole road set.</summary>
+public sealed record CrossingLine(string Kind, double[][] Points, int Island = 0, int Tactile = 1, double[]? Clear = null);
 
 /// <summary>The area's markings.json; absent or unreadable: Empty (the game then draws no markings and no kerbs from it).</summary>
 public sealed class MarkingsData

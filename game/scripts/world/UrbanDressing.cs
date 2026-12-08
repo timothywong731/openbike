@@ -90,7 +90,7 @@ internal static class UrbanDressing {
     || kit.Heritage.Contains("london-central-mosque") && double.Hypot(e - 527382, n - 182715.23) < 18
     // Hyde Park Barracks' boundary wall (hyde_west.wall_line: South Carriage Drive's centreline 10 m south) and the gate's apron
     || kit.Heritage.Contains("hyde-park-barracks") && e is > 527230 and < 527573.5 && n is > 179715 and < 179760
-      && BarracksWall(e, n) is var wall && (wall < .9 || Math.Abs(e - 527456) < 9 && wall < 5.5);
+      && BarracksWall(e, n) is var wall && (wall < .9 || Math.Abs(e - 527456.9) < 9 && wall < 5.5);
 
   // hyde_west.wall_line() simplified to 0.15 m (BNG).
   static readonly (double E, double N)[] BarracksLine = [(527231.01, 179722.43), (527374.72, 179728.85), (527392.82, 179729.83),

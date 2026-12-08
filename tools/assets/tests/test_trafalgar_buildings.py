@@ -7,7 +7,6 @@ Grand Buildings' mansard 42-44.
 """
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
@@ -31,9 +30,9 @@ BUILDINGS = {
 
 
 def site(model):
-    text = (ROOT / "game/scripts/world/HeritageDressing.cs").read_text(encoding="utf-8")
-    e, n = re.search(rf'\("{model}", ([\d.]+), ([\d.]+)\)', text).groups()
-    return float(e), float(n)
+    doc = json.loads((ROOT / "game/assets/manifest/heritage.json").read_text(encoding="utf-8"))
+    site = next(a["site"] for a in doc["assets"] if a["name"] == model)   # HeritageDressing's site
+    return float(site["e"]), float(site["n"])
 
 
 def mesh(model):
@@ -71,7 +70,8 @@ def top_at(model, x, y):
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_stands_on_its_osm_footprint(model):
     v, fp = mesh(model)[0], footprint(model)
-    # out to its footprint's edges (porticoes inside them); South Africa House's balcony stands 2 m out over the pavement
+    # out to its footprint's edges (porticoes inside them); South Africa House's entrance base stands 2.3 m out (the DSM's front
+    # stands 3 m west of the OSM outline)
     for k in (0, 1):
         assert fp[:, k].min() - 2.3 < v[:, k].min() < fp[:, k].min() + 1.0, (model, "min", k)
         assert fp[:, k].max() - 1.0 < v[:, k].max() < fp[:, k].max() + 2.3, (model, "max", k)
@@ -100,8 +100,83 @@ def test_south_africa_house_heights():
     assert abs(top_at("south-africa-house", 28, -6) - 36.3) < 1.0            # the attic storeys
 
 
+def test_south_africa_house_columns_stand_on_its_entrance_base():
+    """HE 1066238: the four Corinthian columns at the centre of the square front rest on a projecting base, the main entrance, and
+    carry a projecting balcony; the DSM's projection is 12 m wide about frame x 18. None of it is a column on the pavement."""
+    e, n, a = BUILDINGS["south-africa-house"][2]
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a))
+    def frame(p):
+        return np.column_stack([(p[:, 0] - e) * c + (p[:, 1] - n) * s, -(p[:, 0] - e) * s + (p[:, 1] - n) * c])
+    fp, v = frame(footprint("south-africa-house")), mesh("south-africa-house")[0]
+    p, q = max(((p, q) for p, q in zip(fp, np.roll(fp, -1, 0)) if (p[0] - 18) * (q[0] - 18) < 0), key=lambda e: e[0][1] + e[1][1])
+    d = (q - p) / np.linalg.norm(q - p)                                         # the front's OSM edge, the square to its +y side
+    normal = np.array([-d[1], d[0]])
+    f = frame(v[:, :2])
+    x, out, z = f[:, 0], (f - p) @ (normal if normal[1] > 0 else -normal), v[:, 2]
+    base = (out > 2.0) & (z < 13.0) & (abs(x - 18) < 8)                         # the street (10.7 m OD) to the base's top (15.2)
+    assert base.any() and x[base].min() < 12.8 and x[base].max() > 23.2         # a solid front, the projection's width
+    street = (out > .5) & (z < 14.0) & (abs(x - 18) < 12)
+    assert (abs(x[street] - 18) < 5.7).all()                                    # nothing else stands out on the pavement
+    shafts = (out > .7) & (out < 1.9) & (z > 25) & (z < 27)                     # up to the main entablature (27.4)
+    for col in (13.8, 16.6, 19.4, 22.2):
+        assert (abs(x[shafts] - col) < .6).any(), col
+
+
 def test_grand_buildings_heights():
     assert abs(top_at("grand-buildings", -10, 0) - 43.0) < 1.5               # the mansard
+
+
+def neighbours(model):
+    """Every other OSM building footprint of the square's four chunks (the game draws them, or another landmark stands on them)."""
+    own = BUILDINGS[model][0]
+    for chunk in ("1059_360", "1060_360", "1059_361", "1060_361"):
+        for b in json.loads((DATA / f"chunks/{chunk}/world.json").read_text(encoding="utf-8"))["buildings"]:
+            if b["id"] != own and len(b["footprint"]) > 2:
+                yield b["id"], np.array(b["footprint"])[:, :2]
+
+
+def inside(poly, pts):
+    """Even-odd point in polygon, for many points."""
+    x, y = pts[:, :1], pts[:, 1:2]
+    a, b = poly[None], np.roll(poly, -1, 0)[None]
+    crosses = (a[..., 1] > y) != (b[..., 1] > y)
+    dy = np.where(b[..., 1] == a[..., 1], 1e-12, b[..., 1] - a[..., 1])
+    return ((crosses & (x < a[..., 0] + (y - a[..., 1]) * (b[..., 0] - a[..., 0]) / dy)).sum(1) % 2) == 1
+
+
+def depth(poly, pts):
+    """Each point's distance to the polygon's outline."""
+    a, d = poly[None], (np.roll(poly, -1, 0) - poly)[None]
+    p = pts[:, None, :]
+    t = np.clip(((p - a) * d).sum(2) / np.maximum((d ** 2).sum(2), 1e-12), 0, 1)
+    return np.hypot(*(a + t[..., None] * d - p).transpose(2, 0, 1)).min(1)
+
+
+def along(a, b, step):
+    """Points along each segment a[i]-b[i], its ends included, step apart at most."""
+    k = np.maximum(1, np.ceil(np.hypot(*(b - a).T) / step)).astype(int)
+    i = np.repeat(np.arange(len(a)), k + 1)
+    t = (np.arange(len(i)) - np.repeat(np.cumsum(k + 1) - (k + 1), k + 1)) / np.repeat(k, k + 1)
+    return a[i] + t[:, None] * (b[i] - a[i])
+
+
+@pytest.mark.parametrize("model", BUILDINGS)
+def test_keeps_out_of_its_neighbours(model):
+    """No part of the model, in plan, reaches more than 0.1 m into another building's OSM footprint: every triangle edge sampled every
+    0.2 m (a long face whose ends stand clear can still cross a neighbour's corner), so a party wall carries no windows, pilasters or
+    courses standing out of it, and a cornice stops at the neighbour's face (the neighbour is drawn there: the National Gallery against
+    the National Portrait Gallery osm-59161723 and the Sainsbury Wing osm-1387097847, Canada House against Oceanic House osm-369234481,
+    South Africa House against osm-2034084)."""
+    v, f = mesh(model)
+    e = np.unique(np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1), axis=0)
+    a, b = v[e[:, 0], :2], v[e[:, 1], :2]
+    for osm, poly in neighbours(model):
+        meets = (np.minimum(a, b) <= poly.max(0)).all(1) & (np.maximum(a, b) >= poly.min(0)).all(1)
+        if not meets.any():
+            continue
+        pts = along(a[meets], b[meets], .2)
+        d = depth(poly, pts[inside(poly, pts)])
+        assert not (d > .1).any(), (model, osm, int((d > .1).sum()), round(float(d.max()), 2))
 
 
 @pytest.mark.parametrize("model", BUILDINGS)

@@ -218,16 +218,24 @@ def serpentine(south):
     return m
 
 
-# Serpentine Bridge (M11 rebuild, hyde-west). Plan: OSM's five parallel bridge ways (161783490 carriageway at the model's y 0,
-# 174625711 footway +3.9, 574792157 cycleway -4.8, 419720394 bridleway -8.3, 161783987 footway -11.4) and the EA 1 m DSM: the
-# deck 17.5 m between its faces (west +5.6, east -11.9), 87.6 m between the banks. Elevation: Historic England 1217600 (five
-# segmental arches, a dry arch at each end behind pilaster buttresses, a console cornice and a balustrade with dies) with the
-# spans scaled on look-only Commons photographs (SOURCES.md): five arches of 12.2 m on 1.4 m piers with rounded cutwaters.
+# Serpentine Bridge (M11 rebuild, hyde-west; M12 relaid on its banks). Plan: OSM's five parallel bridge ways (161783490
+# carriageway at the model's y 0, 174625711 footway +3.9, 574792157 cycleway -4.8, 419720394 bridleway -8.3, 161783987 footway
+# -11.4) and the EA 1 m DSM: the deck 17.5 m between its faces (west +5.6, east -11.9). Along the deck (x, metres from the origin
+# to the north-north-east): the LiDAR and OSM's lake put the banks at -45.4 and +39.5, OSM's tunnel footways (186647531,
+# 161784850), the bank paths through the footway arches, cross at -49.1 and +44.85, and its bridge ways end at -56 and +50.
+# Elevation: Historic England 1217600 (five segmental arches, a footway arch at each end behind pilaster buttresses, semicircular
+# cutwaters, a console cornice and a balustrade with dies). The five equal arches span the lake bank to bank (rise/span 0.2, as the
+# look-only Commons photographs show), their outer springings 2 m inside the water's edge so the game terrain's rise to the road
+# beyond the water stays inside the abutments; the footway arches stand on the banks, symmetric about the lake's centre (-3 +/- 47.85)
+# as Rennie's bridge is. Decision (realism): OSM's hand-traced tunnels are within 2 m of them (the north one on its axis, the south
+# one crossing the centreline at -49.12, on the south arch's jamb, 1.7 m off its axis), and no walker uses the under-deck path because
+# FootpathNet cuts it at the ridden road, so the arches stay symmetric.
 # The deck stays at the game road's datum (19.26 m; the DSM reads 20.3) so the ridden road meets it; the lake is the world's water.
 BRIDGE_FACES = (-11.9, 5.6)
-BRIDGE_ENDS = 43.8
-BRIDGE_ARCHES = (-27.2, -13.6, 0.0, 13.6, 27.2)    # 12.2 m spans on a 13.6 m pitch
-BRIDGE_DRY = 38.6                                   # the dry (footway) arches' axes, +/-
+BRIDGE_PITCH = 16.58                                # 14.68 m spans on 1.9 m piers
+BRIDGE_ARCHES = tuple(round(-3.0+k*BRIDGE_PITCH, 2) for k in range(-2, 3))   # centred 3 m south of the origin, on the lake
+BRIDGE_DRY = (-50.85, 44.85)                        # the footway arches' axes, on the banks (OSM's south tunnel 1.7 m off -50.85)
+BRIDGE_ENDS = (-56.05, 50.05)                       # 5.2 m past each footway arch, where OSM's bridge ways end
 
 
 def segment(cx, half, spring, rise, steps):
@@ -241,12 +249,13 @@ def segment(cx, half, spring, rise, steps):
 def serpentine_bridge():
     m,_ = site("serpentine-bridge",526919.5,180172.8,64.9)
     deck = 19.26
-    bed, spring, rise, half = 13.95, 15.4, 2.9, 6.1
-    dry_r, dry_spring = 1.6, 15.6
+    bed, spring, rise, half = 13.95, 15.4, 2.9, 7.34
+    dry_r, dry_spring = 1.7, 16.1
     east, west = BRIDGE_FACES
+    x0, x1 = BRIDGE_ENDS
     # One elevation for the whole body (no internal faces): along the top, then back along the bed through every opening.
-    outline = [(-BRIDGE_ENDS, deck+.07), (BRIDGE_ENDS, deck+.07), (BRIDGE_ENDS, bed)]
-    openings = [("dry", -BRIDGE_DRY)]+[("river", x) for x in BRIDGE_ARCHES]+[("dry", BRIDGE_DRY)]
+    outline = [(x0, deck+.07), (x1, deck+.07), (x1, bed)]
+    openings = [("dry", BRIDGE_DRY[0])]+[("river", x) for x in BRIDGE_ARCHES]+[("dry", BRIDGE_DRY[1])]
     for kind, cx in reversed(openings):
         if kind == "river":
             arc = segment(cx, half, spring, rise, 20)[0]
@@ -254,8 +263,12 @@ def serpentine_bridge():
             arc = [(cx+dry_r*math.cos(math.pi*i/12), dry_spring+dry_r*math.sin(math.pi*i/12)) for i in range(13)]
             arc = arc[::-1]
         outline += [(arc[-1][0], bed)]+arc[::-1]+[(arc[0][0], bed)]
-    outline.append((-BRIDGE_ENDS, bed))
+    outline.append((x0, bed))
     m.profile(outline, east, west, 0)
+    # pilaster buttresses: one beside each outer river arch's springing and one past each footway arch
+    springs = (BRIDGE_ARCHES[0]-half, BRIDGE_ARCHES[-1]+half)
+    buttresses = [(springs[0]-1.35, springs[0]-.1), (springs[1]+.1, springs[1]+1.35),
+                  (BRIDGE_DRY[0]-dry_r-2.15, BRIDGE_DRY[0]-dry_r-.9), (BRIDGE_DRY[1]+dry_r+.9, BRIDGE_DRY[1]+dry_r+2.15)]
     for face, side in ((east, -1), (west, 1)):
         def proud(depth, back=.02):
             return sorted((face-side*back, face+side*depth))
@@ -278,26 +291,25 @@ def serpentine_bridge():
                     m.profile(pts, *proud(.09 if i % 2 else .05), 1)
         # rounded cutwaters on the piers, capped at the springing
         for cx in BRIDGE_ARCHES[:-1]:
-            px = cx+6.8
-            m.rings(px, face, [(bed-.05, .68, .68), (spring+.15, .68, .68), (spring+.75, .06, .06)], 12, 0, phase=math.pi/12)
-        # pilaster buttresses either side of each dry arch
-        for x0 in (33.4, 41.1):
-            for sign in (-1, 1):
-                a, b = sorted((sign*x0, sign*(x0+1.25)))
-                m.box(a, b, *proud(.32, .03), bed, deck-.43, 3)
+            px = cx+BRIDGE_PITCH/2
+            m.rings(px, face, [(bed-.05, .92, .92), (spring+.15, .92, .92), (spring+.85, .06, .06)], 12, 0, phase=math.pi/12)
+        for a, b in buttresses:
+            m.box(a, b, *proud(.32, .03), bed, deck-.43, 3)
         # console cornice and its fascia
-        m.box(-BRIDGE_ENDS-.15, BRIDGE_ENDS+.15, *proud(.30, .03), deck-.40, deck-.10, 1)
-        m.box(-BRIDGE_ENDS-.12, BRIDGE_ENDS+.12, *proud(.14, .03), deck-.10, deck+.06, 0)
-        for i in range(-39, 40):
+        m.box(x0-.15, x1+.15, *proud(.30, .03), deck-.40, deck-.10, 1)
+        m.box(x0-.12, x1+.12, *proud(.14, .03), deck-.10, deck+.06, 0)
+        for i in range(math.ceil(x0/1.1), math.floor(x1/1.1)+1):
             x = i*1.1
-            if min(abs(x-c) for c in BRIDGE_ARCHES) < .9 or 32.9 < abs(x) < 35.0 or 40.6 < abs(x) < 42.7:
-                continue   # the keystones and the buttresses
+            if (min(abs(x-c) for c in BRIDGE_ARCHES) < .9 or any(a-.5 < x < b+.5 for a, b in buttresses)
+                    or not x0+.4 < x < x1-.4):
+                continue   # the keystones, the buttresses and the ends
             m.box(x-.08, x+.08, *proud(.22, .04), deck-.72, deck-.39, 2)
-        # balustrade: a plinth, dies over the piers and buttresses, turned balusters and a rail
+        # balustrade: a plinth, dies over the arches' crowns, the piers, the buttresses and the ends, turned balusters and a rail
         line = face-side*.32
-        m.box(-BRIDGE_ENDS+.02, BRIDGE_ENDS-.02, line-.30, line+.30, deck+.05, deck+.25, 3)
-        m.box(-BRIDGE_ENDS+.02, BRIDGE_ENDS-.02, line-.25, line+.25, deck+1.00, deck+1.16, 1)
-        dies = sorted({0.0, *(cx+6.8 for cx in BRIDGE_ARCHES[:-1]), *(s*x for s in (-1, 1) for x in (34.02, 41.72, 43.4))})
+        m.box(x0+.02, x1-.02, line-.30, line+.30, deck+.05, deck+.25, 3)
+        m.box(x0+.02, x1-.02, line-.25, line+.25, deck+1.00, deck+1.16, 1)
+        dies = sorted({BRIDGE_ARCHES[2], *(cx+BRIDGE_PITCH/2 for cx in BRIDGE_ARCHES[:-1]), *((a+b)/2 for a, b in buttresses),
+                       x0+.4, x1-.4})
         for x in dies:
             m.box(x-.29, x+.29, line-.31, line+.31, deck+.24, deck+1.22, 0)
         for a, b in zip(dies, dies[1:]):
@@ -305,27 +317,27 @@ def serpentine_bridge():
             for k in range(count):
                 x = a+.29+(b-a-.58)*(k+.5)/count
                 m.rings(x, line, [(deck+.24, .12, .12), (deck+.36, .13, .13), (deck+.55, .08, .08), (deck+.72, .125, .125),
-                                  (deck+.88, .075, .075), (deck+1.01, .12, .12)], 6, 1)
+                                  (deck+.88, .075, .075), (deck+1.01, .12, .12)], 5, 1)   # pentagonal: 106 m of them in budget
     # the deck's surfaces (all asphalt, OSM): footways raised, the cycleway and bridleway with a kerb between; the carriageway
     # between +/-3.5 is the game's road ribbon
     # (their ends stop short of the plinths' and of each other's, so no two end faces share a plane)
-    m.box(-BRIDGE_ENDS+.04, BRIDGE_ENDS-.04, 3.79, west-.6, deck+.065, deck+.158, 9, "Slate")
-    m.box(-BRIDGE_ENDS+.05, BRIDGE_ENDS-.05, -6.82, -3.79, deck+.06, deck+.09, 9, "Slate")
-    m.box(-BRIDGE_ENDS+.06, BRIDGE_ENDS-.06, -6.92, -6.78, deck+.062, deck+.16, 1)
-    m.box(-BRIDGE_ENDS+.07, BRIDGE_ENDS-.07, -9.92, -6.86, deck+.055, deck+.088, 9, "Slate")
-    m.box(-BRIDGE_ENDS+.04, BRIDGE_ENDS-.04, east+.6, -9.88, deck+.067, deck+.158, 9, "Slate")
-    # The approaches: the DTM is bare earth, so past each abutment the game's grade falls 1-4 m under the deck where the side paths
-    # (OSM, to -56 and +50) run on to the banks. Stone wing walls carry them out until the grade meets the deck, under a coped
-    # parapet; the carriageway between them stays the game's road (the walls start under its edge, below its ribbon).
-    for end in (-1, 1):
+    m.box(x0+.04, x1-.04, 3.79, west-.6, deck+.065, deck+.158, 9, "Slate")
+    m.box(x0+.05, x1-.05, -6.82, -3.79, deck+.06, deck+.09, 9, "Slate")
+    m.box(x0+.06, x1-.06, -6.92, -6.78, deck+.062, deck+.16, 1)
+    m.box(x0+.07, x1-.07, -9.92, -6.86, deck+.055, deck+.088, 9, "Slate")
+    m.box(x0+.04, x1-.04, east+.6, -9.88, deck+.067, deck+.158, 9, "Slate")
+    # The approaches: the DTM is bare earth, so past each abutment the game's grade can fall under the deck where the side paths
+    # (OSM) run on to the banks. Stone wing walls carry them out until the grade meets the deck, under a coped parapet; the
+    # carriageway between them stays the game's road (the walls start under its edge, below its ribbon).
+    for end, xe in ((-1, x0), (1, x1)):
         for face, side in ((east, -1), (west, 1)):
             inner, outer = side*3.4, face
             ys = [inner+(outer-inner)*k/6 for k in range(7)]
-            length = next((k for k in range(1, 21) if min(m.grade(end*(BRIDGE_ENDS+k), y) for y in ys) > deck-.4), 20)
-            x0, x1 = sorted((end*BRIDGE_ENDS, end*(BRIDGE_ENDS+length)))
-            low = min(m.grade(x0+(x1-x0)*i/8, y) for i in range(9) for y in ys)-.4
-            m.box(x0, x1, *sorted((inner, outer)), low, deck+.07, 0)
-            a, b = x0+(.02 if end > 0 else .01), x1-(.01 if end > 0 else .02)   # a joint at the abutment; no shared end planes
+            length = next((k for k in range(1, 21) if min(m.grade(xe+end*k, y) for y in ys) > deck-.4), 20)
+            a0, a1 = sorted((xe, xe+end*length))
+            low = min(m.grade(a0+(a1-a0)*i/8, y) for i in range(9) for y in ys)-.4
+            m.box(a0, a1, *sorted((inner, outer)), low, deck+.07, 0)
+            a, b = a0+(.02 if end > 0 else .01), a1-(.01 if end > 0 else .02)   # a joint at the abutment; no shared end planes
             line = face-side*.32
             m.box(a, b, line-.25, line+.25, deck+.07, deck+1.0, 3)
             m.box(a-.03 if end < 0 else a, b+.03 if end > 0 else b, line-.3, line+.3, deck+1.0, deck+1.16, 1)
@@ -381,6 +393,6 @@ if __name__ == "__main__":
             bridge = asset.name == 'serpentine-bridge'
             road = next(e for e in GRAPH['edges'] if e['id'] == ('west-carriage-drive' if bridge else 'constitution-hill'))
             points = [(p['e'],p['n'],p['h']) for p in road['points']]
-            check_ribbon(asset,mesh,points,road['widthM'],4.5,(-5,5,-64,64) if bridge else (-3,25,-14,14))
+            check_ribbon(asset,mesh,points,road['widthM'],4.5,(-5,5,-80,74) if bridge else (-3,25,-14,14))
         print(f'{asset.name}: {tris} triangles')
         write(asset, prepare_mesh)

@@ -6,13 +6,14 @@ Per building of the area's chunks, what OSM and the EA LiDAR say about its stree
 - levels (building:levels), use (building=*), listed grade (listed_status / heritage), the Historic England entry (ref:GB:nhle);
 - material and colour family from building:material and building:colour (brick, stucco, stone, glass, modern; stock, red, dark,
   white, grey);
-- roof: OSM's roof:shape when mapped (mansard, pitched, flat, dome), else from the LiDAR: a roof whose top steps up behind the
-  street front's eaves is a mansard (or attic) set back from the parapet, one level with them is flat;
+- roof: OSM's roof:shape when mapped (mansard, pitched, flat, dome; a gabled or hipped roof is flat, behind its parapet, unless the
+  LiDAR ridge stands 1.8 m above the front's eaves), else from the LiDAR: a roof whose top steps up behind the street front's eaves is
+  a mansard (or attic) set back from the parapet, one level with them is flat;
 - eaves and ridge: the street front's eaves (DSM - DTM in a band just inside the front wall) and the roof's 95th percentile, metres
   above ground; an eaves sample below EAVES_SHARE of the ridge hit a podium, porch, area or the street, not the eaves: unknown (no
   eaves, so no LiDAR roof);
 - shop: the trade of its ground floor (food, pub, fashion, books, florist, grocer, shop) from the building's own shop/amenity tags and
-  the OSM shop and food nodes inside it (the most common), and units, how many of those there are.
+  the OSM shop and food nodes inside it (the most common; a tie goes against the pub), and units, how many of those there are.
 A building with nothing known beyond its street is listed by street alone. Schema: {attribution, buildings: {id: {...}}, streets: {name:
 count}}. Keys are left out when unknown.
 """
@@ -55,9 +56,10 @@ STEP_RISE_M, FLAT_RISE_M = 1.8, 0.8   # LiDAR: a roof top this far above the str
 # A London street front's eaves stand at least this share of the building's LiDAR height (a mansard or attic adds two storeys at
 # most): lower, the sample hit a podium (Carlton House Terrace's colonnade, 4.4 m of 28.6), a porch or the street, not the eaves.
 EAVES_SHARE = .4
+# Only OSM's pubs get a pub front (0.17: a hotel's bar made a row of taverns); a bar is a cafe-bar, an off-licence (wine, alcohol) a shop.
 TRADES = (("food", {"cafe", "restaurant", "fast_food", "ice_cream", "bakery", "pastry", "confectionery", "deli", "coffee", "tea",
-                    "chocolate"}),
-          ("pub", {"pub", "bar", "wine", "alcohol"}),
+                    "chocolate", "bar"}),
+          ("pub", {"pub"}),
           ("fashion", {"clothes", "shoes", "jewelry", "boutique", "bag", "fashion_accessories", "tailor", "watches", "fabric",
                        "cosmetics", "perfumery", "beauty", "hairdresser", "optician"}),
           ("books", {"books", "newsagent", "stationery", "art", "gift", "music", "musical_instrument", "antiques", "frame", "games",
@@ -99,10 +101,14 @@ def colour(tags):
     return "red" if hue < 20 or hue > 330 else "stock" if hue < 65 else None
 
 
-def roof(tags, eaves, top):
+def roof(tags, eaves, top, ridge=None):
     """OSM's roof:shape when mapped, else the LiDAR: a roof that steps up behind the street front (its top above the front's eaves) is
-    a mansard or attic set back from a parapet; one level with the front is flat; else None (the LiDAR does not say)."""
+    a mansard or attic set back from a parapet; one level with the front is flat; else None (the LiDAR does not say). A mapped gabled
+    or hipped (pitched) roof is a parapet from the street ("flat": London's Georgian and Victorian roofs sit behind parapets) unless
+    the LiDAR ridge stands STEP_RISE_M or more above the front's eaves (M12)."""
     shape = ROOF.get(tags.get("roof:shape", "").strip().lower())
+    if shape == "pitched":
+        return "pitched" if eaves is not None and ridge is not None and ridge - eaves >= STEP_RISE_M else "flat"
     if shape:
         return shape
     if eaves is None or top is None:
@@ -123,6 +129,13 @@ def trade(tags):
         if key == "shop":
             return "shop"
     return None
+
+
+def main_trade(trades):
+    """A building's trade from its own and its shop nodes': the most common; a tie goes against the pub, so a pub front is one only
+    a pub's own building, or a block mostly of pubs, wears on every unit."""
+    counts = Counter(trades)
+    return max(counts, key=lambda t: (counts[t], t != "pub"))
 
 
 def grade(tags):
@@ -229,14 +242,14 @@ def build(chunk_buildings, features, roads, shops, dtm, dsm):
             rec["eaves"] = eaves
         if ridge is not None:
             rec["ridge"] = ridge
-        r = roof(tags, eaves, top)
+        r = roof(tags, eaves, top, ridge)
         if r:
             rec["roof"] = r
         trades = [t for t in [trade(tags)] if t]
         if node_tree is not None:
             trades += [t for t in (trade(nodes[i][1]) for i in node_tree.query(poly, predicate="contains")) if t]
         if trades:
-            rec["shop"] = Counter(trades).most_common(1)[0][0]
+            rec["shop"] = main_trade(trades)
             rec["units"] = len(trades)
         if rec:
             out[b["id"]] = rec

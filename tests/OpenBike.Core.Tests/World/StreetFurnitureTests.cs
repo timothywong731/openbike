@@ -129,6 +129,11 @@ public class StreetFurnitureTests
         Assert.Single(two);
         Assert.Equal(2, Place(Road(), Zones(), new StreetItem("post_box", E0 + 5, N0 + 100), new StreetItem("post_box", E0 + 5, N0 + 130)).Count);
         Assert.Empty(StreetFurniture.Place([new StreetItem("post_box", E0 + 5, N0 + 100)], Road(), Zones(), (_, _, _) => false));
+        // the spacing runs along a kerb: a one-way street's no-entry pair, one each side of a 4 m carriageway (5.2 m apart), both stand
+        var pair = Place(Road(4), Zones(), new StreetItem("sign", E0 - 3, N0 + 100, Sign: "no_entry", Face: Math.PI),
+            new StreetItem("sign", E0 + 3, N0 + 100, Sign: "no_entry", Face: Math.PI));
+        Assert.Equal([-1, 1], pair.Select(p => Math.Sign(p.E - E0)).Order());
+        Assert.Single(Place(Road(4), Zones(), new StreetItem("sign", E0 + 3, N0 + 100, Sign: "no_entry"), new StreetItem("sign", E0 + 3, N0 + 101, Sign: "no_entry")));
     }
 
     [Fact]
@@ -145,6 +150,49 @@ public class StreetFurnitureTests
         var sign = Assert.Single(ps, p => p.Model == "sign-parking");
         var along = Math.Max(0, Math.Abs(sign.N - stands.N) - rack.HalfLenM);
         Assert.True(double.Hypot(sign.E - stands.E, along) >= rack.RadiusM + r);
+    }
+
+    [Fact]
+    public void APieceKeepsClearOfALandmarksFace_AndNeverStandsInsideABuilding()
+    {
+        // a building 1.5 m behind the east kerb (E0 + 3.5) from N0 + 80 to N0 + 100.5, a parking sign mapped on its wall at N0 + 100
+        double[][] outline = [[E0 + 5, N0 + 80], [E0 + 5, N0 + 100.5], [E0 + 20, N0 + 100.5], [E0 + 20, N0 + 80]];
+        var item = new StreetItem("sign", E0 + 5, N0 + 100, Sign: "parking");
+        List<StreetPlacement> At(double[][] footprint, bool landmark) =>
+            StreetFurniture.Place([item], Road(), Zones(), StreetFurniture.ClearOfBuildings([(footprint, landmark)]));
+        var plain = Assert.Single(At(outline, false));             // 0.9 m from a plain building's outline: where its node is
+        Assert.Equal(N0 + 100, plain.N, 6);
+        var sign = Assert.Single(At(outline, true));               // a landmark's face stands up to 0.3 m proud: along the kerb, 0.6 m clear
+        var r = StreetFurniture.Spec("sign").RadiusM;
+        var gap = double.Hypot(sign.E - (E0 + 5), Math.Max(0, sign.N - (N0 + 100.5)));
+        Assert.True(gap >= r + StreetFurniture.LandmarkFaceM + StreetFurniture.LandmarkClearM - 1e-9, $"{gap}");
+        Assert.InRange(sign.N - (N0 + 100), 0.5, StreetFurniture.Spec("sign").SlideM);
+        Assert.Equal(0.6, StreetFurniture.LandmarkClearM);
+        // a building over the whole footway, its outline 0.1 m behind the kerb: the footway spot is half a metre inside it, not free
+        Assert.Empty(At([[E0 + 3.6, N0 + 80], [E0 + 3.6, N0 + 120], [E0 + 20, N0 + 120], [E0 + 20, N0 + 80]], false));
+    }
+
+    [Fact]
+    public void APieceWithNoRoomByTheKerb_MappedOnAPedestrianStreet_StandsOnItsPavingBesideItsNode()
+    {
+        // a 4 m carriageway ending at N0 + 100, a 4 m pedestrian street carrying on north, a landmark's outline 3 m west of both (OSM:
+        // Northumberland Street's paved end beside Grand Buildings), and cycle stands mapped 0.5 m off that outline
+        var roads = new LineIndex().Add([[E0, N0], [E0, N0 + 100]], 2, 0);
+        var paved = new LineIndex().Add([[E0, N0 + 100], [E0, N0 + 200]], 2, 1);
+        var free = StreetFurniture.ClearOfBuildings([([[E0 - 20, N0], [E0 - 20, N0 + 200], [E0 - 3, N0 + 200], [E0 - 3, N0]], true)]);
+        var item = new StreetItem("bicycle_parking", E0 - 2.5, N0 + 104);
+        Assert.Empty(StreetFurniture.Place([item], roads, Zones(), free));          // by the kerb its footway is inside the landmark
+        var p = Assert.Single(StreetFurniture.Place([item], roads, Zones(), free, paved: paved));
+        var spec = StreetFurniture.Spec("bicycle_parking");
+        Assert.InRange(p.E - (E0 - 3), spec.RadiusM + StreetFurniture.LandmarkFaceM + StreetFurniture.LandmarkClearM, 2.5);   // clear, on its side
+        Assert.InRange(p.N, N0 + 104 - spec.SlideM, N0 + 104 + spec.SlideM);
+        Assert.False(roads.Near(p.E, p.N, spec.RadiusM));
+        Assert.Equal((1, 0), (Math.Round(p.FaceE, 6), Math.Round(p.FaceN, 6)));     // facing across the street
+        // a piece with room by a kerb stands there, and off the paving: a post box mapped in a pedestrian street's mouth slides out of it
+        var mouth = new LineIndex().Add([[E0, N0 + 150], [E0 + 60, N0 + 150]], 2, 1);
+        var box = Assert.Single(StreetFurniture.Place([new StreetItem("post_box", E0 + 5, N0 + 151)], Road(), Zones(), (_, _, _) => true, paved: mouth));
+        Assert.Equal(E0 + 3.5 + StreetFurniture.Spec("post_box").SetbackM, box.E, 6);
+        Assert.False(mouth.Near(box.E, box.N, StreetFurniture.Spec("post_box").RadiusM));
     }
 
     [Fact]

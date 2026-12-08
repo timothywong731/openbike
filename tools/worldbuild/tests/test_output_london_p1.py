@@ -281,3 +281,76 @@ def test_pavements_stand_clear_of_their_edges_walker_margin(graph, index):
             assert min(line.distance(Point(q[0], q[1])) for q in p["points"]) >= w / 2 + 1.9, p["id"]
     assert seen == set(lines)   # every edge has its pavements
 
+
+
+def test_northumberland_street_has_its_measured_width():
+    """OSM gives Northumberland Street beside Grand Buildings no width; areas/london_p1.toml's `widths` give the LiDAR's 4 m, so Grand
+    Buildings' side keeps a footway (the residential 6 m ran its kerb to the wall)."""
+    world = load("chunks/1060_360/world.json")
+    roads = {r["id"]: r for r in world["roads"]}
+    gb = Polygon(next(b for b in world["buildings"] if b["id"] == "osm-179717015")["footprint"])
+    for way in ("osm-450558287", "osm-603992626"):
+        assert roads[way]["width_m"] == 4.0
+    line = LineString([p[:2] for p in roads["osm-603992626"]["points"]])
+    assert min(gb.exterior.distance(line.interpolate(s)) for s in range(12, 44, 2)) - 2.0 > 1.5   # its footway, 1.5-2.1 m
+
+
+def _terrain_at(index):
+    """Bilinear height from the chunk grids at BNG points."""
+    grids = {}
+
+    def at(e, n):
+        c = next(c for c in index["chunks"] if c["e0"] <= e < c["e1"] and c["n0"] <= n < c["n1"])
+        if c["id"] not in grids:
+            grids[c["id"]] = np.fromfile(OUT / "chunks" / c["id"] / "terrain.r32", dtype="<f4").reshape(251, 251)
+        g, x, y = grids[c["id"]], (e - c["e0"]) / 2, (n - c["n0"]) / 2
+        i, j = min(int(x), 249), min(int(y), 249)
+        fx, fy = x - i, y - j
+        return float(g[j, i] * (1 - fx) * (1 - fy) + g[j, i + 1] * fx * (1 - fy) + g[j + 1, i] * (1 - fx) * fy + g[j + 1, i + 1] * fx * fy)
+    return at
+
+
+def test_regents_terraces_front_onto_level_ground(graph, index):
+    """M12 terrain pads (pads.py): the basement areas the 2 m grid rolled 1-3 m against the plinths are levelled to the pavement.
+    Straight out from every dressed front, 1-6 m out, the ground lies within 0.35 m of the pavement 7 m out and never over the
+    survey's ground (the highest of the parts whose apron reaches it: Cornwall's east end meets York Terrace West's), away from a
+    ridden carriageway, whose burn wins."""
+    from worldbuild import pads
+    at = _terrain_at(index)
+    roads = unary_union([LineString([(q["e"], q["n"]) for q in e["points"]]).buffer(e["widthM"] / 2 + 3) for e in graph["edges"]])
+    survey = json.loads(pads.SURVEY.read_text(encoding="utf-8"))
+    parts = [(Polygon([(x + t["origin"][0], y + t["origin"][1]) for x, y in p["footprint"]]), p["ground"])
+             for t in survey["terraces"].values() for p in t["parts"]]
+    reach = pads.APRON_M + pads.BLEND_M
+    worst = {}
+    for name, t in survey["terraces"].items():
+        o = t["origin"]
+        for p in t["parts"]:
+            for line in pads.runs([((a[0] + o[0], a[1] + o[1]), (b[0] + o[0], b[1] + o[1])) for a, b in p["front"]]):
+                for s in np.arange(2.0, line.length - 2.0, 2.0):
+                    a, b = line.interpolate(s - .5), line.interpolate(s + .5)
+                    tx, ty = (b.x - a.x), (b.y - a.y)
+                    k = math.hypot(tx, ty)
+                    nx, ny = ty / k, -tx / k
+                    q = line.interpolate(s)
+                    out = [(q.x + nx * d, q.y + ny * d) for d in (1, 2, 3, 4, 5, 6, 7)]
+                    if any(roads.contains(Point(x, y)) for x, y in out):
+                        continue
+                    h = [at(x, y) for x, y in out]
+                    worst[name] = max(worst.get(name, 0.0), max(h[-1] - x for x in h[:-1]))
+                    cap = [max(g for fp, g in parts if fp.distance(Point(x, y)) <= reach) for x, y in out[:-1]]
+                    assert all(z <= c + .05 for z, c in zip(h, cap)), (name, round(q.x, 1), round(q.y, 1))
+    assert len(worst) >= 15 and max(worst.values()) <= .35, {k: round(v, 2) for k, v in worst.items() if v > .35}
+
+
+def test_serpentine_lido_terrace_lies_on_its_plane(index):
+    """The lido's gravel terrace (hyde_west.py lido(), 0.3 m over the plane it was fitted to) meets the ground everywhere over its
+    slab, the cafe front included (the 0.15 terrain climbed 1-2.4 m over it there): within 0.1 m at the slab's edge, where the 2 m
+    grid meets the blend, the gravel's 0.3 m to spare."""
+    from worldbuild import pads
+    at = _terrain_at(index)
+    for s in np.arange(-12.0, 56.1, 4.0):
+        for t in np.arange(-12.5, 7.1, 2.5):
+            e, n = pads.lido_bng(s, t)
+            plane = pads.LIDO_PLANE[0] + pads.LIDO_PLANE[1] * s + pads.LIDO_PLANE[2] * t
+            assert abs(at(e, n) - plane) <= .1, (s, t, at(e, n), plane)

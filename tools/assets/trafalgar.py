@@ -17,7 +17,8 @@ along 343.3 (the OSM column, plinths and terrace walls), from the column's axis 
   top), height 5 m; set symmetric at 13.35 m, each facing outward along its diagonal.
 - The fountains: OSM multipolygons 5257684 and 13047719 (the lobed basins, ways 95782138 and 150915494, and the inner pools, ways
   153342445 and 969826222). Lutyens's basins and bowls only: the 1948 bronze groups are in copyright (their sculptors died in 1974 and
-  1977), so jets stand in for them.
+  1977), so jets stand in for them: the central plume, and eight thin rim jets in the water draw that rise steeply inward from the inner
+  pool over the big bowl's rim and fall into it (Wikimedia Commons photographs, looked at only: a crown of inclined jets round the plume).
 - The plinths: OSM 153342464 (Napier, south-west) and 153342457 (Havelock, south-east), 2 m pedestals; 153342477 (the Fourth Plinth,
   north-west) and node 12877095810 (George IV, north-east, statue from 7 m); EA LiDAR over George IV 16.3-16.8 m OD (6.4-6.8 m up),
   so the north plinths stand 6.6 m. The Fourth Plinth is left empty: its commissions are recent, copyright works.
@@ -33,6 +34,7 @@ import sys
 from pathlib import Path
 
 import bpy  # noqa: F401  (the kit builds in bpy)
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _square_kit as kit  # noqa: E402
@@ -254,11 +256,31 @@ def fountain(b, outline, pool):
     b.lathe(cx, cy, [(0, floor + 3.8), (.36, floor + 3.8), (1.0, floor + 4.14), (1.05, floor + 4.27), (.9, floor + 4.3),
                      (0, floor + 4.23)], "Limestone", sides=16)
     b.lathe(cx, cy, [(.1, floor + 4.2), (.06, floor + 6.0), (0, floor + 7.2)], "Spray", sides=8)       # the central jet
-    for i in range(8):                                                                              # jets from the pool's rim
-        a = i * math.tau / 8 + math.pi / 8
-        p, q = (cx + (r - .35) * math.cos(a), cy + (r - .35) * math.sin(a)), (cx + 1.9 * math.cos(a), cy + 1.9 * math.sin(a))
-        b.beam((*p, floor + .6), ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, floor + 2.2), .07, .07, "Spray")
-        b.beam(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, floor + 2.2), (*q, floor + 2.75), .07, .07, "Spray")
+    for i in range(8):   # the rim jets: from the pool's water inside the coping, over the big bowl's rim, into the bowl
+        jet(b, cx, cy, i * math.tau / 8 + math.pi / 8, r - .4, floor + .69, .8, 5.0, floor + 3.1)
+
+
+def jet(b, cx, cy, a, r0, z0, run, rise, z1, radii=(.025, .06, .09), steps=16, sides=6):
+    """A water jet (Spray, pale like the central plume: the water shader drew 0.17's thin jets as dark-blue wire at riding distance)
+    in the radial plane at angle a round (cx, cy): a parabola from r0 at
+    height z0, inward to its peak run metres in and rise metres up, then down to height z1; a round stream of radii[0] at the nozzle,
+    radii[1] at the peak and radii[2] at its end (it spreads as it breaks up), steps rings of so many sides, closed at both ends."""
+    ca, sa = math.cos(a), math.sin(a)
+    end = 1 + math.sqrt(1 - (z1 - z0) / rise)                     # the far root of z0 + rise (2u - u^2) = z1, in units of run
+    side = Vector((-sa, ca, 0))                                   # across the jet's plane
+    verts, faces = [], []
+    for i in range(steps + 1):
+        u = end * i / steps
+        p = Vector((cx + (r0 - run * u) * ca, cy + (r0 - run * u) * sa, z0 + rise * (2 * u - u * u)))
+        tangent = Vector((-run * ca, -run * sa, rise * (2 - 2 * u))).normalized()
+        normal = tangent.cross(side)
+        k = min(u, 1.0) if u <= 1 else 1 + (u - 1) / (end - 1)    # 0 at the nozzle, 1 at the peak, 2 at the end
+        rad = radii[0] + (radii[1] - radii[0]) * k if k <= 1 else radii[1] + (radii[2] - radii[1]) * (k - 1)
+        verts += [tuple(p + (side * math.cos(t) + normal * math.sin(t)) * rad) for t in (j * math.tau / sides for j in range(sides))]
+    for i in range(steps):   # (side, normal, tangent) is right-handed: each quad's ring order turns its face outward
+        faces += [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j) for j in range(sides)]
+    faces += [tuple(reversed(range(sides))), tuple(steps * sides + j for j in range(sides))]
+    b.mesh(verts, faces, "Spray")
 
 
 def pedestal(b, cx, cy, hx, hy, top, courses):

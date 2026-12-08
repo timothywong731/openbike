@@ -15,6 +15,12 @@ style_overrides = [
   { osm_name = "Clarence Terrace", style = "nash_stucco" },
 ]
 
+# Carriageway widths OSM leaves untagged, measured where roads.py's default is far off (OSM's own width tag wins): the EA LiDAR DTM's
+# flat carriageway between its kerb rises. Northumberland Street beside Grand Buildings (one way, footways both sides: OSM
+# sidewalk=both; the buildings 9.8-10.6 m apart): the DTM has Grand Buildings' kerb 1.75-2 m off the OSM line and the far kerb 2.75-3 m,
+# so 4 m about the line (the residential 6 m ran its kerb to Grand Buildings' wall and left that side no footway; M12).
+widths = [{ osm_id = 450558287, width_m = 4.0 }, { osm_id = 603992626, width_m = 4.0 }]
+
 [network]
 corridor_m = 200   # LiDAR tiles and 500 m chunks are fetched/written where they meet this buffer around the roads
 # Nodes where riders may turn back (`uTurn`), so the out-and-back hyde-park-corner-charing-cross closes as a loop of

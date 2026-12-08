@@ -19,6 +19,27 @@ public class LondonArchitectureTests
     }
 
     [Fact]
+    public void TheCumberlandHotelIsPortlandStone()
+    {
+        // 0.17: The Cumberland (osm-107065569, 1933, faced in Portland stone) has no OSM material, so Great Cumberland Place's mix
+        // made its 33 m shell a red-brick slab behind Marble Arch.
+        var b = new Building("osm-107065569", "The Cumberland Hotel", [[527830, 181000], [527920, 181000], [527920, 181080], [527830, 181080]], 30, 33, "brick");
+        var tags = new FacadeTags("Great Cumberland Place", Eaves: 30.7, Ridge: 37.9, Roof: "flat", Shop: "food", Units: 3);
+        Assert.Equal(LondonMasonry.Stone, LondonArchitecture.For(b, 527875, 181040, tags).Masonry);
+    }
+
+    [Fact]
+    public void ASmallWhiteGardenBuildingIsStuccoNotAServiceBox()
+    {
+        // Park Crescent Gardens' single-storey building (OSM 163827146: building:colour white, 1 level; the LiDAR's 2.9 m flat roof)
+        // read as a dark grey cube: under 3.8 m every building took the service finish whatever OSM said.
+        var b = new Building("osm-163827146", "", [[528765.4, 182170.5], [528770.1, 182171.9], [528767.7, 182175.8], [528764.3, 182173.9]], 28.19, 3.2, "brick");
+        Assert.Equal(LondonMasonry.Stucco, LondonArchitecture.For(b, 528767, 182173, new FacadeTags(Levels: 1, Colour: "white")).Masonry);
+        Assert.Equal(LondonMasonry.Service, LondonArchitecture.For(b, 528767, 182173).Masonry);                      // untagged: as before
+        Assert.Equal(LondonMasonry.Service, LondonArchitecture.For(b, 528767, 182173, new FacadeTags(Colour: "grey")).Masonry);
+    }
+
+    [Fact]
     public void LondonBrickFallbacksVaryByBuilding()
     {
         var b = new Building("osm-example", "", [], 10, 13, "brick");

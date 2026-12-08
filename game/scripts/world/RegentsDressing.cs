@@ -15,11 +15,15 @@ public partial class RegentsDressing : Node3D {
   /// the lane check), else the ride's world (london_p1's chunks, game/world/london_p1/regents.tscn).</summary>
   internal (double E, double N)? Origin { get; init; }
 
+  /// <summary>The kit's set (WorldKit.Regents, parsed once at load): SceneryBuilder passes it; in the network the ChunkStreamer, this
+  /// scene's parent, holds it. Load() only when neither does.</summary>
+  internal RegentsSet? Regents { get; init; }
+
   internal static RegentsSet Load() => OS.GetCmdlineUserArgs().Contains("--nearby-off") || !Godot.FileAccess.FileExists(ManifestPath)
     ? RegentsSet.Empty : RegentsSet.Parse(Godot.FileAccess.GetFileAsString(ManifestPath), path => ResourceLoader.Exists(path));
 
   public override void _Ready() {
-    var set = Load();
+    var set = Regents ?? (GetParent() as ChunkStreamer)?.Kit.Regents ?? Load();
     if (set.Sites.Count == 0) return;
     var origin = Origin ?? (App.I.World.World.Origin.E, App.I.World.World.Origin.N);
     var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/regents_stucco.gdshader") };

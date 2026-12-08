@@ -207,7 +207,7 @@ public static class SceneryBuilder {
     Planting.Add(steps, world, hm, kit, (_, _) => true, roads, WorldLoader.ReadLife(world.Area).Footpaths, is_, // M1's footpaths: kept clear, and tufted
       Planting.Props(oe, on, lamps, benches, bins));
     steps.Add(p => Aviary(p, hm, L, kit));
-    if (kit.Regents.Sites.Count > 0) steps.Add(p => p.AddChild(new RegentsDressing { Origin = (oe, on) })); // the Nash terraces, as the network's
+    if (kit.Regents.Sites.Count > 0) steps.Add(p => p.AddChild(new RegentsDressing { Origin = (oe, on), Regents = kit.Regents })); // the Nash terraces, as the network's
     // Hand-placed props: drop them into this scene without touching code.
     steps.Add(p => { if (ResourceLoader.Exists("res://world/regents_park/Dressing.tscn")) p.AddChild(GD.Load<PackedScene>("res://world/regents_park/Dressing.tscn").Instantiate()); });
     var scenery = new Node3D { Name = "Scenery" };
@@ -269,7 +269,7 @@ public static class SceneryBuilder {
       var w = MathF.Round((float)(b.WidthM > 0 ? b.WidthM : 6));
       var xf = new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2(-dir.Z, dir.X) + MathF.PI / 2, 0)), pos + new Vector3(0, 0.1f, 0));
       BarrierUnits(bxf, xf, w, kit, SideStreetClosure.Row(b.E, b.N, b.HeadingRad, w, SideStreetClosure.HeightNear(sides, b.E, b.N, 3) + WorldLoader.SideLift, hm.HeightAt));
-      if (b.Gate) GatePiers(RegentsSet.InPark(b.E, b.N) ? rxf : gxf, xf, w); // the park's gates: Nash piers
+      if (b.Gate) GatePiers(kit.Regents.InPark(b.E, b.N) ? rxf : gxf, xf, w); // the park's gates: Nash piers
     }
     AddBarriers(steps, bxf, kit);
     foreach (var (k, l) in gxf) steps.Add(p => Multi(p, $"Gate_{k.Item1}_{k.Item2}", kit.Pier, l, TileCentre(k), BarrierRange));
@@ -354,7 +354,8 @@ public static class SceneryBuilder {
         : (LondonArchitecture?)null;
       if (!buckets.TryGetValue(key, out var l)) buckets[key] = l = new();
       var replacement = frontages?.Fit(b, world);
-      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)b.HeightM + SinkM, omitWalls: replacement, architecture: finish));
+      var top = london ? LondonFrontages.ShellHeight(b, kit.Frontages?.Facades.Tags(b.Id)) : b.HeightM;   // M12: Selfridges to its LiDAR eaves
+      l.Add(MeshBuilders.Extrude(fp, (float)b.BaseH - SinkM, (float)top + SinkM, omitWalls: replacement, architecture: finish));
     }
     foreach (var (k, l) in buckets) {
       var a = MeshConvert.Arrays(MeshBuilders.Merge(l), out var centre); var name = $"B_{k.Item1.Item1}_{k.Item1.Item2}_{k.Item2}";
@@ -700,7 +701,24 @@ public static class SceneryBuilder {
     }).ToList();
 
   // The landmark models are built once with the kit (main thread, at load: primitive meshes build there), then placed.
+  // The London Central Mosque's GLB (tools/assets/mosque.py, its origin at SITE, heights OD), finished as HeritageDressing finishes it in
+  // the network; the primitive only without it (or with --nearby-off).
+  const string MosqueGlb = "res://assets/models/landmarks/london-central-mosque.glb";
+  const double MosqueE = 527382, MosqueN = 182715.23;
   static void Mosque(Node parent, Building b, Func<double, double, double, Vector3> L, WorldKit kit) {
+    if (!OS.GetCmdlineUserArgs().Contains("--nearby-off") && ResourceLoader.Exists(MosqueGlb)) {
+      var scene = GD.Load<PackedScene>(MosqueGlb);
+      var node = scene.Instantiate<Node3D>();
+      node.Name = "LondonCentralMosque";
+      node.Position = L(MosqueE, MosqueN, 0);
+      parent.AddChild(node);
+      foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
+        mesh.VisibilityRangeEnd = 1500;
+        mesh.VisibilityRangeEndMargin = 50;
+        HeritageDressing.StoneFinish(mesh);
+      }
+      return;
+    }
     var (e, n) = Centroid(b.Footprint);
     LandmarkNode(parent, "LondonCentralMosque", e, n, b.BaseH, L).AddChild(new MeshInstance3D { Name = "Mesh", Mesh = kit.Mosque, Rotation = new Vector3(0, FootprintYaw(b), 0) });
   }

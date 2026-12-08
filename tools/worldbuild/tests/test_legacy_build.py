@@ -8,11 +8,11 @@ from worldbuild import build_area
 
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
 PINNED = {  # sha256 of the regents_park build at 8fc8cc9, before the network pipeline; changed on purpose since (each says why)
-    "world.json": "c9ff6c26960b723708561d1728805afc2aa64613e4722ccbbbfdf1cac041d5d8",   # M12: trees off drawn roads and walls; side streets (edges too) under the loop
-    "footpaths.json": "f87c0cc06c2f17ac718772077c64b94f31a08dd047dec72f1c31b69272b729d0",
-    "lanes.json": "6d14e93d57f377802844ce3dc7c7d11c5a34f66744dccc79049d915b6185ac40",
-    "poi.json": "462a5f026198ffb12f62d9184429529a5064c6b8d856fde4dead72a248dcc33f",   # M12: the trees moved (tree clusters)
-    "terrain.r32": "415aa72de470604248cb67afd4df8ce64dea72321472c5a3a57a6d2824391f1a",
+    "world.json": "227ac7814a3fb1e8a2db203fb0636fb2b561b3906f0ff3f4339b5e8aa6a62d36",   # M12: trees off drawn roads and walls; side streets (edges too) under the loop; terrain pads (heights by the terraces), padded at the second-pass survey (Doric Villa, 21-22 York Terrace East)
+    "footpaths.json": "d0149f9e7f37d9d41cd6906f22c2472ccf1afdf1347391cf9bedbac1b646eb6c",   # M12 terrain pads: paths on the levelled aprons (second-pass survey)
+    "lanes.json": "a06790366b97a3946007604b50ec34cf4bd416663b1051d9dd2327f7de9ce965",   # M12 terrain pads: Marylebone Road by Park Crescent
+    "poi.json": "fd9c3b466adca0ab9155f06378218470485b5ad438f9e419b2a4c8d857c9a715",   # M12: the trees moved (tree clusters); terrain pads
+    "terrain.r32": "d445d258fb7f4179e074aa237bf1914bd8d9fb124e6119c4a5d768dbc34c6b41",   # M12: terrain pads level the terraces' basement areas (second-pass survey)
     "landcover.u8": "4a8d3e1ab7d1aa884552913b3ab8b75551affda1c826f197d946a31a00a9f918",   # M12: paved highway areas are never grass
 }
 

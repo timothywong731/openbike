@@ -25,7 +25,7 @@ REBUILT = {   # rebuilt whole: their own tests check them
     "landmarks/palace-furniture": "M10 palace-group, test_palace.py and test_memorial.py",
     "landmarks/apsley-gate": "M10 Hyde Park Corner: QA fit, park_landmarks.verify",
     "landmarks/marble-arch": "M11 hyde-west: measured elevation, test_hyde_west.py",
-    "landmarks/serpentine-bridge": "M11 hyde-west: rebuilt from OSM, LiDAR and HE 1217600, test_hyde_west.py",
+    "landmarks/serpentine-bridge": "M11 hyde-west: rebuilt from OSM, LiDAR and HE 1217600; M12 relaid on its banks, test_hyde_west.py",
     "landmarks/apsley-house": "M10 Hyde Park Corner: OSM/LiDAR fit, test_hpc.py",
     "landmarks/memorial-gates": "M10 Hyde Park Corner: piers on OSM, test_hpc.py",
     "landmarks/wellington-arch": "M10 Hyde Park Corner, test_hpc.py",
@@ -34,7 +34,7 @@ REBUILT = {   # rebuilt whole: their own tests check them
     "urban/mall-garden-wall": "Mall Task 7, test_mall_walls.py",
     "landmarks/london-central-mosque": "M11 regents: rebuilt from OSM and LiDAR (E8), test_regents.py",
 }
-REBUILT |= {f"frontages/{f['file']}": "F1 facades: relief and rooflines, test_frontages.py"   # all 72 elevations
+REBUILT |= {f"frontages/{f['file']}": "F1 facades: relief and rooflines, test_frontages.py"   # all 77 elevations (M12: 5 new)
             for family in json.loads((ROOT / "game/assets/manifest/frontages.json").read_text(encoding="utf-8"))["families"]
             for f in family["files"]}
 RETIRED = {f"urban/{n}" for n in ("plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",

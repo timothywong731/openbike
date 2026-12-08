@@ -60,7 +60,8 @@ material name (`AssetLibrary.Specular`).
 | slate | #958587 | #7e7371 | #3b3b42 | **#897f80** | Hyde Park Barracks mansards, Westminster roofs |
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
 | gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial and Park Crescent |
-| bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
+| bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups (the albedo of the Memorial groups and the other statues: `facet.py` bronze) |
+| dark bronze (Landseer lions) | - | - | - | **#2c2925** (cavity #121311, worn ridge #4a4136: `facet.py` dark-bronze) | the lions' near-black patina, as Napier's and George IV's read: at #59504e the golden-hour sun read their broad flanks gold |
 | cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234), as London Iron | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
 | asphalt | #8b7b80 | #7b707b | #6f6674 | **#807579** | Westminster, Whitehall |
@@ -98,7 +99,9 @@ What the table says:
   luma 0.15; Overcast's 0.25, 0.15's 0.44). Sun, sky and lift together now stay under that unlifted golden-hour peak in every
   light (`LightRigTests`). Jersey median (luma), fix round 2026-12-07: golden hour sunlit #ff913c (0.64; the ground round the rider
   as bright as at 0.4: no glow of its own), in shade #b44406 (0.34, 0.15's 0.34); midday in shade #c55106 (0.39); Overcast in shade
-  #dd640f (0.47, above The Mall's red road at 0.40). Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow
+  #dd640f (0.47, above The Mall's red road at 0.40). Re-measured under M12's #ffe6d0 sun (0.17 gates): golden hour sunlit #f4954a,
+  in shade #a6400c (0.32); under the 0.17 fix's #ffd8b0: sunlit #fe9243 (0.64), in shade #a64007 (0.32), so neither sun lifts the rider
+  past the 2026-12-07 values. Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow
   (the road's by more than half) and left the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not
   change.
 
@@ -182,7 +185,7 @@ people, landmarks) switch on their own distance.
 | railing / fence, per 2 m section | 250 m tile | 900 | 250 | 217 m +-20 | 400 m | High only | 596-828 |
 | shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
 | tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TileTreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
-| frontage module | 500 m (a chunk, `FrontageDressing`) | 4500 | 1500 (not built: needs per-tile switching inside the 500 m batch) | 250 m | 1500 m + the batch's radius (`FrontageDressing`) | on | 810-4507 |
+| frontage module | 500 m (a chunk, `FrontageDressing`; M12 measured 250 m cells: +4 to +12 draw calls a route for no fewer primitives, so 500 m stays) | 4500 | 1500 (not built: needs per-tile switching inside the 500 m batch) | 250 m | 1500 m + the batch's radius (`FrontageDressing`) | on | 810-4507 |
 | hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
 | vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
 
@@ -192,6 +195,69 @@ people, landmarks) switch on their own distance.
   new asset family adds draw calls per tile in view; check the perf gate's draw-call count (795 at 0.11.0;
   877-879 at 0.13 on regents-hyde-park, Forward+ High, with the street, park and life kits).
 - The scripts assert their budgets when they build (`KitMesh.finish(name, budget)`), and `build_assets.py` reports each GLB's count.
+
+**Hero LOD audit (M12, 0.17.0).** No hero has an authored LOD1: each draws its one GLB to 1500 m (`HeritageDressing`,
+`PalaceDressing`) or 2000 m (`RegentsDressing`) on Godot's import-generated LODs (`generate_lods`, the High preset's 1 px threshold).
+Audited at 0.16 (264d5b7) with a scratch harness: each GLB alone in golden-hour light from the WSW, 1920x1080, the camera 1.7 m above
+its base at 150, 300, 600 and 1000 m, triangles drawn with the LOD threshold at 1 px and at 0, and the two frames compared. The import
+LOD never visibly breaks a hero (mean pixel difference from LOD0 at most 1.4/255, on a 3 px gate pier at 1000 m), but on these
+flat-shaded, hard-edged meshes it seldom drops anything before 1000 m: 22 of the 48 are over 15 000 at 150 m and 36 over 4 000 at 600 m.
+In the perf gate's profile the heroes cost 1.5-5.5 % of the rendered primitives (regents-hyde-park 0.12 M of 7.90 M,
+regents-park-outer-circle 0.18 M of 6.87 M, hyde-park-corner-charing-cross 0.48 M of 8.72 M, with heroes hidden for the difference)
+and 12-75 draw calls, with no GPU-time difference above the load noise and the gate met. **Decision: none authored.** A hero gets a
+`<name>-lod1.glb` (a planar-decimate script in `tools/assets/`, wired near and far like `StatueDressing`) when a profile shows it costs:
+a GPU-bound High frame, or a 1 % low under 45 that hiding the heroes cures.
+
+| hero | placed by | LOD0 | drawn at 150 m (budget 15 000) | at 600 m (budget 4 000) | at 1000 m |
+|---|---|---|---|---|---|
+| admiralty-arch | Heritage | 43,283 | 43,283 over | 42,887 over | 41,350 |
+| apsley-gate | Heritage | 19,896 | 19,896 over | 17,400 over | 7,998 |
+| marble-arch | Heritage | 20,452 | 18,784 over | 8,982 over | 8,982 |
+| wellington-arch | Heritage | 13,580 | 13,580 pass | 13,580 over | 13,580 |
+| apsley-house | Heritage | 9,212 | 9,212 pass | 7,724 over | 7,724 |
+| serpentine-south | Heritage | 5,738 | 5,738 pass | 3,098 pass | 1,690 |
+| serpentine-north | Heritage | 3,750 | 3,750 pass | 3,696 pass | 3,696 |
+| memorial-gates | Heritage | 4,128 | 4,128 pass | 3,140 pass | 1,524 |
+| achilles-pedestal | Heritage | 96 | 96 pass | 96 pass | 96 |
+| nelson-column | Heritage | 18,728 | 10,404 pass | 6,242 over | 6,242 |
+| trafalgar-square | Heritage | 28,023 | 28,023 over | 22,755 over | 5,573 |
+| serpentine-bridge | Heritage | 26,124 | 26,124 over | 26,124 over | 26,124 |
+| duke-of-york-column | Heritage | 1,880 | 1,298 pass | 750 pass | 458 |
+| mall-artillery-memorial | Heritage | 1,610 | 1,610 pass | 962 pass | 882 |
+| horse-guards | Heritage | 27,549 | 27,549 over | 27,549 over | 25,133 |
+| st-martin-in-the-fields | Heritage | 18,386 | 18,386 over | 9,162 over | 8,522 |
+| national-gallery | Heritage | 28,558 | 28,558 over | 28,558 over | 28,558 |
+| canada-house | Heritage | 30,684 | 30,684 over | 30,684 over | 24,056 |
+| south-africa-house | Heritage | 22,268 | 22,268 over | 22,268 over | 22,268 |
+| grand-buildings | Heritage | 38,056 | 38,056 over | 38,056 over | 38,056 |
+| london-central-mosque | Heritage | 5,560 | 5,560 pass | 5,560 over | 5,560 |
+| hyde-park-barracks | Heritage | 11,856 | 11,856 pass | 11,856 over | 11,856 |
+| serpentine-lido | Heritage | 8,572 | 6,050 pass | 6,050 over | 4,466 |
+| joy-of-life-fountain | Heritage | 2,244 | 1,384 pass | 414 pass | 414 |
+| cumberland-gate-lodge | Heritage | 816 | 816 pass | 816 pass | 144 |
+| buckingham-palace | Palace | 20,960 | 20,960 over | 20,960 over | 20,960 |
+| victoria-memorial | Palace | 7,592 | 4,582 pass | 4,134 over | 3,366 |
+| palace-furniture | Palace | 45,124 | 45,052 over | 37,748 over | 35,244 |
+| cumberland-terrace | Regents | 29,998 | 29,998 over | 29,998 over | 29,998 |
+| chester-terrace | Regents | 36,954 | 36,954 over | 36,954 over | 16,326 |
+| cambridge-terrace | Regents | 8,754 | 8,754 pass | 8,754 over | 2,074 |
+| gloucester-gate | Regents | 14,418 | 14,418 pass | 14,418 over | 14,418 |
+| park-crescent-west | Regents | 30,934 | 30,934 over | 30,934 over | 30,934 |
+| park-crescent-east | Regents | 30,038 | 30,038 over | 30,038 over | 30,038 |
+| park-square-west | Regents | 10,690 | 10,690 pass | 10,690 over | 4,764 |
+| park-square-east | Regents | 11,998 | 11,998 pass | 11,998 over | 11,998 |
+| st-andrews-place | Regents | 6,895 | 6,895 pass | 6,895 over | 6,895 |
+| ulster-terrace | Regents | 7,712 | 7,712 pass | 7,712 over | 3,206 |
+| york-terrace-east | Regents | 21,812 | 21,812 over | 21,812 over | 9,120 |
+| york-terrace-west | Regents | 27,107 | 27,107 over | 27,107 over | 11,489 |
+| cornwall-terrace | Regents | 22,447 | 22,447 over | 22,447 over | 22,447 |
+| clarence-terrace | Regents | 13,001 | 13,001 pass | 13,001 over | 4,731 |
+| sussex-place | Regents | 25,517 | 25,517 over | 25,517 over | 25,517 |
+| hanover-terrace | Regents | 18,117 | 18,117 over | 18,117 over | 8,385 |
+| clarence-gate-lodge | Regents | 620 | 620 pass | 620 pass | 276 |
+| hanover-gate-lodge | Regents | 426 | 426 pass | 426 pass | 154 |
+| gloucester-gate-lodge | Regents | 2,796 | 2,796 pass | 2,796 pass | 300 |
+| regents-gate-pier | Regents | 144 | 144 pass | 144 pass | 12 |
 
 ## 6. Names, pivots and files
 

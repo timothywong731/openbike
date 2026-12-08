@@ -169,9 +169,12 @@ public static class RoadMarkings
     public const double StopLineW = 0.2, StopBackM = 3.0, AslDepthM = 5.0;   // 1001 stop line; 1001.2 advanced stop line box
     // Crossings: 1048 zebra stripes (0.6 m white, 0.6 m gap), crossing 3 m wide; 1003.1 give way 1.1 m before; 1001.3 zig-zags 8 x 2 m,
     // 500 mm across the 100 mm line's outer edges (the Pedestrian Crossing Regulations 1997 drawing TSRGD 2016 carries on: apexes 0.2 m
-    // either side of the line's centre), within 250 mm of the kerb; 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
+    // either side of the line's centre), 250 mm from the kerb; 1055.1 studs as broken lines; squares (cycle crossings) 0.5 m at 1 m.
     public const double CrossingHalfM = 1.5, StripeW = 0.6, StripePitchM = 1.2, ZebraGiveWayM = 1.1, ZigM = 2, Zigs = 8, ZigAmpM = 0.20;
     public const double SquareM = 0.5, SquarePitchM = 1.0;
+    /// <summary>A signal crossing with another road this close along the street (a junction's crossing, set back by the corner's
+    /// radius: its <see cref="CrossingLine.Clear"/>) belongs to the signal junction: no zig-zags.</summary>
+    public const double JunctionCrossingM = 15;
     // Kerbside (1018.1 double yellow, 1017 single, red routes the same in red; 1028.4 bays): from the kerb face.
     public const double KerbLine1M = 0.25, KerbLine2M = 0.45, BayM = 2.0;
     public const double BusLaneM = 3.0, BusLineW = 0.25, CycleLaneM = 1.5, CycleLineW = 0.15, TextEveryM = 150, SymbolEveryM = 100;
@@ -297,7 +300,7 @@ public static class RoadMarkings
         crossings.Sort((a, b) => a.S.CompareTo(b.S));
 
         var blockedCentre = new List<(double, double)>(); var hazard = new List<(double, double)>(); var blockedKerbside = new List<(double, double)>();
-        var blockedLanes = new List<(double, double)>();
+        var blockedLanes = new List<(double, double)>(); var zigAreas = new List<(double A, double Z)>();
 
         foreach (var (s, c) in crossings)
         {
@@ -318,22 +321,18 @@ public static class RoadMarkings
                     if (c.Kind == "zebra") Across(marks, at, o0, o1, TransverseW, Paint.White, GiveWayDashM, GiveWayGapM);
                     else Across(marks, at, o0, o1, StopLineW, Paint.White);
                 }
-                // 1001.3 zig-zags at both kerbs and the centre, both sides of the crossing
-                foreach (var dir in new[] { 1, -1 })
-                {
-                    var (a, z) = dir > 0 ? (s + zig0, s + zig0 + Zigs * ZigM) : (s - zig0 - Zigs * ZigM, s - zig0);
-                    blockedKerbside.Add((a, z)); blockedCentre.Add((a, z));
-                    var lines = new List<Func<double, double>> { q => -Half(q) + 0.45, q => Half(q) - 0.45 };
-                    if (f > 0 && b > 0) lines.Add(q => Lanes(span.Tags, span.Rev, Half(q) * 2).CentreFrac * Half(q));
-                    foreach (var o in lines)
-                        for (var k = 0; k < Zigs; k++)
-                        {
-                            double q0 = a + k * ZigM, q1 = q0 + ZigM;
-                            if (q0 < 0 || q1 > len) continue;
-                            var sign = k % 2 == 0 ? -1 : 1;
-                            marks.Add(new Mark(q0, o(q0) + sign * ZigAmpM, q1, o(q1) - sign * ZigAmpM, LineW, Paint.White));
-                        }
-                }
+                // 1001.3 zig-zags: a stand-alone crossing's controlled area, Zigs marks each side, ending 0.5 m short of the next road's
+                // mouth (two marks or none). A junction's signal crossings have none (TSRGD 2016 Sch. 14, TSM ch. 5): their stop lines and
+                // studs only. Both from the crossing's Clear, measured over the whole road set: never from this chunk's own side roads.
+                // A car-free track has none: no motor traffic to keep from stopping or overtaking there.
+                var (ahead, behind) = ClearAlong(c, t, s);
+                if ((road.Cars || Carriageway(span.Tags)) && (c.Kind == "zebra" || Math.Min(ahead, behind) > JunctionCrossingM))
+                    foreach (var dir in new[] { 1, -1 })
+                    {
+                        var room = Math.Min(dir > 0 ? ahead : behind, dir > 0 ? len - s : s) - zig0;   // to the next road or the road's end
+                        var n = Math.Min(Zigs, (int)Math.Floor((room - 0.5) / ZigM + 1e-9));
+                        if (n >= 2) zigAreas.Add(dir > 0 ? (s + zig0, s + zig0 + n * ZigM) : (s - zig0 - n * ZigM, s - zig0));
+                    }
                 blockedCentre.Add((s - zig0, s + zig0)); blockedKerbside.Add((s - zig0, s + zig0)); blockedLanes.Add((s - zig0, s + zig0));
                 // 1029 LOOK RIGHT / LOOK LEFT on the carriageway at each kerb, read from the kerb
                 var oneway = f == 0 ? -1 : b == 0 ? 1 : 0;
@@ -374,6 +373,31 @@ public static class RoadMarkings
                         marks.Add(new Mark(s - 1.4, (o0 + o1) / 2, s + 1.4, (o0 + o1) / 2, depth, controlled ? Paint.TactileRed : Paint.TactileBuff,
                             Glyph.Blister, Up.Ahead, Layer.Footway));
                     }
+        }
+
+        // The controlled areas' zig-zags at both kerbs and the centre, laid once: two crossings' areas that meet run on as one between them
+        // (TSM ch. 5), its marks stretched to fit, so the marks stay in step and never cross (laid twice they made diamonds).
+        zigAreas.Sort();
+        var areas = new List<(double A, double Z)>();
+        foreach (var r in zigAreas)
+            if (areas.Count > 0 && r.A <= areas[^1].Z + 1e-6) areas[^1] = (areas[^1].A, Math.Max(areas[^1].Z, r.Z));
+            else areas.Add(r);
+        foreach (var (a, z) in areas)
+        {
+            blockedKerbside.Add((a, z)); blockedCentre.Add((a, z));
+            var span = spans[SpanAt((a + z) / 2).I];
+            var (f, b, _) = Lanes(span.Tags, span.Rev, Half((a + z) / 2) * 2);
+            // the kerb lines' outer edges 250 mm from the kerb (0.50 - ZigAmpM - LineW / 2: SI 1997/2400 diagram 1)
+            var lines = new List<Func<double, double>> { q => -Half(q) + 0.50, q => Half(q) - 0.50 };
+            if (f > 0 && b > 0) lines.Add(q => Lanes(span.Tags, span.Rev, Half(q) * 2).CentreFrac * Half(q));
+            var count = Math.Max(2, (int)Math.Round((z - a) / ZigM));
+            foreach (var o in lines)
+                for (var k = 0; k < count; k++)
+                {
+                    double q0 = a + (z - a) * k / count, q1 = a + (z - a) * (k + 1) / count;
+                    var sign = k % 2 == 0 ? -1 : 1;
+                    marks.Add(new Mark(q0, o(q0) + sign * ZigAmpM, q1, o(q1) - sign * ZigAmpM, LineW, Paint.White));
+                }
         }
 
         // Road ends: give way where the way gives way, else just stop the centre line at the junction.
@@ -564,6 +588,16 @@ public static class RoadMarkings
             foreach (var (a, z) in Subtract(kerbClear[side], bare).Where(r => r.Item2 - r.Item1 >= 2))
                 kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));
         return (marks, kerbs, beacons);
+    }
+
+    /// <summary>A controlled crossing's <see cref="CrossingLine.Clear"/> at s on this track: metres clear ahead (+s) and behind
+    /// (infinite when it has none): ahead is the crossing's left where the track heads to the left of its line as drawn.</summary>
+    static (double Ahead, double Behind) ClearAlong(CrossingLine c, Track t, double s)
+    {
+        if (c.Clear is not [var left, var right]) return (double.PositiveInfinity, double.PositiveInfinity);
+        var (_, _, _, te, tn) = t.At(s);
+        double de = c.Points[^1][0] - c.Points[0][0], dn = c.Points[^1][1] - c.Points[0][1];
+        return de * tn - dn * te > 0 ? (left, right) : (right, left);
     }
 
     /// <summary>The atlas arrow for one lane of turn:lanes ("through", "left;through", ...), or null (none, or one not drawn).</summary>
