@@ -107,6 +107,18 @@ public class LondonFrontageTests
             }
     }
 
+    [Fact]
+    public void ClublandKeepsItsPalazziWithoutNashsPavilions()
+    {
+        // A long Carlton terrace front (seven bays or more) has Nash's pavilions in its second and last-but-one bays; wave G (0.17
+        // review: twelve pavilions on Pall Mall's clubhouses) not in Clubland, whose fronts are each one club's palazzo.
+        var kit = FrontageKitTests.Shipped().ToDictionary(f => f.Bay);
+        var wall = new LondonWall(0, LondonBay.CarltonTerrace, 0, 0, 1, 0, 40, 8, LondonRoof.Parapet);
+        LondonBay[] Bays(string street) => [.. LondonFrontages.Looks(wall, 7, new FacadeTags(street), kit, [wall]).Select(l => l.Bay)];
+        Assert.Equal([1, 6], Bays("Carlton House Terrace").Select((b, i) => (b, i)).Where(x => x.b == LondonBay.CarltonPavilion).Select(x => x.i));
+        Assert.DoesNotContain(LondonBay.CarltonPavilion, Bays("Pall Mall"));
+    }
+
     static readonly double[][] Plot = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
 
     static LondonWall[] Fronts(FacadeTags tags, double height, bool kit = true, double[][]? ring = null, string id = "osm-5") =>

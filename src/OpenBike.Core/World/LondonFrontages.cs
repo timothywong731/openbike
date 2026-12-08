@@ -468,16 +468,18 @@ public sealed class LondonFrontages
     }
 
     /// <summary>The bays FrontageDressing draws along a fitted wall, in order: each one's family (Carlton's pavilions stand in the
-    /// terrace's second and last-but-one bays), elevation (Appearance; LondonFacades.Elevation's pub front), paint, sign-atlas row and
+    /// terrace's second and last-but-one bays, not in Clubland), elevation (Appearance; LondonFacades.Elevation's pub front), paint, sign-atlas row and
     /// display. kit: the families (their sign rows); walls: the building's fitted walls.</summary>
     public static IEnumerable<LondonBayLook> Looks(LondonWall wall, uint seed, FacadeTags? tags, IReadOnlyDictionary<LondonBay, FrontageFamily> kit,
         IReadOnlyList<LondonWall> walls)
     {
         var trade = tags?.Shop;   // F3: the fascias read the trade OSM maps in the building
+        // Wave G: Clubland's fronts are each one club's palazzo, without Nash's pavilions (twelve stood on Pall Mall's clubhouses).
+        var pavilions = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && kit.ContainsKey(LondonBay.CarltonPavilion)
+            && !LondonFacades.IsClubland(tags?.Street);
         for (var i = 0; i < wall.Count; ++i)
         {
-            var type = wall.Bay == LondonBay.CarltonTerrace && wall.Count > 6 && (i == 1 || i == wall.Count - 2)
-                && kit.ContainsKey(LondonBay.CarltonPavilion) ? LondonBay.CarltonPavilion : wall.Bay;
+            var type = pavilions && (i == 1 || i == wall.Count - 2) ? LondonBay.CarltonPavilion : wall.Bay;
             var (variant, paint, sign, display) = Appearance(seed, wall, i, wall.Roof);
             variant = LondonFacades.Elevation(type, variant, trade);   // M12: the pub fronts only where OSM maps a pub
             var files = kit[type].Files;
