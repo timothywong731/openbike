@@ -46,8 +46,8 @@ public partial class Glyph : Control {
         break;
       case Kind.Climb: DrawColoredPolygon([P(0.02f, 0.88f), P(0.36f, 0.3f), P(0.5f, 0.52f), P(0.66f, 0.16f), P(0.98f, 0.88f)], c); break;
       case Kind.Flame:
-        DrawCircle(P(0.5f, 0.64f), s * 0.28f, c);
-        DrawColoredPolygon([P(0.23f, 0.6f), P(0.34f, 0.3f), P(0.5f, 0.04f), P(0.6f, 0.3f), P(0.68f, 0.22f), P(0.77f, 0.6f)], c);
+        DrawCircle(P(0.5f, 0.68f), s * 0.27f, c); // a round base under three tongues: a flame, not a drop
+        DrawColoredPolygon([P(0.23f, 0.66f), P(0.27f, 0.4f), P(0.38f, 0.5f), P(0.43f, 0.22f), P(0.54f, 0.02f), P(0.6f, 0.3f), P(0.71f, 0.16f), P(0.79f, 0.5f), P(0.77f, 0.66f)], c);
         break;
       case Kind.Gauge: // a dial and its needle: training stress
         Ring(P(0.5f, 0.66f), s * 0.4f, Mathf.Pi, Mathf.Tau);
