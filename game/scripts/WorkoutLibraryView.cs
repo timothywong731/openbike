@@ -27,7 +27,7 @@ public partial class WorkoutLibraryView : Control {
   GridContainer _grid = null!; VBoxContainer _detail = null!;
   ScrollContainer _gridScroll = null!, _detailScroll = null!;
   Control _gridPage = null!, _detailPage = null!;
-  Label _count = null!, _dName = null!, _dDesc = null!;
+  Label _count = null!, _none = null!, _dName = null!, _dDesc = null!;
   HBoxContainer _dMeta = null!;
   Button _importBtn = null!, _selectBtn = null!, _startBtn = null!;
   WorkoutGraph _dGraph = null!; Control _dPlot = null!, _dFtpLine = null!; ZoneStrip _dZones = null!; int _dTopW;
@@ -92,6 +92,8 @@ public partial class WorkoutLibraryView : Control {
     _count = Ui.Label("", "Heavy"); _count.AddThemeFontSizeOverride("font_size", 18); _count.SizeFlagsHorizontal = SizeFlags.ExpandFill; _count.SizeFlagsVertical = SizeFlags.ShrinkCenter; head.AddChild(_count);
     _importBtn = Ui.Button("Import .zwo…", () => _dialog.PopupCentered(new Vector2I(900, 600)), minW: 180); head.AddChild(_importBtn);
     _grid = new GridContainer { Columns = 4, SizeFlagsHorizontal = SizeFlags.ExpandFill }; _grid.AddThemeConstantOverride("h_separation", 16); _grid.AddThemeConstantOverride("v_separation", 16);
+    // the empty message sits above the grid, not in it: a grid splits its width over every column, so it would get a card's width
+    _none = Ui.Label("", "Num", wrap: true); _none.Visible = false; mid.AddChild(_none);
     _gridScroll = Scroll(_grid); _gridScroll.SizeFlagsVertical = SizeFlags.ExpandFill; mid.AddChild(_gridScroll);
     _gridScroll.Resized += () => _grid.Columns = Math.Max(1, (int)((_gridScroll.Size.X - 12) / (CardW + 16))); // as many cards a row as fit
     body.AddChild(mid);
@@ -179,7 +181,8 @@ public partial class WorkoutLibraryView : Control {
     var shown = App.I.Workouts.Where(e => InCategory(e, _cat) && InDuration(e.Workout, _dur)).ToList();
     _count.Text = $"{shown.Count} WORKOUT{(shown.Count == 1 ? "" : "S")}" + (_cat == "All" ? "" : " · " + _cat.ToUpperInvariant());
     foreach (var e in shown) _grid.AddChild(_cards[e.Id] = Card(e));
-    if (shown.Count == 0) _grid.AddChild(Ui.Label(_cat == "Custom" ? "No custom workouts yet. Import a .zwo file to add one." : "No workouts match this filter.", "Num", wrap: true));
+    _none.Visible = shown.Count == 0;
+    _none.Text = _cat == "Custom" ? "No custom workouts yet. Import a .zwo file to add one." : "No workouts match this filter.";
     if (shown.All(e => e.Id != _selId)) _selId = shown.FirstOrDefault()?.Id;
     MarkCards();
   }

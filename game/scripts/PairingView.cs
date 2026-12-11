@@ -7,7 +7,8 @@ namespace OpenBike;
 /// <summary>The pairing page: a row of big tiles, one per kind of reading. Power source (the trainer's watts), Cadence (its rpm: the
 /// Atom sends both, so this tile follows the trainer), Heart rate (bpm) and Controls (the Atom's shifters change gear inside the bike, so
 /// there is nothing to pair). Each shows a drawn icon, its live reading, the device's name and a strip under it: CONNECTED with a tick,
-/// Search when none is chosen, or what the link is doing. A tile with a device is blue, one asking to search orange. Tapping a tile asks
+/// Search when none is chosen, or what the link is doing. Each tile is a navy card framed in its state's accent (green connected, orange
+/// to search, amber connecting, red failed; Controls in the secondary blue). Tapping a tile asks
 /// Main to scan for that kind of device. Below: the Simulated bike toggle, the not-found hint and a big LET'S GO. Readings arrive on the
 /// connectors' threads and are only stored there; the page redraws four times a second on the main thread, and a reading older than
 /// SensorStatus.StaleAfterS shows as "--".</summary>
@@ -99,17 +100,20 @@ public partial class PairingView : Control {
   /// OpenBike sends in SIM mode), so this tile only says so; it is not a button.</summary>
   static Control ControlsTile() {
     var p = new PanelContainer { CustomMinimumSize = new Vector2(TileW, TileH), Name = "ControlsTile", TooltipText = "The Atom's shifters change gear inside the bike. Ride in SIM mode (not ERG) and the gears work as on the road." };
-    p.AddThemeStyleboxOverride("panel", Ui.Flat(Ui.Blue, 14));
+    p.AddThemeStyleboxOverride("panel", CardStyle(Ui.Panel, Ui.Blue));
     var body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; body.AddThemeConstantOverride("separation", 4);
     var g = new Glyph { Icon = Glyph.Kind.Shifter, CustomMinimumSize = new Vector2(84, 84), SizeFlagsHorizontal = SizeFlags.ShrinkCenter }; body.AddChild(g);
     var l = Ui.Label("Your Atom's shifters change gear inside the bike. They work in SIM mode.", "Small", wrap: true); l.HorizontalAlignment = HorizontalAlignment.Center; body.AddChild(l);
-    var frame = Frame("Controls", body, out var box, out var strip, out _);
-    strip.Text = "BUILT IN"; box.AddThemeStyleboxOverride("panel", StripStyle(Ui.Navy));
+    var frame = Frame("Controls", body, out var box, out var strip, out var tick);
+    strip.Text = "BUILT IN"; tick.Tint = Colors.White; box.AddThemeStyleboxOverride("panel", StripStyle(Ui.Blue));
     p.AddChild(frame);
     return p;
   }
 
-  static StyleBoxFlat StripStyle(Color c) => new() { BgColor = c, CornerRadiusBottomLeft = 14, CornerRadiusBottomRight = 14 };
+  const int R = 16;
+  static StyleBoxFlat StripStyle(Color c) => new() { BgColor = c, CornerRadiusBottomLeft = R, CornerRadiusBottomRight = R, AntiAliasing = true };
+  /// <summary>An OpenBike card (translucent navy) framed in the state's accent; the strip, in the same accent, merges into the frame.</summary>
+  static StyleBoxFlat CardStyle(Color fill, Color accent) { var b = Ui.Flat(fill, R); b.SetBorderWidthAll(3); b.BorderColor = accent; return b; }
 
   public void Open() { Visible = true; _since = 1; Ui.Sfx("ui_open"); }
   public void Close() { Visible = false; Subscribe(null, null); }
@@ -156,17 +160,17 @@ public partial class PairingView : Control {
     _ride.TooltipText = App.I.CanRide ? "" : "Choose a trainer or turn on Simulated bike";
   }
 
-  // A device chosen: a blue tile, its strip dark with CONNECTED and a green tick (or what the link is doing, in amber or red); none
-  // chosen: an orange tile whose strip says Search.
+  // Every tile is an OpenBike navy card; the state is its accent, on the frame and the strip: connected green (CONNECTED and a tick),
+  // none chosen orange, the action colour (Search), connecting amber, failed red. Dark text on the bright strips, white on orange as on
+  // the pills.
   static void Paint(Tile t, SensorState st) {
     if (st == t.Shown) return;
     t.Shown = st;
-    var search = st == SensorState.Search;
-    var body = search ? Ui.Orange : Ui.Blue;
-    foreach (var n in new[] { "normal", "hover", "pressed" }) t.Button.AddThemeStyleboxOverride(n, Ui.Flat(n == "hover" ? body.Lightened(0.1f) : n == "pressed" ? body.Darkened(0.1f) : body, 14));
-    t.StripBox.AddThemeStyleboxOverride("panel", StripStyle(search ? body : Ui.Navy));
-    t.Tick.Visible = st == SensorState.Connected;
+    var accent = st switch { SensorState.Connected => Ui.Ok, SensorState.Search => Ui.Orange, SensorState.Connecting => Ui.Warn, _ => Ui.Bad };
+    foreach (var (n, fill) in new[] { ("normal", Ui.Panel), ("hover", Ui.Second), ("pressed", Ui.SecondDown) }) t.Button.AddThemeStyleboxOverride(n, CardStyle(fill, accent));
+    t.StripBox.AddThemeStyleboxOverride("panel", StripStyle(accent));
+    t.Tick.Visible = st == SensorState.Connected; t.Tick.Tint = Ui.Navy;
     t.Strip.Text = st switch { SensorState.Connected => "CONNECTED", SensorState.Search => "Search", _ => SensorStatus.Label(st) };
-    t.Strip.AddThemeColorOverride("font_color", st switch { SensorState.Connected or SensorState.Search => Colors.White, SensorState.Connecting => Ui.Warn, _ => Ui.Bad });
+    t.Strip.AddThemeColorOverride("font_color", st == SensorState.Search ? Colors.White : Ui.Navy);
   }
 }

@@ -19,7 +19,8 @@ namespace OpenBike;
 // Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
 //   --workout <id> preselects a workout; --workout-xml <file.zwo> preselects one from a file without importing it.
 //   Flags that save rides (--e2e, --e2e-workout, --e2e-race, --ride, --seed-ghost-rides) refuse to run without a --rides-dir under the temp folder.
-//   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit. --audio-world: with the
+//   --menu-shot <png> [--library [<id>]] [--library-cat <category>] [--import-zwo <file>]: screenshot of the menu or library (--library-cat:
+//     that category's grid, e.g. Custom), then quit. --audio-world: with the
 //     Audio & world card open (with --ride: opened from the ride menu); --audio-world mute then turns Music off and Effects to 0 with the
 //     card's own controls and prints the bus levels before and after.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu);
@@ -717,6 +718,7 @@ public partial class Main : Control {
     var lib = Array.IndexOf(args, "--library");
     if (lib >= 0) { var id = lib + 1 < args.Length && !args[lib + 1].StartsWith("--") ? args[lib + 1] : null; _library.Open(id, detail: id is not null); } // an id: its detail view
     if (App.Arg(args, "--import-zwo") is { } zwo) _library.Import(zwo);
+    if (App.Arg(args, "--library-cat") is { } cat) Press(_library, cat);
     var race = Array.IndexOf(args, "--race");
     if (race >= 0) _racePicker.Open(new RaceSetup(race + 1 < args.Length && int.TryParse(args[race + 1], out var n) ? n : 1, null, "PB"));
     if (args.Contains("--lap-ghosts")) { await Wait(1); ShowProfile(); _lapGhosts.ShowPopup(); }
