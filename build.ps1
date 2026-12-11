@@ -1,27 +1,10 @@
-# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-PackSfx] [-Version x.y.z]  (-World rebuilds the regents_park and
-# london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only; -PackSfx only rewrites content/sfx.7z)
-param([switch]$World, [switch]$NoLaneCheck, [switch]$PackSfx, [string]$Version = '0.18.0')
+# Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and
+# london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '0.18.0')
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
 function Run($exe, [string[]]$a) { & $exe @a; if ($LASTEXITCODE -ne 0) { throw "$exe failed ($LASTEXITCODE)" } }
-
-# The ElevenLabs sound effects (game/assets/SOURCES.md): their terms forbid making them available as isolated audio files, so git keeps
-# them only inside content/sfx.7z (AES-256, names hidden). The key stays off the repo: $env:OPENBIKE_SFX_KEY names its file, else
-# ~/.openbike/sfx.key. Without it a checkout builds a game with no sound effects (they are silent when missing), as with the music.
-$sevenZip = if ($env:SEVENZIP) { $env:SEVENZIP } elseif (Get-Command 7z -ErrorAction SilentlyContinue) { '7z' } else { 'C:/Program Files/7-Zip/7z.exe' }
-$sfxKeyFile = if ($env:OPENBIKE_SFX_KEY) { $env:OPENBIKE_SFX_KEY } else { Join-Path $HOME '.openbike/sfx.key' }
-$sfxKey = if (Test-Path $sfxKeyFile) { (Get-Content $sfxKeyFile -Raw).Trim() }
-if ($PackSfx) { # after new takes or masters (tools/sfx/README.md): rewrite the archive from the local files, then commit content/sfx.7z
-  if (-not $sfxKey) { throw "no sound key at $sfxKeyFile" }
-  $list = Join-Path ([IO.Path]::GetTempPath()) "openbike-sfx-$PID.txt"
-  @(Get-ChildItem game/assets/sfx -File -Include *.wav, *.mp3, *.ogg -Recurse) + @(Get-ChildItem content/sfx-raw -File -Recurse) |
-    ForEach-Object { [IO.Path]::GetRelativePath($PSScriptRoot, $_.FullName) } | Set-Content $list   # relative paths, stored as listed
-  Remove-Item content/sfx.7z -ErrorAction SilentlyContinue
-  try { Run $sevenZip @('a', '-t7z', '-mhe=on', '-mx=9', '-bso0', '-bsp0', "-p$sfxKey", 'content/sfx.7z', "@$list") } finally { Remove-Item $list }
-  return
-}
-if ($sfxKey -and (Test-Path content/sfx.7z)) { Run $sevenZip @('x', '-aos', '-bso0', '-bsp0', "-p$sfxKey", 'content/sfx.7z', "-o$PSScriptRoot") } # fills in missing files, never overwrites
 
 if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 needs its OSM + LiDAR cache in tools/worldbuild/data
   Push-Location tools/worldbuild
@@ -35,7 +18,7 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
     Run '.venv/Scripts/python' @('-m', 'worldbuild.facades', 'london_p1', '--out', '../../game/world_data/london_p1') # facade styles (F2)
   } finally { Pop-Location }
 }
-# game/world_data and game/assets/music are gitignored: a checkout without them would export a game that silently falls back to the
+# game/world_data is gitignored: a checkout without it would export a game that silently falls back to the
 # single loop (no London) with no world life, or a route map with no London around the routes, so a missing file stops the build.
 # (The game itself still runs without overview.json, showing the roads alone, without markings.json, with the 0.11 shader lines and
 # kerbs, without vegetation.json, with no OSM hedges, beds or garden squares and species by place alone, without street_furniture.json,
@@ -45,8 +28,9 @@ $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_
   'london_p1/graph.json', 'london_p1/routes.json', 'london_p1/chunks/index.json', 'london_p1/overview.json', 'london_p1/markings.json', 'london_p1/vegetation.json',
   'london_p1/street_furniture.json', 'london_p1/park_kit.json', 'london_p1/facades.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
-if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning 'game/assets/music has no tracks: this build has no music' }
-if (-not (Get-ChildItem game/assets/sfx -File -Include *.wav, *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { Write-Warning "game/assets/sfx has no sounds (no key at $sfxKeyFile): this build has no sound effects" }
+# The music and sound effects are in the repository (README, Licence): missing ones mean a broken checkout, not an optional extra.
+if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { throw 'game/assets/music has no tracks' }
+if (-not (Get-ChildItem game/assets/sfx -File -Include *.wav, *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { throw 'game/assets/sfx has no sounds' }
 Run dotnet @('test')
 # The lane check runs the game from the project, which loads game/.godot/mono's Debug assembly: `dotnet test` doesn't rebuild it, so build
 # the solution first or the check runs yesterday's game (which ignores --lane-check and sits in the menu until the watchdog fires).
