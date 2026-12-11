@@ -15,7 +15,8 @@ public static class Platform {
   /// <summary>The Windows double-click time (Mouse settings), read each time it is asked for: a double tap's window. 500 ms when it can't be
   /// read (DoubleTap.WindowMs).</summary>
   public static uint DoubleClickMs { get { try { return DoubleTap.WindowMs(GetDoubleClickTime()); } catch (Exception) { return DoubleTap.WindowMs(null); } } }
-  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint GetDoubleClickTime();
+  [System.Runtime.InteropServices.DllImport("user32.dll"), System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+  static extern uint GetDoubleClickTime();
 
   static bool _guarded;
   /// <summary>The app is quitting (App.QuitQuietly, App.Shutdown: the close request or the tree exiting): from now on the main window
