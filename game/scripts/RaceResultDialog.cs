@@ -20,12 +20,8 @@ public partial class RaceResultDialog : CanvasLayer {
 
   public override void _Ready() {
     Layer = 25; // as RampResultDialog: above the HUD, the toasts and the ride menu
-    var root = new Control { Theme = Ui.Theme, MouseFilter = Control.MouseFilterEnum.Stop };
-    root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-    root.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.55f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Ignore });
-    var col = new VBoxContainer { CustomMinimumSize = new Vector2(600, 0) };
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(640, 0) };
     col.AddThemeConstantOverride("separation", 14);
-    col.AddChild(Ui.Label("Race complete", "Mid"));
     var times = new HBoxContainer(); times.AddThemeConstantOverride("separation", 48);
     void Stat(string cap, string val) { var v = new VBoxContainer(); v.AddChild(Ui.Label(cap, "Cap")); v.AddChild(Ui.Label(val, "Big")); times.AddChild(v); }
     Stat("YOUR TIME", RacePicker.LapTime(_r.TimeS));
@@ -40,14 +36,10 @@ public partial class RaceResultDialog : CanvasLayer {
     if (st is not null) { col.AddChild(_table = RideSummary.Standings(st)); _finished = Finished(st); }
     if (_laps.Count > (st is null ? 0 : 1)) col.AddChild(RideSummary.Laps(_laps, race: true, st is null ? 6 : 3)); // the bots over one lap: the standings say it
     var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
-    row.AddChild(Ui.Button("Keep riding", QueueFree, primary: true, minW: 200, minH: 56)); // as the ride menu's Resume
-    row.AddChild(Ui.Button("End ride", () => { EndRide?.Invoke(); QueueFree(); }, minW: 200, minH: 56));
-    col.AddChild(row);
-    var card = Ui.Card(col);
-    var opaque = (StyleBoxFlat)Ui.Theme.GetStylebox("panel", "Card").Duplicate(); opaque.BgColor = opaque.BgColor with { A = 1 }; // no HUD text showing through
-    card.AddThemeStyleboxOverride("panel", opaque);
-    var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-    center.AddChild(card); root.AddChild(center); AddChild(root);
+    row.AddChild(Ui.Hero("Keep riding", QueueFree, minW: 260, minH: 60)); // as the ride menu's Resume
+    row.AddChild(Ui.Button("End ride", () => { EndRide?.Invoke(); QueueFree(); }, minW: 200, minH: 60));
+    row.Alignment = BoxContainer.AlignmentMode.Center; col.AddChild(row);
+    AddChild(Ui.Dimmed(Ui.Modal(Ui.Title("Race complete"), col), 0.55f)); // the sheet is opaque: no HUD text showing through
   }
 
   public override void _Process(double delta) { if (_standings?.Invoke() is { } st) Refresh(st); }

@@ -9,17 +9,17 @@ using OpenBike.Core.Workouts;
 
 namespace OpenBike;
 
-/// <summary>The ride report, shown after a ride: one sheet over the blurred last frame of the ride, titled "Ride report". Under the title
-/// the ride (the workout name, "Free ride" or the race line, and how it ended) and the route, then a strip of headline numbers (average
-/// power, distance, time, kcal, TSS) and three tabs:
+/// <summary>The ride report, shown after a ride: one sheet over the blurred last frame of the ride, under a dark title bar reading RIDE
+/// REPORT (the genre's layout). Under the title the ride (the workout name, "Free ride" or the race line, and how it ended) and the route,
+/// then a row of headline numbers with drawn icons (average power, distance, time, kcal, TSS) and three tabs on a dark track:
 /// General: NP, kJ, max power, average HR and cadence; the per-interval table for workouts (target, average, stars) or the lap table for
 /// free rides and races (time, ghost or PB, delta, rank badge; racing the bots, the standings first); [Open folder] (the FIT path as its
 /// tooltip); and, for a saved ride, the uploads column: the editable title, one status row per service (or why the ride isn't uploaded)
-/// and [Upload to Strava manually].
+/// and [Upload to Strava manually]; between them the "Shots" box, empty here, where the screenshots strip goes.
 /// Timeline: power, cadence and heart rate over the ride (TimelineChart). Power curve: this ride's best power for 1 s to 1 h against the
 /// all-time best of the saved rides (PowerCurveChart, loaded off the main thread) and the 5 s / 1 min / 5 min / 20 min table.
 /// The numbers beyond the ride's stats come from its saved FIT (one record a second). The ride's uploads wait for this screen (UploadHold):
-/// [Back to menu], the big button under the sheet, gives them the edited title and starts them.</summary>
+/// [OK], the big orange pill under the sheet, gives them the edited title and starts them and goes back to the start screen.</summary>
 public partial class RideSummary : CanvasLayer {
   static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
   public event Action? BackToMenu;
@@ -65,7 +65,8 @@ public partial class RideSummary : CanvasLayer {
     var body = new VBoxContainer(); body.AddThemeConstantOverride("separation", 10);
     if (_stats is { } s) {
       var head = new HBoxContainer(); head.AddThemeConstantOverride("separation", 16);
-      var name = Ui.Label(s.Race is { } race ? RaceLine(race, s.Standings) : s.WorkoutName ?? "Free ride", "Num"); // an imported workout's long name must not widen the sheet
+      var name = Ui.Label(s.Race is { } race ? RaceLine(race, s.Standings) : s.WorkoutName ?? "Free ride", "Heavy"); // an imported workout's long name must not widen the sheet
+      name.AddThemeFontSizeOverride("font_size", 26);
       name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
       head.AddChild(name);
       if (s.Workout is { } ws) { // a ramp test ends by design, so a result counts as completing it
@@ -85,19 +86,11 @@ public partial class RideSummary : CanvasLayer {
     Show(""); Tabs.Changed += Show;
     body.AddChild(pages);
 
-    var bar = new PanelContainer();
-    bar.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Ui.TitleBar, CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, ContentMarginTop = 4, ContentMarginBottom = 6 });
-    var title = Ui.Label("Ride report", "Mid"); title.HorizontalAlignment = HorizontalAlignment.Center; bar.AddChild(title);
-    var margin = new MarginContainer();
-    foreach (var (side, px) in new[] { ("left", 24), ("right", 24), ("top", 12), ("bottom", 16) }) margin.AddThemeConstantOverride("margin_" + side, px);
-    margin.AddChild(body);
-    var sheetCol = new VBoxContainer(); sheetCol.AddThemeConstantOverride("separation", 0); sheetCol.AddChild(bar); sheetCol.AddChild(margin);
-    var sheet = new PanelContainer { CustomMinimumSize = new Vector2(Math.Min(vp.X - 48, Math.Max(1180, vp.X * 0.76f)), 0) };
-    sheet.AddThemeStyleboxOverride("panel", Ui.Flat(Ui.Sheet, 12)); sheet.AddChild(sheetCol);
+    var sheet = Ui.Modal(Ui.Title("Ride report", 40), body, (int)Math.Min(vp.X - 48, Math.Max(1180, vp.X * 0.76f)));
 
     var col = new VBoxContainer(); col.AddThemeConstantOverride("separation", 14);
     col.AddChild(sheet);
-    var ok = new CenterContainer(); ok.AddChild(Ui.Hero("Back to menu", Close, minW: 360, minH: 60)); col.AddChild(ok);
+    var ok = new CenterContainer(); ok.AddChild(Ui.Hero("OK", Close, minW: 360, minH: 64)); col.AddChild(ok);
     var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
     center.AddChild(col); root.AddChild(center); AddChild(root);
     App.I.Sync.Changed += OnSyncChanged;
@@ -116,20 +109,18 @@ public partial class RideSummary : CanvasLayer {
     return bg;
   }
 
-  // The headline numbers in one row: a big value with a small unit after it.
+  // The headline numbers in one row: a drawn icon, a big heavy value and a small unit after it.
   Control StatStrip(RideScene.RideStats s) {
     var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 8);
     var t = s.Elapsed;
     var kj = _series is { } se ? RideMetrics.Kilojoules(se.PowerW) : (double?)null;
-    (string V, string U)[] items = [
-      (s.AvgPowerW.ToString("0", Inv), "W avg"), ((s.DistanceM / 1000).ToString("0.00", Inv), "km"),
-      (t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}", "time"),
-      (kj is { } k ? RideMetrics.Kcal(k).ToString("0", Inv) : "--", "kcal"), (s.Tss is { } tss ? tss.ToString(Inv) : "--", "TSS")];
-    foreach (var (v, u) in items) {
-      var h = new HBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center }; h.AddThemeConstantOverride("separation", 6);
-      var big = Ui.Label(v); big.AddThemeFontSizeOverride("font_size", 46); h.AddChild(big);
-      var unit = Ui.Label(u, "Num", new Color(1, 1, 1, 0.7f)); unit.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd; unit.AddThemeConstantOverride("line_spacing", 0);
-      var pad = new MarginContainer(); pad.AddThemeConstantOverride("margin_bottom", 8); pad.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd; pad.AddChild(unit); h.AddChild(pad);
+    (Glyph.Kind I, string V, string U)[] items = [
+      (Glyph.Kind.Bolt, s.AvgPowerW.ToString("0", Inv), "W avg"), (Glyph.Kind.Road, (s.DistanceM / 1000).ToString("0.00", Inv), "km"),
+      (Glyph.Kind.Clock, t.TotalHours >= 1 ? $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}" : $"{t.Minutes}:{t.Seconds:00}", "time"),
+      (Glyph.Kind.Flame, kj is { } k ? RideMetrics.Kcal(k).ToString("0", Inv) : "--", "kcal"), (Glyph.Kind.Gauge, s.Tss is { } tss ? tss.ToString(Inv) : "--", "TSS")];
+    foreach (var (i, v, u) in items) {
+      var h = Ui.Stat(i, v, u, 46, i == Glyph.Kind.Bolt ? Ui.Orange : null);
+      h.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; h.Alignment = BoxContainer.AlignmentMode.Center;
       row.AddChild(h);
     }
     return row;
@@ -247,6 +238,7 @@ public partial class RideSummary : CanvasLayer {
     _title = new LineEdit { Text = DefaultTitle(s), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, Ui.MinTap) };
     var th = new HBoxContainer(); th.AddThemeConstantOverride("separation", 12); th.AddChild(tl); th.AddChild(_title); v.AddChild(th);
     _uploads = new VBoxContainer(); _uploads.AddThemeConstantOverride("separation", 6); v.AddChild(_uploads);
+    v.AddChild(new VBoxContainer { Name = "Shots" }); // the screenshots strip (ShotStrip) goes in here; empty until then
     v.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
     v.AddChild(Ui.Button("Upload to Strava manually", UploadManually)); // always: works with no API app, or when the API fails
     RefreshUploads();

@@ -2,25 +2,19 @@ using Godot;
 
 namespace OpenBike;
 
-/// <summary>In-ride overlay opened with Esc: Resume / Audio & world / End ride. The ride keeps recording underneath (a trainer cannot be paused).</summary>
+/// <summary>In-ride overlay opened with Esc, a dialog with a dark title bar: a big Resume pill, Audio & world, End ride. The ride keeps recording underneath (a trainer cannot be paused).</summary>
 public partial class PauseMenu : CanvasLayer {
   public event Action? Resume, EndRide, AudioWorld;
 
   public override void _Ready() {
     Layer = 20;
-    var root = new Control { Theme = Ui.Theme, MouseFilter = Control.MouseFilterEnum.Stop };
-    root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-    root.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.55f), AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Ignore });
-    var col = new VBoxContainer { CustomMinimumSize = new Vector2(380, 0) };
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(420, 0) };
     col.AddThemeConstantOverride("separation", 14);
-    col.AddChild(Ui.Label("Ride menu", "Mid"));
-    col.AddChild(Ui.Label("Your ride keeps recording while this is open.", "Unit", wrap: true));
-    col.AddChild(Ui.Button("Resume", () => Resume?.Invoke(), primary: true, minH: 56));
+    var note = Ui.Label("Your ride keeps recording while this is open.", "Unit", wrap: true); note.HorizontalAlignment = HorizontalAlignment.Center; col.AddChild(note);
+    var resume = Ui.Hero("Resume", () => Resume?.Invoke(), minW: 0, minH: 64); col.AddChild(resume);
     col.AddChild(Ui.Button("Audio & world", () => AudioWorld?.Invoke(), minH: 56, sfx: "")); // the card plays ui_open
     col.AddChild(Ui.Button("End ride", () => EndRide?.Invoke(), minH: 56));
-    var card = Ui.Card(col);
-    var center = new CenterContainer(); center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-    center.AddChild(card); root.AddChild(center); AddChild(root);
+    AddChild(Ui.Dimmed(Ui.Modal(Ui.Title("Ride menu"), col), 0.55f));
   }
 
   readonly ulong _openedFrame = Engine.GetProcessFrames();
