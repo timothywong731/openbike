@@ -20,7 +20,8 @@ public partial class WorkoutPanel : VBoxContainer {
   readonly PanelContainer _intChip;
   readonly StyleBoxFlat _ergSb = Hud.Rounded(Colors.Transparent, 8, 10, 2);
   readonly Bar _bar;
-  readonly Hud.Dot _hrDot = new(10), _bikeDot = new(10);
+  readonly Hud.Dot _hrDot = new(7), _bikeDot = new(7);
+  readonly HudIcon _hrIcon;
   readonly Queue<(double T, int W)> _p3 = new(); double _t, _sum, _lowS, _highS;
   int _lTarget = int.MinValue, _lActual = -1, _lLeft = -1, _lCadT = -1, _lInt = -1, _lSeg = -1, _lHr = -2, _lCad = -1; TargetMatch? _lMatch; string? _lCue; bool? _lErg, _lHrHeld;
 
@@ -42,29 +43,33 @@ public partial class WorkoutPanel : VBoxContainer {
   public WorkoutPanel(Workout w) {
     _w = w; AddThemeConstantOverride("separation", 4);
     // the target tag: fixed size for both "250 W" and "FREE", so the block never jumps between intervals
-    var cap = Hud.Lbl("TARGET", "Cap", Colors.White, al: HorizontalAlignment.Center);
-    _target = Hud.Lbl("", "Mid", Colors.White, al: HorizontalAlignment.Center); _target.CustomMinimumSize = new Vector2(112, 0);
-    _for = Hud.Lbl("", "Small", Colors.White, al: HorizontalAlignment.Center);
+    var cap = Hud.H(Hud.Lbl("TARGET", "", Colors.White, al: HorizontalAlignment.Center), 12);
+    _target = Hud.H(Hud.Lbl("", "", Colors.White, al: HorizontalAlignment.Center), 32); _target.CustomMinimumSize = new Vector2(112, 0);
+    _for = Hud.H(Hud.Lbl("", "", Colors.White, al: HorizontalAlignment.Center), 14);
     var tagCol = Hud.Col(cap, _target, _for); tagCol.AddThemeConstantOverride("separation", -6);
-    var tag = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; tag.AddThemeStyleboxOverride("panel", Hud.Rounded(Ui.Orange, 8, 8, 4)); tag.AddChild(tagCol);
-    _actual = Hud.Sized(Hud.Lbl("0", "Big", minW: 140, al: HorizontalAlignment.Right), 64);
-    var unit = Hud.Lbl("W", "Mid"); unit.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+    var tag = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; tag.AddThemeStyleboxOverride("panel", Hud.Rounded(Ui.Orange, 10, 8, 4)); tag.AddChild(tagCol);
+    _actual = Hud.H(Hud.Lbl("0", "", minW: 140, al: HorizontalAlignment.Right), 66);
+    var unit = Hud.H(Hud.Lbl("W", ""), 28); unit.SizeFlagsVertical = SizeFlags.ShrinkEnd;
     var big = Hud.Row(4, BoxContainer.AlignmentMode.Center); big.SizeFlagsHorizontal = SizeFlags.ExpandFill; big.AddChild(_actual); big.AddChild(unit);
-    _hr = Hud.Lbl("--", "Num", Hud.HrC, 40, HorizontalAlignment.Right); _cad = Hud.Lbl("0", "Num", Cad, 40, HorizontalAlignment.Right);
-    _cue = Hud.Lbl("", "Small", Ui.Warn, al: HorizontalAlignment.Right);
-    HBoxContainer Linked(Hud.Dot d, Label v, string unit) { var h = Hud.Val(v, unit); h.AddChild(d); h.MoveChild(d, 0); return h; }
-    var right = Hud.Col(Linked(_hrDot, _hr, "bpm"), Linked(_bikeDot, _cad, "rpm"), _cue); right.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    _hr = Hud.H(Hud.Lbl("--", "", Colors.White, 44, HorizontalAlignment.Right), 24); _cad = Hud.H(Hud.Lbl("0", "", Colors.White, 44, HorizontalAlignment.Right), 24);
+    _cue = Hud.H(Hud.Lbl("", "", Ui.Warn, al: HorizontalAlignment.Right), 15);
+    // each reading after its sensor's link dot and its icon, as the power card's (hidden in a workout) carries them
+    HBoxContainer Linked(Hud.Dot d, HudIcon icon, Label v, string unit) {
+      var h = Hud.Row(5); h.AddChild(d); h.AddChild(icon); h.AddChild(v); h.AddChild(Hud.H(Hud.Lbl(unit, "", new Color(1, 1, 1, 0.8f)), 12)); return h;
+    }
+    var right = Hud.Col(Linked(_hrDot, _hrIcon = new HudIcon(HudIcon.Kind.Heart, Hud.HrC, 15), _hr, "BPM"), Linked(_bikeDot, new HudIcon(HudIcon.Kind.Cadence, Cad, 15), _cad, "RPM"), _cue);
+    right.SizeFlagsVertical = SizeFlags.ShrinkCenter;
     var top = Hud.Row(12); top.AddChild(tag); top.AddChild(big); top.AddChild(right);
 
     _bar = new Bar { CustomMinimumSize = new Vector2(0, 24), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    _left = Hud.Lbl("0:00", "Num", al: HorizontalAlignment.Center); _left.VerticalAlignment = VerticalAlignment.Center; _left.SetAnchorsPreset(LayoutPreset.FullRect);
+    _left = Hud.H(Hud.Lbl("0:00", "", al: HorizontalAlignment.Center), 20); _left.VerticalAlignment = VerticalAlignment.Center; _left.SetAnchorsPreset(LayoutPreset.FullRect);
     _left.AddThemeConstantOverride("outline_size", 5); _left.AddThemeColorOverride("font_outline_color", new Color(0.02f, 0.05f, 0.1f, 0.7f));
     _bar.AddChild(_left);
 
-    _erg = Hud.Lbl("ERG", "Small"); _int = Hud.Lbl("", "Small");
+    _erg = Hud.H(Hud.Lbl("ERG", ""), 14); _int = Hud.H(Hud.Lbl("", ""), 14);
     var ergChip = new PanelContainer(); ergChip.AddThemeStyleboxOverride("panel", _ergSb); ergChip.AddChild(_erg);
-    _intChip = Hud.Chip(_int, new Color("24456e")); _intChip.Visible = false;
-    _cadTarget = Hud.Lbl("", "Small", Cad);
+    _intChip = Hud.Chip(_int, Ui.Blue); _intChip.Visible = false;
+    _cadTarget = Hud.H(Hud.Lbl("", "", Cad), 14);
     var count = Hud.Row(10); count.AddChild(_bar); count.AddChild(_cadTarget); count.AddChild(ergChip); count.AddChild(_intChip); // countdown, then the chips
 
     AddChild(count); AddChild(top);
@@ -86,7 +91,10 @@ public partial class WorkoutPanel : VBoxContainer {
     var match = PowerBands.Match(p3, tgt);
     if (match != _lMatch) { _lMatch = match; _actual.AddThemeColorOverride("font_color", match switch { TargetMatch.On => Ui.Ok, TargetMatch.Near => Ui.Warn, TargetMatch.Off => Ui.Bad, _ => Colors.White }); }
     var hr = s.HeartRate ?? s.HeldHeartRate ?? -1; var held = s.HeartRate is null && s.HeldHeartRate is not null; // held: last value, grey, while HR reconnects
-    if (hr != _lHr || held != _lHrHeld) { _lHr = hr; _lHrHeld = held; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--"; _hr.AddThemeColorOverride("font_color", held ? Hud.HrHeld : Hud.HrC); }
+    if (hr != _lHr || held != _lHrHeld) {
+      _lHr = hr; _lHrHeld = held; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--";
+      _hr.AddThemeColorOverride("font_color", held ? Hud.HrHeld : Colors.White); _hrIcon.Color = held || hr < 0 ? Hud.HrHeld : Hud.HrC;
+    }
     Hud.SetDot(_hrDot, s.HrLink); Hud.SetDot(_bikeDot, s.BikeLink);
     var cad = (int)Math.Round(s.CadenceRpm);
     if (cad != _lCad) { _lCad = cad; _cad.Text = cad.ToString(Inv); }

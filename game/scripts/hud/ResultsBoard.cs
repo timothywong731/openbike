@@ -9,19 +9,20 @@ namespace OpenBike;
 /// row in the accent colour, the leader's in gold, the rest zebra. Refreshed four times a second; text is set only when it changes.</summary>
 public partial class ResultsBoard : PanelContainer {
   const double EveryS = 0.25;
-  static readonly Color MeBg = new(1, 0.541f, 0.165f, 0.92f), LeadBg = new(1, 0.76f, 0.24f, 0.4f), ZebraA = new(0.047f, 0.086f, 0.149f, 0.0f), ZebraB = new(1, 1, 1, 0.07f);
-  readonly Label _place = Hud.Lbl("--", "Mid", Ui.Orange), _field = Hud.Lbl("", "Small");
+  static readonly Color MeBg = Ui.Blue with { A = 0.95f }, LeadBg = new(1, 0.76f, 0.24f, 0.4f), ZebraA = new(0.047f, 0.086f, 0.149f, 0.0f), ZebraB = new(1, 1, 1, 0.07f);
+  readonly Label _place = Hud.H(Hud.Lbl("--", "", Ui.Orange), 30), _field = Hud.H(Hud.Lbl("", ""), 15);
   readonly VBoxContainer _rows = new();
   readonly List<(PanelContainer Box, StyleBoxFlat Bg, Label Rank, Label Name, Label Gap)> _pool = new();
   readonly List<BoardRow> _data = new(), _shown = new();
   double _wait;
 
   public ResultsBoard() {
-    ThemeTypeVariation = "HudPanel"; CustomMinimumSize = new Vector2(236, 0); MouseFilter = MouseFilterEnum.Ignore;
-    var head = Hud.Row(6); var title = Hud.Lbl("LIVE RESULTS", "Cap"); title.SizeFlagsHorizontal = SizeFlags.ExpandFill; title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    ThemeTypeVariation = "HudPanel"; CustomMinimumSize = new Vector2(236, 0); MouseFilter = MouseFilterEnum.Ignore; AddThemeStyleboxOverride("panel", Hud.Card(12, 8));
+    var head = Hud.Row(6); var title = Hud.H(Hud.Lbl("LIVE RESULTS", "", new Color(1, 1, 1, 0.85f)), 13); title.SizeFlagsHorizontal = SizeFlags.ExpandFill; title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
     _field.SizeFlagsVertical = SizeFlags.ShrinkEnd;
     head.AddChild(title); head.AddChild(_place); head.AddChild(_field);
-    var cols = Hud.Row(6); cols.AddChild(Hud.Lbl("#", "Cap", minW: 22)); var n = Hud.Lbl("NAME", "Cap"); n.SizeFlagsHorizontal = SizeFlags.ExpandFill; cols.AddChild(n); cols.AddChild(Hud.Lbl("GAP", "Cap"));
+    Label C(string t, int minW = 0) => Hud.H(Hud.Lbl(t, "", new Color(1, 1, 1, 0.6f), minW), 11);
+    var cols = Hud.Row(6); cols.AddChild(C("#", 22)); var n = C("NAME"); n.SizeFlagsHorizontal = SizeFlags.ExpandFill; cols.AddChild(n); cols.AddChild(C("GAP"));
     _rows.AddThemeConstantOverride("separation", 0);
     var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 2);
     v.AddChild(head); v.AddChild(cols); v.AddChild(_rows); AddChild(v);
@@ -50,7 +51,7 @@ public partial class ResultsBoard : PanelContainer {
   (PanelContainer, StyleBoxFlat, Label, Label, Label) NewRow() {
     var bg = Hud.Rounded(Colors.Transparent, 4, 6, 1);
     var box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }; box.AddThemeStyleboxOverride("panel", bg);
-    var rank = Hud.Sized(Hud.Lbl("", "Small", minW: 22), 14); var name = Hud.Sized(Hud.Lbl("", "Small"), 14); var gap = Hud.Sized(Hud.Lbl("", "Small", minW: 64, al: HorizontalAlignment.Right), 14);
+    var rank = Hud.H(Hud.Lbl("", "", minW: 22), 15); var name = Hud.H(Hud.Lbl("", ""), 15); var gap = Hud.H(Hud.Lbl("", "", minW: 64, al: HorizontalAlignment.Right), 15);
     name.SizeFlagsHorizontal = SizeFlags.ExpandFill; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
     var h = Hud.Row(6); h.MouseFilter = MouseFilterEnum.Ignore; h.AddChild(rank); h.AddChild(name); h.AddChild(gap); box.AddChild(h);
     _rows.AddChild(box);

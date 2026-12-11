@@ -9,40 +9,49 @@ using OpenBike.Core.World;
 
 namespace OpenBike;
 
-/// <summary>In-ride HUD, laid out like the reference app's (layout and information only; OpenBike's own colours, font and glyphs):
-/// power card top-left (one hero number), a top-centre banner (speed, distance, elevation gained, elapsed; the lap's progress bar; route,
-/// lap and distance to go; draft and ghost-gap chips), the minimap top-right with the grade chip on it, the rider list down the right
-/// edge, a large Menu pill bottom-left, the rolling power graph and the elevation strip along the bottom, an auto-hiding action bar and
-/// a lap / PB banner under the top banner. Designed at 1280x720 and scaled to the viewport height.
+/// <summary>In-ride HUD, laid out like the reference app's (layout, information and interaction only; OpenBike's own palette, Nunito at
+/// heavy weights and icons drawn in code): the power card top-left (one heavy number, a bar in the power's zone colour, cadence, heart
+/// rate, average power and energy, the gear when there is one), a top-centre banner (speed, distance, elevation gained, elapsed; the
+/// lap's progress bar; route, lap and distance to go; draft and ghost-gap chips), the minimap top-right with the grade chip on it, the
+/// rider list down the right edge, the Menu pill bottom-left, the rolling power graph and the elevation strip along the bottom, the
+/// auto-hiding action bar of icon tiles bottom-centre (HudBar.cs) and a lap / PB banner under the top banner. Designed at 1280x720 and
+/// scaled to the viewport height.
 /// Init(track[, workout]) once, then Update(snapshot) every frame. With a workout the banner carries the workout block (target, 3 s
-/// power, HR, cadence), the interval list takes the top-left in place of the power card (the workout block carries the sensor link dots) and the plan graph (actual power drawn over it)
-/// takes the bottom; 5 s after the workout completes it reverts to the free-ride HUD.
+/// power, HR, cadence), the interval list takes the top-left in place of the power card (the workout block carries the sensor link dots),
+/// the plan graph (actual power drawn over it) takes the bottom and the workout's tiles join the action bar; 5 s after the workout
+/// completes it reverts to the free-ride HUD.
 /// Free rides and races add the ghosts: the gap chip, ghost rows in the rider list, ghost dots on the progress bar and the elevation
 /// strip, the lap timer and the lap / race banners. With computer riders (InitBots) the rider list adds the nearest bots, the banner a
 /// draft chip, a pace group its panel and Race the bots the live results board.</summary>
 public partial class Hud : Control {
-  const float DesignH = 720, Edge = 16, Top = 12, BottomRowH = 84;
-  internal static readonly Color Pwr = new("ff8a2a"), HrC = new("ff4d5e"), HrHeld = new("8a93a3"), Cad = new("3fd6c6"), Ok = new("3ddc84"), Bad = new("ff4d5e");
-  static readonly Color Air = new("8fd3ff"); // speed and elevation in the banner: the reference's alternate colour role, OpenBike's own blue
-  static readonly Color PanelBg = new(0.047f, 0.086f, 0.149f, 0.72f);
+  const float DesignH = 720, Edge = 16, Top = 12, BottomRowH = 84, CardW = 236;
+  internal static readonly Color Pwr = Ui.Orange, HrC = new("ff4d5e"), HrHeld = Ui.Idle, Cad = new("3fd6c6"), Ok = Ui.Ok, Bad = Ui.Bad;
+  internal static readonly Color Air = new("8fd3ff"); // speed and elevation in the banner: the reference's alternate colour role, OpenBike's own light blue
+  internal static readonly Color PanelBg = Ui.Panel;
 
   // power card
-  PanelContainer _card = null!; Label _pw = null!, _hr = null!, _cad = null!; Dot _bikeDot = null!, _hrDot = null!;
+  PanelContainer _card = null!; Label _pw = null!, _hr = null!, _cad = null!, _avg = null!, _kj = null!, _gear = null!; Dot _bikeDot = null!, _hrDot = null!;
+  ZoneBar _zone = null!; HudIcon _hrIcon = null!; int _ftpW = 200; double _joules, _secs;
   // top banner
   PanelContainer _top = null!; VBoxContainer _topV = null!; HBoxContainer _chips = null!;
   Label _spd = null!, _km = null!, _climb = null!, _time = null!, _route = null!, _lapChip = null!, _lapTime = null!, _toGo = null!;
   LapBar _lapBar = null!;
   // minimap, rider list, bottom row
-  MiniMap _map = null!; Label _grade = null!; Dot _gradeIcon = null!;
+  MiniMap _map = null!; Label _grade = null!; HudIcon _gradeIcon = null!;
   PanelContainer _ridersPanel = null!;
   ElevationStrip _elev = null!; PanelContainer _elevPanel = null!; PowerGraph _pgraph = null!; PanelContainer _pgPanel = null!;
   double _loopM;
 
-  /// <summary>Action bar buttons (the hotkeys are handled by RideScene).</summary>
-  public event Action? Skip, ToggleErg, EndWorkout;
+  /// <summary>Action bar tiles (their hotkeys are handled by RideScene).</summary>
+  public event Action? Skip, ToggleErg, EndWorkout, UTurn, View;
   public event Action<int>? Nudge;
   /// <summary>The Menu pill (Esc has no touch equivalent): RideScene opens the ride menu.</summary>
   public event Action? Menu;
+
+  static FontVariation? _heavy;
+  /// <summary>Nunito at its heaviest weight (900) from the variable font: the HUD's numerals and headings.</summary>
+  internal static FontVariation Heavy => _heavy ??= new FontVariation {
+    BaseFont = GD.Load<FontFile>("res://assets/fonts/Nunito.ttf"), VariationOpentype = new() { { 2003265652, 900.0 } } }; // 'wght'
 
   /// <summary>Round dot or triangle drawn as geometry (the font has no such glyphs).</summary>
   internal partial class Dot : Control {
@@ -71,9 +80,27 @@ public partial class Hud : Control {
       var r = Size.Y / 2;
       DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.2f));
       _drawn = _f * Size.X;
-      if (_drawn > 0) DrawRect(new Rect2(0, 0, _drawn, Size.Y), Pwr);
+      if (_drawn > 0) DrawRect(new Rect2(0, 0, _drawn, Size.Y), Ui.Orange);
       _ghostsDrawn.Clear(); _ghostsDrawn.AddRange(_ghosts);
       foreach (var (f, c) in _ghosts) { var p = new Vector2(f * Size.X, r); DrawCircle(p, r + 3, PanelBg with { A = 1 }); DrawCircle(p, r + 1.5f, c); }
+    }
+  }
+
+  /// <summary>Under the power figure: the six power zones across 0-150 % of FTP, dim, lit up to the current power in its zone's colour.</summary>
+  sealed partial class ZoneBar : Control {
+    static readonly double[] Bounds = [0, 0.60, 0.75, 0.90, 1.05, 1.19, 1.5]; // PowerZones.Of's edges, to 150 % of FTP
+    float _f, _drawn = -10; int _zone = 1;
+    public void Set(int watts, int ftpW) {
+      var ftp = Math.Max(1, ftpW); _zone = PowerBands.Zone(watts, ftp); _f = (float)Math.Clamp(watts / (ftp * Bounds[^1]), 0, 1);
+      if (Math.Abs(_f * Size.X - _drawn) >= 1) QueueRedraw();
+    }
+    public override void _Draw() {
+      _drawn = _f * Size.X;
+      for (var z = 1; z <= 6; z++) {
+        float a = (float)(Bounds[z - 1] / Bounds[^1]) * Size.X, b = (float)(Bounds[z] / Bounds[^1]) * Size.X;
+        DrawRect(new Rect2(a, 0, b - a - 1, Size.Y), Ui.ZoneColor(z) with { A = 0.28f });
+      }
+      if (_drawn > 0) DrawRect(new Rect2(0, 0, _drawn, Size.Y), Ui.ZoneColor(_zone));
     }
   }
 
@@ -84,14 +111,29 @@ public partial class Hud : Control {
     return l;
   }
   internal static Label Sized(Label l, int px) { l.AddThemeFontSizeOverride("font_size", px); return l; }
+  /// <summary>A heavy (900) label at <paramref name="px"/>: the HUD's numerals.</summary>
+  internal static Label H(Label l, int px) { l.AddThemeFontOverride("font", Heavy); return Sized(l, px); }
   internal static HBoxContainer Row(int sep = 6, BoxContainer.AlignmentMode a = BoxContainer.AlignmentMode.Begin) { var h = new HBoxContainer { Alignment = a }; h.AddThemeConstantOverride("separation", sep); return h; }
-  internal static PanelContainer Panel(Control child) { var p = new PanelContainer { ThemeTypeVariation = "HudPanel", MouseFilter = MouseFilterEnum.Ignore }; p.AddChild(child); return p; }
+  internal static PanelContainer Panel(Control child) {
+    var p = new PanelContainer { ThemeTypeVariation = "HudPanel", MouseFilter = MouseFilterEnum.Ignore }; p.AddChild(child);
+    p.AddThemeStyleboxOverride("panel", Card()); return p;
+  }
+  /// <summary>The HUD's panel: OpenBike's translucent navy, rounded, a soft shadow.</summary>
+  internal static StyleBoxFlat Card(int mx = 14, int my = 10) { var s = Rounded(PanelBg, 12, mx, my); s.ShadowColor = new Color(0, 0, 0, 0.25f); s.ShadowSize = 6; return s; }
   internal static Label UnitLbl(string unit, int minW = 0) { var u = Lbl(unit, "Unit", minW: minW); u.SizeFlagsVertical = SizeFlags.ShrinkEnd; return u; }
   internal static HBoxContainer Val(Label v, string unit, int unitW = 0) { var h = Row(4); h.AddChild(v); h.AddChild(UnitLbl(unit, unitW)); return h; }
   internal static VBoxContainer Col(params Control[] c) { var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", -2); foreach (var x in c) v.AddChild(x); return v; }
   internal static StyleBoxFlat Rounded(Color bg, int r = 6, int mx = 8, int my = 2) => new() { BgColor = bg, CornerRadiusTopLeft = r, CornerRadiusTopRight = r,
     CornerRadiusBottomLeft = r, CornerRadiusBottomRight = r, ContentMarginLeft = mx, ContentMarginRight = mx, ContentMarginTop = my, ContentMarginBottom = my };
   internal static PanelContainer Chip(Control c, Color bg) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", Rounded(bg)); p.AddChild(c); return p; }
+
+  // A heavy number with its icon above its unit beside it (the banner's readings, the power card's grid).
+  static HBoxContainer Reading(Label v, HudIcon icon, string unit, int unitPx = 12) {
+    var u = H(Lbl(unit, color: new Color(1, 1, 1, 0.8f)), unitPx);
+    var side = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; side.AddThemeConstantOverride("separation", 0);
+    icon.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; side.AddChild(icon); side.AddChild(u);
+    var h = Row(5); h.AddChild(v); h.AddChild(side); return h;
+  }
 
   // Corner-anchored placement on the 1280x720 design canvas (the root is resized to the scaled viewport).
   static T Place<T>(T c, float x, float y, bool right = false, bool bottom = false) where T : Control {
@@ -114,64 +156,81 @@ public partial class Hud : Control {
     p.OffsetLeft = left; p.OffsetRight = right; p.OffsetBottom = -Edge; p.OffsetTop = -Edge - BottomRowH; p.GrowVertical = GrowDirection.Begin;
     return p;
   }
-  const float MenuW = 132, GraphLeft = Edge + MenuW + 12, Split = 0.55f;
+  const float MenuW = 150, GraphLeft = Edge + MenuW + 12, Split = 0.55f;
 
   public override void _Ready() {
     MouseFilter = MouseFilterEnum.Ignore;
 
-    // top left: the power card, one hero number, cadence and heart rate under it, the sensor links in its corner
-    _pw = Sized(Lbl("0", "Big", Pwr, 140, HorizontalAlignment.Right), 64);
-    _bikeDot = new Dot(10); _hrDot = new Dot(10);
-    var bike = Row(5); bike.AddChild(_bikeDot); bike.AddChild(Lbl("Atom", "Cap"));
-    var hrl = Row(5); hrl.AddChild(_hrDot); hrl.AddChild(Lbl("HR", "Cap"));
-    var w = Lbl("W", "Mid"); w.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-    var side = new VBoxContainer(); side.AddThemeConstantOverride("separation", -2);
-    side.AddChild(bike); side.AddChild(hrl); side.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill }); side.AddChild(w);
-    var hero = Row(6); hero.AddChild(_pw); hero.AddChild(side);
-    _cad = Lbl("0", "Num", Cad, 44, HorizontalAlignment.Right); _hr = Lbl("--", "Num", HrC, 44, HorizontalAlignment.Right);
-    var sub = Row(4); sub.AddChild(_cad); sub.AddChild(UnitLbl("rpm")); sub.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) }); sub.AddChild(_hr); sub.AddChild(UnitLbl("bpm"));
-    var cv = Col(hero, sub); cv.AddThemeConstantOverride("separation", -10);
+    // top left: the power card. A heavy power figure after its bolt, the zone bar, a 2x2 of cadence, heart rate, average power and
+    // energy (the sensor link dots by the readings they carry), the gear when the snapshot has one.
+    _pw = H(Lbl("0", minW: 150, al: HorizontalAlignment.Right), 64);
+    var w = H(Lbl("W"), 28); w.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+    var hero = Row(2); hero.AddChild(new HudIcon(HudIcon.Kind.Bolt, Ui.Orange, 30)); hero.AddChild(_pw); hero.AddChild(w);
+    hero.Alignment = BoxContainer.AlignmentMode.End;
+    _zone = new ZoneBar { CustomMinimumSize = new Vector2(0, 7) };
+    _cad = H(Lbl("0", minW: 46, al: HorizontalAlignment.Right), 27); _hr = H(Lbl("--", minW: 46, al: HorizontalAlignment.Right), 27);
+    _avg = H(Lbl("0", minW: 46, al: HorizontalAlignment.Right), 27); _kj = H(Lbl("0", minW: 46, al: HorizontalAlignment.Right), 27);
+    _bikeDot = new Dot(7); _hrDot = new Dot(7);
+    HBoxContainer Cell(Label v, HudIcon icon, string unit, Dot? dot = null) {
+      var c = Reading(v, icon, unit); c.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+      if (dot is not null) c.AddChild(dot); // the sensor's link, by the reading it carries
+      return c;
+    }
+    var grid = new GridContainer { Columns = 2 }; grid.AddThemeConstantOverride("h_separation", 8); grid.AddThemeConstantOverride("v_separation", -4);
+    grid.AddChild(Cell(_cad, new HudIcon(HudIcon.Kind.Cadence, Cad, 15), "RPM", _bikeDot));
+    grid.AddChild(Cell(_hr, _hrIcon = new HudIcon(HudIcon.Kind.Heart, HrC, 15), "BPM", _hrDot));
+    grid.AddChild(Cell(_avg, new HudIcon(HudIcon.Kind.Avg, Ui.Orange, 15), "AVG"));
+    grid.AddChild(Cell(_kj, new HudIcon(HudIcon.Kind.Flame, Ui.Warn, 15), "KJ"));
+    _gear = H(Lbl("", color: Air, al: HorizontalAlignment.Center), 18); _gear.Visible = false;
+    var cv = new VBoxContainer { CustomMinimumSize = new Vector2(CardW - 28, 0) }; cv.AddThemeConstantOverride("separation", 2);
+    foreach (var c in new Control[] { hero, _zone, grid, _gear }) cv.AddChild(c);
     AddChild(_card = Place(Panel(cv), Edge, Top));
+    _card.AddThemeStyleboxOverride("panel", Card(14, 6));
 
     // top centre: the banner
-    _spd = Lbl("0.0", "Mid", Air, 66, HorizontalAlignment.Right); _km = Lbl("0.00", "Mid", minW: 76, al: HorizontalAlignment.Right);
-    _climb = Lbl("0", "Mid", Air, 50, HorizontalAlignment.Right); _time = Lbl("0:00", "Mid", minW: 96, al: HorizontalAlignment.Right);
+    _spd = H(Lbl("0", color: Air, minW: 44, al: HorizontalAlignment.Right), 40); _km = H(Lbl("0.0", minW: 64, al: HorizontalAlignment.Right), 40);
+    _climb = H(Lbl("0", color: Air, minW: 44, al: HorizontalAlignment.Right), 40); _time = H(Lbl("0:00", minW: 92, al: HorizontalAlignment.Right), 40);
     var nums = Row(0);
-    foreach (var c in new[] { Val(_spd, "km/h"), Val(_km, "km"), Val(_climb, "m"), Val(_time, "") }) { c.SizeFlagsHorizontal = SizeFlags.ExpandFill; c.Alignment = BoxContainer.AlignmentMode.Center; nums.AddChild(c); }
-    _lapBar = new LapBar { CustomMinimumSize = new Vector2(0, 8) };
-    _route = Lbl("", "Small"); _route.SizeFlagsHorizontal = SizeFlags.ExpandFill; _route.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _route.CustomMinimumSize = new Vector2(40, 0);
-    _lapChip = Lbl("", "Cap", Colors.White); _lapTime = Lbl("", "Small", minW: 44, al: HorizontalAlignment.Right); _toGo = Lbl("", "Small", Pwr, 70, HorizontalAlignment.Right);
-    var info = Row(10); info.AddChild(_route); info.AddChild(Chip(_lapChip, new Color(1, 1, 1, 0.16f))); info.AddChild(_lapTime); info.AddChild(_toGo);
-    _gapCap = Lbl("", "Cap"); _gapVal = Lbl("", "Small", minW: 64, al: HorizontalAlignment.Right); _gapWord = Lbl("", "Cap");
+    foreach (var c in new[] { Reading(_spd, new HudIcon(HudIcon.Kind.Speed, Air, 14), "KM/H"), Reading(_km, new HudIcon(HudIcon.Kind.Distance, Colors.White, 14), "KM"),
+        Reading(_climb, new HudIcon(HudIcon.Kind.Climb, Air, 14), "M"), Reading(_time, new HudIcon(HudIcon.Kind.Clock, Colors.White, 14), "") }) {
+      c.SizeFlagsHorizontal = SizeFlags.ExpandFill; c.Alignment = BoxContainer.AlignmentMode.Center; nums.AddChild(c);
+    }
+    _lapBar = new LapBar { CustomMinimumSize = new Vector2(0, 7) };
+    _route = H(Lbl(""), 15); _route.SizeFlagsHorizontal = SizeFlags.ExpandFill; _route.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _route.CustomMinimumSize = new Vector2(40, 0);
+    _lapChip = H(Lbl("", color: Colors.White), 13); _lapTime = H(Lbl("", minW: 44, al: HorizontalAlignment.Right), 15);
+    _toGo = H(Lbl("", color: Ui.Orange, minW: 64, al: HorizontalAlignment.Right), 15);
+    var info = Row(8); info.AddChild(_route); info.AddChild(Chip(_lapChip, Ui.Blue)); info.AddChild(_lapTime);
+    info.AddChild(new HudIcon(HudIcon.Kind.Flag, Ui.Orange, 14)); info.AddChild(_toGo);
+    _gapCap = H(Lbl(""), 13); _gapVal = H(Lbl("", minW: 64, al: HorizontalAlignment.Right), 16); _gapWord = H(Lbl(""), 13);
     var gr = Row(6); gr.AddChild(_gapCap); gr.AddChild(_gapVal); gr.AddChild(_gapWord);
     _chips = Row(12, BoxContainer.AlignmentMode.Center); _chips.AddChild(_gapChip = Chip(gr, new Color(1, 1, 1, 0.1f))); _gapChip.Visible = _chips.Visible = false;
     _topV = new VBoxContainer(); _topV.AddThemeConstantOverride("separation", 5);
     foreach (var c in new Control[] { nums, _lapBar, info, _chips }) _topV.AddChild(c);
-    _top = Centre(Panel(_topV), Top); _top.CustomMinimumSize = new Vector2(520, 0);
+    _top = Centre(Panel(_topV), Top); _top.CustomMinimumSize = new Vector2(540, 0); _top.AddThemeStyleboxOverride("panel", Card(16, 6));
     AddChild(_top);
 
     // top right: the minimap with the grade chip on its corner, the rider list under it
-    _map = new MiniMap { CustomMinimumSize = new Vector2(208, 140) };
-    _gradeIcon = new Dot(12) { Dir = 1 }; _grade = Lbl("0.0%", "Num", minW: 52, al: HorizontalAlignment.Right);
+    _map = new MiniMap { CustomMinimumSize = new Vector2(224, 146) };
+    _gradeIcon = new HudIcon(HudIcon.Kind.Slope, Colors.White, 16); _grade = H(Lbl("0.0%", minW: 54, al: HorizontalAlignment.Right), 22);
     var gc = Row(6); gc.AddChild(_gradeIcon); gc.AddChild(_grade);
-    var gradeChip = Chip(gc, PanelBg with { A = 0.85f });
+    var gradeChip = Chip(gc, PanelBg with { A = 0.92f });
     gradeChip.AnchorLeft = gradeChip.AnchorRight = 1; gradeChip.OffsetLeft = gradeChip.OffsetRight = -4; gradeChip.OffsetTop = gradeChip.OffsetBottom = 4; gradeChip.GrowHorizontal = GrowDirection.Begin;
     _map.AddChild(gradeChip);
-    var mapPanel = Panel(_map); mapPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg, 10, 4, 4));
+    var mapPanel = Panel(_map); mapPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg, 12, 4, 4));
     AddChild(Place(mapPanel, Edge, Top, right: true));
     BuildRiders();
-    AddChild(_ridersPanel = Place(Panel(_riders), Edge, Top + 148 + 10, right: true));
-    _ridersPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg with { A = 0.5f }, 8, 0, 4));
+    AddChild(_ridersPanel = Place(Panel(_riders), Edge, Top + 154 + 8, right: true));
+    _ridersPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg with { A = 0.6f }, 10, 0, 0));
 
     // bottom: the power graph and the elevation strip (the Menu pill and the action bar are added last: they take taps)
     _pgraph = new PowerGraph();
     AddChild(_pgPanel = BottomPanel(_pgraph, 0, Split, GraphLeft, -6));
-    _pgPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg with { A = 0.45f }, 10, 8, 6));
+    _pgPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg with { A = 0.45f }, 12, 8, 6));
     _elev = new ElevationStrip { CustomMinimumSize = new Vector2(0, 56) };
     AddChild(_elevPanel = BottomPanel(_elev, Split, 1, 6, -Edge));
 
     // under the top banner: lap and race banners (a workout's box is part of the banner; workouts have no ghosts)
-    _bTitle = Lbl("", "Mid", al: HorizontalAlignment.Center); _bText = Lbl("", "Num"); _bDelta = Lbl("", "Num");
+    _bTitle = H(Lbl("", al: HorizontalAlignment.Center), 34); _bText = H(Lbl(""), 20); _bDelta = H(Lbl(""), 20);
     var line = Row(0, BoxContainer.AlignmentMode.Center); line.AddChild(_bText); line.AddChild(_bDelta);
     var bc = Col(_bTitle, line); bc.AddThemeConstantOverride("separation", 2);
     AddChild(_gBanner = Centre(Panel(bc), 172)); Fade(_gBanner, false, FadeS);
@@ -196,30 +255,8 @@ public partial class Hud : Control {
   float TopBottom => _top.OffsetTop + _top.Size.Y;
   float CardBottom => _card.Visible ? Top + _card.Size.Y : Top - 10;
 
-  // ---------- Menu pill and the auto-hiding action bar ----------
-  const double BarShowS = 4, BarFirstS = 8;
-  HBoxContainer _bar = null!; Button _graphBtn = null!, _ridersBtn = null!; double _barS = BarFirstS; bool _graphOn = true, _ridersOn = true;
-
-  void BuildMenuAndBar() {
-    var menu = Ui.Button("Menu", () => Menu?.Invoke(), primary: true, minW: (int)MenuW, minH: 52, sfx: ""); // the ride menu plays ui_open
-    menu.Name = "PauseButton"; menu.Theme = Ui.Theme; menu.AddThemeFontSizeOverride("font_size", 22);
-    AddChild(Place(menu, Edge, Edge + (BottomRowH - 52) / 2, bottom: true)); // centred in the bottom row's band, beside the graph
-    // Ui.Button is FocusMode.None: a clicked button never takes focus, so Tab/Space/Enter can't move focus or re-press it.
-    _bar = Row(10); _bar.Theme = Ui.Theme; _bar.MouseFilter = MouseFilterEnum.Ignore;
-    _bar.AddChild(_graphBtn = Ui.Button("Graph", () => { _graphOn = !_graphOn; ShowGraphs(); }, minW: 96, minH: Ui.MinTap));
-    _bar.AddChild(_ridersBtn = Ui.Button("Riders", () => { _ridersOn = !_ridersOn; _ridersPanel.Visible = _ridersOn; Ui.Mark(_ridersBtn, _ridersOn); }, minW: 96, minH: Ui.MinTap));
-    Ui.Mark(_graphBtn, true); Ui.Mark(_ridersBtn, true);
-    AddChild(Centre(_bar, Edge + BottomRowH + 12, bottom: true));
-  }
-
-  // Pointer activity (a mouse move, click or touch anywhere) brings the action bar up for a few seconds. A tap while it is hidden only
-  // shows it (it turns visible on the next frame, after this event), so it never presses a button the rider couldn't see.
-  public override void _Input(InputEvent e) {
-    if (e is InputEventMouseMotion or InputEventMouseButton or InputEventScreenTouch or InputEventScreenDrag) _barS = Math.Max(_barS, BarShowS);
-  }
-
   void ShowGraphs() {
-    Ui.Mark(_graphBtn, _graphOn);
+    _graphTile.On = _graphOn;
     _pgPanel.Visible = _graphOn && !_wkMode; _elevPanel.Visible = !_wkMode;
     if (_graphPanel is not null) _graphPanel.Visible = _graphOn && _wkMode;
   }
@@ -227,18 +264,20 @@ public partial class Hud : Control {
   // ---------- workout mode ----------
   const double FadeS = 0.4, CompleteS = 5;
   bool _wkMode;
-  WorkoutPanel _box = null!; IntervalList _list = null!; WorkoutGraph _graph = null!; WorkoutTrace _trace = null!; Control? _graphPanel; readonly List<Control> _wkButtons = new();
+  WorkoutPanel _box = null!; IntervalList _list = null!; WorkoutGraph _graph = null!; WorkoutTrace _trace = null!; Control? _graphPanel; readonly List<Control> _wkTiles = new();
   PanelContainer _msgPanel = null!, _banner = null!; Label _msg = null!, _bannerTitle = null!, _bannerSub = null!;
-  Button? _ergBtn; Button _endBtn = null!; string _endText = "";
-  double _doneS, _endArmS; int _lBanner; bool? _lErgBtn;
+  Tile? _ergTile; Tile _endTile = null!;
+  double _doneS, _endArmS; int _lBanner; bool? _lErgTile;
 
   // ---------- road network: the junction prompt (centre, under the banner), the network minimap, the strip off route ----------
   JunctionPrompt? _junction; NetworkCursor? _cursor; double _aheadS;
 
-  /// <summary>A ride on a road network: call after Init. The prompt's buttons take taps.</summary>
+  /// <summary>A ride on a road network: call after Init. The prompt's buttons take taps; the U-turn tile works (not with turns locked).</summary>
   public void InitNetwork(NetworkCursor cursor, RouteTrack track) {
     _cursor = cursor; _map.InitNetwork(track.Graph, track.Plan);
     AddChild(_junction = Centre(new JunctionPrompt(cursor) { Theme = Ui.Theme }, 172));
+    MoveChild(_junction, _bar.GetParent().GetIndex()); // under the action bar and the toasts
+    SetUTurn(!cursor.TurnsLocked, cursor.TurnsLocked ? "U-turn: turns are locked in a race" : "U-turn (Down)");
   }
 
   /// <summary>Left/Up/Right/Down while a junction prompt shows: true when it picked a way.</summary>
@@ -260,37 +299,43 @@ public partial class Hud : Control {
   }
 
   public void Init(RouteTrack track, Workout? workout = null, int ftpW = 200) {
-    _elev.Init(track); _map.Init(track); _loopM = track.LengthM; _pgraph.FtpW = ftpW;
+    _elev.Init(track); _map.Init(track); _loopM = track.LengthM; _pgraph.FtpW = _ftpW = ftpW;
     if (workout is null) return;
     _wkMode = true; _card.Visible = false;
     _graph = new WorkoutGraph { CustomMinimumSize = new Vector2(0, 56) }; _graph.SetWorkout(workout, ftpW);
     _graph.AddChild(_trace = new WorkoutTrace(workout, ftpW));
-    AddChild(_graphPanel = BottomPanel(_graph, 0, 1, GraphLeft, -Edge));
+    AddChild(_graphPanel = BottomPanel(_graph, 0, 1, GraphLeft, -Edge)); MoveChild(_graphPanel, _pgPanel.GetIndex());
     _topV.AddChild(_box = new WorkoutPanel(workout));
-    AddChild(_list = Place(new IntervalList(workout, ftpW), Edge, Top));
+    AddChild(_list = Place(new IntervalList(workout, ftpW), Edge, Top)); MoveChild(_list, _card.GetIndex());
     // mid-screen: coaching message (above the action bar) and the paused / complete banner (over the rider)
-    _msg = Lbl("", "Num", al: HorizontalAlignment.Center); _msg.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-    AddChild(_msgPanel = Centre(Panel(_msg), Edge + BottomRowH + 12 + Ui.MinTap + 14, bottom: true)); Fade(_msgPanel, false, FadeS);
-    _bannerTitle = Lbl("", "Mid", al: HorizontalAlignment.Center); _bannerSub = Lbl("Resistance released", "Small", al: HorizontalAlignment.Center);
+    _msg = H(Lbl("", al: HorizontalAlignment.Center), 22); _msg.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+    AddChild(_msgPanel = Centre(Panel(_msg), MsgY, bottom: true)); Fade(_msgPanel, false, FadeS);
+    _toast.OffsetTop = _toast.OffsetBottom = -(MsgY + 50); // a toast goes above the coaching message
+    _bannerTitle = H(Lbl("", al: HorizontalAlignment.Center), 34); _bannerSub = H(Lbl("Resistance released", al: HorizontalAlignment.Center), 15);
     var bv = Col(_bannerTitle, _bannerSub); bv.AddThemeConstantOverride("separation", 2);
     AddChild(_banner = Centre(Panel(bv), 330)); Fade(_banner, false, FadeS);
+    foreach (var c in new Control[] { _msgPanel, _banner }) MoveChild(c, _bar.GetParent().GetIndex()); // under the bar and the menu pill
     IgnoreMouse(this);
 
-    // the workout's buttons join the action bar, ahead of its toggles
-    _endText = workout.IsRampTest ? "End test" : "End workout";
-    void Add(Button b) { _bar.AddChild(b); _bar.MoveChild(b, _wkButtons.Count); _wkButtons.Add(b); }
+    // the workout's tiles join the action bar, ahead of its own (the hotkeys: Tab skip, -/+ intensity, E ERG; End takes two taps)
+    var end = workout.IsRampTest ? "End test" : "End workout";
+    void Add(Tile t) { _bar.AddChild(t); _bar.MoveChild(t, _wkTiles.Count); _wkTiles.Add(t); }
     if (!workout.IsRampTest) {
-      Add(Ui.Button("−5 %", () => Nudge?.Invoke(-5), minW: 80, minH: Ui.MinTap)); Add(Ui.Button("+5 %", () => Nudge?.Invoke(5), minW: 80, minH: Ui.MinTap));
-      Add(_ergBtn = Ui.Button("ERG", () => ToggleErg?.Invoke(), minW: 80, minH: Ui.MinTap)); Add(Ui.Button("Skip ▶", () => Skip?.Invoke(), minW: 96, minH: Ui.MinTap));
+      Add(NewTile("Tile_Minus", null, "−5%", "−", "Intensity −5 % (− or Page Down)", () => Nudge?.Invoke(-5)));
+      Add(NewTile("Tile_Plus", null, "+5%", "+", "Intensity +5 % (+ or Page Up)", () => Nudge?.Invoke(5)));
+      Add(_ergTile = NewTile("Tile_ERG", null, "ERG", "E", "ERG on / off (E): the trainer holds the target", () => ToggleErg?.Invoke(), "ui_toggle"));
+      Add(NewTile("Tile_Skip", HudIcon.Kind.Skip, "", "Tab", "Skip this block (Tab)", () => Skip?.Invoke()));
     }
-    Add(_endBtn = Ui.Button(_endText, OnEnd, minW: 190, minH: Ui.MinTap)); // 190: "Tap again to end" fits, so the button doesn't move under the finger
+    Add(_endTile = NewTile("Tile_End", HudIcon.Kind.Stop, "", "×2", end + ": tap twice", OnEnd));
+    _wkTiles.Add(_wkSep = Separator()); _bar.AddChild(_wkSep); _bar.MoveChild(_wkSep, _wkTiles.Count - 1);
     ShowGraphs();
   }
+  Control _wkSep = null!;
 
   // End needs a second tap within 3 s: a stray tap must not throw away the workout.
   void OnEnd() {
-    if (_endArmS > 0) { _endArmS = 0; _endBtn.Text = _endText; EndWorkout?.Invoke(); }
-    else { _endArmS = 3; _endBtn.Text = "Tap again to end"; }
+    if (_endArmS > 0) { _endArmS = 0; _endTile.Armed = false; EndWorkout?.Invoke(); }
+    else { _endArmS = 3; _endTile.Armed = true; Toast("Tap End again to end the workout", Ui.Warn, 3); }
   }
 
   void UpdateWorkout(RideSnapshot s, WorkoutState ws) {
@@ -298,8 +343,8 @@ public partial class Hud : Control {
     _box.Update(s, ws, dt); _list.Update(ws);
     _graph.Progress = ws.TotalS > 0 ? Math.Clamp(ws.ElapsedS / ws.TotalS, 0, 1) : 0; // gapped workouts can run past TotalS
     _trace.Push(ws.ElapsedS, s.PowerW, s.HeartRate);
-    if (_ergBtn is not null && s.ErgEnabled != _lErgBtn) { _lErgBtn = s.ErgEnabled; Ui.Mark(_ergBtn, s.ErgEnabled); }
-    if (_endArmS > 0 && (_endArmS -= dt) <= 0) _endBtn.Text = _endText;
+    if (_ergTile is not null && s.ErgEnabled != _lErgTile) { _lErgTile = s.ErgEnabled; _ergTile.On = s.ErgEnabled; }
+    if (_endArmS > 0 && (_endArmS -= dt) <= 0) _endTile.Armed = false;
 
     // coaching message: fades in, stays for its 10 s window, fades out (keeping its text); hidden while paused
     if (ws.Message is { } m && m != _msg.Text) {
@@ -312,14 +357,14 @@ public partial class Hud : Control {
     if (ws.Complete) _doneS += dt;
     var banner = ws.Complete ? 2 : ws.Paused ? (ws.ElapsedS == 0 ? 3 : 1) : 0; // 3 = not started yet
     if (banner != 0 && banner != _lBanner) {
-      _lBanner = banner; _bannerTitle.Text = banner == 3 ? "Pedal to start" : banner == 1 ? "Workout paused — pedal to resume" : "Workout complete!"; _bannerSub.Visible = banner != 2;
+      _lBanner = banner; _bannerTitle.Text = banner == 3 ? "PEDAL TO START" : banner == 1 ? "WORKOUT PAUSED — PEDAL TO RESUME" : "WORKOUT COMPLETE!"; _bannerSub.Visible = banner != 2;
       if (banner != 2) Ui.Sfx("banner_pop"); // complete has its own sting (workout_complete)
     }
     Fade(_banner, banner != 0, dt);
     if (_doneS >= CompleteS) { // back to the free-ride HUD
       _wkMode = false;
       foreach (var c in new Control[] { _box, _list, _msgPanel, _banner }) c.Visible = false;
-      foreach (var b in _wkButtons) b.Visible = false;
+      foreach (var b in _wkTiles) b.Visible = false;
       _card.Visible = true; ShowGraphs();
     }
   }
@@ -332,29 +377,41 @@ public partial class Hud : Control {
 
   // Last shown values: text is only rebuilt when the displayed value changes.
   bool _lHrHeld;
-  int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lGrade = int.MinValue, _lLap = -1, _lLapSec = -2, _lDir, _lToGo = -1;
+  int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lGrade = int.MinValue, _lLap = -1, _lLapSec = -2, _lDir, _lToGo = -1, _lAvg = -1, _lKj = -1;
+  int? _lGear = -1;
   string? _lRoute;
   static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 
   public void Update(RideSnapshot s) {
     var dt = GetProcessDeltaTime();
     if (s.PowerW != _lPw) { _lPw = s.PowerW; _pw.Text = s.PowerW.ToString(Inv); }
+    _zone.Set(s.PowerW, _ftpW);
     var hr = s.HeartRate ?? s.HeldHeartRate ?? -1; var held = s.HeartRate is null && s.HeldHeartRate is not null; // held: last value, grey, while HR reconnects
-    if (hr != _lHr || held != _lHrHeld) { _lHr = hr; _lHrHeld = held; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--"; _hr.AddThemeColorOverride("font_color", held ? HrHeld : HrC); }
+    if (hr != _lHr || held != _lHrHeld) {
+      _lHr = hr; _lHrHeld = held; _hr.Text = hr >= 0 ? hr.ToString(Inv) : "--";
+      _hr.AddThemeColorOverride("font_color", held ? HrHeld : Colors.White); _hrIcon.Color = held || hr < 0 ? HrHeld : HrC;
+    }
     var cad = (int)Math.Round(s.CadenceRpm);
     if (cad != _lCad) { _lCad = cad; _cad.Text = cad.ToString(Inv); }
-    var spd = (int)Math.Round(s.SpeedKmh * 10);
-    if (spd != _lSpd) { _lSpd = spd; _spd.Text = s.SpeedKmh.ToString("0.0", Inv); }
-    var km = (int)Math.Round(s.DistanceM / 10);
-    if (km != _lKm) { _lKm = km; _km.Text = HudText.Km(s.DistanceM); }
+    // average power and energy over the ride's frames, as the summary's average (RideScene: the same capped frame time)
+    var fdt = Math.Min(dt, 0.1); _joules += s.PowerW * fdt; _secs += fdt;
+    var avg = _secs > 0 ? (int)Math.Round(_joules / _secs) : 0; var kj = (int)(_joules / 1000);
+    if (avg != _lAvg) { _lAvg = avg; _avg.Text = avg.ToString(Inv); }
+    if (kj != _lKj) { _lKj = kj; _kj.Text = kj.ToString(Inv); }
+    if (s.Gear != _lGear) { _lGear = s.Gear; var g = HudText.Gear(s.Gear); _gear.Visible = g is not null; _gear.Text = g ?? ""; }
+
+    var spd = (int)Math.Round(s.SpeedKmh);
+    if (spd != _lSpd) { _lSpd = spd; _spd.Text = spd.ToString(Inv); }
+    var km = (int)Math.Floor(Math.Max(0, s.DistanceM) / 100);
+    if (km != _lKm) { _lKm = km; _km.Text = (km / 10.0).ToString("0.0", Inv); }
     var sec = (int)s.Elapsed.TotalSeconds;
     if (sec != _lSec) { _lSec = sec; _time.Text = HudText.Clock(sec); }
     var cl = (int)Math.Round(s.ClimbedM);
     if (cl != _lClimb) { _lClimb = cl; _climb.Text = cl.ToString(Inv); }
-    var g = (int)Math.Round(s.GradePct * 10);
-    if (g != _lGrade) { _lGrade = g; _grade.Text = Math.Abs(s.GradePct).ToString("0.0", Inv) + "%"; }
+    var g10 = (int)Math.Round(s.GradePct * 10);
+    if (g10 != _lGrade) { _lGrade = g10; _grade.Text = Math.Abs(s.GradePct).ToString("0.0", Inv) + "%"; }
     var dir = s.GradePct < 0 ? -1 : 1; // from the unrounded grade; _lDir 0 = not yet set, so the first Update always sets it
-    if (dir != _lDir) { _lDir = dir; _gradeIcon.Dir = dir; _gradeIcon.QueueRedraw(); }
+    if (dir != _lDir) { _lDir = dir; _gradeIcon.Dir = dir; }
 
     // route, lap chip ("LAP 2", a race "LAP 1/3"), the lap timer (not in a workout or after a race), distance to go (a race: to its line)
     if (s.RouteName != _lRoute) { _lRoute = s.RouteName; _route.Text = s.RouteName; }
@@ -366,7 +423,7 @@ public partial class Hud : Control {
     }
     var toGo = s.Race is { } race && timed ? race.Laps * _loopM - s.RouteProgressM : (1 - s.LapFraction) * _loopM;
     var tg = (int)Math.Round(toGo / 10);
-    if (tg != _lToGo) { _lToGo = tg; _toGo.Text = HudText.ToGo(toGo) + " to go"; }
+    if (tg != _lToGo) { _lToGo = tg; _toGo.Text = HudText.ToGo(toGo); }
     _lapBar.Set(s.LapFraction);
 
     SetDot(_bikeDot, s.BikeLink); SetDot(_hrDot, s.HrLink);
@@ -377,7 +434,7 @@ public partial class Hud : Control {
     else if (s.Workout is null) UpdateGhosts(s);
     UpdateRiders(s, s.Workout is null ? s.Ghosts ?? [] : []);
     UpdateBots(s);
-    _barS -= dt; Fade(_bar, _barS > 0 || _endArmS > 0, dt); // an armed End stays up until it times out
+    UpdateBar(dt);
     var chips = _gapChip.Visible || _draft is not null; // not the draft's alpha: the row must not jump when it fades in and out
     if (_chips.Visible != chips) _chips.Visible = chips;
     Stack();
@@ -400,7 +457,7 @@ public partial class Hud : Control {
   static int Tenths(double s) => (int)Math.Round(s * 10, MidpointRounding.AwayFromZero);
 
   void Banner(string title, Color titleColor, string text = "", string delta = "", Color deltaColor = default, double seconds = 5, bool big = false) {
-    _bTitle.Text = title; _bTitle.Visible = title != ""; _bTitle.ThemeTypeVariation = big ? "Big" : "Mid"; _bTitle.AddThemeColorOverride("font_color", titleColor);
+    _bTitle.Text = title; _bTitle.Visible = title != ""; _bTitle.AddThemeFontSizeOverride("font_size", big ? 60 : 34); _bTitle.AddThemeColorOverride("font_color", titleColor);
     _bText.Text = text; _bText.Visible = text != ""; _bDelta.Text = delta; _bDelta.Visible = delta != ""; _bDelta.AddThemeColorOverride("font_color", deltaColor);
     _bannerS = seconds;
   }
@@ -429,12 +486,12 @@ public partial class Hud : Control {
     // lap and race banners; a race's last lap and its finish arrive on the same frame, and the finish wins
     if (s.LapCompleted is { } e) {
       var (title, text, delta, faster) = HudText.LapBanner(e);
-      Banner(title, Ok, text, delta, faster == true ? Ok : Behind);
+      Banner(title.ToUpperInvariant(), Ok, text, delta, faster == true ? Ok : Behind);
     }
     var ph = s.Race?.Phase;
     if (ph != _lPhase) {
       _lPhase = ph;
-      if (ph == RacePhase.Waiting) { Banner("Pedal to start the race", Colors.White, seconds: double.PositiveInfinity); Ui.Sfx("banner_pop"); } // GO, laps and the finish have stings
+      if (ph == RacePhase.Waiting) { Banner("PEDAL TO START THE RACE", Colors.White, seconds: double.PositiveInfinity); Ui.Sfx("banner_pop"); } // GO, laps and the finish have stings
       else if (ph == RacePhase.Racing) Banner("GO!", Ok, seconds: 1.5, big: true);
       else if (ph == RacePhase.Finished && s.Race!.Result is { } res && s.RaceStandings is { } st) { // the bots: the place
         var place = RiderList.Place(st);

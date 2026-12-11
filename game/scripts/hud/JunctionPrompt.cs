@@ -9,7 +9,9 @@ namespace OpenBike;
 /// or a tap picks a way, with the ui_click sound. The four buttons (one per way, in key order) are made once and only updated: a junction
 /// showing up costs no node, style or icon churn, and a tap never lands on a button that a rebuild has freed.</summary>
 public partial class JunctionPrompt : PanelContainer {
-  static readonly Color Blue = new("24456e"), Orange = new("ff8a2a"), White = Colors.White;
+  static readonly Color Blue = new("1a3354"), Orange = Ui.Orange, White = Colors.White;
+  /// <summary>The fill of the way the rider will take (dev checks read it).</summary>
+  internal static readonly Color Picked = Orange;
   readonly NetworkCursor _cursor;
   readonly Label _status, _dist;
   readonly HBoxContainer _ways;
@@ -31,17 +33,18 @@ public partial class JunctionPrompt : PanelContainer {
 
   public JunctionPrompt(NetworkCursor cursor) {
     _cursor = cursor; Name = "JunctionPrompt"; ThemeTypeVariation = "HudPanel"; MouseFilter = MouseFilterEnum.Ignore; Visible = false;
+    AddThemeStyleboxOverride("panel", Hud.Card());
     var v = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 8); AddChild(v);
-    v.AddChild(_status = Hud.Lbl("", "Num", Ui.Warn, al: HorizontalAlignment.Center));
+    v.AddChild(_status = Hud.H(Hud.Lbl("", "", Ui.Warn, al: HorizontalAlignment.Center), 20));
     v.AddChild(_ways = Hud.Row(10, BoxContainer.AlignmentMode.Center));
     var bar = Hud.Row(10);
     bar.AddChild(_bar = new Countdown { CustomMinimumSize = new Vector2(0, 8), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-    bar.AddChild(_dist = Hud.Lbl("", "Small", minW: 52, al: HorizontalAlignment.Right));
+    bar.AddChild(_dist = Hud.H(Hud.Lbl("", "", minW: 56, al: HorizontalAlignment.Right), 16));
     v.AddChild(bar);
     foreach (var c in Enum.GetValues<TurnChoice>()) { // left to right, U-turn last: as the junction lists its ways
       var b = Ui.Button("", () => Pick(c), minW: 120, minH: 76); // Ui.Button plays ui_click
       b.Icon = Arrow(c); b.IconAlignment = HorizontalAlignment.Center; b.VerticalIconAlignment = VerticalAlignment.Top;
-      b.AddThemeFontSizeOverride("font_size", 16); b.Visible = false;
+      b.AddThemeFontOverride("font", Hud.Heavy); b.AddThemeFontSizeOverride("font_size", 16); b.Visible = false;
       _ways.AddChild(b); _buttons[(int)c] = b;
     }
   }
@@ -90,7 +93,7 @@ public partial class JunctionPrompt : PanelContainer {
   }
 
   static StyleBoxFlat Box(Color bg, Color? border) {
-    var s = new StyleBoxFlat { BgColor = bg, CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10,
+    var s = new StyleBoxFlat { BgColor = bg, CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomLeft = 12, CornerRadiusBottomRight = 12,
       ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8 };
     if (border is { } c) { s.SetBorderWidthAll(3); s.BorderColor = c; }
     return s;
