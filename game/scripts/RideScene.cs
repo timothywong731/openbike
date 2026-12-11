@@ -29,8 +29,8 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   Lap ghosts follow the settings (--settings-path).
 //   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires --hud-wait <s> (default 1.5,
 //   for fades) after workout time --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
-//   --input-check: through the input pipeline, clicks the ERG tile (ramp: End), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
-//   prints the state after each, saves the --hud-shot if given, quits.
+//   --input-check: through the input pipeline, clicks the ERG tile (ramp: End), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2),
+//   then clicks the screenshot tile; prints the state after each, saves the --hud-shot if given, quits.
 //   Workout hotkeys: Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
 //   Network (App's --route <id>, --legacy-world): Left/Up/Right (Down: U-turn) pick the way at a junction while its prompt shows (then Up
 //   doesn't add watts); Down otherwise turns the rider round where they are (the U-turn tile; Shift+Down still takes 50 W off the sim).
@@ -584,14 +584,18 @@ public partial class RideScene : Node3D {
     string State() => _snap?.Workout is { } w ? $"seg={w.SegmentIndex} intensity={w.IntensityPct} erg={_snap.ErgEnabled} complete={w.Complete} focus={GetViewport().GuiGetFocusOwner()?.Name ?? "none"}" : "no workout";
     GD.Print("[input] start: " + State());
     // click first: a button that took focus would make Godot eat Tab (ui_focus_next) and re-press on Enter/Space
-    var btn = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Name == "Tile_ERG" || b.Name == "Tile_End"); // ramp test: End only
-    var at = GetViewport().GetFinalTransform() * btn.GetGlobalRect().GetCenter(); // window pixels (the UI is stretched)
-    foreach (var down in new[] { true, false }) await Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at });
-    GD.Print($"[input] click {btn.Name} at {at} ({btn.Size.X}x{btn.Size.Y}): {State()}");
+    async Task Click(Func<Button, bool> which) {
+      var btn = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(which);
+      var at = GetViewport().GetFinalTransform() * btn.GetGlobalRect().GetCenter(); // window pixels (the UI is stretched)
+      foreach (var down in new[] { true, false }) await Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at });
+      GD.Print($"[input] click {btn.Name} at {at} ({btn.Size.X}x{btn.Size.Y}): {State()}");
+    }
+    await Click(b => b.Name == "Tile_ERG" || b.Name == "Tile_End"); // ramp test: End only
     foreach (var k in new[] { Key.Tab, Key.Tab, Key.Enter, Key.Space, Key.Pagedown, Key.Minus, Key.Pageup, Key.Equal, Key.Pageup, Key.Equal }) {
       await Send(new InputEventKey { Keycode = k, Pressed = true }); await Send(new InputEventKey { Keycode = k, Pressed = false });
       GD.Print($"[input] {k}: {State()}");
     }
+    await Click(b => b.Name == "Tile_Shot"); // the screenshot tile: its flash and toast (in the shot)
     if (shot is not null) SaveShot(shot);
     DevFinish();
   }
@@ -631,7 +635,7 @@ public partial class RideScene : Node3D {
     var gc = GC.CollectionCount(0); var gcs = gc - _perfGc; _perfGc = gc; // collections of any generation since the last frame
     _perfT += dt;
     var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()); // ms, a frame or two late
-    if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfPrimitives += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); _perfDt.Add(dt); _perfEd.Add(delta / Engine.TimeScale); _perfGpu += gpu; _perfGpuMax = Math.Max(_perfGpuMax, gpu); }
+    if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfPrimitives += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); _perfCanvas += GetViewport().GetRenderInfo(Viewport.RenderInfoType.Canvas, Viewport.RenderInfo.DrawCallsInFrame); _perfDt.Add(dt); _perfEd.Add(delta / Engine.TimeScale); _perfGpu += gpu; _perfGpuMax = Math.Max(_perfGpuMax, gpu); }
     // A frame's dt runs from the previous frame's ride code through its render (and the frees and uploads it queued) to this frame's ride
     // code: so a slow one is logged with both frames' chunk work, the ride code's split (ms), the GCs between them and the wall clock.
     var chunks = _streamer?.FrameLog ?? "";
@@ -645,7 +649,7 @@ public partial class RideScene : Node3D {
     _perf = false; // once: the quit lands at the frame's end
     foreach (var l in _perfLines) GD.Print(l);
     if (_streamer is { } s) foreach (var e in s.Events) GD.Print("[chunks] " + e);
-    GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame, GPU {_perfGpu / _perfN:0.0} ms/frame (longest {_perfGpuMax:0.0}), {_perfT - 4:0} s, ride {_snap?.DistanceM:0} m on {_track.RouteId}");
+    GD.Print($"[perf] {_perfN / (_perfT - 4):0.0} fps, {_perfDraw / _perfN:0} draw calls/frame ({_perfCanvas / _perfN:0} of them 2D: the HUD), GPU {_perfGpu / _perfN:0.0} ms/frame (longest {_perfGpuMax:0.0}), {_perfT - 4:0} s, ride {_snap?.DistanceM:0} m on {_track.RouteId}");
     GD.Print($"[perf] {_perfPrimitives / _perfN:0} rendered primitives/frame (includes render passes)");
     _perfDt.Sort(); _perfEd.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
     GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps (engine delta {1 / _perfEd[(int)(_perfEd.Count * 0.99)]:0.0} fps), max frame {_perfDt[^1] * 1000:0.0} ms,"
@@ -671,7 +675,7 @@ public partial class RideScene : Node3D {
   /// <summary>The U-turn tile and the Down key: turns the rider round on the road they are on (a road network, turns not locked).</summary>
   bool DoUTurn() => _streamer is not null && _session?.UTurn() == true;
 
-  double _perfT, _perfDraw, _perfPrimitives, _rideMs, _perfGpu, _perfGpuMax; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
+  double _perfT, _perfDraw, _perfCanvas, _perfPrimitives, _rideMs, _perfGpu, _perfGpuMax; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
   string _split = "", _prevChunks = ""; readonly List<string> _perfLines = new();
 
   public override void _Process(double delta) {
