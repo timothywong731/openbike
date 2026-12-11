@@ -1,4 +1,8 @@
+<p align="center"><img src="docs/images/openbike-icon.svg" width="160" height="160" alt="OpenBike app icon: a white road bike on an orange rounded square"></p>
+
 # OpenBike
+
+Free, open-source indoor cycling for Windows: ride real central London roads on a smart trainer, with heart rate, workouts and races, offline.
 
 ## Build
 
