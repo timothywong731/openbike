@@ -29,11 +29,15 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   Lap ghosts follow the settings (--settings-path).
 //   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires --hud-wait <s> (default 1.5,
 //   for fades) after workout time --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
-//   --input-check: through the input pipeline, clicks [ERG] (ramp: [End test]), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
+//   --input-check: through the input pipeline, clicks the ERG tile (ramp: End), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2);
 //   prints the state after each, saves the --hud-shot if given, quits.
 //   Workout hotkeys: Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
 //   Network (App's --route <id>, --legacy-world): Left/Up/Right (Down: U-turn) pick the way at a junction while its prompt shows (then Up
-//   doesn't add watts). --hud-at-m <m>: the --hud-shot fires at that ride distance; --hud-turn Left|Straight|Right picks at every junction.
+//   doesn't add watts); Down otherwise turns the rider round where they are (the U-turn tile; Shift+Down still takes 50 W off the sim).
+//   --hud-at-m <m>: the --hud-shot fires at that ride distance; --hud-turn Left|Straight|Right picks at every junction; --hud-uturn-at-m <m>
+//   turns round once at that ride distance (as the U-turn tile does).
+//   Action bar keys: Down U-turn, C camera view, G power graph, R rider list; in a workout E ERG (and Tab, -/+ as below). --hud-bar keeps
+//   the auto-hiding action bar up for the --hud-shot.
 //   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 //   --junction-check: at the first junction prompt, presses Left, taps the straight-on button, taps Left's button and presses Up, all
 //   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits.
@@ -56,12 +60,12 @@ public partial class RideScene : Node3D {
   SimulatedBike? _sim; readonly List<IAsyncDisposable> _owned = new();
   double _sumPW, _sumHrS, _sumT, _sumHrT, _lastDist; TimeSpan _lastElapsed;
   string _ridesDir = "";
-  bool _autoLap, _noHr; double _simTime; int _lapShots; string? _hudShot;
+  bool _autoLap, _noHr, _hudBar; double _simTime; int _lapShots; string? _hudShot;
   double _hudAt, _hudWait, _shotWait; bool _hudPause, _inputCheck, _hudLap, _lapSeen; RideSnapshot? _snap;
   readonly List<int> _power1Hz = new(); double _secAcc; int _ftpW; string? _workoutName; bool _rampRaised; // summary: TSS, workout
   GhostRace? _race; bool _hadLap, _raceRaised; readonly List<LapRow> _freeLaps = new(); // results panel and summary: laps and ranks
   AmbientField? _ambient; BikeAudio? _bikeAudio; // the ride's sound: world emitters and one-shots; bike loops and gameplay stings
-  ChunkStreamer? _streamer; double? _hudAtM; TurnChoice? _hudTurn; // network mode; dev shots
+  ChunkStreamer? _streamer; double? _hudAtM, _hudUTurnAtM; TurnChoice? _hudTurn; // network mode; dev shots
   LifeData _life = LifeData.Empty; Gantry? _gantry; double _hudFrac; // world-life data, read once per ride; the start/finish gantry
   Walkers? _walkers; Crowd? _crowd; Traffic? _traffic; // people on the footpaths; the crowd at the gantry; cars
   NetworkLife? _netLife; // network mode: walkers, traffic and heights from the streamed chunks
@@ -123,9 +127,10 @@ public partial class RideScene : Node3D {
     _hudWait = double.Parse(Arg(args, "--hud-wait") ?? "1.5", System.Globalization.CultureInfo.InvariantCulture);
     _hudFrac = double.Parse(Arg(args, "--hud-frac") ?? "0.3", System.Globalization.CultureInfo.InvariantCulture);
     _hudPause = args.Contains("--hud-pause"); _inputCheck = args.Contains("--input-check"); _hudLap = args.Contains("--hud-lap");
-    _junctionCheck = args.Contains("--junction-check");
+    _junctionCheck = args.Contains("--junction-check"); _hudBar = args.Contains("--hud-bar");
     if (Arg(args, "--hud-at-m") is { } am) _hudAtM = double.Parse(am, System.Globalization.CultureInfo.InvariantCulture);
     if (Arg(args, "--hud-turn") is { } ht) _hudTurn = Enum.Parse<TurnChoice>(ht);
+    if (Arg(args, "--hud-uturn-at-m") is { } um) _hudUTurnAtM = double.Parse(um, System.Globalization.CultureInfo.InvariantCulture);
     if (_palaceView is null && _shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -437,6 +442,7 @@ public partial class RideScene : Node3D {
     if (bots is not null) _hud.InitBots();
     _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
     _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
+    _hud.UTurn += () => DoUTurn(); _hud.View += ToggleCamera; // the action bar's U-turn and camera view tiles
     // the HUD's Menu pill ("PauseButton"), the touch path to the ride menu; the dev harness shows it too (it finishes the ride)
     _hud.Menu += () => { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); };
     AddChild(_ambient = AmbientField.Build(_life, _world)); AddChild(_bikeAudio = new BikeAudio(workout, _ambient));
@@ -496,6 +502,7 @@ public partial class RideScene : Node3D {
     var t2 = Time.GetTicksUsec(); _streamer?.Update(snap.Position.E, snap.Position.N); var t3 = Time.GetTicksUsec();
     if (_netLife is not null) _traffic?.Ride(_session!.Cursor, snap.DistanceM); // the cars are placed against the rider's way in Traffic's frame
     if (_hudTurn is { } turn) _session!.Cursor.Choose(turn);
+    if (_hudUTurnAtM is { } ut && snap.DistanceM >= ut) { _hudUTurnAtM = null; GD.Print($"[uturn] at {snap.DistanceM:0} m on {_session!.Cursor.EdgeId} dir {_session.Cursor.Dir}: {DoUTurn()} -> dir {_session.Cursor.Dir}, on route {_session.Cursor.OnRoute}"); }
     SteerRider(delta);
     PlaceRider(RiderPose(snap, delta), snap.GradePct); // RideSceneCamera.cs: the heading eased round corners
     _rider!.Apply(snap.CadenceRpm, snap.SpeedKmh / 3.6, delta);
@@ -503,6 +510,7 @@ public partial class RideScene : Node3D {
     CameraFrame(snap, delta);
     ShowBots(snap, delta);
     var t4 = Time.GetTicksUsec();
+    if (_hudBar) _hud!.ShowBar();
     _hud!.Update(snap);
     _gantry?.SetText(GantryBoard.Text(snap));
     var t5 = Time.GetTicksUsec();
@@ -557,7 +565,7 @@ public partial class RideScene : Node3D {
     string State() {
       var p = _session!.Cursor.Prompt;
       var shown = string.Join(", ", Enum.GetValues<TurnChoice>().Select(c => _hud!.Junction!.ButtonFor(c)).Where(b => b.Visible)
-        .Select(b => $"[{b.Text}{(b.GetThemeStylebox("normal") is StyleBoxFlat f && f.BgColor == new Color("ff8a2a") ? " *" : "")}]"));
+        .Select(b => $"[{b.Text}{(b.GetThemeStylebox("normal") is StyleBoxFlat f && f.BgColor == JunctionPrompt.Picked ? " *" : "")}]"));
       return $"at {p?.DistanceM:0} m from {p?.NodeId}: cursor takes {p?.Default}; buttons {shown} (* = filled: the rider's way)";
     }
     var shot = _hudShot; _hudShot = null;
@@ -576,10 +584,10 @@ public partial class RideScene : Node3D {
     string State() => _snap?.Workout is { } w ? $"seg={w.SegmentIndex} intensity={w.IntensityPct} erg={_snap.ErgEnabled} complete={w.Complete} focus={GetViewport().GuiGetFocusOwner()?.Name ?? "none"}" : "no workout";
     GD.Print("[input] start: " + State());
     // click first: a button that took focus would make Godot eat Tab (ui_focus_next) and re-press on Enter/Space
-    var btn = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text is "ERG" or "End test");
+    var btn = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Name == "Tile_ERG" || b.Name == "Tile_End"); // ramp test: End only
     var at = GetViewport().GetFinalTransform() * btn.GetGlobalRect().GetCenter(); // window pixels (the UI is stretched)
     foreach (var down in new[] { true, false }) await Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at });
-    GD.Print($"[input] click {btn.Text} at {at} ({btn.Size.X}x{btn.Size.Y}): {State()}");
+    GD.Print($"[input] click {btn.Name} at {at} ({btn.Size.X}x{btn.Size.Y}): {State()}");
     foreach (var k in new[] { Key.Tab, Key.Tab, Key.Enter, Key.Space, Key.Pagedown, Key.Minus, Key.Pageup, Key.Equal, Key.Pageup, Key.Equal }) {
       await Send(new InputEventKey { Keycode = k, Pressed = true }); await Send(new InputEventKey { Keycode = k, Pressed = false });
       GD.Print($"[input] {k}: {State()}");
@@ -599,9 +607,12 @@ public partial class RideScene : Node3D {
       var step = k.ShiftPressed ? 50 : 10;
       if (k.Keycode == Key.Escape) { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }
       else if (k.Keycode == Key.C) { ToggleCamera(); GetViewport().SetInputAsHandled(); } // RideSceneCamera.cs
+      else if (k.Keycode == Key.G) { _hud?.ToggleGraph(); GetViewport().SetInputAsHandled(); }
+      else if (k.Keycode == Key.R) { _hud?.ToggleRiders(); GetViewport().SetInputAsHandled(); }
       // ponytail: while a prompt shows, Up picks straight on rather than +10 sim watts (plan-mandated arrows; sim watts are a dev tool,
       // workout and ERG keys are untouched). Give the sim other keys if riders on the simulated bike miss it.
       else if (_hud?.JunctionKey(k.Keycode) == true) GetViewport().SetInputAsHandled(); // a junction prompt is showing
+      else if (k.Keycode == Key.Down && !k.ShiftPressed && DoUTurn()) GetViewport().SetInputAsHandled(); // turn round where the rider is
       else if (_sim is not null && k.Keycode == Key.Up) _sim.Watts += step;
       else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
       else if (_session.Workout is not null && WorkoutKey(k.Keycode)) GetViewport().SetInputAsHandled();
@@ -652,9 +663,13 @@ public partial class RideScene : Node3D {
         return true;
       case Key.Pageup or Key.Plus or Key.Equal or Key.KpAdd: _session!.NudgeIntensity(5); return true; // "+" is Shift+= on UK/US keyboards
       case Key.Pagedown or Key.Minus or Key.KpSubtract: _session!.NudgeIntensity(-5); return true;
+      case Key.E when !_session!.Workout!.Workout.IsRampTest: _session.ErgEnabled = !_session.ErgEnabled; return true; // the ERG tile's key
       default: return false;
     }
   }
+
+  /// <summary>The U-turn tile and the Down key: turns the rider round on the road they are on (a road network, turns not locked).</summary>
+  bool DoUTurn() => _streamer is not null && _session?.UTurn() == true;
 
   double _perfT, _perfDraw, _perfPrimitives, _rideMs, _perfGpu, _perfGpuMax; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
   string _split = "", _prevChunks = ""; readonly List<string> _perfLines = new();
