@@ -24,6 +24,16 @@ public class HudTextTests {
     Assert.Equal(["+4.2 s", "−3.1 s", "0.0 s", "+1:05"], new[] { 4.2, -3.1, 0.04, 65 }.Select(HudText.Signed));
   }
 
+  // The power card's GEAR line: only when the snapshot has a gear (nothing sets one yet: virtual shifting comes later).
+  [Fact] public void Gear_LineShowsOnlyWithAGear() {
+    Assert.Null(HudText.Gear(null));
+    Assert.Equal("GEAR 16", HudText.Gear(16));
+    var snap = new OpenBike.Core.Session.RideSnapshot(0, 0, null, 0, 0, 0, TimeSpan.Zero, 0, 0, "", 1, 0, default,
+      OpenBike.Core.Devices.LinkState.Connected, OpenBike.Core.Devices.LinkState.Connected);
+    Assert.Null(HudText.Gear(snap.Gear));
+    Assert.Equal("GEAR 3", HudText.Gear((snap with { Gear = 3 }).Gear));
+  }
+
   [Fact] public void LapTime_Tenths() {
     Assert.Equal(["0:00.0", "4:31.2", "1:02:03.5"], new[] { 0, 271.24, 3723.5 }.Select(HudText.LapTime));
   }
