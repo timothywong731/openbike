@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "assets"))
@@ -115,6 +116,7 @@ def test_terrace_wall_on_its_osm_line_at_the_terrace():
         assert h[wall].min() < 9.4                               # footed in the lower square
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 def test_lamps_on_their_osm_nodes_and_off_every_carriageway():
     u, w, h = square("Glazing")
     roads = [(np.array([(p["e"], p["n"]) for p in e["points"]]), e["widthM"])
