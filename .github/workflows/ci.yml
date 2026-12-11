@@ -65,7 +65,7 @@ jobs:
           cache-dependency-path: tools/*/requirements.txt
       - name: Install (every tracked requirements file)
         run: git ls-files '*requirements*.txt' | sed 's/^/-r /' | xargs pip install
-      - name: Lint (ruff, pyflakes' rules: ruff.toml)
+      - name: Lint (ruff with pyflakes' rules, ruff.toml)
         run: pipx run --spec ruff==0.17.7 ruff check --output-format github .
       - name: Test (-rs lists every check skipped for git-ignored data that CI doesn't have)
         run: python -m pytest tools/ci/tests tools/worldbuild/tests tools/assets/tests tools/sfx/tests -q -rs
