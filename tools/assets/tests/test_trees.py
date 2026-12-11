@@ -165,7 +165,8 @@ def test_plane_and_lime_as_released(name, tmp_path):
     """Adding species and the leaf mask left the 0.11.0 plane and lime as they were: the far LOD exactly (vertices, colours,
     triangles), the near LOD's leaves exactly, and its bark but for the union's slivers (welded within 0.1 mm, dissolved within 1 mm)."""
     path = tmp_path / "base.glb"
-    path.write_bytes(subprocess.run(["git", "show", f"e0c54f4:game/assets/models/urban/{name}.glb"], cwd=ROOT, capture_output=True,
+    # 0.11.0 is e2c535c since the 0.16 history rewrite (e0c54f4 before it; the same game/assets/models/urban tree, ca8a6cb)
+    path.write_bytes(subprocess.run(["git", "show", f"e2c535c:game/assets/models/urban/{name}.glb"], cwd=ROOT, capture_output=True,
                                     check=True).stdout)
     now, (gltf, binary) = tree(name), raw.read(path)
     primitive, = gltf["meshes"][0]["primitives"]
