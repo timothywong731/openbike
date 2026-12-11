@@ -35,6 +35,13 @@ def test_security_findings_always_fail_recommendations_never():
         {("cs/path-injection", 3), ("cs/weak-crypto", 4)}
 
 
+def test_a_reviewed_security_finding_passes_one_more_in_its_file_fails():
+    why = {"cs/path-injection": {"src/A.cs": {"count": 1, "why": "the path is a constant"}}}
+    assert ("cs/path-injection", 3) not in {(f.rule, f.line) for f in gate.failing(gate.findings(SARIF), {}, why)}
+    why["cs/path-injection"]["src/A.cs"]["count"] = 0
+    assert ("cs/path-injection", 3) in {(f.rule, f.line) for f in gate.failing(gate.findings(SARIF), {}, why)}
+
+
 def test_quality_warnings_fail_beyond_their_files_allowance():
     assert ("cs/useless-assignment-to-local", 5) in failing({"cs/useless-assignment-to-local": {"src/A.cs": 1}})
     assert ("cs/useless-assignment-to-local", 5) in failing({"cs/useless-assignment-to-local": {"src/B.cs": 2}})  # another file's

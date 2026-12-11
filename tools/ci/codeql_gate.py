@@ -1,6 +1,7 @@
 """CodeQL gate (.github/workflows/codeql.yml). The repo is private, so code scanning can't hold the alerts: this step is what makes
 them fail the build. On the SARIF the analyze step wrote:
-- a security finding (its query carries a security-severity) always fails;
+- a security finding (its query carries a security-severity) fails unless a person has read it and recorded why it is safe under
+  "reviewed" in codeql_allowlist.json (rule -> file -> {count, why}); --update-allowlist never writes that section;
 - a quality finding at error or warning severity fails when its file has more of that rule than codeql_allowlist.json allows: the
   counts CodeQL found when the gate came in (0.18.0). A new file is allowed none. Lower a count when you fix one; never raise one to
   let a new finding through;
@@ -47,10 +48,14 @@ def counted(found):
     return Counter((f.rule, f.file) for f in found if not f.security and f.severity in ("error", "warning"))
 
 
-def failing(found, allow):
-    """Every security finding, and every finding of a rule in a file that has more of them than the allowlist allows."""
+def failing(found, allow, reviewed=None):
+    """Every finding of a rule in a file that has more of them than allowed: quality ones by the allowlist's counts, security ones
+    by what has been reviewed (none unless recorded)."""
+    reviewed = reviewed or {}
     over = {k for k, n in counted(found).items() if n > allow.get(k[0], {}).get(k[1], 0)}
-    return [f for f in found if f.security or (f.rule, f.file) in over]
+    security = Counter((f.rule, f.file) for f in found if f.security)
+    over |= {k for k, n in security.items() if n > reviewed.get(k[0], {}).get(k[1], {}).get("count", 0)}
+    return [f for f in found if (f.rule, f.file) in over]
 
 
 def updated(allow, found, prefixes):
@@ -75,7 +80,7 @@ def main(argv):
                     for c in [run["tool"]["driver"], *run["tool"].get("extensions", [])] for r in c.get("rules", [])}
         doc["findings"] = updated(doc["findings"], found, prefixes)
         ALLOWLIST.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8")
-    bad = failing(found, doc["findings"])
+    bad = failing(found, doc["findings"], doc.get("reviewed"))
     for f in sorted(bad, key=lambda f: (f.rule, f.file, f.line)):
         print(f"FAIL {f.rule} ({'security' if f.security else f.severity}) {f.file}:{f.line}: {f.message.splitlines()[0][:160]}")
     for (rule, file), n in sorted(counted(found).items()):
