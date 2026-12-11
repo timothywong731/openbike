@@ -24,11 +24,8 @@ public partial class RacePicker : Control {
   VBoxContainer _list = null!; ScrollContainer _scroll = null!;
 
   static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-  /// <summary>Lap/race time with tenths: "6:12.4", "1:02:03.5".</summary>
-  public static string LapTime(double s) {
-    var d = (long)Math.Round(s * 10); long h = d / 36000, m = d / 600 % 60, sec = d / 10 % 60, f = d % 10;
-    return h > 0 ? $"{h}:{m:00}:{sec:00}.{f}" : $"{m}:{sec:00}.{f}";
-  }
+  /// <summary>Lap/race time with tenths: "6:12.4", "1:02:03.5" (HudText.LapTime).</summary>
+  public static string LapTime(double s) => OpenBike.Core.Display.HudText.LapTime(s);
   /// <summary>Short local date, "4 Dec" (with the year when it isn't this year).</summary>
   public static string Day(DateTime utc) { var l = utc.ToLocalTime(); return l.ToString(l.Year == DateTime.Now.Year ? "d MMM" : "d MMM yyyy", Inv); }
   public static string Laps(int n) => $"{n} lap{(n == 1 ? "" : "s")}";

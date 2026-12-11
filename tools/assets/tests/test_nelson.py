@@ -1,10 +1,11 @@
-"""Nelson's Column must sit in Trafalgar Square's frame, Nelson facing down Whitehall.
+"""Nelson's Column (trafalgar.py) sits in Trafalgar Square's frame on its surveyed plan; Nelson and the four Landseer lions stand on it.
 
-Sources (see commit body): Historic England list entry 1276052 ("tall stepped plinth with lions at
-angles", NGR TQ3001780419); OpenStreetMap footprints osm-1387097848 (square) and osm-150920358
-(column), both with edges at bearings 73.3 and 163.3 (mod 90); lions at the plinth corners facing
-outward on the diagonals (Historic England; Bob Speel's Trafalgar Square lions page).
+Sources: Historic England list entry 1276052 ("tall stepped plinth with lions at angles", NGR TQ3001780419); OpenStreetMap way
+150920358 and its building:parts (the podium 1.7 m, the pedestal 14 m, the column 46 m), the lion nodes below, all with edges at
+bearings 73.3 and 163.3 (mod 90); EA LiDAR 1 m DSM/DTM (the square 9.3 m OD, the podium top 11.0, the pedestal top 22.3-23.5 m);
+the ring-fenced statues' recipes (tools/assets/statues/nelson, landseer-lion). (c) OpenStreetMap contributors, ODbL 1.0.
 """
+import json
 import math
 import sys
 from pathlib import Path
@@ -15,100 +16,117 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "assets"))
 import glb_inspect  # noqa: E402
 
-LANDMARKS = ROOT / "game/assets/models/landmarks"
-SQUARE_YAW = 16.7            # trafalgar() frame: local +x is bearing 90-16.7, local -y is bearing 180-16.7
+MODELS = ROOT / "game/assets/models"
+SQUARE_YAW = 16.7            # the square frame: +u is bearing 90-16.7, -w is bearing 180-16.7
 WHITEHALL = 180 - SQUARE_YAW  # 163.3, down Whitehall to Parliament
+GROUND = 9.30                # the square round the column (EA LiDAR DTM 9.26-9.34 m OD)
+MANIFEST = json.loads((ROOT / "game/assets/manifest/statues-trafalgar.json").read_text(encoding="utf-8"))
+ENTRIES = {a["name"]: a for a in MANIFEST["assets"]}
+# The OSM lion nodes (tourism=artwork, Landseer), converted to BNG with tools/worldbuild's geo.wgs84_to_bng
+# (api.openstreetmap.org/api/0.6/map?bbox=-0.1300,51.5068,-0.1258,51.5092).
+OSM_LIONS = {346364635: (530012.20, 180407.85), 346364721: (530006.84, 180425.87),
+             346364767: (530030.35, 180413.23), 346364819: (530024.99, 180431.24)}
 
 
-def bearing(dx, dz):
-    """Compass bearing of a Godot-axes horizontal vector (x east, z = -north)."""
-    return math.degrees(math.atan2(dx, -dz)) % 360
+def heritage_site(model):
+    doc = json.loads((ROOT / "game/assets/manifest/heritage.json").read_text(encoding="utf-8"))
+    site = next(a["site"] for a in doc["assets"] if a["name"] == model)   # HeritageDressing's site
+    return float(site["e"]), float(site["n"])
 
 
-def diff(a, b, period=360):
-    return abs((a - b + period/2) % period - period/2)
+SITE = heritage_site("nelson-column")
 
 
-def nelson(name):
-    return next(m for m in glb_inspect.load(LANDMARKS / "nelson-column.glb") if m.name == name)
-
-
-def test_base_aligned_with_square():
-    v = nelson("Paving").vertices[:, [0, 2]]
-    best = min(
-        ((np.ptp(v @ [math.cos(t), math.sin(t)]) * np.ptp(v @ [-math.sin(t), math.cos(t)]), t)
-         for t in np.radians(np.arange(0, 90, .05))))
-    edge = bearing(math.cos(best[1]), math.sin(best[1]))
-    assert diff(edge, 90 - SQUARE_YAW, 90) <= 1, edge
-
-
-def statue_facing():
-    # The head ellipsoid is the stone between the hat (top-0.64 m) and top-1.34 m; it sits ahead of the column axis.
-    v = nelson("Stone").vertices
-    top = v[:, 1].max()
-    head = v[(v[:, 1] <= top - .64) & (v[:, 1] > top - 1.34) & (np.hypot(v[:, 0], v[:, 2]) < 1)]
-    return bearing(*head[:, [0, 2]].mean(0))
-
-
-def test_statue_faces_whitehall():
-    assert diff(statue_facing(), WHITEHALL) <= 5, statue_facing()
-
-
-def square_frame(e, n):
-    t = math.radians(SQUARE_YAW)
-    return e*math.cos(t) + n*math.sin(t), -e*math.sin(t) + n*math.cos(t)
-
-
-def lions():
-    v = nelson("Iron").vertices
-    v = v[np.hypot(v[:, 0], v[:, 2]) > 4.5]  # railings and finials sit inside r < 4
-    u, w = square_frame(v[:, 0], -v[:, 2])
-    out = []
-    for su in (-1, 1):
-        for sw in (-1, 1):
-            c = v[(np.sign(u) == su) & (np.sign(w) == sw)]
-            centre = c[:, [0, 2]].mean(0)
-            xz = c[:, [0, 2]] - centre
-            axis = np.linalg.svd(xz, full_matrices=False)[2][0]
-            top = c[c[:, 1] > np.percentile(c[:, 1], 85)][:, [0, 2]].mean(0) - centre
-            if axis @ top < 0:
-                axis = -axis
-            out.append((centre, bearing(*axis)))
-    return out
-
-
-# OpenStreetMap "Lion" nodes (tourism=artwork, artwork_type=statue, Landseer) around Nelson's Column,
-# plus the centroid of the "Nelson's Column" way 150920358. (c) OpenStreetMap contributors, ODbL 1.0.
-# Fetched from api.openstreetmap.org/api/0.6/map?bbox=-0.12850,51.50750,-0.12750,51.50800.
-OSM_COLUMN = (51.5077570, -0.1279295)
-OSM_LIONS = {346364635: (51.5076532, -0.1280280), 346364721: (51.5078164, -0.1280986),
-             346364767: (51.5076974, -0.1277647), 346364819: (51.5078605, -0.1278353)}
-
-
-def osm_bearing(lat, lon):
-    dn = (lat - OSM_COLUMN[0]) * 111320
-    de = (lon - OSM_COLUMN[1]) * 111320 * math.cos(math.radians(OSM_COLUMN[0]))
+def bearing(de, dn):
     return math.degrees(math.atan2(de, dn)) % 360
 
 
-def test_lions_match_sources():
-    found = lions()
-    assert len(found) == 4
-    osm = sorted(osm_bearing(*p) for p in OSM_LIONS.values())
-    modelled = sorted(bearing(*c) for c, _ in found)
-    for o, m in zip(osm, modelled):
-        assert diff(m, o) <= 8, (osm, modelled)
-    for centre, facing in found:
-        # Outward: facing within 5 deg of the lion's own corner diagonal, head further out than tail.
-        assert diff(facing, bearing(*centre)) <= 15, (facing, bearing(*centre))
-        assert np.dot([math.sin(math.radians(facing)), -math.cos(math.radians(facing))], centre) > 0
+def diff(a, b, period=360):
+    return abs((a - b + period / 2) % period - period / 2)
 
 
-def test_lions_on_square_diagonals():
-    for centre, facing in lions():
-        u, w = square_frame(centre[0], -centre[1])
-        assert abs(abs(u) - abs(w)) < 1.5 and min(abs(u), abs(w)) > 4, (u, w)
-        sign_u, sign_w = np.sign(u), np.sign(w)
-        east = sign_u*math.cos(math.radians(SQUARE_YAW)) - sign_w*math.sin(math.radians(SQUARE_YAW))
-        north = sign_u*math.sin(math.radians(SQUARE_YAW)) + sign_w*math.cos(math.radians(SQUARE_YAW))
-        assert diff(facing, bearing(east, -north)) <= 5, facing
+def column(part=None):
+    meshes = glb_inspect.load(MODELS / "landmarks/nelson-column.glb")
+    return glb_inspect.combine([m for m in meshes if part is None or m.name.endswith(part)]).vertices
+
+
+def frame(v):
+    """GLB vertices (x east, y up, z south) in the square frame: (u, w, height)."""
+    t = math.radians(SQUARE_YAW)
+    e, n = v[:, 0], -v[:, 2]
+    return e * math.cos(t) + n * math.sin(t), -e * math.sin(t) + n * math.cos(t), v[:, 1]
+
+
+def test_pedestal_is_square_to_the_square():
+    u, w, h = frame(column("Portland Stone"))
+    die = (h > GROUND + 6) & (h < GROUND + 11) & (np.hypot(u, w) < 4.2)
+    assert np.abs(u[die]).max() < 2.9 and np.abs(w[die]).max() < 2.9   # square in the frame: the corners would reach 3.7 otherwise
+    assert np.abs(u[die]).max() > 2.55 and np.abs(w[die]).max() > 2.55
+
+
+def test_heights_follow_osm_and_lidar():
+    u, w, h = frame(column())
+    r = np.maximum(np.abs(u), np.abs(w))
+    assert abs(h[(r > 2.0) & (r < 2.63) & (h < GROUND + 20)].max() - (GROUND + 14.0)) < .01     # the pedestal (OSM 14 m)
+    assert abs(h[np.hypot(u, w) < 1.13].max() - (GROUND + 46.1)) < .01                          # the drum, the statue's feet
+    assert abs(h[(r > 8) & (r < 14)].max() - 11.0) < .15                                         # the podium top: LiDAR 11.0
+    assert h.min() < GROUND - .2                                                                 # footed below the paving
+
+
+def test_four_bronze_reliefs_stand_out_of_the_die():
+    u, w, h = frame(column("London Finish"))
+    on_die = (h > GROUND + 5.7) & (h < GROUND + 11)
+    for axis, sign in ((u, 1), (u, -1), (w, 1), (w, -1)):
+        face = on_die & (sign * axis > 2.6) & (sign * axis < 2.95)
+        depth = sign * axis[face] - 2.6
+        assert face.sum() > 500 and depth.max() > .15 and depth.std() > .02, (sign, face.sum())
+
+
+def test_nelson_stands_on_the_drum_facing_whitehall():
+    s = ENTRIES["nelson"]["site"]
+    assert (s["e"], s["n"]) == SITE
+    assert abs(s["h"] - column()[:, 1].max()) < 1e-3          # the drum is the landmark's highest point
+    assert abs(s["h"] - (GROUND + 46.1)) < .01                # the recipe's plinth_m above the square
+    assert abs(s["bearing"] - WHITEHALL) < 1e-6
+    recipe = json.loads((ROOT / "tools/assets/statues/nelson/recipe.json").read_text(encoding="utf-8"))
+    assert recipe["plinth_m"] == 46.1
+
+
+def test_lions_on_their_surveyed_spots_facing_outward():
+    sites = ENTRIES["landseer-lion"]["sites"]
+    assert len(sites) == 4
+    found = set()
+    v = column("Portland Stone")
+    for s in sites:
+        node, d = min(((k, math.dist((s["e"], s["n"]), p)) for k, p in OSM_LIONS.items()), key=lambda x: x[1])
+        assert d < .5, (s, node, d)
+        found.add(node)
+        out = bearing(s["e"] - SITE[0], s["n"] - SITE[1])
+        assert diff(s["bearing"], out) < .5, (s, out)              # outward, along the lion's own diagonal
+        assert diff(s["bearing"] - (90 - SQUARE_YAW), 45, 90) < .5 # the diagonals of the square frame
+        r = math.dist((s["e"], s["n"]), SITE)
+        assert abs(r - 13.35) < .05                                # the OSM nodes: 13.2-13.4 m from the axis
+        # its plinth: the arm's top at the lion's base, reaching past the 6.6 m slab's front
+        de, dn = (s["e"] - SITE[0]) / r, (s["n"] - SITE[1]) / r
+        along = v[:, 0] * de - v[:, 2] * dn
+        across = np.abs(v[:, 0] * dn + v[:, 2] * de)
+        arm = v[(across < 1.81) & (along > r - 3.3)]
+        assert abs(arm[:, 1].max() - s["h"]) < 1e-3 and along[(across < 1.81)].max() > r + 3.3
+        assert abs(s["h"] - (GROUND + 1.7)) < .01                  # OSM min_height 1.7
+    assert found == set(OSM_LIONS)
+
+
+def test_statues_installed_from_the_ring_fenced_set():
+    assert MANIFEST["dir"] == "res://assets/models/statues/"
+    for name, entry in ENTRIES.items():
+        assert entry["kit_only"] and entry["lod1"], name
+        for stem in (name, name + "-lod1"):
+            assert (MODELS / f"statues/{stem}.glb").read_bytes() == (ROOT / f"tools/assets/statues/{name}/{stem}.glb").read_bytes()
+    scene = (ROOT / "game/world/london_p1/trafalgar_statues.tscn").read_text(encoding="utf-8")
+    assert 'Manifest = "statues-trafalgar"' in scene and "StatueDressing.cs" in scene
+
+
+def test_landmark_is_scripted_geometry_in_two_draws():
+    meshes = glb_inspect.load(MODELS / "landmarks/nelson-column.glb")
+    assert sorted(m.name for m in meshes) == ["nelson-column_London Finish", "nelson-column_Portland Stone"]
+    assert sum(len(m.faces) for m in meshes) < 50000            # the hero budget (art bible section 8)

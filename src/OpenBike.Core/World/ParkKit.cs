@@ -100,8 +100,9 @@ public static class ParkKit
 /// on the high streets' lamp columns, as Marylebone's and Baker Street's are hung in summer.</summary>
 public static class HangingBaskets
 {
-    /// <summary>Lift from the column's foot to the asset's base (the baskets' undersides): clear above the lane corridor.</summary>
-    public const double MountM = 2.75;
+    /// <summary>Lift from the column's foot to the asset's base (its draped planting's lowest point, 0.12 m below the bowls, which so
+    /// hang at 2.75 m): clear above the lane corridor.</summary>
+    public const double MountM = 2.63;
 
     /// <summary>Does the column at (e, n) carry a pair? Three in four, from its position (every chunk agrees).</summary>
     public static bool Hangs(double e, double n) => (TreeSizing.Seed(e + 0.37, n - 0.91) >> 7 & 3) != 0;

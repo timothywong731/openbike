@@ -18,6 +18,7 @@ def test_height_clamped_and_osm_trusted():
     assert building_height({}, dsm_dtm_p=124.0) == 60.0
     assert building_height({"height": "189"}, dsm_dtm_p=10) == 189.0
     assert building_height({}, dsm_dtm_p=1.0) == 10.0
+    assert building_height({}, dsm_dtm_p=2.6) == 2.6   # Park Crescent Gardens' Bakerloo air shaft, not a 10 m block
 
 
 def test_nash_zone_rule():
@@ -95,3 +96,12 @@ def test_no_building_is_extruded_inside_an_edge_corridor(tmp_path):
                         _building(4, _box(106, 60, 120, 80), name="Clear of road")]}
     near = chunks.corridor([track, road])
     assert sorted(b["name"] for b in buildings.extract(osm, dtm, dsm, [], exclude=near)) == ["Clear of road", "Clear of track"]
+
+
+def test_a_building_no_outline_is_never_extruded(tmp_path):
+    """building=no maps an outline that is no building (the Royal Academy of Music's campus, osm-80888189, was a 16 m block)."""
+    dtm, dsm = _tif(tmp_path / "dtm.tif", 20.0), _tif(tmp_path / "dsm.tif", 31.0)
+    osm = {"elements": [_building(1, _box(20, 20, 80, 80), name="Campus"), _building(2, _box(100, 100, 120, 120), name="Hall")]}
+    osm["elements"][0]["tags"]["building"] = "no"
+    assert [b["name"] for b in buildings.extract(osm, dtm, dsm, [])] == ["Hall"]
+    assert buildings.arches(osm, [(LineString([(X0, Y0 + 50), (X0 + 200, Y0 + 50)]), 4.0)], dtm, dsm) == []

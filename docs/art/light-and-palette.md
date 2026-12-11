@@ -80,17 +80,17 @@ Frame: mean luma 0.556, mean saturation 0.387, contrast (luma p95 - p5) 0.658.
 
 | | value | from |
 |---|---|---|
-| Sun | 28 degrees up at azimuth 240 (WSW), colour #ffdcb0, energy 4.0 | 20-35 degrees in the brief; the 0.10.0 sun's WSW azimuth kept; warm cream on stone |
+| Sun | 28 degrees up at azimuth 240 (WSW), colour #ffd8b0 (about 4200 K), energy 4.0 | 20-35 degrees in the brief; the 0.10.0 sun's WSW azimuth kept; warm cream on stone; M12 took it from #ffdcb0 (about 4300 K; too orange under the 1.25 saturation boost) to #ffe6d0 (5000 K), which left golden hour the coolest rig, and the 0.17 fix to #ffd8b0, a shade warmer than 0.16's, under the lower saturation (section 6). Kelvin by McCamy's formula on the sRGB colour |
 | Fill | sky light (ambient source Sky), energy 0.6; the radiance pass sees the sky 75 % desaturated | near-neutral shade on the road |
 | Sky | zenith #1a62d8, horizon #86c4fb, warm band under the sun #ffd4a3; gradient power 0.55 | after AgX these land at #55a5ec / #7ab8e2 in frame (concept #62a5f9 / #93c8fc) |
 | Sun disc | radius 0.022 rad, energy 30 (HDR, blooms), halo 0.5 with falloff 14 | glow on the sun |
 | Clouds | 60 % cover; lit #fff3ea, shade #c9c3dc; Voronoi facets 10 per dome unit; 3D clouds (SkyLife) tinted #fff3ea | cloud classes |
-| Haze | depth fog #d9d4cf from 80 m to 2400 m, 0.6 at the end; aerial perspective 0.3; sun scatter 0.08 | warm distance haze |
-| Air | volumetric fog 0.0006 /m, albedo #fff7eb, anisotropy 0.7, ambient inject 0.05, 200 m long; the sun scatters into it at 2x its energy | a golden glow toward the sun and through the canopies, no milky foreground |
+| Haze | depth fog #e6d0b4 (0.17 fix; #d9d4cf before) from 80 m to 2400 m, 0.6 at the end; aerial perspective 0.3; sun scatter 0.08 | warm distance haze |
+| Air | volumetric fog 0.0003 /m (0.0006 to 0.16), albedo #ffdcb4 (`LightRig.AirAlbedo`, 0.17 fix; GameStyle's #fff7eb in the other rigs), anisotropy 0.7, ambient inject 0.05, 200 m long; the sun scatters into it at 2x its energy | a golden glow toward the sun and through the canopies, no milky foreground |
 | Shadows | PSSM 4 splits (7 %, 20 %, 45 %), blend, blur 1.5, soft filter per preset | long, soft-edged shadows |
 | Contact | SSAO radius 1.6, intensity 1.6, power 1.6, light affect 0.2; SSIL radius 4, intensity 0.9 | contact shadowing and bounce |
 | Glow | screen blend, intensity 0.7, strength 1.1, threshold 1.4, HDR scale 2, bloom 0.04 | the sun and lit gilding bloom; pale stone mostly does not |
-| Tonemap | AgX, exposure 1.1, AgX contrast 1.3; adjustment contrast 1.1, saturation 1.25 | frame luma, saturation and contrast |
+| Tonemap | AgX, exposure 1.1, AgX contrast 1.3; adjustment contrast 1.1, saturation 1.1 (`LightRig.Saturation`; GameStyle's 1.25 in the other rigs) | frame luma, saturation and contrast |
 | Grade | 32^3 LUT from `ColorGrade.Concept`: shadows +(-0.025, 0, +0.045), highlights +(0.035, 0.012, -0.03), vibrance 0.3, S-curve 0.18 | cool shade, warm highlights |
 
 ### Midday
@@ -154,3 +154,51 @@ so a dev run with a scratch `--settings-path` never changes the owner's set-up.
 
 Dev flags: `--rendering-method mobile|forward_plus` (Godot's, before `--`) forces a renderer; `--look-tweak "env.<property>=<number>;
 sky.<uniform>=<number or #hex>;sun.<property>=<number>;env.lut=0"` overrides look values for one run without a rebuild.
+
+## 6. The low-sun pass (M12, 0.17.0)
+
+The 0.15 review found three golden-hour faults that were the light's, not the materials': the Hyde Park Barracks' dark red-brown brick
+(vertex colour #6f3f35) rendered orange in sun (#e06533), the Landseer lions' near-neutral bronze (#59504e) a saturated brown on the sunlit
+flank (#7d5936, the concept's sunlit bronze #615453), and Marble Arch, backlit 120 m down Oxford Street, a pale block with no form.
+Probed with `--look-tweak` and measured in fixed boxes (sRGB median, HSV saturation) and over ten eye-level viewpoints with
+`tools/art/sample_concepts.py` (evidence: `openbike-research/evidence/wave-f/m12-finish/look`):
+
+- **The sun's colour** carried most of it. With a white sun the lion's flank measures saturation 0.14, the concept's; with the grade and
+  the saturation boost off it still measures 0.38 under #ffdcb0. A sun 28 degrees up is about 5000 K, not 4300 K: #ffe6d0.
+- **The saturation boost** (adjustment 1.25) compounds a warm light on warm surfaces; golden hour now takes 1.1. Frame mean saturation
+  over the ten views: 0.446 before, 0.390 after (the concept's 0.387).
+- **The air**: the volumetric fog's forward scatter toward the low sun lifted the arch's shaded east face to the haze's level (arch
+  #c7af94 against the haze #dac7b9); half the density leaves a darker, legible arch (#ab9f96) and the glow toward the sun.
+
+| | before (0.16) | after |
+|---|---|---|
+| barracks brick, sunlit pier | #e06533 (saturation 0.77) | #d66d4b (0.65) |
+| Trafalgar lion, sunlit flank | #7d5936 (0.57) | #775f4c (0.36) |
+| Marble Arch / the haze behind it | #c7af94 / #dac7b9 | #ab9f96 / #d7c7ba |
+| ten views: stone sunlit / highlight | #ecdac8 / #fff2d7 | #eedccd / #fef4e0 (concept #fce6c8 / #fcf5f2) |
+| ten views: mean luma, saturation, contrast | 0.490, 0.446, 0.690 | 0.484, 0.390, 0.70 (concept 0.556, 0.387, 0.658) |
+
+The brick keeps much of its saturation under any light (0.57 under a white sun): the rest is its vertex colour's, which this pass does
+not touch. Midday and Overcast are unchanged (their own sun colours, density and the 1.25 boost).
+
+**0.17 fix: the warmth back.** The pass above left golden hour the coolest light: frame warmth (mean R - B over 352 golden-hour stills) fell
+from +0.028 at 0.16 to +0.002, below Midday's and Overcast's, with lilac-grey roads and a grey haze toward the sun. The sun's colour, the
+lower saturation and half the air together did it. Under the lower saturation a warm sun no longer browns the bronze or the brick as far as
+0.16's, so the sun goes to #ffd8b0 (about 4200 K, a shade warmer than 0.16's #ffdcb0) with the saturation kept at 1.1 and the density at
+0.0003, the depth haze turns amber-cream (#d9d4cf to #e6d0b4) and the near air scatters warm (volumetric albedo #ffdcb4,
+`LightRig.AirAlbedo`; GameStyle's #fff7eb stays in the other rigs). The haze colour alone moved nothing measurable (the depth fog barely
+reaches eye-level views); the sun carried most of it and the warm air the glow toward the sun. Tuned over a fixed 37-still subset that
+tracks the full set, then measured over all 352 (evidence: `openbike-research/evidence/0.17/fix/look` and `fix/r2/look`):
+
+| | 0.16 | 0.17 (M12) | 0.17 fix |
+|---|---|---|---|
+| 37 stills: warmth, saturation, luma | +0.019, 0.397, 0.561 | -0.009, 0.342, 0.559 | +0.018, 0.374, 0.552 |
+| 352 stills: warmth, saturation, luma | +0.028, 0.410, 0.523 | +0.002, 0.357, 0.522 | +0.025, 0.386, 0.514 |
+| Trafalgar lion, sunlit flank | #7d5936 (0.57) | #6b5747 (0.34) | #6c4e37 (0.49) |
+| barracks brick, sunlit | #e06533 (0.77) | #d86f4c (0.65) | #d8683c (0.72) |
+| Outer Circle haze toward the sun / road | #e8cba2 / #a38577 | #cbb69d / #9e8a88 | #cfa57c / #a08479 |
+
+The 0.16 lion and brick are the boxes of the table above; the others are boxes on this round's lion and barracks views (its M12 lion box
+reads a little darker than the one above, the brick the same). Over the 22 preset positions golden hour is again the warmest light (+0.069
+against Midday's +0.041 and Overcast's +0.067; 0.16 +0.079, M12 +0.050), and the rider does not glow under the warmer sun: the sunlit jersey
+#fe9243 (luma 0.64), in shade #a64007 (0.32), as under #ffe6d0 (art bible, the rider).

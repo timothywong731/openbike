@@ -11,9 +11,29 @@ _DEFAULT_WIDTH = {"motorway": 12, "trunk": 10, "primary": 9, "secondary": 8, "te
 NON_ROAD = {"footway", "path", "steps", "bridleway", "corridor", "proposed", "construction", "elevator"}
 
 
+def underground(tags) -> bool:
+    """A way out of sight below ground: a tunnel (not a building passage or a roofed one), or a passage or covered way on a layer below 0.
+    A way on layer -1 alone lies open in a cutting the DTM follows (the Piccadilly Underpass ramps, the Regent's Canal towpath): not."""
+    tunnel = tags.get("tunnel", "no")
+    if tunnel not in ("no", "building_passage", "covered"):
+        return True
+    m = re.fullmatch(r"\s*(-?\d+)\s*", tags.get("layer", "0"))
+    return bool(m) and int(m.group(1)) < 0 and (tunnel != "no" or tags.get("covered", "no") != "no")
+
+
 def highway_width(tags) -> float:
     m = re.match(r"\s*(\d+(\.\d+)?)", tags.get("width", ""))
     return float(m.group(1)) if m else float(_DEFAULT_WIDTH.get(tags.get("highway"), 5))
+
+
+def measured_widths(osm, widths):
+    """Write an area's measured carriageway widths ([{osm_id, width_m}]) into its OSM ways' tags where OSM has no width, so every
+    highway_width() (side streets, landcover, trees, barriers) uses them; OSM's own width tag wins. -> osm."""
+    by_id = {w["osm_id"]: w["width_m"] for w in widths}
+    for el in osm["elements"]:
+        if el.get("type") == "way" and el["id"] in by_id:
+            el.setdefault("tags", {}).setdefault("width", str(by_id[el["id"]]))
+    return osm
 
 
 def signed_area(pts) -> float:

@@ -17,24 +17,35 @@ public static class NearbySite
         ((float)(Smooth(38, 72, along) * (1 - Smooth(827, 870, along))),
          (float)(Smooth(38, 72, along) * (1 - Smooth(785, 819, along))));
 
-    public static bool Replaces(string area, string feature, IReadOnlySet<string> models) => area == "london_p1" && feature switch
+    public static bool Replaces(string area, string feature, IReadOnlySet<string> models) => ReplacedBy(area, feature) is { } model && models.Contains(model);
+
+    /// <summary>The hero (heritage.json) that stands in for a network OSM feature, its GLB there or not (Replaces asks that), or null.</summary>
+    public static string? ReplacedBy(string area, string feature) => area != "london_p1" ? null : feature switch
     {
-        "osm-17074208" => models.Contains("admiralty-arch"),
-        "osm-185548919" => models.Contains("apsley-gate"),
-        "osm-41772567" => models.Contains("marble-arch"),
-        "osm-24923117" => models.Contains("wellington-arch"),
-        "osm-120316250" => models.Contains("apsley-house"),
-        "osm-27186032" => models.Contains("serpentine-south"),
-        "osm-161783824" or "osm-645526167" => models.Contains("serpentine-north"),
-        "osm-1185531228" or "osm-1185531229" or "osm-1185531230" or "osm-1185531231" => models.Contains("memorial-gates"),
-        "osm-1387097848" => models.Contains("trafalgar-square"),
-        "osm-150920358" => models.Contains("nelson-column"),
-        "osm-297204228" => models.Contains("duke-of-york-column"),
-        "osm-1187551170" => models.Contains("mall-artillery-memorial"),
-        "osm-133153176" => models.Contains("horse-guards"),
-        "osm-30734422" => models.Contains("st-martin-in-the-fields"),
-        "osm-5983916" => models.Contains("london-central-mosque"),
-        _ => false
+        "osm-17074208" => "admiralty-arch",
+        "osm-185548919" => "apsley-gate",
+        "osm-41772567" => "marble-arch",
+        "osm-24923117" => "wellington-arch",
+        "osm-120316250" => "apsley-house",
+        "osm-27186032" => "serpentine-south",
+        "osm-161783824" or "osm-645526167" => "serpentine-north",
+        "osm-1185531228" or "osm-1185531229" or "osm-1185531230" or "osm-1185531231" => "memorial-gates",
+        "osm-1387097848" => "national-gallery",
+        "osm-20346396" => "canada-house",
+        "osm-30734455" => "south-africa-house",
+        "osm-179717015" => "grand-buildings",
+        "osm-150920358" => "nelson-column",
+        "osm-297204228" => "duke-of-york-column",
+        "osm-1187551170" => "mall-artillery-memorial",
+        "osm-133153176" => "horse-guards",
+        "osm-30734422" => "st-martin-in-the-fields",
+        "osm-5983916" => "london-central-mosque",
+        // Hyde Park west (M11): the barracks' tower and blocks, the Serpentine Lido, Cumberland Gate Lodge
+        "osm-33849701" or "osm-633596100" or "osm-633596101" or "osm-379084043" or "osm-379084044" or "osm-633596102"
+            => "hyde-park-barracks",
+        "osm-27186053" => "serpentine-lido",
+        "osm-186635648" => "cumberland-gate-lodge",
+        _ => null
     };
 
     public static bool TrafalgarPrecinct(double east, double north) =>

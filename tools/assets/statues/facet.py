@@ -12,7 +12,8 @@ per-statue Blender helper built in place, in metres: it skips the placing and ke
 stripped of crumbs; all are collapse-decimated to `share` of the LOD0 budget and `share_lod1` (default `share`) of the
 LOD1 budget; voxel_m > 0 voxel-remeshes it first (chunky shapes only). An optional base slab ties the parts together.
 Every cut is closed over, so each island stays a closed solid and the material can cull back faces. Each face gets one
-colour (bronze: dark green-brown patina, lighter on worn ridges, verdigris on rain-washed tops; gilt: warm gold; marble:
+colour (bronze: dark green-brown patina, lighter on worn ridges, verdigris on rain-washed tops; dark-bronze: the same,
+near-black, barely warm, grey-green ridges; gilt: warm gold; marble:
 warm off-white, pale grey creases; sandstone: pale weathered buff-grey), so the facets read under any light with no
 textures.
 
@@ -41,6 +42,13 @@ SOURCE_TRIS = 25000
 # not list, Portland stone, its measured warm off-white. Sandstone has no entry: a weathered, greyer take on frontages.py's.
 FINISH = {
     "bronze": dict(cols=("1e2019", "59504e", "8a7654"), green="4e5a47", rough=.53, metal=.25),
+    # the Landseer lions' near-black patina (as Napier's and George IV's read): golden-hour sun on their broad flanks read gold, and
+    # (0.17 review) the warm-brown body (red 1.36x blue, linear) read orange-brown in it, flank saturation 0.53 against the concept's
+    # 0.10-0.14. Since wave G the body is a barely warm black (red 1.13x blue) and the worn ridges a grey-green, not brown: a neutral
+    # or greenish body read blue-steel under the overcast sky (saturation 0.26). Specular 0.2-1.0, roughness 0.4-0.5, metallic 0.5-0.8
+    # and a halved albedo were measured too (game/assets/SOURCES.md): the ones that took the golden-hour flank under 0.4 turned the
+    # lions pale tan, glinting or blue-black at midday, so the material stays as below
+    "dark-bronze": dict(cols=("121311", "2c2b29", "44453f"), green="36402f", rough=.7, metal=.1),
     "gilt": dict(cols=("8a5a1a", "d9a52a", "f3cf6a"), green=None, rough=.34, metal=.5),
     "marble": dict(cols=("aaa59d", "ebddc4", "f7f0e3"), green=None, rough=.45, metal=0),
     "sandstone": dict(cols=("857c6c", "c2b49a", "dcd0b8"), green=None, rough=.85, metal=0),

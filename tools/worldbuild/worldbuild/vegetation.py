@@ -2,12 +2,15 @@
 
 vegetation.json beside world.json / chunks/: what OSM says about the plants, for the game's tree species and understorey.
   genera:     {genus: [[e, n], ...]}  OSM trees tagged genus/species/taxon (or leaf_type=needleleaved), at exactly the (e, n)
-              scatter writes into world.json, so the game matches a tree by value (Core's TreeSpecies maps the genus).
+              scatter writes into world.json (where it stepped one off a road or a wall, there), so the game matches a tree
+              by value (Core's TreeSpecies maps the genus). Run after build_area.
   hedges:     [[[e, n], ...]]         barrier=hedge lines
   flowerbeds: [[[e, n], ...]]         landuse=flowerbed outer rings
   gardens:    [[[e, n], ...]]         leisure=garden outer rings: garden squares, without residential/private back gardens, specks,
                                       and landscaped grounds (tourism=park or over 10 ha, such as Buckingham Palace Garden)
   flowerbed_holes, garden_holes: [[[[e, n], ...], ...]]  each ring's inner rings (a multipolygon's, 1 m² or more), in the rings' order
+  paved_parks: [[[e, n], ...]]        the paved highway areas' parts inside a park or garden (landcover paints them paving, not
+                                      grass): a park lantern may stand there (Canada Gate's apron, the Serpentine's paved shore)
 Hedges and flowerbeds come from one extra Overpass query, cached as data/raw/osm_<area>_vegetation.json; the trees and gardens from
 build_area's caches. The file is optional: without it the game picks species by place alone and plants no OSM hedges or beds."""
 import argparse
@@ -15,9 +18,13 @@ import json
 import tomllib
 from pathlib import Path
 
+import numpy as np
+
 from shapely.geometry import LineString, Polygon, box
 
-from . import osm as osmmod, scatter
+from shapely.ops import unary_union
+
+from . import landcover, osm as osmmod, scatter
 
 ROOT = Path(__file__).resolve().parents[1]
 QUERY = ['way["barrier"="hedge"]', 'way["landuse"="flowerbed"]', 'relation["landuse"="flowerbed"]']
@@ -43,6 +50,31 @@ def trees(osm, bbox):
         g = genus(el["tags"])
         if g and bbox[0] <= e <= bbox[2] and bbox[1] <= n <= bbox[3]:
             out.setdefault(g, []).append([round(e, 2), round(n, 2)])
+    return out
+
+
+def snap(genera, planted):
+    """genera with each point not at a planted tree ([e, n, ...], world.json's) moved onto a planted tree within scatter's reach (an OSM
+    tree stepped off a road or a wall, at any depth for a real tree), one genus to a planted tree: exact matches first, then the nearest
+    pairs. One with none that near (a dropped tree) stays, matching nothing."""
+    xy = np.array([t[:2] for t in planted]).reshape(-1, 2)
+    index = {tuple(p): i for i, p in enumerate(xy.tolist())}
+    pts = [(g, k, p) for g, ps in genera.items() for k, p in enumerate(ps)]
+    out = {g: list(ps) for g, ps in genera.items()}
+    taken = {index[tuple(p)] for _, _, p in pts if tuple(p) in index}
+    pairs = []
+    for j, (_, _, p) in enumerate(pts):
+        if tuple(p) not in index and len(xy):
+            d = np.hypot(*(xy - p).T)
+            pairs += [(float(d[i]), j, int(i)) for i in np.flatnonzero(d <= scatter.STEP_REACH_M)]
+    pairs.sort()
+    moved = set()
+    for d, j, i in pairs:   # ponytail: greedy nearest-first, not an optimal assignment; trees a few metres apart rarely compete
+        if j not in moved and i not in taken:
+            g, k, _ = pts[j]
+            out[g][k] = xy[i].tolist()
+            moved.add(j)
+            taken.add(i)
     return out
 
 
@@ -73,7 +105,11 @@ def build_layers(veg, base, bbox):
     beds, bed_holes = rings(veg, lambda t: t.get("landuse") == "flowerbed", 1)
     gardens, garden_holes = rings(base, lambda t: t.get("leisure") == "garden" and t.get("garden:type") not in BACK_GARDENS
                                   and t.get("tourism") != "park", MIN_GARDEN_M2, MAX_GARDEN_M2)
-    return {"hedges": hedges, "flowerbeds": beds, "gardens": gardens, "flowerbed_holes": bed_holes, "garden_holes": garden_holes}
+    parks = unary_union([g for t, g, _ in osmmod.polygons(base) if t.get("leisure") in ("park", "garden")])
+    paved = unary_union([g for _, g in landcover._paved_areas(base)]).intersection(parks).intersection(clip)
+    paved_parks = [_coords(p.exterior) for p in getattr(paved, "geoms", [paved]) if p.geom_type == "Polygon" and p.area >= 1]
+    return {"hedges": hedges, "flowerbeds": beds, "gardens": gardens, "flowerbed_holes": bed_holes, "garden_holes": garden_holes,
+            "paved_parks": paved_parks}
 
 def build(area, out_dir):
     bbox = tuple(tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))["bbox_bng"])
@@ -81,11 +117,14 @@ def build(area, out_dir):
     base = osmmod.fetch(bbox, raw / f"osm_{area}.json")
     feats = osmmod.fetch(bbox, raw / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
     veg = osmmod.fetch(bbox, raw / f"osm_{area}_vegetation.json", QUERY)
-    data = {"genera": trees(feats, bbox), **build_layers(veg, base, bbox)}
-    out = Path(out_dir) / "vegetation.json"
-    out.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {out}: {sum(map(len, data['genera'].values()))} tagged trees in {len(data['genera'])} genera, "
-          f"{len(data['hedges'])} hedges, {len(data['flowerbeds'])} flowerbeds, {len(data['gardens'])} gardens")
+    out = Path(out_dir)
+    world = [out / "world.json"] if (out / "world.json").exists() else sorted(out.glob("chunks/*/world.json"))
+    planted = [t for f in world for t in json.loads(f.read_text(encoding="utf-8"))["trees"]]
+    data = {"genera": snap(trees(feats, bbox), planted), **build_layers(veg, base, bbox)}
+    (out / "vegetation.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    print(f"wrote {out / 'vegetation.json'}: {sum(map(len, data['genera'].values()))} tagged trees in {len(data['genera'])} genera, "
+          f"{len(data['hedges'])} hedges, {len(data['flowerbeds'])} flowerbeds, {len(data['gardens'])} gardens, "
+          f"{len(data['paved_parks'])} paved park areas")
 
 
 if __name__ == "__main__":

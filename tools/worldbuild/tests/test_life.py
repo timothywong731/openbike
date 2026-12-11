@@ -41,7 +41,8 @@ def test_footpaths_densified_inside_bbox_and_short_dropped():
     short_fp = way(2, [(10, 100), (25, 100)], highway="path")                  # 15 m: dropped
     crossing = way(3, [(400, 300), (700, 300)], highway="pedestrian")          # clipped at the bbox edge
     road = way(4, [(10, 200), (300, 200)], highway="residential")              # not a footpath
-    fp, _, _ = build([long_fp, short_fp, crossing, road])
+    subway = way(5, [(10, 250), (300, 250)], highway="footway", tunnel="yes")  # underground: no walker on the ground over it
+    fp, _, _ = build([long_fp, short_fp, crossing, road, subway])
     osm_paths = [p for p in fp["paths"] if p["kind"] == "osm"]
     assert len(osm_paths) == 2
     for p in osm_paths:

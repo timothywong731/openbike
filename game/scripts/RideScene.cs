@@ -133,7 +133,7 @@ public partial class RideScene : Node3D {
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, world.Origin.E, world.Origin.N); return new Vector3(v.X, v.Y, v.Z); }
 
     if (_palaceView is not null) {
-      if (_streamer is null) { GD.PushError("--palace-view requires the London network"); GetTree().Quit(1); return; }
+      if (_streamer is null) { GD.PushError("--palace-view requires the London network"); App.QuitQuietly(GetTree(), 1); return; }
       if (_palaceView.StartsWith("route:") && double.TryParse(_palaceView[6..], System.Globalization.CultureInfo.InvariantCulture, out var dist)) {
         var s = track.Sample(dist);
         var to = track.Sample(dist + 20);
@@ -354,7 +354,7 @@ public partial class RideScene : Node3D {
   Node3D? _ghosts;
 
   void Harness(string[] args) {
-    if (App.DevRidesDirError(args, "Ride.tscn ride mode") is { } err) { GD.PushError(err); GetTree().Quit(1); return; } // it saves the ride
+    if (App.DevRidesDirError(args, "Ride.tscn ride mode") is { } err) { GD.PushError(err); App.QuitQuietly(GetTree(), 1); return; } // it saves the ride
     var time = TimeProvider.System;
     IBikeConnector bike; IHeartRateConnector? hr;
     if (args.Contains("--real")) {
@@ -551,7 +551,7 @@ public partial class RideScene : Node3D {
     async Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
     async Task Key(Key k) { foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = k, Pressed = down }); await Frames(2); } }
     async Task Tap(TurnChoice c) { // a real click at the button's centre, as a touch arrives (emulated as a mouse)
-      var b = _hud!.Junction!.ButtonFor(c); var at = b.GetGlobalRect().GetCenter();
+      var b = _hud!.Junction!.ButtonFor(c); var at = GetViewport().GetFinalTransform() * b.GetGlobalRect().GetCenter(); // window pixels (the UI is stretched)
       foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Frames(2); }
     }
     string State() {
@@ -577,7 +577,7 @@ public partial class RideScene : Node3D {
     GD.Print("[input] start: " + State());
     // click first: a button that took focus would make Godot eat Tab (ui_focus_next) and re-press on Enter/Space
     var btn = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text is "ERG" or "End test");
-    var at = btn.GetGlobalRect().GetCenter();
+    var at = GetViewport().GetFinalTransform() * btn.GetGlobalRect().GetCenter(); // window pixels (the UI is stretched)
     foreach (var down in new[] { true, false }) await Send(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at });
     GD.Print($"[input] click {btn.Text} at {at} ({btn.Size.X}x{btn.Size.Y}): {State()}");
     foreach (var k in new[] { Key.Tab, Key.Tab, Key.Enter, Key.Space, Key.Pagedown, Key.Minus, Key.Pageup, Key.Equal, Key.Pageup, Key.Equal }) {
@@ -606,9 +606,9 @@ public partial class RideScene : Node3D {
       else if (_sim is not null && k.Keycode == Key.Down) _sim.Watts = Math.Max(0, _sim.Watts - step);
       else if (_session.Workout is not null && WorkoutKey(k.Keycode)) GetViewport().SetInputAsHandled();
     }
-    if (e is InputEventMouseMotion m && Input.IsMouseButtonPressed(MouseButton.Right)) {
-      _yaw -= m.Relative.X * 0.003f;
-      _pitch = Mathf.Clamp(_pitch - m.Relative.Y * 0.003f, -1.5f, 1.5f);
+    if (e is InputEventMouseMotion m && Input.IsMouseButtonPressed(MouseButton.Right)) { // window pixels: the stretched canvas's Relative shrinks with the window
+      _yaw -= m.ScreenRelative.X * 0.003f;
+      _pitch = Mathf.Clamp(_pitch - m.ScreenRelative.Y * 0.003f, -1.5f, 1.5f);
       _cam.Rotation = new Vector3(_pitch, _yaw, 0);
     }
   }

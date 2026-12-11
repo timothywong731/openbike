@@ -4,7 +4,8 @@ import json
 import sys
 from pathlib import Path
 
-from shapely.geometry import LineString, Point, box
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import split
 
 from . import osm as osmmod
 from .geo import wgs84_to_bng
@@ -15,6 +16,7 @@ MIN_ASPECT = 1.8     # width / height: the route picker's map pane is ~830x492 p
 TOL_M = 8.0          # Douglas-Peucker tolerance (the brief asks for 5-10 m)
 MIN_PARK_M2 = 10_000
 MIN_WATER_M2 = 1_000
+MIN_HOLE_M2 = 1_000     # islands and lakes smaller than this are filled (about 30 m across: a few px at the map's closest zoom)
 BIG_PARK_M2 = 200_000   # parks this big get a label
 ROADS = ("primary", "secondary", "tertiary")
 SELECTORS = ['way["highway"~"^(primary|secondary|tertiary)$"]'] + [
@@ -53,6 +55,23 @@ def _rings(g):
     return [g] if g.geom_type == "Polygon" else [p for p in getattr(g, "geoms", []) if p.geom_type == "Polygon"]
 
 
+HOLELESS_DEPTH = 64   # cuts deep at most: a piece a cut cannot free of its hole (a degenerate split) is drawn without its holes
+
+
+def holeless(poly, depth=0):
+    """The polygon as hole-free pieces that tile it: each hole is cut through by a north-south line across its middle. The route map's
+    triangulator takes simple rings only, so islands (holes in water) and lakes (holes in parks) stay open this way, and overview.json
+    keeps its schema of plain rings. Past HOLELESS_DEPTH cuts a piece is its exterior (its holes filled), never endless recursion."""
+    if not poly.interiors:
+        return [poly]
+    if depth >= HOLELESS_DEPTH:
+        return [Polygon(poly.exterior)]
+    x0, _, x1, _ = poly.interiors[0].bounds
+    _, y0, _, y1 = poly.bounds
+    cut = LineString([((x0 + x1) / 2, y0 - 1), ((x0 + x1) / 2, y1 + 1)])
+    return [q for p in split(poly, cut).geoms if p.geom_type == "Polygon" and p.area > 0 for q in holeless(p, depth + 1)]
+
+
 def build(osm, graph):
     bb = overview_bbox(graph)
     clip = box(*bb)
@@ -71,9 +90,12 @@ def build(osm, graph):
         for poly in _rings(geom.buffer(0).intersection(clip)):
             if poly.area < (MIN_PARK_M2 if park else MIN_WATER_M2):
                 continue
-            ring = simplify(poly.exterior.coords)   # ponytail: holes (islands) dropped
-            if len(ring) >= 4:
-                out["parks" if park else "water"].append(_r(ring))
+            kept = Polygon(poly.exterior, [h for h in poly.interiors if Polygon(h).area >= MIN_HOLE_M2])
+            for piece in holeless(kept.simplify(TOL_M, preserve_topology=True)):
+                ring = _r(piece.exterior.coords)
+                ring = [p for i, p in enumerate(ring) if i == 0 or p != ring[i - 1]]   # rounding can repeat a point; the triangulator wants each once
+                if len(ring) >= 4:
+                    out["parks" if park else "water"].append(ring)
             if park and tags.get("name") and poly.area >= BIG_PARK_M2:
                 c = poly.representative_point()
                 out["labels"].append({"text": tags["name"], "e": round(c.x), "n": round(c.y), "kind": "park"})

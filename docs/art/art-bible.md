@@ -4,7 +4,7 @@ The rules every OpenBike asset is built to. Chapter 1, the light, is [light-and-
 facets, materials, vertex colour, textures, LODs, names and pivots, and how dense the streets are. The target is the 18 concept images
 (faceted low-poly under warm golden-hour light, dense and colourful streets). Delivery plan §3 "Art bible" and "Asset pipeline v2".
 The pipeline that checks these rules is `tools/assets/build_assets.py` (see `tools/assets/README.md`); the reference asset built to the
-whole spec is The Mall's crowned lamp standard (`tools/assets/mall_lamp.py`, section 8).
+whole spec is The Mall's lamp standard (`tools/assets/mall_lamp.py`, section 8).
 
 ## 1. Facets
 
@@ -59,8 +59,9 @@ material name (`AssetLibrary.Specular`).
 | red brick | #de6c41 | #b0563d | #844438 | **#cd673d** | Hyde Park Barracks, Oxford Street |
 | slate | #958587 | #7e7371 | #3b3b42 | **#897f80** | Hyde Park Barracks mansards, Westminster roofs |
 | lead (domes) | #bfb6c1 | #9e98a3 | #716f77 | **#b0aeb7** | National Gallery, Old War Office, Westminster domes |
-| gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial, Park Crescent and Mall crowns |
-| bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups |
+| gilt | #fcde4b | #ecaa1e | #c27f0c | ***#d9a52a*** (scaled #e9d447) | Victoria Memorial and Park Crescent |
+| bronze (statuary) | #615453 | #3e393e | #241f23 | **#59504e** | Trafalgar lions, Memorial groups (the albedo of the Memorial groups and the other statues: `facet.py` bronze) |
+| dark bronze (Landseer lions) | #886849 (golden hour) | #3d3c3b (midday) | #32373c (overcast) | **#2c2b29** (cavity #121311, worn ridge #44453f: `facet.py` dark-bronze; wave G, was #2c2925 / #4a4136) | the lions' near-black patina, as Napier's and George IV's read: at #59504e the golden-hour sun read their broad flanks gold, at #2c2925 orange-brown (saturation 0.53), and a neutral #2a2c2b read blue-steel under overcast; the columns here are the sunlit flank in each preset (C-trafalgar-eye). Higher specular, lower roughness and higher metallic variants (wave G, measured in `game/assets/SOURCES.md`) took the golden-hour flank under saturation 0.4 only by turning the lions pale tan, glinting or blue-black at midday, so the material stays at specular 0.5, roughness 0.7, metallic 0.1: the concept's lions (0.10-0.13) are under a high sun, where the midday flank reads 0.03 |
 | cast iron (black paint) | #3d3537 | #29252a | #1d1a1d | ***#1c1b20*** (scaled #383234), as London Iron | Mall lamp column, Westminster bollards, Park Crescent gates |
 | red tarmac (The Mall) | #a46b6c | #94565f | #674f5f | **#976666** | Buckingham Palace, Constitution Hill, Hyde Park Barracks |
 | asphalt | #8b7b80 | #7b707b | #6f6674 | **#807579** | Westminster, Whitehall |
@@ -86,6 +87,22 @@ What the table says:
 - **The lanterns glow**, even at golden hour: lit glass is a warm cream, kept there by a faint emission (section 3).
 - **Two-tone foliage**: sky-facing clusters #a5b721, underside and interior #304f11 (M7 trees already follow this), and the bright
   translucent highlight belongs to the foliage shader.
+- **Riders keep their colour in the sun and in the shade** (M12): the player, the bots and the ghosts draw clothes and skin through
+  `RiderAlbedo` (`src/OpenBike.Core/Riders`): the rider's colours (the HUD's orange #ff7a1a, the bot kits, white helmets, skin
+  #e0ac8a, a ghost's tint) capped at **0.85 in linear light** (no real dye or paint reflects more), then scaled by the light's
+  `RiderScale` and lifted by its `RiderLift`, that share of the albedo as emission: the bounce the world's `shade_lift` stands for
+  (`Core.World.LightRig`: golden hour 0.35 / 0.65, midday 0.5 / 0.55, Overcast 0.85 / 0.2); the bike keeps its own. The low
+  golden-hour sun lights a rider's back square on: at the colours themselves the whole rider passed the glow threshold (1.4) and
+  bloomed orange in the chase camera, and the jersey rendered a pale peach (median #ffd684, AgX desaturating a bright saturated
+  orange); the cap alone barely moved it (#ffce7a, still blooming). 0.16 scaled every light by a flat 0.4, which kept the sunlit
+  rider from glowing but left a rider lit by the sky alone (in shade, or riding into the sun) rust-brown (jersey median #5a1a09,
+  luma 0.15; Overcast's 0.25, 0.15's 0.44). Sun, sky and lift together now stay under that unlifted golden-hour peak in every
+  light (`LightRigTests`). Jersey median (luma), fix round 2026-12-07: golden hour sunlit #ff913c (0.64; the ground round the rider
+  as bright as at 0.4: no glow of its own), in shade #b44406 (0.34, 0.15's 0.34); midday in shade #c55106 (0.39); Overcast in shade
+  #dd640f (0.47, above The Mall's red road at 0.40). Re-measured under M12's #ffe6d0 sun (0.17 gates): golden hour sunlit #f4954a,
+  in shade #a6400c (0.32); under the 0.17 fix's #ffd8b0: sunlit #fe9243 (0.64), in shade #a64007 (0.32), so neither sun lifts the
+  rider past the 2026-12-07 values. Raising the global threshold to 3.5 instead dimmed every sunlit surface's glow (the road's by
+  more than half) and left the rider glowing and peach, so `GameStyle.tres` keeps 1.4. The HUD's colours do not change.
 
 The asset scripts keep their own palette dicts (`tools/assets/*.py`); a new script takes its swatches from this table and names them
 after it.
@@ -155,7 +172,7 @@ fade: `Core.World.BatchLod.SwitchM(cell, fade)`, tested in `BatchLodTests`. Near
 dithers, wherever its cell's corner is. So the switch below is the one for the cell the placing code batches the class in; a family that
 wants its LOD1 nearer must batch in smaller cells (more draw calls), not lower the number. The same holds the other way: a 250 m tile
 keeps only a prop within that 20 m reach sharp, so near a tile's corner a lamp 40-60 m ahead can dither. A family that must stay sharp
-further ahead batches in the cell `BatchLod.CellM(switch, fade, ahead)` gives: The Mall's crowned lamps batch in 125 m half tiles at
+further ahead batches in the cell `BatchLod.CellM(switch, fade, ahead)` gives: The Mall's lamp standards batch in 125 m half tiles at
 the tiles' 217 m switch, which keeps every lamp within 100 m of the rider at LOD0 (M10). Props placed one node each (vehicles,
 people, landmarks) switch on their own distance.
 
@@ -167,7 +184,7 @@ people, landmarks) switch on their own distance.
 | railing / fence, per 2 m section | 250 m tile | 900 | 250 | 217 m +-20 | 400 m | High only | 596-828 |
 | shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
 | tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TileTreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
-| frontage module | 125 m | 4500 | 1500 | 250 m | 1500 m | on | 810-4507 |
+| frontage module | 500 m (a chunk, `FrontageDressing`; M12 measured 250 m cells: +4 to +12 draw calls a route for no fewer primitives, so 500 m stays) | 4500 | 1500 (not built: needs per-tile switching inside the 500 m batch) | 250 m | 1500 m + the batch's radius (`FrontageDressing`) | on | 810-4507 |
 | hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
 | vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
 
@@ -177,6 +194,89 @@ people, landmarks) switch on their own distance.
   new asset family adds draw calls per tile in view; check the perf gate's draw-call count (795 at 0.11.0;
   877-879 at 0.13 on regents-hyde-park, Forward+ High, with the street, park and life kits).
 - The scripts assert their budgets when they build (`KitMesh.finish(name, budget)`), and `build_assets.py` reports each GLB's count.
+
+**Hero LOD audit (M12, 0.17.0; refreshed in wave G, 0.18.0).** No hero has an authored LOD1: each draws its one GLB to 1500 m
+(`HeritageDressing`, `PalaceDressing`) or 2000 m (`RegentsDressing`) on Godot's import-generated LODs (`generate_lods`, the High
+preset's 1 px threshold). Audited with a scratch harness: each GLB alone in golden-hour light from the WSW, 1920x1080, the camera 1.7 m
+above its base at 150, 300, 600 and 1000 m, triangles drawn with the LOD threshold at 1 px and at 0, and the two frames compared. Wave
+G re-ran it on main (e09ebd2, with this wave's South Africa House and National Gallery rebuilds) over all 51 heroes, the three
+Regent's Park pieces added since (`doric-villa`, `york-terrace-east-21-22`, `park-square-garden-office`) among them; the 0.18 fix
+wave re-ran it on the shipped GLBs (release-0.18, after the wave's Grand Buildings, barracks, lido and Regent's rebuilds), and the
+table is that run. The import LOD never visibly breaks a hero (mean pixel difference from LOD0 at most 1.36/255, on the 3 px gate
+pier at 1000 m; every other hero under 0.9), but on these flat-shaded, hard-edged meshes it seldom drops anything before 1000 m: 24
+of the 51 are over 15 000 at 150 m and 37 over 4 000 at 600 m. `hyde-park-barracks` is one of them since wave G's massing (16 048,
+from 13 384): recorded over budget, not cut, by the decision below.
+In the 0.17 perf profile the heroes cost 1.5-5.5 % of the rendered primitives (regents-hyde-park 0.12 M of
+7.90 M, regents-park-outer-circle 0.18 M of 6.87 M, hyde-park-corner-charing-cross 0.48 M of 8.72 M, with heroes hidden for the
+difference) and 12-75 draw calls, with no GPU-time difference above the load noise and the gate met. Wave G's moving-camera pass
+(the perf gate's laps past Wellington Arch and Trafalgar Square on hyde-park-corner-charing-cross and past Marble Arch on
+regents-hyde-park) is below. **Decision: none authored.** A hero gets a `<name>-lod1.glb` (a planar-decimate script in
+`tools/assets/`, wired near and far like `StatueDressing`) when a profile shows it costs: a GPU-bound High frame, or a 1 % low under
+45 that hiding the heroes cures.
+
+| hero | placed by | LOD0 | drawn at 150 m (budget 15 000) | at 600 m (budget 4 000) | at 1000 m |
+|---|---|---|---|---|---|
+| admiralty-arch | Heritage | 43,283 | 43,283 over | 42,887 over | 41,350 |
+| apsley-gate | Heritage | 19,896 | 19,896 over | 17,400 over | 7,998 |
+| marble-arch | Heritage | 20,452 | 18,784 over | 8,982 over | 8,982 |
+| wellington-arch | Heritage | 13,580 | 13,580 pass | 13,580 over | 13,580 |
+| apsley-house | Heritage | 9,212 | 9,212 pass | 7,724 over | 7,724 |
+| serpentine-south | Heritage | 5,738 | 5,738 pass | 3,098 pass | 1,690 |
+| serpentine-north | Heritage | 3,750 | 3,750 pass | 3,696 pass | 3,696 |
+| memorial-gates | Heritage | 4,128 | 4,128 pass | 3,140 pass | 1,524 |
+| achilles-pedestal | Heritage | 96 | 96 pass | 96 pass | 96 |
+| nelson-column | Heritage | 18,728 | 10,404 pass | 6,242 over | 6,242 |
+| trafalgar-square | Heritage | 30,839 | 28,991 over | 24,303 over | 6,447 |
+| serpentine-bridge | Heritage | 26,788 | 26,788 over | 26,788 over | 26,788 |
+| duke-of-york-column | Heritage | 1,880 | 1,298 pass | 750 pass | 458 |
+| mall-artillery-memorial | Heritage | 1,610 | 1,610 pass | 962 pass | 882 |
+| horse-guards | Heritage | 27,549 | 27,549 over | 27,549 over | 25,133 |
+| st-martin-in-the-fields | Heritage | 18,386 | 18,386 over | 9,162 over | 8,522 |
+| national-gallery | Heritage | 24,890 | 24,890 over | 24,890 over | 14,554 |
+| canada-house | Heritage | 28,404 | 28,404 over | 28,404 over | 22,316 |
+| south-africa-house | Heritage | 18,668 | 18,668 over | 18,668 over | 15,788 |
+| grand-buildings | Heritage | 43,432 | 43,432 over | 43,432 over | 43,432 |
+| london-central-mosque | Heritage | 5,560 | 5,560 pass | 5,560 over | 5,560 |
+| hyde-park-barracks | Heritage | 16,048 | 16,048 over | 16,048 over | 16,048 |
+| serpentine-lido | Heritage | 9,456 | 6,922 pass | 6,922 over | 6,922 |
+| joy-of-life-fountain | Heritage | 2,244 | 1,384 pass | 414 pass | 414 |
+| cumberland-gate-lodge | Heritage | 816 | 816 pass | 816 pass | 144 |
+| buckingham-palace | Palace | 20,960 | 20,960 over | 20,960 over | 20,960 |
+| victoria-memorial | Palace | 7,592 | 4,582 pass | 4,134 over | 3,366 |
+| palace-furniture | Palace | 45,124 | 45,052 over | 37,748 over | 35,244 |
+| cumberland-terrace | Regents | 31,637 | 31,637 over | 31,637 over | 31,637 |
+| chester-terrace | Regents | 41,712 | 41,712 over | 41,712 over | 18,648 |
+| cambridge-terrace | Regents | 9,553 | 9,553 pass | 9,553 over | 3,678 |
+| gloucester-gate | Regents | 15,772 | 15,772 over | 15,772 over | 15,772 |
+| park-crescent-west | Regents | 31,724 | 31,724 over | 31,724 over | 31,724 |
+| park-crescent-east | Regents | 30,208 | 30,208 over | 30,208 over | 30,208 |
+| park-square-west | Regents | 10,756 | 10,756 pass | 10,756 over | 10,756 |
+| park-square-east | Regents | 12,471 | 12,471 pass | 12,471 over | 12,471 |
+| st-andrews-place | Regents | 7,318 | 7,318 pass | 7,318 over | 7,318 |
+| ulster-terrace | Regents | 7,584 | 7,584 pass | 7,584 over | 3,526 |
+| york-terrace-east | Regents | 21,702 | 21,702 over | 21,702 over | 8,440 |
+| york-terrace-west | Regents | 26,987 | 26,987 over | 26,987 over | 10,639 |
+| cornwall-terrace | Regents | 23,935 | 23,935 over | 23,935 over | 23,935 |
+| clarence-terrace | Regents | 13,762 | 13,762 pass | 13,762 over | 6,749 |
+| sussex-place | Regents | 25,437 | 25,437 over | 25,437 over | 25,437 |
+| hanover-terrace | Regents | 18,761 | 18,761 over | 18,761 over | 8,115 |
+| clarence-gate-lodge | Regents | 716 | 716 pass | 716 pass | 716 |
+| hanover-gate-lodge | Regents | 1,406 | 1,406 pass | 614 pass | 614 |
+| gloucester-gate-lodge | Regents | 2,016 | 2,016 pass | 2,016 pass | 2,016 |
+| regents-gate-pier | Regents | 144 | 144 pass | 144 pass | 12 |
+| doric-villa | Regents | 1,506 | 1,506 pass | 1,506 pass | 654 |
+| york-terrace-east-21-22 | Regents | 6,018 | 6,018 pass | 6,018 over | 2,716 |
+| park-square-garden-office | Regents | 602 | 602 pass | 602 pass | 140 |
+
+**Moving-camera pass (wave G).** The perf gate's laps (Forward+ High, 1920x1080, a fresh rides folder, 300 W at time scale 6) ride
+past Wellington Arch (at 194 m) and Trafalgar Square (2016 m) on hyde-park-corner-charing-cross and past Marble Arch (6099 m) on
+regents-hyde-park: median 60 fps on all three, 1 % lows 50.3 and 48.2, 935 and 879 draw calls (regents-park-outer-circle 824), the
+rendered primitives within 0.4 % of 0.17's. No slow frame is a hero's: each over 33 ms spent at most 2.7 ms of render CPU and, but
+for one GPU frame with two GCs near the end of the 13 km lap, at most 5.9 ms of GPU, the rest waiting on a shared, loaded machine
+(the one near Trafalgar, 38 ms, drew in 2.0 ms of GPU). Ride-camera stills on the same lines at 590, 240 and 60 m from Wellington
+Arch, 450, 200 and 70 m from Nelson's Column and 420, 240 and 50 m from Marble Arch show no LOD step: where the import LODs drop
+triangles on these three (Nelson's Column and Marble Arch from 150 m, Wellington Arch never), the harness's frames differ from
+LOD0's by at most 0.22/255. Nothing authored.
 
 ## 6. Names, pivots and files
 
@@ -210,7 +310,9 @@ survey (`research_notes/Visual overhaul/london_street_assets.md`: lamps every 25
 | park drive (Outer Circle, Hyde Park drives) | Hyde Park Barracks, Apsley Gate | 8-14 (irregular) | 3 (park side, ~33 m) | 0-2 | 1 | 1 | 5-10 | lamps 5.7, benches 1, bushes 25 |
 
 Reading: today's lamp pitch matches everywhere except The Mall, where the 0.12 crowned lamps stand paired every 55 m (~3.6 per
-100 m, below the 4-6 above; an estimate from Historic England's count, which the owner is to confirm, section 8). The gaps are trees
+100 m, below the 4-6 above; an estimate from Historic England's count). M11 checked it against OpenStreetMap: no
+`highway=street_lamp` node lies within 18 m of The Mall (61 in the area, all elsewhere), so nothing mapped contradicts Historic
+England's 44 standards over the road and the circus, and the pitch stays 55 m (content/urban/SOURCES.md). The gaps are trees
 on the Georgian and ceremonial streets (we place OSM's real trees only), civic bollard rows (a factor of 3-4 short) and people on
 the high streets and at the landmarks. These are targets for the street dressing rules, not a licence to block a lane: the owner's
 lane rule (nothing static in a rideable lane) wins, and `--lane-check` gates it.
@@ -225,19 +327,25 @@ Every new asset passes the same gate before it goes in-game (`build_assets.py` r
 4. its own pytest (height, footprint, budgets, colours from this palette, pivot);
 5. placed by rule, the lane check at 0, and a capture in-game compared with the concept.
 
-**The Mall's crowned lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
+**The Mall's lamp standard** (`mall-crown-lamp`, `-lod1`) is built to every rule above as the worked example; the script,
 its test (`tools/assets/tests/test_mall_lamp.py`) and its review sheets show each rule in code:
-- after the concept "Buckingham Palace.png": a 1.84 m octagonal pedestal (27 % of the height, as drawn), a tapering octagonal column
-  with a collar and a capital, two bracketed lanterns hanging either side of the stem across the kerb (side by side to a rider, as
-  drawn), a cup and a gilded crown, 6.8 m;
-- 1904 triangles (LOD0, eight-sided), 508 (LOD1 from 217 m, merged six-sided profiles at the same apothem): medium-prop budget;
-- three materials (London Iron, Glazing for the gilt, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity
-  occlusion, alpha 1, flat shaded, pivot at the pedestal's centre, front +Y;
+- after the concept "Buckingham Palace.png" and, since wave G (0.18, by realism), the real standards (Historic England 1239084,
+  Commons and Geograph photographs, look-only): a 1.4 m square pedestal with hollowed corners on a plinth block, its cornice, a bulb
+  of four corner dolphins, a broad dish, a fluted stem tapering to the capital, two bracketed lanterns hanging either side of the
+  stem along the kerb, as on the real standards (the concept drew the head turned across the kerb, and 0.12-0.17 built it so); on
+  top, the real 1911 finial (M12): a blank medallion, a knop and a black carrack, 7.1 m, its keel in the arm's plane, broadside
+  to the carriageway and the pavement, so a rider riding along The Mall sees the head edge-on and the ship bow-on
+  (content/urban/SOURCES.md);
+- 2316 triangles (LOD0), 670 (LOD1 from 217 m, merged six-sided profiles at the same apothem, the pedestal's square with straight
+  cuts): medium-prop budget;
+- two materials (London Iron, emissive Lamp Glass), swatches checked in game (section 2), contact and cavity occlusion, alpha 1,
+  flat shaded, pivot at the pedestal's centre, front +Y;
 - QA clean (0 floating, 0 inside-out, 0 z-fighting, 0 errors), after three fixes the gate caught: an orb floating above the far
   LOD's crown, two bracket arms sharing their start caps, and a cross bar 1 mm from the upright's faces;
 - placed along The Mall paired across the road every 55 m, its whole 1 km from the Memorial circus to Admiralty Arch at one pitch
   (Historic England's 44 standards, list entry 1239084, line its 1 km on both sides and the Memorial circus), replacing the generic
   ceremonial lantern and, on the Palace's stretch, palace.py's older three-lantern lamp; four more stand on the Palace forecourt
   (palace.py's `Lamp_` markers). 39 stand (35 on The Mall, 4 on the forecourt), lane check 0.
-- The real 1911 standards (Aston Webb) carry a ship over a cypher on top; the concept and the owner's brief crown them, and the
-  crown is what we built.
+- The concept and the 0.12 lamp crowned it; the real 1911 standards (Aston Webb, list entry 1239084) carry a ship over a cypher,
+  and since M12 the ship is what we build, black like the standard (no gilt, so no third material) over a blank medallion (no
+  cypher: no marks). Its references are in `content/urban/SOURCES.md`.

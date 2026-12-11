@@ -6,7 +6,6 @@ References: OSM way 24923117 (the arch) and 643034011 (the Achilles statue enclo
 """
 import json
 import math
-import re
 import sys
 from pathlib import Path
 
@@ -25,9 +24,9 @@ GROUND = 14.28
 
 
 def heritage_site(model):
-    text = (ROOT / "game/scripts/world/HeritageDressing.cs").read_text(encoding="utf-8")
-    e, n = re.search(rf'\("{model}", ([\d.]+), ([\d.]+)\)', text).groups()
-    return float(e), float(n)
+    doc = json.loads((ROOT / "game/assets/manifest/heritage.json").read_text(encoding="utf-8"))
+    site = next(a["site"] for a in doc["assets"] if a["name"] == model)   # HeritageDressing's site
+    return float(site["e"]), float(site["n"])
 
 
 def landmark(name):

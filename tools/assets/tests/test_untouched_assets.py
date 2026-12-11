@@ -1,6 +1,7 @@
 """M7's one "untouched assets" guard: every GLB under game/assets/models at M7's common base, against what is here now. A GLB
 keeps every mesh, vertex count and vertex (1e-4 m) unless the table below allows the change; the table is the only place an M7
 task may widen it. Compared with the base commit, not HEAD, so committing cannot hide a change."""
+import json
 import subprocess
 from pathlib import Path
 
@@ -17,17 +18,25 @@ MODELS = "game/assets/models/"
 # The allowed-change table, keyed by path under game/assets/models without ".glb".
 REBUILT = {   # rebuilt whole: their own tests check them
     "landmarks/victoria-memorial": "Task 1, test_memorial.py; M10 palace-group",
-    "landmarks/nelson-column": "Task 2, test_nelson.py",
+    "landmarks/nelson-column": "Task 2, test_nelson.py; M11 trafalgar.py",
+    "landmarks/trafalgar-square": "M11 trafalgar.py, test_trafalgar.py",
+    "landmarks/st-martin-in-the-fields": "M11 trafalgar_buildings.py, test_trafalgar_buildings.py",
     "landmarks/buckingham-palace": "M10 palace-group, test_palace.py",
     "landmarks/palace-furniture": "M10 palace-group, test_palace.py and test_memorial.py",
     "landmarks/apsley-gate": "M10 Hyde Park Corner: QA fit, park_landmarks.verify",
+    "landmarks/marble-arch": "M11 hyde-west: measured elevation, test_hyde_west.py",
+    "landmarks/serpentine-bridge": "M11 hyde-west: rebuilt from OSM, LiDAR and HE 1217600; M12 relaid on its banks, test_hyde_west.py",
     "landmarks/apsley-house": "M10 Hyde Park Corner: OSM/LiDAR fit, test_hpc.py",
     "landmarks/memorial-gates": "M10 Hyde Park Corner: piers on OSM, test_hpc.py",
     "landmarks/wellington-arch": "M10 Hyde Park Corner, test_hpc.py",
     "landmarks/admiralty-arch": "Mall Task 5, test_admiralty.py",
     "landmarks/horse-guards": "Mall Task 6, test_horse_guards.py",
     "urban/mall-garden-wall": "Mall Task 7, test_mall_walls.py",
+    "landmarks/london-central-mosque": "M11 regents: rebuilt from OSM and LiDAR (E8), test_regents.py",
 }
+REBUILT |= {f"frontages/{f['file']}": "F1 facades: relief and rooflines, test_frontages.py"   # all 89 elevations (M12: 5 new; wave G: 12 new)
+            for family in json.loads((ROOT / "game/assets/manifest/frontages.json").read_text(encoding="utf-8"))["families"]
+            for f in family["files"]}
 RETIRED = {f"urban/{n}" for n in ("plane-tree-1", "plane-tree-2", "plane-tree-3", "lime-tree", "oak-tree", "silver-birch",
                                   "copper-beech", "horse-chestnut", "poplar-tree")}     | {f"polypizza/tree_{c}" for c in "abc"}   # Task 3: trees.py replaces them, so they must be gone
 DROPPED = {}   # mesh suffixes a GLB may lose whole

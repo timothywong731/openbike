@@ -4,23 +4,25 @@ using System.Text.Json.Serialization;
 namespace OpenBike.Core.World;
 
 /// <summary>An area's vegetation.json (tools/worldbuild/worldbuild/vegetation.py): the OSM genus of the tagged trees, keyed by their
-/// world.json position, and the hedges, flowerbeds and garden squares as BNG lines and rings (each ring's inner rings beside it: HolesOf).
+/// world.json position, and the hedges, flowerbeds, garden squares and paved park areas as BNG lines and rings (each ring's inner rings beside it: HolesOf).
 /// Read once per area; read-only after, so chunk workers share it. A missing file is <see cref="Empty"/>: species by place alone, no OSM
 /// hedges or beds.</summary>
 public sealed class VegetationData
 {
     sealed record File(Dictionary<string, double[][]>? Genera, double[][][]? Hedges, double[][][]? Flowerbeds, double[][][]? Gardens,
         [property: JsonPropertyName("flowerbed_holes")] double[][][][]? FlowerbedHoles = null,
-        [property: JsonPropertyName("garden_holes")] double[][][][]? GardenHoles = null);
+        [property: JsonPropertyName("garden_holes")] double[][][][]? GardenHoles = null,
+        [property: JsonPropertyName("paved_parks")] double[][][]? PavedParks = null);
 
     public static readonly VegetationData Empty = new(new File(null, null, null, null));
     readonly Dictionary<double[][], double[][][]> _holes = new(ReferenceEqualityComparer.Instance);
 
     readonly Dictionary<(long, long), string> _genus = [];
-    readonly (double E0, double N0, double E1, double N1)[] _gardenBox;
+    readonly (double E0, double N0, double E1, double N1)[] _gardenBox, _pavedBox;
     public IReadOnlyList<double[][]> Hedges { get; }
     public IReadOnlyList<double[][]> Flowerbeds { get; }
     public IReadOnlyList<double[][]> Gardens { get; }
+    public IReadOnlyList<double[][]> PavedParks { get; }
 
     VegetationData(File f)
     {
@@ -28,6 +30,7 @@ public sealed class VegetationData
             foreach (var p in points) _genus[Key(p[0], p[1])] = genus;
         Hedges = f.Hedges ?? []; Flowerbeds = f.Flowerbeds ?? []; Gardens = f.Gardens ?? [];
         _gardenBox = [.. Gardens.Select(Box)];
+        PavedParks = f.PavedParks ?? []; _pavedBox = [.. PavedParks.Select(Box)];
         foreach (var (rings, holes) in new[] { (Flowerbeds, f.FlowerbedHoles), (Gardens, f.GardenHoles) })
             for (var i = 0; i < Math.Min(rings.Count, holes?.Length ?? 0); i++)
                 if (holes![i].Length > 0) _holes[rings[i]] = holes[i];
@@ -55,6 +58,17 @@ public sealed class VegetationData
         {
             var b = _gardenBox[i];
             if (e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && Inside(Gardens[i], e, n) && !InHole(Gardens[i], e, n)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Is (e, n) on a paved highway area inside a park (paved_parks: landcover paints it paving, yet a park lantern stands there)?</summary>
+    public bool InPavedPark(double e, double n)
+    {
+        for (var i = 0; i < PavedParks.Count; i++)
+        {
+            var b = _pavedBox[i];
+            if (e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && Inside(PavedParks[i], e, n)) return true;
         }
         return false;
     }

@@ -130,42 +130,147 @@ public static class StreetFurniture
 
     public static StreetSpec Spec(string kind) => Specs[kind];
 
+    /// <summary>How far a piece keeps off a building's face (its radius beyond): a plain building's face is its OSM outline; a landmark's,
+    /// a model standing on OSM footprints the game leaves out (a hero, NearbySite.ReplacedBy, or a Regent's model, RegentsSet.ReplacedBy),
+    /// stands FaceM proud of them (its bases, steps, porticos, area railings): LandmarkFaceM unless measured further.</summary>
+    public const double BuildingClearM = 0.1, LandmarkFaceM = 0.3;
+
+    /// <summary>How far each landmark stands proud of the OSM outlines it replaces at street-kit height (0-3 m over the ground), where
+    /// measured beyond LandmarkFaceM: london_p1's outlines against the GLBs (openbike-research evidence/wave-g/g-hygiene), not counting
+    /// what UrbanDressing.InMonument keeps the street kit off, a whole piece (StreetKit tests its centre and the four points r out):
+    /// Nelson's podium, the Gallery's steps, Horse Guards' yard, the barracks' wall, the Serpentine Lido's lakeside terrace (Apsley Gate,
+    /// with no outline, is ByApsleyGate's). ponytail: one allowance all round a landmark, so where a part stands further out than its
+    /// front by a mapped item, the allowance is that front's, or the item would be left out: Chester Terrace 1.35 (its area railings,
+    /// 0.18 m from its pillar box; its free-standing porticos stand 2.5 m out, its end arches 4.2 m), Cumberland Terrace 3.5 (its porticos;
+    /// the arches between its blocks 6.4 m, its pillar box 0.28 m off the south one), Clarence Terrace 2.6 (2.85), Serpentine North 5.4
+    /// (5.8, its west terrace), Park Crescent East 2.9 (2.92). There a new item could stand in a part: per-side allowances, or the models'
+    /// own outlines at street-kit height, if one is ever mapped by one.</summary>
+    static readonly Dictionary<string, double> FaceMs = new()
+    {
+        // Trafalgar Square and The Mall (trafalgar_buildings.py: South Africa House's entrance base, Canada House's front, St Martin's
+        // steps beyond its keep-out)
+        ["south-africa-house"] = 2.37, ["canada-house"] = 1.35, ["st-martin-in-the-fields"] = 0.72, ["grand-buildings"] = 0.43,
+        ["duke-of-york-column"] = 0.8, ["mall-artillery-memorial"] = 3.82,
+        // Hyde Park (the lido's sides but its lakeside terrace)
+        ["apsley-house"] = 7.71, ["serpentine-north"] = 5.4, ["serpentine-south"] = 2.2, ["serpentine-lido"] = 1.95, ["hyde-park-barracks"] = 0.45,
+        // Regent's Park (regents.py: the fronts' area railings 1.3 m out, their porches, porticos and colonnades)
+        ["park-crescent-west"] = 2.71, ["park-crescent-east"] = 2.9, ["park-square-west"] = 1.84, ["park-square-east"] = 1.9,
+        ["st-andrews-place"] = 1.93, ["ulster-terrace"] = 1.87, ["york-terrace-west"] = 2.5, ["york-terrace-east"] = 2.5,
+        ["doric-villa"] = 0.84, ["cornwall-terrace"] = 2.86, ["clarence-terrace"] = 2.6, ["sussex-place"] = 2.39,
+        ["hanover-terrace"] = 2.31, ["cambridge-terrace"] = 2.05, ["gloucester-gate"] = 1.83, ["park-square-garden-office"] = 0.43,
+        ["hanover-gate-lodge"] = 0.35, ["chester-terrace"] = 1.35, ["cumberland-terrace"] = 3.5,
+    };
+
+    /// <summary>Apsley Gate's screen has no OSM outline: UrbanDressing.InMonument keeps the street kit off a band along it (south edge
+    /// n = 179861 + (e - 528310) * 0.364), and its piers' and lodges' bases stand up to 1.94 m south of that edge (apsley-gate.glb at
+    /// street-kit height, 0-3 m over the ground; evidence/wave-g/g-hygiene/t5/measure/screen.py). Each base is a box in the band's frame:
+    /// u along the edge from e 528310, from its measured south face V0 to the edge (v, m north of it).</summary>
+    static readonly (double U0, double U1, double V0)[] ApsleyBases =
+        [(8.43, 9.60, -0.53), (16.20, 17.37, -0.52), (26.54, 28.89, -1.94), (35.19, 37.56, -1.92), (46.03, 48.27, -0.82), (53.25, 55.49, -0.80)];
+
+    /// <summary>For the street kit's <c>free</c>: does a piece r in radius at (e, n) come within BuildingClearM of an Apsley Gate base?</summary>
+    public static bool ByApsleyGate(double e, double n, double r)
+    {
+        double c = 1 / double.Hypot(1, .364), s = .364 * c, de = e - 528310, dn = n - 179861, u = de * c + dn * s, v = -de * s + dn * c;
+        return ApsleyBases.Any(b => double.Hypot(Math.Max(0, Math.Max(b.U0 - u, u - b.U1)), Math.Max(0, Math.Max(b.V0 - v, v))) < r + BuildingClearM);
+    }
+
+    /// <summary>A building's face allowance for ClearOfBuildings: the FaceM of the model standing in its stead (a hero whose GLB is there,
+    /// or a Regent's model), else 0 (a plain building, drawn from its outline).</summary>
+    public static double FaceM(string area, string buildingId, IReadOnlySet<string> heroes, RegentsSet regents) =>
+        Model(area, buildingId, heroes, regents) is { } model ? FaceMs.GetValueOrDefault(model, LandmarkFaceM) : 0;
+
+    static string? Model(string area, string buildingId, IReadOnlySet<string> heroes, RegentsSet regents) =>
+        NearbySite.ReplacedBy(area, buildingId) is { } hero && heroes.Contains(hero) ? hero : regents.ReplacedBy(area, buildingId);
+
+    /// <summary>Where an OSM railing (a run of sections at 0-1.5 m) keeps off a model otherwise than the street kit does, its parts at
+    /// railing height measured against the GLB: Cumberland Terrace's arches between its blocks stand 6.42 m proud, further than its
+    /// porticos (FaceM 3.5), and Apsley House stands 0.99 m proud but for its forecourt screens (ApsleyFront), which its 7.71 m is for:
+    /// a railing along its east elevation, where the model has none, stays.</summary>
+    static readonly Dictionary<string, double> RailFaceMs = new() { ["cumberland-terrace"] = 6.5, ["apsley-house"] = 1.0 };
+
+    /// <summary>Apsley House's forecourt front (apsley-house.glb 0-3 m over the ground): a screen wall between two gate piers each side
+    /// of the portico, all in one line 5.1-7.7 m proud of its OSM outline, from the SW pier's west face to the SE pier's east face.</summary>
+    static readonly double[][] ApsleyFront = [[528372.72, 179876.30], [528372.41, 179877.12], [528402.15, 179888.54], [528402.46, 179887.72]];
+
+    /// <summary>For ClearOfBuildings, what an OSM railing keeps off on a building's footprint: nothing on a plain building; where a model
+    /// stands in its stead, the footprint its RailFaceMs proud (else its FaceM), and Apsley House's forecourt front.</summary>
+    public static IEnumerable<(double[][] Footprint, double FaceM)> RailOutlines(string area, string buildingId, double[][] footprint,
+        IReadOnlySet<string> heroes, RegentsSet regents)
+    {
+        if (Model(area, buildingId, heroes, regents) is not { } model) yield break;
+        yield return (footprint, RailFaceMs.TryGetValue(model, out var rail) ? rail : FaceMs.GetValueOrDefault(model, LandmarkFaceM));
+        if (model == "apsley-house") yield return (ApsleyFront, 0);
+    }
+
+    /// <summary>For <c>free</c>: may a piece r in radius stand at (e, n) as far as the buildings go? Never inside a footprint (where a
+    /// kerb's footway side runs into a building, the footway is not there), and BuildingClearM off each building's face, FaceM proud of
+    /// its outline.</summary>
+    public static Func<double, double, double, bool> ClearOfBuildings(IEnumerable<(double[][] Footprint, double FaceM)> buildings)
+    {
+        var outlines = new LineIndex();
+        var rings = new List<(double[][] Ring, double E0, double N0, double E1, double N1)>();
+        foreach (var (fp, face) in buildings.Where(b => b.Footprint.Length > 2))
+        {
+            outlines.Add([.. fp, fp[0]], face);
+            rings.Add((fp, fp.Min(p => p[0]), fp.Min(p => p[1]), fp.Max(p => p[0]), fp.Max(p => p[1])));
+        }
+        // ponytail: a scan of the chunk's footprint boxes (hundreds); a grid if a chunk ever holds tens of thousands
+        return (e, n, r) => !outlines.Near(e, n, r + BuildingClearM)
+            && !rings.Any(b => e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && VegetationData.Inside(b.Ring, e, n));
+    }
+
     /// <summary>A no-entry sign this near a ridden road's carriageway (past its kerb), facing along it (within GateRad of its line), would
     /// bar the rider's own lane, which is ridden both ways: it is left out.</summary>
     public const double GateM = 3, GateRad = Math.PI / 4;
+
+    /// <summary>A piece with no room by its kerb, mapped within this of a pedestrian street's paving (its half width), stands on that
+    /// paving beside its node instead: as near the node as it stands clear, moved toward the street's middle PavedStepM at a time.</summary>
+    public const double OnPavingM = 1.0, PavedStepM = 0.25;
 
     /// <param name="roads">Every carriageway, its half width as reach.</param>
     /// <param name="free">May something r m in radius stand at (e, n) (no building, water, monument, lamp, tree...)?</param>
     /// <param name="ridden">The ridden roads, their half width as reach: a no-entry sign mapped within GateM of one's kerb and facing along
     /// it is left out (one at a side road's mouth faces across and stays).</param>
     /// <param name="took">Gets each placed piece's capsule (its ends along the kerb, its radius), for what is placed after it.</param>
+    /// <param name="paved">The pedestrian streets, their half width as reach: a piece by a kerb keeps off their paving; one with no room by
+    /// its kerb, mapped on or by their paving (OnPavingM), stands on it beside its node, facing the street's middle.</param>
     /// <remarks>Every piece keeps clear of every other item's pieces: each is a capsule (its HalfLenM along the kerb either side of its
     /// centre, RadiusM round that), and two never come closer than their radii; a rack's or dock's own modules only keep their module
     /// spacing.</remarks>
     public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free,
-        LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null)
+        LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null, LineIndex? paved = null)
     {
         var placed = new List<StreetPlacement>();
         // ponytail: a linear scan of the chunk's pieces (a few hundred at most); a LineIndex if a chunk ever holds thousands
         var taken = new List<((double E, double N) A, (double E, double N) B, double R, int Item)>();
-        bool Spaced(string model, double e, double n, double gap) => !placed.Any(p => p.Model == model && double.Hypot(p.E - e, p.N - n) < gap);
+        // a model's spacing runs along a kerb: one across a carriageway (their midpoint on it: a one-way street's no-entry pair) is apart
+        bool Spaced(string model, double e, double n, double gap) => !placed.Any(p => p.Model == model && double.Hypot(p.E - e, p.N - n) < gap
+            && !roads.Near((p.E + e) / 2, (p.N + n) / 2, 0));
         var index = -1;
         foreach (var item in items)
         {
             index++;
             if (!Specs.TryGetValue(item.K, out var spec)) continue;
             var model = item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
-            if (model is null || roads.Nearest(item.E, item.N, MaxFromKerbM + 20) is not { } near) continue;
+            var kerb = roads.Nearest(item.E, item.N, MaxFromKerbM + 20);
+            var paving = paved?.Nearest(item.E, item.N, OnPavingM + 20);
+            if (paving is { } q && q.D > q.Reach + OnPavingM) paving = null;
+            if (model is null || kerb is null && paving is null) continue;
             if (item.Sign == "no_entry" && item.Face is { } gate && ridden?.Nearest(item.E, item.N, 40) is { } r && r.D <= r.Reach + GateM
                 && Math.Abs(Math.Sin(gate) * r.Te + Math.Cos(gate) * r.Tn) >= Math.Cos(GateRad)) continue;
-            var (pe, pn, te, tn, d, reach, _) = near;
-            if (d < OnCentreM || d - reach > MaxFromKerbM) continue;
-            var side = (item.E - pe) * tn - (item.N - pn) * te >= 0 ? 1 : -1;   // right of the line's direction is (tn, -te)
-            double ne = side * tn, nn = -side * te;
+            // the line the piece stands beside: a kerb (reach: its half width), or a pedestrian street's middle (reach 0)
+            double pe = 0, pn = 0, te = 0, tn = 0, reach = 0, ne = 0, nn = 0;
+            var onPaving = false;
+            void Beside((double Pe, double Pn, double Te, double Tn, double D, double Reach, int Tag) l, bool middle)
+            {
+                (pe, pn, te, tn, reach, onPaving) = (l.Pe, l.Pn, l.Te, l.Tn, middle ? 0 : l.Reach, middle);
+                var side = (item.E - pe) * tn - (item.N - pn) * te >= 0 ? 1 : -1;   // right of the line's direction is (tn, -te)
+                (ne, nn) = (side * tn, -side * te);
+            }
             (double E, double N) At(double along, double setback) => (pe + te * along + ne * (reach + setback), pn + tn * along + nn * (reach + setback));
             bool Clear(double e, double n, double r, bool busStop) => !roads.Near(e, n, r) && !zones.InMouth(e, n, r)
-                && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r);
-            var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
+                && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r) && (onPaving || paved?.Near(e, n, r) != true);
             var bus = item.K == "bus_stop";
             // Does a piece of s stand clear here: every point along its length (SampleM apart at most, as free() and the zones are point
             // tests: between two, an obstacle may reach SampleM^2 / 8r inside, a few cm) off the roads, the mouths, a stop's zig-zags
@@ -184,28 +289,56 @@ public static class StreetFurniture
                 taken.Add((At(along - s.HalfLenM, s.SetbackM), At(along + s.HalfLenM, s.SetbackM), s.RadiusM, index));
                 took?.Invoke(taken[^1].A, taken[^1].B, s.RadiusM);
             }
-            if (CrossingZones.Slide(s => Stands(s, spec, bus) && At(s, spec.SetbackM) is var (e, n) && Spaced(model, e, n, spec.GapM), spec.SlideM)
-                is not { } slide) continue;
-            Put(model, slide, spec, fe, fn);
+            double? Room(StreetSpec s) => CrossingZones.Slide(a => Stands(a, s, bus) && At(a, s.SetbackM) is var (e, n) && Spaced(model, e, n, s.GapM), s.SlideM);
+            double? slide = null;
+            if (kerb is { } k0 && k0.D >= OnCentreM && k0.D - k0.Reach <= MaxFromKerbM)
+            {
+                Beside(k0, false);
+                slide = Room(spec);
+            }
+            if (slide is null && paving is { } p0)
+            {
+                Beside(p0, true);
+                for (var setback = p0.D; setback >= 0 && slide is null; setback -= PavedStepM)
+                    slide = Room(spec = spec with { SetbackM = setback });
+            }
+            if (slide is not { } at) continue;
+            var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
+            Put(model, at, spec, fe, fn);
             var modules = spec.CapPerModule > 0 ? Math.Clamp((item.Cap + spec.CapPerModule - 1) / spec.CapPerModule, 1, spec.MaxModules) : 1;
             for (int k = 1, count = 1; count < modules && k <= 2 * modules; k++)
             {
-                var along = slide + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1);   // +m, -m, +2m, ...
+                var along = at + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1);   // +m, -m, +2m, ...
                 var (e, n) = At(along, spec.SetbackM);
                 if (Stands(along, spec, bus) && Spaced(model, e, n, spec.ModuleM - 0.01)) { Put(model, along, spec, fe, fn); count++; }
             }
             if (bus && item.Shelter == 1)
                 foreach (var a in new[] { ShelterAlongM, -ShelterAlongM })
                 {
-                    var (e, n) = At(slide + a, Shelter.SetbackM);
-                    if (Spaced(Shelter.Model!, e, n, Shelter.GapM) && Stands(slide + a, Shelter, true))
+                    var (e, n) = At(at + a, Shelter.SetbackM);
+                    if (Spaced(Shelter.Model!, e, n, Shelter.GapM) && Stands(at + a, Shelter, true))
                     {
-                        Put(Shelter.Model!, slide + a, Shelter, -ne, -nn);
+                        Put(Shelter.Model!, at + a, Shelter, -ne, -nn);
                         break;
                     }
                 }
         }
         return placed;
+    }
+
+    /// <summary>A kerb lamp keeps RowGapM along the kerb between its footprint (LampR: a hanging-basket lamp's baskets) and a stand row's
+    /// ends, and never stands beside the row (in front of the stands): a lamp on the row's own footway, within RowAcrossM of its line.</summary>
+    public const double RowGapM = 1.5, LampR = 0.9, RowAcrossM = 2.5;
+
+    /// <summary>Is a kerb lamp at (e, n) beside the stand row from <paramref name="a"/> to <paramref name="b"/> (its ends along the kerb), or
+    /// within <paramref name="gapM"/> plus its own radius of either end along it?</summary>
+    public static bool InRowGap(double e, double n, (double E, double N) a, (double E, double N) b, double gapM = RowGapM + LampR,
+        double acrossM = RowAcrossM)
+    {
+        double de = b.E - a.E, dn = b.N - a.N, len = double.Hypot(de, dn);
+        if (len < 1e-9) return double.Hypot(e - a.E, n - a.N) < Math.Min(gapM, acrossM);
+        double along = ((e - a.E) * de + (n - a.N) * dn) / len, across = Math.Abs((e - a.E) * dn - (n - a.N) * de) / len;
+        return along > -gapM && along < len + gapM && across < acrossM;
     }
 
     // The distance between segments ab and cd: 0 when they cross, else the nearest of each one's ends to the other.

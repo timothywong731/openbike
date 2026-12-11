@@ -284,3 +284,30 @@ def test_side_figures_clear_of_the_pylon(meshes):
         found += 1
         assert np.maximum(np.abs(du), np.abs(dv)).min() >= 4.5 - 0.05, (du.mean(), dv.mean())
     assert found >= 9   # three figures, several pieces each
+
+
+LIDAR = ROOT / "tools/worldbuild/data/raw/lidar"
+
+
+def test_lion_pedestals_meet_the_lidar(statues):
+    """Each lion group stands on its pedestal's top as the EA LiDAR 1 m DSM (first return, OGL v3) reads it near that lion: the median of
+    the cells within 6 m of it, 19.3-28 m from the centre (out past the podium's parapet ring) and above 7.9 m AOD (not the pools'
+    walls, the steps or the pavement). M12 samples: 8.10, 8.10, 8.13 and 8.17 m AOD. Skips loudly without the git-ignored tile."""
+    tile = LIDAR / "dsm/529000_179500.tif"
+    if not tile.exists():
+        reason = f"EA LiDAR DSM {tile.relative_to(ROOT)} is missing (git-ignored): the pedestal check did NOT run"
+        warnings.warn(reason)
+        pytest.skip(reason)
+    rasterio = pytest.importorskip("rasterio")
+    with rasterio.open(tile) as dsm:
+        a, transform = dsm.read(1), dsm.transform
+    rows, cols = np.indices(a.shape)
+    e, n = transform @ (cols + .5, rows + .5)
+    from_centre = np.hypot(e - CENTRE_E, n - CENTRE_N)
+    lions = [p for name, (p, _) in statues.items() if name.startswith("Statue_memorial-lion")]
+    assert len(lions) == 4
+    for p in lions:
+        le, ln = ANCHOR_E + p[0], ANCHOR_N - p[2]
+        cells = a[(np.hypot(e - le, n - ln) <= 6) & (from_centre >= 19.3) & (from_centre <= 28) & (a > 7.9)]
+        assert len(cells) >= 4, (le, ln)
+        assert p[1] == pytest.approx(float(np.median(cells)), abs=.15), (le, ln, sorted(cells))

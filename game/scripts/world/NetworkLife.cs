@@ -5,7 +5,9 @@ using V2 = System.Numerics.Vector2;
 namespace OpenBike.World;
 
 /// <summary>Network mode's world life, fed by the streamed chunks (ChunkStreamer.BuildLife/Added/Dropped). On each chunk's build worker:
-/// its footpaths, cut clear of every network road by that road's own width (FootpathNet.Cut), its parking bays and its arch passages.
+/// its footpaths, cut clear of every network road by that road's own width, its pavements off the ground drawn as lawn and its mapped
+/// paths off the water (FootpathNet.Cut, PavedGround, DryGround),
+/// its parking bays and its arch passages.
 /// On the main thread: its heights (HeightAt, for walkers and the crowd). When the chunks change, the walkers get a new net joined on a
 /// worker (they keep their places on it) and the traffic gets the bays and arches of the chunks now loaded. A chunk whose life files are
 /// damaged loads without that part (ChunkLife.Parse never throws), never without its ground.</summary>
@@ -32,9 +34,15 @@ public partial class NetworkLife : Node {
     _busRoad = KerbParking.BusRoad(streamer.Kit.Markings) ?? ((edge, _) => LondonFrontages.IsRoad(edge));
     var cuts = WalkerClearance.Cuts(graph.Edges.Values, streamer.Kit.WideMall); // The Mall by its drawn width: no walker in its carriageway
     if (ix.Area == "london_p1" && PalaceDressing.Available) cuts = cuts.Append(PalaceSite.MemorialWalkClearing);
+    cuts = cuts.Concat(TrafalgarSite.WalkClearings(streamer.Kit.Heritage)); // and off Trafalgar Square's walls, plinths, lamps, basins and podium
+    cuts = cuts.Concat(streamer.Kit.Regents.WalkClearings()); // and out of Park Crescent's colonnades
     var roads = _roads = new FootpathNet.Roads(cuts, _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";
-    streamer.BuildLife = (c, json, paths) => Read(dir + c.Id + "/", json, paths, roads, _o);
+    // Walkers on the invented pavements keep to the ground drawn paved, as the terrain shader draws it (Trafalgar's precinct paved over its
+    // lawn cells): beside a park road one would walk on the lawn. A mapped path is real, so its walkers walk it on the grass where its
+    // ribbon is not drawn yet (London phase 2), and only water cuts it.
+    Func<double, double, bool>? paved = streamer.Kit.Heritage.Contains("trafalgar-square") ? NearbySite.TrafalgarPrecinct : null;
+    streamer.BuildLife = (c, json, grid, lc, paths) => Read(dir + c.Id + "/", json, paths, roads, _o, FootpathNet.PavedGround(lc, grid, paved), FootpathNet.DryGround(lc, grid));
     streamer.Added += (c, hm, life) => {
       _heights[Key(c.E0, c.N0)] = hm;
       if (life is not ChunkLife l) return;
@@ -99,10 +107,11 @@ public partial class NetworkLife : Node {
   }
 
   // Worker: the chunk's footpaths (cut), bays and arch passages (ChunkLife.Parse). Whatever fails, the chunk still loads.
-  static ChunkLife Read(string dir, string worldJson, Footpath[] paths, FootpathNet.Roads roads, Origin o) {
+  static ChunkLife Read(string dir, string worldJson, Footpath[] paths, FootpathNet.Roads roads, Origin o, Func<double, double, bool> ground,
+      Func<double, double, bool> dry) {
     try {
       var lanes = dir + "lanes.json";
-      return ChunkLife.Parse(paths, Godot.FileAccess.FileExists(lanes) ? Godot.FileAccess.GetFileAsString(lanes) : null, worldJson, roads, o.E, o.N);
+      return ChunkLife.Parse(paths, Godot.FileAccess.FileExists(lanes) ? Godot.FileAccess.GetFileAsString(lanes) : null, worldJson, roads, o.E, o.N, ground, dry);
     } catch (Exception e) { return ChunkLife.Empty with { Errors = [$"reading {dir}: {e.Message}"] }; }
   }
 }

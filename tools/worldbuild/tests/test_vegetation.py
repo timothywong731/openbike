@@ -86,3 +86,32 @@ def test_multipolygon_holes_kept_beside_their_rings():
     (bed,) = out["flowerbeds"]
     (bed_hole,) = out["flowerbed_holes"][0]   # the 0.25 m² speck is no hole worth keeping
     assert abs(Polygon(bed).area - 400) < 1 and abs(Polygon(bed_hole).area - 16) < 0.5
+
+
+def test_genera_follow_a_tree_that_stepped_off_a_road():
+    """scatter steps an OSM tree up to 1.3 m off a drawn road or wall: its genus moves onto it; an exact one or a dropped one stays."""
+    planted = [[0.0, 0.0, 5.0, 9.0], [10.8, 10.5, 5.0, 9.0], [30.0, 30.0, 5.0, 9.0]]
+    got = vegetation.snap({"tilia": [[0.0, 0.0], [10.0, 10.0], [50.0, 50.0]], "quercus": [[29.0, 29.9]]}, planted)
+    assert got == {"tilia": [[0.0, 0.0], [10.8, 10.5], [50.0, 50.0]], "quercus": [[30.0, 30.0]]}
+
+
+def test_genera_follow_a_tree_stepped_out_of_a_wide_road_one_to_one():
+    """A real tree steps out of a road at any depth (scatter.STEP_REACH_M at most): its genus follows it, nearest pairs first, and a
+    planted tree takes one genus only: an exact match keeps its own, so a stepped neighbour takes the next nearest."""
+    planted = [[0.0, 4.8, 5.0, 9.0], [0.0, 9.0, 5.0, 9.0], [20.0, 4.8, 5.0, 9.0]]
+    got = vegetation.snap({"platanus": [[0.0, 0.0], [0.0, 9.0]], "tilia": [[20.0, 0.5]]}, planted)
+    assert got == {"platanus": [[0.0, 4.8], [0.0, 9.0]], "tilia": [[20.0, 4.8]]}
+
+
+def test_paved_parks_are_the_paved_highway_areas_inside_a_park():
+    """Canada Gate's apron (a paved pedestrian area in Green Park) is where a park lantern may stand on paving: the paved highway areas'
+    parts inside a park, never a square's paving outside one, nor an unpaved area."""
+    sq = lambda e, n, s: [(e, n), (e + s, n), (e + s, n + s), (e, n + s), (e, n)]
+    base = {"elements": [_way(1, sq(528000, 183000, 100), leisure="park"),
+                         _way(2, [(528080, 183040), (528130, 183040), (528130, 183060), (528080, 183060), (528080, 183040)],
+                              highway="pedestrian", area="yes"),                                   # half in the park
+                         _way(3, sq(528300, 183000, 20), highway="pedestrian", area="yes"),        # a square, no park
+                         _way(4, sq(528010, 183010, 10), highway="footway", area="yes", surface="gravel")]}
+    out = vegetation.build_layers({"elements": []}, base, (527900, 182900, 529000, 184000))
+    (apron,) = out["paved_parks"]
+    assert abs(Polygon(apron).area - 400) < 2 and max(e for e, _ in apron) <= 528100.1

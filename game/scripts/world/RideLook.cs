@@ -25,9 +25,11 @@ public static class RideLook {
     sky.SetShaderParameter("sun_disc", rig.SunDisc); sky.SetShaderParameter("cloud_cover", rig.CloudCover);
     sky.SetShaderParameter("cloud_lit", C(rig.CloudLit)); sky.SetShaderParameter("cloud_shade", C(rig.CloudShade));
     env.TonemapExposure = rig.Exposure;
+    if (rig.Saturation is { } saturation) env.AdjustmentSaturation = saturation;
     env.AmbientLightEnergy = rig.AmbientEnergy;
     env.FogLightColor = C(rig.FogColor); env.FogDensity = rig.FogDensity; env.FogDepthBegin = rig.FogBeginM; env.FogDepthEnd = rig.FogEndM;
     env.VolumetricFogEnabled = gfx.VolumetricFog; env.VolumetricFogDensity = rig.VolumetricDensity;
+    if (rig.AirAlbedo is { } air) env.VolumetricFogAlbedo = C(air);
     env.SsaoEnabled = gfx.Ssao; env.SsilEnabled = gfx.Ssil; env.GlowEnabled = gfx.Glow;
     env.AdjustmentColorCorrection = Lut();
     RenderingServer.EnvironmentSetSsaoQuality((RenderingServer.EnvironmentSsaoQuality)gfx.SsaoQuality, gfx.SsaoQuality < 2, 0.5f, 2, 50, 300);

@@ -11,8 +11,10 @@ void vertex() {
 	finish = COLOR.rgb;
 }
 
-float rect_mask(vec2 p, vec2 radius, vec2 aa) {
-	vec2 edge = 1.0 - smoothstep(radius - aa, radius + aa, abs(p));
+// A window's share of its unit cell, per axis: sharp edges near, and where an axis has too many bays to the pixel (far off, or a wall
+// seen edge-on) its mean cover. Wave G: windows faded to bare wall there, so a side wall seen along a street read flat and bright.
+float rect_mask(vec2 p, vec2 radius, vec2 aa, vec2 sharp) {
+	vec2 edge = mix(min(2.0 * radius, vec2(1.0)), 1.0 - smoothstep(radius - aa, radius + aa, abs(p)), sharp);
 	return edge.x * edge.y;
 }
 
@@ -52,7 +54,8 @@ void fragment() {
 		vec2 grid = vec2(UV.x, level);
 		vec2 cell = fract(grid);
 		vec2 aa = clamp(fwidth(grid), vec2(.001), vec2(.27));
-		float distance_fade = 1.0 - smoothstep(.08, .27, max(aa.x, aa.y));
+		vec2 sharp = 1.0 - smoothstep(vec2(.08), vec2(.27), aa);
+		float distance_fade = min(sharp.x, sharp.y);
 		float horizontal = abs(world_n.x) > abs(world_n.z) ? world_p.z : world_p.x;
 		vec2 bond = vec2(horizontal, world_p.y) / (fine_brick ? vec2(.224,.076) : vec2(.98,.52));
 		bond.x += mod(floor(bond.y), 2.0) * .5;
@@ -86,25 +89,24 @@ void fragment() {
 		}
 		vec2 window_p = vec2(w.x,w.y+arch);
 		float rows = smoothstep(.18,.41,h) * step(h,total-.16);
-		float show = rows * distance_fade;
+		float show = rows;
 		if (family == 8) show *= (seed < .26 ? .26 : 0.0);
 		vec2 size = vec2(wide, tall);
-		float reveal = rect_mask(window_p - vec2(.010,-.022), size + vec2(.047,.054), aa) * show;
-		float jamb = rect_mask(window_p, size + vec2(.025,.034), aa) * show;
-		float pane = rect_mask(window_p,size,aa) * show;
+		float reveal = rect_mask(window_p - vec2(.010,-.022), size + vec2(.047,.054), aa, sharp) * show;
+		float jamb = rect_mask(window_p, size + vec2(.025,.034), aa, sharp) * show;
+		float pane = rect_mask(window_p,size,aa,sharp) * show;
 		float high = smoothstep(-.13,.14,w.y);
 		vec3 glass = mix(vec3(.070,.105,.127), vec3(.158,.219,.268), high * .70 + bay_seed * .30);
 		if (base_floor > .5 && family == 7) glass = mix(vec3(.05,.101,.083), vec3(.159,.113,.057), seed);
 		float vertical = min(abs(w.x), family == 9 ? abs(abs(w.x)-.12) : 1.0);
-		float bar = (1.0-smoothstep(.013,.027+aa.x,vertical));
-		bar = max(bar,1.0-smoothstep(.012,.026+aa.y,abs(w.y-.015)));
+		float bar = (1.0-smoothstep(.013,.027+aa.x,vertical)) * sharp.x;
+		bar = max(bar,(1.0-smoothstep(.012,.026+aa.y,abs(w.y-.015))) * sharp.y);
 		vec3 sash = mix(trim, c * .62, (family == 6 || family == 7) ? .85 : .20);
-		float ledge = rect_mask(w + vec2(0.0,tall+.042), vec2(wide+.058,.023), aa) * show;
+		float ledge = rect_mask(w + vec2(0.0,tall+.042), vec2(wide+.058,.023), aa, sharp) * show;
 		c = mix(c, c * .66, reveal);
 		c = mix(c, trim * .82, jamb);
 		c = mix(c, mix(glass, sash, bar * .78), pane);
 		c = mix(c, trim * 1.10, ledge);
-		c = mix(c, c * .84, rows * (1.0 - distance_fade) * .34);
 		rough = mix(.87,.41,pane);
 		occlusion *= mix(1.0,.76,footing * .55 + reveal * .45);
 	}

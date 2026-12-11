@@ -13,7 +13,7 @@ public partial class PalaceDressing : Node3D {
     if (!Available) return;
     Node3D? furniture = null, memorial = null;
     foreach (var name in Models) {
-      using var scene = GD.Load<PackedScene>(Dir + name + ".glb");
+      var scene = GD.Load<PackedScene>(Dir + name + ".glb");
       var model = scene.Instantiate<Node3D>();
       AddChild(model);
       if (name == "palace-furniture") furniture = model;
@@ -37,7 +37,7 @@ public partial class PalaceDressing : Node3D {
         foreach (var step in SceneryBuilder.TreeSteps("Trees_" + g.Key, kit.Trees[g.Key], xf, xf.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / xf.Count, kit.Detail > 0))
           step(this);
       }
-      // The forecourt's lamps are markers too: The Mall's crowned standard (its LOD pair), its front to the road as the marker faces.
+      // The forecourt's lamps are markers too: The Mall's ship-topped standard (its LOD pair), its front to the road as the marker faces.
       var lamps = furniture.FindChildren("Lamp_*", "Node3D", true, false).OfType<Node3D>().Select(t => inverse * t.GlobalTransform).ToList();
       if (lamps.Count > 0 && kit.Urban.TryGetValue(SceneryBuilder.MallLamp, out var near) && kit.Urban.TryGetValue(SceneryBuilder.MallLamp + "-lod1", out var far))
         foreach (var step in SceneryBuilder.LodPropSteps("Lamps_forecourt", near, far, lamps, lamps.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / lamps.Count, kit.Detail == 2))

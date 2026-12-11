@@ -9,7 +9,7 @@ namespace OpenBike;
 // The HUD's rider list (you, the ghosts and the nearest bots) and, with computer riders, the draft chip, the pace group's panel and the
 // live results board.
 public partial class Hud {
-  // ---------- rider list: two-line rows (name / gap, W/kg, km), leader on top, a window of ListRows centred on you, "+N more" ----------
+  // ---------- rider list: two-line rows (name / gap, W/kg, km), leader on top, up to ListRows lines centred on you, the last "+N more" ----------
   const int ListRows = 10, ListBots = 11; const double WkgEaseS = 3; // a bot's W/kg as a power meter's 3 s average: holding a wheel its power comes in bursts
   static readonly Color MeBg = new(1, 0.541f, 0.165f, 0.92f), ZebraA = new(0.047f, 0.086f, 0.149f, 0.78f), ZebraB = new(0.13f, 0.18f, 0.26f, 0.78f), Line2 = new(1, 1, 1, 0.8f);
 
@@ -83,7 +83,7 @@ public partial class Hud {
     }
     foreach (var br in _botRows) if (!br.Used && br.Id >= 0) { br.R.Box.Visible = false; br.Id = -1; }
 
-    var (start, count) = ListWindow.Around(_order.Count, me, ListRows, ListRows / 2);
+    var (start, count, more) = ListWindow.Riders(_order.Count, me, 1 + gs.Count + (bots?.Count ?? 0), ListRows); // everyone riding
     for (var i = 0; i < _order.Count; i++) {
       var row = _order[i]; var on = i >= start && i < start + count;
       if (row.Box.Visible != on) row.Box.Visible = on;
@@ -93,7 +93,6 @@ public partial class Hud {
       var band = row.Tint is not null ? 4 : 0; // a pace group's riders: a stripe in its colour down the row's left edge
       if (row.Bg.BorderWidthLeft != band) { row.Bg.BorderWidthLeft = band; row.Bg.BorderColor = row.Tint ?? Colors.Transparent; }
     }
-    var more = 1 + gs.Count + (bots?.Count ?? 0) - count; // everyone riding, less the rows shown
     if (more != _lMore) { _lMore = more; _more.Visible = more > 0; _more.Text = more > 0 ? $"+{more} more" : ""; }
     if (_more.GetIndex() != _riders.GetChildCount() - 1) _riders.MoveChild(_more, -1);
   }

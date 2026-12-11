@@ -9,13 +9,13 @@ import tomllib
 from pathlib import Path
 
 import numpy as np
-from shapely import contains_xy
+from shapely import contains_xy, make_valid
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, scatter
+from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, scatter
 from .geo import road_points
-from .roads import NON_ROAD, chain_loop, orient_clockwise, resample, smooth_loop, start_near
+from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
 ROOT = Path(__file__).resolve().parents[1]
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
@@ -34,10 +34,11 @@ def _tiles(pattern, bbox):
     return out
 
 
-def _osm(area, bbox):
+def _osm(area, bbox, widths=()):
+    """The area's OSM ways and features, with its measured carriageway widths (the area's `widths`) where OSM has none."""
     osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
     feats = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
-    return {"elements": osm["elements"] + feats["elements"]}
+    return measured_widths({"elements": osm["elements"] + feats["elements"]}, widths)
 
 
 def _check_loop(rc, pts, enclosed_pts):
@@ -78,6 +79,18 @@ def _water(osm, dtm, bbox):
     return out
 
 
+def _level(dtm, bbox, roads, water, osm):
+    """Levels the area's terrain pads (pads.py) into its DTM, clear of the ridden carriageways' burn reach (roads: [(centreline
+    points, width_m)]) and the water, so the routes' heights and the lakes' levels never change, and never raising the ground
+    against another building (osm's). Returns (the pads' regions and base blends, the buildings): chunks.bed never raises the
+    ground in either (within elevation.OTHERS_M of a building)."""
+    keep_out = unary_union([LineString([q[:2] for q in p]).buffer(w / 2 + 2.0) for p, w in roads] + [Polygon(x["polygon"]) for x in water])
+    blds = [make_valid(g) for t, g, _ in osmmod.polygons(osm) if "building" in t]
+    pl, others = pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy), blds)
+    elevation.level(dtm, pl, keep_out=keep_out, others=others)
+    return unary_union([r[0].buffer(r[2]) for r in pl]), unary_union(blds)
+
+
 def build(area, out_dir):
     cfg = tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))
     if "network" in cfg:
@@ -89,7 +102,7 @@ def build(area, out_dir):
             lidar.ensure(bbox, Path(pattern).parent, kind)
     dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
     dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
-    osm = _osm(area, bbox)
+    osm = _osm(area, bbox, cfg.get("widths", []))
     lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
 
     roads, burn, rideable_names = [], [], set()
@@ -107,13 +120,17 @@ def build(area, out_dir):
                       "width_m": rc["width_m"], "points": road_points(pts, h)})
         burn.append((pts + ([pts[0]] if rc["closed"] else []), list(h) + ([h[0]] if rc["closed"] else []), rc["width_m"]))
 
-    roads += chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm)  # drawn, not rideable
+    water = _water(osm, dtm, bbox)
+    held, walls = _level(dtm, bbox, [(pts, width) for pts, h, width in burn], water, osm)
+    side = chunks.side_streets(lines, lambda t, i: t.get("name") in rideable_names, extent, dtm,   # drawn, not rideable
+                               [([(x, y, z) for (x, y), z in zip(pts, h)], width) for pts, h, width in burn])
+    roads += side
 
     terrain = elevation.grid_info(bbox, 2.0)
     g = elevation.grid(dtm, bbox, 2.0)
     for pts, h, width in burn:
         elevation.burn_road(g, terrain, [(x, y, z) for (x, y), z in zip(pts, h)], width / 2)
-    water = _water(osm, dtm, bbox)
+    chunks.bed(g, terrain, side, lines, unary_union([LineString(pts).buffer(width / 2 + 2.0) for pts, h, width in burn]), held, walls)
     landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in water])
     lc = landcover.rasterize(osm, terrain)
 
@@ -123,8 +140,13 @@ def build(area, out_dir):
     road_buf = LineString(centre).buffer(oc["width_m"] / 2)
     parks = [g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
     bld = buildings.extract(osm, dtm, dsm, cfg.get("style_overrides", []), bbox, road_buf, centre)
-    tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox)
-    rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox)
+    outline = {i for t, p, i in lines if t.get("area") == "yes"}   # an area's outline is no ribbon a trunk stands in
+    line = lambda r: (LineString([q[:2] for q in r["points"]]), r["width_m"])
+    avoid, walls = scatter.no_trunk([line(r) for r in roads if not r["rideable"] and int(r["id"].split("-")[1]) not in outline],
+                                    [b["footprint"] for b in bld], ride=[line(r) for r in roads if r["rideable"]])
+    tr = scatter.trees(osm, centre, parks, dtm, dsm, bbox=bbox, avoid=avoid, walls=walls)
+    rl = scatter.railings(osm, centre, dtm=dtm, bbox=bbox, gardens=[g for t, g, _ in osmmod.polygons(osm) if t.get("leisure") in ("park", "garden")],
+                          blockers=[b["footprint"] for b in bld])
 
     route = cfg["routes"][0]  # life data follows the ride route (first route; one closed road segment)
     seg = route["segments"][0]
@@ -156,7 +178,7 @@ def _build_network(area, cfg, out):
     """graph.json, routes.json and chunks/<cx>_<cz>/ for the roads in cfg; LiDAR only along the road corridors."""
     t0 = time.monotonic()
     bbox = tuple(cfg["bbox_bng"])
-    osm = _osm(area, bbox)
+    osm = _osm(area, bbox, cfg.get("widths", []))
     lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
     roads = network.centrelines(lines, cfg["roads"])
     corridor = unary_union([LineString(r["line"]) for r in roads]).buffer(cfg["network"]["corridor_m"])
@@ -169,6 +191,8 @@ def _build_network(area, cfg, out):
     nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m))
     network.mark_uturns(nodes, cfg["network"].get("uturn", []))
     routes = network.routes(cfg["routes"], nodes, edges)
+    water = _water(osm, dtm, bbox)
+    held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm)
 
     names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
@@ -180,15 +204,17 @@ def _build_network(area, cfg, out):
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
     shared = {
         "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
-        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": _water(osm, dtm, bbox),
+        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
-        "net": net, "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
+        "net": net, "decks": landcover.decks(osm, net), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
-                                    lambda xy: np.nan_to_num(elevation.sample(dtm, xy))),
+                                    lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
     }
     ids = chunks.tiles(corridor)
+    shared["chunks"] = set(ids)
+    shared["built"] = {cid: chunks.structures(cid, shared) for cid in ids}   # first: a chunk's trees keep off its neighbours' walls too
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):
