@@ -12,7 +12,8 @@ import glb_inspect as gi
 from test_memorial import CENTRE_X, CENTRE_Z, core
 
 ROOT = Path(__file__).resolve().parents[3]
-BASE = "496523c"   # M7's branch point, before any M7 task touched an asset
+BASE = "3f3499b"   # M7's branch point, before any M7 task touched an asset (496523c before the 0.16 history rewrite that took the
+#                    plain sounds out: the same game/assets/models tree, 00a3500; the old id only lives on in old local clones)
 MODELS = "game/assets/models/"
 
 # The allowed-change table, keyed by path under game/assets/models without ".glb".
