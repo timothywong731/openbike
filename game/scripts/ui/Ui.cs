@@ -5,7 +5,10 @@ namespace OpenBike;
 
 /// <summary>Shared look for the menu screens: HUD theme (Nunito, navy panels) plus buttons, on a bright sky background.</summary>
 public static partial class Ui {
-  public static readonly Color Orange = new("ff8a2a"), Navy = new("0b1626"), Ok = new("3ddc84"), Warn = new("ffc23d"), Bad = new("ff4d5e"), Idle = new("8a93a3");
+  /// <summary>OpenBike 1.0 palette: the app icon's orange is the action colour (OrangeDeep its pressed/lower shade), Blue the secondary
+  /// (selected tabs, info chips), Panel the translucent navy behind HUD and menu content. One source for the HUD and the menus.</summary>
+  public static readonly Color Orange = new("f96d0d"), OrangeDeep = new("e94a00"), Blue = new("2b8fe8"), Panel = new(0.047f, 0.086f, 0.149f, 0.82f),
+    Navy = new("0b1626"), Ok = new("3ddc84"), Warn = new("ffc23d"), Bad = new("ff4d5e"), Idle = new("8a93a3");
   public const int MinTap = 48; // >= 44 px touch target
 
   static Theme? _theme;
