@@ -26,6 +26,10 @@ public sealed class RideRecorder : IDisposable
     readonly List<(double RideM, double? RouteM)> _turns = []; // left the route at RideM (RouteM null), or rejoined it at progress RouteM
     bool _done;
 
+    /// <summary>The ride's files' path without the extension, fixed at the start: "&lt;rides dir&gt;/yyyyMMdd-HHmmss" (the partial, then the
+    /// FIT and the sidecar; the screenshots, RideShotFiles).</summary>
+    public string Stem => _stem;
+
     /// <param name="bots">The sidecar's bots flag ("off" | "group" | "company" | "race"); the partial's header carries any but "off".</param>
     public RideRecorder(string ridesDir, string routeId, double routeLengthM, DateTime startUtc, bool simulated = false, string bots = "off")
     {
@@ -85,7 +89,7 @@ public sealed class RideRecorder : IDisposable
     {
         ObjectDisposedException.ThrowIf(_done, this);
         Dispose();
-        if (_samples.Count == 0) { File.Delete(_partialPath); return new FinishedRide("", "", 0); }
+        if (_samples.Count == 0) { File.Delete(_partialPath); RideShotFiles.Delete(_stem); return new FinishedRide("", "", 0); } // nothing to save: the shots go too
         return Complete(_stem, _partialPath, _routeId, _routeLengthM, _samples, _turns, recovered: false, _simulated, _bots);
     }
 
@@ -121,7 +125,7 @@ public sealed class RideRecorder : IDisposable
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Report(onError, path, e); continue; } // unreadable (locked) partial: skip, retry next launch
             try
             {
-                if (samples.Count == 0) { File.Delete(path); continue; }
+                if (samples.Count == 0) { File.Delete(path); RideShotFiles.Delete(path[..^PartialExt.Length]); continue; }
                 result.Add(Complete(path[..^PartialExt.Length], path, routeId, length, samples, turns, recovered: true, simulated, bots));
             }
             catch (Exception e) { Report(onError, path, e); } // leave the bad partial in place and keep recovering the rest

@@ -71,6 +71,8 @@ public sealed class RideSession : IDisposable {
   /// <summary>The rider on the road network: the game shows its junction prompt and passes it the rider's turn choices.</summary>
   public NetworkCursor Cursor { get; }
   public WorkoutPlayer? Workout { get; }
+  /// <summary>The ride's files' path without the extension (RideRecorder.Stem): its screenshots are named after it (RideShotFiles).</summary>
+  public string FilesStem => _recorder.Stem;
   public bool ErgEnabled { get; set; } = true;
   /// <summary>How much of the draft the trainer feels in SIM, 0..100 (AppSettings.DraftFeelPct).</summary>
   public double DraftFeelPct { get; set; } = 100;
