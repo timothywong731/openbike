@@ -1,6 +1,7 @@
 # Static code checks with GitHub CodeQL: C# and Python, the security-and-quality suites, no build needed (build-mode none). The repo
 # is private, and code scanning needs it public (or Advanced Security) to hold the alerts, so every run keeps its SARIF as an artifact
-# and tools/ci/codeql_gate.py fails the job on a security finding or a quality warning. Once public, the alerts upload as well.
+# and tools/ci/codeql_gate.py fails the job: on any security finding, and on a quality warning beyond tools/ci/codeql_allowlist.json
+# (the counts when the gate came in). Once public, the alerts upload as well.
 name: CodeQL
 
 on:
@@ -27,6 +28,10 @@ jobs:
       contents: read
       actions: read # the action reads this run's workflow
       security-events: write # the upload, public repo only
+    env:
+      # Whole-repo results on pull requests too (the action narrows security queries to a PR's diff by default), so the gate
+      # and its allowlist mean the same on a PR as on main.
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: false
     strategy:
       fail-fast: false
       matrix:
@@ -51,5 +56,5 @@ jobs:
           name: codeql-${{ matrix.language }}-sarif
           path: sarif
           retention-days: 30
-      - name: Gate (a security finding or a quality warning fails)
+      - name: Gate (a security finding, or a quality warning beyond the allowlist, fails)
         run: python3 tools/ci/codeql_gate.py sarif/*.sarif
