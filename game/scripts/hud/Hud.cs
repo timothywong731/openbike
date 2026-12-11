@@ -225,7 +225,6 @@ public partial class Hud : Control {
     // bottom: the power graph and the elevation strip (the Menu pill and the action bar are added last: they take taps)
     _pgraph = new PowerGraph();
     AddChild(_pgPanel = BottomPanel(_pgraph, 0, Split, GraphLeft, -6));
-    _pgPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg with { A = 0.45f }, 12, 8, 6));
     _elev = new ElevationStrip { CustomMinimumSize = new Vector2(0, 56) };
     AddChild(_elevPanel = BottomPanel(_elev, Split, 1, 6, -Edge));
 

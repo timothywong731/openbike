@@ -20,42 +20,37 @@ public partial class HudIcon : Control {
 
   public override void _Draw() => Paint(this, _kind, new Rect2(Vector2.Zero, Size), _color, _dir);
 
-  /// <summary>Draws <paramref name="k"/> into <paramref name="r"/> on <paramref name="c"/>'s canvas (tiles draw theirs this way too).</summary>
+  /// <summary>Draws <paramref name="k"/> into <paramref name="r"/> on <paramref name="c"/>'s canvas (tiles draw theirs this way too), as one
+  /// triangle array: one draw call an icon, where a line, an arc and a polygon apiece would cost one each.</summary>
   internal static void Paint(CanvasItem c, Kind k, Rect2 r, Color col, int dir = 1) {
     var s = Math.Min(r.Size.X, r.Size.Y); var o = r.Position + (r.Size - new Vector2(s, s)) / 2;
     Vector2 P(float x, float y) => o + new Vector2(x * s, y * s);
     Vector2[] Ps(params float[] xy) { var a = new Vector2[xy.Length / 2]; for (var i = 0; i < a.Length; i++) a[i] = P(xy[2 * i], xy[2 * i + 1]); return a; }
-    var w = Math.Max(1.5f, s * 0.11f);
-    void Arc(float cx, float cy, float rad, float from, float to) => c.DrawArc(P(cx, cy), rad * s, from, to, 24, col, w, true);
-    void Line(params float[] xy) => c.DrawPolyline(Ps(xy), col, w, true);
-    void Fill(params float[] xy) => c.DrawColoredPolygon(Ps(xy), col);
+    var w = Math.Max(1.5f, s * 0.11f); var t = new Tris();
+    void Arc(float cx, float cy, float rad, float from, float to) => t.Arc(P(cx, cy), rad * s, from, to, w, col);
+    void Line(params float[] xy) => t.Line(Ps(xy), w, col);
+    void Fill(params float[] xy) => t.Poly(Ps(xy), col);
+    void Disc(float cx, float cy, float rad, Color? cc = null) => t.Circle(P(cx, cy), rad * s, cc ?? col);
+    void Box(float x, float y, float bw, float bh) => t.Rect(new Rect2(P(x, y), new Vector2(bw, bh)), col);
     switch (k) {
       case Kind.Bolt: Fill(0.62f, 0f, 0.14f, 0.58f, 0.46f, 0.58f, 0.36f, 1f, 0.86f, 0.40f, 0.54f, 0.40f); break;
       case Kind.Avg: // a small bolt over a bar: the average of the power
-        Fill(0.6f, 0.02f, 0.22f, 0.46f, 0.46f, 0.46f, 0.38f, 0.78f, 0.78f, 0.32f, 0.54f, 0.32f);
-        c.DrawRect(new Rect2(P(0.1f, 0.86f), new Vector2(0.8f * s, w)), col); break;
+        Fill(0.6f, 0.02f, 0.22f, 0.46f, 0.46f, 0.46f, 0.38f, 0.78f, 0.78f, 0.32f, 0.54f, 0.32f); Box(0.1f, 0.86f, 0.8f * s, w); break;
       case Kind.Cadence: // a turning crank: a three-quarter circle with its arrowhead
-        Arc(0.5f, 0.5f, 0.36f, -Mathf.Pi * 0.35f, Mathf.Pi * 1.25f);
-        Fill(0.86f, 0.06f, 0.92f, 0.42f, 0.58f, 0.28f);
-        c.DrawCircle(P(0.5f, 0.5f), 0.09f * s, col); break;
-      case Kind.Heart:
-        c.DrawCircle(P(0.3f, 0.36f), 0.23f * s, col); c.DrawCircle(P(0.7f, 0.36f), 0.23f * s, col);
-        Fill(0.08f, 0.44f, 0.92f, 0.44f, 0.5f, 0.94f); break;
+        Arc(0.5f, 0.5f, 0.36f, -Mathf.Pi * 0.35f, Mathf.Pi * 1.25f); Fill(0.86f, 0.06f, 0.92f, 0.42f, 0.58f, 0.28f); Disc(0.5f, 0.5f, 0.09f); break;
+      case Kind.Heart: Disc(0.3f, 0.36f, 0.23f); Disc(0.7f, 0.36f, 0.23f); Fill(0.08f, 0.44f, 0.92f, 0.44f, 0.5f, 0.94f); break;
       case Kind.Flame: // a drop of flame, a lick of it inside
-        c.DrawCircle(P(0.5f, 0.64f), 0.3f * s, col); Fill(0.22f, 0.6f, 0.46f, 0f, 0.78f, 0.6f);
-        c.DrawCircle(P(0.5f, 0.72f), 0.12f * s, new Color(0, 0, 0, 0.35f)); break;
-      case Kind.Speed: // a gauge and its needle
-        Arc(0.5f, 0.62f, 0.4f, Mathf.Pi, Mathf.Tau); Line(0.5f, 0.62f, 0.78f, 0.34f); c.DrawCircle(P(0.5f, 0.62f), 0.1f * s, col); break;
+        Disc(0.5f, 0.64f, 0.3f); Fill(0.22f, 0.6f, 0.46f, 0f, 0.78f, 0.6f); Disc(0.5f, 0.72f, 0.12f, new Color(0, 0, 0, 0.35f)); break;
+      case Kind.Speed: Arc(0.5f, 0.62f, 0.4f, Mathf.Pi, Mathf.Tau); Line(0.5f, 0.62f, 0.78f, 0.34f); Disc(0.5f, 0.62f, 0.1f); break; // a gauge, its needle
       case Kind.Distance: // two stops and the road between them
-        c.DrawCircle(P(0.2f, 0.78f), 0.14f * s, col); c.DrawCircle(P(0.8f, 0.22f), 0.14f * s, col);
-        Line(0.2f, 0.78f, 0.5f, 0.62f, 0.5f, 0.38f, 0.8f, 0.22f); break;
+        Disc(0.2f, 0.78f, 0.14f); Disc(0.8f, 0.22f, 0.14f); Line(0.2f, 0.78f, 0.5f, 0.62f, 0.5f, 0.38f, 0.8f, 0.22f); break;
       case Kind.Climb: Fill(0f, 0.92f, 0.36f, 0.24f, 0.56f, 0.56f, 0.68f, 0.42f, 1f, 0.92f); break; // two peaks
       case Kind.Clock: Arc(0.5f, 0.5f, 0.4f, 0, Mathf.Tau); Line(0.5f, 0.24f, 0.5f, 0.5f, 0.7f, 0.62f); break;
       case Kind.Flag: // a pole and a chequered flag
-        c.DrawRect(new Rect2(P(0.14f, 0.08f), new Vector2(w, 0.86f * s)), col);
+        Box(0.14f, 0.08f, w, 0.86f * s);
         for (var y = 0; y < 2; y++) for (var x = 0; x < 3; x++) {
           var cell = new Rect2(P(0.14f + w / s + x * 0.24f, 0.1f + y * 0.22f), new Vector2(0.24f * s, 0.22f * s));
-          if ((x + y) % 2 == 0) c.DrawRect(cell, col); else c.DrawRect(cell, col, false, 1);
+          if ((x + y) % 2 == 0) t.Rect(cell, col); else t.Frame(cell, 1, col);
         }
         break;
       case Kind.Slope: // a wedge rising (or falling) to the right
@@ -67,24 +62,63 @@ public partial class HudIcon : Control {
         Fill(0.28f, 0.96f, 0.08f, 0.6f, 0.48f, 0.6f); break;
       }
       case Kind.Camera:
-        c.DrawRect(new Rect2(P(0.06f, 0.28f), new Vector2(0.88f * s, 0.6f * s)), col, false, w);
-        Fill(0.32f, 0.28f, 0.4f, 0.14f, 0.62f, 0.14f, 0.7f, 0.28f);
-        Arc(0.5f, 0.58f, 0.17f, 0, Mathf.Tau); break;
+        t.Frame(new Rect2(P(0.06f, 0.28f), new Vector2(0.88f * s, 0.6f * s)), w, col);
+        Fill(0.32f, 0.28f, 0.4f, 0.14f, 0.62f, 0.14f, 0.7f, 0.28f); Arc(0.5f, 0.58f, 0.17f, 0, Mathf.Tau); break;
       case Kind.View: // an eye: the way the camera looks
         Line(0.04f, 0.5f, 0.2f, 0.32f, 0.38f, 0.23f, 0.5f, 0.22f, 0.62f, 0.23f, 0.8f, 0.32f, 0.96f, 0.5f, 0.8f, 0.68f, 0.62f, 0.77f, 0.5f, 0.78f, 0.38f, 0.77f, 0.2f, 0.68f, 0.04f, 0.5f);
-        c.DrawCircle(P(0.5f, 0.5f), 0.16f * s, col); break;
+        Disc(0.5f, 0.5f, 0.16f); break;
       case Kind.Graph: { // power bars, as the graph along the bottom draws them
         float[] h = [0.35f, 0.6f, 0.45f, 0.85f];
-        for (var i = 0; i < h.Length; i++) c.DrawRect(new Rect2(P(0.06f + i * 0.24f, 0.94f - h[i]), new Vector2(0.17f * s, h[i] * s)), col);
+        for (var i = 0; i < h.Length; i++) Box(0.06f + i * 0.24f, 0.94f - h[i], 0.17f * s, h[i] * s);
         break;
       }
       case Kind.Riders: // two riders' heads and shoulders, one behind the other
-        c.DrawCircle(P(0.66f, 0.3f), 0.15f * s, col with { A = col.A * 0.6f }); c.DrawCircle(P(0.38f, 0.36f), 0.17f * s, col);
+        Disc(0.66f, 0.3f, 0.15f, col with { A = col.A * 0.6f }); Disc(0.38f, 0.36f, 0.17f);
         Fill(0.5f, 0.98f, 0.52f, 0.72f, 0.66f, 0.6f, 0.82f, 0.62f, 0.96f, 0.98f);
         Fill(0.04f, 0.98f, 0.08f, 0.74f, 0.24f, 0.6f, 0.52f, 0.6f, 0.68f, 0.74f, 0.72f, 0.98f); break;
-      case Kind.Skip: Fill(0.1f, 0.14f, 0.7f, 0.5f, 0.1f, 0.86f); c.DrawRect(new Rect2(P(0.74f, 0.14f), new Vector2(0.14f * s, 0.72f * s)), col); break;
-      case Kind.Stop: c.DrawRect(new Rect2(P(0.16f, 0.16f), new Vector2(0.68f * s, 0.68f * s)), col); break;
+      case Kind.Skip: Fill(0.1f, 0.14f, 0.7f, 0.5f, 0.1f, 0.86f); Box(0.74f, 0.14f, 0.14f * s, 0.72f * s); break;
+      case Kind.Stop: Box(0.16f, 0.16f, 0.68f * s, 0.68f * s); break;
       case Kind.Down: Fill(0.1f, 0.25f, 0.9f, 0.25f, 0.5f, 0.85f); break;
+    }
+    t.Emit(c);
+  }
+
+  /// <summary>Triangles gathered for one RenderingServer triangle array (lines as quads with round joints, arcs as ring strips).</summary>
+  sealed class Tris {
+    readonly List<Vector2> _p = new(); readonly List<Color> _c = new(); readonly List<int> _i = new();
+    void Add(Vector2 p, Color c) { _p.Add(p); _c.Add(c); }
+    public void Poly(Vector2[] pts, Color c) {
+      var b = _p.Count; foreach (var p in pts) Add(p, c);
+      foreach (var i in Geometry2D.TriangulatePolygon(pts)) _i.Add(b + i);
+    }
+    public void Quad(Vector2 a, Vector2 b, Vector2 d, Vector2 e, Color c) {
+      var n = _p.Count; Add(a, c); Add(b, c); Add(d, c); Add(e, c); _i.AddRange([n, n + 1, n + 2, n, n + 2, n + 3]);
+    }
+    public void Rect(Rect2 r, Color c) => Quad(r.Position, new Vector2(r.End.X, r.Position.Y), r.End, new Vector2(r.Position.X, r.End.Y), c);
+    public void Frame(Rect2 r, float w, Color c) {
+      Rect(new Rect2(r.Position, new Vector2(r.Size.X, w)), c); Rect(new Rect2(r.Position.X, r.End.Y - w, r.Size.X, w), c);
+      Rect(new Rect2(r.Position.X, r.Position.Y + w, w, r.Size.Y - 2 * w), c); Rect(new Rect2(r.End.X - w, r.Position.Y + w, w, r.Size.Y - 2 * w), c);
+    }
+    public void Circle(Vector2 o, float rad, Color c, int n = 16) {
+      var b = _p.Count; Add(o, c);
+      for (var k = 0; k <= n; k++) { var a = Mathf.Tau * k / n; Add(o + new Vector2(MathF.Cos(a), MathF.Sin(a)) * rad, c); if (k > 0) _i.AddRange([b, b + k, b + k + 1]); }
+    }
+    public void Line(Vector2[] pts, float w, Color c) {
+      for (var k = 0; k + 1 < pts.Length; k++) {
+        var d = (pts[k + 1] - pts[k]).Normalized().Orthogonal() * (w / 2);
+        Quad(pts[k] + d, pts[k + 1] + d, pts[k + 1] - d, pts[k] - d, c);
+        if (k > 0) Circle(pts[k], w / 2, c, 8); // the joint
+      }
+    }
+    public void Arc(Vector2 o, float rad, float from, float to, float w, Color c, int n = 24) {
+      Vector2 At(float a, float rr) => o + new Vector2(MathF.Cos(a), MathF.Sin(a)) * rr;
+      for (var k = 0; k < n; k++) {
+        float a0 = from + (to - from) * k / n, a1 = from + (to - from) * (k + 1) / n;
+        Quad(At(a0, rad + w / 2), At(a1, rad + w / 2), At(a1, rad - w / 2), At(a0, rad - w / 2), c);
+      }
+    }
+    public void Emit(CanvasItem ci) {
+      if (_i.Count > 0) RenderingServer.CanvasItemAddTriangleArray(ci.GetCanvasItem(), [.. _i], [.. _p], [.. _c]);
     }
   }
 }
