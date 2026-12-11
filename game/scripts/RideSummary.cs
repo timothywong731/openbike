@@ -13,7 +13,8 @@ namespace OpenBike;
 /// the ride (the workout name, "Free ride" or the race line, and how it ended) and the route, then a strip of headline numbers (average
 /// power, distance, time, kcal, TSS) and three tabs:
 /// General: NP, kJ, max power, average HR and cadence; the per-interval table for workouts (target, average, stars) or the lap table for
-/// free rides and races (time, ghost or PB, delta, rank badge; racing the bots, the standings first); [Open folder] (the FIT path as its
+/// free rides and races (time, ghost or PB, delta, rank badge; racing the bots, the standings first); the ride's screenshots (ShotStrip,
+/// in the "Shots" box); [Open folder] (the FIT path as its
 /// tooltip); and, for a saved ride, the uploads column: the editable title, one status row per service (or why the ride isn't uploaded)
 /// and [Upload to Strava manually].
 /// Timeline: power, cadence and heart rate over the ride (TimelineChart). Power curve: this ride's best power for 1 s to 1 h against the
@@ -154,6 +155,7 @@ public partial class RideSummary : CanvasLayer {
       if (s.Laps is { Count: > 0 } laps && (s.Standings is null || laps.Count > 1)) left.AddChild(Laps(laps, s.Race is not null, s.Standings is null ? 5 : 3));
     }
     if (!saved) left.AddChild(Ui.Label("Too short to save (no samples recorded).", "Num", new Color(1, 1, 1, 0.7f)));
+    else { var shots = new VBoxContainer { Name = "Shots" }; shots.AddChild(new ShotStrip(_ride!.FitPath)); left.AddChild(shots); } // the ride's screenshots
     var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
     left.SizeFlagsVertical = Control.SizeFlags.ExpandFill; scroll.AddChild(left); page.AddChild(scroll);
     if (saved && _stats is { } st2) {
@@ -253,7 +255,12 @@ public partial class RideSummary : CanvasLayer {
     return v;
   }
 
-  void UploadManually() { OS.ShellOpen("https://www.strava.com/upload/select"); Platform.RevealFile(_ride!.FitPath); }
+  // Strava's upload page, and the folder with the FIT and the ride's screenshots selected: no service's API takes photos from an app
+  // (ShotStrip says so), so they go up by hand with the ride.
+  void UploadManually() {
+    OS.ShellOpen("https://www.strava.com/upload/select");
+    Platform.RevealFiles([_ride!.FitPath, .. RideShotFiles.Of(RideShotFiles.StemOf(_ride.FitPath))]);
+  }
 
   void UploadNow() {
     var s = _stats!;
