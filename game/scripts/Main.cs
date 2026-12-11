@@ -25,7 +25,7 @@ namespace OpenBike;
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu);
 //     --race-field <n> taps Race the bots with n riders and [Select]. --sim-watts <w>: the simulated bike's power (0: wait on the line).
 //     --ride <s> --summary <General|Timeline|Power curve|all>: rides s seconds at a varied simulated power, ends the ride and shoots that tab of the
-//     report (all: each tab as <png>-<tab>.png too).
+//     report (all: each tab as <png>-<tab>.png too). --ride-shots <n> (with --summary): presses F12 n times during the ride (screenshots).
 //     --lap-ghosts: the menu with the Lap ghosts dropdown open. --routes: the route picker open, printing how long it took (--route-row <i>: then taps route i: the shot is the map with it picked;
 //     --route-map-input: then drives the map with input events, see RouteMapInput). --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
@@ -749,8 +749,14 @@ public partial class Main : Control {
     else if (rideS is not null) {
       StartRide();
       var secs = double.Parse(rideS, CultureInfo.InvariantCulture); var summaryTab = App.Arg(args, "--summary");
+      var shotKeys = App.Arg(args, "--ride-shots") is { } rsk ? int.Parse(rsk, CultureInfo.InvariantCulture) : 0; // --ride-shots <n>: F12 n times, spread over the ride
       if (summaryTab is not null && App.I.RideDevices().Bike is SimulatedBike vb) // a varied effort (a surge every 45 s), so the report's charts have shape
-        for (var t = 0; t < secs; t++) { vb.Watts = t % 45 < 6 ? 480 : 170 + (int)(50 * Math.Sin(t / 6.0)); await Wait(1); }
+        for (var t = 0; t < secs; t++) {
+          vb.Watts = t % 45 < 6 ? 480 : 170 + (int)(50 * Math.Sin(t / 6.0)); await Wait(1);
+          if (shotKeys > 0 && (t + 1) % Math.Max(1, (int)secs / (shotKeys + 1)) == 0) {
+            shotKeys--; foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = Key.F12, Pressed = down }); await Frames(1); }
+          }
+        }
       else await Wait(secs);
       var sn = _ride?.Snapshot;
       GD.Print($"[menu-shot] ride: running={sn is not null} race={sn?.Race} ghosts=[{string.Join(", ", sn?.Ghosts ?? [])}] lapElapsed={sn?.LapElapsedS:0.0}");
