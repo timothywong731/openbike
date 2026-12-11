@@ -23,7 +23,7 @@ import bmesh
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from regents import FINISH, Mesh, ccw, frame_of, inset, linear  # noqa: E402
+from regents import Mesh, ccw, frame_of, inset, linear  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 SITE = (527382.0, 182715.23)

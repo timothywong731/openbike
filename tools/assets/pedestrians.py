@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 import bpy
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Quaternion, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import urban  # noqa: E402  (KitMesh, the kit's materials)

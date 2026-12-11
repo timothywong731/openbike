@@ -1,6 +1,5 @@
-import json, sys, wave
+import sys, wave
 from pathlib import Path
-import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import generate as g

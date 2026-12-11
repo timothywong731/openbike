@@ -185,11 +185,6 @@ def test_grand_buildings_heights():
     assert abs(top_at("grand-buildings", -10, 0) - 43.0) < 1.5               # the mansard
 
 
-def linear(hex_):
-    c = np.array([int(hex_[i:i + 2], 16) / 255 for i in (0, 2, 4)])
-    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-
-
 @pytest.mark.needs("game/world_data/london_p1")
 def test_grand_buildings_shopfronts_are_framed():
     """wave G (Northumberland Street): each shopfront was one dark pane of some 3 by 4 m, read as a flat blue panel. Now its display

@@ -273,7 +273,7 @@ def test_side_carriageways_run_alongside_so_no_barrier_closes_them():
     """The car road beside the ridden Constitution Hill track, split into several ways near it, is never a junction: only a
     real side street meeting the track is closed (one barrier), not each way end of the car road alongside, nor where it
     carries on round, away from the track (Queen's Gardens round the Victoria Memorial, an open road)."""
-    from shapely.geometry import LineString, MultiLineString
+    from shapely.geometry import MultiLineString
     from worldbuild import chunks
     lines = [way(1, "Hill", [(0, 0), (400, 0)], hw="cycleway"), way(2, "Hill", [(0, 8), (200, 8)]), way(3, "Hill", [(200, 8), (218, 8)]),
              way(4, "Hill", [(218, 8), (400, 8)]), way(5, "Beta Street", [(300, -6), (300, -200)]),

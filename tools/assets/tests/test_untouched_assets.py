@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 import glb_inspect as gi
-from test_memorial import CENTRE_X, CENTRE_Z, UE, UN, core
+from test_memorial import CENTRE_X, CENTRE_Z, core
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE = "496523c"   # M7's branch point, before any M7 task touched an asset
