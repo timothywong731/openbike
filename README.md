@@ -13,11 +13,11 @@
 - **Structured workouts.** 19 built-in workouts from recovery spins to VO2 max intervals, and a ramp test that measures your FTP and offers to save it. ERG mode holds the target power for you. Import your own `.zwo` workout files.
 - **Never ride alone.** Race your own past rides as ghosts, race computer riders, or ride in a pace group at the level you pick.
 - **A HUD you can read from the saddle.** Power, zone, cadence, heart rate, speed, distance, climb, the route map and elevation, riders nearby, and an action bar for U-turn, screenshot, camera view, graph and rider list.
-- **Your rides stay yours.** Every ride is saved on your PC as a standard FIT file, with any screenshots you took. To upload rides, open **Connections** on the Home page: paste an intervals.icu API key, or connect Strava through a free API app you create in your Strava settings (Connections shows the steps). Each ride then uploads when you close its report; turn off **Upload rides automatically** to upload by hand. Rides on the simulated bike, and rides under a minute or 100 m, are never uploaded. Screenshots stay on your PC.
+- **Your rides stay yours.** Every ride is saved on your PC as a standard FIT file, with any screenshots you took. Connect intervals.icu or Strava to upload rides automatically (see [Uploading rides](#uploading-rides)).
 - **London around you.** Traffic, pedestrians, park life, day-time lighting moods, music and the sounds of the city.
 
 <p align="center">
-  <img src="docs/images/menu.jpg" width="49%" alt="The start screen over a drone view of a London landmark">
+  <img src="docs/images/flyover.jpg" width="49%" alt="The drone flyover behind the menus: the Victoria Memorial and Buckingham Palace">
   <img src="docs/images/workout.jpg" width="49%" alt="A VO2 max workout in ERG mode">
 </p>
 <p align="center">
@@ -49,6 +49,10 @@
 | Simulated bike: Up, Shift+Up, Shift+Down | Power +10 W, +50 W, −50 W (it starts at 150 W; while a junction prompt shows, Up picks straight on) |
 
 Move the mouse or tap the screen to bring up the action bar, which has the same controls as buttons. On a Wattbike Atom, the bike's own shifters change gear in free rides, races and workouts with ERG off; in ERG (on by default in workouts, always on in the ramp test) the trainer holds the target power whatever the gear.
+
+## Uploading rides
+
+Open **Connections** on the Home page. For intervals.icu, paste your API key (intervals.icu → Settings → Developer Settings). For Strava, create a free API app in your Strava settings and paste its Client ID and Secret; Connections shows the steps. Each ride then uploads when you close its report; turn off **Upload rides automatically** to upload by hand. Rides on the simulated bike, and rides under a minute or 100 m, are never uploaded. Neither service takes photos from apps, so add your screenshots on the activity's page: the ride report's **Open folder** shows them.
 
 ## Troubleshooting
 
