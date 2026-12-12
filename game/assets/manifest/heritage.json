@@ -27,6 +27,12 @@
   {"name": "hyde-park-barracks", "kit_only": true, "site": {"e": 527420, "n": 179720}},
   {"name": "serpentine-lido", "kit_only": true, "site": {"e": 527140, "n": 179995}},
   {"name": "joy-of-life-fountain", "kit_only": true, "site": {"e": 528076.5, "n": 180452.6}},
-  {"name": "cumberland-gate-lodge", "kit_only": true, "site": {"e": 527675, "n": 180885.5}}
+  {"name": "cumberland-gate-lodge", "kit_only": true, "site": {"e": 527675, "n": 180885.5}},
+  {"name": "tower-bridge", "kit_only": true, "lod1": true, "site": {"e": 533670.31, "n": 180265.24}},
+  {"name": "tower-of-london", "kit_only": true, "lod1": true, "site": {"e": 533616.02, "n": 180548.28}},
+  {"name": "st-pauls-cathedral", "kit_only": true, "lod1": true, "site": {"e": 532054.4, "n": 181142.44}},
+  {"name": "royal-exchange", "kit_only": true, "lod1": true, "site": {"e": 532830.48, "n": 181145.6}},
+  {"name": "bank-of-england", "kit_only": true, "lod1": true, "site": {"e": 532732.57, "n": 181205.28}},
+  {"name": "the-shard", "kit_only": true, "lod1": true, "site": {"e": 532907.75, "n": 180121.57}}
  ]
 }
