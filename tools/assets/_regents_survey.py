@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import rasterio
 from rasterio.merge import merge
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 

@@ -39,7 +39,7 @@ from mathutils import Vector, geometry
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _square_kit as kit  # noqa: E402
-from _square_kit import Batch, Frame, offset, ring  # noqa: E402
+from _square_kit import Batch, Frame, offset  # noqa: E402
 
 
 # ---- footprints ------------------------------------------------------------------------------------------------------------------

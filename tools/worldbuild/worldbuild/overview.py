@@ -1,14 +1,12 @@
 """Overview map context for the route picker: Thames, parks, major roads and labels around the network."""
 import argparse
 import json
-import sys
 from pathlib import Path
 
-from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import split
 
 from . import osm as osmmod
-from .geo import wgs84_to_bng
 
 ROOT = Path(__file__).resolve().parents[1]
 MARGIN_M = 1500

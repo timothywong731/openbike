@@ -58,10 +58,10 @@ public sealed class QuitWindowGuardTests
         Assert.False(IsWindow(hwnd));
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    [DllImport("user32.dll", CharSet = CharSet.Unicode), DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     static extern nint CreateWindowExW(uint exStyle, string cls, string name, uint style, int x, int y, int w, int h, nint parent, nint menu, nint inst, nint param);
-    [DllImport("user32.dll")] static extern nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
-    [DllImport("user32.dll")] static extern bool IsWindow(nint hwnd);
-    [DllImport("user32.dll")] static extern nint GetWindowLongPtrW(nint hwnd, int index);
-    [DllImport("user32.dll")] static extern bool DestroyWindow(nint hwnd);
+    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern nint SendMessageW(nint hwnd, uint msg, nint wParam, nint lParam);
+    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool IsWindow(nint hwnd);
+    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern nint GetWindowLongPtrW(nint hwnd, int index);
+    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool DestroyWindow(nint hwnd);
 }

@@ -1,0 +1,2 @@
+# On top of tools/worldbuild/requirements.txt, which pins numpy and pytest: pip install -r tools/worldbuild/requirements.txt -r tools/sfx/requirements.txt
+scipy==1.18.1

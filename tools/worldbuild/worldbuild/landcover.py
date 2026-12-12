@@ -86,7 +86,7 @@ def _paved_areas(osm):
 def rasterize(osm, info) -> np.ndarray:
     """uint8 [rows, cols] on the terrain grid (row 0 = south). Paint order: grass, wood, water, road (never a tunnel). A paved highway area is
     never grass or wood: asphalt ones are road, the rest paving (Canada Gate's apron in Green Park)."""
-    c, rows, cols = info["cell_m"], info["rows"], info["cols"]
+    rows, cols = info["rows"], info["cols"]
     tf = _tf(info)
     shapes = {GRASS: [], WOOD: [], WATER: [], ROAD: []}
     for tags, poly, _ in osmmod.polygons(osm):

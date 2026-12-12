@@ -109,6 +109,7 @@ def top_at(model, x, y):
 ENTRANCE_OUT = 2.34   # South Africa House's entrance base (and its granite foot) out of the square front, along the front's normal
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_stands_on_its_osm_footprint(model):
     """Out to its footprint's edges and 1 m past them at most (cornices, courses; the porticoes stand inside them). South Africa House's
@@ -148,6 +149,7 @@ def test_south_africa_house_heights():
     assert abs(top_at("south-africa-house", 28, -6) - 36.3) < 1.0            # the attic storeys
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 def test_south_africa_house_columns_stand_on_its_entrance_base():
     """HE 1066238: the four Corinthian columns at the centre of the square front rest on a projecting base, the main entrance, and
     carry a projecting balcony; the DSM's projection is 12 m wide about frame x 18. None of it is a column on the pavement."""
@@ -164,6 +166,7 @@ def test_south_africa_house_columns_stand_on_its_entrance_base():
         assert (abs(x[shafts] - col) < .6).any(), col
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 def test_south_africa_house_main_entrance_is_a_doorway():
     """HE 1066238: the projecting base at the centre of the square front is the main entrance: a round-headed doorway, its doors
     down to the street (10.7 m OD) and a fanlight in its head, not a glazed window. On the base's face, within 0.9 m of its centre
@@ -182,11 +185,7 @@ def test_grand_buildings_heights():
     assert abs(top_at("grand-buildings", -10, 0) - 43.0) < 1.5               # the mansard
 
 
-def linear(hex_):
-    c = np.array([int(hex_[i:i + 2], 16) / 255 for i in (0, 2, 4)])
-    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-
-
+@pytest.mark.needs("game/world_data/london_p1")
 def test_grand_buildings_shopfronts_are_framed():
     """wave G (Northumberland Street): each shopfront was one dark pane of some 3 by 4 m, read as a flat blue panel. Now its display
     light shows the lit shop (_square_kit "Shop Window") and in front of it stand a painted stallriser and fascia ("Door") and two
@@ -256,6 +255,7 @@ def along(a, b, step):
     return a[i] + t[:, None] * (b[i] - a[i])
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 @pytest.mark.parametrize("model", BUILDINGS)
 def test_keeps_out_of_its_neighbours(model):
     """No part of the model below a neighbour's drawn top reaches, in plan, more than 0.1 m into that building's OSM footprint: every
@@ -277,6 +277,7 @@ def test_keeps_out_of_its_neighbours(model):
         assert not (d > .1).any(), (model, osm, int((d > .1).sum()), round(float(d.max()), 2))
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 def test_national_gallery_west_end_keeps_its_upper_window_over_the_sainsbury_link():
     """Where the Sainsbury Wing (osm-1387097847, drawn to base_h + height_m, 19.8 m OD) meets the National Gallery's west end, only the
     storeys below its top are left out: the window above it comes back (0.17 left the whole bay blank), and none stands below it."""

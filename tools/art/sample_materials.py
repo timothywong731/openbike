@@ -104,7 +104,7 @@ def measure(folder):
 
 
 def sheet(folder, result, path):
-    rows, h, sw = [], 96, 72
+    rows, h = [], 96
     for name, (rule, crops) in MATERIALS.items():
         thumbs = []
         for img, *box in crops:
