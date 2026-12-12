@@ -51,14 +51,14 @@ public sealed class LondonFrontages
         foreach (var e in all)
             _routeViews.Add(e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), Math.Max(4, e.WidthM) / 2);
         var main = all.Where(e => IsRoad(e.Id))
-            .Select(e => (e.Id, e.WidthM, e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), e.RoadName)).ToArray();
+            .Select(e => (Id: e.BaseId, e.WidthM, e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), e.RoadName)).ToArray();
         var district = new LineIndex();
         foreach (var road in main) district.Add(road.Item3, 0);
         var side = (sideStreets ?? []).Where(r => r.WidthM >= 5 && !string.IsNullOrEmpty(r.Name));
         foreach (var e in all) _streets.Add(e.Points.Select(p => new[] { p.E, p.N }).ToArray(), e.WidthM / 2);
         foreach (var r in side) _streets.Add(r.Points, r.WidthM / 2);
-        var park = all.Where(e => IsParkFrontage(e.Id) || e.Id == "the-mall")
-            .Select(e => (e.Id, e.WidthM, e.Points.Where((_, i) => i % 4 == 0)
+        var park = all.Where(e => IsParkFrontage(e.Id) || e.BaseId == "the-mall")
+            .Select(e => (Id: e.BaseId, e.WidthM, e.Points.Where((_, i) => i % 4 == 0)
                 .Select(p => new[] { p.E, p.N, p.H }).ToArray(), e.RoadName));
         // With facades.json, F2's streets beyond the district are a backdrop: only their own buildings get frontages there.
         var backdrop = facades is null ? [] : side.Where(r => LondonFacades.IsFittedStreet(r.Name))
@@ -73,13 +73,13 @@ public sealed class LondonFrontages
 
     const string Backdrop = "backdrop";
 
-    public static bool IsRoad(string id) => id is "baker-street" or "orchard-street" or "oxford-street"
+    public static bool IsRoad(string id) => RoadGraph.BaseId(id) is "baker-street" or "orchard-street" or "oxford-street"
         or "ealing-broadway" or "uxbridge-road-west" or "acton-high-street" or "the-vale" or "uxbridge-road-east"
         or "holland-park-roundabout" or "holland-park-avenue" or "notting-hill-gate" or "bayswater-road"
         or "bayswater-east" or "regent-street" or "pall-mall" or "portland-place";
 
     static bool IsParkFrontage(string id) =>
-        id is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "park-lane" or "marble-arch" or "charing-cross";
+        RoadGraph.BaseId(id) is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "park-lane" or "marble-arch" or "charing-cross";
 
     public IEnumerable<LondonWall> Walls(Building building)
     {

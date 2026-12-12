@@ -60,6 +60,15 @@ public class NetworkCursorTests
     static WorldData W() => WorldData.Parse(WorldFixture.Json()).WithNetwork(Graph(), Routes);
     static NetworkCursor Cursor(bool locked = false) { var g = RoadGraph.Load(W()); return new NetworkCursor(g, g.Route("square"), locked); }
 
+    // A ride's junction cuts a configured edge into "regent-street", "regent-street~2"...: the dressing rules see the one road.
+    [Fact] public void BaseId_IsTheEdgeBeforeARidesCut()
+    {
+        Assert.Equal("regent-street", RoadGraph.BaseId("regent-street~3"));
+        Assert.Equal("the-mall", RoadGraph.BaseId("the-mall"));
+        Assert.True(LondonFrontages.IsRoad("regent-street~2"));
+        Assert.True(NearbySite.DressEdge("constitution-hill~2", 100, 400));
+    }
+
     [Fact] public void Advance_FollowsRouteAcrossEdges()
     {
         var c = Cursor();

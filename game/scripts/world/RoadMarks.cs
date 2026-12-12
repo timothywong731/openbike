@@ -47,7 +47,7 @@ internal static class RoadMarks {
     for (var i = 0; i < edges.Count; i++) {
       var e = edges[i];
       var rank = data.Edges.TryGetValue(e.Id, out var er) && er.Length > 0 ? er.Max(run => RoadMarkings.RankOf(data.Way(run.Way))) : -1;
-      var half = (e.Id == "the-mall" && kit.WideMall ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;
+      var half = (e.BaseId == "the-mall" && kit.WideMall ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;
       index.Add(i, [.. e.Points.Select(p => new[] { p.E, p.N })], half, rank);
     }
     var sides = chunk.Roads.Where(r => !r.Rideable && r.Points.Length >= 2).ToList();
@@ -85,7 +85,7 @@ internal static class RoadMarks {
     for (var i = 0; i < edges.Count; i++) {
       var e = edges[i];
       if (!e.Points.Any(p => Near(p.E, p.N, 20))) continue;
-      var mall = e.Id == "the-mall" && kit.WideMall;
+      var mall = e.BaseId == "the-mall" && kit.WideMall;
       var runs = data.Edges.TryGetValue(e.Id, out var r) ? r : [];
       // The town streets' kerbs carry double yellow lines where OSM says nothing (as the 0.11 road shader drew them): central London's
       // untagged kerbs are almost all restricted. Elsewhere an untagged kerb stays bare.
@@ -95,7 +95,7 @@ internal static class RoadMarks {
       var road = new MarkRoad(e.Id, [.. e.Points.Select(p => new[] { p.E, p.N, p.H })], e.WidthM, spans, i,
         mall ? s => NearbySite.MallWidth(e.WidthM, s) : null, RoadMarkings.ParkRoad(e.RoadName), e.Cars);
       // The Palace kit's authored kerbs own the Mall's first 300 m and the end of Constitution Hill (NearbySite.PalaceRoadEdge).
-      var palaceEnd = kit.Palace && e.Id is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
+      var palaceEnd = kit.Palace && e.BaseId is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
       bool KerbOk(double x, double y) => !Authored(x, y) && (palaceEnd is null || !NearbySite.PalaceRoadEdge(e.Id, palaceEnd.Nearest(x, y).S, true));
       Add(road, KerbOk, NetworkLift);
     }

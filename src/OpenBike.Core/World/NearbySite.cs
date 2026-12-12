@@ -70,7 +70,7 @@ public static class NearbySite
     }
 
     public static bool DressEdge(string id, double along, double length) =>
-        along >= 12 && along <= length - 12 && id switch
+        along >= 12 && along <= length - 12 && RoadGraph.BaseId(id) switch
         {
             "the-mall" or "constitution-hill" => true,
             "marble-arch" or "wellington-arch" or "charing-cross" => true,
@@ -78,5 +78,5 @@ public static class NearbySite
         };
 
     public static bool PalaceRoadEdge(string id, double along, bool palace) =>
-        palace && (id == "the-mall" && along <= 300 || id == "constitution-hill" && along >= 490);
+        palace && (RoadGraph.BaseId(id) is var b && (b == "the-mall" && along <= 300 || b == "constitution-hill" && along >= 490));
 }
