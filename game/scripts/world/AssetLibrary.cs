@@ -61,7 +61,7 @@ public static class AssetLibrary {
     try {
       var kept = GD.BytesToVar(File.ReadAllBytes(file)).AsGodotArray();
       if (kept.Count == count + 1 && kept[0].AsString() == stamp) return [.. kept.Skip(1).Select(v => v.AsGodotArray())];
-    } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // none kept yet
+    } catch (Exception) { } // none kept yet, or a damaged file (any exception): read it again and keep it afresh
     var surfaces = read();
     try {
       var all = new Godot.Collections.Array { stamp };
