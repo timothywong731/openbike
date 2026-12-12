@@ -21,7 +21,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 // Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
 // Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] --rides-dir d
 //   (required, under the temp folder: ride mode saves the ride)
-//   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path.
+//   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path. F12 (any ride): a screenshot beside the ride (RideShots).
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a frame of the HUD at --hud-frac <f> of the first lap (default 0.3;
 //   0.0001 = at the start line, as 0 fires on the first, unrendered frame) and quit; with --hud-lap, --hud-wait <s> after the first lap
@@ -426,6 +426,7 @@ public partial class RideScene : Node3D {
     var bots = Director(workout is null ? race : null);
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg,
       simulated: bike is SimulatedBike, bots: bots) { DraftFeelPct = App.I.Settings.DraftFeelPct }; // ruling R8: a simulated ride is a ghost only for simulated rides
+    RideShots.Begin(_session.FilesStem); // F12 and the camera button save into this ride from now on
     _rider = GD.Load<PackedScene>("res://scenes/Rider.tscn").Instantiate<RiderAvatar>();
     AddChild(_rider);
     _cam.Target = _rider;
@@ -451,6 +452,7 @@ public partial class RideScene : Node3D {
   public FinishedRide? FinishRide() {
     if (_session is null) return null;
     var wp = _session.Workout; wp?.End(); var ws = wp?.Tick(0, 0, 0); // the workout ends with the ride: closes the current interval
+    RideShots.End(); // the shots still being written land first: the summary lists them, and a ride too short to save deletes them
     var fin = _session.Finish(); _session.Dispose(); _session = null;
     LastStats = new RideStats(_lastDist, _lastElapsed, _sumT > 0 ? _sumPW / _sumT : 0, _sumHrT > 0 ? _sumHrS / _sumHrT : null,
       TrainingStress.Tss(_power1Hz, _ftpW), _workoutName, ws, LapRows(), _snap?.Race, _track.Name, _sim is not null, // StartRide set _sim from this ride's bike
@@ -478,6 +480,7 @@ public partial class RideScene : Node3D {
   }
 
   public override void _ExitTree() {
+    if (_session is not null) RideShots.End(); // unfinished (quit): the shots stay with the partial
     try { _session?.Dispose(); } catch { }
     App.DisposeAll(_owned);
   }
@@ -595,6 +598,10 @@ public partial class RideScene : Node3D {
   }
 
   public override void _UnhandledInput(InputEvent e) {
+    // Screenshot: F12, or Print Screen when Windows passes it on (only its release arrives, if anything does)
+    if (_session is not null && e is InputEventKey { Echo: false } sk && (sk.Pressed ? sk.Keycode == Key.F12 : sk.Keycode == Key.Print)) {
+      RideShots.Capture(GetViewport()); GetViewport().SetInputAsHandled(); return;
+    }
     if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
       var step = k.ShiftPressed ? 50 : 10;
       if (k.Keycode == Key.Escape) { if (ManualStart) PauseRequested?.Invoke(); else DevFinish(); }
