@@ -45,7 +45,7 @@ public class RideSessionNetworkTests : IDisposable {
   }
 
   [Fact] public void RouteSpans_RecordedOnLeaveAndRejoin() {
-    var b = Bike(); var s = new RideSession(b, null, Net("square"), new Profile(), new PhysicsConstants(), _dir, _t);
+    var b = Bike(); using var s = new RideSession(b, null, Net("square"), new Profile(), new PhysicsConstants(), _dir, _t);
     RideUntil(b, s, r => r.RouteProgressM >= 850); // the junction B is within 200 m
     s.Cursor.Choose(TurnChoice.Straight);          // East Rd: off the route
     var off = RideUntil(b, s, _ => !s.Cursor.OnRoute);
@@ -80,7 +80,7 @@ public class RideSessionNetworkTests : IDisposable {
   [Fact] public void RouteSpans_GhostIndexIgnoresOffRoute() {
     var track = Net("fromB");
     var lg = new LapGhosts(GhostReplay.PersonalBest, track.LengthM, GhostIndex.Build(_dir, "fromB", 1, track.LengthM));
-    var b = Bike(); var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, lapGhosts: lg);
+    var b = Bike(); using var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, lapGhosts: lg);
     var hud = new List<LapEvent>();
     void Lap(RideSnapshot r) { if (r.LapCompleted is { } e) hud.Add(e); }
     void OffAtLine(RideSnapshot r) { Lap(r); if (!s.Cursor.OnRoute) Assert.Equal(0, r.LapElapsedS); } // lap 2 hasn't started
@@ -144,7 +144,7 @@ public class RideSessionNetworkTests : IDisposable {
   // The U-turn tile / Down key mid-road: the rider turns round where they are, route progress waits there while the ride distance
   // counts on, and when they turn back and pass that point the route picks up again. The saved ride's spans are exact.
   [Fact] public void UTurn_ProgressWaitsUntilBackAtTheTurningPoint() {
-    var b = Bike(); var s = new RideSession(b, null, Net("square"), new Profile(), new PhysicsConstants(), _dir, _t);
+    var b = Bike(); using var s = new RideSession(b, null, Net("square"), new Profile(), new PhysicsConstants(), _dir, _t);
     var at = RideUntil(b, s, r => r.RouteProgressM >= 300);
     Assert.True(s.UTurn());
     Assert.False(s.Cursor.OnRoute);
@@ -178,7 +178,7 @@ public class RideSessionNetworkTests : IDisposable {
   [Fact] public void Race_OnNetworkRoute_ProgressDriven() {
     var track = Net("square");
     var race = new GhostRace(1, track.LengthM, new GhostCurve([0, 400], [0, 4000]), GhostIndex.Build(_dir, "square", 1, track.LengthM), "RIVAL");
-    var b = Bike(); var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
+    var b = Bike(); using var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
     RideUntil(b, s, r => r.RouteProgressM >= 850);
     s.Cursor.Choose(TurnChoice.Straight); // a race locks the turns: the press is ignored
     Assert.True(s.Cursor.Prompt!.Locked);
@@ -208,7 +208,7 @@ public class RideSessionNetworkTests : IDisposable {
       var track = RouteTrack.Build(WorldData.Parse(WorldFixture.Json()), "r");
       var (race, lg) = make(track.LengthM, GhostIndex.Build(dir, "r", 1, track.LengthM));
       var b = Bike();
-      var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), dir, _t, race: race, lapGhosts: lg);
+      using var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), dir, _t, race: race, lapGhosts: lg);
       for (int i = 0; i < ticks; i++) {
         b.Watts = i < 30 ? 0 : 120 + i * 7 % 230; // stand at the line, then a varying effort
         var dt = i % 97 == 96 ? 0.1 : 0.05;        // now and then a capped hitch: the wall clock moves 0.5 s

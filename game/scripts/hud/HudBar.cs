@@ -22,7 +22,7 @@ public partial class Hud {
     public bool On { get => _on; set { if (_on != value) { _on = value; QueueRedraw(); } } }
     public bool Armed {
       get => _armed;
-      set { if (_armed == value) return; _armed = value; foreach (var n in (string[])["normal", "hover"]) AddThemeStyleboxOverride(n, Box(value ? Ui.Bad : n == "hover" ? TileHover : TileBg)); }
+      set { if (_armed == value) return; _armed = value; foreach (var n in new[] { "normal", "hover" }) AddThemeStyleboxOverride(n, Box(value ? Ui.Bad : n == "hover" ? TileHover : TileBg)); }
     }
     public Tile() {
       CustomMinimumSize = new Vector2(TileS, TileS); FocusMode = FocusModeEnum.None;
@@ -46,7 +46,10 @@ public partial class Hud {
 
   Tile NewTile(string name, HudIcon.Kind? glyph, string caption, string hint, string tip, Action press, string sfx = "ui_click") {
     var t = new Tile { Name = name, Glyph = glyph, Caption = caption, Hint = hint, TooltipText = tip };
-    t.Pressed += () => { if (sfx != "") Ui.Sfx(sfx); press(); _barS = Math.Max(_barS, BarShowS); };
+    t.Pressed += () => {
+      if (sfx != "") Ui.Sfx(sfx);
+      press(); _barS = Math.Max(_barS, BarShowS);
+    };
     return t;
   }
 

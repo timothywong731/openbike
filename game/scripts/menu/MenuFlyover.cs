@@ -210,7 +210,7 @@ public partial class MenuFlyover : Node {
       return 0;
     }
     var size = RenderSize(); if (_vp!.Size != size) _vp.Size = size;
-    var paused = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized || !GetWindow().HasFocus() && _shotPng is null && _perfS == 0 && _seq is null && !_cycle;
+    var paused = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized || !GetWindow().HasFocus() && _shotPng is null && _perfS <= 0 && _seq is null && !_cycle;
     _vp.RenderTargetUpdateMode = paused ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
     if (paused) return _dir!.Alpha;
     var d = _dir!; var p = d.Pose;
@@ -303,7 +303,7 @@ public partial class MenuFlyover : Node {
     void Press(Func<string, bool> text) => tree.Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && text(b.Text))
       .EmitSignal(BaseButton.SignalName.Pressed);
     async Task Counts(string when) {
-      GC.Collect(); GC.WaitForPendingFinalizers(); // wrappers the GC had yet to release go, as the e2e counts
+      Main.CollectForCounts(); // as the e2e counts
       for (var k = 0; k < 3; k++) await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
       GD.Print($"[flyover-cycle] {when}: nodes {tree.GetNodeCount()}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}, orphans "
         + $"{Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, video memory {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB, flyover {(_vp is null ? "freed" : "in")}");

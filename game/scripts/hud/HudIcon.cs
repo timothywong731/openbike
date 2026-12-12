@@ -25,7 +25,11 @@ public partial class HudIcon : Control {
   internal static void Paint(CanvasItem c, Kind k, Rect2 r, Color col, int dir = 1) {
     var s = Math.Min(r.Size.X, r.Size.Y); var o = r.Position + (r.Size - new Vector2(s, s)) / 2;
     Vector2 P(float x, float y) => o + new Vector2(x * s, y * s);
-    Vector2[] Ps(params float[] xy) { var a = new Vector2[xy.Length / 2]; for (var i = 0; i < a.Length; i++) a[i] = P(xy[2 * i], xy[2 * i + 1]); return a; }
+    Vector2[] Ps(params float[] xy) {
+      var a = new Vector2[xy.Length / 2];
+      for (var i = 0; i < a.Length; i++) a[i] = P(xy[2 * i], xy[2 * i + 1]);
+      return a;
+    }
     var w = Math.Max(1.5f, s * 0.11f); var t = new Tris();
     void Arc(float cx, float cy, float rad, float from, float to) => t.Arc(P(cx, cy), rad * s, from, to, w, col);
     void Line(params float[] xy) => t.Line(Ps(xy), w, col);
