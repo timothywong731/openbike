@@ -38,8 +38,13 @@ public static class AssetLibrary {
       .ToDictionary(a => a.Name, a => (Load(a.Name, centreXZ: false, urban: true, dir: a.Dir), Far(a)));
   }
 
+  /// <summary>Set on a worker making a kit it may no longer want (the menu flyover, when a ride starts): the next Load throws
+  /// OperationCanceledException, so the worker stops reading surfaces back (each read stalls a frame) instead of finishing the kit.</summary>
+  [ThreadStatic] internal static Func<bool>? Abandon;
+
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
   public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null, bool urban = false, string? dir = null) {
+    if (Abandon?.Invoke() == true) throw new OperationCanceledException();
     var packed = GD.Load<PackedScene>((dir ?? (urban ? UrbanDressing.Dir : Dir)) + name + ".glb");
     var scene = packed.Instantiate<Node3D>();
     var parts = new List<(Mesh mesh, Transform3D xf)>();

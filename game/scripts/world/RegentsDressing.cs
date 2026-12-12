@@ -22,7 +22,13 @@ public partial class RegentsDressing : Node3D {
   internal static RegentsSet Load() => OS.GetCmdlineUserArgs().Contains("--nearby-off") || !Godot.FileAccess.FileExists(ManifestPath)
     ? RegentsSet.Empty : RegentsSet.Parse(Godot.FileAccess.GetFileAsString(ManifestPath), path => ResourceLoader.Exists(path));
 
-  public override void _Ready() {
+  bool _made;
+  public override void _Ready() => Make();
+
+  /// <summary>Stands the terraces, once: in _Ready, or before, out of the tree and off the main thread (as HeritageDressing.Make).</summary>
+  internal void Make() {
+    if (_made) return;
+    _made = true;
     var set = Regents ?? (GetParent() as ChunkStreamer)?.Kit.Regents ?? Load();
     if (set.Sites.Count == 0) return;
     var origin = Origin ?? (App.I.World.World.Origin.E, App.I.World.World.Origin.N);
@@ -38,7 +44,7 @@ public partial class RegentsDressing : Node3D {
       }
       Dress(root);
       AddChild(root);
-      root.GlobalPosition = new Vector3(at.X, 0, at.Z);
+      HeritageDressing.SetWorldPosition(root, new Vector3(at.X, 0, at.Z));
     }
     GD.Print($"[regents] {string.Join(", ", set.Sites.Select(s => s.Name))}");
   }

@@ -119,6 +119,13 @@ internal static class StreetKit {
   sealed record Part(string Key, Material? Mat, Vector3[] V, Vector3[] N, Color[] C, int[] I);
   static readonly ConditionalWeakTable<ArrayMesh, Part[]> Parts = new();   // a model's surfaces, read back once (on the main thread)
 
+  /// <summary>Reads the street models' surfaces now (off the main thread, as the menu flyover makes its kit), so no chunk's first step
+  /// stalls on reading them back.</summary>
+  public static void Warm(WorldKit kit) {
+    foreach (var m in StreetFurniture.Models.SelectMany(m => new[] { m, m + "-lod1" }))
+      if (kit.Urban.TryGetValue(m, out var mesh)) Read(mesh);
+  }
+
   static Part[] Read(ArrayMesh mesh) => Parts.GetValue(mesh, m => [.. Enumerable.Range(0, m.GetSurfaceCount()).Select(s => {
     var a = m.SurfaceGetArrays(s); var mat = m.SurfaceGetMaterial(s);
     var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
