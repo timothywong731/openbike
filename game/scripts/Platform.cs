@@ -19,6 +19,8 @@ public static class Platform {
   static extern uint GetDoubleClickTime();
 
   static bool _guarded;
+  /// <summary>The app is quitting (GuardWindowForQuit has run): no new work on a worker thread, which would run into the engine's shutdown.</summary>
+  public static bool Quitting => _guarded;
   /// <summary>The app is quitting (App.QuitQuietly, App.Shutdown: the close request or the tree exiting): from now on the main window
   /// ignores further closes, drags and timers, and no window message reaches Godot, whose 4.7.2 window procedure can crash the shutdown
   /// (QuitWindowGuard). Once per process: a second call does nothing (no second thunk). Main thread.</summary>

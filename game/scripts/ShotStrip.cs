@@ -31,7 +31,7 @@ public partial class ShotStrip : VBoxContainer {
     AddChild(_note = Ui.Label("", "Unit", new Color(1, 1, 1, 0.7f), wrap: true));
     Refresh();
     var paths = _shots.ToArray();
-    if (paths.Length > 0) _loading = Task.Run(() => paths.Select(Load).ToArray());
+    if (paths.Length > 0 && !Platform.Quitting) _loading = Task.Run(() => paths.Select(Load).ToArray()); // the window closed mid-ride: no decodes into the shutdown
   }
 
   void Refresh() {
