@@ -80,6 +80,16 @@ public sealed class RideSession : IDisposable {
   public void NudgeIntensity(int deltaPct) => Workout?.Nudge(deltaPct);
   public void EndWorkout() => Workout?.End();
 
+  /// <summary>Turns the rider round where they are (the U-turn tile, the Down key): false with turns locked (a race). On the route it
+  /// leaves it there, for the recorder too; turning back onto it at that same point rejoins it.</summary>
+  public bool UTurn() {
+    double p0 = Cursor.RouteProgressM; bool was = Cursor.OnRoute;
+    if (_done || !Cursor.UTurn()) return false;
+    if (was && !Cursor.OnRoute) _recorder.LeftRoute(_distance);
+    else if (!was && Cursor.OnRoute) { _recorder.Rejoined(_distance, _progress); _progress += Cursor.RouteProgressM - p0; } // 0: same point
+    return true;
+  }
+
   /// <param name="dtS">Frame time for physics and distance (the caller may cap it so a hitch doesn't teleport the rider). The race and
   /// lap-ghost clocks run on the wall clock instead, as the FIT does, so a lap shown in the ride equals the lap read back from the FIT.</param>
   public RideSnapshot Tick(double dtS) {

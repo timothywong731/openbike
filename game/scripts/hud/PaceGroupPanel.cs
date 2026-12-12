@@ -11,7 +11,7 @@ public partial class PaceGroupPanel : PanelContainer {
   /// <summary>A level's colour (four bands, two levels each): the panel, the range bar and the group's rows in the rider list.</summary>
   public static Color Band(double levelWkg) => Bands[Math.Clamp((int)Math.Ceiling(levelWkg - 1) - 1, 0, Bands.Length - 1)];
 
-  readonly Label _cap = Hud.Lbl("", "Cap"), _pacer = Hud.Lbl("", "Small"), _state = Hud.Lbl("", "Small"), _time = Hud.Lbl("", "Small", al: HorizontalAlignment.Right);
+  readonly Label _cap = Hud.H(Hud.Lbl("", ""), 13), _pacer = Hud.H(Hud.Lbl("", ""), 15), _state = Hud.H(Hud.Lbl("", ""), 15), _time = Hud.H(Hud.Lbl("", "", al: HorizontalAlignment.Right), 15);
   readonly RangeBar _bar = new() { CustomMinimumSize = new Vector2(0, 8) };
   (string, double, GroupRange, bool, int, int) _shown = ("", -1, (GroupRange)(-1), false, -1, -1); // nothing shown yet
 
@@ -24,7 +24,7 @@ public partial class PaceGroupPanel : PanelContainer {
   }
 
   public PaceGroupPanel() {
-    ThemeTypeVariation = "HudPanel"; CustomMinimumSize = new Vector2(236, 0); MouseFilter = MouseFilterEnum.Ignore;
+    ThemeTypeVariation = "HudPanel"; CustomMinimumSize = new Vector2(236, 0); MouseFilter = MouseFilterEnum.Ignore; AddThemeStyleboxOverride("panel", Hud.Card());
     var foot = Hud.Row(8); _state.SizeFlagsHorizontal = SizeFlags.ExpandFill; foot.AddChild(_state); foot.AddChild(_time);
     var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 4);
     foreach (var c in new Control[] { _cap, _pacer, _bar, foot }) v.AddChild(c);

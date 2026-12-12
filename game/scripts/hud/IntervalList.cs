@@ -10,10 +10,11 @@ namespace OpenBike;
 /// Rows are rebuilt only when the interval, the result count or the intensity changes; the header ticks once a second.</summary>
 public partial class IntervalList : PanelContainer {
   const int MaxRows = 14, DoneAbove = 3;
-  static readonly Color CurBg = new(1, 0.541f, 0.165f, 0.9f), FreeC = new(0.55f, 0.59f, 0.63f), Done = new(1, 1, 1, 0.6f);
+  static readonly Color CurBg = Ui.Orange with { A = 0.95f }, FreeC = new(0.55f, 0.59f, 0.63f), Done = new(1, 1, 1, 0.6f);
   readonly Workout _w; readonly int _ftpW;
   readonly VBoxContainer _rows = new();
-  readonly Label _finish = Hud.Lbl("", "Num", minW: 60, al: HorizontalAlignment.Right), _intensity = Hud.Lbl("", "Small"), _stars = Hud.Lbl("", "Small", Ui.Warn, al: HorizontalAlignment.Right);
+  readonly Label _finish = Hud.H(Hud.Lbl("", "", minW: 60, al: HorizontalAlignment.Right), 24), _intensity = Hud.H(Hud.Lbl("", ""), 14),
+    _stars = Hud.H(Hud.Lbl("", "", Ui.Warn, al: HorizontalAlignment.Right), 14);
   readonly ProgressStrip _progress = new() { CustomMinimumSize = new Vector2(0, 6) };
   (int Seg, int Done, int Pct) _key = (-1, -1, -1); int _lLeft = -1;
 
@@ -30,9 +31,9 @@ public partial class IntervalList : PanelContainer {
 
   public IntervalList(Workout w, int ftpW) {
     _w = w; _ftpW = Math.Max(1, ftpW);
-    ThemeTypeVariation = "HudPanel"; CustomMinimumSize = new Vector2(236, 0);
-    var name = Hud.Lbl(w.Name, "Small"); name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; name.CustomMinimumSize = new Vector2(100, 0);
-    var fin = Hud.Row(6); var fc = Hud.Lbl("Finish in", "Cap"); fc.SizeFlagsHorizontal = SizeFlags.ExpandFill; fc.SizeFlagsVertical = SizeFlags.ShrinkCenter; fin.AddChild(fc); fin.AddChild(_finish);
+    ThemeTypeVariation = "HudPanel"; CustomMinimumSize = new Vector2(236, 0); AddThemeStyleboxOverride("panel", Hud.Card(12, 10));
+    var name = Hud.H(Hud.Lbl(w.Name, ""), 17); name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; name.CustomMinimumSize = new Vector2(100, 0);
+    var fin = Hud.Row(6); var fc = Hud.H(Hud.Lbl("FINISH IN", "", new Color(1, 1, 1, 0.7f)), 12); fc.SizeFlagsHorizontal = SizeFlags.ExpandFill; fc.SizeFlagsVertical = SizeFlags.ShrinkCenter; fin.AddChild(fc); fin.AddChild(_finish);
     _stars.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     var foot = Hud.Row(6); foot.AddChild(_intensity); foot.AddChild(_stars);
     var v = new VBoxContainer(); v.AddThemeConstantOverride("separation", 4);
@@ -65,12 +66,12 @@ public partial class IntervalList : PanelContainer {
     var s = _w.Segments[i];
     var h = Hud.Row(8); h.MouseFilter = MouseFilterEnum.Ignore;
     h.AddChild(r is not null ? new Tick() : new ColorRect { Color = Zone(s), CustomMinimumSize = new Vector2(6, current ? 26 : 18), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
-    var len = Hud.Lbl(Clock(s.DurationS), current ? "Num" : "Small", minW: current ? 54 : 44, al: HorizontalAlignment.Right);
-    var w = Hud.Lbl(r is null ? Target(s, pct) : r.AvgPowerW is { } a ? $"{a} W avg" : "", current ? "Num" : "Small"); w.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+    var len = Hud.H(Hud.Lbl(Clock(s.DurationS), "", minW: current ? 54 : 44, al: HorizontalAlignment.Right), current ? 21 : 15);
+    var w = Hud.H(Hud.Lbl(r is null ? Target(s, pct) : r.AvgPowerW is { } a ? $"{a} W avg" : "", ""), current ? 21 : 15); w.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     h.AddChild(len); h.AddChild(w);
-    if (r is { } res && s.Kind == SegmentKind.Erg) h.AddChild(Hud.Lbl(Stars(res.Stars), "Small", res.Stars > 0 ? Ui.Warn : null));
+    if (r is { } res && s.Kind == SegmentKind.Erg) h.AddChild(Hud.H(Hud.Lbl(Stars(res.Stars), "", res.Stars > 0 ? Ui.Warn : null), 15));
     var p = new PanelContainer { Modulate = r is null ? Colors.White : Done, MouseFilter = MouseFilterEnum.Ignore };
-    p.AddThemeStyleboxOverride("panel", Hud.Rounded(current ? CurBg : Colors.Transparent, 6, 6, current ? 3 : 0));
+    p.AddThemeStyleboxOverride("panel", Hud.Rounded(current ? CurBg : Colors.Transparent, 8, 6, current ? 3 : 0));
     p.AddChild(h);
     return p;
   }

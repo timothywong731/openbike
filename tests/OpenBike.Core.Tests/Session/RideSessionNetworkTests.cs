@@ -141,6 +141,40 @@ public class RideSessionNetworkTests : IDisposable {
     Assert.Equal((8, 0.0), (off.Lap, off.LapFraction));
   }
 
+  // The U-turn tile / Down key mid-road: the rider turns round where they are, route progress waits there while the ride distance
+  // counts on, and when they turn back and pass that point the route picks up again. The saved ride's spans are exact.
+  [Fact] public void UTurn_ProgressWaitsUntilBackAtTheTurningPoint() {
+    var b = Bike(); var s = new RideSession(b, null, Net("square"), new Profile(), new PhysicsConstants(), _dir, _t);
+    var at = RideUntil(b, s, r => r.RouteProgressM >= 300);
+    Assert.True(s.UTurn());
+    Assert.False(s.Cursor.OnRoute);
+    var back = RideUntil(b, s, r => r.DistanceM >= at.DistanceM + 100, r => Assert.Equal(at.RouteProgressM, r.RouteProgressM, 9));
+    Assert.Equal(at.Position.E - 100, back.Position.E, 0.5); // back west along the road it came in on
+    Assert.True(s.UTurn());                                   // and round again: off the route until the turning point
+    var on = RideUntil(b, s, _ => s.Cursor.OnRoute, r => { if (!s.Cursor.OnRoute) Assert.Equal(at.RouteProgressM, r.RouteProgressM, 9); });
+    Assert.InRange(on.RouteProgressM - at.RouteProgressM, 0, 3);           // one frame past it
+    Assert.Equal(on.Position.E, on.RouteProgressM, 6);                       // where the route's track puts that progress
+    var end = RideUntil(b, s, r => r.RouteProgressM >= 1200);
+    var side = Side(s.Finish().SidecarPath); s.Dispose();
+    var spans = side.RouteSpans!;
+    Assert.Equal(2, spans.Count);
+    Assert.Equal(at.DistanceM, spans[0].RideEndM, 6);
+    var turnedBackM = on.DistanceM - (on.RouteProgressM - at.RouteProgressM); // ride distance at the turning point, the second time
+    Assert.Equal(turnedBackM, spans[1].RideStartM, 6); Assert.Equal(at.RouteProgressM, spans[1].RouteStartM, 6);
+    Assert.InRange(spans[1].RideEndM, end.DistanceM - 20, end.DistanceM);
+  }
+
+  [Fact] public void UTurn_RefusedInARace() {
+    var track = Net("square");
+    var race = new GhostRace(1, track.LengthM, new GhostCurve([0, 400], [0, 4000]), GhostIndex.Build(_dir, "square", 1, track.LengthM), "RIVAL");
+    var b = Bike(); using var s = new RideSession(b, null, track, new Profile(), new PhysicsConstants(), _dir, _t, race: race);
+    var at = RideUntil(b, s, r => r.RouteProgressM >= 300);
+    Assert.False(s.UTurn());
+    Assert.True(s.Cursor.OnRoute);
+    var on = RideUntil(b, s, r => r.DistanceM >= at.DistanceM + 50);
+    Assert.Equal(on.DistanceM, on.RouteProgressM, 9); // still riding the route: progress is the ride distance
+  }
+
   [Fact] public void Race_OnNetworkRoute_ProgressDriven() {
     var track = Net("square");
     var race = new GhostRace(1, track.LengthM, new GhostCurve([0, 400], [0, 4000]), GhostIndex.Build(_dir, "square", 1, track.LengthM), "RIVAL");

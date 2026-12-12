@@ -7,9 +7,9 @@ namespace OpenBike;
 /// The shown value eases (0.3 s) so it doesn't flicker as the wheel ahead wobbles; at 0 % it is invisible. It takes no room: the HUD
 /// draws it in the space between the power figure and the speed row, so the top panel stays the size everything below it expects.</summary>
 public partial class DraftBar : HBoxContainer {
-  static readonly Color Air = new("8fd3ff");
+  static readonly Color Air = Hud.Air;
   const double EaseS = 0.3;
-  readonly Label _pct = Hud.Lbl("", "Cap", Air, minW: 70);
+  readonly Label _pct = Hud.H(Hud.Lbl("", "", Air, minW: 78), 13);
   readonly Bar _bar = new() { CustomMinimumSize = new Vector2(110, 6), SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ExpandFill };
   double _shown; int _lPct = -1;
 

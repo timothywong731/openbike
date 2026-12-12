@@ -10,8 +10,9 @@ namespace OpenBike;
 // live results board.
 public partial class Hud {
   // ---------- rider list: two-line rows (name / gap, W/kg, km), leader on top, up to ListRows lines centred on you, the last "+N more" ----------
+  // As the reference's: the name heavy and right-aligned, the gap, W/kg and km under it; "You" on OpenBike's blue, the rest zebra navy.
   const int ListRows = 10, ListBots = 11; const double WkgEaseS = 3; // a bot's W/kg as a power meter's 3 s average: holding a wheel its power comes in bursts
-  static readonly Color MeBg = new(1, 0.541f, 0.165f, 0.92f), ZebraA = new(0.047f, 0.086f, 0.149f, 0.78f), ZebraB = new(0.13f, 0.18f, 0.26f, 0.78f), Line2 = new(1, 1, 1, 0.8f);
+  static readonly Color MeBg = Ui.Blue with { A = 0.95f }, ZebraA = new(0.047f, 0.086f, 0.149f, 0.8f), ZebraB = new(0.1f, 0.15f, 0.23f, 0.8f), Line2 = new(1, 1, 1, 0.82f);
 
   /// <summary>One row's controls and the values they show (text is set only when a value changes).</summary>
   sealed class ListRow {
@@ -28,18 +29,19 @@ public partial class Hud {
   DraftBar? _draft; PaceGroupPanel? _group; ResultsBoard? _board;
 
   void BuildRiders() {
-    _riders = new VBoxContainer { CustomMinimumSize = new Vector2(212, 0) }; _riders.AddThemeConstantOverride("separation", 0);
-    var head = Lbl("NEARBY", "Cap", al: HorizontalAlignment.Center); head.CustomMinimumSize = new Vector2(0, 20);
+    _riders = new VBoxContainer { CustomMinimumSize = new Vector2(224, 0) }; _riders.AddThemeConstantOverride("separation", 0);
+    var head = H(Lbl("RIDERS NEARBY", color: new Color(1, 1, 1, 0.85f), al: HorizontalAlignment.Center), 13); head.CustomMinimumSize = new Vector2(0, 24);
+    head.VerticalAlignment = VerticalAlignment.Center;
     _riders.AddChild(head);
     _me = NewRow(); _me.Me = true; _me.Name.Text = "You"; _me.Dot.Color = Colors.White;
-    _more = Lbl("", "Cap", al: HorizontalAlignment.Center); _more.CustomMinimumSize = new Vector2(0, 20); _more.Visible = false;
+    _more = H(Lbl("", color: new Color(1, 1, 1, 0.85f), al: HorizontalAlignment.Center), 13); _more.CustomMinimumSize = new Vector2(0, 22); _more.Visible = false;
     _riders.AddChild(_more);
   }
 
   ListRow NewRow() {
     var r = new ListRow { Bg = Rounded(Colors.Transparent, 0, 10, 3), Dot = new Dot(9),
-      Name = Sized(Lbl("", "Small"), 15), Gap = Sized(Lbl("", "Small", minW: 58), 13),
-      Wkg = Sized(Lbl("", "Small", Line2, 60, HorizontalAlignment.Right), 13), Km = Sized(Lbl("", "Small", Line2, 58, HorizontalAlignment.Right), 13) };
+      Name = H(Lbl("", al: HorizontalAlignment.Right), 17), Gap = H(Lbl("", minW: 58), 14),
+      Wkg = H(Lbl("", "", Line2, 60, HorizontalAlignment.Right), 14), Km = H(Lbl("", "", Line2, 60, HorizontalAlignment.Right), 14) };
     r.Box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore }; r.Box.AddThemeStyleboxOverride("panel", r.Bg);
     r.Name.SizeFlagsHorizontal = SizeFlags.ExpandFill; r.Name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; r.Name.CustomMinimumSize = new Vector2(60, 0);
     r.Wkg.SizeFlagsHorizontal = SizeFlags.ExpandFill;
