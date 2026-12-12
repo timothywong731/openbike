@@ -34,6 +34,7 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             _ when building.HeightM < 3.8 => LondonMasonry.Service,
             _ when building.HeightM < 8.3 => seed % 4 == 0 ? LondonMasonry.Service : LondonMasonry.Mews,
             _ when LondonFacades.Masonry(tags, seed, building.HeightM) is { } street => street,
+            _ when District(e, n, building.HeightM, seed) is { } district => district,
             _ when building.HeightM > 34 => seed % 4 == 0 ? LondonMasonry.RedBrick : LondonMasonry.ModernStone,
             _ when e is > 529105 and < 530105 && n is > 179743 and < 180450 =>
                 (seed % 7) switch { 0 => LondonMasonry.StockBrick, 1 => LondonMasonry.RedBrick,
@@ -45,6 +46,36 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
         // tall-block rules do not).
         if (tags is { Listed: true } && masonry is LondonMasonry.Glass or LondonMasonry.ModernStone) masonry = LondonFacades.Historic(tags);
         return new(masonry, seed);
+    }
+
+    const LondonMasonry Stock = LondonMasonry.StockBrick, Red = LondonMasonry.RedBrick, Georgian = LondonMasonry.Georgian,
+        Stucco = LondonMasonry.Stucco, Stone = LondonMasonry.Stone, Modern = LondonMasonry.ModernStone, Glass = LondonMasonry.Glass;
+
+    // The nine routes' districts (BNG boxes, first match wins): a building no tag or street profile places takes its district's mix.
+    // Tall is the height (m, OSM's height or levels, else the LiDAR's) above which the tall mix stands in.
+    static readonly (double E0, double N0, double E1, double N1, double Tall, (LondonMasonry, int)[] Mix, (LondonMasonry, int)[] High)[] Districts =
+    [
+        (536900, 179800, 538300, 180700, 20, [(Modern, 50), (Glass, 50)], [(Glass, 75), (Modern, 25)]),       // Canary Wharf: glass towers
+        (534300, 179000, 538500, 181300, 30, [(Stock, 40), (Modern, 40), (Red, 10), (Glass, 10)], [(Glass, 60), (Modern, 40)]), // Docklands, Limehouse, Wapping
+        (531300, 180550, 533700, 181700, 30, [(Stone, 55), (Modern, 25), (Glass, 12), (Red, 8)], [(Glass, 55), (Stone, 20), (Modern, 25)]), // City: Portland stone, modern glass
+        (530550, 179000, 534300, 180350, 30, [(Stock, 45), (Modern, 30), (Red, 15), (Glass, 10)], [(Modern, 50), (Glass, 50)]), // South Bank, Southwark: brick warehouses, concrete
+        (524800, 178800, 528300, 179900, 34, [(Red, 40), (Stucco, 35), (Stone, 15), (Stock, 10)], [(Red, 50), (Stone, 50)]), // Kensington, Knightsbridge: mansion blocks, stucco
+        (516000, 172000, 519000, 177800, 30, [(Georgian, 40), (Stock, 30), (Red, 20), (Stucco, 10)], [(Modern, 60), (Red, 40)]), // Richmond, Kew: Georgian brick
+        (519000, 175000, 524800, 179650, 30, [(Red, 35), (Stock, 35), (Stucco, 12), (Modern, 13), (Georgian, 5)], [(Modern, 60), (Red, 40)]), // Chiswick, Hammersmith, Barnes, Putney
+    ];
+
+    /// <summary>The masonry of a building in one of the nine routes' districts, from its seed; null outside them.</summary>
+    public static LondonMasonry? District(double e, double n, double height, uint seed)
+    {
+        foreach (var d in Districts)
+        {
+            if (e < d.E0 || e >= d.E1 || n < d.N0 || n >= d.N1) continue;
+            var mix = height > d.Tall ? d.High : d.Mix;
+            var pick = (int)(seed % (uint)mix.Sum(m => m.Item2));
+            foreach (var (m, w) in mix)
+                if ((pick -= w) < 0) return m;
+        }
+        return null;
     }
 
     // RGB is material seed, facade family and height in metres divided by 100. The London shader decodes it per building.
