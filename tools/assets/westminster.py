@@ -1,4 +1,5 @@
-"""Westminster landmarks for the London routes: the Palace of Westminster, Westminster Bridge, the London Eye and County Hall.
+"""Westminster landmarks for the London routes: the Palace of Westminster, Westminster Bridge, the London Eye, County Hall and
+Westminster Abbey.
 Blender 5.3, metres. Each model is drawn in its own site frame (x across, y along the mapped bearing, z in metres OD) and turned to
 BNG on export, so the GLB's origin is its heritage.json site and its heights are above OD (as three_parks.py). Far LODs: <name>-lod1.
 Plans: OpenStreetMap; heights: Environment Agency LiDAR; detail: Historic England list entries and look-only photographs
@@ -21,7 +22,8 @@ PALETTE = dict(
     pstone="d2bf98", pshade="b09c7a", ptrim="dccaa4", proof="6a6c74", pwin="3f4a50", gilt="d9a52a", dial="ece6d6",
     spire="4e5560", bgreen="5b8a70", bgreen2="6f9c82", lgreen="5f9a87", granite="9b968e", asphalt="807579",
     bsoffit="3e4743", paving="a9a49a", lglass="d6c9a2", ewhite="dedbd4", eglass="8fa7b0", econc="a49d92",
-    chstone="d6c9b0", chroof="7a4636", copper="6fa48f", chwin="4a5258")
+    chstone="d6c9b0", chroof="7a4636", copper="6fa48f", chwin="4a5258",
+    abstone="d3c8ae", abshade="b7aa90", abtrim="dfd5bd", abroof="8f9599", abwin="3b4349", abclock="2f3557")
 
 
 class Kit(KitMesh):
@@ -729,6 +731,196 @@ def county_hall(lod):
 
 
 # ---------------------------------------------------------------------------------------------------------------------------
+# Westminster Abbey (the church: OSM way 364313092). Frame: origin E 530080, N 179491; +x east along the church's axis (bearing
+# 94 degrees), +y north. DSM: the west towers' roofs 63-64 m OD, the high roofs' ridges 45-47, the clerestory eaves about 34, the
+# aisles 25-28, the crossing's lantern 51-53, Henry VII's chapel 27-31, the ground 4-5. The plan's parts follow the OSM outline:
+# the towers x -78..-69, the nave to the crossing (x -4..10), the north transept's front at y 36, Henry VII's chapel to x 80.
+ABBEY_SITE, ABBEY_BEARING = (530080.0, 179491.0), 4.0
+NAVE_PIERS = (-60.5, -54.7, -49.0, -42.8, -37.1, -31.3, -25.6, -19.9, -14.1)   # the north aisle's buttresses (OSM)
+CHAPELS = [(18.4, -18.3), (23.8, -18.0), (24.5, -16.4), (25.8, -19.4), (30.8, -21.1), (34.9, -19.8), (36.2, -15.2), (41.3, -16.6),
+           (44.0, -14.2), (44.8, -15.0), (46.4, -10.9), (45.5, 15.8), (40.7, 18.0), (37.1, 15.9), (35.3, 20.1), (30.6, 22.3),
+           (25.7, 20.6), (25.6, 19.1), (18.4, 19.5)]
+HENRY7 = [(45.2, -11.9), (46.4, -10.9), (48.6, -11.5), (50.2, -10.8), (52.8, -11.4), (54.5, -10.6), (57.2, -11.3), (60.7, -10.6),
+          (61.4, -11.2), (65.0, -10.5), (66.7, -11.1), (67.7, -10.0), (70.1, -10.3), (71.8, -9.1), (73.9, -9.8), (74.9, -7.5),
+          (77.4, -6.8), (78.0, -4.4), (80.2, -3.4), (79.2, -1.3), (80.4, 1.0), (79.2, 3.3), (80.1, 5.4), (77.9, 6.4), (77.3, 8.7),
+          (74.8, 9.5), (73.8, 11.6), (72.1, 11.5), (70.2, 12.6), (67.6, 12.1), (66.4, 13.0), (64.8, 12.2), (62.1, 12.9), (60.4, 12.2),
+          (57.8, 12.9), (54.3, 12.2), (53.6, 12.8), (51.9, 12.1), (49.4, 12.7), (46.1, 11.9), (45.2, 12.6)]
+
+
+_bases = [0]
+
+
+def base():
+    """A buried footing's height, a few millimetres lower for each part, so no two parts' bottoms share a plane (the QA gate's
+    z-fighting); every one is under the 4-5 m OD ground."""
+    _bases[0] += 1
+    return 3.0 - .004 * _bases[0]
+
+
+def lancets(m, p, u, L, n, z0, spring, crown, frac=.5, color="abwin", a0=0.0):
+    """n pointed windows evenly along a wall's length L from a0 (outward to u's right), each frac of its bay wide."""
+    step = L / n
+    for i in range(n):
+        a = a0 + (i + .5) * step
+        m.plate(p, u, arch(a - frac * step / 2, a + frac * step / 2, z0, spring, crown), -.1, .08, color)
+
+
+def lean_to(m, x0, x1, y_in, y_out, z_in, z_out, color="abroof"):
+    """An aisle's lean-to roof from the clerestory (y_in, z_in) down to the aisle wall (y_out, z_out), from x0 to x1."""
+    t = .3 if y_out > y_in else -.3
+    y_out -= t / 2                      # inside the aisle wall, and its ends inside the aisle's, so no face lies in theirs
+    x0, x1 = x0 + .2, x1 - .2
+    prof = [(y_in, z_out - .4), (y_out, z_out - .4), (y_out, z_out), (y_out - t, z_out + .05), (y_in, z_in)]
+    m.loft([[(x, y, z) for y, z in prof] for x in (x0, x1)], color)
+
+
+def abbey_tower(m, x0, x1, y0, y1, north):
+    lod = m.lod
+    m.box2(x0, x1, y0, y1, base(), 63.6, "abstone")
+    m.box2(x0 - .35, x1 + .35, y0 - .35, y1 + .35, 62.7, 64.5, "abtrim")   # the pierced parapet's band
+    for cx, sx in ((x0, -1), (x1, 1)):
+        for cy, sy in ((y0, -1), (y1, 1)):
+            xs, ys = sorted((cx - sx * .7, cx + sx * .9)), sorted((cy - sy * .7, cy + sy * .9))
+            m.box2(*xs, *ys, base(), 57.8, "abstone")                            # clasping buttresses, set back near the top
+            xs, ys = sorted((cx - sx * .5, cx + sx * .62)), sorted((cy - sy * .5, cy + sy * .62))
+            m.box2(*xs, *ys, 57.6, 63.9, "abtrim")
+            c = (cx + sx * .12, cy + sy * .12)
+            m.spin(c, [(63.7, .95), (66.9, .95), (66.9, 1.12), (67.5, 1.12), (67.5, .7), (71.2, 0)], "abtrim", 8 if not lod else 6)
+            if not lod:
+                for k in range(4):
+                    a = k * math.pi / 2 + math.pi / 4
+                    m.spike((c[0] + 1.0 * math.cos(a), c[1] + 1.0 * math.sin(a)), .14, 66.8, 68.4, "abtrim")
+    for p, u, L in sides4((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2):
+        if u[1] == 0 and abs(p[1]) < 10:   # the face against the nave
+            continue
+        mid = L / 2
+        # the belfry's louvred two-light opening and the windows below it
+        m.plate(p, u, arch(mid - 1.9, mid + 1.9, 50.2, 57.8, 60.6), -.1, .08, "abwin")
+        if lod:
+            continue
+        m.plate(p, u, [(mid - .12, 50.35), (mid + .12, 50.35), (mid + .12, 59.4), (mid - .12, 59.4)], -.1, .16, "abtrim")
+        for z0 in (32.6, 40.8, 49.2):
+            m.obox(p, u, .2, L - .2, -.1, .3, z0, z0 + .55, "abtrim", open=True)
+        for a in (L * .22, L * .78):
+            m.obox(p, u, a - .3, a + .3, -.1, .24, 33.2, 62.6, "abtrim", open=True)   # panel buttresses
+        m.plate(p, u, arch(mid - 1.5, mid + 1.5, 19.5, 28.6, 31.4), -.1, .08, "abwin")
+        if u == (0, -1):   # the west faces: the clock on the north tower, a roundel on the south
+            ring = [(mid + 1.75 * math.cos(t * math.tau / 16), 45.0 + 1.75 * math.sin(t * math.tau / 16)) for t in range(16)]
+            dial = [(mid + 1.45 * math.cos(t * math.tau / 16), 45.0 + 1.45 * math.sin(t * math.tau / 16)) for t in range(16)]
+            m.plate(p, u, ring, -.1, .1, "gilt" if north else "abtrim")
+            m.plate(p, u, dial, -.1, .16, "abclock" if north else "abwin")
+
+
+def abbey(lod):
+    m = Kit(lod)
+    _bases[0] = 0
+    # the nave, transept and choir's high vessels, their aisles and the crossing's lantern
+    m.box2(-78.0, -4.0, -6.6, 6.6, base(), 34.6, "abstone")
+    m.gable_x(-78.0, -3.0, -6.6, 6.6, 34.4, 45.8, "abroof", "abstone")   # into the crossing's lantern
+    m.box2(-4.2, 10.2, -31.0, 35.4, base(), 34.7, "abstone")
+    m.gable_y(-4.2, 10.2, -31.0, 35.4, 34.5, 46.6, "abroof", "abstone")
+    m.box2(9.8, 31.2, -6.6, 6.6, base(), 34.5, "abstone")
+    m.gable_x(9.0, 31.0, -6.6, 6.6, 34.3, 45.2, "abroof", "abstone")
+    apse = [(31.0, -6.6), (34.2, -4.6), (35.6, 0.0), (34.2, 4.6), (31.0, 6.6)]
+    m.prism(apse, base(), 34.4, "abstone")
+    m.loft([[(30.6 if x < 31.5 else x, y, 34.2) for x, y in apse], [(30.6, 0.0, 45.0)]], "abroof")   # its back inside the choir's roof
+    m.box2(-69.4, -8.9, 6.0, 13.6, base(), 25.0, "abstone")       # north aisle
+    m.box2(-69.4, -8.9, -12.6, -6.0, base(), 25.3, "abstone")     # south aisle
+    m.box2(-65.0, -8.8, -16.4, -12.3, base(), 14.2, "abshade")    # the cloister's north walk against it
+    for x0, x1, y0, y1, top in ((-9.1, -3.8, 12.9, 35.9, 25.6), (9.8, 18.6, 12.7, 36.0, 25.5),
+                                (-9.0, -3.8, -31.4, -12.0, 25.6), (9.8, 18.8, -31.4, -12.0, 25.5), (9.6, 31.0, -12.9, 12.9, 25.2)):
+        m.box2(x0, x1, y0, y1, base(), top, "abstone")
+    m.prism(CHAPELS, base(), 20.8, ["abstone"] * len(CHAPELS) + ["abroof", "abroof"])
+    if not lod:
+        lean_to(m, -69.4, -8.9, 6.5, 13.6, 28.4, 25.08)
+        lean_to(m, -69.4, -8.9, -6.5, -12.6, 28.2, 25.38)
+    m.box2(-3.4, 9.4, -6.8, 6.8, 30.0, 51.4, "abstone")
+    m.box2(-3.75, 9.75, -7.15, 7.15, 50.6, 52.2, "abtrim")
+    for cx in (-3.4, 9.4):
+        for cy in (-6.8, 6.8):
+            m.spin((cx, cy), [(50.0, .8), (53.3, .8), (55.6, 0)], "abtrim", 8 if not lod else 4)
+    # Henry VII's chapel: its bays' polygonal windows between octagonal turrets with ogee caps, a clerestory over them
+    m.prism(HENRY7, base(), 26.8, ["abstone"] * len(HENRY7) + ["abroof", "abroof"])
+    m.box2(46.0, 77.0, -5.6, 5.6, 20.0, 30.4, ["abstone"] * 4 + ["abroof", "abroof"])
+    n = len(HENRY7)
+    for i, (x, y) in enumerate(HENRY7):
+        (xa, ya), (xb, yb) = HENRY7[i - 1], HENRY7[(i + 1) % n]
+        if x > 47 and (x - xa) * (yb - y) - (y - ya) * (xb - x) > .5:   # the bays' outer corners
+            m.spin((x, y), [(base(), .8), (29.4, .8), (29.4, .98), (30.2, .98), (30.2, .7), (32.8, 0)], "abtrim", 8 if not lod else 4)
+    for i in range(n):
+        (x0, y0), (x1, y1) = HENRY7[i], HENRY7[(i + 1) % n]
+        L = math.hypot(x1 - x0, y1 - y0)
+        if not lod and L > 2.2 and x0 > 46.5 and x1 > 46.5:
+            m.obox((x0, y0), ((x1 - x0) / L, (y1 - y0) / L), .45, L - .45, -.1, .07, 6.5, 23.5, "abwin", open=True)
+    # the west front: the towers, the great west window under the gable, the porch and its door
+    abbey_tower(m, -78.2, -69.2, 5.5, 15.6, True)
+    abbey_tower(m, -78.2, -69.2, -15.6, -5.5, False)
+    west = ((-78.0, 6.6), (0, -1))
+    m.plate(*west, arch(2.6, 10.6, 17.5, 31.2, 37.6), -.1, .08, "abwin")
+    m.obox(*west, .2, 13.0, -.1, .3, 34.0, 35.0, "abtrim", open=True)
+    m.box2(-80.3, -77.6, -6.0, 6.0, base(), 13.6, "abshade")
+    m.plate((-80.3, 6.0), (0, -1), arch(3.8, 8.2, 3.2, 8.4, 11.2), -.1, .08, "abwin")
+    # the north transept's front: its rose under the gable, the porches below, the turrets either side
+    front = ((10.2, 35.4), (-1, 0))
+    rose = [(7.2 + 4.8 * math.cos(t * math.tau / 24), 36.2 + 4.8 * math.sin(t * math.tau / 24)) for t in range(24)]
+    m.plate(*front, rose, -.1, .08, "abwin")
+    m.plate(*front, arch(4.9, 9.5, 3.5, 11.2, 14.6), -.1, .08, "abwin")
+    m.plate((-3.8, 35.9), (-1, 0), arch(2.3, 4.3, 3.5, 9.0, 11.2), -.1, .08, "abwin")
+    m.plate((18.6, 36.0), (-1, 0), arch(2.2, 6.6, 3.5, 9.6, 12.6), -.1, .08, "abwin")
+    for c, r, top, tip in (((-4.4, 35.6), 1.4, 46.2, 54.0), ((10.4, 35.6), 1.4, 46.2, 54.0), ((-9.3, 35.7), 1.0, 37.0, 43.2),
+                           ((18.4, 35.8), 1.0, 37.0, 43.2)):
+        m.spin(c, [(base(), r), (top, r), (top, r + .2), (top + .7, r + .2), (top + .7, r * .78), (tip, 0)], "abstone",
+               8 if not lod else 6, math.pi / 8)
+    if not lod:
+        for t in range(12):   # the rose's spokes and boss
+            a = t * math.tau / 12
+            ca, sa = math.cos(a), math.sin(a)
+            m.plate(*front, [(7.2 + 1.0 * ca - .12 * sa, 36.2 + 1.0 * sa + .12 * ca), (7.2 + 4.75 * ca - .12 * sa, 36.2 + 4.75 * sa + .12 * ca),
+                             (7.2 + 4.75 * ca + .12 * sa, 36.2 + 4.75 * sa - .12 * ca), (7.2 + 1.0 * ca + .12 * sa, 36.2 + 1.0 * sa - .12 * ca)],
+                    -.1, .15, "abtrim")
+        m.plate(*front, [(7.2 + 1.1 * math.cos(t * math.tau / 12), 36.2 + 1.1 * math.sin(t * math.tau / 12)) for t in range(12)],
+                -.1, .2, "abtrim")
+        m.plate(*front, [(3.8, 14.0), (10.6, 14.0), (7.2, 20.4)], -.1, .5, "abtrim")   # the porch's gable
+        m.plate(*front, [(1.6, 25.2), (12.8, 25.2), (12.8, 28.8), (1.6, 28.8)], -.1, .08, "abwin")   # the arcade under the rose
+        for p, a in (((-3.8, 35.9), 3.3), ((18.6, 36.0), 2.4), ((18.6, 36.0), 5.4)):
+            m.plate(p, (-1, 0), arch(a - .8, a + .8, 16.5, 22.0, 24.6), -.1, .08, "abwin")
+    # buttresses, flyers and windows along the nave's north and south sides, the transept's and the choir's
+    piers = [(x, 13.4, 16.9, 28.6, 13.6, 6.75) for x in NAVE_PIERS] + [(x, -12.4, -16.6, 28.2, -12.8, -6.75) for x in NAVE_PIERS]
+    for x, y_in, y_out, top, y_flyer, y_wall in piers:
+        ys = sorted((y_in, y_out))
+        m.box2(x - .7, x + .7, *ys, base(), top, "abstone")
+        m.spike((x, (y_in + y_out) / 2), .62, top - .1, top + 4.6, "abtrim")
+        if not lod:
+            m.beam((x, y_flyer, top - .7), (x, y_wall, 32.3), .4, "abstone", 4)
+    for x, y in ((-10.6, 18.7), (-10.6, 24.7), (-10.6, 31.8), (20.1, 24.7), (20.1, 31.9), (-10.5, -23.1), (-10.5, -30.0),
+                 (20.1, -23.0), (19.6, -30.5)):
+        x0, x1 = (-12.1, -8.6) if x < 0 else (18.2, 21.6)
+        m.box2(x0, x1, y - .65, y + .65, base(), 27.4, "abstone")
+        m.spike(((x0 + x1) / 2, y), .55, 27.3, 31.6, "abtrim")
+    if lod:
+        return m
+    bays = [-69.4] + list(NAVE_PIERS) + [-8.9]
+    for xa, xb in zip(bays, bays[1:]):
+        L = xb - xa
+        m.plate((xb, 6.6), (-1, 0), arch(.24 * L, .76 * L, 28.8, 32.2, 33.8), -.1, .08, "abwin")       # clerestory
+        m.plate((xa, -6.6), (1, 0), arch(.24 * L, .76 * L, 28.8, 32.2, 33.8), -.1, .08, "abwin")
+        m.plate((xb, 13.6), (-1, 0), arch(.22 * L, .78 * L, 7.5, 17.2, 21.2), -.1, .08, "abwin")      # north aisle
+    lancets(m, (31.2, 6.6), (-1, 0), 21.4, 4, 25.8, 31.2, 33.4)          # choir clerestory
+    lancets(m, (9.8, -6.6), (1, 0), 21.4, 4, 25.8, 31.2, 33.4)
+    lancets(m, (-4.2, 35.4), (0, -1), 22.4, 4, 25.8, 31.2, 33.4, a0=0)   # the transept's clerestories above the aisles
+    lancets(m, (10.2, 12.9), (0, 1), 22.5, 4, 25.8, 31.2, 33.4)
+    for y in (15.8, 21.7, 28.25):   # the transept aisles' windows between their buttresses
+        m.plate((-9.1, 35.9), (0, -1), arch(35.9 - y - 1.2, 35.9 - y + 1.2, 8.0, 17.6, 21.6), -.1, .08, "abwin")
+    m.plate((18.6, 12.7), (0, 1), arch(28.3 - 12.7 - 1.2, 28.3 - 12.7 + 1.2, 8.0, 17.6, 21.6), -.1, .08, "abwin")
+    for p, u, L in sides4(3.0, 0.0, 6.4, 6.8):     # the lantern's windows, above the high roofs
+        lancets(m, p, u, L, 2, 43.0, 48.2, 50.2, .42)
+    for p, u, L in sides4(-41.0, 0.0, 37.0, 6.6):   # the clerestory's parapet
+        if u[0] != 0:
+            m.obox(p, u, .2, L - .2, -.1, .25, 34.0, 34.9, "abtrim")
+    return m
+
+
+# ---------------------------------------------------------------------------------------------------------------------------
 def lane_check(m):
     """Westminster Bridge keeps the ridden carriageway clear: no face within GAP - .05 of OSM's centreline rises above the piers."""
     for f in m.faces:
@@ -762,7 +954,8 @@ def main():
     for name, make, site, bearing, budgets in (("palace-of-westminster", palace, PALACE_SITE, PALACE_BEARING, (40000, 6000)),
                                                ("westminster-bridge", bridge, BRIDGE_SITE, BRIDGE_BEARING, (16000, 5000)),
                                                ("london-eye", eye, EYE_SITE, EYE_BEARING, (16000, 5000)),
-                                               ("county-hall", county_hall, CH_SITE, CH_BEARING, (16000, 4000))):
+                                               ("county-hall", county_hall, CH_SITE, CH_BEARING, (16000, 4000)),
+                                               ("westminster-abbey", abbey, ABBEY_SITE, ABBEY_BEARING, (24000, 6000))):
         if only and name not in only:
             continue
         for lod, budget in enumerate(budgets):

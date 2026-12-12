@@ -1,10 +1,12 @@
 """Westminster (the nine routes): tools/assets/westminster.py's models against OSM and the EA 1 m LiDAR.
 
-References: OSM ways 123557148 (Elizabeth Tower), 367642689 (Victoria Tower), 204068874 (London Eye), the carriageway of
-Westminster Bridge (ways 431794367, 1254907848, 920237507, 920237508, 216998718), the EA DSM (Elizabeth Tower's finial about
-100 m OD, the Eye's rim 137-140 m OD, County Hall's lantern about 53 m OD), content/landmarks/SOURCES.md.
+References: OSM ways 123557148 (Elizabeth Tower), 367642689 (Victoria Tower), 204068874 (London Eye), 364313092 (Westminster
+Abbey), the carriageway of Westminster Bridge (ways 431794367, 1254907848, 920237507, 920237508, 216998718), the EA DSM (Elizabeth
+Tower's finial about 100 m OD, the Eye's rim 137-140 m OD, County Hall's lantern about 53 m OD, the Abbey's west towers' roofs
+63-64 m OD and its crossing's lantern 51-53), content/landmarks/SOURCES.md.
 """
 import json
+import math
 import re
 from pathlib import Path
 
@@ -15,7 +17,7 @@ import glb_inspect
 
 ROOT = Path(__file__).resolve().parents[3]
 LANDMARKS = ROOT / "game/assets/models/landmarks"
-MODELS = ("palace-of-westminster", "westminster-bridge", "london-eye", "county-hall")
+MODELS = ("palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey")
 # OSM's carriageway centreline over the bridge, BNG
 BRIDGE_LINE = [(530340.29, 179666.29), (530377.56, 179664.59), (530406.73, 179663.2), (530444.63, 179662.5), (530451.13, 179662.41),
                (530589.01, 179659.91)]
@@ -40,7 +42,8 @@ def test_heritage_lists_each_model_at_its_script_site_with_a_far_lod(name):
     entry = site(name)
     assert entry.get("kit_only") and entry.get("lod1")
     script = (ROOT / "tools/assets/westminster.py").read_text(encoding="utf-8")
-    prefix = {"palace-of-westminster": "PALACE", "westminster-bridge": "BRIDGE", "london-eye": "EYE", "county-hall": "CH"}[name]
+    prefix = {"palace-of-westminster": "PALACE", "westminster-bridge": "BRIDGE", "london-eye": "EYE", "county-hall": "CH",
+              "westminster-abbey": "ABBEY"}[name]
     e, n = re.search(rf"^{prefix}_SITE, {prefix}_BEARING = \(([\d.]+), ([\d.]+)\)", script, re.M).groups()
     assert (float(e), float(n)) == (entry["site"]["e"], entry["site"]["n"])
     near, far = (len(points(name, lod)[1]) for lod in ("", "-lod1"))
@@ -99,3 +102,20 @@ def test_bridge_keeps_the_ridden_carriageway_clear(lod):
     assert (np.abs(off[high]).min(axis=1) >= 1.9).all()
     assert ((off[high] > 0).all(axis=1) | (off[high] < 0).all(axis=1)).all()
     assert 16 < p[:, 2].max() < 19   # the pilasters' triple lamps, about 6 m over the deck: nothing taller
+
+
+def test_abbey_stands_on_its_osm_plan_at_its_lidar_heights():
+    """The frame turns 4 degrees with the church's axis (OSM 364313092): the west towers at x -78..-69, the north transept's front
+    at y 36, Henry VII's chapel to x 80; the towers' roofs 63-64 m OD under their pinnacles, the crossing's lantern 51-53."""
+    p, _ = points("westminster-abbey")
+    s = site("westminster-abbey")["site"]
+    b = math.radians(4.0)
+    de, dn = p[:, 0] - s["e"], p[:, 1] - s["n"]
+    x, y = de * math.cos(b) - dn * math.sin(b), de * math.sin(b) + dn * math.cos(b)
+    assert x.min() > -81.5 and x.max() < 81.5 and y.min() > -36 and y.max() < 38
+    for ty in (10.55, -10.55):
+        tower = (np.abs(x + 73.7) < 6) & (np.abs(y - ty) < 6)
+        assert 66 < p[tower, 2].max() < 73
+    lantern = (np.abs(x - 3) < 7) & (np.abs(y) < 7.5)
+    assert 51 < p[lantern, 2].max() < 56.5
+    assert p[:, 2].max() < 73

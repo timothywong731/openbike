@@ -6,7 +6,7 @@ Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street p
 
 Hyde Park Barracks, the Serpentine Lido, the Joy of Life Fountain and Cumberland Gate Lodge in `models/landmarks/` (M11) are original scripted OpenBike geometry (`tools/assets/hyde_west.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data; their look-only photo references are listed in `content/landmarks/SOURCES.md`.
 
-The Palace of Westminster, Westminster Bridge, the London Eye and County Hall in `models/landmarks/` (the nine routes) are original scripted OpenBike geometry (`tools/assets/westminster.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data; their Historic England list entries and look-only photo references are listed in `content/landmarks/SOURCES.md`.
+The Palace of Westminster, Westminster Bridge, the London Eye, County Hall and Westminster Abbey in `models/landmarks/` (the nine routes) are original scripted OpenBike geometry (`tools/assets/westminster.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data; their Historic England list entries and look-only photo references are listed in `content/landmarks/SOURCES.md`.
 
 ## First-person handlebars
 

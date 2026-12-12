@@ -30,6 +30,7 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-1567699", "palace-of-westminster", true)]
     [InlineData("london_p1", "osm-204068874", "london-eye", true)]
     [InlineData("london_p1", "osm-315860437", "county-hall", true)]
+    [InlineData("london_p1", "osm-364313092", "westminster-abbey", true)]
     [InlineData("london_p1", "osm-33849701", "serpentine-lido", false)]
     [InlineData("london_p1", "osm-24923117", "apsley-gate", false)]
     [InlineData("london_p1", "osm-185548919", "admiralty-arch", false)]

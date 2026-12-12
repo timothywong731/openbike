@@ -34,13 +34,13 @@ public class HeritageSiteTests
     }
 
     [Fact]
-    public void ShippedManifest_IsHeritageDressingsThirtyOneSites_AdmiraltyArchAloneOnTheMall()
+    public void ShippedManifest_IsHeritageDressingsThirtyTwoSites_AdmiraltyArchAloneOnTheMall()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
         var (dir, sites) = HeritageSite.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json")));
         Assert.Equal("res://assets/models/landmarks/", dir);
-        Assert.Equal(31, sites.Length);
+        Assert.Equal(32, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
@@ -50,7 +50,8 @@ public class HeritageSiteTests
         Assert.Contains(new HeritageSite("nelson-column", 530018.74, 180419.57, false), sites);
         Assert.Contains(new HeritageSite("trafalgar-square", 529989, 180525, false), sites);
         // Westminster (the nine routes), each with a far LOD
-        Assert.Equal(["palace-of-westminster", "westminster-bridge", "london-eye", "county-hall"], sites.Where(s => s.Lod1).Select(s => s.Name));
+        Assert.Equal(["palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey"],
+            sites.Where(s => s.Lod1).Select(s => s.Name));
         Assert.All(sites, s => Assert.True(s.E is > 525000 and < 532000 && s.N is > 178000 and < 184000, s.Name));   // central London BNG
     }
 
