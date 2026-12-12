@@ -334,7 +334,7 @@ public partial class Hud : Control {
   // End needs a second tap within 3 s: a stray tap must not throw away the workout.
   void OnEnd() {
     if (_endArmS > 0) { _endArmS = 0; _endTile.Armed = false; EndWorkout?.Invoke(); }
-    else { _endArmS = 3; _endTile.Armed = true; Toast("Tap End again to end the workout", Ui.Warn, 3); }
+    else { _endArmS = 3; _endTile.Armed = true; Toast("Tap End again to finish", Ui.Warn, 3); }
   }
 
   void UpdateWorkout(RideSnapshot s, WorkoutState ws) {

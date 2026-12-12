@@ -59,7 +59,11 @@ public partial class MenuFlyover : Node {
     _shotPng = App.Arg(_args, "--flyover-shot");
     if (App.Arg(_args, "--flyover-perf") is { } p) _perfS = double.Parse(p, CultureInfo.InvariantCulture);
     if (App.Arg(_args, "--flyover-seq") is { } dir) _seq = SeqPlan(dir, App.Arg(_args, "--flyover-seq-at") ?? "1,12.5,24");
-    if (App.Arg(_args, "--flyover-cycle") is { } c) { _cycle = true; _ = Cycle(int.Parse(c, CultureInfo.InvariantCulture)); }
+    if (App.Arg(_args, "--flyover-cycle") is { } c) { // it rides and saves: only into scratch folders, as the e2e runs
+      var err = App.DevRidesDirError(_args, "--flyover-cycle") ?? (App.Arg(_args, "--settings-path") is null ? "--flyover-cycle saves settings: pass a scratch --settings-path" : null);
+      if (err is not null) { GD.PushError(err); App.QuitQuietly(GetTree(), 1); }
+      else { _cycle = true; _ = Cycle(int.Parse(c, CultureInfo.InvariantCulture)); }
+    }
     var main = GetParent();
     main.ChildEnteredTree += n => { if (n is RideScene) { _rides++; Release(now: true); StopMaking(); } }; // before the ride's _Ready builds its world
     main.ChildExitingTree += n => { if (n is RideScene) _rides--; };
@@ -79,7 +83,7 @@ public partial class MenuFlyover : Node {
     _abandon = true;
     var sw = Stopwatch.StartNew();
     while (!t.IsCompleted && sw.Elapsed.TotalSeconds < 10) RenderingServer.ForceSync();
-    if (!t.IsCompleted) return; // Made frees it whenever it ends
+    if (!t.IsCompleted) { GD.PushWarning("[flyover] the worker still making it after 10 s is left to end on its own"); return; } // Made frees it whenever it ends
     if (t.IsCompletedSuccessfully) t.Result?.FreeLoose();
     _making = null;
     GD.Print($"[flyover] stopped making in {sw.Elapsed.TotalMilliseconds:0} ms");
@@ -130,10 +134,11 @@ public partial class MenuFlyover : Node {
     WorldKit? kit = null; var made = new List<Node>();
     AssetLibrary.Abandon = () => _abandon;
     try { return Parts1(first, sw, k => kit = k, made); }
-    catch (OperationCanceledException) { // a ride started: what was made goes now (made on this thread, never in the tree)
+    catch (Exception e) { // a ride started, or it failed: what was made goes now (made on this thread, never in the tree)
       foreach (var n in made) if (IsInstanceValid(n)) n.Free();
       kit?.Dispose();
-      return null;
+      if (e is OperationCanceledException) return null;
+      throw; // Made: the menu keeps its still
     }
     finally { AssetLibrary.Abandon = null; }
   }
@@ -142,7 +147,7 @@ public partial class MenuFlyover : Node {
     static void Check() { if (_abandon) throw new OperationCanceledException(); }
     var warm = new List<Resource>();
     foreach (var dir in WarmDirs)
-      foreach (var f in ResourceLoader.ListDirectory(dir).Where(f => f.EndsWith(".glb", StringComparison.Ordinal))) warm.Add(GD.Load<PackedScene>(dir + f));
+      foreach (var f in ResourceLoader.ListDirectory(dir).Where(f => f.EndsWith(".glb", StringComparison.Ordinal))) { Check(); warm.Add(GD.Load<PackedScene>(dir + f)); }
     warm.Add(GD.Load<Godot.Environment>(RideLook.Style)); RideLook.Lut(); // the light's own loads, off the main thread too
     var rw = App.I.World; var g = rw.Routes[0].Graph; var o = rw.World.Origin;
     var kit = new WorldKit(rw.Area); keep(kit);
@@ -205,7 +210,7 @@ public partial class MenuFlyover : Node {
       return 0;
     }
     var size = RenderSize(); if (_vp!.Size != size) _vp.Size = size;
-    var paused = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized || !GetWindow().HasFocus() && _shotPng is null && _perfS == 0 && _seq is null && !_cycle;
+    var paused = DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized || !GetWindow().HasFocus() && _shotPng is null && _perfS <= 0 && _seq is null && !_cycle;
     _vp.RenderTargetUpdateMode = paused ? SubViewport.UpdateMode.Disabled : SubViewport.UpdateMode.Always;
     if (paused) return _dir!.Alpha;
     var d = _dir!; var p = d.Pose;
@@ -282,17 +287,23 @@ public partial class MenuFlyover : Node {
     if (q.Count == 0) App.QuitQuietly(GetTree());
   }
 
-  // --flyover-cycle n: n times, once the flyover flies, the Ride button, a few seconds' ride, End ride and Back to menu, with the tree's
-  // and the GPU's counts each time it flies (the flyover freed for the ride and made again after it); then quits.
+  // --flyover-cycle n (with --sim, a scratch --settings-path and --rides-dir): n times, once the flyover flies, the Ride button, a few
+  // seconds' ride, End ride and the report's OK, with the tree's and the GPU's counts each time it flies (the flyover freed for the ride
+  // and made again after it); then quits. A step that fails prints [flyover-cycle] FAIL and quits with 1.
   bool _cycle;
   async Task Cycle(int n) {
     var tree = GetTree();
+    try { await CycleSteps(tree, n); }
+    catch (Exception e) { GD.PrintErr($"[flyover-cycle] FAIL {e.GetType().Name}: {e.Message}"); App.QuitQuietly(tree, 1); return; }
+    App.QuitQuietly(tree);
+  }
+  async Task CycleSteps(SceneTree tree, int n) {
     async Task Until(Func<bool> ok) { var t0 = Time.GetTicksMsec(); while (!ok() && Time.GetTicksMsec() - t0 < 120_000) await ToSignal(tree, SceneTree.SignalName.ProcessFrame); }
     async Task Wait(double s) => await ToSignal(tree.CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
     void Press(Func<string, bool> text) => tree.Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && text(b.Text))
       .EmitSignal(BaseButton.SignalName.Pressed);
     async Task Counts(string when) {
-      GC.Collect(); GC.WaitForPendingFinalizers(); // wrappers the GC had yet to release go, as the e2e counts
+      Main.CollectForCounts(); // as the e2e counts
       for (var k = 0; k < 3; k++) await ToSignal(tree, SceneTree.SignalName.ProcessFrame);
       GD.Print($"[flyover-cycle] {when}: nodes {tree.GetNodeCount()}, objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}, orphans "
         + $"{Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, video memory {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) / 1048576} MB, flyover {(_vp is null ? "freed" : "in")}");
@@ -306,9 +317,8 @@ public partial class MenuFlyover : Node {
       await Counts($"riding {i + 1}");
       Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.Escape, Pressed = true }); await Wait(1);
       Press(t => t == "End ride"); await Wait(2);
-      Press(t => t == "Back to menu");
+      Press(t => t == "OK"); // the ride report's
     }
-    App.QuitQuietly(tree);
   }
 
   double _perfT; readonly List<double> _built = [], _flying = []; double _draws; ulong _last;
