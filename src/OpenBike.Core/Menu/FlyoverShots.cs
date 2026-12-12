@@ -83,14 +83,15 @@ public sealed class FlyoverDirector {
 /// menu's haze takes what lies past about a kilometre.</summary>
 public static class FlyoverShots {
   public static readonly FlyoverShot[] London = [
-    new("wellington-arch", "Wellington Arch, Hyde Park Corner", 528445, 179799, 17, 12, 160, 205, 230, 170, 45, 62),
+    new("wellington-arch", "Wellington Arch, Hyde Park Corner", 528445, 179799, 17, 12, 190, 220, 210, 160, 56, 60),
     new("victoria-memorial", "The Victoria Memorial and Buckingham Palace", 529157, 179739, 5, 12, 25, 60, 230, 180, 60, 45),
-    new("admiralty-arch", "Admiralty Arch and The Mall", 529968, 180310, 10, 12, 50, 85, 220, 170, 50, 65),
-    new("trafalgar-square", "Trafalgar Square", 530019, 180420, 11, 22, 60, 100, 240, 200, 70, 58),
-    new("marble-arch", "Marble Arch", 527852, 180968, 30, 8, 30, 70, 190, 150, 40, 55),
+    new("admiralty-arch", "Admiralty Arch from The Mall", 529968, 180310, 10, 10, 218, 232, 300, 240, 38, 44, FovDeg: 50),
+    new("trafalgar-square", "Trafalgar Square and the National Gallery", 530019, 180420, 11, 20, 165, 195, 200, 150, 55, 48, FovDeg: 50),
+    new("marble-arch", "Marble Arch", 527852, 180968, 30, 8, 150, 190, 170, 120, 30, 38),
     new("serpentine-bridge", "The Serpentine Bridge", 526920, 180173, 17, 4, 255, 290, 230, 180, 35, 48),
-    new("serpentine-lido", "The Serpentine and its Lido", 527140, 179995, 17, 4, 60, 100, 230, 190, 40, 52),
-    new("regents-terraces", "Regent's Park: York and Cornwall Terraces", 528060, 182140, 33, 12, 330, 15, 320, 260, 55, 70),
-    new("park-crescent", "Park Crescent", 528710, 182080, 30, 10, 170, 200, 140, 120, 95, 105),
+    new("serpentine-lido", "The Serpentine and its Lido", 527140, 179995, 17, 4, 60, 100, 200, 150, 35, 45),
+    new("regents-terraces", "Regent's Park: York and Cornwall Terraces", 528060, 182140, 33, 12, -30, 15, 320, 260, 55, 70),
+    new("park-crescent", "Park Crescent", 528710, 182080, 30, 10, 165, 200, 170, 140, 75, 85),
+    new("cumberland-terrace", "Regent's Park: Cumberland and Chester Terraces", 528720, 182940, 36, 6, 245, 275, 170, 140, 100, 110, FovDeg: 40),
   ];
 }

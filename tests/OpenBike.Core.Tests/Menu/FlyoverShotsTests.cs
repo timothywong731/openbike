@@ -27,11 +27,12 @@ public class FlyoverShotsTests {
     var shots = FlyoverShots.London;
     Assert.Equal(shots.Length, shots.Select(s => s.Id).Distinct().Count());
     foreach (var id in new[] { "wellington-arch", "victoria-memorial", "admiralty-arch", "trafalgar-square", "marble-arch", "serpentine-bridge", "serpentine-lido",
-      "regents-terraces", "park-crescent" })
+      "regents-terraces", "park-crescent", "cumberland-terrace" })
       Assert.Contains(shots, s => s.Id == id);
     foreach (var s in shots) {
       Assert.InRange(s.DurationS, 20, 30);
       Assert.InRange(s.FovDeg, 30, 70);
+      Assert.InRange(Math.Abs(s.ToBearingDeg - s.FromBearingDeg), 10, 90);            // a gentle arc (330 to 15 is -30 to 15: not round the back)
       for (var t = 0.0; t <= s.DurationS; t += 0.5) {
         var p = s.At(t);
         Assert.InRange(p.H - s.GroundH, 25, 120);                                   // a drone's height over the landmark's ground
