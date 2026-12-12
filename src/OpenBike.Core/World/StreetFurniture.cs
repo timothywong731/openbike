@@ -130,6 +130,9 @@ public static class StreetFurniture
 
     public static StreetSpec Spec(string kind) => Specs[kind];
 
+    /// <summary>Every model a placement can choose.</summary>
+    public static IEnumerable<string> Models => Specs.Values.Append(Shelter).Select(s => s.Model).OfType<string>().Concat(Signs.Values).Distinct();
+
     /// <summary>How far a piece keeps off a building's face (its radius beyond): a plain building's face is its OSM outline; a landmark's,
     /// a model standing on OSM footprints the game leaves out (a hero, NearbySite.ReplacedBy, or a Regent's model, RegentsSet.ReplacedBy),
     /// stands FaceM proud of them (its bases, steps, porticos, area railings): LandmarkFaceM unless measured further.</summary>
