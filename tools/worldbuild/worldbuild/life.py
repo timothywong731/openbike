@@ -61,11 +61,11 @@ class _Route:
     def z(self, xy):
         return np.interp([self.line.project(Point(x, y)) for x, y in xy], self.cum, self.zs)
 
-    def offset(self, d):
+    def offset(self, d, min_m=None):
         """Densified offset polyline(s); positive = left of travel. Closed loops go through a buffer, which (unlike
         offset_curve) stays one clean ring where the inside offset would self-intersect at tight bends."""
         if not self.closed:
-            return [_dense(p.coords) for p in _pieces(self.line.offset_curve(d)) if p.length >= MIN_PATH_M]
+            return [_dense(p.coords) for p in _pieces(self.line.offset_curve(d)) if p.length >= (MIN_PATH_M if min_m is None else min_m)]
         cw = signed_area(self.xy) < 0                     # clockwise: left of travel is outside
         g = Polygon(self.xy).buffer(d if cw else -d)
         if g.geom_type == "MultiPolygon":

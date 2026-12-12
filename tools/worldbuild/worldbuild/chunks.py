@@ -272,11 +272,12 @@ def edge_life(osm, edges, names, no_parking=(), tagged_only=()):
         closed = e["from"] == e["to"]
         route = life._Route(pts[:-1] if closed else pts, closed)
         off = e["widthM"] / 2 + PAVEMENT_OUT_M
+        short = min(life.MIN_PATH_M, route.line.length / 2)   # a ride's junction can leave a 14 m edge: it keeps its pavements and lane
         for side, d in (("left", off), ("right", -off)):
-            pav += [(e["id"], side, life._pts(xy, route.z(xy))) for xy in route.offset(d)]
+            pav += [(e["id"], side, life._pts(xy, route.z(xy))) for xy in route.offset(d, short)]
         if not e["cars"]:
             continue
-        onc += [(e["id"], life._pts(xy[::-1], route.z(xy[::-1]))) for xy in route.offset(life.ONCOMING_M)]
+        onc += [(e["id"], life._pts(xy[::-1], route.z(xy[::-1]))) for xy in route.offset(life.ONCOMING_M, short)]
         if e["_road"] not in no_parking:
             bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]])
                      or (life._fallback_bays(route) if e["_road"] not in tagged_only else [])]
@@ -308,7 +309,7 @@ def structures(cid, c):
             + [el for el, b in c["index"] if el.get("tags", {}).get("tourism") == "zoo"
                and b[0] <= bb[2] and b[2] >= bb[0] and b[1] <= bb[3] and b[3] >= bb[1]]}   # buildings by centre; the zoo keeps its style
     return (buildings.extract(mine, c["dtm"], c["dsm"], c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
-            buildings.arches(mine, c["edges"], c["dtm"], c["dsm"]))
+            buildings.arches(mine, c["edges"], c["dtm"], c["dsm"], c.get("edge_xyz")))
 
 
 def write(out, cid, c):

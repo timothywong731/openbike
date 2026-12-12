@@ -28,6 +28,7 @@ def test_parse_reads_the_overpass_selectors_the_passes_use():
     assert pbf.matches("w", {"highway": "primary", "name": "Strand"}, pbf.parse(['way["highway"]["name"~"^Str"]']))
     assert not pbf.matches("n", {"highway": "primary", "name": "Strand"}, pbf.parse(['way["highway"]']))
     assert pbf.matches("r", {"natural": "water"}, pbf.parse(['nwr["natural"="water"]']))
+    assert pbf.matches("n", {"name": "Cabmen's Shelter"}, pbf.parse(['nwr["name"~"[Cc]abmen"]']))
     with pytest.raises(ValueError):
         pbf.parse(['way["highway"](around:10)'])
 

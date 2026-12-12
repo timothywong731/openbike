@@ -115,11 +115,13 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
     return out
 
 
-def arches(osm, edges, dtm_paths, dsm_paths) -> list:
+def arches(osm, edges, dtm_paths, dsm_paths, decks=None) -> list:
     """Buildings a network edge runs through (Wellington Arch, Admiralty Arch): extract() never extrudes them (they meet the
     edge corridor); the game builds an arch with an opening over the road instead. edges: [(centreline LineString, width_m)].
     -> [{id, name, footprint, base_h, height_m, e, n, heading_rad, clear_opening_width_m}]: (e, n) is the middle of the
-    longest passage through the footprint and heading_rad the edge's bearing there (from -> to, as TrackSample.HeadingRad)."""
+    longest passage through the footprint and heading_rad the edge's bearing there (from -> to, as TrackSample.HeadingRad).
+    decks: the edges' centrelines with their heights (z), in the same order: a building the road passes over rather than through
+    (its roof within a metre of the road there: the BFI under Waterloo Bridge) is no arch."""
     out = []
     for tags, geom, wid in osmmod.polygons(osm):
         if not _drawn(tags):
@@ -127,13 +129,15 @@ def arches(osm, edges, dtm_paths, dsm_paths) -> list:
         for k, poly in enumerate(getattr(geom, "geoms", [geom])):
             if poly.is_empty or poly.area < 10:
                 continue
-            runs = [(g, w) for x, w in ((line.intersection(poly), w) for line, w in edges)
+            runs = [(g, w, i) for i, (x, w) in enumerate((line.intersection(poly), w) for line, w in edges)
                     for g in getattr(x, "geoms", [x]) if g.geom_type == "LineString" and g.length > 0]
             m = _measure(tags, poly, dtm_paths, dsm_paths) if runs else None
             if m is None:
                 continue
-            run, width = max(runs, key=lambda r: r[0].length)
+            run, width, i = max(runs, key=lambda r: r[0].length)
             mid, (a, b) = run.interpolate(0.5, normalized=True), (run.coords[0], run.coords[-1])
+            if decks is not None and decks[i].interpolate(decks[i].project(mid)).z > m[0] + m[1] - 1.0:
+                continue
             out.append({"id": f"osm-{wid}" + (f"-{k}" if k else ""), "name": tags.get("name", ""), "footprint": _footprint(poly),
                         "base_h": round(m[0], 3), "height_m": round(m[1], 2), "e": round(mid.x, 2), "n": round(mid.y, 2),
                         "heading_rad": round(math.atan2(b[0] - a[0], b[1] - a[1]), 6),

@@ -297,7 +297,7 @@ def _build_network(area, cfg, out):
         "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
-        "road_buf": chunks.corridor(centres), "edges": centres,
+        "road_buf": chunks.corridor(centres), "edges": centres, "edge_xyz": [LineString(p) for p in xyz],
         "net": net, "decks": landcover.decks(osm, net), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),

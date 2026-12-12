@@ -441,7 +441,7 @@ def _decompose(router, laps, roads, paths):
                  if t.get("bridge", "no") not in ("no", "building_passage")]
         new_roads.append({
             "id": rid, "name": name, "osm_names": sorted({t["name"] for t in tags if t.get("name")}) or [""],
-            "line": [xy[u] for u in c], "ways": {w for w, _ in legs}, "routed": True,
+            "line": [xy[u] for u in c], "ways": {w for w, _ in legs}, "routed": True, "ease_points": EASE_PTS,
             "highways": sorted({t["highway"] for t in tags}),
             "width_m": float(min(MAX_W, max(MIN_W, highway_width(lead)))),
             "cars": any(t["highway"] not in SHARED | {"cycleway"} and t.get("motor_vehicle") != "no" for t in tags),
@@ -456,6 +456,8 @@ def _decompose(router, laps, roads, paths):
     return Plan(new_roads, laps_out, [xy[u] for u in sorted(turn)], {k: [xy[u] for u in p] for k, p in paths.items()}, tracks)
 
 
+EASE_PTS = 8      # a ride's road turns street corners: eased over +-8 points (16 m), not network.EASE_PTS's 5, so the camera rounds
+                  # them (over 12 the line cuts the City's corners into the buildings)
 LOOK_M = 120.0   # a bridge's end on lower ground (an approach viaduct the DTM removes too) takes the highest ground this far on,
 RISE_M = 1.0     # if it is this much higher
 MAX_GRADE = 0.12  # steeper than this is the DTM's steps, not a road (the ramps up to Westferry Circus's upper level read 38 %):
@@ -492,11 +494,13 @@ def profile(track, legs, dtm_sample):
             deck[a - 1 - int(np.nanargmax(before)) + 1:a] = True
         if b < len(h) and np.isfinite(after).any() and np.nanmax(after) - after[0] > RISE_M:
             deck[b:b + int(np.nanargmax(after))] = True
+    raw = h.copy()
     h[deck] = np.nan
     bad = np.isnan(h)
     if bad.all():
         raise ValueError("no DTM along a ride")
     h[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), h[~bad])
+    h = np.where(deck & (raw > h), raw, h)   # where the DTM keeps an approach span as ground (Kew Bridge's south end), the deck rides on it
     return cum, s, limit(smooth(h, 2.0, 15.0, closed=False), 2.0)
 
 

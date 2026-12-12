@@ -12,7 +12,7 @@ import numpy as np
 
 from .geo import wgs84_to_bng
 
-_SEL = re.compile(r'^(node|way|relation|nwr)((?:\[[^\]]+\])+)$')
+_SEL = re.compile(r'^(node|way|relation|nwr)(\[.+\])$')   # the filters are checked by _COND (a regex value may hold brackets)
 _COND = re.compile(r'\["([^"]+)"(?:([=~])"([^"]*)")?\]')
 SAMPLE_M = 50.0   # a long segment is tested for the region every this far along it, not only at its ends
 KINDS = {"node": "n", "way": "w", "relation": "r"}
