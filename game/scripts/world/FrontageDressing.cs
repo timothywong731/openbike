@@ -50,11 +50,11 @@ internal sealed class FrontageDressing : IDisposable {
     if (!ResourceLoader.Exists(path)) return null;
     var scene = GD.Load<PackedScene>(path);
     var node = scene.Instantiate<Node3D>();
-    // Keep imported LODs and the shadow mesh on the shared, origin-aligned bay.
+    // The imported mesh itself, with its LODs and shadow mesh, shared by every bay (never changed): a Duplicate would read its surfaces
+    // back from the RenderingServer, a GPU stall of about a frame each (the menu flyover makes the kit while the menu shows).
     var mesh = (node as MeshInstance3D ?? node.GetChildren().OfType<MeshInstance3D>().SingleOrDefault())?.Mesh;
-    var copy = mesh?.Duplicate() as Mesh;
     node.Free();
-    return copy;
+    return mesh;
   }
 
   public sealed class Chunk(FrontageDressing kit, LondonFrontages site, Heightmap ground) {

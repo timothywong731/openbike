@@ -92,14 +92,15 @@ public partial class MenuFlyover : Node {
   public override void _Process(double delta) {
     if (++_frames < 3) return; // the menu's first frames first
     Perf(delta);
-    if (_making is { IsCompleted: true } done) Made(done);
+    var made = false;
+    if (_making is { IsCompleted: true } done) { Made(done); made = true; } // nothing else that frame: its new viewport's first render
     else if (_making is not null && !_abandon && delta < 1.05 / 60) Pump(); // only into a frame with time to spare
     if (_dying is not null) FreeSome();
     if (_vp is not null && (!Wanted || Key != _builtFor)) Release(now: false); // hidden now, freed a node a frame
     _wantedS = Wanted ? _wantedS + delta : 0;
     if (_vp is null && _making is null && _dying is null && _wantedS > WaitS) Make(); // not for a menu passed through on the way to a ride
     var alpha = 0.0;
-    if (_vp is not null) alpha = Fly(delta);
+    if (_vp is not null && !made) alpha = Fly(delta);
     foreach (var v in Views) { v.Texture = alpha > 0 ? _vp!.GetTexture() : null; v.SelfModulate = new Color(1, 1, 1, (float)alpha); }
   }
 
@@ -111,8 +112,9 @@ public partial class MenuFlyover : Node {
     _making = Task.Run(() => Parts0(first));
   }
 
-  /// <summary>The kit reads every model's surfaces back from the RenderingServer; from a worker each read waits for the main thread to run
-  /// the server's queue, once a frame (about 16 s for the kit). Running it a few more times a frame, within a budget, halves that.</summary>
+  /// <summary>The first launch after an install reads every kit model's surfaces back from the RenderingServer (later ones read them from
+  /// disk, AssetLibrary.OnDisk); from a worker each read waits for the main thread to run the server's queue, once a frame. Running it a few
+  /// more times a frame, within a budget, halves that.</summary>
   static void Pump() {
     var sw = Stopwatch.StartNew();
     while (sw.Elapsed.TotalMilliseconds < PumpMs) RenderingServer.ForceSync();
@@ -313,7 +315,7 @@ public partial class MenuFlyover : Node {
   TimeSpan _gcPause; int _gc2;
   readonly List<string> _slow = []; double _gpu, _gpuMax; int _gpuN;
   void Perf(double delta) {
-    if (_perfS <= 0) return;
+    if (_perfS <= 0) { _frameNote = ""; return; } // a frame's notes, kept only for --flyover-perf's slow frames
     var now = Time.GetTicksUsec(); var dt = _last == 0 ? 0 : (now - _last) / 1e6; _last = now;
     if (dt == 0) return;
     _perfT += dt;

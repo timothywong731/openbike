@@ -14,23 +14,26 @@ internal static class ParkKitDressing {
   static readonly float LodM = BatchLod.SwitchM(TileM, FadeM);
   const double PlanterR = .42, CrossingClearM = 2.5;
 
-  /// <summary>A model's triangles (positions, normals, linear colours, indices) and its size, copied off the GPU-side mesh once.</summary>
+  /// <summary>A model's triangles (positions, normals, linear colours, indices) and its size, copied once (AssetLibrary.Surfaces).</summary>
   internal sealed record Part(Vector3[] V, Vector3[] N, Color[] C, int[] I, Vector3 Size);
 
   /// <summary>The kit's models as plain data for chunk workers to merge, and the one finish material they share.</summary>
   internal sealed record Models(Dictionary<string, Part> Parts, Material? Finish);
 
+  /// <summary>The kit's model names (without their -lod1s).</summary>
+  internal static IEnumerable<string> Names => ParkKit.Kinds.Select(ParkKit.Model).OfType<string>().Concat([Baskets, Planter, Meter]).Distinct();
+
   /// <summary>The kit's models out of the loaded urban kit (main thread, at load). Every surface goes into one part: the K6's glazing
   /// takes the finish material too.</summary>
   internal static Models? Load(Dictionary<string, ArrayMesh> urban) {
-    var names = ParkKit.Kinds.Select(ParkKit.Model).OfType<string>().Concat([Baskets, Planter, Meter]).Distinct();
     var parts = new Dictionary<string, Part>();
     Material? finish = null;
-    foreach (var name in names.SelectMany(n => new[] { n, n + "-lod1" })) {
+    foreach (var name in Names.SelectMany(n => new[] { n, n + "-lod1" })) {
       if (!urban.TryGetValue(name, out var mesh)) continue;
       List<Vector3> v = [], nm = []; List<Color> c = []; List<int> idx = [];
-      for (var s = 0; s < mesh.GetSurfaceCount(); s++) {
-        var a = mesh.SurfaceGetArrays(s);
+      var surfaces = AssetLibrary.Surfaces(mesh);
+      for (var s = 0; s < surfaces.Count; s++) {
+        var a = surfaces[s];
         var mat = mesh.SurfaceGetMaterial(s);
         finish ??= mat;
         var sv = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
