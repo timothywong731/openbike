@@ -100,6 +100,49 @@ public static class LondonFacades
         ["Waterloo Place"] = new([(Stone, 70), (Stucco, 30)], .1, .4, Stone, Palazzi: true),
         ["St James's Square"] = new([(Stone, 50), (Stock, 30), (Stucco, 20)], 0, .5, Stone, Palazzi: true),
         ["Carlton House Terrace"] = new([(Stucco, 80), (Stone, 20)], 0, .3, Stucco, Palazzi: true),
+        // The nine routes' main streets (their buildings' OSM tags win, as above). The City: Portland-stone banks and offices,
+        // post-war and modern glass between them.
+        ["Fleet Street"] = new([(Stone, 55), (Stock, 15), (Red, 15), (Modern, 15)], .8, .35, Stone, Domes: .2),
+        ["Ludgate Hill"] = new([(Stone, 70), (Stock, 10), (Modern, 20)], .8, .3, Stone),
+        ["Cheapside"] = new([(Stone, 45), (Modern, 35), (Glass, 15), (Red, 5)], .85, .2, Stone),
+        ["Poultry"] = new([(Stone, 80), (Modern, 20)], .6, .2, Stone, Palazzi: true),
+        ["Cornhill"] = new([(Stone, 85), (Modern, 15)], .6, .3, Stone, Palazzi: true),
+        ["Threadneedle Street"] = new([(Stone, 85), (Modern, 15)], .3, .3, Stone, Palazzi: true),
+        ["Lombard Street"] = new([(Stone, 80), (Modern, 20)], .3, .3, Stone, Palazzi: true),
+        ["King William Street"] = new([(Stone, 75), (Modern, 25)], .5, .3, Stone),
+        ["Leadenhall Street"] = new([(Glass, 40), (Modern, 35), (Stone, 25)], .4, .1, Stone),
+        ["Queen Victoria Street"] = new([(Stone, 60), (Modern, 30), (Red, 10)], .3, .3, Stone),
+        ["Cannon Street"] = new([(Stone, 45), (Modern, 40), (Glass, 15)], .4, .2, Stone),
+        ["Eastcheap"] = new([(Stone, 50), (Red, 25), (Modern, 25)], .6, .3, Stone),
+        ["Great Tower Street"] = new([(Stone, 40), (Modern, 40), (Glass, 20)], .5, .2, Stone),
+        ["Upper Thames Street"] = new([(Modern, 60), (Stone, 25), (Glass, 15)], .05, .1, Stone),
+        // South Bank and Southwark: stock-brick warehouses and terraces, post-war concrete.
+        ["Borough High Street"] = new([(Stock, 50), (Red, 20), (Stone, 15), (Modern, 15)], .9, .3, Stucco),
+        ["Tooley Street"] = new([(Stock, 50), (Modern, 30), (Stone, 10), (Glass, 10)], .5, .2, Stone),
+        ["Southwark Street"] = new([(Stock, 35), (Red, 15), (Stone, 20), (Modern, 30)], .3, .2, Stone),
+        ["Blackfriars Road"] = new([(Stock, 40), (Modern, 45), (Glass, 15)], .5, .15, Stone),
+        ["Waterloo Road"] = new([(Stock, 45), (Modern, 35), (Red, 20)], .6, .2, Stucco),
+        ["Westminster Bridge Road"] = new([(Stock, 40), (Modern, 40), (Stone, 20)], .4, .2, Stone),
+        // Kensington and Knightsbridge: red-brick and terracotta mansion blocks, stucco, stone stores.
+        ["Kensington High Street"] = new([(Red, 35), (Stone, 30), (Stucco, 15), (Modern, 20)], .95, .45, Stone, Stores: true, Domes: .25),
+        ["Kensington Road"] = new([(Red, 40), (Stucco, 35), (Stone, 25)], .2, .5, Stucco),
+        ["Brompton Road"] = new([(Red, 45), (Stone, 30), (Stucco, 15), (Modern, 10)], .9, .5, Stone, Stores: true, Domes: .3),
+        // Chiswick, Hammersmith, Barnes, Putney: Victorian and Edwardian parades, terraces and villas.
+        ["Chiswick High Road"] = new([(Red, 40), (Stock, 35), (Stucco, 10), (Modern, 15)], .9, .35, Stucco),
+        ["King Street"] = new([(Red, 35), (Stock, 30), (Modern, 25), (Stone, 10)], .95, .3, Stone),
+        ["Hammersmith Road"] = new([(Red, 35), (Stock, 25), (Stone, 20), (Modern, 20)], .5, .3, Stone),
+        ["Shepherds Bush Road"] = new([(Stock, 45), (Red, 35), (Stucco, 10), (Modern, 10)], .6, .3, Stucco),
+        ["Putney High Street"] = new([(Red, 40), (Stock, 30), (Stone, 10), (Modern, 20)], .95, .35, Stucco),
+        ["Upper Richmond Road"] = new([(Red, 40), (Stock, 30), (Modern, 30)], .4, .3, Stucco),
+        ["Castelnau"] = new([(Stock, 50), (Stucco, 30), (Red, 20)], .05, .4, Stucco),
+        // Richmond: Georgian brick round the green and up the hill, Victorian shops in the town.
+        ["George Street"] = new([(Georgian, 35), (Stock, 30), (Red, 20), (Stone, 15)], .95, .45, Stucco),
+        ["Hill Rise"] = new([(Georgian, 50), (Stock, 30), (Stucco, 20)], .7, .5, Stucco),
+        ["Richmond Hill"] = new([(Georgian, 60), (Stock, 25), (Stucco, 15)], .1, .55, Stucco),
+        ["Kew Road"] = new([(Stock, 40), (Red, 40), (Georgian, 10), (Modern, 10)], .3, .35, Stucco),
+        // Docklands: converted stock-brick warehouses, then glass and concrete.
+        ["Westferry Road"] = new([(Modern, 50), (Glass, 25), (Stock, 25)], .1, .05, Stone),
+        ["Narrow Street"] = new([(Stock, 70), (Modern, 30)], .05, .1, Stone),
     };
 
     /// <summary>Does the street have a profile (its buildings' masonry, shops and roofs follow it)?</summary>

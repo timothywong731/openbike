@@ -50,7 +50,8 @@ public sealed class LondonFrontages
         var all = edges.ToArray();
         foreach (var e in all)
             _routeViews.Add(e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), Math.Max(4, e.WidthM) / 2);
-        var main = all.Where(e => IsRoad(e.Id))
+        // The rides' roads (worldbuild rides.py) on a street with a profile (LondonFacades) are fronted as the main roads are.
+        var main = all.Where(e => IsRoad(e.Id) || !IsParkFrontage(e.Id) && e.BaseId != "the-mall" && LondonFacades.IsStyledStreet(e.RoadName))
             .Select(e => (Id: e.BaseId, e.WidthM, e.Points.Select(p => new[] { p.E, p.N, p.H }).ToArray(), e.RoadName)).ToArray();
         var district = new LineIndex();
         foreach (var road in main) district.Add(road.Item3, 0);
