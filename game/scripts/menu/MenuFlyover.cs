@@ -59,7 +59,11 @@ public partial class MenuFlyover : Node {
     _shotPng = App.Arg(_args, "--flyover-shot");
     if (App.Arg(_args, "--flyover-perf") is { } p) _perfS = double.Parse(p, CultureInfo.InvariantCulture);
     if (App.Arg(_args, "--flyover-seq") is { } dir) _seq = SeqPlan(dir, App.Arg(_args, "--flyover-seq-at") ?? "1,12.5,24");
-    if (App.Arg(_args, "--flyover-cycle") is { } c) { _cycle = true; _ = Cycle(int.Parse(c, CultureInfo.InvariantCulture)); }
+    if (App.Arg(_args, "--flyover-cycle") is { } c) { // it rides and saves: only into scratch folders, as the e2e runs
+      var err = App.DevRidesDirError(_args, "--flyover-cycle") ?? (App.Arg(_args, "--settings-path") is null ? "--flyover-cycle saves settings: pass a scratch --settings-path" : null);
+      if (err is not null) { GD.PushError(err); App.QuitQuietly(GetTree(), 1); }
+      else { _cycle = true; _ = Cycle(int.Parse(c, CultureInfo.InvariantCulture)); }
+    }
     var main = GetParent();
     main.ChildEnteredTree += n => { if (n is RideScene) { _rides++; Release(now: true); StopMaking(); } }; // before the ride's _Ready builds its world
     main.ChildExitingTree += n => { if (n is RideScene) _rides--; };
@@ -282,11 +286,17 @@ public partial class MenuFlyover : Node {
     if (q.Count == 0) App.QuitQuietly(GetTree());
   }
 
-  // --flyover-cycle n: n times, once the flyover flies, the Ride button, a few seconds' ride, End ride and Back to menu, with the tree's
-  // and the GPU's counts each time it flies (the flyover freed for the ride and made again after it); then quits.
+  // --flyover-cycle n (with --sim, a scratch --settings-path and --rides-dir): n times, once the flyover flies, the Ride button, a few
+  // seconds' ride, End ride and the report's OK, with the tree's and the GPU's counts each time it flies (the flyover freed for the ride
+  // and made again after it); then quits. A step that fails prints [flyover-cycle] FAIL and quits with 1.
   bool _cycle;
   async Task Cycle(int n) {
     var tree = GetTree();
+    try { await CycleSteps(tree, n); }
+    catch (Exception e) { GD.PrintErr($"[flyover-cycle] FAIL {e.GetType().Name}: {e.Message}"); App.QuitQuietly(tree, 1); return; }
+    App.QuitQuietly(tree);
+  }
+  async Task CycleSteps(SceneTree tree, int n) {
     async Task Until(Func<bool> ok) { var t0 = Time.GetTicksMsec(); while (!ok() && Time.GetTicksMsec() - t0 < 120_000) await ToSignal(tree, SceneTree.SignalName.ProcessFrame); }
     async Task Wait(double s) => await ToSignal(tree.CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
     void Press(Func<string, bool> text) => tree.Root.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.IsVisibleInTree() && text(b.Text))
@@ -306,9 +316,8 @@ public partial class MenuFlyover : Node {
       await Counts($"riding {i + 1}");
       Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.Escape, Pressed = true }); await Wait(1);
       Press(t => t == "End ride"); await Wait(2);
-      Press(t => t == "Back to menu");
+      Press(t => t == "OK"); // the ride report's
     }
-    App.QuitQuietly(tree);
   }
 
   double _perfT; readonly List<double> _built = [], _flying = []; double _draws; ulong _last;
