@@ -22,6 +22,8 @@ MERGE_M = 8.0     # junction points this close are one node
 GAP_M = 8.0       # an OSM way ending this close to another way is joined to it (crossings and cycle tracks often leave gaps)
 STEP_M = 2.0
 RAMP_M = 30.0     # height steps between roads at a node are ramped in over this distance
+FLAT_M = 6.0      # a ride's road keeps its node's height this far out: no step where it meets a road (Duke of Wellington Place rose
+                  # 0.2 m in its first 2 m at Hyde Park Corner, its road markings standing in Wellington Arch's lane)
 EASE_PTS = 5      # open edges are eased by a moving average of +-5 points (10 m), twice, ends pinned: no kinks in the camera
 MAX_ENDS = 4      # the junction prompt offers left/straight/right/back: a crossroads at most
 BIKES_IN = {"yes", "designated", "permissive"}   # bicycle=* values that open an access=no way to riders
@@ -349,10 +351,14 @@ def graph(roads, heights, stops=()):
         lat, lon = bng_to_wgs84(*nodes[k])
         out_nodes.append({"id": nid[k], "e": round(nodes[k][0], 2), "n": round(nodes[k][1], 2), "h": round(nh[k], 3),
                           "lat": round(float(lat), 7), "lon": round(float(lon), 7)})
-    def ramped(xy, h0, ka, kb, ramp_m):
+    def ramped(xy, h0, ka, kb, ramp_m, routed=False):
         a = np.asarray(xy)
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))])
         ramp = min(ramp_m, s[-1] / 2)
+        if routed:   # a ride's road lies flat at its node's height for FLAT_M (across the road it meets), then blends to its own
+            flat = min(FLAT_M, ramp / 2)
+            wa, wb = (np.clip((ramp - x) / (ramp - flat), 0, 1) for x in (s, s[-1] - s))
+            return h0 + (nh[ka] - h0) * wa + (nh[kb] - h0) * wb * (1 - wa)
         return h0 + (nh[ka] - h0[0]) * np.clip(1 - s / ramp, 0, 1) + (nh[kb] - h0[-1]) * np.clip(1 - (s[-1] - s) / ramp, 0, 1)
     edges = []
     for e in raw:
@@ -362,7 +368,7 @@ def graph(roads, heights, stops=()):
             w = e["whole"]
             h = ramped(w["xy"], np.asarray(w["h"]), w["from"], w["to"], ramp_m)[e["at"][0]:e["at"][1] + 1]
         else:
-            h = ramped(e["xy"], np.asarray(e["h"]), e["from"], e["to"], ramp_m)
+            h = ramped(e["xy"], np.asarray(e["h"]), e["from"], e["to"], ramp_m, e["road"].get("routed", False))
         lat, lon = bng_to_wgs84(a[:, 0], a[:, 1])
         pts = [{"e": round(float(x), 2), "n": round(float(y), 2), "h": round(float(z), 3), "lat": round(float(la), 7), "lon": round(float(lo), 7)}
                for (x, y), z, la, lo in zip(a, h, lat, lon)]

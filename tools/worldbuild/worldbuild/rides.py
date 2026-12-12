@@ -45,14 +45,15 @@ ALT_M = 25.0       # a pin may take any snap vertex this much further than the n
 SNAP_M = 150.0     # a pin snaps to the nearest street vertex this close (a hint names the street: then up to HINT_M)
 HINT_M = 450.0
 MIN_RUN_M = 30.0   # a chain's stretch of one street shorter than this stays with the stretch before it (no road for a junction's mouth)
-MIN_W, MAX_W = 4.0, 12.0   # a chain's ribbon width: its main way's (OSM width, else its class's default) within these
+MIN_W, MAX_W = 5.0, 12.0   # a chain's ribbon width: its main way's (OSM width, else its class's default) within these (at 4 m a
+                           # sign at the kerb of a narrow street, Procter Street's, overhung the 1.9 m lane)
 
 
-def cost(tags, allow=()):
+def cost(tags, allow=(), avoid=()):
     """Metre weight of a way for a cycle, or None where cycles may not ride. `allow`: names opened by the ride's config whatever
-    their access tags (a commented exception: the owner named them)."""
+    their access tags (a commented exception: the owner named them); `avoid`: names the rides keep off."""
     hw = tags.get("highway", "")
-    if hw not in COST or tags.get("area") == "yes" or underground(tags) or tags.get("indoor") == "yes":
+    if hw not in COST or tags.get("area") == "yes" or underground(tags) or tags.get("indoor") == "yes" or tags.get("name") in avoid:
         return None
     if tags.get("name") in allow:
         return COST[hw]
@@ -96,7 +97,7 @@ def slug(name):
 class Router:
     """The ways' graph: vertices are OSM points (network._key), legs carry their weight and way id."""
 
-    def __init__(self, lines, roads, allow=()):
+    def __init__(self, lines, roads, allow=(), avoid=()):
         self.adj = defaultdict(dict)   # u -> v -> (weight, way id)
         self.xy, self.tags, self.way_of = {}, {}, {}
         self.legal = set()             # directed legs a cycle may ride as signed
@@ -104,7 +105,7 @@ class Router:
         self.street = set()            # vertices on a way that is not a footway, path or cycle crossing: where a bare pin snaps
         self.names = defaultdict(set)  # vertex -> names of its ways
         for t, p, i in lines:
-            k = cost(t, allow)
+            k = cost(t, allow, avoid)
             if k is None or len(p) < 2:
                 continue
             fwd, bwd = directions(t, allow)
@@ -299,9 +300,9 @@ class Plan:
 
 
 def plan(rides, lines, roads, allow=()):
-    """rides: [{id, name, pins: [[lat, lon(, street)]], close}]; lines: (tags, [(e, n)], way id) highways; roads: network.centrelines.
+    """rides: [{id, name, pins: [[lat, lon(, street)]], allow, avoid}]; lines: (tags, [(e, n)], way id) highways; roads: network.centrelines.
     -> Plan."""
-    router = Router(lines, roads, set(allow) | {n for rc in rides for n in rc.get("allow", [])})
+    router = Router(lines, roads, set(allow) | {n for rc in rides for n in rc.get("allow", [])}, {n for rc in rides for n in rc.get("avoid", [])})
     laps, paths = [], {}
     for rc in rides:
         out = router.route(rc["pins"])
