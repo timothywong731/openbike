@@ -37,7 +37,8 @@ public partial class HeritageDressing : Node3D {
       var at = new Vector3(p.X, p.Y, p.Z);
       var meshes = Place(dir + model + ".glb", at);
       // A tall hero shows from further off (St Paul's, the Shard: 20 m of range a metre of height, to the camera's far plane); one with
-      // an authored far LOD swaps to it once its near side is NearM off (art bible section 6, as StatueDressing)
+      // an authored far LOD swaps to it once its near side is NearM off. The LOD0s stay within the art bible's 15 000-triangle middle
+      // LOD (section 5), so they hold to its 600 m and the far LOD (at most 4 000) takes over there; fades as StatueDressing's
       var box = meshes.Select(m => m.GetAabb()).Aggregate((a, b) => a.Merge(b));
       var far = Math.Clamp(20 * box.Size.Y, FarM, SkylineM);
       var near = lod1 && ResourceLoader.Exists(dir + model + "-lod1.glb") ? NearM + Math.Max(box.Size.X, box.Size.Z) / 2 : far;
@@ -47,7 +48,7 @@ public partial class HeritageDressing : Node3D {
     }
   }
 
-  const float NearM = 150, FadeM = 10, FarM = 1500, SkylineM = 6000;
+  const float NearM = 600, FadeM = 10, FarM = 1500, SkylineM = 6000;
 
   List<MeshInstance3D> Place(string path, Vector3 at) {
     var node = GD.Load<PackedScene>(path).Instantiate<Node3D>();

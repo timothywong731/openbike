@@ -50,12 +50,13 @@ public class HeritageSiteTests
         Assert.Contains(new HeritageSite("nelson-column", 530018.74, 180419.57, false), sites);
         Assert.Contains(new HeritageSite("trafalgar-square", 529989, 180525, false), sites);
         Assert.All(sites, s => Assert.True(s.E is > 525000 and < 534000 && s.N is > 178000 and < 184000, s.Name));   // central London BNG
-        // the City and the river (tools/assets/city_survey.json's origins), each with its authored far LOD
-        string[] city = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england", "the-shard"];
+        // the City and the river (tools/assets/city_survey.json's origins), each but the Shard (124 triangles) with its authored far LOD
+        string[] city = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england"];
         Assert.Equal(city, sites.Where(s => s.Lod1).Select(s => s.Name));
         Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true), sites);
         Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44, false, true), sites);
-        Assert.Contains(new HeritageSite("the-shard", 532907.75, 180121.57, false, true), sites);
+        Assert.Contains(new HeritageSite("the-shard", 532907.75, 180121.57), sites);
+        Assert.False(File.Exists(Path.Combine(root, "game/assets/models/landmarks/the-shard-lod1.glb")));
         foreach (var name in city)
             foreach (var file in new[] { name, name + "-lod1" })
                 Assert.True(File.Exists(Path.Combine(root, "game/assets/models/landmarks", file + ".glb")), file);

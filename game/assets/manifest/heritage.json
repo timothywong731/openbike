@@ -33,6 +33,6 @@
   {"name": "st-pauls-cathedral", "kit_only": true, "lod1": true, "site": {"e": 532054.4, "n": 181142.44}},
   {"name": "royal-exchange", "kit_only": true, "lod1": true, "site": {"e": 532830.48, "n": 181145.6}},
   {"name": "bank-of-england", "kit_only": true, "lod1": true, "site": {"e": 532732.57, "n": 181205.28}},
-  {"name": "the-shard", "kit_only": true, "lod1": true, "site": {"e": 532907.75, "n": 180121.57}}
+  {"name": "the-shard", "kit_only": true, "site": {"e": 532907.75, "n": 180121.57}}
  ]
 }

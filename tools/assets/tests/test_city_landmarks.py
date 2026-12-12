@@ -5,6 +5,7 @@ _city_survey.py) and the lane rule along every mapped carriageway near them.
 import json
 import math
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +22,7 @@ HERITAGE = {a["name"]: a for a in json.loads((ROOT / "game/assets/manifest/herit
 MODELS = {"tower-bridge": "tower-bridge", "tower-of-london": "tower-of-london", "st-pauls-cathedral": "st-pauls",
           "royal-exchange": "royal-exchange", "bank-of-england": "bank-of-england", "the-shard": "the-shard"}
 LANE, LOW, HIGH = 1.9, .15, 2.3   # game/scripts/LaneCheck.cs
+LODS = {m: ("",) if m == "the-shard" else ("", "-lod1") for m in MODELS}   # the Shard's 124 triangles need no far LOD
 
 
 def framed(model, suffix=""):
@@ -36,14 +38,15 @@ def framed(model, suffix=""):
 def test_sited_at_the_survey_origin_with_a_far_lod(model):
     entry = HERITAGE[model]
     assert (entry["site"]["e"], entry["site"]["n"]) == tuple(SURVEY[MODELS[model]]["origin"])
-    assert entry.get("kit_only") and entry.get("lod1")
-    near, far = (len(framed(model, s)[1]) for s in ("", "-lod1"))
+    assert entry.get("kit_only") and bool(entry.get("lod1")) == ("-lod1" in LODS[model])
+    assert (LANDMARKS / f"{model}-lod1.glb").exists() == ("-lod1" in LODS[model])
+    near, far = (len(framed(model, s)[1]) for s in ("", LODS[model][-1]))
     assert near <= 20000 and far <= 4000 and far <= near            # art bible: well inside a hero's 50k and its 4k far LOD
 
 
 @pytest.mark.parametrize("model", MODELS)
 def test_every_primitive_carries_the_finish(model):
-    for suffix in ("", "-lod1"):
+    for suffix in LODS[model]:
         gltf, _ = _glb_helpers.read(LANDMARKS / f"{model}{suffix}.glb")
         assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"]), (model, suffix)
 
@@ -58,7 +61,7 @@ def test_every_primitive_carries_the_finish(model):
 ])
 def test_tops_match_the_lidar(model, top, tol):
     assert abs(framed(model)[0][:, 2].max() - top) < tol
-    assert top - 2.5 < framed(model, "-lod1")[0][:, 2].max() < top + tol   # the far LOD drops the vanes and finials
+    assert top - 2.5 < framed(model, LODS[model][-1])[0][:, 2].max() < top + tol   # the far LOD drops the vanes and finials
 
 
 def test_st_pauls_ball_stands_where_the_dsm_peaks():
@@ -75,6 +78,73 @@ def test_tower_bridge_towers_stand_on_their_piers():
         body = v[(np.abs(v[:, 1] - y) < 7.5) & (np.abs(v[:, 0]) < 11) & (v[:, 2] > 32) & (v[:, 2] < 44)]
         assert abs((body[:, 1].min() + body[:, 1].max()) / 2 - y) < .3 and abs(body[:, 0].min() + body[:, 0].max()) < .6, y
         assert body[:, 0].max() - body[:, 0].min() > 19 and body[:, 1].max() - body[:, 1].min() > 12   # +-10.6 by +-7 m
+
+
+LIDAR = ROOT / "tools/worldbuild/data/raw/lidar"
+
+
+@lru_cache(maxsize=None)
+def dtm_tile(e0, n0):
+    path = LIDAR / "dtm" / f"{e0}_{n0}.tif"
+    if not path.exists():
+        pytest.skip(f"needs the EA LiDAR DTM tile {path.name} (gitignored; _city_survey.py fetches it)")
+    with pytest.importorskip("rasterio").open(path) as src:
+        return src.read(1).astype(float)
+
+
+def dtm(e, n):
+    """The EA 1 m DTM under BNG points, as _city_survey.Lidar reads it."""
+    e0, n0 = (e // 500 * 500).astype(int), (n // 500 * 500).astype(int)
+    out = np.empty(len(e))
+    for te, tn in set(zip(e0.tolist(), n0.tolist())):
+        k = (e0 == te) & (n0 == tn)
+        out[k] = dtm_tile(te, tn)[np.floor(tn + 500 - n[k]).astype(int), np.floor(e[k] - te).astype(int)]
+    return out
+
+
+def underside(model, suffix, cell=.5):
+    """The model's lowest surface over a grid of its plan (a vertical line through each cell's centre; inf off the plan), and the
+    cells' BNG e and n."""
+    mesh = glb_inspect.combine(glb_inspect.load(LANDMARKS / f"{model}{suffix}.glb"))
+    e0, n0 = SURVEY[MODELS[model]]["origin"]
+    v = mesh.vertices
+    tri = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)[mesh.faces]          # x east, y north, z up, from the origin
+    lo = np.floor(tri[:, :, :2].min((0, 1)))
+    low = np.full(np.ceil((tri[:, :, :2].max((0, 1)) - lo) / cell).astype(int) + 1, np.inf)
+    for a, b, c in tri:
+        d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(d) < 1e-9:
+            continue                                                       # upright faces never cross a vertical line
+        (i0, j0), (i1, j1) = (np.floor((np.min([a, b, c], 0)[:2] - lo) / cell).astype(int),
+                              np.ceil((np.max([a, b, c], 0)[:2] - lo) / cell).astype(int))
+        x, y = np.meshgrid(lo[0] + (np.arange(i0, i1) + .5) * cell, lo[1] + (np.arange(j0, j1) + .5) * cell, indexing="ij")
+        s = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / d
+        t = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / d
+        z = np.where((s >= 0) & (t >= 0) & (s + t <= 1), a[2] + s * (b[2] - a[2]) + t * (c[2] - a[2]), np.inf)
+        low[i0:i1, j0:j1] = np.minimum(low[i0:i1, j0:j1], z)
+    e, n = np.meshgrid(e0 + lo[0] + (np.arange(low.shape[0]) + .5) * cell, n0 + lo[1] + (np.arange(low.shape[1]) + .5) * cell,
+                       indexing="ij")
+    return e, n, low
+
+
+def grow(mask, k, outside=False):
+    """The cells within k cells of the mask's (chessboard); outside: whether the grid's surroundings count as in the mask."""
+    p = np.pad(mask, k, constant_values=outside)
+    return np.any([p[k + i:k + i + mask.shape[0], k + j:k + j + mask.shape[1]] for i in range(-k, k + 1) for j in range(-k, k + 1)], 0)
+
+
+@pytest.mark.skipif(not (LIDAR / "dtm").exists(), reason="needs the EA LiDAR tiles (./build.ps1 -World)")
+@pytest.mark.parametrize("model, suffix", [(m, s) for m in MODELS if m != "tower-bridge" for s in LODS[m]])   # the bridge spans the river
+def test_nothing_hangs_just_over_the_ground(model, suffix):
+    """Round the plan's edge (its outer metre) every part that comes down near the street reaches it: the lowest surface is in the
+    ground (at most 0.3 m over the DTM) or a clear overhang 3.5 m or more up (a cornice, an arch, the Tower's bridge). Relief on a
+    wall that reaches the ground (a blind panel a few centimetres proud) is the wall's."""
+    e, n, low = underside(model, suffix)
+    plan = np.isfinite(low)
+    gap = np.where(plan, low, 0) - dtm(e.ravel(), n.ravel()).reshape(e.shape)
+    grounded = plan & (gap <= .3)
+    bad = plan & grow(~plan, 2, True) & (gap > .3) & (gap < 3.5) & ~grow(grounded, 1)
+    assert not bad.any(), (model + suffix, int(bad.sum()), np.column_stack([e[bad], n[bad], gap[bad]])[np.argsort(-gap[bad])][:4].round(2).tolist())
 
 
 def corridor(pts, lift=0.0):
@@ -119,7 +189,7 @@ def near(tris, pts, reach=4.0):
 def test_lane_corridors_of_every_mapped_road_are_clear(model):
     """The lane rule along each OSM carriageway near the landmark, at the survey's road heights (DTM; the deck's DSM profile on
     Tower Bridge, there also 0.35 m either way, for the network's own deck heights)."""
-    for suffix in ("", "-lod1"):
+    for suffix in LODS[model]:
         verts, tris = framed(model, suffix)
         for road in SURVEY[MODELS[model]]["roads"]:
             pts = road["pts"]

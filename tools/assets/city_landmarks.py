@@ -1,5 +1,5 @@
 """The City and Tower Bridge landmarks of the nine routes: Tower Bridge, the Tower of London, St Paul's Cathedral, the Royal Exchange,
-the Bank of England and the Shard, each with its far LOD (<name>-lod1.glb). Blender 5.3, metres, vertex heights OD.
+the Bank of England and the Shard, each but the Shard with its far LOD (<name>-lod1.glb). Blender 5.3, metres, vertex heights OD.
 
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/city_landmarks.py
 
@@ -145,6 +145,18 @@ def along_edges(m, pts, pitch, half, depth, proud, z0, z1, color, min_edge=0.0, 
     return count
 
 
+def clip(pts, side):
+    """A polygon cut to where side(p) >= 0, side linear in p (Sutherland-Hodgman)."""
+    out = []
+    for p, q in zip(pts, pts[1:] + pts[:1]):
+        a, b = side(p), side(q)
+        if a >= 0:
+            out.append(p)
+        if a * b < 0:
+            out.append((p[0] + a / (a - b) * (q[0] - p[0]), p[1] + a / (a - b) * (q[1] - p[1])))
+    return out
+
+
 def ccw(pts):
     area = sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(pts, pts[1:] + pts[:1]))
     return pts if area > 0 else pts[::-1]
@@ -160,6 +172,9 @@ def scaled(pts, k):
 # chains and hangers, the deck's edge girders with parapets and lamps, the shore towers. No deck: the road ribbon is the road's. In the
 # lane corridor (1.9 m either side of OSM's centreline, which runs 1.2-5 m east of the bridge's axis) nothing stands 0.15-2.3 m above
 # the deck: the piers and abutments stop 0.4-0.5 m under it and the arches open 5.6 m (main towers) and 6.6 m (shore towers) either side.
+# For the network's deck (not built here): snap the bridge's road to this axis, as on OSM's line a 10 m ribbon runs into the north tower's
+# east arch jamb and past the east girder, and oncoming traffic meets the piers between the arches; fill the deck to the girders (9.3 m
+# either side); carry the approaches on past the shore towers at the DSM deck's 10-11 m OD (the DTM there is the ground, 4-5 m).
 
 TB_BASE = -1.0          # the piers' foot, under the river (the DSM's water: 3.1 m OD)
 TB_HALF = (10.4, 6.8)   # a main tower's body (DSM over 53 m: +-10.6 across, +-7 along)
@@ -427,16 +442,25 @@ def royal_exchange(far):
     fp, cornice, attic = (ccw([tuple(p) for p in s[k]]) for k in ("footprint", "cornice", "attic"))
     prism(m, fp, base, 34.6, "portland")
     prism(m, cornice, 34.2, 35.3, "portland-shade")
-    prism(m, attic, 35.2, 40.6, "portland")
+    # The attic narrows behind the portico: the DSM keeps its 40.8 m only from x -11 to 10.5 west of y 33, so the pediment shows
+    # against the sky from the junction
+    prism(m, clip(attic, lambda p: 33.0 - p[1]), 35.2, 40.6, "portland")
+    box(m, -11.2, 10.6, 32.0, 40.5, 35.15, 40.5, "portland")
     box(m, -7.5, 7.5, -20.5, 24.5, 40.5, 44.9, "tb-glass", sheen=True)
     if not far:
         g = s["ground"]
         for z in (g + 5.5, g + 12.0):
             along_edges(m, fp, 4.2, .7, .2, .04, z, z + 3.0, "window-dark", min_edge=4.0, margin=1.2)
-    portico = ccw([tuple(p) for p in s["portico"]])
-    prism(m, portico, base, s["west_ground"] + 2.4, "portland-shade")
+    # The podium under the whole colonnade, eight steps down to the street in front (the DSM is the street's from 56.5 m out); OSM's
+    # portico is its roof, open between the columns
+    steps = [(43.4, base + .01), (56.8, base + .01)]
+    for k in range(1, 9):   # 0.3 m risers and treads; the top one runs back to the building
+        z = s["west_ground"] + .3 * k
+        steps += [(56.8 - .3 * (k - 1), z), (56.8 - .3 * k if k < 8 else 43.4, z)]
+    slab_x(m, steps, -14.2, 14.2, "portland-shade")
     box(m, -14.0, 14.0, 44.0, 54.4, 30.5, 32.8, "portland")
     slab_y(m, [(-14.2, 32.75), (14.2, 32.75), (0, 37.4)], 44.2, 54.5, "portland")
+    slab_y(m, [(-10.84, 33.3), (10.84, 33.3), (0, 36.85)], 54.45, 54.56, "portland-shade")   # the tympanum, in shadow under its cornices
     if far:
         box(m, -12.9, 12.9, 52.6, 53.9, s["west_ground"] + 2.3, 30.6, "portland-shade")
     else:
@@ -492,7 +516,8 @@ def the_shard(far):
     z0, z1 = s["ground"] - .6, s["ground"] + s["height"]
     r0, apex = 28.5, z1 + 8.0
     r = lambda z: r0 * (apex - z) / (apex - z0)
-    lathe(m, ax, ay, [(z0 + .3, r(z0 + .3) - .4), (z1 - 48, r(z1 - 48) - .4)], "shard-band", 8)
+    foot = s["base"] - .5          # under the lowest ground round the plot: the DTM dips to -1.5 m OD under the south-west plates
+    lathe(m, ax, ay, [(foot + .3, r(foot + .3) - .4), (z1 - 48, r(z1 - 48) - .4)], "shard-band", 8)
     tops = [z1 - 2, z1 - 14, z1 - 6, z1 - 20, z1, z1 - 10, z1 - 4, z1 - 16]
     for k in range(8):
         a0, a1 = math.tau * (k + .5) / 8, math.tau * (k + 1.5) / 8                 # the core's corners
@@ -502,10 +527,10 @@ def the_shard(far):
         def corner(a, z, d):
             rr = r(z) + d
             return (ax + rr * math.cos(a), ay + rr * math.sin(a), z)
-        outer = [corner(a0, z0, out), corner(a1, z0, out), corner(a1, zt, out), corner(a0, zt, out)]
-        inner = [corner(a0, z0, out - .9), corner(a1, z0, out - .9), corner(a1, zt, out - .9), corner(a0, zt, out - .9)]
+        outer = [corner(a0, foot, out), corner(a1, foot, out), corner(a1, zt, out), corner(a0, zt, out)]
+        inner = [corner(a0, foot, out - .9), corner(a1, foot, out - .9), corner(a1, zt, out - .9), corner(a0, zt, out - .9)]
         solid(m, [outer, inner], "shard-glass", sheen=True)
-    return m   # ponytail: the far LOD is the same eight planes; a 120-triangle tower needs no less
+    return m   # no far LOD (main): 124 triangles need none, the one mesh shows out to the skyline cull
 
 
 LANDMARKS = [("tower-bridge", "tower-bridge", tower_bridge), ("tower-of-london", "tower-of-london", tower_of_london),
@@ -536,6 +561,8 @@ def main():
         if only and name not in only:
             continue
         for far, suffix, budget in ((False, "", BUDGET[0]), (True, "-lod1", BUDGET[1])):
+            if far and name == "the-shard":
+                continue
             export(name + suffix, make(far), budget, SURVEY[key]["bearing"])
 
 
