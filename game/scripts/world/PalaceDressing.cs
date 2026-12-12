@@ -25,6 +25,7 @@ public partial class PalaceDressing : Node3D {
     if (!Available) return;
     Node3D? furniture = null, memorial = null;
     foreach (var name in Models) {
+      AssetLibrary.CheckAbandon();
       var scene = GD.Load<PackedScene>(Dir + name + ".glb");
       var model = scene.Instantiate<Node3D>();
       AddChild(model);

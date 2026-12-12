@@ -42,6 +42,8 @@ public static class AssetLibrary {
   /// <summary>Set on a worker making a kit it may no longer want (the menu flyover, when a ride starts): the next Load throws
   /// OperationCanceledException, so the worker stops reading surfaces back (each read stalls a frame) instead of finishing the kit.</summary>
   [ThreadStatic] internal static Func<bool>? Abandon;
+  /// <summary>Throws as Load does once Abandon says so: the dressings' Make checks it at each site too.</summary>
+  internal static void CheckAbandon() { if (Abandon?.Invoke() == true) throw new OperationCanceledException(); }
 
   /// <summary>The kit models StreetKit and ParkKitDressing merge into tiles: Load keeps their arrays (Surfaces), so none is read back.</summary>
   static readonly Lazy<HashSet<string>> Merged = new(() => [.. StreetFurniture.Models.Concat(ParkKitDressing.Names).SelectMany(n => new[] { n, n + "-lod1" })]);
@@ -84,7 +86,7 @@ public static class AssetLibrary {
 
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
   public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null, bool urban = false, string? dir = null) {
-    if (Abandon?.Invoke() == true) throw new OperationCanceledException();
+    CheckAbandon();
     var glb = (dir ?? (urban ? UrbanDressing.Dir : Dir)) + name + ".glb";
     var packed = GD.Load<PackedScene>(glb);
     var scene = packed.Instantiate<Node3D>();

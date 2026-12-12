@@ -32,6 +32,7 @@ public partial class HeritageDressing : Node3D {
     var (dir, sites) = manifest.Value;
     foreach (var (model, e, n, mall) in sites) {
       if (mall != Mall || !available.Contains(model)) continue;
+      AssetLibrary.CheckAbandon();
       var scene = GD.Load<PackedScene>(dir + model + ".glb");
       var node = scene.Instantiate<Node3D>();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);

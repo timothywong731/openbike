@@ -83,7 +83,7 @@ public partial class MenuFlyover : Node {
     _abandon = true;
     var sw = Stopwatch.StartNew();
     while (!t.IsCompleted && sw.Elapsed.TotalSeconds < 10) RenderingServer.ForceSync();
-    if (!t.IsCompleted) return; // Made frees it whenever it ends
+    if (!t.IsCompleted) { GD.PushWarning("[flyover] the worker still making it after 10 s is left to end on its own"); return; } // Made frees it whenever it ends
     if (t.IsCompletedSuccessfully) t.Result?.FreeLoose();
     _making = null;
     GD.Print($"[flyover] stopped making in {sw.Elapsed.TotalMilliseconds:0} ms");
@@ -134,10 +134,11 @@ public partial class MenuFlyover : Node {
     WorldKit? kit = null; var made = new List<Node>();
     AssetLibrary.Abandon = () => _abandon;
     try { return Parts1(first, sw, k => kit = k, made); }
-    catch (OperationCanceledException) { // a ride started: what was made goes now (made on this thread, never in the tree)
+    catch (Exception e) { // a ride started, or it failed: what was made goes now (made on this thread, never in the tree)
       foreach (var n in made) if (IsInstanceValid(n)) n.Free();
       kit?.Dispose();
-      return null;
+      if (e is OperationCanceledException) return null;
+      throw; // Made: the menu keeps its still
     }
     finally { AssetLibrary.Abandon = null; }
   }
@@ -146,7 +147,7 @@ public partial class MenuFlyover : Node {
     static void Check() { if (_abandon) throw new OperationCanceledException(); }
     var warm = new List<Resource>();
     foreach (var dir in WarmDirs)
-      foreach (var f in ResourceLoader.ListDirectory(dir).Where(f => f.EndsWith(".glb", StringComparison.Ordinal))) warm.Add(GD.Load<PackedScene>(dir + f));
+      foreach (var f in ResourceLoader.ListDirectory(dir).Where(f => f.EndsWith(".glb", StringComparison.Ordinal))) { Check(); warm.Add(GD.Load<PackedScene>(dir + f)); }
     warm.Add(GD.Load<Godot.Environment>(RideLook.Style)); RideLook.Lut(); // the light's own loads, off the main thread too
     var rw = App.I.World; var g = rw.Routes[0].Graph; var o = rw.World.Origin;
     var kit = new WorldKit(rw.Area); keep(kit);
