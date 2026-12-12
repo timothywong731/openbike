@@ -45,6 +45,7 @@ public static partial class Ui {
     var tex = new GradientTexture2D { Gradient = g, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 256 };
     var r = new TextureRect { Texture = tex, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = Control.MouseFilterEnum.Stop };
     r.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+    r.AddChild(new MenuFlyover.View()); // the live drone flight over the still, when there is one (h-drone)
     return r;
   }
 

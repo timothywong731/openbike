@@ -75,6 +75,7 @@ public partial class Main : Control {
     if (App.I.Relaunching) { SetProcess(false); return; } // App is restarting on the Graphics preset's renderer
     Theme = Ui.Theme;
     BuildMenu(); AudioDirector.I?.SetMusicContext(MusicContext.Menu);
+    AddChild(new MenuFlyover()); // the drone flight behind every menu background; it lets go when a RideScene comes in (h-drone)
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Start += e => { SetWorkout(e); StartRide(); }; _library.Message += Toast;
     AddChild(_library); AsTab(_library, "Workouts");
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker); AsTab(_racePicker, "Race");
@@ -418,7 +419,7 @@ public partial class Main : Control {
     col.AddChild(Ui.Label("Audio & world", "Mid"));
     var s = App.I.Settings;
     var music = new CheckButton { Text = "Music", ButtonPressed = s.MusicOn, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
-    col.AddChild(music);
+    col.AddChild(MenuFlyover.ToggleRow(music)); // "Menu flyover" on Music's row (h-drone)
     HSlider Volume(string label, double v) {
       var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
       row.AddChild(Ui_Label(label, 180));
