@@ -71,12 +71,24 @@ public sealed class RideSession : IDisposable {
   /// <summary>The rider on the road network: the game shows its junction prompt and passes it the rider's turn choices.</summary>
   public NetworkCursor Cursor { get; }
   public WorkoutPlayer? Workout { get; }
+  /// <summary>The ride's files' path without the extension (RideRecorder.Stem): its screenshots are named after it (RideShotFiles).</summary>
+  public string FilesStem => _recorder.Stem;
   public bool ErgEnabled { get; set; } = true;
   /// <summary>How much of the draft the trainer feels in SIM, 0..100 (AppSettings.DraftFeelPct).</summary>
   public double DraftFeelPct { get; set; } = 100;
   public void SkipBlock() => Workout?.Skip();
   public void NudgeIntensity(int deltaPct) => Workout?.Nudge(deltaPct);
   public void EndWorkout() => Workout?.End();
+
+  /// <summary>Turns the rider round where they are (the U-turn tile, the Down key): false with turns locked (a race). On the route it
+  /// leaves it there, for the recorder too; turning back onto it at that same point rejoins it.</summary>
+  public bool UTurn() {
+    double p0 = Cursor.RouteProgressM; bool was = Cursor.OnRoute;
+    if (_done || !Cursor.UTurn()) return false;
+    if (was && !Cursor.OnRoute) _recorder.LeftRoute(_distance);
+    else if (!was && Cursor.OnRoute) { _recorder.Rejoined(_distance, _progress); _progress += Cursor.RouteProgressM - p0; } // 0: same point
+    return true;
+  }
 
   /// <param name="dtS">Frame time for physics and distance (the caller may cap it so a hitch doesn't teleport the rider). The race and
   /// lap-ghost clocks run on the wall clock instead, as the FIT does, so a lap shown in the ride equals the lap read back from the FIT.</param>

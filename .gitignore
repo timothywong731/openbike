@@ -12,13 +12,5 @@ tools/worldbuild/data/
 .env
 .env.*
 
-# owner-supplied music: local only, packed into the MSI like world_data
-game/assets/music/
 __pycache__/
 
-# ElevenLabs sound effects: their terms forbid making them available as isolated audio files, so git keeps them only inside the
-# encrypted content/sfx.7z (build.ps1 unpacks it with the owner's key; `./build.ps1 -PackSfx` rewrites it; tools/sfx/README.md)
-game/assets/sfx/*.wav
-game/assets/sfx/*.mp3
-game/assets/sfx/*.ogg
-content/sfx-raw/

@@ -43,7 +43,7 @@ public partial class RoutePicker : Control {
     AddChild(margin);
     var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 12); margin.AddChild(page);
     var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); page.AddChild(top);
-    top.AddChild(Ui.Label("Routes", "Mid", Ui.Navy));
+    top.AddChild(Ui.Title("Routes", 38));
     top.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
     top.AddChild(Ui.Button("All routes", () => _map.ShowAll(), minW: 160));
     top.AddChild(Ui.Button("Close", Close, minW: 140));
@@ -68,7 +68,7 @@ public partial class RoutePicker : Control {
     _profileView = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 96), MouseFilter = MouseFilterEnum.Ignore };
     _profileView.Draw += DrawProfile; strip.AddChild(_profileView);
     var stats = new VBoxContainer { CustomMinimumSize = new Vector2(330, 0), Alignment = BoxContainer.AlignmentMode.Center }; stats.AddThemeConstantOverride("separation", 2);
-    _name = Ui.Label(""); _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _name.CustomMinimumSize = new Vector2(10, 0);
+    _name = Ui.Label("", "Heavy"); _name.AddThemeFontSizeOverride("font_size", 24); _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _name.CustomMinimumSize = new Vector2(10, 0);
     _stats = Ui.Label("", "Num"); _start = Ui.Label("", "Unit"); _eta = Ui.Label("", "Unit");
     foreach (var l in new[] { _name, _stats, _start, _eta }) stats.AddChild(l);
     strip.AddChild(stats);
@@ -99,16 +99,16 @@ public partial class RoutePicker : Control {
     _cards.Clear();
     for (var i = 0; i < w.Routes.Count; i++) {
       var (t, k) = (w.Routes[i], i);
-      var b = Ui.Button("", () => Select(k, fit: true), minH: 80);
+      var b = Ui.Button("", () => Select(k, fit: true), minH: 96);
       b.MouseFilter = MouseFilterEnum.Pass; // Pass: the list still drag-scrolls
       b.MouseEntered += () => _map.SetHover(k); b.MouseExited += () => _map.SetHover(-1);
       var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; row.AddThemeConstantOverride("separation", 12);
       row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); row.OffsetLeft = 12; row.OffsetRight = -12;
-      var swatch = new Control { CustomMinimumSize = new Vector2(52, 52), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+      var swatch = new Control { CustomMinimumSize = new Vector2(72, 72), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
       swatch.Draw += () => DrawSwatch(swatch, k);
       var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
       text.AddThemeConstantOverride("separation", 0);
-      var name = Ui.Label(t.Name, wrap: true); name.MaxLinesVisible = 2; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+      var name = Ui.Label(t.Name, "Heavy", wrap: true); name.AddThemeFontSizeOverride("font_size", 20); name.MaxLinesVisible = 2; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
       text.AddChild(name); text.AddChild(Ui.Label($"{RouteList.Stats(t.LengthM, t.TotalClimbM)} · {Kind(k)}", "Unit"));
       row.AddChild(swatch); row.AddChild(text); b.AddChild(row);
       _list.AddChild(b); _cards.Add((b, swatch));
@@ -151,7 +151,7 @@ public partial class RoutePicker : Control {
   /// <summary>The route's shape (the card's icon: a ring for a loop, a line for an out and back), orange when it is the selected one.</summary>
   void DrawSwatch(Control c, int i) {
     if (_model is null) return;
-    c.DrawRect(new Rect2(Vector2.Zero, c.Size), new Color("0b1626"));
+    c.DrawStyleBox(Ui.Flat(Ui.TitleBar, 12), new Rect2(Vector2.Zero, c.Size));
     var v = MapView.Fit(_model.RouteBounds(i), c.Size.X, c.Size.Y, 7);
     foreach (var id in _model.RouteRoads[i])
       c.DrawPolyline([.. _model.Roads[id].Select(p => { var (x, y) = v.ToScreen(p.E, p.N); return new Vector2((float)x, (float)y); })],

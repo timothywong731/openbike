@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://66uhiqklv7bf"
+path="res://.godot/imported/Pixel Climb.mp3-1c5bd5392d1f48b61bc5a8d3803f5ad2.mp3str"
+
+[deps]
+
+source_file="res://assets/music/Pixel Climb.mp3"
+dest_files=["res://.godot/imported/Pixel Climb.mp3-1c5bd5392d1f48b61bc5a8d3803f5ad2.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

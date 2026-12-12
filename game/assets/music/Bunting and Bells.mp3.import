@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://chhmjaqjo1l3j"
+path="res://.godot/imported/Bunting and Bells.mp3-8c63d1451499116eb604d9188ecdc4a9.mp3str"
+
+[deps]
+
+source_file="res://assets/music/Bunting and Bells.mp3"
+dest_files=["res://.godot/imported/Bunting and Bells.mp3-8c63d1451499116eb604d9188ecdc4a9.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

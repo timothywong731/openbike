@@ -1,13 +1,13 @@
 # SFX generator
 
 One-off tool that generates the game's sound effects with ElevenLabs Sound Effects. The takes go to `content/sfx-raw/<date>/` (the
-masters); `master.py` masters them into `game/assets/sfx/`. Git keeps both only inside the encrypted `content/sfx.7z` (see "Masters").
+masters); `master.py` masters them into `game/assets/sfx/`. Both are in git as plain files (see "In the repository").
 
     python tools/sfx/generate.py [--env PATH] [--only id,..] [--force] [--out DIR]
 
 - Key: `ELEVENLABS_API_KEY` from the environment, else from the `--env` file (default `D:/Repositories/openbike/.env`, git-ignored). Never printed.
 - Entries live in `sfx.toml`. Every entry is requested as lossless `pcm_44100` (ids ending `_loop` with `loop=true`) and saved as a
-  16-bit mono WAV in `content/sfx-raw/<today>/` (kept in `content/sfx.7z`, see "Masters"; `--out` for another folder): the take is the master.
+  16-bit mono WAV in `content/sfx-raw/<today>/` (`--out` for another folder): the take is the master.
   `master.py` masters it into `game/assets/sfx/`. (The 2026-12-03 one-shots were requested as mp3 and are kept as committed.)
 - A sound the game already has is skipped unless `--force`. A take already in the output folder is never overwritten, `--force` or
   not: a second take goes into another folder (`--out content/sfx-raw/<date>/second-takes`). 429/5xx retry with backoff; other 4xx
@@ -47,18 +47,15 @@ New takes are requested lossless (`generate.py`: `pcm_44100`, WAV) and go into a
 four weak 0.11 sounds (traffic_far_loop, crowd_murmur_loop, church_bells_far, notify) from their committed files.
 Two takes of a short "tab switch tick" came back near silent (-50 dBFS peak): tabs reuse `ui_toggle` instead.
 
-### Encrypted in git (2026-12-08)
+### In the repository (2026-12-11)
 
-ElevenLabs' Sound Effects terms (ElevenCreative Terms, Exhibit 4 section 2, which bind UK accounts too) allow the sounds in a game,
-"combined with other material", but forbid making them available as isolated audio files or in any collection of sounds. A public
-repo of WAV/MP3 files, zipped or not, would do that. So git keeps every take and every mastered sound only inside `content/sfx.7z`
-(7-Zip AES-256, file names encrypted too); `game/assets/sfx/*.wav|mp3|ogg` and `content/sfx-raw/` are gitignored, and
-`tools/sfx/tests/test_repo_audio.py` fails if a plain audio file is tracked again. The owner purged the plain files from the history
-on 2026-12-08.
+The sounds are part of the game, so they are in git as plain files: the mastered sounds in `game/assets/sfx/` and the raw takes in
+`content/sfx-raw/`. Contributors can use and edit them for OpenBike with no key or extra step. ElevenLabs' Sound Effects terms
+(ElevenCreative Terms, Exhibit 4 section 2) allow the sounds combined with other material (the game) and forbid offering them on
+their own, as isolated audio files or samples, or in a sound library or pack. So use them only as part of OpenBike: don't
+republish them as a separate sound collection. The README's Licence table says the same. `tools/sfx/tests/test_repo_audio.py` checks
+that the sounds and the music are tracked and that every sound is credited in `game/assets/SOURCES.md`.
 
-- The key is a file off the repo: `~/.openbike/sfx.key`, or the file `OPENBIKE_SFX_KEY` names. The owner keeps a backup of it;
-  without it the archive can't be opened (the takes can't be generated again).
-- `build.ps1` unpacks the archive before every build when the key is there, filling in missing files and never overwriting one. A
-  checkout without the key builds a game with no sound effects (they are silent when missing) and a warning, as with the music.
-- After new takes or masters: `./build.ps1 -PackSfx` rewrites `content/sfx.7z` from the local `game/assets/sfx` and
-  `content/sfx-raw` files; commit it. Each rewrite adds the whole archive (about 14 MB) to the history, so batch the changes.
+From 2026-12-08 to 2026-12-11 the sounds lived in an encrypted archive (`content/sfx.7z`, removed). The owner then decided the
+media should be plain files so contributors can work on them. Commits from before 2026-12-08 were rewritten then, so old SHAs in
+notes no longer resolve.

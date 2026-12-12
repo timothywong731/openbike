@@ -25,7 +25,6 @@
    "tests/OpenBike.Core.Tests/Riders/BotDirectorTests.cs": 1,
    "tests/OpenBike.Core.Tests/Rides/RideRecorderTests.cs": 2,
    "tests/OpenBike.Core.Tests/Session/RideSessionGhostTests.cs": 3,
-   "tests/OpenBike.Core.Tests/Session/RideSessionNetworkTests.cs": 4,
    "tests/OpenBike.Core.Tests/Sync/SyncServiceTests.cs": 1
   },
   "cs/equality-on-floats": {

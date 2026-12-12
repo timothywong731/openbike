@@ -53,6 +53,19 @@ public class NetworkRideTests : IDisposable
         Assert.Equal(["9_0"], ix.Plan(present, 3300, 250).Load.Select(c => c.Id)); // 1200 m away: in
     }
 
+    [Fact] public void ChunkPlan_SeveralCentres_LoadsNearAny_UnloadsOnlyFarFromAll()
+    {
+        var ix = ChunkIndex.Parse(Index);
+        // the menu flyover: the shot's camera at 0_0 and the next shot's start at 9_0, both streamed; nearest to either first
+        var p = ix.Plan(new HashSet<string>(), [(250, 250), (4750, 250)]);
+        Assert.Equal(["0_0", "9_0", "1_0"], p.Load.Select(c => c.Id).Take(3));
+        Assert.Equal(["0_0", "1_0", "2_0", "9_0"], p.Load.Select(c => c.Id).Order());
+        var present = new HashSet<string> { "0_0", "1_0", "2_0", "9_0" };
+        Assert.Empty(ix.Plan(present, [(250, 250), (4750, 250)]).Unload);             // 9_0 is 3250 m from the first: kept for the second
+        Assert.Equal(["9_0"], ix.Plan(present, [(250, 250)]).Unload);                 // one centre: as Plan(e, n)
+        Assert.Equal(ix.Plan(present, 250, 250).Unload, ix.Plan(present, [(250, 250)]).Unload);
+    }
+
     [Fact] public void ChunkIndex_World_IsTheNetworkFrame()
     {
         var w = ChunkIndex.Parse(Index).World(NetworkCursorTests.Graph(), """[{"id":"square","name":"Square","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cd","dir":1},{"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}],"lengthM":4000,"loop":true}]""");

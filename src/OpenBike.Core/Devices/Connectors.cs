@@ -27,6 +27,19 @@ public static class LinkPresets {
 
 public sealed record DiscoveredDevice(ulong Address, string Name, bool AdvertisesFtms, bool AdvertisesHeartRate, short Rssi);
 
+/// <summary>The scan list: a trainer is picked from devices that advertise FTMS, a heart-rate sensor from those that advertise heart rate
+/// (a TV or a phone picked as the trainer only fails later with "FTMS service not found"). Show all devices lists the rest too, after them.</summary>
+public static class DeviceFilter {
+  static bool Wanted(DiscoveredDevice d, bool bike) => bike ? d.AdvertisesFtms : d.AdvertisesHeartRate;
+
+  /// <summary>The devices to list, the wanted kind first, each group strongest signal first.</summary>
+  public static IReadOnlyList<DiscoveredDevice> Visible(IEnumerable<DiscoveredDevice> found, bool bike, bool showAll) =>
+    [.. found.Where(d => showAll || Wanted(d, bike)).OrderByDescending(d => Wanted(d, bike)).ThenByDescending(d => d.Rssi)];
+
+  /// <summary>How many found devices the filter leaves out (shown as a hint beside Show all devices).</summary>
+  public static int Hidden(IEnumerable<DiscoveredDevice> found, bool bike) => found.Count(d => !Wanted(d, bike));
+}
+
 public interface IBikeConnector : IAsyncDisposable {
   LinkState State { get; }
   BikeLimits Limits { get; }

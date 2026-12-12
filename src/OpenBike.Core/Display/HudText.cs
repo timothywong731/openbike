@@ -56,6 +56,9 @@ public static class HudText {
     return (got, max);
   }
 
+  /// <summary>The power card's gear line, "GEAR 16"; null (no line) without a gear.</summary>
+  public static string? Gear(int? gear) => gear is { } g ? "GEAR " + g.ToString(Inv) : null;
+
   /// <summary>"3rd / 10"; "--" before there is a place.</summary>
   public static string Place(int place, int field) => place > 0 ? $"{RiderList.Ordinal(place)} / {field.ToString(Inv)}" : "--";
 }

@@ -13,12 +13,16 @@ namespace OpenBike.World;
 /// while it is in view (Landmarks.InView), whether or not a chunk covers it, and the far ground (WorldLoader.Far) under and past them.</summary>
 public partial class ChunkStreamer : Node3D {
   const double BudgetMs = 3, FreeBudgetMs = 1.5, RetryS = 5;
-  const int MaxBuilding = 2, MaxTries = 3; // chunks read and built at once on worker threads; builds of one chunk before giving up on it
+  const int MaxTries = 3; // builds of one chunk before giving up on it
+  /// <summary>Chunks read and built at once on worker threads (the menu flyover takes 1: its meshes reach the GPU on the main thread).</summary>
+  public int MaxBuilding { get; init; } = 2;
 
   readonly ChunkIndex _ix; readonly string _dir; readonly WorldKit _kit; readonly GraphEdge[] _edges;
   readonly bool _banners = WorldDetailLevel.For(App.I.Settings.WorldDetail).Banners; // lamp-post banners, as the single loop's
   readonly Dictionary<string, Node3D?> _present = new();             // loaded or on its way (null until its first step has run)
   readonly Dictionary<string, Task<Steps>> _building = new();
+  readonly List<Task> _inFlight = new();                              // every build started, dropped ones too, until it ends (_ExitTree waits)
+  volatile bool _closing;                                             // _ExitTree: a build still running stops at its next stage
   readonly List<(string Id, Steps Steps, int Next)> _adding = new();   // built: their nodes go in, a few per frame
   readonly Dictionary<string, (int Tries, double RetryAtS)> _failed = new();
   readonly Queue<Node3D> _dying = new();                              // dropped: hidden, freed a node at a time
@@ -86,22 +90,23 @@ public partial class ChunkStreamer : Node3D {
   }
 
   /// <summary>Call every frame with the rider's position: plans loads and unloads, adds built chunks' nodes and frees dropped ones,
-  /// each within its budget.</summary>
-  public void Update(double e, double n) {
+  /// each within its budget. <paramref name="also"/>: a second place to stream (the menu flyover's next shot), nearest to either first.</summary>
+  public void Update(double e, double n, (double E, double N)? also = null) {
     (_e, _n) = (e, n);
     _sw.Restart(); ShowLandmarks();
     // Failed chunks wait out their retry delay (or for good after MaxTries); one that falls out of range is forgotten, so riding back
     // to it later tries afresh.
     foreach (var id in _failed.Keys.Where(id => Chunk(id).DistanceM(e, n) > ChunkIndex.UnloadM).ToList()) _failed.Remove(id);
     var blocked = _failed.Where(f => f.Value.Tries >= MaxTries || Now < f.Value.RetryAtS).Select(f => f.Key);
-    var (load, unload) = _ix.Plan(_present.Keys.Concat(blocked).ToHashSet(), e, n);
+    var (load, unload) = _ix.Plan(_present.Keys.Concat(blocked).ToHashSet(), also is { } a ? [(e, n), a] : [(e, n)]);
     string? dropped = null; var td = _sw.Elapsed.TotalMilliseconds;
     if (unload.Count > 0) Drop(dropped = unload[0]); // one a frame: the rest go in the next frames
     var dropMs = _sw.Elapsed.TotalMilliseconds - td;
     foreach (var c in load) {
       if (_building.Count >= MaxBuilding) break;
-      _present[c.Id] = null; _building[c.Id] = Task.Run(() => Build(c));
+      _present[c.Id] = null; _inFlight.Add(_building[c.Id] = Task.Run(() => Build(c)));
     }
+    _inFlight.RemoveAll(t => t.IsCompleted);
     foreach (var (id, t) in _building.Where(b => b.Value.IsCompleted).ToList()) {
       _building.Remove(id);
       try { Add(id, t.Result); Event($"+{id} built in {t.Result.BuildMs:0} ms on a worker ({t.Result.Count} nodes to add), {Chunk(id).DistanceM(e, n):0} m away"); }
@@ -131,8 +136,15 @@ public partial class ChunkStreamer : Node3D {
     FrameMs = _sw.Elapsed.TotalMilliseconds; MaxFrameMs = Math.Max(MaxFrameMs, FrameMs);
     FrameLog = steps + freed == 0 && dropped is null ? "" :
       $"chunks {FrameMs:0.0} ms: {steps} added{(steps > 0 ? $" (slowest {slow} {slowMs:0.0} ms)" : "")}, {freed} freed ({_sw.Elapsed.TotalMilliseconds - t1:0.0} ms{(freed > 0 ? $", slowest {slowFree} {slowFreeMs:0.0} ms" : "")}){(dropped is null ? "" : $", dropped {dropped} ({dropMs:0.0} ms)")}";
-    CheckUnderRider();
+    if (CountHoles) CheckUnderRider();
   }
+
+  /// <summary>False for a camera that waits for its ground itself (the menu flyover, ReadyAround): no hole warning.</summary>
+  public bool CountHoles = true;
+
+  /// <summary>Every chunk within ChunkIndex.LoadM of (e, n) is in, all its nodes added (a chunk that failed for now is let go).</summary>
+  public bool ReadyAround(double e, double n) => _ix.Chunks.All(c => c.DistanceM(e, n) > ChunkIndex.LoadM || _failed.ContainsKey(c.Id)
+    || _present.TryGetValue(c.Id, out var r) && r is not null && !_adding.Exists(a => a.Id == c.Id));
 
   void CheckUnderRider() {
     foreach (var c in _ix.Chunks)
@@ -165,10 +177,22 @@ public partial class ChunkStreamer : Node3D {
     _adding.RemoveAll(a => a.Id == id);
   }
 
-  public override void _ExitTree() => _kit.Dispose(); // the ride is over: its kit's meshes and materials go with the nodes, not at a later GC
+  /// <summary>The ride is over (or the menu's flyover is let go): the builds still running end first, as they read the kit and make Godot
+  /// objects on their worker (one left running into the engine's shutdown can crash or hang the exit); then the kit's meshes and materials
+  /// go with the nodes, not at a later GC. A build needs no main thread but the server's queue, run meanwhile (as MenuFlyover.StopMaking).</summary>
+  public override void _ExitTree() {
+    _closing = true;
+    var sw = Stopwatch.StartNew();
+    while (_inFlight.Exists(t => !t.IsCompleted) && sw.ElapsedMilliseconds < 3000) RenderingServer.ForceSync();
+    if (_inFlight.Exists(t => !t.IsCompleted)) GD.PushWarning($"[chunks] {_inFlight.Count(t => !t.IsCompleted)} chunk build(s) still running after 3 s; the kit goes anyway");
+    else if (sw.ElapsedMilliseconds > 50) GD.Print($"[chunks] waited {sw.ElapsedMilliseconds} ms for the builds still running");
+    _kit.Dispose();
+  }
 
   // Worker thread: reads the chunk and builds its meshes and transforms; only the node-adding steps are left for the main thread.
   Steps Build(ChunkInfo c) {
+    void Check() { if (_closing) throw new OperationCanceledException(); }
+    Check();
     var sw = Stopwatch.StartNew();
     var d = _dir + c.Id + "/";
     var json = Godot.FileAccess.GetFileAsString(d + "world.json");
@@ -178,15 +202,15 @@ public partial class ChunkStreamer : Node3D {
     if (lc.Length != w.Terrain.Cols * w.Terrain.Rows) throw new ArgumentException($"landcover is {lc.Length} bytes, not {w.Terrain.Cols}x{w.Terrain.Rows}");
     var barriers = ChunkIndex.Barriers(Godot.FileAccess.FileExists(d + "barriers.json") ? Godot.FileAccess.GetFileAsString(d + "barriers.json") : null);
     var steps = new Steps();
-    WorldLoader.Ground(steps, w, hm, lc, _kit);
-    RoadMarks.Chunk(steps, w, hm, lc, _edges, c, _kit);
+    Check(); WorldLoader.Ground(steps, w, hm, lc, _kit);
+    Check(); RoadMarks.Chunk(steps, w, hm, lc, _edges, c, _kit);
     var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
     _models.TryAdd(c.Id, SceneryBuilder.Models(w, _kit));
     var (cx, cz) = (int.Parse(c.Id.Split('_')[0]), int.Parse(c.Id.Split('_')[1]));
     var models = _ix.Chunks.Where(n => n.Id.Split('_') is [var x, var z] && Math.Abs(int.Parse(x) - cx) <= 1 && Math.Abs(int.Parse(z) - cz) <= 1)
       .SelectMany(n => _models.GetOrAdd(n.Id, id => SceneryBuilder.Models(WorldData.Parse(Godot.FileAccess.GetFileAsString(_dir + id + "/world.json")), _kit)));
-    SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths, [.. models]);
-    object? life = null;
+    Check(); SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths, [.. models]);
+    Check(); object? life = null;
     try { life = BuildLife?.Invoke(c, json, w.Terrain, lc, paths); }
     catch (Exception e) { GD.PushError($"Chunk {c.Id}: its world life failed; the chunk loads without it: {e}"); } // never the ground's fault
     _life[c.Id] = (hm, life); // ponytail: a build that ends after its chunk was dropped leaves this until the chunk's next load

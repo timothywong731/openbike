@@ -46,8 +46,10 @@ public static class SceneryBuilder {
     readonly List<Vector3> _v = new(), _n = new();
     readonly List<Color> _c = new();
     readonly List<int> _i = new();
-    public Kit Add(Mesh m, Vector3 pos, Color c, Vector3? scale = null) {
-      var a = m.SurfaceGetArrays(0);
+    // A primitive's arrays, kept on disk by its shape (AssetLibrary.OnDisk): read back, each would stall the GPU for about a frame.
+    Kit Add(FormattableString shape, Func<PrimitiveMesh> make, Vector3 pos, Color c, Vector3? scale = null) {
+      var key = FormattableString.Invariant(shape);
+      var a = AssetLibrary.OnDisk("shape-" + key.Md5Text(), key, 1, () => { using var m = make(); return [m.SurfaceGetArrays(0)]; })[0];
       var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
       var n = a[(int)Mesh.ArrayType.Normal].AsVector3Array();
       var idx = a[(int)Mesh.ArrayType.Index].AsInt32Array();
@@ -56,9 +58,11 @@ public static class SceneryBuilder {
       foreach (var i in idx) _i.Add(i + off);
       return this;
     }
-    public Kit Box(Vector3 size, Vector3 pos, Color c) => Add(new BoxMesh { Size = size }, pos, c);
-    public Kit Ball(float r, Vector3 pos, Color c, float sy = 1f) => Add(new SphereMesh { Radius = r, Height = 2 * r, RadialSegments = 10, Rings = 5 }, pos, c, new Vector3(1, sy, 1));
-    public Kit Cyl(float rTop, float rBot, float h, Vector3 pos, Color c, int seg = 10) => Add(new CylinderMesh { TopRadius = rTop, BottomRadius = rBot, Height = h, RadialSegments = seg, Rings = 1 }, pos, c);
+    public Kit Box(Vector3 size, Vector3 pos, Color c) => Add($"box {size.X} {size.Y} {size.Z}", () => new BoxMesh { Size = size }, pos, c);
+    public Kit Ball(float r, Vector3 pos, Color c, float sy = 1f) =>
+      Add($"ball {r}", () => new SphereMesh { Radius = r, Height = 2 * r, RadialSegments = 10, Rings = 5 }, pos, c, new Vector3(1, sy, 1));
+    public Kit Cyl(float rTop, float rBot, float h, Vector3 pos, Color c, int seg = 10) =>
+      Add($"cyl {rTop} {rBot} {h} {seg}", () => new CylinderMesh { TopRadius = rTop, BottomRadius = rBot, Height = h, RadialSegments = seg, Rings = 1 }, pos, c);
     public ArrayMesh Build(Material mat) {
       var arrays = new Godot.Collections.Array();
       arrays.Resize((int)Mesh.ArrayType.Max);
