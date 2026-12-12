@@ -67,8 +67,9 @@ internal static class UrbanDressing {
     || LondonFrontages.IsRoad(id);
 
   internal static bool ParkEdge(string id) =>
-    id is "outer-circle-1" or "outer-circle-2" or "cumberland-gate" or "north-carriage-drive"
-      or "broad-walk" or "mount-walk" or "west-carriage-drive-1" or "west-carriage-drive-2"
+    id is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "cumberland-gate" or "north-carriage-drive"
+      or "broad-walk" or "mount-walk" or "west-carriage-drive-1" or "west-carriage-drive-2" or "west-carriage-drive-3"
+      or "serpentine-lakeside" or "rotten-row"
       or "south-carriage-drive-1" or "south-carriage-drive-2" or "serpentine-road" or "the-broadwalk";
 
   static readonly HeritageSite MosqueSite = HeritageDressing.Site("london-central-mosque");

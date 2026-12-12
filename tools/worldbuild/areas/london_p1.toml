@@ -34,6 +34,8 @@ uturn = [[528303, 179900], [530034, 180399], [517771, 180739]]   # also Ealing B
 dtm = "data/raw/lidar/dtm/*.tif"
 dsm = "data/raw/lidar/dsm/*.tif"
 
+# branch preserves the older roads at a new junction (including the existing loop sampling).
+# ease_points sets the smoothing radius in 2 m samples. ramp_m sets the distance for blending junction heights.
 # Roads: `osm_names` are chained (any direction; oneway ignored) along the shortest path of their ways from `from` to `to`
 # (BNG e, n); "" matches unnamed ways. `highways` limits the OSM highway types (default: all but footways/paths/steps).
 # Closed roads are M1's loop: the largest face of their ways, smoothed, clockwise; `start_near_osm_name` puts a
@@ -302,6 +304,77 @@ to = [526801, 179889]
 width_m = 4.0
 cars = false
 
+[[roads]]
+id = "pall-mall"
+branch = true
+ease_points = 8  # longer easing at Waterloo Place
+name = "Pall Mall"
+osm_names = ["Trafalgar Square", "Cockspur Street", "Pall Mall", "Waterloo Place"]
+highways = ["primary", "tertiary"]
+from = [530014, 180367]
+to = [529651, 180432]
+width_m = 8.0
+parking = false
+
+[[roads]]
+id = "regent-street"
+branch = true
+name = "Regent Street"
+osm_names = ["Regent Street St James's", "Piccadilly Circus", "Regent Street", "Oxford Circus", "Langham Place", "Cavendish Place", "Portland Place"]
+highways = ["primary", "primary_link", "secondary"]
+from = [529651, 180432]
+to = [528861, 181562]
+width_m = 9.0
+parking = false
+
+[[roads]]
+id = "portland-place"
+branch = true
+name = "Portland Place"
+osm_names = ["Portland Place", "Langham Place", "Park Crescent", "Park Square East"]
+highways = ["primary", "unclassified"]
+from = [528861, 181562]
+to = [528733, 182336]
+width_m = 9.0
+parking = false
+
+[[roads]]
+id = "serpentine-lakeside"
+branch = true
+ramp_m = 55  # spread the deck-to-bank transition at West Carriage Drive
+name = "Serpentine Road"
+osm_names = ["West Carriage Drive", "Serpentine Road"]
+highways = ["unclassified", "service", "pedestrian"]
+from = [527014, 180224]
+to = [528282, 179960]
+width_m = 5.0
+parking = false
+cars = false
+
+[[roads]]
+id = "rotten-row"
+branch = true
+name = "Rotten Row"
+osm_names = ["Rotten Row", "", "West Carriage Drive"]
+highways = ["cycleway"]
+from = [528303, 179900]
+to = [526814, 179882]
+width_m = 4.0
+parking = false
+cars = false
+
+[[roads]]
+id = "bayswater-east"
+branch = true
+ease_points = 9  # the crossing at Victoria Gate
+name = "Bayswater Road"
+osm_names = ["Bayswater Road", "Westbourne Street", "West Carriage Drive", "North Carriage Drive", ""]
+highways = ["primary", "unclassified", "cycleway", "primary_link"]
+from = [525858, 180575]
+to = [526937, 180778]
+width_m = 8.0
+parking = false
+
 # Routes start at the node nearest `start`; each segment follows its road's edges in `dir` (1 = from -> to, closed
 # roads clockwise) until the next segment's road leaves from there, the last one until back at the start.
 [[routes]]
@@ -367,4 +440,37 @@ segments = [
   { road = "uxbridge-road-east", dir = -1 }, { road = "the-vale", dir = -1 },
   { road = "acton-high-street", dir = -1 }, { road = "uxbridge-road-west", dir = -1 },
   { road = "ealing-broadway", dir = -1 },
+]
+
+# Follow the three parks itinerary to Cumberland Gate, then return by Park Lane and The Mall.
+[[routes]]
+id = "trafalgar-three-parks"
+name = "Trafalgar Square & Three Parks"
+start = [530015, 180366]
+segments = [
+  { road = "pall-mall", dir = 1 },
+  { road = "regent-street", dir = 1 },
+  { road = "portland-place", dir = 1 },
+  { road = "outer-circle", dir = -1 },
+  { road = "baker-street", dir = 1 },
+  { road = "orchard-street", dir = 1 },
+  { road = "oxford-street", dir = 1 },
+  { road = "marble-arch", dir = 1 },
+  { road = "cumberland-gate", dir = 1 },
+  { road = "north-carriage-drive", dir = 1 },
+  { road = "west-carriage-drive", dir = 1 },
+  { road = "serpentine-lakeside", dir = 1 },
+  { road = "serpentine-road", dir = 1 },
+  { road = "south-carriage-drive", dir = -1 },
+  { road = "rotten-row", dir = 1 },
+  { road = "mount-walk", dir = -1 },
+  { road = "broad-walk", dir = -1 },
+  { road = "bayswater-east", dir = 1 },
+  { road = "north-carriage-drive", dir = -1 },
+  { road = "cumberland-gate", dir = -1 },
+  { road = "park-lane", dir = 1 },
+  { road = "south-carriage-drive", dir = -1 },
+  { road = "wellington-arch", dir = 1 },
+  { road = "constitution-hill", dir = 1 },
+  { road = "the-mall", dir = 1 },
 ]

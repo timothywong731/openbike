@@ -88,6 +88,12 @@ public static class LondonFacades
         ["Whitehall"] = new([(Stone, 70), (Red, 15), (Stock, 10), (Modern, 5)], .1, .45, Stone, Palazzi: true, Domes: .35),
         ["Strand"] = new([(Stone, 50), (Stock, 15), (Red, 15), (Modern, 20)], .85, .4, Stone, Stores: true, Domes: .35),
         ["Cockspur Street"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
+        ["Regent Street"] = new([(Stone, 86), (Stucco, 8), (Modern, 6)], .99, .65, Stone),
+        ["Regent Street St James's"] = new([(Stone, 90), (Stock, 10)], .85, .62, Stone),
+        ["Piccadilly Circus"] = new([(Stone, 92), (Modern, 8)], 1, .5, Stone),
+        ["Langham Place"] = new([(Stone, 84), (Red, 16)], .28, .42, Stone),
+        ["Portland Place"] = new([(Stone, 38), (Stock, 43), (Stucco, 19)], .03, .21, Stucco),
+        ["Park Square East"] = new([(Stucco, 95), (Stone, 5)], 0, .14, Stucco),
         ["Pall Mall East"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
         // Clubland: Barry's and Smirke's stone Italianate palazzi. M12 (0.15 review): its fronts are all clubhouses, brick-tagged or not.
         ["Pall Mall"] = new([(Stone, 100)], .1, .4, Stone, Palazzi: true, Clubland: true),

@@ -1,6 +1,8 @@
 {
  "dir": "res://assets/models/landmarks/",
  "assets": [
+  {"name": "all-souls", "kit_only": true, "site": {"e": 528933.5, "n": 181535.2}},
+  {"name": "shaftesbury-fountain", "kit_only": true, "site": {"e": 529557.5, "n": 180645.5}},
   {"name": "admiralty-arch", "kit_only": true, "mall": true, "site": {"e": 529967.8, "n": 180310.29}},
   {"name": "apsley-gate", "kit_only": true, "site": {"e": 528321.14, "n": 179867.14}},
   {"name": "marble-arch", "kit_only": true, "site": {"e": 527852, "n": 180968}},

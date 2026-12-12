@@ -52,16 +52,23 @@ public static class WestLondon
     }
 
     public enum Kind { Arcade, Common, Grocer, Oaks, TownHall, Church, Market, Station, Rail, Holland,
-        Tower, Office, Theatre, Hotel, Gate, Pub, Inn, Shop }
+        Tower, Office, Theatre, Hotel, Gate, Pub, Inn, Shop, Circus, Broadcasting, Toys, GrandHotel }
 
     // OSM wall midpoints (BNG) survive reordering of a way. A remapped facade falls back
     // to the ordinary kit if the survey is too far away.
     public readonly record struct Site(double E, double N, Kind Design, string Name);
     public static readonly IReadOnlyDictionary<string, Site[]> Sites = new Dictionary<string, Site[]>
     {
+        ["osm-153661809"] = [new(529529.2, 180691.5, Kind.Circus, "RIDE"), new(529539.7, 180687.3, Kind.Circus, "LONDON"),
+            new(529547, 180684.6, Kind.Circus, ""), new(529550.5, 180684.1, Kind.Circus, ""), new(529553.8, 180684.4, Kind.Circus, "")],
+        ["osm-272198123"] = [new(529156.1, 180958.5, Kind.Toys, "HAMLEYS")],
+        ["osm-10811256"] = [new(528875.5, 181583.9, Kind.Broadcasting, ""), new(528882.7, 181572.1, Kind.Broadcasting, ""),
+            new(528890.6, 181561.5, Kind.Broadcasting, ""), new(528897.4, 181555.4, Kind.Broadcasting, "B B C"),
+            new(528903.8, 181553.9, Kind.Broadcasting, ""), new(528862.7, 181624.8, Kind.Broadcasting, "")],
+        ["osm-9261429"] = [new(528938.8, 181479.9, Kind.GrandHotel, "THE LANGHAM")],
         ["osm-1322140"] = [new(517824.2, 180756.8, Kind.Arcade, "EALING BROADWAY"), new(517850.0, 180770.3, Kind.Arcade, ""), new(517804.7, 180745.0, Kind.Arcade, "")],
         ["osm-686691593"] = [new(518890.8, 180430.2, Kind.Common, "EALING COMMON")],
-        ["osm-26295319"] = [new(519955.3, 180199.8, Kind.Grocer, "MORRISONS"), new(519975.5, 180205.8, Kind.Grocer, "")],
+        ["osm-26295319"] = [new(519955.3, 180199.8, Kind.Grocer, ""), new(519975.5, 180205.8, Kind.Grocer, "MORRISONS")],
         ["osm-1065790883"] = [new(520158.5, 180097.6, Kind.Oaks, "THE OAKS")],
         ["osm-502767565"] = [new(520342.0, 180053.0, Kind.TownHall, "ACTON TOWN HALL")],
         ["osm-502767566"] = [new(520382.7, 180050.0, Kind.Hotel, "ACTON CENTRE")],

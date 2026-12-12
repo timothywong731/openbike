@@ -78,6 +78,23 @@ layers and missing EA tiles automatically. Rebuild all the London layers togethe
 The drive uses `smooth_through = true` so it is sampled and eased as a whole before splitting at the nearest 2 m sample.
 The branch ramps to that sample’s height. This preserves the original Hyde Park bend, grades and lap distance.
 
+### Trafalgar Square & Three Parks
+
+Select `trafalgar-three-parks` for a 19.1 km loop. The ride takes Cockspur Street and Pall Mall to Regent Street,
+passes All Souls on Langham Place and joins the Outer Circle at Park Square East. Baker Street leads back to
+Marble Arch. The ride passes the Serpentine, takes the cycle path along Rotten Row west, then follows Mount Walk
+and the Broad Walk north. It returns east via Bayswater Road to Cumberland Gate, the last requested waypoint.
+Park Lane, Hyde Park Corner, Constitution Hill and The Mall close the lap at Trafalgar Square.
+
+Rebuild every London layer when adding these junctions. Roads marked `branch` inherit the heights of existing
+junctions. The Outer Circle splits at the nearest existing sample to preserve the original lap geometry.
+`ease_points` controls the moving average radius in 2 m samples and `ramp_m` sets the distance over which a
+road blends into a junction. The lakeside approach uses a longer ramp to meet the bridge deck.
+
+During the London build, `west_london.infill` supplies roof groups identified in the EA elevation data for gaps
+in the western streets. A mapped building or road takes priority. The resulting buildings use the normal chunk
+and elevation pipeline. See [urban sources](../../content/urban/SOURCES.md) for the architecture.
+
 ### london_p1: Baker Street, not Gloucester Place (OSM, fetched 2026-12-03)
 
 Both are two-way for all traffic along their main length since the two-way scheme. Baker Street is the connector because it meets the Outer Circle directly at Clarence Gate (shared OSM node) and crosses Marylebone Road straight into the park; its 90 m north of Marylebone Road is one-way for motors but `oneway:bicycle=no` with an exclusive contraflow cycle lane. Gloucester Place has more painted lane (444 m both sides against Baker Street's 54 m) but stops at Park Road (A41 trunk, one-way pairs), so reaching the park would add ~200 m of trunk road and a dog-leg. Neither carries a numbered Cycleway (an unnamed local cycle route relation includes both). Baker Street is the Outer Circle's only connector, so `regents-hyde-park` rides the whole Outer Circle (Clarence Gate round to Clarence Gate) before heading south; a partial lap would need a second junction on the loop (York Gate is one-way without contraflow, so it is not one). South of Baker Street the route is Portman Square's two-way east side, Orchard Street and Oxford Street to Marble Arch, then the unnamed cycle crossings and the two-way Cumberland Gate track (C55) into Hyde Park. Park Lane and Cumberland Gate use their two-way cycle tracks because their carriageways are one-way.

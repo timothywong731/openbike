@@ -49,8 +49,12 @@ public sealed class WestElevation
         {
             case Kind.Common or Kind.Market or Kind.Holland or Kind.Station or Kind.Rail or Kind.Gate: Station(); break;
             case Kind.Arcade or Kind.Oaks or Kind.Grocer: Centre(); break;
+            case Kind.Circus: Circus(); break;
+            case Kind.Broadcasting: Broadcasting(); break;
+            case Kind.Toys: ToyStore(); break;
             case Kind.Church: Church(); break;
             case Kind.TownHall: TownHall(); break;
+            case Kind.GrandHotel: GrandHotel(); break;
             case Kind.Theatre or Kind.Inn: Classical(); break;
             case Kind.Hotel or Kind.Office or Kind.Tower: Modern(); break;
             default: PublicHouse(); break;
@@ -115,6 +119,101 @@ public sealed class WestElevation
         Signs.Add(new("UNDERGROUND",P(x,y,.89f),2.18f*size,.32f*size,White));
     }
 
+    void MarketBridge()
+    {
+        // The station footprint is between the two OSM rail centrelines. The deck
+        // spans Uxbridge Road about six metres above its surface in the EA DSM.
+        Box(0,5.31f,9.54f,.65f,26,Slate,-5.4f);
+        Box(0,5.89f,9.79f,.22f,26.1f,Steel,-5.36f);
+        for (int side=-1; side<=1; side+=2)
+        {
+            Box(side*4.74f,5.44f,.23f,1.68f,26.15f,0x986457,-5.28f);
+            Box(side*4.8f,6.99f,.34f,.24f,26.18f,Ivory,-5.29f);
+            Box(side*4.78f,5.26f,.38f,.31f,26.21f,0x40687c,-5.34f);
+            for (int i=0; i<12; ++i)
+                Box(side*4.83f,5.4f,.27f,1.64f,2.32f*i,Ivory,2.32f*i-.15f);
+            Box(side*4.26f,-1,.78f,6.32f,22.67f,Stock,20.61f);
+            Box(side*4.25f,4.77f,1.07f,.48f,22.8f,Bath,20.55f);
+        }
+        for (int i=0; i<15; ++i) Box(0,5.07f,9.45f,.28f,1.62f*i+.33f,0x40687c,1.62f*i);
+        Box(0,3.65f,9.19f,.39f,22.25f,Green,20.81f);
+        for (int i=-4; i<=4; ++i)
+            Box(i*.98f,3.04f,.955f,.63f,22.39f,i%2 == 0 ? Red : Ivory,20.64f);
+    }
+
+    void ShopDisplays(float x, float span, int accent)
+    {
+        Box(x,.22f,span-.2f,.43f,.3f,Ink);
+        Box(x,2.65f,span-.18f,.13f,.34f,Slate);
+        for (int i=0; i<3; ++i)
+        {
+            float dx = x + (i-1)*span*.255f;
+            Box(dx,.62f,span*.21f,.61f+.16f*(i%2),.27f,i == 1 ? accent : Brass);
+            Box(dx,1.38f,span*.22f,.094f,.31f,Ink);
+            Box(dx,1.48f,span*.15f,.42f,.29f,i == 1 ? Ivory : accent);
+            Box(dx,2.4f,span*.105f,.1f,.28f,White);
+        }
+    }
+
+    void Circus()
+    {
+        Back(Ink);
+        Row(3.5f,(x,s) => Pane(x,.12f,s-.18f,4.3f,Slate,true));
+        float h = (_height-5)/3;
+        int a = _site.Name.Length == 0 ? 0x175698 : 0xd42f36;
+        Box(0,4.73f,_width-.04f,h,.58f,a);
+        Box(0,4.79f+h,_width-.04f,h-.06f,.59f,0x1a839a);
+        Name(4.82f+2*h,_width-.03f,h-.1f,.6f,a);
+        for (int i=0; i<5; ++i)
+        {
+            float x = _width*(i-2)*.18f;
+            Box(x,5+h,_width*.12f,h*(.18f+.14f*i),.63f,i%2 == 1 ? Brass : White);
+            Box(x,5.16f+h*.11f*i,_width*.15f,h*.16f,.64f,0xff9857);
+        }
+    }
+
+    void Broadcasting()
+    {
+        Back(Bath);
+        Row(2.3f,(x,s) => {
+            for (int i=0; i<8; ++i)
+            {
+                float step = (_height-5.3f)/8, y = 5+i*step;
+                Pane(x,y,s*.66f,step*.67f,Steel);
+                Box(x,y+step*.31f,s*.62f,.04f,.22f,White);
+            }
+            Pane(x,.65f,s*.72f,3.29f,Steel);
+        });
+        Band(_height-.57f,.32f,.54f,Ivory);
+        Band(_height-4.19f,.27f,.41f,Slate);
+        Band(4.28f,.19f,.43f,Ivory);
+        if (_site.Name.Length == 0) return;
+        for (int side=-1; side<=1; side+=2)
+            Box(side*(_width*.5f-.41f),.13f,.66f,11.21f,.67f,Ivory);
+        Box(0,.03f,4.88f,4.33f,.37f,Ink);
+        Pane(0,.08f,4.03f,3.43f,Slate,false,.41f);
+        Name(3.52f,5.18f,.96f,.85f,Ink);
+    }
+
+    void ToyStore()
+    {
+        Back(Ivory);
+        UpperWindows(5.28f,3,Bath);
+        Band(.05f,4.83f,.09f,Burgundy);
+        Row(4.65f,(x,s) => {
+            Pane(x,.12f,s-.32f,3.4f,Red,true);
+            if (Math.Abs(x)>s) ShopDisplays(x,s,Red);
+            Box(x,3.03f,s-.19f,.39f,1.16f,Red);
+            for (int j=-2; j<=2; j++)
+                Box(x+j*s*.16f,3.08f,s*.067f,.33f,1.19f,Ivory,.96f);
+            Box(x,5.14f,.057f,2.59f,.76f,Brass,.66f);
+            Box(x+.61f,6.41f,1.22f,1.26f,.75f,Red,.71f);
+            Box(x+.6f,6.94f,1.17f,.18f,.78f,Brass,.74f);
+        });
+        Name(3.48f,_width-.08f,1.59f,.57f,Red);
+        Band(_height-.33f,.34f,.38f,Ivory);
+    }
+
     void Station()
     {
         var kind = _site.Design;
@@ -132,13 +231,15 @@ public sealed class WestElevation
             Band(h-.57f,.23f,glass ? 1.55f : .41f, glass ? Slate : Ivory);
             Band(h-.32f,.26f,glass ? 1.64f : .32f, glass ? Steel : Bath);
         }
+        if (kind == Kind.Market) MarketBridge();
         float door = Math.Min(w-1,glass ? 10 : 6);
         Row(2.1f,(x,s) => Pane(x,.28f,s-.15f,2.87f,Ink));
         Box(0,-.18f,door,3.41f,.26f,Ink);
         for (int i=-1; i<=1; i++)
         {
-            Box(i*door*.28f,.09f,door*.23f,.94f,.35f,Steel);
-            Box(i*door*.28f,.45f,door*.2f,.52f,.39f,Slate);
+            Pane(i*door*.31f,.04f,door*.285f,3.03f,Steel,false,.31f);
+            Box(i*door*.28f,.09f,door*.23f,.94f,.41f,Steel);
+            Box(i*door*.28f,.45f,door*.2f,.52f,.46f,Slate);
         }
         float canopy = Math.Min(w-.08f,glass || gate ? 11 : 18);
         Box(0,3.18f,canopy,.21f,1.52f,Slate);
@@ -157,6 +258,7 @@ public sealed class WestElevation
         Back(grocer ? Stock : arcade ? Brick : Slate);
         Row(4.7f,(x,s) => {
             Pane(x,.26f,s-.4f,3.37f,Ink,true);
+            if (Math.Abs(x) > s*.6f) ShopDisplays(x,s,grocer ? Green : Burgundy);
             if (arcade)
             {
                 for (int i=0; i<3; i++) Pane(x,4.94f+i*3.76f,s-.6f,3.65f,Slate);
@@ -168,6 +270,11 @@ public sealed class WestElevation
         Band(_height-.32f,.33f,.34f,arcade ? Ivory : Slate);
         Band(3.61f,.24f,1.42f,Slate);
         Name(3.86f,_width-.09f,grocer ? 1.54f : 1.05f,1.36f,grocer ? Green : arcade ? Ink : Burgundy,grocer ? Brass : White);
+        if (grocer && _site.Name.Length != 0)
+        {
+            Box(0,5.4f,.26f,2.53f,.58f,Green);
+            Name(7.38f,11.36f,1.89f,.76f,Green,Brass);
+        }
         if (grocer) Band(5.42f,.16f,1.4f,Brass);
         else if (arcade) Band(4.92f,.18f,1.4f,Brass);
     }
@@ -275,6 +382,45 @@ public sealed class WestElevation
                 Box(x,top,span-.045f,.12f,-.31f,0x799b3e,-.98f);
             }
         }
+    }
+
+    void GrandHotel()
+    {
+        Back(Stock);
+        Band(0,4.37f,.14f,Bath);
+        Band(4.37f,.39f,.55f,Ivory);
+        Band(_height-1.28f,.24f,.35f,Bath);
+        Band(_height-.84f,.4f,.66f,Ivory);
+        const int floors = 5;
+        float step = (_height-6.13f)/floors;
+        Row(2.77f,(x,s) => {
+            bool entry = Math.Abs(x) < 1.48f*s;
+            Pane(x,.12f,s*.78f,3.37f,entry ? Ink : Ivory,true,.22f);
+            Box(x-s*.46f,.05f,s*.15f,4.19f,.32f,Ivory);
+            for (int i=0; i<floors; ++i)
+            {
+                float y = 5+i*step;
+                Pane(x,y,s*.49f,step*.72f,Ivory,i == 1 && x < -5);
+                Box(x,y-.11f,s*.63f,.14f,.32f,Ivory);
+                Box(x,y+step*.73f,s*.65f,.17f,.34f,Bath);
+                if (i == 0)
+                {
+                    Box(x,y+step*.73f+.16f,s*.75f,.15f,.42f,Ivory);
+                    Box(x,y-.17f,s*.81f,.16f,.72f,Bath);
+                    for (int j=-3; j<=3; j++) Box(x+j*s*.109f,y-.02f,.045f,.8f,.69f,Ink,.62f);
+                    Box(x,y+.76f,s*.79f,.08f,.71f,Ink,.61f);
+                }
+            }
+            Box(x,_height-1.06f,.26f,.23f,.53f,Bath);
+        });
+        for (int s=-1; s<=1; s+=2)
+        {
+            Box(s*4.16f,0,.34f,3.47f,2.32f,Ink,1.98f);
+            Box(s*4.16f,0,.53f,.59f,2.42f,Brass,1.88f);
+        }
+        Box(0,3.28f,9.25f,.2f,2.71f,Ink);
+        Name(3.47f,9.19f,.71f,2.64f,Burgundy,Brass);
+        Box(0,4.18f,9.27f,.08f,2.7f,Brass);
     }
 
     void Modern()

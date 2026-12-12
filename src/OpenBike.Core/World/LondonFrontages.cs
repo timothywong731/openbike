@@ -75,10 +75,11 @@ public sealed class LondonFrontages
 
     public static bool IsRoad(string id) => id is "baker-street" or "orchard-street" or "oxford-street"
         or "ealing-broadway" or "uxbridge-road-west" or "acton-high-street" or "the-vale" or "uxbridge-road-east"
-        or "holland-park-roundabout" or "holland-park-avenue" or "notting-hill-gate" or "bayswater-road";
+        or "holland-park-roundabout" or "holland-park-avenue" or "notting-hill-gate" or "bayswater-road"
+        or "bayswater-east" or "regent-street" or "pall-mall" or "portland-place";
 
     static bool IsParkFrontage(string id) =>
-        id is "outer-circle-1" or "outer-circle-2" or "park-lane" or "marble-arch" or "charing-cross";
+        id is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "park-lane" or "marble-arch" or "charing-cross";
 
     public IEnumerable<LondonWall> Walls(Building building)
     {
@@ -400,7 +401,7 @@ public sealed class LondonFrontages
         foreach (var road in _roads)
         {
             if (!backdrops && road.Id == Backdrop) continue;
-            var outerCircle = road.Id is "outer-circle-1" or "outer-circle-2";
+            var outerCircle = road.Id is "outer-circle-1" or "outer-circle-2" or "outer-circle-3";
             if (outerCircle && !nash) continue;
             var mall = road.Id == "the-mall";
             var maxDistance = mall ? 129 : outerCircle ? 78 : IsParkFrontage(road.Id) ? 48
@@ -485,7 +486,7 @@ public sealed class LondonFrontages
 
     static LondonBay Pick(Building b, string road, double north) => b.Id switch
     {
-        _ when road is "outer-circle-1" or "outer-circle-2" => LondonBay.NashTerrace,
+        _ when road is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" => LondonBay.NashTerrace,
         _ when road is "park-lane" or "marble-arch" or "charing-cross" && b.Style != "modern" =>
             b.Style == "brick" && AppearanceSeed(b.Id) % 3 == 0 ? LondonBay.Townhouse : LondonBay.ParkMansion,
         _ when b.Style == "modern" && b.HeightM >= 14 => LondonBay.CurtainWall,
