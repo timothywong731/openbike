@@ -65,13 +65,41 @@ def test_edges_are_2m_dense_and_gentle(graph):
 def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes):
     assert isinstance(routes, list)
     by = {r["id"]: r for r in routes}
-    assert set(by) == {"regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park", "hyde-park-corner-charing-cross"}
+    assert set(by) == {"regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park",
+                       "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square", "trafalgar-three-parks"}
     for r in routes:
         assert r["loop"] is True
         network.check_route(r, graph["nodes"], graph["edges"])
     assert 4300 <= by["regents-park-outer-circle"]["lengthM"] <= 4600
     assert 4000 <= by["hyde-park-loop"]["lengthM"] <= 5000
     assert by["regents-hyde-park"]["lengthM"] > by["regents-park-outer-circle"]["lengthM"] + by["hyde-park-loop"]["lengthM"]
+
+
+def test_three_parks_passes_the_requested_stops_in_order(graph, routes):
+    # The nearest through ride at the Serpentine is on Rotten Row. Cumberland Gate
+    # occurs twice, so each search starts after the previous stop.
+    stops = [(530013, 180374, 10), (528776, 182136, 5), (528471, 183536, 5), (527819, 182299, 5),
+             (527895, 180980, 26), (527211, 180154, 5), (527804, 179969, 67), (526605, 179947, 5),
+             (525878, 180509, 5), (527826, 180898, 12)]
+    route = next(r for r in routes if r["id"] == "trafalgar-three-parks")
+    assert 19000 < route["lengthM"] < 19200
+    edges = {e["id"]: e["points"] for e in graph["edges"]}
+    points = np.array([(q["e"], q["n"]) for s in route["segments"] for q in edges[s["edge"]][::s["dir"]]])
+    for east, north, tolerance in stops:
+        distance = np.linalg.norm(points - (east, north), axis=1)
+        assert distance.min() <= tolerance, (east, north)
+        points = points[distance.argmin() + 1:]
+
+
+def test_inferred_roof_runs_are_clear_of_mapped_buildings_and_each_other(index):
+    from shapely import STRtree
+    blocks = [b for w in chunk_json(index, "world.json").values() for b in w["buildings"]]
+    polygons = [Polygon(b["footprint"]) for b in blocks]
+    tree = STRtree(polygons)
+    for i, b in enumerate(blocks):
+        if b["id"].startswith("ea-"):
+            assert polygons[i].is_valid and b["height_m"] >= 4
+            assert list(tree.query(polygons[i], predicate="intersects")) == [i], b["id"]
 
 
 def test_chunks_cover_every_road_point_and_hold_the_layers(graph, index):
@@ -163,7 +191,8 @@ def test_oncoming_lanes_cover_every_car_edge_and_none_on_cycle_tracks(graph, ind
         else:
             assert got == 0 and not bays, e["id"]
     assert {e["id"] for e in graph["edges"] if not e["cars"]} == {"park-lane", "cumberland-gate", "the-broadwalk", "marble-arch", "serpentine-road",
-                                                                  "wellington-arch", "constitution-hill"}
+                                                                  "wellington-arch", "constitution-hill", "broad-walk", "mount-walk",
+                                                                  "serpentine-lakeside", "rotten-row"}
 
 
 def test_edges_turn_gently(graph):
@@ -212,9 +241,10 @@ def test_charing_cross_route_rides_out_through_both_arches_and_back(graph, route
     start = nodes[first["from"] if segs[0]["dir"] == 1 else first["to"]]
     turn = nodes[last["to"] if segs[half - 1]["dir"] == 1 else last["from"]]
     assert math.dist((start["e"], start["n"]), HYDE_PARK_CORNER) <= 10 and math.dist((turn["e"], turn["n"]), CHARING_CROSS) <= 40
-    assert {n["id"] for n in graph["nodes"] if n.get("uTurn")} == {start["id"], turn["id"]}
+    ealing = next(n for n in graph["nodes"] if math.dist((n["e"], n["n"]), (517771, 180739)) < 2)
+    assert {n["id"] for n in graph["nodes"] if n.get("uTurn")} == {start["id"], turn["id"], ealing["id"]}
     ends = _ends(graph)
-    assert ends[turn["id"]] == 1 and ends[start["id"]] == 3   # a dead end at Charing Cross; South Carriage Drive both ways
+    assert ends[turn["id"]] == 1 and ends[start["id"]] == 4   # Rotten Row joins at Hyde Park Corner
     assert {edges[s["edge"]]["roadName"] for s in segs[:half]} >= {"Wellington Arch", "Constitution Hill", "The Mall", "Charing Cross"}
     out = sum(edges[s["edge"]]["lengthM"] for s in segs[:half])
     assert 1800 <= out <= 2800 and r["lengthM"] == pytest.approx(2 * out, abs=0.1)
@@ -227,6 +257,29 @@ def test_charing_cross_route_rides_out_through_both_arches_and_back(graph, route
     gates = [Point(arches[n]["e"], arches[n]["n"]) for n in ("Apsley Gate", "Wellington Arch", "Admiralty Arch")]
     at = [ride.project(p) for p in gates]
     assert at == sorted(at) and all(ride.distance(p) < 0.01 for p in gates)
+
+
+def test_ealing_return_through_both_parks(graph, routes, index):
+    edges = {e["id"]: e for e in graph["edges"]}
+    route = next(r for r in routes if r["id"] == "ealing-broadway-trafalgar-square")
+    assert 27000 < route["lengthM"] < 27500
+    segs = route["segments"]
+    half = len(segs) // 2
+    assert segs[half:] == [dict(edge=s["edge"], dir=-s["dir"]) for s in reversed(segs[:half])]
+    out = [edges[s["edge"]] for s in segs[:half]]
+    assert [e["roadName"] for e in out] == [
+        "Ealing Broadway", "Uxbridge Road", "Acton High Street", "The Vale", "Uxbridge Road",
+        "Holland Park Roundabout", "Holland Park Avenue", "Notting Hill Gate", "Bayswater Road",
+        "The Broad Walk", "Mount Walk", "West Carriage Drive", "South Carriage Drive",
+        "Wellington Arch", "Constitution Hill", "The Mall", "Charing Cross"]
+    assert all(s["dir"] == 1 for s in segs[:half])
+    assert _ends(graph)[out[0]["from"]] == 1 and _ends(graph)[out[10]["to"]] == 4
+    # Check the western OSM features made it into the chunks as well as the road geometry.
+    for edge in (out[0], out[2], out[7]):
+        street = _line(edge)
+        fronts = [b for c in index["chunks"] if c["e0"] <= street.bounds[2] and c["e1"] >= street.bounds[0]
+                  for b in load(f"chunks/{c['id']}/world.json")["buildings"] if street.distance(Polygon(b["footprint"])) < 35]
+        assert len(fronts) >= 10, edge["id"]
 
 
 def test_arches_are_ridden_through_and_never_extruded(graph, index):
@@ -371,11 +424,11 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     or a roof garden: roofed over). Each has its own planted tree, matched one to one nearest first (vegetation.snap), so a dropped
     tree is not passed by a neighbour's. Most stand within a metre; the Trafalgar Square rows are all there."""
     from shapely import STRtree, points, distance
-    from worldbuild import build_area, elevation, scatter, vegetation
+    from worldbuild import build_area, elevation, scatter, vegetation, osm as osmmod
     raw = Path(__file__).resolve().parents[1] / "data" / "raw"
-    if not (raw / "osm_london_p1_features.json").exists():
+    if not all((raw / f"osm_london_p1{s}_features.json").exists() for s in ("", "_west")):
         pytest.skip("no OSM cache")
-    osm = json.loads((raw / "osm_london_p1_features.json").read_text(encoding="utf-8"))
+    osm = osmmod.fetch_area("london_p1", None, raw, "_features", osmmod.FEATURE_QUERY)
     mapped = np.array(scatter._node_bng(osm))
     worlds = [load(f"chunks/{c['id']}/world.json") for c in index["chunks"]]
     inside = np.zeros(len(mapped), bool)

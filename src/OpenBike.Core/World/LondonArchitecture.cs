@@ -18,12 +18,15 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             "osm-157534204" or "osm-157534206" or "osm-160537348" or "osm-38446815" or "osm-2147869" or
             "osm-228853238" or "osm-107945685" or "osm-161800470" or "osm-297204228" or
             "osm-107065569" => LondonMasonry.Stone,   // The Cumberland, Marble Arch (1933, Portland stone; OSM has no material)
+            "osm-1322140" => LondonMasonry.RedBrick, // Ealing Broadway Centre
+            "osm-1065790883" => LondonMasonry.ModernStone, // The Oaks
             "osm-54478457" => LondonMasonry.Stucco,
             "osm-20350084" or "osm-161800467" or "osm-161800469" or "osm-1185170787" => LondonMasonry.RedBrick,
             "osm-545040" => LondonMasonry.Tudor,
             "osm-37743403" => LondonMasonry.Service,
             _ when tags is { Material: not null } or { Colour: not null } && building.HeightM >= 8.3 &&
                 LondonFacades.Masonry(tags, seed, building.HeightM) is { } tagged => tagged,
+            _ when WestLondon.InDistrict(e, n) && WestLondon.Finish(building, tags, e) is { } west => west,
             _ when building.Style == "civic" => LondonMasonry.Stone,
             _ when building.Style == "nash_stucco" => LondonMasonry.Stucco,
             _ when building.Style == "modern" => seed % 3 == 0 ? LondonMasonry.Glass : LondonMasonry.ModernStone,

@@ -208,3 +208,18 @@ the poles step back onto the pavement so the arm stays clear of the lane. The ph
 [Richard Humphrey, *Flags lining the Mall, London*, 31 May 2009](https://www.geograph.org.uk/photo/2161406), CC BY-SA 2.0;
 [LondonHistoryatHome, *Union flags on the mall*, 20 February 2021](https://commons.wikimedia.org/wiki/File:Union_flags_on_the_mall.jpg),
 CC BY-SA 4.0. The positions are an estimate from these photographs, not a survey.
+
+## Ealing Broadway to Trafalgar Square, 12 December 2026
+
+- Road centrelines, cycle access, building footprints, shop tags, trees and street furniture © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). The western road query used Overpass, with scenery and overview from the [Geofabrik Greater London extract](https://download.geofabrik.de/europe/united-kingdom/england/greater-london.html). The central section reuses the existing London data.
+- Terrain, canopy and building heights use the Environment Agency 1 m DTM and first-return DSM cited in the [worldbuild inputs](../../tools/worldbuild/README.md). Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0.
+- The owner’s Acton High Street and Notting Hill Gate concept images guided the mix of warm brick bays, stucco terraces, glazed shops and canopies where building tags are silent. The game fits the existing original modular kit to mapped footprints. The mix is an artistic choice.
+- With the owner’s permission for this extension, Google Street View was consulted for visual comparison only. No images, map geometry, textures or 3D models from that service are part of the game.
+- The 42 sites listed in [WestLondon.cs](../../src/OpenBike.Core/World/WestLondon.cs) use OSM building identifiers and wall positions. They include Ealing Broadway Centre (1322140), Ealing Common station (686691593), Acton Morrisons (26295319), Acton Town Hall (502767565), Shepherd’s Bush Market station (932670052), United House (112660656) and the Coronet (268111722). The market railway bridge follows OSM rail ways 159826227 and 687116930 with the deck approximately 6 m above the street in the EA surface model.
+- The roof runs in [west_london.py](../../tools/worldbuild/worldbuild/west_london.py) are estimates from the EA surface and terrain models. Rows may contain several homes. Bay spacing, garden walls, shop displays, pub signs and the placement of entrances are artistic interpretations. The original Blender kit uses paired gables around Ealing and Acton, taller stock brick bays further east, pale stucco around Holland Park and compact shops under varied awnings.
+
+## Trafalgar Square & Three Parks, 12 December 2026
+
+- Same OpenStreetMap and Environment Agency sources as the western extension. The owner supplied the route stops. The centreline follows OSM ways, with an additional return from Cumberland Gate to Trafalgar Square via the existing network.
+- The original Blender models in [three-parks.blend](three-parks.blend) represent All Souls Church (OSM 27922125) and the Shaftesbury Memorial Fountain (583928480). [three_parks.py](../../tools/assets/three_parks.py) constructs the colonnades, spire, fountain and simplified figure. Proportions and ornament are approximate.
+- The Piccadilly Circus display (153661809), Hamleys (272198123), The Langham (9261429) and Broadcasting House (10811256) use original geometry fitted to mapped walls. The graphic panels are fictional. Street-level views of Piccadilly Circus and Langham Place informed the visual comparison described above.

@@ -8,7 +8,7 @@
 
 ## Features
 
-- **Real London roads.** Regent's Park, Baker Street, Marble Arch, Hyde Park, Wellington Arch, Constitution Hill, the Mall and Trafalgar Square, built from OpenStreetMap and Environment Agency LiDAR, so every climb is the real gradient. Follow a route, or choose your way at each junction and turn round wherever you like (a race keeps you on its route).
+- **Real London roads.** Regent's Park, Baker Street, Marble Arch, Hyde Park, Wellington Arch, Constitution Hill, the Mall and Trafalgar Square, built from OpenStreetMap and Environment Agency LiDAR, so every climb is the real gradient. Ride 27.2 km from Ealing Broadway through Acton, Notting Hill Gate, Kensington Gardens and Hyde Park to Trafalgar Square and back. Or ride the 19.1 km Three Parks loop from Trafalgar Square via Regent Street, Regent’s Park, Hyde Park and Kensington Gardens. Follow a route, or choose your way at each junction and turn round wherever you like (a race keeps you on its route).
 - **Your smart trainer and heart-rate strap.** Any Bluetooth trainer that speaks the standard fitness-machine protocol (FTMS), tested on a Wattbike Atom. The road's gradient sets the resistance (Trainer difficulty in your profile scales it; 50% to start). Any Bluetooth heart-rate strap, or a watch broadcasting heart rate.
 - **Structured workouts.** 19 built-in workouts from recovery spins to VO2 max intervals, and a ramp test that measures your FTP and offers to save it. ERG mode holds the target power for you. Import your own `.zwo` workout files.
 - **Never ride alone.** Race your own past rides as ghosts, race computer riders, or ride in a pace group at the level you pick.
@@ -28,7 +28,7 @@
 
 ## Quick start
 
-1. **Install.** Download `OpenBike-1.0.0.msi` from the [Releases](../../releases) page and run it. It needs 64-bit Windows 10 or 11 and installs for your user only, with no admin rights. The installer isn't signed yet, so if SmartScreen warns, choose **More info → Run anyway**.
+1. **Install.** Download `OpenBike-1.1.0.msi` from the [Releases](../../releases) page and run it. It needs 64-bit Windows 10 or 11 and installs for your user only, with no admin rights. The installer isn't signed yet, so if SmartScreen warns, choose **More info → Run anyway**.
 2. **Wake your devices.** Pedal to wake the trainer and put on your heart-rate strap. Close any other app that is connected to them (Wattbike Hub, a phone app), because a trainer talks to one app at a time.
 3. **Pair.** Start OpenBike and choose **Pair devices** (later, the **Trainer · HR** chip at the top right opens the same page), then tap the **Power source** tile to pick your trainer and **Heart rate** to pick your strap. OpenBike remembers them and reconnects next time. No trainer to hand? Turn on **Simulated bike (no hardware)** to try everything; its rides are saved but never uploaded.
 4. **Set your profile.** Tap the FTP and weight chip at the top right and enter your weight and FTP (or ride the ramp test from **Workouts** to measure it).
@@ -65,7 +65,7 @@ You need the .NET 10 SDK and Godot 4.7.2 .NET (mono, win64) at `tools/godot/Godo
 
 - Build: `dotnet build OpenBike.sln`
 - Export: `Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --export-release "Windows Desktop" ../build/win/OpenBike.exe`
-- Installer: `./build.ps1` (runs `dotnet test`, exports with Godot, builds `build/OpenBike-1.0.0.msi` with WiX; add `-World` to rebuild the Regent's Park and London world data first). Needs WiX (`dotnet tool install --global wix`, EULA accepted via `-acceptEula wix7`, which `build.ps1` passes) and the built world data in `game/world_data/`: `regents_park/` (world, footpaths, lanes, POI, vegetation) and `london_p1/` (graph, routes, chunks, overview, markings, vegetation, street furniture, park kit, facades). `build.ps1` names any missing file and stops; `./build.ps1 -World` rebuilds them.
+- Installer: `./build.ps1` (runs `dotnet test`, exports with Godot, builds `build/OpenBike-1.1.0.msi` with WiX; add `-World` to rebuild the Regent's Park and London world data first). Needs WiX (`dotnet tool install --global wix`, EULA accepted via `-acceptEula wix7`, which `build.ps1` passes) and the built world data in `game/world_data/`: `regents_park/` (world, footpaths, lanes, POI, vegetation) and `london_p1/` (graph, routes, chunks, overview, markings, vegetation, street furniture, park kit, facades). `build.ps1` names any missing file and stops; `./build.ps1 -World` rebuilds them.
 - The release build runs the lane-clear gate, which needs a desktop session because it opens a window; `-NoLaneCheck` is for local builds only.
 - The MSI is per-user and unsigned (SmartScreen may warn): installs to `%LOCALAPPDATA%\Programs\OpenBike` with a Start-menu shortcut. Uninstall never touches `Documents\OpenBike\Rides`.
 - CI (GitHub Actions, every pull request and push to main): `.github/workflows/ci.yml` builds with warnings and the .NET security analyzers as errors, runs the .NET and Python tests and ruff, audits NuGet and pip for CVEs, gates dependency licences, and runs Semgrep and gitleaks; `codeql.yml` runs CodeQL on the C# and the Python. Python tests that read git-ignored data (the built world, the LiDAR and OSM caches) carry `@pytest.mark.needs(...)` (`tools/conftest.py`) and skip where it is missing.

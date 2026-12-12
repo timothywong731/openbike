@@ -45,12 +45,20 @@ public static class KerbParking {
   // Where crossings cross the edge's centreline, in metres along it (as RoadMarkings.Place finds them).
   static double[] Crossings(MarkingsData data, GraphEdge e) {
     if (e.Points.Count < 2) return [];
-    var t = new Track([.. e.Points.Select(p => new[] { p.E, p.N })]);
+    var points = e.Points.Select(p => new[] { p.E, p.N }).ToArray();
+    var t = new Track(points);
+    var approach = new LineIndex().Add(points, e.WidthM / 2 + CrossingClearM);
     double e0 = e.Points.Min(p => p.E), n0 = e.Points.Min(p => p.N), e1 = e.Points.Max(p => p.E), n1 = e.Points.Max(p => p.N);
     var found = new List<double>();
     foreach (var c in data.CrossingsNear(e0 - 20, n0 - 20, e1 + 20, n1 + 20))
+    {
+      // A crossing at a junction can end just short of the centreline or lie across the next
+      // edge. Reserve the approaches on both sides of the split, including skew crossings.
+      foreach (var p in c.Points)
+        if (approach.Near(p[0], p[1], 0)) found.Add(t.Nearest(p[0], p[1]).S);
       for (var i = 0; i + 1 < c.Points.Length; i++)
         if (t.Cross(c.Points[i], c.Points[i + 1]) is { } s) { found.Add(s); break; }
+    }
     return [.. found];
   }
 }

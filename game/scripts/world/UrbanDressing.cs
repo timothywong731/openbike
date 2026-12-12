@@ -63,11 +63,14 @@ internal static class UrbanDressing {
     };
   }
 
-  internal static bool Lane(string id) => id is "the-mall" or "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross" or "oxford-street" or "baker-street" or "orchard-street";
+  internal static bool Lane(string id) => id is "the-mall" or "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross"
+    || LondonFrontages.IsRoad(id);
 
   internal static bool ParkEdge(string id) =>
-    id is "outer-circle-1" or "outer-circle-2" or "cumberland-gate" or "north-carriage-drive"
-      or "west-carriage-drive" or "south-carriage-drive-1" or "south-carriage-drive-2" or "serpentine-road" or "the-broadwalk";
+    id is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "cumberland-gate" or "north-carriage-drive"
+      or "broad-walk" or "mount-walk" or "west-carriage-drive-1" or "west-carriage-drive-2" or "west-carriage-drive-3"
+      or "serpentine-lakeside" or "rotten-row"
+      or "south-carriage-drive-1" or "south-carriage-drive-2" or "serpentine-road" or "the-broadwalk";
 
   static readonly HeritageSite MosqueSite = HeritageDressing.Site("london-central-mosque");
 

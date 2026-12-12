@@ -219,9 +219,9 @@ def run(area, out_dir, raw=None):
     bbox = tuple(tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))["bbox_bng"])
     ix = json.loads((out_dir / "chunks" / "index.json").read_text(encoding="utf-8"))
     chunks = {(c["e0"] // 500, c["n0"] // 500) for c in ix["chunks"]}
-    base = osmmod.fetch(bbox, raw / f"osm_{area}.json")
-    feats = osmmod.fetch(bbox, raw / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
-    kit = osmmod.fetch(bbox, raw / f"osm_{area}_parkkit.json", QUERY)
+    base = osmmod.fetch_area(area, bbox, raw)
+    feats = osmmod.fetch_area(area, bbox, raw, "_features", osmmod.FEATURE_QUERY)
+    kit = osmmod.fetch_area(area, bbox, raw, "_parkkit", QUERY)
     d = build(kit, parks_of(base), buildings_of(feats), paths_of(base), chunks, water_of(base))
     p = out_dir / "park_kit.json"
     p.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")

@@ -40,14 +40,33 @@ public class LondonNetworkTests {
     // RoadMarks kerbs a car edge end to end (MarkRoad.Cars): West Carriage Drive over the Serpentine Bridge keeps both kerbs.
     var g = RoadGraph.Load(London.Data.Value.World);
     Assert.Equal(London.CarEdges.Order(), g.Edges.Values.Where(e => e.Cars).Select(e => e.Id).Order());
-    Assert.Contains("west-carriage-drive", London.CarEdges);
-    foreach (var id in new[] { "the-broadwalk", "park-lane", "cumberland-gate", "marble-arch", "wellington-arch", "constitution-hill" })
+    Assert.Contains("west-carriage-drive-1", London.CarEdges);
+    Assert.Contains("west-carriage-drive-2", London.CarEdges);
+    foreach (var id in new[] { "the-broadwalk", "broad-walk", "mount-walk", "park-lane", "cumberland-gate", "marble-arch", "wellington-arch", "constitution-hill" })
       Assert.DoesNotContain(id, London.CarEdges);
+  }
+
+  [LondonData] public void Ealing_DefaultRideTurnsAtTheSquareAndStartsAnotherLap() {
+    var track = London.Track("ealing-broadway-trafalgar-square");
+    var cursor = new NetworkCursor(track.Graph, track.Plan, false);
+    Assert.InRange(track.LengthM, 27000, 27500);
+    Assert.InRange(track.TotalClimbM, 105, 135);
+    // Ride across every junction, including the two dead ends, with no manual turn choices.
+    for (double d = 0; d <= track.LengthM + 50; d += 5) {
+      var at = track.Sample(d);
+      Assert.True(cursor.OnRoute);
+      Assert.Equal((at.RoadId, at.Dir), (cursor.EdgeId, cursor.Dir));
+      Assert.Equal(d, cursor.RouteProgressM, 5);
+      cursor.Advance(5);
+    }
+    Assert.Equal(("ealing-broadway", 1), (cursor.EdgeId, cursor.Dir));
+    var turn = track.Sample(track.LengthM / 2 + 2);
+    Assert.Equal(("charing-cross", -1), (turn.RoadId, turn.Dir));
   }
 
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {
     // Each route's arch stands across the road the rider comes in on, both pillars clear of every carriageway (+ the pillar's half-width),
-    // within MaxBackM of the line. Three of the four start at junctions where another road passes the line.
+    // within MaxBackM of the line. Three start at junctions where another road passes the line.
     foreach (var r in London.Data.Value.World.NetworkRoutes!) {
       var track = London.Track(r.Id);
       var a = GantryPlacement.For(track);
@@ -62,10 +81,11 @@ public class LondonNetworkTests {
 
   [LondonData] public void Traffic_NeverOnTheRidersHalf_EveryRoute_AndOffRoute() {
     // Every route for a lap at 9 m/s and 10 Hz, then off route: Baker Street at Clarence Gate (n2, a 130 degree hairpin from the Outer
-    // Circle), and a U-turn at Hyde Park Corner (n10) on the Hyde Park loop. Every tick, no moving car's body is on the rider's half of
+    // Circle), and a U-turn at Hyde Park Corner on the Hyde Park loop. Every tick, no moving car's body is on the rider's half of
     // the road over the next 250 m; parked cars stand at the rider's left kerb, beyond the riding line and its clearance.
+    var corner = London.Track("hyde-park-loop").Graph.Edges["wellington-arch"].From;
     var rides = London.Data.Value.World.NetworkRoutes!.Select(r => (r.Id, Pick: (Node: "", Choice: TurnChoice.Straight), Metres: London.Track(r.Id).LengthM))
-      .Append(("regents-park-outer-circle", ("n2", TurnChoice.Left), 3000)).Append(("hyde-park-loop", ("n10", TurnChoice.UTurn), 4500)); // n10 is 3593 m in
+      .Append(("regents-park-outer-circle", ("n2", TurnChoice.Left), 3000)).Append(("hyde-park-loop", (corner, TurnChoice.UTurn), 4500));
     foreach (var (route, pick, metres) in rides) {
       var track = London.Track(route);
       var t = new RiderTraffic(track.Graph, London.CarEdges, 8, 12, new Random(7));
@@ -155,7 +175,7 @@ public class LondonNetworkTests {
     Assert.NotEmpty(on);
     Assert.Subset(new HashSet<string> { "baker-street", "orchard-street", "oxford-street" }, on);
     Assert.All(new[] { "baker-street", "orchard-street", "oxford-street" }, e => Assert.True(busRoad(e, 150), e)); // Baker Street: its first 84 m are unclassified
-    Assert.All(new[] { "outer-circle-1", "outer-circle-2", "north-carriage-drive", "west-carriage-drive", "south-carriage-drive-1" },
+    Assert.All(new[] { "outer-circle-1", "outer-circle-2", "north-carriage-drive", "west-carriage-drive-1", "west-carriage-drive-2", "south-carriage-drive-1" },
       e => Assert.False(busRoad(e, 50), e));
   }
 

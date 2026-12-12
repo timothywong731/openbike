@@ -1409,7 +1409,97 @@ WAVE_G = {
 
 # The game's bay families (LondonBay) and their four elevations with their sign-atlas rows (frontage_signs.py, eight names a row
 # block): for the families with a roofline (LondonFacades.HasRoofline) the two parapets first, then the two mansards.
+def west_house(wall, floors, hand=1):
+    """One west London plot. Paired gables, deeper stock-brick villas and the stucco terrace."""
+    w = 6.6
+    h = 3.26 * floors
+    b = Bay(w, h, wall)
+    b.rows = floors
+    door = 1.82 * hand
+    b.arch(1.31, 2.32, .43, door)
+    b.box(door, .265, .22, 1.24, .047, 2.02, "paint")
+    for side in (-1, 1):
+        for z in (.43, 1.34):
+            b.box(door + side*.276, .293, z, .41, .032, .7, "paint", bevel=.014)
+    b.box(door, .301, 1.19, .38, .055, .088, "gold")
+    b.box(door, .38, .03, 1.94, .79, .21, "stone", bevel=.05)
+    if floors == 4:
+        b.sash(-1.17, .73, 1.78, 1.96, rows=3)
+        b.pilasters(.25, 2.93, .28, "cream", .32)
+        b.cornice(3.2)
+        for i in range(1, 4):
+            for x in (-1.83, 0, 1.83):
+                b.sash(x, i*3.26+.65, 1.12, 2.04 if i == 1 else 1.78, rows=3)
+        b.balcony(3.735, 6.47)
+        b.cornice(12.58, True)
+        b.roof("parapet")
+        return b
+
+    x = -1.14 * hand
+    for i in range(floors):
+        z = i * 3.26
+        if i:
+            b.sash(door, z+.72, 1.27, 1.82, rows=3)
+        if i == 2:
+            for dx in (-.85, .85):
+                b.sash(x+dx, z+.72, 1.13, 1.82)
+            continue
+        # Chamfered bay, recessed tripartite lights, white transoms and a projecting cap.
+        b.box(x, .46, z+.18, 3.51, 1.01, 2.94, "cream" if i else wall, bevel=.42)
+        b.box(x, .49, z+.56, 3.57, 1.09, .15, "stone", bevel=.39)
+        b.box(x, .47, z+2.74, 3.60, 1.12, .18, "cream", bevel=.4)
+        for j in (-1, 0, 1):
+            px = x + .86*j
+            b.cut_glass(px, z+.71, .82, 2.03, .973)
+            for dz in (.78, 1.65, 2.28, 2.68):
+                b.box(px, 1.0, z+dz, .813, .076, .056, "sash")
+        for j in (-1.5, -.5, .5, 1.5):
+            b.box(x+.86*j, 1.012, z+.70, .084, .10, 2.06, "sash")
+        b.box(x, .465, z+2.96, 3.65, 1.17, .20, "slate" if i else "cream", bevel=.44)
+    if floors == 2:
+        b.band(6.25, .23, .29, "cream")
+        b.roof_kind = "gable"
+        b.top = h + 1.54
+        section = [(.32, 6.49), (-1.96, b.top), (-2.27, b.top), (-2.27, 6.49)]
+        b.add([(u, y, z) for u in (-3.29, 3.29) for y, z in section],
+              [(0,1,2,3), (7,6,5,4), (0,4,5,1), (1,5,6,2), (2,6,7,3), (3,7,4,0)], "slate")
+        b.add([(x+u, y, z) for y in (-1.98, .91) for u, z in [(-1.86,6.37),(1.86,6.37),(0,7.92)]],
+              [(0,1,2),(5,4,3),(0,3,4,1),(1,4,5,2),(2,5,3,0)], wall)
+        for sign in (-1, 1):
+            b.beam((x+sign*1.97, .95, 6.32), (x, .95, 7.99), .102, "sash", 4)
+        for j in range(-2, 3):
+            b.box(x+.16*j, .935, 6.88, .065, .081, .31, "reveal")
+        b.stack(2.74*hand, -1.32, 7.02, 8.89)
+    else:
+        b.cornice(9.34, True)
+        b.roof("parapet")
+    return b
+
+
+def parade(wall, display):
+    b = Bay(5.1, 4.32, wall)
+    b.rows = 1
+    b.shop(4.55, 3.03, display=display)
+    b.band(3.75, .19, .245, "cream")
+    b.band(4.18, .14, .31, "stone")
+    return b
+
+
+WEST = {
+    "acton-gable": lambda: west_house("brick", 2),
+    "acton-pair": lambda: west_house("terra", 2, -1),
+    "ealing-villa": lambda: west_house("stock", 3),
+    "holland-stucco": lambda: west_house("cream", 4),
+    "bush-parade": lambda: parade("stock", "produce"),
+    "vale-parade": lambda: parade("brick", "bakery"),
+    "holland-parade": lambda: parade("cream", "books"),
+    "gate-parade": lambda: parade("concrete", "fashion"),
+}
+
+
 FAMILIES = {
+    "WestHouse": [(name, 8) for name in list(WEST)[:4]],
+    "Parade": list(zip(list(WEST)[4:], (8, 16, 48, 32))),
     "BrickShop": [("baker-tiled-public-house", 0), ("baker-cafe-terrace", 8), ("baker-brick", 56), ("baker-cream-bakery", 8)],
     "StoneArch": [("marylebone-venetian", 32), ("marylebone-brasserie", 16), ("baker-arch", 32), ("portman-restaurant", 16)],
     "DepartmentStore": [("orchard-stone", 32), ("oxford-beaux-arts", 40), ("oxford-strand-dining", 16), ("oxford-silk-emporium", 32)],
@@ -1440,7 +1530,7 @@ FAMILIES = {
                      ("marylebone-mansion-arched", 0)],
     "LowShop": [("low-shop-parade", 8), ("low-shop-stucco", 32), ("low-shop-mansard", 56), ("low-shop-red-mansard", 40)],
 }
-OWN_ROOFS = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # no roofline split (LondonFacades.HasRoofline)
+OWN_ROOFS = {"WestHouse", "Parade", "CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # no roofline split (LondonFacades.HasRoofline)
 TURRET = "lead-dome-turret"
 
 
@@ -1483,13 +1573,14 @@ def main():
     models.extend(M12.items())
     models.extend(WAVE_G.items())
     assert len(models) == len({name for name,_ in models}) == 89
+    models.extend(WEST.items())
     models.append((TURRET, Turret))
     bays = {}
     for i,(name,model) in enumerate(models):
-        Bay.stagger = int(name in M12 or name in WAVE_G)
+        Bay.stagger = int(name in M12 or name in WAVE_G or name in WEST)
         bay = bays[name] = model()
         bay.rows = getattr(bay, "rows", None) or ROWS.get(name)
-        ob = bay.finish_object(name, material, weld=name in M12 or name in WAVE_G)
+        ob = bay.finish_object(name, material, weld=name in M12 or name in WAVE_G or name in WEST)
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.objects.active = ob
         ob.select_set(True)

@@ -61,6 +61,9 @@ public class LondonFacadesTests
     [InlineData("Whitehall", LondonMasonry.Stone, .6)]   // E8: 70 per cent, the brick of its north end the rest
     [InlineData("Baker Street", LondonMasonry.StockBrick, .35)]
     [InlineData("Oxford Street", LondonMasonry.Stone, .3)]
+    [InlineData("High Street", LondonMasonry.RedBrick, .4)]
+    [InlineData("Holland Park Avenue", LondonMasonry.Stucco, .4)]
+    [InlineData("Notting Hill Gate", LondonMasonry.Glass, .2)]
     public void UntaggedBuildingsFollowTheirStreetsMix(string street, LondonMasonry main, double share)
     {
         var picks = Enumerable.Range(0, 400).Select(i =>
@@ -452,7 +455,8 @@ public class LondonFacadesDataTests(Xunit.Abstractions.ITestOutputHelper output)
         LondonBay.CurtainWall, LondonBay.OrielTerrace, LondonBay.BalconyRetail, LondonBay.StockGrocer, LondonBay.TerracottaRetail];
 
     static readonly string[] Brief = ["Baker Street", "Gloucester Place", "Marylebone Road", "Oxford Street", "Park Lane", "Portman Square",
-        "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall"];
+        "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall",
+        "The Broadway", "The Mall (Ealing)", "Uxbridge Road", "High Street", "Holland Park Avenue", "Notting Hill Gate"];
 
     [LondonFacadesData]
     public void EveryStyledStreetHasVariedFrontages()

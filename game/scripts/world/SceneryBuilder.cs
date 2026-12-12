@@ -247,7 +247,7 @@ public static class SceneryBuilder {
       ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm) : null;
     var ground = Landcover(chunk.Terrain, landcover);
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
-    foreach (var e in edges.Where(e => e.Id is "the-mall" or "constitution-hill" or "park-lane"))
+    foreach (var e in edges.Where(e => e.Id is "the-mall" or "constitution-hill" or "park-lane" or "holland-park-avenue"))
       avenues.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + AvenueM);
     Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages,
       ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models);
@@ -387,7 +387,7 @@ public static class SceneryBuilder {
     var veg = kit.Vegetation;
     TreeSite Site(double e, double n) => avenues?.Near(e, n, 0) == true ? TreeSite.Avenue : veg.InGarden(e, n) ? TreeSite.Garden
       : !park(e, n) ? TreeSite.Street : shores.Near(e, n, WatersideM) ? TreeSite.Waterside : TreeSite.Park;
-    foreach (var t in world.Trees) {
+    foreach (var t in frontages is null ? world.Trees : world.Trees.Concat(frontages.GardenTrees)) {
       if (!keep(t[0], t[1])) continue;
       if (water.Any(w => t[0] >= w.MinE && t[0] <= w.MaxE && t[1] >= w.MinN && t[1] <= w.MaxN
           && InWater(w.Ring, t[0], t[1]))) continue;
@@ -637,7 +637,7 @@ public static class SceneryBuilder {
             if (!BushThinning.Keep(Hash(a[0] + te * f + 3.7, a[1] + tn * f - 1.3 + s), kit.BushDensity)) continue; var h = Hash(a[0] + te * f + (s < 0 ? 0.5 : 0), a[1] + tn * f); // the left side's bushes are not the right's mirrored
             var off = halfRoad + 2f + (h & 1023) / 1023f * 13f;
             var e2 = a[0] + te * f + tn * (s * off); var n2 = a[1] + tn * f - te * (s * off);
-            if (!isLand(e2, n2, [1])) continue;
+            if (!isLand(e2, n2, [1]) || carriageways?.Near(e2, n2, 1.8) == true) continue;
             var pos = L(e2, n2, hm.HeightAt(e2, n2)); var sc = 0.8f + 0.7f * ((h >> 10 & 255) / 255f);
             var type = h >> 18 & 1;
             var variant = UrbanDressing.Shrubs[Understorey.CellPick(UrbanDressing.Shrubs.Length, Tile(pos.X, pos.Z).Item1, Tile(pos.X, pos.Z).Item2, h >> 14 & 255)]; // two shrubs a tile: two batches
@@ -664,7 +664,9 @@ public static class SceneryBuilder {
         if (park || mall)
           foreach (var (re, rn, te, tn) in KerbRailings.Sections(pts, railOff, s, (e, n) => isLand(e, n, grassWood) && osmRail?.Invoke(e, n) != true, paths)) {
             var pos = L(re, rn, hm.HeightAt(re, rn));
-            if (wide && (UrbanDressing.InMonument(kit, re, rn) || carriageways?.Near(re, rn, .35, tag) == true)) continue;
+            // Keep the whole section clear of adjacent roads and its centre clear of its own road on tight bends.
+            if ((wide && UrbanDressing.InMonument(kit, re, rn)) || carriageways?.Near(re, rn, RailHalfM, tag) == true ||
+                carriageways?.Near(re, rn, .30) == true) continue;
             Keep(rails, Tile(pos.X, pos.Z), new Transform3D(Basis.FromEuler(new Vector3(0, MathF.Atan2((float)tn, (float)te), 0)), pos), RailR, RailHalfM);
           }
       }

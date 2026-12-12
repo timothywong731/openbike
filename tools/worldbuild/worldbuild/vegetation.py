@@ -114,9 +114,9 @@ def build_layers(veg, base, bbox):
 def build(area, out_dir):
     bbox = tuple(tomllib.loads((ROOT / "areas" / f"{area}.toml").read_text(encoding="utf-8"))["bbox_bng"])
     raw = ROOT / "data" / "raw"
-    base = osmmod.fetch(bbox, raw / f"osm_{area}.json")
-    feats = osmmod.fetch(bbox, raw / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
-    veg = osmmod.fetch(bbox, raw / f"osm_{area}_vegetation.json", QUERY)
+    base = osmmod.fetch_area(area, bbox, raw)
+    feats = osmmod.fetch_area(area, bbox, raw, "_features", osmmod.FEATURE_QUERY)
+    veg = osmmod.fetch_area(area, bbox, raw, "_vegetation", QUERY)
     out = Path(out_dir)
     world = [out / "world.json"] if (out / "world.json").exists() else sorted(out.glob("chunks/*/world.json"))
     planted = [t for f in world for t in json.loads(f.read_text(encoding="utf-8"))["trees"]]

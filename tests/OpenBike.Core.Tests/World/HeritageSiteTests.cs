@@ -32,13 +32,15 @@ public class HeritageSiteTests
     }
 
     [Fact]
-    public void ShippedManifest_IsHeritageDressingsTwentyFiveSites_AdmiraltyArchAloneOnTheMall()
+    public void ShippedManifest_IsHeritageDressingsTwentySevenSites_AdmiraltyArchAloneOnTheMall()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
         var (dir, sites) = HeritageSite.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json")));
         Assert.Equal("res://assets/models/landmarks/", dir);
-        Assert.Equal(25, sites.Length);
+        Assert.Equal(27, sites.Length);
+        Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
+        Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
         Assert.Equal(["admiralty-arch"], sites.Where(s => s.Mall).Select(s => s.Name));
         // spot checks against the sites the C# table carried (0.15): the arches the riders pass through and the square

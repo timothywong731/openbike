@@ -22,7 +22,7 @@ LEAD = np.where(LEAD <= .04045, LEAD / 12.92, ((LEAD + .055) / 1.055) ** 2.4)
 TURRET = KIT["turret"]
 SIGN = np.array([int("4b5048"[i:i + 2], 16) / 255 for i in (0, 2, 4)])   # frontages.FINISH["sign"]: a fascia's lettering
 SIGN = np.where(SIGN <= .04045, SIGN / 12.92, ((SIGN + .055) / 1.055) ** 2.4)
-OWN = {"CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # LondonFacades.HasRoofline
+OWN = {"WestHouse", "Parade", "CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # LondonFacades.HasRoofline
 
 
 def bay(name):
@@ -38,7 +38,7 @@ def bay(name):
 
 def test_the_manifest_lists_every_frontage_once():
     assert sorted([f["file"] for _, f in FILES] + [TURRET["file"]]) == sorted(p.stem for p in MODELS.glob("*.glb"))
-    assert len(FILES) == 89 and all(len(family["files"]) == 4 for family in KIT["families"] if family["bay"] != "IonicStore")
+    assert len(FILES) == 97 and all(len(family["files"]) == 4 for family in KIT["families"] if family["bay"] != "IonicStore")
 
 
 @pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
@@ -85,6 +85,9 @@ def test_the_corner_turret_is_a_lead_dome_on_a_drum_that_stands_in_the_roofline(
 @pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
 def test_an_elevation_gives_its_storeys_and_eaves(family, f):
     """M12: LondonFrontages fits a family whose storeys match OSM's building:levels and the LiDAR eaves measured in them."""
+    if family["bay"] == "Parade":
+        assert f["storeys"] == 1 and 4 < f["height"] == f["eaves"] < 5
+        return
     assert 2 <= f["storeys"] <= 8
     assert 6 < f["eaves"] <= f["height"]
     assert (f["roof"] == "mansard") == (f["height"] - f["eaves"] > 2), "a mansard's dormers stand above the eaves, a parapet's 1 m"

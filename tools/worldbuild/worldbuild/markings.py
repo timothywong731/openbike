@@ -148,7 +148,7 @@ def way_record(tags):
     surf = "sett" if s in SETT else "flags" if s == "paving_stones" else "gravel" if s in GRAVEL else None
     if surf:
         rec["surf"] = surf
-    if tags.get("surface:colour") == "red" or tags.get("name") in RED_NAMES:
+    if tags.get("surface:colour") == "red" or (tags.get("name") in RED_NAMES and tags.get("ref") != "A4020"):  # Ealing also has The Mall
         rec["red"] = 1
     return rec
 
@@ -373,10 +373,10 @@ def run(area, out_dir, raw=None):
               max(c["e1"] for c in ix["chunks"]), max(c["n1"] for c in ix["chunks"]))
     toml = ROOT / "areas" / f"{area}.toml"
     widths = tomllib.loads(toml.read_text(encoding="utf-8")).get("widths", []) if toml.exists() else []
-    osm = measured_widths(json.loads((raw / f"osm_{area}.json").read_text(encoding="utf-8")), widths)   # as build_area draws them
+    osm = measured_widths(osmmod.fetch_area(area, extent, raw), widths)   # as build_area draws them
     nodes = None
     try:   # optional: junction signals and yellow boxes (Overpass is often at capacity; the markings stand without them)
-        nodes = osmmod.fetch(extent, raw / f"osm_{area}_nodes.json", NODE_SELECTORS)
+        nodes = osmmod.fetch_area(area, extent, raw, "_nodes", NODE_SELECTORS)
     except Exception as ex:   # noqa: BLE001 - any network failure leaves the optional extras out
         print(f"node query skipped ({ex}): no junction signals or yellow boxes")
     d = build(osm, graph, extent, nodes)

@@ -22,6 +22,8 @@ public static class NearbySite
     /// <summary>The hero (heritage.json) that stands in for a network OSM feature, its GLB there or not (Replaces asks that), or null.</summary>
     public static string? ReplacedBy(string area, string feature) => area != "london_p1" ? null : feature switch
     {
+        "osm-27922125" => "all-souls",
+        "osm-583928480" => "shaftesbury-fountain",
         "osm-17074208" => "admiralty-arch",
         "osm-185548919" => "apsley-gate",
         "osm-41772567" => "marble-arch",
@@ -72,8 +74,7 @@ public static class NearbySite
         {
             "the-mall" or "constitution-hill" => true,
             "marble-arch" or "wellington-arch" or "charing-cross" => true,
-            "oxford-street" or "baker-street" or "orchard-street" => true,
-            _ => false
+            _ => LondonFrontages.IsRoad(id)
         };
 
     public static bool PalaceRoadEdge(string id, double along, bool palace) =>

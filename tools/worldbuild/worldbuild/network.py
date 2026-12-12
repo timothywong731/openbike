@@ -126,11 +126,11 @@ def alongside(lines, roads):
     return {i for t, _, i in lines if any(t.get("name", "") in n and t["highway"] not in h for n, h in car)}
 
 
-def _ease(pts, h):
+def _ease(pts, h, radius=EASE_PTS):
     """Moving average (twice) of an open polyline, mirrored through each end so the ends stay pinned yet the metres next
     to them are eased too; resampled back to 2 m."""
     a = np.asarray(pts, dtype=float)
-    k = min(EASE_PTS, len(a) - 1)
+    k = min(radius, len(a) - 1)
     for _ in range(2):
         m = np.vstack([2 * a[0] - a[k:0:-1], a, 2 * a[-1] - a[-2:-k - 2:-1]])
         c = np.vstack([[0.0, 0.0], np.cumsum(m, axis=0)])
@@ -190,16 +190,46 @@ def graph(roads, heights):
                 k = node_at(p)
                 cuts[r["id"]].append(k)
                 cuts[s["id"]].append(k)
+    # A branch on a continuous drive must not change the existing lap's sampling, bends or gradients.
+    # Smooth the whole drive first, then join the branch to the nearest sample at the drive's height.
+    through, pinned = {}, {}
+    for r in roads:
+        if not r.get("smooth_through"):
+            continue
+        base = resample(r["line"], STEP_M, closed=False)
+        pts, h = _ease(base, heights(base, False, r.get("fill_m", 0.0)))
+        pts[0], pts[-1] = base[0], base[-1]
+        xy = np.asarray(pts)
+        hits = sorted((int(np.argmin(np.hypot(*(xy - nodes[k]).T))), k) for k in set(cuts[r["id"]]))
+        if (r.get("closed") or len(hits) < 2 or hits[0][0] != 0 or hits[-1][0] != len(pts) - 1
+                or len({i for i, _ in hits}) != len(hits)):
+            raise ValueError(f"road {r['id']}: smooth_through needs an open road with distinct endpoints")
+        for i, k in hits[1:-1]:
+            nodes[k], pinned[k] = pts[i], float(h[i])
+        through[r["id"]] = (pts, h, hits)
+
+    # An added branch should not resample an existing lap. Split its original
+    # pieces at the nearest 2 m samples instead. Run the closed roads first so
+    # the branch ends inherit the pinned positions before they are resampled.
+    fixed = {k for r in roads if not r.get("branch") and not r.get("closed") for k in cuts[r["id"]]}
+    branches = {k for r in roads if r.get("branch") for k in cuts[r["id"]]} - fixed
     # 3. split each road at its nodes
     raw = []
-    for r in roads:
+    for r in sorted(roads, key=lambda r: bool(r.get("branch"))):
+        if r["id"] in through:
+            pts, h, hits = through[r["id"]]
+            for j, ((a, ka), (b, kb)) in enumerate(zip(hits, hits[1:])):
+                eid = r["id"] if len(hits) == 2 else f"{r['id']}-{j + 1}"
+                raw.append({"id": eid, "road": r, "from": ka, "to": kb, "xy": pts[a:b + 1], "h": h[a:b + 1]})
+            continue
         closed = bool(r.get("closed"))
         first = None
         if closed and (r.get("start_pt") or not cuts[r["id"]]):   # a pass-through node at M1's start, or anywhere if unjoined
             first = node_at(r.get("start_pt") or r["line"][0])
             cuts[r["id"]].append(first)
         line = LineString(r["line"] + ([r["line"][0]] if closed else []))
-        at = sorted({(round(line.project(Point(nodes[k])), 3), k) for k in set(cuts[r["id"]])})
+        extra = set(cuts[r["id"]]) & branches if closed else set()
+        at = sorted({(round(line.project(Point(nodes[k])), 3), k) for k in set(cuts[r["id"]]) - extra})
         if closed:   # restart the ring at its start node (else its first), so every piece runs node to node
             t0, k0 = next((t, k) for t, k in at if first is None or k == first)
             line = LineString(list(substring(line, t0, line.length).coords) + list(substring(line, 0, t0).coords)[1:])
@@ -209,15 +239,26 @@ def graph(roads, heights):
         hb = np.append(hb, hb[0]) if closed else hb
         cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.asarray(base), axis=0).T))])
         pieces = [(a, b) for a, b in zip(at, at[1:]) if b[0] - a[0] > 0.5]
-        for j, ((ta, ka), (tb, kb)) in enumerate(pieces):
+        index = 0
+        for (ta, ka), (tb, kb) in pieces:
             pts = resample(list(substring(line, ta, tb).coords), STEP_M, closed=False)
             pts[0], pts[-1] = nodes[ka], nodes[kb]
             d = ta + np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.asarray(pts), axis=0).T))])
             h = np.interp(d, cum, hb)
             if not closed:   # closed roads are already M1's smoothed loop
-                pts, h = _ease(pts, h)
+                pts, h = _ease(pts, h, r.get("ease_points", EASE_PTS))
                 pts[0], pts[-1] = nodes[ka], nodes[kb]
-            raw.append({"id": r["id"] if len(pieces) == 1 else f"{r['id']}-{j + 1}", "road": r, "from": ka, "to": kb, "xy": pts, "h": h})
+            hits = [(0, ka), (len(pts)-1, kb)]
+            for k in extra:
+                if ta < line.project(Point(nodes[k])) < tb:
+                    i = int(np.argmin(np.hypot(*(np.asarray(pts) - nodes[k]).T)))
+                    nodes[k], pinned[k] = pts[i], float(h[i])
+                    hits.append((i, k))
+            hits.sort()
+            for (a, start), (b, end) in zip(hits, hits[1:]):
+                index += 1
+                eid = r["id"] if len(pieces) + len(extra) == 1 else f"{r['id']}-{index}"
+                raw.append({"id": eid, "road": r, "from": start, "to": end, "xy": pts[a:b+1], "h": h[a:b+1]})
     # 4. node heights: mean of the road ends meeting there, ramped into each edge
     ends = {}
     for e in raw:
@@ -228,6 +269,11 @@ def graph(roads, heights):
         raise ValueError(f"nodes at {[tuple(round(c) for c in nodes[k]) for k in over]} join more than {MAX_ENDS} road ends; "
                          f"a junction takes at most 4 (split it or drop a road)")
     nh = {k: float(np.mean(v)) for k, v in ends.items()}
+    for k in fixed:
+        if any(e["road"].get("branch") and k in (e["from"], e["to"]) for e in raw):
+            nh[k] = float(np.mean([e["h"][i] for e in raw if not e["road"].get("branch")
+                                   for i, node in [(0, e["from"]), (-1, e["to"])] if node == k]))
+    nh.update(pinned)
     order = sorted(nh, key=lambda k: min(i for i, e in enumerate(raw) if k in (e["from"], e["to"])))
     nid = {k: f"n{i + 1}" for i, k in enumerate(order)}
     out_nodes = []
@@ -239,7 +285,7 @@ def graph(roads, heights):
     for e in raw:
         a = np.asarray(e["xy"])
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))])
-        ramp = min(RAMP_M, s[-1] / 2)
+        ramp = min(e["road"].get("ramp_m", RAMP_M), s[-1] / 2)
         h = e["h"] + (nh[e["from"]] - e["h"][0]) * np.clip(1 - s / ramp, 0, 1) + (nh[e["to"]] - e["h"][-1]) * np.clip(1 - (s[-1] - s) / ramp, 0, 1)
         lat, lon = bng_to_wgs84(a[:, 0], a[:, 1])
         pts = [{"e": round(float(x), 2), "n": round(float(y), 2), "h": round(float(z), 3), "lat": round(float(la), 7), "lon": round(float(lo), 7)}
