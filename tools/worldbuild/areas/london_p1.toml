@@ -1,9 +1,14 @@
 name = "london_p1"
-# Keep the original London cache and fetch only the additional western strip for every OSM layer.
-bbox_bng = [517000, 179000, 530500, 184500]
+# Keep the original London cache and the western strip for every OSM layer (Overpass, 1.0 and 1.1); the nine rides' corridors are
+# read from the Geofabrik extract (`osm_pbf`): `_nine` is the 500 m tiles build_area writes round their routed roads
+# (osm_london_p1_nine_tiles.json), less the tiles inside the two boxes. Overpass has banned this machine, so a missing box cache is
+# read from the extract too.
+bbox_bng = [516000, 170000, 538500, 184500]
+osm_pbf = "data/raw/greater-london-261211.osm.pbf"   # download.geofabrik.de/europe/united-kingdom/england/greater-london.html
 osm_regions = [
   { suffix = "", bbox = [525400, 179200, 530500, 184500] },
   { suffix = "_west", bbox = [517000, 179000, 525500, 182000] },
+  { suffix = "_nine", tiles = true },
 ]
 origin = [528000, 183200]   # regents_park's origin, so M1 dressing placed in the local frame still lines up
 
@@ -473,4 +478,133 @@ segments = [
   { road = "wellington-arch", dir = 1 },
   { road = "constitution-hill", dir = 1 },
   { road = "the-mall", dir = 1 },
+]
+
+# The nine London rides (owner request, wave J). Each is routed on bicycle-legal OSM ways through its pins (lat, lon; worldbuild/rides.py):
+# the owner's pins, then hints (marked) that pick the street or bridge the owner described; a third value names the street a pin
+# snaps to. A ride ending away from its start comes back the way it went, a loop at either end ridden once a lap, unless the network
+# closes it sooner (royal-exchange, by Constitution Hill). Where a pin list ran backwards to the description, the description's
+# direction is kept.
+[[rides]]
+id = "canary-wharf"
+name = "Trafalgar Square ⇄ Canary Wharf"
+# Trafalgar Sq -> Strand -> Tower of London -> CS3 -> Canary Wharf loop
+pins = [
+  [51.5076648, -0.1274851], [51.5083504, -0.125978],
+  [51.5113, -0.1189, "Strand"], [51.51377, -0.1105], [51.51415, -0.1022], [51.5128, -0.0981],   # hints: Strand, Fleet Street, Ludgate Hill
+  [51.5109545, -0.0867356], [51.5096581, -0.0804017], [51.5101672, -0.0727148], [51.5110421, -0.054005],
+  [51.512, -0.039],                                                                     # hint: Cable Street (CS3)
+  [51.5054733, -0.0235618],
+  [51.5057, -0.0172],                                                                   # hint: the loop's north side
+  [51.5043271, -0.0143625], [51.5031771, -0.0198989], [51.5056981, -0.0273445],
+]
+
+[[rides]]
+id = "royal-exchange"
+name = "Piccadilly, the City & Westminster"
+# Wellington Arch -> Piccadilly Circus -> Oxford St -> City -> Royal Exchange -> Tower of London -> Embankment -> Parliament ->
+# Buckingham Palace, then Constitution Hill back to Wellington Arch
+pins = [
+  [51.5026911, -0.1501653],
+  [51.5049, -0.1457],                                                                   # hint: Piccadilly
+  [51.509964, -0.1367354], [51.5097771, -0.134748], [51.510025, -0.1347296], [51.515264, -0.1419344],
+  [51.5171107, -0.1251687], [51.5178311, -0.1089715], [51.5142257, -0.0947276], [51.5131361, -0.0887067],
+  [51.5134, -0.0805, "Leadenhall Street"], [51.5125, -0.0775, "Minories"],             # hints: Leadenhall Street, Minories
+  [51.5103515, -0.0749272],
+  [51.5096, -0.0757], [51.5091, -0.0803], [51.5111, -0.1107], [51.50605, -0.1223],   # hints: Tower Hill, Lower Thames Street, Embankment
+  [51.5011, -0.1241857],
+  [51.5008, -0.1303],                                                                   # hint: Birdcage Walk
+  [51.5020407, -0.1401154],
+]
+
+[[rides]]
+id = "blackfriars"
+name = "Trafalgar Square ⇄ Blackfriars"
+# Trafalgar Sq -> Westminster Bridge -> Waterloo -> Blackfriars Bridge -> City
+pins = [
+  [51.5076648, -0.1274851],
+  [51.503, -0.126],                                                                     # hint: Whitehall
+  [51.5008586, -0.1214615],
+  [51.5033, -0.1137, "Waterloo Road"],                                                   # hint: Waterloo
+  [51.4992432, -0.1048116, "Blackfriars Road"],
+  [51.505, -0.1049, "Blackfriars Road"], [51.5104, -0.1043, "Blackfriars Bridge"],     # hints: Blackfriars Road, Blackfriars Bridge
+  [51.5168826, -0.1049711],
+]
+
+[[rides]]
+id = "tower-bridge"
+name = "Buckingham Palace ⇄ Tower Bridge"
+# Buckingham Palace -> London Bridge Stn -> Tower
+pins = [
+  [51.5020407, -0.1401154], [51.5011, -0.1241857], [51.5008586, -0.1214615], [51.4992432, -0.1048116],
+  [51.5008928, -0.0937936],
+  [51.50455, -0.0866, "Tooley Street"],                                                 # hint: London Bridge station
+  [51.5028918, -0.0770881],
+  [51.5055, -0.0753],                                                                   # hint: Tower Bridge
+  [51.5091183, -0.0737923],
+]
+
+[[rides]]
+id = "albert-hall"
+name = "Acton ⇄ Hyde Park Corner"
+# Acton -> Chiswick -> Hammersmith -> Kensington High Street -> Royal Albert Hall -> Hyde Park
+pins = [
+  [51.5083151, -0.2762444], [51.5039858, -0.279867], [51.4946321, -0.2694559], [51.4926131, -0.2652936],
+  [51.492404, -0.2615228],
+  [51.4926, -0.2466],                                                                   # hint: King Street
+  [51.4926704, -0.2248162], [51.4915985, -0.2221263],
+  [51.497, -0.2003, "Kensington High Street"],                                          # hint: Kensington High Street
+  [51.5015832, -0.177899], [51.5033478, -0.1530504],
+]
+
+[[rides]]
+id = "richmond"
+name = "Richmond Park & Kew Bridge"
+# Richmond Park loop -> Richmond town centre -> Kew Bridge -> Acton / Ealing
+pins = [
+  [51.4495798, -0.2953787], [51.422185, -0.2863214], [51.4339426, -0.2638733, "Broomfield Hill"],
+  [51.4534564, -0.2581947], [51.4549135, -0.2549134], [51.4534564, -0.2581947], [51.4498445, -0.2951691],
+  [51.4495798, -0.2953787], [51.4555497, -0.3012664], [51.4575312, -0.3044274], [51.4593254, -0.3062281],
+  [51.4620719, -0.3029123], [51.4658586, -0.2985809],
+  [51.486, -0.2877],                                                                    # hint: Kew Bridge
+  [51.5113959, -0.2919325],
+]
+
+[[rides]]
+id = "barnes"
+name = "Richmond Park ⇄ Shepherd's Bush"
+# Richmond Park -> Barnes -> Hammersmith Bridge -> Shepherd's Bush
+pins = [
+  [51.4541589, -0.256129], [51.4650252, -0.2485553],
+  [51.4748, -0.2424], [51.48847, -0.2306],                                              # hints: Castelnau, Hammersmith Bridge
+  [51.4926704, -0.2248162], [51.5043839, -0.2185383],
+]
+
+[[rides]]
+id = "albert-bridge"
+name = "Putney, Albert Bridge & Knightsbridge"
+# Barnes -> Putney -> Albert Bridge -> Natural History Museum -> Knightsbridge -> Apsley Gate, and on to Piccadilly Circus
+pins = [
+  [51.4650252, -0.2485553],
+  [51.4649, -0.2135, "Putney High Street"], [51.4661, -0.1817, "York Road"],             # hints: Putney, Wandsworth,
+  [51.4785, -0.1654, "Albert Bridge Road"],                                             # Battersea
+  [51.4811279, -0.1660558], [51.484716, -0.1681852], [51.4956923, -0.1748139], [51.4956901, -0.1748448],
+  [51.4993017, -0.1643458], [51.5029977, -0.1527773], [51.509983, -0.1348153], [51.516875, -0.1268513],
+]
+allow = ["Albert Bridge"]   # closed to traffic in OSM (access=no); the owner named it and the ride is virtual
+
+[[rides]]
+id = "inner-circle"
+name = "Whitehall & Regent's Park Inner Circle"
+# Trafalgar Sq -> Whitehall -> Waterloo -> Waterloo Bridge -> Chinatown -> Piccadilly -> Regent St -> Regent's Park Inner Circle
+pins = [
+  [51.50663, -0.1273565], [51.5010522, -0.1263257], [51.5008586, -0.1214615],
+  [51.5033, -0.1137],                                                                   # hint: Waterloo
+  [51.5045165, -0.1139126],
+  [51.5086, -0.1165],                                                                   # hint: Waterloo Bridge
+  [51.5119164, -0.1285841], [51.5115887, -0.1322525], [51.5108984, -0.1337597], [51.509964, -0.1367354],
+  [51.515264, -0.1419344], [51.5213498, -0.1453977], [51.5243029, -0.1453228], [51.5261983, -0.1534487],
+  [51.5289729, -0.1525811],
+  [51.5281, -0.1556],                                                                   # hint: the Inner Circle's west side
+  [51.5263768, -0.1548223], [51.5261983, -0.1534487],
 ]

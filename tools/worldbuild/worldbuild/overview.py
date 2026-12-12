@@ -108,7 +108,8 @@ def run(area, out_dir):
     graph = json.loads((Path(out_dir) / "graph.json").read_text(encoding="utf-8"))
     bb = overview_bbox(graph)
     # The cache is named by its box: a changed margin or aspect fetches afresh instead of reusing a smaller area.
-    osm = osmmod.fetch(bb, ROOT / "data" / "raw" / f"osm_{area}_overview_{'_'.join(str(round(v)) for v in bb)}.json", SELECTORS)
+    osm = osmmod.fetch(bb, ROOT / "data" / "raw" / f"osm_{area}_overview_{'_'.join(str(round(v)) for v in bb)}.json", SELECTORS,
+                       osmmod.pbf_path(area))
     d = build(osm, graph)
     p = Path(out_dir) / "overview.json"
     p.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")

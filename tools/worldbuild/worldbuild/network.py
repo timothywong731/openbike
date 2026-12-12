@@ -1,8 +1,14 @@
 """Road network for [network] areas: each configured road is a chain of its OSM ways, the roads are joined where they meet,
 and the result is a graph of nodes (junctions, road ends) and edges (road between two nodes) with heights and lat/lon.
-Turns are only possible at nodes, so a road is split only where another configured road meets it."""
+Turns are only possible at nodes, so a road is split only where another configured road meets it.
+
+Routed roads (rides.py, `routed`) are OSM ways a ride takes between the points where rides part, meet or end. They join the
+configured roads without moving them: a routed end takes a configured road's node near it, else splits that road at its nearest
+2 m sample (the road's points, heights and length stay as they were: its edges are cut there, ids `<edge>~2`, `~3`...), else is a
+node of the routed roads only. They cross nothing: two ways that cross without a shared OSM vertex pass over or under."""
 import heapq
 import math
+from collections import Counter, defaultdict
 
 import numpy as np
 from shapely.geometry import LineString, Point
@@ -19,6 +25,8 @@ RAMP_M = 30.0     # height steps between roads at a node are ramped in over this
 EASE_PTS = 5      # open edges are eased by a moving average of +-5 points (10 m), twice, ends pinned: no kinks in the camera
 MAX_ENDS = 4      # the junction prompt offers left/straight/right/back: a crossroads at most
 BIKES_IN = {"yes", "designated", "permissive"}   # bicycle=* values that open an access=no way to riders
+NODE_M = 15.0     # a routed road's end this close to a configured road's node takes it (a dead end or U-turn: SNAP_M)
+ON_M = 6.0        # a routed road's end this close to a configured road is on it (a smoothed loop runs a few metres off its ways)
 
 
 def _key(p):
@@ -141,11 +149,13 @@ def _ease(pts, h, radius=EASE_PTS):
     return out, np.interp(t * s[-1] / t[-1], s, h)
 
 
-def graph(roads, heights):
-    """roads: centrelines(); heights(pts, closed, fill_m) -> smoothed heights along pts. -> (nodes, edges) as graph.json
-    writes them."""
-    roads = [dict(r) for r in roads]   # ends are trimmed/extended below; the caller's centrelines stay as they were
-    nodes, cuts = [], {r["id"]: [] for r in roads}
+def graph(roads, heights, stops=()):
+    """roads: centrelines() and rides' routed roads (each with its own `heights`(pts), rides.heights); heights(pts, closed, fill_m)
+    -> smoothed heights along pts. stops: points that must be a node (a ride's U-turns).
+    -> (nodes, edges) as graph.json writes them."""
+    routed = [dict(r) for r in roads if r.get("routed")]
+    roads = [dict(r) for r in roads if not r.get("routed")]   # ends are trimmed/extended below; the caller's centrelines stay as they were
+    nodes, cuts = [], {r["id"]: [] for r in roads + routed}
 
     def node_at(p):
         for k, q in enumerate(nodes):
@@ -208,6 +218,53 @@ def graph(roads, heights):
             nodes[k], pinned[k] = pts[i], float(h[i])
         through[r["id"]] = (pts, h, hits)
 
+    # a pass-through node at each closed road's start (M1's), before the routed roads join: one ending there takes it
+    firsts = {}
+    for r in roads:
+        if r.get("closed") and (r.get("start_pt") or not cuts[r["id"]]):
+            firsts[r["id"]] = node_at(r.get("start_pt") or r["line"][0])
+            cuts[r["id"]].append(firsts[r["id"]])
+    # routed ends (and stops): a configured road's node, else a soft cut on a configured road, else a node of their own
+    main = len(nodes)
+    rings = {r["id"]: LineString(r["line"] + ([r["line"][0]] if r.get("closed") else [])) for r in roads}
+    soft = defaultdict(set)   # configured road id -> nodes cutting it without moving it
+    count = Counter(_key(p) for r in routed for p in (r["line"][0], r["line"][-1]))
+
+    def join(p, dead):
+        k = min(range(main), key=lambda k: math.dist(p, nodes[k]), default=None)
+        if k is not None and math.dist(p, nodes[k]) <= (SNAP_M if dead else NODE_M):
+            return k
+        d, rid = min(((g.distance(Point(p)), i) for i, g in rings.items()), default=(math.inf, None))
+        if d <= ON_M or dead and d <= SNAP_M:
+            g = rings[rid]
+            k = node_at(g.interpolate(g.project(Point(p))).coords[0])
+            soft[rid].add(k)
+            return k
+        return node_at(p)
+    for r in routed:
+        for p in (r["line"][0], r["line"][-1]):
+            cuts[r["id"]].append(join(p, count[_key(p)] == 1))
+    routed = [r for r in routed if cuts[r["id"]][0] != cuts[r["id"]][1]]   # both ends took one node: no road left between them
+    for p in stops:
+        join(tuple(p), True)
+    softs = set().union(*soft.values())
+
+    def cut_soft(r, eid, pts, h, ka, kb, k_soft):
+        """An edge of a configured road cut at its soft nodes (pinned to its nearest samples): eid, eid~2, ... sharing one ramp."""
+        hits = [(0, ka), (len(pts) - 1, kb)]
+        for k in k_soft:
+            i = int(np.argmin(np.hypot(*(np.asarray(pts) - nodes[k]).T)))
+            if not 0 < i < len(pts) - 1:
+                raise ValueError(f"road {r['id']}: a ride joins it at {tuple(round(c) for c in nodes[k])}, at its node's own sample")
+            nodes[k], pinned[k] = tuple(pts[i]), float(h[i])
+            hits.append((i, k))
+        hits.sort()
+        whole = {"xy": pts, "h": h, "from": ka, "to": kb}
+        return [{"id": eid if j == 0 else f"{eid}~{j + 1}", "road": r, "from": start, "to": end, "xy": pts[a:b + 1], "h": h[a:b + 1],
+                 "whole": whole, "at": (a, b)} if len(hits) > 2 else
+                {"id": eid, "road": r, "from": start, "to": end, "xy": pts[a:b + 1], "h": h[a:b + 1]}
+                for j, ((a, start), (b, end)) in enumerate(zip(hits, hits[1:]))]
+
     # An added branch should not resample an existing lap. Split its original
     # pieces at the nearest 2 m samples instead. Run the closed roads first so
     # the branch ends inherit the pinned positions before they are resampled.
@@ -215,18 +272,17 @@ def graph(roads, heights):
     branches = {k for r in roads if r.get("branch") for k in cuts[r["id"]]} - fixed
     # 3. split each road at its nodes
     raw = []
-    for r in sorted(roads, key=lambda r: bool(r.get("branch"))):
+    for r in sorted(roads, key=lambda r: bool(r.get("branch"))) + routed:
         if r["id"] in through:
             pts, h, hits = through[r["id"]]
+            xy = np.asarray(pts)
+            near = {k: int(np.argmin(np.hypot(*(xy - nodes[k]).T))) for k in soft[r["id"]]}
             for j, ((a, ka), (b, kb)) in enumerate(zip(hits, hits[1:])):
                 eid = r["id"] if len(hits) == 2 else f"{r['id']}-{j + 1}"
-                raw.append({"id": eid, "road": r, "from": ka, "to": kb, "xy": pts[a:b + 1], "h": h[a:b + 1]})
+                raw += cut_soft(r, eid, pts[a:b + 1], h[a:b + 1], ka, kb, [k for k, i in near.items() if a < i < b])
             continue
         closed = bool(r.get("closed"))
-        first = None
-        if closed and (r.get("start_pt") or not cuts[r["id"]]):   # a pass-through node at M1's start, or anywhere if unjoined
-            first = node_at(r.get("start_pt") or r["line"][0])
-            cuts[r["id"]].append(first)
+        first = firsts.get(r["id"])   # M1's start, or anywhere if unjoined
         line = LineString(r["line"] + ([r["line"][0]] if closed else []))
         extra = set(cuts[r["id"]]) & branches if closed else set()
         at = sorted({(round(line.project(Point(nodes[k])), 3), k) for k in set(cuts[r["id"]]) - extra})
@@ -235,7 +291,10 @@ def graph(roads, heights):
             line = LineString(list(substring(line, t0, line.length).coords) + list(substring(line, 0, t0).coords)[1:])
             at = sorted((round((t - t0) % line.length, 3), k) for t, k in at) + [(round(line.length, 3), k0)]
         base = resample(list(line.coords), STEP_M, closed=False)
-        hb = np.asarray(heights(base[:-1] if closed else base, closed, r.get("fill_m", 0.0)), dtype=float)
+        if r.get("heights"):   # a routed road: its ride's profile (bridges straight between their abutments)
+            hb = np.asarray(r["heights"](base), dtype=float)
+        else:
+            hb = np.asarray(heights(base[:-1] if closed else base, closed, r.get("fill_m", 0.0)), dtype=float)
         hb = np.append(hb, hb[0]) if closed else hb
         cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.asarray(base), axis=0).T))])
         pieces = [(a, b) for a, b in zip(at, at[1:]) if b[0] - a[0] > 0.5]
@@ -255,38 +314,55 @@ def graph(roads, heights):
                     nodes[k], pinned[k] = pts[i], float(h[i])
                     hits.append((i, k))
             hits.sort()
+            mine = [k for k in soft[r["id"]] if ta < line.project(Point(nodes[k])) < tb]
+            near = {k: int(np.argmin(np.hypot(*(np.asarray(pts) - nodes[k]).T))) for k in mine}
             for (a, start), (b, end) in zip(hits, hits[1:]):
                 index += 1
                 eid = r["id"] if len(pieces) + len(extra) == 1 else f"{r['id']}-{index}"
-                raw.append({"id": eid, "road": r, "from": start, "to": end, "xy": pts[a:b+1], "h": h[a:b+1]})
-    # 4. node heights: mean of the road ends meeting there, ramped into each edge
-    ends = {}
+                raw += cut_soft(r, eid, pts[a:b + 1], h[a:b + 1], start, end, [k for k, i in near.items() if a < i < b])
+    # 4. node heights: mean of the road ends meeting there (the configured roads' only, where any), ramped into each edge
+    ends, own = {}, {}
     for e in raw:
-        ends.setdefault(e["from"], []).append(e["h"][0])
-        ends.setdefault(e["to"], []).append(e["h"][-1])
+        for k, z in ((e["from"], e["h"][0]), (e["to"], e["h"][-1])):
+            ends.setdefault(k, []).append(z)
+            if not e["road"].get("routed"):
+                own.setdefault(k, []).append(z)
     over = [k for k, v in ends.items() if len(v) > MAX_ENDS]
     if over:
         raise ValueError(f"nodes at {[tuple(round(c) for c in nodes[k]) for k in over]} join more than {MAX_ENDS} road ends; "
                          f"a junction takes at most 4 (split it or drop a road)")
-    nh = {k: float(np.mean(v)) for k, v in ends.items()}
+    nh = {k: float(np.mean(own.get(k, v))) for k, v in ends.items()}
     for k in fixed:
         if any(e["road"].get("branch") and k in (e["from"], e["to"]) for e in raw):
             nh[k] = float(np.mean([e["h"][i] for e in raw if not e["road"].get("branch")
                                    for i, node in [(0, e["from"]), (-1, e["to"])] if node == k]))
     nh.update(pinned)
-    order = sorted(nh, key=lambda k: min(i for i, e in enumerate(raw) if k in (e["from"], e["to"])))
+    seen = {}
+    for i, e in enumerate(raw):
+        for k in (e["from"], e["to"]):
+            seen.setdefault(k, i)
+    mains = {k for e in raw if not e["road"].get("routed") for k in (e["from"], e["to"])} - softs
+    order = sorted(nh, key=lambda k: (k not in mains, seen[k]))   # the configured roads' nodes keep their ids
     nid = {k: f"n{i + 1}" for i, k in enumerate(order)}
     out_nodes = []
     for k in order:
         lat, lon = bng_to_wgs84(*nodes[k])
         out_nodes.append({"id": nid[k], "e": round(nodes[k][0], 2), "n": round(nodes[k][1], 2), "h": round(nh[k], 3),
                           "lat": round(float(lat), 7), "lon": round(float(lon), 7)})
+    def ramped(xy, h0, ka, kb, ramp_m):
+        a = np.asarray(xy)
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))])
+        ramp = min(ramp_m, s[-1] / 2)
+        return h0 + (nh[ka] - h0[0]) * np.clip(1 - s / ramp, 0, 1) + (nh[kb] - h0[-1]) * np.clip(1 - (s[-1] - s) / ramp, 0, 1)
     edges = []
     for e in raw:
         a = np.asarray(e["xy"])
-        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))])
-        ramp = min(e["road"].get("ramp_m", RAMP_M), s[-1] / 2)
-        h = e["h"] + (nh[e["from"]] - e["h"][0]) * np.clip(1 - s / ramp, 0, 1) + (nh[e["to"]] - e["h"][-1]) * np.clip(1 - (s[-1] - s) / ramp, 0, 1)
+        ramp_m = e["road"].get("ramp_m", RAMP_M)
+        if "whole" in e:   # a soft-cut piece: its road's edge ramped as one, then cut
+            w = e["whole"]
+            h = ramped(w["xy"], np.asarray(w["h"]), w["from"], w["to"], ramp_m)[e["at"][0]:e["at"][1] + 1]
+        else:
+            h = ramped(e["xy"], np.asarray(e["h"]), e["from"], e["to"], ramp_m)
         lat, lon = bng_to_wgs84(a[:, 0], a[:, 1])
         pts = [{"e": round(float(x), 2), "n": round(float(y), 2), "h": round(float(z), 3), "lat": round(float(la), 7), "lon": round(float(lo), 7)}
                for (x, y), z, la, lo in zip(a, h, lat, lon)]

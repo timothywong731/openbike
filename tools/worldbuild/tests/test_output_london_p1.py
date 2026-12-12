@@ -53,26 +53,60 @@ def test_no_node_joins_more_than_four_road_ends(graph):
     assert set(ends) == {n["id"] for n in graph["nodes"]} and max(ends.values()) <= 4
 
 
+def configured():
+    import tomllib
+    cfg = tomllib.loads((Path(__file__).resolve().parents[1] / "areas" / "london_p1.toml").read_text(encoding="utf-8"))
+    return {r["id"] for r in cfg["network"]["roads"]}
+
+
 def test_edges_are_2m_dense_and_gentle(graph):
+    own = configured()
     for e in graph["edges"]:
         a = np.array([(q["e"], q["n"], q["h"]) for q in e["points"]])
         step = np.hypot(*np.diff(a[:, :2], axis=0).T)
         assert step.max() <= 2.05 and e["lengthM"] == pytest.approx(step.sum(), abs=0.05), e["id"]
         if len(a) > 5:
-            assert np.abs(a[5:, 2] - a[:-5, 2]).max() / 10 < 0.08, e["id"]   # under 8 % over 10 m (5 points)
+            # under 8 % over 10 m (5 points); the rides' roads climb Richmond's real hills (rides.MAX_GRADE 12 %, plus the junction ramps)
+            limit = 0.08 if e["id"].split("~")[0] in own else 0.13
+            assert np.abs(a[5:, 2] - a[:-5, 2]).max() / 10 < limit, e["id"]
 
 
 def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes):
     assert isinstance(routes, list)
     by = {r["id"]: r for r in routes}
     assert set(by) == {"regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park",
-                       "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square", "trafalgar-three-parks"}
+                       "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square", "trafalgar-three-parks",
+                       "canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond", "barnes",
+                       "albert-bridge", "inner-circle"}
     for r in routes:
         assert r["loop"] is True
         network.check_route(r, graph["nodes"], graph["edges"])
     assert 4300 <= by["regents-park-outer-circle"]["lengthM"] <= 4600
     assert 4000 <= by["hyde-park-loop"]["lengthM"] <= 5000
     assert by["regents-hyde-park"]["lengthM"] > by["regents-park-outer-circle"]["lengthM"] + by["hyde-park-loop"]["lengthM"]
+    for rid in ("canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond", "barnes", "albert-bridge",
+                "inner-circle"):
+        assert 9000 < by[rid]["lengthM"] < 30000, rid
+
+
+def test_the_nine_rides_pass_the_owners_places(graph, routes):
+    # A point on each ride the owner named (BNG, metres): it passes within the tolerance.
+    stops = {"canary-wharf": [(530060, 180440, 40), (533596, 180720, 40), (537600, 180250, 150)],     # Strand, Tower Hill, Canary Wharf
+             "royal-exchange": [(528530, 179930, 60), (532800, 181130, 60), (530200, 179700, 80)],     # Wellington Arch, Bank, Parliament
+             "blackfriars": [(530370, 179720, 60), (531600, 180600, 60)],                                # Westminster Bridge, Blackfriars Bridge
+             "tower-bridge": [(532900, 180200, 120), (533700, 180350, 80)],                               # London Bridge station, Tower Bridge
+             "albert-hall": [(519724, 180231, 40), (522700, 178500, 120), (526600, 179600, 80)],        # Acton, Hammersmith, Royal Albert Hall
+             "richmond": [(520500, 172000, 80), (517900, 175100, 120), (519003, 177819, 30)],            # Broomfield Hill, Richmond, Kew Bridge
+             "barnes": [(521900, 176500, 150), (522900, 177900, 60), (523342, 179853, 30)],            # Barnes, Hammersmith Bridge, Shepherd's Bush
+             "albert-bridge": [(524000, 175500, 120), (527403, 177505, 30), (526828, 179000, 60)],    # Putney, Albert Bridge, Natural History Museum
+             "inner-circle": [(530141, 180083, 30), (530800, 180450, 60), (528300, 182600, 120)]}       # Whitehall, Waterloo Bridge, Inner Circle
+    edges = {e["id"]: e["points"] for e in graph["edges"]}
+    for r in routes:
+        if r["id"] not in stops:
+            continue
+        points = np.array([(q["e"], q["n"]) for s in r["segments"] for q in edges[s["edge"]][::s["dir"]]])
+        for east, north, tolerance in stops[r["id"]]:
+            assert np.linalg.norm(points - (east, north), axis=1).min() <= tolerance, (r["id"], east, north)
 
 
 def test_three_parks_passes_the_requested_stops_in_order(graph, routes):

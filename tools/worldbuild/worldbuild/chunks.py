@@ -259,11 +259,12 @@ def neighbours(cid, built):
     return [n for n in (f"{cx + dx}_{cz + dz}" for dz in (-1, 0, 1) for dx in (-1, 0, 1)) if n == cid or n in built]
 
 
-def edge_life(osm, edges, names, no_parking=()):
+def edge_life(osm, edges, names, no_parking=(), tagged_only=()):
     """M5a's route life per edge, with the edge's From->To as the ride direction: pavements both sides (PAVEMENT_OUT_M beyond the
     edge's kerb, so a wide road's are not inside it) and, unless the edge
     is car-free (cars false), the oncoming lane (-2.5 m; points run To->From, the cars' way) and left-kerb parking bays
-    (OSM-tagged on the edge's road, else fallback; none on roads in no_parking). A self-loop edge is a closed route. Every
+    (OSM-tagged on the edge's road, else fallback; none on roads in no_parking, no fallback on roads in tagged_only: a ride's
+    routed road, a main road whose kerb is a bus lane as often as a parking bay). A self-loop edge is a closed route. Every
     offset piece is kept. names: road id -> its OSM names. -> (pavements [(edge, side, pts)], oncoming [(edge, pts)], bays [(edge, bay)])."""
     pav, onc, bays = [], [], []
     for e in edges:
@@ -277,7 +278,8 @@ def edge_life(osm, edges, names, no_parking=()):
             continue
         onc += [(e["id"], life._pts(xy[::-1], route.z(xy[::-1]))) for xy in route.offset(life.ONCOMING_M)]
         if e["_road"] not in no_parking:
-            bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]]) or life._fallback_bays(route)]
+            bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]])
+                     or (life._fallback_bays(route) if e["_road"] not in tagged_only else [])]
     return pav, onc, bays
 
 

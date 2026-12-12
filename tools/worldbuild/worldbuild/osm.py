@@ -6,25 +6,39 @@ import numpy as np
 from shapely.geometry import LineString, Polygon
 from shapely.ops import linemerge, polygonize, unary_union
 
-from . import net
+from . import net, pbf as pbfmod
 from .geo import bng_to_wgs84, wgs84_to_bng
 
+ROOT = Path(__file__).resolve().parents[1]
 URL = "https://overpass-api.de/api/interpreter"
 _SELECTORS = ['["natural"~"^(water|wood|scrub)$"]', '["leisure"~"^(park|garden)$"]', '["landuse"="grass"]']
+MAIN_QUERY = ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
 
 
 FEATURE_QUERY = ['way["building"]', 'relation["building"]', 'node["natural"="tree"]', 'way["barrier"~"^(fence|railing|wall)$"]',
                  'way["tourism"="zoo"]', 'relation["tourism"="zoo"]']
 
 
-def fetch(bbox_bng, cache_path, selectors=None) -> dict:
+def fetch(bbox_bng, cache_path, selectors=None, pbf=None, tiles=None) -> dict:
+    """The cached layer, else fetched: from the Geofabrik extract `pbf` when given (pbf.py; within the BNG box, or the 500 m tiles
+    [(cx, cz)]), else from Overpass (the lat/lon box round bbox_bng)."""
     cache = Path(cache_path)
     if cache.exists():
         return json.loads(cache.read_text(encoding="utf-8"))
+    sel = selectors or MAIN_QUERY
+    if pbf:
+        if not Path(pbf).exists():
+            raise RuntimeError(f"{cache.name} is not cached and {pbf} is missing: download Geofabrik's greater-london-latest.osm.pbf "
+                               f"(README, Inputs) to that name")
+        result = pbfmod.extract(pbf, sel, pbfmod.Region(bbox=None if tiles is not None else bbox_bng, tiles=tiles))
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        tmp = cache.with_suffix(".part")
+        tmp.write_text(json.dumps(result, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
+        tmp.replace(cache)
+        return result
     e0, n0, e1, n1 = bbox_bng
     ll = [bng_to_wgs84(e, n) for e in (e0, e1) for n in (n0, n1)]
     bb = f"{min(p[0] for p in ll)},{min(p[1] for p in ll)},{max(p[0] for p in ll)},{max(p[1] for p in ll)}"
-    sel = selectors or ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
     q = "[out:json][timeout:180];(" + "".join(f"{s}({bb});" for s in sel) + ");out geom;"
     r = net.request("POST", URL, data={"data": q})
     result = r.json()
@@ -35,16 +49,39 @@ def fetch(bbox_bng, cache_path, selectors=None) -> dict:
     return result
 
 
+def config(area):
+    path = ROOT / "areas" / f"{area}.toml"
+    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def pbf_path(area):
+    """The area's Geofabrik extract (`osm_pbf`, relative to tools/worldbuild), or None."""
+    p = config(area).get("osm_pbf")
+    return ROOT / p if p else None
+
+
+def tiles_path(area, region, raw):
+    """A `tiles = true` region's 500 m tiles, written by build_area from its routed rides before any layer is read."""
+    return raw / f"osm_{area}{region['suffix']}_tiles.json"
+
+
 def fetch_area(area, bbox, raw, layer="", selectors=None):
-    """Use the same regional caches for the graph and each scenery pass. First region wins at seams."""
-    config = Path(__file__).resolve().parents[1] / "areas" / f"{area}.toml"
-    regions = tomllib.loads(config.read_text(encoding="utf-8")).get("osm_regions") if config.exists() else None
+    """Use the same regional caches for the graph and each scenery pass. First region wins at seams. A region is a BNG `bbox`, or
+    `tiles = true`: the corridor tiles build_area wrote for the area's rides (tiles_path), read from the area's `osm_pbf`."""
+    regions = config(area).get("osm_regions")
+    pbf = pbf_path(area)
     if not regions:
-        return fetch(bbox, raw / f"osm_{area}{layer}.json", selectors)
+        return fetch(bbox, raw / f"osm_{area}{layer}.json", selectors, pbf)
     elements = {}
     for region in regions:
         path = raw / f"osm_{area}{region['suffix']}{layer}.json"
-        for el in fetch(region["bbox"], path, selectors)["elements"]:
+        tiles = None
+        if region.get("tiles") and not path.exists():
+            tp = tiles_path(area, region, raw)
+            if not tp.exists():
+                raise RuntimeError(f"{tp.name} is missing: run build_area {area} first (it routes the rides and writes their tiles)")
+            tiles = json.loads(tp.read_text(encoding="utf-8"))
+        for el in fetch(region.get("bbox"), path, selectors, pbf, tiles)["elements"]:
             elements.setdefault((el["type"], el["id"]), el)
     return {"elements": list(elements.values())}
 

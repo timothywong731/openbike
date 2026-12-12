@@ -95,6 +95,59 @@ During the London build, `west_london.infill` supplies roof groups identified in
 in the western streets. A mapped building or road takes priority. The resulting buildings use the normal chunk
 and elevation pipeline. See [urban sources](../../content/urban/SOURCES.md) for the architecture.
 
+### The nine routes (`[[rides]]`, `rides.py`)
+
+Nine more London rides share london_p1's network. Each `[[rides]]` entry gives an `id`, a `name` and its `pins`: the owner's
+points, plus hints. A pin is `[lat, lon]` or `[lat, lon, "Street"]`, where the street name makes the pin take that street (a
+dual carriageway's own side, a bridge rather than the road under it). `allow` lets named ways that OSM closes to cycles in
+(Albert Bridge, closed to through traffic but ridden by cycles every day).
+
+- **Routing** (`rides.Router`): A* over every OSM highway a cycle may legally use (no `bicycle=no`, no `access=no` without
+  `bicycle=yes`, no motorways, no footways or paths unless `bicycle=yes/designated`, no tunnels). Weights per metre are in
+  `COST`: main roads and cycle tracks (CS3) are cheapest, so the rides keep to the main roads, as the owner's lines do. A leg
+  against `oneway` (unless `oneway:bicycle=no` or a contraflow cycle lane) costs `CONTRA` times as much: every ride comes back on
+  one centreline, so a one-way street is used where no legal alternative is near. A pin snaps to the nearest street in the
+  largest strongly connected part of the network, and to every other way within `ALT_M` of that (the cheaper one wins).
+  Configured roads cost `NETWORK` x their weight, so the rides share the existing roads.
+- **Laps**: a ride that ends away from its start comes back the way it went (`AWAY` makes any other leg dear), with U-turn nodes
+  at both ends; one that closes (Canary Wharf, Richmond Park, the Strand, Constitution Hill) is ridden once per lap.
+- **Roads**: each ride's new path is cut where it meets another ride or the network and where its street name changes (runs
+  under `MIN_RUN_M` stay with the street before), and named by its longest street. Ids are `<street>` and `<street>-2`...
+  Routed roads are flagged `routed`; `network.graph` joins them to the configured roads without moving those: a routed end
+  takes a configured node within `NODE_M`, else it cuts the configured road at its nearest 2 m sample into `<edge>`,
+  `<edge>~2`... (the game's `GraphEdge.BaseId` is the id before `~`, so its dressing rules still match). The configured
+  roads' nodes, points and lengths are unchanged.
+- **Heights** (`rides.profile`): each lap is profiled as a whole, at 2 m, from the DTM. The DTM drops a bridge's deck to the
+  water (about 3 m on the Thames), so every OSM `bridge=*` leg is interpolated straight between the ground at its ends, and a
+  deck run grows over lower ground to the highest point within `LOOK_M` (an untagged approach viaduct: Tower Bridge Approach).
+  Westminster Bridge stands about 7 m, Waterloo 7.6, Blackfriars 9.2, Tower Bridge 10.1, Kew 8.2, Hammersmith 7.0, Albert 6.2.
+  `landcover` paints a bridge's road only where it is not water, so the Thames runs under every deck.
+- **OSM**: Overpass has banned this build machine, so the nine routes' OSM comes from a Geofabrik extract
+  (`osm_pbf` in the area TOML: `data/raw/greater-london-261211.osm.pbf`, from https://download.geofabrik.de/europe/united-kingdom/england/greater-london.html,
+  ODbL) read with pyosmium (`pbf.py`, BSD-2-Clause), in the shape of an Overpass `out geom` reply. The routing net is every
+  highway in the pins' box + 2 km (`osm_london_p1_routing.json`). The `_nine` region (`tiles = true`) covers the routes'
+  corridors only: the 500 m tiles within `corridor_m` of the new roads (`osm_london_p1_nine_tiles.json`, written by
+  `build_area`), so the area's bbox (516000-538500 E, 170000-184500 N) does not pull in all of London. Every pass reads the same
+  regions. The LiDAR is fetched for the same corridor tiles only.
+- **Water**: the Thames polygon is over 1.5 km (`RIVER_M`), so each chunk takes its own piece at its own height.
+
+| id | name | lap |
+| --- | --- | --- |
+| `canary-wharf` | Trafalgar Square ⇄ Canary Wharf | 18.7 km |
+| `royal-exchange` | Piccadilly, the City & Westminster | 14.2 km |
+| `blackfriars` | Trafalgar Square ⇄ Blackfriars | 9.9 km |
+| `tower-bridge` | Buckingham Palace ⇄ Tower Bridge | 12.7 km |
+| `albert-hall` | Acton ⇄ Hyde Park Corner | 21.7 km |
+| `richmond` | Richmond Park & Kew Bridge | 26.9 km |
+| `barnes` | Richmond Park ⇄ Shepherd's Bush | 14.7 km |
+| `albert-bridge` | Putney, Albert Bridge & Knightsbridge | 29.0 km |
+| `inner-circle` | Whitehall & Regent's Park Inner Circle | 12.7 km |
+
+Buildings in the routes' districts take a district mix (`LondonArchitecture.District`) unless OSM's tags or a street profile
+place them: the City's Portland stone and glass, Southwark's brick warehouses and concrete, Docklands' glass towers (by OSM
+height or levels), Kensington's red-brick mansion blocks and stucco, Richmond's Georgian brick, and the Victorian and
+Edwardian terraces of Chiswick, Hammersmith, Barnes and Putney.
+
 ### london_p1: Baker Street, not Gloucester Place (OSM, fetched 2026-12-03)
 
 Both are two-way for all traffic along their main length since the two-way scheme. Baker Street is the connector because it meets the Outer Circle directly at Clarence Gate (shared OSM node) and crosses Marylebone Road straight into the park; its 90 m north of Marylebone Road is one-way for motors but `oneway:bicycle=no` with an exclusive contraflow cycle lane. Gloucester Place has more painted lane (444 m both sides against Baker Street's 54 m) but stops at Park Road (A41 trunk, one-way pairs), so reaching the park would add ~200 m of trunk road and a dog-leg. Neither carries a numbered Cycleway (an unnamed local cycle route relation includes both). Baker Street is the Outer Circle's only connector, so `regents-hyde-park` rides the whole Outer Circle (Clarence Gate round to Clarence Gate) before heading south; a partial lap would need a second junction on the loop (York Gate is one-way without contraflow, so it is not one). South of Baker Street the route is Portman Square's two-way east side, Orchard Street and Oxford Street to Marble Arch, then the unnamed cycle crossings and the two-way Cumberland Gate track (C55) into Hyde Park. Park Lane and Cumberland Gate use their two-way cycle tracks because their carriageways are one-way.
