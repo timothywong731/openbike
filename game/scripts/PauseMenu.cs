@@ -26,5 +26,6 @@ public partial class PauseMenu : CanvasLayer {
     // ignore the very Escape press that opened this menu (it can be dispatched to the new node in the same frame)
     if (Engine.GetProcessFrames() == _openedFrame) return;
     if (e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { GetViewport().SetInputAsHandled(); Ui.Sfx("ui_close"); Resume?.Invoke(); }
+    else if (e is InputEventKey) GetViewport().SetInputAsHandled(); // modal: no ride key (U-turn, F12, G, R, C, workout) acts behind it
   }
 }

@@ -42,6 +42,9 @@ public partial class RaceResultDialog : CanvasLayer {
     AddChild(Ui.Dimmed(Ui.Modal(Ui.Title("Race complete"), col), 0.55f)); // the sheet is opaque: no HUD text showing through
   }
 
+  /// <summary>Modal: no ride key (U-turn, F12, G, R, C, workout) acts behind it. Added to Main after the ride, so it sees them first.</summary>
+  public override void _UnhandledInput(InputEvent e) { if (e is InputEventKey) GetViewport().SetInputAsHandled(); }
+
   public override void _Process(double delta) { if (_standings?.Invoke() is { } st) Refresh(st); }
 
   // The standings table, rebuilt when another rider crosses the line (read in the frame: the session refills the list every tick).
