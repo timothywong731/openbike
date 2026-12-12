@@ -60,7 +60,7 @@ public partial class RacePicker : Control {
     var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 12); margin.AddChild(page);
 
     var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); page.AddChild(top);
-    top.AddChild(Ui.Label("Race", "Mid", Ui.Navy));
+    top.AddChild(Ui.Title("Race", 38));
     top.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
     top.AddChild(Ui.Button("Close", Close, minW: 140));
 
@@ -89,7 +89,7 @@ public partial class RacePicker : Control {
     _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _list.AddThemeConstantOverride("separation", 8);
     _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill }; _scroll.AddChild(_list); opp.AddChild(_scroll);
     var foot = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End }; opp.AddChild(foot);
-    _selectBtn = Ui.Button("Select", Select, primary: true, minW: 220, minH: 56); foot.AddChild(_selectBtn);
+    _selectBtn = Ui.Hero("Select", Select, minW: 260, minH: 64); foot.AddChild(_selectBtn);
     var oppCard = Ui.Card(opp); oppCard.SizeFlagsHorizontal = SizeFlags.ExpandFill; body.AddChild(oppCard);
   }
 
