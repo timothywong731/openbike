@@ -141,7 +141,7 @@ internal sealed class FrontageDressing : IDisposable {
                 Text = sign.Name, FontSize = 80, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, OutlineSize = 0, VisibilityRangeEnd = 190,
                 Position = new(pos.X, pos.Y, pos.Z), Rotation = new(0, MathF.Atan2(n.X, n.Z), 0),
                 Modulate = new Color((uint)(sign.Colour << 8 | 255)), DoubleSided = false,
-                PixelSize = Math.Min(sign.Height / 80, sign.Width / (sign.Name.Length * 56)),
+                PixelSize = Math.Min(sign.Height / 80, sign.Width / (sign.Name.Length * 56f)),
               };
               parent.AddChild(text);
             }
