@@ -36,8 +36,8 @@ def _tiles(pattern, bbox):
 
 def _osm(area, bbox, widths=()):
     """The area's OSM ways and features, with its measured carriageway widths (the area's `widths`) where OSM has none."""
-    osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
-    feats = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
+    osm = osmmod.fetch_area(area, bbox, ROOT / "data" / "raw")
+    feats = osmmod.fetch_area(area, bbox, ROOT / "data" / "raw", "_features", osmmod.FEATURE_QUERY)
     return measured_widths({"elements": osm["elements"] + feats["elements"]}, widths)
 
 
@@ -215,6 +215,9 @@ def _build_network(area, cfg, out):
     ids = chunks.tiles(corridor)
     shared["chunks"] = set(ids)
     shared["built"] = {cid: chunks.structures(cid, shared) for cid in ids}   # first: a chunk's trees keep off its neighbours' walls too
+    if area == "london_p1" and any(e["id"] == "the-vale" for e in edges):
+        from . import west_london
+        west_london.infill(shared)
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):

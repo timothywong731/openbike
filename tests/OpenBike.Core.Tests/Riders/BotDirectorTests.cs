@@ -613,11 +613,11 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     }
   }
 
-  // The real routes: only the out-and-back (hyde-park-corner-charing-cross ends coming back up Wellington Arch) has its grid ahead.
+  // The real routes: both out-and-backs need their grid ahead of the turnaround.
   [LondonData] public void Race_Grid_OnTheLondonRoutes() {
-    foreach (var id in new[] { "regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park", "hyde-park-corner-charing-cross" }) {
+    foreach (var id in new[] { "regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park", "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square" }) {
       var t = London.Track(id); var d = new BotDirector(BotMode.Race, 1, fieldSize: 9); d.Start(t, new Profile(), new PhysicsConstants());
-      var ahead = id == "hyde-park-corner-charing-cross";
+      var ahead = id is "hyde-park-corner-charing-cross" or "ealing-broadway-trafalgar-square";
       Assert.All(d.Pack.Bots, b => Assert.InRange(b.ProgressM, ahead ? 0 : -10, ahead ? 10 : 0));
     }
   }

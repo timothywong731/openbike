@@ -1,7 +1,10 @@
 name = "london_p1"
-# OSM fetch extent (Regent's Park and Hyde Park to Charing Cross). LiDAR and chunks cover only the road corridors inside
-# it. The OSM cache is keyed by area, not bbox: delete data/raw/osm_london_p1*.json after changing this.
-bbox_bng = [525400, 179200, 530500, 184500]
+# Keep the original London cache and fetch only the additional western strip for every OSM layer.
+bbox_bng = [517000, 179000, 530500, 184500]
+osm_regions = [
+  { suffix = "", bbox = [525400, 179200, 530500, 184500] },
+  { suffix = "_west", bbox = [517000, 179000, 525500, 182000] },
+]
 origin = [528000, 183200]   # regents_park's origin, so M1 dressing placed in the local frame still lines up
 
 style_overrides = [
@@ -25,12 +28,14 @@ widths = [{ osm_id = 450558287, width_m = 4.0 }, { osm_id = 603992626, width_m =
 corridor_m = 200   # LiDAR tiles and 500 m chunks are fetched/written where they meet this buffer around the roads
 # Nodes where riders may turn back (`uTurn`), so the out-and-back hyde-park-corner-charing-cross closes as a loop of
 # legal turns: Hyde Park Corner (where the arch path leaves South Carriage Drive) and Charing Cross (its dead end).
-uturn = [[528303, 179900], [530034, 180399]]
+uturn = [[528303, 179900], [530034, 180399], [517771, 180739]]   # also Ealing Broadway for the longer return ride
 
 [lidar]
 dtm = "data/raw/lidar/dtm/*.tif"
 dsm = "data/raw/lidar/dsm/*.tif"
 
+# branch preserves the older roads at a new junction (including the existing loop sampling).
+# ease_points sets the smoothing radius in 2 m samples. ramp_m sets the distance for blending junction heights.
 # Roads: `osm_names` are chained (any direction; oneway ignored) along the shortest path of their ways from `from` to `to`
 # (BNG e, n); "" matches unnamed ways. `highways` limits the OSM highway types (default: all but footways/paths/steps).
 # Closed roads are M1's loop: the largest face of their ways, smoothed, clockwise; `start_near_osm_name` puts a
@@ -112,6 +117,7 @@ highways = ["unclassified"]
 from = [526937, 180778]
 to = [526798, 179717]     # Alexandra Gate
 width_m = 7.0
+smooth_through = true     # keep the existing Hyde Park lap intact where Mount Walk joins
 fill_m = 120              # the Serpentine Bridge: the DTM has no deck, so the raw profile drops to the water (24 %)
 
 [[roads]]
@@ -193,6 +199,182 @@ to = [530034, 180399]     # dead end: riders turn back here (uturn)
 width_m = 9.0
 parking = false
 
+# Ealing to Hyde Park. The unnamed primary links cross the Steyne Road roundabout in Acton.
+# The Broad Walk in Kensington Gardens permits cycles and is distinct from Hyde Park's Broadwalk.
+[[roads]]
+id = "ealing-broadway"
+name = "Ealing Broadway"
+osm_names = ["The Broadway", "The Mall"]
+highways = ["primary"]
+from = [517771, 180739]
+to = [518124, 180812]
+width_m = 9.0
+
+[[roads]]
+id = "uxbridge-road-west"
+name = "Uxbridge Road"
+osm_names = ["Uxbridge Road"]
+highways = ["primary"]
+from = [518124, 180812]
+to = [519394, 180247]
+fill_m = 80   # bridge over the railway cutting east of Ealing Common
+width_m = 9.0
+
+[[roads]]
+id = "acton-high-street"
+name = "Acton High Street"
+osm_names = ["High Street", ""]
+highways = ["primary"]
+from = [519394, 180247]
+to = [520534, 180052]
+width_m = 8.0
+
+[[roads]]
+id = "the-vale"
+name = "The Vale"
+osm_names = ["The Vale", "The Vale/Uxbridge Road"]
+highways = ["primary"]
+from = [520534, 180052]
+to = [521885, 180110]
+width_m = 9.0
+
+[[roads]]
+id = "uxbridge-road-east"
+name = "Uxbridge Road"
+osm_names = ["Uxbridge Road"]
+highways = ["primary"]
+from = [521885, 180110]
+to = [523813, 179913]
+width_m = 9.0
+
+[[roads]]
+id = "holland-park-roundabout"
+name = "Holland Park Roundabout"
+osm_names = ["Holland Park Roundabout"]
+highways = ["trunk"]
+from = [523813, 179913]
+to = [523901, 179957]
+width_m = 8.0
+parking = false
+
+[[roads]]
+id = "holland-park-avenue"
+name = "Holland Park Avenue"
+osm_names = ["Holland Park Avenue"]
+highways = ["primary"]
+from = [523901, 179957]
+to = [524961, 180385]
+width_m = 10.0
+
+[[roads]]
+id = "notting-hill-gate"
+name = "Notting Hill Gate"
+osm_names = ["Notting Hill Gate"]
+highways = ["primary"]
+from = [524961, 180385]
+to = [525522, 180531]
+width_m = 10.0
+
+[[roads]]
+id = "bayswater-road"
+name = "Bayswater Road"
+osm_names = ["Wellington Terrace", "Kyiv Road", "Bayswater Road"]
+highways = ["primary"]
+from = [525522, 180531]
+to = [525855, 180588]
+width_m = 9.0
+
+[[roads]]
+id = "broad-walk"
+name = "The Broad Walk"
+osm_names = ["The Broad Walk"]
+highways = ["pedestrian"]
+from = [525858, 180575]
+to = [526041, 179965]
+width_m = 5.0
+cars = false
+
+[[roads]]
+id = "mount-walk"
+name = "Mount Walk"
+osm_names = ["Mount Walk", ""]
+highways = ["cycleway"]
+from = [526041, 179965]
+to = [526801, 179889]
+width_m = 4.0
+cars = false
+
+[[roads]]
+id = "pall-mall"
+branch = true
+ease_points = 8  # longer easing at Waterloo Place
+name = "Pall Mall"
+osm_names = ["Trafalgar Square", "Cockspur Street", "Pall Mall", "Waterloo Place"]
+highways = ["primary", "tertiary"]
+from = [530014, 180367]
+to = [529651, 180432]
+width_m = 8.0
+parking = false
+
+[[roads]]
+id = "regent-street"
+branch = true
+name = "Regent Street"
+osm_names = ["Regent Street St James's", "Piccadilly Circus", "Regent Street", "Oxford Circus", "Langham Place", "Cavendish Place", "Portland Place"]
+highways = ["primary", "primary_link", "secondary"]
+from = [529651, 180432]
+to = [528861, 181562]
+width_m = 9.0
+parking = false
+
+[[roads]]
+id = "portland-place"
+branch = true
+name = "Portland Place"
+osm_names = ["Portland Place", "Langham Place", "Park Crescent", "Park Square East"]
+highways = ["primary", "unclassified"]
+from = [528861, 181562]
+to = [528733, 182336]
+width_m = 9.0
+parking = false
+
+[[roads]]
+id = "serpentine-lakeside"
+branch = true
+ramp_m = 55  # spread the deck-to-bank transition at West Carriage Drive
+name = "Serpentine Road"
+osm_names = ["West Carriage Drive", "Serpentine Road"]
+highways = ["unclassified", "service", "pedestrian"]
+from = [527014, 180224]
+to = [528282, 179960]
+width_m = 5.0
+parking = false
+cars = false
+
+[[roads]]
+id = "rotten-row"
+branch = true
+name = "Rotten Row"
+osm_names = ["Rotten Row", "", "West Carriage Drive"]
+highways = ["cycleway"]
+from = [528303, 179900]
+to = [526814, 179882]
+width_m = 4.0
+parking = false
+cars = false
+
+[[roads]]
+id = "bayswater-east"
+branch = true
+ease_points = 9  # the crossing at Victoria Gate
+name = "Bayswater Road"
+osm_names = ["Bayswater Road", "Westbourne Street", "West Carriage Drive", "North Carriage Drive", ""]
+highways = ["primary", "unclassified", "cycleway", "primary_link"]
+from = [525858, 180575]
+to = [526937, 180778]
+width_m = 8.0
+parking = false
+
 # Routes start at the node nearest `start`; each segment follows its road's edges in `dir` (1 = from -> to, closed
 # roads clockwise) until the next segment's road leaves from there, the last one until back at the start.
 [[routes]]
@@ -233,4 +415,62 @@ segments = [
   { road = "wellington-arch", dir = 1 }, { road = "constitution-hill", dir = 1 }, { road = "the-mall", dir = 1 },
   { road = "charing-cross", dir = 1 }, { road = "charing-cross", dir = -1 }, { road = "the-mall", dir = -1 },
   { road = "constitution-hill", dir = -1 }, { road = "wellington-arch", dir = -1 },
+]
+
+[[routes]]
+id = "ealing-broadway-trafalgar-square"
+name = "Ealing Broadway ⇄ Trafalgar Square"
+start = [517771, 180739]
+segments = [
+  { road = "ealing-broadway", dir = 1 }, { road = "uxbridge-road-west", dir = 1 },
+  { road = "acton-high-street", dir = 1 }, { road = "the-vale", dir = 1 },
+  { road = "uxbridge-road-east", dir = 1 }, { road = "holland-park-roundabout", dir = 1 },
+  { road = "holland-park-avenue", dir = 1 }, { road = "notting-hill-gate", dir = 1 },
+  { road = "bayswater-road", dir = 1 }, { road = "broad-walk", dir = 1 },
+  { road = "mount-walk", dir = 1 }, { road = "west-carriage-drive", dir = 1 },
+  { road = "south-carriage-drive", dir = 1 }, { road = "wellington-arch", dir = 1 },
+  { road = "constitution-hill", dir = 1 }, { road = "the-mall", dir = 1 },
+  { road = "charing-cross", dir = 1 },
+  { road = "charing-cross", dir = -1 }, { road = "the-mall", dir = -1 },
+  { road = "constitution-hill", dir = -1 }, { road = "wellington-arch", dir = -1 },
+  { road = "south-carriage-drive", dir = -1 }, { road = "west-carriage-drive", dir = -1 },
+  { road = "mount-walk", dir = -1 }, { road = "broad-walk", dir = -1 },
+  { road = "bayswater-road", dir = -1 }, { road = "notting-hill-gate", dir = -1 },
+  { road = "holland-park-avenue", dir = -1 }, { road = "holland-park-roundabout", dir = -1 },
+  { road = "uxbridge-road-east", dir = -1 }, { road = "the-vale", dir = -1 },
+  { road = "acton-high-street", dir = -1 }, { road = "uxbridge-road-west", dir = -1 },
+  { road = "ealing-broadway", dir = -1 },
+]
+
+# Follow the three parks itinerary to Cumberland Gate, then return by Park Lane and The Mall.
+[[routes]]
+id = "trafalgar-three-parks"
+name = "Trafalgar Square & Three Parks"
+start = [530015, 180366]
+segments = [
+  { road = "pall-mall", dir = 1 },
+  { road = "regent-street", dir = 1 },
+  { road = "portland-place", dir = 1 },
+  { road = "outer-circle", dir = -1 },
+  { road = "baker-street", dir = 1 },
+  { road = "orchard-street", dir = 1 },
+  { road = "oxford-street", dir = 1 },
+  { road = "marble-arch", dir = 1 },
+  { road = "cumberland-gate", dir = 1 },
+  { road = "north-carriage-drive", dir = 1 },
+  { road = "west-carriage-drive", dir = 1 },
+  { road = "serpentine-lakeside", dir = 1 },
+  { road = "serpentine-road", dir = 1 },
+  { road = "south-carriage-drive", dir = -1 },
+  { road = "rotten-row", dir = 1 },
+  { road = "mount-walk", dir = -1 },
+  { road = "broad-walk", dir = -1 },
+  { road = "bayswater-east", dir = 1 },
+  { road = "north-carriage-drive", dir = -1 },
+  { road = "cumberland-gate", dir = -1 },
+  { road = "park-lane", dir = 1 },
+  { road = "south-carriage-drive", dir = -1 },
+  { road = "wellington-arch", dir = 1 },
+  { road = "constitution-hill", dir = 1 },
+  { road = "the-mall", dir = 1 },
 ]

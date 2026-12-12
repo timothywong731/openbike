@@ -55,6 +55,19 @@ public static class LondonFacades
 
     static readonly Dictionary<string, Profile> Streets = new()
     {
+        // West London. Warm brick terraces and shops through Acton, pale villas toward Holland Park,
+        // glazed retail blocks interspersed with stucco at Notting Hill Gate. Tags take precedence.
+        ["The Broadway"] = new([(Red, 40), (Stock, 20), (Stone, 20), (Modern, 20)], .95, .4, Stone),
+        ["The Mall (Ealing)"] = new([(Red, 42), (Stock, 30), (Stone, 15), (Modern, 13)], .9, .35, Stucco),
+        ["Uxbridge Road"] = new([(Red, 35), (Stock, 30), (Stucco, 10), (Modern, 20), (Glass, 5)], .52, .3, Stucco),
+        ["High Street"] = new([(Red, 50), (Stock, 20), (Stone, 10), (Modern, 15), (Glass, 5)], .9, .48, Stucco),
+        ["The Vale"] = new([(Red, 35), (Stock, 35), (Modern, 20), (Stucco, 10)], .33, .2, Stucco),
+        ["Shepherds Bush Green"] = new([(Red, 30), (Stone, 30), (Modern, 25), (Glass, 15)], .85, .32, Stone),
+        ["Holland Park Avenue"] = new([(Stucco, 62), (Red, 16), (Stock, 12), (Stone, 10)], .27, .5, Stucco),
+        ["Holland Park"] = new([(Stucco, 75), (Stock, 15), (Red, 10)], .04, .45, Stucco),
+        ["Royal Crescent"] = new([(Stucco, 95), (Stone, 5)], 0, .6, Stucco),
+        ["Notting Hill Gate"] = new([(Glass, 28), (Modern, 28), (Stucco, 25), (Stone, 12), (Red, 7)], .95, .22, Stucco),
+        ["Bayswater Road"] = new([(Stucco, 48), (Stone, 25), (Red, 15), (Modern, 12)], .18, .47, Stucco),
         // Georgian stock-brick terraces with shops, post-war infill and a few stone and red-brick blocks.
         ["Baker Street"] = new([(Stock, 45), (Georgian, 12), (Red, 10), (Stone, 13), (Modern, 15), (Stucco, 5)], .9, .5, Stucco),
         // Four-storey stock-brick terraces (1780-1820), unbroken, a little stucco at the ends; few shops.
@@ -75,6 +88,12 @@ public static class LondonFacades
         ["Whitehall"] = new([(Stone, 70), (Red, 15), (Stock, 10), (Modern, 5)], .1, .45, Stone, Palazzi: true, Domes: .35),
         ["Strand"] = new([(Stone, 50), (Stock, 15), (Red, 15), (Modern, 20)], .85, .4, Stone, Stores: true, Domes: .35),
         ["Cockspur Street"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
+        ["Regent Street"] = new([(Stone, 86), (Stucco, 8), (Modern, 6)], .99, .65, Stone),
+        ["Regent Street St James's"] = new([(Stone, 90), (Stock, 10)], .85, .62, Stone),
+        ["Piccadilly Circus"] = new([(Stone, 92), (Modern, 8)], 1, .5, Stone),
+        ["Langham Place"] = new([(Stone, 84), (Red, 16)], .28, .42, Stone),
+        ["Portland Place"] = new([(Stone, 38), (Stock, 43), (Stucco, 19)], .03, .21, Stucco),
+        ["Park Square East"] = new([(Stucco, 95), (Stone, 5)], 0, .14, Stucco),
         ["Pall Mall East"] = new([(Stone, 80), (Modern, 20)], .3, .4, Stone),
         // Clubland: Barry's and Smirke's stone Italianate palazzi. M12 (0.15 review): its fronts are all clubhouses, brick-tagged or not.
         ["Pall Mall"] = new([(Stone, 100)], .1, .4, Stone, Palazzi: true, Clubland: true),
@@ -151,7 +170,7 @@ public static class LondonFacades
     /// <summary>Do the family's four elevations split by roofline (frontages.json: 0-1 parapet, 2-3 mansard)? Glass, mews, the
     /// Tudor court and Carlton's pavilions keep their own roofs.</summary>
     public static bool HasRoofline(LondonBay bay) =>
-        bay is not (LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion or LondonBay.IonicStore);
+        bay is not (LondonBay.WestHouse or LondonBay.Parade or LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion or LondonBay.IonicStore);
 
     /// <summary>The roofline: OSM's roof:shape or the LiDAR (facades.json's roof), else the street's share of mansards; glass and
     /// modern blocks are flat.</summary>

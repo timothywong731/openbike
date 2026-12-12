@@ -1,4 +1,5 @@
 import json
+import tomllib
 from pathlib import Path
 
 import numpy as np
@@ -26,9 +27,26 @@ def fetch(bbox_bng, cache_path, selectors=None) -> dict:
     sel = selectors or ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
     q = "[out:json][timeout:180];(" + "".join(f"{s}({bb});" for s in sel) + ");out geom;"
     r = net.request("POST", URL, data={"data": q})
+    result = r.json()
+    if "elements" not in result or result.get("remark"):
+        raise RuntimeError(f"Incomplete OSM response for {cache.name}: {result.get('remark', 'missing elements')}")
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(r.text, encoding="utf-8")
-    return r.json()
+    return result
+
+
+def fetch_area(area, bbox, raw, layer="", selectors=None):
+    """Use the same regional caches for the graph and each scenery pass. First region wins at seams."""
+    config = Path(__file__).resolve().parents[1] / "areas" / f"{area}.toml"
+    regions = tomllib.loads(config.read_text(encoding="utf-8")).get("osm_regions") if config.exists() else None
+    if not regions:
+        return fetch(bbox, raw / f"osm_{area}{layer}.json", selectors)
+    elements = {}
+    for region in regions:
+        path = raw / f"osm_{area}{region['suffix']}{layer}.json"
+        for el in fetch(region["bbox"], path, selectors)["elements"]:
+            elements.setdefault((el["type"], el["id"]), el)
+    return {"elements": list(elements.values())}
 
 
 def _bng(geom):

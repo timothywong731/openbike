@@ -227,6 +227,9 @@ def build(chunk_buildings, features, roads, shops, dtm, dsm):
         tags = tags_by_id.get(b["id"].split("-")[0] + "-" + b["id"].split("-")[1], {})
         rec = {}
         street, line = fronting(poly, tags, named, tree)
+        # The retail parade on the A4020 shares a name with the ceremonial road by the Palace.
+        if street == "The Mall" and poly.centroid.x < 519000:
+            street = "The Mall (Ealing)"
         if street:
             rec["street"] = street
             per_street[street] += 1
@@ -266,9 +269,9 @@ def run(area, out_dir, raw=None):
     blds = []
     for d in sorted((out_dir / "chunks").glob("*/world.json")):
         blds += json.loads(d.read_text(encoding="utf-8"))["buildings"]
-    features = json.loads((raw / f"osm_{area}_features.json").read_text(encoding="utf-8"))
-    roads = json.loads((raw / f"osm_{area}.json").read_text(encoding="utf-8"))
-    shops = osmmod.fetch(extent, raw / f"osm_{area}_shops.json", SHOP_SELECTORS)
+    features = osmmod.fetch_area(area, extent, raw, "_features", osmmod.FEATURE_QUERY)
+    roads = osmmod.fetch_area(area, extent, raw)
+    shops = osmmod.fetch_area(area, extent, raw, "_shops", SHOP_SELECTORS)
     dtm = sorted(str(p) for p in (ROOT / cfg["lidar"]["dtm"]).parent.glob("*.tif"))
     dsm = sorted(str(p) for p in (ROOT / cfg["lidar"]["dsm"]).parent.glob("*.tif"))
     d = build(blds, features, roads, shops, dtm, dsm)

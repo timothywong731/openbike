@@ -285,3 +285,20 @@ def test_side_carriageways_run_alongside_so_no_barrier_closes_them():
     bs = chunks.barriers([s for s in side if s[2] not in network.alongside(lines, roads)], net, net.buffer(2 + chunks.CLEAR_M),
                          lambda xy: np.zeros(len(xy)))
     assert [b["road"] for b in bs] == ["Beta Street"]
+
+
+def test_smooth_through_keeps_the_existing_lap_when_a_path_joins():
+    drive = way(1, "Drive", [(0, 0), (191, 0), (222, 10), (401, 25)])
+    path = way(2, "Path", [(191, -180), (191, 0)], "cycleway")
+    main = road("drive", "Drive", (0, 0), (401, 25))
+    branch = road("path", "Path", (191, -180), (191, 0), highways=["cycleway"])
+
+    def heights(pts, closed, fill_m):
+        return np.array([10 + .02 * (x - X0) for x, y in pts]) + (1 if pts[0][1] < Y0 else 0)
+
+    _, (before,) = build([drive], [main], heights)
+    nodes, edges = build([drive, path], [branch, dict(main, smooth_through=True)], heights)
+    assert_contract(nodes, edges)
+    spur, first, last = edges
+    assert first["to"] == last["from"] == spur["to"]
+    assert first["points"][:-1] + last["points"] == before["points"]

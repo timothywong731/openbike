@@ -24,6 +24,8 @@ SELECTORS = ['way["highway"~"^(primary|secondary|tertiary)$"]'] + [
 CURATED = [("Buckingham Palace", 529120, 179720, "landmark"), ("Trafalgar Square", 530040, 180410, "landmark"),
            ("Marble Arch", 527900, 180960, "landmark"), ("Hyde Park Corner", 528310, 179900, "landmark"),
            ("Baker Street", 527960, 181800, "place"), ("The Mall", 529600, 180000, "place"),
+           ("Ealing Broadway", 517771, 180739, "place"), ("Acton", 520035, 180167, "place"),
+           ("Shepherd’s Bush", 523497, 179883, "place"), ("Notting Hill Gate", 525280, 180441, "place"),
            ("River Thames", 530430, 178950, "place")]
 
 

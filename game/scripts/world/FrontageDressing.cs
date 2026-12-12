@@ -61,9 +61,19 @@ internal sealed class FrontageDressing : IDisposable {
     readonly Dictionary<(int X, int Z, LondonBay Bay, int Variant), List<(Transform3D Transform, Color Finish)>> _tiles = [];
     readonly Dictionary<(int X, int Z), List<(Transform3D Transform, Color Finish)>> _turrets = [];
 
+    readonly List<WestElevation> _locals = [];
+    readonly List<MeshData> _gardens = [];
+    readonly LineIndex _planted = new();
+    Func<double,double,double,bool>? _clear;
+    public List<double[]> GardenTrees { get; } = [];
+
     public HashSet<int>? Fit(Building b, WorldData world) {
       HashSet<int>? fitted = null;
-      var walls = site.Walls(b).ToList();
+      foreach (var (index, front) in WestElevation.Fit(b, world.Origin, ground.HeightAt)) {
+        _locals.Add(front);
+        (fitted ??= []).Add(index);
+      }
+      var walls = site.Walls(b).Where(w => fitted?.Contains(w.Index) != true).ToList();
       foreach (var wall in walls) {
         if (!kit._meshes.ContainsKey(wall.Bay)) continue;
         var pavement = ground.HeightAt(wall.East + wall.OutEast * .55, wall.North + wall.OutNorth * .55);
@@ -75,6 +85,16 @@ internal sealed class FrontageDressing : IDisposable {
         var along = new Vector3(-normal.Z, 0, normal.X);
         var width = (float)(wall.Width / wall.Count);
         var seed = LondonFrontages.AppearanceSeed(b.Id);
+        if (wall.Bay == LondonBay.WestHouse) {
+          _clear ??= StreetFurniture.ClearOfBuildings(world.Buildings.Select(other => (other.Footprint, 0d)));
+          foreach (var (garden, tree) in WestElevation.Gardens(wall, seed, world.Origin, ground, site, _clear)) {
+            _gardens.Add(garden);
+            if (tree is null || _planted.Near(tree[0], tree[1], 4) ||
+                world.Trees.Any(t => double.Hypot(t[0]-tree[0], t[1]-tree[1]) < 4)) continue;
+            GardenTrees.Add(tree);
+            _planted.Add([tree, tree], 0);
+          }
+        }
         var i = 0;
         foreach (var look in LondonFrontages.Looks(wall, seed, kit.Facades.Tags(b.Id), kit._families, walls)) {
           var style = kit._meshes[look.Bay];
@@ -105,6 +125,28 @@ internal sealed class FrontageDressing : IDisposable {
     }
 
     public void Add(Steps steps) {
+      if (_gardens.Count > 0) {
+        var beds = MeshConvert.Arrays(MeshBuilders.Merge(_gardens), out var centre);
+        steps.Add(parent => WorldLoader.Instance(parent, "FrontGardens", beds, centre, SceneryBuilder.KitMat, 690, shadow: true));
+      }
+      if (_locals.Count > 0) {
+        var arrays = MeshConvert.Arrays(MeshBuilders.Merge(_locals.Select(f => f.Mesh)), out var centre);
+        steps.Add(parent => {
+          WorldLoader.Instance(parent, "LocalFronts", arrays, centre, SceneryBuilder.KitMat, Range, shadow: true);
+          foreach (var front in _locals)
+            foreach (var sign in front.Signs) {
+              var pos = sign.Position;
+              var n = front.Normal;
+              var text = new Label3D {
+                Text = sign.Name, FontSize = 80, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, OutlineSize = 0, VisibilityRangeEnd = 190,
+                Position = new(pos.X, pos.Y, pos.Z), Rotation = new(0, MathF.Atan2(n.X, n.Z), 0),
+                Modulate = new Color((uint)(sign.Colour << 8 | 255)), DoubleSided = false,
+                PixelSize = Math.Min(sign.Height / 80, sign.Width / (sign.Name.Length * 56)),
+              };
+              parent.AddChild(text);
+            }
+        });
+      }
       foreach (var (tile, bays) in _tiles) {
         var model = kit._meshes[tile.Bay];
         Batch(steps, $"Fronts_{tile.X}_{tile.Z}_{tile.Bay}_{tile.Variant}", model.Meshes[tile.Variant]!, model.Bounds[tile.Variant], tile.X, tile.Z, bays);
