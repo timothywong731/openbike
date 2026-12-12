@@ -372,7 +372,7 @@ public partial class App : Node {
 
   public bool CanRide => Settings.UseSimulatedBike || Bike is not null;
 
-  /// <summary>Connectors for a ride: the simulated pair when the toggle is on (Up/Down = watts), else the saved devices.</summary>
+  /// <summary>Connectors for a ride: the simulated pair when the toggle is on (Up = +10 W, Shift+Down = -50 W; RideScene), else the saved devices.</summary>
   public (IBikeConnector Bike, IHeartRateConnector? Hr) RideDevices() {
     if (Settings.UseSimulatedBike) {
       if (_sim is null) {

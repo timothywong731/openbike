@@ -12,7 +12,7 @@ public partial class Hud {
   static readonly Color TileBg = new("1a3354"), TileHover = new("24456e"), TilePressed = Ui.OrangeDeep, TileDim = new(1, 1, 1, 0.35f);
   HBoxContainer _bar = null!; Tile _graphTile = null!, _ridersTile = null!, _uturnTile = null!;
   double _barS = BarFirstS; bool _graphOn = true, _ridersOn = true;
-  PanelContainer _toast = null!; Label _toastText = null!; double _toastS; ColorRect _flash = null!;
+  PanelContainer _toast = null!; Label _toastText = null!; double _toastS;
 
   /// <summary>An action bar tile: a button drawn as a square with its icon (or a short caption), the key hint in its corner and, for a
   /// toggle that is on, an orange bar along its foot. Armed (End's first tap) turns it red.</summary>
@@ -73,8 +73,6 @@ public partial class Hud {
 
     _toastText = H(Lbl("", al: HorizontalAlignment.Center), 20);
     AddChild(_toast = Centre(Panel(_toastText), MsgY, bottom: true)); _toast.Visible = false; _toast.MouseFilter = MouseFilterEnum.Ignore;
-    _flash = new ColorRect { Color = Colors.White, MouseFilter = MouseFilterEnum.Ignore, Visible = false, ZIndex = 100 }; _flash.SetAnchorsPreset(LayoutPreset.FullRect); // over every panel
-    AddChild(_flash);
   }
 
   /// <summary>The U-turn tile: on a road network without locked turns; otherwise greyed, its tooltip saying why.</summary>
@@ -85,11 +83,10 @@ public partial class Hud {
   /// <summary>The Riders tile and the R key: the rider list on or off.</summary>
   public void ToggleRiders() { _ridersOn = !_ridersOn; _ridersPanel.Visible = _ridersOn; _ridersTile.On = _ridersOn; ShowBar(); }
 
-  /// <summary>The camera tile (and the screenshot key): saves the frame (RideShots), flashes the screen and says whether it was saved.</summary>
+  /// <summary>The camera tile (and the screenshot key): saves the frame (RideShots: its shutter sound and flash) and says whether it was saved.</summary>
   public void Screenshot() {
     var path = RideShots.Capture(GetViewport());
-    Ui.Sfx(path is null ? "ui_close" : "ui_click");
-    if (path is not null) { _flash.Visible = true; _flash.Modulate = new Color(1, 1, 1, 0.85f); }
+    if (path is null) Ui.Sfx("ui_close");
     Toast(path is null ? "Screenshot failed" : "Screenshot saved", path is null ? Ui.Bad : Colors.White, 2);
   }
 
@@ -112,6 +109,5 @@ public partial class Hud {
     _barS -= dt; Fade(_bar.GetParent<Control>(), _barS > 0 || _endArmS > 0, dt); // an armed End stays up until it times out
     if (_toastS > 0 && (_toastS -= dt) <= 0) _toastS = 0;
     if (_toast.Visible) Fade(_toast, _toastS > 0, dt);
-    if (_flash.Visible) { var a = _flash.Modulate.A - (float)(dt / 0.3); _flash.Modulate = new Color(1, 1, 1, Math.Max(0, a)); if (a <= 0) _flash.Visible = false; }
   }
 }

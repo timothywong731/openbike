@@ -54,9 +54,9 @@ public static class Platform {
     } catch (Exception) { return false; }
     finally { foreach (var i in items) CoTaskMemFree(i); if (folder != 0) CoTaskMemFree(folder); }
   }
-  [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+  [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode), System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
   static extern int SHParseDisplayName(string name, nint bindCtx, out nint pidl, uint sfgaoIn, out uint sfgaoOut);
-  [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern int SHOpenFolderAndSelectItems(nint folder, uint count, nint[] items, uint flags);
-  [System.Runtime.InteropServices.DllImport("shell32.dll")] static extern nint ILFindLastID(nint pidl);
-  [System.Runtime.InteropServices.DllImport("ole32.dll")] static extern void CoTaskMemFree(nint p);
+  [System.Runtime.InteropServices.DllImport("shell32.dll"), System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)] static extern int SHOpenFolderAndSelectItems(nint folder, uint count, nint[] items, uint flags);
+  [System.Runtime.InteropServices.DllImport("shell32.dll"), System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)] static extern nint ILFindLastID(nint pidl);
+  [System.Runtime.InteropServices.DllImport("ole32.dll"), System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)] static extern void CoTaskMemFree(nint p);
 }

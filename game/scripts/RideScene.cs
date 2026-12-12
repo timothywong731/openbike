@@ -21,7 +21,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 // Ride loop + chase camera. With --screenshot/--shot it is a free-fly debug camera instead (WASD/QE, right-mouse look, Shift = fast).
 // Dev harness (Ride.tscn run directly): -- [--sim|--real] [--sim-watts W] [--time-scale k] [--auto-lap] --rides-dir d
 //   (required, under the temp folder: ride mode saves the ride)
-//   sim: Up/Down = +/-10 W, Shift = +/-50 W. Esc finishes the ride and prints the FIT path. F12 (any ride): a screenshot beside the ride (RideShots).
+//   sim: Up/Down = +/-10 W, Shift = +/-50 W (on the network, plain Down is the U-turn: Shift+Down lowers the watts). Esc finishes the ride and prints the FIT path. F12 (any ride): a screenshot beside the ride (RideShots).
 //   --real: uses the App's connectors (saved devices, or --bike-addr/--hr-addr hex overrides).
 //   --no-hr: no heart-rate strap (HUD shows --). --hud-shot <png>: save a frame of the HUD at --hud-frac <f> of the first lap (default 0.3;
 //   0.0001 = at the start line, as 0 fires on the first, unrendered frame) and quit; with --hud-lap, --hud-wait <s> after the first lap
@@ -612,7 +612,8 @@ public partial class RideScene : Node3D {
   public override void _UnhandledInput(InputEvent e) {
     // Screenshot: F12, or Print Screen when Windows passes it on (only its release arrives, if anything does)
     if (_session is not null && e is InputEventKey { Echo: false } sk && (sk.Pressed ? sk.Keycode == Key.F12 : sk.Keycode == Key.Print)) {
-      RideShots.Capture(GetViewport()); GetViewport().SetInputAsHandled(); return;
+      if (_hud is { } hud) hud.Screenshot(); else RideShots.Capture(GetViewport()); // the tile's path: the same toast
+      GetViewport().SetInputAsHandled(); return;
     }
     if (_session is not null && e is InputEventKey { Pressed: true, Echo: false } k) {
       var step = k.ShiftPressed ? 50 : 10;
