@@ -65,6 +65,7 @@ public static partial class Ui {
     var r = new TextureRect { Texture = _backdrop, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
       MouseFilter = Control.MouseFilterEnum.Stop };
     r.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+    r.AddChild(new MenuFlyover.View()); // the live drone flight over the still, when there is one (h-drone)
     return r;
   }
 

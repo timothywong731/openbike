@@ -44,9 +44,15 @@ public sealed record ChunkIndex(string Area, string Crs, Origin Origin, double C
 
     /// <summary>What to stream for a rider at (e, n): the chunks within LoadM that aren't <paramref name="present"/> (loaded or on
     /// their way), nearest first, and the present ones beyond UnloadM.</summary>
-    public (IReadOnlyList<ChunkInfo> Load, IReadOnlyList<string> Unload) Plan(IReadOnlySet<string> present, double e, double n) => (
-        [.. Chunks.Where(c => !present.Contains(c.Id) && c.DistanceM(e, n) <= LoadM).OrderBy(c => c.DistanceM(e, n))],
-        [.. Chunks.Where(c => present.Contains(c.Id) && c.DistanceM(e, n) > UnloadM).Select(c => c.Id)]);
+    public (IReadOnlyList<ChunkInfo> Load, IReadOnlyList<string> Unload) Plan(IReadOnlySet<string> present, double e, double n) => Plan(present, [(e, n)]);
+
+    /// <summary>The same for several centres (the menu flyover: its camera and the next shot's start): within LoadM of any loads, nearest
+    /// to any first; beyond UnloadM of all unloads.</summary>
+    public (IReadOnlyList<ChunkInfo> Load, IReadOnlyList<string> Unload) Plan(IReadOnlySet<string> present, IReadOnlyList<(double E, double N)> centres)
+    {
+        double D(ChunkInfo c) => centres.Min(p => c.DistanceM(p.E, p.N));
+        return ([.. Chunks.Where(c => !present.Contains(c.Id) && D(c) <= LoadM).OrderBy(D)], [.. Chunks.Where(c => present.Contains(c.Id) && D(c) > UnloadM).Select(c => c.Id)]);
+    }
 
     sealed record BarriersFile(ChunkBarrier[] Barriers);
 

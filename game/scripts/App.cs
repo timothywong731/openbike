@@ -324,6 +324,7 @@ public partial class App : Node {
   }
   /// <summary>The ride camera (Audio & world, or the ride's C key): saved; a ride reads it every frame.</summary>
   public void SetCameraView(CameraView v) { Settings = Settings with { CameraView = v.ToString() }; Save(); }
+  public void SetMenuFlyover(bool on) { Settings = Settings with { MenuFlyover = on }; Save(); } // MenuFlyover follows it at once
   /// <summary>"Ride with" (BotPicker): "Off" | "Group" | "Company", and the pace group's level.</summary>
   public void SetRideWith(string botMode, double groupLevelWkg) { Settings = Settings with { BotMode = botMode, GroupLevelWkg = groupLevelWkg }; Save(); }
 

@@ -116,6 +116,14 @@ public class AppSettingsTests : IDisposable {
     SettingsStore.Save(P, s with { CameraView = "FirstPerson" });
     Assert.Equal("FirstPerson", SettingsStore.Load(P).CameraView);
   }
+  [Fact] public void MenuFlyover_DefaultsOn_AndRoundTrips() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before the setting
+    var s = SettingsStore.Load(P, out var reset);
+    Assert.False(reset); Assert.True(s.MenuFlyover); Assert.True(new AppSettings().MenuFlyover);
+    SettingsStore.Save(P, s with { MenuFlyover = false });
+    Assert.False(SettingsStore.Load(P).MenuFlyover);
+  }
   [Fact] public void CameraViews_Parse_UnknownIsChase() {
     Assert.Equal(CameraView.FirstPerson, CameraViews.Parse("FirstPerson"));
     Assert.Equal(CameraView.FirstPerson, CameraViews.Parse(" firstperson "));

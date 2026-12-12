@@ -10,7 +10,13 @@ public partial class StatueDressing : Node3D {
 
   [Export] public string Manifest { get; set; } = "";
 
-  public override void _Ready() {
+  bool _made;
+  public override void _Ready() => Make();
+
+  /// <summary>Stands the statues, once: in _Ready, or before, out of the tree and off the main thread (as HeritageDressing.Make).</summary>
+  internal void Make() {
+    if (_made) return;
+    _made = true;
     if (OS.GetCmdlineUserArgs().Contains("--nearby-off")) return; // as HeritageDressing
     var (dir, sites) = StatueSite.Parse(Godot.FileAccess.GetFileAsString($"res://assets/manifest/{Manifest}.json"));
     var origin = App.I.World.World.Origin;
@@ -28,6 +34,6 @@ public partial class StatueDressing : Node3D {
     var mi = new MeshInstance3D { Name = name, Mesh = mesh, VisibilityRangeBegin = begin, VisibilityRangeEnd = end,
       VisibilityRangeBeginMargin = begin > 0 ? FadeM : 0, VisibilityRangeEndMargin = end < FarM ? FadeM : 50 };
     AddChild(mi);
-    mi.GlobalTransform = xf;
+    HeritageDressing.SetWorldXf(mi, xf);
   }
 }

@@ -13,7 +13,9 @@ namespace OpenBike.World;
 /// while it is in view (Landmarks.InView), whether or not a chunk covers it, and the far ground (WorldLoader.Far) under and past them.</summary>
 public partial class ChunkStreamer : Node3D {
   const double BudgetMs = 3, FreeBudgetMs = 1.5, RetryS = 5;
-  const int MaxBuilding = 2, MaxTries = 3; // chunks read and built at once on worker threads; builds of one chunk before giving up on it
+  const int MaxTries = 3; // builds of one chunk before giving up on it
+  /// <summary>Chunks read and built at once on worker threads (the menu flyover takes 1: its meshes reach the GPU on the main thread).</summary>
+  public int MaxBuilding { get; init; } = 2;
 
   readonly ChunkIndex _ix; readonly string _dir; readonly WorldKit _kit; readonly GraphEdge[] _edges;
   readonly bool _banners = WorldDetailLevel.For(App.I.Settings.WorldDetail).Banners; // lamp-post banners, as the single loop's
@@ -86,15 +88,15 @@ public partial class ChunkStreamer : Node3D {
   }
 
   /// <summary>Call every frame with the rider's position: plans loads and unloads, adds built chunks' nodes and frees dropped ones,
-  /// each within its budget.</summary>
-  public void Update(double e, double n) {
+  /// each within its budget. <paramref name="also"/>: a second place to stream (the menu flyover's next shot), nearest to either first.</summary>
+  public void Update(double e, double n, (double E, double N)? also = null) {
     (_e, _n) = (e, n);
     _sw.Restart(); ShowLandmarks();
     // Failed chunks wait out their retry delay (or for good after MaxTries); one that falls out of range is forgotten, so riding back
     // to it later tries afresh.
     foreach (var id in _failed.Keys.Where(id => Chunk(id).DistanceM(e, n) > ChunkIndex.UnloadM).ToList()) _failed.Remove(id);
     var blocked = _failed.Where(f => f.Value.Tries >= MaxTries || Now < f.Value.RetryAtS).Select(f => f.Key);
-    var (load, unload) = _ix.Plan(_present.Keys.Concat(blocked).ToHashSet(), e, n);
+    var (load, unload) = _ix.Plan(_present.Keys.Concat(blocked).ToHashSet(), also is { } a ? [(e, n), a] : [(e, n)]);
     string? dropped = null; var td = _sw.Elapsed.TotalMilliseconds;
     if (unload.Count > 0) Drop(dropped = unload[0]); // one a frame: the rest go in the next frames
     var dropMs = _sw.Elapsed.TotalMilliseconds - td;
@@ -131,8 +133,15 @@ public partial class ChunkStreamer : Node3D {
     FrameMs = _sw.Elapsed.TotalMilliseconds; MaxFrameMs = Math.Max(MaxFrameMs, FrameMs);
     FrameLog = steps + freed == 0 && dropped is null ? "" :
       $"chunks {FrameMs:0.0} ms: {steps} added{(steps > 0 ? $" (slowest {slow} {slowMs:0.0} ms)" : "")}, {freed} freed ({_sw.Elapsed.TotalMilliseconds - t1:0.0} ms{(freed > 0 ? $", slowest {slowFree} {slowFreeMs:0.0} ms" : "")}){(dropped is null ? "" : $", dropped {dropped} ({dropMs:0.0} ms)")}";
-    CheckUnderRider();
+    if (CountHoles) CheckUnderRider();
   }
+
+  /// <summary>False for a camera that waits for its ground itself (the menu flyover, ReadyAround): no hole warning.</summary>
+  public bool CountHoles = true;
+
+  /// <summary>Every chunk within ChunkIndex.LoadM of (e, n) is in, all its nodes added (a chunk that failed for now is let go).</summary>
+  public bool ReadyAround(double e, double n) => _ix.Chunks.All(c => c.DistanceM(e, n) > ChunkIndex.LoadM || _failed.ContainsKey(c.Id)
+    || _present.TryGetValue(c.Id, out var r) && r is not null && !_adding.Exists(a => a.Id == c.Id));
 
   void CheckUnderRider() {
     foreach (var c in _ix.Chunks)
