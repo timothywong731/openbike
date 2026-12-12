@@ -1,21 +1,28 @@
-"""ElevenLabs' Sound Effects terms forbid making the takes available as isolated audio files, so git keeps every sound effect only
-inside the encrypted content/sfx.7z (tools/sfx/README.md, "Masters"; build.ps1 -PackSfx). No plain audio file may be tracked again."""
+"""The sound effects and the music are part of the game and live in the repository as plain files (README, Licence; owner's decision
+of 2026-12-11), so a fresh clone builds a game with all its sounds. Every sound effect is credited in game/assets/SOURCES.md."""
 import subprocess
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-AUDIO = (".wav", ".mp3", ".ogg", ".flac", ".opus", ".m4a", ".aif", ".aiff")
+AUDIO = (".wav", ".mp3", ".ogg")
 
 
-def test_no_audio_file_is_tracked_in_plain():
+def tracked(prefix):
     try:
-        files = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+        out = subprocess.run(["git", "ls-files", prefix], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("not a git checkout")
-    assert [f for f in files if f.lower().endswith(AUDIO)] == []
+    return [f for f in out.splitlines() if f.lower().endswith(AUDIO)]
 
 
-def test_the_sounds_are_in_the_encrypted_archive():
-    assert (ROOT / "content" / "sfx.7z").stat().st_size > 1_000_000
+def test_the_sound_effects_and_music_are_tracked():
+    assert len(tracked("game/assets/sfx")) >= 40
+    assert len(tracked("game/assets/music")) >= 10
+
+
+def test_every_sound_effect_is_credited():
+    sources = (ROOT / "game" / "assets" / "SOURCES.md").read_text(encoding="utf-8")
+    missing = [f for f in tracked("game/assets/sfx") if f"`{Path(f).stem}`" not in sources]
+    assert missing == []

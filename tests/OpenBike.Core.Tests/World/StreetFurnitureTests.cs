@@ -365,6 +365,16 @@ public class StreetFurnitureTests
     }
 }
 
+public class StreetFurnitureModelsTests
+{
+    [Fact] // the menu flyover reads these models' surfaces before it streams (StreetKit.Warm)
+    public void Models_AreEveryPieceThePlacementCanChoose()
+    {
+        Assert.Equal(["bus-shelter", "bus-stop-flag", "cycle-hire-dock", "cycle-stands", "pillar-box", "sign-20-mph", "sign-30-mph",
+            "sign-cycle-route", "sign-no-entry", "sign-one-way", "sign-parking"], StreetFurniture.Models.Order());
+    }
+}
+
 /// <summary>The street kit on the built london_p1 world, StreetKit.Chunk's Core part: OSM's items in each chunk, snapped to the network's
 /// carriageways (The Mall at its modelled width) and the chunk's own, kept off its roads, crossings and buildings (not off the trees,
 /// footpaths, monuments and generated kerbside furniture the game also keeps them off, so the game places a few fewer).</summary>

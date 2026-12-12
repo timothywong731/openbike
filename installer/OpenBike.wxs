@@ -5,6 +5,10 @@
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer OpenBike is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
+    <!-- The app icon (tools/art/app_icon.py): Add/Remove Programs and the Start-menu shortcut. -->
+    <Icon Id="OpenBike.ico" SourceFile="$(sys.SOURCEFILEDIR)..\game\assets\brand\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="OpenBike.ico" />
+
     <!-- ProgramFiles6432Folder does not redirect per-user here (Error 1303), so target LocalAppData\Programs explicitly. -->
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
@@ -16,7 +20,7 @@
 
     <StandardDirectory Id="ProgramMenuFolder">
       <Component Id="StartMenuShortcut" Guid="*">
-        <Shortcut Id="OpenBikeShortcut" Name="OpenBike" Target="[INSTALLFOLDER]OpenBike.exe" WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="OpenBikeShortcut" Name="OpenBike" Target="[INSTALLFOLDER]OpenBike.exe" WorkingDirectory="INSTALLFOLDER" Icon="OpenBike.ico" />
         <RegistryValue Root="HKCU" Key="Software\OpenBike" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </StandardDirectory>

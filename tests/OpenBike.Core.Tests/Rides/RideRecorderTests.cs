@@ -52,6 +52,38 @@ public sealed class RideRecorderTests : IDisposable
         Assert.Empty(Directory.GetFiles(_dir));
     }
 
+    // Screenshots are the ride's from the first one (RideShotFiles): a discarded ride takes them with it, a saved or recovered one keeps them.
+    [Fact] public void Stem_IsTheRidesName_FromTheStart()
+    {
+        using var r = new RideRecorder(_dir, "x", 1000, T0);
+        Assert.Equal(Path.Combine(_dir, "20261202-100000"), r.Stem);
+    }
+
+    [Fact] public void Finish_ZeroSamples_DeletesTheRidesShots()
+    {
+        using var r = new RideRecorder(_dir, "x", 1000, T0);
+        System.IO.File.WriteAllBytes(RideShotFiles.PathFor(r.Stem, 1), [1]);
+        r.Finish();
+        Assert.Empty(Directory.GetFiles(_dir));
+    }
+
+    [Fact] public void Finish_KeepsTheShotsBesideTheFit()
+    {
+        FinishedRide f;
+        using (var r = new RideRecorder(_dir, "x", 1000, T0)) { System.IO.File.WriteAllBytes(RideShotFiles.PathFor(r.Stem, 1), [1]); r.Append(S(0)); f = r.Finish(); }
+        Assert.Equal([RideShotFiles.PathFor(Path.Combine(_dir, "20261202-100000"), 1)], RideShotFiles.Of(RideShotFiles.StemOf(f.FitPath)));
+    }
+
+    [Fact] public void Recovery_KeepsTheShotsWithTheRecoveredRide_AnEmptyPartialTakesThem()
+    {
+        string kept, gone;
+        using (var r = new RideRecorder(_dir, "x", 1000, T0)) { kept = RideShotFiles.PathFor(r.Stem, 1); System.IO.File.WriteAllBytes(kept, [1]); r.Append(S(0)); } // crash
+        using (var r = new RideRecorder(_dir, "x", 1000, T0.AddHours(1))) { gone = RideShotFiles.PathFor(r.Stem, 1); System.IO.File.WriteAllBytes(gone, [1]); } // crash before a sample
+        var f = Assert.Single(RideRecorder.RecoverPartials(_dir));
+        Assert.Equal([kept], RideShotFiles.Of(RideShotFiles.StemOf(f.FitPath)));
+        Assert.False(System.IO.File.Exists(gone));
+    }
+
     [Fact] public void Append_IsOnDiskImmediately()
     {
         using var r = new RideRecorder(_dir, "x", 1000, T0);

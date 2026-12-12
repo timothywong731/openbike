@@ -7,7 +7,8 @@ public enum TurnChoice { Left, Straight, Right, UTurn }
 public sealed record JunctionPrompt(string NodeId, double DistanceM, IReadOnlyList<(TurnChoice Choice, string RoadName, bool IsRoute)> Options, TurnChoice Default, bool Locked);
 
 /// <summary>A rider on the road network, riding a route plan. Leaving the route at a junction freezes route progress; taking the
-/// route's way again at that same junction resumes it. Progress counts on across laps (laps = progress / route length).</summary>
+/// route's way again at that same junction resumes it. A U-turn mid-road (UTurn) leaves it at that point: passing the point again riding
+/// the route's way resumes it. Progress counts on across laps (laps = progress / route length).</summary>
 public sealed class NetworkCursor
 {
     const double PromptM = 200, ProfileStepM = 10;
@@ -21,6 +22,7 @@ public sealed class NetworkCursor
         public GraphEdge Edge; public int Dir; public double S; // S: metres along Edge in the direction of travel
         public bool OnRoute; public int Seg; public double Progress; // Progress: route progress at the start of Edge (on route) or frozen
         public int RejoinSeg; // off route: the segment that leaves the leave point, so it can only be taken there
+        public double? RejoinAt; // off route after a U-turn mid-road: metres along RejoinSeg's edge where it was left (null: at its start)
         public TurnChoice? Pick; public string? PickNode;
     }
 
@@ -44,6 +46,21 @@ public sealed class NetworkCursor
     public string? RejoinRoadName => _st.OnRoute ? null : _g.Edges[_route[_st.RejoinSeg].Edge].RoadName;
 
     public void Advance(double ds) { if (ds > 0 && double.IsFinite(ds)) Move(ref _st, ds); }
+
+    /// <summary>Turns are locked (a race): no picks, no U-turns.</summary>
+    public bool TurnsLocked => _locked;
+
+    /// <summary>Turns the rider round where they are, on the road they are on (false, doing nothing, with turns locked). On the route this
+    /// leaves it there: progress waits until the rider passes this point again riding the route's way. A pick ahead is dropped (that
+    /// junction is behind them now).</summary>
+    public bool UTurn()
+    {
+        if (_locked) return false;
+        if (_st.OnRoute) (_st.OnRoute, _st.RejoinSeg, _st.RejoinAt, _st.Progress) = (false, _st.Seg, _st.S, _st.Progress + _st.S);
+        (_st.Dir, _st.S, _st.Pick, _st.PickNode) = (-_st.Dir, _st.Edge.LengthM - _st.S, null, null);
+        if (_st.RejoinAt is { } r && OnRejoinWay(_st) && Math.Abs(_st.S - r) < 1e-6) { _st.S = r; Rejoin(ref _st, r); } // turned straight back
+        return true;
+    }
 
     /// <summary>Picks the way at the next junction, if one is within 200 m, offers <paramref name="c"/> and turns aren't locked.</summary>
     public void Choose(TurnChoice c)
@@ -113,9 +130,18 @@ public sealed class NetworkCursor
 
     void Move(ref State st, double ds)
     {
-        st.S += ds;
-        while (st.S >= st.Edge.LengthM) { st.S -= st.Edge.LengthM; Cross(ref st); }
+        var from = st.S; st.S += ds;
+        while (true)
+        {
+            if (st.RejoinAt is { } r && from <= r && st.S >= r && OnRejoinWay(st)) Rejoin(ref st, r); // back where a U-turn left the route
+            if (st.S < st.Edge.LengthM) return;
+            st.S -= st.Edge.LengthM; Cross(ref st); from = 0;
+        }
     }
+
+    bool OnRejoinWay(State st) => !st.OnRoute && st.Edge.Id == _route[st.RejoinSeg].Edge && st.Dir == _route[st.RejoinSeg].Dir;
+    // Progress was frozen at the point; on the route it counts from the edge's start.
+    static void Rejoin(ref State st, double at) => (st.OnRoute, st.Seg, st.Progress, st.RejoinAt) = (true, st.RejoinSeg, st.Progress - at, null);
 
     void Cross(ref State st)
     {
@@ -130,7 +156,7 @@ public sealed class NetworkCursor
             if (Is(w, _route[next])) st.Seg = next;
             else (st.OnRoute, st.RejoinSeg) = (false, next);
         }
-        else if (Is(w, _route[st.RejoinSeg])) (st.OnRoute, st.Seg) = (true, st.RejoinSeg);
+        else if (st.RejoinAt is null && Is(w, _route[st.RejoinSeg])) (st.OnRoute, st.Seg) = (true, st.RejoinSeg); // a U-turn's: further along
         (st.Edge, st.Dir) = (w.Edge, w.Dir);
     }
 

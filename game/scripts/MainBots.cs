@@ -91,7 +91,7 @@ public partial class Main {
     if (await EndRideToSummary(sim) is not { } sum1) { Fail("no summary after the group ride"); return; }
     Log($"group ride summary: {sum1}; sidecar bots \"{Sidecar()}\"");
     if (Sidecar() != "group") { Fail("the sidecar's bots flag is not group"); return; }
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
 
     // 2. Race the bots, 5 riders, 1 lap
     RideWith(0);
@@ -139,7 +139,7 @@ public partial class Main {
     if (!sum2.Contains($"Race the bots: 1 lap · ") || !sum2.Contains($" · {RiderList.Ordinal(place)} of 6") || !sum2.Contains("# | RIDER | TIME | GAP") || field.Any(x => !sum2.Contains(x))) { Fail("race summary"); return; }
     if (Sidecar() != "race") { Fail("the sidecar's bots flag is not race"); return; }
     ShotB("m6-race-summary.png");
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
 
     // 3. a ghost race is ridden alone, whatever Ride with says
     SetRace(null); RideWith(1 + Array.IndexOf(PaceGroup.Levels, 2.5));
@@ -154,7 +154,7 @@ public partial class Main {
     if (await EndRideToSummary(sim) is null) { Fail("no summary after the ghost race"); return; }
     Log($"ghost race sidecar bots \"{Sidecar()}\"");
     if (Sidecar() != "off") { Fail("the ghost race's sidecar must say off"); return; }
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
 
     // 4. company, a minute
     SetRace(null); RideWith(_rideWith.ItemCount - 1);
@@ -175,7 +175,7 @@ public partial class Main {
     if (await EndRideToSummary(sim) is null) { Fail("no summary after the company ride"); return; }
     Log($"company sidecar bots \"{Sidecar()}\"");
     if (Sidecar() != "company") { Fail("the company ride's sidecar must say company"); return; }
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
     Log("OK"); App.QuitQuietly(GetTree());
   }
 }

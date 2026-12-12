@@ -10,6 +10,7 @@ namespace OpenBike.World;
 /// are off there whatever the preset says (e.g. a dev run with --rendering-method mobile).</summary>
 public static class RideLook {
   static ImageTexture3D? _lut;
+  internal const string Style = "res://style/GameStyle.tres";
 
   public static (WorldEnvironment Env, DirectionalLight3D Sun) Build(Node parent, AppSettings settings) {
     var gfx = GraphicsPreset.For(settings.WorldDetail);
@@ -18,7 +19,7 @@ public static class RideLook {
     var rig = LightRig.For(settings.TimeOfDay);
     static Color C(Rgb c) => new(c.R, c.G, c.B);
 
-    var env = (Godot.Environment)GD.Load<Godot.Environment>("res://style/GameStyle.tres").Duplicate(true);
+    var env = (Godot.Environment)GD.Load<Godot.Environment>(Style).Duplicate(true);
     var sky = (ShaderMaterial)env.Sky.SkyMaterial;
     sky.SetShaderParameter("zenith", C(rig.SkyZenith)); sky.SetShaderParameter("horizon", C(rig.SkyHorizon));
     sky.SetShaderParameter("warm", C(rig.SkyWarm)); sky.SetShaderParameter("sun_tint", C(rig.SunColor));
@@ -69,7 +70,7 @@ public static class RideLook {
   }
 
   // The concept grade (ColorGrade) as a 32^3 LUT, built once: slices along blue, as Godot samples a Texture3D with the colour's rgb.
-  static ImageTexture3D Lut() {
+  internal static ImageTexture3D Lut() {
     if (_lut is not null) return _lut;
     const int n = 32;
     var bytes = ColorGrade.Concept.Lut(n);

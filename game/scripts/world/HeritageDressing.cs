@@ -19,17 +19,25 @@ public partial class HeritageDressing : Node3D {
     return sites.Select(site => site.Name).Where(model => ResourceLoader.Exists(dir + model + ".glb")).ToHashSet();
   }
 
-  public override void _Ready() {
+  bool _made;
+  public override void _Ready() => Make();
+
+  /// <summary>Places the heroes, once: in _Ready, or before, out of the tree and off the main thread (the menu flyover makes its
+  /// hand-placed scenes on a worker so only their entering the tree is left for a frame).</summary>
+  internal void Make() {
+    if (_made) return;
+    _made = true;
     var available = Available();
     var origin = App.I.World.World.Origin;
     var (dir, sites) = manifest.Value;
     foreach (var (model, e, n, mall) in sites) {
       if (mall != Mall || !available.Contains(model)) continue;
+      AssetLibrary.CheckAbandon();
       var scene = GD.Load<PackedScene>(dir + model + ".glb");
       var node = scene.Instantiate<Node3D>();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
       AddChild(node);
-      node.GlobalPosition = new Vector3(p.X, p.Y, p.Z);
+      SetWorldPosition(node, new Vector3(p.X, p.Y, p.Z));
       foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
         mesh.VisibilityRangeEnd = 1500;
         mesh.VisibilityRangeEndMargin = 50;
@@ -38,6 +46,13 @@ public partial class HeritageDressing : Node3D {
       GD.Print($"[heritage] {model}");
     }
   }
+
+  /// <summary>A node's world transform in or out of the tree (GlobalTransform needs the tree): its Node3D parents' transforms composed.</summary>
+  internal static Transform3D WorldXf(Node3D n) => n.GetParent() is Node3D p ? WorldXf(p) * n.Transform : n.Transform;
+  /// <summary>Sets a node's world transform, in or out of the tree.</summary>
+  internal static void SetWorldXf(Node3D n, Transform3D xf) => n.Transform = n.GetParent() is Node3D p ? WorldXf(p).AffineInverse() * xf : xf;
+  /// <summary>As GlobalPosition's setter, in or out of the tree.</summary>
+  internal static void SetWorldPosition(Node3D n, Vector3 at) { var xf = WorldXf(n); xf.Origin = at; SetWorldXf(n, xf); }
 
   internal static void StoneFinish(MeshInstance3D mesh) {
     if (mesh.Mesh is not ArrayMesh array) return;

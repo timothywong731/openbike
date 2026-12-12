@@ -5,14 +5,16 @@ namespace OpenBike.World;
 
 /// <summary>The start/finish gantry: an arch over the route at the start line (poi.json) in OpenBike's colours, with "OpenBike" banners on
 /// the beam, a digital board (SetText: GantryBoard's LAP n / READY / GO / FINISH) and two flags on the pillar tops (flag_wave). The pillars
-/// stand outside the carriageway and the beam clears the road by 5.4 m, so the rider's path is never blocked. The arch stands BehindM before
+/// are open aluminium truss towers, as event gantries are built (solid 0.7 m posts read as two dark slabs beside the rider in first person
+/// at an out-and-back route's start, where the arch stands ahead); they stand outside the carriageway, on a navy foot, and the beam clears
+/// the road by 5.4 m, so the rider's path is never blocked. The arch stands BehindM before
 /// the line: the chase camera starts 4.5 m behind the rider, so at the start it is just behind the arch and sees neither pillar nor beam
 /// (at the line itself the left pillar filled a third of the start view). Node -Z is the direction of travel; its +Z face greets the
 /// approaching rider.</summary>
 public partial class Gantry : Node3D {
-  const float ClearM = 5.4f, BeamH = 1.2f, Pillar = 0.7f, PoleM = 2.6f;
+  const float ClearM = 5.4f, BeamH = 1.2f, Pillar = 0.7f, PoleM = 2.6f, Truss = 0.44f, Chord = 0.07f, Rung = 0.035f, RungM = 0.55f;
   const double BehindM = 3;
-  static readonly Color Navy = new("0b1626"), Orange = new("ff8a2a"), Led = new("ffc23d"), Board = new("101317");
+  static readonly Color Navy = new("0b1626"), Orange = new("f96d0d"), Led = new("ffc23d"), Board = new("101317"), Alu = new("c3cad3"); // Ui.Orange
   readonly List<Label3D> _board = [];
 
   /// <summary>Where the flags' flapping sound sits (parent space, which is world space: the ride scene is at the origin).</summary>
@@ -45,9 +47,18 @@ public partial class Gantry : Node3D {
   void Dress(float x) { // x: pillar centres, a metre outside the kerb
     var beamY = ClearM + BeamH / 2;
     var k = new SceneryBuilder.Kit();
-    foreach (var sx in new[] { -x, x })
-      k.Box(new Vector3(Pillar, ClearM + BeamH + 1, Pillar), new Vector3(sx, (ClearM + BeamH - 1) / 2, 0), Navy)     // a metre into the verge
-       .Cyl(0.06f, 0.06f, PoleM, new Vector3(sx, ClearM + BeamH + PoleM / 2, 0), Navy, 6);                          // flag pole on top
+    var topY = ClearM + BeamH;
+    foreach (var sx in new[] { -x, x }) {
+      k.Box(new Vector3(Pillar, 1.1f, Pillar), new Vector3(sx, -0.45f, 0), Navy);                                    // the foot, a metre into the verge
+      var h = Truss / 2 - Chord / 2;
+      foreach (var (cx, cz) in new[] { (-h, -h), (h, -h), (-h, h), (h, h) })                                          // four chords
+        k.Box(new Vector3(Chord, topY, Chord), new Vector3(sx + cx, topY / 2, cz), Alu);
+      for (var y = RungM / 2; y < topY; y += RungM)                                                                   // a rung each face
+        k.Box(new Vector3(Truss, Rung, Rung), new Vector3(sx, y, -h), Alu).Box(new Vector3(Truss, Rung, Rung), new Vector3(sx, y, h), Alu)
+         .Box(new Vector3(Rung, Rung, Truss), new Vector3(sx - h, y, 0), Alu).Box(new Vector3(Rung, Rung, Truss), new Vector3(sx + h, y, 0), Alu);
+      k.Box(new Vector3(Truss + 0.06f, 0.08f, Truss + 0.06f), new Vector3(sx, topY + 0.04f, 0), Alu)                  // cap plate
+       .Cyl(0.05f, 0.05f, PoleM, new Vector3(sx, topY + PoleM / 2, 0), Alu, 6);                                      // flag pole on top
+    }
     k.Box(new Vector3(2 * x + Pillar, BeamH, 0.6f), new Vector3(0, beamY, 0), Orange)
      .Box(new Vector3(3.6f, 1.0f, 0.72f), new Vector3(0, beamY, 0), Board);                                         // board, proud of the beam
     AddChild(new MeshInstance3D { Name = "Arch", Mesh = k.Build(SceneryBuilder.KitMat) });

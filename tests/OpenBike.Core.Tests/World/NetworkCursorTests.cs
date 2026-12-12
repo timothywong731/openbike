@@ -304,6 +304,93 @@ public class NetworkCursorTests
         Assert.Equal(Math.PI / 2, c.Position.HeadingRad, 6); // back east
     }
 
+    // The U-turn tile and the Down key: turn round where the rider is, on the road they are on, junction or not.
+    [Fact] public void UTurn_LeavesTheRouteWhereTheRiderIs()
+    {
+        var c = Cursor();
+        c.Advance(300);
+        Assert.True(c.UTurn());
+        Assert.Equal(("ab", -1, false), (c.EdgeId, c.Dir, c.OnRoute));
+        Assert.Equal(300, c.Position.E, 9); Assert.Equal(0, c.Position.N, 9);
+        Assert.Equal(-Math.PI / 2, c.Position.HeadingRad, 9); // west, back the way they came
+        Assert.Equal(300, c.RouteProgressM, 9);                // route progress waits where they turned
+        Assert.Equal("Route Rd", c.RejoinRoadName);
+        c.Advance(100);
+        Assert.Equal(200, c.Position.E, 9);
+        Assert.Equal(300, c.RouteProgressM, 9);
+    }
+
+    [Fact] public void UTurn_LockedTurns_DoNothing()
+    {
+        var c = Cursor(locked: true);
+        c.Advance(300);
+        Assert.False(c.UTurn());
+        Assert.Equal(("ab", 1, true), (c.EdgeId, c.Dir, c.OnRoute));
+        Assert.Equal(300, c.RouteProgressM, 9);
+    }
+
+    [Fact] public void UTurn_Twice_IsBackOnTheRoute()
+    {
+        var c = Cursor();
+        c.Advance(300); c.UTurn(); c.UTurn();
+        Assert.Equal(("ab", 1, true), (c.EdgeId, c.Dir, c.OnRoute));
+        Assert.Equal(300, c.RouteProgressM, 9); Assert.Equal(300, c.Position.E, 9);
+        c.Advance(100);
+        Assert.Equal(400, c.RouteProgressM, 9);
+    }
+
+    [Fact] public void UTurn_RideBackAndTurnAgain_RejoinsAtTheTurningPoint()
+    {
+        var c = Cursor();
+        c.Advance(300); c.UTurn(); c.Advance(120); c.UTurn(); // turned again 120 m back
+        Assert.Equal(("ab", 1, false), (c.EdgeId, c.Dir, c.OnRoute));
+        Assert.Equal(180, c.Position.E, 9);
+        c.Advance(100); // not yet back where they turned
+        Assert.False(c.OnRoute); Assert.Equal(300, c.RouteProgressM, 9);
+        c.Advance(50);  // 30 m past it: the route counts those 30 m only
+        Assert.True(c.OnRoute); Assert.Equal(330, c.RouteProgressM, 9);
+        c.Advance(4000);
+        Assert.Equal(4330, c.RouteProgressM, 9);
+    }
+
+    [Fact] public void UTurn_RoundABlockAndBack_RejoinsAtTheTurningPoint()
+    {
+        var c = Cursor();
+        c.Advance(2300); c.UTurn(); // 300 m along C > D: back east, towards C
+        c.Advance(250); c.Choose(TurnChoice.Left); // up the North Spur at C
+        c.Advance(50 + 500 + 500 + 100); // to its dead end G, round, back to C, and by default 100 m onto the route's road
+        Assert.Equal(("cd", 1, false), (c.EdgeId, c.Dir, c.OnRoute)); // the route's road and way, short of where it was left
+        Assert.Equal(2300, c.RouteProgressM, 9);
+        c.Advance(250);
+        Assert.Equal(("cd", true), (c.EdgeId, c.OnRoute));
+        Assert.Equal(2350, c.RouteProgressM, 9);
+    }
+
+    [Fact] public void UTurn_DropsThePickAhead()
+    {
+        var c = Cursor();
+        c.Advance(900); c.Choose(TurnChoice.Straight); // East Rd at B, 100 m on
+        Assert.NotNull(c.Chosen);
+        c.UTurn();
+        Assert.Null(c.Chosen); // that junction is behind the rider now
+        c.UTurn(); c.Advance(200);
+        Assert.Equal(("bc", true), (c.EdgeId, c.OnRoute)); // the route's way at B
+        Assert.Equal(1100, c.RouteProgressM, 9);
+    }
+
+    [Fact] public void UTurn_OffRoute_KeepsTheJunctionRejoin()
+    {
+        var c = Cursor();
+        c.Advance(900); c.Choose(TurnChoice.Straight); c.Advance(150); // left at B, 50 m along East Rd
+        Assert.Equal(("be", 1, false), (c.EdgeId, c.Dir, c.OnRoute));
+        Assert.True(c.UTurn());
+        Assert.Equal(("be", -1, false), (c.EdgeId, c.Dir, c.OnRoute));
+        Assert.Equal(1000, c.RouteProgressM, 9);
+        c.Advance(60); // back at B, the leave point: the default rejoins
+        Assert.Equal(("bc", true), (c.EdgeId, c.OnRoute));
+        Assert.Equal(1010, c.RouteProgressM, 9);
+    }
+
     [Fact] public void Locked_IgnoresChoices()
     {
         var c = Cursor(locked: true);

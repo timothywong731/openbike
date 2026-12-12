@@ -35,7 +35,7 @@ public partial class ConnectionsView : Control {
     var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 12); margin.AddChild(page);
 
     var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); page.AddChild(top);
-    top.AddChild(Ui.Label("Connections", "Mid", Ui.Navy));
+    top.AddChild(Ui.Title("Connections", 38));
     top.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
     top.AddChild(Ui.Button("Close", Close, minW: 140));
 

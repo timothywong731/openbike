@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Godot;
 using OpenBike.Core.World;
 
@@ -38,9 +39,56 @@ public static class AssetLibrary {
       .ToDictionary(a => a.Name, a => (Load(a.Name, centreXZ: false, urban: true, dir: a.Dir), Far(a)));
   }
 
+  /// <summary>Set on a worker making a kit it may no longer want (the menu flyover, when a ride starts): the next Load throws
+  /// OperationCanceledException, so the worker stops reading surfaces back (each read stalls a frame) instead of finishing the kit.</summary>
+  [ThreadStatic] internal static Func<bool>? Abandon;
+  /// <summary>Throws as Load does once Abandon says so: the dressings' Make checks it at each site too.</summary>
+  internal static void CheckAbandon() { if (Abandon?.Invoke() == true) throw new OperationCanceledException(); }
+
+  /// <summary>The kit models StreetKit and ParkKitDressing merge into tiles: Load keeps their arrays (Surfaces), so none is read back.</summary>
+  static readonly Lazy<HashSet<string>> Merged = new(() => [.. StreetFurniture.Models.Concat(ParkKitDressing.Names).SelectMany(n => new[] { n, n + "-lod1" })]);
+  static readonly ConditionalWeakTable<ArrayMesh, List<Godot.Collections.Array>> Kept = new();
+
+  /// <summary>A mesh's surfaces' arrays: those Load kept (Merged), else read back from the RenderingServer (a stall of about a frame).</summary>
+  public static List<Godot.Collections.Array> Surfaces(ArrayMesh m) =>
+    Kept.TryGetValue(m, out var a) ? a : [.. Enumerable.Range(0, m.GetSurfaceCount()).Select(m.SurfaceGetArrays)];
+
+  /// <summary>Surfaces read back from the RenderingServer, kept on disk beside settings.json (cache/models/<paramref name="name"/>.bin)
+  /// for as long as <paramref name="stamp"/> and the engine build hold. Each read back stalls the GPU for about a frame and a kit reads
+  /// hundreds (the menu flyover's while the menu shows): only the first launch after an install, an update or a reimport reads them.</summary>
+  internal static List<Godot.Collections.Array> OnDisk(string name, string stamp, int count, Func<List<Godot.Collections.Array>> read) {
+    if (App.I?.SettingsPath is not { } settings) return read();
+    var file = Path.Combine(Path.GetDirectoryName(settings)!, "cache", "models", name + ".bin");
+    stamp = $"1 {Engine.GetVersionInfo()["hash"]} {stamp}"; // the 1: this file's layout
+    try {
+      var kept = GD.BytesToVar(File.ReadAllBytes(file)).AsGodotArray();
+      if (kept.Count == count + 1 && kept[0].AsString() == stamp) return [.. kept.Skip(1).Select(v => v.AsGodotArray())];
+    } catch (Exception) { } // none kept yet, or a damaged file (any exception): read it again and keep it afresh
+    var surfaces = read();
+    try {
+      var all = new Godot.Collections.Array { stamp };
+      foreach (var a in surfaces) all.Add(a);
+      Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+      var tmp = $"{file}.{System.Environment.ProcessId}.tmp"; // whole or not at all
+      File.WriteAllBytes(tmp, GD.VarToBytes(all));
+      File.Move(tmp, file, overwrite: true);
+    } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { GD.Print($"[assets] {name}: surfaces not kept ({e.Message})"); }
+    return surfaces;
+  }
+
+  /// <summary>The surfaces of a GLB's meshes, in Load's walk order: kept on disk by the imported file's name and md5.</summary>
+  static List<Godot.Collections.Array> SourceSurfaces(string glb, List<Mesh> meshes) {
+    List<Godot.Collections.Array> Read() => [.. meshes.SelectMany(m => Enumerable.Range(0, m.GetSurfaceCount()).Select(m.SurfaceGetArrays))];
+    using var import = new ConfigFile();
+    return import.Load(glb + ".import") == Error.Ok && import.GetValue("remap", "path", "").AsString() is { Length: > 0 } imported
+      ? OnDisk(imported.GetFile(), Godot.FileAccess.GetMd5(imported), meshes.Sum(m => m.GetSurfaceCount()), Read) : Read();
+  }
+
   /// <summary>Feet on y=0, centred on XZ. height > 0 rescales uniformly to that height; width > 0 (alone) rescales so the X extent is that wide.</summary>
   public static ArrayMesh Load(string name, float height = 0, float width = 0, bool centreXZ = true, Color? tint = null, bool urban = false, string? dir = null) {
-    var packed = GD.Load<PackedScene>((dir ?? (urban ? UrbanDressing.Dir : Dir)) + name + ".glb");
+    CheckAbandon();
+    var glb = (dir ?? (urban ? UrbanDressing.Dir : Dir)) + name + ".glb";
+    var packed = GD.Load<PackedScene>(glb);
     var scene = packed.Instantiate<Node3D>();
     var parts = new List<(Mesh mesh, Transform3D xf)>();
     void Walk(Node n, Transform3D parent) {
@@ -58,10 +106,12 @@ public static class AssetLibrary {
     var fix = new Transform3D(Basis.FromScale(Vector3.One * s), shift * s);
 
     var outMesh = new ArrayMesh { ResourceName = name }; // named: the lane check reports kit meshes by it
+    var src = SourceSurfaces(glb, [.. parts.Select(p => p.mesh)]); var k = 0;
+    var kept = Merged.Value.Contains(name) ? new List<Godot.Collections.Array>() : null;
     foreach (var (m, xf) in parts) {
       var t = fix * xf; var nb = t.Basis.Inverse().Transposed();
       for (var si = 0; si < m.GetSurfaceCount(); si++) {
-        var a = m.SurfaceGetArrays(si);
+        var a = src[k++]; kept?.Add(a);
         var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         for (var i = 0; i < v.Length; i++) v[i] = t * v[i];
         a[(int)Mesh.ArrayType.Vertex] = v;
@@ -84,6 +134,7 @@ public static class AssetLibrary {
       }
     }
     scene.Free();
+    if (kept is not null) Kept.Add(outMesh, kept);
     GD.Print($"[assets] {name}: src {box.Size.X:0.##}x{box.Size.Y:0.##}x{box.Size.Z:0.##} scale {s:0.###} surfaces {outMesh.GetSurfaceCount()}");
     return outMesh;
   }

@@ -19,13 +19,15 @@ namespace OpenBike;
 // Dev flag: -- --e2e <evidence-dir>  scripted simulated run with screenshots (also --settings-path <f> --rides-dir <d> --workouts-dir <d> --sim, see App).
 //   --workout <id> preselects a workout; --workout-xml <file.zwo> preselects one from a file without importing it.
 //   Flags that save rides (--e2e, --e2e-workout, --e2e-race, --ride, --seed-ghost-rides) refuse to run without a --rides-dir under the temp folder.
-//   --menu-shot <png> [--library [<id>]] [--import-zwo <file>]: screenshot of the menu or library, then quit. --audio-world: with the
+//   --menu-shot <png> [--library [<id>]] [--library-cat <category>] [--import-zwo <file>]: screenshot of the menu or library (--library-cat:
+//     that category's grid, e.g. Custom), then quit. --audio-world: with the
 //     Audio & world card open (with --ride: opened from the ride menu); --audio-world mute then turns Music off and Effects to 0 with the
 //     card's own controls and prints the bus levels before and after.
 //     --race [laps]: the ghost race picker instead; --race-row <i> then taps opponent row i (0 = Personal best) and [Select] (shot: the menu);
 //     --race-field <n> taps Race the bots with n riders and [Select]. --sim-watts <w>: the simulated bike's power (0: wait on the line).
 //     --ride <s> --summary <General|Timeline|Power curve|all>: rides s seconds at a varied simulated power, ends the ride and shoots that tab of the
-//     report (all: each tab as <png>-<tab>.png too).
+//     report (all: each tab as <png>-<tab>.png too). --ride <s> --clean-shot: the ride's frame with the HUD hidden (the menu backdrop's source).
+//     --ride-shots <n>: presses F12 every 2 s of the ride, n times (screenshots).
 //     --lap-ghosts: the menu with the Lap ghosts dropdown open. --routes: the route picker open, printing how long it took (--route-row <i>: then taps route i: the shot is the map with it picked;
 //     --route-map-input: then drives the map with input events, see RouteMapInput). --ride <s>: then presses the ride button, prints the ghosts after s seconds (shot: the ride).
 //   --seed-ghost-rides: writes a few rides on the route into --rides-dir (required: never the real Rides folder) for the race picker.
@@ -50,7 +52,7 @@ public partial class Main : Control {
   OptionButton _lapGhosts = null!;
 
   // picker
-  Label _pickTitle = null!, _pickStatus = null!; VBoxContainer _pickList = null!;
+  Label _pickTitle = null!, _pickStatus = null!; VBoxContainer _pickList = null!; CheckButton _showAll = null!;
   CancellationTokenSource? _scanCts; bool _pickingBike;
   readonly Dictionary<ulong, DiscoveredDevice> _found = new();
 
@@ -75,6 +77,7 @@ public partial class Main : Control {
     if (App.I.Relaunching) { SetProcess(false); return; } // App is restarting on the Graphics preset's renderer
     Theme = Ui.Theme;
     BuildMenu(); AudioDirector.I?.SetMusicContext(MusicContext.Menu);
+    AddChild(new MenuFlyover()); // the drone flight behind every menu background; it lets go when a RideScene comes in (h-drone)
     _library = new WorkoutLibraryView(); _library.Selected += SetWorkout; _library.Start += e => { SetWorkout(e); StartRide(); }; _library.Message += Toast;
     AddChild(_library); AsTab(_library, "Workouts");
     _racePicker = new RacePicker(); _racePicker.Selected += SetRace; _racePicker.Message += Toast; AddChild(_racePicker); AsTab(_racePicker, "Race");
@@ -111,24 +114,29 @@ public partial class Main : Control {
   public const float BarH = 64;
   /// <summary>The start screen's tabs: Home, and the route, workout and race pickers as pages under the bar.</summary>
   public TabState Tabs { get; } = new("Home", "Routes", "Workouts", "Race");
-  Ui.StatusDot _bikeDot = null!, _hrDot = null!; Button _profileChip = null!, _pairBtn = null!; Label _routeName = null!, _routeStats = null!;
-  RouteThumb _thumb = null!; Control _profilePanel = null!, _heroCard = null!; Label _routeEta = null!, _modeInfo = null!;
+  Ui.StatusDot _bikeDot = null!, _hrDot = null!; Button _profileChip = null!, _pairBtn = null!; Label _routeName = null!, _routeKind = null!;
+  RouteThumb _thumb = null!; Control _profilePanel = null!, _heroCard = null!; Label _routeEta = null!, _modeInfo = null!; HBoxContainer _routeStats = null!;
   static readonly string[] GhostNames = ["Personal best", "Most recent", "Both", "Off"]; // GhostReplay order
 
-  /// <summary>The start screen: a top bar (wordmark, the tabs, a devices chip with the trainer's and heart-rate sensor's link dots, and a
-  /// profile chip) over the Home page: a hero card for the next ride (the route's shape and numbers, the ride type, Ride with, the
-  /// workout chip and the big Ride button) and the Audio &amp; world, Connections and Credits buttons. The profile fields sit behind the chip.</summary>
+  /// <summary>The start screen, laid out as the genre's best-known app lays out its home: a translucent top bar (the app icon and
+  /// wordmark, the tabs in capitals with the open one a white pill, and status chips on the right: the trainer's and heart-rate sensor's
+  /// link dots, and FTP and weight) over the Home page: one hero card for the next ride (the route's shape and elevation, its name in the
+  /// heavy face, distance, climb and lap time with icons, the ride type, Ride with, the workout chip and the big orange Ride pill) and the
+  /// Audio &amp; world, Connections and Credits buttons. All on the blurred London backdrop. The profile fields sit behind the FTP chip.</summary>
   void BuildMenu() {
     _menu = new Control(); _menu.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_menu);
     _menu.AddChild(Ui.Background());
     var col = new VBoxContainer(); col.SetAnchorsPreset(LayoutPreset.FullRect); col.AddThemeConstantOverride("separation", 0); _menu.AddChild(col);
 
     var bar = new PanelContainer { CustomMinimumSize = new Vector2(0, BarH) };
-    bar.AddThemeStyleboxOverride("panel", Ui.Flat(new Color(0.047f, 0.086f, 0.149f, 0.92f), 0, 20, 0));
+    bar.AddThemeStyleboxOverride("panel", Ui.Flat(new Color(0.047f, 0.086f, 0.149f, 0.78f), 0, 16, 0));
     var bh = new HBoxContainer(); bh.AddThemeConstantOverride("separation", 10); bar.AddChild(bh);
-    var mark = Ui.Label("OpenBike", "Mid"); mark.VerticalAlignment = VerticalAlignment.Center; bh.AddChild(mark);
-    bh.AddChild(new Control { CustomMinimumSize = new Vector2(18, 0) });
-    var tabs = Ui.TabButtons(Tabs, pill: true, minW: 118); tabs.SizeFlagsVertical = SizeFlags.ShrinkCenter; bh.AddChild(tabs);
+    var icon = new TextureRect { Texture = GD.Load<Texture2D>("res://assets/brand/icon-256.png"), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+      StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(42, 42), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+    bh.AddChild(icon);
+    var mark = Ui.Label("OpenBike", "Heavy"); mark.AddThemeFontSizeOverride("font_size", 28); mark.VerticalAlignment = VerticalAlignment.Center; bh.AddChild(mark);
+    bh.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
+    var tabs = Ui.TabButtons(Tabs, pill: true, minW: 116); tabs.SizeFlagsVertical = SizeFlags.ShrinkCenter; bh.AddChild(tabs);
     bh.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
     var dev = Chip("Devices", () => _pairing.Open(), 214);
     var dh = (HBoxContainer)dev.GetChild(0);
@@ -141,22 +149,24 @@ public partial class Main : Control {
     Tabs.Changed += TabChanged;
 
     var margin = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-    foreach (var (side, v) in new[] { ("left", 32), ("right", 32), ("top", 24), ("bottom", 24) }) margin.AddThemeConstantOverride("margin_" + side, v);
+    foreach (var (side, v) in new[] { ("left", 32), ("right", 32), ("top", 24), ("bottom", 20) }) margin.AddThemeConstantOverride("margin_" + side, v);
     col.AddChild(margin);
-    var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 18); margin.AddChild(page);
+    var page = new VBoxContainer(); page.AddThemeConstantOverride("separation", 16); margin.AddChild(page);
 
     // the hero card: the next ride
     var hero = new HBoxContainer(); hero.AddThemeConstantOverride("separation", 28);
-    _thumb = new RouteThumb { CustomMinimumSize = new Vector2(360, 0) }; hero.AddChild(_thumb);
-    var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; info.AddThemeConstantOverride("separation", 12); hero.AddChild(info);
+    _thumb = new RouteThumb { CustomMinimumSize = new Vector2(340, 0) }; hero.AddChild(_thumb);
+    var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; info.AddThemeConstantOverride("separation", 10); hero.AddChild(info);
     info.AddChild(Ui.Label("NEXT RIDE", "Cap"));
-    _routeName = Ui.Label("", "Mid"); _routeName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _routeName.CustomMinimumSize = new Vector2(10, 0); info.AddChild(_routeName);
-    var rr = new HBoxContainer(); rr.AddThemeConstantOverride("separation", 12); info.AddChild(rr);
-    _routeStats = Ui.Label("", "Num"); _routeStats.SizeFlagsHorizontal = SizeFlags.ExpandFill; _routeStats.VerticalAlignment = VerticalAlignment.Center; rr.AddChild(_routeStats);
-    rr.AddChild(Ui.Button("Change route", () => Tabs.Select("Routes"), minW: 170));
-    rr.AddChild(Ui.Button("Export route GPX", ExportGpx, minW: 200));
-    _routeEta = Ui.Label("", "Unit"); info.AddChild(_routeEta);
-    info.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+    _routeName = Ui.Title("", 40); _routeName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _routeName.CustomMinimumSize = new Vector2(10, 0); info.AddChild(_routeName);
+    _routeStats = new HBoxContainer(); _routeStats.AddThemeConstantOverride("separation", 26); info.AddChild(_routeStats);
+    var er = new HBoxContainer(); er.AddThemeConstantOverride("separation", 10); info.AddChild(er);
+    _routeKind = Ui.Label("", "Small", Ui.Navy); _routeKind.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    _routeKind.AddThemeStyleboxOverride("normal", Ui.Flat(Ui.Blue.Lightened(0.35f), 10, 10, 1)); er.AddChild(_routeKind);
+    _routeEta = Ui.Label("", "Unit"); _routeEta.SizeFlagsVertical = SizeFlags.ShrinkCenter; _routeEta.SizeFlagsHorizontal = SizeFlags.ExpandFill; er.AddChild(_routeEta);
+    er.AddChild(Ui.Button("Change route", () => Tabs.Select("Routes"), minW: 170));
+    er.AddChild(Ui.Button("Export GPX", ExportGpx, minW: 150));
+    info.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
     info.AddChild(Ui.Label("RIDE TYPE", "Cap"));
 
     // ride type (pick the workout first, then ride)
@@ -171,22 +181,23 @@ public partial class Main : Control {
     var chip = new HBoxContainer(); chip.AddThemeConstantOverride("separation", 14);
     _chipGraph = new WorkoutGraph { CustomMinimumSize = new Vector2(150, 44), SizeFlagsVertical = SizeFlags.ShrinkCenter }; chip.AddChild(_chipGraph);
     var cv = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ExpandFill }; chip.AddChild(cv);
-    _chipName = Ui.Label(""); _chipName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _chipName.CustomMinimumSize = new Vector2(10, 0); cv.AddChild(_chipName);
+    _chipName = Ui.Label("", "Heavy"); _chipName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _chipName.CustomMinimumSize = new Vector2(10, 0); cv.AddChild(_chipName);
     _chipMeta = Ui.Label("", "Unit"); cv.AddChild(_chipMeta);
     var clear = Ui.Button("×", () => SetWorkout(null), minW: Ui.MinTap); clear.TooltipText = "Clear workout (free ride)"; chip.AddChild(clear);
-    _chip = new PanelContainer(); _chip.AddThemeStyleboxOverride("panel", Ui.Flat(new Color(1, 1, 1, 0.06f), 10, 14, 6)); _chip.AddChild(chip); _chip.Visible = false; info.AddChild(_chip);
+    _chip = new PanelContainer(); _chip.AddThemeStyleboxOverride("panel", Ui.Flat(new Color(1, 1, 1, 0.06f), 14, 14, 6)); _chip.AddChild(chip); _chip.Visible = false; info.AddChild(_chip);
     _modeInfo = Ui.Label("", "Num", new Color(1, 1, 1, 0.8f), wrap: true); _modeInfo.MaxLinesVisible = 3; _modeInfo.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; info.AddChild(_modeInfo);
     info.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
     var go = new HBoxContainer(); go.AddThemeConstantOverride("separation", 12); info.AddChild(go);
-    _rideBtn = Ui.Hero(RideText(), StartRide, minW: 0, minH: 72); _rideBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+    _rideBtn = Ui.Hero(RideText(), StartRide, minW: 0, minH: 76); _rideBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
     _rideBtn.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _rideBtn.ClipText = true; go.AddChild(_rideBtn);
-    _pairBtn = Ui.Button("Pair devices", () => _pairing.Open(), minW: 190, minH: 72, sfx: ""); go.AddChild(_pairBtn);
+    _pairBtn = Ui.Button("Pair devices", () => _pairing.Open(), minW: 190, minH: 76, sfx: ""); go.AddChild(_pairBtn);
     _heroCard = Ui.Card(hero);
     var heroBox = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; heroBox.AddChild(_heroCard); page.AddChild(heroBox);
     Resized += FitHero; FitHero();
 
     var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 12);
-    var tag = Ui.Label("Indoor cycling for your Wattbike Atom", "Num", Ui.Navy); tag.SizeFlagsHorizontal = SizeFlags.ExpandFill; tag.VerticalAlignment = VerticalAlignment.Center; foot.AddChild(tag);
+    var tag = Ui.Label("Indoor cycling in London for your Wattbike Atom", "Heavy", new Color(1, 1, 1, 0.9f)); tag.AddThemeFontSizeOverride("font_size", 20);
+    tag.SizeFlagsHorizontal = SizeFlags.ExpandFill; tag.VerticalAlignment = VerticalAlignment.Center; foot.AddChild(tag);
     foot.AddChild(Ui.Button("Audio & world", ShowAudioWorld, minW: 180, sfx: "")); // these open cards: ui_open alone
     foot.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 160, sfx: ""));
     foot.AddChild(Ui.Button("Credits", ShowCredits, minW: 120, sfx: ""));
@@ -197,7 +208,7 @@ public partial class Main : Control {
   }
 
   /// <summary>The next-ride card fills the page at 1280x720 and stops growing at 1440x640, centred, on a bigger screen.</summary>
-  void FitHero() => _heroCard.CustomMinimumSize = new Vector2(Math.Min(Size.X - 64, 1440), Math.Min(Size.Y - BarH - 48 - 18 - 48, 640));
+  void FitHero() => _heroCard.CustomMinimumSize = new Vector2(Math.Min(Size.X - 64, 1440), Math.Min(Size.Y - BarH - 44 - 16 - 48, 640));
 
   /// <summary>A rounded chip in the top bar (the devices and profile buttons): an HBox inside for its content, or plain text.</summary>
   static Button Chip(string text, Action onPress, int minW) {
@@ -211,15 +222,20 @@ public partial class Main : Control {
     return b;
   }
 
-  /// <summary>Picks up the selected route: the hero card's shape, name and numbers.</summary>
+  /// <summary>Picks up the selected route: the hero card's shape, name, numbers (distance, climb, lap time at the endurance pace) and kind.</summary>
   void ShowRoute() {
     var t = App.I.Route();
     _routeName.Text = t.Name; _thumb.Set(t);
-    _routeStats.Text = $"{RouteList.Stats(t.LengthM, t.TotalClimbM)} · {(RouteMapModel.UTurns(t).Length > 0 ? "out and back" : "loop")}";
     var p = App.I.Settings.Profile; var watts = p.FtpW * RoutePicker.PacePct / 100;
     _pc ??= Core.Physics.PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
     var eta = RouteMapModel.EstimateTimeS(t, p.WeightKg, watts, _pc);
-    _routeEta.Text = double.IsFinite(eta) ? string.Create(CultureInfo.InvariantCulture, $"About {Math.Round(eta / 60):0} min a lap at {watts:0} W ({RoutePicker.PacePct:0}% of FTP)") : "";
+    foreach (var c in _routeStats.GetChildren()) { _routeStats.RemoveChild(c); c.QueueFree(); }
+    var inv = CultureInfo.InvariantCulture;
+    _routeStats.AddChild(Ui.Stat(Glyph.Kind.Road, (t.LengthM / 1000).ToString("0.0", inv), "km", 34));
+    _routeStats.AddChild(Ui.Stat(Glyph.Kind.Climb, t.TotalClimbM.ToString("0", inv), "m climb", 34));
+    if (double.IsFinite(eta)) _routeStats.AddChild(Ui.Stat(Glyph.Kind.Clock, Math.Round(eta / 60).ToString("0", inv), "min a lap", 34));
+    _routeKind.Text = RouteMapModel.UTurns(t).Length > 0 ? "OUT AND BACK" : "LOOP";
+    _routeEta.Text = double.IsFinite(eta) ? string.Create(inv, $"Lap time at {watts:0} W, {RoutePicker.PacePct:0}% of FTP") : "";
   }
   Core.Physics.PhysicsConstants? _pc;
 
@@ -260,10 +276,7 @@ public partial class Main : Control {
 
   /// <summary>The profile card behind the top bar's chip: weight, height, FTP, trainer difficulty and lap ghosts, saved as they change.</summary>
   void BuildProfile() {
-    _profilePanel = new Control { Visible = false }; _profilePanel.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_profilePanel);
-    _profilePanel.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
     var prof = new VBoxContainer { CustomMinimumSize = new Vector2(620, 0) }; prof.AddThemeConstantOverride("separation", 14);
-    prof.AddChild(Ui.Label("Profile", "Mid"));
     var p = App.I.Settings.Profile;
     _weight = Spin(prof, "Weight (kg)", 30, 200, 0.5, p.WeightKg);
     _height = Spin(prof, "Height (cm)", 100, 230, 1, p.HeightCm);
@@ -284,9 +297,8 @@ public partial class Main : Control {
     _lapGhosts.ItemSelected += i => { App.I.SetGhostReplay((GhostReplay)(int)i); ShowMode(); };
     lg.AddChild(_lapGhosts);
     prof.AddChild(lg);
-    prof.AddChild(Ui.Button("Close", () => _profilePanel.Visible = false, minW: 160));
-    var card = Ui.Card(prof); card.AddThemeStyleboxOverride("panel", Ui.Flat(Ui.Sheet, 12, 20, 16));
-    var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(card); _profilePanel.AddChild(center);
+    var close = new CenterContainer(); close.AddChild(Ui.Button("Close", () => _profilePanel.Visible = false, minW: 200)); prof.AddChild(close);
+    _profilePanel = Ui.Dimmed(Ui.Modal(Ui.Title("Profile"), prof)); _profilePanel.Visible = false; AddChild(_profilePanel);
   }
 
   void ShowProfile() { _profilePanel.Visible = true; Ui.Sfx("ui_open"); }
@@ -335,17 +347,16 @@ public partial class Main : Control {
   }
 
   void BuildPicker() {
-    _picker = new Control { Visible = false }; _picker.SetAnchorsPreset(LayoutPreset.FullRect); AddChild(_picker);
-    _picker.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(680, 0) }; col.AddThemeConstantOverride("separation", 10);
-    _pickTitle = Ui.Label("", "Mid"); col.AddChild(_pickTitle);
-    _pickStatus = Ui.Label("", "Unit"); col.AddChild(_pickStatus);
-    var sc = _creditsScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 340), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+    var sr = new HBoxContainer(); sr.AddThemeConstantOverride("separation", 12); col.AddChild(sr);
+    _pickStatus = Ui.Label("", "Unit", wrap: true); _pickStatus.SizeFlagsHorizontal = SizeFlags.ExpandFill; _pickStatus.VerticalAlignment = VerticalAlignment.Center; sr.AddChild(_pickStatus);
+    _showAll = new CheckButton { Text = "Show all devices", CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None, TooltipText = "Also list devices that don't advertise the service: for a trainer or strap that hides it" };
+    _showAll.Toggled += _ => { RebuildPickList(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); }; sr.AddChild(_showAll);
+    var sc = new ScrollContainer { CustomMinimumSize = new Vector2(0, 340), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
     _pickList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _pickList.AddThemeConstantOverride("separation", 8);
     sc.AddChild(_pickList); col.AddChild(sc);
-    col.AddChild(Ui.Button("Close", ClosePicker, minW: 160));
-    var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect);
-    center.AddChild(Ui.Card(col)); _picker.AddChild(center);
+    var close = new CenterContainer(); close.AddChild(Ui.Button("Close", ClosePicker, minW: 200)); col.AddChild(close);
+    _picker = Ui.Dimmed(Ui.Modal(_pickTitle = Ui.Title(""), col)); _picker.Visible = false; AddChild(_picker);
   }
 
   // ---------- device picker ----------
@@ -353,7 +364,7 @@ public partial class Main : Control {
     _scanCts?.Cancel(); _scanCts?.Dispose();
     var cts = _scanCts = new CancellationTokenSource();
     _pickingBike = bike; _found.Clear(); RebuildPickList();
-    _pickTitle.Text = bike ? "Choose your bike" : "Choose your heart-rate sensor";
+    _pickTitle.Text = bike ? "Choose your trainer" : "Choose your heart-rate sensor";
     _pickStatus.Text = "Scanning for 8 seconds… tap a device to use it."; _picker.Visible = true;
     try {
       await foreach (var d in App.I.Scanner.ScanAsync(TimeSpan.FromSeconds(8), cts.Token)) { _found[d.Address] = d; RebuildPickList(); }
@@ -364,12 +375,13 @@ public partial class Main : Control {
 
   void RebuildPickList() {
     foreach (var c in _pickList.GetChildren()) { _pickList.RemoveChild(c); c.QueueFree(); }
-    var preferred = (DiscoveredDevice d) => _pickingBike ? d.AdvertisesFtms : d.AdvertisesHeartRate;
-    foreach (var d in _found.Values.OrderByDescending(preferred).ThenByDescending(d => d.Rssi)) {
-      var tags = (d.AdvertisesFtms ? " · FTMS bike" : "") + (d.AdvertisesHeartRate ? " · Heart rate" : "");
+    foreach (var d in DeviceFilter.Visible(_found.Values, _pickingBike, _showAll.ButtonPressed)) {
+      var tags = (d.AdvertisesFtms ? " · FTMS trainer" : "") + (d.AdvertisesHeartRate ? " · Heart rate" : "");
       var b = Ui.Button($"{d.Name}{tags}    {d.Rssi} dBm", () => Choose(d), minH: 52);
       b.Alignment = HorizontalAlignment.Left; _pickList.AddChild(b);
     }
+    var hidden = _showAll.ButtonPressed ? 0 : DeviceFilter.Hidden(_found.Values, _pickingBike);
+    if (hidden > 0) _pickList.AddChild(Ui.Label($"{hidden} other device{(hidden == 1 ? "" : "s")} hidden: not {(_pickingBike ? "a trainer (no FTMS)" : "a heart-rate sensor")}. Show all devices lists {(hidden == 1 ? "it" : "them")}.", "Unit", wrap: true));
   }
 
   void Choose(DiscoveredDevice d) { // explicit pick only
@@ -398,7 +410,7 @@ public partial class Main : Control {
   void Toast(string text, bool error = false) {
     var l = Ui.Label(text, "Num", Colors.White, wrap: true);
     var p = new PanelContainer { ThemeTypeVariation = "Card", MouseFilter = MouseFilterEnum.Ignore };
-    if (error) p.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.6f, 0.12f, 0.16f, 0.95f), CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10, ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 8, ContentMarginBottom = 8 });
+    p.AddThemeStyleboxOverride("panel", Ui.Flat(error ? new Color(0.6f, 0.12f, 0.16f, 0.95f) : new Color(0.047f, 0.086f, 0.149f, 0.94f), 16, 18, 8));
     p.AddChild(l); _toasts.AddChild(p); AudioDirector.I?.PlaySting("notify", -4);
     var tw = CreateTween(); tw.TweenInterval(7); tw.TweenProperty(p, "modulate:a", 0f, 0.6); tw.TweenCallback(Callable.From(p.QueueFree));
   }
@@ -412,13 +424,10 @@ public partial class Main : Control {
     if (_audioWorld is not null) return;
     Ui.Sfx("ui_open");
     var layer = _audioWorld = new CanvasLayer { Layer = 22 }; // above the ride menu (20)
-    var root = new Control { Theme = Ui.Theme }; root.SetAnchorsPreset(LayoutPreset.FullRect); layer.AddChild(root);
-    root.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
-    var col = new VBoxContainer { CustomMinimumSize = new Vector2(620, 0) }; col.AddThemeConstantOverride("separation", 8); // 8, not 12: the Graphics, Time of day and Camera rows still fit 720p
-    col.AddChild(Ui.Label("Audio & world", "Mid"));
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(660, 0) }; col.AddThemeConstantOverride("separation", 6); // 6: the Graphics, Time of day and Camera rows still fit 720p under the title bar
     var s = App.I.Settings;
     var music = new CheckButton { Text = "Music", ButtonPressed = s.MusicOn, CustomMinimumSize = new Vector2(0, Ui.MinTap), FocusMode = FocusModeEnum.None };
-    col.AddChild(music);
+    col.AddChild(MenuFlyover.ToggleRow(music)); // "Menu flyover" on Music's row (h-drone)
     HSlider Volume(string label, double v) {
       var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
       row.AddChild(Ui_Label(label, 180));
@@ -467,8 +476,8 @@ public partial class Main : Control {
     feel.ValueChanged += _ => Changed();
     fx.DragEnded += _ => AudioDirector.I?.PlaySting("notify", -4); // hear the new effects level, as a toast plays it
     Dim();
-    col.AddChild(Ui.Button("Close", CloseAudioWorld, minW: 160));
-    var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(Ui.Card(col)); root.AddChild(center);
+    var close = new CenterContainer(); close.AddChild(Ui.Button("Close", CloseAudioWorld, minW: 200)); col.AddChild(close);
+    layer.AddChild(Ui.Dimmed(Ui.Modal(Ui.Title("Audio & world", 30), col)));
     AddChild(layer);
   }
 
@@ -526,14 +535,12 @@ public partial class Main : Control {
       + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
     _creditsText = text; Ui.Sfx("ui_open");
-    var layer = new Control { Theme = Ui.Theme }; layer.SetAnchorsPreset(LayoutPreset.FullRect);
-    layer.AddChild(new ColorRect { Color = new Color(0.02f, 0.05f, 0.1f, 0.6f), AnchorRight = 1, AnchorBottom = 1 });
-    var col = new VBoxContainer { CustomMinimumSize = new Vector2(820, 0) }; col.AddThemeConstantOverride("separation", 10);
-    col.AddChild(Ui.Label("Credits", "Mid"));
-    var sc = new ScrollContainer { CustomMinimumSize = new Vector2(0, 480), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; // the summary, music included, on the first page
+    var col = new VBoxContainer { CustomMinimumSize = new Vector2(860, 0) }; col.AddThemeConstantOverride("separation", 10);
+    var sc = _creditsScroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 470), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled }; // the summary, music included, on the first page
     var lab = Ui.Label(text, "", wrap: true); lab.SizeFlagsHorizontal = SizeFlags.ExpandFill; sc.AddChild(lab); col.AddChild(sc);
-    col.AddChild(Ui.Button("Close", layer.QueueFree, minW: 160));
-    var center = new CenterContainer(); center.SetAnchorsPreset(LayoutPreset.FullRect); center.AddChild(Ui.Card(col)); layer.AddChild(center);
+    var close = new CenterContainer(); col.AddChild(close);
+    var layer = Ui.Dimmed(Ui.Modal(Ui.Title("Credits"), col));
+    close.AddChild(Ui.Button("Close", layer.QueueFree, minW: 200));
     AddChild(layer);
   }
 
@@ -636,7 +643,7 @@ public partial class Main : Control {
   }
 
   // ---------- route export ----------
-  /// <summary>[Export route GPX]: a native save dialog (default "&lt;route name&gt;.gpx" in Documents), then SaveGpx.</summary>
+  /// <summary>[Export GPX]: a native save dialog (default "&lt;route name&gt;.gpx" in Documents), then SaveGpx.</summary>
   async void ExportGpx() {
     RouteTrack t;
     try { t = await Task.Run(App.I.Route); } // the first call parses world.json
@@ -711,8 +718,9 @@ public partial class Main : Control {
 
   async Task MenuShot(string png, string[] args) { // dev: saves the menu after 13 s (device-not-found hint), or the library / race picker after 2 s, and quits
     var lib = Array.IndexOf(args, "--library");
-    if (lib >= 0) _library.Open(lib + 1 < args.Length && !args[lib + 1].StartsWith("--") ? args[lib + 1] : null);
+    if (lib >= 0) { var id = lib + 1 < args.Length && !args[lib + 1].StartsWith("--") ? args[lib + 1] : null; _library.Open(id, detail: id is not null); } // an id: its detail view
     if (App.Arg(args, "--import-zwo") is { } zwo) _library.Import(zwo);
+    if (App.Arg(args, "--library-cat") is { } cat) Press(_library, cat);
     var race = Array.IndexOf(args, "--race");
     if (race >= 0) _racePicker.Open(new RaceSetup(race + 1 < args.Length && int.TryParse(args[race + 1], out var n) ? n : 1, null, "PB"));
     if (args.Contains("--lap-ghosts")) { await Wait(1); ShowProfile(); _lapGhosts.ShowPopup(); }
@@ -749,12 +757,22 @@ public partial class Main : Control {
     else if (rideS is not null) {
       StartRide();
       var secs = double.Parse(rideS, CultureInfo.InvariantCulture); var summaryTab = App.Arg(args, "--summary");
+      var shotKeys = App.Arg(args, "--ride-shots") is { } rsk ? int.Parse(rsk, CultureInfo.InvariantCulture) : 0; // F12 every 2 s from the 2nd, that many times
       if (summaryTab is not null && App.I.RideDevices().Bike is SimulatedBike vb) // a varied effort (a surge every 45 s), so the report's charts have shape
-        for (var t = 0; t < secs; t++) { vb.Watts = t % 45 < 6 ? 480 : 170 + (int)(50 * Math.Sin(t / 6.0)); await Wait(1); }
+        for (var t = 0; t < secs; t++) { vb.Watts = t % 45 < 6 ? 480 : 170 + (int)(50 * Math.Sin(t / 6.0)); await Wait(1); await ShotKey(t); }
+      else if (shotKeys > 0) for (var t = 0; t < secs; t++) { await Wait(1); await ShotKey(t); }
       else await Wait(secs);
+      async Task ShotKey(int t) {
+        if (shotKeys <= 0 || t % 2 != 1) return;
+        shotKeys--; foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventKey { Keycode = Key.F12, Pressed = down }); await Frames(1); }
+      }
       var sn = _ride?.Snapshot;
       GD.Print($"[menu-shot] ride: running={sn is not null} race={sn?.Race} ghosts=[{string.Join(", ", sn?.Ghosts ?? [])}] lapElapsed={sn?.LapElapsedS:0.0}");
       if (aw) { ShowPause(); await Frames(2); GD.Print($"[menu-shot] ride menu Audio & world pressed={_pause is not null && Press(_pause, "Audio & world")}"); await Wait(0.5); }
+      if (args.Contains("--clean-shot") && _ride is { } cr) { // the world alone, no HUD (the menu backdrop's source frame)
+        foreach (var c in cr.GetChildren()) if (c is CanvasLayer cl) cl.Visible = false;
+        _toasts.Visible = false; await Frames(3);
+      }
       if (summaryTab is not null) { // --summary <General|Timeline|Power curve>: end the ride, shoot that tab of the report
         EndRide(); await Frames(2);
         if (_summary is null) GD.PushError("[menu-shot] no ride report");
@@ -870,16 +888,18 @@ public partial class Main : Control {
       var texts = string.Join(" | ", _summary.FindChildren("*", "Label", true, false).OfType<Label>().Select(l => l.Text));
       GD.Print($"[e2e] summary: {texts}");
       if (n == 1) Shot(dir, "task15-summary.png");
-      _summary.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Back to menu").EmitSignal(BaseButton.SignalName.Pressed);
+      _summary.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "OK").EmitSignal(BaseButton.SignalName.Pressed);
       await Wait(1.0);
       var objs = Performance.GetMonitor(Performance.Monitor.ObjectCount);
-      GC.Collect(); GC.WaitForPendingFinalizers(); await Frames(3); // wrappers the GC had yet to release: freed now, so what is left is real
+      CollectForCounts(); await Frames(3);
       GD.Print($"[e2e] ride {n} done: menu visible={_menu.Visible} connectors unchanged={ReferenceEquals(devices.Bike, App.I.Bike) && ReferenceEquals(devices.Hr, App.I.Hr)} nodes after = {GetTree().GetNodeCount()} objs={objs} objs after a GC={Performance.GetMonitor(Performance.Monitor.ObjectCount)} orphans={Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
     }
     GD.Print("[e2e] OK"); App.QuitQuietly(GetTree());
   }
 
   async Task Frames(int n) { for (var i = 0; i < n; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+  /// <summary>Harness counts (the e2e, --flyover-cycle): wrappers the GC had yet to release are freed now, so what is left is real.</summary>
+  internal static void CollectForCounts() { GC.Collect(); GC.WaitForPendingFinalizers(); }
 
   /// <summary>Waits until done() (true) or timeoutS of game time (false), emitting a sim reading every frame before the ride ticks.</summary>
   async Task<bool> Until(Func<bool> done, double timeoutS, SimulatedBike sim) {
@@ -943,7 +963,7 @@ public partial class Main : Control {
     Log("summary 1: " + sum1);
     if (!sum1.Contains(tiny.Name) || !sum1.Contains("Workout completed") || !sum1.Contains("| Free |") || !sum1.Contains("TSS")) { Fail("summary 1 lacks the name, 'Workout completed', a Free row or TSS"); return; }
     ShotW("m2-summary-workout.png");
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
 
     // 2. ramp test
     var rampW = App.I.Workouts.First(e => e.Workout.IsRampTest);
@@ -979,7 +999,7 @@ public partial class Main : Control {
     if (await EndRideToSummary(sim) is not { } sum2) { Fail("no summary after the ramp test"); return; }
     Log("summary 2: " + sum2);
     ShotW("m2-summary-ramp.png");
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
 
     // 3. no step samples (e.g. End during the warm-up)
     ShowRampResult(new RampResult(0, 0)); await Frames(4);
@@ -1072,7 +1092,7 @@ public partial class Main : Control {
     if (!sum.Contains($"Race: 1 lap · {RacePicker.LapTime(res.TimeS)} · won by {Hud.Mag(gt - res.TimeS)} | New personal best!") || !sum.Contains("LAP | TIME | GHOST | Δ | RANK | " + lapRow)
       || _raceDialog is not null) { Fail("race summary"); return; }
     Shot(dir, "m3-summary-laps.png");
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
 
     // 2. the new ride is now the PB in a fresh index
     var newRides = System.IO.Directory.GetFiles(App.I.RidesDir, "*.fit").Select(System.IO.Path.GetFileNameWithoutExtension).Where(f => f != seed).ToArray();
@@ -1107,7 +1127,7 @@ public partial class Main : Control {
     Log("free ride summary: " + sum2);
     if (!sum2.Contains("Free ride") || !sum2.Contains($"LAP | TIME | PB | Δ | RANK | 1 | {RacePicker.LapTime(lap!.TimeS)} | ")) { Fail("free ride summary lacks the lap table"); return; }
     Shot(dir, "m3-summary-laps-free.png");
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
     Log("OK"); App.QuitQuietly(GetTree());
   }
 
@@ -1115,7 +1135,7 @@ public partial class Main : Control {
   // a SyncStub on the --sync-base port stands in for Strava and intervals.icu.
   // 1. connects Strava through the real loopback callback (a rejected token exchange first: the readable message), and the intervals.icu key;
   // 2. rides 90 s on the simulated bike: the uploads wait while the summary is open ("Uploads when you leave this screen"); the title is
-  //    edited and Back to menu starts them: both reach Done with the edited title, VirtualRide, no trainer field, the external_id, Basic
+  //    edited and OK starts them: both reach Done with the edited title, VirtualRide, no trainer field, the external_id, Basic
   //    API_KEY auth and the type-guard PUT; 3. a second queue pass uploads nothing;
   // 4. auto-upload off and the server down: the next ride's [Upload now] leaves both Pending with a backoff and a [Retry]; a rejected key
   //    (401 on Retry) gives the NeedsAuth row, whose [Connections] opens the panel above the summary (Strava's row there has [Retry] too),
@@ -1174,9 +1194,9 @@ public partial class Main : Control {
     _summary!.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().Single().Text = title;
     await Frames(2);
     Shot(dir, "m4-summary-held.png"); Log("screenshot m4-summary-held.png");
-    Press(_summary!, "Back to menu"); await Frames(3);
-    if (!await Until(() => All(stem, e => e.State == UploadState.Done), 30, sim)) { Fail("uploads not Done after Back to menu: " + Q(stem)); return; }
-    Log("ride 1 queue after Back to menu: " + Q(stem));
+    Press(_summary!, "OK"); await Frames(3);
+    if (!await Until(() => All(stem, e => e.State == UploadState.Done), 30, sim)) { Fail("uploads not Done after OK: " + Q(stem)); return; }
+    Log("ride 1 queue after OK: " + Q(stem));
     var up = Seen("POST", "/api/v3/uploads"); var iv = Seen("POST", "/api/v1/athlete/0/activities");
     var strava = App.I.Uploads.Entries.First(e => e.RideId == stem && e.Target == SyncTarget.Strava);
     var put = Seen("PUT", $"/api/v3/activities/{strava.RemoteId}");
@@ -1238,7 +1258,7 @@ public partial class Main : Control {
     Log($"recovered: {Q(stem2)}; summary: {sum4}");
     if (!sum4.Contains("Strava: Uploaded ✓ | [View]") || !sum4.Contains("intervals.icu: Uploaded ✓ | [View]")) { Fail("summary Uploaded rows"); return; }
     Shot(dir, "m4-summary-uploads.png"); Log("screenshot m4-summary-uploads.png");
-    Press(_summary!, "Back to menu"); await Frames(3);
+    Press(_summary!, "OK"); await Frames(3);
     App.I.SetAutoUpload(true);
 
     // 5. GPX

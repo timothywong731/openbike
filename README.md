@@ -1,16 +1,76 @@
-# OpenBike
+<p align="center"><img src="docs/images/openbike-icon.svg" width="128" height="128" alt="OpenBike app icon: a white road bike on an orange rounded square"></p>
 
-## Build
+<h1 align="center">OpenBike</h1>
 
-Godot 4.7.2 .NET (mono, win64) is expected at `tools/godot/Godot_v4.7.2-stable_mono_win64/` (gitignored), with export templates `4.7.2.stable.mono` installed under `%APPDATA%\Godot\export_templates\`.
+<p align="center"><b>Free, open-source indoor cycling for Windows.</b><br>Ride real central London on your smart trainer, with heart rate, workouts and races. No account, no subscription, no internet needed.</p>
+
+![Riding the Mall towards Admiralty Arch, with the ride HUD](docs/images/ride.jpg)
+
+## Features
+
+- **Real London roads.** Regent's Park, Baker Street, Marble Arch, Hyde Park, Wellington Arch, Constitution Hill, the Mall and Trafalgar Square, built from OpenStreetMap and Environment Agency LiDAR, so every climb is the real gradient. Follow a route, or choose your way at each junction and turn round wherever you like (a race keeps you on its route).
+- **Your smart trainer and heart-rate strap.** Any Bluetooth trainer that speaks the standard fitness-machine protocol (FTMS), tested on a Wattbike Atom. The road's gradient sets the resistance (Trainer difficulty in your profile scales it; 50% to start). Any Bluetooth heart-rate strap, or a watch broadcasting heart rate.
+- **Structured workouts.** 19 built-in workouts from recovery spins to VO2 max intervals, and a ramp test that measures your FTP and offers to save it. ERG mode holds the target power for you. Import your own `.zwo` workout files.
+- **Never ride alone.** Race your own past rides as ghosts, race computer riders, or ride in a pace group at the level you pick.
+- **A HUD you can read from the saddle.** Power, zone, cadence, heart rate, speed, distance, climb, the route map and elevation, riders nearby, and an action bar for U-turn, screenshot, camera view, graph and rider list.
+- **Your rides stay yours.** Every ride is saved on your PC as a standard FIT file, with any screenshots you took. Connect intervals.icu or Strava to upload rides automatically (see [Uploading rides](#uploading-rides)).
+- **London around you.** Traffic, pedestrians, park life, day-time lighting moods, music and the sounds of the city.
+
+<p align="center">
+  <img src="docs/images/flyover.jpg" width="49%" alt="The drone flyover behind the menus: the Victoria Memorial and Buckingham Palace">
+  <img src="docs/images/workout.jpg" width="49%" alt="A VO2 max workout in ERG mode">
+</p>
+<p align="center">
+  <img src="docs/images/routes.jpg" width="49%" alt="The route picker with its map of the London roads">
+  <img src="docs/images/report.jpg" width="49%" alt="The ride report with the ride's screenshots">
+</p>
+<p align="center"><sub>Map and world data © OpenStreetMap contributors (ODbL). Heights: Environment Agency LiDAR (OGL v3).</sub></p>
+
+## Quick start
+
+1. **Install.** Download `OpenBike-1.0.0.msi` from the [Releases](../../releases) page and run it. It needs 64-bit Windows 10 or 11 and installs for your user only, with no admin rights. The installer isn't signed yet, so if SmartScreen warns, choose **More info → Run anyway**.
+2. **Wake your devices.** Pedal to wake the trainer and put on your heart-rate strap. Close any other app that is connected to them (Wattbike Hub, a phone app), because a trainer talks to one app at a time.
+3. **Pair.** Start OpenBike and choose **Pair devices** (later, the **Trainer · HR** chip at the top right opens the same page), then tap the **Power source** tile to pick your trainer and **Heart rate** to pick your strap. OpenBike remembers them and reconnects next time. No trainer to hand? Turn on **Simulated bike (no hardware)** to try everything; its rides are saved but never uploaded.
+4. **Set your profile.** Tap the FTP and weight chip at the top right and enter your weight and FTP (or ride the ramp test from **Workouts** to measure it).
+5. **Ride.** Pick a route on **Routes**, choose **Free ride**, **Workout** or **Race** on **Home**, then press the big orange button (**Ride …**, **Ride workout: …**, **Start ramp test** or **Race …**).
+6. **Finish.** Press **Menu** (or Esc) and **End ride**. The ride report shows your numbers, and the FIT file and screenshots are in `Documents\OpenBike\Rides`.
+
+### Ride controls
+
+| Key | Action |
+|---|---|
+| Left, Up, Right | Choose your way at a junction (not in a race) |
+| Down | U-turn (not in a race) |
+| F12 | Screenshot, HUD included, kept with the ride |
+| C | Camera: chase or first person |
+| G / R | Show or hide the power graph / the rider list |
+| Esc | Ride menu: resume, audio and world, end ride |
+| In a workout: E, Tab, - and + | ERG on or off, skip the block, intensity down or up 5% (in the ramp test ERG stays on and Tab skips only the warm-up) |
+| Simulated bike: Up, Shift+Up, Shift+Down | Power +10 W, +50 W, −50 W (it starts at 150 W; while a junction prompt shows, Up picks straight on) |
+
+Move the mouse or tap the screen to bring up the action bar, which has the same controls as buttons. On a Wattbike Atom, the bike's own shifters change gear in free rides, races and workouts with ERG off; in ERG (on by default in workouts, always on in the ramp test) the trainer holds the target power whatever the gear.
+
+## Uploading rides
+
+Open **Connections** on the Home page. For intervals.icu, paste your API key (intervals.icu → Settings → Developer Settings). For Strava, create a free API app in your Strava settings and paste its Client ID and Secret; Connections shows the steps. Each ride then uploads when you close its report; turn off **Upload rides automatically** to upload by hand. Rides on the simulated bike, and rides under a minute or 100 m, are never uploaded. Neither service takes photos from apps, so add your screenshots on the activity's page: the ride report's **Open folder** shows them.
+
+## Troubleshooting
+
+- **The trainer isn't listed.** The trainer list shows only devices that advertise FTMS, and the heart-rate list only heart-rate sensors. Make sure the trainer is awake and not connected to another app or phone, then tap its tile on **Paired devices** to scan again. **Show all devices** lists everything found, for a trainer that speaks FTMS without advertising it; a trainer without FTMS can't be used.
+- **Heart-rate watch keeps dropping out.** Some watches in Broadcast-HR mode (seen on a Garmin Instinct) renegotiate the Bluetooth link to a long connection interval (480 ms) a few seconds after connecting, and then the link drops every few minutes. On Windows 11, OpenBike holds the HR link to Windows' `PowerOptimized` preset (90–180 ms interval, 6 s timeout) and asks again if the watch renegotiates. To change this (Windows 11 only; Windows 10 can't ask for a link preset, so the setting does nothing there), close OpenBike and set `"HrLinkPreset"` in `%APPDATA%\OpenBike\settings.json` to `PowerOptimized` (the default), `Balanced`, `ThroughputOptimized`, or `None` (leave the link as the watch sets it). The diagnostics log in `%APPDATA%\OpenBike\logs` shows the link parameters on every connect and change (Windows 11).
+
+## Building from source
+
+You need the .NET 10 SDK and Godot 4.7.2 .NET (mono, win64) at `tools/godot/Godot_v4.7.2-stable_mono_win64/` (gitignored; `build.ps1` uses `$env:GODOT` instead when it is set), with export templates `4.7.2.stable.mono` installed under `%APPDATA%\Godot\export_templates\`.
 
 - Build: `dotnet build OpenBike.sln`
 - Export: `Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --export-release "Windows Desktop" ../build/win/OpenBike.exe`
-- Installer: `./build.ps1` (runs `dotnet test`, exports with Godot, builds `build/OpenBike-0.18.0.msi` with WiX; add `-World` to rebuild the Regent's Park and London world data first). Needs WiX (`dotnet tool install --global wix`, EULA accepted via `-acceptEula wix7`, which `build.ps1` passes) and the built world data in `game/world_data/`: `regents_park/` (world, footpaths, lanes, POI, vegetation) and `london_p1/` (graph, routes, chunks, overview, markings, vegetation, street furniture, park kit, facades). `build.ps1` names any missing file and stops; `./build.ps1 -World` rebuilds them.
+- Installer: `./build.ps1` (runs `dotnet test`, exports with Godot, builds `build/OpenBike-1.0.0.msi` with WiX; add `-World` to rebuild the Regent's Park and London world data first). Needs WiX (`dotnet tool install --global wix`, EULA accepted via `-acceptEula wix7`, which `build.ps1` passes) and the built world data in `game/world_data/`: `regents_park/` (world, footpaths, lanes, POI, vegetation) and `london_p1/` (graph, routes, chunks, overview, markings, vegetation, street furniture, park kit, facades). `build.ps1` names any missing file and stops; `./build.ps1 -World` rebuilds them.
 - The release build runs the lane-clear gate, which needs a desktop session because it opens a window; `-NoLaneCheck` is for local builds only.
 - The MSI is per-user and unsigned (SmartScreen may warn): installs to `%LOCALAPPDATA%\Programs\OpenBike` with a Start-menu shortcut. Uninstall never touches `Documents\OpenBike\Rides`.
-- CI (GitHub Actions, every pull request and push to main): `.github/workflows/ci.yml` builds with warnings and the .NET security analyzers as errors, runs the .NET and Python tests and ruff, audits NuGet and pip for CVEs, gates dependency licences, and runs Semgrep and gitleaks; `codeql.yml` runs CodeQL on the C# and the Python. Python tests that read git-ignored data (world, LiDAR, sounds) carry `@pytest.mark.needs(...)` (`tools/conftest.py`) and skip where it is missing.
+- CI (GitHub Actions, every pull request and push to main): `.github/workflows/ci.yml` builds with warnings and the .NET security analyzers as errors, runs the .NET and Python tests and ruff, audits NuGet and pip for CVEs, gates dependency licences, and runs Semgrep and gitleaks; `codeql.yml` runs CodeQL on the C# and the Python. Python tests that read git-ignored data (the built world, the LiDAR and OSM caches) carry `@pytest.mark.needs(...)` (`tools/conftest.py`) and skip where it is missing.
 - Godot 4.7.2's console exe often hangs after "savepack DONE"; `build.ps1` waits for the "DONE savepack" log line plus 5 s (10-minute timeout), then kills it and checks the export output.
+
 
 ## Licence
 
@@ -21,13 +81,10 @@ OpenBike is free and open source. Different parts of the repository have differe
 | Code: everything not listed below (C#, scenes, shaders, Python tools, build scripts) | MIT, [`LICENSE`](LICENSE) |
 | OpenBike's original art: 3D models, textures, Blender sources, statues and images made for OpenBike (in `game/assets/`, `content/`, `tools/assets/` and `docs/`) | CC BY-SA 4.0, [`LICENSE-ASSETS`](LICENSE-ASSETS). Credit "OpenBike contributors"; changed versions must stay CC BY-SA. |
 | Third-party assets: the CC0 models by Kenney, Quaternius and Kay Lousberg, and the Nunito font | Their own licences (CC0 1.0; SIL OFL 1.1 for the font), listed in [`game/assets/SOURCES.md`](game/assets/SOURCES.md) |
-| Sound effects (`content/sfx.7z`, unpacked to `game/assets/sfx/` and `content/sfx-raw/`) | Generated with ElevenLabs and shipped inside the game under ElevenLabs' terms, which forbid making them available as isolated audio files. Git keeps them only in the encrypted archive, whose key the owner holds; a checkout without it builds a game with no sound effects. Not covered by either licence above. |
-| Music (`game/assets/music/`, not in the repository) | Supplied by the owner for the installer. Not covered by either licence. |
+| Sound effects (`game/assets/sfx/`, raw takes in `content/sfx-raw/`) | Generated with ElevenLabs on the owner's paid plan, as part of the game. Contributors may use and edit them for OpenBike. ElevenLabs' terms allow them only combined with the game: don't republish them on their own, as a sound library or pack. Not covered by either licence above. |
+| Music (`game/assets/music/`) | The owner's tracks, part of the game. Use them only as part of OpenBike. Not covered by either licence above. |
 | Design references supplied by the owner (`docs/superpowers/specs/assets/**/user-*.png`, `reference-sheet.jpg`) | Reference only. Not covered by either licence. |
 | World data (`game/world_data/`, built by `tools/worldbuild`) | © OpenStreetMap contributors, ODbL 1.0. Contains Environment Agency information © Environment Agency and database right, Open Government Licence v3.0. Road markings follow the TSRGD 2016 diagrams, Crown copyright, Open Government Licence v3.0. |
 
-The in-game Credits screen lists every attribution. [`CONTRIBUTING.md`](CONTRIBUTING.md) explains the licences contributions come in under.
+The in-game Credits screen lists the world data, model, statue, sound, music, font and Godot engine attributions. [`CONTRIBUTING.md`](CONTRIBUTING.md) explains the licences contributions come in under.
 
-## Troubleshooting
-
-- **Heart-rate watch keeps dropping out.** Some watches in Broadcast-HR mode (seen on a Garmin Instinct) renegotiate the Bluetooth link to a long connection interval (480 ms) a few seconds after connecting, and then the link drops every few minutes. OpenBike holds the HR link to Windows' `PowerOptimized` preset (90–180 ms interval, 6 s timeout) and asks again if the watch renegotiates. To change this, close OpenBike and set `"HrLinkPreset"` in `%APPDATA%\OpenBike\settings.json` to `PowerOptimized` (the default), `Balanced`, `ThroughputOptimized`, or `None` (leave the link as the watch sets it). The diagnostics log in `%APPDATA%\OpenBike\logs` shows the link parameters on every connect and change.
