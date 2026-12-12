@@ -292,12 +292,16 @@ def _build_network(area, cfg, out):
     pav, onc, bays = chunks.edge_life(parking, edges, names, {r["id"] for r in roads if not r.get("parking", True)},
                                       {r["id"] for r in roads if r.get("parking") == "tagged"})
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
+    routed_ids = {r["id"] for r in roads if r.get("routed")}
     shared = {
         "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
         "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
-        "road_buf": chunks.corridor(centres), "edges": centres, "edge_xyz": [LineString(p) for p in xyz],
+        "road_buf": chunks.corridor(centres), "edges": centres,
+        # arches only on the configured roads: a ride's road clips corner buildings (no arch: not drawn, as any in the corridor), and the
+        # passages it takes (Air Street under the Quadrant, Tower Bridge's towers) are left to their landmarks
+        "arch_edges": [c for c, e in zip(centres, edges) if e["_road"] not in routed_ids],
         "net": net, "decks": landcover.decks(osm, net), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),

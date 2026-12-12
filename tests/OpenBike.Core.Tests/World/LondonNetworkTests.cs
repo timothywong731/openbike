@@ -180,10 +180,10 @@ public class LondonNetworkTests {
   }
 
   [LondonData] public void DistantTraffic_MaryleboneRoadWhole_NeverOnANetworkRoad() {
-    // Ruling R16: the chunks' 63 ambient-road pieces join back into whole roads. Marylebone Road's two carriageways come out at M1's lengths
+    // Ruling R16: the chunks' 67 ambient-road pieces (63 before the nine routes) join back into whole roads. Marylebone Road's two carriageways come out at M1's lengths
     // (its lanes.json: 1192 and 1153 m, in a smaller box) and Park Road stays in pieces under MinRoadM, as on the M1 loop.
     var pieces = London.AmbientPieces;
-    Assert.Equal(63, pieces.Length);
+    Assert.Equal(67, pieces.Length);
     var roads = TrafficPlan.JoinPieces(pieces, ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json"))).ChunkM);
     double Len(AmbientRoad r) => Lane.From(r.Points, 0, 0)?.LengthM ?? 0;
     var mary = roads.Where(r => r.Name == "Marylebone Road").Select(Len).OrderDescending().ToArray();
