@@ -215,6 +215,9 @@ def _build_network(area, cfg, out):
     ids = chunks.tiles(corridor)
     shared["chunks"] = set(ids)
     shared["built"] = {cid: chunks.structures(cid, shared) for cid in ids}   # first: a chunk's trees keep off its neighbours' walls too
+    if area == "london_p1" and any(e["id"] == "the-vale" for e in edges):
+        from . import west_london
+        west_london.infill(shared)
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):

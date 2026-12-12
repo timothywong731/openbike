@@ -164,7 +164,7 @@ public static class LondonFacades
     /// <summary>Do the family's four elevations split by roofline (frontages.json: 0-1 parapet, 2-3 mansard)? Glass, mews, the
     /// Tudor court and Carlton's pavilions keep their own roofs.</summary>
     public static bool HasRoofline(LondonBay bay) =>
-        bay is not (LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion or LondonBay.IonicStore);
+        bay is not (LondonBay.WestHouse or LondonBay.Parade or LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion or LondonBay.IonicStore);
 
     /// <summary>The roofline: OSM's roof:shape or the LiDAR (facades.json's roof), else the street's share of mansards; glass and
     /// modern blocks are flat.</summary>

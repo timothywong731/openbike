@@ -1,7 +1,7 @@
 namespace OpenBike.Core.World;
 
 public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail, NarrowTownhouse, IonicStore,
-    MansionHotel, MansionBlock, LowShop }
+    MansionHotel, MansionBlock, LowShop, WestHouse, Parade }
 
 /// <summary>A fitted wall; Roof: its building's roofline when facades.json knows the building (F2), else null. Backdrop: a wall on
 /// one of F2's streets beyond the ridden district, which keeps to its roofline's first elevation (fewer batches off the route).
@@ -68,6 +68,9 @@ public sealed class LondonFrontages
         _roads = [.. roads.SelectMany(r => r.Points.Chunk(64).Select(p => new RoadRun(r.Id, r.Width, p, r.Name)))];
     }
 
+    public bool NearRoute(double e, double n, double distance) => _routeViews.Near(e, n, distance);
+    public bool GardenClear(double e, double n, double distance) => !_streets.Near(e, n, distance);
+
     const string Backdrop = "backdrop";
 
     public static bool IsRoad(string id) => id is "baker-street" or "orchard-street" or "oxford-street"
@@ -80,7 +83,9 @@ public sealed class LondonFrontages
     public IEnumerable<LondonWall> Walls(Building building)
     {
         var ring = building.Footprint;
-        if (ring.Length < 3 || building.HeightM is < 4.7 or > 42) yield break;
+        if (ring.Length < 3 || building.HeightM is < 2.6 or > 42) yield break;
+        var west = WestLondon.InDistrict(ring[0][0], ring[0][1]);
+        if (!west && building.HeightM < 4.7) yield break;
         var centreE = ring.Average(p => p[0]);
         var centreN = ring.Average(p => p[1]);
         var primaryWall = Enumerable.Range(0, ring.Length).MaxBy(i =>
@@ -128,6 +133,14 @@ public sealed class LondonFrontages
             if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street))
                 road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco", out street,
                     backdrops: false);
+            if (west && road is not null &&
+                WestLondon.Style(building, tags, road, east, width, seed) is { } local &&
+                (_kit is null || _kit.ContainsKey(local.Bay)))
+            {
+                yield return new(i, local.Bay, east, north, outEast, outNorth, width,
+                    Math.Clamp((int)Math.Round(width / local.Pitch), 1, 25), Elevation: local.Elevation);
+                continue;
+            }
             var bay = NamedBay(building, outNorth, width);
             if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
                 building.HeightM >= 8 && (width >= 8 || i == primaryWall))
@@ -390,8 +403,9 @@ public sealed class LondonFrontages
             var outerCircle = road.Id is "outer-circle-1" or "outer-circle-2";
             if (outerCircle && !nash) continue;
             var mall = road.Id == "the-mall";
-            var maxDistance = mall ? 129 : outerCircle ? 78 : IsParkFrontage(road.Id) ? 48 : 32;
-            var tolerance = mall ? 13 : outerCircle ? 7 : 3.5;
+            var maxDistance = mall ? 129 : outerCircle ? 78 : IsParkFrontage(road.Id) ? 48
+                : road.Id is "uxbridge-road-west" or "holland-park-avenue" or "the-vale" ? 68 : 32;
+            var tolerance = mall ? 13 : outerCircle ? 7 : WestLondon.InDistrict(east, north) ? 5 : 3.5;
             // A backdrop street may climb above its block's base (Pall Mall over the Mall): FrontageDressing lifts the front onto
             // its pavement by up to a quarter of the building's height, 5 m at most.
             var above = road.Id == Backdrop ? Math.Max(tolerance, Math.Min(5, heightM * .24)) : tolerance;
@@ -498,7 +512,7 @@ public sealed class LondonFrontages
         // Use the same frontage and signage for contiguous windows in a large shop.
         var unit = bay / UnitSize(wall.Bay);
         // Formal terraces get a coherent elevation. Small retail units can change on one footprint.
-        var individual = wall.Bay is LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace
+        var individual = wall.Bay is LondonBay.Parade or LondonBay.BrickShop or LondonBay.StockGrocer or LondonBay.OrielTerrace
             or LondonBay.DepartmentStore or LondonBay.CurtainWall or LondonBay.BrickRetail
             or LondonBay.BalconyRetail or LondonBay.TerracottaRetail;
         var rowSeed = unchecked(seed + (uint)wall.Index * 5963);
@@ -510,6 +524,7 @@ public sealed class LondonFrontages
         // Cycle through all four distinct elevations in a row of shops, starting at a seeded offset.
         if (individual) style = unchecked(style + (uint)unit * ((styleSeed & 4) == 0 ? 1u : 3u));
         var variant = wall.Elevation ?? (roof is { } r ? (r == LondonRoof.Mansard ? 2 : 0) + (wall.Backdrop ? 0 : (int)(style & 1)) : (int)(style & 3));
+        if (wall.Bay == LondonBay.WestHouse && variant < 2) variant ^= bay & 1; // mirror each pair of front doors
         // M12: the wall's units step five names on (sign % 8 steps 5 in 8), so neighbouring units never share a name: a block's eight
         // names in turn, or for food (LondonFacades.SignBlock: the cafe, dining-room or tea-room block by the unit's sign) names of
         // different blocks. A unit's bays keep its sign (Looks letters one of them).

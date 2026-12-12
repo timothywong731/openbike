@@ -387,7 +387,7 @@ public static class SceneryBuilder {
     var veg = kit.Vegetation;
     TreeSite Site(double e, double n) => avenues?.Near(e, n, 0) == true ? TreeSite.Avenue : veg.InGarden(e, n) ? TreeSite.Garden
       : !park(e, n) ? TreeSite.Street : shores.Near(e, n, WatersideM) ? TreeSite.Waterside : TreeSite.Park;
-    foreach (var t in world.Trees) {
+    foreach (var t in frontages is null ? world.Trees : world.Trees.Concat(frontages.GardenTrees)) {
       if (!keep(t[0], t[1])) continue;
       if (water.Any(w => t[0] >= w.MinE && t[0] <= w.MaxE && t[1] >= w.MinN && t[1] <= w.MaxN
           && InWater(w.Ring, t[0], t[1]))) continue;

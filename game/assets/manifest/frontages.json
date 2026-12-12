@@ -2,6 +2,82 @@
  "dir": "res://assets/models/frontages/",
  "families": [
   {
+   "bay": "WestHouse",
+   "width": 6.6,
+   "files": [
+    {
+     "file": "acton-gable",
+     "height": 8.06,
+     "sign_base": 8,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.52
+    },
+    {
+     "file": "acton-pair",
+     "height": 8.06,
+     "sign_base": 8,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.52
+    },
+    {
+     "file": "ealing-villa",
+     "height": 10.84,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.78
+    },
+    {
+     "file": "holland-stucco",
+     "height": 14.08,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 13.04
+    }
+   ]
+  },
+  {
+   "bay": "Parade",
+   "width": 5.1,
+   "files": [
+    {
+     "file": "bush-parade",
+     "height": 4.32,
+     "sign_base": 8,
+     "roof": "flat",
+     "storeys": 1,
+     "eaves": 4.32
+    },
+    {
+     "file": "vale-parade",
+     "height": 4.32,
+     "sign_base": 16,
+     "roof": "flat",
+     "storeys": 1,
+     "eaves": 4.32
+    },
+    {
+     "file": "holland-parade",
+     "height": 4.32,
+     "sign_base": 48,
+     "roof": "flat",
+     "storeys": 1,
+     "eaves": 4.32
+    },
+    {
+     "file": "gate-parade",
+     "height": 4.32,
+     "sign_base": 32,
+     "roof": "flat",
+     "storeys": 1,
+     "eaves": 4.32
+    }
+   ]
+  },
+  {
    "bay": "BrickShop",
    "width": 4.5,
    "files": [

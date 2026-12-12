@@ -28,10 +28,10 @@ public class FrontageKitTests
             foreach (var e in f.Files)
             {
                 Assert.True(File.Exists(Path.Combine(Root(), "game/assets/models/frontages", e.File + ".glb")), e.File);
-                Assert.InRange(e.Height, 7, 30);   // wave G: the Portland-stone hotel stands to 29 m
+                Assert.InRange(e.Height, f.Bay == LondonBay.Parade ? 4 : 7, 30);   // wave G: the Portland-stone hotel stands to 29 m
                 Assert.InRange(e.SignBase, 0, 56);
-                Assert.InRange(e.Storeys, 2, 8);   // M12: storeys and eaves, which LondonFrontages fits families by
-                Assert.InRange(e.Eaves, 6, e.Height);
+                Assert.InRange(e.Storeys, f.Bay == LondonBay.Parade ? 1 : 2, 8);   // M12: storeys and eaves, which LondonFrontages fits families by
+                Assert.InRange(e.Eaves, f.Bay == LondonBay.Parade ? 4 : 6, e.Height);
             }
         var store = Assert.Single(families.Single(f => f.Bay == LondonBay.IonicStore).Files);
         Assert.Equal(LondonFrontages.IonicParapet, store.Height - store.Eaves, .01);

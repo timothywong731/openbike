@@ -26,6 +26,7 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             "osm-37743403" => LondonMasonry.Service,
             _ when tags is { Material: not null } or { Colour: not null } && building.HeightM >= 8.3 &&
                 LondonFacades.Masonry(tags, seed, building.HeightM) is { } tagged => tagged,
+            _ when WestLondon.InDistrict(e, n) && WestLondon.Finish(building, tags, e) is { } west => west,
             _ when building.Style == "civic" => LondonMasonry.Stone,
             _ when building.Style == "nash_stucco" => LondonMasonry.Stucco,
             _ when building.Style == "modern" => seed % 3 == 0 ? LondonMasonry.Glass : LondonMasonry.ModernStone,
