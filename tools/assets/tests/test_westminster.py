@@ -5,6 +5,7 @@ Abbey), the carriageway of Westminster Bridge (ways 431794367, 1254907848, 92023
 Tower's finial about 100 m OD, the Eye's rim 137-140 m OD, County Hall's lantern about 53 m OD, the Abbey's west towers' roofs
 63-64 m OD and its crossing's lantern 51-53), content/landmarks/SOURCES.md.
 """
+import ast
 import json
 import math
 import re
@@ -13,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import _glb_helpers as raw
 import glb_inspect
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -119,3 +121,53 @@ def test_abbey_stands_on_its_osm_plan_at_its_lidar_heights():
     lantern = (np.abs(x - 3) < 7) & (np.abs(y) < 7.5)
     assert 51 < p[lantern, 2].max() < 56.5
     assert p[:, 2].max() < 73
+
+
+def roof_heights(p, faces, origin, shape, cell=1.0):
+    """The highest point of the triangles over each plan cell, each triangle sampled every half cell."""
+    grid = np.full(shape, -np.inf)
+    for tri in p[faces]:
+        n = max(1, int(np.ceil(np.ptp(tri[:, :2], axis=0).max() * 2 / cell)))
+        i, j = np.mgrid[0:n + 1, 0:n + 1]
+        w = np.column_stack([i[i + j <= n], j[i + j <= n]]) / n
+        pts = tri[0] + w[:, :1] * (tri[1] - tri[0]) + w[:, 1:] * (tri[2] - tri[0])
+        k = np.floor((pts[:, :2] - origin) / cell).astype(np.int64)
+        np.maximum.at(grid, (k[:, 0], k[:, 1]), pts[:, 2])
+    return grid
+
+
+@pytest.mark.parametrize("name", MODELS)
+def test_far_version_keeps_the_outline(name):
+    """Art bible section 5: LOD1 keeps the LOD0 outline, so nothing appears at the 400 m swap (County Hall's chimneys and dormers,
+    the Palace's pinnacles, the Abbey's flyers and aisle roofs, the bridge's triple lamps). Every near vertex has the far version's
+    surface as high within its 1 m plan cell or the next (fewer sides move a turret's ring, not its tip; flat detail on a wall is
+    under its top)."""
+    near, _ = points(name)
+    far, faces = points(name, "-lod1")
+    origin = np.minimum(near.min(axis=0), far.min(axis=0))[:2] - 2
+    shape = tuple((np.ceil(np.maximum(near.max(axis=0), far.max(axis=0))[:2] - origin) + 2).astype(int))
+    grid = roof_heights(far, faces, origin, shape)
+    reach = np.max([np.roll(grid, (i, j), axis=(0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)], axis=0)
+    k = np.floor(near[:, :2] - origin).astype(np.int64)
+    lost = near[near[:, 2] - .5 > reach[k[:, 0], k[:, 1]]]
+    assert not len(lost), lost[:5].round(1)
+
+
+def test_colours_are_the_script_palette_and_the_bible_swatches():
+    """Art bible sections 2 and 8: the swatches the bible names keep its values, and every vertex colour is a palette swatch
+    (KitMesh darkens the lowest 0.45 m of a model to 0.82)."""
+    script = (ROOT / "tools/assets/westminster.py").read_text(encoding="utf-8")
+    call = next(n.value for n in ast.parse(script).body if isinstance(n, ast.Assign) and n.targets[0].id == "PALETTE")
+    palette = {k.arg: k.value.value for k in call.keywords} | {"ink": "22272d"}   # urban.PALETTE's ink: the clock's hands
+    assert {k: palette[k] for k in ("slate", "gilt", "asphalt", "lglass", "portland")} == dict(
+        slate="897f80", gilt="d9a52a", asphalt="807579", lglass="d6c9a2", portland="d3c6af")   # Portland x 0.78, as Admiralty Arch
+    swatches = np.array([[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] for h in palette.values()])
+    swatches = np.where(swatches <= .04045, swatches / 12.92, ((swatches + .055) / 1.055) ** 2.4)
+    for name in MODELS:
+        for lod in ("", "-lod1"):
+            gltf, binary = raw.read(LANDMARKS / f"{name}{lod}.glb")
+            rgb = np.concatenate([raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3]
+                                  for m in gltf["meshes"] for p in m["primitives"]])
+            ratio = rgb[:, None, :] / swatches[None]                            # (vertex, swatch, channel)
+            fits = (np.ptp(ratio, axis=2) < .03) & (ratio.mean(axis=2) > .8) & (ratio.mean(axis=2) < 1.02)
+            assert fits.any(axis=1).all(), (name, lod, np.unique(rgb[~fits.any(axis=1)].round(3), axis=0)[:5])

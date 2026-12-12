@@ -18,11 +18,14 @@ from urban import COLORS, MATERIALS, KitMesh, make_material, linear
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/landmarks"
 
+# Art bible section 2's swatches by their names there: slate (the Palace's roofs), gilt, asphalt, lantern glass, and Portland at
+# 0.78 in linear light as on Admiralty Arch (County Hall's river face meets the golden-hour sun square on); granite is
+# _square_kit.py's "Granite Shade". The rest are the photographs' own: the Palace's Anston stone, the bridge's green, the Eye.
 PALETTE = dict(
-    pstone="d2bf98", pshade="b09c7a", ptrim="dccaa4", proof="6a6c74", pwin="3f4a50", gilt="d9a52a", dial="ece6d6",
-    spire="4e5560", bgreen="5b8a70", bgreen2="6f9c82", lgreen="5f9a87", granite="9b968e", asphalt="807579",
+    pstone="d2bf98", pshade="b09c7a", ptrim="dccaa4", slate="897f80", pwin="3f4a50", gilt="d9a52a", dial="ece6d6",
+    spire="4e5560", bgreen="5b8a70", bgreen2="6f9c82", lgreen="5f9a87", granite="a59e94", asphalt="807579",
     bsoffit="3e4743", paving="a9a49a", lglass="d6c9a2", ewhite="dedbd4", eglass="8fa7b0", econc="a49d92",
-    chstone="d6c9b0", chroof="7a4636", copper="6fa48f", chwin="4a5258",
+    portland="d3c6af", chroof="7a4636", copper="6fa48f", chwin="4a5258",
     abstone="d3c8ae", abshade="b7aa90", abtrim="dfd5bd", abroof="8f9599", abwin="3b4349", abclock="2f3557")
 
 
@@ -87,24 +90,27 @@ class Kit(KitMesh):
     def box2(self, x0, x1, y0, y1, z0, z1, color, sheen=False):
         self.prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1, color, sheen)
 
-    def obox(self, p, u, a0, a1, b0, b1, z0, z1, color, sheen=False, open=False):
+    def obox(self, p, u, a0, a1, b0, b1, z0, z1, color, sheen=False, open=False, sunk=False):
         """A box against a wall: a along the wall from p (direction u), b out from it (to u's right), z up. open: without its
-        back face (at b0, buried in the wall), which would share a plane with its neighbours' (the QA gate's z-fighting)."""
-        self.prism([at(p, u, a0, b0), at(p, u, a1, b0), at(p, u, a1, b1), at(p, u, a0, b1)], z0, z1, color, sheen,
-                   drop=(0,) if open else ())
+        back face (at b0, buried in the wall), which would share a plane with its neighbours' (the QA gate's z-fighting). The far
+        version's thin ones (windows) lose their 17 cm ends as well: nothing at 400 m. sunk: its foot, under the ground, left out."""
+        thin = open and self.lod and b1 - b0 < .2
+        drop = ((0,) if open else ()) + ((4, 5) if thin else (4,) if sunk else ())
+        self.prism([at(p, u, a0, b0), at(p, u, a1, b0), at(p, u, a1, b1), at(p, u, a0, b1)], z0, z1, color, sheen, drop=drop)
 
     def plate(self, p, u, outline, b0, b1, color, sheen=False):
         """An outline of (a, z) points in a wall's plane, thickened from b0 to b1 out of it; its back face, buried, left out."""
         self.loft([[(*at(p, u, a, b), z) for a, z in outline] for b in (b0, b1)], color, sheen, drop=(len(outline),))
 
-    def spin(self, c, levels, color, sides=8, rot=0.0, sheen=False):
+    def spin(self, c, levels, color, sides=8, rot=0.0, sheen=False, drop=()):
         """A solid of revolution about the vertical through c: (z, r) levels, r = 0 for an apex."""
         self.loft([[(c[0], c[1], z)] if r == 0 else
                    [(c[0] + r * math.cos(rot + i * math.tau / sides), c[1] + r * math.sin(rot + i * math.tau / sides), z)
-                    for i in range(sides)] for z, r in levels], color, sheen)
+                    for i in range(sides)] for z, r in levels], color, sheen, drop=drop)
 
     def spike(self, c, r, z0, z1, color, sides=4, rot=math.pi / 4):
-        self.spin(c, [(z0, r), (z1, 0)], color, sides, rot)
+        """A pinnacle; every one stands sunk in what carries it, so the far version leaves out its buried base."""
+        self.spin(c, [(z0, r), (z1, 0)], color, sides, rot, drop=(sides,) if self.lod else ())
 
     def gable(self, p, u, a0, a1, b0, b1, eave, ridge, roof, end):
         """A pitched roof along u from a0 to a1, eaves at b0 and b1: its slopes `roof`, its gable ends `end`."""
@@ -112,10 +118,10 @@ class Kit(KitMesh):
         rings = [[(*at(p, u, a, b0), eave), (*at(p, u, a, b1), eave), (*at(p, u, a, m), ridge)] for a in (a0, a1)]
         self.loft(rings, [roof, roof, roof, end, end])
 
-    def gable_y(self, x0, x1, y0, y1, eave, ridge, roof="proof", end="pstone"):
+    def gable_y(self, x0, x1, y0, y1, eave, ridge, roof="slate", end="pstone"):
         self.gable((0, 0), (0, 1), y0, y1, x0, x1, eave, ridge, roof, end)
 
-    def gable_x(self, x0, x1, y0, y1, eave, ridge, roof="proof", end="pstone"):
+    def gable_x(self, x0, x1, y0, y1, eave, ridge, roof="slate", end="pstone"):
         self.gable((0, 0), (1, 0), x0, x1, -y1, -y0, eave, ridge, roof, end)
 
     def frustum(self, c, levels, color, sheen=False):
@@ -126,7 +132,8 @@ class Kit(KitMesh):
 
     def facade(self, p, q, z0, top, strip, bands, parapet, bay=5.0, proud=.42, pinnacle=2.4, win="pwin", trim="ptrim"):
         """Perpendicular Gothic panelling on the wall from p to q (outward to the right): buttress strips with pinnacles between
-        bays, a dark window strip per bay crossed by stone string courses, and a parapet band."""
+        bays, a dark window strip per bay crossed by stone string courses, and a parapet band. The far version keeps all but the
+        string courses: the strips, pinnacles and windows are the outline and the tone seen from 400 m."""
         L = math.dist(p, q)
         if L < 6:
             return
@@ -134,16 +141,14 @@ class Kit(KitMesh):
         n = max(1, round(L / bay))
         step = L / n
         self.obox(p, u, .3, L - .3, -.1, .22, parapet[0], parapet[1], trim, open=True)
-        if self.lod:
-            return
-        for zb, zt in bands:
+        for zb, zt in bands if not self.lod else ():
             self.obox(p, u, .3, L - .3, -.1, .17, zb, zt, trim, open=True)
         for i in range(n):
             a = (i + .5) * step
             self.obox(p, u, a - .26 * step, a + .26 * step, -.1, .07, strip[0], strip[1], win, open=True)
             if 0 < i:
                 a = i * step
-                self.obox(p, u, a - .35, a + .35, -.15, proud, z0, top, trim, open=True)
+                self.obox(p, u, a - .35, a + .35, -.15, proud, z0, top, trim, open=True, sunk=True)
                 if pinnacle:
                     self.spike(at(p, u, a, proud / 2 - .07), .3, top - .05, top + pinnacle, trim)
 
@@ -206,12 +211,12 @@ def river_front(m):
     for y0, y1 in ((-103.4, -40.5), (41.5, 99.4)):
         m.facade((35.0, y0), (35.0, y1), 4.6, 26.0, RIVER_STRIP, RIVER_BANDS, (23.9, 25.35), bay=3.6)
     m.box2(14.6, 35.4, -30.5, 31.5, 2.4, 28.7, "pstone")
-    m.frustum((25.0, .5), [(28.5, 10.6, 31.2), (32.2, 6.6, 27.2)], "proof")
+    m.frustum((25.0, .5), [(28.5, 10.6, 31.2), (32.2, 6.6, 27.2)], "slate")
     m.facade((35.4, -30.5), (35.4, 31.5), 4.7, 29.6, RIVER_STRIP, RIVER_BANDS, (27.5, 29.05), bay=3.6)
     m.spin((24.0, .5), [(28.0, 2.6), (38.6, 2.6), (38.6, 2.9), (39.4, 2.9), (45.0, 0)], "ptrim", 8, math.pi / 8)
     for y0, y1 in ((-40.5, -30.5), (31.5, 41.5)):
         m.box2(14.7, 36.0, y0, y1, 2.5, 31.0, "pstone")
-        m.frustum((30.5, (y0 + y1) / 2), [(30.8, 5.3, 5.0), (40.2, 0, 0)], "proof")
+        m.frustum((30.5, (y0 + y1) / 2), [(30.8, 5.3, 5.0), (40.2, 0, 0)], "slate")
         m.facade((36.0, y0), (36.0, y1), 4.8, 31.8, RIVER_STRIP, RIVER_BANDS + [(25.6, 25.9)], (29.8, 31.3), bay=3.4)
         for x in (25.6, 35.6):
             for y in (y0 + .4, y1 - .4):
@@ -223,7 +228,7 @@ def river_front(m):
         x1 = 48.0 if south else 48.5
         m.box2(14.0, x1, y0, y1, z0, 32.7, "pstone")
         cx, hx, hy = (14.0 + x1) / 2, (x1 - 14.0) / 2, (y1 - y0) / 2
-        m.frustum((cx, (y0 + y1) / 2), [(32.5, hx - .4, hy - .4), (35.5, hx - 3.4, hy - 3.4)], "proof")
+        m.frustum((cx, (y0 + y1) / 2), [(32.5, hx - .4, hy - .4), (35.5, hx - 3.4, hy - 3.4)], "slate")
         for g0, g1 in gables:
             m.gable_x(36.0, x1 + .4, g0, g1, 32.4, 37.2)
         # the river face, the street face (Bridge Street; Victoria Tower Gardens) and the end facing the terrace
@@ -253,10 +258,12 @@ def elizabeth(m):
     m.box2(cx - 6.85, cx + 6.85, cy - 6.85, cy + 6.85, 64.9, 65.8, "gilt")
     m.box2(cx - 5.8, cx + 5.8, cy - 5.8, cy + 5.8, 65.6, 71.2, "pstone")
     for p, u, L in sides4(cx, cy, s):
+        for a0, a1 in ((1.7, 4.3), (4.9, 7.1), (7.7, 10.3)):
+            for z0, z1 in ((6.0, 11.6), (13.4, 21.8), (23.6, 31.8), (33.6, 41.8), (43.6, 51.6)):
+                dark = a0 == 4.9 and z0 > 20   # the far version keeps the dark windows: the shaft's tone from 400 m
+                if dark or not m.lod:
+                    m.obox(p, u, a0, a1, -.1, .07, z0, z1, "pwin" if dark else "pshade", open=True)
         if not m.lod:
-            for a0, a1 in ((1.7, 4.3), (4.9, 7.1), (7.7, 10.3)):
-                for z0, z1 in ((6.0, 11.6), (13.4, 21.8), (23.6, 31.8), (33.6, 41.8), (43.6, 51.6)):
-                    m.obox(p, u, a0, a1, -.1, .07, z0, z1, "pwin" if a0 == 4.9 and z0 > 20 else "pshade", open=True)
             for a0 in (4.45, 7.25):
                 m.obox(p, u, a0, a0 + .3, -.1, .2, 5.0, 53.4, "ptrim", open=True)
             for z0 in (12.2, 22.3, 32.3, 42.3):
@@ -322,13 +329,13 @@ def victoria(m):
             m.spike(at(p, u, a, .25), .45, 80.1, 84.6, "ptrim")
         for a in (2.7, 5.4, 8.1, 10.8, 13.5, 16.2, 18.9):
             m.spike(at(p, u, a, .1), .3, 78.8, 81.6, "ptrim")
-        if m.lod:
-            continue
         for a in (L / 2 - 7.2, L / 2, L / 2 + 7.2):
             for z0, z1 in ((22.0, 33.0), (36.0, 47.0), (50.0, 61.0), (63.5, 74.5)):
-                if k == 0 and a == L / 2 and z0 < 30:
+                if k == 0 and a == L / 2 and z0 < 30 or m.lod and z0 < 45:   # the far version: the dark windows only
                     continue
                 m.obox(p, u, a - 1.4, a + 1.4, -.1, .08, z0, z1, "pwin" if z0 > 45 else "pshade", open=True)
+        if m.lod:
+            continue
         for z0 in (20.6, 34.4, 48.4, 62.0, 75.6):
             m.obox(p, u, 2.6, L - 2.6, -.1, .25, z0, z0 + .7, "ptrim", open=True)
     p, u, L = sides4(cx, cy, h)[0]
@@ -377,7 +384,7 @@ def westminster_hall(m):
         if not m.lod:
             for z0 in (6.0, 13.0, 20.0):
                 m.obox((x0 + 6.4, 91.2), (-1, 0), 2.2, 4.2, -.1, .07, z0, z0 + 4.4, "pwin", open=True)
-    m.spin((-62.5, 46.8), [(28.0, 2.2), (32.4, 2.2), (32.4, 2.6), (33.2, 2.6), (37.5, 0)], "proof", 6)
+    m.spin((-62.5, 46.8), [(28.0, 2.2), (32.4, 2.2), (32.4, 2.6), (33.2, 2.6), (37.5, 0)], "slate", 6)
     m.box2(-83.0, -75.2, 12.0, 80.0, 2.2, 11.0, "pstone")
     m.gable_y(-83.4, -74.8, 12.4, 79.6, 10.8, 13.4)
     m.facade((-83.0, 80.0), (-83.0, 12.0), 2.6, 11.6, (4.4, 9.4), [(7.1, 7.4)], (9.8, 11.25), bay=4.8, pinnacle=1.6)
@@ -421,8 +428,10 @@ def palace(lod):
 # ---------------------------------------------------------------------------------------------------------------------------
 # Westminster Bridge (Thomas Page, 1862): seven graduated segmental cast-iron arches on granite piers with pointed cutwaters,
 # half-octagonal pilasters over the piers carrying triple lamp standards, an iron parapet. Frame: origin E 530464.65, N 179663.1;
-# +x along the bridge eastward (bearing 91.47), +y upstream (north). The carriageway is the network's: within 2.6 m of OSM's
-# centreline nothing stands above the piers' 4.2 m tops, so the ridden road clears the lane rule whatever its profile.
+# +x along the bridge eastward (bearing 91.47), +y upstream (north). Not structure only: the model carries the outer carriageway
+# (asphalt slabs from 2.6 to 8.62 m either side of OSM's centreline) and the footways on deck(x), so the network's 5.5 m road
+# must follow deck(x) to meet them. Within 2.6 m of the centreline nothing stands above the piers' 4.2 m tops, so the ridden road
+# clears the lane rule whatever its profile.
 BRIDGE_SITE, BRIDGE_BEARING = (530464.65, 179663.1), 1.47
 # OSM's carriageway (ways 1254907848, 920237507, 920237508, 216998718) in the frame: x, y.
 BRIDGE_LINE = [(-124.4, 0.0), (-87.1, -.74), (-57.9, -1.39), (-20.0, -1.11), (-13.5, -1.04), (124.4, 0.0)]
@@ -537,23 +546,21 @@ def bridge(lod):
 
 
 def lamp(m, c, z):
-    """A triple lamp standard (HE 1066172): plinth, clustered column, twin bracketed lanterns and a crowning one."""
-    if m.lod:
-        m.spin(c, [(z - .1, .45), (z + 4.4, .25), (z + 4.4, .5), (z + 5.6, .5), (z + 6.0, 0)], "lgreen", 6)
-        return
+    """A triple lamp standard (HE 1066172): plinth, clustered column, twin bracketed lanterns and a crowning one. The far version
+    keeps all three lanterns, square: their spread is the lamp's outline."""
+    sides = 4 if m.lod else 6
     m.spin(c, [(z - .1, .55), (z + .9, .5), (z + .9, .38), (z + 1.2, .3), (z + 1.2, .25), (z + 4.1, .2), (z + 4.1, .36),
-               (z + 4.45, .36)], "lgreen", 6)
-    lantern(m, c, z + 4.35, 1.0)
+               (z + 4.45, .36)], "lgreen", sides)
+    lantern(m, c, z + 4.35, 1.0, sides)
     for d in (-1, 1):
         q = (c[0] + d * 1.15, c[1])
         m.beam((c[0] + d * .05, c[1], z + 3.55), (q[0], q[1], z + 3.95), .07, "lgreen", 4)
-        lantern(m, q, z + 3.85, .8)
+        lantern(m, q, z + 3.85, .8, sides)
 
 
-def lantern(m, c, z, s):
+def lantern(m, c, z, s, sides=6):
     """An octagonal-capped lantern: base, glass, roof and gilt finial in one piece, coloured by band."""
     levels = [(z, .18), (z + .22, .38), (z + .3, .34), (z + 1.0, .42), (z + 1.05, .5), (z + 1.15, .5), (z + 1.5, .08), (z + 1.85, 0)]
-    sides = 6
     bands = ["lgreen", "lgreen", "lglass", "lgreen", "lgreen", "lgreen", "gilt"]
     m.spin(c, [(z + (h - z) * s, r * s) for h, r in levels], [b for b in bands for _ in range(sides)] + ["lgreen"], sides)
 
@@ -679,18 +686,19 @@ def along(line, out, count):
 
 def county_hall(lod):
     m = Kit(lod)
-    m.prism(CH_RING, 1.2, 27.5, "chstone")
+    m.prism(CH_RING, 1.2, 27.5, "portland")
     lo, hi = inset(CH_RING, .3), inset(CH_RING, 4.0)
     m.loft([[(x, y, 27.3) for x, y in lo], [(x, y, 36.4) for x, y in hi]], "chroof")
     ring = CH_RING + CH_RING[:1]
     for i, (p, q) in enumerate(zip(ring, ring[1:])):
         L = math.dist(p, q)
         u = ((q[0] - p[0]) / L, (q[1] - p[1]) / L)
-        m.obox(p, u, .3, L - .3, -.1, .55, 25.8, 27.7, "chstone", open=True)
-        if lod:
-            continue
-        m.obox(p, u, .3, L - .3, -.1, .3, 10.4, 11.3, "chstone", open=True)
-        m.obox(p, u, .3, L - .3, -.1, .16, 5.1, 5.5, "chstone", open=True)
+        m.obox(p, u, .3, L - .3, -.1, .55, 25.8, 27.7, "portland", open=True)
+        if not lod:   # the far version keeps the windows, dormers and chimneys: only the string courses go
+            m.obox(p, u, .3, L - .3, -.1, .3, 10.4, 11.3, "portland", open=True)
+            m.obox(p, u, .3, L - .3, -.1, .16, 5.1, 5.5, "portland", open=True)
+            for z0 in (15.9, 19.7):
+                m.obox(p, u, .3, L - .3, -.1, .16, z0, z0 + .32, "portland", open=True)
         bays = max(1, round(L / 4.2))
         step = L / bays
         for k in range(bays):
@@ -704,28 +712,26 @@ def county_hall(lod):
                     if b0 < -5 and k % 2:
                         continue
                     front = b0 + 3.5
-                    m.obox(p, u, a - wd, a + wd, b0, front, z0, z1, ["chstone", "chstone", "chwin", "chstone", "chroof", "chroof"],
+                    m.obox(p, u, a - wd, a + wd, b0, front, z0, z1, ["portland", "portland", "chwin", "portland", "chroof", "chroof"],
                            open=True)
-        for z0 in (15.9, 19.7):
-            m.obox(p, u, .3, L - .3, -.1, .16, z0, z0 + .32, "chstone", open=True)
         for t in range(1, int(L // 22) + 1):
             a = L * t / (int(L // 22) + 1)
-            m.obox(p, u, a - 1.6, a + 1.6, -5.6, -4.2, 34.0, 40.6, "chstone")
+            m.obox(p, u, a - 1.6, a + 1.6, -5.6, -4.2, 34.0, 40.6, "portland")
     m.prism([(x, y) for x, y in hi], 36.2, 36.8, "chroof")
     # the forecourt building and the crescent's giant order, entablature and lantern
-    m.prism(FORECOURT, 1.4, 10.6, "chstone")
+    m.prism(FORECOURT, 1.4, 10.6, "portland")
     cres = CRESCENT
     for c in along(cres, 1.7, 20 if not lod else 7):
-        m.spin(c, [(10.5, .78), (11.2, .78), (11.2, .62), (23.6, .5), (23.6, .82), (24.3, .82)], "chstone", 8 if not lod else 6)
+        m.spin(c, [(10.5, .78), (11.2, .78), (11.2, .62), (23.6, .5), (23.6, .82), (24.3, .82)], "portland", 8 if not lod else 6)
     band_out, band_in = [], []
     for (x0, y0), (x1, y1) in zip(cres, cres[1:]):
         L = math.hypot(x1 - x0, y1 - y0)
         nx, ny = (y1 - y0) / L, -(x1 - x0) / L
         band_out.append(((x0 + x1) / 2 + nx * 2.6, (y0 + y1) / 2 + ny * 2.6))
         band_in.append(((x0 + x1) / 2 - nx * .3, (y0 + y1) / 2 - ny * .3))
-    m.prism(band_in + band_out[::-1], 24.2, 25.9, "chstone")
+    m.prism(band_in + band_out[::-1], 24.2, 25.9, "portland")
     c = (-18.0, -1.5)
-    m.frustum(c, [(27.0, 3.4, 3.4), (41.2, 3.4, 3.4)], "chstone")
+    m.frustum(c, [(27.0, 3.4, 3.4), (41.2, 3.4, 3.4)], "portland")
     m.spin(c, [(41.0, 2.9), (46.4, 2.9), (46.4, 3.2), (47.2, 3.2), (49.5, 2.0), (53.6, 0)], "copper", 8, math.pi / 8)
     return m
 
@@ -831,9 +837,8 @@ def abbey(lod):
                                 (-9.0, -3.8, -31.4, -12.0, 25.6), (9.8, 18.8, -31.4, -12.0, 25.5), (9.6, 31.0, -12.9, 12.9, 25.2)):
         m.box2(x0, x1, y0, y1, base(), top, "abstone")
     m.prism(CHAPELS, base(), 20.8, ["abstone"] * len(CHAPELS) + ["abroof", "abroof"])
-    if not lod:
-        lean_to(m, -69.4, -8.9, 6.5, 13.6, 28.4, 25.08)
-        lean_to(m, -69.4, -8.9, -6.5, -12.6, 28.2, 25.38)
+    lean_to(m, -69.4, -8.9, 6.5, 13.6, 28.4, 25.08)
+    lean_to(m, -69.4, -8.9, -6.5, -12.6, 28.2, 25.38)
     m.box2(-3.4, 9.4, -6.8, 6.8, 30.0, 51.4, "abstone")
     m.box2(-3.75, 9.75, -7.15, 7.15, 50.6, 52.2, "abtrim")
     for cx in (-3.4, 9.4):
@@ -890,21 +895,20 @@ def abbey(lod):
         ys = sorted((y_in, y_out))
         m.box2(x - .7, x + .7, *ys, base(), top, "abstone")
         m.spike((x, (y_in + y_out) / 2), .62, top - .1, top + 4.6, "abtrim")
-        if not lod:
-            m.beam((x, y_flyer, top - .7), (x, y_wall, 32.3), .4, "abstone", 4)
+        m.beam((x, y_flyer, top - .7), (x, y_wall, 32.3), .4, "abstone", 4)
     for x, y in ((-10.6, 18.7), (-10.6, 24.7), (-10.6, 31.8), (20.1, 24.7), (20.1, 31.9), (-10.5, -23.1), (-10.5, -30.0),
                  (20.1, -23.0), (19.6, -30.5)):
         x0, x1 = (-12.1, -8.6) if x < 0 else (18.2, 21.6)
         m.box2(x0, x1, y - .65, y + .65, base(), 27.4, "abstone")
         m.spike(((x0 + x1) / 2, y), .55, 27.3, 31.6, "abtrim")
-    if lod:
-        return m
     bays = [-69.4] + list(NAVE_PIERS) + [-8.9]
-    for xa, xb in zip(bays, bays[1:]):
+    for xa, xb in zip(bays, bays[1:]):   # the nave's windows, in the far version too: its tone from Whitehall
         L = xb - xa
         m.plate((xb, 6.6), (-1, 0), arch(.24 * L, .76 * L, 28.8, 32.2, 33.8), -.1, .08, "abwin")       # clerestory
         m.plate((xa, -6.6), (1, 0), arch(.24 * L, .76 * L, 28.8, 32.2, 33.8), -.1, .08, "abwin")
         m.plate((xb, 13.6), (-1, 0), arch(.22 * L, .78 * L, 7.5, 17.2, 21.2), -.1, .08, "abwin")      # north aisle
+    if lod:
+        return m
     lancets(m, (31.2, 6.6), (-1, 0), 21.4, 4, 25.8, 31.2, 33.4)          # choir clerestory
     lancets(m, (9.8, -6.6), (1, 0), 21.4, 4, 25.8, 31.2, 33.4)
     lancets(m, (-4.2, 35.4), (0, -1), 22.4, 4, 25.8, 31.2, 33.4, a0=0)   # the transept's clerestories above the aisles
@@ -951,10 +955,10 @@ def main():
     for name, value in PALETTE.items():
         COLORS[name] = tuple(linear(int(value[i:i + 2], 16) / 255) for i in (0, 2, 4))
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for name, make, site, bearing, budgets in (("palace-of-westminster", palace, PALACE_SITE, PALACE_BEARING, (40000, 6000)),
-                                               ("westminster-bridge", bridge, BRIDGE_SITE, BRIDGE_BEARING, (16000, 5000)),
+    for name, make, site, bearing, budgets in (("palace-of-westminster", palace, PALACE_SITE, PALACE_BEARING, (40000, 8000)),
+                                               ("westminster-bridge", bridge, BRIDGE_SITE, BRIDGE_BEARING, (16000, 8000)),
                                                ("london-eye", eye, EYE_SITE, EYE_BEARING, (16000, 5000)),
-                                               ("county-hall", county_hall, CH_SITE, CH_BEARING, (16000, 4000)),
+                                               ("county-hall", county_hall, CH_SITE, CH_BEARING, (16000, 6000)),
                                                ("westminster-abbey", abbey, ABBEY_SITE, ABBEY_BEARING, (24000, 6000))):
         if only and name not in only:
             continue
