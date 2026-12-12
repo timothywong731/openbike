@@ -1,0 +1,101 @@
+"""Westminster (the nine routes): tools/assets/westminster.py's models against OSM and the EA 1 m LiDAR.
+
+References: OSM ways 123557148 (Elizabeth Tower), 367642689 (Victoria Tower), 204068874 (London Eye), the carriageway of
+Westminster Bridge (ways 431794367, 1254907848, 920237507, 920237508, 216998718), the EA DSM (Elizabeth Tower's finial about
+100 m OD, the Eye's rim 137-140 m OD, County Hall's lantern about 53 m OD), content/landmarks/SOURCES.md.
+"""
+import json
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import glb_inspect
+
+ROOT = Path(__file__).resolve().parents[3]
+LANDMARKS = ROOT / "game/assets/models/landmarks"
+MODELS = ("palace-of-westminster", "westminster-bridge", "london-eye", "county-hall")
+# OSM's carriageway centreline over the bridge, BNG
+BRIDGE_LINE = [(530340.29, 179666.29), (530377.56, 179664.59), (530406.73, 179663.2), (530444.63, 179662.5), (530451.13, 179662.41),
+               (530589.01, 179659.91)]
+
+
+def site(name):
+    doc = json.loads((ROOT / "game/assets/manifest/heritage.json").read_text(encoding="utf-8"))
+    entry = next(a for a in doc["assets"] if a["name"] == name)   # HeritageDressing's site
+    return entry
+
+
+def points(name, lod=""):
+    """The model's vertices as BNG (e, n, m OD) rows and its triangles."""
+    whole = glb_inspect.combine(glb_inspect.load(LANDMARKS / f"{name}{lod}.glb"))
+    s = site(name)["site"]
+    v = whole.vertices
+    return np.column_stack([v[:, 0] + s["e"], -v[:, 2] + s["n"], v[:, 1]]), whole.faces
+
+
+@pytest.mark.parametrize("name", MODELS)
+def test_heritage_lists_each_model_at_its_script_site_with_a_far_lod(name):
+    entry = site(name)
+    assert entry.get("kit_only") and entry.get("lod1")
+    script = (ROOT / "tools/assets/westminster.py").read_text(encoding="utf-8")
+    prefix = {"palace-of-westminster": "PALACE", "westminster-bridge": "BRIDGE", "london-eye": "EYE", "county-hall": "CH"}[name]
+    e, n = re.search(rf"^{prefix}_SITE, {prefix}_BEARING = \(([\d.]+), ([\d.]+)\)", script, re.M).groups()
+    assert (float(e), float(n)) == (entry["site"]["e"], entry["site"]["n"])
+    near, far = (len(points(name, lod)[1]) for lod in ("", "-lod1"))
+    assert far < .6 * near and near <= 40000
+
+
+def near(p, centre, r):
+    return np.hypot(p[:, 0] - centre[0], p[:, 1] - centre[1]) < r
+
+
+def test_towers_stand_on_their_osm_footprints_at_their_lidar_heights():
+    p, _ = points("palace-of-westminster")
+    clock = p[near(p, (530271.74, 179640.82), 9)]       # Elizabeth Tower, OSM 123557148's centroid
+    assert 98 < clock[:, 2].max() < 102
+    spire = p[p[:, 2] > 85]
+    clock_top = spire[near(spire, (530271.74, 179640.82), 9)]
+    assert np.allclose(clock_top[:, :2].mean(axis=0), (530271.74, 179640.82), atol=2.5)
+    victoria = p[near(p, (530223.83, 179375.41), 16)]   # Victoria Tower, OSM 367642689
+    assert 95 < victoria[:, 2].max() < 103
+    assert p[:, 2].min() > -1 and p[:, 2].max() < 103
+
+
+def test_eye_turns_over_its_osm_wheel_at_its_lidar_height():
+    p, _ = points("london-eye")
+    top = p[p[:, 2] > 130]
+    assert 135 < p[:, 2].max() < 141
+    assert np.hypot(*(top[:, :2].mean(axis=0) - (530604.07, 179943.24))) < 4   # the DSM's wheel plane is 2 m riverward of OSM's
+
+
+def test_county_hall_lantern_at_its_lidar_height():
+    p, _ = points("county-hall")
+    assert 52 < p[:, 2].max() < 55
+
+
+def offsets(p):
+    """Signed distance of BNG points from the bridge's OSM centreline (north positive)."""
+    line = np.array(BRIDGE_LINE)
+    best = np.full(len(p), np.inf)
+    for a, b in zip(line, line[1:]):
+        d = b - a
+        t = np.clip(((p[:, :2] - a) @ d) / (d @ d), 0, 1)
+        q = a + t[:, None] * d
+        off = np.hypot(*(p[:, :2] - q).T) * np.sign(d[0] * (p[:, 1] - a[1]) - d[1] * (p[:, 0] - a[0]))
+        best = np.where(np.abs(off) < np.abs(best), off, best)
+    return best
+
+
+@pytest.mark.parametrize("lod", ["", "-lod1"])
+def test_bridge_keeps_the_ridden_carriageway_clear(lod):
+    """The lane rule: within 1.9 m of the centreline nothing above the piers (the deck is 8.8-10.6 m OD), so the network's road
+    surface clears 0.15-2.3 m whatever its profile; no face straddles the strip either."""
+    p, faces = points("westminster-bridge", lod)
+    off = offsets(p)[faces]
+    high = p[faces][:, :, 2].max(axis=1) > 4.3
+    assert high.sum() > 1000
+    assert (np.abs(off[high]).min(axis=1) >= 1.9).all()
+    assert ((off[high] > 0).all(axis=1) | (off[high] < 0).all(axis=1)).all()
+    assert 16 < p[:, 2].max() < 19   # the pilasters' triple lamps, about 6 m over the deck: nothing taller

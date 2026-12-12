@@ -4,6 +4,10 @@ using OpenBike.Core.World;
 namespace OpenBike.World;
 
 public partial class HeritageDressing : Node3D {
+  /// <summary>A hero with a far LOD shows LOD0 to NearM and its -lod1 from there out to FarM (StatueDressing's pattern, further out:
+  /// a hero is a building).</summary>
+  const float NearM = 400, FadeM = 20, FarM = 1500;
+
   /// <summary>The hero landmarks' sites (game/assets/manifest/heritage.json, art bible section 6); none with --nearby-off.</summary>
   static readonly Lazy<(string Dir, HeritageSite[] Sites)> shipped = new(() =>
     HeritageSite.Parse(Godot.FileAccess.GetFileAsString("res://assets/manifest/heritage.json")));
@@ -30,20 +34,27 @@ public partial class HeritageDressing : Node3D {
     var available = Available();
     var origin = App.I.World.World.Origin;
     var (dir, sites) = manifest.Value;
-    foreach (var (model, e, n, mall) in sites) {
+    foreach (var (model, e, n, mall, lod1) in sites) {
       if (mall != Mall || !available.Contains(model)) continue;
       AssetLibrary.CheckAbandon();
-      var scene = GD.Load<PackedScene>(dir + model + ".glb");
-      var node = scene.Instantiate<Node3D>();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
-      AddChild(node);
-      SetWorldPosition(node, new Vector3(p.X, p.Y, p.Z));
-      foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
-        mesh.VisibilityRangeEnd = 1500;
-        mesh.VisibilityRangeEndMargin = 50;
-        StoneFinish(mesh);
-      }
+      var far = lod1 && ResourceLoader.Exists(dir + model + "-lod1.glb");
+      Place(dir + model + ".glb", new Vector3(p.X, p.Y, p.Z), 0, far ? NearM : FarM);
+      if (far) Place(dir + model + "-lod1.glb", new Vector3(p.X, p.Y, p.Z), NearM, FarM);
       GD.Print($"[heritage] {model}");
+    }
+  }
+
+  void Place(string path, Vector3 at, float begin, float end) {
+    var node = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+    AddChild(node);
+    SetWorldPosition(node, at);
+    foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
+      mesh.VisibilityRangeBegin = begin;
+      mesh.VisibilityRangeBeginMargin = begin > 0 ? FadeM : 0;
+      mesh.VisibilityRangeEnd = end;
+      mesh.VisibilityRangeEndMargin = end < FarM ? FadeM : 50;
+      StoneFinish(mesh);
     }
   }
 
