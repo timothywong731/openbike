@@ -72,8 +72,7 @@ public static class NearbySite
         {
             "the-mall" or "constitution-hill" => true,
             "marble-arch" or "wellington-arch" or "charing-cross" => true,
-            "oxford-street" or "baker-street" or "orchard-street" => true,
-            _ => false
+            _ => LondonFrontages.IsRoad(id)
         };
 
     public static bool PalaceRoadEdge(string id, double along, bool palace) =>

@@ -247,7 +247,7 @@ public static class SceneryBuilder {
       ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm) : null;
     var ground = Landcover(chunk.Terrain, landcover);
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
-    foreach (var e in edges.Where(e => e.Id is "the-mall" or "constitution-hill" or "park-lane"))
+    foreach (var e in edges.Where(e => e.Id is "the-mall" or "constitution-hill" or "park-lane" or "holland-park-avenue"))
       avenues.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + AvenueM);
     Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages,
       ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models);

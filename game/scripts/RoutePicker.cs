@@ -68,7 +68,7 @@ public partial class RoutePicker : Control {
     _profileView = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 96), MouseFilter = MouseFilterEnum.Ignore };
     _profileView.Draw += DrawProfile; strip.AddChild(_profileView);
     var stats = new VBoxContainer { CustomMinimumSize = new Vector2(330, 0), Alignment = BoxContainer.AlignmentMode.Center }; stats.AddThemeConstantOverride("separation", 2);
-    _name = Ui.Label("", "Heavy"); _name.AddThemeFontSizeOverride("font_size", 24); _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _name.CustomMinimumSize = new Vector2(10, 0);
+    _name = Ui.Label("", "Heavy"); _name.AddThemeFontSizeOverride("font_size", 24); _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
     _stats = Ui.Label("", "Num"); _start = Ui.Label("", "Unit"); _eta = Ui.Label("", "Unit");
     foreach (var l in new[] { _name, _stats, _start, _eta }) stats.AddChild(l);
     strip.AddChild(stats);
@@ -129,6 +129,9 @@ public partial class RoutePicker : Control {
     var p = App.I.Settings.Profile; var watts = p.FtpW * PacePct / 100;
     var s = RouteMapModel.EstimateTimeS(t, p.WeightKg, watts, _pc);
     _name.Text = t.Name;
+    // Let a long route title borrow space from the elevation chart, keeping both readable.
+    var titleWidth = _name.GetThemeFont("font").GetStringSize(t.Name, fontSize: 24).X;
+    _name.CustomMinimumSize = new Vector2(Math.Min(440, Mathf.Ceil(titleWidth) + 2), 0);
     _stats.Text = RouteList.Stats(t.LengthM, t.TotalClimbM);
     _start.Text = $"{(_oab[i] ? "Out and back" : "Loop")} · starts at {_model.StartName(i, _ctx.Labels)}";
     _eta.Text = double.IsFinite(s) ? string.Create(CultureInfo.InvariantCulture, $"≈ {Duration(s)} a lap at {watts:0} W ({PacePct:0}% FTP)") : "";

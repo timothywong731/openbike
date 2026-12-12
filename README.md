@@ -8,7 +8,7 @@
 
 ## Features
 
-- **Real London roads.** Regent's Park, Baker Street, Marble Arch, Hyde Park, Wellington Arch, Constitution Hill, the Mall and Trafalgar Square, built from OpenStreetMap and Environment Agency LiDAR, so every climb is the real gradient. Follow a route, or choose your way at each junction and turn round wherever you like (a race keeps you on its route).
+- **Real London roads.** Regent's Park, Baker Street, Marble Arch, Hyde Park, Wellington Arch, Constitution Hill, the Mall and Trafalgar Square, built from OpenStreetMap and Environment Agency LiDAR, so every climb is the real gradient. Ride 27.2 km from Ealing Broadway through Acton, Notting Hill Gate, Kensington Gardens and Hyde Park to Trafalgar Square and back. Follow a route, or choose your way at each junction and turn round wherever you like (a race keeps you on its route).
 - **Your smart trainer and heart-rate strap.** Any Bluetooth trainer that speaks the standard fitness-machine protocol (FTMS), tested on a Wattbike Atom. The road's gradient sets the resistance (Trainer difficulty in your profile scales it; 50% to start). Any Bluetooth heart-rate strap, or a watch broadcasting heart rate.
 - **Structured workouts.** 19 built-in workouts from recovery spins to VO2 max intervals, and a ramp test that measures your FTP and offers to save it. ERG mode holds the target power for you. Import your own `.zwo` workout files.
 - **Never ride alone.** Race your own past rides as ghosts, race computer riders, or ride in a pace group at the level you pick.

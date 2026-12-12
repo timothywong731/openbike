@@ -22,7 +22,18 @@ public readonly record struct LondonBayLook(LondonBay Bay, int Variant, uint Pai
 /// <summary>Fits sourced architectural bays to the road-facing walls of existing BNG building footprints.</summary>
 public sealed class LondonFrontages
 {
-    readonly (string Id, double Width, double[][] Points, string Name)[] _roads;
+    // A chunk knows every road in the network. Reject distant runs before testing individual points
+    // against each wall, preserving the original ordering for equally close streets.
+    readonly record struct RoadRun(string Id, double Width, double[][] Points, string Name)
+    {
+        readonly double _minE = Points.Min(p => p[0]), _maxE = Points.Max(p => p[0]);
+        readonly double _minN = Points.Min(p => p[1]), _maxN = Points.Max(p => p[1]);
+
+        public bool Near(double e, double n, double reach) =>
+            e >= _minE - reach && e <= _maxE + reach && n >= _minN - reach && n <= _maxN + reach;
+    }
+
+    readonly RoadRun[] _roads;
     readonly LineIndex _routeViews = new();
     readonly LineIndex _streets = new();   // every carriageway the chunk knows: does a corner block's side wall face a street?
     readonly LondonFacadeData? _facades;
@@ -52,14 +63,16 @@ public sealed class LondonFrontages
         // With facades.json, F2's streets beyond the district are a backdrop: only their own buildings get frontages there.
         var backdrop = facades is null ? [] : side.Where(r => LondonFacades.IsFittedStreet(r.Name))
             .Select(r => (Backdrop, r.WidthM, r.Points.Where(p => !district.Near(p[0], p[1], 58)).ToArray(), r.Name));
-        _roads = [.. main, .. park, .. side.Select(r => ("side-street", r.WidthM, r.Points
+        (string Id, double Width, double[][] Points, string Name)[] roads = [.. main, .. park, .. side.Select(r => ("side-street", r.WidthM, r.Points
             .Where(p => district.Near(p[0], p[1], 58)).ToArray(), r.Name)), .. backdrop];
-        _roads = [.. _roads.Where(r => r.Points.Length > 0)];
+        _roads = [.. roads.SelectMany(r => r.Points.Chunk(64).Select(p => new RoadRun(r.Id, r.Width, p, r.Name)))];
     }
 
     const string Backdrop = "backdrop";
 
-    public static bool IsRoad(string id) => id is "baker-street" or "orchard-street" or "oxford-street";
+    public static bool IsRoad(string id) => id is "baker-street" or "orchard-street" or "oxford-street"
+        or "ealing-broadway" or "uxbridge-road-west" or "acton-high-street" or "the-vale" or "uxbridge-road-east"
+        or "holland-park-roundabout" or "holland-park-avenue" or "notting-hill-gate" or "bayswater-road";
 
     static bool IsParkFrontage(string id) =>
         id is "outer-circle-1" or "outer-circle-2" or "park-lane" or "marble-arch" or "charing-cross";
@@ -372,7 +385,6 @@ public sealed class LondonFrontages
         street = null;
         var best = double.PositiveInfinity;
         foreach (var road in _roads)
-        foreach (var p in road.Points)
         {
             if (!backdrops && road.Id == Backdrop) continue;
             var outerCircle = road.Id is "outer-circle-1" or "outer-circle-2";
@@ -383,19 +395,23 @@ public sealed class LondonFrontages
             // A backdrop street may climb above its block's base (Pall Mall over the Mall): FrontageDressing lifts the front onto
             // its pavement by up to a quarter of the building's height, 5 m at most.
             var above = road.Id == Backdrop ? Math.Max(tolerance, Math.Min(5, heightM * .24)) : tolerance;
-            if (p[2] - baseH > above || baseH - p[2] > tolerance) continue;
-            var de = p[0] - east;
-            var dn = p[1] - north;
-            var outward = de * outEast + dn * outNorth;
-            // Keep the entire front out of the carriageway, and reject walls facing along a street.
-            if (outward < Math.Max(road.Width, 4) / 2 + 1.65 || outward > maxDistance) continue;
-            var along = Math.Abs(de * outNorth - dn * outEast);
-            if (along > width * .44 + 2.5) continue;
-            var score = outward * outward + along * along;
-            if (score >= Math.Min(best, maxDistance * maxDistance)) continue;
-            nearest = road.Id;
-            street = road.Name;
-            best = score;
+            if (!road.Near(east, north, maxDistance)) continue;
+            foreach (var p in road.Points)
+            {
+                if (p[2] - baseH > above || baseH - p[2] > tolerance) continue;
+                var de = p[0] - east;
+                var dn = p[1] - north;
+                var outward = de * outEast + dn * outNorth;
+                // Keep the entire front out of the carriageway, and reject walls facing along a street.
+                if (outward < Math.Max(road.Width, 4) / 2 + 1.65 || outward > maxDistance) continue;
+                var along = Math.Abs(de * outNorth - dn * outEast);
+                if (along > width * .44 + 2.5) continue;
+                var score = outward * outward + along * along;
+                if (score >= Math.Min(best, maxDistance * maxDistance)) continue;
+                nearest = road.Id;
+                street = road.Name;
+                best = score;
+            }
         }
         return nearest;
     }
@@ -439,6 +455,10 @@ public sealed class LondonFrontages
     // Buildings whose frontage was sourced one by one: they keep it whatever their street's profile says.
     static LondonBay? Sourced(string id) => id switch
     {
+        "osm-1322140" => LondonBay.BrickRetail, // Ealing Broadway Centre
+        "osm-1065790883" => LondonBay.BalconyRetail, // The Oaks, Acton
+        "osm-112660656" => LondonBay.CurtainWall, // United House, Notting Hill Gate
+        "osm-268111722" => LondonBay.StoneArch, // The Coronet Theatre
         "osm-39814415" => LondonBay.IonicStore, // Selfridges (M12: its own elevation, NHLE 1357436)
         "osm-350425951" => LondonBay.DepartmentStore, // Orchard House
         "osm-148011237" => LondonBay.BrickShop, // the brick shop terrace opposite 55 Baker Street

@@ -152,7 +152,8 @@ def test_real_file():
     d = json.loads(OUT.read_text(encoding="utf-8"))
     b = d["buildings"]
     for street in ("Baker Street", "Gloucester Place", "Marylebone Road", "Oxford Street", "Park Lane", "Portman Square",
-                   "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall"):
+                   "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall",
+                   "The Mall (Ealing)", "High Street", "Holland Park Avenue", "Notting Hill Gate"):
         assert d["streets"].get(street, 0) >= 5, street
     gloucester = [r for r in b.values() if r.get("street") == "Gloucester Place"]
     assert sum(r.get("levels") == 4 for r in gloucester) > len(gloucester) / 3, "Gloucester Place: four-storey terraces"

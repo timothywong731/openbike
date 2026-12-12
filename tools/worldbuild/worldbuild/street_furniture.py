@@ -272,8 +272,8 @@ def run(area, out_dir, raw=None):
     ix = json.loads((out_dir / "chunks" / "index.json").read_text(encoding="utf-8"))
     extent = (min(c["e0"] for c in ix["chunks"]), min(c["n0"] for c in ix["chunks"]),
               max(c["e1"] for c in ix["chunks"]), max(c["n1"] for c in ix["chunks"]))
-    roads = json.loads((raw / f"osm_{area}.json").read_text(encoding="utf-8"))
-    street = osmmod.fetch(extent, raw / f"osm_{area}_street.json", SELECTORS)
+    roads = osmmod.fetch_area(area, extent, raw)
+    street = osmmod.fetch_area(area, extent, raw, "_street", SELECTORS)
     d = build(street, roads, extent)
     p = out_dir / "street_furniture.json"
     p.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")

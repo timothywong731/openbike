@@ -208,3 +208,11 @@ the poles step back onto the pavement so the arm stays clear of the lane. The ph
 [Richard Humphrey, *Flags lining the Mall, London*, 31 May 2009](https://www.geograph.org.uk/photo/2161406), CC BY-SA 2.0;
 [LondonHistoryatHome, *Union flags on the mall*, 20 February 2021](https://commons.wikimedia.org/wiki/File:Union_flags_on_the_mall.jpg),
 CC BY-SA 4.0. The positions are an estimate from these photographs, not a survey.
+
+## Ealing Broadway to Trafalgar Square, 12 December 2026
+
+- Road centrelines, cycle access, building footprints, shop tags, trees and street furniture © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). The western road query used Overpass, with scenery and overview from the [Geofabrik Greater London extract](https://download.geofabrik.de/europe/united-kingdom/england/greater-london.html). The central section reuses the existing London data.
+- Terrain, canopy and building heights use the Environment Agency 1 m DTM and first-return DSM cited in the [worldbuild inputs](../../tools/worldbuild/README.md). Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0.
+- The owner’s Acton High Street and Notting Hill Gate concept images guided the mix of warm brick bays, stucco terraces, glazed shops and canopies where building tags are silent. The game fits the existing original modular kit to mapped footprints. The mix is an artistic choice.
+- With the owner’s permission for this extension, Google Street View was consulted for visual comparison only. No images, map geometry, textures or 3D models from that service are part of the game.
+- Fitted elevations use OSM building IDs 1322140 (Ealing Broadway Centre), 1065790883 (The Oaks), 112660656 (United House) and 268111722 (The Coronet Theatre). These use the kit’s brick retail, balcony retail, curtain wall and stone arch families respectively.

@@ -55,6 +55,19 @@ public static class LondonFacades
 
     static readonly Dictionary<string, Profile> Streets = new()
     {
+        // West London. Warm brick terraces and shops through Acton, pale villas toward Holland Park,
+        // glazed retail blocks interspersed with stucco at Notting Hill Gate. Tags take precedence.
+        ["The Broadway"] = new([(Red, 40), (Stock, 20), (Stone, 20), (Modern, 20)], .95, .4, Stone),
+        ["The Mall (Ealing)"] = new([(Red, 42), (Stock, 30), (Stone, 15), (Modern, 13)], .9, .35, Stucco),
+        ["Uxbridge Road"] = new([(Red, 35), (Stock, 30), (Stucco, 10), (Modern, 20), (Glass, 5)], .52, .3, Stucco),
+        ["High Street"] = new([(Red, 50), (Stock, 20), (Stone, 10), (Modern, 15), (Glass, 5)], .9, .48, Stucco),
+        ["The Vale"] = new([(Red, 35), (Stock, 35), (Modern, 20), (Stucco, 10)], .33, .2, Stucco),
+        ["Shepherds Bush Green"] = new([(Red, 30), (Stone, 30), (Modern, 25), (Glass, 15)], .85, .32, Stone),
+        ["Holland Park Avenue"] = new([(Stucco, 62), (Red, 16), (Stock, 12), (Stone, 10)], .27, .5, Stucco),
+        ["Holland Park"] = new([(Stucco, 75), (Stock, 15), (Red, 10)], .04, .45, Stucco),
+        ["Royal Crescent"] = new([(Stucco, 95), (Stone, 5)], 0, .6, Stucco),
+        ["Notting Hill Gate"] = new([(Glass, 28), (Modern, 28), (Stucco, 25), (Stone, 12), (Red, 7)], .95, .22, Stucco),
+        ["Bayswater Road"] = new([(Stucco, 48), (Stone, 25), (Red, 15), (Modern, 12)], .18, .47, Stucco),
         // Georgian stock-brick terraces with shops, post-war infill and a few stone and red-brick blocks.
         ["Baker Street"] = new([(Stock, 45), (Georgian, 12), (Red, 10), (Stone, 13), (Modern, 15), (Stucco, 5)], .9, .5, Stucco),
         // Four-storey stock-brick terraces (1780-1820), unbroken, a little stucco at the ends; few shops.

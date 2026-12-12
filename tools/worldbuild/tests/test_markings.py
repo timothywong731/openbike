@@ -134,6 +134,11 @@ def test_run_measures_clearances_with_the_areas_measured_widths(tmp_path, monkey
     (tmp_path / "out" / "chunks" / "index.json").write_text(json.dumps({"chunks": [{"e0": 528500, "n0": 179500, "e1": 529500, "n1": 180500}]}),
                                                             encoding="utf-8")
     monkeypatch.setattr(mk, "ROOT", tmp_path)
-    monkeypatch.setattr(mk.osmmod, "fetch", lambda *a, **k: {"elements": []})
+    (tmp_path / "raw" / "osm_t_nodes.json").write_text(json.dumps({"elements": []}), encoding="utf-8")
     (c,) = mk.run("t", tmp_path / "out", tmp_path / "raw")["crossings"]
     assert 12 - 2 - 0.2 < c["clear"][0] <= 12 - 2
+
+
+def test_ealing_mall_is_not_ceremonial_red():
+    assert "red" not in mk.way_record({"highway": "primary", "name": "The Mall", "ref": "A4020"})
+    assert mk.way_record({"highway": "tertiary", "name": "The Mall"})["red"] == 1

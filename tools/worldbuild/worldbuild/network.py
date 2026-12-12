@@ -190,9 +190,33 @@ def graph(roads, heights):
                 k = node_at(p)
                 cuts[r["id"]].append(k)
                 cuts[s["id"]].append(k)
+    # A branch on a continuous drive must not change the existing lap's sampling, bends or gradients.
+    # Smooth the whole drive first, then join the branch to the nearest sample at the drive's height.
+    through, pinned = {}, {}
+    for r in roads:
+        if not r.get("smooth_through"):
+            continue
+        base = resample(r["line"], STEP_M, closed=False)
+        pts, h = _ease(base, heights(base, False, r.get("fill_m", 0.0)))
+        pts[0], pts[-1] = base[0], base[-1]
+        xy = np.asarray(pts)
+        hits = sorted((int(np.argmin(np.hypot(*(xy - nodes[k]).T))), k) for k in set(cuts[r["id"]]))
+        if (r.get("closed") or len(hits) < 2 or hits[0][0] != 0 or hits[-1][0] != len(pts) - 1
+                or len({i for i, _ in hits}) != len(hits)):
+            raise ValueError(f"road {r['id']}: smooth_through needs an open road with distinct endpoints")
+        for i, k in hits[1:-1]:
+            nodes[k], pinned[k] = pts[i], float(h[i])
+        through[r["id"]] = (pts, h, hits)
+
     # 3. split each road at its nodes
     raw = []
     for r in roads:
+        if r["id"] in through:
+            pts, h, hits = through[r["id"]]
+            for j, ((a, ka), (b, kb)) in enumerate(zip(hits, hits[1:])):
+                eid = r["id"] if len(hits) == 2 else f"{r['id']}-{j + 1}"
+                raw.append({"id": eid, "road": r, "from": ka, "to": kb, "xy": pts[a:b + 1], "h": h[a:b + 1]})
+            continue
         closed = bool(r.get("closed"))
         first = None
         if closed and (r.get("start_pt") or not cuts[r["id"]]):   # a pass-through node at M1's start, or anywhere if unjoined
@@ -228,6 +252,7 @@ def graph(roads, heights):
         raise ValueError(f"nodes at {[tuple(round(c) for c in nodes[k]) for k in over]} join more than {MAX_ENDS} road ends; "
                          f"a junction takes at most 4 (split it or drop a road)")
     nh = {k: float(np.mean(v)) for k, v in ends.items()}
+    nh.update(pinned)
     order = sorted(nh, key=lambda k: min(i for i, e in enumerate(raw) if k in (e["from"], e["to"])))
     nid = {k: f"n{i + 1}" for i, k in enumerate(order)}
     out_nodes = []

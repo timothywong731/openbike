@@ -158,7 +158,9 @@ public static class RoadDressings
     public static RoadDressing For(string roadName) => roadName switch
     {
         "Outer Circle" => RoadDressing.Loop,
-        "Baker Street" or "Orchard Street" or "Oxford Street" or "Marble Arch" or "Charing Cross" => RoadDressing.Street,
+        "Baker Street" or "Orchard Street" or "Oxford Street" or "Marble Arch" or "Charing Cross"
+            or "Ealing Broadway" or "Uxbridge Road" or "Acton High Street" or "The Vale" or "Holland Park Roundabout"
+            or "Holland Park Avenue" or "Notting Hill Gate" or "Bayswater Road" => RoadDressing.Street,
         "The Mall" => RoadDressing.Mall,
         _ => RoadDressing.Park, // the Hyde Park drives and tracks, Wellington Arch, Constitution Hill: grass only, so a town road stays bare
     };

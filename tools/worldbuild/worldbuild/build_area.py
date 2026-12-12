@@ -36,8 +36,8 @@ def _tiles(pattern, bbox):
 
 def _osm(area, bbox, widths=()):
     """The area's OSM ways and features, with its measured carriageway widths (the area's `widths`) where OSM has none."""
-    osm = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}.json")
-    feats = osmmod.fetch(bbox, ROOT / "data" / "raw" / f"osm_{area}_features.json", osmmod.FEATURE_QUERY)
+    osm = osmmod.fetch_area(area, bbox, ROOT / "data" / "raw")
+    feats = osmmod.fetch_area(area, bbox, ROOT / "data" / "raw", "_features", osmmod.FEATURE_QUERY)
     return measured_widths({"elements": osm["elements"] + feats["elements"]}, widths)
 
 

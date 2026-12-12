@@ -61,6 +61,23 @@ Network area (M5b): `.venv/Scripts/python -m worldbuild.build_area london_p1 --o
     - `lanes.json` (M5a schema plus one key): `oncoming` is null (one route lane does not fit a network); `edge_oncoming: [{edge, offset_m: -2.5, points}]` is each car edge's oncoming lane for a rider going from -> to (points run to -> from, the cars' way; mirror it for dir -1; every offset piece kept, a self-loop edge is offset as a ring); `bays` (left kerb of from -> to, with `edge`) and `ambient_roads` as M5a. Car-free edges have neither lanes nor bays.
     - Polylines cut at chunk edges keep one point past the edge, so neighbouring pieces meet.
 
+### Ealing Broadway ⇄ Trafalgar Square
+
+Select `ealing-broadway-trafalgar-square` for a 27.2 km lap with about 119 m of climbing.
+The Broadway and Ealing’s The Mall lead onto Uxbridge Road, Acton High Street, The Vale and the north side of Shepherd’s Bush Green.
+The ride takes the north arc of Holland Park Roundabout, then Holland Park Avenue, Notting Hill Gate and Bayswater Road.
+The Broad Walk in Kensington Gardens (OSM 562629006 and 71797002, pedestrian with bicycle=yes) and Mount Walk
+(1087295895, 1087295989 and 3995469, cycleway) are car-free. Mount Walk joins West Carriage Drive south of Serpentine Bridge.
+At Alexandra Gate the route turns onto South Carriage Drive and continues through Wellington Arch to the existing turn at Charing Cross.
+It retraces the same edges to Ealing. As elsewhere, the game rides both directions on one centreline, including at roundabouts.
+
+The London `osm_regions` entries keep the original caches and add `osm_london_p1_west*.json` for the western corridor.
+Every pass uses the same regions. At the overlap the first region wins by OSM type and ID. Use a new suffix if changing a
+region’s bounds. The overview still uses its own network-wide bbox key. A build with the original caches downloads the west
+layers and missing EA tiles automatically. Rebuild all the London layers together because Mount Walk splits West Carriage Drive.
+The drive uses `smooth_through = true` so it is sampled and eased as a whole before splitting at the nearest 2 m sample.
+The branch ramps to that sample’s height. This preserves the original Hyde Park bend, grades and lap distance.
+
 ### london_p1: Baker Street, not Gloucester Place (OSM, fetched 2026-12-03)
 
 Both are two-way for all traffic along their main length since the two-way scheme. Baker Street is the connector because it meets the Outer Circle directly at Clarence Gate (shared OSM node) and crosses Marylebone Road straight into the park; its 90 m north of Marylebone Road is one-way for motors but `oneway:bicycle=no` with an exclusive contraflow cycle lane. Gloucester Place has more painted lane (444 m both sides against Baker Street's 54 m) but stops at Park Road (A41 trunk, one-way pairs), so reaching the park would add ~200 m of trunk road and a dog-leg. Neither carries a numbered Cycleway (an unnamed local cycle route relation includes both). Baker Street is the Outer Circle's only connector, so `regents-hyde-park` rides the whole Outer Circle (Clarence Gate round to Clarence Gate) before heading south; a partial lap would need a second junction on the loop (York Gate is one-way without contraflow, so it is not one). South of Baker Street the route is Portman Square's two-way east side, Orchard Street and Oxford Street to Marble Arch, then the unnamed cycle crossings and the two-way Cumberland Gate track (C55) into Hyde Park. Park Lane and Cumberland Gate use their two-way cycle tracks because their carriageways are one-way.
