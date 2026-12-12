@@ -1,0 +1,3 @@
+# Python lint gate (CI, python job): pyflakes' checks only, so unused imports and variables, undefined names and redefinitions.
+[lint]
+select = ["F"]

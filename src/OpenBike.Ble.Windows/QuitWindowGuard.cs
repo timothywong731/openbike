@@ -46,8 +46,8 @@ public static class QuitWindowGuard
         return mem;
     }
 
-    [DllImport("kernel32.dll")] static extern nint VirtualAlloc(nint address, nuint size, uint type, uint protect);
-    [DllImport("kernel32.dll")] static extern bool VirtualProtect(nint address, nuint size, uint protect, out uint old);
-    [DllImport("kernel32.dll")] static extern bool FlushInstructionCache(nint process, nint address, nuint size);
-    [DllImport("user32.dll")] static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
+    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern nint VirtualAlloc(nint address, nuint size, uint type, uint protect);
+    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool VirtualProtect(nint address, nuint size, uint protect, out uint old);
+    [DllImport("kernel32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern bool FlushInstructionCache(nint process, nint address, nuint size);
+    [DllImport("user32.dll"), DefaultDllImportSearchPaths(DllImportSearchPath.System32)] static extern nint SetWindowLongPtrW(nint hwnd, int index, nint value);
 }

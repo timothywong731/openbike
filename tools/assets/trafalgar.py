@@ -452,6 +452,7 @@ def square(b):
 def stairs(b):
     """The central flight (OSM 150915471: 16 steps, the lower square to the terrace) and the two corner flights (267217552)."""
     bottom, top = b.ground(.5, 59.6), b.ground(.5, 72.5) + .05
+    last = 0.0  # the step below's tread (the first step has none)
     for k in range(16):
         y0 = 60.0 + k * 11.1 / 16
         tread = max(bottom + (k + 1) * (top - bottom) / 16, max(b.ground(x, y) for x in (-11, 0, 12) for y in (y0, y0 + .69)) + .04,

@@ -1,0 +1,179 @@
+{
+ "note": "CodeQL findings the gate allows (tools/ci/codeql_gate.py). findings: quality warnings and errors per rule and file, as CodeQL found them when the gate came in (0.18.0, CodeQL 2.27.6); a new file is allowed none; lower a count when you fix one, never raise one to let a new finding through (--update-allowlist rewrites this section from a run's SARIF). reviewed: security findings a person has read and found safe, with why; written by hand only.",
+ "reviewed": {
+  "cs/exposure-of-sensitive-information": {
+   "game/scripts/App.cs": {
+    "count": 1,
+    "why": "GraphicsPreset.Mobile is Godot's Mobile renderer, written to the diagnostics log; CodeQL's name heuristic reads 'Mobile' as a phone number. No personal data flows there."
+   }
+  }
+ },
+ "findings": {
+  "cs/call-to-gc": {
+   "game/scripts/Main.cs": 1
+  },
+  "cs/constant-condition": {
+   "game/scripts/Main.cs": 2
+  },
+  "cs/dereferenced-value-may-be-null": {
+   "game/scripts/hud/HudRiders.cs": 1,
+   "game/scripts/ui/RideCharts.cs": 1,
+   "game/scripts/world/Traffic.cs": 1,
+   "tests/OpenBike.Core.Tests/Session/RideSessionGhostTests.cs": 2
+  },
+  "cs/dispose-not-called-on-throw": {
+   "tests/OpenBike.Core.Tests/Riders/BotDirectorTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Rides/RideRecorderTests.cs": 2,
+   "tests/OpenBike.Core.Tests/Session/RideSessionGhostTests.cs": 3,
+   "tests/OpenBike.Core.Tests/Session/RideSessionNetworkTests.cs": 4,
+   "tests/OpenBike.Core.Tests/Sync/SyncServiceTests.cs": 1
+  },
+  "cs/equality-on-floats": {
+   "game/scripts/GhostRider.cs": 1,
+   "game/scripts/Main.cs": 2,
+   "game/scripts/MainBots.cs": 2,
+   "game/scripts/hud/Hud.cs": 2,
+   "game/scripts/hud/PaceGroupPanel.cs": 1,
+   "game/scripts/ui/RouteMap.cs": 1,
+   "game/scripts/world/BotRiders.cs": 1,
+   "game/scripts/world/ChunkStreamer.cs": 1,
+   "game/scripts/world/Crowd.cs": 1,
+   "game/scripts/world/Planting.cs": 1,
+   "game/scripts/world/RideLook.cs": 1,
+   "game/scripts/world/SceneryBuilder.cs": 1,
+   "game/scripts/world/Traffic.cs": 3,
+   "src/OpenBike.Core/Export/GpxExporter.cs": 1,
+   "src/OpenBike.Core/Ghosts/GhostCurve.cs": 1,
+   "src/OpenBike.Core/Ghosts/LapGhosts.cs": 1,
+   "src/OpenBike.Core/Physics/RiderPhysics.cs": 1,
+   "src/OpenBike.Core/Riders/BotPack.cs": 4,
+   "src/OpenBike.Core/Riders/BotRider.cs": 1,
+   "src/OpenBike.Core/Session/RideSession.cs": 1,
+   "src/OpenBike.Core/World/Dressing.cs": 2,
+   "src/OpenBike.Core/World/NetworkCursor.cs": 1,
+   "src/OpenBike.Core/World/RoadMarkings.cs": 1,
+   "src/OpenBike.Core/World/RouteMapModel.cs": 1,
+   "src/OpenBike.Core/World/StreetFurniture.cs": 1,
+   "src/OpenBike.Core/World/Traffic.cs": 1,
+   "tests/OpenBike.Core.Tests/Riders/BotDirectorTests.cs": 7,
+   "tests/OpenBike.Core.Tests/Riders/BotTests.cs": 2,
+   "tests/OpenBike.Core.Tests/Riders/DraftModelTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Session/RideSessionNetworkTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/DressingTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/LightRigTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/NetworkLifeTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/RoadMarkingsTests.cs": 32,
+   "tests/OpenBike.Core.Tests/World/StreetFurnitureTests.cs": 1
+  },
+  "cs/local-not-disposed": {
+   "game/scripts/App.cs": 2,
+   "game/scripts/SyncStub.cs": 1,
+   "src/OpenBike.Core/Rides/FitActivityWriter.cs": 1,
+   "src/OpenBike.Core/Rides/FitRecordReader.cs": 1,
+   "src/OpenBike.Core/Sync/LoopbackOAuth.cs": 1,
+   "src/OpenBike.Core/Workouts/ZwoParser.cs": 2,
+   "tests/OpenBike.Core.Tests/Riders/BotDirectorTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Rides/FitActivityWriterTests.cs": 3,
+   "tests/OpenBike.Core.Tests/Rides/FitRecordReaderTests.cs": 8,
+   "tests/OpenBike.Core.Tests/Rides/PowerCurveTests.cs": 2,
+   "tests/OpenBike.Core.Tests/Rides/RideRecorderTests.cs": 2,
+   "tests/OpenBike.Core.Tests/Session/RideSessionTests.cs": 1
+  },
+  "cs/loss-of-precision": {
+   "game/scripts/ui/RideCharts.cs": 1,
+   "game/scripts/world/BotRiders.cs": 4,
+   "src/OpenBike.Core/Riders/BotRace.cs": 1,
+   "src/OpenBike.Core/Workouts/RampTest.cs": 1,
+   "src/OpenBike.Core/World/LondonFrontages.cs": 1,
+   "src/OpenBike.Core/World/RiderTraffic.cs": 1,
+   "src/OpenBike.Core/World/StreetFurniture.cs": 1,
+   "tests/OpenBike.Core.Tests/Camera/RideMotionTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Riders/BotTests.cs": 3,
+   "tests/OpenBike.Core.Tests/World/LondonFrontageTests.cs": 2,
+   "tests/OpenBike.Core.Tests/World/PedestrianPlacesTests.cs": 4,
+   "tests/OpenBike.Core.Tests/World/PeopleTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/RouteMapModelTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/TrafficTests.cs": 2,
+   "tests/OpenBike.Core.Tests/World/UnderstoreyTests.cs": 4,
+   "tests/OpenBike.Core.Tests/World/WorldLifeTests.cs": 3
+  },
+  "cs/misleading-indentation": {
+   "game/scripts/LaneCheck.cs": 1,
+   "game/scripts/Main.cs": 1,
+   "game/scripts/MainBots.cs": 2,
+   "game/scripts/RaceResultDialog.cs": 2,
+   "game/scripts/RideScene.cs": 1,
+   "game/scripts/hud/Hud.cs": 2,
+   "game/scripts/hud/JunctionPrompt.cs": 1,
+   "game/scripts/hud/WorkoutTrace.cs": 1,
+   "game/scripts/ui/RideCharts.cs": 1,
+   "game/scripts/ui/RouteMap.cs": 1,
+   "game/scripts/world/SceneryBuilder.cs": 4,
+   "game/scripts/world/Traffic.cs": 1,
+   "src/OpenBike.Ble.Windows/WinFtmsBike.cs": 1,
+   "src/OpenBike.Ble.Windows/WinGatt.cs": 1,
+   "src/OpenBike.Ble.Windows/WinHeartRate.cs": 1,
+   "src/OpenBike.Core/Devices/ReconnectLoop.cs": 1,
+   "src/OpenBike.Core/Riders/BotDirector.cs": 1,
+   "src/OpenBike.Core/Riders/BotPack.cs": 1,
+   "src/OpenBike.Core/Rides/FitCrc.cs": 1,
+   "src/OpenBike.Core/World/LondonFrontages.cs": 1,
+   "src/OpenBike.Core/World/NetworkCursor.cs": 1,
+   "src/OpenBike.Core/World/People.cs": 4,
+   "src/OpenBike.Core/World/RiderTraffic.cs": 3,
+   "src/OpenBike.Core/World/RoadMarkings.cs": 1,
+   "src/OpenBike.Core/World/Traffic.cs": 1,
+   "tests/OpenBike.Core.Tests/Camera/LondonCameraTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Physics/RiderPhysicsTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Riders/BotDirectorTests.cs": 5,
+   "tests/OpenBike.Core.Tests/Riders/BotTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Riders/DraftModelTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Rides/RideRecorderTests.cs": 3,
+   "tests/OpenBike.Core.Tests/World/RiderTrafficTests.cs": 1
+  },
+  "cs/useless-assignment-to-local": {
+   "src/OpenBike.Core/World/RoadMarkings.cs": 1,
+   "tests/OpenBike.Core.Tests/Ghosts/GhostRaceTests.cs": 2,
+   "tests/OpenBike.Core.Tests/Physics/TrainerControllerErgTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Riders/BotDirectorTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Session/RideSessionTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/LondonFrontageTests.cs": 1,
+   "tests/OpenBike.Core.Tests/World/NetworkLifeTests.cs": 1
+  },
+  "cs/useless-cast-to-self": {
+   "game/scripts/hud/JunctionPrompt.cs": 1,
+   "src/OpenBike.Core/Audio/RideAudio.cs": 1,
+   "src/OpenBike.Core/Ghosts/GhostCurve.cs": 1,
+   "src/OpenBike.Core/World/LaneCorridor.cs": 1,
+   "src/OpenBike.Core/World/People.cs": 1,
+   "src/OpenBike.Core/World/WorldLife.cs": 1
+  },
+  "cs/useless-upcast": {
+   "tests/OpenBike.Core.Tests/Display/HudTextTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Rides/PowerCurveTests.cs": 1,
+   "tests/OpenBike.Core.Tests/Sync/StravaClientTests.cs": 3,
+   "tests/OpenBike.Core.Tests/World/LondonFrontageTests.cs": 1
+  },
+  "py/file-not-closed": {
+   "tools/assets/glb_inspect.py": 1
+  },
+  "py/implicit-string-concatenation-in-list": {
+   "tools/worldbuild/worldbuild/facades.py": 1,
+   "tools/worldbuild/worldbuild/markings.py": 1,
+   "tools/worldbuild/worldbuild/street_furniture.py": 2
+  },
+  "py/missing-call-to-init": {
+   "tools/assets/frontages.py": 1
+  },
+  "py/non-iterable-in-for-loop": {
+   "tools/assets/glb_inspect.py": 1
+  },
+  "py/overwritten-inherited-attribute": {
+   "tools/assets/frontages.py": 4
+  },
+  "py/uninitialized-local-variable": {
+   "tools/assets/hyde_west.py": 1,
+   "tools/sfx/tests/test_repo_audio.py": 1
+  }
+ }
+}

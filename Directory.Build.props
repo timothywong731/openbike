@@ -3,5 +3,10 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- SAST: every .NET security rule (CA2xxx/CA3xxx/CA5xxx) is on, and an error through TreatWarningsAsErrors. Vulnerable
+         NuGet packages (NU1901-NU1904, transitive included) already fail the restore the same way. CA5394 (System.Random)
+         is off: scenery, bots and traffic need repeatable randomness, never cryptographic. -->
+    <AnalysisModeSecurity>All</AnalysisModeSecurity>
+    <NoWarn>$(NoWarn);CA5394</NoWarn>
   </PropertyGroup>
 </Project>

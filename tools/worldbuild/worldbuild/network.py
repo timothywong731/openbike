@@ -9,7 +9,7 @@ from shapely.geometry import LineString, Point
 from shapely.ops import substring, unary_union
 
 from .geo import bng_to_wgs84
-from .roads import chain_loop, orient_clockwise, resample, signed_area, smooth_loop, start_near
+from .roads import chain_loop, orient_clockwise, resample, signed_area, smooth_loop, start_near  # noqa: F401 (test_network reads network.signed_area)
 
 SNAP_M = 25.0     # an open road's end this close to another road joins it there
 MERGE_M = 8.0     # junction points this close are one node

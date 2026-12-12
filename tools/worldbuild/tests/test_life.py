@@ -2,7 +2,6 @@ import math
 
 import numpy as np
 import pytest
-from shapely.geometry import box
 
 from worldbuild import life
 from worldbuild.geo import bng_to_wgs84

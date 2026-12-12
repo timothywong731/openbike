@@ -224,7 +224,7 @@ def hire_bike(m, x, lod):
     """A step-through hire bike along Y, its front wheel at +Y in the dock: grey frame, a tan front carrier, no livery."""
     r = .33
     front, rear = (x, .45, r), (x, -.62, r)
-    crank, head, seat = (x, -.12, .30), (x, .28, .86), (x, -.28, .80)
+    head, seat = (x, .28, .86), (x, -.28, .80)
     wheel(m, *front, r, lod)
     wheel(m, *rear, r, lod)
     # tubes meet a little apart (never at one point: two end caps there would coincide)

@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools" / "assets"))
@@ -119,6 +120,7 @@ def test_apsley_gate_sections_reach_their_lidar_heights():
         assert abs(top - dsm) < .5, (name, top, dsm)
 
 
+@pytest.mark.needs("game/world_data/london_p1/graph.json")
 def test_memorial_gate_piers_stand_on_osm_but_clear_the_constitution_hill_corridor():
     graph = json.loads((ROOT / "game/world_data/london_p1/graph.json").read_text(encoding="utf-8"))
     road = next(e for e in graph["edges"] if e["id"] == "constitution-hill")

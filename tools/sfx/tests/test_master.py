@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 spec = importlib.util.spec_from_file_location("master", Path(__file__).parent.parent / "master.py")
 m = importlib.util.module_from_spec(spec)
@@ -102,12 +103,14 @@ def read_wav(path):
         return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float64) / 32768
 
 
+@pytest.mark.needs("game/assets/sfx/roll_asphalt_loop.wav")  # the loops are git-ignored: without them the loop below checks nothing
 def test_tyre_loops_keep_one_tone_all_the_way_round():
     # these play all ride long: a top band that bursts in once a loop (one take swung 15 dB) is heard every ~6 s
     for p in sorted(SFX.glob("roll_*_loop.wav")):
         assert m.top_swing(read_wav(p)) <= 3, p.name
 
 
+@pytest.mark.needs("game/assets/sfx/bus_pass.wav", "game/assets/sfx/cab_pass.wav")
 def test_pass_bys_peak_about_where_car_pass_does():
     # a pass-by plays once, where the car is when it comes within 15 m: the loudest moment wants to land as it passes, ~1.3 s on
     for name in ("bus_pass.wav", "cab_pass.wav"):

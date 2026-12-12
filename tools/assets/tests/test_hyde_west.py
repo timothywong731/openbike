@@ -124,6 +124,7 @@ def test_brick_reads_dark_red_brown_not_orange():
     assert (h0 > 352 or h0 < 8) and .35 < s0 < .5 and .33 < v0 < .43, (h0, s0, v0)
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 def test_gate_is_grey_concrete_under_a_pale_carved_tympanum(barracks):
     """The photographs: the gate's piers (each a pair of posts), beam and cornices grey board-marked concrete, only the carving
     pale; nothing of the gate near white (0.17's single Portland tone and white clock burnt out at golden hour)."""
@@ -195,6 +196,7 @@ def wall_crossings():
     return out
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 def test_wall_opens_wherever_a_mapped_way_crosses_it(barracks):
     """No brick or stone from 0.3 m over the way to 4 m over the higher of the way and South Carriage Drive (the wall's coping
     follows the drive), across the way's width (a footpath taken as 2 m): the drives (447322474 through the park gate, 1561941733
@@ -243,6 +245,7 @@ def solid_along_wall(barracks, step=.05):
     return pts[:, 0], solid
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 def test_wall_meets_the_blocks_and_the_gate_without_slots(barracks):
     """The wall's line is closed (wall, gate or building) everywhere but at the mapped ways that cross it: no slot where the wall
     meets a block or the gate's side panels (0.15: 1-2 m slots from the 2 m sampling and the 0.4 m footprint offset)."""
@@ -461,6 +464,7 @@ def in_ring(ring, e, n):
     return bool(np.sum(cross & (e < x0 + (x1 - x0) * (n - y0) / np.where(y1 == y0, 1, y1 - y0))) % 2)
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 @pytest.mark.parametrize("x", DRY_ARCHES)
 def test_dry_arches_stand_on_the_banks(x):
     """No game water (the OSM lake, which the LiDAR's banks confirm) reaches under a footway arch, face to face."""
@@ -472,6 +476,7 @@ def test_dry_arches_stand_on_the_banks(x):
             assert not any(in_ring(r, e, n) for r in rings), (x + dx, y)
 
 
+@pytest.mark.needs("game/world_data/london_p1")
 @pytest.mark.parametrize("x", [RIVER_ARCHES[0] - 7.0, RIVER_ARCHES[-1] + 7.0])
 def test_end_arches_span_the_water_to_the_banks(x):
     """The lake runs under the outer river arches up to their springings: the abutments meet the banks (0.15's arches stopped
