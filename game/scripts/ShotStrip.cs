@@ -8,8 +8,8 @@ namespace OpenBike;
 /// and how they can; with none, how to take them. Thumbnails load off the main thread.</summary>
 public partial class ShotStrip : VBoxContainer {
   const int ThumbW = 192, ThumbH = 108; // canvas px (16:9); loaded at 2x, sharp on a 1440p screen
-  const string UploadNote = "Strava and intervals.icu take photos only on their own sites: Upload to Strava manually opens this folder with "
-    + "the ride file and these shots selected, ready to drag onto the activity.";
+  const string UploadNote = "Strava and intervals.icu don't take photos from apps: add these on the activity's page once the ride is up (View), "
+    + "using Open folder. Not connected? Upload to Strava manually opens Strava's upload page and this folder with the ride file and the shots selected.";
   const string NoneNote = "No screenshots this ride: press F12, or the camera button on the ride's action bar, to keep the view with the HUD.";
   readonly List<string> _shots;
   readonly List<Button> _thumbs = new();

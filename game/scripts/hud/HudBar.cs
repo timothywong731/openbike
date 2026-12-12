@@ -90,7 +90,7 @@ public partial class Hud {
   public void Screenshot() {
     var path = RideShots.Capture(GetViewport());
     if (path is null) Ui.Sfx("ui_close");
-    Toast(path is null ? "Screenshot failed" : "Screenshot saved", path is null ? Ui.Bad : Colors.White, 2);
+    Toast(path is null ? "Screenshot limit: 99 a ride" : "Screenshot saved", path is null ? Ui.Bad : Colors.White, 2);
   }
 
   /// <summary>A short message above the action bar (screenshots, End's first tap).</summary>

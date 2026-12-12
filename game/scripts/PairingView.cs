@@ -97,13 +97,13 @@ public partial class PairingView : Control {
   }
 
   /// <summary>Controls: the Atom's shifters and buttons work inside the bike (the gear changes the resistance it applies to the gradient
-  /// OpenBike sends in SIM mode), so this tile only says so; it is not a button.</summary>
+  /// OpenBike sends whenever ERG is off), so this tile only says so; it is not a button.</summary>
   static Control ControlsTile() {
-    var p = new PanelContainer { CustomMinimumSize = new Vector2(TileW, TileH), Name = "ControlsTile", TooltipText = "The Atom's shifters change gear inside the bike. Ride in SIM mode (not ERG) and the gears work as on the road." };
+    var p = new PanelContainer { CustomMinimumSize = new Vector2(TileW, TileH), Name = "ControlsTile", TooltipText = "The Atom's shifters change gear inside the bike: in free rides, races and workouts with ERG off (press E). In ERG the trainer holds the target whatever the gear." };
     p.AddThemeStyleboxOverride("panel", CardStyle(Ui.Panel, Ui.Blue));
     var body = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; body.AddThemeConstantOverride("separation", 4);
     var g = new Glyph { Icon = Glyph.Kind.Shifter, CustomMinimumSize = new Vector2(84, 84), SizeFlagsHorizontal = SizeFlags.ShrinkCenter }; body.AddChild(g);
-    var l = Ui.Label("Your Atom's shifters change gear inside the bike. They work in SIM mode.", "Small", wrap: true); l.HorizontalAlignment = HorizontalAlignment.Center; body.AddChild(l);
+    var l = Ui.Label("Your Atom's shifters change gear inside the bike. They work whenever ERG is off.", "Small", wrap: true); l.HorizontalAlignment = HorizontalAlignment.Center; body.AddChild(l);
     var frame = Frame("Controls", body, out var box, out var strip, out var tick);
     strip.Text = "BUILT IN"; tick.Tint = Colors.White; box.AddThemeStyleboxOverride("panel", StripStyle(Ui.Blue));
     p.AddChild(frame);
