@@ -33,5 +33,13 @@
   "staple-inn": {"ways": [172088071], "site": [531128, 181585], "ground": 20, "eaves": 36, "levels": 4, "wall": "cream", "outline": [[5, 6], [-5, 6], [-5, -6], [5, -5]]},
   "orchard-house": {"ways": [350425951], "site": [528158, 181120], "ground": 25, "eaves": 48, "levels": 5, "wall": "sand", "outline": [[8, -56], [36, -52], [38, -48], [5, 55], [-12, 50], [-8, 37], [-44, 26], [-36, -5], [-19, -8], [-18, -17], [1, -13]]},
   "cenotaph": {"ways": [], "site": [530159, 179858], "ground": 4.7, "eaves": 15.7, "levels": 0, "wall": "limestone", "outline": []},
-  "downing-gates": {"ways": [], "site": [530133, 179913.5], "ground": 3.8, "eaves": 7.5, "levels": 0, "wall": "iron", "outline": []}
+  "downing-gates": {"ways": [], "site": [530133, 179913.5], "ground": 3.8, "eaves": 7.5, "levels": 0, "wall": "iron", "outline": []},
+  "quadrant-south": {"ways": [183994034, 289660524], "site": [529486, 180622], "ground": 19.7, "eaves": 43.3, "levels": 5, "wall": "limestone", "outline": [[37, 8], [25, 29], [7, 19], [-9, 13], [-26, 9], [-35, 7], [-22, -24]], "front": 5},
+  "quadrant-piccadilly": {"ways": [290406000], "site": [529466, 180677], "ground": 21, "eaves": 44.6, "levels": 5, "wall": "limestone", "outline": [[-36, -25], [-28, -24], [-13, -21], [5, -17], [18, -12], [36, -4], [38, -7], [54, 2], [51, 12], [22, 18], [-46, 22], [-48, 17], [-32, -13]], "front": 7},
+  "quadrant-north": {"ways": [210449303], "site": [529374, 180677], "ground": 21.4, "eaves": 45.0, "levels": 5, "wall": "limestone", "outline": [[-55, 10], [-41, 1], [-16, -13], [-3, -18], [13, -22], [28, -25], [41, -25], [56, -25], [34, 20], [1, 26], [-27, 24], [-54, 18]], "front": 7},
+  "quadrant-air": {"ways": [290461919], "site": [529354, 180619], "ground": 20.2, "eaves": 43.8, "levels": 5, "wall": "limestone", "outline": [[29, 12], [12.48, 16.23], [-3.24, 21.64], [-18.42, 28], [-26, 32], [-30, 23], [-23, 19], [0, -26], [36, -12], [27, 4]], "front": 4},
+  "quadrant-victory": {"ways": [290461918, 290461913], "site": [529296, 180652], "ground": 20.6, "eaves": 44.2, "levels": 5, "wall": "limestone", "outline": [[32, -1], [19, 7], [7, 16], [-9, 33], [-14, 35], [-25, 31], [-6, -32], [28, -10]], "front": 4},
+  "quadrant-return": {"ways": [289660527], "site": [529415, 180617], "ground": 20.1, "eaves": 46.9, "levels": 5, "wall": "limestone", "outline": [[34, -1], [29, 11], [0, 10], [-17, 11], [-32, 14], [-34, 6], [-28, 4], [-17, -16], [7, -6], [9, -10]], "front": 4},
+  "victoria-station": {"ways": [6036811], "site": [528934, 179003], "ground": 4.5, "eaves": 18.2, "levels": 2, "wall": "brick", "outline": [[67, 38], [-42, 76], [-53, 70], [-95, -33], [30, -81], [90, -20]]},
+  "nova-south": {"ways": [451259201], "site": [528967, 179194], "ground": 4.6, "eaves": 74, "levels": 17, "wall": "glass", "outline": [[-15, 32], [-36, -24], [28, -33], [40, 29]]}
 }

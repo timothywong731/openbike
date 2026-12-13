@@ -11,19 +11,19 @@ public class HeritageSiteTests
      "assets": [
       {"name": "admiralty-arch", "kit_only": true, "mall": true, "site": {"e": 529967.8, "n": 180310.29}},
       {"name": "marble-arch", "kit_only": true, "site": {"e": 527852, "n": 180968}},
-      {"name": "tower-bridge", "kit_only": true, "lod1": true, "site": {"e": 533670.31, "n": 180265.24}},
+      {"name": "tower-bridge", "kit_only": true, "site": {"e": 533670.31, "n": 180265.24}},
       {"name": "unsited", "kit_only": true}
      ]
     }
     """;
 
     [Fact]
-    public void Parse_TheSitedModelsInOrder_WithTheMallAndFarLodFlags()
+    public void Parse_TheSitedModelsInOrder_WithTheMallFlag()
     {
         var (dir, sites) = HeritageSite.Parse(Json);
         Assert.Equal("res://assets/models/landmarks/", dir);
         Assert.Equal([new HeritageSite("admiralty-arch", 529967.8, 180310.29, true), new HeritageSite("marble-arch", 527852, 180968, false),
-            new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true)], sites);
+            new HeritageSite("tower-bridge", 533670.31, 180265.24)], sites);
     }
 
     [Fact]
@@ -57,10 +57,10 @@ public class HeritageSiteTests
                 Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));
             }
             var location = plot.Value.GetProperty("site");
-            Assert.Contains(new HeritageSite(plot.Name, location[0].GetDouble(), location[1].GetDouble(), false, true), sites);
+            Assert.Contains(new HeritageSite(plot.Name, location[0].GetDouble(), location[1].GetDouble()), sites);
             return plot.Name;
         }).ToArray();
-        Assert.Equal(35, districts.Length);
+        Assert.Equal(43, districts.Length);
         Assert.Equal(53 + wharf.Length + districts.Length, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
@@ -71,20 +71,16 @@ public class HeritageSiteTests
         Assert.Contains(new HeritageSite("nelson-column", 530018.74, 180419.57, false), sites);
         Assert.Contains(new HeritageSite("trafalgar-square", 529989, 180525, false), sites);
         Assert.All(sites, s => Assert.True(s.E is > 516000 and < 538500 && s.N is > 170000 and < 184000, s.Name));   // London network BNG
-        // The Shard has just 124 triangles. The other new sites have a separate skyline model.
-        string[] paired = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england",
-            "palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey",
-            "one-canada-square", "eight-canada-square", "newfoundland", "one-park-drive", "royal-albert-hall",
-            "great-pagoda", "palm-house", "richmond-gate-lodge", "hammersmith-bridge", "albert-bridge", .. wharf,
-            "adams-plaza", "station-clocks", "bank-street-quay", "churchill-quay", "cabot-fountain", .. districts];
-        Assert.Equal(paired, sites.Where(s => s.Lod1).Select(s => s.Name));
-        Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true), sites);
-        Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44, false, true), sites);
+        Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24), sites);
+        Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44), sites);
         Assert.Contains(new HeritageSite("the-shard", 532907.75, 180121.57), sites);
-        Assert.False(File.Exists(Path.Combine(root, "game/assets/models/landmarks/the-shard-lod1.glb")));
-        foreach (var name in paired)
-            foreach (var file in new[] { name, name + "-lod1" })
-                Assert.True(File.Exists(Path.Combine(root, "game/assets/models/landmarks", file + ".glb")), file);
+        var folder = Path.Combine(root, "game/assets/models/landmarks");
+        Assert.Empty(Directory.EnumerateFiles(folder, "*-lod1.glb*"));
+        foreach (var site in sites)
+            Assert.True(File.Exists(Path.Combine(folder, site.Name + ".glb")), site.Name);
+        // Includes Regent's Park and Palace models placed outside the heritage manifest.
+        foreach (var model in Directory.EnumerateFiles(folder, "*.glb"))
+            Assert.Contains("meshes/generate_lods=false", File.ReadAllLines(model + ".import"));
     }
 
     static HeritageSite Shipped(string name)

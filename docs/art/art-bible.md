@@ -159,7 +159,7 @@ track's decals). Then:
 
 ## 5. LODs, impostors and budgets
 
-Triangles per GLB (after triangulation). LOD1 is a separate GLB, `<name>-lod1.glb`, built by the same script from the same parts with
+Triangles per GLB (after triangulation). For families with multiple models per asset, LOD1 is a separate GLB, `<name>-lod1.glb`, built by the same script from the same parts with
 fewer sides and no detail under 0.1 m; it keeps the LOD0 outline (grow parts slightly where sides are dropped, as `trees.py` does).
 Trees are the exception: a species' variants share variant 0's LOD1 (the blossoming cherry, never placed in the summer scene, keeps its
 own; `game/assets/manifest/trees.json` "far"), so a tile's far trees batch by species (`TileTreeSteps`).
@@ -185,21 +185,20 @@ people, landmarks) switch on their own distance.
 | shrub, groundcover | 250 m tile | 1500 | 500 | 217 m +-20 | 350 m | off | 518-1476 |
 | tree (M7) | 250 m tile | 3500 | 1200 | 320 m +-40 (`TileTreeSteps`) | 800 m | Medium+ | 3350-3454 / 1104-1160 |
 | frontage module | 500 m (a chunk, `FrontageDressing`; M12 measured 250 m cells: +4 to +12 draw calls a route for no fewer primitives, so 500 m stays) | 4500 | 1500 (not built: needs per-tile switching inside the 500 m batch) | 250 m | 1500 m + the batch's radius (`FrontageDressing`) | on | 810-4507 |
-| hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
+| hero landmark | one node | 50 000 | none | none | 1500–6000 m | on | 1610-45 433 |
 | vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
 
-- **Hero far LODs and the skyline cull** (`HeritageDressing`): a hero with an authored `-lod1` (at most 4 000 triangles; the City
-  heroes) keeps its LOD0, which stays within the 15 000-triangle middle budget, to 600 m plus half its plan extent, then shows the
-  `-lod1`, with 10 m fades. A hero is culled at 1500 m, or at 20 m per metre of its height up to 6000 m: Hyde Park Barracks (100.6 m
-  tall) at 2013 m, St Paul's (110.6 m) at 2213 m, the Shard at 6000 m. The Shard (124 triangles) has no far LOD.
-- **Impostors** (a camera-facing quad or an 8-view octahedral card) are for trees and landmarks beyond their LOD1 cull, when the far
+- **Landmarks** use a single full-detail mesh throughout their visible range. Set `meshes/generate_lods=false` in each
+  `landmarks/*.glb.import`. Retain shadow meshes. `HeritageDressing` culls at 20 times the building height, clamped to
+  1500–6000 m. Palace and Regent’s Park scenes keep their own cull distances.
+- **Impostors** (a camera-facing quad or an 8-view octahedral card) are for trees beyond their LOD1 cull, when the far
   ground needs them. Not built yet; budget 2 triangles, one shared atlas per family.
 - **Draw calls**: an asset is one mesh with one material (two at most, section 3), placed as MultiMesh batches per 150-250 m tile. A
   new asset family adds draw calls per tile in view; check the perf gate's draw-call count (795 at 0.11.0;
   877-879 at 0.13 on regents-hyde-park, Forward+ High, with the street, park and life kits).
 - The scripts assert their budgets when they build (`KitMesh.finish(name, budget)`), and `build_assets.py` reports each GLB's count.
 
-**Hero LOD audit (M12, 0.17.0; refreshed in wave G, 0.18.0).** No hero has an authored LOD1: each draws its one GLB to 1500 m
+**Historical measurements before landmark simplification was disabled (M12, 0.17.0; refreshed in wave G, 0.18.0).** No hero has an authored LOD1: each draws its one GLB to 1500 m
 (`HeritageDressing`, `PalaceDressing`) or 2000 m (`RegentsDressing`) on Godot's import-generated LODs (`generate_lods`, the High
 preset's 1 px threshold). Audited with a scratch harness: each GLB alone in golden-hour light from the WSW, 1920x1080, the camera 1.7 m
 above its base at 150, 300, 600 and 1000 m, triangles drawn with the LOD threshold at 1 px and at 0, and the two frames compared. Wave

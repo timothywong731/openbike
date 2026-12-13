@@ -22,12 +22,11 @@ HERITAGE = {a["name"]: a for a in json.loads((ROOT / "game/assets/manifest/herit
 MODELS = {"tower-bridge": "tower-bridge", "tower-of-london": "tower-of-london", "st-pauls-cathedral": "st-pauls",
           "royal-exchange": "royal-exchange", "bank-of-england": "bank-of-england", "the-shard": "the-shard"}
 LANE, LOW, HIGH = 1.9, .15, 2.3   # game/scripts/LaneCheck.cs
-LODS = {m: ("",) if m == "the-shard" else ("", "-lod1") for m in MODELS}   # the Shard's 124 triangles need no far LOD
 
 
-def framed(model, suffix=""):
+def framed(model):
     """The model's triangles in its survey frame: x across, y along its bearing, z metres OD."""
-    mesh = glb_inspect.combine(glb_inspect.load(LANDMARKS / f"{model}{suffix}.glb"))
+    mesh = glb_inspect.combine(glb_inspect.load(LANDMARKS / f"{model}.glb"))
     b = math.radians(SURVEY[MODELS[model]]["bearing"])
     e, n, h = mesh.vertices[:, 0], -mesh.vertices[:, 2], mesh.vertices[:, 1]
     v = np.stack([e * math.cos(b) - n * math.sin(b), e * math.sin(b) + n * math.cos(b), h], 1)
@@ -35,20 +34,17 @@ def framed(model, suffix=""):
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_sited_at_the_survey_origin_with_a_far_lod(model):
+def test_sited_at_the_survey_origin(model):
     entry = HERITAGE[model]
     assert (entry["site"]["e"], entry["site"]["n"]) == tuple(SURVEY[MODELS[model]]["origin"])
-    assert entry.get("kit_only") and bool(entry.get("lod1")) == ("-lod1" in LODS[model])
-    assert (LANDMARKS / f"{model}-lod1.glb").exists() == ("-lod1" in LODS[model])
-    near, far = (len(framed(model, s)[1]) for s in ("", LODS[model][-1]))
-    assert near <= 20000 and far <= 4000 and far <= near            # art bible: well inside a hero's 50k and its 4k far LOD
+    assert entry.get("kit_only") and "lod1" not in entry
+    assert len(framed(model)[1]) <= 20000
 
 
 @pytest.mark.parametrize("model", MODELS)
 def test_every_primitive_carries_the_finish(model):
-    for suffix in LODS[model]:
-        gltf, _ = _glb_helpers.read(LANDMARKS / f"{model}{suffix}.glb")
-        assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"]), (model, suffix)
+    gltf, _ = _glb_helpers.read(LANDMARKS / f"{model}.glb")
+    assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"]), (model)
 
 
 @pytest.mark.parametrize("model, top, tol", [
@@ -61,7 +57,6 @@ def test_every_primitive_carries_the_finish(model):
 ])
 def test_tops_match_the_lidar(model, top, tol):
     assert abs(framed(model)[0][:, 2].max() - top) < tol
-    assert top - 2.5 < framed(model, LODS[model][-1])[0][:, 2].max() < top + tol   # the far LOD drops the vanes and finials
 
 
 def test_st_pauls_ball_stands_where_the_dsm_peaks():
@@ -102,10 +97,10 @@ def dtm(e, n):
     return out
 
 
-def underside(model, suffix, cell=.5):
+def underside(model, cell=.5):
     """The model's lowest surface over a grid of its plan (a vertical line through each cell's centre; inf off the plan), and the
     cells' BNG e and n."""
-    mesh = glb_inspect.combine(glb_inspect.load(LANDMARKS / f"{model}{suffix}.glb"))
+    mesh = glb_inspect.combine(glb_inspect.load(LANDMARKS / f"{model}.glb"))
     e0, n0 = SURVEY[MODELS[model]]["origin"]
     v = mesh.vertices
     tri = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)[mesh.faces]          # x east, y north, z up, from the origin
@@ -134,17 +129,17 @@ def grow(mask, k, outside=False):
 
 
 @pytest.mark.skipif(not (LIDAR / "dtm").exists(), reason="needs the EA LiDAR tiles (./build.ps1 -World)")
-@pytest.mark.parametrize("model, suffix", [(m, s) for m in MODELS if m != "tower-bridge" for s in LODS[m]])   # the bridge spans the river
-def test_nothing_hangs_just_over_the_ground(model, suffix):
+@pytest.mark.parametrize("model", [m for m in MODELS if m != "tower-bridge"])   # the bridge spans the river
+def test_nothing_hangs_just_over_the_ground(model):
     """Round the plan's edge (its outer metre) every part that comes down near the street reaches it: the lowest surface is in the
     ground (at most 0.3 m over the DTM) or a clear overhang 3.5 m or more up (a cornice, an arch, the Tower's bridge). Relief on a
     wall that reaches the ground (a blind panel a few centimetres proud) is the wall's."""
-    e, n, low = underside(model, suffix)
+    e, n, low = underside(model)
     plan = np.isfinite(low)
     gap = np.where(plan, low, 0) - dtm(e.ravel(), n.ravel()).reshape(e.shape)
     grounded = plan & (gap <= .3)
     bad = plan & grow(~plan, 2, True) & (gap > .3) & (gap < 3.5) & ~grow(grounded, 1)
-    assert not bad.any(), (model + suffix, int(bad.sum()), np.column_stack([e[bad], n[bad], gap[bad]])[np.argsort(-gap[bad])][:4].round(2).tolist())
+    assert not bad.any(), (model, int(bad.sum()), np.column_stack([e[bad], n[bad], gap[bad]])[np.argsort(-gap[bad])][:4].round(2).tolist())
 
 
 def corridor(pts, lift=0.0):
@@ -189,28 +184,27 @@ def near(tris, pts, reach=4.0):
 def test_lane_corridors_of_every_mapped_road_are_clear(model):
     """The lane rule along each OSM carriageway near the landmark, at the survey's road heights (DTM; the deck's DSM profile on
     Tower Bridge, there also 0.35 m either way, for the network's own deck heights)."""
-    for suffix in LODS[model]:
-        verts, tris = framed(model, suffix)
-        for road in SURVEY[MODELS[model]]["roads"]:
-            pts = road["pts"]
-            local = near(tris, pts)
-            if not len(local):
+    verts, tris = framed(model)
+    for road in SURVEY[MODELS[model]]["roads"]:
+        pts = road["pts"]
+        local = near(tris, pts)
+        if not len(local):
+            continue
+        for lift in (-.35, 0, .35) if road["bridge"] and model == "tower-bridge" else (0,):
+            starts, ends = corridor(pts, lift)
+            hits = glb_inspect._segment_hits(starts, ends, local, each=True)
+            assert not hits.any(), (model, road["id"], lift, starts[hits][:3].round(2).tolist())
+        # nothing small enough to slip between the segments: no vertex inside the lane volume
+        p = np.array(pts)
+        for a, b in zip(p[:-1], p[1:]):
+            d = b[:2] - a[:2]
+            length = float(np.hypot(*d))
+            if length < 1e-6:
                 continue
-            for lift in (-.35, 0, .35) if road["bridge"] and model == "tower-bridge" else (0,):
-                starts, ends = corridor(pts, lift)
-                hits = glb_inspect._segment_hits(starts, ends, local, each=True)
-                assert not hits.any(), (model + suffix, road["id"], lift, starts[hits][:3].round(2).tolist())
-            # nothing small enough to slip between the segments: no vertex inside the lane volume
-            p = np.array(pts)
-            for a, b in zip(p[:-1], p[1:]):
-                d = b[:2] - a[:2]
-                length = float(np.hypot(*d))
-                if length < 1e-6:
-                    continue
-                rel = verts[:, :2] - a[:2]
-                t = np.clip(rel @ d / length ** 2, 0, 1)
-                off = np.hypot(*(rel - t[:, None] * d).T)
-                lift = verts[:, 2] - (a[2] + t * (b[2] - a[2]))
-                pad = .35 if road["bridge"] and model == "tower-bridge" else 0
-                inside = (off < LANE) & (lift > LOW - pad) & (lift < HIGH + pad)
-                assert not inside.any(), (model + suffix, road["id"], verts[inside][:3].round(2).tolist())
+            rel = verts[:, :2] - a[:2]
+            t = np.clip(rel @ d / length ** 2, 0, 1)
+            off = np.hypot(*(rel - t[:, None] * d).T)
+            lift = verts[:, 2] - (a[2] + t * (b[2] - a[2]))
+            pad = .35 if road["bridge"] and model == "tower-bridge" else 0
+            inside = (off < LANE) & (lift > LOW - pad) & (lift < HIGH + pad)
+            assert not inside.any(), (model, road["id"], verts[inside][:3].round(2).tolist())
