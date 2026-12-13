@@ -8,7 +8,7 @@ from pathlib import Path
 import bpy
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from city_landmarks import export, lathe, obox, prism, rod, solid
+from city_landmarks import export, lathe, rod, solid
 from urban import COLORS, MATERIALS, KitMesh, linear, make_material
 from wharf import PAINT
 

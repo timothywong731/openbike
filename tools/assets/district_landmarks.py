@@ -323,7 +323,7 @@ def entrance(m, name, p, w, far):
 
 
 def roof(m, name, p, far):
-    t, outline = p["eaves"], p["outline"]
+    t = p["eaves"]
     if name in {"st-anne-kew", "christ-saviour"}:
         kew = name=="st-anne-kew"
         x, y = (-17, -6) if kew else (-15, -5)

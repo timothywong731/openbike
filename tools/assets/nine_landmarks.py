@@ -11,7 +11,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "worldbuild")]
-from city_landmarks import box, lathe, obox, prism, rod, slab_y, solid, export, PALETTE
+from city_landmarks import lathe, obox, prism, rod, slab_y, solid, export, PALETTE
 from urban import COLORS, MATERIALS, KitMesh, linear, make_material
 from worldbuild.bridges import SPANS
 
