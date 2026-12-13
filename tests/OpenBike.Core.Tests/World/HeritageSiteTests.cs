@@ -34,13 +34,13 @@ public class HeritageSiteTests
     }
 
     [Fact]
-    public void ShippedManifest_IsHeritageDressingsThirtyThreeSites_AdmiraltyArchAloneOnTheMall()
+    public void ShippedManifest_IsHeritageDressingsSites_AdmiraltyArchAloneOnTheMall()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
         var (dir, sites) = HeritageSite.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json")));
         Assert.Equal("res://assets/models/landmarks/", dir);
-        Assert.Equal(33, sites.Length);
+        Assert.Equal(38, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
@@ -51,13 +51,14 @@ public class HeritageSiteTests
         Assert.Contains(new HeritageSite("trafalgar-square", 529989, 180525, false), sites);
         Assert.All(sites, s => Assert.True(s.E is > 525000 and < 534000 && s.N is > 178000 and < 184000, s.Name));   // central London BNG
         // the City and the river (tools/assets/city_survey.json's origins), each but the Shard (124 triangles) with its authored far LOD
-        string[] city = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england"];
-        Assert.Equal(city, sites.Where(s => s.Lod1).Select(s => s.Name));
+        string[] paired = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england",
+            "palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey"];
+        Assert.Equal(paired, sites.Where(s => s.Lod1).Select(s => s.Name));
         Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true), sites);
         Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44, false, true), sites);
         Assert.Contains(new HeritageSite("the-shard", 532907.75, 180121.57), sites);
         Assert.False(File.Exists(Path.Combine(root, "game/assets/models/landmarks/the-shard-lod1.glb")));
-        foreach (var name in city)
+        foreach (var name in paired)
             foreach (var file in new[] { name, name + "-lod1" })
                 Assert.True(File.Exists(Path.Combine(root, "game/assets/models/landmarks", file + ".glb")), file);
     }

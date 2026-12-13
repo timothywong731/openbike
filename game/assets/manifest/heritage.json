@@ -33,6 +33,11 @@
   {"name": "st-pauls-cathedral", "kit_only": true, "lod1": true, "site": {"e": 532054.4, "n": 181142.44}},
   {"name": "royal-exchange", "kit_only": true, "lod1": true, "site": {"e": 532830.48, "n": 181145.6}},
   {"name": "bank-of-england", "kit_only": true, "lod1": true, "site": {"e": 532732.57, "n": 181205.28}},
-  {"name": "the-shard", "kit_only": true, "site": {"e": 532907.75, "n": 180121.57}}
+  {"name": "the-shard", "kit_only": true, "site": {"e": 532907.75, "n": 180121.57}},
+  {"name": "palace-of-westminster", "kit_only": true, "lod1": true, "site": {"e": 530275.0, "n": 179495.0}},
+  {"name": "westminster-bridge", "kit_only": true, "lod1": true, "site": {"e": 530464.65, "n": 179663.1}},
+  {"name": "london-eye", "kit_only": true, "lod1": true, "site": {"e": 530604.1, "n": 179943.3}},
+  {"name": "county-hall", "kit_only": true, "lod1": true, "site": {"e": 530660.0, "n": 179795.0}},
+  {"name": "westminster-abbey", "kit_only": true, "lod1": true, "site": {"e": 530080.0, "n": 179491.0}}
  ]
 }

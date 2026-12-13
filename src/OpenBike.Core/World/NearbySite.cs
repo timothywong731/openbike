@@ -66,6 +66,13 @@ public static class NearbySite
         "osm-367646970" or "osm-367646971" => "royal-exchange",
         "osm-553472" => "bank-of-england",
         "osm-31110737" => "the-shard",
+        // Westminster (the nine routes): the Palace (its relation and the ways of its towers, halls and ranges), the London Eye
+        // (wheel, pier and ticket hall), County Hall (relation and main way) and the Abbey. Westminster Bridge has no footprint to replace.
+        "osm-1567699" or "osm-123557148" or "osm-367642689" or "osm-367642704" or "osm-367642699" or "osm-367642700" or "osm-5465171"
+            or "osm-367642706" or "osm-367642724" => "palace-of-westminster",
+        "osm-204068874" or "osm-153273222" or "osm-1133007198" => "london-eye",
+        "osm-1789966" or "osm-315860437" => "county-hall",
+        "osm-364313092" => "westminster-abbey",   // the church (its cloisters, chapter house and school stay the network's)
         _ => null
     };
 
