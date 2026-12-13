@@ -47,8 +47,8 @@ public class HeritageSiteTests
             Assert.False(NearbySite.Replaces("london_p1", "osm-" + plot.Name, new HashSet<string>()));
             return name;
         }).ToArray();
-        Assert.Equal(70, wharf.Length);
-        Assert.Equal(48 + wharf.Length, sites.Length);
+        Assert.Equal(72, wharf.Length);
+        Assert.Equal(53 + wharf.Length, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
@@ -62,7 +62,8 @@ public class HeritageSiteTests
         string[] paired = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england",
             "palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey",
             "one-canada-square", "eight-canada-square", "newfoundland", "one-park-drive", "royal-albert-hall",
-            "great-pagoda", "palm-house", "richmond-gate-lodge", "hammersmith-bridge", "albert-bridge", .. wharf];
+            "great-pagoda", "palm-house", "richmond-gate-lodge", "hammersmith-bridge", "albert-bridge", .. wharf,
+            "adams-plaza", "station-clocks", "bank-street-quay", "churchill-quay", "cabot-fountain"];
         Assert.Equal(paired, sites.Where(s => s.Lod1).Select(s => s.Name));
         Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true), sites);
         Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44, false, true), sites);

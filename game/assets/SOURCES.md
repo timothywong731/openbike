@@ -126,3 +126,5 @@ ElevenLabs terms (checked 2026-12-07; Terms of Service and the Sound Effects ter
 ## Western rides and Docklands
 
 The additional London models and their distant variants in `models/landmarks/` are original scripted Blender geometry from `tools/assets/nine_landmarks.py` and `tools/assets/wharf.py`. For OpenStreetMap attribution (ODbL), Environment Agency LiDAR (OGL v3), Historic England entries and survey details see [landmark sources](../../content/landmarks/SOURCES.md#western-rides-and-docklands-december-2026).
+
+The same sources cover the public spaces from `tools/assets/wharf_public.py`, including the clock row, fountain, Adams Plaza and the two quays.

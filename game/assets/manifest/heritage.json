@@ -118,6 +118,13 @@
   {"name": "ostro", "kit_only": true, "lod1": true, "site": {"e": 537563.39, "n": 179701.33}},
   {"name": "sirocco", "kit_only": true, "lod1": true, "site": {"e": 537599.1, "n": 179668.92}},
   {"name": "maine", "kit_only": true, "lod1": true, "site": {"e": 537528.69, "n": 179667.23}},
-  {"name": "fraser-place", "kit_only": true, "lod1": true, "site": {"e": 538121.32, "n": 180318.16}}
+  {"name": "fraser-place", "kit_only": true, "lod1": true, "site": {"e": 538121.32, "n": 180318.16}},
+  {"name": "bank-street-pier", "kit_only": true, "lod1": true, "site": {"e": 537342.7, "n": 180116.36}},
+  {"name": "padium", "kit_only": true, "lod1": true, "site": {"e": 537290.28, "n": 180112.47}},
+  {"name": "adams-plaza", "kit_only": true, "lod1": true, "site": {"e": 537560, "n": 180376}},
+  {"name": "station-clocks", "kit_only": true, "lod1": true, "site": {"e": 537538, "n": 180156}},
+  {"name": "bank-street-quay", "kit_only": true, "lod1": true, "site": {"e": 537335, "n": 180152}},
+  {"name": "churchill-quay", "kit_only": true, "lod1": true, "site": {"e": 537852, "n": 180222}},
+  {"name": "cabot-fountain", "kit_only": true, "lod1": true, "site": {"e": 537313, "n": 180339}}
  ]
 }

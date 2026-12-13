@@ -319,11 +319,13 @@ MODELS = {
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATERIALS[False] = make_material("London Finish", .79, .02)
-    MATERIALS[True] = make_material("Quay Glass", .28, .12)
+    quay = make_material("Quay Glass", .28, .12)
+    window = make_material("Heritage Window", .32, .04)
     for key, value in (PALETTE | FINISH).items():
         COLORS[key] = tuple(linear(int(value[i:i+2], 16)/255) for i in (0, 2, 4))
     only = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     for name, (bearing, make) in MODELS.items():
         if not only or name in only:
+            MATERIALS[True] = window if name in {"royal-albert-hall", "palm-house"} else quay
             export(name, make(False), 15000, bearing)
             export(name+"-lod1", make(True), 4000, bearing)

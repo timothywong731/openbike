@@ -147,6 +147,8 @@ public static class NearbySite
         "osm-489800175" => "sirocco",
         "osm-489800176" => "maine",
         "osm-167524201" => "fraser-place",
+        "osm-1107719153" => "bank-street-pier",
+        "osm-1194233796" => "padium",
         "osm-372860405" => "royal-albert-hall",
         "osm-4806085" => "great-pagoda",
         "osm-4803632" => "palm-house",

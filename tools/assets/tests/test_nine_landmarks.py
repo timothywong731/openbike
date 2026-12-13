@@ -26,6 +26,11 @@ SURVEY = {
     "richmond-gate-lodge": (518490.6, 173703.9, 51.45),
     "hammersmith-bridge": (522974, 178095, 24.79),
     "albert-bridge": (527401, 177511, 33.59),
+    "adams-plaza": (537560, 180376, 20.16),
+    "station-clocks": (537538, 180156, 11.2),
+    "bank-street-quay": (537335, 180152, 12.1),
+    "churchill-quay": (537852, 180222, 11.94),
+    "cabot-fountain": (537313, 180339, 17.61),
 }
 
 
