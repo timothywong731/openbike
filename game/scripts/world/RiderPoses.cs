@@ -10,7 +10,7 @@ namespace OpenBike.World;
 /// and 0 the bike, which it never lifts. The wheels are not turned; the parts are the rig's own, faceted.</summary>
 public static class RiderPoses {
   public static ArrayMesh[] Bake() {
-    var rig = new RiderAvatar(); rig._Ready(); // built, not added to the tree
+    var rig = new RiderAvatar { PackPose = true }; rig._Ready(); // built, not added to the tree
     var parts = rig.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToArray();
     var poses = new ArrayMesh[PackRender.Poses];
     for (var k = 0; k < poses.Length; k++) {
