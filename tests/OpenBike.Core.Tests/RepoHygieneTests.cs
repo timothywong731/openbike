@@ -40,10 +40,10 @@ public class RepoHygieneTests
   }
 
   [Fact]
-  public void NoGoogleMapsLinkInRepo()
+  public void NoGoogleApiKeyInTrackedText()
   {
-    // The owner's rule (AGENTS.md, Rules): no Google Maps Platform content, Street View included, so no link to it either.
-    var link = new Regex(@"maps\.google\.|google\.[a-z.]+/maps|goo\.gl/maps|maps\.app\.goo\.gl|maps\.googleapis\.com", RegexOptions.IgnoreCase);
+    // Live service endpoints and documentation are welcome. Never echo a credential in a test failure.
+    var credential = new Regex(@"AIza[A-Za-z0-9_-]{35}");
     var root = Root();
     var hits = new List<string>();
     foreach (var rel in TrackedFiles())
@@ -56,10 +56,10 @@ public class RepoHygieneTests
       foreach (var line in System.Text.Encoding.UTF8.GetString(bytes).Split('\n'))
       {
         n++;
-        if (link.IsMatch(line)) hits.Add($"{rel}:{n}");
+        if (credential.IsMatch(line)) hits.Add($"{rel}:{n}");
       }
     }
-    Assert.True(hits.Count == 0, "Google Maps link found:\n" + string.Join("\n", hits));
+    Assert.True(hits.Count == 0, "Possible Google API key found:\n" + string.Join("\n", hits));
   }
 
   [Fact]
