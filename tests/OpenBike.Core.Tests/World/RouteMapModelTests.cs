@@ -214,7 +214,7 @@ public class RouteMapModelTests
         (double, double)[] side = [(155, 0), (155, 75)];
         var centre = LabelLayout.Place([(107, 27, 84, 17)], 224, 146, blocked, [side], 3, compact: true)[0];
         Assert.NotNull(centre);
-        var (x, y) = centre.Value;
+        var (x, y) = centre.GetValueOrDefault();
         var box = new ScreenBox(x - 42, y - 8.5, x + 42, y + 8.5);
         Assert.DoesNotContain(blocked, box.Overlaps);
         Assert.False(box.Grow(3).Hits(side[0], side[1]));
