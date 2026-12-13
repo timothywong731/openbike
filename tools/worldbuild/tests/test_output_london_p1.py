@@ -498,3 +498,18 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     assert len(real) > 3000 and (~own).sum() <= len(real) / 2000, real[~own]
     assert (step > REAL_STEP_M).sum() <= len(real) / 2000, real[step > REAL_STEP_M]
     assert (near(real) <= scatter.STEP_OUT_M + 1).mean() > 0.97   # 0.98 before the nine routes: their streets are narrower
+
+
+@pytest.mark.parametrize("edge, east, north, crown", [
+    ("westminster-bridge", 530465, 179662, 10.57),
+    ("tower-bridge", 533674, 180265, 13.65),
+    ("albert-bridge", 527401, 177511, 10.65),
+    ("hammersmith-bridge", 522974, 178095, 9),
+    ("blackfriars-bridge", 531637, 180700, 12.8),
+    ("waterloo-bridge", 530837, 180428, 14.8),
+    ("kew-bridge", 519002, 177845, 11.4),
+])
+def test_thames_road_meets_surveyed_crown(graph, edge, east, north, crown):
+    pts = next(e["points"] for e in graph["edges"] if e["id"] == edge)
+    point = min(pts, key=lambda p: math.hypot(p["e"] - east, p["n"] - north))
+    assert point["h"] == pytest.approx(crown, abs=.12)

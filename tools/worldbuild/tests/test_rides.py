@@ -117,3 +117,13 @@ def test_limit_spreads_a_step_and_keeps_a_climb():
     assert out[0] == 0 and out[-1] == 6 and out[49] < 6 and out[50] > 0
     climb = np.arange(100) * 2 * .08
     assert np.allclose(rides.limit(climb, 2.0), climb)
+
+
+def test_a_crossing_uses_the_crown_in_both_directions_but_a_path_underneath_does_not():
+    pts = np.array([(530465 + x, 179663) for x in range(-200, 201, 2)])
+    for track in [pts, pts[::-1]]:
+        _, _, h = rides.profile(track, [False] * 20 + [True] * 160 + [False] * 20, lambda p: np.full(len(p), 8.0))
+        assert h[100] == pytest.approx(10.57, abs=.05)
+        assert max(abs(np.diff(h))) <= 2 * rides.MAX_GRADE + 1e-6
+    _, _, h = rides.profile(pts, [False] * 200, lambda p: np.full(len(p), 2.0))
+    np.testing.assert_allclose(h, 2.0)

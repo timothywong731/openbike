@@ -15,7 +15,7 @@ it as a loop (Wellington Arch to Buckingham Palace, back by Constitution Hill).
 The legs no configured road rides are cut into new roads ("chains") wherever rides part, meet, end or touch a configured road; each
 becomes a road for network.graph (`routed`: it joins the configured roads without moving them, and only at the OSM vertices it shares
 with them, so a ride passing over or under a road never meets it). A chain shorter than network.MERGE_M end to end is dropped: its
-ends are one node. Bridges along a chain are its decks: its heights run straight between the abutments (the DTM drops to the water).
+ends are one node. Bridges along a chain are its decks: use measured Thames crowns or interpolate between the abutments (the DTM drops to the water).
 """
 import heapq
 import math
@@ -26,8 +26,9 @@ from collections import Counter, defaultdict
 import numpy as np
 from shapely.geometry import LineString, Point
 
+from .bridges import fit_decks
 from .geo import wgs84_to_bng
-from .network import BIKES_IN, MERGE_M, _key
+from .network import MAX_GRADE, BIKES_IN, MERGE_M, _key
 from .roads import highway_width, underground
 
 # Metres are weighted by highway class: cycle tracks first, then the main roads (London's trunk roads are its high streets and
@@ -459,8 +460,6 @@ def _decompose(router, laps, roads, paths):
 
 LOOK_M = 120.0   # a bridge's end on lower ground (an approach viaduct the DTM removes too) takes the highest ground this far on,
 RISE_M = 1.0     # if it is this much higher
-MAX_GRADE = 0.12  # steeper than this is the DTM's steps, not a road (the ramps up to Westferry Circus's upper level read 38 %):
-                  # it is spread out. Compass Hill and Broomfield Hill, the steepest real climbs, stay about as they are.
 
 
 def limit(h, ds, grade=MAX_GRADE):
@@ -474,7 +473,7 @@ def limit(h, ds, grade=MAX_GRADE):
 
 
 def profile(track, legs, dtm_sample):
-    """A ride's heights along its lap (track: points; legs: bridge flags per leg): the DTM, except along bridges, which run straight
+    """A ride's heights along its lap (track: points; legs: bridge flags per leg): the DTM, except along bridges, which use DSM profiles or run straight
     from abutment to abutment (an abutment lower than the ground within LOOK_M beyond it is on an untagged approach viaduct: the
     deck runs on to that ground). -> (cumulative metres at each track point, sample metres, heights)."""
     from .elevation import smooth
@@ -500,6 +499,7 @@ def profile(track, legs, dtm_sample):
         raise ValueError("no DTM along a ride")
     h[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), h[~bad])
     h = np.where(deck & (raw > h), raw, h)   # where the DTM keeps an approach span as ground (Kew Bridge's south end), the deck rides on it
+    fit_decks(pts, deck, h)
     return cum, s, limit(smooth(h, 2.0, 15.0, closed=False), 2.0)
 
 

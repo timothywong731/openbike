@@ -54,6 +54,12 @@ public sealed class Track
         return Math.Clamp(k < 0 ? ~k - 1 : k, 0, _p.Length - 2);
     }
 
+    internal IEnumerable<double> Breaks(double start, double end)
+    {
+        for (var i = Seg(start) + 1; i < _cum.Length && _cum[i] < end - .001; i++)
+            if (_cum[i] > start + .001) yield return _cum[i];
+    }
+
     /// <summary>Position, height (0 when the points have none) and unit tangent at arc length s (clamped to the track).</summary>
     public (double E, double N, double H, double Te, double Tn) At(double s)
     {
@@ -277,7 +283,9 @@ public static class RoadMarkings
         }
         foreach (var side in new[] { -1, 1 })
         {
-            bool Ok(double s) => t.Offset(Math.Min(s, len), side * (Half(s) + 0.1)) is var (e, n) && !OnOther(e, n, 0.05) && kerbOk?.Invoke(e, n) != false;
+            // A tight return can fold its inside kerb back across the same carriageway (Westferry Road).
+            bool Ok(double s) => t.Offset(Math.Min(s, len), side * (Half(s) + 0.1)) is var (e, n)
+                && !OnOther(e, n, 0.05) && !others.Near(e, n, -0.35, tag => tag == road.Tag) && kerbOk?.Invoke(e, n) != false;
             clear[side] = Runs(Ok);
             kerbClear[side] = road.Cars || ground is null ? clear[side] : Runs(s => Ok(s) && !(Bare(s, side, 0.5) && Bare(s, side, 1.5)));
         }

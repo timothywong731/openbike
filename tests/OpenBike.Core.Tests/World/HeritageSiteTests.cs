@@ -40,7 +40,7 @@ public class HeritageSiteTests
         while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
         var (dir, sites) = HeritageSite.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json")));
         Assert.Equal("res://assets/models/landmarks/", dir);
-        Assert.Equal(38, sites.Length);
+        Assert.Equal(48, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
@@ -49,10 +49,12 @@ public class HeritageSiteTests
         Assert.Contains(new HeritageSite("wellington-arch", 528445.05, 179799.05, false), sites);
         Assert.Contains(new HeritageSite("nelson-column", 530018.74, 180419.57, false), sites);
         Assert.Contains(new HeritageSite("trafalgar-square", 529989, 180525, false), sites);
-        Assert.All(sites, s => Assert.True(s.E is > 525000 and < 534000 && s.N is > 178000 and < 184000, s.Name));   // central London BNG
-        // the City and the river (tools/assets/city_survey.json's origins), each but the Shard (124 triangles) with its authored far LOD
+        Assert.All(sites, s => Assert.True(s.E is > 516000 and < 538500 && s.N is > 170000 and < 184000, s.Name));   // London network BNG
+        // The Shard has just 124 triangles. The other new sites have a separate skyline model.
         string[] paired = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england",
-            "palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey"];
+            "palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey",
+            "one-canada-square", "eight-canada-square", "newfoundland", "one-park-drive", "royal-albert-hall",
+            "great-pagoda", "palm-house", "richmond-gate-lodge", "hammersmith-bridge", "albert-bridge"];
         Assert.Equal(paired, sites.Where(s => s.Lod1).Select(s => s.Name));
         Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true), sites);
         Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44, false, true), sites);

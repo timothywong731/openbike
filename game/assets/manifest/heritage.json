@@ -38,6 +38,16 @@
   {"name": "westminster-bridge", "kit_only": true, "lod1": true, "site": {"e": 530464.65, "n": 179663.1}},
   {"name": "london-eye", "kit_only": true, "lod1": true, "site": {"e": 530604.1, "n": 179943.3}},
   {"name": "county-hall", "kit_only": true, "lod1": true, "site": {"e": 530660.0, "n": 179795.0}},
-  {"name": "westminster-abbey", "kit_only": true, "lod1": true, "site": {"e": 530080.0, "n": 179491.0}}
+  {"name": "westminster-abbey", "kit_only": true, "lod1": true, "site": {"e": 530080.0, "n": 179491.0}},
+  {"name": "one-canada-square", "kit_only": true, "lod1": true, "site": {"e": 537550, "n": 180303.7}},
+  {"name": "eight-canada-square", "kit_only": true, "lod1": true, "site": {"e": 537693.1, "n": 180363.3}},
+  {"name": "newfoundland", "kit_only": true, "lod1": true, "site": {"e": 537165.7, "n": 180216.3}},
+  {"name": "one-park-drive", "kit_only": true, "lod1": true, "site": {"e": 537868.1, "n": 180017}},
+  {"name": "royal-albert-hall", "kit_only": true, "lod1": true, "site": {"e": 526604.2, "n": 179583}},
+  {"name": "great-pagoda", "kit_only": true, "lod1": true, "site": {"e": 518469.9, "n": 176077.3}},
+  {"name": "palm-house", "kit_only": true, "lod1": true, "site": {"e": 518655.6, "n": 176948.2}},
+  {"name": "richmond-gate-lodge", "kit_only": true, "lod1": true, "site": {"e": 518490.6, "n": 173703.9}},
+  {"name": "hammersmith-bridge", "kit_only": true, "lod1": true, "site": {"e": 522974, "n": 178095}},
+  {"name": "albert-bridge", "kit_only": true, "lod1": true, "site": {"e": 527401, "n": 177511}}
  ]
 }

@@ -21,6 +21,7 @@ SNAP_M = 25.0     # an open road's end this close to another road joins it there
 MERGE_M = 8.0     # junction points this close are one node
 GAP_M = 8.0       # an OSM way ending this close to another way is joined to it (crossings and cycle tracks often leave gaps)
 STEP_M = 2.0
+MAX_GRADE = 0.12  # DTM steps and short junction ramps can otherwise exceed a rideable slope.
 RAMP_M = 30.0     # height steps between roads at a node are ramped in over this distance
 FLAT_M = 6.0      # a ride's road keeps its node's height this far out: no step where it meets a road (Duke of Wellington Place rose
                   # 0.2 m in its first 2 m at Hyde Park Corner, its road markings standing in Wellington Arch's lane)
@@ -358,7 +359,7 @@ def graph(roads, heights, stops=()):
         if routed:   # a ride's road lies flat at its node's height for FLAT_M (across the road it meets), then blends to its own
             flat = min(FLAT_M, ramp / 2)
             wa, wb = (np.clip((ramp - x) / (ramp - flat), 0, 1) for x in (s, s[-1] - s))
-            return h0 + (nh[ka] - h0) * wa + (nh[kb] - h0) * wb * (1 - wa)
+            return _limit_ramp(s, h0 + (nh[ka] - h0) * wa + (nh[kb] - h0) * wb * (1 - wa))
         return h0 + (nh[ka] - h0[0]) * np.clip(1 - s / ramp, 0, 1) + (nh[kb] - h0[-1]) * np.clip(1 - (s[-1] - s) / ramp, 0, 1)
     edges = []
     for e in raw:
@@ -377,6 +378,23 @@ def graph(roads, heights, stops=()):
                       "points": pts, "lengthM": round(length, 2), "widthM": e["road"]["width_m"],
                       "cars": e["road"].get("cars", set(e["road"].get("highways", [])) != {"cycleway"}), "_road": e["road"]["id"]})
     return out_nodes, edges
+
+
+def _limit_ramp(s, h):
+    """Pin both junctions and bound the final slope, including the blend to each flat.
+    On short hills the flats may need to shrink to fit the rise between the nodes.
+    """
+    grade = max(MAX_GRADE, abs(h[-1] - h[0]) / s[-1])
+    if np.all(np.abs(np.diff(h)) <= grade * np.diff(s) + 1e-8):
+        return h
+    # Each sample must be reachable both from its predecessor and from the far node.
+    out = h.copy()
+    for i in range(1, len(s)):
+        step, left = grade * (s[i] - s[i-1]), grade * (s[-1] - s[i])
+        low = max(out[i-1] - step, h[-1] - left)
+        high = min(out[i-1] + step, h[-1] + left)
+        out[i] = min(high, max(low, h[i]))
+    return out
 
 
 def _nearest_node(nodes, p):

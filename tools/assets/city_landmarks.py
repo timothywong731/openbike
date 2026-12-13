@@ -269,6 +269,11 @@ def tower_bridge(far):
                     rod(m, (sx * 9.55, y, top(y) - depth(y) + .2), (sx * 9.55, y, deck(y) - .3), .07, "tb-blue")
     # The deck's edge girders and parapets, end to end, 9.3-9.9 m either side of the axis
     gy = [-162 + 324 * i / (32 if far else 64) for i in range((32 if far else 64) + 1)]
+    # Carry the outer walks under the network's offset road. The survey includes two
+    # vehicle returns near the middle, so use the unobstructed deck stations here.
+    walk = lambda y: interp(y, [-162, -100, -50, 0, 50, 110, 162], [10, 11.69, 12.95, 13.65, 12.99, 12.04, 11.32])
+    solid(m, [[(x, y, walk(y) + z) for x, z in ((-9.48, -1.14), (9.48, -1.14), (9.48, -.32), (-9.48, -.32))]
+              for y in gy[::2][1:-1]], "granite")
     for sx in (-1, 1):
         x0, x1 = sorted((sx * 9.3, sx * 9.9))
         solid(m, [[(x0, y, deck(y) - 1.8), (x1, y, deck(y) - 1.8), (x1, y, deck(y) + 1.15), (x0, y, deck(y) + 1.15)] for y in gy], "tb-blue")

@@ -27,6 +27,25 @@ public class RoadMarkingsTests
     static List<Mark> At(List<Mark> ms, double offset, double tol = 0.02) => [.. ms.Where(m => m.Glyph == Glyph.Solid && m.S0 != m.S1 && Math.Abs(m.O0 - offset) < tol && Math.Abs(m.O1 - offset) < tol)];
 
     [Fact]
+    public void PaintFollowsTheChangeOfSlopeInsideADash()
+    {
+        var r = Road(length: 4) with { Points = [[0, 0, 8], [0, 2, 7.5], [0, 4, 7.4]] };
+        var m = RoadMarkingMesh.Build(r, [new(0, 0, 4, 0, .1, Paint.White)], [], 0, 0, .15f, (_, _) => 0);
+        Assert.Equal(12, m.Indices.Length);
+        Assert.Contains(Enumerable.Range(0, m.Positions.Length / 3), i =>
+            Math.Abs(m.Positions[3 * i + 2] + 2) < .001 && Math.Abs(m.Positions[3 * i + 1] - 7.656) < .001);
+    }
+
+    [Fact]
+    public void AnInsideKerbStopsBeforeItFoldsAcrossItsOwnRoad()
+    {
+        var r = Road() with { Points = [[0, 0], [0, 20], [1, 21], [2, 21], [4, 19], [4, 0]] };
+        var (_, kerbs, _) = RoadMarkings.Place(r, None, Index(r));
+        Assert.Contains(kerbs, k => k.Side == -1);
+        Assert.DoesNotContain(kerbs, k => k.Side == 1 && k.S0 <= 10 && k.S1 >= 10);
+    }
+
+    [Fact]
     public void ACentreLineOf4mDashesAnd5mGapsRunsOnTwoWayRoadsAtLeast5_5mWide()
     {
         var r = Road();

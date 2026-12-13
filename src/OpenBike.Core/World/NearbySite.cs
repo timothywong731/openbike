@@ -73,6 +73,14 @@ public static class NearbySite
         "osm-204068874" or "osm-153273222" or "osm-1133007198" => "london-eye",
         "osm-1789966" or "osm-315860437" => "county-hall",
         "osm-364313092" => "westminster-abbey",   // the church (its cloisters, chapter house and school stay the network's)
+        "osm-5986754" => "one-canada-square",
+        "osm-5986805" => "eight-canada-square",
+        "osm-532616070" => "newfoundland",
+        "osm-534219763" => "one-park-drive",
+        "osm-372860405" => "royal-albert-hall",
+        "osm-4806085" => "great-pagoda",
+        "osm-4803632" => "palm-house",
+        "osm-985173482" => "richmond-gate-lodge",
         _ => null
     };
 
