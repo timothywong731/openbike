@@ -71,7 +71,7 @@ public static class LabelLayout
     /// below that is wholly inside the W x H view and clear of the blocked boxes (the selected route's markers), the lines (the selected
     /// route, by <paramref name="linePad"/> px) and the labels already placed. Null: nowhere clear, so it is left out.</summary>
     public static (double X, double Y)?[] Place(IReadOnlyList<(double X, double Y, double W, double H)> labels, double w, double h,
-        IReadOnlyList<ScreenBox> blocked, IReadOnlyList<(double X, double Y)[]> lines, double linePad)
+        IReadOnlyList<ScreenBox> blocked, IReadOnlyList<(double X, double Y)[]> lines, double linePad, bool compact = false)
     {
         var lineBoxes = lines.Select(l => (Box: Of(l).Grow(linePad), Pts: l)).ToArray();
         var placed = new List<ScreenBox>(blocked);
@@ -79,17 +79,35 @@ public static class LabelLayout
         for (var i = 0; i < labels.Count; i++)
         {
             var (x, y, lw, lh) = labels[i];
-            foreach (var cy in new[] { y, y - lh * 1.2, y + lh * 1.2 })
+            // A small HUD has little free space between a turn and the gradient chip.
+            // Try nearby positions to either side, keeping the picker centred by default.
+            foreach (var (cx, cy) in Candidates(x, y, lh, compact))
             {
-                var b = new ScreenBox(x - lw / 2, cy - lh / 2, x + lw / 2, cy + lh / 2);
+                var b = new ScreenBox(cx - lw / 2, cy - lh / 2, cx + lw / 2, cy + lh / 2);
                 if (b.X0 < 0 || b.Y0 < 0 || b.X1 > w || b.Y1 > h || placed.Any(b.Overlaps)) continue;
                 var g = b.Grow(linePad);
                 if (lineBoxes.Any(l => l.Box.Overlaps(g) && Enumerable.Range(1, l.Pts.Length - 1).Any(k => g.Hits(l.Pts[k - 1], l.Pts[k])))) continue;
-                placed.Add(b); at[i] = (x, cy);
+                placed.Add(b); at[i] = (cx, cy);
                 break;
             }
         }
         return at;
+    }
+
+    static IEnumerable<(double, double)> Candidates(double x, double y, double height, bool compact)
+    {
+        yield return (x, y);
+        yield return (x, y - height * 1.2);
+        yield return (x, y + height * 1.2);
+        if (!compact) yield break;
+        // Search in small steps so a short label can still fit inside a loop.
+        foreach (var dy in new[] { 0, -1.5, 1.5, -1.2, 1.2 })
+            for (int step = 0; step <= 4; ++step)
+            {
+                var shift = step * height * .4;
+                if (step != 0) yield return (x - shift, y + height * dy);
+                if (step != 0 || Math.Abs(dy) > 1.2) yield return (x + shift, y + height * dy);
+            }
     }
 
     static ScreenBox Of((double X, double Y)[] p) => p.Length == 0 ? new(0, 0, 0, 0) : new(p.Min(q => q.X), p.Min(q => q.Y), p.Max(q => q.X), p.Max(q => q.Y));

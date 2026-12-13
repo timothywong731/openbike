@@ -40,9 +40,16 @@ GLAZED_ROOFS = {name for name, _, kind, *_ in PLOTS.values() if kind in ("vault"
 SURVEY.update({name: (*WHARF[key]["site"], roof) for key, (name, roof, *_) in PLOTS.items()})
 
 
-@pytest.mark.parametrize("name", SURVEY)
+DISTRICTS = json.loads((ROOT / "tools/assets/districts.json").read_bytes())
+
+
+@pytest.mark.parametrize("name", [*SURVEY, *DISTRICTS])
 def test_footprint_height_finish_and_lods(name):
-    e, n, h = SURVEY[name]
+    plot = DISTRICTS.get(name)
+    if plot:
+        e, n = plot["site"]
+    else:
+        e, n, h = SURVEY[name]
     assert SITES[name]["site"] == {"e": e, "n": n}
     assert SITES[name]["kit_only"] and SITES[name]["lod1"]
     extents = []
@@ -57,7 +64,14 @@ def test_footprint_height_finish_and_lods(name):
         v = mesh.vertices
         assert np.isfinite(v).all()
         # The roof datum is the surface of the glass. The ribs above it have up to .34 m radius.
-        assert max(v[:, 1]) == pytest.approx(h, abs=.35 if name in GLAZED_ROOFS else .1)
+        if plot:
+            assert min(v[:, 1]) <= plot["ground"]
+            assert max(v[:, 1]) >= plot["eaves"] - .3
+            # Ground plan may have projecting porches, steps or a marquee.
+            for east, north in plot["outline"]:
+                assert np.min(np.hypot(v[:, 0] - east, v[:, 2] + north)) < .03
+        else:
+            assert max(v[:, 1]) == pytest.approx(h, abs=.35 if name in GLAZED_ROOFS else .1)
         extents.append(np.stack([v.min(axis=0), v.max(axis=0)]))
     assert counts[1] < counts[0]
     np.testing.assert_allclose(*extents, atol=.55)

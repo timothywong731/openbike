@@ -162,6 +162,25 @@ public static class LondonFacades
         ["Richmond Hill"] = new([(Georgian, 60), (Stock, 25), (Stucco, 15)], .1, .55, Stucco),
         ["Kew Road"] = new([(Stock, 40), (Red, 40), (Georgian, 10), (Modern, 10)], .3, .35, Stucco),
         ["Kew Bridge Road"] = new([(Stock, 45), (Georgian, 25), (Modern, 30)], .35, .28, Stucco),
+        // The Green and the village high streets, Georgian brick with painted shopfronts.
+        ["Kew Green"] = new([(Georgian, 55), (Stock, 30), (Stucco, 15)], .16, .42, Stucco),
+        ["Church Road"] = new([(Stock, 40), (Red, 35), (Stucco, 25)], .38, .22, Stucco),
+        ["Barnes High Street"] = new([(Georgian, 30), (Red, 40), (Stock, 30)], .84, .32, Stucco),
+        ["Hill Street"] = new([(Georgian, 42), (Red, 33), (Stone, 25)], .85, .39, Stone),
+        ["The Quadrant"] = new([(Red, 52), (Stone, 35), (Modern, 13)], .91, .41, Stone, Domes: .18),
+        ["Gunnersbury Lane"] = new([(Stock, 43), (Red, 40), (Stucco, 17)], .25, .17, Stucco),
+        ["Gunnersbury Avenue"] = new([(Red, 56), (Stock, 28), (Modern, 16)], .07, .11, Stucco),
+        ["Great West Road"] = new([(Modern, 50), (Glass, 22), (Red, 28)], .07, .05, Stone),
+        ["Acton Lane"] = new([(Red, 50), (Stock, 35), (Modern, 15)], .32, .23, Stucco),
+        ["Acton High Street"] = new([(Red, 55), (Stock, 22), (Stone, 13), (Modern, 10)], .9, .44, Stucco),
+        ["Ealing Broadway"] = new([(Red, 45), (Stone, 28), (Modern, 27)], .95, .4, Stone),
+        ["Queen Caroline Street"] = new([(Red, 40), (Stone, 20), (Modern, 40)], .53, .26, Stone),
+        ["New Oxford Street"] = new([(Stone, 32), (Red, 27), (Modern, 26), (Glass, 15)], .89, .29, Stone, Stores: true),
+        ["Holborn"] = new([(Stone, 46), (Red, 24), (Modern, 30)], .72, .42, Stone),
+        ["Holborn Viaduct"] = new([(Stone, 50), (Modern, 25), (Glass, 25)], .31, .21, Stone),
+        ["Mansion House Street"] = new([(Stone, 90), (Modern, 10)], .22, .4, Stone, Palazzi: true),
+        ["Horseferry Road"] = new([(Red, 35), (Stone, 30), (Modern, 35)], .38, .24, Stone),
+        ["Victoria Street"] = new([(Stone, 29), (Modern, 41), (Glass, 30)], .63, .19, Stone, Stores: true),
         // Docklands: converted stock-brick warehouses, then glass and concrete.
         ["Cable Street"] = new([(Stock, 65), (Red, 20), (Modern, 15)], .2, .15, Stucco),
         ["Royal Mint Street"] = new([(Stock, 55), (Red, 15), (Modern, 30)], .12, .1, Stone),
@@ -179,7 +198,10 @@ public static class LondonFacades
 
     // The streets delivery plan F2 names: their buildings get fitted frontages along their whole length, beyond the ridden district.
     static readonly HashSet<string> Fitted = ["Baker Street", "Gloucester Place", "Marylebone Road", "Oxford Street", "Park Lane",
-        "Portman Square", "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall", "St James's Square", "Waterloo Place"];
+        "Portman Square", "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall", "St James's Square", "Waterloo Place",
+        "Barnes High Street", "Church Road", "Kew Green", "Hill Street", "The Quadrant", "George Street", "Hill Rise",
+        "Notting Hill Gate", "Shepherds Bush Green", "Kensington High Street", "Hammersmith Broadway", "King Street",
+        "Parliament Street", "Cornhill", "Cheapside", "High Holborn", "Holborn", "New Oxford Street", "Fleet Street"];
 
     /// <summary>Is the street one whose buildings get frontages along its whole length (F2's streets)?</summary>
     public static bool IsFittedStreet(string? street) => street is not null && Fitted.Contains(street);

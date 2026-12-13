@@ -216,7 +216,7 @@ public partial class Hud : Control {
     var gradeChip = Chip(gc, PanelBg with { A = 0.92f });
     gradeChip.AnchorLeft = gradeChip.AnchorRight = 1; gradeChip.OffsetLeft = gradeChip.OffsetRight = -4; gradeChip.OffsetTop = gradeChip.OffsetBottom = 4; gradeChip.GrowHorizontal = GrowDirection.Begin;
     _map.AddChild(gradeChip);
-    var mapPanel = Panel(_map); mapPanel.AddThemeStyleboxOverride("panel", Rounded(PanelBg, 12, 4, 4));
+    var mapPanel = Panel(_map); mapPanel.AddThemeStyleboxOverride("panel", Rounded(RouteMap.Land, 12, 4, 4));
     AddChild(Place(mapPanel, Edge, Top, right: true));
     BuildRiders();
     AddChild(_ridersPanel = Place(Panel(_riders), Edge, Top + 154 + 8, right: true));
@@ -272,8 +272,8 @@ public partial class Hud : Control {
   JunctionPrompt? _junction; NetworkCursor? _cursor; double _aheadS;
 
   /// <summary>A ride on a road network: call after Init. The prompt's buttons take taps; the U-turn tile works (not with turns locked).</summary>
-  public void InitNetwork(NetworkCursor cursor, RouteTrack track) {
-    _cursor = cursor; _map.InitNetwork(track.Graph, track.Plan);
+  public void InitNetwork(NetworkCursor cursor) {
+    _cursor = cursor;
     AddChild(_junction = Centre(new JunctionPrompt(cursor) { Theme = Ui.Theme }, 172));
     MoveChild(_junction, _bar.GetParent().GetIndex()); // under the action bar and the toasts
     SetUTurn(!cursor.TurnsLocked, cursor.TurnsLocked ? "U-turn: turns are locked in a race" : "U-turn (Down)");
@@ -297,8 +297,8 @@ public partial class Hud : Control {
     SetY(_gBanner, y);
   }
 
-  public void Init(RouteTrack track, Workout? workout = null, int ftpW = 200) {
-    _elev.Init(track); _map.Init(track); _loopM = track.LengthM; _pgraph.FtpW = _ftpW = ftpW;
+  public void Init(RouteTrack track, bool network, Workout? workout = null, int ftpW = 200) {
+    _elev.Init(track); _map.Init(track, network, World.WorldLoader.LondonOverview); _loopM = track.LengthM; _pgraph.FtpW = _ftpW = ftpW;
     if (workout is null) return;
     _wkMode = true; _card.Visible = false;
     _graph = new WorkoutGraph { CustomMinimumSize = new Vector2(0, 56) }; _graph.SetWorkout(workout, ftpW);

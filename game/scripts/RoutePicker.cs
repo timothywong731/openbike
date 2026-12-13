@@ -35,7 +35,7 @@ public partial class RoutePicker : Control {
 
   public override void _Ready() {
     var w = App.I.World;
-    _prep = new(() => (new RouteMapModel(w.Routes), WorldLoader.ReadOverview(w.Area))); // ~70 ms: overview.json is ~0.5 MB; a failed read is tried again on the next Open
+    _prep = new(() => (new RouteMapModel(w.Routes), w.Area == WorldLoader.NetworkArea ? WorldLoader.LondonOverview : WorldLoader.ReadOverview(w.Area)));
     Visible = false; SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     AddChild(Ui.Background());
     var margin = new MarginContainer(); margin.SetAnchorsPreset(LayoutPreset.FullRect);

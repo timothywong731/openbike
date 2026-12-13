@@ -132,6 +132,10 @@ public static class WorldLoader {
     return ParkKitData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
   }
 
+  // Shared by the route picker and HUD, including direct starts that bypass the picker.
+  static readonly Lazy<MapOverview> LondonMap = new(() => ReadOverview(NetworkArea));
+  internal static MapOverview LondonOverview => LondonMap.Value;
+
   /// <summary>The area's overview.json, the route map's context (water, parks, main roads, place names); empty when the area has none
   /// (older data, the single-loop world) or it can't be read, and the map then shows the network's roads alone.</summary>
   public static MapOverview ReadOverview(string area) {

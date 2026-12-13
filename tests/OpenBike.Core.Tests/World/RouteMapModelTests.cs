@@ -208,6 +208,18 @@ public class RouteMapModelTests
         Assert.Equal("Route Rd", m.StartName(0, [new MapLabel("Far", 900, 900, "place")]));
     }
 
+    [Fact] public void RideMap_ParkNameFitsBetweenGradeAndFlagWithoutCoveringRoute()
+    {
+        ScreenBox[] blocked = [new(126, 0, 224, 40), new(109, 64, 126, 89)];
+        (double, double)[] side = [(155, 0), (155, 75)];
+        var centre = LabelLayout.Place([(107, 27, 84, 17)], 224, 146, blocked, [side], 3, compact: true)[0];
+        Assert.NotNull(centre);
+        var (x, y) = centre.Value;
+        var box = new ScreenBox(x - 42, y - 8.5, x + 42, y + 8.5);
+        Assert.DoesNotContain(blocked, box.Overlaps);
+        Assert.False(box.Grow(3).Hits(side[0], side[1]));
+    }
+
     [Fact] public void LabelLayout_ClearOfMarkersRouteEdgesAndEarlierLabels()
     {
         // A 400 x 300 view; each label is (centre, width, height) in priority order.

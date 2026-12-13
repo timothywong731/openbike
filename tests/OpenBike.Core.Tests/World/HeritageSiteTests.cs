@@ -48,7 +48,20 @@ public class HeritageSiteTests
             return name;
         }).ToArray();
         Assert.Equal(82, wharf.Length);
-        Assert.Equal(53 + wharf.Length, sites.Length);
+        using var districtFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/districts.json")));
+        var districts = districtFile.RootElement.EnumerateObject().Select(plot => {
+            foreach (var way in plot.Value.GetProperty("ways").EnumerateArray())
+            {
+                var id = "osm-" + way.GetInt64();
+                Assert.Equal(plot.Name, NearbySite.ReplacedBy("london_p1", id));
+                Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));
+            }
+            var location = plot.Value.GetProperty("site");
+            Assert.Contains(new HeritageSite(plot.Name, location[0].GetDouble(), location[1].GetDouble(), false, true), sites);
+            return plot.Name;
+        }).ToArray();
+        Assert.Equal(35, districts.Length);
+        Assert.Equal(53 + wharf.Length + districts.Length, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
@@ -63,7 +76,7 @@ public class HeritageSiteTests
             "palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey",
             "one-canada-square", "eight-canada-square", "newfoundland", "one-park-drive", "royal-albert-hall",
             "great-pagoda", "palm-house", "richmond-gate-lodge", "hammersmith-bridge", "albert-bridge", .. wharf,
-            "adams-plaza", "station-clocks", "bank-street-quay", "churchill-quay", "cabot-fountain"];
+            "adams-plaza", "station-clocks", "bank-street-quay", "churchill-quay", "cabot-fountain", .. districts];
         Assert.Equal(paired, sites.Where(s => s.Lod1).Select(s => s.Name));
         Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true), sites);
         Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44, false, true), sites);
