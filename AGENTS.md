@@ -49,7 +49,7 @@ $py = 'D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe'   # p
 ## Rules
 
 - Never write the name or trademarks of the commercial cycling app whose UX OpenBike studies anywhere in this repo: code, comments, docs, commit messages or branch names.
-- Build models only from open references: OpenStreetMap, EA LiDAR, Historic England list entries, and photographs that are looked at, never traced. Use no Google Maps or Street View imagery or data. Record sources in `content/*/SOURCES.md`.
+- Google Maps Platform APIs, including Street View and Photorealistic 3D Tiles, are authorised for live visualisation of London. Use the local credentials and preserve Google and third-party attribution. Follow the [service terms](https://cloud.google.com/maps-platform/terms) and [tile policies](https://developers.google.com/maps/documentation/tile/policies). Keep live data separate from the offline game. Only derive or redistribute assets from a source whose licence permits that use. Use OpenStreetMap, EA LiDAR, Historic England list entries and appropriately licensed photography for the offline models. Record sources in `content/*/SOURCES.md`.
 - Code is MIT. Never copy AGPL code. Credit third-party CC0/CC-BY models in `content/*/SOURCES.md`.
 - The repo is public and has no LFS, so keep committed binaries small (each statue commits at most 4 MB).
-- `.env` holds the ElevenLabs key. Never print it.
+- Keep API keys in local environment files. Never print, log, commit or package secrets or URLs containing them.
