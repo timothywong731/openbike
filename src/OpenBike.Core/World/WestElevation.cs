@@ -305,13 +305,45 @@ public sealed class WestElevation
         Row(2.26f,(x,s) => {
             bool door = Math.Abs(x) < s*.6f;
             Pane(x,door ? .12f : .69f,s-.32f,y-(door ? .25f : .83f),Brass,pub,.24f);
+            if (!door && !pub && y > 2.9f) ShopDisplays(x,s,paint);
             Box(x-s*.46f,0,.15f,y,.39f,paint);
             Box(x-s*.46f,y-.25f,.23f,.18f,.42f,Brass);
         });
         Band(y-.07f,.09f,.48f,Brass);
         Name(y+.03f,_width-.06f,.73f,.43f,paint,pub ? Brass : White);
         Band(y+.77f,.14f,.58f,Brass);
-        if (!pub || _height < 5.3f) return;
+        if (_height < 5.3f) return;
+        if (!pub)
+        {
+            // Striped canvas awning and a hanging valance across the display windows.
+            int panels = Math.Max(5, (int)MathF.Round(_width/.48f));
+            float pitch = (_width-.12f)/panels;
+            for (int i=0; i<panels; ++i)
+            {
+                float l = -.5f*_width+.06f+i*pitch, r = l+pitch;
+                int colour = (i & 1) == 0 ? paint : Ivory;
+                var a = P(l,y-.51f,1.3f); var b = P(r,y-.51f,1.3f);
+                var c = P(r,y-.13f,.36f); var d = P(l,y-.13f,.36f);
+                Face(a,b,c,d,colour);
+                Face(b,a,d,c,colour);
+                Face(P(l,y-.69f,1.3f), P(r,y-.69f,1.3f), b,a,colour);
+            }
+            return;
+        }
+        // Projecting signs and flower boxes are visible on the approach to a pub.
+        if (_height > 6.5f)
+        {
+            Row(2.75f, (x,span) => {
+                Box(x,4.02f,span*.6f,.24f,.53f,paint,.13f);
+                Box(x,4.21f,span*.68f,.18f,.58f,0x355628,.12f);
+                for (int j=-2; j<=2; ++j)
+                {
+                    float dx = x+j*span*.118f;
+                    Box(dx,4.26f+(j&1)*.07f,.21f,.17f,.66f,
+                        ((seed+(uint)(j+2))%3) switch { 0 => 0xe34f62, 1 => Ivory, _ => 0xf6a547 }, .36f);
+                }
+            });
+        }
         float post = _width*.38f;
         Box(post,4.97f,.08f,.09f,1.47f,Ink);
         Box(post,4.04f,.13f,.96f,1.36f,Brass,.52f);

@@ -5,6 +5,21 @@ namespace OpenBike.Core.Tests.World;
 
 public class LondonFacadesTests
 {
+    [Theory]
+    [InlineData("Kew Green")]
+    [InlineData("Church Road")]
+    [InlineData("The Quadrant")]
+    [InlineData("Kensington High Street")]
+    [InlineData("Parliament Street")]
+    [InlineData("New Oxford Street")]
+    [InlineData("Cornhill")]
+    public void DistrictParades_FitBeyondTheJunctionAndRespectMappedMaterials(string street)
+    {
+        Assert.True(LondonFacades.IsFittedStreet(street));
+        Assert.True(LondonFacades.IsStyledStreet(street));
+        Assert.Equal(LondonMasonry.RedBrick, LondonFacades.Masonry(new FacadeTags(street, Material: "brick", Colour: "red"), 15, 12));
+    }
+
     static readonly double[][] Ring = [[-10, -8], [0, -8], [0, 4], [-10, 4]];
 
     static GraphEdge Edge(string id) => new(id, "", "a", "b", [
