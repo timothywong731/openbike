@@ -29,6 +29,12 @@ SURVEY = {
 }
 
 
+WHARF = json.loads((ROOT / "tools/assets/wharf_survey.json").read_bytes())
+PLOTS = json.loads((ROOT / "tools/assets/wharf_plots.json").read_bytes())
+GLAZED_ROOFS = {name for name, _, kind, *_ in PLOTS.values() if kind in ("vault", "shell", "arcade", "lattice")}
+SURVEY.update({name: (*WHARF[key]["site"], roof) for key, (name, roof, *_) in PLOTS.items()})
+
+
 @pytest.mark.parametrize("name", SURVEY)
 def test_footprint_height_finish_and_lods(name):
     e, n, h = SURVEY[name]
@@ -45,7 +51,8 @@ def test_footprint_height_finish_and_lods(name):
         assert counts[-1] <= budget
         v = mesh.vertices
         assert np.isfinite(v).all()
-        assert max(v[:, 1]) == pytest.approx(h, abs=.1)
+        # The roof datum is the surface of the glass. The ribs above it have up to .34 m radius.
+        assert max(v[:, 1]) == pytest.approx(h, abs=.35 if name in GLAZED_ROOFS else .1)
         extents.append(np.stack([v.min(axis=0), v.max(axis=0)]))
     assert counts[1] < counts[0]
     np.testing.assert_allclose(*extents, atol=.55)

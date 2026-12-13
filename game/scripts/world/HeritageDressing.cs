@@ -82,6 +82,10 @@ public partial class HeritageDressing : Node3D {
       var name = source.ResourceName.ToLowerInvariant();
       var paving = name.Contains("paving") || name.Contains("slab");
       var brick = name == "brick";
+      if (name is "wharf glass" or "quay glass") {
+        mesh.SetSurfaceOverrideMaterial(i, GD.Load<ShaderMaterial>("res://style/materials/wharf_glass.tres"));
+        continue;
+      }
       if (name == "water") {
         var water = GD.Load<ShaderMaterial>("res://style/materials/water.tres");
         mesh.SetSurfaceOverrideMaterial(i, water);

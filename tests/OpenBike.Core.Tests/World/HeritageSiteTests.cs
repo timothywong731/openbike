@@ -40,7 +40,15 @@ public class HeritageSiteTests
         while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
         var (dir, sites) = HeritageSite.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json")));
         Assert.Equal("res://assets/models/landmarks/", dir);
-        Assert.Equal(48, sites.Length);
+        using var plots = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/wharf_plots.json")));
+        var wharf = plots.RootElement.EnumerateObject().Select(plot => {
+            var name = plot.Value[0].GetString()!;
+            Assert.Equal(name, NearbySite.ReplacedBy("london_p1", "osm-" + plot.Name));
+            Assert.False(NearbySite.Replaces("london_p1", "osm-" + plot.Name, new HashSet<string>()));
+            return name;
+        }).ToArray();
+        Assert.Equal(70, wharf.Length);
+        Assert.Equal(48 + wharf.Length, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
@@ -54,7 +62,7 @@ public class HeritageSiteTests
         string[] paired = ["tower-bridge", "tower-of-london", "st-pauls-cathedral", "royal-exchange", "bank-of-england",
             "palace-of-westminster", "westminster-bridge", "london-eye", "county-hall", "westminster-abbey",
             "one-canada-square", "eight-canada-square", "newfoundland", "one-park-drive", "royal-albert-hall",
-            "great-pagoda", "palm-house", "richmond-gate-lodge", "hammersmith-bridge", "albert-bridge"];
+            "great-pagoda", "palm-house", "richmond-gate-lodge", "hammersmith-bridge", "albert-bridge", .. wharf];
         Assert.Equal(paired, sites.Where(s => s.Lod1).Select(s => s.Name));
         Assert.Contains(new HeritageSite("tower-bridge", 533670.31, 180265.24, false, true), sites);
         Assert.Contains(new HeritageSite("st-pauls-cathedral", 532054.4, 181142.44, false, true), sites);
