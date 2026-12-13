@@ -21,7 +21,7 @@ public partial class RouteMap : Control {
   public const double MaxZoom = 6, FitS = 0.3, MarginPx = 36, RouteMarginPx = 56; // a route's fit leaves room for its flag and U-turns
   const double TapPx = 22, HoverPx = 12, Redraw = 1.18, ChevronsM = 500;
   public static readonly Color Land = new("13243b");
-  static readonly Color WaterC = new("2d6fb3"), ParkC = new("2c6a45"), CtxRoad = new("33465f"), NetRoad = new("a6b3c6"),
+  internal static readonly Color WaterC = new("2d6fb3"), ParkC = new("2c6a45"), CtxRoad = new("33465f"), NetRoad = new("a6b3c6"),
     Other = new(1, 1, 1, 0.6f), Outline = new("4d1f00"), Navy = new("0b1626");
 
   RouteMapModel? _m;
@@ -80,7 +80,7 @@ public partial class RouteMap : Control {
     _labelSizes = null; _k0 = 0; _homed = true; Relayout();
   }
 
-  static (Vector2[], int[]) Tris(double[][][] rings, Func<double, double, Vector2> m) {
+  internal static (Vector2[], int[]) Tris(double[][][] rings, Func<double, double, Vector2> m) {
     var pts = new List<Vector2>(); var idx = new List<int>();
     foreach (var r in rings) {
       var p = r.Select(x => m(x[0], x[1])).ToArray();

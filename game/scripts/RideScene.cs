@@ -440,8 +440,8 @@ public partial class RideScene : Node3D {
     _hudLayer = new CanvasLayer();
     _hud = GD.Load<PackedScene>("res://scenes/Hud.tscn").Instantiate<Hud>();
     _hudLayer.AddChild(_hud); AddChild(_hudLayer);
-    _hud.Init(_track, workout, p.FtpW); // after entering the tree so the HUD's children exist
-    if (_streamer is not null) _hud.InitNetwork(_session.Cursor, _track);
+    _hud.Init(_track, _streamer is not null, workout, p.FtpW); // after entering the tree so the HUD's children exist
+    if (_streamer is not null) _hud.InitNetwork(_session.Cursor);
     if (bots is not null) _hud.InitBots();
     _hud.Skip += () => _session?.SkipBlock(); _hud.Nudge += d => _session?.NudgeIntensity(d); _hud.EndWorkout += () => _session?.EndWorkout();
     _hud.ToggleErg += () => { if (_session is { } s) s.ErgEnabled = !s.ErgEnabled; };
