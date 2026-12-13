@@ -28,7 +28,10 @@ def test_reversed_route_positions_face_against_edge(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("value", ["http://tile.googleapis.com/v1/3dtiles/a", "https://other.example/v1/3dtiles/a",
                                   live.TILES + "/v1/3dtiles/../a", live.TILES + "/v1/3dtiles/%2E%2E/a",
-                                  live.TILES + "/v1/3dtiles/a?key=no", live.TILES + "/other"])
+                                  live.TILES + "/v1/3dtiles/a?key=no", live.TILES + "/other",
+                                  live.TILES + "/v1/3dtiles/a?session=a&session=b",
+                                  live.TILES + "/v1/3dtiles/a?extra=x", live.TILES + "/v1/3dtiles//a",
+                                  live.TILES + "/v1/3dtiles/a\nb", live.TILES + "/v1/3dtiles/a%2Fb"])
 def test_invalid_tile_urls_are_never_requested(value):
     with pytest.raises(ValueError):
         live.tile_path(value)
@@ -36,11 +39,18 @@ def test_invalid_tile_urls_are_never_requested(value):
 
 def test_tile_session_is_preserved_and_key_stays_server_side(monkeypatch):
     monkeypatch.setattr(live.requests, "get", lambda url, **kwargs: (url, kwargs))
-    tile = live.TILES + "/v1/3dtiles/datasets/test.glb?session=test"
+    tile = live.TILES + "/v1/3dtiles/datasets/AB-c_d/test.glb?session=test%2Bvalue"
     url, kwargs = live.service("/tiles", {"url": [tile]}, [], "example")
-    assert url == tile and urlsplit(url).hostname == "tile.googleapis.com"
-    assert kwargs["params"] == {"key": "example"}
+    assert url == tile.split("?")[0] and urlsplit(url).hostname == "tile.googleapis.com"
+    assert kwargs["params"] == {"session": ["test+value"], "key": "example"}
     assert not kwargs["allow_redirects"]
+
+
+def test_view_types_are_fixed_by_resource():
+    assert live.view_type("/street", "/streetview") == "image/jpeg"
+    assert live.view_type("/tiles", "/v1/3dtiles/root.json") == "application/json"
+    assert live.view_type("/tiles", "/v1/3dtiles/a.glb") == "application/octet-stream"
+    assert live.view_type("/places", "/searchNearby") == "application/json"
 
 
 def test_street_view_heading_wraps_and_unknown_stops_never_trigger_requests(monkeypatch):
