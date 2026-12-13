@@ -513,3 +513,23 @@ def test_thames_road_meets_surveyed_crown(graph, edge, east, north, crown):
     pts = next(e["points"] for e in graph["edges"] if e["id"] == edge)
     point = min(pts, key=lambda p: math.hypot(p["e"] - east, p["n"] - north))
     assert point["h"] == pytest.approx(crown, abs=.12)
+
+
+def test_large_wharf_towers_have_dedicated_models():
+    """Flag holes in the skyline when refreshing OSM. Use LondonArchitecture's Wharf rectangle.
+    Height and plan area screen out kiosks, chimneys, narrow piers and plant enclosures.
+    """
+    plots = json.loads((Path(__file__).resolve().parents[2] / "assets/wharf_plots.json").read_bytes())
+    heroes = {"5986754", "5986805", "532616070", "534219763"}
+    nested = {"183242123", "1449335671"}   # Eight Canada Square podium and Ten Park Drive
+    towers = set()
+    for path in OUT.glob("chunks/107[3-6]_*/world.json"):
+        for building in json.loads(path.read_bytes())["buildings"]:
+            if building["height_m"] < 45:
+                continue
+            plan = Polygon(building["footprint"])
+            x, y = plan.centroid.coords[0]
+            if 536900 < x < 538300 and 179800 < y < 180700 and plan.area > 280:
+                towers.add(building["id"].removeprefix("osm-"))
+    assert heroes <= towers
+    assert not towers.difference(plots, heroes, nested)
