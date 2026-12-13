@@ -150,4 +150,3 @@ if __name__ == "__main__":
         COLORS[key] = tuple(linear(int(value[i:i+2], 16)/255) for i in (0, 2, 4))
     for name, (angle, make) in MODELS.items():
         export(name, make(False), 15000, angle)
-        export(name+"-lod1", make(True), 4000, angle)

@@ -1,7 +1,7 @@
 """Westminster landmarks for the London routes: the Palace of Westminster, Westminster Bridge, the London Eye, County Hall and
 Westminster Abbey.
 Blender 5.3, metres. Each model is drawn in its own site frame (x across, y along the mapped bearing, z in metres OD) and turned to
-BNG on export, so the GLB's origin is its heritage.json site and its heights are above OD (as three_parks.py). Far LODs: <name>-lod1.
+BNG on export, so the GLB's origin is its heritage.json site and its heights are above OD (as three_parks.py).
 Plans: OpenStreetMap; heights: Environment Agency LiDAR; detail: Historic England list entries and look-only photographs
 (content/landmarks/SOURCES.md). Run: blender -b --factory-startup --python-exit-code 1 --python tools/assets/westminster.py
 """
@@ -955,18 +955,17 @@ def main():
     for name, value in PALETTE.items():
         COLORS[name] = tuple(linear(int(value[i:i + 2], 16) / 255) for i in (0, 2, 4))
     only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for name, make, site, bearing, budgets in (("palace-of-westminster", palace, PALACE_SITE, PALACE_BEARING, (40000, 8000)),
-                                               ("westminster-bridge", bridge, BRIDGE_SITE, BRIDGE_BEARING, (16000, 8000)),
-                                               ("london-eye", eye, EYE_SITE, EYE_BEARING, (16000, 5000)),
-                                               ("county-hall", county_hall, CH_SITE, CH_BEARING, (16000, 6000)),
-                                               ("westminster-abbey", abbey, ABBEY_SITE, ABBEY_BEARING, (24000, 6000))):
+    for name, make, site, bearing, budget in (("palace-of-westminster", palace, PALACE_SITE, PALACE_BEARING, 40000),
+                                               ("westminster-bridge", bridge, BRIDGE_SITE, BRIDGE_BEARING, 16000),
+                                               ("london-eye", eye, EYE_SITE, EYE_BEARING, 16000),
+                                               ("county-hall", county_hall, CH_SITE, CH_BEARING, 16000),
+                                               ("westminster-abbey", abbey, ABBEY_SITE, ABBEY_BEARING, 24000)):
         if only and name not in only:
             continue
-        for lod, budget in enumerate(budgets):
-            m = make(lod)
-            if make is bridge:
-                lane_check(m)
-            export(name + ("-lod1" if lod else ""), m, site, bearing, budget)
+        m = make(0)
+        if make is bridge:
+            lane_check(m)
+        export(name, m, site, bearing, budget)
 
 
 if __name__ == "__main__":

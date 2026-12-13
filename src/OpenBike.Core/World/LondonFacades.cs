@@ -165,6 +165,7 @@ public static class LondonFacades
         // The Green and the village high streets, Georgian brick with painted shopfronts.
         ["Kew Green"] = new([(Georgian, 55), (Stock, 30), (Stucco, 15)], .16, .42, Stucco),
         ["Church Road"] = new([(Stock, 40), (Red, 35), (Stucco, 25)], .38, .22, Stucco),
+        ["Vine Road"] = new([(Stock, 45), (Red, 40), (Stucco, 15)], .09, .17, Stucco),
         ["Barnes High Street"] = new([(Georgian, 30), (Red, 40), (Stock, 30)], .84, .32, Stucco),
         ["Hill Street"] = new([(Georgian, 42), (Red, 33), (Stone, 25)], .85, .39, Stone),
         ["The Quadrant"] = new([(Red, 52), (Stone, 35), (Modern, 13)], .91, .41, Stone, Domes: .18),
@@ -181,6 +182,14 @@ public static class LondonFacades
         ["Mansion House Street"] = new([(Stone, 90), (Modern, 10)], .22, .4, Stone, Palazzi: true),
         ["Horseferry Road"] = new([(Red, 35), (Stone, 30), (Modern, 35)], .38, .24, Stone),
         ["Victoria Street"] = new([(Stone, 29), (Modern, 41), (Glass, 30)], .63, .19, Stone, Stores: true),
+        ["Buckingham Palace Road"] = new([(Red, 43), (Stone, 29), (Modern, 28)], .7, .32, Stone),
+        ["Wilton Road"] = new([(Stock, 31), (Red, 39), (Stone, 30)], .8, .25, Stone),
+        ["King's Road"] = new([(Stock, 34), (Red, 20), (Stucco, 46)], .88, .32, Stucco),
+        ["Oakley Street"] = new([(Stucco, 59), (Stock, 41)], .04, .53, Stucco),
+        ["Chelsea Embankment"] = new([(Red, 40), (Stock, 28), (Stucco, 32)], .06, .44, Stone),
+        ["York Road"] = new([(Stock, 25), (Modern, 45), (Glass, 30)], .31, .27, Stone),
+        ["Upper Ground"] = new([(Stock, 28), (Modern, 52), (Glass, 20)], .18, .19, Stone),
+        ["South Bank"] = new([(Stock, 30), (Modern, 50), (Glass, 20)], .35, .23, Stone),
         // Docklands: converted stock-brick warehouses, then glass and concrete.
         ["Cable Street"] = new([(Stock, 65), (Red, 20), (Modern, 15)], .2, .15, Stucco),
         ["Royal Mint Street"] = new([(Stock, 55), (Red, 15), (Modern, 30)], .12, .1, Stone),
@@ -201,7 +210,11 @@ public static class LondonFacades
         "Portman Square", "Knightsbridge", "Piccadilly", "Whitehall", "Strand", "Pall Mall", "St James's Square", "Waterloo Place",
         "Barnes High Street", "Church Road", "Kew Green", "Hill Street", "The Quadrant", "George Street", "Hill Rise",
         "Notting Hill Gate", "Shepherds Bush Green", "Kensington High Street", "Hammersmith Broadway", "King Street",
-        "Parliament Street", "Cornhill", "Cheapside", "High Holborn", "Holborn", "New Oxford Street", "Fleet Street"];
+        "Parliament Street", "Cornhill", "Cheapside", "High Holborn", "Holborn", "New Oxford Street", "Fleet Street",
+        "Ealing Broadway", "Acton High Street", "Uxbridge Road", "Shepherds Bush Road", "Holland Park Avenue",
+        "Victoria Street", "Wilton Road", "Buckingham Palace Road", "King's Road", "Oakley Street", "Chelsea Embankment",
+        "Kew Road", "Richmond Hill", "Lower Richmond Road", "Putney High Street", "Castelnau", "Regent Street",
+        "Waterloo Road", "Blackfriars Road", "York Road", "Upper Ground", "Westminster Bridge Road", "South Bank"];
 
     /// <summary>Is the street one whose buildings get frontages along its whole length (F2's streets)?</summary>
     public static bool IsFittedStreet(string? street) => street is not null && Fitted.Contains(street);

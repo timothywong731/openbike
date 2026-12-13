@@ -298,4 +298,3 @@ if __name__ == "__main__":
     for key, (name, *_) in PLOTS.items():
         if not only or name in only:
             export(name, build(key, False), 15000, 8.3)
-            export(name+"-lod1", build(key, True), 4000, 8.3)

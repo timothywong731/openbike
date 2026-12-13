@@ -328,4 +328,3 @@ if __name__ == "__main__":
         if not only or name in only:
             MATERIALS[True] = window if name in {"royal-albert-hall", "palm-house"} else quay
             export(name, make(False), 15000, bearing)
-            export(name+"-lod1", make(True), 4000, bearing)

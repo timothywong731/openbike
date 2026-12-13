@@ -1,4 +1,4 @@
-"""The extra London sites share a single world frame with the ride and their distant meshes."""
+"""The extra London sites share a single world frame with the ride."""
 import json
 import sys
 from pathlib import Path
@@ -44,34 +44,28 @@ DISTRICTS = json.loads((ROOT / "tools/assets/districts.json").read_bytes())
 
 
 @pytest.mark.parametrize("name", [*SURVEY, *DISTRICTS])
-def test_footprint_height_finish_and_lods(name):
+def test_footprint_height_finish_and_budget(name):
     plot = DISTRICTS.get(name)
     if plot:
         e, n = plot["site"]
     else:
         e, n, h = SURVEY[name]
     assert SITES[name]["site"] == {"e": e, "n": n}
-    assert SITES[name]["kit_only"] and SITES[name]["lod1"]
-    extents = []
-    counts = []
-    for suffix, budget in [("", 15000), ("-lod1", 4000)]:
-        path = ASSETS / "models/landmarks" / (name + suffix + ".glb")
-        gltf, _ = _glb_helpers.read(path)
-        assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"])
-        mesh = glb_inspect.combine(glb_inspect.load(path))
-        counts.append(len(mesh.faces))
-        assert counts[-1] <= budget
-        v = mesh.vertices
-        assert np.isfinite(v).all()
-        # The roof datum is the surface of the glass. The ribs above it have up to .34 m radius.
-        if plot:
-            assert min(v[:, 1]) <= plot["ground"]
-            assert max(v[:, 1]) >= plot["eaves"] - .3
-            # Ground plan may have projecting porches, steps or a marquee.
-            for east, north in plot["outline"]:
-                assert np.min(np.hypot(v[:, 0] - east, v[:, 2] + north)) < .03
-        else:
-            assert max(v[:, 1]) == pytest.approx(h, abs=.35 if name in GLAZED_ROOFS else .1)
-        extents.append(np.stack([v.min(axis=0), v.max(axis=0)]))
-    assert counts[1] < counts[0]
-    np.testing.assert_allclose(*extents, atol=.55)
+    assert SITES[name]["kit_only"] and "lod1" not in SITES[name]
+    path = ASSETS / "models/landmarks" / (name + ".glb")
+    gltf, _ = _glb_helpers.read(path)
+    assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"])
+    mesh = glb_inspect.combine(glb_inspect.load(path))
+    budget = 22000 if name in ("foreign-office", "defence-main") else 15000
+    assert len(mesh.faces) <= budget
+    v = mesh.vertices
+    assert np.isfinite(v).all()
+    # The roof datum is the surface of the glass. The ribs above it have up to .34 m radius.
+    if plot:
+        assert min(v[:, 1]) <= plot["ground"]
+        assert max(v[:, 1]) >= plot["eaves"] - .3
+        # Ground plan may have projecting porches, steps or a marquee.
+        for east, north in plot["outline"]:
+            assert np.min(np.hypot(v[:, 0] - east, v[:, 2] + north)) < .03
+    else:
+        assert max(v[:, 1]) == pytest.approx(h, abs=.35 if name in GLAZED_ROOFS else .1)

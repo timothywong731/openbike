@@ -1,10 +1,40 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and
 # london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.2.1')
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.3.0',
+      [switch]$Sign, [string]$SigningThumbprint = $env:OPENBIKE_SIGNING_THUMBPRINT)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
 function Run($exe, [string[]]$a) { & $exe @a; if ($LASTEXITCODE -ne 0) { throw "$exe failed ($LASTEXITCODE)" } }
+
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a three-part version.' }
+if ($Sign -or $SigningThumbprint) {
+  if ($SigningThumbprint -notmatch '^[a-fA-F0-9]{40}$') { throw 'Signed builds require the SHA-1 thumbprint of a trusted code signing certificate.' }
+  $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object Thumbprint -eq $SigningThumbprint
+  if (!$cert -or !$cert.HasPrivateKey -or $cert.NotAfter -lt (Get-Date) -or !$cert.Verify()) {
+    throw 'A valid, trusted code signing certificate with its private key is required in CurrentUser\My.'
+  }
+  $tool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
+  if (!$tool) {
+    $tool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+      Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+  }
+  if (!$tool) { throw 'Install SignTool from the Windows SDK.' }
+} else { Write-Warning 'Unsigned local build. Use -Sign and set OPENBIKE_SIGNING_THUMBPRINT for distribution.' }
+
+function Set-OpenBikeSignature([string]$Path) {
+  if (!$SigningThumbprint) { return }
+  Run $tool @('sign', '/sha1', $SigningThumbprint, '/fd', 'SHA256', '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256', '/d', 'OpenBike', $Path)
+  Run $tool @('verify', '/pa', '/tw', $Path)
+  $auth = Get-AuthenticodeSignature -LiteralPath $Path
+  if ($auth.Status -ne 'Valid' -or !$auth.TimeStamperCertificate -or $auth.SignerCertificate.Thumbprint -ne $SigningThumbprint) {
+    throw "Signature or timestamp verification failed for $Path"
+  }
+}
+
+$previousVersion = $env:OpenBikeVersion
+try {
+$env:OpenBikeVersion = $Version
 
 if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 needs its OSM + LiDAR cache in tools/worldbuild/data
   Push-Location tools/worldbuild
@@ -70,6 +100,11 @@ while (-not $g.HasExited -and $sw.Elapsed.TotalMinutes -lt 10) {
 if (-not $g.HasExited) { Stop-Process $g -Force; if ($done) { Write-Host 'Godot hung after export; killed' } else { throw 'Godot export timed out (10 min)' } }
 elseif (-not $done -and $g.ExitCode -ne 0) { throw "Godot export failed ($($g.ExitCode))" }
 foreach ($f in 'build/win/OpenBike.exe', 'build/win/OpenBike.pck', 'build/win/data_OpenBike_windows_x86_64/OpenBike.dll', 'build/win/data_OpenBike_windows_x86_64/System.Security.Cryptography.ProtectedData.dll') { if (-not (Test-Path $f)) { throw "Godot export incomplete: $f missing" } }
+$assembly = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path 'build/win/data_OpenBike_windows_x86_64/OpenBike.dll').Path)
+if ($assembly.Version.ToString(3) -ne $Version) { throw "Exported game version differs from MSI version $Version" }
+Set-OpenBikeSignature 'build/win/OpenBike.exe'
 Copy-Item LICENSE, LICENSE-ASSETS build/win # the installer ships the code (MIT) and asset (CC BY-SA 4.0) licences
 Run wix @('build', 'installer/OpenBike.wxs', '-arch', 'x64', '-d', "Version=$Version", '-acceptEula', 'wix7', '-o', "build/OpenBike-$Version.msi")
+Set-OpenBikeSignature "build/OpenBike-$Version.msi"
 Get-Item build/OpenBike-$Version.msi | Format-Table Name, Length
+} finally { $env:OpenBikeVersion = $previousVersion }

@@ -463,6 +463,40 @@ public class LondonFacadesTests
 /// per-street density note (run with --logger "console;verbosity=detailed" to read it).</summary>
 public class LondonFacadesDataTests(Xunit.Abstractions.ITestOutputHelper output)
 {
+    [LondonFacadesData]
+    public void DistrictElevationsReachStreetFacingWallsAcrossLondon()
+    {
+        var facades = LondonFacadeData.Parse(File.ReadAllText(Path.Combine(London.Dir, "facades.json")));
+        var edges = RoadGraph.Load(London.Data.Value.World).Edges.Values.ToArray();
+        var streets = new Dictionary<WestElevation.Neighbourhood, HashSet<string>>();
+        var heroes = HeritageSite.Parse(File.ReadAllText(Path.Combine(
+            London.Dir, "..", "..", "assets", "manifest", "heritage.json"))).Sites.Select(s => s.Name).ToHashSet();
+        foreach (var dir in Directory.GetDirectories(Path.Combine(London.Dir, "chunks")))
+        {
+            var chunk = WorldData.Parse(File.ReadAllText(Path.Combine(dir, "world.json")));
+            var site = new LondonFrontages(edges, chunk.Roads, facades);
+            foreach (var b in chunk.Buildings)
+            {
+                if (NearbySite.Replaces("london_p1", b.Id, heroes) || WestLondon.Sites.ContainsKey(b.Id)) continue;
+                foreach (var w in site.Walls(b))
+                {
+                    if (WestElevation.District(w.Street, w.East, w.North) is not { } area ||
+                        WestElevation.StreetFront(b, w, facades.Tags(b.Id), default, (float)b.HeightM) is not { } front) continue;
+                    if (!streets.TryGetValue(area, out var ids)) streets[area] = ids = [];
+                    if (ids.Add(b.Id) && ids.Count == 1)
+                    {
+                        var mesh = front.Mesh;
+                        Assert.True(mesh.Indices.Length > 90);
+                        Assert.True(mesh.Positions.All(float.IsFinite) && mesh.Normals.All(float.IsFinite));
+                    }
+                }
+            }
+        }
+        foreach (var area in Enum.GetValues<WestElevation.Neighbourhood>())
+            output.WriteLine($"{area} buildings: {streets.GetValueOrDefault(area)?.Count ?? 0}");
+        Assert.All(Enum.GetValues<WestElevation.Neighbourhood>(), area => Assert.Contains(area, streets.Keys));
+    }
+
     sealed class Tally
     {
         public int Buildings, Walls, Bays, Mansard, Shops;
