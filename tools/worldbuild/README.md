@@ -262,3 +262,17 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   and an off-licence a shop). Unknown keys are left out. `streets`: buildings per street.
 - london_p1 (2026-12-08): 562 KB, 5495 buildings (wave G: 5496 before building=no stopped extruding) (51 pubs); Gloucester Place 150 (54 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
   37, Park Lane 34, Knightsbridge 32, Oxford Street 28, Marylebone Road 27, Whitehall 26, Piccadilly 16, Portman Square 13.
+
+## Live London views
+
+Run `python -m worldbuild.london_live` from `tools/worldbuild` with the worldbuild environment and a built `game/world_data/london_p1`. Open [the local viewer](http://127.0.0.1:8769/) in a WebGL 2 browser. Press Ctrl+C in the terminal to stop it. Choose another port with `--port`.
+
+Set `GOOGLE_API_KEY` in the shell or an untracked OpenBike `.env`. A task worktree can read the primary checkout's file. Restrict the key to the enabled services. The loopback viewer uses a server-side key and does not include it in HTML or log upstream URLs. Only run the viewer on a trusted computer. Other local processes can reach its port.
+
+- Choose one of the nine rides, a distance and a viewing direction. Moving the slider reads local route samples spaced about 25 m apart.
+- **Street View** requests one outdoor panorama view near the selected position. Coverage varies.
+- **3D skyline** opens Google's Photorealistic 3D Tiles with [CesiumJS](https://cesium.com/platform/cesiumjs/) loaded from jsDelivr. Moving the camera streams more tiles. Changing stop or view closes the scene.
+- **Nearby places** requests up to five results within 200 m through Places API (New).
+- **Cycling directions** requests a route to a point about one kilometre further along the ride or its endpoint. Google's route can differ from the in-game path.
+
+These controls make billable requests. The viewer sends selected coordinates to Google on demand. It keeps the service responses out of the asset builder and the game. See [Google Maps terms](https://cloud.google.com/maps-platform/terms), [Street View](https://developers.google.com/maps/documentation/streetview/policies), [Map Tiles](https://developers.google.com/maps/documentation/tile/policies), [Places](https://developers.google.com/maps/documentation/places/web-service/policies) and [Routes](https://developers.google.com/maps/documentation/routes/policies) policies.
