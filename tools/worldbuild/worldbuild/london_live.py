@@ -12,6 +12,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[3]
 WORLD = ROOT / "game/world_data/london_p1"
 TILES = "https://tile.googleapis.com"
+TILE_PUNCTUATION = {c: c for c in "-_.~+="}
 NINE = ("canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond",
         "barnes", "albert-bridge", "inner-circle")
 
@@ -58,11 +59,36 @@ def viewpoints(world=WORLD):
 
 def tile_path(url):
     parts = urlsplit(url)
+    prefix = "/v1/3dtiles/"
     if (parts.scheme != "https" or parts.netloc != "tile.googleapis.com" or
-            not parts.path.startswith("/v1/3dtiles/") or ".." in parts.path or "%" in parts.path or
-            "\\" in parts.path or parts.fragment or "key" in parse_qs(parts.query, keep_blank_values=True)):
+            not parts.path.startswith(prefix) or parts.fragment or not url.isascii() or not url.isprintable()):
         raise ValueError("Invalid tile")
-    return parts.path + ("?" + parts.query if parts.query else "")
+    # Only tile identifiers and file names go into the path. Encode the session separately.
+    segments = []
+    for segment in parts.path[len(prefix):].split("/"):
+        if not segment or segment.startswith(".") or ".." in segment:
+            raise ValueError("Invalid tile segment")
+        name = []
+        for char in segment:
+            if char.isalnum():
+                name.append(char)
+            elif char in TILE_PUNCTUATION:
+                name.append(TILE_PUNCTUATION[char])
+            else:
+                raise ValueError("Invalid tile character")
+        segments.append("".join(name))
+    query = parse_qs(parts.query, keep_blank_values=True, strict_parsing=True, max_num_fields=1)
+    if query and ("session" not in query or not query["session"][0]):
+        raise ValueError("Invalid tile session")
+    return prefix + "/".join(segments), query
+
+
+def view_type(action, path):
+    if action == "/street":
+        return "image/jpeg"
+    if action == "/tiles" and not path.endswith(".json"):
+        return "application/octet-stream"
+    return "application/json"
 
 
 def service(action, args, routes, key):
@@ -76,7 +102,8 @@ def service(action, args, routes, key):
                              json=payload, timeout=15, allow_redirects=False)
 
     if action == "/tiles":
-        return requests.get(TILES + tile_path(param("url")), params={"key": key}, timeout=25, allow_redirects=False)
+        path, query = tile_path(param("url"))
+        return requests.get(TILES + path, params={**query, "key": key}, timeout=25, allow_redirects=False)
     route, index = int(param("route")), int(param("index"))
     if route < 0 or index < 0:
         raise ValueError("Unknown stop")
@@ -137,7 +164,7 @@ class Viewer(BaseHTTPRequestHandler):
                 body = response.content
                 if self.server.key.encode() in body:
                     return self.reply(502, "text/plain", b"Unexpected service response")
-                self.reply(200, response.headers["Content-Type"], body)
+                self.reply(200, view_type(parts.path, urlsplit(response.url).path), body)
         except (KeyError, ValueError, IndexError):
             self.reply(400, "text/plain", b"Check the selected stop")
         except requests.RequestException:
