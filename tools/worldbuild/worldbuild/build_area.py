@@ -13,11 +13,12 @@ from shapely import contains_xy, make_valid
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, scatter
-from .geo import road_points
+from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, rides as ridesmod, scatter
+from .geo import road_points, wgs84_to_bng
 from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
 ROOT = Path(__file__).resolve().parents[1]
+RIDE_MARGIN_M = 2000.0   # the rides' routing ways reach this far round their pins
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
                "Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0"]
@@ -56,9 +57,31 @@ def _check_loop(rc, pts, enclosed_pts):
             raise RuntimeError(f"road {rc['id']}: loop does not enclose '{rc['must_enclose_osm_name']}'; wrong OSM face chosen")
 
 
-def _water(osm, dtm, bbox):
+RIVER_M = 1500.0   # a water polygon wider than this (the Thames) is cut into its chunks' 500 m tiles, each at its own level
+
+
+def _simple(poly):
+    """poly cut into pieces without holes (the game fills a water polygon's outline): through each hole, north to south."""
+    todo, out = [poly], []
+    while todo:
+        p = todo.pop()
+        if not p.interiors:
+            out.append(p)
+            continue
+        x = p.interiors[0].centroid.x
+        minx, miny, maxx, maxy = p.bounds
+        for half in (box(minx - 1, miny - 1, x, maxy + 1), box(x, miny - 1, maxx + 1, maxy + 1)):
+            g = p.intersection(half)
+            todo += [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and q.area > 1.0]
+    return out
+
+
+def _water(osm, dtm, bbox, tiles=None):
+    """The water polygons in bbox, each at the 10th percentile of the DTM inside it (its hydro-flattened surface). A river (wider
+    than RIVER_M) is cut into the chunk tiles it crosses (tiles: [(cx, cz)]), as its level falls along it."""
     out = []
     e0, n0, e1, n1 = bbox
+    pieces = []
     for tags, geom, _ in osmmod.polygons(osm):
         if tags.get("natural") != "water":
             continue
@@ -66,16 +89,25 @@ def _water(osm, dtm, bbox):
             minx, miny, maxx, maxy = poly.bounds
             if maxx < e0 or minx > e1 or maxy < n0 or miny > n1:
                 continue
-            xs, ys = np.meshgrid(np.arange(minx, maxx + 4, 4.0), np.arange(miny, maxy + 4, 4.0))
-            inside = contains_xy(poly, xs.ravel(), ys.ravel())
-            pts = np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])
-            if not len(pts):
-                pts = np.array([[poly.centroid.x, poly.centroid.y]])
-            h = elevation.sample(dtm, pts)
-            if np.isnan(h).all():
+            if max(maxx - minx, maxy - miny) <= RIVER_M or tiles is None:
+                pieces.append(poly)   # sampled with its islands out, drawn by its outline
                 continue
-            out.append({"polygon": [[round(x, 2), round(y, 2)] for x, y in poly.exterior.coords[:-1]],
-                        "h": round(float(np.nanpercentile(h, 10)), 3)})
+            for cx, cz in tiles:
+                g = poly.intersection(box(*chunks.bounds(f"{cx}_{cz}")))
+                pieces += [q for part in getattr(g, "geoms", [g]) if part.geom_type == "Polygon" and part.area > 1.0
+                           for q in _simple(part)]
+    for poly in pieces:
+        minx, miny, maxx, maxy = poly.bounds
+        xs, ys = np.meshgrid(np.arange(minx, maxx + 4, 4.0), np.arange(miny, maxy + 4, 4.0))
+        inside = contains_xy(poly, xs.ravel(), ys.ravel())
+        pts = np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])
+        if not len(pts):
+            pts = np.array([[poly.centroid.x, poly.centroid.y]])
+        h = elevation.sample(dtm, pts)
+        if np.isnan(h).all():
+            continue
+        out.append({"polygon": [[round(x, 2), round(y, 2)] for x, y in poly.exterior.coords[:-1]],
+                    "h": round(float(np.nanpercentile(h, 10)), 3)})
     return out
 
 
@@ -132,7 +164,7 @@ def build(area, out_dir):
         elevation.burn_road(g, terrain, [(x, y, z) for (x, y), z in zip(pts, h)], width / 2)
     chunks.bed(g, terrain, side, lines, unary_union([LineString(pts).buffer(width / 2 + 2.0) for pts, h, width in burn]), held, walls)
     landcover.lower_under_water(g, terrain, [(Polygon(w["polygon"]), w["h"]) for w in water])
-    lc = landcover.rasterize(osm, terrain)
+    lc = landcover.rasterize(osm, terrain, water_under_bridges=False)   # the single-loop areas as they were built (test_legacy_build)
 
     oc = next(r for r in roads if r["id"] == "outer-circle")
     centre = [(p[0], p[1]) for p in oc["points"]]
@@ -174,13 +206,65 @@ def build(area, out_dir):
     return world
 
 
+def plan_rides(area, cfg, raw=None):
+    """Routes the area's [[rides]] (rides.py) on its configured regions' ways plus the Geofabrik extract's (`osm_<area>_routing.json`:
+    every highway within RIDE_MARGIN_M of the pins), and writes the corridor tiles of a `tiles = true` region (500 m tiles within
+    corridor_m of the new roads, and the ring round them, less those inside a bbox region) if it has none yet. -> rides.Plan, or None."""
+    if not cfg.get("rides"):
+        return None
+    raw = raw or ROOT / "data" / "raw"
+    pins = np.array([wgs84_to_bng(p[0], p[1]) for rc in cfg["rides"] for p in rc["pins"]])
+    box_ = [float(v) for v in (*(pins.min(0) - RIDE_MARGIN_M), *(pins.max(0) + RIDE_MARGIN_M))]
+    regions = cfg.get("osm_regions") or []
+    elements = {}
+    for region in [r for r in regions if not r.get("tiles")]:
+        for el in osmmod.fetch(region["bbox"], raw / f"osm_{area}{region['suffix']}.json", None, osmmod.pbf_path(area))["elements"]:
+            elements.setdefault((el["type"], el["id"]), el)
+    for el in osmmod.fetch(box_, raw / f"osm_{area}_routing.json", ['way["highway"]'], osmmod.pbf_path(area))["elements"]:
+        elements.setdefault((el["type"], el["id"]), el)
+    osm = measured_widths({"elements": list(elements.values())}, cfg.get("widths", []))
+    every = list(osmmod.lines(osm))
+    roads = network.centrelines([l for l in every if l[0]["highway"] not in NON_ROAD], cfg["roads"])
+    plan = ridesmod.plan(cfg["rides"], every, roads)
+    plan.base = {r["id"]: r["line"] for r in roads}
+    for region in [r for r in regions if r.get("tiles")]:
+        path = osmmod.tiles_path(area, region, raw)
+        corridor = unary_union([LineString(r["line"]) for r in plan.roads]).buffer(cfg["network"]["corridor_m"])
+        need = {tuple(map(int, t.split("_"))) for t in chunks.tiles(corridor)}
+        ring = {(x + dx, z + dz) for x, z in need for dx in (-1, 0, 1) for dz in (-1, 0, 1)}
+        inside = lambda t: any(b[0] <= t[0] * chunks.SIZE and (t[0] + 1) * chunks.SIZE <= b[2] and b[1] <= t[1] * chunks.SIZE
+                               and (t[1] + 1) * chunks.SIZE <= b[3] for b in (r["bbox"] for r in regions if r.get("bbox")))
+        tiles = sorted(t for t in ring if not inside(t))
+        if path.exists():
+            have = {tuple(t) for t in json.loads(path.read_text(encoding="utf-8"))}
+            if not set(tiles) <= have:
+                raise RuntimeError(f"the rides now reach tiles {sorted(set(tiles) - have)[:5]}... outside {path.name}: delete it and "
+                                   f"osm_{area}{region['suffix']}*.json to extract the region afresh")
+        else:
+            path.write_text(json.dumps([list(t) for t in tiles]), encoding="utf-8")
+            print(f"rides: {len(tiles)} corridor tiles -> {path.name}")
+    return plan
+
+
+def network_roads(area, cfg):
+    """The area's OSM, its highway lines, its roads (configured centrelines, then the rides' routed roads) and the rides' plan."""
+    plan = plan_rides(area, cfg)   # first: it writes the corridor tiles a `tiles = true` region's layers are read for
+    osm = _osm(area, tuple(cfg["bbox_bng"]), cfg.get("widths", []))
+    lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
+    roads = network.centrelines(lines, cfg["roads"])
+    if plan:
+        moved = [r["id"] for r in roads if r["line"] != plan.base[r["id"]]]
+        if moved:
+            raise RuntimeError(f"the rides were routed on other centrelines of {moved}: the OSM caches disagree")
+        roads += plan.roads
+    return osm, lines, roads, plan
+
+
 def _build_network(area, cfg, out):
     """graph.json, routes.json and chunks/<cx>_<cz>/ for the roads in cfg; LiDAR only along the road corridors."""
     t0 = time.monotonic()
     bbox = tuple(cfg["bbox_bng"])
-    osm = _osm(area, bbox, cfg.get("widths", []))
-    lines = [(t, p, i) for t, p, i in osmmod.lines(osm) if t["highway"] not in NON_ROAD]
-    roads = network.centrelines(lines, cfg["roads"])
+    osm, lines, roads, plan = network_roads(area, cfg)
     corridor = unary_union([LineString(r["line"]) for r in roads]).buffer(cfg["network"]["corridor_m"])
     t1 = time.monotonic()
     fetched = {kind: lidar.ensure(corridor.bounds, (ROOT / cfg["lidar"][kind]).parent, kind, geom=corridor) for kind in ("dtm", "dsm")}
@@ -188,31 +272,40 @@ def _build_network(area, cfg, out):
     print(f"lidar: fetched {fetched} corridor tiles in {t2 - t1:.0f} s")
     dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
     dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
-    nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m))
-    network.mark_uturns(nodes, cfg["network"].get("uturn", []))
-    routes = network.routes(cfg["routes"], nodes, edges)
-    water = _water(osm, dtm, bbox)
+    turns = plan.uturns if plan else []
+    if plan:
+        own = ridesmod.heights(plan, lambda xy: elevation.sample(dtm, xy))
+        roads = [{**r, "heights": own[r["id"]]} if r["id"] in own else r for r in roads]
+    nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m), stops=turns)
+    network.mark_uturns(nodes, cfg["network"].get("uturn", []) + turns)
+    routes = network.routes(cfg["routes"], nodes, edges) + (ridesmod.routes(plan, nodes, edges) if plan else [])
+    ids = chunks.tiles(corridor)
+    water = _water(osm, dtm, bbox, [tuple(map(int, cid.split("_"))) for cid in ids])
     held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm)
 
-    names = {r["id"]: set(r["osm_names"]) for r in cfg["roads"]}
+    names = {r["id"]: set(r["osm_names"]) for r in roads}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
     along = network.alongside(lines, roads)      # the car road a ridden track is named after: an open road, no barrier
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
     xyz = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
     parking = {"elements": [el for el in osm["elements"] if el["type"] == "way" and any(k.startswith("parking") for k in el.get("tags", {}))]}
-    pav, onc, bays = chunks.edge_life(parking, edges, names, {r["id"] for r in cfg["roads"] if not r.get("parking", True)})
+    pav, onc, bays = chunks.edge_life(parking, edges, names, {r["id"] for r in roads if not r.get("parking", True)},
+                                      {r["id"] for r in roads if r.get("parking") == "tagged"})
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
+    routed_ids = {r["id"] for r in roads if r.get("routed")}
     shared = {
         "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
         "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
+        # arches only on the configured roads: a ride's road clips corner buildings (no arch: not drawn, as any in the corridor), and the
+        # passages it takes (Air Street under the Quadrant, Tower Bridge's towers) are left to their landmarks
+        "arch_edges": [c for c, e in zip(centres, edges) if e["_road"] not in routed_ids],
         "net": net, "decks": landcover.decks(osm, net), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
     }
-    ids = chunks.tiles(corridor)
     shared["chunks"] = set(ids)
     shared["built"] = {cid: chunks.structures(cid, shared) for cid in ids}   # first: a chunk's trees keep off its neighbours' walls too
     if area == "london_p1" and any(e["id"] == "the-vale" for e in edges):

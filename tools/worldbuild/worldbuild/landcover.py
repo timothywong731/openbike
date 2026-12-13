@@ -83,12 +83,13 @@ def _paved_areas(osm):
             yield t.get("surface") == "asphalt", Polygon(osmmod._bng(g)).buffer(0)
 
 
-def rasterize(osm, info) -> np.ndarray:
+def rasterize(osm, info, water_under_bridges=True) -> np.ndarray:
     """uint8 [rows, cols] on the terrain grid (row 0 = south). Paint order: grass, wood, water, road (never a tunnel). A paved highway area is
     never grass or wood: asphalt ones are road, the rest paving (Canada Gate's apron in Green Park)."""
     rows, cols = info["rows"], info["cols"]
     tf = _tf(info)
     shapes = {GRASS: [], WOOD: [], WATER: [], ROAD: []}
+    bridges = []   # a bridge's road is painted over land only: the river runs on under it
     for tags, poly, _ in osmmod.polygons(osm):
         if tags.get("natural") == "water":
             shapes[WATER].append(poly)
@@ -98,7 +99,7 @@ def rasterize(osm, info) -> np.ndarray:
             shapes[GRASS].append(poly)
     for tags, pts, _ in osmmod.lines(osm):
         if tags["highway"] not in NON_ROAD and tags.get("area") != "yes" and not underground(tags):   # an area's outline is no street (_paved_areas); a tunnel's ground is what lies over it
-            shapes[ROAD].append(LineString(pts).buffer(highway_width(tags) / 2))
+            (bridges if water_under_bridges and tags.get("bridge", "no") != "no" else shapes[ROAD]).append(LineString(pts).buffer(highway_width(tags) / 2))
     out = np.zeros((rows, cols), dtype=np.uint8)
     paint = lambda geoms: _rasterize([(g, 1) for g in geoms], out_shape=(rows, cols), transform=tf, dtype="uint8") == 1
     for cls in (GRASS, WOOD, WATER):
@@ -110,6 +111,8 @@ def rasterize(osm, info) -> np.ndarray:
             out[paint(geoms) & np.isin(out, (GRASS, WOOD))] = cls
     if shapes[ROAD]:
         out[paint(shapes[ROAD])] = ROAD
+    if bridges:
+        out[paint(bridges) & (out != WATER)] = ROAD
     return islands_to_road(out[::-1])
 
 

@@ -98,7 +98,13 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
             if bbox and not (x0 >= bbox[0] and y0 >= bbox[1] and x1 <= bbox[2] and y1 <= bbox[3]):
                 continue
             if exclude is not None and poly.intersects(exclude):
-                continue
+                # The eased turn into Gunnersbury Lane cuts the curved corner of the Red Lion
+                # & Pineapple. Keep its Acton High Street wall for WestElevation's pub frontage.
+                if wid != 1580241909:
+                    continue
+                poly = poly.difference(exclude.buffer(.35)).simplify(.08)
+                if poly.geom_type != "Polygon" or poly.area < 10:
+                    continue
             d = line.distance(poly) if line else 0.0
             m = _measure(tags, poly, dtm_paths, dsm_paths)
             if m is None:

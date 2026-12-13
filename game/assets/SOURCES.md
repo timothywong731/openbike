@@ -6,6 +6,10 @@ Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street p
 
 Hyde Park Barracks, the Serpentine Lido, the Joy of Life Fountain and Cumberland Gate Lodge in `models/landmarks/` (M11) are original scripted OpenBike geometry (`tools/assets/hyde_west.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data; their look-only photo references are listed in `content/landmarks/SOURCES.md`.
 
+Tower Bridge, the Tower of London, St Paul's Cathedral, the Royal Exchange, the Bank of England and the Shard in `models/landmarks/` (all but the Shard with a `-lod1` far LOD) are original scripted OpenBike geometry (CC BY-SA 4.0, `LICENSE-ASSETS`; `tools/assets/city_landmarks.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data measured by `tools/assets/_city_survey.py`; see `content/landmarks/SOURCES.md`.
+
+The Palace of Westminster, Westminster Bridge, the London Eye, County Hall and Westminster Abbey in `models/landmarks/` (the nine routes) are original scripted OpenBike geometry (`tools/assets/westminster.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data; their Historic England list entries and look-only photo references are listed in `content/landmarks/SOURCES.md`.
+
 ## First-person handlebars
 
 `models/rider/handlebars.glb` (the first-person view's drop bar in bar tape, stem, hoods and levers, fingerless gloves, wrists and jersey sleeves) is original OpenBike geometry (CC BY-SA 4.0, `LICENSE-ASSETS`), swept low-poly tubes generated headless in Blender 5.3 by `tools/assets/handlebars.py`; editable source `content/rider/handlebars.blend`. No external model or texture was used.
@@ -118,3 +122,9 @@ Generated with ElevenLabs Sound Effects v3 (model `eleven_text_to_sound_v3`) for
 - Not used: two takes of a "tab switch tick" came back near silent (-50 dBFS peak); tabs play `ui_toggle`.
 
 ElevenLabs terms (checked 2026-12-07; Terms of Service and the Sound Effects terms, both "last updated 09 October 2026"): the user keeps the rights in the output (ToS 4(c)(ii)); commercial use only on a paid plan (ToS 1(c)), which the owner's account must be for any commercial release (the connector cannot read the plan tier); the Sound Effects terms (Exhibit 4, section 2) allow use, reproduction and distribution in games and applications when combined with other material, and forbid selling, licensing or distributing the output on its own, as isolated audio files or samples, or in any sound, sample or effects library; no attribution is required (credited anyway). So these files ship inside the game, are not covered by the project's code or asset licences, and must not be offered as a standalone sound pack. The owner confirmed on 2026-12-07 that the account is on a paid plan and decided that generated media is part of this repository: the game's files and the raw takes, kept as the masters in `content/sfx-raw/2026-12-07/` (`tools/sfx/README.md`, "Masters"). On 2026-12-11 the owner decided they live in the repository as plain files, as part of the game, so contributors can use and edit them for OpenBike (`tools/sfx/README.md`, "In the repository"); they are not offered as a standalone sound pack.
+
+## Western rides and Docklands
+
+The additional London models and their distant variants in `models/landmarks/` are original scripted Blender geometry from `tools/assets/nine_landmarks.py` and `tools/assets/wharf.py`. For OpenStreetMap attribution (ODbL), Environment Agency LiDAR (OGL v3), Historic England entries and survey details see [landmark sources](../../content/landmarks/SOURCES.md#western-rides-and-docklands-december-2026).
+
+The same sources cover the public spaces from `tools/assets/wharf_public.py`, including the clock row, fountain, Adams Plaza and the two quays.

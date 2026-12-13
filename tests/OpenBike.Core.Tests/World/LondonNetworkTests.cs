@@ -180,21 +180,25 @@ public class LondonNetworkTests {
   }
 
   [LondonData] public void DistantTraffic_MaryleboneRoadWhole_NeverOnANetworkRoad() {
-    // Ruling R16: the chunks' 63 ambient-road pieces join back into whole roads. Marylebone Road's two carriageways come out at M1's lengths
-    // (its lanes.json: 1192 and 1153 m, in a smaller box) and Park Road stays in pieces under MinRoadM, as on the M1 loop.
+    // Ruling R16: the chunks' 67 ambient-road pieces (63 before the nine routes) join back into whole roads. Marylebone Road's two carriageways come out at M1's lengths
+    // (its lanes.json: 1192 and 1153 m, in a smaller box) and Regent's Park's Park Road stays in pieces under MinRoadM.
     var pieces = London.AmbientPieces;
-    Assert.Equal(63, pieces.Length);
+    Assert.Equal(67, pieces.Length);
     var roads = TrafficPlan.JoinPieces(pieces, ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json"))).ChunkM);
     double Len(AmbientRoad r) => Lane.From(r.Points, 0, 0)?.LengthM ?? 0;
     var mary = roads.Where(r => r.Name == "Marylebone Road").Select(Len).OrderDescending().ToArray();
     Assert.InRange(mary[0], 1150, 1250); Assert.InRange(mary[1], 1100, 1250);
     Assert.True(mary[2] < TrafficPlan.MinRoadM, $"{mary[2]:0} m");
-    Assert.All(roads.Where(r => r.Name == "Park Road"), r => Assert.True(Len(r) < TrafficPlan.MinRoadM, $"Park Road {Len(r):0} m"));
+    // The new southern corridor also includes Kingston's Park Road, joined across the 170500 N seam.
+    var park = roads.Where(r => r.Name == "Park Road").ToArray();
+    Assert.InRange(Len(Assert.Single(park, r => r.Points[0][1] < 171000)), 610, 620);
+    Assert.Contains(park, r => r.Points[0][1] > 182000);
+    Assert.All(park.Where(r => r.Points[0][1] >= 171000), r => Assert.True(Len(r) < TrafficPlan.MinRoadM, $"Park Road {Len(r):0} m"));
     // Both carriageways cross Baker Street (the network's connector): cut there, the long stretches east of it are driven both ways, and no
     // part of any car ever touches a network road's carriageway: along every lane, and over 2 minutes of driving.
     var w = London.Data.Value.World; var g = London.Track(w.NetworkRoutes![0].Id).Graph;
     var lanes = TrafficPlan.NetworkDistant(roads, g, w.Origin.E, w.Origin.N, 20, new Random(3));
-    Assert.Equal(4, lanes.Count);
+    Assert.Equal(6, lanes.Count); // four on Marylebone Road, two on Kingston’s Park Road
     Assert.All(lanes, l => Assert.InRange(l.Lane.LengthM, TrafficPlan.MinRoadM, 1250));
     Assert.Equal(20, lanes.Sum(l => l.Count));
     TrafficTests.AssertClear(lanes, TrafficTests.Clearance(g, w.Origin.E, w.Origin.N));

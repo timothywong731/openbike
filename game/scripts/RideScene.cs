@@ -38,6 +38,8 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   turns round once at that ride distance (as the U-turn tile does).
 //   Action bar keys: Down U-turn, C camera view, G power graph, R rider list; in a workout E ERG (and Tab, -/+ as below). --hud-bar keeps
 //   the auto-hiding action bar up for the --hud-shot.
+//   --shots-at-m <m,m,...> --shots-dir <dir>: at each ride distance drops to real time, waits 3 s for the chunks, saves <dir>/<m>.png
+//   (the rider's view), goes back to --time-scale; after the last, finishes the ride.
 //   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 //   --junction-check: at the first junction prompt, presses Left, taps the straight-on button, taps Left's button and presses Up, all
 //   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits.
@@ -527,6 +529,7 @@ public partial class RideScene : Node3D {
     if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }
     else if (_hudShot is not null && HudShotDue(snap, delta)) { SaveShot(_hudShot); DevFinish(); return; } // dev: --hud-shot <png> (see the header)
     if (Strip(snap, delta)) return; // dev --cam-strip (RideSceneCamera.cs)
+    if (Shots(snap)) return; // dev --shots-at-m (RideSceneCamera.cs)
     if (!_autoLap) return;
     if (snap.Lap == 1 && snap.LapFraction >= _lapShots * 0.2) {
       var dir = ProjectSettings.GlobalizePath(Evidence);

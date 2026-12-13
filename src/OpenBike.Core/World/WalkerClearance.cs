@@ -6,7 +6,7 @@ namespace OpenBike.Core.World;
 public static class WalkerClearance {
   public static IEnumerable<(double[][] Points, bool Closed, float ClearM)> Cuts(IEnumerable<GraphEdge> edges, bool wideMall) {
     foreach (var e in edges) {
-      if (e.Id == "the-mall" && wideMall) { // segment by segment, each by its wider end
+      if (e.BaseId == "the-mall" && wideMall) { // segment by segment, each by its wider end
         for (var i = 0; i + 1 < e.Points.Count; i++) {
           TrackSample a = e.Points[i], b = e.Points[i + 1];
           var half = Math.Max(NearbySite.MallWidth(e.WidthM, a.RoadOffsetM), NearbySite.MallWidth(e.WidthM, b.RoadOffsetM)) / 2;

@@ -5,12 +5,20 @@ public sealed record GraphNode(string Id, double E, double N, double H, double L
 
 /// <summary>A road between two nodes. Points run From to To; each point's RoadOffsetM is its distance from From. Cars: it carries motor traffic.</summary>
 public sealed record GraphEdge(string Id, string RoadName, string From, string To, IReadOnlyList<TrackSample> Points, double LengthM, double WidthM,
-    bool Cars = false);
+    bool Cars = false)
+{
+    /// <summary>The configured edge this is a piece of (<see cref="RoadGraph.BaseId"/>): what the dressing and frontage rules name.</summary>
+    public string BaseId => RoadGraph.BaseId(Id);
+}
 
 /// <summary>The rideable road network. Every edge rides both ways (Dir 1 = From to To, -1 = back). A single-loop world
 /// (M1, no graph.json) loads as one edge per rideable road, a closed road being a self-loop at its first point.</summary>
 public sealed class RoadGraph
 {
+    /// <summary>A ride's junction on a configured road cuts its edge into pieces `id`, `id~2`, `id~3`... (worldbuild network.py, the
+    /// edge's points unchanged): the id they were before the cut.</summary>
+    public static string BaseId(string id) => id.IndexOf('~') is var i and >= 0 ? id[..i] : id;
+
     const double EndToleranceM = 0.5; // an edge's end points sit on its nodes: the cursor steps from one edge's end to the next's start
     readonly Dictionary<string, List<(GraphEdge Edge, int Dir)>> _leaving = [];
     readonly Dictionary<string, RoutePlan> _routes = [];

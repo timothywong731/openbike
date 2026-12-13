@@ -188,6 +188,10 @@ people, landmarks) switch on their own distance.
 | hero landmark | one node | 50 000 | 15 000, then 4 000 | 150 m, 600 m | 2000 m | on | 1610-45 433 |
 | vehicle, person | one node | 2500 | 800 | 80 m | 400 m | High only | 1552-2476 |
 
+- **Hero far LODs and the skyline cull** (`HeritageDressing`): a hero with an authored `-lod1` (at most 4 000 triangles; the City
+  heroes) keeps its LOD0, which stays within the 15 000-triangle middle budget, to 600 m plus half its plan extent, then shows the
+  `-lod1`, with 10 m fades. A hero is culled at 1500 m, or at 20 m per metre of its height up to 6000 m: Hyde Park Barracks (100.6 m
+  tall) at 2013 m, St Paul's (110.6 m) at 2213 m, the Shard at 6000 m. The Shard (124 triangles) has no far LOD.
 - **Impostors** (a camera-facing quad or an 8-view octahedral card) are for trees and landmarks beyond their LOD1 cull, when the far
   ground needs them. Not built yet; budget 2 triangles, one shared atlas per family.
 - **Draw calls**: an asset is one mesh with one material (two at most, section 3), placed as MultiMesh batches per 150-250 m tile. A

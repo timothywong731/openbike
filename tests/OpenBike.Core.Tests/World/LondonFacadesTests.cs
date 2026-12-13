@@ -59,6 +59,10 @@ public class LondonFacadesTests
     [Theory]
     [InlineData("Gloucester Place", LondonMasonry.StockBrick, .7)]
     [InlineData("Whitehall", LondonMasonry.Stone, .6)]   // E8: 70 per cent, the brick of its north end the rest
+    [InlineData("Cable Street", LondonMasonry.StockBrick, .55)]
+    [InlineData("Bank Street", LondonMasonry.Glass, .75)]
+    [InlineData("Kensington Gore", LondonMasonry.RedBrick, .65)]
+    [InlineData("Parliament Street", LondonMasonry.Stone, .85)]
     [InlineData("Baker Street", LondonMasonry.StockBrick, .35)]
     [InlineData("Oxford Street", LondonMasonry.Stone, .3)]
     [InlineData("High Street", LondonMasonry.RedBrick, .4)]

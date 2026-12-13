@@ -302,3 +302,12 @@ def test_smooth_through_keeps_the_existing_lap_when_a_path_joins():
     spur, first, last = edges
     assert first["to"] == last["from"] == spur["to"]
     assert first["points"][:-1] + last["points"] == before["points"]
+
+
+def test_short_hill_holds_both_endpoints_without_a_steep_middle():
+    s = np.arange(0, 46, 2)
+    h = np.clip((s - 10) * .2, 0, 4.6)
+    for profile in (h, h[::-1]):
+        result = network._limit_ramp(s, profile)
+        np.testing.assert_allclose(result[[0, -1]], profile[[0, -1]], atol=1e-9)
+        assert np.max(np.abs(np.diff(result))) <= 2 * network.MAX_GRADE + 1e-9

@@ -43,7 +43,7 @@ internal static class StreetKit {
     // the kerbs to snap to: the network's carriageways (The Mall at its modelled width, as RoadMarks) and the chunk's motor roads
     var carriageways = new LineIndex(); var all = new LineIndex(); var ridden = new LineIndex(); var paved = new LineIndex();
     foreach (var e in edges) {
-      var half = (e.Id == "the-mall" && kit.WideMall ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;
+      var half = (e.BaseId == "the-mall" && kit.WideMall ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;
       double[][] pts = [.. e.Points.Select(p => new[] { p.E, p.N })];
       carriageways.Add(pts, half); all.Add(pts, half); ridden.Add(pts, half);
     }

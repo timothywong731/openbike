@@ -71,6 +71,18 @@ public class RiderTrafficTests {
 
   [Fact] public void Kerb_NoMarkings_NoRule() => Assert.Null(KerbParking.For(MarkingsData.Empty, Graph().Edges.Values));
 
+  [Fact] public void OncomingCarsFaceDownTheClimb() {
+    var g = Graph();
+    var t = new RiderTraffic(g, g.Edges.Keys, 8, 0, new Random(3));
+    var c = new NetworkCursor(g, g.Route("square"), false);
+    c.Advance(120);
+    t.Tick(.1, c, 120);
+    // A to B climbs 5 m in 1000 m. The oncoming lane runs towards A.
+    var cars = Enumerable.Range(0, t.Count).Where(t.Shown).Select(t.Car).ToArray();
+    Assert.NotEmpty(cars);
+    Assert.All(cars, car => Assert.Equal(-Math.Atan(.005), car.PitchRad, 9));
+  }
+
   [Fact] public void Parked_OnlyAtTheRidersLeftKerbWhereItAllows() {
     // C-D has bays on its south kerb (left of C to D) all along; the markings make that kerb a bay and the north one double yellow.
     // Riding west the cars park at the south kerb; after the U-turn at D the rider's left is the north kerb, so none park on C-D. With
@@ -87,6 +99,7 @@ public class RiderTrafficTests {
       Assert.Equal(("cd", 1), (c.EdgeId, c.Dir));
       Assert.Contains(t.Parked, p => p.Edge == "cd");
       Assert.All(t.Parked.Where(p => p.Edge == "cd"), p => Assert.Equal(1000 - 3.4, p.At.N, 2));
+      Assert.All(t.Parked.Where(p => p.Edge == "cd"), p => Assert.Equal(-Math.Atan(.005), p.At.PitchRad, 9));
       Ride(500); c.Choose(TurnChoice.UTurn); Ride(400);
       Assert.Equal(("cd", -1), (c.EdgeId, c.Dir));
       if (ruled) Assert.DoesNotContain(t.Parked, p => p.Edge == "cd");

@@ -18,6 +18,14 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-30734455", "south-africa-house", true)]
     [InlineData("london_p1", "osm-179717015", "grand-buildings", true)]
     [InlineData("london_p1", "osm-1387097848", "trafalgar-square", false)]
+    [InlineData("london_p1", "osm-5986754", "one-canada-square", true)]
+    [InlineData("london_p1", "osm-5986805", "eight-canada-square", true)]
+    [InlineData("london_p1", "osm-532616070", "newfoundland", true)]
+    [InlineData("london_p1", "osm-534219763", "one-park-drive", true)]
+    [InlineData("london_p1", "osm-372860405", "royal-albert-hall", true)]
+    [InlineData("london_p1", "osm-4806085", "great-pagoda", true)]
+    [InlineData("london_p1", "osm-4803632", "palm-house", true)]
+    [InlineData("london_p1", "osm-985173482", "richmond-gate-lodge", true)]
     [InlineData("london_p1", "osm-33849701", "hyde-park-barracks", true)]   // Hyde Park west (M11): the barracks' tower and blocks
     [InlineData("london_p1", "osm-633596100", "hyde-park-barracks", true)]
     [InlineData("london_p1", "osm-633596101", "hyde-park-barracks", true)]
@@ -26,6 +34,21 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-633596102", "hyde-park-barracks", true)]
     [InlineData("london_p1", "osm-27186053", "serpentine-lido", true)]
     [InlineData("london_p1", "osm-186635648", "cumberland-gate-lodge", true)]
+    [InlineData("london_p1", "osm-367652787", "tower-bridge", true)]        // the City and the river: Tower Bridge's north pier,
+    [InlineData("london_p1", "osm-367652741", "tower-bridge", true)]        // its south tower over the deck (min_height 9)
+    [InlineData("london_p1", "osm-934173814", "tower-bridge", true)]        // and the Southern Gate over the south shore tower
+    [InlineData("london_p1", "osm-369135772", "tower-of-london", true)]     // the White Tower
+    [InlineData("london_p1", "osm-370868090", "tower-of-london", true)]     // a curtain wall
+    [InlineData("london_p1", "osm-369161987", "st-pauls-cathedral", true)]
+    [InlineData("london_p1", "osm-367646971", "royal-exchange", true)]      // the portico, mapped apart
+    [InlineData("london_p1", "osm-553472", "bank-of-england", true)]        // a relation
+    [InlineData("london_p1", "osm-31110737", "the-shard", true)]
+    [InlineData("london_p1", "osm-369137116", "tower-of-london", false)]    // the New Armouries stand inside the walls, not in the model
+    [InlineData("london_p1", "osm-123557148", "palace-of-westminster", true)]   // Elizabeth Tower
+    [InlineData("london_p1", "osm-1567699", "palace-of-westminster", true)]
+    [InlineData("london_p1", "osm-204068874", "london-eye", true)]
+    [InlineData("london_p1", "osm-315860437", "county-hall", true)]
+    [InlineData("london_p1", "osm-364313092", "westminster-abbey", true)]
     [InlineData("london_p1", "osm-33849701", "serpentine-lido", false)]
     [InlineData("london_p1", "osm-24923117", "apsley-gate", false)]
     [InlineData("london_p1", "osm-185548919", "admiralty-arch", false)]

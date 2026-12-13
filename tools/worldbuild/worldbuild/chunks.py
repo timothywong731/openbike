@@ -259,11 +259,12 @@ def neighbours(cid, built):
     return [n for n in (f"{cx + dx}_{cz + dz}" for dz in (-1, 0, 1) for dx in (-1, 0, 1)) if n == cid or n in built]
 
 
-def edge_life(osm, edges, names, no_parking=()):
+def edge_life(osm, edges, names, no_parking=(), tagged_only=()):
     """M5a's route life per edge, with the edge's From->To as the ride direction: pavements both sides (PAVEMENT_OUT_M beyond the
     edge's kerb, so a wide road's are not inside it) and, unless the edge
     is car-free (cars false), the oncoming lane (-2.5 m; points run To->From, the cars' way) and left-kerb parking bays
-    (OSM-tagged on the edge's road, else fallback; none on roads in no_parking). A self-loop edge is a closed route. Every
+    (OSM-tagged on the edge's road, else fallback; none on roads in no_parking, no fallback on roads in tagged_only: a ride's
+    routed road, a main road whose kerb is a bus lane as often as a parking bay). A self-loop edge is a closed route. Every
     offset piece is kept. names: road id -> its OSM names. -> (pavements [(edge, side, pts)], oncoming [(edge, pts)], bays [(edge, bay)])."""
     pav, onc, bays = [], [], []
     for e in edges:
@@ -271,13 +272,15 @@ def edge_life(osm, edges, names, no_parking=()):
         closed = e["from"] == e["to"]
         route = life._Route(pts[:-1] if closed else pts, closed)
         off = e["widthM"] / 2 + PAVEMENT_OUT_M
+        short = min(life.MIN_PATH_M, route.line.length / 2)   # a ride's junction can leave a 14 m edge: it keeps its pavements and lane
         for side, d in (("left", off), ("right", -off)):
-            pav += [(e["id"], side, life._pts(xy, route.z(xy))) for xy in route.offset(d)]
+            pav += [(e["id"], side, life._pts(xy, route.z(xy))) for xy in route.offset(d, short)]
         if not e["cars"]:
             continue
-        onc += [(e["id"], life._pts(xy[::-1], route.z(xy[::-1]))) for xy in route.offset(life.ONCOMING_M)]
+        onc += [(e["id"], life._pts(xy[::-1], route.z(xy[::-1]))) for xy in route.offset(life.ONCOMING_M, short)]
         if e["_road"] not in no_parking:
-            bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]]) or life._fallback_bays(route)]
+            bays += [(e["id"], b) for b in life._tagged_bays(osm, route, names[e["_road"]])
+                     or (life._fallback_bays(route) if e["_road"] not in tagged_only else [])]
     return pav, onc, bays
 
 
@@ -306,7 +309,7 @@ def structures(cid, c):
             + [el for el, b in c["index"] if el.get("tags", {}).get("tourism") == "zoo"
                and b[0] <= bb[2] and b[2] >= bb[0] and b[1] <= bb[3] and b[3] >= bb[1]]}   # buildings by centre; the zoo keeps its style
     return (buildings.extract(mine, c["dtm"], c["dsm"], c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
-            buildings.arches(mine, c["edges"], c["dtm"], c["dsm"]))
+            buildings.arches(mine, c.get("arch_edges", c["edges"]), c["dtm"], c["dsm"]))
 
 
 def write(out, cid, c):

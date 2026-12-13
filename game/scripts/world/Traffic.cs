@@ -167,8 +167,8 @@ public partial class Traffic : Node3D {
   }
 
   // Oncoming car i at p facing fwd (local x, z): its wheels turn, and passing the camera it plays its pass-by.
-  void Drive(int i, Vector3 p, V2 fwd, float speed, float dt, Vector3 cam, bool chase) {
-    Put(_cars[i], p, fwd);
+  void Drive(int i, Vector3 p, V2 fwd, float speed, float dt, Vector3 cam, bool chase, float pitch = 0) {
+    Put(_cars[i], p, fwd, pitch);
     var see = chase ? NearCamera.Transparency(Clear(_cars[i], _box[i], cam)) : 0;
     if (see != _see[i]) { _see[i] = see; foreach (var mi in _parts[i]) mi.Transparency = see; }
     _roll[i] = (_roll[i] + speed * dt / _wheelR[i]) % Mathf.Tau;
@@ -188,7 +188,7 @@ public partial class Traffic : Node3D {
       if (!rt.Shown(i)) { if (_cars[i].Visible) _cars[i].Visible = false; _near[i] = false; continue; }
       var s = rt.Car(i);
       _cars[i].Visible = true;
-      Drive(i, At(s), Fwd(s), (float)rt.SpeedMps(i), dt, cam, chase);
+      Drive(i, At(s), Fwd(s), (float)rt.SpeedMps(i), dt, cam, chase, (float)s.PitchRad);
     }
     if (rt.ParkedVersion != _parkedVersion) Park(rt, cam, first: _parkedVersion < 0);
     foreach (var pm in _parkedCars) // a car fading in or out (Park) keeps its tween
@@ -240,7 +240,7 @@ public partial class Traffic : Node3D {
       var (spot, seed, edge, slot) = rt.Parked[j];
       (pm.Edge, pm.Slot, pm.At) = (edge, slot, At(spot));
       pm.Mi.Mesh = _parked[seed % _parked.Length];
-      Put(pm.Mi, pm.At, Fwd(spot));
+      Put(pm.Mi, pm.At, Fwd(spot), (float)spot.PitchRad);
       pm.Fade?.Kill();
       pm.Mi.Transparency = Seen(pm.At) ? 1 : 0;
       pm.Mi.Visible = true;
@@ -255,11 +255,14 @@ public partial class Traffic : Node3D {
     return tw;
   }
 
-  Vector3 At(RiderTraffic.Spot s) { var v = WorldFrame.ToLocal(s.E, s.N, s.H, _o.E, _o.N); return new(v.X, v.Y, v.Z); }
+  Vector3 At(RiderTraffic.Spot s) { var v = WorldFrame.ToLocal(s.E, s.N, s.H + WorldLoader.RideableLift, _o.E, _o.N); return new(v.X, v.Y, v.Z); }
   static V2 Fwd(RiderTraffic.Spot s) => new((float)Math.Sin(s.HeadingRad), (float)-Math.Cos(s.HeadingRad)); // bearing to local (x east, z south)
 
   static Vector3 ToG(V3 v) => new(v.X, v.Y, v.Z);
-  static void Put(Node3D n, Vector3 p, V2 fwd) { n.Position = p; n.Rotation = new Vector3(0, Mathf.Atan2(fwd.X, fwd.Y), 0); } // the kit faces +z
+  static void Put(Node3D n, Vector3 p, V2 fwd, float pitch = 0) {
+    n.Position = p;
+    n.Rotation = new Vector3(-pitch, Mathf.Atan2(fwd.X, fwd.Y), 0); // +Z forward, positive X rotation tips the nose down
+  }
 
   static MeshInstance3D Car(Mesh mesh, bool shadow, V3? p = null, V2? fwd = null) {
     var mi = new MeshInstance3D { Mesh = mesh, Scale = Vector3.One * CarScale, VisibilityRangeEnd = VisibleM,

@@ -19,6 +19,19 @@ public class LondonArchitectureTests
     }
 
     [Fact]
+    public void TheNineRoutesDistrictsHaveTheirOwnMix()
+    {
+        // An untagged 15 m block, an untagged 60 m tower: the City's Portland stone, Canary Wharf's glass, Richmond's Georgian brick.
+        static LondonMasonry[] All(double e, double n, double h) => [.. Enumerable.Range(0, 200).Select(i =>
+            LondonArchitecture.For(new Building($"osm-{i}", "", [[e, n], [e + 10, n], [e + 10, n + 10], [e, n + 10]], 5, h, "brick"), e, n).Masonry).Distinct()];
+        Assert.Contains(LondonMasonry.Stone, All(532500, 181200, 15));
+        Assert.DoesNotContain(LondonMasonry.Stucco, All(532500, 181200, 15));
+        Assert.Equal([LondonMasonry.ModernStone, LondonMasonry.Glass], All(537600, 180200, 60).Order());
+        Assert.All(All(517900, 175100, 12), m => Assert.Contains(m, new[] { LondonMasonry.Georgian, LondonMasonry.StockBrick, LondonMasonry.RedBrick, LondonMasonry.Stucco }));
+        Assert.Null(LondonArchitecture.District(529600, 180100, 15, 1));   // St James's: as before
+    }
+
+    [Fact]
     public void TheCumberlandHotelIsPortlandStone()
     {
         // 0.17: The Cumberland (osm-107065569, 1933, faced in Portland stone) has no OSM material, so Great Cumberland Place's mix

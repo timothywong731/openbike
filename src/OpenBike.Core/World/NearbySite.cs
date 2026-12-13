@@ -47,6 +47,122 @@ public static class NearbySite
             => "hyde-park-barracks",
         "osm-27186053" => "serpentine-lido",
         "osm-186635648" => "cumberland-gate-lodge",
+        // The City and the river (tools/assets/city_survey.json): Tower Bridge's river piers, the two towers over them (from 9 m up), the
+        // shore towers and the gates mapped over them; the Tower of London's keep, its stair, every curtain-wall part and tower
+        // (_city_survey.py's TOWER_* ids) and a sliver of wall mapped apart (193709110)
+        "osm-367652791" or "osm-367652787" or "osm-367652741" or "osm-367652746" or "osm-367654912" or "osm-367654296" or "osm-934173812" or
+            "osm-934173814" => "tower-bridge",
+        "osm-59213567" or "osm-160628252" or "osm-193463786" or "osm-369125627" or "osm-369135025" or "osm-369135026" or "osm-369135027" or
+            "osm-369135029" or "osm-369135032" or "osm-369135035" or "osm-369135042" or "osm-369135044" or "osm-369135772" or
+            "osm-369135775" or "osm-369139028" or "osm-369139029" or "osm-369139030" or "osm-369139031" or "osm-369139034" or
+            "osm-369139035" or "osm-369142725" or "osm-369142726" or "osm-369142727" or "osm-369142729" or "osm-369143068" or
+            "osm-369143069" or "osm-369143087" or "osm-369143089" or "osm-369143424" or "osm-369143426" or "osm-369143427" or
+            "osm-370865636" or "osm-370868075" or "osm-370868077" or "osm-370868078" or "osm-370868089" or "osm-370868090" or
+            "osm-370868091" or "osm-370868092" or "osm-370870740" or "osm-370870742" or "osm-370870743" or "osm-370870746" or
+            "osm-370870747" or "osm-925643342" or "osm-933937189" or "osm-933942623" or "osm-933942624" or "osm-936720730" or
+            "osm-936720732" or "osm-193709110"
+            => "tower-of-london",
+        "osm-369161987" => "st-pauls-cathedral",
+        "osm-367646970" or "osm-367646971" => "royal-exchange",
+        "osm-553472" => "bank-of-england",
+        "osm-31110737" => "the-shard",
+        // Westminster (the nine routes): the Palace (its relation and the ways of its towers, halls and ranges), the London Eye
+        // (wheel, pier and ticket hall), County Hall (relation and main way) and the Abbey. Westminster Bridge has no footprint to replace.
+        "osm-1567699" or "osm-123557148" or "osm-367642689" or "osm-367642704" or "osm-367642699" or "osm-367642700" or "osm-5465171"
+            or "osm-367642706" or "osm-367642724" => "palace-of-westminster",
+        "osm-204068874" or "osm-153273222" or "osm-1133007198" => "london-eye",
+        "osm-1789966" or "osm-315860437" => "county-hall",
+        "osm-364313092" => "westminster-abbey",   // the church (its cloisters, chapter house and school stay the network's)
+        "osm-5986754" => "one-canada-square",
+        "osm-5986805" or "osm-183242123" => "eight-canada-square",
+        "osm-532616070" => "newfoundland",
+        "osm-534219763" => "one-park-drive",
+        "osm-140131868" => "one-westferry-circus",
+        "osm-1075809998" => "seven-westferry-circus",
+        "osm-5987126" => "fifteen-westferry-circus",
+        "osm-193611491" => "westferry-house",
+        "osm-177143617" => "riverside-plaza",
+        "osm-177143629" => "riverside-court",
+        "osm-177143632" => "riverside-west",
+        "osm-190714755" => "westferry-arcade",
+        "osm-194707484" => "westferry-tower",
+        "osm-194708418" => "columbus-north",
+        "osm-30952429" => "columbus-south",
+        "osm-172886760" => "twenty-five-cabot-square",
+        "osm-5986986" => "twenty-cabot-square",
+        "osm-199358668" => "five-north-colonnade",
+        "osm-365201155" => "ten-south-colonnade",
+        "osm-172886761" => "cabot-west",
+        "osm-193611490" => "yy-london",
+        "osm-140138788" => "cabot-place",
+        "osm-309188472" => "one-west-india-quay",
+        "osm-309188473" => "hertsmere-place",
+        "osm-281015404" => "crossrail-place",
+        "osm-175512094" => "five-canada-square",
+        "osm-5986920" => "fifteen-canada-square",
+        "osm-140124689" => "thirty-north-colonnade",
+        "osm-26629535" => "canada-place",
+        "osm-177143626" => "twenty-canada-square",
+        "osm-190714752" => "twenty-five-canada-square",
+        "osm-190714750" => "thirty-three-canada-square",
+        "osm-195382150" => "wharf-park-pavilion",
+        "osm-704927590" => "canada-pavilion",
+        "osm-140132570" => "wharf-station-west",
+        "osm-140132633" => "wharf-station-east",
+        "osm-5986929" => "one-churchill-place",
+        "osm-140124688" => "churchill-arcade",
+        "osm-31106556" => "five-churchill-place",
+        "osm-183373687" => "twenty-churchill-place",
+        "osm-183241873" => "twenty-five-churchill-place",
+        "osm-183241875" => "ten-upper-bank-street",
+        "osm-532616071" => "one-bank-street",
+        "osm-672169364" => "twelve-bank-street",
+        "osm-140144141" => "twenty-bank-street",
+        "osm-31107863" => "bank-street-annex",
+        "osm-140144145" => "twenty-five-bank-street",
+        "osm-128134877" => "west-wintergarden",
+        "osm-140129371" => "forty-bank-street",
+        "osm-140129369" => "east-wintergarden",
+        "osm-140129374" => "fifty-bank-street",
+        "osm-534219765" or "osm-1449335671" => "ten-park-drive",
+        "osm-534219764" => "eight-water-street",
+        "osm-534219761" => "twenty-water-street",
+        "osm-682969897" => "fifteen-water-street",
+        "osm-534219762" => "ten-george-street",
+        "osm-791658591" => "one-brannan",
+        "osm-791658595" => "harbord-square",
+        "osm-967277713" => "cartier-circle",
+        "osm-365809822" => "landmark-pinnacle",
+        "osm-140235065" => "landmark-east",
+        "osm-140235072" => "landmark-west",
+        "osm-365809829" => "marsh-wall-hotel",
+        "osm-499615258" => "wardian-west",
+        "osm-499615259" => "wardian-east",
+        "osm-362219033" => "hampton-tower",
+        "osm-381545886" => "harcourt-tower",
+        "osm-373827544" => "the-madison",
+        "osm-31832222" => "discovery-dock",
+        "osm-489800170" => "salvor",
+        "osm-489800173" => "ostro",
+        "osm-489800175" => "sirocco",
+        "osm-489800176" => "maine",
+        "osm-167524201" => "fraser-place",
+        "osm-1107719153" => "bank-street-pier",
+        "osm-1194233796" => "padium",
+        "osm-191573684" => "waterman-building",
+        "osm-267319476" => "cascades-tower",
+        "osm-37922065" => "sierra-quebec-bravo",
+        "osm-352617208" => "jemstock",
+        "osm-140235964" => "churchill-link",
+        "osm-142296525" => "international-hotel",
+        "osm-263787599" => "south-quay-hotel",
+        "osm-352617205" => "discovery-west",
+        "osm-791658593" => "seven-brannan",
+        "osm-791658596" => "frameworks",
+        "osm-372860405" => "royal-albert-hall",
+        "osm-4806085" => "great-pagoda",
+        "osm-4803632" => "palm-house",
+        "osm-985173482" => "richmond-gate-lodge",
         _ => null
     };
 
@@ -70,7 +186,7 @@ public static class NearbySite
     }
 
     public static bool DressEdge(string id, double along, double length) =>
-        along >= 12 && along <= length - 12 && id switch
+        along >= 12 && along <= length - 12 && RoadGraph.BaseId(id) switch
         {
             "the-mall" or "constitution-hill" => true,
             "marble-arch" or "wellington-arch" or "charing-cross" => true,
@@ -78,5 +194,5 @@ public static class NearbySite
         };
 
     public static bool PalaceRoadEdge(string id, double along, bool palace) =>
-        palace && (id == "the-mall" && along <= 300 || id == "constitution-hill" && along >= 490);
+        palace && (RoadGraph.BaseId(id) is var b && (b == "the-mall" && along <= 300 || b == "constitution-hill" && along >= 490));
 }

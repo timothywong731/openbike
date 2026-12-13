@@ -45,7 +45,29 @@ public static class RoadMarkingMesh
         Vector3 L(double e, double n, double h) => WorldFrame.ToLocal(e, n, h, originE, originN);
         double Road(double s) => t.At(s).H + lift;
 
-        foreach (var m in marks)
+        // A long dash can bridge a sharp change of gradient. Split solid paint at the
+        // centreline samples there so it follows the ribbon (Churchill Place).
+        IEnumerable<Mark> Conform()
+        {
+            foreach (var mark in marks)
+            {
+                if (mark.Glyph == Glyph.Solid && mark.S1 - mark.S0 > 1 &&
+                    Math.Abs(Road((mark.S0 + mark.S1) / 2) - (Road(mark.S0) + Road(mark.S1)) / 2) > .025)
+                {
+                    var part = mark;
+                    foreach (var s in t.Breaks(mark.S0, mark.S1))
+                    {
+                        var offset = mark.O0 + (mark.O1 - mark.O0) * (s - mark.S0) / (mark.S1 - mark.S0);
+                        yield return part with { S1 = s, O1 = offset };
+                        part = part with { S0 = s, O0 = offset };
+                    }
+                    yield return part;
+                }
+                else yield return mark;
+            }
+        }
+
+        foreach (var m in Conform())
         {
             var (e0, n0) = t.Offset(m.S0, m.O0); var (e1, n1) = t.Offset(m.S1, m.O1);
             double de = e1 - e0, dn = n1 - n0, d = double.Hypot(de, dn);

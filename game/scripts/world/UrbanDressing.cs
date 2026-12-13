@@ -63,11 +63,11 @@ internal static class UrbanDressing {
     };
   }
 
-  internal static bool Lane(string id) => id is "the-mall" or "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross"
+  internal static bool Lane(string id) => RoadGraph.BaseId(id) is "the-mall" or "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross"
     || LondonFrontages.IsRoad(id);
 
   internal static bool ParkEdge(string id) =>
-    id is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "cumberland-gate" or "north-carriage-drive"
+    RoadGraph.BaseId(id) is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "cumberland-gate" or "north-carriage-drive"
       or "broad-walk" or "mount-walk" or "west-carriage-drive-1" or "west-carriage-drive-2" or "west-carriage-drive-3"
       or "serpentine-lakeside" or "rotten-row"
       or "south-carriage-drive-1" or "south-carriage-drive-2" or "serpentine-road" or "the-broadwalk";
@@ -159,9 +159,9 @@ internal static class UrbanDressing {
       group.Add(new Transform3D(basis, pos));
     }
     foreach (var edge in edges.Where(e => Lane(e.Id))) {
-      var mall = edge.Id == "the-mall";
+      var mall = edge.BaseId == "the-mall";
       var street = LondonFrontages.IsRoad(edge.Id);
-      var oxford = edge.Id == "oxford-street";
+      var oxford = edge.BaseId == "oxford-street";
       var pavementWidth = oxford ? 5.55f : 4.65f;
       double Half(double d) => (mall && kit.WideMall ? NearbySite.MallWidth(edge.WidthM, d) : edge.WidthM) / 2;
       (double E, double N) KerbPoint(int index, int side, double extra = 0) {
@@ -250,9 +250,9 @@ internal static class UrbanDressing {
             var (e, n) = EN((nextDrain - a.RoadOffsetM) / segment, Half(nextDrain) + .55);
             if (!PalaceOwns(e, n) && Legal(e, n, .36, mouth: false)) Add("drain-grate", At(e, n, hm.HeightAt(e, n) + .022), face);
           }
-          if (edgeDressed && bollard && edge.Id is "marble-arch" or "wellington-arch" or "charing-cross") {
+          if (edgeDressed && bollard && edge.BaseId is "marble-arch" or "wellington-arch" or "charing-cross") {
             var (e, n) = EN((nextBollard - a.RoadOffsetM) / segment, Half(nextBollard) + 1.15);
-            if (Legal(e, n, .75)) Add(edge.Id == "charing-cross" ? "stone-bollard" : "banded-bollard", At(e, n, hm.HeightAt(e, n)), face);
+            if (Legal(e, n, .75)) Add(edge.BaseId == "charing-cross" ? "stone-bollard" : "banded-bollard", At(e, n, hm.HeightAt(e, n)), face);
           }
         }
         if (festoon && edgeDressed && kit.UnionFlag is not null && kit.Urban.ContainsKey("flag-span")) {
@@ -287,10 +287,10 @@ internal static class UrbanDressing {
         if (bollard) nextBollard += 14;
       }
     }
-    foreach (var edge in edges.Where(e => ParkEdge(e.Id) || e.Id is "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross")) {
-      var outer = edge.Id.StartsWith("outer-circle-");
-      var green = edge.Id == "constitution-hill";
-      var civic = edge.Id is "marble-arch" or "wellington-arch" or "charing-cross";
+    foreach (var edge in edges.Where(e => ParkEdge(e.Id) || e.BaseId is "constitution-hill" or "marble-arch" or "wellington-arch" or "charing-cross")) {
+      var outer = edge.BaseId.StartsWith("outer-circle-");
+      var green = edge.BaseId == "constitution-hill";
+      var civic = edge.BaseId is "marble-arch" or "wellington-arch" or "charing-cross";
       var spacing = civic ? 24 : 14;
       for (var i = 2; i + 2 < edge.Points.Count; i++) {
         var p = edge.Points[i];
@@ -355,7 +355,7 @@ internal static class UrbanDressing {
             Add("tactile-patch", At(tactileE, tactileN, hm.HeightAt(tactileE, tactileN) + .015), new Basis(Vector3.Up, yaw));
         }
     // A compact signal faces the park-side cycle approach to the Cumberland Gate crossing.
-    if (edges.Any(edge => edge.Id == "cumberland-gate") && kit.Urban.ContainsKey("cycle-road-signal"))
+    if (edges.Any(edge => edge.BaseId == "cumberland-gate") && kit.Urban.ContainsKey("cycle-road-signal"))
       foreach (var (e, n) in new[] { (527854d, 180894.6d), (527851d, 180895.3d), (527849d, 180896.4d) })
         if (Legal(e, n, .34, mouth: false) && !buildings.Near(e, n, .64)) {
           Add("cycle-road-signal", At(e, n, hm.HeightAt(e, n)), new Basis(Vector3.Up, MathF.PI / 2));

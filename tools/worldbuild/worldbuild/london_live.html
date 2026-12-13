@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>OpenBike · London live views</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cesium@1.126.0/Build/Cesium/Widgets/widgets.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09131c;color:#eff5f8;font:16px/1.5 system-ui}
+main{max-width:1350px;padding:24px 4vw;margin:auto}header,nav,.controls,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(24px,3.5vw,46px);letter-spacing:-.04em;margin:0}
+small,footer,p{color:#b3c6d7}b{color:#ff963e;letter-spacing:.09em;font-size:14px}
+select,button{background:#1e3042;color:#fff;border:1px solid #425466;padding:10px 14px;font:inherit;border-radius:8px;max-width:100%}
+button{cursor:pointer}button:hover,button.active{color:#111820;background:#ff953f;border-color:#ff953f}
+input{accent-color:#ff953f;min-width:90px;flex:1}nav,.controls{margin:14px 0}
+#result{background:#112130;min-height:275px;padding:20px;border-radius:10px}
+#street{display:block;max-width:100%;margin:auto}#globe{height:min(64vh,720px);min-height:380px}
+#globe[hidden]{display:none}footer{font-size:13px;margin-top:18px}a{color:#8fd0ff}
+#credit{color:white;display:block;font:500 14px/24px system-ui;margin:12px 0}#info{max-width:75ch;margin:auto}
+</style>
+<main>
+<header><div><b>OPENBIKE / LONDON</b><h1>Live route views</h1></div><select id="route" aria-label="Route"></select></header>
+<div class="controls"><strong id="distance"></strong><input type="range" aria-label="Distance along route" min="0" id="position"><span id="streetName"></span></div>
+<nav>
+<select id="turn" aria-label="Camera direction"><option value="0">Ahead</option><option value="-90">Left</option><option value="90">Right</option><option value="180">Behind</option></select>
+<button data-action="street">Street View</button><button data-action="tiles">3D skyline</button>
+<button data-action="places">Nearby places</button><button data-action="ride">Cycling directions</button>
+</nav>
+<section id="result">
+<div id="globe" hidden></div><div id="info" role="status">Loading local routes…</div>
+<span id="credit"></span>
+</section>
+<footer>Local preview · Route positions © OpenStreetMap contributors · Google requests may incur charges.
+<a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Google Maps terms</a>
+<a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy</a></footer>
+</main>
+<script type="module">
+const el = id => document.getElementById(id);
+const route = el("route"), slider = el("position"), turn = el("turn"), info = el("info");
+const buttons = [...document.querySelectorAll("[data-action]")];
+let routes, viewer, generation = 0;
+const points = () => routes[route.selectedIndex].points;
+const point = () => points()[Number(slider.value)];
+
+function clearView() {
+  generation++;
+  if (viewer) { viewer.destroy(); viewer = null; }
+  el("globe").hidden = true;
+  el("credit").textContent = "";
+  buttons.forEach(b => b.classList.remove("active"));
+  info.textContent = "Choose a live view above. Moving the slider uses only the local ride data.";
+}
+function selectPoint() {
+  clearView();
+  el("distance").textContent = (point().metres/1000).toFixed(2) + " km";
+  el("streetName").textContent = point().street;
+}
+function selectRoute() {
+  slider.max = points().length-1;
+  slider.value = route.selectedIndex === 0 ? Math.max(0,points().findIndex(p => p.metres >= 8660)) : 0;
+  selectPoint();
+}
+
+function append(text, href) {
+  const row = document.createElement("p");
+  if (href && href.startsWith("https://")) {
+    const link = document.createElement("a");
+    link.href = href; link.rel = "noopener"; link.target = "_blank"; link.textContent = text;
+    row.append(link);
+  } else { row.textContent = text; }
+  info.append(row);
+}
+
+async function skyline(id) {
+  if (!window.Cesium) {
+    await new Promise((resolve, reject) => {
+      const js = document.createElement("script");
+      js.onload = resolve; js.onerror = reject;
+      js.src = "https://cdn.jsdelivr.net/npm/cesium@1.126.0/Build/Cesium/Cesium.js";
+      document.head.append(js);
+    });
+  }
+  if (id !== generation) return;
+  const C = window.Cesium;
+  const p = point();
+  el("globe").hidden = false;
+  viewer = new C.Viewer("globe", {globe:false, baseLayer:false, baseLayerPicker:false,
+    geocoder:false, homeButton:false, sceneModePicker:false, timeline:false, animation:false,
+    fullscreenButton:false, navigationHelpButton:false, requestRenderMode:true});
+  viewer.camera.lookAt(C.Cartesian3.fromDegrees(p.lon,p.lat,57),
+    new C.HeadingPitchRange(C.Math.toRadians(p.heading+Number(turn.value)), -.59, 840));
+  viewer.camera.lookAtTransform(C.Matrix4.IDENTITY);
+  const resource = new C.Resource({url:"https://tile.googleapis.com/v1/3dtiles/root.json",
+    proxy:{getURL: url => "/tiles?url="+encodeURIComponent(url)}});
+  const tiles = await C.Cesium3DTileset.fromUrl(resource, {showCreditsOnScreen:true, maximumScreenSpaceError:12});
+  if (id !== generation) { tiles.destroy(); return; }
+  viewer.scene.primitives.add(tiles);
+  tiles.initialTilesLoaded.addEventListener(() => {
+    if (id === generation) info.textContent = "Drag to explore. Scroll to zoom.";
+  });
+  tiles.tileFailed.addEventListener(() => {
+    if (id === generation) info.textContent = "Some tiles could not load. Select 3D skyline to retry.";
+  });
+}
+async function load(button) {
+  clearView();
+  const id = generation, action = button.dataset.action;
+  button.classList.add("active");
+  const params = new URLSearchParams({route:route.selectedIndex, index:slider.value, turn:turn.value});
+  info.textContent = "Loading…";
+  el("credit").textContent = "Google Maps";
+  try {
+    if (action === "tiles") { await skyline(id); return; }
+    const response = await fetch("/"+action+"?"+params);
+    if (!response.ok) throw new Error();
+    if (action === "street") {
+      const image = new Image();
+      image.id = "street"; image.alt = "Google Street View";
+      const url = URL.createObjectURL(await response.blob());
+      try { image.src = url; await image.decode(); }
+      finally { URL.revokeObjectURL(url); }
+      if (id === generation) info.replaceChildren(image);
+      return;
+    }
+    const data = await response.json();
+    if (id !== generation) return;
+    info.replaceChildren();
+    if (action === "places") {
+      for (const place of data.places || []) {
+        append(place.displayName.text, place.googleMapsUri);
+        for (const a of place.attributions || []) append(a.provider || a.providerUri, a.providerUri);
+      }
+      if (!info.childNodes.length) append("No nearby places returned.");
+    } else {
+      const ride = data.routes?.[0];
+      if (!ride) { append("No cycling route returned."); return; }
+      const end = points()[Math.min(Number(slider.value)+40, points().length-1)];
+      append("To "+end.street+" · "+ride.distanceMeters+" m · "+Math.round(parseFloat(ride.duration)/60)+" min");
+      append("Cycling routes are in beta and may be missing proper cycling paths.");
+      for (const warning of ride.warnings || []) append(warning);
+      for (const step of ride.legs[0].steps || []) if (step.navigationInstruction) append(step.navigationInstruction.instructions);
+    }
+  } catch {
+    if (id === generation) info.textContent = "View unavailable. Try a nearby stop or check API access.";
+  }
+}
+try {
+  routes = await (await fetch("/stops")).json();
+  routes.forEach(r => route.add(new Option(r.name,r.id)));
+  selectRoute();
+  route.onchange = selectRoute;
+  slider.oninput = turn.onchange = selectPoint;
+  buttons.forEach(b => b.onclick = () => load(b));
+} catch { info.textContent = "Could not load the local London world data."; }
+</script></html>

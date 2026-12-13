@@ -352,7 +352,7 @@ public static class WorldLoader {
     var i = 0;
     foreach (var e in g.Edges.Values) {
       var pts = e.Points.Select(p => WorldFrame.ToLocal(p.E, p.N, p.H, o.E, o.N)).ToList();
-      var mall = e.Id == "the-mall" && kit.WideMall;
+      var mall = e.BaseId == "the-mall" && kit.WideMall;
       var red = mall || RoadMarks.Red(e.RoadName); // The Mall's ceremonial red asphalt, wide or not
       var width = (float)(e.WidthM > 0 ? e.WidthM : 6);
       var widths = mall ? e.Points.Select(p => (float)NearbySite.MallWidth(width, p.RoadOffsetM)).ToArray() : null;

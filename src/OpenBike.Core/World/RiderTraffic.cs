@@ -33,8 +33,8 @@ public sealed class RiderTraffic {
 
   /// <summary>One edge of the rider's way, in their direction, starting at ride distance D0.</summary>
   public readonly record struct Seg(GraphEdge Edge, int Dir, double D0) { public double End => D0 + Edge.LengthM; }
-  /// <summary>A car's place (BNG, H the road's height) and the way it faces (bearing, as TrackSample.HeadingRad).</summary>
-  public readonly record struct Spot(double E, double N, double H, double HeadingRad);
+  /// <summary>A car's place (BNG, H the road's height), bearing and pitch in its direction of travel (positive uphill).</summary>
+  public readonly record struct Spot(double E, double N, double H, double HeadingRad, double PitchRad = 0);
   /// <summary>A parked car: its spot, a number fixed for its slot (the game picks its model by it) and its slot (edge and index along it,
   /// from the edge's From): the same slot whichever way the rider rides the edge, standing at whichever kerb is then their left.</summary>
   public readonly record struct ParkedCar(Spot At, int Seed, string Edge, int Slot);
@@ -124,8 +124,10 @@ public sealed class RiderTraffic {
 
   /// <summary>Car i's spot: on the lane right of the way (a bus BusLaneM out), facing the rider.</summary>
   public Spot Car(int i) {
-    var (c, h, lane) = (Point(_d[i]), Heading(_d[i]), Bus(i) ? BusLaneM : LaneM);
-    return new(c.E + Math.Cos(h) * lane, c.N - Math.Sin(h) * lane, c.H, h + Math.PI);
+    var d = _d[i];
+    var (a, b) = (Point(d - ChordM), Point(d + ChordM));
+    var (c, h, lane) = (Point(d), Math.Atan2(b.E - a.E, b.N - a.N), Bus(i) ? BusLaneM : LaneM);
+    return new(c.E + Math.Cos(h) * lane, c.N - Math.Sin(h) * lane, c.H, h + Math.PI, Pitch(b, a));
   }
 
   // The way ahead depends on the rider's edge, direction and pick (the route state changes only at a node, with the edge); it runs out
@@ -191,7 +193,8 @@ public sealed class RiderTraffic {
     return NetworkCursor.Sample(s.Edge, s.Dir, Math.Clamp(d - s.D0, 0, s.Edge.LengthM));
   }
 
-  double Heading(double d) { var (a, b) = (Point(d - ChordM), Point(d + ChordM)); return Math.Atan2(b.E - a.E, b.N - a.N); }
+  static double Pitch(TrackSample from, TrackSample to) =>
+    Math.Atan2(to.H - from.H, double.Hypot(to.E - from.E, to.N - from.N));
 
   bool CarAt(double d) {
     var i = Find(_way, d);
@@ -291,7 +294,7 @@ public sealed class RiderTraffic {
         var c = NetworkCursor.Sample(e, seg.Dir, along);
         TrackSample a = NetworkCursor.Sample(e, seg.Dir, Math.Max(0, along - ChordM)), b = NetworkCursor.Sample(e, seg.Dir, Math.Min(e.LengthM, along + ChordM));
         var h = Math.Atan2(b.E - a.E, b.N - a.N);
-        var at = new Spot(c.E - Math.Cos(h) * off, c.N + Math.Sin(h) * off, c.H, h);
+        var at = new Spot(c.E - Math.Cos(h) * off, c.N + Math.Sin(h) * off, c.H, h, Pitch(a, b));
         if (!InCarFree(at.E, at.N)) _found.Add((Math.Abs(d - _r), new(at, seed, e.Id, k)));
       }
     }
