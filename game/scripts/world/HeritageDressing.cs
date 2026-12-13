@@ -30,20 +30,41 @@ public partial class HeritageDressing : Node3D {
     var available = Available();
     var origin = App.I.World.World.Origin;
     var (dir, sites) = manifest.Value;
-    foreach (var (model, e, n, mall) in sites) {
+    foreach (var (model, e, n, mall, lod1) in sites) {
       if (mall != Mall || !available.Contains(model)) continue;
       AssetLibrary.CheckAbandon();
-      var scene = GD.Load<PackedScene>(dir + model + ".glb");
-      var node = scene.Instantiate<Node3D>();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
-      AddChild(node);
-      SetWorldPosition(node, new Vector3(p.X, p.Y, p.Z));
-      foreach (var mesh in node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
-        mesh.VisibilityRangeEnd = 1500;
-        mesh.VisibilityRangeEndMargin = 50;
-        StoneFinish(mesh);
-      }
+      var at = new Vector3(p.X, p.Y, p.Z);
+      var meshes = Place(dir + model + ".glb", at);
+      // A tall hero shows from further off (St Paul's, the Shard: 20 m of range a metre of height, to the camera's far plane); one with
+      // an authored far LOD swaps to it once its near side is NearM off. The LOD0s stay within the art bible's 15 000-triangle middle
+      // LOD (section 5), so they hold to its 600 m and the far LOD (at most 4 000) takes over there; fades as StatueDressing's
+      var box = meshes.Select(m => m.GetAabb()).Aggregate((a, b) => a.Merge(b));
+      var far = Math.Clamp(20 * box.Size.Y, FarM, SkylineM);
+      var near = lod1 && ResourceLoader.Exists(dir + model + "-lod1.glb") ? NearM + Math.Max(box.Size.X, box.Size.Z) / 2 : far;
+      Range(meshes, 0, near, far);
+      if (near < far) Range(Place(dir + model + "-lod1.glb", at), near, far, far);
       GD.Print($"[heritage] {model}");
+    }
+  }
+
+  const float NearM = 600, FadeM = 10, FarM = 1500, SkylineM = 6000;
+
+  List<MeshInstance3D> Place(string path, Vector3 at) {
+    var node = GD.Load<PackedScene>(path).Instantiate<Node3D>();
+    AddChild(node);
+    SetWorldPosition(node, at);
+    var meshes = node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList();
+    foreach (var mesh in meshes) StoneFinish(mesh);
+    return meshes;
+  }
+
+  static void Range(List<MeshInstance3D> meshes, float begin, float end, float far) {
+    foreach (var mesh in meshes) {
+      mesh.VisibilityRangeBegin = begin;
+      mesh.VisibilityRangeBeginMargin = begin > 0 ? FadeM : 0;
+      mesh.VisibilityRangeEnd = end;
+      mesh.VisibilityRangeEndMargin = end < far ? FadeM : 50;
     }
   }
 

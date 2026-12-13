@@ -6,6 +6,8 @@ Admiralty Arch, Apsley Gate and Marble Arch in `models/landmarks/`, the street p
 
 Hyde Park Barracks, the Serpentine Lido, the Joy of Life Fountain and Cumberland Gate Lodge in `models/landmarks/` (M11) are original scripted OpenBike geometry (`tools/assets/hyde_west.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data; their look-only photo references are listed in `content/landmarks/SOURCES.md`.
 
+Tower Bridge, the Tower of London, St Paul's Cathedral, the Royal Exchange, the Bank of England and the Shard in `models/landmarks/` (all but the Shard with a `-lod1` far LOD) are original scripted OpenBike geometry (CC BY-SA 4.0, `LICENSE-ASSETS`; `tools/assets/city_landmarks.py`), fitted to OSM (ODbL) and EA LiDAR (OGL v3) data measured by `tools/assets/_city_survey.py`; see `content/landmarks/SOURCES.md`.
+
 ## First-person handlebars
 
 `models/rider/handlebars.glb` (the first-person view's drop bar in bar tape, stem, hoods and levers, fingerless gloves, wrists and jersey sleeves) is original OpenBike geometry (CC BY-SA 4.0, `LICENSE-ASSETS`), swept low-poly tubes generated headless in Blender 5.3 by `tools/assets/handlebars.py`; editable source `content/rider/handlebars.blend`. No external model or texture was used.

@@ -47,6 +47,25 @@ public static class NearbySite
             => "hyde-park-barracks",
         "osm-27186053" => "serpentine-lido",
         "osm-186635648" => "cumberland-gate-lodge",
+        // The City and the river (tools/assets/city_survey.json): Tower Bridge's river piers, the two towers over them (from 9 m up), the
+        // shore towers and the gates mapped over them; the Tower of London's keep, its stair, every curtain-wall part and tower
+        // (_city_survey.py's TOWER_* ids) and a sliver of wall mapped apart (193709110)
+        "osm-367652791" or "osm-367652787" or "osm-367652741" or "osm-367652746" or "osm-367654912" or "osm-367654296" or "osm-934173812" or
+            "osm-934173814" => "tower-bridge",
+        "osm-59213567" or "osm-160628252" or "osm-193463786" or "osm-369125627" or "osm-369135025" or "osm-369135026" or "osm-369135027" or
+            "osm-369135029" or "osm-369135032" or "osm-369135035" or "osm-369135042" or "osm-369135044" or "osm-369135772" or
+            "osm-369135775" or "osm-369139028" or "osm-369139029" or "osm-369139030" or "osm-369139031" or "osm-369139034" or
+            "osm-369139035" or "osm-369142725" or "osm-369142726" or "osm-369142727" or "osm-369142729" or "osm-369143068" or
+            "osm-369143069" or "osm-369143087" or "osm-369143089" or "osm-369143424" or "osm-369143426" or "osm-369143427" or
+            "osm-370865636" or "osm-370868075" or "osm-370868077" or "osm-370868078" or "osm-370868089" or "osm-370868090" or
+            "osm-370868091" or "osm-370868092" or "osm-370870740" or "osm-370870742" or "osm-370870743" or "osm-370870746" or
+            "osm-370870747" or "osm-925643342" or "osm-933937189" or "osm-933942623" or "osm-933942624" or "osm-936720730" or
+            "osm-936720732" or "osm-193709110"
+            => "tower-of-london",
+        "osm-369161987" => "st-pauls-cathedral",
+        "osm-367646970" or "osm-367646971" => "royal-exchange",
+        "osm-553472" => "bank-of-england",
+        "osm-31110737" => "the-shard",
         _ => null
     };
 
