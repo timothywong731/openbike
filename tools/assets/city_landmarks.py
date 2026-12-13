@@ -1,5 +1,5 @@
 """The City and Tower Bridge landmarks of the nine routes: Tower Bridge, the Tower of London, St Paul's Cathedral, the Royal Exchange,
-the Bank of England and the Shard, each but the Shard with its far LOD (<name>-lod1.glb). Blender 5.3, metres, vertex heights OD.
+the Bank of England and the Shard. Blender 5.3, metres, vertex heights OD.
 
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/city_landmarks.py
 
@@ -26,7 +26,6 @@ PALETTE = {
     "lead-dark": "8c8a93", "gilt": "d9a52a", "tb-blue": "6c98c6", "tb-white": "e6e4dd", "tb-glass": "4a5d6a",
     "ragstone": "a49b87", "caen": "d8cfb8", "shard-glass": "8199ad", "shard-band": "5f7385",
 }
-BUDGET = (20000, 4000)   # art bible section 5, hero landmark: LOD0 (under the bible's 50 000 to keep the GLBs small), LOD1
 
 
 # ---- geometry ----------------------------------------------------------------------------------------------------------------
@@ -485,31 +484,14 @@ def royal_exchange(far):
 # the Tivoli Corner; Baker's superstructure set back behind it (the DSM 15 m in, 48.6 m OD).
 
 def bank_of_england(far):
-    s = SURVEY["bank-of-england"]
-    m = KitMesh()
-    floor = min(s["ground"]) - .6
-    top = s["wall_top"]
-    outline, cornice, core = (ccw([tuple(p) for p in s[k]]) for k in ("outline", "cornice", "core"))
-    prism(m, outline, floor, top - .6, "portland")
-    prism(m, cornice, top - 1.2, top, "portland-shade")
-    prism(m, core, top - 1.0, s["core_top"] - 1.0, "portland")
-    prism(m, scaled(core, 1.012), s["core_top"] - 1.6, s["core_top"] - .9, "portland-shade")
-    prism(m, scaled(core, .985), s["core_top"] - .95, s["core_top"], "slate")
-    if not far:
-        g = sum(s["ground"]) / len(s["ground"])
-        along_edges(m, outline, 6.0, 1.1, .2, .03, g + 3.2, g + 7.4, "portland-shade", min_edge=7.0, margin=2.0)
-        for z in (top + 2.5, top + 7.5, top + 12.5, top + 17.5):
-            if z + 3 < s["core_top"] - 2:
-                along_edges(m, core, 3.6, .7, .2, .04, z, z + 2.8, "window-dark", min_edge=6.0, margin=1.5)
-        # The Tivoli Corner: columns round the outline's rounded north-west corner
-        arc = [p for p in outline if p[0] < -74 and p[1] > 43]
-        cx, cy = sum(p[0] for p in arc) / len(arc), sum(p[1] for p in arc) / len(arc)
-        for (x1, y1), (x2, y2) in zip(arc, arc[1:]):
-            mx, my = (x1 + x2) / 2, (y1 + y2) / 2
-            d = math.hypot(mx - cx, my - cy) or 1
-            lathe(m, mx + (mx - cx) / d * .35, my + (my - cy) / d * .35, [(floor + .2, .5), (top - 1.3, .44)], "portland", 8)
-    return m
-
+    from civic import bank
+    from district_landmarks import PALETTE as stone
+    for key, value in stone.items():
+        if key not in COLORS:
+            COLORS[key] = tuple(linear(int(value[i:i+2], 16)/255) for i in (0, 2, 4))
+    mesh = KitMesh()
+    bank(mesh, SURVEY["bank-of-england"])
+    return mesh
 
 # ---- The Shard ----------------------------------------------------------------------------------------------------------------
 # Eight glass planes leaning in to 310 m above the ground (OSM's height), on the DSM's axis, their tops splintering short of a point.
@@ -565,10 +547,7 @@ def main():
     for name, key, make in LANDMARKS:
         if only and name not in only:
             continue
-        for far, suffix, budget in ((False, "", BUDGET[0]), (True, "-lod1", BUDGET[1])):
-            if far and name == "the-shard":
-                continue
-            export(name + suffix, make(far), budget, SURVEY[key]["bearing"])
+        export(name, make(False), 20000, SURVEY[key]["bearing"])
 
 
 if __name__ == "__main__":

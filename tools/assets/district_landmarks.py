@@ -429,6 +429,16 @@ def build(name,p,far):
     else:
         ring = p["outline"]
         prism(m,ring,p["ground"]-1.8,p["eaves"],p["wall"])
+        import civic
+        bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
+                   "defence-main": civic.defence, "victoria-station": civic.victoria,
+                   "nova-south": civic.nova}
+        if name.startswith('quadrant-'):
+            civic.quadrant(m, p, name)
+            return m
+        if name in bespoke:
+            bespoke[name](m, p)
+            return m
         for i, ((x,y),(u,v)) in enumerate(zip(ring,ring[1:]+ring[:1])):
             w = math.hypot(u-x,v-y)
             if w<5:
@@ -452,5 +462,5 @@ if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     for name, plot in PLOTS.items():
         if not only or name in only:
-            export(name, build(name, plot, False), 15000, 0)
-            export(name+"-lod1", build(name, plot, True), 4000, 0)
+            budget = 22000 if name in ("foreign-office", "defence-main") else 15000
+            export(name, build(name, plot, False), budget, 0)

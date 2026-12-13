@@ -30,25 +30,24 @@ public partial class HeritageDressing : Node3D {
     var available = Available();
     var origin = App.I.World.World.Origin;
     var (dir, sites) = manifest.Value;
-    foreach (var (model, e, n, mall, lod1) in sites) {
+    foreach (var (model, e, n, mall) in sites) {
       if (mall != Mall || !available.Contains(model)) continue;
       AssetLibrary.CheckAbandon();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
       var at = new Vector3(p.X, p.Y, p.Z);
       var meshes = Place(dir + model + ".glb", at);
-      // A tall hero shows from further off (St Paul's, the Shard: 20 m of range a metre of height, to the camera's far plane); one with
-      // an authored far LOD swaps to it once its near side is NearM off. The LOD0s stay within the art bible's 15 000-triangle middle
-      // LOD (section 5), so they hold to its 600 m and the far LOD (at most 4 000) takes over there; fades as StatueDressing's
+      // Keep the full silhouette and facade at every distance. Taller buildings remain visible farther away.
       var box = meshes.Select(m => m.GetAabb()).Aggregate((a, b) => a.Merge(b));
       var far = Math.Clamp(20 * box.Size.Y, FarM, SkylineM);
-      var near = lod1 && ResourceLoader.Exists(dir + model + "-lod1.glb") ? NearM + Math.Max(box.Size.X, box.Size.Z) / 2 : far;
-      Range(meshes, 0, near, far);
-      if (near < far) Range(Place(dir + model + "-lod1.glb", at), near, far, far);
+      foreach (var mesh in meshes) {
+        mesh.VisibilityRangeEnd = far;
+        mesh.VisibilityRangeEndMargin = 50;
+      }
       GD.Print($"[heritage] {model}");
     }
   }
 
-  const float NearM = 600, FadeM = 10, FarM = 1500, SkylineM = 6000;
+  const float FarM = 1500, SkylineM = 6000;
 
   List<MeshInstance3D> Place(string path, Vector3 at) {
     var node = GD.Load<PackedScene>(path).Instantiate<Node3D>();
@@ -57,15 +56,6 @@ public partial class HeritageDressing : Node3D {
     var meshes = node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList();
     foreach (var mesh in meshes) StoneFinish(mesh);
     return meshes;
-  }
-
-  static void Range(List<MeshInstance3D> meshes, float begin, float end, float far) {
-    foreach (var mesh in meshes) {
-      mesh.VisibilityRangeBegin = begin;
-      mesh.VisibilityRangeBeginMargin = begin > 0 ? FadeM : 0;
-      mesh.VisibilityRangeEnd = end;
-      mesh.VisibilityRangeEndMargin = end < far ? FadeM : 50;
-    }
   }
 
   /// <summary>A node's world transform in or out of the tree (GlobalTransform needs the tree): its Node3D parents' transforms composed.</summary>

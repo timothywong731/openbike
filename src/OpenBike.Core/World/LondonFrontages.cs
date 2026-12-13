@@ -9,7 +9,7 @@ public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, Curt
 /// above the building's base its elevation fits to, where not the building's (ShellHeight).</summary>
 public readonly record struct LondonWall(int Index, LondonBay Bay, double East, double North,
     double OutEast, double OutNorth, double Width, int Count, LondonRoof? Roof = null, bool Backdrop = false, int? Elevation = null,
-    double? Height = null);
+    double? Height = null, string? Street = null);
 
 /// <summary>F1's lead-dome corner turret: its drum's centre (BNG) on the building's roofline and the way it faces (out along the
 /// corner's bisector).</summary>
@@ -140,10 +140,14 @@ public sealed class LondonFrontages
                 (_kit is null || _kit.ContainsKey(local.Bay)))
             {
                 yield return new(i, local.Bay, east, north, outEast, outNorth, width,
-                    Math.Clamp((int)Math.Round(width / local.Pitch), 1, 25), Elevation: local.Elevation);
+                    Math.Clamp((int)Math.Round(width / local.Pitch), 1, 25), Elevation: local.Elevation, Street: street);
                 continue;
             }
             var bay = NamedBay(building, outNorth, width);
+            if (bay is null && road is not null && width >= 3.6 && building.HeightM is >= 4.7 and < 8 &&
+                WestElevation.District(street, east, north) is not null &&
+                tags?.Use is not ("garage" or "garages" or "shed" or "industrial" or "church"))
+                bay = shop ? LondonBay.LowShop : LondonBay.Townhouse;
             if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
                 building.HeightM >= 8 && (width >= 8 || i == primaryWall))
                 bay = ResidentialBay(masonry, building);
@@ -202,7 +206,7 @@ public sealed class LondonFrontages
             if (style == LondonBay.Townhouse && width / count < .65 * expectedWidth && (_kit is null || _kit.ContainsKey(LondonBay.NarrowTownhouse)))
                 (style, count) = (LondonBay.NarrowTownhouse, Math.Max(1, (int)Math.Round(width / NarrowWidth)));
             yield return new(i, style, east, north, outEast, outNorth, width, count, LondonFacades.HasRoofline(style) ? roof : null,
-                road == Backdrop, elevation);
+                road == Backdrop, elevation, Street: named is null && sourced is null ? street : null);
         }
     }
 

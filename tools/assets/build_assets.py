@@ -38,7 +38,7 @@ ALLOWLIST = HERE / "qa_allowlist.json"
 BLENDER = "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
 # Not asset builds: helpers, the QA and review tools, this file.
 HELPERS = {"build_assets", "glb_inspect", "qa_check", "qa_import", "qa_batch", "review_sheet", "turntable",
-           "london_landmarks"}   # london_landmarks: only the facade helpers horse_guards.py imports since M11
+           "civic", "london_landmarks"}   # london_landmarks: only the facade helpers horse_guards.py imports since M11
 # Asset scripts that need inputs outside the repository: run by hand (see each script's docstring).
 EXTERNAL = {"people": "needs Kenney's Animated Characters pack unzipped (CC0): run it by hand, see its docstring"}
 METRICS = ("floating", "inside_out", "zfighting", "error_count")   # error_count: every qa_check error (winding, degenerate faces...)

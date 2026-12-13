@@ -4,8 +4,8 @@ using OpenBike.Core.World;
 
 namespace OpenBike;
 
-// Road bike + rider from primitives, faceted. Local -Z is forward, origin at ground level under the bottom bracket. The human's, a ghost's
-// (GhostRider) and a computer rider's (BotRiders: the jersey in its colour, the cranks at its own angle; RiderPoses bakes it).
+// Local -Z is forward, origin on the ground under the bottom bracket. Player, ghosts and close riders use
+// road_rider.py's joint-local meshes. RiderPoses bakes a smaller rig for the instanced pack.
 public partial class RiderAvatar : Node3D {
   const float WheelR = 0.335f, CrankLen = 0.17f, Thigh = 0.45f, Shin = 0.45f, Upper = 0.30f, Fore = 0.30f, SideX = 0.10f;
   static readonly Vector3 Bb = new(0, 0.28f, 0), RearAxle = new(0, WheelR, 0.42f), FrontAxle = new(0, WheelR, -0.60f),
@@ -19,6 +19,7 @@ public partial class RiderAvatar : Node3D {
   Node3D _rearWheel = null!, _frontWheel = null!;
   readonly MeshInstance3D[] _crank = new MeshInstance3D[2], _foot = new MeshInstance3D[2], _thigh = new MeshInstance3D[2], _shin = new MeshInstance3D[2], _upper = new MeshInstance3D[2], _fore = new MeshInstance3D[2];
   double _crankAngle, _wheelAngle; // crank 0 = right pedal at top, increasing = forward then down (PackRender's angles)
+  internal bool PackPose { get; init; }
 
   /// <summary>The jersey's colour: set before adding to the tree, or later with SetJersey.</summary>
   public Color JerseyColor = Jersey;
@@ -37,6 +38,11 @@ public partial class RiderAvatar : Node3D {
   }
 
   public override void _Ready() {
+    if (!PackPose) {
+      LoadRoadRider();
+      Apply(0, 0, 0);
+      return;
+    }
     foreach (var (a, b, r) in new[] { (Bb, new Vector3(0, 0.88f, 0.12f), 0.018f), (new Vector3(0, 0.88f, 0.12f), new Vector3(0, 0.90f, -0.42f), 0.016f),
         (Bb, new Vector3(0, 0.64f, -0.45f), 0.022f), (Bb, RearAxle, 0.012f), (new Vector3(0, 0.88f, 0.12f), RearAxle, 0.010f),
         (new Vector3(0, 0.92f, -0.44f), new Vector3(0, 0.58f, -0.46f), 0.020f), (new Vector3(0, 0.62f, -0.46f), FrontAxle, 0.014f),
@@ -60,7 +66,7 @@ public partial class RiderAvatar : Node3D {
     Part(new SphereMesh { Radius = 0.10f, Height = 0.20f }, Skin, Shoulder + new Vector3(0, 0.12f, -0.08f));
     var helmet = Part(new SphereMesh { Radius = 0.115f, Height = 0.23f }, Helmet, Shoulder + new Vector3(0, 0.17f, -0.08f));
     helmet.Scale = new Vector3(1, 0.85f, 1.35f);
-    // Faceted (art bible section 1): 8 sides under 0.25 m across, 10 above, each face flat-shaded. RiderPoses bakes these same parts.
+    // Faceted (art bible section 1): 8 sides under 0.25 m across, 10 above.
     foreach (var mi in FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>()) {
       switch (mi.Mesh) {
         case CapsuleMesh m: m.RadialSegments = m.Radius > 0.125f ? 10 : 8; m.Rings = 2; break;
@@ -71,6 +77,44 @@ public partial class RiderAvatar : Node3D {
       mi.Mesh = Flat(mi.Mesh);
     }
     Apply(0, 0, 0);
+  }
+
+  void LoadRoadRider() {
+    var model = GD.Load<PackedScene>("res://assets/models/rider/road-rider.glb").Instantiate<Node3D>();
+    AddChild(model);
+    var parts = model.FindChildren("*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToDictionary(m => m.Name.ToString());
+    _rearWheel = parts["RearWheel"];
+    _frontWheel = parts["FrontWheel"];
+    for (var i = 0; i < 2; i++) {
+      var side = i == 0 ? "R" : "L";
+      _crank[i] = parts["Crank" + side];
+      _thigh[i] = parts["Quad" + side];
+      _shin[i] = parts["Calf" + side];
+      _foot[i] = parts["Shoe" + side];
+    }
+    // Unique per rig so fading a bot or changing its kit never paints the rest of the pack.
+    var bike = Mat(Frame);
+    bike.AlbedoColor = Colors.White;
+    bike.VertexColorUseAsAlbedo = true;
+    bike.Roughness = .41f;
+    bike.Metallic = .18f;
+    var clothing = Mat(Skin);
+    if (clothing.Transparency == BaseMaterial3D.TransparencyEnum.Disabled) {
+      // Keep the ghost's translucent tint. On solid riders lift the vertex colours in shade.
+      clothing.VertexColorUseAsAlbedo = true;
+      clothing.AlbedoColor = Albedo(Colors.White);
+      clothing.Emission = Colors.White;
+      clothing.EmissionOperator = BaseMaterial3D.EmissionOperatorEnum.Multiply;
+    }
+    foreach (var part in parts.Values) {
+      for (var s = 0; s < part.Mesh.GetSurfaceCount(); s++) {
+        var finish = part.Mesh.SurfaceGetMaterial(s).ResourceName;
+        part.SetSurfaceOverrideMaterial(s, finish switch {
+          "Kit" => Mat(Jersey), "Shell" => Mat(Helmet), "Bike" => bike, "Clothing" => clothing,
+          _ => throw new InvalidDataException($"Unknown road rider material {finish}")
+        });
+      }
+    }
   }
 
   // A flat-shaded copy of a part, its material kept: each face lit by its own normal, turned to the side the part's normals face.
@@ -100,6 +144,20 @@ public partial class RiderAvatar : Node3D {
     for (var i = 0; i < 2; i++) {
       var side = i == 0 ? 1 : -1; // 0 = right (+X), 1 = left
       var a = (float)_crankAngle + i * Mathf.Pi;
+      if (!PackPose) {
+        // The cleat stays on the pedal through the ankle's small heel lift on the return stroke.
+        var rotation = new Basis(Vector3.Right, -a);
+        var cleat = Bb + rotation * new Vector3(side * .104f, CrankLen, 0);
+        var pitch = new Basis(Vector3.Right, .135f * Mathf.Sin(a));
+        var joint = cleat + pitch * new Vector3(0, .095f, .076f);
+        var seat = new Vector3(side * .104f, Hip.Y, Hip.Z);
+        var bend = Knee(seat, joint, .44f, .44f, 1);
+        _crank[i].Transform = new Transform3D(rotation, Bb);
+        _foot[i].Transform = new Transform3D(pitch, cleat);
+        _thigh[i].Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (bend - seat).Normalized())), seat);
+        _shin[i].Transform = new Transform3D(new Basis(new Quaternion(Vector3.Up, (joint - bend).Normalized())), bend);
+        continue;
+      }
       var pedal = Bb + new Vector3(side * SideX, CrankLen * Mathf.Cos(a), -CrankLen * Mathf.Sin(a));
       var ankle = pedal + new Vector3(0, 0.09f, 0.07f);
       var hip = new Vector3(side * SideX, Hip.Y, Hip.Z);

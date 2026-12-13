@@ -85,6 +85,11 @@ internal sealed class FrontageDressing : IDisposable {
         var along = new Vector3(-normal.Z, 0, normal.X);
         var width = (float)(wall.Width / wall.Count);
         var seed = LondonFrontages.AppearanceSeed(b.Id);
+        if (WestElevation.StreetFront(b, wall, kit.Facades.Tags(b.Id), p, (float)height) is { } local) {
+          _locals.Add(local);
+          (fitted ??= []).Add(wall.Index);
+          continue;
+        }
         if (wall.Bay == LondonBay.WestHouse) {
           _clear ??= StreetFurniture.ClearOfBuildings(world.Buildings.Select(other => (other.Footprint, 0d)));
           foreach (var (garden, tree) in WestElevation.Gardens(wall, seed, world.Origin, ground, site, _clear)) {

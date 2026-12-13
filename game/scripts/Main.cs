@@ -197,7 +197,20 @@ public partial class Main : Control {
 
     var foot = new HBoxContainer(); foot.AddThemeConstantOverride("separation", 12);
     var tag = Ui.Label("Indoor cycling in London for your Wattbike Atom", "Heavy", new Color(1, 1, 1, 0.9f)); tag.AddThemeFontSizeOverride("font_size", 20);
-    tag.SizeFlagsHorizontal = SizeFlags.ExpandFill; tag.VerticalAlignment = VerticalAlignment.Center; foot.AddChild(tag);
+    tag.SizeFlagsHorizontal = SizeFlags.ExpandFill; tag.VerticalAlignment = VerticalAlignment.Center;
+    tag.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; foot.AddChild(tag);
+    var version = typeof(Main).Assembly.GetName().Version!.ToString(3);
+    var about = Ui.Button($"v{version}", () => {
+      var content = new VBoxContainer();
+      content.AddThemeConstantOverride("separation", 16);
+      content.AddChild(Ui.Label($"Version {version}  ·  Windows x64", "Heavy"));
+      content.AddChild(Ui.Label($"Godot {Engine.GetVersionInfo()["string"]}", "Unit"));
+      var dialog = Ui.Dimmed(Ui.Modal(Ui.Title("OpenBike"), content));
+      content.AddChild(Ui.Button("Close", dialog.QueueFree, minW: 200));
+      AddChild(dialog);
+    }, minW: 110);
+    about.TooltipText = "About OpenBike";
+    foot.AddChild(about);
     foot.AddChild(Ui.Button("Audio & world", ShowAudioWorld, minW: 180, sfx: "")); // these open cards: ui_open alone
     foot.AddChild(Ui.Button("Connections", () => _connections.Open(), minW: 160, sfx: ""));
     foot.AddChild(Ui.Button("Credits", ShowCredits, minW: 120, sfx: ""));
