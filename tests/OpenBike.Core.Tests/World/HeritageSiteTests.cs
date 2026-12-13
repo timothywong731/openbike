@@ -47,7 +47,7 @@ public class HeritageSiteTests
             Assert.False(NearbySite.Replaces("london_p1", "osm-" + plot.Name, new HashSet<string>()));
             return name;
         }).ToArray();
-        Assert.Equal(72, wharf.Length);
+        Assert.Equal(82, wharf.Length);
         Assert.Equal(53 + wharf.Length, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);

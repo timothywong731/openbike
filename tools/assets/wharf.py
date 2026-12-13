@@ -197,6 +197,32 @@ def build(key, far):
         station(m, name, base, top, glass, far)
         return m
 
+    if kind == "link":
+        # The narrow return along the dock is a raised link, not another tower.
+        prism(m, plan, 9.3, top-.4, glass, True)
+        prism(m, scale(plan, 1.014), top-.65, top, trim)
+        for x in (-17, -5, 7, 18):
+            m.box(x, 0, base, 1.33, 2.6, 6.3, "louvre")
+        for x, y in [(-17, -19), (18.6, 26)]:
+            m.box(x, y, base+.12, 1.9, 2.35, 6.5, "graphite")
+        if not far:
+            for wall in faces(plan):
+                n = int(wall[-1]/2)
+                for i in range(n):
+                    panel(m, wall, ((i+.5)/n-.5)*wall[-1], .04, .21, .28, 9.36, top-.24, trim)
+        return m
+    if kind == "cascade":
+        # Westferry Road's riverfront steps up towards the north.
+        prism(m, plan, base, 15, glass, True)
+        for i in range(15):
+            z = 14.5+3.5*i
+            y = -42+3.58*i
+            ring = rect(.5+i*.12, (y+39)/2, 15.7, 39-y, 1.4)
+            prism(m, ring, z, min(z+3.68, top-.52), glass, True)
+            if not far or i%3 == 0:
+                prism(m, scale(ring, 1.066), z+.16, z+.89, trim)
+        m.box(2, 24, top-2, 12, 20, 2, "louvre", 1.4)
+        return m
     z = max(base+.48, site["street"][2] if site["distance"] < 50 else base+.65)
     head = min(z+6.5, top-cap-1.58)
     prism(m, plan, base, head, "ink", True)

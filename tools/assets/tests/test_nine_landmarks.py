@@ -61,4 +61,3 @@ def test_footprint_height_finish_and_lods(name):
         extents.append(np.stack([v.min(axis=0), v.max(axis=0)]))
     assert counts[1] < counts[0]
     np.testing.assert_allclose(*extents, atol=.55)
-
