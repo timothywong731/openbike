@@ -1,5 +1,3 @@
-import math
-
 import numpy as np
 import pytest
 
@@ -50,6 +48,16 @@ def test_by_street_cuts_a_chain_where_its_name_changes_and_keeps_a_short_stretch
     k = [network._key((X0 + x, Y0)) for x in (0, 100, 110, 120, 300)]
     parts = rides.by_street(router, k)
     assert parts == [k[:4], k[3:]]   # the unnamed 10 m and Mill Lane's 10 m ride with High Street
+
+
+@pytest.mark.parametrize("distances, expected", [
+    ([10, 30, 40], [10, 30]),     # the second candidate must not extend the first one's 25 m window
+    ([140, 155], [140]),          # even an alternative must stay within the 150 m snap radius
+])
+def test_snap_limits_alternatives_to_the_first_match_and_the_search_radius(distances, expected):
+    lines = [way(i, f"Street {i}", [(x, 0), (0, 500)]) for i, x in enumerate(distances)]
+    router = rides.Router(lines, [])
+    assert [router.xy[u][0] - X0 for u in router.snap(*pin(0, 0))] == expected
 
 
 def grid():

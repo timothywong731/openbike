@@ -214,12 +214,14 @@ class Router:
             self._pts = np.array([self.xy[u] for u in self._keys])
         d = np.hypot(*(self._pts - p).T)
         out, ways = [], set()
+        limit = HINT_M if hint else SNAP_M
         for i in np.argsort(d):
-            if d[i] > (HINT_M if hint else SNAP_M) or (out and d[i] > first + ALT_M):
+            if d[i] > limit:
                 break
             u = self._keys[i]
             if ((hint in self.names[u]) if hint else u in self.street) and not self.ways_at[u] <= ways:
-                first = first if out else d[i]
+                if not out:
+                    limit = min(limit, d[i] + ALT_M)
                 out.append(u)
                 ways |= self.ways_at[u]
         if not out:
