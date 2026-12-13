@@ -5,7 +5,7 @@ namespace OpenBike.Core.World;
 
 /// <summary>Street elevations built at the actual width and height of the mapped wall.
 /// Local x runs right as seen from the pavement, y is height and z points out to the street.</summary>
-public sealed class WestElevation
+public sealed partial class WestElevation
 {
     public readonly record struct Sign(string Name, Vector3 Position, float Width, float Height, int Colour);
     public readonly List<Sign> Signs = [];

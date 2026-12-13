@@ -237,3 +237,7 @@ The nine-route additions to `LondonFacades.cs` use the same OSM street names and
 The additional named parades in [WestLondon.cs](../../src/OpenBike.Core/World/WestLondon.cs) use the same Greater London OSM extract and retain the source way number and wall midpoint. Signs use the mapped business or venue name, sometimes shortened for legibility. Flower boxes, projecting signs, merchandise, canvas stripes and facade colours are original designs. Street profiles in [LondonFacades.cs](../../src/OpenBike.Core/World/LondonFacades.cs) guide the remaining buildings where the mapped material or use is absent.
 
 The riding map uses the route picker's OSM-derived overview, main road classes, park and water polygons, labels and the ride graph. Additional district labels use rounded centres in British National Grid coordinates. © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+
+## Street elevations
+
+[DistrictElevation.cs](../../src/OpenBike.Core/World/DistrictElevation.cs) fits original geometry to OSM building edges and facing street names from the London extract cited above. Where available, mapped use and material guide the selection of a shop, home, warehouse or office. The bay spacing, stock brick, stucco and stone palettes, projecting shop signs, striped awnings, ironwork, glazing and window displays are artistic interpretations. The model uses no photographs as textures.
