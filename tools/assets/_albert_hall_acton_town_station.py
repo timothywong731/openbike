@@ -1,10 +1,10 @@
 """Acton Town Underground station, Gunnersbury Lane at Bollo Lane (Grade II, Historic England list entry 1263471; OSM osm-3159273).
 
 Charles Holden with Stanley Heaps for the Underground, 1931-32, replacing the District Railway's station when the Piccadilly line was
-extended west: a tall box-like ticket hall of red-brown brick on Gunnersbury Lane, six tall windows of small square panes in
-blue-grey frames on the street front in three pairs, a pale concrete frieze and a flat concrete roof slab projecting about a metre all
-round; in front and to the north the single-storey wings of shops under one flat concrete canopy with a blue band under its edge,
-turning the corner into Bollo Lane; behind, over the cutting, the concourse deck, a concrete footbridge with stair heads down to the
+extended west: a tall box-like ticket hall of red-brown brick on Gunnersbury Lane, six tall windows on the street front in three pairs,
+two panes wide by about 17 high in blue-grey bars (horizontal emphasis), a pale concrete frieze and a flat concrete roof slab projecting about a metre all
+round; in front and to the north the single-storey wings of shops under one flat concrete canopy, deep (about 2.7 m) along
+Gunnersbury Lane and 1 m round the corner into Bollo Lane, with a blue band at its edge; behind, over the cutting, the concourse deck, a concrete footbridge with stair heads down to the
 island platforms, and the platforms' flat concrete canopies with glazed roof lanterns; the brick and render staff block on Bollo Lane;
 low brick ranges on the south side. The station is built over the cutting (track 15.5 m OD) at the level of the Gunnersbury Lane bridge
 (20.9 m OD).
@@ -22,14 +22,15 @@ eastbound.JPG", "Acton Town stn westbound District look east.JPG" and "Acton Tow
 
 Left off on purpose: the roundels (a trademark) and all lettering. The frieze's UNDERGROUND and ACTON TOWN STATION are enamel sign
 panels fitted into the blue band ("Acton Town. UndergrounD Sign.jpg"), not cast or carved, so the band is built plain. The shops'
-signs and the posters are left off. The rear (platform-side) windows of the hall repeat the front's six: an assumption, the
-photographs used show only the street front and the plain north side. Built by albert_hall_landmarks.py.
+signs and the posters are left off. The rear (platform-side) windows repeat the front's six: the list entry has "similar windows
+at upper level to the rear". The platform slab over the whole outline, tracks included, is a simplification: the rider never sees
+into the cutting under the canopies. Built by albert_hall_landmarks.py.
 """
 import math
 
 NAME = "acton-town-station"
 INSCRIPTIONS = []   # the frieze's words are enamel sign panels, not cast or carved; no roundels (a trademark)
-PALETTE = {"ats-brick": "9a4f3e", "ats-brick-dark": "854536", "ats-concrete": "d3ccbe", "ats-concrete-dark": "aaa397",
+PALETTE = {"ats-brick": "8c5a4c", "ats-brick-dark": "744a40", "ats-concrete": "d3ccbe", "ats-concrete-dark": "aaa397",
            "ats-blue": "283f8f", "ats-frame": "4d5f86", "ats-glass": "c3ccce", "ats-shop": "3c4954", "ats-dark": "2c2a2d",
            "ats-roof": "7f7875", "ats-render": "d8d1c3", "ats-platform": "a7a097", "ats-pipe": "ddd7ca"}
 
@@ -37,12 +38,12 @@ LOW = 16.3            # the parts' feet, inside the platform slab
 PLAT = 16.45          # the platforms (rail 15.5 m OD, DTM)
 STREET = 20.9         # the Gunnersbury Lane bridge (DSM in front of the hall)
 DECK = 24.4           # the wings' and concourse's flat roof (DSM)
-CANOPY = (23.8, 24.38)  # the street canopy's slab, from inside the wings' walls to 1 m out; the blue band under its edge
+CANOPY = (23.8, 24.38)  # the street canopy's slab, from inside the wings' walls out to CANOPY_OUT; the blue band at its edge
 BAND = (23.25, 23.8)
 HALL = (24.3, 30.1, 30.95, 31.7)   # the hall's brick from the deck, the frieze, the roof slab (DSM 31.6-31.7)
 HALL_X, HALL_HW = 0.96, 10.4       # the hall's centre and half width along the front edge (DSM slab u 0.3-23.4 m, less 1 m eaves)
 HALL_Y = (3.4, 12.7)               # its depth behind the outline's front edge (DSM slab v 2.4-13.7)
-WINDOWS = (24.55, 29.95, 1.88)     # the front's six windows: sill, head, width (photographs: four panes by 17)
+WINDOWS = (24.55, 29.95, 1.88)     # the front's six windows: sill, head, width (photographs: two panes by 17)
 PLATFORM_CANOPY = (20.3, 20.85)
 BRIDGE = (20.55, 24.0, -7.4, -4.4)  # the footbridge: soffit, roof, x span (DSM 24.0 over x -7.5 to -4.5)
 NORTH = (22.5, 27.6, 30.0)         # the Bollo Lane block: render to, eaves, ridge (DSM 27.4-30.1; ground 17.0)
@@ -50,6 +51,9 @@ SOUTH, SOUTH_TOWER = 22.9, 24.8
 # the street's level at the wings' outline vertices (DTM along Gunnersbury Lane north of the bridge and round into Bollo Lane)
 STREET_AT = {13: 19.0, 14: 19.0, 15: 19.3, 16: 19.6, 17: 20.0, 18: 20.5}
 FRONT = range(14, 23)   # the street edges (outline vertex i to i + 1) under the canopy
+# the canopy's depth past each street edge: 1 m round the Bollo Lane curve (edges 14-16), 2.7 m along Gunnersbury Lane, where the
+# DSM keeps the deck's 24.4 m 2.5-3.0 m in front of the outline (edges 17-22) and the photographs show a deep soffit
+CANOPY_OUT = [1.0] * 3 + [2.7] * 6
 
 
 def inset(ring, d):
@@ -76,9 +80,10 @@ def inset(ring, d):
 
 
 def outward(chain, d):
-    """An open chain of a counter-clockwise outline moved d metres outward (to its right)."""
+    """An open chain of a counter-clockwise outline moved outward (to its right): d metres, or d[i] metres for edge i."""
+    ds = d if isinstance(d, list) else [d] * (len(chain) - 1)
     lines = []
-    for (x1, y1), (x2, y2) in zip(chain, chain[1:]):
+    for ((x1, y1), (x2, y2)), d in zip(zip(chain, chain[1:]), ds):
         length = math.hypot(x2 - x1, y2 - y1)
         tx, ty = (x2 - x1) / length, (y2 - y1) / length
         lines.append(((x1 + ty * d, y1 - tx * d), (tx, ty), length))
@@ -136,8 +141,9 @@ def build(p):
     stack(west, [LOW, split, DECK], lambda i, b: ("ats-concrete-dark" if street_edge(i) else "ats-brick-dark") if b == 0
           else "ats-brick", "ats-concrete-dark", "ats-roof")
     chain = o[14:24]
-    solid(m, [[(x, y, z) for x, y in outward(chain, -.15) + outward(chain, 1.0)[::-1]] for z in CANOPY], "ats-concrete")
-    solid(m, [[(x, y, z) for x, y in outward(chain, .88) + outward(chain, .98)[::-1]] for z in BAND], "ats-blue")
+    solid(m, [[(x, y, z) for x, y in outward(chain, -.15) + outward(chain, CANOPY_OUT)[::-1]] for z in CANOPY], "ats-concrete")
+    solid(m, [[(x, y, z) for x, y in outward(chain, [d - .12 for d in CANOPY_OUT]) + outward(chain, [d - .02 for d in CANOPY_OUT])[::-1]]
+             for z in BAND], "ats-blue")
     run((-40.2, 10.5), (-40.4, 15.5), [(-1.2, 24.3), (1.2, 24.3), (1.2, 24.75), (0, 25.15), (-1.2, 24.75)], "ats-glass", True)
 
     def shopfront(x0, x1, z0, door=None):
@@ -184,15 +190,16 @@ def build(p):
         sill, head, width = WINDOWS
 
         def window(xc, face, s):
-            """Four columns of square panes in blue-grey bars, proud of the face (s: -1 the front, +1 the rear)."""
+            """Two columns of panes (the frame and one central bar) by 17 rows in blue-grey bars, proud of the face (s: -1 the front,
+            +1 the rear)."""
             def pb(xa, xb, d0, d1, za, zb, color, sheen=False):
                 ya, yb = face + s * d0, face + s * d1
                 box(m, xa, xb, min(ya, yb), max(ya, yb), za, zb, color, sheen)
             half = width / 2
             pb(xc - half + .03, xc + half - .03, -.02, .03, sill + .02, head - .02, "ats-glass", True)
             pb(xc - half - .1, xc + half + .1, -.02, .12, sill - .14, sill + .01, "ats-concrete")
-            for k in range(5):
-                x = xc - half + .04 + k * (width - .08) / 4
+            for k in range(3):
+                x = xc - half + .04 + k * (width - .08) / 2
                 pb(x - .035, x + .035, .005, .065, sill, head, "ats-frame")
             for j in range(18):
                 z = sill + .04 + j * (head - sill - .08) / 17
@@ -215,7 +222,7 @@ def build(p):
         solid(m, [[(x, y, z) for x, y in ring] for ring, z in ((inset(poly, .3), z0), (poly, z0 + .25), (poly, z1))],
               "ats-concrete")
         mid = lambda x: sum(span(poly, x)) / 2
-        for x in [-19.0 + 6.5 * k for k in range(11)]:
+        for x in [-19.0 + 6.5 * k + d for k in range(11) for d in (0, 1.8)]:   # paired piers: broad and narrow bays in turn
             if not -11 < x < -1:                   # the stair heads stand there
                 y = mid(x)
                 box(m, x - .2, x + .2, y - .2, y + .2, PLAT - .05, z0 + .05, "ats-concrete")
@@ -242,7 +249,7 @@ def build(p):
     with wall(m, o[3], ns[3]) as w:
         u = lambda s: s - w / 2                  # from the east end
         box(m, u(5.5), u(11.5), -1.3, .02, 20.05, 20.5, "ats-concrete")
-        box(m, u(5.6), u(11.4), -1.22, -1.12, 19.7, 20.05, "ats-blue")
+        box(m, u(5.6), u(11.4), -.05, .0, 19.7, 20.05, "ats-blue")         # the blue tile band on the wall under the hood
         box(m, u(9.4), u(10.6), -.06, .02, 17.45, 19.75, "ats-blue")
         box(m, u(6.4), u(9.2), -.04, .02, 17.9, 19.8, "ats-glass", True)
         for k in range(1, 6):
