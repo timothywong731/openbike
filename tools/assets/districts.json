@@ -1,5 +1,4 @@
 {
-  "christ-saviour": {"ways": [89702384], "site": [517714, 180759], "ground": 31, "eaves": 42, "levels": 1, "wall": "flint", "outline": [[17, -5], [15, 12], [-20, 4], [-17, -13]]},
   "ealing-common-station": {"ways": [686691593], "site": [518888, 180422], "ground": 29, "eaves": 34, "levels": 1, "wall": "cream", "outline": [[13, 4], [-7, 12], [-11, 3], [-10, -8], [7, -10], [11, -7]]},
   "acton-town-hall": {"ways": [502767565], "site": [520328, 180025], "ground": 14, "eaves": 30, "levels": 3, "wall": "brick", "outline": [[44, 26], [-17, 30], [-30, 16], [-12, -46], [19, -37], [14, -24], [1, -28], [-7, 10], [33, 9], [43, 13]]},
   "bush-market-station": {"ways": [932670052], "site": [523192, 180014], "ground": 6.4, "eaves": 12, "levels": 1, "wall": "brick", "outline": [[-7, -6], [8, -8], [9, 5], [-9, 8]]},

@@ -47,7 +47,6 @@
   {"id": "barkers", "name": "Barkers Building", "e": 525684, "n": 179619, "importance": 1, "cameo": null},
   {"id": "coronet-theatre", "name": "Coronet Theatre", "e": 525144, "n": 180386, "importance": 1, "cameo": null},
   {"id": "acton-town-hall", "name": "Acton Town Hall", "e": 520328, "n": 180025, "importance": 1, "cameo": null},
-  {"id": "christ-saviour", "name": "Christ the Saviour, Ealing", "e": 517714, "n": 180759, "importance": 1, "cameo": null},
   {"id": "cumberland-terrace", "name": "Cumberland Terrace", "e": 528695.7, "n": 183094.5, "importance": 2, "cameo": null},
   {"id": "chester-terrace", "name": "Chester Terrace", "e": 528754.4, "n": 182758.1, "importance": 1, "cameo": null},
   {"id": "cambridge-terrace", "name": "Cambridge Terrace", "e": 528761.6, "n": 182560.6, "importance": 1, "cameo": null},
@@ -106,6 +105,18 @@
   {"id": "lombard-wharf", "name": "Lombard Wharf", "e": 526680.4, "n": 176381.2, "importance": 1, "cameo": null},
   {"id": "brompton-road-station", "name": "Brompton Road Station", "e": 527207.9, "n": 179185.7, "importance": 1, "cameo": null},
   {"id": "fortnum-and-mason", "name": "Fortnum & Mason", "e": 529305.9, "n": 180454.4, "importance": 1, "cameo": null},
-  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null}
+  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null},
+  {"id": "christ-the-saviour-ealing", "name": "Christ the Saviour, Ealing", "e": 517714.3, "n": 180759.4, "importance": 2, "cameo": null},
+  {"id": "acton-police-station", "name": "Acton Police Station", "e": 519815.2, "n": 180280.8, "importance": 1, "cameo": null},
+  {"id": "acton-hill-church", "name": "Acton Hill Church", "e": 519766.7, "n": 180198.8, "importance": 1, "cameo": null},
+  {"id": "old-fire-station-acton", "name": "The Old Fire Station, Acton", "e": 519927.0, "n": 180198.1, "importance": 1, "cameo": null},
+  {"id": "acton-supermarket", "name": "Supermarket, King Street, Acton", "e": 519974.2, "n": 180238.1, "importance": 1, "cameo": null},
+  {"id": "st-mary-acton", "name": "St Mary's Church, Acton", "e": 520027.7, "n": 180170.7, "importance": 1, "cameo": null},
+  {"id": "george-and-dragon-acton", "name": "The George and Dragon, Acton", "e": 520033.2, "n": 180110.9, "importance": 1, "cameo": null},
+  {"id": "acton-library", "name": "Acton Public Library", "e": 520272.1, "n": 180043.4, "importance": 1, "cameo": null},
+  {"id": "former-dominion-cinema-acton", "name": "Former Dominion Cinema, Acton", "e": 520493.0, "n": 180086.4, "importance": 1, "cameo": null},
+  {"id": "bush-theatre", "name": "Bush Theatre", "e": 523219.6, "n": 179958.0, "importance": 1, "cameo": null},
+  {"id": "royal-crescent", "name": "Royal Crescent", "e": 523967.9, "n": 180035.1, "importance": 2, "cameo": null},
+  {"id": "royal-crescent-east", "name": "Royal Crescent, Nos 1-6", "e": 524093.1, "n": 180079.4, "importance": 2, "cameo": null}
  ]
 }

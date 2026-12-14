@@ -32,7 +32,6 @@ public static class NearbySite
         "osm-289660527" => "quadrant-return",
         "osm-6036811" => "victoria-station",
         "osm-451259201" => "nova-south",
-        "osm-89702384" => "christ-saviour",
         "osm-686691593" => "ealing-common-station",
         "osm-502767565" => "acton-town-hall",
         "osm-932670052" => "bush-market-station",
@@ -255,6 +254,22 @@ public static class NearbySite
         // W5 albert-hall
 
         // W5 ealing-broadway-trafalgar-square
+        "osm-89702384" => "christ-the-saviour-ealing",
+        "osm-318887955" => "acton-police-station",
+        "osm-1067597609" => "acton-hill-church",
+        "osm-108646380" => "old-fire-station-acton",
+        "osm-26295319" => "acton-supermarket",
+        "osm-107288953" => "st-mary-acton",
+        "osm-1066503791" => "george-and-dragon-acton",
+        "osm-1065872462" => "acton-library",
+        "osm-543985620" => "former-dominion-cinema-acton",
+        "osm-112603207" => "bush-theatre",
+        "osm-790740428" => "royal-crescent",
+        "osm-790740430" => "royal-crescent",
+        "osm-790740427" => "royal-crescent",
+        "osm-790669284" => "royal-crescent-east",
+        "osm-790669283" => "royal-crescent-east",
+        "osm-790669282" => "royal-crescent-east",
 
         // W5 task-10 (R1, R2)
 

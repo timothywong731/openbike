@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b7idqwr3weinp"
-path="res://.godot/imported/christ-saviour.glb-861bc9115fd26883be9776cf322fde5d.scn"
+uid="uid://bd78jfr2y8wp8"
+path="res://.godot/imported/christ-the-saviour-ealing.glb-568508ea4eb6d987cd146f7eb10951da.scn"
 
 [deps]
 
-source_file="res://assets/models/landmarks/christ-saviour.glb"
-dest_files=["res://.godot/imported/christ-saviour.glb-861bc9115fd26883be9776cf322fde5d.scn"]
+source_file="res://assets/models/landmarks/christ-the-saviour-ealing.glb"
+dest_files=["res://.godot/imported/christ-the-saviour-ealing.glb-568508ea4eb6d987cd146f7eb10951da.scn"]
 
 [params]
 
