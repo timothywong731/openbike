@@ -24,8 +24,8 @@ The picks (the survey's ways; Historic England list entries):
 | acton-library | osm-1065872462 | II, 1390680 |
 | former-dominion-cinema-acton | osm-543985620 | II, 1385098 (former Dominion cinema, 1937) |
 | bush-theatre | osm-112603207 | not statutorily listed; a local Building of Merit (former Passmore Edwards library, 1895) |
-| royal-crescent | osm-790740428 | II*, 1265914 (7-44 Royal Crescent) |
-| royal-crescent-east | osm-790669284 | II*, 1226300 (1-6 Royal Crescent) |
+| royal-crescent | osm-790740428 (survey), osm-790740430, osm-790740427 (its round end houses) | II*, 1265914 (7-44 Royal Crescent) |
+| royal-crescent-east | osm-790669284 (survey), osm-790669283, osm-790669282 (its round end houses) | II*, 1226300 (1-6 Royal Crescent) |
 """
 import importlib
 import json
