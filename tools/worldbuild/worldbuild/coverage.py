@@ -3,11 +3,14 @@
 point of Historic England's NHLE Listed Building points (Open Government Licence v3).  The default --nhle file is
 tools/worldbuild/data/raw/nhle/listed_buildings_london_p1.geojson (gitignored), downloaded once from the ArcGIS
 FeatureServer https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/0
-queried by the london_p1 bbox (516000,170000,538500,184500; inSR/outSR 27700; f=geojson; outFields ListEntry,Name,Grade; paged 2000)."""
+queried by the london_p1 bbox (516000,170000,538500,184500; inSR/outSR 27700; f=geojson; outFields ListEntry,Name,Grade; paged 2000).
+local_type reads build/coverage/<area>_local_walls.json (gitignored), the walls Core fits: regenerate it after a world, district or
+kit change with  dotnet test tests/OpenBike.Core.Tests --filter Write_local_walls -e OPENBIKE_WRITE_LOCAL_WALLS=1"""
 import argparse
 import json
 import math
 import re
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -97,17 +100,33 @@ def load_local_types(root: Path) -> list[District]:
             for d in _load(p)["districts"]] if p.exists() else []
 
 
-def classify(building: dict, facade: dict | None, named: dict[str, str], districts: list[District]) -> str:
+def local_walls(root: Path, area: str) -> dict[str, list[str]] | None:
+    """{building id: its walls' bays} from Core's LocalDistrictsTests.Write_local_walls (LondonFrontages.Walls on the real world
+    and kit), or None when it has not been written."""
+    p = root / "build/coverage" / f"{area}_local_walls.json"
+    return _load(p) if p.exists() else None
+
+
+def district_at(e: float, n: float, districts: list[District]) -> District | None:
+    """LocalDistricts.At: the first box holding the point, west edge inclusive, the others exclusive."""
+    return next((d for d in districts if d.box[0] <= e < d.box[2] and d.box[1] < n < d.box[3]), None)
+
+
+def classify(building: dict, facade: dict | None, named: dict[str, str], districts: list[District],
+             walls: dict[str, list[str]] | None = None) -> str:
+    """local_type: a wall of the building gets one of its district's families (walls: local_walls()). Without walls, the
+    box rule: its district (by its first vertex, as LondonFrontages.Walls) styles it, it fronts a street and is no taller than
+    the district's max_height_m."""
     if building["id"] in named:
         return "named"
-    # ponytail: mirrors LocalDistricts.Style's outer guards only (box, fronts a street, height); exact per-wall
-    # attribution would need a Core export.
-    if facade and facade.get("street"):
-        c = Polygon(building["footprint"]).centroid
-        for d in districts:
-            e0, n0, e1, n1 = d.box
-            if e0 <= c.x <= e1 and n0 <= c.y <= n1 and building.get("height_m", 0) <= d.max_height_m:
-                return "local_type"
+    ring = building["footprint"]
+    d = district_at(ring[0][0], ring[0][1], districts) if ring else None
+    if d is None:
+        return "generic"
+    if walls is not None:
+        return "local_type" if set(walls.get(building["id"], ())) & set(d.families) else "generic"
+    if facade and facade.get("street") and building.get("height_m", 0) <= d.max_height_m:
+        return "local_type"
     return "generic"
 
 
@@ -123,6 +142,11 @@ class _World:
         self.facades = _load(f).get("buildings", {}) if f.exists() else {}
         self.named = named_ids(root)
         self.districts = load_local_types(root)
+        self.walls = local_walls(root, world.name)
+        if self.walls is None and self.districts:
+            print(f"warning: build/coverage/{world.name}_local_walls.json is missing, so local_type falls back to the district "
+                  "box rule; write it with: dotnet test tests/OpenBike.Core.Tests --filter Write_local_walls "
+                  "-e OPENBIKE_WRITE_LOCAL_WALLS=1", file=sys.stderr)
         self._chunks: dict[tuple, list] = {}
         self.polys: dict[str, Polygon] = {}
         self.bld: dict[str, dict] = {}
@@ -158,7 +182,7 @@ class _World:
         return {ids[k]: self.polys[ids[k]] for k in tree.query(geom, predicate="dwithin", distance=dist)}
 
     def kind(self, bid: str) -> str:
-        return classify(self.bld[bid], self.facades.get(bid), self.named, self.districts)
+        return classify(self.bld[bid], self.facades.get(bid), self.named, self.districts, self.walls)
 
 
 def _counts(w: _World, ids) -> Counts:

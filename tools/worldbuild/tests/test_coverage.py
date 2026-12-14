@@ -103,6 +103,36 @@ def test_local_type_respects_height(world):
     assert coverage.classify(b, world.facades["osm-3"], world.named, world.districts) == "generic"
 
 
+def test_in_box_but_not_in_the_walls_file_is_generic(world):
+    assert coverage.classify(world.buildings[2], world.facades["osm-3"], world.named, world.districts, walls={}) == "generic"
+    assert coverage.classify(world.buildings[2], world.facades["osm-3"], world.named, world.districts,
+                             walls={"osm-3": ["BrickShop"]}) == "generic"      # walls, but none of the district's families
+
+
+def test_a_family_wall_in_the_walls_file_is_local_type(world):
+    b = dict(world.buildings[2], height_m=30)                   # the file, not the box rule's height guard, decides
+    assert coverage.classify(b, None, world.named, world.districts, walls={"osm-3": ["BrickShop", "F"]}) == "local_type"
+    out = dict(b, footprint=[[200, 20], [210, 20], [210, 30], [200, 30]])
+    assert coverage.classify(out, None, world.named, world.districts, walls={"osm-3": ["F"]}) == "generic"   # outside the box
+
+
+def test_box_rule_uses_the_first_vertex_and_cores_edges(world):
+    # LocalDistricts.At(ring[0]): e >= E0 && e < E1 && n > N0 && n < N1. Box [250, 0, 350, 100].
+    at = lambda x, y: coverage.classify(dict(_b("osm-5", x, y), footprint=[[x, y], [x - 20, y], [x - 20, y + 10]]),
+                                        {"street": "S"}, {}, world.districts)
+    assert [at(250, 20), at(350, 20), at(300, 0), at(260, 50)] == ["local_type", "generic", "generic", "local_type"]
+
+
+def test_walls_file_is_read_and_warns_once_when_absent(world, capsys):
+    r, = coverage.route_coverage(world.dir, world.root, ["r"])
+    assert r.near30.local_type == 1 and capsys.readouterr().err.count("OPENBIKE_WRITE_LOCAL_WALLS=1") == 1
+    f = world.root / "build/coverage" / f"{world.area}_local_walls.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"osm-2": ["F"]}), encoding="utf-8")           # osm-3 absent; osm-2 outside the box
+    r, = coverage.route_coverage(world.dir, world.root, ["r"])
+    assert r.near30.local_type == 0 and capsys.readouterr().err == ""
+
+
 def test_built_km_and_rates(world):
     r, = coverage.route_coverage(world.dir, world.root, ["r"])
     assert (r.built_km, r.named_models, r.per_km, r.share30) == (1.0, 1, 1.0, 0.5)
