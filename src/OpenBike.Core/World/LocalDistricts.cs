@@ -52,6 +52,12 @@ public static class LocalDistricts
         new("cable-street", 533950, 180740, 536360, 181080, [LondonBay.CableTerrace, LondonBay.StepneyWalkup, LondonBay.StepneyDeck],
             19.5, CableStreet.Style, true),
 
+        // W5 palace-tottenham-court-road
+        new("charing-cross-road", 529800, 180860, 530000, 181265, [LondonBay.CharingCrossRoad], 24,
+            PalaceTottenhamCourtRoadLocal.CharingCrossRoad, true),
+        new("covent-garden", 530000, 180655, 530350, 180900, [LondonBay.CoventGardenShop], 24, PalaceTottenhamCourtRoadLocal.CoventGarden,
+            true),
+
         // W5 task-11 (R3)
         new("chelsea-embankment", 527280, 177600, 527900, 178100, [LondonBay.RedMansion, LondonBay.RichmondGeorgian], 22,
             ChelseaBridgePalaceLocal.Chelsea, true),

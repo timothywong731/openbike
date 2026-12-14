@@ -55,6 +55,10 @@ public enum LondonBay
     StepneyWalkup,
     StepneyDeck,
 
+    // W5 palace-tottenham-court-road
+    CharingCrossRoad,
+    CoventGardenShop,
+
     // W5 task-11 (R3)
     PimlicoParade,
     GrosvenorGardens,

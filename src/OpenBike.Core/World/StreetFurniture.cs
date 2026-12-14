@@ -156,6 +156,13 @@ public static class StreetFurniture
         // steps beyond its keep-out)
         ["south-africa-house"] = 2.37, ["canada-house"] = 1.35, ["st-martin-in-the-fields"] = 0.72, ["grand-buildings"] = 0.43,
         ["duke-of-york-column"] = 0.8, ["mall-artillery-memorial"] = 3.82,
+        // W5 palace-tottenham-court-road: the GLBs 0-3 m over their survey ground_min (tools/assets/palace_tottenham_court_road_survey.json)
+        // against the union of the OSM outlines each replaces (NearbySite), rounded up. Gwydyr House's is its paved apron over the
+        // basement area's dip, 6.5 m out on Whitehall, where the footway is 10 m deep (3.4 m left to the kerb); with Dover House's
+        // area railings (1.48), they keep the OSM railings along those fronts from doubling the models' own.
+        ["gwydyr-house"] = 6.51, ["outernet"] = 2.05, ["dover-house"] = 1.48, ["london-hippodrome"] = 1.37,
+        ["west-strand-pepperpots"] = 1.32, ["phoenix-theatre"] = 1.27, ["st-giles-in-the-fields"] = 0.57, ["wyndhams-theatre"] = 0.48,
+        ["leicester-square-station"] = 0.37, ["charing-cross-road-books"] = 0.31,
         // Hyde Park (the lido's sides but its lakeside terrace)
         ["apsley-house"] = 7.71, ["serpentine-north"] = 5.4, ["serpentine-south"] = 2.2, ["serpentine-lido"] = 1.95, ["hyde-park-barracks"] = 0.45,
         // Regent's Park (regents.py: the fronts' area railings 1.3 m out, their porches, porticos and colonnades)

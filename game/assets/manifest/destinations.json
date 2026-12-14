@@ -154,6 +154,21 @@
   {"id": "institution-of-civil-engineers", "name": "Institution of Civil Engineers", "e": 529960.7, "n": 179663.2, "importance": 1, "cameo": null},
   {"id": "st-georges-town-hall", "name": "St George's Town Hall", "e": 534833.4, "n": 180898.4, "importance": 3, "cameo": null},
   {"id": "st-mary-cable-street", "name": "St Mary's, Cable Street", "e": 535368.4, "n": 180945.8, "importance": 1, "cameo": null},
-  {"id": "cable-street-studios", "name": "Cable Street Studios", "e": 535875.1, "n": 180977.3, "importance": 1, "cameo": null}
+  {"id": "cable-street-studios", "name": "Cable Street Studios", "e": 535875.1, "n": 180977.3, "importance": 1, "cameo": null},
+  {"id": "centre-point", "name": "Centre Point", "e": 529904.6, "n": 181352.2, "importance": 3, "cameo": null},
+  {"id": "st-giles-in-the-fields", "name": "St Giles-in-the-Fields", "e": 529964.5, "n": 181259.6, "importance": 3, "cameo": null},
+  {"id": "dover-house", "name": "Dover House", "e": 530103.2, "n": 180030.0, "importance": 3, "cameo": null},
+  {"id": "wyndhams-theatre", "name": "Wyndham's Theatre", "e": 530000.6, "n": 180792.3, "importance": 2, "cameo": null},
+  {"id": "garrick-club", "name": "Garrick Club", "e": 530118.1, "n": 180828.6, "importance": 2, "cameo": null},
+  {"id": "gwydyr-house", "name": "Gwydyr House", "e": 530175.0, "n": 180021.8, "importance": 2, "cameo": null},
+  {"id": "flying-horse", "name": "The Flying Horse", "e": 529796.8, "n": 181392.9, "importance": 2, "cameo": null},
+  {"id": "west-strand-pepperpots", "name": "West Strand pepperpots", "e": 530201.2, "n": 180579.3, "importance": 2, "cameo": null},
+  {"id": "dominion-theatre", "name": "Dominion Theatre", "e": 529871.4, "n": 181436.6, "importance": 1, "cameo": null},
+  {"id": "phoenix-theatre", "name": "Phoenix Theatre", "e": 529901.9, "n": 181169.6, "importance": 1, "cameo": null},
+  {"id": "london-hippodrome", "name": "London Hippodrome", "e": 529934.8, "n": 180832.4, "importance": 1, "cameo": null},
+  {"id": "trafalgar-theatre", "name": "Trafalgar Theatre", "e": 530042.5, "n": 180289.5, "importance": 1, "cameo": null},
+  {"id": "leicester-square-station", "name": "Leicester Square Station", "e": 529996.3, "n": 180849.5, "importance": 1, "cameo": null},
+  {"id": "outernet", "name": "Outernet", "e": 529871.3, "n": 181296.2, "importance": 1, "cameo": null},
+  {"id": "charing-cross-road-books", "name": "Charing Cross Road bookshop", "e": 529853.0, "n": 181137.7, "importance": 1, "cameo": null}
  ]
 }

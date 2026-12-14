@@ -73,6 +73,18 @@
    "max_height_m": 19.5
   },
   {
+   "name": "charing-cross-road",
+   "box": [529800, 180860, 530000, 181265],
+   "families": ["CharingCrossRoad"],
+   "max_height_m": 24
+  },
+  {
+   "name": "covent-garden",
+   "box": [530000, 180655, 530350, 180900],
+   "families": ["CoventGardenShop"],
+   "max_height_m": 24
+  },
+  {
    "name": "chelsea-embankment",
    "box": [527280, 177600, 527900, 178100],
    "families": ["RedMansion", "RichmondGeorgian"],

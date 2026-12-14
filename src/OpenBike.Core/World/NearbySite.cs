@@ -298,6 +298,23 @@ public static class NearbySite
         "osm-192357239" => "st-mary-cable-street",
         "osm-96563206" => "cable-street-studios",
 
+        // W5 palace-tottenham-court-road
+        "osm-41117907" or "osm-41117906" => "centre-point",
+        "osm-40463234" => "st-giles-in-the-fields",
+        "osm-1902531" or "osm-547280182" => "dover-house", // 547280182: the portico roof, mapped in OSM as its own building=roof
+        "osm-139940240" => "wyndhams-theatre",
+        "osm-183362109" => "garrick-club",
+        "osm-31119923" => "gwydyr-house",
+        "osm-425013598" => "flying-horse",
+        "osm-109555" => "west-strand-pepperpots",
+        "osm-183366864" => "dominion-theatre",
+        "osm-107056902" => "phoenix-theatre",
+        "osm-172645316" or "osm-349340734" => "london-hippodrome",   // ruling R9: 349340734 is the unnamed block under its corner tower
+        "osm-140469329" => "trafalgar-theatre",
+        "osm-139810507" => "leicester-square-station",
+        "osm-1083568906" => "outernet",
+        "osm-96237045" => "charing-cross-road-books",
+
         // W5 task-11 (R3)
         "osm-140328710" => "grosvenor-hotel",
         "osm-742341354" => "victoria-coach-station",
