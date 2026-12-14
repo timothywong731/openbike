@@ -15,13 +15,13 @@ projection) and "London - Trafalgar Theatre - geograph.org.uk - 7765121.jpg" (du
 centre's projection seen from the north).
 
 Survey frame (palace_tottenham_court_road_survey.json "trafalgar-theatre"): x across, y along bearing 72.2 deg, +y at Whitehall
-(graph centreline at y 23.9, h 5.04). OSM's front is the wings' line at y 13.2-13.7 (the neighbours' fronts too), with the
-centre block's 9.3 m drawn 3.2 m further out to y 16.6. The photographs show the centre only about 0.45 m proud and the DSM reads
-the band from 13 to 16 m at the canopy's height (about 9.3 m OD), so the front stands on the wings' line, the centre 0.45 m proud,
-and OSM's projection is the canopy over the raised pavement and its step down to the road (the DTM: 5.5-5.7 m OD at the front,
-5.1-5.2 beyond y 15.5). Heights from the EA 1 m LiDAR: the raised pavement 5.6 m OD, the centre's top parapet 20.7-21.1, the foyer
-roof behind it about 20.5, the auditorium roof 18.3, the stage house 19-21 and the fly tower 22.1-22.2 (y 0-2.7). Storey heights
-scaled from the square-on photograph (the centre block measures OSM's 9.3 m on it).
+(graph centreline at y 23.9, h 5.04). OSM's front is the wings' line at y 13.2-13.7 (the neighbours' fronts too), with the centre
+block's 9.3 m drawn 3.2 m further out to y 16.6. The photographs show the centre only about 0.45 m proud and the DSM reads the
+band from 13 to 16 m at the canopy's height (about 9.3 m OD), so the front stands on the wings' line, the centre 0.45 m proud, and
+OSM's projection is the canopy over paving laid flush on the raised pavement's slope down to the road (the DTM: 5.5-5.7 m OD at
+the front, 5.1-5.2 beyond y 15.5). Heights from the EA 1 m LiDAR: the raised pavement 5.6 m OD, the centre's top parapet
+20.7-21.1, the foyer roof behind it about 20.5, the auditorium roof 18.3, the stage house 19-21 and the fly tower 22.1-22.2 (y
+0-2.7). Storey heights scaled from the square-on photograph (the centre block measures OSM's 9.3 m on it).
 """
 import math
 
@@ -33,7 +33,9 @@ GLASS = {"trafalgar-theatre"}
 FINISH = {"trafalgar-theatre-bronze": "2e2925",   # the bronze window frames (photos: near black)
           "trafalgar-theatre-panel": "77746e",    # the grey metal panels between the windows
           "trafalgar-theatre-black": "1e1d20",    # the canopy and the poster cases
-          "trafalgar-theatre-stock": "c2a676"}    # the brick-clad side walls, auditorium and fly tower
+          "trafalgar-theatre-stock": "c2a676",    # the brick-clad side walls, auditorium and fly tower
+          "trafalgar-theatre-stone": "ddd0b7",    # the Portland ashlar, weathered a little toward grey-buff (photos)
+          "trafalgar-theatre-stone-shade": "c9bca3"}   # its reveals, surrounds and copings
 TOPS = {"trafalgar-theatre": (22.2, "EA LiDAR 1 m DSM: the fly tower's flat roof reads 22.1-22.2 m OD (y 0-2.7, x -6 to 4); "
                                     "the survey's 31.31 m top is the taller neighbour on the outline's west edge (x -9.3, y 3)")}
 
@@ -50,7 +52,8 @@ RO, RI = .71, .42              # the recesses' outer and inner half-widths (step
 SILL, SPRING = G + 4.25, G + 8.55
 UW0, UW1 = G + 10.81, G + 11.42   # the second-floor windows
 DOOR0, DOOR1, DOORH = XC - 3.35, XC + 3.35, G + 2.85
-STONE, SHADE, BRONZE, PANEL = "portland", "portland-shade", "trafalgar-theatre-bronze", "trafalgar-theatre-panel"
+STONE, SHADE = "trafalgar-theatre-stone", "trafalgar-theatre-stone-shade"
+BRONZE, PANEL = "trafalgar-theatre-bronze", "trafalgar-theatre-panel"
 
 _tth_n = [0]
 
@@ -146,6 +149,7 @@ def _tth_wing(m, x0, x1, slot):
 
 def trafalgar_theatre(p):
     m = KitMesh()
+    _tth_n[0] = 0                                     # a second build in one process keeps the same bases
     out = [tuple(v) for v in p["outline"]]
     assert len(out) == 11
 
@@ -196,11 +200,13 @@ def trafalgar_theatre(p):
     for x0, x1, slot in ((WL, CX0, XC - 6.05), (CX1, WR, XC + 6.05)):
         _tth_wing(m, x0, x1, slot)
 
-    # The black canopy over the doors and its row of lamps; under it OSM's projection is the raised pavement and its step
+    # The black canopy over the doors and its row of lamps; under it OSM's projection is paved flush with the ground: the slab's top
+    # 3 cm over the DTM at its corners (5.66 and 5.56 m OD at the front wall, 5.19 and 5.08 at the outline's front), so no ends show
     box(m, XC - 5.8, XC + 5.8, 13.26, 16.4, G + 3.22, G + 4.02, "trafalgar-theatre-black")
     box(m, XC - 5.65, XC + 5.65, 15.9, 16.25, G + 3.08, G + 3.23, "warm-glass", True)
-    box(m, -6.14, 3.21, 13.42, 15.45, _tth_foot(), G + .04, "granite")
-    box(m, -6.14, 3.21, 15.45, 16.66, _tth_foot(), 5.30, "granite")
+    pave = [(-6.14, 13.42, 5.69), (3.21, 13.42, 5.59), (3.21, 16.66, 5.11), (-6.14, 16.66, 5.22)]
+    foot = _tth_foot()
+    solid(m, [[(x, y, foot) for x, y, _ in pave], [(x, y, z) for x, y, z in pave]], "granite")
     return m
 
 
