@@ -27,7 +27,7 @@ from _lettering import inscription
 from urban import KitMesh
 
 INSCRIPTIONS = {"fortnum-and-mason": [("GROCERS", "generic trade word, owner direction 2026-12-14")]}
-FINISH = {"fm-brick": "a24a35", "fm-nil": "a6d3bf", "fm-dial": "e2eadc", "fm-sash": "efebe2"}
+FINISH = {"fm-brick": "8c3f2f", "fm-nil": "a6d3bf", "fm-dial": "e2eadc", "fm-sash": "efebe2"}
 
 FLOORS = [(24.7, 27.4), (29.0, 31.8), (32.6, 34.9), (35.6, 37.8), (40.2, 42.5)]   # first to fifth storeys
 E_FLOORS = [(24.6, 27.3), (28.2, 30.6), (31.6, 33.9)]                             # 185-186
@@ -124,7 +124,7 @@ def letters(m, f, words, width, u, w, z, cap):
 
 
 def clock(m, f, c):
-    """The projecting clock over the entrance, at the second storey of the middle bay."""
+    """The projecting clock over the entrance, in the middle bay, drawn at second-storey height (the caller lowers it 1.2 m)."""
     lbox(m, f, c - .75, c + .75, -1.0, .05, 29.3, 31.9, "fm-nil")                                # the case
     lslab(m, f, [(c - .8, 31.85), (c + .8, 31.85), (c + .55, 32.25), (c, 32.45), (c - .55, 32.25)], -1.05, .03, "gilt")
     m.beam((*pt(f, c, -.95), 30.6), (*pt(f, c, -1.09), 30.6), .62, "gilt", 12)                 # bezel
@@ -188,6 +188,8 @@ def fortnum_and_mason(p):
     eslope = (einset2 - einset) / (etop - efoot)
 
     # Ground storey: arched shop windows, eau-de-nil on Piccadilly and the corner, stone on Duke Street and Jermyn Street
+    # bays: 7 on Piccadilly counted in the photos; 14 on Duke Street and 10 on Jermyn Street assumed (the front's 3 m pitch over
+    # the survey edges, no photo checked)
     front_bays = bays(u1 + 1.2, NF[6] - 1.2, 7)
     east_bays = bays(.4, u1 - .2, 4)
     duke_bays = bays(1.2, CD[6] - 1.2, 14)
@@ -233,7 +235,12 @@ def fortnum_and_mason(p):
             if (k in (1, 5) and j < 2) or (k == 3 and j == 1):
                 continue
             window(m, NF, c, .5, z0, z1)
-    clock(m, NF, mid)
+    t = KitMesh()                       # the clock, 1.2 m down: across the first/second-storey junction, as in the photos
+    clock(t, NF, mid)
+    base_i = len(m.verts)
+    m.verts += [(x, y, z - 1.2) for x, y, z in t.verts]
+    m.faces += [tuple(base_i + i for i in face) for face in t.faces]
+    m.finishes += t.finishes
     for f in (BC, DE):
         for z0, z1 in FLOORS:
             window(m, f, f[6] / 2, .5, z0, z1, proud=.1)
@@ -267,7 +274,7 @@ def fortnum_and_mason(p):
         for c in us:
             dormer(m, f, c, foot, inset, slope)
 
-    # Chimney stacks on the roof
+    # Chimney stacks on the roof (positions assumed: on the wings' ridges, inside the mansard's flat top; not from the DSM)
     for x, y in ((-12.0, 8.0), (-12.0, -10.0), (0.0, -14.0), (10.0, -14.0)):
         prism(m, [(x - 1.2, y - .5), (x + 1.2, y - .5), (x + 1.2, y + .5), (x - 1.2, y + .5)], 48.0, 49.3, "fm-brick")
         prism(m, [(x - 1.35, y - .65), (x + 1.35, y - .65), (x + 1.35, y + .65), (x - 1.35, y + .65)], 49.25, 49.5,
