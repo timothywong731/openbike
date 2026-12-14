@@ -33,8 +33,8 @@
 - Sources: OSM (ODbL) and EA LiDAR DSM/DTM (OGL v3) for every shape and height. Google is look-only, through
   `london_live.py`, never saved; SOURCES.md says "consulted for comparison only".
 - Art bible: flat-shaded facets and vertex colour. Asset QA gate: no new defects beyond `tools/assets/qa_allowlist.json`.
-- Performance: the Canary Wharf, Royal Exchange and Tower Bridge routes stay within 5% of `docs/perf/1.3.0-baseline.md`
-  mean FPS and 1%-low frame time.
+- Performance: the Canary Wharf, Royal Exchange and Tower Bridge routes meet the release bar: on the default preset for the machine's class (Ultra on a discrete GPU), no frame over 100 ms and a 1% low of at least 30 FPS
+  (`docs/perf/1.4.0-check.md`; it replaced "within 5% of 1.3.0").
 - Never write the reference app's name. Commit subjects are `type(scope): summary`.
 
 ## Review Focus
@@ -417,7 +417,7 @@ What it builds:
   Task 5 rule is wrong: fix it there, not here.
 - [ ] **Step 3: Check performance**
 
-  Run `--perf --perf-lap` on `canary-wharf`, `royal-exchange` and `tower-bridge`. Expected: within 5% of the baseline
+  Run `--perf --perf-lap` on `canary-wharf`, `royal-exchange` and `tower-bridge`. Expected: the release bar
   (Global Constraints).
 - [ ] **Step 4: Commit**
 
@@ -471,7 +471,7 @@ def test_levels_layer_has_decks_and_no_low_crossings():
   Compare each in `london_live.py`, look-only.
 - [ ] **Step 3: Re-run the audit, lane check and performance**
 
-  Expected: no unresolved severity ≥ 2 `deck`/`sunken` rows; lane check clean; `--perf` within 5% on each changed route.
+  Expected: no unresolved severity ≥ 2 `deck`/`sunken` rows; lane check clean; `--perf` meets the release bar on each changed route.
 - [ ] **Step 4: Commit**
 
   `fix(world): resolve the audit's raised and sunken findings on <routes>` (one commit per route batch).

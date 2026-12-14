@@ -29,9 +29,9 @@ junctions.
   --rides-dir $env:TEMP/ob-perf/rides` once per existing route, at the default graphics preset. That is 15 routes.
 - [ ] Record mean FPS and 1%-low frame time per route in `docs/perf/1.3.0-baseline.md`, with the machine and GPU.
   Commit to `release-1.4`.
-- [ ] **The bar every later plan uses:**
-  - a changed route stays within 5% of both figures;
-  - a new route meets the worst existing route's figures.
+- [ ] **The bar every later plan uses** (superseded for 1.4 by the owner's graphics-first bar, `docs/perf/1.4.0-check.md`):
+  every route, on the default preset for the machine's class (Ultra on a discrete GPU), no frame over 100 ms and a 1% low of at least 30 FPS.
+  The 1.3.0 figures stay as a record; the old "within 5% of 1.3.0" bar no longer gates a release.
 
 ## Shared contracts (fixed here: plans consume them, never redefine them)
 
