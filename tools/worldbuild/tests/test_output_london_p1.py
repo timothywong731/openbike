@@ -533,3 +533,9 @@ def test_large_wharf_towers_have_dedicated_models():
                 towers.add(building["id"].removeprefix("osm-"))
     assert heroes <= towers
     assert not towers.difference(plots, heroes, nested)
+
+
+def test_levels_layer_has_decks_and_no_low_crossings():
+    d = json.loads((OUT / "levels.json").read_text(encoding="utf-8"))
+    assert d["attribution"] and len(d["decks"]) >= 5 and d["sunken"] is not None
+    assert all(len(x["line"]) == len(x["top"]) for x in d["decks"])

@@ -263,6 +263,14 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - london_p1 (2026-12-08): 562 KB, 5495 buildings (wave G: 5496 before building=no stopped extruding) (51 pubs); Gloucester Place 150 (54 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
   37, Park Lane 34, Knightsbridge 32, Oxford Street 28, Marylebone Road 27, Whitehall 26, Piccadilly 16, Portman Square 13.
 
+## Levels (`levels.py`)
+
+- `.venv/Scripts/python -m worldbuild.levels london_p1 --out ../../game/world_data/london_p1` writes `levels.json` beside `graph.json`
+  (`./build.ps1 -World` runs it; `build.ps1` refuses to package a release without it): London's raised walkway `decks`, `stairs` and
+  `sunken` squares, read by Core's `LevelsData` and drawn by the game's `LevelsDressing`. Scenery only: `graph.json` and `routes.json`
+  never change. The sunken squares also lower the terrain under them (`pads.area_pads`), which takes effect when the chunks are rebuilt.
+  The module docstring has the selection rules and knobs.
+
 ## Audit (`audit_route.py`)
 
 Finds what a route's real surroundings have and the game does not draw, from EA LiDAR and OSM. Run it from `tools/worldbuild` with the worldbuild environment and a built `game/world_data/london_p1`:
