@@ -18,8 +18,8 @@ import math
 
 NAME = "st-mary-barnes"
 INSCRIPTIONS = []   # the clock and sundial are drawn without numerals or mottoes; the list entry cites no inscription to letter
-PALETTE = {"stmary-brick": "94533f", "stmary-flint": "8a8476", "stmary-newbrick": "a0654e", "stmary-tile": "7f4436",
-           "stmary-render": "e3ddcc", "stmary-dial": "2d5ea6"}
+PALETTE = {"stmary-brick": "94533f", "stmary-flint": "8a8476", "stmary-newbrick": "8c6d60", "stmary-tile": "7f4436",
+           "stmary-newtile": "6b4a42", "stmary-render": "e3ddcc", "stmary-dial": "2d5ea6"}   # the 1984 work a cooler brown
 
 # Heights over the ground (p["ground"], 5.55 m OD), from the DSM and the photographs
 OLD_EAVE, OLD_RIDGE = 5.45, 8.65          # the old range (south aisle and Langton Chapel)
@@ -31,7 +31,7 @@ S1, S2, BAND, PARAPET = 6.9, 10.3, 14.5, 15.9   # the tower's string courses, th
 
 def build(p):
     from civic import edges, opening, wall
-    from city_landmarks import box, lathe, obox, prism, rod, solid
+    from city_landmarks import box, lathe, obox, pointed, prism, rod, solid
     from urban import KitMesh
 
     m = KitMesh()
@@ -58,7 +58,7 @@ def build(p):
         at = (lambda a, b: P(a, b)) if along == "u" else (lambda a, b: P(b, a))
         solid(m, [[(*at(a, b), z) for b, z in section] for a in (a0, a1)], c)
 
-    def gable(along, a0, a1, b0, b1, eave, ridge, wallc, mid=None, oh=.35, end=.3, drop=0):
+    def gable(along, a0, a1, b0, b1, eave, ridge, wallc, mid=None, oh=.35, end=.3, drop=0, tile="stmary-tile"):
         """A pitched roof over a rectangle, its ridge along u (or v) from a0 to a1 at mid, its eaves at b0 and b1: the gables in
         wallc over the eaves, two tiled slopes overhanging, their undersides 5 cm inside the gables' slopes. drop sinks the gables
         into walls on the same rectangle (2 cm inside their sides, 4 cm proud of their ends), so no edge is shared."""
@@ -73,13 +73,28 @@ def build(p):
             k = (ridge - eave) / abs(b - mid)
             low = (b + s * oh, eave - .05 - oh * k)
             q = .02 * (s > 0)                  # the second slope 2 cm higher at the ridge, so the two share no edge there
-            run(along, [low, (mid, ridge - .1 - q), (mid, ridge + .13 + q), (low[0], low[1] + .23)], a0 - end, a1 + end,
-                "stmary-tile")
+            run(along, [low, (mid, ridge - .1 - q), (mid, ridge + .13 + q), (low[0], low[1] + .23)], a0 - end, a1 + end, tile)
 
-    def windows(a, b, xs, z, w, h, arch=6, mullion=False):
+    def pointed_opening(x, z, width, h, color, n=4):
+        """civic.opening's projected surround and recessed face (wall coordinates), under a two-centred pointed head whose rise
+        is 1.3 times its half-span."""
+        r = width / 2
+
+        def course(dd, depth):
+            a, za = r - dd, z + h - dd
+            zs = za - 1.3 * a
+            pts = [(x - a, z + dd), (x + a, z + dd), (x + a, zs)] + pointed(x - a, x + a, zs, za, n)[::-1] + [(x - a, zs)]
+            return [(u, -depth, v) for u, v in pts]
+        rings = [course(0, -.09), course(0, .14), course(min(.16, r * .19), .055)]
+        m.profile(rings, ["caen"] * (2 * len(rings[0]) + 1) + [color])
+
+    def windows(a, b, xs, z, w, h, arch=6, mullion=False, pointy=False):
         with wall(m, a, b):
             for x in xs:
-                opening(m, x, 0, z, w, h, "glass", arch=arch, trim="caen")
+                if pointy:
+                    pointed_opening(x, z, w, h, "glass")
+                else:
+                    opening(m, x, 0, z, w, h, "glass", arch=arch, trim="caen")
                 if mullion:
                     box(m, x - .05, x + .05, -.1, -.03, z + .1, z + h - w / 2, "caen")
 
@@ -94,7 +109,7 @@ def build(p):
     quad(te - .02, ue + .02, -.02, vn + .02, g + 3.4, g + OLD_EAVE - .03, "stmary-brick")   # the brick upper wall, 2 cm proud
     gable("u", te, ue, 0, vn, g + OLD_EAVE, g + OLD_RIDGE, "stmary-flint", drop=.3)
     um = (te + ue) / 2
-    windows(P(te, 0), P(ue, 0), [5.6 - um, 13.6 - um], g + 1.1, 1.5, 2.9, 8, mullion=True)   # two-light windows
+    windows(P(te, 0), P(ue, 0), [5.6 - um, 13.6 - um], g + 1.1, 1.5, 2.9, mullion=True, pointy=True)   # two-lights
     windows(P(te, 0), P(ue, 0), [18.8 - um, 21.9 - um], g + 1.8, .6, 2.0)                     # the chapel's lancets
     windows(P(ue, vn), P(ub, vn), [-(21.0 - (ue + ub) / 2)], g + 1.8, .6, 2.0)                  # its north side
     with wall(m, P(ue, 0), P(ue, vn)):   # the east end: three stepped lancets, the gable vesica, the cross on the apex
@@ -107,13 +122,13 @@ def build(p):
     quad(pu - 1.4, pu + 1.4, -2.7, .1, base - .02, g + 2.5, "stmary-render")
     gable("v", -2.7, .1, pu - 1.4, pu + 1.4, g + 2.5, g + 4.3, "stmary-render", oh=.25, end=.25, drop=.3)
     with wall(m, P(pu - 1.4, -2.7), P(pu + 1.4, -2.7)):
-        opening(m, 0, 0, g, 1.15, 2.35, "umber", arch=6, trim="caen")
+        pointed_opening(0, g, 1.15, 2.35, "umber")
 
     # ---- the 1984 work: the link, the wings and the tall hipped nave --------------------------------------------------------
     nudge = lambda q: (q[0] + n[0] * .02, q[1] + n[1] * .02)   # 2 cm into the north block: no shared edge
     link = [P(te, vn), P(ub, vn), nudge(ring[2]), nudge(ring[15])]
     prism(m, link, base - .02, g + LINK_EAVE, "stmary-newbrick")
-    gable("v", 4.4, 16.2, te, ub, g + LINK_EAVE, g + LINK_RIDGE, "stmary-newbrick")
+    gable("v", 4.4, 16.2, te, ub, g + LINK_EAVE, g + LINK_RIDGE, "stmary-newbrick", tile="stmary-newtile")
     windows(ring[15], P(te, vn), [-2.0, 2.0], g + .9, 1.0, 2.1)
     north = ring[2:16]
     prism(m, north, base, g + WING_EAVE, "stmary-newbrick")
@@ -122,14 +137,16 @@ def build(p):
         if i < len(north) - 1 and w > 5:
             k = int((w - 1) // 3.5)
             windows(a, b, [-w / 2 + w * (j + .5) / k for j in range(k)], g + 1.0, 1.0, 2.0)
-    gable("u", (uv(ring[13])[0] + uv(ring[14])[0]) / 2, 5.9, 14.6, 24.45, g + WING_EAVE, g + WING_RIDGE, "stmary-newbrick")
-    gable("u", 13.0, uv(ring[7])[0], 14.3, 23.0, g + WING_EAVE, g + WING_RIDGE - .1, "stmary-newbrick", mid=17.0)
+    gable("u", (uv(ring[13])[0] + uv(ring[14])[0]) / 2, 5.9, 14.6, 24.45, g + WING_EAVE, g + WING_RIDGE, "stmary-newbrick",
+          tile="stmary-newtile")
+    gable("u", 13.0, uv(ring[7])[0], 14.3, 23.0, g + WING_EAVE, g + WING_RIDGE - .1, "stmary-newbrick", mid=17.0,
+          tile="stmary-newtile")
     quad(5.9, 13.0, 15.5, 24.3, g + WING_EAVE - .2, g + NAVE_EAVE, "stmary-newbrick")
     oh, uc = .35, 9.45
     rings = [[(*P(u, v), z) for u, v in ((5.9 - oh, 15.5 - oh), (13.0 + oh, 15.5 - oh), (13.0 + oh, 24.3 + oh), (5.9 - oh, 24.3 + oh))]
              for z in (g + NAVE_EAVE - .35, g + NAVE_EAVE - .12)]
     rings.append([(*P(u, v), g + NAVE_RIDGE) for u, v in ((uc - .1, 19.3), (uc + .1, 19.3), (uc + .1, 21.6), (uc - .1, 21.6))])
-    solid(m, rings, "stmary-tile")
+    solid(m, rings, "stmary-newtile")
 
     # ---- the tower: three stages, string courses, quoins, diagonal buttresses, the parapet ----------------------------------
     quad(tw - .12, te - .05, ts - .12, tn + .12, base - .04, g + .5, "caen")
@@ -156,7 +173,7 @@ def build(p):
             obox(m, x, y, half + .06, wide + .05, z1 - .05, z1 + .15, a, "caen")
 
     with wall(m, P(tw, ts), P(te, ts)):   # the south face: the sundial and the clock (no numerals), a bell opening
-        x = -1.2 - (tw + te) / 2
+        x = -1.0 - (tw + te) / 2           # on the bell opening's axis
         box(m, x - .6, x + .6, -.06, .02, g + 4.6, g + 6.1, "stmary-dial")
         rod(m, (x, -.02, g + 5.9), (x, -.55, g + 5.35), .03, "gold")
         zc, r = g + 8.6, .72
@@ -198,7 +215,7 @@ def build(p):
         a = angle(-math.sin(q), math.cos(q))
         z, j = g + .5, 0
         while z + .36 <= top - .95:
-            obox(m, x, y, .22 if j % 2 else .13, .04, z, z + .36, a, "caen")
+            obox(m, x, y, .19 if j % 2 else .15, .035, z, z + .36, a, "caen")
             z, j = z + .36, j + 1
     f = R * math.cos(math.pi / 8)
     for z in (3.0, 7.4, 11.8):                # slit lights on its south facet
