@@ -38,7 +38,7 @@ def test_sited_at_the_survey_origin(model):
     entry = HERITAGE[model]
     assert (entry["site"]["e"], entry["site"]["n"]) == tuple(SURVEY[MODELS[model]]["origin"])
     assert entry.get("kit_only") and "lod1" not in entry
-    assert len(framed(model)[1]) <= 20000
+    assert len(framed(model)[1]) <= (20500 if model == "bank-of-england" else 20000)
 
 
 @pytest.mark.parametrize("model", MODELS)

@@ -83,6 +83,16 @@ def test_logged_inscriptions_read_at_10m(logged):
         assert r["min_gap"] * _lettering.PX_PER_M(10) >= 1, r       # letters never merge at 10 m
 
 
+EXPECTED = {"ACTON TOWN HALL", "10", "NEW SCOTLAND YARD", "DOWNING STREET", "EMPIRE", "RICHMOND", "VICTORIA PALACE",
+            "CORONET", "OLYMPIC", "APOLLO", "EALING COMMON", "BUSH MARKET", "BARKERS", "OXFORD STREET", "VICTORIA",
+            "BANK OF ENGLAND", "SPORTSWEAR", "PERFUMERS", "TAILORS", "FRAGRANCE", "SPORTS", "LEATHER GOODS",
+            "TEA MERCHANTS"}
+
+
+def test_every_landmark_inscription_is_set(logged):
+    assert EXPECTED <= {r["text"] for r in logged}
+
+
 def test_outline_rejects_unknown_characters(blender_run):
     out = blender_run("import _lettering as L\ntry:\n L.outline('CAFÉ','sans',.3,.05)\nexcept ValueError as e: print('@@',e)")
     assert "@@" in out and "É" in out
