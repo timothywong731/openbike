@@ -7,7 +7,7 @@ floors united by a giant arcade; the main cornice above the second floor, a subs
 pavilions breaking forward left and right; tall slab chimneys. Look-only photographs (Wikimedia Commons, not traced or measured):
 The Old Fire Station, Shepherds Bush Road - geograph.org.uk - 1203994 (the whole front: three brick arches with stone piers, the
 pavilions with an oculus over each door and hipped tiled roofs, white segmental-headed dormers, the lower south wing, the stacks),
-Old Fire Station, Hammersmith 11 and 01 (the arch bays; LONDON COUNTY COUNCIL cut in the stone fascia over the centre doors).
+Old Fire Station, Hammersmith 11 and 01 (the arch bays, the dormers and stacks).
 
 The plan: the survey outline is only the rear way (13132325, a one-storey shed behind, its roof flat at 9.0 m OD in the DSM): the
 union of the two ways is two pieces, so _landmark_survey kept the larger. The street block is the other way (osm-13132325-1), its
@@ -21,11 +21,8 @@ stack. Built by barnes_landmarks.py.
 import math
 
 NAME = "old-fire-station-hammersmith"
-INSCRIPTIONS = [
-    ("LONDON COUNTY COUNCIL", "cut in the stone fascia over the centre arch's doors (the LCC built the station, list entry 1079777); "
-                              "seen in Wikimedia Commons File:Old_Fire_Station,_Hammersmith_01.JPG (Edwardx, 2014, CC BY-SA 3.0, "
-                              "look only)"),
-]
+INSCRIPTIONS = []   # the list entry cites none; the stone fascia over the centre doors is left plain
+PALETTE = {"ofs-slate": "46474f"}
 
 XN, XS, R, F = -13.85, 8.2, 3.4, 13.05   # the main block: north and south ends (+x is south), rear and front (+y to the street)
 PAV = ((10.45, 13.85), (-8.2, -4.8))     # the pavilions in facade u (= -x, the street's right hand), north then south
@@ -52,7 +49,6 @@ def build(p):
     from civic import opening, wall
     from city_landmarks import box, lathe, prism, rod, slab_y, solid
     from urban import KitMesh
-    from _lettering import inscription
 
     m = KitMesh()
     g, base = p["ground"], p["ground_min"] - .25
@@ -97,7 +93,7 @@ def build(p):
     prism(m, offset(ring, [-.35] * 4), g + 14.7, eave + .1, "portland")               # the subsidiary cornice, over the third
     solid(m, [[(x, y, z) for x, y in r] for r, z in
               ((offset(ring, [-.1] * 4), eave - .05), (offset(ring, [1.5] * 4), brk), (offset(ring, [3.6, 3.0, 5.0, 3.0]), ridge))],
-          "soot")
+          "ofs-slate")
     wing = [(8.15, 3.3), (12.1, 3.3), (12.1, 11.2), (8.15, 11.2)]
     solid(m, [[(x, y, z) for x, y in r] for r, z in
               ((offset(wing, [-.3] * 4), 15.35), ([(10.07, 5.25), (10.18, 5.25), (10.18, 9.25), (10.07, 9.25)], 18.4))], "soot")
@@ -105,7 +101,7 @@ def build(p):
     # Seven dormers in the mansard's steep slope: dark cheeks, a white sash, a white segmental hood over a lead roof
     for u in WINDOWS:
         x = -u
-        box(m, x - .65, x + .65, F - 2.4, F - .3, eave - .2, eave + 2.25, "soot")
+        box(m, x - .65, x + .65, F - 2.4, F - .3, eave - .2, eave + 2.25, "ofs-slate")
         for lo, hi, z, y0, y1, c in ((.95, .55, eave + 2.15, F - .42, F - .12, "white"), (.9, .5, eave + 2.18, F - 2.6, F - .38, "lead")):
             slab_y(m, [(x + lo * math.cos(math.pi * k / 6), z + hi * math.sin(math.pi * k / 6)) for k in range(7)], y0, y1, c)
     with face(F - .3):
@@ -120,28 +116,27 @@ def build(p):
 
     # ---- the street front --------------------------------------------------------------------------------------------------
     with face(F):
-        box(m, -4.85, 10.5, -.15, .25, base + .08, g + 4.6, "portland")                     # the stone ground storey
-        box(m, -4.85, 10.5, -.35, .1, g + 4.6, g + 4.85, "portland")                  # its ledge
+        box(m, -4.85, 10.5, -.05, .25, base + .08, g + 4.6, "portland")                     # the stone ground storey, its fascias
+        box(m, -4.85, 10.5, -.2, .1, g + 4.6, g + 4.85, "portland")                   # its ledge, behind the piers
         box(m, -8.25, 13.9, -.2, .1, g + 8.9, g + 9.1, "portland")                    # the string course over the arcade
         for c in PIERS:
-            box(m, c - .55, c + .55, -.38, .13, base + .09, g + 4.7, "portland")
-            box(m, c - .5, c + .5, -.3, .12, g + 4.8, g + 5.95, "portland")
-            box(m, c - .6, c + .6, -.42, .14, g + 5.95, g + 6.2, "portland")
+            box(m, c - .55, c + .55, -.45, .13, base + .09, g + 4.7, "portland")
+            box(m, c - .5, c + .5, -.4, .12, g + 4.8, g + 5.95, "portland")
+            box(m, c - .6, c + .6, -.5, .14, g + 5.95, g + 6.2, "portland")
         for c in BAYS:
-            opening(m, c, -.15, g + .05, 3.1, 3.55, "glass", trim="umber", reveal=.12)   # the old appliance-bay doors
+            opening(m, c, -.05, g + .05, 3.1, 3.55, "glass", trim="umber", reveal=.12)   # the old appliance-bay doors
             for d in (-.78, 0, .78):
-                box(m, c + d - .05, c + d + .05, -.29, -.2, g + .15, g + 3.5, "umber")
-            box(m, c - 1.45, c + 1.45, -.29, -.2, g + 2.65, g + 2.75, "umber")
+                box(m, c + d - .05, c + d + .05, -.19, -.1, g + .15, g + 3.5, "umber")
+            box(m, c - 1.45, c + 1.45, -.19, -.1, g + 2.65, g + 2.75, "umber")
             ri, ro, zs = 2.042, 2.53, g + 6.2                                           # the giant arch: rubbed brick, a keystone
             n = 10
             outer = [(c - ro * math.cos(math.pi * k / n), zs + ro * math.sin(math.pi * k / n)) for k in range(n + 1)]
             inner = [(c + ri * math.cos(math.pi * k / n), zs + ri * math.sin(math.pi * k / n)) for k in range(n + 1)]
-            slab_y(m, outer + inner, -.12, .15, "clay")
-            box(m, c - .25, c + .25, -.22, .09, zs + ri - .1, zs + ro + .15, "portland")
+            slab_y(m, outer + inner, -.35, .15, "clay")                    # proud of the recessed bay
+            box(m, c - .25, c + .25, -.42, .09, zs + ri - .1, zs + ro + .15, "portland")
             sash(c, 0, g + 5.15, 1.75, 1.95, trim="portland")                         # the first floor in the arch
             box(m, c - 1.15, c + 1.15, -.3, .11, g + 4.8, g + 5.15, "portland")
             box(m, c - 1.15, c + 1.15, -.25, .1, g + 7.05, g + 7.3, "portland")
-        inscription(m, "LONDON COUNTY COUNCIL", 3.9, -.15, g + 4.13, "flint", x=BAYS[1])
         for i, u in enumerate(WINDOWS):
             if i % 2 == 0:                                                              # stone surrounds over the piers and pavilions
                 box(m, u - .95, u + .95, -.08, .1, g + 9.1, g + 11.6, "portland")
