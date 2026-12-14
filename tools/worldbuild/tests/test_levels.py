@@ -56,9 +56,9 @@ def _shift(g):
     return affinity.translate(g, E0, N0)
 
 
-def build(o, sample_dtm, sample_dsm, roads, exclude, buildings=()):
+def build(o, sample_dtm, sample_dsm, roads, exclude, buildings=(), widths=None):
     return levels.build(o, sample_dtm, sample_dsm, [[(e + E0, n + N0, *h) for e, n, *h in r] for r in roads],
-                        [_shift(x) for x in exclude], [_shift(b) for b in buildings])
+                        [_shift(x) for x in exclude], [_shift(b) for b in buildings], **({"widths": widths} if widths else {}))
 
 
 def test_footbridge_with_lift_becomes_a_deck():
@@ -254,3 +254,49 @@ def test_a_flight_mapped_downhill_keeps_its_heights_along_its_points():
     # stands at 5.2 m, 2 m along from the foot.
     (s,) = build(osm(way(5, [(0, 10), (0, 2), (0, 0)], highway="steps")), _local(lambda p: 5 + 0.1 * p[:, 1]), dtm(5), [], [])["stairs"]
     assert [h for _, _, h in s["line"]] == pytest.approx([5.0, 5.2, 6.0])
+
+
+
+def test_a_canopy_edge_tapering_onto_the_ends_is_not_a_bank():
+    # A low path bridge on flat ground (DTM 5) under a crown: 7.6 m over 8 m of it (5 samples lifted), tapering to 7.0 one sample
+    # either side, then the ground's 5.0. The taper's first step is under JUMP_M, the rest of the end run falls 2.6 m: not a bank.
+    bridge = osm(way(1, line_e(0, 40, n=10), highway="path", bridge="yes"))
+    taper = _local(lambda p: np.select([np.abs(p[:, 0] - 20) <= 4.5, np.abs(p[:, 0] - 20) <= 6.5], [7.6, 7.0], 5.0))
+    assert build(bridge, dtm(5), taper, [], [])["decks"] == []
+    # One lifted sample (7.6) on a DSM level within a metre of it everywhere else (7.0): too few to count a span.
+    one = _local(lambda p: np.where(np.abs(p[:, 0] - 20) <= 0.5, 7.6, 7.0))
+    assert build(bridge, dtm(5), one, [], [])["decks"] == []
+
+
+def test_a_sagging_sidewalk_beside_a_ridden_bridge_is_still_the_bridges():
+    # Waterloo Bridge's west sidewalk (osm-1234377484): at the road's 11 m on 43 % of it, its DSM sagging to 8 m where the line strays
+    # off the deck's edge. Its median top misses the road by 2.5 m; its upper tenth meets it, so it is the bridge's.
+    walk = osm(way(1, line_e(0, 40, n=17), highway="footway", bridge="yes"))
+    sag = _local(lambda p: np.where(p[:, 0] < 17, 11.0, 8.0))
+    road = [[(-10, 10, 11), (50, 10, 11)]]
+    assert build(walk, dtm(2), sag, road, [], widths=[6])["decks"] == []
+    # ...and the reach is the road's half width plus BRIDGE_SIDE_M: 7 m off a 6 m road is the bridge's, 12 m off it is a deck.
+    level = dsm_lift(2, 11, 0, 40)
+    assert build(walk, dtm(2), level, road, [], widths=[6])["decks"] == []
+    far = osm(way(1, line_e(0, 40, n=22), highway="footway", bridge="yes"))
+    assert len(build(far, dtm(2), level, road, [], widths=[6])["decks"]) == 1
+    assert build(far, dtm(2), level, road, [], widths=[16])["decks"] == []
+    # A bridge's approach (Kew Bridge's, osm-683464822): the road climbs from 8 to 16 m and its sidewalk with it, so the sidewalk is
+    # the bridge's though its top spans 8 m (its upper tenth stands 3 m over the road's median, level with the road beside it).
+    ramp = _local(lambda p: 8 + np.clip(p[:, 0], 0, 40) / 5)
+    climbing = [[(x, 10, 8 + x / 5) for x in range(-10, 51, 2)]]
+    assert build(walk, dtm(2), ramp, climbing, [], widths=[6])["decks"] == []
+
+
+def test_a_flight_down_and_up_again_is_two_flights_from_its_low_point():
+    # Victoria Subway's steps (osm-68238994): 34 m from DTM 12.2 down to 7.5 and back up to 12.3. Each half rises from the low point.
+    v = _local(lambda p: 7.5 + np.abs(p[:, 1] - 17) * 4.7 / 17)
+    d = build(osm(way(5, [(0, 0), (0, 34)], highway="steps")), v, v, [], [])
+    a, b = sorted(d["stairs"], key=lambda s: s["id"])
+    assert (a["id"], b["id"]) == ("osm-5.1", "osm-5.2")
+    for s in (a, b):
+        assert s["line"][0][2] == pytest.approx(7.5, abs=.3) and s["line"][-1][2] == pytest.approx(12.2, abs=.1)
+        assert abs(s["line"][0][1] - (N0 + 17)) < 1.1
+    # Under a cover (DSM 12.5 over the low point: the ground under a deck the flight crosses), the dip is not a subway's: the level
+    # ends make it no flight at all.
+    assert build(osm(way(5, [(0, 0), (0, 34)], highway="steps")), v, dtm(12.5), [], [])["stairs"] == []

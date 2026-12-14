@@ -6,24 +6,29 @@ metres, heights m OD (2 dp):
   decks[]   {id: "osm-<way>", line: [[e, n], ...] every STEP_M, top: [h per point], width, parapet: glass|steel|stone}
             A walkway (DECK_WAYS) with bridge != no, layer >= 1 or level >= 1 (its lowest storey), or a closed man_made=bridge
             area (its minimum rectangle's long axis), not indoors or in a tunnel. A way within OWN_DECK_M of a network centreline
-            along over half its length is the network's own deck (landcover.decks) and is skipped, and so is one within OWN_SIDE_M
-            along over half its length with its top within OWN_LEVEL_M of that road's height there: a sidewalk mapped beside a
-            ridden bridge, which the game's bridge model carries. A sample is lifted where DSM - DTM is in LIFT_M, and not inside a
-            building (whose DSM is its roof); the deck is kept only if LIFTED_FRAC of its samples are, not counting unlifted runs at
-            both ends where the DSM steps under JUMP_M onto them (a bridge landing level on its banks over a cutting; a canopy's
-            edge steps more). top: the lifted DSM median-filtered over MEDIAN_N samples, then opened (a running min, then max)
-            over OPEN_N, which cuts any rise shorter than that back to the deck either side (a canopy or roof over the deck
-            stands above it; a ramp or an arch keeps its shape); within OPEN_N of either end, the samples past a step up of over
+            along over half its length is the network's own deck (landcover.decks) and is skipped, and so is one within the
+            nearest centreline's half width plus BRIDGE_SIDE_M along over half its length with the upper tenth of its top less
+            that road's height there within OWN_LEVEL_M: a sidewalk mapped beside a ridden bridge, left to the bridge (the
+            audit's reach for the game's bridge is the same; only the heritage bridges' models draw sidewalks). A sample is
+            lifted where DSM - DTM is in LIFT_M, and not inside a building (whose DSM is its roof); the deck is kept only if
+            LIFTED_FRAC of its samples are, not counting unlifted runs at both ends whose DSM stays within JUMP_M of the lifted
+            sample it meets, given 3 or more lifted (a bridge landing level on its banks over a cutting; a canopy's edge falls
+            further). top: the lifted DSM median-filtered over MEDIAN_N samples, then opened (a running min, then max) over
+            OPEN_N, which cuts any rise shorter than that back to the deck either side (a canopy or roof over the deck stands
+            above it; a ramp or an arch keeps its shape); within OPEN_N of either end, the samples past a step up of over
             JUMP_M toward that end take the deck's level inside the step (a canopy or building the deck runs into: the opening
-            keeps a rise at an end); linearly interpolated across the rest. Where a sample lies within LANE_M of a ridden centreline, top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the
-            centreline) must be CLEARANCE_M or more, else the deck is dropped and logged.
+            keeps a rise at an end); linearly interpolated across the rest. Where a sample lies within LANE_M of a ridden
+            centreline, top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the centreline) must be
+            CLEARANCE_M or more, else the deck is dropped and logged.
             parapet: glass where material=glass; stone where historic or heritage is tagged; glass in GLASS_BOX (Canary Wharf and
             the City); steel otherwise.
   stairs[]  {id, line: [[e, n, h], ...], width}: highway=steps (not a kept deck, not mostly inside a building), h the DTM at each
-            end or the top of a kept deck within STAIR_MEET_M of it, linear between them, the line running uphill. A flight within
-            LANE_M plus its half width of a ridden centreline is dropped and logged (the lane rule), and so is one rising under
-            STAIR_RISE_M end to end (the DTM sees no flight: under a cover, or a step or two), and one rising more than its run
-            (steeper than 45 degrees: a stair tower mapped as one line), each counted in one log line.
+            end or the top of a kept deck within STAIR_MEET_M of it, linear between them, the line running uphill. A way with both
+            ends on the DTM whose DTM dips DIP_M or more below both, open to the sky there (DSM - DTM under LIFT_M's floor), is a
+            subway's steps going down and up again: two flights, ids osm-<way>.1 and .2, each rising from the low point. A
+            flight within LANE_M plus its half width of a ridden centreline is dropped and logged (the lane rule), and so is one
+            rising under STAIR_RISE_M end to end (the DTM sees no flight: under a cover, or a step or two), and one rising more
+            than its run (steeper than 45 degrees: a stair tower mapped as one line), each counted in one log line.
   sunken[]  {id, ring: [[e, n], ...], floor, street, edge: wall|balustrade}: a closed highway=pedestrian, place=square or walkway
             area=yes (not indoors, in a tunnel or covered, not a building, not on layer >= 1) with layer <= -1, or with the low
             quarter (25th percentile) of the DTM 3-6 m outside the outline SUNKEN_M or more over floor (on a slope the ring's
@@ -47,7 +52,7 @@ import numpy as np
 import shapely
 from numpy.lib.stride_tricks import sliding_window_view
 from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import unary_union
+from shapely.ops import substring, unary_union
 from shapely.strtree import STRtree
 
 from . import osm as osmmod
@@ -75,7 +80,9 @@ WALL_M = 3.0
 STREET_RING_M = (3.0, 6.0)
 ROAD_GAP_M = 4.0      # LANE_M plus the coping and balustrade
 DEPTH_M = (1.0, 10.0)
-OWN_SIDE_M, OWN_LEVEL_M = 15.0, 1.5   # a ridden bridge's carriageway half width plus its sidewalk (audit_route.BRIDGE_SIDE_M)
+BRIDGE_SIDE_M, OWN_LEVEL_M = 8.0, 1.5   # a ridden bridge's reach past its carriageway's half width (audit_route shares it)
+ROAD_W = 6.0          # a centreline's width where none is given (the game's default)
+DIP_M = 2.5           # a flight dipping this far below both its ends (the audit's sunken drop) is two flights from its low point
 EXCLUDE_M = 3.0       # the Wharf heroes' cover band (2.9 m outside the outline) and a margin
 GLASS_BOX = (531000, 180000, 538500, 181500)
 DECK_W, STAIR_W = 3.0, 2.0
@@ -127,13 +134,15 @@ def _samples(line):
 class _Roads:
     """The ridden centrelines: [(e, n[, h])] each; h is the network's own road height where given."""
 
-    def __init__(self, net_lines):
-        self.lines, self.h = [], []
-        for pts in net_lines:
+    def __init__(self, net_lines, widths=None):
+        self.lines, self.h, self.w = [], [], []
+        for k, pts in enumerate(net_lines):
             if len(pts) >= 2:
                 self.lines.append(LineString([p[:2] for p in pts]))
                 self.h.append(np.array([p[2] for p in pts], float) if len(pts[0]) > 2 else None)
+                self.w.append(float(widths[k]) if widths is not None and widths[k] else ROAD_W)
         self.tree = STRtree(self.lines) if self.lines else None
+        self.reach = max(self.w, default=ROAD_W) / 2 + BRIDGE_SIDE_M
 
     def near(self, geom, reach):
         return [] if self.tree is None else [int(i) for i in self.tree.query(geom.buffer(reach))]
@@ -143,22 +152,22 @@ class _Roads:
         return min((self.lines[i].distance(geom) for i in self.near(geom, reach)), default=np.inf)
 
     def at(self, pts, reach, sample_dtm):
-        """(distance to the nearest centreline within reach, else inf; the road's height at its nearest point)."""
+        """(distance to the nearest centreline within reach, else inf; the road's height at its nearest point; its width)."""
         p = shapely.points(pts)
-        dist, h = np.full(len(pts), np.inf), np.full(len(pts), np.nan)
+        dist, h, w = np.full(len(pts), np.inf), np.full(len(pts), np.nan), np.full(len(pts), np.nan)
         for i in self.near(shapely.multipoints(pts), reach):
             line, d = self.lines[i], shapely.distance(self.lines[i], p)
             take = d < dist
             if not take.any():
                 continue
-            dist[take] = d[take]
+            dist[take], w[take] = d[take], self.w[i]
             along = shapely.line_locate_point(line, p[take])
             if self.h[i] is not None:
                 c = shapely.get_coordinates(line)
                 h[take] = np.interp(along, np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))], self.h[i])
             else:
                 h[take] = sample_dtm(shapely.get_coordinates(shapely.line_interpolate_point(line, along)))
-        return dist, h
+        return dist, h, w
 
 
 def _inside(buildings, pts):
@@ -194,11 +203,13 @@ def _ends(h, n=OPEN_N):
 
 def _span(dsm, idx, n):
     """The samples a deck's lifted fraction counts: all n, less the unlifted runs at both ends where the deck lands level on its
-    banks (the DSM steps under JUMP_M from the first and last lifted sample onto them: a bridge over a cutting, not a canopy's edge)."""
-    if not len(idx) or idx[0] == 0 or idx[-1] == n - 1:
+    banks: 3 or more lifted samples, and every DSM sample of both end runs within JUMP_M of the lifted sample it meets (a bridge
+    over a cutting; a canopy's edge, even one tapering over a sample or two, falls further)."""
+    if len(idx) < 3 or idx[0] == 0 or idx[-1] == n - 1:
         return n
     a, b = idx[0], idx[-1]
-    return b - a + 1 if abs(dsm[a] - dsm[a - 1]) < JUMP_M and abs(dsm[b] - dsm[b + 1]) < JUMP_M else n
+    level = np.all(np.abs(dsm[:a] - dsm[a]) < JUMP_M) and np.all(np.abs(dsm[b + 1:] - dsm[b]) < JUMP_M)   # NaN is never level
+    return b - a + 1 if level else n
 
 
 def parapet(tags, at):
@@ -238,7 +249,7 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
         if tags.get("man_made") == "bridge" and any(Polygon(pts).contains(l.interpolate(.5, normalized=True)) for l in lines):
             continue   # its footway is the deck already
         d, s = _samples(line)
-        own, _ = roads.at(s, OWN_DECK_M, sample_dtm)
+        own = roads.at(s, OWN_DECK_M, sample_dtm)[0]
         if (own <= OWN_DECK_M).mean() > 0.5:
             continue
         dsm = np.asarray(sample_dsm(s), float)
@@ -247,8 +258,11 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
         if len(idx) < LIFTED_FRAC * _span(dsm, idx, len(s)):
             continue
         top = np.interp(d, d[idx], _ends(_opening(_median(dsm[idx]))))
-        dist, road = roads.at(s, OWN_SIDE_M, sample_dtm)
-        if ((dist <= OWN_SIDE_M) & (np.abs(top - road) <= OWN_LEVEL_M)).mean() > 0.5:
+        dist, road, rw = roads.at(s, roads.reach, sample_dtm)
+        side = dist <= rw / 2 + BRIDGE_SIDE_M   # NaN width (no road): never
+        # the upper tenth of top - road, sample by sample (an arched bridge's road rises and falls with its sidewalk): where a
+        # sidewalk's line strays off the deck's edge the DSM sags, which pulls a median down
+        if side.mean() > 0.5 and abs(np.nanpercentile(top[side] - road[side], 90)) <= OWN_LEVEL_M:
             continue
         near = dist <= LANE_M
         if near.any():
@@ -262,9 +276,9 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
     return out, lines
 
 
-def _stairs(ways, sample_dtm, decks, deck_lines, roads, excluded, buildings):
+def _stairs(ways, sample_dtm, sample_dsm, decks, deck_lines, roads, excluded, buildings):
     kept = {x["id"] for x in decks}
-    out, flat, steep = [], 0, 0
+    out, flat, steep, split = [], 0, 0, 0
     for tags, pts, wid, _ in ways:
         if tags.get("highway") != "steps" or f"osm-{wid}" in kept or _hidden(tags) or excluded(line := LineString(pts)):
             continue
@@ -276,26 +290,38 @@ def _stairs(ways, sample_dtm, decks, deck_lines, roads, excluded, buildings):
             continue
         ends = np.array([pts[0], pts[-1]], float)
         h = np.asarray(sample_dtm(ends), float)
+        on_deck = False
         for k, end in enumerate(ends):
             best = STAIR_MEET_M
             for deck, dl in zip(decks, deck_lines):
                 if (off := dl.distance(Point(end))) <= best:
-                    best = off
+                    best, on_deck = off, True
                     h[k] = np.interp(dl.project(Point(end)), _samples(dl)[0], deck["top"])
         if np.isnan(h).any():
             continue
-        if abs(h[1] - h[0]) < STAIR_RISE_M:
-            flat += 1
-            continue
-        if line.length < abs(h[1] - h[0]):
-            steep += 1
-            continue
-        if h[0] > h[1]:
-            pts, h = pts[::-1], h[::-1]
-        along = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(pts), axis=0).T))]
-        z = np.interp(along, [0, along[-1]], h)
-        out.append({"id": f"osm-{wid}", "line": [[_r(e), _r(n), _r(v)] for (e, n), v in zip(pts, z)],
-                    "width": _r(width)})
+        flights = [(pts, h, f"osm-{wid}")]
+        d, s = _samples(line)
+        inner = np.asarray(sample_dtm(s), float)[1:-1]
+        k = int(np.nanargmin(inner)) + 1 if np.isfinite(inner).any() else 0
+        # down and up again between two ends on the ground, open to the sky at the bottom (not the ground under a deck it crosses)
+        if k and not on_deck and inner[k - 1] <= min(h) - DIP_M and sample_dsm(s[k:k + 1])[0] - inner[k - 1] < LIFT_M[0]:
+            low = inner[k - 1]
+            flights = [(list(map(tuple, shapely.get_coordinates(substring(line, *cut)))), np.array(fh), f"osm-{wid}.{j}")
+                       for j, (cut, fh) in enumerate((((0, d[k]), (h[0], low)), ((d[k], line.length), (low, h[1]))), 1)]
+            split += 1
+        for fp, fh, fid in flights:
+            if abs(fh[1] - fh[0]) < STAIR_RISE_M:
+                flat += 1
+                continue
+            if LineString(fp).length < abs(fh[1] - fh[0]):
+                steep += 1
+                continue
+            if fh[0] > fh[1]:
+                fp, fh = fp[::-1], fh[::-1]
+            along = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(fp), axis=0).T))]
+            z = np.interp(along, [0, along[-1]], fh)
+            out.append({"id": fid, "line": [[_r(e), _r(n), _r(v)] for (e, n), v in zip(fp, z)], "width": _r(width)})
+    print(f"split {split} stairs dipping {DIP_M} m or more below both ends at their low point")
     print(f"dropped {flat} stairs rising under {STAIR_RISE_M} m")
     print(f"dropped {steep} stairs rising more than their run")
     return out
@@ -361,15 +387,17 @@ def _excluder(exclude):
     return lambda g: ex is not None and g.intersects(ex)
 
 
-def build(osm, sample_dtm, sample_dsm, net_lines, exclude, buildings=()):
+def build(osm, sample_dtm, sample_dsm, net_lines, exclude, buildings=(), widths=None):
     """levels.json's dict. sample_dtm/sample_dsm(points) -> heights; net_lines: the ridden centrelines [(e, n[, h])]; exclude:
-    polygons to leave alone; buildings: footprints (a sample inside one is not lifted, a stair mostly inside one is indoors)."""
+    polygons to leave alone; buildings: footprints (a sample inside one is not lifted, a stair mostly inside one is indoors);
+    widths: each centreline's width (None: ROAD_W), for the bridge-side reach."""
     ways = list(_ways(osm))
     excluded = _excluder(exclude)
     bt = STRtree(list(buildings)) if len(buildings) else None
-    roads = _Roads(net_lines)
+    roads = _Roads(net_lines, widths)
     decks, deck_lines = _decks(ways, sample_dtm, sample_dsm, roads, excluded, bt)
-    return {"attribution": ATTRIBUTION, "decks": decks, "stairs": _stairs(ways, sample_dtm, decks, deck_lines, roads, excluded, bt),
+    stairs = _stairs(ways, sample_dtm, sample_dsm, decks, deck_lines, roads, excluded, bt)
+    return {"attribution": ATTRIBUTION, "decks": decks, "stairs": stairs,
             "sunken": sunken(osm, sample_dtm, exclude, net_lines)}
 
 
@@ -414,7 +442,8 @@ def run(area, out_dir, raw=None):
     blds = [g for _, g in buildings_of({"elements": [el for el in feats["elements"] if el["type"] != "way" or in_chunks(el)]})]
     edges = json.loads((out_dir / "graph.json").read_text(encoding="utf-8"))["edges"]
     net = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
-    d = build(ways, lidar_sampler(raw, "dtm"), lidar_sampler(raw, "dsm"), net, wharf_outlines(), blds)
+    d = build(ways, lidar_sampler(raw, "dtm"), lidar_sampler(raw, "dsm"), net, wharf_outlines(), blds,
+              [e.get("widthM") for e in edges])
     p = out_dir / "levels.json"
     p.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {p}: {p.stat().st_size} bytes, {len(d['decks'])} decks, {len(d['stairs'])} stairs, {len(d['sunken'])} sunken")
