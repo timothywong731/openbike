@@ -22,7 +22,7 @@ RIDE_MARGIN_M = 2000.0   # the rides' routing ways reach this far round their pi
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
                "Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0"]
-NETWORK_ATTRIBUTION = ATTRIBUTION + [os_buildings.ATTRIBUTION, street_trees.ATTRIBUTION]   # the network's infill: OS buildings, borough trees
+NETWORK_ATTRIBUTION = ATTRIBUTION + [os_buildings.ATTRIBUTION, street_trees.ATTRIBUTION, street_trees.ATTRIBUTION_CANOPY]   # the network's infill: OS buildings, borough trees
 
 
 def _tiles(pattern, bbox):
@@ -316,6 +316,11 @@ def _build_network(area, cfg, out):
         from . import west_london
         west_london.infill(shared)
     print(f"os infill: {os_buildings.infill(shared)} OS OpenMap Local buildings where OSM has none")   # after the roof runs: they keep their look
+    mapped = [el for el, _ in shared["index"] if el["type"] == "node" and el.get("tags", {}).get("natural") == "tree"]
+    mapped = np.column_stack(wgs84_to_bng(np.array([el["lat"] for el in mapped]), np.array([el["lon"] for el in mapped]))) if mapped else []
+    canopy = street_trees.canopy_nodes(shared, (ROOT / cfg["lidar"]["dsm"]).parent.parent, mapped)   # garden crowns, off the new walls
+    shared["index"] += chunks.index({"elements": canopy}) if canopy else []
+    print(f"garden trees: {len(canopy)} LiDAR crowns where no tree is mapped")
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):

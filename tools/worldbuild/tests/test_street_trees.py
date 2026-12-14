@@ -25,3 +25,14 @@ def test_borough_trees_only_where_osm_has_none(tmp_path):
     assert len(got) == 1 and got[0]["id"] < 0 and got[0]["tags"] == {"natural": "tree", "source": "London Datastore", "genus": "Tilia"}
     e, n = wgs84_to_bng(got[0]["lat"], got[0]["lon"])
     assert abs(e - 521200) < .1 and abs(n - 178510) < .1
+
+
+def test_crowns_are_trees_not_posts():
+    import numpy as np
+    chm = np.zeros((60, 60))
+    yy, xx = np.mgrid[:60, :60]
+    chm += np.clip(9 - 0.8 * np.hypot(yy - 20, xx - 20), 0, None)       # a 9 m crown about 11 m across at row 20, col 20
+    chm[45, 45] = 8.0                                                     # a lamp post: one cell
+    chm[50:53, 10:22] = 4.4                                               # a parked bus: under CROWN_TOP_M
+    got = st.crowns(chm, 1000, 2060)
+    assert got == [(1020.5, 2039.5)]
