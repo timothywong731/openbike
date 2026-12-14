@@ -3,6 +3,7 @@ roofline the game fits to the building's height, and the roofscape's lead-dome c
 
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe -m pytest tools/assets/tests/test_frontages.py
 """
+import ast
 import json
 from pathlib import Path
 
@@ -22,7 +23,21 @@ LEAD = np.where(LEAD <= .04045, LEAD / 12.92, ((LEAD + .055) / 1.055) ** 2.4)
 TURRET = KIT["turret"]
 SIGN = np.array([int("4b5048"[i:i + 2], 16) / 255 for i in (0, 2, 4)])   # frontages.FINISH["sign"]: a fascia's lettering
 SIGN = np.where(SIGN <= .04045, SIGN / 12.92, ((SIGN + .055) / 1.055) ** 2.4)
-OWN = {"WestHouse", "Parade", "CurtainWall", "Mews", "TudorCourt", "CarltonPavilion", "IonicStore"}   # LondonFacades.HasRoofline
+
+
+def own_roofs():
+    """The families with no roofline split (LondonFacades.HasRoofline): the OWN_ROOFS literals of frontages.py and every wave's
+    _frontages_<wave>.py, read with ast (frontages imports bpy)."""
+    own = set()
+    for path in [ROOT / "tools/assets/frontages.py", *sorted((ROOT / "tools/assets").glob("_frontages_*.py"))]:
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+            if any(getattr(t, "id", None) == "OWN_ROOFS" for t in targets):
+                own |= set() if isinstance(node.value, ast.Call) else ast.literal_eval(node.value)   # set() or a {...} literal
+    return own
+
+
+OWN = own_roofs()
 
 
 def bay(name):
@@ -38,7 +53,7 @@ def bay(name):
 
 def test_the_manifest_lists_every_frontage_once():
     assert sorted([f["file"] for _, f in FILES] + [TURRET["file"]]) == sorted(p.stem for p in MODELS.glob("*.glb"))
-    assert len(FILES) == 97 and all(len(family["files"]) == 4 for family in KIT["families"] if family["bay"] != "IonicStore")
+    assert all(len(family["files"]) in (1, 4) for family in KIT["families"]), "four elevations, or one for a single store"
 
 
 @pytest.mark.parametrize("family,f", FILES, ids=[f["file"] for _, f in FILES])
@@ -243,3 +258,8 @@ except ValueError as e:
 print("@@ok")
 ''')
     assert "@@ok" in out
+
+
+def test_a_wave_module_repeating_a_family_raises(blender_run, tmp_path):
+    (tmp_path / "_frontages_zz.py").write_text("from frontages import west_house\n" + WAVE.replace("ZzHouse", "WestHouse"), encoding="utf-8")
+    assert "duplicate frontage family 'WestHouse'" in blender_run(f"import frontages\nfrom pathlib import Path\ntry:\n    frontages.collect(Path({str(tmp_path)!r}))\nexcept ValueError as e:\n    print(e)")
