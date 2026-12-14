@@ -50,6 +50,14 @@ public class DestinationRankingTests
         Assert.Equal(600, cards[1][0].DistanceM, 9);
     }
 
+    [Fact] public void Cards_SkipDestinationsWithinMinCardM()
+    {
+        var g = G();
+        var r = new DestinationRanking(g, [D("near", 1000, 100), D("far", 1000, 300)]); // 100 m and 300 m along bc
+        Assert.Equal(100, r.DistanceM("bc", 1, "near"), 9);
+        Assert.Equal(["far"], r.Cards([Way(g, "bc", 1)])[0].Select(c => c.Destination.Id));
+    }
+
     [Fact] public void Cards_AreDistinctAcrossWays()
     {
         var g = G();

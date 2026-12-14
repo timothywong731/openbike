@@ -11,6 +11,8 @@ public sealed record Card(Destination Destination, double DistanceM);
 public sealed class DestinationRanking
 {
     public const double MaxAnchorM = 300;
+    /// <summary>A destination closer than this to the junction gets no card: the rider is effectively there.</summary>
+    public const double MinCardM = 150;
     const int MaxCards = 2;
 
     readonly Dictionary<string, Anchor> _anchors = [];
@@ -73,7 +75,7 @@ public sealed class DestinationRanking
     {
         var lists = ways.Select(_ => new List<Card>()).ToArray();
         foreach (var d in Reachable)
-            if (BestWay(ways, d.Id) is var (i, dist) && i >= 0) lists[i].Add(new Card(d, dist));
+            if (BestWay(ways, d.Id) is var (i, dist) && i >= 0 && dist >= MinCardM) lists[i].Add(new Card(d, dist));
         return lists.Select(l => (IReadOnlyList<Card>)l.OrderByDescending(c => c.Destination.Importance).ThenBy(c => c.DistanceM).Take(MaxCards).ToList()).ToList();
     }
 
