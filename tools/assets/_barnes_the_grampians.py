@@ -14,7 +14,10 @@ traced). Plan and heights from the EA 1 m LiDAR (barnes_survey.json; the DSM rea
 13 m OD; the frontage block's main roof at 35 (the survey's eaves), its forward wings at 30, the central tier at 38.5 and the
 belvedere at the survey's top, 41.9; the rear block at 35, its highest part at 38, the north projection at 30. The street is at
 7.3 m OD; the survey's ground (1.96) and ground_min are the old railway cutting the rear block stands in, where its two basement
-storeys show. The name over the entrance is not lettered: the list entry cites no inscription. Built by barnes_landmarks.py.
+storeys show; at its east end the outline runs on to y -41 under a four-storey block (DSM 16 m OD). The wings stand symmetrically
+about the entrance as both photos show them, inside the outline: the DSM's north wing lands about 2 m north of the south wing's
+mirror, within its 1 m cells' blur at a 30 m step. The name over the entrance is not lettered: the list entry cites no inscription.
+Built by barnes_landmarks.py.
 """
 import math
 
@@ -25,7 +28,7 @@ PALETTE = {"grampians-brick": "8f5847", "grampians-pane": "74838c", "grampians-g
 G = 7.3               # the street at the frontage (DTM); the survey's ground is the cutting behind
 PODIUM = 13.2         # the shop projections' roof (DSM)
 FLOOR, STOREY = 13.0, 2.7
-MAIN, WING, TIER, REAR_TOP, NORTH = 35.0, 30.0, 38.6, 38.2, 30.0
+MAIN, WING, TIER, REAR_TOP, NORTH, EAST = 35.0, 30.0, 38.6, 38.2, 30.0, 16.0
 AX = 3.4              # the frontage's axis: the entrance, the central slab and the belvedere
 
 # Plans in the survey frame, from the DSM (+y toward the street, +x north)
@@ -47,7 +50,7 @@ def fl(k):
 def build(p):
     from _barnes_sun_inn_barnes import offset
     from civic import edges, opening, wall
-    from city_landmarks import box, ccw, clip, inside, prism
+    from city_landmarks import box, ccw, clip, inside, prism, slab_y
 
     from urban import KitMesh
 
@@ -107,6 +110,11 @@ def build(p):
     mass(REAR, base + .1, MAIN)
     mass(REAR_HIGH, MAIN - .5, REAR_TOP)
     mass(NORTH_PLAN, base + .15, NORTH)
+    east = ccw(clip(outline, lambda q: -36.4 - q[1]))                        # the low east block, to the outline's end
+    mass(east, 2.45, EAST)
+    for a, b in zip(east, east[1:] + east[:1]):
+        if abs(normal(a, b)[0]) > .5:                                        # its north and south sides; the east end is blank
+            row(a, b, range(-4, 0), 2.6, margin=.6)
 
     # ---- the shop projections: glass-brick shop fronts, the first floor's windows, the balustrade --------------------------------
     for i, (a, b) in edges(pod):
@@ -138,17 +146,18 @@ def build(p):
     # ---- the entrance: a double-height rusticated arch, keystone and disc, double doors, a frieze of stylised keystones -----------
     box(m, AX - 4.3, AX + 4.3, 20.2, 23.95, 2.5, PODIUM + .7, "portland")
     with wall(m, (AX + 4.3, 23.95), (AX - 4.3, 23.95)):
-        opening(m, 0, 0, G, 3.0, 5.6, "grampians-pane", arch=6, trim="portland")
-        for x in (-.66, .66):
-            box(m, x - .6, x + .6, -.1, -.02, G + .02, G + 2.7, "umber")
-        box(m, -.4, .4, -.28, .05, G + 5.2, G + 6.3, "portland")
+        opening(m, 0, 0, G, 3.4, 5.8, "black", arch=6, trim="portland", reveal=.3)
+        for x in (-.74, .74):                           # the double doors, under a dark fanlight
+            box(m, x - .68, x + .68, -.12, -.02, G + .02, G + 3.3, "umber")
+        box(m, -.42, .42, -.42, .05, G + 5.4, G + 6.5, "portland")
         m.beam((0, .05, G + 7.1), (0, -.14, G + 7.1), .5, "portland", 8)
         for k in range(0, 10, 2):
             for s in (-1, 1):
                 box(m, s * 1.9, s * 4.25, -.06, .03, G + .6 * k + .05, G + .6 * k + .55, "portland")
-        for j in range(9):
-            x = -3.6 + .9 * j
-            box(m, x - .15, x + .15, -.15, .02, PODIUM - 1.2, PODIUM + .6, "portland")
+        for j in range(7):                              # the stylised keystones: wedges, wider at the head
+            x = -3.3 + 1.1 * j
+            slab_y(m, [(x - .14, PODIUM - .9), (x + .14, PODIUM - .9), (x + .26, PODIUM + .45), (x - .26, PODIUM + .45)], -.15, .02,
+                   "portland")
 
     # ---- the frontage block ------------------------------------------------------------------------------------------------------
     front = range(0, 8)
@@ -180,7 +189,7 @@ def build(p):
                 with wall(m, a, b):
                     for k in range(6):
                         opening(m, 0, 0, fl(k) + .1, .9, 2.1, "grampians-pane", trim="white")
-                        balcony(0, k, 1.3, 2.0)
+                        balcony(0, k, .9, 1.4)
             else:
                 row(a, b, range(6), 1.9, 1.2, 1.5, margin=.45, keep=lambda x, y: y > 23.6, bar=ny > .5)
 
@@ -200,7 +209,7 @@ def build(p):
         if abs(ny) > .9:                                # the front (inside the frontage block) and the blank east end
             continue
         L = math.dist(a, b)
-        if nx < 0:                                      # south: windows, every other bay a balcony, concrete and metal by turns
+        if nx < 0:                                      # south: windows and balcony stacks
             n = int((L - 2) // 3.0)
             with wall(m, a, b):
                 for j in range(n):
@@ -208,9 +217,9 @@ def build(p):
                     if a[1] + (b[1] - a[1]) * t / L > 10.4:
                         continue
                     for k in deep:
-                        if (j + k) % 2:
+                        if j % 3 == 1:                  # a stack of balconies every third bay, concrete and metal by floors
                             opening(m, t - L / 2, 0, fl(k) + .1, .9, 2.1, "grampians-pane", trim="white")
-                            balcony(t - L / 2, k, .9, 1.6, j % 4 == 3)
+                            balcony(t - L / 2, k, .9, 1.6, k % 2 == 1)
                         else:
                             window(t - L / 2, fl(k) + .8, 1.3, 1.45)
         else:                                           # north: access walkways behind a concrete lattice screen
