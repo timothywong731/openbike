@@ -79,6 +79,8 @@ public partial class App : Node {
     }
     Settings = SettingsStore.Load(SettingsPath, out var reset);
     if (reset) Startup.Add(("Settings were reset (couldn't read settings.json)", true));
+    if (Settings.WorldDetail is null) // first start: a preset for the GPU, in memory until a settings save; a saved choice is never overridden
+      Settings = Settings with { WorldDetail = GraphicsPreset.DefaultSetting((GpuType)(int)RenderingServer.GetVideoAdapterType()) };
     if (RelaunchForRenderer()) return;
     _simPersisted = Settings.UseSimulatedBike;
     if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true }; // in memory only, never saved

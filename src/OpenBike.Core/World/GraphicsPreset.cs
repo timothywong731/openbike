@@ -18,7 +18,14 @@ public sealed record GraphicsPreset(string Renderer, bool Ssao, int SsaoQuality,
     3 => new(ForwardPlus, true, 3, true, 3, true, true, 400, 4, 4, 8192, 4, false, true, 0.5f, 1f),
     _ => new(ForwardPlus, true, 2, true, 1, true, true, 280, 4, 3, 4096, 4, false, false, 1f, 1f),
   };
+
+  /// <summary>The Graphics setting a first start picks (no WorldDetail saved): Ultra on a discrete GPU, Medium on anything else (integrated,
+  /// virtual, software or unknown). <paramref name="adapterType"/> is Godot's RenderingServer.GetVideoAdapterType (RenderingDevice.DeviceType).</summary>
+  public static string DefaultSetting(GpuType adapterType) => adapterType == GpuType.Discrete ? "Ultra" : "Medium";
 }
+
+/// <summary>Godot's RenderingDevice.DeviceType, same order (Core has no Godot reference).</summary>
+public enum GpuType { Other, Integrated, Discrete, Virtual, Cpu }
 
 /// <summary>Godot picks its renderer at start-up (project.godot: Forward+). A preset that wants the other one relaunches the game once with
 /// Godot's own --rendering-method flag. Any explicit flag on the command line wins, so a relaunch can never loop.</summary>
