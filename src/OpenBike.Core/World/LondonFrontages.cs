@@ -50,6 +50,8 @@ public enum LondonBay
     // W5 task-10 (R1, R2)
 
     // W5 task-11 (R3)
+    PimlicoParade,
+    GrosvenorGardens,
 
     // W5 task-12 (R4, R5)
 

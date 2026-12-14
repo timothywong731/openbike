@@ -53,6 +53,24 @@
    "box": [518300, 175560, 519420, 178420],
    "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
    "max_height_m": 16
+  },
+  {
+   "name": "chelsea-embankment",
+   "box": [527280, 177600, 527900, 178100],
+   "families": ["RedMansion", "RichmondGeorgian"],
+   "max_height_m": 22
+  },
+  {
+   "name": "pimlico-road",
+   "box": [527980, 178270, 528600, 178560],
+   "families": ["PimlicoParade", "RedMansion", "RichmondGeorgian"],
+   "max_height_m": 17
+  },
+  {
+   "name": "victoria-grosvenor",
+   "box": [528730, 179050, 529030, 179430],
+   "families": ["GrosvenorGardens", "RedMansion"],
+   "max_height_m": 31
   }
  ]
 }
