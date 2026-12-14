@@ -1,6 +1,7 @@
 """tools/assets/_landmark_survey.py against a stub LiDAR and a two-building fixture world."""
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -84,3 +85,18 @@ def test_split_id_kept_as_string(world):
     (c / "world.json").write_text(json.dumps({"buildings": [dict(id="osm-77-1", name="", footprint=sq(E0, N0 + 20), base_h=10, height_m=15, style="brick")]}))
     s = ls.survey_site("a", ["osm-1", "osm-77-1"], world, Stub())
     assert s["ways"] == [1, "osm-77-1"]
+
+
+def test_keys_superset_of_districts(world):
+    d = json.loads((Path(ls.__file__).parent / "districts.json").read_text(encoding="utf-8"))
+    keys = set().union(*(p.keys() for p in d.values())) - {"front"}   # front: optional, only some plots, set by hand
+    assert keys <= ls.survey_site("a", ["osm-1"], world, Stub()).keys()
+    assert ls.survey_site("a", ["osm-1"], world, Stub())["wall"] == "brick"
+    assert ls.survey_site("a", ["osm-1"], world, Stub(), wall="clay")["wall"] == "clay"
+
+
+def test_cli_wall_suffix(world, monkeypatch):
+    monkeypatch.setattr(ls, "HERE", world)
+    assert ls.main(["w", "a=osm-1,osm-2:clay", "b=osm-1", "--world", str(world)], lidar=Stub()) == 0
+    out = json.loads((world / "w_survey.json").read_text())
+    assert (out["a"]["wall"], out["b"]["wall"], out["a"]["ways"]) == ("clay", "brick", [1, 2])

@@ -1,11 +1,12 @@
 """Shared landmark survey: measure named buildings from the world chunks' OSM footprints and the EA LiDAR.
 
-D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe tools/assets/_landmark_survey.py <wave> <name>=<id>[,<id>...] ... [--route <route-id>]
+D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe tools/assets/_landmark_survey.py <wave> <name>=<id>[,<id>...][:<wall>] ... [--route <route-id>]
 
 Writes or merges tools/assets/<wave>_survey.json (keys sorted, 1-space indent). Each entry has ways, site (e, n of the outline centroid),
 bearing (degrees from grid north of the frame's +y, facing the nearest point of the route), ground (DTM median), ground_min, eaves (DSM
 60th percentile), top (DSM max), levels, outline (CCW, 0.3 m simplified, in the frame about site) and grade/nhle from facades.json.
-A superset of districts.json's per-plot keys. Ids are "osm-123" or bare "123". Reuses _city_survey's Lidar, grid and Frame.
+wall is a chosen material word (brick, limestone, cream, clay, ...), not measured: default brick, or the :<wall> suffix, e.g.
+harrods=osm-25739565:clay. A superset of districts.json's per-plot keys. Ids are "osm-123" or bare "123". Reuses _city_survey's Lidar, grid and Frame.
 """
 import argparse
 import json
@@ -49,7 +50,7 @@ def _footprints(world: Path, ids) -> dict:
     return found
 
 
-def survey_site(name: str, ids: list, world: Path, lidar, toward=None) -> dict:
+def survey_site(name: str, ids: list, world: Path, lidar, toward=None, wall: str = "brick") -> dict:
     world = Path(world)
     fps = _footprints(world, ids)
     union = unary_union([Polygon(fp).buffer(0) for fp in fps.values()])
@@ -67,7 +68,7 @@ def survey_site(name: str, ids: list, world: Path, lidar, toward=None) -> dict:
     return dict(ways=[_way(i) for i in ids], site=list(site), bearing=bearing, ground=round(ground, 2),
                 ground_min=round(float(np.nanmin(dtm)), 2), eaves=round(eaves, 2), top=round(float(np.nanmax(dsm)), 2),
                 levels=max(1, round((eaves - ground) / 3.4)), outline=frame.outline(list(main_part.exterior.coords)),
-                grade=meta.get("grade"), nhle=meta.get("nhle"))
+                grade=meta.get("grade"), nhle=meta.get("nhle"), wall=wall)
 
 
 def nearest_on_route(world: Path, route_id: str, site) -> tuple:
@@ -81,7 +82,7 @@ def nearest_on_route(world: Path, route_id: str, site) -> tuple:
     return (p.x, p.y)
 
 
-def main(argv=None) -> int:
+def main(argv=None, lidar=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("wave")
     ap.add_argument("sites", nargs="+", help="<name>=<id>[,<id>...]")
@@ -90,13 +91,14 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     out_path = HERE / f"{a.wave}_survey.json"
     out = json.loads(out_path.read_text(encoding="utf-8")) if out_path.exists() else {}
-    lidar = Lidar()
+    lidar = lidar or Lidar()
     for spec in a.sites:
         name, ids = spec.split("=", 1)
-        ids = ids.split(",")
-        s = survey_site(name, ids, a.world, lidar)
+        ids, _, wall = ids.partition(":")
+        ids, wall = ids.split(","), wall or "brick"
+        s = survey_site(name, ids, a.world, lidar, wall=wall)
         if a.route:
-            s = survey_site(name, ids, a.world, lidar, nearest_on_route(a.world, a.route, s["site"]))
+            s = survey_site(name, ids, a.world, lidar, nearest_on_route(a.world, a.route, s["site"]), wall)
         out[name] = s
         print(f"{name}: levels {s['levels']}, top {s['top']}, bearing {s['bearing']}")
     out_path.write_text(json.dumps(out, sort_keys=True, indent=1) + "\n", encoding="utf-8")
