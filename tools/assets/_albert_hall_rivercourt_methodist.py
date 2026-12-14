@@ -7,8 +7,8 @@ Geometric window (four lights under a large circle and two small ones), a band o
 porch with its pair of pointed doors, a roundel in the tympanum and a flight of steps up from the pavement; a pinnacle on the
 gable's east shoulder and the lower east aisle beside it with two lancets and a gabled door. At the Rivercourt Road corner the
 square tower with clasping corner buttresses: a gabled door in its King Street face, paired lancets, the tall louvred belfry
-pairs, a cornice with corner pinnacles and a clock gablet on each face, and the octagonal stone spire with lucarnes and
-Bath stone bands. Down Rivercourt Road: two gabled aisle bays with traceried windows, the transept gable with its rose window over
+pairs, a cornice with blunt corner pinnacles and a clock gablet on each face, and the octagonal knapped-flint spire with stone
+quoins up its arrises and tall stone-framed lucarnes. Down Rivercourt Road: two gabled aisle bays with traceried windows, the transept gable with its rose window over
 paired lancets, the lower chancel and vestries behind.
 Look-only photographs (not traced, not measured): Wikimedia Commons "Rivercourt Methodist Church 01.JPG", "02.JPG", "03.JPG"
 (Edward Hands, CC BY-SA 4.0), "Rivercourt Methodist Church near Ravenscourt Park (North Face - 01).jpg" (CC BY-SA 4.0) and
@@ -22,7 +22,7 @@ the gable's axis, its walls 8.5 m apart and their eaves about 16.3 (the DSM's 45
 to about 13.4 at the outline; the transepts' ridges 18.7-18.9 across the plan 18-23.6 m back from the front; the chancel's ridge
 about 18.2 behind, the vestries' flat roofs 11-13; the tower 5 m square at the corner, its corner cells 21.4-22.1 (the cornice
 and pinnacles), and the spire's apex the survey's top, 37.85, in the tower's middle cell: the spire, not a tree. The tower's
-stages, the windows and the spire's bands and lucarnes are set from the photographs.
+stages, the windows and the spire's quoins and lucarnes are set from the photographs.
 
 The church is turned about 17 degrees from the survey frame: it is built in its own frame (u east along the King Street front from
 the tower's corner, OSM vertex 0, v toward King Street, the front at v = 0) and turned into the survey frame at the end.
@@ -32,7 +32,7 @@ import math
 NAME = "rivercourt-methodist"
 INSCRIPTIONS = []   # no carved or cast lettering is shown in the photographs; the tower's board is a modern sign
 PALETTE = {"rmc-rubble": "8e887d", "rmc-bath": "d8c7a0", "rmc-bath-shade": "bba985", "rmc-slate": "5d5a61",
-           "rmc-glass": "33404c", "rmc-louvre": "4b4541", "rmc-door": "5b3024", "rmc-dial": "1c2029"}
+           "rmc-glass": "33404c", "rmc-louvre": "4b4541", "rmc-door": "4a2a22", "rmc-dial": "1c2029"}
 
 RUBBLE, BATH, SHADE, SLATE = "rmc-rubble", "rmc-bath", "rmc-bath-shade", "rmc-slate"
 GLASS, LOUVRE, DOOR, DIAL, GILT = "rmc-glass", "rmc-louvre", "rmc-door", "rmc-dial", "gilt"
@@ -46,7 +46,7 @@ AE = 13.4                                         # the aisles' low eaves at the
 CU0, CU1, CE, CR = 6.0, 13.5, 14.6, 18.2          # the chancel
 TW0, TW1 = 0.0, 4.95                              # the tower, buttresses included (u and -v)
 TC = 21.0                                         # the tower's cornice
-SPIRE = 37.4                                      # the spire's stone apex (the vane's rod rises above to 38.4)
+SPIRE = 37.4                                      # the spire's stone apex (the vane's rod rises above to 38.3)
 
 
 def build(p):
@@ -213,8 +213,8 @@ def build(p):
         if wd > 2:
             rose("u", -.05, -1, vc, AE + .65, .4)
     for v in (-7.85, -12.55, -16.85):
-        box(m, -.45, .3, v - .35, v + .35, foot(), 11.6, BATH)
-        solid(m, [[(-.45, v + s * .35, 11.55), (.3, v + s * .35, 11.55), (.3, v + s * .35, 12.7), (-.05, v + s * .35, 12.7)]
+        box(m, -.45, .3, v - .35, v + .35, foot(), 11.6, RUBBLE)
+        solid(m, [[(-.48, v + s * .37, 11.55), (.28, v + s * .37, 11.55), (.28, v + s * .37, 12.7), (-.48, v + s * .37, 11.8)]
                   for s in (-1, 1)], BATH)
     for vc in (-6.6, -9.3, -11.3, -13.8, -15.7):
         window("u", .12, -1, vc, .55, 6.7, 8.0, 8.55, 1)
@@ -233,7 +233,9 @@ def build(p):
             window("u", face, out, tvc + s * .85, .55, 10.6, 13.0, 13.6, 1)
             window("u", face, out, tvc + s * 1.1, .6, 6.6, 7.9, 8.5, 1)
         for v in (TV0 + .05, TV1 - .05):
-            box(m, *sorted((face - out * .1, face + out * .55)), v - .32, v + .32, foot(), TE - .4, BATH)
+            box(m, *sorted((face - out * .1, face + out * .55)), v - .32, v + .32, foot(), TE - .4, RUBBLE)
+            solid(m, [[(face + out * q, v + sv * .32, z) for q, z in ((.58, TE - .45), (-.08, TE - .45), (-.08, TE + .5), (.58, TE - .2))]
+                      for sv in (-1.08, 1.08)], BATH)                                        # its weathered stone cap
 
     # ---- the chancel and the vestries behind ------------------------------------------------------------------------------
     slab("v", 0, -1, gable(CU0, CU1, foot(), CE - .07, CR - .07), -NB - .4, D - .1, RUBBLE)
@@ -274,12 +276,12 @@ def build(p):
             for s in (-1, 1):
                 window(axis, face, out, c + s * .65, .5, 11.0, 13.2, 13.7, 1)
         # the clock gablet over the cornice, a dial on the King Street and Rivercourt Road faces
-        slab(axis, face - out * .1, out, gable(c - 1.55, c + 1.55, TC + .1 + .01 * i, TC + 1.0, TC + 3.5), -1.0, .2, BATH)
+        slab(axis, face - out * .1, out, gable(c - 1.6, c + 1.6, TC + .1 + .01 * i, TC + .15, TC + 3.3), -1.0, .2, BATH)
         if name in "NW":
-            slab(axis, face - out * .1, out, disc(c, TC + 1.55, .78, 16), -.05, .26, GILT)
-            slab(axis, face - out * .1, out, disc(c, TC + 1.55, .66, 16), -.05, .29, DIAL)
-            hand(axis, face - out * .1, out, c, TC + 1.55, 1.2, .5, .32)
-            hand(axis, face - out * .1, out, c, TC + 1.55, -.6, .36, .34)
+            slab(axis, face - out * .1, out, disc(c, TC + 1.45, .78, 16), -.05, .26, GILT)
+            slab(axis, face - out * .1, out, disc(c, TC + 1.45, .66, 16), -.05, .29, DIAL)
+            hand(axis, face - out * .1, out, c, TC + 1.45, 1.2, .5, .32)
+            hand(axis, face - out * .1, out, c, TC + 1.45, -.6, .36, .34)
     # the gabled door in the King Street face
     axis, face, out, c = faces["N"]
     slab(axis, face, out, gable(c - 1.05, c + 1.05, G - .3, G + 3.3, G + 4.4), -.05, .14, BATH)
@@ -287,29 +289,31 @@ def build(p):
     window("u", TB0, -1, -tc, .45, 6.6, 8.6, 9.0, 1)                                     # a small light to Rivercourt Road
     for u in (TW0 + .45, TW1 - .45):                                                    # the corner pinnacles
         for v in (-(TW0 + .45), -(TW1 - .45)):
-            pinnacle(u, v, TC + .28, .3, 1.9, 1.6)
+            pinnacle(u, v, TC + .28, .3, 2.6, .55)                                     # blunt capped shafts
 
-    # the spire: octagonal, two Bath bands, a lucarne on each cardinal face, the vane
+    # the spire: octagonal knapped flint with stone quoins up its eight arrises, a lucarne on each cardinal face, the vane
     r0 = 2.2
     rz = lambda z: r0 * (SPIRE - z) / (SPIRE - TC)
     lathe(m, tc, -tc, [(TC + .2, r0), (SPIRE, .04)], RUBBLE, 8)
-    for z in (25.6, 31.0):
-        lathe(m, tc, -tc, [(z, rz(z) + .05), (z + .32, rz(z + .32) + .05)], BATH, 8)
-    zl = 27.4
+    for i in range(8):
+        a = math.pi / 8 + i * math.pi / 4
+        m.beam((tc + r0 * math.cos(a), -tc + r0 * math.sin(a), TC + .2),
+               (tc + rz(SPIRE - 1.2) * math.cos(a), -tc + rz(SPIRE - 1.2) * math.sin(a), SPIRE - 1.2), .06, BATH, 4)
+    zl = 26.8
     ap = rz(zl) * math.cos(math.pi / 8)
     for i in range(4):
         a = i * math.pi / 2
         nu, nv = math.cos(a), math.sin(a)
         rings = []
-        for s in (ap - .45, ap + .45):
-            rings.append([(tc + nu * s - nv * t, -tc + nv * s + nu * t, z) for t, z in gable(-.32, .32, zl, zl + .85, zl + 1.45)])
-        solid(m, rings, RUBBLE)
+        for s in (ap - .45, ap + .2):   # tall, near-flush, stone-framed, with a long lancet slit
+            rings.append([(tc + nu * s - nv * t, -tc + nv * s + nu * t, z) for t, z in gable(-.4, .4, zl, zl + 1.7, zl + 2.5)])
+        solid(m, rings, BATH)
         rings = []
-        for s in (ap + .4, ap + .5):
-            rings.append([(tc + nu * s - nv * t, -tc + nv * s + nu * t, z) for t, z in arch(-.09, .09, zl + .15, zl + .7, zl + .82, 2)])
+        for s in (ap + .15, ap + .25):
+            rings.append([(tc + nu * s - nv * t, -tc + nv * s + nu * t, z) for t, z in arch(-.1, .1, zl + .3, zl + 1.6, zl + 1.85, 2)])
         solid(m, rings, LOUVRE)
-    m.beam((tc, -tc, SPIRE - .3), (tc, -tc, SPIRE + 1.0), .035, GILT, 4)
-    m.beam((tc - .32, -tc, SPIRE + .7), (tc + .32, -tc, SPIRE + .7), .025, GILT, 4)
+    m.beam((tc, -tc, SPIRE - .3), (tc, -tc, SPIRE + .92), .035, GILT, 4)
+    m.beam((tc - .32, -tc, SPIRE + .45), (tc + .32, -tc, SPIRE + .45), .025, GILT, 4)
     m.beam((tc, -tc - .05, SPIRE + .85), (tc, -tc + .45, SPIRE + .85), .06, GILT, 4)
 
     # ---- into the survey frame: u along the front from OSM vertex 0 toward vertex 3, v toward King Street ----------------------
