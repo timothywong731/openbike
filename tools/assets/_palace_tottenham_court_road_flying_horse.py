@@ -21,8 +21,9 @@ frame (a across the front, right-hand as you face it, d back from the front, z m
 Heights from the EA 1 m LiDAR: pavement 25.2-25.3 m OD; over the front 11 m of the footprint the DSM reads 46.2-46.6 (the slate roof's
 ridge), a stack on the right party wall 2-4 m back at 48.1-48.6 (the survey top), 36-39.5 over the right half of the rear 6 m and
 28-31.7 over the left half (the back saloon under its skylight). The DSM top is the building's own (this front block and its stack):
-the photographs' storey count (a 4.9 m pub storey, 3.4-3.5 m upper storeys, the two gable storeys) puts the finial at 48.2, so no
-cited top is needed.
+the photographs' storey count (a 4.48 m pub storey, 3.3-3.4 m upper storeys, the two gable storeys) puts the gable's aedicule at
+46.4-47.1 (the fine DSM over the gable peaks at 46.75) and its finial at 47.7, under the right stack (48.5, the model's top, as in
+Geograph 1664058 and 2656212), so no cited top is needed.
 """
 import math
 
@@ -44,7 +45,7 @@ Z3 = 37.4            # third floor (a band under its windows)
 ZC = 40.5            # the main cornice, over the third floor
 Z4 = 41.15           # the gable's lower stage (fourth floor)
 ZS = 44.1            # its shoulder cornice
-ZT = 46.9            # the top stage's head, under the aedicule cornice
+ZT = 46.4            # the top stage's head, under the aedicule cornice
 EAVES, RIDGE = 43.0, 46.4      # the slate roof behind the gable: eaves at the party walls, ridge (DSM 46.2-46.6)
 BACK = 10.8          # the front block's depth; the lower rear behind it
 BAND0, PITCH, BANDH = 29.4, .72, .25   # the white stone bands in the red brick: first band, pitch, height
@@ -100,7 +101,7 @@ def _flyh_window(m, a0, a1, sill, zs, rise, mullion=True):
         box(m, a0 + c - .13, a0 + c + .13, -.08, -.01, top - .02, top + .26, "portland")
 
 
-def _flyh_bands(m, zlo, zhi, half, blocks):
+def _flyh_bands(m, zlo, zhi, half, blocks, color="portland"):
     """The white bands across the red brick from zlo to zhi, 2 cm proud, stopping 0.12 m short of each block (a0, a1, z0, z1):
     openings, dressings, the bay. half(z) is the wall's half width."""
     k = 0
@@ -116,7 +117,7 @@ def _flyh_bands(m, zlo, zhi, half, blocks):
                 spans = [s for u0, u1 in spans for s in ((u0, min(u1, a0 - .12)), (max(u0, a1 + .12), u1))]
         for u0, u1 in spans:
             if u1 - u0 > .1:
-                box(m, u0, u1, -.02, 0, z0, z1, "portland")
+                box(m, u0, u1, -.02, 0, z0, z1, color)
 
 
 def _flyh_solid(m, rings, wall, roof):
@@ -206,33 +207,35 @@ def _flyh_front(m, base):
     for s in (-1, 1):
         box(m, *sorted((s * 2.72, s * 3.0)), -.06, 0, Z4, ZS, "portland")
     slab_x(m, [(.45, ZS), (.45, 44.4), (-.25, 44.4), (-.25, 44.25), (-.12, 44.18), (-.12, ZS)], -3.05, 3.05, "portland")
-    for s in (-1, 1):                      # ball finials on the gable's shoulders
-        lathe(m, s * 2.7, .05, [(44.4, .17), (44.62, .17), (44.66, .1), (44.76, .13), (44.86, .21), (45.04, .21), (45.14, .13),
-                                (45.24, .04)], "portland", sides=8)
-    # The top stage: concave scrolled sides to the aedicule, one round-headed window, a broken pediment and its finial
-    box(m, -2.29, 2.29, 0, .44, 44.4, 44.9, "flyh-brick")
-    side = [(2.3, 44.9), (2.0, 45.05), (1.7, 45.35), (1.45, 45.8), (1.25, 46.3), (1.18, ZT)]
-    top = [(-.4, .4, 46.05, .4)]
-    _flyh_wall(m, -2.3, 2.3, 44.9, top, side[1:] + [(-x, z) for x, z in side[:0:-1]])
-    _flyh_window(m, -.4, .4, 44.9, 46.05, .4, mullion=False)
+    for s in (-1, 1):                      # square pinnacles on the gable's shoulders
+        lathe(m, s * 2.7, .05, [(44.4, .2), (44.62, .2), (44.66, .14), (45.3, .06), (45.5, .015)], "portland", sides=4)
+    # The top stage: white stone banded red (the gable reads whiter than the front below), concave scrolled sides to the aedicule,
+    # one round-headed window, a broken pediment and its finial
+    box(m, -2.29, 2.29, 0, .44, 44.4, 44.9, "portland")
+    side = [(2.3, 44.9), (2.0, 45.02), (1.7, 45.25), (1.45, 45.58), (1.25, 45.98), (1.18, ZT)]
+    top = [(-.36, .36, 45.7, .36)]
+    _flyh_wall(m, -2.3, 2.3, 44.9, top, side[1:] + [(-x, z) for x, z in side[:0:-1]], "portland")
+    _flyh_window(m, -.36, .36, 44.9, 45.7, .36, mullion=False)
     edge = side[1:-1] + [(1.19, ZT - .04)]            # the scrolls' raised edge, stopping under the aedicule cornice
     _flyh_slab(m, [(x + .04, z) for x, z in edge] + [(x - .14, z) for x, z in edge[::-1]], -.05, .5, "portland")
     _flyh_slab(m, [(-x - .04, z) for x, z in edge[::-1]] + [(-x + .14, z) for x, z in edge], -.05, .5, "portland")
-    slab_x(m, [(.45, ZT), (.45, 47.15), (-.2, 47.15), (-.2, 47.02), (-.08, 46.96), (-.08, ZT)], -1.35, 1.35, "portland")
+    zc = ZT + .25                                     # the aedicule cornice's top
+    slab_x(m, [(.45, ZT), (.45, zc), (-.2, zc), (-.2, ZT + .12), (-.08, ZT + .06), (-.08, ZT)], -1.35, 1.35, "portland")
     for s in (-1, 1):
-        _flyh_slab(m, [(s * 1.35, 47.15), (s * .32, 47.15), (s * .32, 47.62), (s * 1.35, 47.27)][::s], -.18, .3, "portland")
-    box(m, -.22, .22, -.1, .3, 47.15, 47.55, "portland")
-    lathe(m, 0, .1, [(47.55, .14), (47.65, .14), (47.72, .08), (47.85, .12), (47.98, .08), (48.2, .02)], "portland", sides=8)
+        _flyh_slab(m, [(s * 1.35, zc), (s * .32, zc), (s * .32, zc + .47), (s * 1.35, zc + .12)][::s], -.18, .3, "portland")
+    box(m, -.22, .22, -.1, .3, zc, zc + .4, "portland")
+    lathe(m, 0, .1, [(zc + .4, .14), (zc + .5, .14), (zc + .57, .08), (zc + .7, .12), (zc + .83, .08), (zc + 1.05, .02)], "portland",
+          sides=8)
 
     # White bands on the brick, clear of the dressings
     win = lambda ops, sill: [(a0, a1, sill - .15, zs + rise + .2) for a0, a1, zs, rise in ops]
     blocks = (win(niches, Z1) + win(third, 37.9) + win(fourth, 41.6) + [(-1.62, 1.62, 29.0, 37.0), (-1.1, 1.1, 36.8, 38.25)])
     _flyh_bands(m, 30.52, ZC, lambda z: 3.1, blocks)
     _flyh_bands(m, Z4, ZS, lambda z: 2.72, blocks)
-    xs, zs_ = [z for _, z in side], [x for x, _ in side]
-    width = lambda z: next(zs_[i - 1] + (zs_[i] - zs_[i - 1]) * (z - xs[i - 1]) / (xs[i] - xs[i - 1])
-                           for i in range(1, len(xs)) if z <= xs[i] + 1e-9) if z > xs[0] else 2.3
-    _flyh_bands(m, 44.4, ZT - .05, lambda z: width(z) - .16, win(top, 44.9))
+    side_z, side_a = [z for _, z in side], [a for a, _ in side]
+    width = lambda z: next(side_a[i - 1] + (side_a[i] - side_a[i - 1]) * (z - side_z[i - 1]) / (side_z[i] - side_z[i - 1])
+                           for i in range(1, len(side_z)) if z <= side_z[i] + 1e-9) if z > side_z[0] else 2.3
+    _flyh_bands(m, 44.4, ZT - .05, lambda z: width(z) - .16, win(top, 44.9), "flyh-brick")
 
     # The canted bay through the first two storeys: stone, granite colonettes, a carved frieze, a cornice and the pediment over it
     bay = [(-.95, -.45), (.95, -.45), (1.55, .05), (-1.55, .05)]
@@ -285,7 +288,8 @@ def flying_horse(p):
     _flyh_solid(m, rings, "flyh-brick", "slate")
     # Chimney stacks on the party walls (the right one is the DSM's top)
     for d0, d1, inset, top in ((2.7, 4.3, -.8, 47.95), (3.5, 4.5, .8, 46.0)):
-        wall = _flyh_span(Q, d0)[1 if inset < 0 else 0]
+        ends = [_flyh_span(Q, d)[1 if inset < 0 else 0] for d in (d0, d1)]
+        wall = min(ends) if inset < 0 else max(ends)          # inside the skewed party wall at both ends
         a0, a1 = sorted((wall, wall + inset))
         box(m, a0, a1, d0, d1, 42.0, top, "flyh-brick")
         box(m, a0 - .06, a1 + .06, d0 - .06, d1 + .06, top, top + .18, "portland")
