@@ -283,6 +283,9 @@ public static class LondonFacades
         // W5 albert-bridge
 
         // W5 barnes
+        or LondonBay.CastelnauVilla
+        or LondonBay.BarnesVillage
+        or LondonBay.BushTerrace
 
         // W5 richmond
 

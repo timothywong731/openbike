@@ -31,6 +31,9 @@ public enum LondonBay
     // W5 albert-bridge
 
     // W5 barnes
+    CastelnauVilla,
+    BarnesVillage,
+    BushTerrace,
 
     // W5 richmond
 
