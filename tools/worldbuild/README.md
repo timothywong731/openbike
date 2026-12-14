@@ -272,13 +272,13 @@ python -m worldbuild.audit_route canary-wharf        # one route (--area, --worl
 foreach ($r in (Get-Content ../../game/world_data/london_p1/routes.json | ConvertFrom-Json).id) { python -m worldbuild.audit_route $r }
 ```
 
-A route takes 10-30 s. An unknown id lists the valid ones and writes nothing. LiDAR tiles for the route are fetched into `data/raw/` on first use.
+A route takes 10-45 s. An unknown id lists the valid ones and writes nothing. LiDAR tiles for the route are fetched into `data/raw/` on first use.
 
-Output is `build/audit/<route-id>.csv` and `.md` (gitignored). CSV columns: `route, along_m, e, n, kind, severity, detail, live_url`, sorted by `along_m`. Severity is 1-3, 3 worst. The `.md` lists counts and the top 20 by severity; within a severity the kinds interleave (each finding ranked by magnitude within its kind: area for frontage, metres for deck and sunken). Each `live_url` opens the spot in the live viewer below.
+Output is `build/audit/<route-id>.csv` and `.md` (gitignored). CSV columns: `route, along_m, e, n, kind, severity, detail, live_url`, sorted by `along_m`. Severity is 1-3, 3 worst. The `.md` lists counts and the top 20 by severity; within a severity the kinds interleave (each finding ranked by magnitude within its kind: area for frontage, metres for deck and sunken). The top 20 lists one finding of a kind per spot: a finding within 25 m (`SPOT_M`) of a listed one of the same kind is skipped there, so parallel ways and neighbouring steps take one line. The CSV keeps every finding. Each `live_url` opens the spot in the live viewer below, on its default port 8769.
 
 - `empty_frontage`: 6-40 m from the centreline, a 1 m cell standing 3 m or more over the DTM, on flat roof-like ground (at least 70% of the cluster within 0.5 m of its 3x3 median), with no game footprint, site or tree over it. Clustered at 60 m² or more. Severity by area: 150 m² is 2, 400 m² is 3.
-- `deck`: an OSM walkway that is a bridge, layer 1 or more, or level 1 or more, where the LiDAR surface is 2.5 m or more over the game's ground (3.5 is 2, 5 is 3). Samples on a road the game raises or inside a game footprint (where the DSM is the roof) are dropped, and a way with fewer than half its samples left is skipped.
-- `sunken`: a closed `area=yes` walkway, steps, or a negative level or layer, not already drawn, whose DTM is 2.5 m or more below the street (same severity steps). The street height is the route's at the way's nearest point. The middle rule: the drop must also beat, by 1 m, the median of (route height minus game ground) over route points within 60 m of the way. That is 0 where the game burns the road in, so it only drops ways where the route rides a deck over lower game ground.
+- `deck`: an OSM walkway that is a bridge, layer 1 or more, or level 1 or more, where the LiDAR surface is 2.5 m or more over the game's ground (3.5 is 2, 5 is 3). Samples on a road the game raises or inside a game footprint (where the DSM is the roof) are dropped, and a way with fewer than half its samples left is skipped. The height in the detail is the DSM's first return, which can be a roof over the walkway rather than the deck itself (tower-bridge way 184122153 at London Bridge station reads 26.1 m).
+- `sunken`: a closed `area=yes` walkway, steps, or a negative level or layer, not already drawn, whose DTM is 2.5 m or more below the street (same severity steps). The street height is the route's at the way's nearest point. The middle rule: the drop must also beat, by 1 m, the median of (route height minus game ground) over route points within 60 m of the way. That is 0 where the game burns the road in, so it only drops ways where the route rides a deck over lower game ground. Relief rule: where the way's DTM is less than 1 m (`SUNKEN_RELIEF_M`) below the median DTM of a 10-30 m ring round it (round the area for a closed one), and the route is not riding a deck there (that median lift under 2.5 m), the drop is only the hillside's gradient. The finding is kept as s1 with " (slope)" on its detail (Richmond's Terrace Gardens steps). Adams Plaza sits 1.2 m below its ring, so it stays.
 
 Knobs are constants at the top of the module. `TALL_M` (3.0) and `FRONTAGE_FAR_M` (40) are the spec's and fixed. The rest were tuned against the acceptance tests in `tests/test_audit_route.py` (One/Five Canada Square and Adams Plaza Bridge decks, Adams Plaza sunken, Cable Street frontage, Hyde Park canopy not flagged): `MIN_FLAT` went from 0.6 to 0.7, because Kensington Gardens woodland reached 0.62 on flat fraction. `BRIDGE_SIDE_M` (8.0) widens raised roads past the carriageway, because the game's bridge models carry the sidewalks. `PLACED_PAD_M`, `SITE_RADIUS_M`, `GENUS_CROWN_M` and `tree_radius` set what counts as drawn or tree.
 
@@ -287,6 +287,7 @@ Limits:
 - London Bridge is not a road in the graph, so its decks are real gaps, not false positives.
 - Neighbouring gaps merge into one cluster, which can be large (17,000 m² near Cabot Square).
 - Road bridges outside the 8 m margin can still show footway decks (Blackfriars approaches).
+- The 1.5 m footprint pad also drops deck samples beside buildings, so a highwalk hugging facades (the Barbican's) can be skipped.
 
 Google is look-only (index contract 6): open a `live_url` through `london_live.py` to see a spot, and never save, trace or measure what Google shows. The audit itself never calls Google.
 
@@ -296,7 +297,7 @@ Run `python -m worldbuild.london_live` from `tools/worldbuild` with the worldbui
 
 Set `GOOGLE_API_KEY` in the shell or an untracked OpenBike `.env`. A task worktree can read the primary checkout's file. Restrict the key to the enabled services. The loopback viewer uses a server-side key and does not include it in HTML or log upstream URLs. Only run the viewer on a trusted computer. Other local processes can reach its port.
 
-- Choose one of the nine rides, a distance and a viewing direction. Moving the slider reads local route samples spaced about 25 m apart.
+- Choose a route, a distance and a viewing direction. Moving the slider reads local route samples spaced about 25 m apart.
 - **Street View** requests one outdoor panorama view near the selected position. Coverage varies.
 - **3D skyline** opens Google's Photorealistic 3D Tiles with [CesiumJS](https://cesium.com/platform/cesiumjs/) loaded from jsDelivr. Moving the camera streams more tiles. Changing stop or view closes the scene.
 - **Nearby places** requests up to five results within 200 m through Places API (New).

@@ -90,6 +90,17 @@ def test_ranked_interleaves_kinds_within_a_severity():
     assert ranked([big, mid, deck, low]) == [deck, big, mid, low]
 
 
+def test_md_top_lists_one_finding_of_a_kind_per_spot(tmp_path):
+    a = Finding("r", 10, 0, 0, "sunken", 3, "a", "way-1", 7.6)
+    b = Finding("r", 12, 5, 0, "sunken", 3, "b", "way-2", 7.4)     # 5 m from a: the same spot
+    c = Finding("r", 12, 5, 0, "deck", 3, "c", "way-3", 9.0)       # another kind there is listed
+    d = Finding("r", 90, 30, 0, "sunken", 3, "d", "way-4", 6.0)    # 30 m away is another spot
+    write_md(tmp_path / "r.md", "r", [a, b, c, d], lambda r, m: "u")
+    md = (tmp_path / "r.md").read_text(encoding="utf-8")
+    assert "- sunken s3: 3" in md
+    assert [line[line.index("): ") + 3] for line in md.splitlines() if line.startswith("- **")] == ["a", "c", "d"]
+
+
 def test_writers_follow_contract(tmp_path):
     f = Finding("r", 12.34, 5.0, 6.0, "sunken", 3, "drop 5.0 m", "way-1", 5.0)
     live = lambda r, m: f"u{m}"
@@ -168,3 +179,12 @@ ADMIRALTY_ARCH = (529967.8, 180310.3)   # chunk arch osm-17074208, about 90 m ac
 def test_the_games_arches_are_drawn():
     assert not [f for f in audit("trafalgar-three-parks")
                 if f.kind == "empty_frontage" and f.severity == 3 and math.dist((f.e, f.n), ADMIRALTY_ARCH) <= 60]
+
+
+RICHMOND_TERRACE_STEPS = 91030900   # Terrace Gardens steps on the hillside: the street is above them, the slope is not a pit
+
+
+@needs_data
+def test_slope_only_sunken_is_demoted():
+    f, = [f for f in audit("richmond") if f.key == f"way-{RICHMOND_TERRACE_STEPS}"]
+    assert f.kind == "sunken" and f.severity == 1 and f.detail.endswith("(slope)")

@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -35,6 +36,8 @@ FRONTAGE_FAR_M = 40.0
 LEVEL_FAR_M = 60.0
 DECK_GAP_M = 2.5
 SUNKEN_DROP_M = 2.5
+SUNKEN_RELIEF_M = 1.0   # a sunken way must sit this far below its own 10-30 m surroundings, else it is the slope
+SPOT_M = 25.0   # the .md lists one finding of a kind per spot this wide
 PLACED_PAD_M = 1.5
 SITE_RADIUS_M = 8.0
 # The graph/chunk widths are carriageway only; the game's bridge models carry the sidewalks and parapets.
@@ -103,8 +106,7 @@ def tree_radius(height_m: float) -> float:
 
 def clusters(xy: np.ndarray, rise: np.ndarray, flat: np.ndarray, masked: np.ndarray,
              cell: float = 1.0) -> list[dict]:
-    with np.errstate(invalid="ignore"):  # NaN compares False, so never tall
-        keep = (rise > TALL_M) & ~masked
+    keep = (rise > TALL_M) & ~masked   # NaN compares False, so never tall
     if not keep.any():
         return []
     pts, r, fl = xy[keep], rise[keep], flat[keep]
@@ -156,7 +158,13 @@ def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], s
     lines = [f"# Audit: {route_id}", "", "## Counts", ""]
     lines += [f"- {k} s{s}: {n}" for (k, s), n in sorted(counts.items())]
     lines += ["", "## Top 20", ""]
-    for f in ranked(findings)[:20]:
+    top: list[Finding] = []
+    for f in ranked(findings):   # one per spot: parallel ways and neighbouring steps are one place to look at
+        if len(top) == 20:
+            break
+        if not any(t.kind == f.kind and math.dist((t.e, t.n), (f.e, f.n)) <= SPOT_M for t in top):
+            top.append(f)
+    for f in top:
         lines.append(f"- **{f.kind} s{f.severity}** at {round(f.along_m, 1)} m "
                      f"(E {round(f.e, 1)}, N {round(f.n, 1)}): {f.detail}. "
                      f"[look]({live(f.route, f.along_m)})")
@@ -353,6 +361,15 @@ def _median(v) -> float:
     return float(np.median(v)) if v.size else float("nan")
 
 
+def _relief(raw: Path, geom, floor: float) -> float:
+    """Median DTM in the 10-30 m ring round geom, less floor (the way's own median DTM)."""
+    ring = geom.buffer(30.0).difference(geom.buffer(10.0))
+    x0, y0, x1, y1 = ring.bounds
+    gx, gy = np.meshgrid(np.arange(x0, x1, 2.0) + 1.0, np.arange(y0, y1, 2.0) + 1.0)
+    inside = shapely.contains_xy(ring, gx, gy)
+    return _median(_lidar(raw, "dtm", np.column_stack([gx[inside], gy[inside]]))) - floor
+
+
 def _walkways(area: str, raw: Path, near):
     """(tags, line, id) of the OSM walkways way_kind keeps, meeting `near`."""
     els = [el for el in osm.fetch_area(area, osm.config(area).get("bbox_bng"), raw)["elements"]
@@ -391,7 +408,7 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
         e, n = c["centroid"]
         found.append(finding(e, n, "empty_frontage", frontage_severity(c["area"]),
                              f"{round(c['area'])} m² standing {c['max_rise']:.1f} m, nothing drawn",
-                             f"cluster-{round(e / 5) * 5}-{round(n / 5) * 5}", c["area"]))
+                             f"cluster-{round(e / 5) * 5}-{round(n / 5) * 5}-{round(c['area'])}", c["area"]))
     # (b) Decks and (c) sunken ways, sampled every 2 m.
     for tags, way, wid in _walkways(area, raw, reach):
         d = np.append(np.arange(0.0, way.length, 2.0), way.length)
@@ -414,12 +431,19 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
         below = min(levels(tags.get("level")) + levels(tags.get("layer")), default=0) < 0
         if not (closed_area or tags.get("highway") == "steps" or below) or placed.contains(way):
             continue
-        drop = float(np.interp(line.project(on_route), along, pts[:, 2])) - _median(_lidar(raw, "dtm", s))
+        floor = _median(_lidar(raw, "dtm", s))
+        drop = float(np.interp(line.project(on_route), along, pts[:, 2])) - floor
         # The median of h(route) - game_ground over the route within LEVEL_FAR_M of the way: where the route already
         # stands that far over the game's ground (a deck it rides), the game has lowered it.
-        if (sev := sunken_severity(drop)) and drop >= _median(lift[shapely.dwithin(stops, way, LEVEL_FAR_M)]) + 1.0:
-            found.append(finding(e, n, "sunken", sev, f"{drop:.1f} m below the street (OSM way {wid})",
-                                 f"way-{wid}", drop))
+        raised = _median(lift[shapely.dwithin(stops, way, LEVEL_FAR_M)])
+        if not ((sev := sunken_severity(drop)) and drop >= raised + 1.0):
+            continue
+        detail = f"{drop:.1f} m below the street (OSM way {wid})"
+        # A way no lower than its own surroundings, beside a street on the ground, is the hillside's gradient: kept, as s1.
+        if _relief(raw, shapely.Polygon(way.coords) if closed_area else way, floor) < SUNKEN_RELIEF_M \
+                and not raised >= DECK_GAP_M:
+            sev, detail = 1, detail + " (slope)"
+        found.append(finding(e, n, "sunken", sev, detail, f"way-{wid}", drop))
     return sorted(dedupe(found), key=lambda f: f.along_m)
 
 
