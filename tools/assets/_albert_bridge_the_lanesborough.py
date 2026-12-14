@@ -142,7 +142,7 @@ def lanesborough(p):
     prism(m, [(c - 6.0, -.95), (c + 6.0, -.95), (c + 6.0, 3.25), (c - 6.0, 3.25)], CORNICE - 1.6, CORNICE - .95, "lanes-stucco")
     prism(m, [(c - 5.9, -.85), (c + 5.9, -.85), (c + 5.9, 3.15), (c - 5.9, 3.15)], CORNICE - .96, CORNICE + .01, "lanes-stucco")
     prism(m, [(c - 6.4, -1.25), (c + 6.4, -1.25), (c + 6.4, 3.35), (c - 6.4, 3.35)], CORNICE - .05, CORNICE + .7, "lanes-stucco")
-    inscription(m, "ST GEORGE'S HOSPITAL", 10.6, -.85, CORNICE - .48, "slate")
+    inscription(m, "ST GEORGE'S HOSPITAL", 10.6, -.85, CORNICE - .48, "slate", x=c)
     top = CORNICE + .7
     slab_y(m, [(c - 6.4, top - .01), (c + 6.4, top - .01), (c, top + 2.5)], -1.2, 3.2, "lanes-stucco")
     slab_y(m, [(c - 5.6, top + .25), (c + 5.6, top + .25), (c, top + 2.0)], -1.26, -1.15, "lanes-shade")
