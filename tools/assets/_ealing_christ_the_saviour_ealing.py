@@ -17,15 +17,16 @@ axis at s -16.6, t 1.4 (the DSM's 47.7 m cell) and its faces falling about 8 m p
 the lean-to aisles 8.3 at the nave wall to 5.4 at their walls; the chancel's eaves 9.6 and ridge 15.2; the north annexe flat at 3.4;
 the south porch's ridge 5.6. Built by ealing_landmarks.py.
 """
+import json
 import math
+from pathlib import Path
 
 NAME = "christ-the-saviour-ealing"
 INSCRIPTIONS = []   # the list entry cites no inscription; the clock dials carry no numerals
 # The DSM's highest cell (78.97 m OD, 47.7 m over the ground) lies within half a metre of the needle's axis, where the spire's faces
 # fall about 8 m per metre: the stone tip stands near 48.6 m (the photographs: the spire as tall again as the 25 m tower), and the
 # vane the 1 m cells miss rises 1.4 m over it.
-TOP = (31.27 + 50.0, "the 1 m DSM catches the needle spire about 0.9 m under its tip and misses the 1.4 m vane over it")
-PALETTE = {"cts-rag": "a9a18f", "cts-bath": "d9cba8", "cts-slate": "6f7277"}
+PALETTE = {"cts-rag": "958a73", "cts-bath": "d9cba8", "cts-slate": "6f7277"}   # the rag darker and warmer than its Bath dressings
 
 RAG, BATH, SLATE = "cts-rag", "cts-bath", "cts-slate"
 # Heights over the ground (p["ground"])
@@ -37,6 +38,8 @@ SC, TC, HALF = -17.1, 1.2, 3.4           # the tower's centre (s, t) and half it
 SPIRE = 2.85                              # the spire's half width across the flats at its foot
 DIVISIONS = (-12.0, -7.0, -2.0, 3.0, 8.0)  # the bay divisions (s): the west bay behind the tower, four bays clear of it
 BAYS = (-13.5, -9.5, -4.5, 0.5, 5.5)
+GROUND = json.loads((Path(__file__).with_name("ealing_survey.json")).read_text(encoding="utf-8"))[NAME]["ground"]
+TOP = (GROUND + VANE, "the 1 m DSM catches the needle spire about 0.9 m under its tip and misses the 1.4 m vane over it")
 
 
 def build(p):
@@ -49,8 +52,8 @@ def build(p):
     g, base = p["ground"], p["ground_min"] - .25
     ring = [tuple(q) for q in p["outline"]]
     o = ring[3]
-    L = math.dist(ring[3], ring[4])
-    d = ((ring[4][0] - o[0]) / L, (ring[4][1] - o[1]) / L)   # s: east, along the south aisle's wall
+    length = math.dist(ring[3], ring[4])
+    d = ((ring[4][0] - o[0]) / length, (ring[4][1] - o[1]) / length)   # s: east, along the south aisle's wall
     n = (d[1], -d[0])                                         # t: across, toward the south
 
     def uv(q):
@@ -83,7 +86,7 @@ def build(p):
         return [(*P(sc + R * math.cos(math.pi / 8 + k * math.pi / 4), tc + R * math.sin(math.pi / 8 + k * math.pi / 4)), z)
                 for k in range(8)]
 
-    def pointed_opening(x, z, width, h, color, trim=BATH):
+    def pointed_opening(x, z, width, h, color):
         """civic.opening's projected surround and recessed face (wall coordinates) under a two-centred pointed head."""
         r = width / 2
 
@@ -93,7 +96,7 @@ def build(p):
             pts = [(x - a, z + dd), (x + a, z + dd), (x + a, zs)] + pointed(x - a, x + a, zs, za, 4)[::-1] + [(x - a, zs)]
             return [(u, -depth, v) for u, v in pts]
         rings = [course(0, -.09), course(0, .14), course(min(.16, r * .19), .055)]
-        m.profile(rings, [trim] * (2 * len(rings[0]) + 1) + [color])
+        m.profile(rings, [BATH] * (2 * len(rings[0]) + 1) + [color])
 
     def window(x, z, w, h, lights=2, color="window-dark"):
         """A traceried window in wall coordinates: the pointed opening, its mullions and a roundel in the head."""
@@ -267,15 +270,19 @@ def build(p):
     for key, (s, t, ds, dt) in faces.items():
         a, b = face(s, t, ds, dt)
         with wall(m, a, b):
-            for x in (-.62, .62):              # the belfry: paired louvred lancets under a hood
-                pointed_opening(x, g + 17.4, .86, 4.7, "soot")
-                for k in range(1, 7):
-                    m.box(x, -.08, g + 17.4 + k * .52, .74, .06, .05, "stone-dark")
-            m.box(0, -.04, g + 17.3, .3, .12, 4.4, BATH)
+            for x in (-.66, .66):              # the belfry: tall paired louvred lancets under one pointed hood mould
+                pointed_opening(x, g + 16.95, .9, 5.55, "soot")
+                for k in range(1, 10):
+                    m.box(x, -.08, g + 16.95 + k * .5, .78, .06, .05, "stone-dark")
+            m.box(0, -.04, g + 16.85, .32, .12, 5.0, BATH)
+            zs = g + 21.6                      # the hood: a pointed band over the pair, dropping to short label stops
+            outer = [(-1.34, zs - .6), (-1.34, zs)] + pointed(-1.34, 1.34, zs, zs + 1.46, 6) + [(1.34, zs), (1.34, zs - .6)]
+            inner = [(1.2, zs - .6), (1.2, zs)] + pointed(-1.2, 1.2, zs, zs + 1.3, 6)[::-1] + [(-1.2, zs), (-1.2, zs - .6)]
+            solid(m, [[(x, y, z) for x, z in outer + inner] for y in (.03, -.15)], BATH)
             if key != "e":                     # a lancet to the ringing stage
                 pointed_opening(0, g + 12.4, .55, 2.6, "window-dark")
             if key in "se":                    # the clocks seen in the photographs, no numerals
-                zc = g + 23.6
+                zc = g + 23.75
                 rod(m, (0, .08, zc), (0, -.1, zc), .68, BATH, 16)
                 rod(m, (0, .05, zc), (0, -.16, zc), .58, "ink", 16)
                 for i in range(12):
@@ -297,14 +304,14 @@ def build(p):
     solid(m, [oct_ring(SC, TC, g + z, r) for z, r in levels], BATH)
 
     for cs, ct in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        def L(u, v, z):
+        def lu(u, v, z):
             return (*P(SC + u * cs - v * ct, TC + u * ct + v * cs), g + z)
         front, back = rz(27.2) + .35, rz(30.2) - .3
-        solid(m, [[L(u, v, z) for v, z in ((-.7, 27.2), (.7, 27.2), (.7, 29.9), (-.7, 29.9))] for u in (back, front)], BATH)
-        solid(m, [[L(u, v, z) for v, z in ((-.85, 29.8), (.85, 29.8), (0, 31.5))] for u in (back - .2, front + .1)], BATH)
+        solid(m, [[lu(u, v, z) for v, z in ((-.7, 27.2), (.7, 27.2), (.7, 29.9), (-.7, 29.9))] for u in (back, front)], BATH)
+        solid(m, [[lu(u, v, z) for v, z in ((-.85, 29.8), (.85, 29.8), (0, 31.5))] for u in (back - .2, front + .1)], BATH)
         for v in (-.3, .3):                    # its two lights, dark panels 2 cm proud of its face
             pts = [(v - .2, 27.65), (v + .2, 27.65), (v + .2, 29.1), (v, 29.45), (v - .2, 29.1)]
-            solid(m, [[L(u, a_, z) for a_, z in pts] for u in (front - .02, front + .02)], "soot")
+            solid(m, [[lu(u, a_, z) for a_, z in pts] for u in (front - .02, front + .02)], "soot")
     vx, vy = P(SC, TC)
     rod(m, (vx, vy, g + TIP - .3), (vx, vy, g + VANE), .04, "iron", 6)
     m.beam((vx, vy, g + VANE - .9), (vx, vy, g + VANE - .75), .14, "gold", 8)

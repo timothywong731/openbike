@@ -14,7 +14,7 @@ The picks (the survey's ways; Historic England list entries):
 
 | model | OSM ways | grade, NHLE list entry |
 |---|---|---|
-| christ-the-saviour-ealing | osm-89702384 | II, check (Bodley's church on Ealing Broadway, needle spire) |
+| christ-the-saviour-ealing | osm-89702384 | II*, 1079392 (Sir George Gilbert Scott, 1852; Bodley's additions c1906) |
 | acton-police-station | osm-318887955 | not listed (owner's pick; plain POLICE, no crest) |
 | acton-hill-church | osm-1067597609 | II, 1079420 (Acton Hill Methodist Church) |
 | old-fire-station-acton | osm-108646380 | not listed nationally; locally listed by Ealing (No. 216 High Street, 1899) |
@@ -23,7 +23,7 @@ The picks (the survey's ways; Historic England list entries):
 | george-and-dragon-acton | osm-1066503791 | II, 1358766 |
 | acton-library | osm-1065872462 | II, 1390680 |
 | former-dominion-cinema-acton | osm-543985620 | II, 1385098 (former Dominion cinema, 1937) |
-| bush-theatre | osm-112603207 | not listed in OSM (former Passmore Edwards library, Uxbridge Road) |
+| bush-theatre | osm-112603207 | not statutorily listed; a local Building of Merit (former Passmore Edwards library, 1895) |
 | royal-crescent | osm-790740428 | II*, 1265914 (7-44 Royal Crescent) |
 | royal-crescent-east | osm-790669284 | II*, 1226300 (1-6 Royal Crescent) |
 """
