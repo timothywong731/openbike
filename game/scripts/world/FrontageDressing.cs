@@ -33,6 +33,7 @@ internal sealed class FrontageDressing : IDisposable {
     _finish = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/frontages.gdshader") };
     _finish.SetShaderParameter("signs", signs);
     _finish.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
+    RichMaterials.Bind(_finish);
     if (!Godot.FileAccess.FileExists(Manifest)) return;
     var (dir, families, turret) = FrontageKit.Parse(Godot.FileAccess.GetFileAsString(Manifest));
     foreach (var family in families) {

@@ -41,6 +41,8 @@ namespace OpenBike;
 //     (App; only with --sync-base) lets simulated rides upload.
 //   --e2e-bots <evidence-dir>: scripted pace group + Race the bots run (see MainBots.cs).
 //   --lane-check <report.json>: the lane-clear release gate (see LaneCheck); exits 1 when anything static stands in a route's lane.
+//   --rich-materials (any scene): the rich-materials pilot's scanned surfaces, relief and weathering on the Trafalgar Square to Buckingham
+//     Palace corridor (world/RichMaterials.cs, docs/art/rich-materials-pilot.md); off, London draws as without the pilot.
 //   --roam <destination-id>: selects Roam from that destination (destinations.json) once the ranking is built (exits 1 if it can't be).
 //     With --ride <s> (and no --menu-shot) it rides it on the simulated bike for s seconds, then ends the ride and quits; RideScene prints
 //     a [roam] line each time the goal changes, and its --hud-shot, --hud-at-m and --hud-turn work (see RideScene).
