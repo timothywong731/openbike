@@ -6,7 +6,7 @@ red-brick part on this site. To the High Street a three-level entrance block cla
 floor under a blue fascia band, glazed double doors in the middle, a suspended glass canopy hung on tie rods (two of them meeting in
 a V over the doors), a blue sign panel above it, a blank tiled first floor, and a top storey set back and a little narrower, with a
 ribbon of green-tinted windows under a hung sunshade. Beside it to the east a cream-buff three-storey flat-roofed block of the
-1960s-70s with rows of paired white-framed, green-tinted windows, set back behind a sunken forecourt; a blue lamp on a black cast-iron
+1960s-70s with near-continuous rows of white-framed, green-tinted windows, set back behind a sunken forecourt; a blue lamp on a black cast-iron
 standard at the entrance block's east corner and a flagpole in front of the buff block. West of the entrance a gated vehicle way, an
 orange-brick three-storey wing with a roof railing set back behind the neighbour (the painted-brick two-storey building with sashes
 on the pavement is the neighbour, outside this outline), and single-storey garages round the rear yard. OSM's "mansard" is wrong:
@@ -24,7 +24,7 @@ NAME = "acton-police-station"
 INSCRIPTIONS = [("POLICE", "Owner's direction 2026-12-14 (W5 brief): plain POLICE word on the entrance sign, no crest or force name")]
 PALETTE = {"aps-tile": "dedcd5", "aps-joint": "b9b6ae", "aps-buff": "cbb68e", "aps-brick": "c4673e", "aps-green": "8cc4b5",
            "aps-blue": "22409a", "aps-lamp": "3a63c8", "aps-steel": "a9afb4", "aps-canopy": "c3ddd6", "aps-coping": "5d5f63",
-           "aps-roof": "7d7b77", "aps-cream": "e3d49c", "aps-planter": "d6cdb9"}
+           "aps-roof": "7d7b77", "aps-cream": "e3d49c", "aps-planter": "d6cdb9", "aps-dark-brick": "3b3532"}
 
 GE = 22.2      # m OD: the entrance block's forecourt (DTM)
 GW = 20.8      # m OD: the buff block's sunken front and ground floor (DTM)
@@ -78,7 +78,7 @@ def build(p):
     block = [v[10], v[11], v[12], v[13], v[14], v[15], kk]
     axis = math.atan2(v[5][1] - v[6][1], v[5][0] - v[6][0])                  # the buff block's front, west to east reversed
 
-    # ---- the buff block: three storeys of paired white-framed green windows, a rooftop plant room ----
+    # ---- the buff block: three storeys of white-framed green window runs, a rooftop plant room ----
     roof(east, W_E_TOP, "aps-buff")
     obox(m, -24.0, 4.8, 5.0, 2.3, W_E_TOP - .2, p["top"] - .12, axis, "aps-steel")
     obox(m, -24.0, 4.8, 5.15, 2.45, p["top"] - .14, p["top"], axis, "aps-coping")
@@ -91,11 +91,12 @@ def build(p):
 
     floors = (GW + .9, GW + 4.4, GW + 8.0)
     with wall(m, v[5], v[6]) as w:              # the High Street front
-        for i in range(8):
+        for i in range(8):                     # near-continuous runs: wide frames on thin piers, a mullion in each
             x = -10.5 + i * 3.0
             for z in floors:
-                for s in (-.66, .66):
-                    pane(x + s, z, 1.22, 1.75 if z > GW + 1 else 1.6)
+                h = 1.75 if z > GW + 1 else 1.6
+                pane(x, z, 2.75, h)
+                box(m, x - .03, x + .03, -.11, -.04, z + .1, z + h - .1, "white")
     with wall(m, v[6], v[7]) as w:              # the east end
         for x in (-3.3, 0.0, 3.3):
             for z in floors:
@@ -129,10 +130,16 @@ def build(p):
                 opening(m, x, 0, z, 1.5, 1.7, "aps-green", trim="white")
 
     # ---- the low range in front of the wing (behind the gated way) and the garages round the yard ----
-    roof(low, LOW_TOP, "soot", .04)
-    with wall(m, v[1], v[2]) as w:
-        box(m, w / 2 - 4.2, w / 2 - .8, -.06, .05, GE + .05, GE + 3.0, "aps-steel")
-        opening(m, -2.0, 0, GE + .05, 1.1, 2.3, "wood-dark", trim="aps-coping")
+    roof(low, LOW_TOP, "aps-dark-brick", .04)
+    with wall(m, v[1], v[2]) as w:              # its street face: a plinth, a band under the coping, barred windows, doors
+        box(m, -w / 2 - .02, w / 2 + .02, -.06, .03, base + .07, 22.95, "aps-coping")
+        box(m, -w / 2 - .02, w / 2 + .02, -.05, .03, LOW_TOP - .65, LOW_TOP - .45, "aps-coping")
+        box(m, w / 2 - 4.2, w / 2 - .8, -.07, .05, GE + .05, GE + 3.0, "aps-steel")
+        opening(m, -2.0, 0, 22.4, 1.1, 2.3, "wood-dark", trim="aps-coping")
+        for x in (-6.0, -4.4, -.2, 1.4):
+            opening(m, x, 0, 23.6, 1.1, 1.3, "glass", trim="aps-coping")
+            for k in (-.2, .2):
+                box(m, x + k - .02, x + k + .02, -.1, -.03, 23.7, 24.8, "iron")
     roof(garages, 25.1, "stock", .03)
     roof(block, 26.1, "stock", .05)
     with wall(m, v[9], v[10]) as w:
@@ -188,8 +195,8 @@ def build(p):
             for x in (s * 3.5, s * 1.5):
                 box(m, x - .07, x + .07, -.06, .03, GE + 6.55, GE + 6.85, "aps-steel")
         # the sign: a blue panel, a plain POLICE (no crest, no force name)
-        box(m, -1.0, 1.0, -.1, .03, GE + 5.5, GE + 6.12, "aps-blue")
-        inscription(m, "POLICE", 1.8, -.08, GE + 5.81, "white", font="sans", cap=.38)
+        box(m, -1.3, 1.3, -.1, .03, GE + 5.45, GE + 6.25, "aps-blue")
+        inscription(m, "POLICE", 2.4, -.08, GE + 5.85, "white", font="sans", cap=.5)
         # the top storey's ribbon of green windows under a hung sunshade
         joints(w - 1.4, E_LOW + .1, E_TOP - .2, y=1.5, cx=.3)
         opening(m, .3, 1.45, GE + 7.45, 6.3, 1.15, "aps-green", trim="aps-steel")
@@ -206,9 +213,12 @@ def build(p):
             for k2 in range(int((x1 - x0) / 1.3)):
                 x = x0 + .65 + k2 * 1.3
                 lathe(m, x, -3.2, [(GE + .5, .35), (GE + .85, .55), (GE + 1.15, .3)], "leaf", 6)
-    for a, b in ((b2, v[3]), (v[4], v[5])):     # the plain tiled sides
+    for a, b in ((b2, v[3]), (v[4], v[5])):     # the plain tiled sides, and the top storey's
         with wall(m, a, b) as w:
             joints(w, GE + 3.25, E_LOW - .2)
+    for a, b in ((top[0], top[1]), (top[2], top[3])):
+        with wall(m, a, b) as w:
+            joints(w, E_LOW + .1, E_TOP - .2)
 
     # ---- the blue lamp on its cast-iron standard and the flagpole, in front of the buff block ----
     d = ((v[4][0] - v[3][0]) / math.dist(v[3], v[4]), (v[4][1] - v[3][1]) / math.dist(v[3], v[4]))
