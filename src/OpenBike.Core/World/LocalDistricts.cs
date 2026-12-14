@@ -41,6 +41,9 @@ public static class LocalDistricts
             Richmond.Style),
 
         // W5 albert-hall
+        new("chiswick-king-street", 520300, 178380, 523320, 178760, [LondonBay.ChiswickParade], 16, AlbertHallLocal.Chiswick, true),
+        new("kensington", 523620, 178550, 525950, 179650, [LondonBay.KensingtonTerrace, LondonBay.RedMansion], 18,
+            AlbertHallLocal.Kensington, true),
 
         // W5 ealing-broadway-trafalgar-square
 

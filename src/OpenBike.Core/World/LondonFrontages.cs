@@ -44,6 +44,8 @@ public enum LondonBay
     KewRoadVilla,
 
     // W5 albert-hall
+    ChiswickParade,
+    KensingtonTerrace,
 
     // W5 ealing-broadway-trafalgar-square
 

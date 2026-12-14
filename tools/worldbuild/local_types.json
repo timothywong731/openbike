@@ -53,6 +53,18 @@
    "box": [518300, 175560, 519420, 178420],
    "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
    "max_height_m": 16
+  },
+  {
+   "name": "chiswick-king-street",
+   "box": [520300, 178380, 523320, 178760],
+   "families": ["ChiswickParade"],
+   "max_height_m": 16
+  },
+  {
+   "name": "kensington",
+   "box": [523620, 178550, 525950, 179650],
+   "families": ["KensingtonTerrace", "RedMansion"],
+   "max_height_m": 18
   }
  ]
 }

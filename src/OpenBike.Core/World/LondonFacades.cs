@@ -293,6 +293,8 @@ public static class LondonFacades
         or LondonBay.RichmondParade or LondonBay.RichmondGeorgian or LondonBay.KewRoadVilla
 
         // W5 albert-hall
+        or LondonBay.ChiswickParade
+        or LondonBay.KensingtonTerrace
 
         // W5 ealing-broadway-trafalgar-square
 

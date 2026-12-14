@@ -1042,6 +1042,82 @@
    ]
   },
   {
+   "bay": "ChiswickParade",
+   "width": 5.4,
+   "files": [
+    {
+     "file": "king-street-shop-cottage",
+     "height": 7.75,
+     "sign_base": 8,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.1
+    },
+    {
+     "file": "chiswick-red-parade",
+     "height": 10.56,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "chiswick-stock-parade",
+     "height": 10.56,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "chiswick-gabled-oriel-parade",
+     "height": 13.42,
+     "sign_base": 56,
+     "roof": "gable",
+     "storeys": 4,
+     "eaves": 13.42
+    }
+   ]
+  },
+  {
+   "bay": "KensingtonTerrace",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "kensington-stock-shops",
+     "height": 13.71,
+     "sign_base": 56,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.65
+    },
+    {
+     "file": "kensington-stucco-house",
+     "height": 13.71,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.65
+    },
+    {
+     "file": "kensington-mansard-shops",
+     "height": 14.95,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 5,
+     "eaves": 12.65
+    },
+    {
+     "file": "kensington-arched-mansard",
+     "height": 12.35,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.05
+    }
+   ]
+  },
+  {
    "bay": "CastelnauVilla",
    "width": 7.2,
    "files": [

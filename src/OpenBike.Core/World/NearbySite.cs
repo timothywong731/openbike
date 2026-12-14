@@ -252,6 +252,17 @@ public static class NearbySite
         "osm-1086799782" => "kew-bridge-station",
 
         // W5 albert-hall
+        "osm-3159273" => "acton-town-station",
+        "osm-285295097" => "chiswick-park-station",
+        "osm-175629798" => "old-pack-horse",
+        "osm-205748416" => "chiswick-police-station",
+        "osm-205748412" => "chiswick-fire-station",
+        "osm-1228717961" => "rivercourt-methodist",
+        "osm-991442039" => "olympia",
+        "osm-110348060" => "st-mary-abbots",
+        "osm-34119034" => "derry-and-toms",
+        "osm-23734116" => "royal-geographical-society",
+        "osm-130376173" => "hyde-park-hotel",
 
         // W5 ealing-broadway-trafalgar-square
         "osm-89702384" => "christ-the-saviour-ealing",
