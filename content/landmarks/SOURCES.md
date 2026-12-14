@@ -328,3 +328,22 @@ Historical references include the [Bank of England](https://historicengland.org.
 Lettering on these models and on Admiralty Arch is set by [`_lettering.py`](../../tools/assets/_lettering.py) as glyph outlines extruded to mesh: Cinzel for carved and cast inscriptions, Fira Sans SemiBold for signage (both SIL Open Font License 1.1, credited in `game/assets/SOURCES.md`). The Quadrant fascias read generic trade names, not real shops. `tools/assets/lettering_sheet.py` renders every inscription at 10 m and 30 m into `build/asset-review/` for review.
 
 Run `tools/assets/build_assets.py city_landmarks district_landmarks` with the project Python to rebuild these models. All landmark families now ship a single full-detail GLB per model, with automatic mesh simplification disabled on import.
+
+## Richmond Hill, Richmond and Kew (W5), December 2026
+
+[The Richmond models](../../tools/assets/richmond_landmarks.py) are built from the `_richmond_*.py` modules and the [Richmond survey](../../tools/assets/richmond_survey.json). Footprints and building identifiers are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Ground levels, eaves and roof tops use the Environment Agency 1 m DTM and DSM composites described in the [worldbuild inputs](../../tools/worldbuild/README.md). Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0. Coordinates use British National Grid and heights are metres OD.
+
+- Star and Garter (OSM 24864723), [Historic England entry 1254353](https://historicengland.org.uk/listing/the-list/list-entry/1254353).
+- Old Vicarage School (222578405), [entry 1249946](https://historicengland.org.uk/listing/the-list/list-entry/1249946).
+- Odeon Richmond (91030820), [entry 1254263](https://historicengland.org.uk/listing/the-list/list-entry/1254263).
+- Richmond station (165333328), not listed.
+- The Orange Tree (432769894), not listed.
+- St John the Divine (296365927), [entry 1194182](https://historicengland.org.uk/listing/the-list/list-entry/1194182).
+- Kew Campanile (118583562), [entry 1251642](https://historicengland.org.uk/listing/the-list/list-entry/1251642).
+- Kew Bridge station (1086799782), [entry 1260672](https://historicengland.org.uk/listing/the-list/list-entry/1260672).
+
+The geometry and colours are original. Each builder also looked at freely licensed photographs on Wikimedia Commons and Geograph, for proportions and colour only. Nothing was traced, textured or copied into the repo. They include [the Star and Garter from the road](https://commons.wikimedia.org/wiki/File:Royal_Star_and_Garter_Home,_Richmond_-_geograph.org.uk_-_2593133.jpg), [the Old Vicarage School](https://commons.wikimedia.org/wiki/File:Richmond,_Old_Vicarage_School.jpg) (CC BY-SA 4.0), [the Odeon](https://commons.wikimedia.org/wiki/File:The_Odeon_Cinema_Richmond-upon-Thames_-_panoramio.jpg), [Richmond station's frontage](https://www.geograph.org.uk/photo/8396544), [the Orange Tree](https://commons.wikimedia.org/wiki/File:GOC_Richmond_211_The_Orange_Tree,_Richmond_(14721318044).jpg), [St John's west front](https://commons.wikimedia.org/wiki/File:West_front_of_St_John_the_Divine_-_geograph.org.uk_-_1954866.jpg), [the Campanile](https://commons.wikimedia.org/wiki/File:Kew_Campanile_2025-07-30.jpg) (CC BY 4.0) and [Kew Bridge station](https://commons.wikimedia.org/wiki/File:Kew_Bridge_Station_Building_(South_Face).jpg). Each file page carries its own licence and author. Live Street View and Google Photorealistic 3D Tiles were consulted for comparison only, to choose the landmarks and check frontages. The game contains no imagery, tiles or API credentials from those services.
+
+[`_lettering.py`](../../tools/assets/_lettering.py) sets CINEMA on the Odeon front and STATION on Richmond station as glyph outlines in Fira Sans SemiBold (SIL Open Font License 1.1, credited in `game/assets/SOURCES.md`). Both are generic trade words with no operator names.
+
+Rebuild the models with `tools/assets/build_assets.py richmond_landmarks`. [NearbySite](../../src/OpenBike.Core/World/NearbySite.cs) leaves the mapped building in place if a GLB is missing.
