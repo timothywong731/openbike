@@ -192,8 +192,9 @@ def test_real_baseline():
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_real_richmond():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["richmond"])}["richmond"]
-    # W5 richmond, 2026-12-14: 3 named footprints within 30 m before the wave, 11 after (eight new landmarks)
-    assert r.near30.total == 657 and r.near30.named >= 11
+    # W5 richmond, 2026-12-14: 3 named footprints within 30 m before the wave, 11 after (eight new landmarks). 658 since the
+    # 1.4 rebuild: Chiswick Place (osm-44689348) is now 29.5 m off, as Chiswick High Road is measured with the Acton rides
+    assert r.near30.total == 658 and r.near30.named >= 11
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -239,8 +240,9 @@ def test_chelsea_bridge_palace_meets_the_w5_targets():
 def test_palace_limehouse_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["palace-limehouse"])}["palace-limehouse"]
     # W5 palace-limehouse (2026-12-14): 7 named and 0 local of 447 at 30 m and 5 models before; 17 named, 109 local and
-    # 15 models after on 8.7 built km. St Mary's and Cable Street Studios count only after the world rebuild (CLIPPED_KEEP).
-    assert r.near30.total == 447 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # 15 models after on 8.7 built km. The 1.4 world rebuild keeps CLIPPED_KEEP's seven Cable Street and Shadwell buildings
+    # (St Mary's and Cable Street Studios among them): 20 named and 111 local of 454, 18 models.
+    assert r.near30.total == 454 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists() or "palace-tottenham-court-road" not in (REAL / "routes.json").read_text(encoding="utf-8"),
@@ -252,13 +254,16 @@ def test_palace_tottenham_court_road_meets_the_w5_targets():
     assert r.near30.total == 252 and r.near30.named >= 23 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
-# footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
+# footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect). After the
+# 1.4 rebuild the five rides 1.4 re-routes by the Victoria Memorial junction (docs/releases/1.4.md) count their new courses (before:
+# canary-wharf (492, 739), royal-exchange (547, 836), blackfriars (139, 243), tower-bridge (251, 357), inner-circle (278, 504)), and
+# richmond gains Chiswick Place at 29.5 m (test_real_richmond; before (366, 657)).
 LM_BASELINE = {
     "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),
     "hyde-park-corner-charing-cross": (4, 10), "ealing-broadway-trafalgar-square": (525, 900),
-    "trafalgar-three-parks": (242, 423), "canary-wharf": (492, 739), "royal-exchange": (547, 836),
-    "blackfriars": (139, 243), "tower-bridge": (251, 357), "albert-hall": (443, 712), "richmond": (366, 657),
-    "barnes": (372, 724), "albert-bridge": (874, 1326), "inner-circle": (278, 504)}
+    "trafalgar-three-parks": (242, 423), "canary-wharf": (499, 745), "royal-exchange": (527, 820),
+    "blackfriars": (141, 243), "tower-bridge": (231, 341), "albert-hall": (443, 712), "richmond": (366, 658),
+    "barnes": (372, 724), "albert-bridge": (874, 1326), "inner-circle": (264, 484)}
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
