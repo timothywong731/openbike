@@ -4,8 +4,8 @@ has a triple group of foyer doorways under mezzanine oculi in enriched frames, a
 pilasters dividing the arcaded windows and, above the entablature, a sculpted pediment set against a blind attic. The taller
 single-bay wings have archivolt arched openings running through the ground and first floors, then 2 mezzanine windows and finally
 2 windows in the attic storey. A 1920s canopy of glass and iron over the ground floor. (The brief named Bath stone; the list entry
-says Portland, and the photographs show a pale cream ashlar, so the stone here is a pale cream between the two.) No lettering: the
-theatre's name on the north wing is not a historic inscription.
+says Portland, so the stone is the shared Portland palette.) No lettering: the theatre's name on the north wing is not a
+historic inscription.
 
 Look from Wikimedia Commons photographs (look-only, never traced): "EH1292230 Wyndhams Theatre.jpg" (the front square on: the wing
 arches, the three arched loggia windows with shell heads over bowed balconettes and oculi, the pediment, the attic balustrade and
@@ -24,20 +24,18 @@ from the square-on photograph to those.
 """
 import math
 
-from city_landmarks import clip, prism, solid
+from city_landmarks import clip, newell, prism, solid
 from urban import KitMesh
 
 INSCRIPTIONS = {}
 GLASS = {"wyndhams-theatre"}
-FINISH = {"wyndhams-stone": "e2d5b9",    # the front's pale cream ashlar (photos; between the bible's Portland and Bath stone)
-          "wyndhams-carve": "cbbc9d",    # carving, tympanum, frames: a shade deeper
-          "wyndhams-render": "d9d0bf",   # the painted side and back walls
+FINISH = {"wyndhams-render": "d9d0bf",   # the painted side and back walls
           "wyndhams-stock": "c2a676",    # weathered London stock brick behind the north wing
           "wyndhams-screen": "3e3128"}   # the dark varnished doors and the wooden screens in the wing arches
 
 WY_G = 19.42                  # pavement (DTM median)
 WY_BASE = 19.05               # under the lowest DTM point (19.17)
-WY_STONE, WY_CARVE, WY_WIN, WY_WOOD = "wyndhams-stone", "wyndhams-carve", "window-dark", "wyndhams-screen"
+WY_STONE, WY_CARVE, WY_WIN, WY_WOOD = "portland", "portland-shade", "window-dark", "wyndhams-screen"   # the list entry: Portland
 WY_WING = 7.0                 # each wing's width along the front
 WY_URN = [(0, .17), (.1, .17), (.16, .09), (.34, .24), (.55, .25), (.7, .12), (.8, .15), (.95, .03)]
 
@@ -100,12 +98,7 @@ def _wy_archivolt(m, f, cu, r0, r1, z0, zs, w0, w1, color, n=7):
     rings += [ring(math.pi * (1 - k / n), zs) for k in range(n + 1)]
     rings.append([(x, y, z0) for x, y, _ in ring(0, zs)])
     up = [b - a for a, b in zip([sum(q[i] for q in rings[0]) / 4 for i in range(3)], [sum(q[i] for q in rings[1]) / 4 for i in range(3)])]
-    nrm = [0.0, 0.0, 0.0]
-    for q0, q1 in zip(rings[0], rings[0][1:] + rings[0][:1]):    # Newell normal of the first ring: it must face the sweep
-        nrm[0] += (q0[1] - q1[1]) * (q0[2] + q1[2])
-        nrm[1] += (q0[2] - q1[2]) * (q0[0] + q1[0])
-        nrm[2] += (q0[0] - q1[0]) * (q0[1] + q1[1])
-    if sum(a * b for a, b in zip(nrm, up)) < 0:
+    if sum(a * b for a, b in zip(newell(rings[0]), up)) < 0:      # the first ring must face the sweep
         rings = [r[::-1] for r in rings]
     m.profile(rings, color)
 
@@ -151,12 +144,12 @@ def _wy_wing(m, f, L, north):
 
     # The arch through ground and first floors: dark wooden screen, archivolt, keystone, a balcony across it over the canopy
     c, hw = at(3.15), 1.95
-    _wy_slab(m, f, _wy_arched(c, hw, G - .05, G + 7.1, 8), -.40, -.30, WY_WOOD)
-    _wy_archivolt(m, f, c, hw, hw + .35, G - .06, G + 7.1, -.47, -.31, WY_STONE)
+    _wy_slab(m, f, _wy_arched(c, hw, WY_BASE + .06, G + 7.1, 8), -.40, -.30, WY_WOOD)
+    _wy_archivolt(m, f, c, hw, hw + .35, WY_BASE + .05, G + 7.1, -.47, -.31, WY_STONE)
     _wy_box(m, f, c - .25, c + .25, -.55, -.32, G + 8.95, G + 9.75, WY_CARVE)
     _wy_box(m, f, c - 1.9, c + 1.9, -.9, -.33, G + 4.62, G + 4.8, WY_STONE)
     _wy_rail(m, f, "u", -.65, c - 1.85, c + 1.85, G + 4.78, G + 5.6)
-    # Fluted pilaster on the inner pier, its capital
+    # Pilaster on the inner pier, its capital
     _wy_box(m, f, *span(5.6, 6.7), -.5, -.33, G + 4.6, G + 9.3, WY_STONE)
     _wy_box(m, f, *span(5.5, 6.8), -.6, -.34, G + 9.3, G + 9.65, WY_CARVE)
 
@@ -224,7 +217,7 @@ def wyndhams_theatre(p):
         _wy_box(m, f, a, a + .45, -.15, .04, G + 4.85, G + 9.4, WY_STONE)
         _wy_box(m, f, a - .06, a + .51, -.25, .05, G + 9.35, G + 9.7, WY_CARVE)
     for u in bays:
-        _wy_box(m, f, u - .85, u + .85, -.05, .04, G - .02, G + 3.1, WY_WOOD)            # the foyer doors
+        _wy_box(m, f, u - .85, u + .85, -.05, .04, WY_BASE + .04, G + 3.1, WY_WOOD)            # the foyer doors
         _wy_slab(m, f, _wy_disc(u, G + 5.55, .8), -.12, .01, WY_CARVE)                   # oculus in its enriched frame
         _wy_slab(m, f, _wy_disc(u, G + 5.55, .5), -.16, 0, WY_WIN, True)
         # The loggia: a bowed balconette on a corbel, the arched window with its shell head and archivolt, a keystone
