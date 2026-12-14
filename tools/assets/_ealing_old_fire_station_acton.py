@@ -21,15 +21,17 @@ import math
 
 NAME = "old-fire-station-acton"
 INSCRIPTIONS = []   # neither the appraisal nor the photograph cites a carved or cast inscription
-TOP = (38.25, "the iron finial and vane over the tower's pyramid; the EA DSM's 1 m cells read the pyramid about 0.3 m under its apex "
-              "(36.91 m OD) and miss the vane")
+TOP = (38.85, "the iron finial and vane over the tower's pyramid (apex 37.85 m OD); the EA DSM's 1 m cells catch neither the vane "
+              "nor the steep pyramid's apex (its peak cell reads 36.91 m), and the stage is set to clear the roof as in Geograph 2766910")
 PALETTE = {"ofs-tile": "9c4a36", "ofs-brick": "a3442f"}
 
 D = 11.0                 # the front range's depth behind the front wall
 EAVES, RIDGE, REAR = 7.85, 12.0, 10.45   # over the ground: front wall top, ridge 7 m back, the rear eaves
 GX = 3.95                # the gable bay's half width (the arches and the oriel); the east bay beyond it
-TX0, TX1, TY0, TY1 = -8.15, -4.05, 1.0, 5.2     # the tower's shaft (front-wall coordinates; west face proud of the west wall)
-STAGE0, STAGE1 = 10.9, 13.4                     # the timber stage over the ground
+TX0, TX1, TY0, TY1 = -8.15, -3.97, -.15, 4.05   # the tower's shaft: the whole west bay, from the street (front-wall coordinates;
+                                                # proud of the front and west walls)
+STAGE0, STAGE1 = 11.6, 14.0                     # the timber stage over the ground
+APEX = 37.85                                    # the pyramid's apex, m OD
 JET = .4                 # the stage's jetty
 
 
@@ -67,9 +69,10 @@ def build(p):
     with wall(m, v2, v3):
         # walls to a gabled section under the roof, the roof's two slopes, its ridge
         slab_x(m, [(0, base), (D, base), (D, g + REAR - .05), (7.0, g + RIDGE - .15), (0, g + EAVES)], -H, 4.0, "ofs-brick")
-        slab_x(m, [(-.3, g + 7.58), (7.05, g + 11.81), (7.05, g + RIDGE + .03), (-.3, g + 7.8)], -H - .25, 4.15, "ofs-tile")
-        slab_x(m, [(6.95, g + 11.8), (D + .25, g + REAR - .22), (D + .25, g + REAR), (6.95, g + RIDGE + .02)], -H - .25, 4.15, "ofs-tile")
-        box(m, -H - .27, 4.17, 6.88, 7.12, g + 11.9, g + RIDGE + .13, "granite")
+        # (the front slope starts behind the tower's and the gable bay's fronts, its west verge inside the tower's west face)
+        slab_x(m, [(-.1, g + 7.695), (7.05, g + 11.81), (7.05, g + RIDGE + .03), (-.1, g + 7.915)], -H - .12, 4.15, "ofs-tile")
+        slab_x(m, [(6.95, g + 11.8), (D + .25, g + REAR - .22), (D + .25, g + REAR), (6.95, g + RIDGE + .02)], -H - .12, 4.15, "ofs-tile")
+        box(m, -H - .14, 4.17, 6.88, 7.12, g + 11.9, g + RIDGE + .13, "granite")
 
         # ---- the gable bay: proud brick, a black plinth under stone pilasters, two arched engine doorways, entablature ----
         box(m, -GX, GX - .05, -.12, .55, base + .01, g + 8.6, "ofs-brick")
@@ -109,12 +112,16 @@ def build(p):
             box(m, min(s * 1.45, s * 1.75), max(s * 1.45, s * 1.75), -.26, -.08, g + 5.28, g + 10.92, "portland")
             for z in (6.4, 7.6):
                 box(m, min(s * 1.8, s * (GX - .02)), max(s * 1.8, s * (GX - .02)), -.17, -.08, g + z, g + z + .18, "portland")
-        # the stepped, shouldered gable over the roof's front: brick in tiers, stone copings, a pediment and ball finial
-        slab_y(m, [(-3.3, g + 8.58), (3.3, g + 8.58), (1.78, g + 9.92), (-1.78, g + 9.92)], -.1, .55, "ofs-brick")
+        # the Dutch gable over the roof's front: curved brick shoulders under stone copings, a top stage, a pediment and ball finial
+        slab_y(m, [(-1.8, g + 8.58), (1.8, g + 8.58), (1.8, g + 9.92), (-1.8, g + 9.92)], -.1, .55, "ofs-brick")
         box(m, -1.78, 1.78, -.12, .55, g + 9.9, g + 10.9, "ofs-brick")
         for s in (-1, 1):
-            box(m, min(s * 3.25, s * (GX + .08)), max(s * 3.25, s * (GX + .08)), -.22, .62, g + 8.58, g + 8.8, "portland")
-            coping(s * 3.3, g + 8.78, s * 1.78, g + 9.92, -.2, .62)
+            arc = [(s * (1.78 + 1.52 * math.cos(t)), g + 8.58 + 1.34 * math.sin(t)) for t in (k * math.pi / 10 for k in range(6))]
+            slab_y(m, [(s * 1.78, g + 8.58)] + arc, -.1, .55, "ofs-brick")
+            box(m, min(s * 3.2, s * (GX + .08)), max(s * 3.2, s * (GX + .08)), -.23, .64, g + 8.58, g + 8.8, "portland")
+            for k, ((xa, za), (xb, zb)) in enumerate(zip(arc[:-1], arc[1:])):
+                q = .012 * (k % 2)       # neighbouring coping stones' faces stand apart
+                coping(xa, za + .02, xb, zb + .02, -.2 - q, .62 + q)
         opening(m, 0, -.12, g + 9.95, .62, .8, "glass", arch=6, trim="portland")
         box(m, -1.92, 1.92, -.24, .64, g + 10.88, g + 11.08, "portland")
         slab_y(m, [(-1.85, g + 11.06), (1.85, g + 11.06), (0, g + 11.55)], -.2, .6, "portland")
@@ -122,22 +129,22 @@ def build(p):
         lathe(m, 0, .2, [(g + 11.76, .12), (g + 11.84, .22), (g + 12.0, .26), (g + 12.16, .22), (g + 12.24, .08)], "portland", 8)
 
         # ---- the tower bay: plinth, a corner door under a stone hood, stone-dressed windows, bands, quoins ----
-        for x0, x1 in ((-H - .03, -7.53), (-6.27, -GX + .02)):           # the plinth and its stone cap, broken by the door
-            box(m, x0, x1, -.06, .02, base + .03, g + .7, "black")
-            box(m, x0 - .02, x1, -.1, .02, g + .68, g + .85, "portland")
-        opening(m, -6.9, 0, g - .15, 1.15, 2.65, "black", trim="portland")
-        box(m, -7.75, -6.05, -.32, .02, g + 2.55, g + 2.8, "portland")
-        lights(-6.9, 0, g + 3.3, 1.5, 1.0, 3)
-        lights(-6.9, 0, g + 5.2, 1.3, 1.65, 2)
-        opening(m, -5.0, 0, g + .95, .75, 2.0, "glass", trim="portland")
-        opening(m, -5.0, 0, g + 5.3, .75, 1.5, "glass", trim="portland")
-        for z0, z1 in ((4.75, 4.95), (6.95, 7.1)):
-            box(m, -H - .05, -GX + .02, -.07, .02, g + z0, g + z1, "portland")
-        box(m, -H - .1, -GX + .02, -.14, .02, g + 7.5, g + EAVES - .02, "portland")
+        # (on the tower's street face, TY0)
+        f = TY0
+        for x0, x1 in ((TX0 - .04, -7.53), (-6.27, TX1 - .02)):           # the plinth and its stone cap, broken by the door
+            box(m, x0, x1, f - .06, f + .02, base + .03, g + .7, "black")
+            box(m, x0 - .02, x1, f - .1, f + .02, g + .68, g + .85, "portland")
+        opening(m, -6.9, f, g - .15, 1.15, 2.65, "black", trim="portland")
+        box(m, -7.75, -6.05, f - .32, f + .02, g + 2.55, g + 2.8, "portland")
+        lights(-6.9, f, g + 3.3, 1.5, 1.0, 3)
+        lights(-6.9, f, g + 5.2, 1.3, 1.65, 2)
+        opening(m, -5.0, f, g + .95, .75, 2.0, "glass", trim="portland")
+        opening(m, -5.0, f, g + 5.3, .75, 1.5, "glass", trim="portland")
+        lights((TX0 + TX1) / 2, f, g + 8.3, 1.3, 1.5, 2)
         for k in range(7):
             z = g + 1.0 + k * .55
             if not (2.6 < z - g < 3.1):
-                box(m, -H - .04, -H + (.55 if k % 2 else .32), -.04, .02, z, z + .3, "portland")
+                box(m, TX0 - .04, TX0 + (.55 if k % 2 else .32), f - .04, f + .02, z, z + .3, "portland")
 
         # ---- the east bay's front (the single-storey strip, 0.1 m back): plinth, door, window, band, coping ----
         y = .1
@@ -151,15 +158,15 @@ def build(p):
         box(m, TX0, TX1, TY0, TY1, base + .02, g + STAGE0 + .05, "ofs-brick")
         for z0, z1 in ((4.75, 4.95), (7.5, 7.68)):
             box(m, TX0 - .05, TX1 + .05, TY0 - .05, TY1 + .05, g + z0, g + z1, "portland")
-        box(m, TX0 - .1, TX1 + .1, TY0 - .1, TY1 + .1, g + 10.0, g + 10.18, "portland")
-        opening(m, (TX0 + TX1) / 2, TY0, g + 8.85, .7, .95, "glass", trim="portland")     # the shaft's light over the roof
+        box(m, TX0 - .1, TX1 + .1, TY0 - .1, TY1 + .1, g + 10.75, g + 10.93, "portland")
         sx0, sx1, sy0, sy1 = TX0 - JET, TX1 + JET, TY0 - JET, TY1 + JET
         box(m, sx0, sx1, sy0, sy1, g + STAGE0, g + STAGE1, "black")
         for x in (TX0 + .5, (TX0 + TX1) / 2, TX1 - .5):
             for y0, y1 in ((TY0 + .05, sy0 + .08), (TY1 - .05, sy1 - .08)):
-                rod(m, (x, y0, g + 10.2), (x, y1, g + STAGE0 + .05), .07, "black")
-        for yy in (TY0 + .6, (TY0 + TY1) / 2, TY1 - .6):
-            rod(m, (TX0 + .05, yy, g + 10.2), (sx0 + .08, yy, g + STAGE0 + .05), .07, "black")
+                rod(m, (x, y0, g + 10.95), (x, y1, g + STAGE0 + .05), .07, "black")
+        for xx, x1 in ((TX0 + .05, sx0 + .08), (TX1 - .05, sx1 - .08)):
+            for yy in (TY0 + .6, (TY0 + TY1) / 2, TY1 - .6):
+                rod(m, (xx, yy, g + 10.95), (x1, yy, g + STAGE0 + .05), .07, "black")
         ring = [(sx0, sy0), (sx1, sy0), (sx1, sy1), (sx0, sy1)]
         z0, z1 = g + STAGE0, g + STAGE1
         for i, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
@@ -181,18 +188,18 @@ def build(p):
                     else:
                         box(m, u - .06, u + .06, -.065, .008, z0 + .33, z1 - .28, "black")
         cx, cy = (TX0 + TX1) / 2, (TY0 + TY1) / 2
-        apex = 37.25
-        e = [(sx0 - .3, sy0 - .3), (sx1 + .3, sy0 - .3), (sx1 + .3, sy1 + .3), (sx0 - .3, sy1 + .3)]
+        apex, top = APEX, TOP[0]
+        e = [(sx0 - .22, sy0 - .22), (sx1 + .22, sy0 - .22), (sx1 + .22, sy1 + .22), (sx0 - .22, sy1 + .22)]
         solid(m, [[(x, y, z1 - .2) for x, y in e], [(x, y, z1 - .02) for x, y in e],
                   [(cx + (x - cx) * .03, cy + (y - cy) * .03, apex - .05) for x, y in e]], "ofs-tile")
         for x, y in e:
             rod(m, (x, y, z1 - .02), (x + (cx - x) * .9, y + (cy - y) * .9, z1 - .02 + (apex - z1) * .9), .06, "granite")
-        lathe(m, cx, cy, [(apex - .3, .14), (apex + .05, .12), (apex + .1, .05), (38.25, .03)], "iron", 4)
-        lathe(m, cx, cy, [(apex + .25, .02), (apex + .3, .09), (apex + .45, .09), (apex + .5, .02)], "iron", 4)
-        box(m, cx - .35, cx + .35, cy - .015, cy + .015, apex + .55, apex + .59, "iron")
-        box(m, cx - .015, cx + .015, cy - .35, cy + .35, apex + .6, apex + .64, "iron")
-        box(m, cx - .5, cx + .45, cy - .012, cy + .012, apex + .82, apex + .86, "iron")
-        box(m, cx + .3, cx + .48, cy - .02, cy + .02, apex + .78, apex + 1.0, "iron")
+        lathe(m, cx, cy, [(apex - .3, .2), (apex + .05, .17), (apex + .12, .07), (top, .05)], "iron", 4)
+        lathe(m, cx, cy, [(apex + .22, .03), (apex + .28, .15), (apex + .48, .15), (apex + .54, .03)], "iron", 4)
+        box(m, cx - .45, cx + .45, cy - .03, cy + .03, apex + .58, apex + .64, "iron")
+        box(m, cx - .03, cx + .03, cy - .45, cy + .45, apex + .66, apex + .72, "iron")
+        box(m, cx - .62, cx + .55, cy - .025, cy + .025, top - .2, top - .12, "iron")
+        box(m, cx + .3, cx + .6, cy - .035, cy + .035, top - .34, top - .02, "iron")
 
         # ---- chimneys: the tall stack behind the tower on the west wall, one east of the gable ----
         for x0, x1, y0, y1, top in ((-H + .05, -H + 1.0, 6.3, 7.3, 14.4), (2.55, 3.45, 5.2, 6.1, 14.45)):
@@ -244,4 +251,7 @@ def build(p):
     with wall(m, west[0], west[1]):
         for z, h in ((1.2, 1.7), (4.6, 1.7), (7.9, 1.6)):
             opening(m, 0, 0, g + z, .95, h, "glass", trim="portland")
+    with wall(m, strip[0], strip[1]):                # the strip's east side, toward the neighbour's yard
+        for x in (-6.5, -1.5, 3.5):
+            opening(m, x, 0, g + 1.3, 1.0, 1.6, "glass", trim="portland")
     return m
