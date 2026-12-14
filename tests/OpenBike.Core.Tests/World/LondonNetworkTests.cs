@@ -70,9 +70,9 @@ public class LondonNetworkTests {
   }
 
   [LondonTheory]
-  [InlineData("palace-limehouse", Skip = "B3: routed after the Palace hub merges")]
-  [InlineData("palace-tottenham-court-road", Skip = "B3: routed after the Palace hub merges")]
-  [InlineData("chelsea-bridge-palace", Skip = "B3: routed after the Palace hub merges")]
+  [InlineData("palace-limehouse")]
+  [InlineData("palace-tottenham-court-road")]
+  [InlineData("chelsea-bridge-palace")]
   [InlineData("acton-kew-bridge")]
   [InlineData("acton-hammersmith")]
   public void NewRide_DefaultRideStaysOnRoute_AndPromptsAtEveryRealJunction(string route) {
