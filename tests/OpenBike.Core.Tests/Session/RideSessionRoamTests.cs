@@ -69,8 +69,8 @@ public class RideSessionRoamTests : IDisposable {
 
   [Fact] public void Roam_RideIsNeverAGhost() {
     var b = Bike(); using var s = Roam(b, "near");
-    RideUntil(b, s, r => r.DistanceM >= 300);
-    s.Finish();
+    RideUntil(b, s, r => r.DistanceM > 4100);
+    s.Finish(); // longer than the 4000 m lap asked for: only the route id keeps it out
     Assert.Null(GhostIndex.Build(_dir, "square", 1, 4000).Best(1));
   }
 }
