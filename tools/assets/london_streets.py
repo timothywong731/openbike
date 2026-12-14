@@ -81,14 +81,16 @@ def signal(m, cycle):
 
 
 def bollard(m, stone):
+    # stone: fixed colours; banded: painted body and collar (palette family bollard, slot 1), the reflective band fixed
     if stone:
+        m.masked=True
         m.rectangular(0,0,[(0,.33,.32),(.10,.33,.32),(.139,.264,.264),
                             (.72,.19,.19),(.827,.104,.104),(.843,.034,.034)],"stone",.04)
         m.box(0,.117,.60,.113,.020,.071,"stone-dark",bevel=.012)
     else:
-        m.lathe(0,0,[(0,.122),(.075,.121),(.104,.086),(.78,.069),(.83,.046),(.847,.016)],"iron",12)
+        m.lathe(0,0,[(0,.122),(.075,.121),(.104,.086),(.78,.069),(.83,.046),(.847,.016)],"paint1",12)
         m.lathe(0,0,[(.61,.078),(.689,.079),(.72,.075)],"reflector",12)
-        m.lathe(0,0,[(.165,.094),(.193,.092)],"edge",12)
+        m.lathe(0,0,[(.165,.094),(.193,.092)],"paint1",12)
 
 
 def manhole(m, round_lid):
@@ -109,11 +111,12 @@ def manhole(m, round_lid):
 
 
 def fence(m, hoop):
-    m.box(0,0,.161,2,.044,.036,"iron",bevel=.007)
+    # Painted (palette family railing): the iron slot 1, the finials and top rails slot 2.
+    m.box(0,0,.161,2,.044,.036,"paint1",bevel=.007)
     for x in (-.93,0,.93):
-        m.box(x,0,0,.061,.071,1.11,"iron",bevel=.007)
+        m.box(x,0,0,.061,.071,1.11,"paint1",bevel=.007)
     if hoop:
-        m.box(0,0,.739,2,.036,.035,"edge",bevel=.005)
+        m.box(0,0,.739,2,.036,.035,"paint2",bevel=.005)
         for j in range(4):
             x=(j-1.5)*.443
             centreline=[(x-.169,.18,-1,0)]
@@ -123,14 +126,14 @@ def fence(m, hoop):
             centreline.append((x+.169,.18,1,0))
             rings=[[(cx+u*.022*math.cos(t),.022*math.sin(t),z+v*.022*math.cos(t))
                     for t in (j*math.tau/8 for j in range(8))] for cx,z,u,v in centreline]
-            m.profile(rings,"iron")
+            m.profile(rings,"paint1")
     else:
-        m.box(0,0,1.013,2,.038,.058,"edge",bevel=.007)
+        m.box(0,0,1.013,2,.038,.058,"paint2",bevel=.007)
         for j in range(12):
             x=(j-5.5)*.151
-            m.box(x,0,.141,.029,.029,1.011,"iron")
+            m.box(x,0,.141,.029,.029,1.011,"paint1")
             m.rectangular(x,0,[(1.136,.032,.032),(1.205,.068,.042),
-                                (1.281,.009,.009)],"edge",bevel=.008)
+                                (1.281,.009,.009)],"paint2",bevel=.008)
 
 
 def barrier(m, works):
