@@ -12,7 +12,7 @@ public static class Richmond
     // Named churches, halls, theatres and cinemas whose OSM tags don't say so (St Elizabeth of Portugal, the Old Town Hall with a
     // stray shop tag, the Orange Tree Theatre, the Odeon studio).
     static readonly System.Text.RegularExpressions.Regex Institution = new(
-        @"\b(Church|Chapel|Cathedral|Abbey|Priory|Temple|Mosque|Synagogue|Meeting House|Town Hall|Hall of|Theatre|Cinema|Odeon|Museum)\b|^St\.? ",
+        @"\b(Church|Chapel|Cathedral|Abbey|Priory|Temple|Mosque|Synagogue|Meeting House|Fellowship|Memorial Hall|Town Hall|Hall of|Theatre|Cinema|Odeon|Museum)\b|^St\.? ",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     public static (LondonBay Bay, int? Elevation, double Pitch)? Style(Building b, FacadeTags? tags, string road, double east, double north,
@@ -21,7 +21,8 @@ public static class Richmond
         // Churches, stations, schools, hotels, offices, Kew Gardens' glasshouses and the big modern blocks keep the shared rules.
         if (Institution.IsMatch(b.Name ?? "") || width < 3 || b.HeightM > 16 || b.Style == "civic" || tags?.Shop == "pub" ||
             tags?.Use is "church" or "chapel" or "school" or "hotel" or "office" or "train_station" or "garage" or "garages" or "shed"
-                or "warehouse" or "industrial" or "glasshouse" or "laboratory" or "visitor_centre" or "pavilion" or "roof" ||
+                or "warehouse" or "industrial" or "glasshouse" or "laboratory" or "visitor_centre" or "pavilion" or "roof"
+                or "college" or "parking" or "boathouse" ||
             b.Style == "modern" && (b.HeightM > 13 || width > 25)) return null;
         bool commercial = tags?.Shop is not null || tags?.Use is "retail" or "commercial";
         bool home = !commercial && House(tags);
@@ -32,7 +33,7 @@ public static class Richmond
         // The Old Deer Park and Kew Gardens lie west of Kew Road from 175 700 N to Kew Green: their buildings keep the shared rules.
         if (cn is > 175700 and < 177390 && ce < KewRoadE(cn)) return null;
         // A one-storey shop is the shared single-storey parade front; a low lodge, shed or wall building is left to the shared rules
-        // (before the district they had no front under 4.7 m).
+        // (the shared mews front, or none if it is not the building's main wall).
         if (b.HeightM < 5.7) return commercial ? (LondonBay.Parade, null, 5.1) : null;
         // The town centre (George Street, The Quadrant, Hill Street, the foot of Hill Rise, Kew Road to the station) and the Kew Road
         // shops north of the circus: shops, and the untagged buildings between them, are the parade; houses and flats stand on the hill.

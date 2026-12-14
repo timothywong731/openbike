@@ -171,9 +171,11 @@ def near(tris, pts, reach=4.0):
     return tris[keep]
 
 
-def roads_near(model, reach=60):
-    """The graph's edges (all rideable) with a point within reach of the site: id and points in the survey frame, z the point's h.
-    Each is cut to the stretch from one point before its first to one after its last point in reach."""
+def roads_near(model, reach=None):
+    """The graph's edges (all rideable) with a point within reach of the site (default 60 m past the outline's farthest corner): id
+    and points in the survey frame, z the point's h. Each is cut to the stretch from one point before its first to one after its
+    last point in reach."""
+    reach = reach or 60 + max(math.hypot(*p) for p in SURVEY[model]["outline"])
     graph = json.loads((WORLD / "graph.json").read_text(encoding="utf-8"))
     e0, n0 = SURVEY[model]["site"]
     b = math.radians(SURVEY[model]["bearing"])
