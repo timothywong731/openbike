@@ -330,3 +330,17 @@ shops, houses and trees. Where OSM maps no building, the world build now takes o
 
 Google Street View was consulted for comparison only on Chiswick High Road, Turnham Green, King Street, Hammersmith Broadway and
 Gunnersbury Avenue: nothing was saved, traced, measured or fed to any tool. Shopfront signs read generic trade words only.
+
+## Trees, woods and heaths, 14 December 2026
+
+On the aerials trees line most of the routes, and the 1.4 world stood bare beside them. The world build now plants, from open data
+only (no Google imagery is traced, measured or stored; it was a look-only check of where trees stand):
+
+- Tree rows: OpenStreetMap `natural=tree_row` lines (ODbL), a tree every 8 m, 4 m or more from every mapped tree.
+- Woods, scrub, heaths, commons, gardens and parks: the polygons from OpenStreetMap (`natural=wood|scrub|heath|grassland`,
+  `landuse=forest|meadow|village_green|grass`, `leisure=park|garden|common|nature_reserve|pitch`); the trees in them stand where
+  the Environment Agency 1 m LiDAR (DSM minus DTM, Open Government Licence v3.0) sees a crown, at its measured height. Back-garden
+  crowns 10 m or taller, which show over a terrace's roofs, are planted out to 200 m of the network; the borough street trees
+  (London Datastore, above) reach 200 m too.
+- The silver birch (`tools/assets/trees.py`) is an original model like the other seven species; the understorey uses the urban
+  kit's own shrubs.
