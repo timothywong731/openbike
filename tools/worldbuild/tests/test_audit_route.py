@@ -6,8 +6,9 @@ import pytest
 
 from worldbuild.audit_route import (
     HEADER, RAW, ROOT, Finding, audit, clusters, dedupe, deck_severity, frontage_severity, levels, main,
-    ranked, sunken_severity, tree_radius, way_kind, write_csv, write_md,
+    ranked, resolve, sunken_severity, tree_radius, way_kind, write_csv, write_md,
 )
+from shapely.geometry import box
 
 WORLD = ROOT / "game/world_data/london_p1"
 needs_data = pytest.mark.skipif(
@@ -113,6 +114,38 @@ def test_writers_follow_contract(tmp_path):
     assert "[look](u12.34)" in md
     assert "Google views are a look-only check. Take every shape and height from OSM and LiDAR." in md
     assert "- **sunken s3** at 12.3 m (E 5.0, N 6.0): drop 5.0 m. [look](u12.34)" in md
+
+
+LEVELS = {"decks": [{"id": "osm-1", "line": [[0, 0], [40, 0]], "top": [9, 9], "width": 3.0, "parapet": "steel"}],
+          "stairs": [{"id": "osm-2", "line": [[100, 0, 5], [100, 10, 8]], "width": 2.0}],
+          "sunken": [{"id": "osm-3", "ring": [[200, 0], [220, 0], [220, 20], [200, 20]], "floor": 4, "street": 9, "edge": "wall"}]}
+
+
+def _f(kind, e, n, wid, route="r"):
+    return Finding(route, 0, e, n, kind, 2, "x", f"way-{wid}", 4.0)
+
+
+def test_findings_levels_json_draws_are_resolved():
+    drawn = [_f("deck", 500, 500, 1), _f("sunken", 500, 500, 2),       # by id: the deck, and a stair way the audit saw as sunken
+             _f("deck", 20, 2.5, 9), _f("sunken", 210, 10, 9),          # by spot: 2.5 m off the deck's line, inside the ring
+             _f("sunken", 302, 5, 9)]                                    # 2 m outside a hero outline
+    kept = [_f("deck", 20, 4, 9), _f("sunken", 303.5, 5, 9), _f("empty_frontage", 210, 10, 9)]
+    out, acc, n = resolve(drawn + kept, LEVELS, [box(250, 0, 300, 10)], [])
+    assert out == kept and acc == [] and n == 5
+    assert resolve(drawn, None, [], [])[0] == drawn                     # no levels.json: nothing drawn
+
+
+def test_accepted_rows_move_to_the_md_section(tmp_path):
+    a, b, c, d = _f("deck", 0, 0, 7), _f("sunken", 50, 50, 8), _f("sunken", 50, 50, 8, route="other"), _f("deck", 90, 0, 6)
+    accepted = [{"route": "r", "kind": "deck", "osm": 7, "reason": "DSM lift is a canopy"},
+                {"route": "r", "kind": "sunken", "e": 53, "n": 53, "reason": "the slope to the lake"}]
+    out, acc, _ = resolve([a, b, c, d], None, [], accepted)
+    assert out == [c, d] and acc == [(a, "DSM lift is a canopy"), (b, "the slope to the lake")]
+    write_md(tmp_path / "r.md", "r", out, lambda r, m: "u", acc, 3)
+    md = (tmp_path / "r.md").read_text(encoding="utf-8")
+    assert "3 deck and sunken findings are drawn" in md
+    accepted_part = md.split("## Accepted")[1]
+    assert "DSM lift is a canopy" in accepted_part and "the slope to the lake" in accepted_part
 
 
 CANADA_MID = (537583.0, 180341.0)     # between One Canada Square (OSM way 5986754, centroid 537550,180304)

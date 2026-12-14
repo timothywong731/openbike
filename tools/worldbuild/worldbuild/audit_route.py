@@ -25,6 +25,7 @@ from shapely.geometry import LineString, Point
 from shapely.ops import nearest_points
 
 from . import elevation, lidar, osm
+from .levels import EXCLUDE_M, wharf_outlines
 from .london_live import live_url
 
 TALL_M = 3.0
@@ -43,6 +44,7 @@ SITE_RADIUS_M = 8.0
 # The graph/chunk widths are carriageway only; the game's bridge models carry the sidewalks and parapets.
 BRIDGE_SIDE_M = 8.0
 GENUS_CROWN_M = 5.0
+ACCEPT_M = 5.0   # an accepted e/n entry matches a finding this close
 HEADER = ("route", "along_m", "e", "n", "kind", "severity", "detail", "live_url")
 
 _WALKWAYS = {"footway", "path", "pedestrian", "steps", "cycleway", "corridor"}
@@ -153,7 +155,38 @@ def write_csv(path: Path, findings, live: Callable[[str, float], str]) -> None:
                         f.severity, f.detail, live(f.route, f.along_m)])
 
 
-def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], str]) -> None:
+def _way_id(f: Finding) -> int | None:
+    return int(f.key[4:]) if f.key.startswith("way-") else None
+
+
+def resolve(findings, levels_doc: dict | None, heroes, accepted: list[dict]):
+    """(open findings, [(finding, reason)] accepted, drawn count). A deck or sunken finding is drawn when levels.json has its way
+    (osm-<id>) or its spot lies in a structure there (a deck or stair line buffered half its width plus PLACED_PAD_M, a sunken
+    ring), or in a Wharf hero outline buffered EXCLUDE_M (the hero's cover band). An accepted entry {route, kind, osm | e, n,
+    reason} (audit_accepted.json) matches a finding of its route and kind by way id, or within ACCEPT_M of e, n."""
+    doc = levels_doc or {}
+    ids = {x["id"] for k in ("decks", "stairs", "sunken") for x in doc.get(k, [])}
+    shapes = [shapely.buffer(LineString([p[:2] for p in x["line"]]), x["width"] / 2 + PLACED_PAD_M)
+              for k in ("decks", "stairs") for x in doc.get(k, []) if len(x["line"]) >= 2]
+    shapes += [shapely.Polygon(x["ring"]) for x in doc.get("sunken", [])]
+    shapes += [shapely.buffer(h, EXCLUDE_M) for h in heroes]
+    cover = shapely.union_all(shapes) if shapes else None
+    out, acc, drawn_n = [], [], 0
+    for f in findings:
+        wid = _way_id(f)
+        if f.kind in ("deck", "sunken") and (f"osm-{wid}" in ids or cover is not None and cover.contains(Point(f.e, f.n))):
+            drawn_n += 1
+            continue
+        hit = next((a for a in accepted if a["route"] == f.route and a["kind"] == f.kind
+                    and (a["osm"] == wid if "osm" in a else math.dist((a["e"], a["n"]), (f.e, f.n)) <= ACCEPT_M)), None)
+        if hit:
+            acc.append((f, hit["reason"]))
+        else:
+            out.append(f)
+    return out, acc, drawn_n
+
+
+def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], str], accepted=(), drawn_n: int = 0) -> None:
     counts = Counter((f.kind, f.severity) for f in findings)
     lines = [f"# Audit: {route_id}", "", "## Counts", ""]
     lines += [f"- {k} s{s}: {n}" for (k, s), n in sorted(counts.items())]
@@ -168,6 +201,12 @@ def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], s
         lines.append(f"- **{f.kind} s{f.severity}** at {round(f.along_m, 1)} m "
                      f"(E {round(f.e, 1)}, N {round(f.n, 1)}): {f.detail}. "
                      f"[look]({live(f.route, f.along_m)})")
+    if drawn_n:
+        lines += ["", f"{drawn_n} deck and sunken findings are drawn by levels.json or a Wharf hero."]
+    if accepted:
+        lines += ["", "## Accepted", ""]
+        lines += [f"- **{f.kind} s{f.severity}** at {round(f.along_m, 1)} m (E {round(f.e, 1)}, N {round(f.n, 1)}): {f.detail}. "
+                  f"{reason}" for f, reason in sorted(accepted, key=lambda a: a[0].along_m)]
     lines += ["", "Google views are a look-only check. Take every shape and height from OSM and LiDAR.", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8")
 
@@ -175,6 +214,7 @@ def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], s
 # --- Data glue: world data, LiDAR tiles, OSM ---
 
 ROOT = Path(__file__).resolve().parents[3]
+ACCEPTED = ROOT / "tools/worldbuild/audit_accepted.json"
 CHUNK_M = 500
 
 
@@ -454,17 +494,22 @@ def main(argv=None) -> None:
     ap.add_argument("--world", type=Path)
     ap.add_argument("--raw", type=Path)
     a = ap.parse_args(argv)
-    found = audit(a.route, a.area, a.world, a.raw)
+    world = a.world or ROOT / "game/world_data" / a.area
+    found = audit(a.route, a.area, world, a.raw)
+    lv = world / "levels.json"
+    found, accepted, drawn_n = resolve(found, json.loads(lv.read_bytes()) if lv.exists() else None, wharf_outlines(),
+                                       json.loads(ACCEPTED.read_bytes()) if ACCEPTED.exists() else [])
     out = ROOT / "build/audit"
     out.mkdir(parents=True, exist_ok=True)
     csv_path, md_path = out / f"{a.route}.csv", out / f"{a.route}.md"
     write_csv(csv_path, found, live_url)
-    write_md(md_path, a.route, found, live_url)
+    write_md(md_path, a.route, found, live_url, accepted, drawn_n)
     print(csv_path)
     print(md_path)
     counts = Counter(f.kind for f in found)
     for kind in ("empty_frontage", "deck", "sunken"):
         print(f"{kind}: {counts[kind]}")
+    print(f"drawn: {drawn_n}, accepted: {len(accepted)}")
 
 
 if __name__ == "__main__":
