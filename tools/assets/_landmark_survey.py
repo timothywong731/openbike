@@ -27,6 +27,12 @@ def _oid(i) -> str:
     return i if i.startswith("osm-") else f"osm-{i}"
 
 
+def _way(i):
+    """A plain id as an int (as districts.json); a split id such as osm-13132325-1 stays a string."""
+    r = _oid(i)[4:]
+    return int(r) if r.isdigit() else _oid(i)
+
+
 def _footprints(world: Path, ids) -> dict:
     """{id: footprint} by scanning every chunk once (ponytail: one-off CLI, no index; a building stored in several chunks is deduped)."""
     want, found = set(map(_oid, ids)), {}
@@ -58,7 +64,7 @@ def survey_site(name: str, ids: list, world: Path, lidar, toward=None) -> dict:
     if (world / "facades.json").exists():
         facades = json.loads((world / "facades.json").read_text(encoding="utf-8")).get("buildings", {})
     meta = next((facades[i] for i in map(_oid, ids) if i in facades), {})
-    return dict(ways=[int(_oid(i)[4:]) for i in ids], site=list(site), bearing=bearing, ground=round(ground, 2),
+    return dict(ways=[_way(i) for i in ids], site=list(site), bearing=bearing, ground=round(ground, 2),
                 ground_min=round(float(np.nanmin(dtm)), 2), eaves=round(eaves, 2), top=round(float(np.nanmax(dsm)), 2),
                 levels=max(1, round((eaves - ground) / 3.4)), outline=frame.outline(list(main_part.exterior.coords)),
                 grade=meta.get("grade"), nhle=meta.get("nhle"))

@@ -76,3 +76,11 @@ def test_grade_from_facades(world):
 def test_missing_id_raises(world):
     with pytest.raises(KeyError):
         ls.survey_site("a", ["osm-404"], world, Stub())
+
+
+def test_split_id_kept_as_string(world):
+    c = world / "chunks" / "1_3"
+    c.mkdir()
+    (c / "world.json").write_text(json.dumps({"buildings": [dict(id="osm-77-1", name="", footprint=sq(E0, N0 + 20), base_h=10, height_m=15, style="brick")]}))
+    s = ls.survey_site("a", ["osm-1", "osm-77-1"], world, Stub())
+    assert s["ways"] == [1, "osm-77-1"]
