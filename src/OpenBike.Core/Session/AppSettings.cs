@@ -19,13 +19,15 @@ namespace OpenBike.Core.Session;
 /// <param name="GroupLevelWkg">The pace group's level (one of PaceGroup.Levels; the game snaps any other value to the nearest).</param>
 /// <param name="CameraView">The ride camera: "Chase" | "FirstPerson" (parsed with CameraViews.Parse; unknown = Chase).</param>
 /// <param name="MenuFlyover">The live drone flight round London's landmarks behind the menus; off leaves the still.</param>
+/// <param name="RoamFromId">The destination a roam ride starts from (destinations.json id); null (or one the network can't reach) starts from
+/// the first reachable destination by name.</param>
 public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? BikeName, ulong? HrAddress, string? HrName, bool UseSimulatedBike,
     string? HrLinkPreset = nameof(LinkPreset.PowerOptimized),
     string? GhostReplay = nameof(Ghosts.GhostReplay.PersonalBest), // = LinkPresets.HrDefault
     bool AutoUpload = true, bool StravaEnabled = false, bool IntervalsEnabled = false,
     bool MusicOn = true, double MusicVolume = 0.6, double EffectsVolume = 0.8, double AmbienceVolume = 0.6, string WorldDetail = "High",
     string? RouteId = null, double DraftFeelPct = 100, string BotMode = "Off", double GroupLevelWkg = 2.5, string TimeOfDay = "GoldenHour",
-    string CameraView = "Chase", bool MenuFlyover = true) {
+    string CameraView = "Chase", bool MenuFlyover = true, string? RoamFromId = null) {
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 

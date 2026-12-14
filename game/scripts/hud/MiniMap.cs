@@ -12,7 +12,7 @@ public partial class MiniMap : Control {
   RouteMapModel? _model;
   MapOverview _context = MapOverview.Empty;
   MapView _view;
-  bool _follow;
+  bool _follow, _roam;
   Vector2 _dot, _start;
   MapLabel[] _names = [];
   Vector2[][] _orange = [];
@@ -53,27 +53,36 @@ public partial class MiniMap : Control {
         var p = e.Points[e.Points.Count / 2];
         return new MapLabel(e.RoadName, p.E, p.N, "street");
       });
-    _names = [.. context.Labels.Select(l => l.Text switch {
+    _names = Names(context, streets);
+    Rebuild(s.E, s.N);
+  }
+
+  static MapLabel[] Names(MapOverview context, IEnumerable<MapLabel> streets) => [.. context.Labels.Select(l => l.Text switch {
       "The Regent's Park" => l with { Text = "Regent’s Park" },
       "Royal Botanic Gardens, Kew" => l with { Text = "Kew Gardens" },
       _ => l
     }).Concat(Districts).Concat(streets).DistinctBy(l => l.Text, StringComparer.OrdinalIgnoreCase)];
-    Rebuild(s.E, s.N);
+
+  /// <summary>Roam (no route): the network context around the rider, no route line or start flag.</summary>
+  public void InitRoam(MapOverview context, double e, double n) {
+    (_context, _follow, _roam) = (context, true, true);
+    _names = Names(context, []);
+    Rebuild(e, n);
   }
 
   public override void _Notification(int what) {
-    if (what == NotificationResized && _model is not null) {
+    if (what == NotificationResized && (_model is not null || _roam)) {
       var p = _view.ToMap(_dot.X, _dot.Y);
       Rebuild(p.E, p.N);
     }
   }
 
   void Rebuild(double e, double n) {
-    if (_model is null) return;
+    if (_model is null && !_roam) return;
     _view = new MapView(e, n, 1, Size.X, Size.Y);
     _dot = Size/2;
     if (Size.X < 32 || Size.Y < 32) return;
-    _view = _follow ? _view with { PxPerM = Size.X/SpanM } : MapView.Fit(_model.RouteBounds(0), Size.X, Size.Y, 14);
+    _view = _follow ? _view with { PxPerM = Size.X/SpanM } : MapView.Fit(_model!.RouteBounds(0), Size.X, Size.Y, 14);
     // Leave a little more room north of the rider for the flag and gradient chip.
     if (_follow) _view = Follow(e, n);
     _dot = Project(e, n);
@@ -90,7 +99,7 @@ public partial class MiniMap : Control {
   }
 
   public void SetPosition(double e, double n) {
-    if (_model is null || Size.X < 32 || Size.Y < 32) return;
+    if ((_model is null && !_roam) || Size.X < 32 || Size.Y < 32) return;
     var p = Project(e, n);
     if (_dot.DistanceSquaredTo(p) < 1) return;
     if (_follow) {
@@ -103,7 +112,7 @@ public partial class MiniMap : Control {
   public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), RouteMap.Land);
 
   void DrawStreets() {
-    if (_model is null || Size.X < 32 || Size.Y < 32) return;
+    if ((_model is null && !_roam) || Size.X < 32 || Size.Y < 32) return;
     // Keep the drawing relative to a fixed origin until the next resize.
     _paper.Position = Vector2.Zero;
     foreach (var (rings, color) in new[] { (_context.Parks, RouteMap.ParkC), (_context.Water, RouteMap.WaterC) }) {
@@ -120,6 +129,7 @@ public partial class MiniMap : Control {
       }
     }
     if (roads.Count > 0) _paper.DrawMultiline([.. roads], RouteMap.CtxRoad, 1.1f, true);
+    if (_model is null) return;
     Vector2[] Line(string id) => [.. _model.Roads[id].Select(q => Project(q.E, q.N))];
     foreach (var id in _model.Roads.Keys.Except(_model.RouteRoads[0]))
       _paper.DrawPolyline(Line(id), new Color("c1d0e3"), 2.1f, true);
@@ -138,7 +148,7 @@ public partial class MiniMap : Control {
   }
 
   void DrawOverlay() {
-    if (_model is null || Size.X < 32 || Size.Y < 32) return;
+    if ((_model is null && !_roam) || Size.X < 32 || Size.Y < 32) return;
     var start = Project(_start.X, _start.Y);
     var top = start + new Vector2(0, -19);
     var font = GetThemeDefaultFont();
@@ -186,11 +196,13 @@ public partial class MiniMap : Control {
       }
       drawn++;
     }
-    _overlay.DrawLine(start, top, Ink, 3);
-    _overlay.DrawLine(start, top, Colors.White);
-    for (var x=0; x<4; x++) for (var y=0; y<3; y++)
-      _overlay.DrawRect(new Rect2(top + new Vector2(1+x*3, y*3), new Vector2(3,3)), (x+y)%2 == 0 ? Ink : Colors.White);
-    _overlay.DrawCircle(start, 3, Colors.White);
+    if (!_roam) {
+      _overlay.DrawLine(start, top, Ink, 3);
+      _overlay.DrawLine(start, top, Colors.White);
+      for (var x=0; x<4; x++) for (var y=0; y<3; y++)
+        _overlay.DrawRect(new Rect2(top + new Vector2(1+x*3, y*3), new Vector2(3,3)), (x+y)%2 == 0 ? Ink : Colors.White);
+      _overlay.DrawCircle(start, 3, Colors.White);
+    }
     _overlay.DrawCircle(_dot, 8, Ink);
     _overlay.DrawCircle(_dot, 6.8f, Ui.Orange);
     _overlay.DrawCircle(_dot, 4.6f, Colors.White);
