@@ -38,6 +38,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import palace
+from _lettering import outline
 
 ORIGIN = (529967.8, 180310.29)
 ANGLE = 1.084553
@@ -120,7 +121,7 @@ class ArchBatch(palace.Batch):
     def finish(self):
         """One mesh per material (three draw calls), each tone a face colour in the `Finish` attribute."""
         groups = defaultdict(lambda: ([], [], []))
-        for tone, (vertices, faces) in self.parts.items():
+        for tone, (vertices, faces, _) in self.parts.items():   # palace's tints: unused, the tones are vertex colours
             material, hexcode = TONES[tone]
             verts, polys, colours = groups[material]
             start = len(verts)
@@ -463,9 +464,34 @@ def return_wings(batch):
 
 
 ATTIC_FACE = -.55   # the blind attic stands back behind the balustrade; its end blocks come forward to the facade
+# The dedication's lines: (text, cap-height centre m OD, widest x-span m). Measured on the 1.3 lines in Blender's built-in font (size
+# .66 stretched 1.43x, baselines 26.35 and 25.60): the centre is the mid-height of all their vertices (capitals only, no descenders).
+DEDICATION = (("ANNO DECIMO EDWARDI SEPTIMI REGIS", 26.575, 17.377),
+              ("VICTORIAE REGINAE CIVES GRATISSIMI MDCCCCX", 25.825, 21.533))
 
 
-def attic(batch, scene):
+def buried(verts, faces, depth, cuts):
+    """outline's letters without their backs, which the attic hides, with outline steps under 20 degrees straightened (the
+    serifs' brackets, millimetres here), and cut at x in cuts, where the attic bends, so no face spans a bend: whole, the two lines
+    cost 13,200 triangles, and the arch has 42,700 of its 50,000."""
+    import bmesh
+    bm = bmesh.new()
+    vs = [bm.verts.new(v) for v in verts]
+    for f in faces:
+        if any(verts[i][2] > -depth / 2 + 1e-6 for i in f):
+            bm.faces.new([vs[i] for i in f])
+    bm.normal_update()   # dissolve_limit reads the face normals
+    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(20), verts=bm.verts[:], edges=bm.edges[:])
+    for x in cuts:
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0))
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.verts.index_update()
+    out = [v.co[:] for v in bm.verts], [tuple(v.index for v in f.verts) for f in bm.faces]
+    bm.free()
+    return out
+
+
+def attic(batch):
     """The centrepiece's blind attic over the arches to the LiDAR's 29.25 m, the bronze inscription on its Mall face."""
     band(batch, -4.74, 28.20, ATTIC, TOP - .15, "Limestone Shade", -.9, -.9)
     band(batch, -4.74, 28.20, TOP - .15, TOP - .03, "Lead", -.92, -.92)
@@ -480,22 +506,28 @@ def attic(batch, scene):
             box_at(batch, q, side, .30, (ATTIC + TOP - .37) / 2, (2.2, 1.24, TOP - .37 - ATTIC), "Limestone")
             box_at(batch, q, side, .59, TOP - .185, (2.6,1.18,.37), "Limestone Trim")
             medallion(batch, q, side, (PARAPET + TOP) / 2, 1.0, .93)
-    # Use Blender's built-in letter outlines and bend them continuously around the attic.
-    for z, line in ((26.35, "ANNO DECIMO EDWARDI SEPTIMI REGIS"),
-                    (25.60, "VICTORIAE REGINAE CIVES GRATISSIMI MDCCCCX")):
-        font = bpy.data.curves.new("Dedication", "FONT")
-        font.body = line
-        font.size = .66
-        font.resolution_u = 1
-        font.align_x = "CENTER"
-        obj = bpy.data.objects.new("Dedication", font)
-        scene.collection.objects.link(obj)
-        mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-        vertices = [(*face(11.9 + v.co.x * 1.43, 1, ATTIC_FACE + .013 + v.co.z), z + v.co.y) for v in mesh.vertices]
-        batch.mesh(vertices, [tuple(reversed(p.vertices)) for p in mesh.polygons], "Bronze")
-        bpy.data.objects.remove(obj, do_unlink=True)
-        bpy.data.meshes.remove(mesh)
-        bpy.data.curves.remove(font)
+    # The bronze dedication in Cinzel on the attic's Mall face, which band() draws straight between its corners at the stations:
+    # the letters run along that face by arc length from q = 11.9 (q itself runs up to 12 % short of it on the steeper stretches,
+    # and bends sharply in offset at the corners), cut at its corners, backs 2 cm inside it and fronts 1.5 cm proud.
+    qs = [-4.73, *(q for q in STATIONS if -4.73 < q < 28.19), 28.19]
+    corners = [face(q, 1, ATTIC_FACE) for q in qs]
+    arc = [0]
+    for a, b in zip(corners, corners[1:]):
+        arc.append(arc[-1] + (b - a).length)
+    k = bisect.bisect_right(qs, 11.9) - 1
+    start = arc[k] + (arc[k + 1] - arc[k]) * (11.9 - qs[k]) / (qs[k + 1] - qs[k])
+
+    def on_attic(lx, ly, lz):
+        s = start + lx
+        i = max(0, min(len(arc) - 2, bisect.bisect_right(arc, s) - 1))
+        a, b = corners[i], corners[i + 1]
+        t = (b - a).normalized()
+        return (*(a.lerp(b, (s - arc[i]) / (arc[i + 1] - arc[i])) + Vector((-t.y, t.x)) * (lz - .0025)), ly)
+
+    for line, centre, span in DEDICATION:
+        cap = .48 * min(1, span / outline(line, "roman", .48, .035, log=False)[2])
+        verts, faces = buried(*outline(line, "roman", cap, .035)[:2], .035, [s - start for s in arc])
+        batch.mesh([on_attic(lx, centre + ly, lz) for lx, ly, lz in verts], [tuple(reversed(f)) for f in faces], "Bronze")
     p = face(12.05, 1, -3.4)
     batch.cylinder((*p, TOP - .2), .072, POLE + .2, "Limestone Trim", .036, sides=8)
     batch.ellipsoid((*p, TOP + POLE), (.098,.098,.105), "Gilt")
@@ -623,7 +655,7 @@ def main():
     batch = ArchBatch("Admiralty Arch")
     sweep(batch)
     return_wings(batch)
-    attic(batch, scene)
+    attic(batch)
     gate(batch)
     batch.finish()
     verify(batch, arch, edge)
