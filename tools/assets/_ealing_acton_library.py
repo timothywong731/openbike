@@ -14,11 +14,13 @@ Acton High Street - 2025-08-29.jpg"; not traced or measured). The building is a 
 Heights from the EA 1 m LiDAR (ealing_survey.json and the DSM across the plan): the front block under the gable (x -10.8 to 2.4)
 has eaves at about 27.1 m OD and its ridge at 32.4, running back from the front to a rear gable 9 m behind; the front gable's
 chimney tops out at 35.0 and the rear gable's broad stack at 35.35 (the survey's top); the east range's parapet is at about 27.5;
-the hall behind is flat at 26.6. The bays stand about 1.2 m proud of the outline's front (the DSM's front edge), 9.5 m high.
+the hall behind is flat at 26.6. The bays are full-height two-storey projections (not porches), about 1.2 m proud of the outline's front
+(the DSM's front edge) and 9.5 m high.
 The outline is turned 0.19 degrees off the survey frame: the model is built square to it and turned back. Built by
 ealing_landmarks.py.
 """
 import math
+from contextlib import contextmanager
 
 NAME = "acton-library"
 INSCRIPTIONS = [("PASSMORE EDWARDS PUBLIC LIBRARY", "Historic England list entry 1390680: the cartouche over the eastern bay's entrance"),
@@ -96,7 +98,7 @@ def build(p):
     box(m, GC - 1.0, GC + 1.0, REAR + .1, REAR + 1.4, RIDGE - 1.0, p["top"] - .35, BRICK)
     box(m, GC - 1.15, GC + 1.15, REAR - .05, REAR + 1.55, p["top"] - .35, p["top"], BATH)
 
-    @__import__("contextlib").contextmanager
+    @contextmanager
     def street():
         """The High Street front: local x = -(frame x), local -y toward the pavement (civic's wall convention), y = 0 the wall."""
         start = len(m.verts)
@@ -168,6 +170,8 @@ def build(p):
         for side, cx in (("east", GC + 3.4), ("west", GC - 3.4)):
             x0, x1 = cx - BAY_W / 2, cx + BAY_W / 2
             bd = -BAY_D
+            # the bays' bottoms sit 1 cm apart from each other and from the plinth and bodies (base + 0 to .04), so no two hidden
+            # bottom faces are coplanar (the QA counts those as z-fighting)
             fbox(x0, x1, bd, .1, base + .05 + (.01 if side == "west" else 0), EAVES - .25, BATH)
             # ground floor: an arched doorway (the entrance in the east bay, the librarian's former door in the west)
             opening(m, -cx, bd, FL, 1.6, 3.0, "wood-dark", arch=6, trim=BATH)
