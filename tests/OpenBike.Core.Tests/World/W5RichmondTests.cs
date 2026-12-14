@@ -63,6 +63,11 @@ public class W5RichmondTests
     [InlineData("osm-55458978")]    // Museum No. 1, in Kew Gardens across Kew Road
     [InlineData("osm-158513353")]   // the church on Kew Road
     [InlineData("osm-477667819")]   // The Roebuck, a pub: the shared pub front
+    [InlineData("osm-648419141")]   // St Elizabeth of Portugal, a church with no tags
+    [InlineData("osm-648419140")]   // The Vineyard Life Church
+    [InlineData("osm-91030899")]    // Richmond Old Town Hall, tagged shop=food
+    [InlineData("osm-432769892")]   // Orange Tree Theatre
+    [InlineData("osm-432809894")]   // Odeon Richmond Studio
     public void Institutions_gardens_and_pubs_keep_the_shared_rules(string id)
     {
         var (b, site) = Buildings.Value[id];

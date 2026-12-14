@@ -9,11 +9,17 @@ public static class Richmond
 {
     static bool House(FacadeTags? t) => t?.Use is "house" or "residential" or "detached" or "semidetached_house" or "terrace" or "apartments";
 
+    // Named churches, halls, theatres and cinemas whose OSM tags don't say so (St Elizabeth of Portugal, the Old Town Hall with a
+    // stray shop tag, the Orange Tree Theatre, the Odeon studio).
+    static readonly System.Text.RegularExpressions.Regex Institution = new(
+        @"\b(Church|Chapel|Cathedral|Abbey|Priory|Temple|Mosque|Synagogue|Meeting House|Town Hall|Hall of|Theatre|Cinema|Odeon|Museum)\b|^St\.? ",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
     public static (LondonBay Bay, int? Elevation, double Pitch)? Style(Building b, FacadeTags? tags, string road, double east, double north,
         double width, uint seed)
     {
         // Churches, stations, schools, hotels, offices, Kew Gardens' glasshouses and the big modern blocks keep the shared rules.
-        if (width < 3 || b.HeightM > 16 || b.Style == "civic" || tags?.Shop == "pub" ||
+        if (Institution.IsMatch(b.Name ?? "") || width < 3 || b.HeightM > 16 || b.Style == "civic" || tags?.Shop == "pub" ||
             tags?.Use is "church" or "chapel" or "school" or "hotel" or "office" or "train_station" or "garage" or "garages" or "shed"
                 or "warehouse" or "industrial" or "glasshouse" or "laboratory" or "visitor_centre" or "pavilion" or "roof" ||
             b.Style == "modern" && (b.HeightM > 13 || width > 25)) return null;

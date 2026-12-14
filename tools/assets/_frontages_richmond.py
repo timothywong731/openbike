@@ -190,8 +190,9 @@ def villa(floors, roof, wall="stock", hand=1):
         section = [(.32, h-.01), (-1.96, top), (-2.27, top), (-2.27, h-.01)]
         b.add([(u, y, z) for u in (-w/2+.01, w/2-.01) for y, z in section],
               [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "slate")
-        b.add([(x+u, y, z) for y in (-1.98, .91) for u, z in [(-1.6, h-.15), (1.6, h-.15), (0, top+.02)]],
-              [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], wall)
+        cross = [(x+u, y, z) for y in (-1.98, .91) for u, z in [(-1.6, h-.15), (1.6, h-.15), (0, top+.02)]]
+        b.add(cross, [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1)], wall)          # the cross-gable's ends: brick
+        b.add(cross, [(1, 4, 5, 2), (2, 5, 3, 0)], "slate")               # its two slopes: slate
         for sign in (-1, 1):
             b.beam((x+sign*1.71, .95, h-.2), (x, .95, top+.09), .102, "sash", 4)
         b.box(x, .9, h+.25, .5, .06, .6, "reveal")   # an attic vent in the gable
