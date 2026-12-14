@@ -122,6 +122,11 @@ public static class LondonFacades
         ["Aldwych"] = new([(Stone, 80), (Red, 15), (Modern, 5)], .35, .55, Stone, Palazzi: true, Domes: .3),
         ["Shaftesbury Avenue"] = new([(Red, 45), (Stone, 40), (Stock, 15)], .9, .55, Stone, Domes: .35),
         ["Charing Cross Road"] = new([(Red, 40), (Stone, 30), (Stock, 25), (Modern, 5)], .95, .4, Stone),
+        // W5 palace-tottenham-court-road (ruling R10): Covent Garden's route streets, four storeys of stock brick and cream stucco
+        // over shopfronts (Garrick Street's slate mansards), so their own edges front the covent-garden district's walls.
+        ["Bedford Street"] = new([(Stock, 45), (Stucco, 35), (Red, 15), (Modern, 5)], .85, .35, Stucco),
+        ["Garrick Street"] = new([(Stucco, 45), (Stock, 40), (Red, 10), (Modern, 5)], .8, .6, Stucco),
+        ["Cranbourn Street"] = new([(Stock, 45), (Stucco, 25), (Red, 20), (Modern, 10)], .95, .35, Stucco),
         ["High Holborn"] = new([(Stone, 45), (Red, 25), (Modern, 30)], .7, .35, Stone),
         ["Newgate Street"] = new([(Stone, 55), (Modern, 30), (Glass, 15)], .45, .2, Stone),
         ["St Paul's Churchyard"] = new([(Stone, 85), (Modern, 15)], .4, .25, Stone),

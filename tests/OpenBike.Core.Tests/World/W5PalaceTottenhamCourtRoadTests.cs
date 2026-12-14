@@ -35,6 +35,23 @@ public class W5PalaceTottenhamCourtRoadTests
         Assert.Equal((LondonBay.CoventGardenShop, (int?)elevation, 5.4), Style("covent-garden", id, e, n, 12.8, "brick",
             new FacadeTags(Street: street, Levels: 4, Material: material, Colour: colour, Roof: roof)));
 
+    /// <summary>Ruling R10: Bedford Street has a street profile, so the route's own bedford-street edge is a main road and the
+    /// Bedford Street building facing it takes the covent-garden district's wall (before, Facing found no road there).</summary>
+    [Fact]
+    public void A_Bedford_Street_building_fronts_the_route_with_a_Covent_Garden_shop()
+    {
+        const string id = "osm-558576334";   // 44 Bedford Street
+        double e = 530300, n = 180700;
+        var road = new GraphEdge("bedford-street", "Bedford Street", "a", "b",
+            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2 * i, n - 10, 0, 0, 0, 0, "bedford-street", 2 * i, 1))],
+            100, 8);
+        var shop = new Building(id, "", [[e - 5, n], [e + 5, n], [e + 5, n + 8], [e - 5, n + 8]], 0, 12.8, "brick");
+        var tags = new LondonFacadeData(new() { [id] = new FacadeTags("Bedford Street", Levels: 4, Material: "brick", Colour: "stock",
+            Roof: "flat") });
+        var walls = new LondonFrontages([road], null, tags).Walls(shop).ToArray();
+        Assert.Contains(walls, w => w.Bay == LondonBay.CoventGardenShop && w.Elevation == 0 && w.OutNorth < -.9);
+    }
+
     [Fact]
     public void Pubs_sited_fronts_landmarks_and_churches_keep_the_shared_rules()
     {
