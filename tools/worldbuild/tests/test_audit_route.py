@@ -82,6 +82,14 @@ def test_ranked_order():
     assert ranked([a, b, c]) == [c, b, a]
 
 
+def test_ranked_interleaves_kinds_within_a_severity():
+    big = Finding("r", 900, 0, 0, "empty_frontage", 3, "x", "c1", 5000.0)
+    mid = Finding("r", 100, 0, 0, "empty_frontage", 3, "x", "c2", 800.0)
+    deck = Finding("r", 500, 0, 0, "deck", 3, "x", "w1", 6.0)
+    low = Finding("r", 10, 0, 0, "deck", 2, "x", "w2", 9.0)
+    assert ranked([big, mid, deck, low]) == [deck, big, mid, low]
+
+
 def test_writers_follow_contract(tmp_path):
     f = Finding("r", 12.34, 5.0, 6.0, "sunken", 3, "drop 5.0 m", "way-1", 5.0)
     live = lambda r, m: f"u{m}"

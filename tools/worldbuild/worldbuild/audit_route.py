@@ -133,7 +133,13 @@ def dedupe(findings: list[Finding]) -> list[Finding]:
 
 
 def ranked(findings) -> list[Finding]:
-    return sorted(findings, key=lambda f: (-f.severity, -f.magnitude, f.along_m))
+    """Severity first; within it the kinds interleave (magnitude is m² for frontage, m otherwise): each finding's rank by
+    magnitude within its (kind, severity), then along_m."""
+    groups: dict[tuple, list[Finding]] = {}
+    for f in findings:
+        groups.setdefault((f.kind, f.severity), []).append(f)
+    rank = {id(f): i for g in groups.values() for i, f in enumerate(sorted(g, key=lambda f: -f.magnitude))}
+    return sorted((f for g in groups.values() for f in g), key=lambda f: (-f.severity, rank[id(f)], f.along_m))
 
 
 def write_csv(path: Path, findings, live: Callable[[str, float], str]) -> None:
@@ -263,18 +269,23 @@ def raised_roads(world: Path, bbox):
     return shapely.union_all(parts)
 
 
+@lru_cache(maxsize=8)
+def footprints(world: Path, bbox):
+    """The chunk building and arch footprints (replaced buildings too: their model stands on the footprint), buffered
+    PLACED_PAD_M."""
+    feet = {i: f for _, _, c in _chunks(world, bbox) for i, f in c[1].items()}
+    return shapely.union_all(shapely.buffer(shapely.make_valid([shapely.Polygon(f) for f in feet.values()]), PLACED_PAD_M))
+
+
 def drawn(world: Path, bbox):
-    """What the game stands near the road: chunk building and arch footprints (replaced buildings too: their model stands
-    on the footprint), the manifests' asset sites and the raised roads."""
+    """What the game stands near the road: the footprints, the manifests' asset sites and the raised roads."""
     # ponytail: hand-placed game/world/london_p1/*.tscn content is not read; it sits at the Palace and
     # Trafalgar, where the spec's gaps are not
-    feet = {i: f for _, _, c in _chunks(world, bbox) for i, f in c[1].items()}
     sites = [s for f in sorted((world.parents[1] / "assets/manifest").glob("*.json"))
              for s in _sites(json.loads(f.read_bytes()))]
     return shapely.union_all(np.concatenate([
-        shapely.buffer(shapely.make_valid([shapely.Polygon(f) for f in feet.values()]), PLACED_PAD_M),
-        shapely.buffer(shapely.points(np.asarray(sites, dtype=float).reshape(-1, 2)), SITE_RADIUS_M),
-        [raised_roads(world, bbox)]]))
+        [footprints(world, bbox), raised_roads(world, bbox)],
+        shapely.buffer(shapely.points(np.asarray(sites, dtype=float).reshape(-1, 2)), SITE_RADIUS_M)]))
 
 
 def tree_mask(world: Path, bbox):
@@ -362,8 +373,8 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
         lidar.ensure(reach.bounds, raw / "lidar" / kind, kind, geom=reach)
     placed = drawn(world, reach.bounds)
     shapely.prepare(placed)
-    decks = raised_roads(world, reach.bounds)
-    shapely.prepare(decks)
+    built = shapely.union_all([raised_roads(world, reach.bounds), footprints(world, reach.bounds)])
+    shapely.prepare(built)
     stops = shapely.points(pts[:, :2])
     lift = pts[:, 2] - game_ground(world, pts[:, :2])   # the street over the game's ground: 0 where the road is burned in
 
@@ -388,8 +399,9 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
         on_route, at_way = nearest_points(line, way)
         e, n = at_way.x, at_way.y
         if way_kind(tags) == "deck":
-            # Samples on a road the game raises are drawn; a way mostly on one is the game's bridge, not a missing deck.
-            free = ~shapely.contains_xy(decks, s[:, 0], s[:, 1])
+            # Samples on a road the game raises or in a footprint it draws are drawn (a building's DSM is its roof): a way
+            # mostly on them is the game's bridge or a walk through a building, not a missing deck.
+            free = ~shapely.contains_xy(built, s[:, 0], s[:, 1])
             if free.sum() < len(s) / 2:
                 continue
             s = s[free]
