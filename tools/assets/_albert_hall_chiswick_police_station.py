@@ -27,7 +27,7 @@ import math
 NAME = "chiswick-police-station"
 INSCRIPTIONS = [("POLICE", "Owner's direction (W5 brief): plain POLICE where the station's name is lettered on the brick end bay "
                            "(geograph 823076); the blue lamp per the same photograph")]
-PALETTE = {"cpol-brick": "9e5440", "cpol-panel": "b4ada5", "cpol-concrete": "c3bcb1", "cpol-frame": "dddad3", "cpol-dark": "3e464f",
+PALETTE = {"cpol-brick": "8f4836", "cpol-panel": "a8a8a4", "cpol-concrete": "a39f98", "cpol-frame": "dddad3", "cpol-dark": "3e464f",
            "cpol-roof": "7a7374", "cpol-door": "2d4c98", "cpol-lamp": "26389a", "cpol-letter": "ece6d8",
            "cpol-louvre": "86807f"}
 
@@ -74,15 +74,17 @@ def build(p):
         if ww > 1.7:
             box(m, x - .03, x + .03, y - .1, y - .05, z + .4, z + h - .14, "cpol-frame")
 
-    def bands(x0, x1, zs, n, y=0.0, skip=lambda x0, x1, z: False, brick_first=True):
-        """n windows between n + 1 (or n - 1) storey-high brick panels across x0..x1, on each band in zs."""
+    def bands(x0, x1, zs, n, y=0.0, skip=lambda x0, x1, z: False, brick_first=True, first=1.0):
+        """n windows between n + 1 (or n - 1) storey-high brick panels across x0..x1, on each band in zs; the first panel first
+        times as wide as the others."""
         nb = n + 1 if brick_first else n - 1
-        ww = min(2.0, (x1 - x0) / (n + .6 * nb))
-        bw = (x1 - x0 - n * ww) / nb if nb else 0
+        share = nb - 1 + first if brick_first else nb
+        ww = min(2.0, (x1 - x0) / (n + .6 * share))
+        bw = (x1 - x0 - n * ww) / share if nb else 0
         x = x0
         for k in range(n + nb):
             is_brick = (k % 2 == 0) == brick_first
-            u = bw if is_brick else ww
+            u = (bw * (first if k == 0 else 1)) if is_brick else ww
             for z in zs:
                 if skip(x, x + u, z):
                     continue
@@ -144,22 +146,32 @@ def build(p):
     # ---- the front ----
     with wall(m, v[11], v[0]) as w:
         # upper floors: brick panels and windows on the three bands; the east wing's two
-        bands(XE, XENT, zbs, 5)
+        bands(XE, XENT, zbs, 5, first=2.25)
         box(m, -XW - .04, -XW + 1.15, -.07, .05, zbs[0] - .5, zbs[1] + GLAZED, "cpol-brick")
-        for z in zbs[:2]:
-            window((-XW + 1.2 + XE) / 2, XE - (-XW + 1.2) - .12, z, .03)
+        window((-XW + 1.2 + XE) / 2, XE - (-XW + 1.2) - .12, zbs[0], .03)
+        # the open stair's landing on the second floor: a dark opening behind a railing
+        x0, x1, z = -XW + 1.2, XE - .06, zbs[1]
+        box(m, x0, x1, -.02, .08, z - .5, z + GLAZED + .2, "cpol-dark")
+        k = max(2, int((x1 - x0 - .1) / .2))
+        for i in range(k + 1):
+            x = x0 + .05 + (x1 - x0 - .1) * i / k
+            box(m, x - .0125, x + .0125, -.16, -.135, z - .52, z + .5, "iron")
+        box(m, x0 + .02, x1 - .02, -.18, -.12, z + .48, z + .54, "iron")
+        box(m, x0 + .02, x1 - .02, -.17, -.13, z - .4, z - .36, "iron")
         # the entrance bay: three units on each band, a sculpted concrete balcony front over each centre unit
         for z in zbs:
             cx = XENT + 2.98
             window(XENT + .83, 1.45, z)
             window(cx, 2.7, z)
             window(XENT + 5.43, 1.95, z)
-            box(m, cx - 1.45, cx + 1.45, -.85, .05, z - .53, z + .43, "cpol-concrete")
+            box(m, cx - 1.45, cx + 1.45, -.5, .05, z - .53, z + .43, "cpol-concrete")
             for x0, x1, z0, z1 in ((-1.4, -.95, -.5, .4), (-.65, -.4, -.05, .4), (-.1, .55, -.5, .4), (.7, .95, -.5, .05),
                                    (1.0, 1.4, -.5, .4)):
-                box(m, cx + x0, cx + x1, -1.0, -.8, z + z0, z + z1, "cpol-concrete")
-        # the brick end bay, over the undercroft, wrapping the corner; POLICE where the station's name is lettered
-        box(m, XEND, XW + .06, -.1, .05, g + UNDER - .05, eave - .02, "cpol-brick")
+                box(m, cx + x0, cx + x1, -.9, -.45, z + z0, z + z1, "cpol-concrete")
+        # the brick end bay, over the undercroft, wrapping the corner: a storey-high panel on each floor, the spandrel bands
+        # crossing it; POLICE where the station's name is lettered
+        for z0, z1 in ((g + UNDER - .05, zbs[0] + GLAZED), (zbs[1] - .5, zbs[1] + GLAZED), (zbs[2] - .5, eave - .02)):
+            box(m, XEND, XW + .06, -.1, .05, z0, z1, "cpol-brick")
         inscription(m, "POLICE", 3.2, -.1, g + 3.8, "cpol-letter", x=XEND + 2.0, font="sans", cap=.42)
         box(m, XW - .5, XW - .03, .03, .5, base + .02, g + UNDER + .02, "cpol-brick")      # the corner pier
         opening(m, XEND + 1.6, 2.5, g + .02, 2.6, 2.7, "cpol-dark", trim="cpol-frame")     # the undercroft's glazed back
