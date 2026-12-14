@@ -31,6 +31,7 @@ SCREEN = 30.7         # the screens' and the gold panelling's foot
 MAIN = 53.65          # the main block's roof (DSM 53.6)
 BODY = 49.55          # the frame's top over the setbacks (DSM 49.6 front, 48.8-49 plaza)
 LINK = 3.2            # metres north of the wall line 10-11-2-3 where the main block starts
+BAY = 1.3             # the screen building's frame plane: metres proud of the wall, so the screens stand back in deep bays
 
 
 def _otn_frame(a, b):
@@ -75,28 +76,33 @@ def _otn_ribbed(m, f, u0, u1, z0, z1, proud=.35):
         _otn_box(m, f, u - .05, u + .05, -proud - .15, -proud + .05, z0 + .04, z1 - .05, "otn-rib")
 
 
-def _otn_shopfront(m, f, u0, u1, base, pitch=3.0, fascia="otn-gold"):
+def _otn_shopfront(m, f, u0, u1, base, pitch=3.0, fascia="otn-gold", proud=.75):
     """The ground storey: dark shop glass between black mullions, the gold fascia over it."""
     _otn_box(m, f, u0, u1, -.1, .15, base + .03, FLOOR, "window-dark", True)
     k = max(1, round((u1 - u0) / pitch))
     for i in range(k + 1):
         u = u0 + (u1 - u0) * i / k
         _otn_box(m, f, u - .12, u + .12, -.3, .11, base + .04, FLOOR + .05, "otn-black")
-    _otn_box(m, f, u0 - .02, u1 + .02, -.75, .13, FLOOR - .02, SCREEN, fascia)
+    _otn_box(m, f, u0 - .02, u1 + .02, -proud, .13, FLOOR - .02, SCREEN, fascia)
 
 
 def _otn_screen(m, f, u0, u1, z0, z1, color):
-    """A giant screen seen through its glazed bay: a bright flat panel in a dark bezel."""
-    _otn_box(m, f, u0, u1, -.04, .12, z0, z1, "otn-bezel")
-    _otn_box(m, f, u0 + .25, u1 - .25, -.08, .09, z0 + .25, z1 - .25, color, True)
+    """A giant screen standing back in its deep glazed bay: a bright flat panel in a dark bezel on the wall, the bay's gold
+    returns at its sides and a black soffit over it, BAY deep."""
+    _otn_box(m, f, u0 + .3, u1 - .3, -.04, .12, z0, z1 - .55, "otn-bezel")
+    _otn_box(m, f, u0 + .55, u1 - .55, -.08, .09, z0 + .25, z1 - .8, color, True)
+    for a, b in ((u0, u0 + .3), (u1 - .3, u1)):
+        _otn_box(m, f, a, b, -BAY, .05, z0, z1 + .02, "otn-gold-dark")
+    _otn_box(m, f, u0 + .3, u1 - .3, -BAY, .06, z1 - .55, z1, "otn-black")
 
 
 def _otn_sawtooth(m, f, u0, u1, z0, z1, pitch=1.05):
-    """Gold blades turned 35 degrees across the facade over dark glazing (the screen building's upper storeys)."""
-    _otn_box(m, f, u0, u1, -.05, .14, z0, z1, "window-dark", True)
+    """Gold blades turned 35 degrees across the facade, in the frame plane over the dark glazing (the screen building's upper
+    storeys; the glazing stands BAY - 0.55 proud of the wall)."""
+    _otn_box(m, f, u0, u1, .55 - BAY, .14, z0, z1, "window-dark", True)
     k = max(1, int((u1 - u0) / pitch))
     for i in range(k):
-        _otn_fin(m, f, u0 + (u1 - u0) * (i + .5) / k, -.33, z0 + .03, z1 - .03, 1.15, .08, math.radians(35), "otn-gold")
+        _otn_fin(m, f, u0 + (u1 - u0) * (i + .5) / k, .22 - BAY, z0 + .03, z1 - .03, 1.15, .08, math.radians(35), "otn-gold")
 
 
 def _otn_tall_fins(m, f, u0, u1, z0, z1, pitch, depth, thick):
@@ -112,9 +118,9 @@ def _otn_pleats(m, f, u0, u1, z0, z1):
     """A gold pleated flank: blades folded alternately across the bay's side."""
     k = max(2, round((u1 - u0) / .5))
     step = (u1 - u0) / k
-    _otn_box(m, f, u0, u1, -.1, .12, z0, z1, "otn-gold-dark")
+    _otn_box(m, f, u0, u1, .2 - BAY, .12, z0, z1, "otn-gold-dark")
     for i in range(k):
-        _otn_fin(m, f, u0 + step * (i + .5), -.28, z0 + .02, z1 - .02, step * 1.25, .07,
+        _otn_fin(m, f, u0 + step * (i + .5), .02 - BAY, z0 + .02, z1 - .02, step * 1.25, .07,
                  math.radians(40 if i % 2 else -40), "otn-gold")
 
 
@@ -153,8 +159,8 @@ def outernet(p):
     S = [P[i] for i in (11, 12, 13, 14, 15, 16, 17, 18, 0, 1, 2)]
     main = clip(M, lambda q: wl(q) - LINK)
     link = clip(M, lambda q: LINK - wl(q))
-    upper = clip(clip(main, lambda q: 12.9 - q[0]), lambda q: q[0] + 8.5)           # flush to the front, set back from the plaza
-    upper_s = clip(clip(main, lambda q: -8.5 - q[0]), lambda q: 16.5 - q[1])       # set back 5 m over the front's south half
+    upper = clip(clip(main, lambda q: 12.9 - q[0]), lambda q: q[0] + 9.8)           # flush to the front, set back from the plaza
+    upper_s = clip(clip(main, lambda q: -9.8 - q[0]), lambda q: 16.5 - q[1])       # set back 5 m over the front's south half
     s_e = clip(S, lambda q: q[0] - 6.5)
     s_w = clip(clip(S, lambda q: 6.5 - q[0]), lambda q: q[0] + 4.6)
     s_ww = clip(S, lambda q: -4.6 - q[0])
@@ -182,37 +188,38 @@ def outernet(p):
     F = _otn_frame(P[4], P[5])
     L = F[6]
     assert 37 < L < 39, L
-    _otn_box(m, F, -.7, 1.3, -.75, .6, base + .01, 53.98, "otn-gold")                 # the gold corner pier, both screens' side
-    for u in (-.45, .05, .55, 1.05):
-        _otn_box(m, F, u - .04, u + .04, -.83, -.7, base + .05, 53.9, "otn-gold-dark")
-    _otn_shopfront(m, F, 1.3, 21.8, base)
+    _otn_box(m, F, -BAY - .15, 1.3, -BAY - .15, .6, base + .01, 53.98, "otn-gold")    # the gold corner pier, both screens' side
+    for u in (-1.2, -.6, 0, .6):
+        _otn_box(m, F, u - .04, u + .04, -BAY - .23, -BAY - .1, base + .05, 53.9, "otn-gold-dark")
+    _otn_shopfront(m, F, 1.3, 21.8, base, proud=BAY + .05)
     _otn_screen(m, F, 3.4, 19.6, SCREEN + .02, 42.4, "otn-screen-b")
     _otn_pleats(m, F, 1.3, 3.35, SCREEN + .03, 42.6)
     _otn_pleats(m, F, 19.65, 21.8, SCREEN + .03, 42.6)
-    _otn_sawtooth(m, F, 1.3, 21.85, 42.7, 52.3)
-    _otn_box(m, F, 1.25, 21.9, -.8, .2, 52.28, 53.88, "otn-black")                    # the top band
-    _otn_ribbed(m, F, 21.8, 23.2, base + .02, 53.95)
-    _otn_shopfront(m, F, 23.2, 36.6, base)
-    _otn_slit_panels(m, F, 23.2, 36.6, SCREEN + .01, 42.9, 4)
-    _otn_box(m, F, 23.2, 36.6, -.25, .16, 42.88, 48.75, "window-dark", True)             # the gold-framed glazing band
+    _otn_sawtooth(m, F, 1.3, 21.85, 42.4, 52.3)
+    _otn_box(m, F, 1.25, 21.85, -BAY - .12, .2, 52.28, 53.88, "otn-black")             # the top band
+    _otn_ribbed(m, F, 21.8, 24.6, base + .02, 53.95, proud=BAY)                        # the dividing pier, 2.8 m
+    _otn_shopfront(m, F, 24.6, 36.6, base)
+    _otn_slit_panels(m, F, 24.6, 36.6, SCREEN + .01, 42.9, 4)
+    _otn_box(m, F, 24.6, 36.6, -.25, .16, 42.88, 48.75, "window-dark", True)             # the gold-framed glazing band
     for i in range(7):
-        u = 23.45 + 13.0 * i / 6
+        u = 24.85 + 11.6 * i / 6
         _otn_box(m, F, u - .1, u + .1, -.5, -.2, 42.92, 48.72, "otn-gold")
-    _otn_box(m, F, 23.3, 36.5, -.47, -.22, 45.78, 45.9, "otn-gold")
-    _otn_box(m, F, 23.25, 36.55, -.55, .3, 48.7, 49.35, "otn-gold")
-    _otn_box(m, F, 23.1, 36.7, -.6, .35, 49.33, 49.9, "otn-black")
+    _otn_box(m, F, 24.7, 36.5, -.47, -.22, 45.78, 45.9, "otn-gold")
+    _otn_box(m, F, 24.65, 36.55, -.55, .3, 48.7, 49.35, "otn-gold")
+    _otn_box(m, F, 24.5, 36.7, -.6, .35, 49.33, 49.9, "otn-black")
     _otn_ribbed(m, F, 36.6, 37.85, base + .03, 50.1)
 
     # The plaza face (u 0 at its east end): from where the main block starts, a ribbed pier, tall fins, a pleat, the screen
     N = _otn_frame(P[3], P[4])
-    n0 = next(u / 10 for u in range(0, 240) if wl(_otn_pt(N, u / 10, 0)) >= LINK) + .1
-    _otn_ribbed(m, N, n0, n0 + 1.2, base + .02, BODY + .25)
-    _otn_shopfront(m, N, n0 + 1.2, 22.5, base)
-    _otn_tall_fins(m, N, n0 + 1.3, n0 + 6.6, SCREEN + .02, 41.6, .85, .9, .12)
+    n0 = LINK * N[6] / wl(P[4]) + .1             # wl runs linearly along the edge, from 0 at vertex 3 (on the wall line)
+    assert abs(wl(P[3])) < 1e-9 and 1 < n0 < 8, ("the plaza face's main-block start", n0, wl(P[3]))
+    _otn_ribbed(m, N, n0, n0 + 1.2, base + .02, BODY + .25, proud=BAY)
+    _otn_shopfront(m, N, n0 + 1.2, 22.5, base, proud=BAY + .05)
+    _otn_tall_fins(m, N, n0 + 1.3, n0 + 6.6, SCREEN + .02, 41.6, .85, BAY, .12)
     _otn_pleats(m, N, n0 + 6.6, n0 + 7.6, SCREEN + .03, 41.7)
     _otn_screen(m, N, n0 + 7.6, 22.45, SCREEN + .02, 41.55, "otn-screen-a")
-    _otn_sawtooth(m, N, n0 + 1.2, 22.5, 41.8, 47.8)
-    _otn_box(m, N, n0 + 1.15, 22.55, -.8, .2, 47.78, 49.75, "otn-black")
+    _otn_sawtooth(m, N, n0 + 1.2, 22.5, 41.55, 47.8)
+    _otn_box(m, N, n0 + 1.15, 22.55, -BAY - .12, .2, 47.78, 49.75, "otn-black")
 
     # The link: a black one-storey range on the courtyard strip
     lf = _otn_frame(*_otn_edge(link, lambda q: q[0]))
@@ -232,10 +239,22 @@ def outernet(p):
         lathe(m, x, y, [(42.25, .45), (43.0, 1.2), (43.9, .95), (44.4, .2)], "otn-leaf", sides=6)
 
     # Its St Giles end: gold panelling slit by windows over a shopfront, the black coping
+    # (the taller block west of x 6.5 is gold to its top, a glazed slot at its plaza corner; the lower range east of it)
     T = _otn_frame(P[17], P[18])
+    us = (6.5 - T[0]) / T[2]                      # where x 6.5 (the 45.4 / 41.8 step) meets the face
+    assert 6 < us < T[6] - 6, us
     _otn_shopfront(m, T, .3, T[6] - .3, base)
-    _otn_slit_panels(m, T, .3, T[6] - .3, SCREEN + .01, 41.0, 6)
-    _otn_box(m, T, .25, T[6] - .25, -.55, .3, 40.98, 42.05, "otn-black")
+    _otn_slit_panels(m, T, .3, us - 1.5, SCREEN + .01, 44.3, 2)
+    _otn_box(m, T, us - 1.5, us, -.5, .12, SCREEN + .02, 44.25, "window-dark", True)         # the glazed corner slot
+    for z in (34.6, 38.5, 42.4):
+        _otn_box(m, T, us - 1.52, us + .02, -.56, -.44, z - .05, z + .05, "otn-gold")
+    _otn_slit_panels(m, T, us, T[6] - .3, SCREEN + .01, 41.0, 4)
+    _otn_box(m, T, .25, us + .05, -.55, .3, 44.28, 45.62, "otn-black")
+    _otn_box(m, T, us, T[6] - .25, -.55, .3, 40.98, 42.05, "otn-black")
+    X = _otn_frame(*_otn_edge(s_w, lambda q: q[0]))                     # the taller block's face over the lower range's roof
+    assert abs(X[0] - 6.5) < 1e-6 and X[6] > 10, X
+    _otn_slit_panels(m, X, .1, X[6] - .1, 41.7, 45.3, 5)
+    _otn_box(m, X, 0, X[6], -.55, .3, 45.28, 45.6, "otn-black")
 
     # The plain sides (Denmark Place, the passage between the ranges): dark cladding with a window strip on each floor
     def strips(f, u0, u1, floors, z0=SCREEN + .6):
