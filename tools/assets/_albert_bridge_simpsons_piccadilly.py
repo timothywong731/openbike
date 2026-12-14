@@ -11,16 +11,19 @@ LiDAR: Piccadilly pavement 18.85 m OD, Jermyn Street 17.2 m; the stone front and
 46.2-46.5 m (eaves 46.55), the rear Jermyn Street stages stepping 35.4 / 40 / 43 / 47-48.5 m. The DSM top, 58.67 m, is a plant
 room on the 1962 extension (DSM 53.5-55 m over x -10..-3, y -11..10; the 58 m spot inside the outline's west edge at y 4-7),
 so the model reaches it without a cited top. The DSM sits about 2 m north of OSM's outline; the stages follow the DSM moved onto it.
-No lettering: the historic sign carries the firm's name, and the generic BOOKS is not on the front.
+Lettering: only the generic trade word BOOKS on the black fascia over the entrance (owner direction 2026-12-14); the historic
+sign carries the firm's name, so it is not modelled. Stone: the front's weathered Portland (photos about b5ab98), not the palette's.
 """
 import math
 
 from city_landmarks import box, ccw, clip, prism, rod, solid
+from _lettering import inscription
 from urban import KitMesh
 
-INSCRIPTIONS = {}
+INSCRIPTIONS = {"simpsons-piccadilly": [("BOOKS", "generic trade word, owner direction 2026-12-14")]}
 FINISH = {"simp-black": "232226", "simp-bronze": "3b342e", "simp-glassblock": "b8c4bd", "simp-concrete": "cdc6b8",
-          "simp-plant": "9d978f"}
+          "simp-plant": "9d978f", "simp-letter": "d9d6cf",
+          "simp-portland": "b9ae9a", "simp-portland-shade": "aca18d"}   # the front's weathered Portland (photos about b5ab98)
 
 G0 = 18.85                         # Piccadilly pavement (DTM 18.7-19.0)
 FASCIA = 23.9                      # top of the black marble shop storey
@@ -93,9 +96,9 @@ def simpsons(p):
     steps = []
     for y0, y1, top in ((-11, -16.5, 47.0), (-16.5, -18.0, 43.0), (-18.0, -21.5, 40.0), (-21.5, -30.0, 35.5)):
         steps.append((clip(clip(rear_w, lambda q, a=y0: a - q[1]), lambda q, b=y1: q[1] - b), top, y0))
-    for i, (poly, top, color) in enumerate([(east, 43.2, "portland"), (front, TERRACE, "portland-shade"), (north, ROOF, "portland-shade"),
-                             (core, ROOF, "portland-shade"), (tall, 54.5, "portland-shade"), (well, 27.0, "portland-shade"),
-                             (rear_e, 48.5, "portland")] + [(s, t, "portland") for s, t, _ in steps]):
+    for i, (poly, top, color) in enumerate([(east, 43.2, "simp-portland"), (front, TERRACE, "simp-portland-shade"), (north, ROOF, "simp-portland-shade"),
+                             (core, ROOF, "simp-portland-shade"), (tall, 54.5, "simp-portland-shade"), (well, 27.0, "simp-portland-shade"),
+                             (rear_e, 48.5, "simp-portland")] + [(s, t, "simp-portland") for s, t, _ in steps]):
         prism(m, poly, base - .02 * i, top, color)    # staggered feet: no two volumes share a bottom edge
 
     # Piccadilly ground storey: black marble piers, the shop glass, fascia and the cantilevered canopy
@@ -107,11 +110,18 @@ def simpsons(p):
         u = BAND[0] + (BAND[1] - BAND[0]) * k / 6
         lbox(m, F, u - .05, u + .05, .42, .6, base + .1, 22.88, "simp-bronze")
     lbox(m, F, BAND[0] - .1, BAND[1] + .1, -.05, .78, 22.85, FASCIA, "simp-black")
-    lbox(m, F, BAND[0] + .4, BAND[1] - .4, -1.9, .6, 22.55, 22.8, "simp-black")
+    door = (BAND[0] + BAND[1]) / 2                                      # the entrance bay: canopy and lettering over it
+    lbox(m, F, door - .2 * (BAND[1] - BAND[0]), door + .2 * (BAND[1] - BAND[0]), -1.9, .6, 22.55, 22.8, "simp-black")
+    t = KitMesh()
+    inscription(t, "BOOKS", 4.5, 0, 23.32, "simp-letter", font="sans", cap=.5)
+    base_v = len(m.verts)                    # inscription faces -y; turned so +x reads along u and -y faces out of the fascia
+    m.verts += [(*pt(F, door + x, -.02 + y), z) for x, y, z in t.verts]
+    m.faces += [tuple(base_v + i for i in face) for face in t.faces]
+    m.finishes += t.finishes
 
     # The stone side panels, the black strips that frame the bands, the bronze flagstaffs
-    lbox(m, F, .04, BAND[0] - .45, -.06, 1.0, FASCIA - .1, PARAPET + .3, "portland")
-    lbox(m, F, BAND[1] + .8, L - .04, -.06, 1.0, FASCIA - .1, CANOPY[1] - .05, "portland")
+    lbox(m, F, .04, BAND[0] - .45, -.06, 1.0, FASCIA - .1, PARAPET + .3, "simp-portland")
+    lbox(m, F, BAND[1] + .8, L - .04, -.06, 1.0, FASCIA - .1, CANOPY[1] - .05, "simp-portland")
     lbox(m, F, BAND[0] - .55, BAND[0] + .05, -.12, 1.08, FASCIA - .15, CANOPY[0] + .05, "simp-black")
     lbox(m, F, BAND[1] - .05, BAND[1] + .9, -.18, 1.05, FASCIA - .15, CANOPY[0] + .05, "simp-black")
     for u in ((BAND[0] - .45) / 2, (BAND[1] + .8 + L) / 2):
@@ -123,7 +133,7 @@ def simpsons(p):
     for k in range(5):
         z0 = FASCIA - .05 + k * PITCH
         z1 = PARAPET if k == 4 else z0 + APRON
-        wslab(m, F, u0, u1, [(.9, z0), (-.22, z0), (-.22, z0 + .12), (-.05, z1), (.9, z1)], "portland")
+        wslab(m, F, u0, u1, [(.9, z0), (-.22, z0), (-.22, z0 + .12), (-.05, z1), (.9, z1)], "simp-portland")
         if k == 4:
             break
         g0, g1 = z1 - .03, z0 + PITCH + .03
@@ -137,9 +147,10 @@ def simpsons(p):
                 lbox(m, F, u - .035, u + .035, .22, .4, g0 - .02, g1 + .02, "simp-bronze")
 
     # The recessed fifth floor and its full-width canopy, glass-block panels in its soffit
-    lbox(m, F, 2.3, BAND[1] + .3, 2.82, 3.1, 42.2, 45.4, "window-dark", True)
+    g0, g1 = 2.3, BAND[1] + .3
+    lbox(m, F, g0, g1, 2.82, 3.1, 42.2, 45.4, "window-dark", True)
     for k in range(1, 12):
-        u = 2.3 + (BAND[1] - 2.0) * k / 12
+        u = g0 + (g1 - g0) * k / 12
         lbox(m, F, u - .04, u + .04, 2.76, 2.95, 42.15, 45.45, "simp-bronze")
     lbox(m, F, .06, BAND[1] + .5, -.4, 3.05, *CANOPY, "simp-concrete")
     cols, rows = 14, 2
