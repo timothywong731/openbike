@@ -3,31 +3,36 @@ and Saunders where Shaftesbury Avenue meets Coventry Street; gutted behind its 1
 Renaissance block on a wedge of a site: two street fronts meeting in a round bow that faces the Circus, each front with a giant
 Corinthian portico of four columns under a low pediment, three arched bays between the portico and the bow (first-floor windows
 under arched recesses with oculi), an arcaded ground storey of shopfronts under a balustraded balcony, an attic storey over the
-main cornice, a row of statues on the attic parapet and the pediments, and a slate mansard with round-headed oculus dormers and
-iron cresting. No signage, no screens, no lettering.
+main cornice, and a slate mansard with round-headed oculus dormers and iron cresting. The bow is a broad curved turret of three
+bays with a balcony over its deep cornice. The statues that stood on the attic parapet and the pediments (2002 photograph below)
+have gone: the 2020 and 2022 photographs and geograph 7278201 (2022) show the parapet and the pediments' apexes and corners bare,
+so none are modelled. No signage, no screens, no lettering.
 
 Look from Wikimedia Commons photographs (look-only, never traced): "London Pavilion.jpg" (the bow, the Coventry Street portico and
 the bays between, the domed mansard over the bow), "Londoner Pavillon Piccadilly Circus London.jpg" (the Circus front square on:
-storey rhythm, the portico's three tall arched windows, the oculus dormers and the cresting), "London-pavilion-facade.jpg" (2002:
-the statues on the pediment and the attic parapet), "London Pavilion Piccadilly Circus London 2020.jpg" and "Body Worlds at the
-London Pavilion, Piccadilly Circus - geograph.org.uk - 7278201.jpg" (both fronts and the bow from the Circus).
+storey rhythm, the portico's three tall arched windows, the oculus dormers and the cresting; 2022-09-09, no statues),
+"London-pavilion-facade.jpg" (2002: statues then on the pediment and the attic parapet), "London Pavilion Piccadilly Circus
+London 2020.jpg" (2020-08-12, no statues) and "Body Worlds at the London Pavilion, Piccadilly Circus - geograph.org.uk -
+7278201.jpg" (2022: both fronts and the bow from the Circus, no statues). The Coventry Street portico's place is from the photos;
+the Shaftesbury Avenue portico is assumed to mirror it (three bays from the bow), as no photo found shows that front square on.
 
 Survey frame (albert_bridge_survey.json "london-pavilion"): x across, y along bearing 294.5 deg. OSM's outline is a wedge: +y is
 the Shaftesbury Avenue front (the route's street, its centreline 7-8 m out), the bow at its west end turns into the Coventry Street
 front that faces the Circus (south-west), and the long east side is Great Windmill Street. Heights from the EA LiDAR: pavement
 20.36 m OD (DTM median, 19.87 lowest), the mansard's flat top at the DSM eaves (46.17 m) and the cresting at the DSM top (47.3 m).
-Storey heights scaled from the photographs to those.
+Storey heights scaled from the photographs to those. The bow is filleted at 5 m radius (about 8 m across, as the photos show)
+rather than OSM's 2.8 m, so it stands up to 1.7 m inside OSM's corner nodes; a buried footing on OSM's outline carries those
+nodes down to the ground.
 """
 import math
 
-from city_landmarks import lathe, obox, prism, rod, solid
+from city_landmarks import lathe, prism, rod, solid
 from urban import KitMesh
 
 INSCRIPTIONS = {}
 GLASS = {"london-pavilion"}
-BUDGET = {"london-pavilion": 16500}   # over 15000 for the brief's row of statues: 27 figures (~4,600 triangles) and 8 giant columns
-FINISH = {"pavilion-cream": "e8d7b8",   # the painted stone (photos: warm cream)
-          "pavilion-shade": "cdbc9d"}   # recesses, the balustrade band, the tympana
+FINISH = {"pavilion-cream": "dccdb2",   # the painted stone (photos: a greyish cream)
+          "pavilion-shade": "bfad8f"}   # recesses, the balustrade bands, the tympana
 
 G = 20.36                    # pavement (DTM median)
 CREAM, SHADE, WIN = "pavilion-cream", "pavilion-shade", "window-dark"
@@ -35,7 +40,7 @@ BAY = 3.4                    # the arched bays' pitch
 COLS = (12.6, 16.4, 20.2, 24.0)     # the portico's columns, metres from the bow along each front
 PORTICO = (11.3, 25.3)               # its entablature and pediment
 MANSARD = (G + 22.85, .5, G + 25.81, 1.7)   # foot z, inset; top z, inset (top at the DSM eaves, 46.17 m)
-CORNERS = {"north": (1.6, 3), "bow": (3.0, 8), "south": (1.8, 3)}   # fillet radius at the wall, segments
+CORNERS = {"north": (1.6, 3), "bow": (5.0, 12), "south": (1.8, 3)}   # fillet radius at the wall, segments
 
 
 # ---- frames and rings ----------------------------------------------------------------------------------------------------------
@@ -133,26 +138,8 @@ def window(m, f, c, hw, z0, z1, frame_w=.18, cap=True):
         lbox(m, f, c - hw - frame_w - .12, c + hw + frame_w + .12, -.24, .17, z1, z1 + .3, CREAM)         # cornice head
 
 
-def figure(m, x, y, z, ang, raised):
-    """A draped standing statue 2.15 m tall on a 0.7 m pedestal, facing ang: one arm lifts a wreath over its head (raised) or
-    holds it out in front."""
-    c, s = math.cos(ang), math.sin(ang)
-    obox(m, x, y, .46, .46, z - .05, z + .65, ang, CREAM)
-    z += .65
-    lathe(m, x, y, [(z - .05, .34), (z + .25, .36), (z + 1.0, .25), (z + 1.25, .22), (z + 1.55, .3), (z + 1.68, .11),
-                    (z + 1.75, .14), (z + 1.98, .13), (z + 2.12, .04)], "portland", 6)
-    lx, ly, rx, ry = x - s * .27, y + c * .27, x + s * .27, y - c * .27      # shoulders, left and right of the facing
-    if raised:
-        hand = (lx + c * .1 - s * .1, ly + s * .1 + c * .1, z + 2.45)
-    else:
-        hand = (lx + c * .55, ly + s * .55, z + 1.35)
-    rod(m, (lx, ly, z + 1.5), hand, .065, "portland", 4)
-    lathe(m, hand[0], hand[1], [(hand[2] - .06, .17), (hand[2], .21), (hand[2] + .06, .17)], "portland", 6)    # the wreath
-    rod(m, (rx, ry, z + 1.5), (rx + c * .12, ry + s * .12, z + .85), .065, "portland", 4)
-
-
 def portico(m, f, u):
-    """Four giant Corinthian columns on pedestals at the balcony, the entablature and a low pediment with statues."""
+    """Four giant Corinthian columns on pedestals at the balcony, the entablature and a low pediment."""
     lo, hi = sorted((u(PORTICO[0]), u(PORTICO[1])))
     lbox(m, f, lo - .3, hi + .3, -1.95, .3, G + 6.2, G + 6.78, CREAM)                 # the balcony slab
     for k, s in enumerate(COLS):
@@ -179,9 +166,6 @@ def portico(m, f, u):
         past = mid + math.copysign(.35, mid - e)
         lslab(m, f, [(e, G + 17.86), (mid, G + 20.5), (past, G + 20.5 - .35 * 2.64 / abs(mid - e) - .03), (mid, G + 20.02),
                      (ei, G + 17.86)], -2.12 - dw, -1.62 + dw, CREAM)
-    for c, z in ((mid, G + 20.4), (lo + .35, G + 17.9), (hi - .35, G + 17.9)):      # apex and corner statues
-        x, y = pt(f, c, -1.55)
-        figure(m, x, y, z, math.atan2(-f[5], -f[4]), c == mid)
 
 
 def bay(m, f, c, arched):
@@ -222,8 +206,9 @@ def london_pavilion(p):
     base = p["ground_min"] - .3
     out = [tuple(v) for v in p["outline"]]
 
-    # Granite plinth on OSM's outline (every vertex down to the ground), the walls on the filleted wedge
-    prism(m, [(x + .14 * nx, y + .14 * ny) for (x, y), (nx, ny) in zip(out, normals(out))], base, G + .75, "granite")
+    # A thin footing on OSM's outline at the base, under the lowest ground (every node down to the DTM); walls on the filleted wedge
+    prism(m, out, base - .1, base + .015, "granite")
+    course(m, lines, [(-.14, base + .01), (-.14, G + .75)], "granite")
     course(m, lines, [(0, base + .02), (0, G + 22.0)], CREAM)
 
     # Courses round the block: ground-storey cornice and balcony, main entablature and cornice, attic cornice and blocking course
@@ -248,7 +233,7 @@ def london_pavilion(p):
         rod(m, (*a, 47.1), (*b, 47.1), .045, "iron", 4)
         rod(m, (*a, z1 + .45), (*b, z1 + .45), .035, "iron", 4)
 
-    # The street fronts: arched bays from the bow to the portico, the portico, plainer bays beyond, statues on the parapet
+    # The street fronts: arched bays from the bow to the portico, the portico, plainer bays beyond
     street, bow = fronts(lines)
     for f, u in street:
         L = f[6]
@@ -270,23 +255,21 @@ def london_pavilion(p):
         portico(m, f, u)
         for s in near + far + [(PORTICO[0] + PORTICO[1]) / 2 + d for d in (-4.0, 4.0)]:
             dormer(m, f, u(s), MANSARD)
-        stat = [s for s in piers if not PORTICO[0] - .5 < s < PORTICO[1] + .5] + [PORTICO[0] - .4, PORTICO[1] + .4]
-        for k2, s in enumerate(stat):
-            x, y = pt(f, u(s), .2)
-            figure(m, x, y, G + 22.98, math.atan2(-f[5], -f[4]), k2 % 2 == 0)
 
-    # The bow: ground-storey doorway, a window and oculus over it, the attic window, a statue over it
-    mid = len(bow) // 2
-    bf = frame(bow[mid - 1], bow[mid + 1])
-    c = bf[6] / 2
-    lslab(m, bf, arch(c, 1.0, G + .8, G + 4.0), -.12, .3, WIN, True)
-    window(m, bf, c, .62, G + 8.4, G + 11.2)
-    lslab(m, bf, disc(c, G + 13.0, .62), -.12, .2, CREAM)
-    lslab(m, bf, disc(c, G + 13.0, .4), -.15, .22, WIN, True)
-    window(m, bf, c, .5, G + 14.7, G + 15.6, .12, False)
-    window(m, bf, c, .5, G + 18.5, G + 20.5, .12, False)
-    x, y = pt(bf, c, .2)
-    figure(m, x, y, G + 22.98, math.atan2(-bf[5], -bf[4]), True)
+    # The bow: three bays on every storey, a deep cornice with a balcony on it, pilasters between the bays
+    for i in (2, 6, 10):
+        bf = tangent(bow, i)
+        lslab(m, bf, arch(1.0, 1.0 if i == 6 else .9, G + .8, G + 4.0), -.12, .3, WIN, True)
+        lbox(m, bf, .8, 1.2, -.18, .1, G + 4.85, G + 5.55, CREAM)                    # keystone
+        window(m, bf, 1.0, .62, G + 8.4, G + 11.2)
+        window(m, bf, 1.0, .55, G + 12.6, G + 14.9)
+        window(m, bf, 1.0, .5, G + 18.5, G + 20.3)
+    for i in (4, 8):
+        pilaster(m, tangent(bow, i), 1.0)
+    sector(m, lines, [(.3, -.3, G + 17.22), (.3, -1.2, G + 17.62), (.3, -1.2, G + 18.08)], CREAM)          # the deep cornice
+    k = 2 * (CORNERS["bow"][1] + 1)                                                 # balcony: balustrade band, coping
+    sector(m, lines, [(-.92, -1.1, G + 18.02), (-.92, -1.1, G + 18.86), (-.86, -1.16, G + 18.86), (-.86, -1.16, G + 19.04)],
+           [CREAM] + [SHADE] * k + [CREAM] * (2 * k + 1))
 
     # Great Windmill Street: plain windows on every storey, a dormer over every other bay
     gf = frame(*top_edge(lines))
@@ -300,19 +283,19 @@ def london_pavilion(p):
     return m
 
 
-def normals(poly):
-    """Each vertex's outward mitre direction scaled so an offset of 1 moves both its edges 1 m out."""
-    out = []
-    for i, p1 in enumerate(poly):
-        p0, p2 = poly[i - 1], poly[(i + 1) % len(poly)]
-        n = []
-        for a, b in ((p0, p1), (p1, p2)):
-            length = math.dist(a, b)
-            n.append(((b[1] - a[1]) / length, -(b[0] - a[0]) / length))
-        sx, sy = n[0][0] + n[1][0], n[0][1] + n[1][1]
-        k = 2 / (sx * n[0][0] + sy * n[0][1] + sx * n[1][0] + sy * n[1][1])
-        out.append((sx * k, sy * k))
-    return out
+def tangent(arc, i):
+    """A frame touching the arc at its vertex i, u from -1 to 1 m about it running the arc's way, w inward."""
+    a, b = arc[i - 1], arc[i + 1]
+    length = math.dist(a, b)
+    tx, ty = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+    return frame((arc[i][0] - tx, arc[i][1] - ty), (arc[i][0] + tx, arc[i][1] + ty))
+
+
+def sector(m, lines, steps, color):
+    """A course round the bow only: (inner inset, outer inset, z) steps, its ends square to the fronts."""
+    _, s, c = lines
+    r, n = CORNERS["bow"]
+    solid(m, [[(*q, z) for q in corner(s, c, d1, r - d1, n) + corner(s, c, d0, r - d0, n)[::-1]] for d0, d1, z in steps], color)
 
 
 def top_edge(lines):
