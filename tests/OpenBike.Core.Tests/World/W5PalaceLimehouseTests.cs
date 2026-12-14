@@ -91,4 +91,26 @@ public class W5PalaceLimehouseTests
         Assert.NotNull(CableStreet.Style(new Building("osm-0", "", ring, 0, 9.6, "brick"), tags, "cable-street", 534705, 180890, 10, 1));
         Assert.Null(CableStreet.Style(new Building(id, "", ring, 0, 9.6, "brick"), tags, "cable-street", 534705, 180890, 10, 1));
     }
+
+    [Theory]
+    [InlineData("osm-78294", "norman-shaw-north")]
+    [InlineData("osm-297331784", "cleopatras-needle")]
+    [InlineData("osm-107643576", "st-martin-within-ludgate")]
+    [InlineData("osm-155419713", "st-mary-aldermary")]
+    [InlineData("osm-141329939", "st-margaret-pattens")]
+    [InlineData("osm-59213570", "all-hallows-by-the-tower")]
+    [InlineData("osm-54949420", "tower-hill-memorial")]
+    [InlineData("osm-166320158", "the-black-friar")]
+    [InlineData("osm-159590822", "unilever-house")]
+    [InlineData("osm-31116957", "institution-of-civil-engineers")]
+    [InlineData("osm-41981763", "st-georges-town-hall")]
+    [InlineData("osm-192357239", "st-mary-cable-street")]
+    [InlineData("osm-96563206", "cable-street-studios")]
+    public void A_landmark_replaces_its_osm_building_only_with_its_model(string id, string model)
+    {
+        Assert.Equal(model, NearbySite.ReplacedBy("london_p1", id));
+        Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));   // no GLB: the OSM building stays
+        Assert.True(NearbySite.Replaces("london_p1", id, new HashSet<string> { model }));
+        Assert.True(StreetFurniture.FaceM("london_p1", id, new HashSet<string> { model }, RegentsSet.Empty) > 0);
+    }
 }

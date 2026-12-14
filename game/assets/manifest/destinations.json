@@ -106,6 +106,19 @@
   {"id": "lombard-wharf", "name": "Lombard Wharf", "e": 526680.4, "n": 176381.2, "importance": 1, "cameo": null},
   {"id": "brompton-road-station", "name": "Brompton Road Station", "e": 527207.9, "n": 179185.7, "importance": 1, "cameo": null},
   {"id": "fortnum-and-mason", "name": "Fortnum & Mason", "e": 529305.9, "n": 180454.4, "importance": 1, "cameo": null},
-  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null}
+  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null},
+  {"id": "norman-shaw-north", "name": "Norman Shaw Building", "e": 530268.2, "n": 179808.9, "importance": 3, "cameo": null},
+  {"id": "cleopatras-needle", "name": "Cleopatra's Needle", "e": 530544.9, "n": 180517.4, "importance": 3, "cameo": null},
+  {"id": "st-martin-within-ludgate", "name": "St Martin within Ludgate", "e": 531804.3, "n": 181171.7, "importance": 3, "cameo": null},
+  {"id": "st-mary-aldermary", "name": "St Mary Aldermary", "e": 532409.4, "n": 181035.3, "importance": 3, "cameo": null},
+  {"id": "st-margaret-pattens", "name": "St Margaret Pattens", "e": 533130.7, "n": 180838.8, "importance": 3, "cameo": null},
+  {"id": "all-hallows-by-the-tower", "name": "All Hallows by the Tower", "e": 533387.8, "n": 180686.2, "importance": 3, "cameo": null},
+  {"id": "tower-hill-memorial", "name": "Tower Hill Memorial", "e": 533503.5, "n": 180711.3, "importance": 3, "cameo": null},
+  {"id": "the-black-friar", "name": "The Black Friar", "e": 531691.1, "n": 180952.2, "importance": 2, "cameo": null},
+  {"id": "unilever-house", "name": "Unilever House", "e": 531590.6, "n": 180901.7, "importance": 1, "cameo": null},
+  {"id": "institution-of-civil-engineers", "name": "Institution of Civil Engineers", "e": 529960.7, "n": 179663.2, "importance": 1, "cameo": null},
+  {"id": "st-georges-town-hall", "name": "St George's Town Hall", "e": 534833.4, "n": 180898.4, "importance": 3, "cameo": null},
+  {"id": "st-mary-cable-street", "name": "St Mary's, Cable Street", "e": 535368.4, "n": 180945.8, "importance": 1, "cameo": null},
+  {"id": "cable-street-studios", "name": "Cable Street Studios", "e": 535875.1, "n": 180977.3, "importance": 1, "cameo": null}
  ]
 }
