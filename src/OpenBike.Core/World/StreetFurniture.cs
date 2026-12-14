@@ -189,8 +189,14 @@ public static class StreetFurniture
     /// <summary>Where an OSM railing (a run of sections at 0-1.5 m) keeps off a model otherwise than the street kit does, its parts at
     /// railing height measured against the GLB: Cumberland Terrace's arches between its blocks stand 6.42 m proud, further than its
     /// porticos (FaceM 3.5), and Apsley House stands 0.99 m proud but for its forecourt screens (ApsleyFront), which its 7.71 m is for:
-    /// a railing along its east elevation, where the model has none, stays.</summary>
-    static readonly Dictionary<string, double> RailFaceMs = new() { ["cumberland-terrace"] = 6.5, ["apsley-house"] = 1.0 };
+    /// a railing along its east elevation, where the model has none, stays. The Royal Geographical Society's OSM barrier across the notch
+    /// in its outline on Kensington Gore stands in the model's own boundary wall, up to 3.53 m off the outline (its FaceM stays 0.3: its
+    /// forecourt railings stand 11-17.7 m out, and an allowance that wide would empty the pavements). ponytail: one allowance all round,
+    /// so the first 3.7 m of the garden railing that runs south from the house's SW corner goes too.</summary>
+    static readonly Dictionary<string, double> RailFaceMs = new()
+    {
+        ["cumberland-terrace"] = 6.5, ["apsley-house"] = 1.0, ["royal-geographical-society"] = 3.6,
+    };
 
     /// <summary>Apsley House's forecourt front (apsley-house.glb 0-3 m over the ground): a screen wall between two gate piers each side
     /// of the portico, all in one line 5.1-7.7 m proud of its OSM outline, from the SW pier's west face to the SE pier's east face.</summary>

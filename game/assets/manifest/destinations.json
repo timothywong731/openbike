@@ -106,6 +106,17 @@
   {"id": "lombard-wharf", "name": "Lombard Wharf", "e": 526680.4, "n": 176381.2, "importance": 1, "cameo": null},
   {"id": "brompton-road-station", "name": "Brompton Road Station", "e": 527207.9, "n": 179185.7, "importance": 1, "cameo": null},
   {"id": "fortnum-and-mason", "name": "Fortnum & Mason", "e": 529305.9, "n": 180454.4, "importance": 1, "cameo": null},
-  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null}
+  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null},
+  {"id": "acton-town-station", "name": "Acton Town Station", "e": 519482.2, "n": 179596.1, "importance": 1, "cameo": null},
+  {"id": "chiswick-park-station", "name": "Chiswick Park Station", "e": 520342.8, "n": 178708.9, "importance": 1, "cameo": null},
+  {"id": "old-pack-horse", "name": "The Old Pack Horse", "e": 520432.4, "n": 178526.2, "importance": 1, "cameo": null},
+  {"id": "chiswick-police-station", "name": "Chiswick Police Station", "e": 521028.6, "n": 178461.9, "importance": 1, "cameo": null},
+  {"id": "chiswick-fire-station", "name": "Chiswick Fire Station", "e": 521070.3, "n": 178466.5, "importance": 1, "cameo": null},
+  {"id": "rivercourt-methodist", "name": "Rivercourt Methodist Church", "e": 522553.7, "n": 178563.6, "importance": 1, "cameo": null},
+  {"id": "olympia", "name": "Olympia", "e": 524257.5, "n": 178947.2, "importance": 1, "cameo": null},
+  {"id": "st-mary-abbots", "name": "St Mary Abbots", "e": 525610.0, "n": 179705.1, "importance": 2, "cameo": null},
+  {"id": "derry-and-toms", "name": "Derry and Toms", "e": 525603.2, "n": 179555.2, "importance": 2, "cameo": null},
+  {"id": "royal-geographical-society", "name": "Royal Geographical Society", "e": 526759.0, "n": 179626.3, "importance": 2, "cameo": null},
+  {"id": "hyde-park-hotel", "name": "Hyde Park Hotel building", "e": 527807.4, "n": 179749.7, "importance": 1, "cameo": null}
  ]
 }

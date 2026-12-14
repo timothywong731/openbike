@@ -21,6 +21,10 @@ The picks (the survey's ways; Historic England list entries):
 | royal-geographical-society | osm-23734116 | II*, 1217774 (Lowther Lodge) |
 | derry-and-toms | osm-34119034 | II*, 1222781 (former Derry and Toms, 99 Kensington High Street) |
 | chiswick-police-station | osm-205748416 | not listed (a local landmark from the route walk) |
+| chiswick-fire-station | osm-205748412 | not listed (a local landmark from the route walk) |
+| rivercourt-methodist | osm-1228717961 | not listed (a local landmark from the route walk) |
+| olympia | osm-991442039 | II, 1456674 |
+| hyde-park-hotel | osm-130376173 | none confirmed (the Hyde Park Hotel building, 66 Knightsbridge) |
 """
 import importlib
 import json

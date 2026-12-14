@@ -105,4 +105,39 @@ public class W5AlbertHallTests
         }
         Assert.True(fronts >= 4 && procedural >= 3, $"{procedural} of {fronts}");
     }
+
+    [Theory]
+    // Id-level checks only: ReplacedBy and FaceM are keyed by id, so no Building is needed.
+    [InlineData("osm-3159273", "acton-town-station")]
+    [InlineData("osm-285295097", "chiswick-park-station")]
+    [InlineData("osm-175629798", "old-pack-horse")]
+    [InlineData("osm-205748416", "chiswick-police-station")]
+    [InlineData("osm-205748412", "chiswick-fire-station")]
+    [InlineData("osm-1228717961", "rivercourt-methodist")]
+    [InlineData("osm-991442039", "olympia")]
+    [InlineData("osm-110348060", "st-mary-abbots")]
+    [InlineData("osm-34119034", "derry-and-toms")]
+    [InlineData("osm-23734116", "royal-geographical-society")]
+    [InlineData("osm-130376173", "hyde-park-hotel")]
+    public void A_landmark_replaces_its_osm_building_only_with_its_glb(string id, string model)
+    {
+        var heroes = new HashSet<string> { model };
+        Assert.Equal(model, NearbySite.ReplacedBy("london_p1", id));
+        Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));   // a missing GLB keeps the OSM building drawn
+        Assert.True(NearbySite.Replaces("london_p1", id, heroes));                    // SceneryBuilder.Common skips it before frontages fit walls
+        Assert.True(StreetFurniture.FaceM("london_p1", id, heroes, RegentsSet.Empty) > 0);
+    }
+
+    [Fact]
+    public void The_rgs_boundary_wall_stands_in_for_the_osm_barrier_across_its_notch()
+    {
+        if (!London.Available) return;
+        var chunk = WorldData.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "1053_359", "world.json")));
+        var b = chunk.Buildings.Single(b => b.Id == "osm-23734116");
+        var clear = StreetFurniture.ClearOfBuildings(StreetFurniture.RailOutlines("london_p1", b.Id, b.Footprint,
+            new HashSet<string> { "royal-geographical-society" }, RegentsSet.Empty));
+        // the OSM barrier on Kensington Gore, 3.5 m proud of the notch's back, inside the model's brick boundary wall
+        foreach (var (e, n) in new[] { (526759.92, 179650.11), (526756.44, 179649.59), (526752.95, 179649.06), (526749.48, 179648.45) })
+            Assert.False(clear(e, n, 0), $"{e} {n}");
+    }
 }

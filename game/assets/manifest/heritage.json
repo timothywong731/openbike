@@ -217,6 +217,17 @@
   {"name": "lombard-wharf", "kit_only": true, "site": {"e": 526680.4, "n": 176381.2}},
   {"name": "brompton-road-station", "kit_only": true, "site": {"e": 527207.9, "n": 179185.7}},
   {"name": "fortnum-and-mason", "kit_only": true, "site": {"e": 529305.9, "n": 180454.4}},
-  {"name": "star-and-garter-putney", "kit_only": true, "site": {"e": 524003.7, "n": 175733.0}}
+  {"name": "star-and-garter-putney", "kit_only": true, "site": {"e": 524003.7, "n": 175733.0}},
+  {"name": "acton-town-station", "kit_only": true, "site": {"e": 519482.2, "n": 179596.1}},
+  {"name": "chiswick-park-station", "kit_only": true, "site": {"e": 520342.8, "n": 178708.9}},
+  {"name": "old-pack-horse", "kit_only": true, "site": {"e": 520432.4, "n": 178526.2}},
+  {"name": "chiswick-police-station", "kit_only": true, "site": {"e": 521028.6, "n": 178461.9}},
+  {"name": "chiswick-fire-station", "kit_only": true, "site": {"e": 521070.3, "n": 178466.5}},
+  {"name": "rivercourt-methodist", "kit_only": true, "site": {"e": 522553.7, "n": 178563.6}},
+  {"name": "olympia", "kit_only": true, "site": {"e": 524257.5, "n": 178947.2}},
+  {"name": "st-mary-abbots", "kit_only": true, "site": {"e": 525610.0, "n": 179705.1}},
+  {"name": "derry-and-toms", "kit_only": true, "site": {"e": 525603.2, "n": 179555.2}},
+  {"name": "royal-geographical-society", "kit_only": true, "site": {"e": 526759.0, "n": 179626.3}},
+  {"name": "hyde-park-hotel", "kit_only": true, "site": {"e": 527807.4, "n": 179749.7}}
  ]
 }
