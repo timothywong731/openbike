@@ -248,7 +248,8 @@ def empty_frontage(world: Path, root: Path, route_ids: list[str] | None = None) 
         polys = list(w.near(sw, FRONT_M).values())
         tree = STRtree(polys)
         boxes = []
-        for line in getattr(sw, "geoms", [sw]):
+        merged = linemerge(list(getattr(sw, "geoms", [sw])))   # the union is noded every 2 m
+        for line in getattr(merged, "geoms", [merged]):
             for k in range(max(int(line.length // FRONT_STEP_M), 1)):
                 a, b = line.interpolate(k * FRONT_STEP_M), line.interpolate(min((k + 1) * FRONT_STEP_M, line.length))
                 dx, dy = b.x - a.x, b.y - a.y

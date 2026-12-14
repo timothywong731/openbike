@@ -7,9 +7,9 @@ cached as data/raw/os_openmap_local/TQ_Building.{shp,shx,dbf} (gitignored; fetch
 Licence: Open Government Licence v3.0. Contains OS data (c) Crown copyright and database right 2026.
 
 Merge (infill): OSM wins. An OS polygon is added only where OSM's buildings (every drawn one, extruded or not: a landmark stands in
-for some) and the area's other infill cover under OVERLAP of it; it meets no ridden road's corridor and no drawn side street; it lies
-within NEAR_M of the network, as OSM's do; and the EA LiDAR (DSM - DTM p75 inside it) stands it at least MIN_H_M: no structure there,
-no building (demolished since the survey, or a garage). Heights and bases come from the LiDAR as for an untagged OSM building.
+for some) and the area's other infill cover under OVERLAP of it (then trimmed clear of their walls); it is cut clear of every ridden
+road's corridor and drawn side street; it lies within NEAR_M of the network, as OSM's do; and the EA LiDAR (DSM - DTM p75 inside it)
+stands it at least MIN_H_M: no structure there, no building (demolished since the survey, or a garage). Heights and bases come from the LiDAR as for an untagged OSM building.
 """
 import math
 import mmap
@@ -133,16 +133,18 @@ def parts(geom):
 
 
 def fill(poly, taken, blocked):
-    """OSM wins: the polygon less the footprints in `taken` (an STRtree) that meet it, or [] where they cover OVERLAP of it or it
-    meets `blocked` (an STRtree of road corridors and side-street ribbons). -> [Polygon]."""
-    if len(blocked.query(poly, predicate="intersects")):
-        return []
-    hits = [taken.geometries[i] for i in taken.query(poly, predicate="intersects")]
-    if not hits:
-        return [poly]
-    if sum(poly.intersection(h).area for h in hits) >= OVERLAP * poly.area:
-        return []
-    return parts(poly.difference(unary_union(hits).buffer(GAP_M)))
+    """OSM wins: the polygon cut clear (GAP_M) of `blocked` (an STRtree of road corridors and side-street ribbons: a service alley
+    behind a parade clips its back, it doesn't drop the parade) and less the footprints in `taken` (an STRtree) that meet a piece,
+    or no piece where they cover OVERLAP of it. -> [Polygon]."""
+    roads = [blocked.geometries[i] for i in blocked.query(poly, predicate="intersects")]
+    out = []
+    for piece in parts(poly.difference(unary_union(roads).buffer(GAP_M))) if roads else [poly]:
+        hits = [taken.geometries[i] for i in taken.query(piece, predicate="intersects")]
+        if not hits:
+            out.append(piece)
+        elif sum(piece.intersection(h).area for h in hits) < OVERLAP * piece.area:
+            out += parts(piece.difference(unary_union(hits).buffer(GAP_M)))
+    return out
 
 
 def infill(c, shp=None):

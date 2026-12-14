@@ -63,8 +63,11 @@ def test_slight_overlap_is_trimmed_off_osms_wall():
 
 
 def test_never_on_a_road_or_side_street():
-    taken, blocked = _trees(roads=[LineString([(5, -50), (5, 50)]).buffer(3)])
-    assert ob.fill(box(0, 0, 10, 10), taken, blocked) == []
+    road = LineString([(5, -50), (5, 50)]).buffer(3)
+    taken, blocked = _trees(roads=[road])
+    assert ob.fill(box(0, 0, 10, 10), taken, blocked) == []                   # both sides of the street are slivers
+    got = ob.fill(box(0, 0, 30, 10), taken, blocked)                          # a parade an alley clips: its far side stays
+    assert len(got) == 1 and not got[0].intersects(road) and got[0].bounds[0] >= 8 + ob.GAP_M - 1e-6 and got[0].area > 200
 
 
 def test_a_parade_block_is_cut_into_plots():
