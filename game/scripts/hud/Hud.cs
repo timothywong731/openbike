@@ -256,7 +256,7 @@ public partial class Hud : Control {
 
   void ShowGraphs() {
     _graphTile.On = _graphOn;
-    _pgPanel.Visible = _graphOn && !_wkMode; _elevPanel.Visible = !_wkMode;
+    _pgPanel.Visible = _graphOn && !_wkMode; _elevPanel.Visible = !_wkMode && !_roam;
     if (_graphPanel is not null) _graphPanel.Visible = _graphOn && _wkMode;
   }
 
@@ -279,6 +279,23 @@ public partial class Hud : Control {
     SetUTurn(!cursor.TurnsLocked, cursor.TurnsLocked ? "U-turn: turns are locked in a race" : "U-turn (Down)");
   }
 
+  bool _roam; string? _lArrived;
+
+  /// <summary>Roam mode (no route): call instead of Init. Hides the lap and elevation furniture, shows the goal line, and the minimap shows the network and the rider.</summary>
+  public void InitRoam(NetworkCursor cursor, MapOverview overview) {
+    _roam = true; InitNetwork(cursor);
+    _lapBar.Visible = _elevPanel.Visible = false;
+    foreach (var c in _route.GetParent().GetChildren().Cast<Control>()) if (c != _route) c.Visible = false; // lap chip, lap timer, flag, distance to go
+    _map.InitRoam(overview, cursor.Position.E, cursor.Position.N);
+  }
+
+  void UpdateRoam(RoamState r) {
+    var text = r is { GoalName: { } g, GoalDistanceM: { } d } ? $"→ {g} · {(d / 1000).ToString("0.0", Inv)} km" : $"Roam from {r.FromName}";
+    if (text != _route.Text) _route.Text = text;
+    if (r.ArrivedName is { } a && a != _lArrived) { Toast($"Arrived: {a}", Ui.Orange, 4); Ui.Sfx("banner_pop"); }
+    _lArrived = r.ArrivedName;
+  }
+
   /// <summary>Left/Up/Right/Down while a junction prompt shows: true when it picked a way.</summary>
   public bool JunctionKey(Key k) => _junction?.Press(k) == true;
   /// <summary>Dev: the junction prompt (null off a road network).</summary>
@@ -286,8 +303,9 @@ public partial class Hud : Control {
 
   void UpdateNetwork(NetworkCursor c) {
     _junction!.Refresh();
-    if (c.OnRoute) { if (_elev.Ahead) _elev.ShowLap(); }
-    else if ((_aheadS -= GetProcessDeltaTime()) <= 0) { _aheadS = 0.5; _elev.ShowAhead(c.AheadProfile(2000)); } // off route: the next 2 km
+    if (c.Roaming) { }
+    else if (c.OnRoute) { if (_elev.Ahead) _elev.ShowLap(); }
+    else if (!c.Roaming && (_aheadS -= GetProcessDeltaTime()) <= 0) { _aheadS = 0.5; _elev.ShowAhead(c.AheadProfile(2000)); } // off route: the next 2 km
   }
 
   // Under the banner: the junction prompt, then the lap banner (under the prompt when one shows).
@@ -413,7 +431,8 @@ public partial class Hud : Control {
     if (dir != _lDir) { _lDir = dir; _gradeIcon.Dir = dir; }
 
     // route, lap chip ("LAP 2", a race "LAP 1/3"), the lap timer (not in a workout or after a race), distance to go (a race: to its line)
-    if (s.RouteName != _lRoute) { _lRoute = s.RouteName; _route.Text = s.RouteName; }
+    if (_roam) { if (s.Roam is { } roam) UpdateRoam(roam); }
+    else if (s.RouteName != _lRoute) { _lRoute = s.RouteName; _route.Text = s.RouteName; }
     var timed = s.Workout is null && s.Race?.Phase != RacePhase.Finished;
     var lap = timed ? s.Race?.Lap ?? s.Lap : s.Lap; var lapSec = timed ? (int)s.LapElapsedS : -1;
     if (lap != _lLap || lapSec != _lLapSec) {
