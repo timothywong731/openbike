@@ -67,6 +67,14 @@
   {"id": "richmond-hill", "name": "Richmond Hill", "e": 518242, "n": 174126, "importance": 3, "cameo": null},
   {"id": "ealing-broadway", "name": "Ealing Broadway", "e": 517800, "n": 180700, "importance": 3, "cameo": null},
   {"id": "hammersmith", "name": "Hammersmith", "e": 523400, "n": 178650, "importance": 3, "cameo": null},
-  {"id": "kensington-high-street", "name": "Kensington High Street", "e": 525500, "n": 179600, "importance": 3, "cameo": null}
+  {"id": "kensington-high-street", "name": "Kensington High Street", "e": 525500, "n": 179600, "importance": 3, "cameo": null},
+  {"id": "star-and-garter", "name": "Star and Garter", "e": 518421.3, "n": 173741.1, "importance": 3, "cameo": null},
+  {"id": "old-vicarage-school", "name": "Old Vicarage School", "e": 518066.9, "n": 174395.8, "importance": 2, "cameo": null},
+  {"id": "odeon-richmond", "name": "Odeon, Hill Street", "e": 517844.6, "n": 174645.3, "importance": 1, "cameo": null},
+  {"id": "richmond-station", "name": "Richmond Station", "e": 518081.2, "n": 175171.6, "importance": 1, "cameo": null},
+  {"id": "orange-tree", "name": "The Orange Tree", "e": 518076.8, "n": 175290.8, "importance": 1, "cameo": null},
+  {"id": "st-john-the-divine", "name": "St John the Divine", "e": 518165.6, "n": 175281.9, "importance": 1, "cameo": null},
+  {"id": "kew-campanile", "name": "Kew Campanile", "e": 518792.3, "n": 176878.1, "importance": 1, "cameo": null},
+  {"id": "kew-bridge-station", "name": "Kew Bridge Station", "e": 519001.8, "n": 178101.9, "importance": 1, "cameo": null}
  ]
 }

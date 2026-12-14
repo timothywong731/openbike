@@ -68,4 +68,21 @@ public class W5RichmondTests
         var (b, site) = Buildings.Value[id];
         Assert.DoesNotContain(site.Walls(b), w => w.Bay is LondonBay.RichmondParade or LondonBay.RichmondGeorgian or LondonBay.KewRoadVilla);
     }
+
+    [Theory]
+    [InlineData("osm-24864723", "star-and-garter")]
+    [InlineData("osm-222578405", "old-vicarage-school")]
+    [InlineData("osm-91030820", "odeon-richmond")]
+    [InlineData("osm-165333328", "richmond-station")]
+    [InlineData("osm-432769894", "orange-tree")]
+    [InlineData("osm-296365927", "st-john-the-divine")]
+    [InlineData("osm-118583562", "kew-campanile")]
+    [InlineData("osm-1086799782", "kew-bridge-station")]
+    public void A_landmark_replaces_its_osm_building_only_with_its_model(string id, string model)
+    {
+        Assert.Equal(model, NearbySite.ReplacedBy("london_p1", id));
+        Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));   // no GLB: the OSM building stays
+        Assert.True(NearbySite.Replaces("london_p1", id, new HashSet<string> { model }));
+        Assert.True(StreetFurniture.FaceM("london_p1", id, new HashSet<string> { model }, RegentsSet.Empty) > 0);
+    }
 }
