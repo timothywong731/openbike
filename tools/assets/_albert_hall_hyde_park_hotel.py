@@ -27,7 +27,8 @@ the centre's gable and the lantern (their file names carry the operator's name, 
 
 Heights from the EA 1 m LiDAR (albert_hall_survey.json and the DSM over the plan): Knightsbridge pavement 10.0-10.1 m OD, the park
 ground 12.2; the cornice at 38.2, the mansard's flat top at 46.9 (the survey's eaves, the DSM's broad flat), stacks to 50.5, the
-pavilion and gable peaks at the DSM's 51.5-52.4, the towers' spires to 54.5, the lantern's dome over the centre's pyramid at the
+pavilion and gable peaks at the DSM's 51.5-52.4, the Knightsbridge centre's shaped gable to 48.5 (its finial to 49.4, the DSM's
+49.3), the towers' spires to 54.5, the lantern's dome over the centre's pyramid at the
 DSM's 59.2 (x 1.5, y -8), its finial at the survey's top 59.71. The DSM's front edges stand 3.6 m behind OSM's Knightsbridge edge
 and 2.4 m behind its park edge, where the park loggia (DSM 19-20 m) fills the strip; the east strip of the outline is the lower
 east range (DSM 17.7, 25.2 and 30 m). ground_min 7.15 is the sunken area along Knightsbridge: the base goes down to it.
@@ -53,9 +54,9 @@ CORNICE = S1 + 6 * FL      # 38.2
 ATTIC = 42.4               # the attic storey's top, the mansard's foot
 FLAT = 46.9                # the mansard's flat top (the survey's eaves)
 LANTERN = (1.0, -8.5)      # the DSM's peak over the centre's pyramid
-PAV, GABLE = 45.6, 47.5    # the Knightsbridge centre's stone pavilion over the cornice (the DSM's 45.6-45.9 just behind its
-                           # front) and its shaped gable, kept low so the lantern shows over it from the road (the DSM's
-                           # 49.2-49.3 over the gable's middle is a ceiling)
+PAV, GABLE = 45.6, 48.5    # the Knightsbridge centre's stone pavilion over the cornice (the DSM's 45.6-45.9 just behind its
+                           # front) and its shaped gable: the DSM's 49.2-49.3 over the gable's middle (48.6 a metre out) is
+                           # its apex with the finial, which tops 49.4
 INSET = 2.6                # the mansard's slope in plan
 
 
@@ -411,7 +412,7 @@ def build(p):
 
     # ---- the pavilions' outer sides, the side walls and the lower east range ---------------------------------------------------
     with wall(m, *pav_w) as w:      # the west pavilion's side, toward One Hyde Park: windows on every storey, the stone ground
-        dress(-w / 2 + .6, w / 2 - .3, 2, ground=KB, chequer=False, attic=False, cheap=True)
+        dress(-w / 2 + .6, w / 2 - .3, 2, ground=KB, chequer=False, attic=True, dormers=False, cheap=True)
     with wall(m, *pav_e) as w:      # the east one's, over the east range and only its front part, where it stands proud of the
         dress(-w / 2 + .3, -w / 2 + 5.4, 1, storeys=[z for z in STOREYS if z > 30], chequer=False, attic=False, cheap=True)
     with wall(m, NW, SW) as w:      # (the side wall leans out behind it)
