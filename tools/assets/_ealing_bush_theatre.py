@@ -28,7 +28,7 @@ import math
 
 NAME = "bush-theatre"
 INSCRIPTIONS = []   # the porch panel's carving is illegible in the open photos and uncited; the theatre's sign is an operator name
-PALETTE = {"bush-brick": "c45f3e", "bush-slate": "746e78", "bush-stone": "e2cfa6"}
+PALETTE = {"bush-brick": "b2443a", "bush-slate": "746e78", "bush-stone": "e2cfa6"}
 
 D = 11.6            # the front range's depth behind the front wall (the DSM's back edge)
 EAVE = 8.8          # the main cornice's top over the ground
@@ -121,13 +121,14 @@ def build(p):
         prism(m, offset(ring, [-.07] * len(ring)), base + .02, g + .5, "bush-brick")
         prism(m, offset(ring, [-.09] * len(ring)), g + .5, g + .64, "bush-stone")
         for z0, z1 in ((g + 1.04, g + 1.16), (g + 2.0, g + 2.1), (g + 2.92, g + 3.02), (g + 3.94, g + 4.04), (g + 4.9, g + 5.18),
-                       (g + 5.62, g + 5.72), (g + 6.86, g + 6.96), (g + 8.1, g + 8.2)):
+                       (g + 5.62, g + 5.72), (g + 6.28, g + 6.36), (g + 6.86, g + 6.96), (g + 7.62, g + 7.69), (g + 8.1, g + 8.2)):
             prism(m, offset(ring, [-.04] * len(ring)), z0, z1, "bush-stone")
         prism(m, offset(square, [-.15] * len(square)), eave - .58, eave - .36, "bush-stone")
         prism(m, offset(square, [-.32] * len(square)), eave - .36, eave, "bush-stone")
-        rect = [(E - .4, -.4), (W + .3, -.4), (W + .3, D + .4), (E - .4, D + .4)]
-        ridge = [(E + 6.0, D / 2 - .1), (W - 5.9, D / 2 - .1), (W - 5.9, D / 2 + .1), (E + 6.0, D / 2 + .1)]
+        rect = [(E - .6, -.6), (W + .55, -.6), (W + .55, D + .6), (E - .6, D + .6)]       # the eaves 0.25-0.3 m past the cornice
+        ridge = [(E + 6.2, D / 2 - .1), (W - 6.1, D / 2 - .1), (W - 6.1, D / 2 + .1), (E + 6.2, D / 2 + .1)]
         solid(m, [[(x, y, z) for x, y in r] for r, z in ((rect, eave - .05), (ridge, RIDGE))], "bush-slate")
+        prism(m, offset(rect, [-.02] * 4), eave - .22, eave - .04, "bush-slate")             # the eaves lip
 
         # ---- the theatre range behind: brick, a flat roof behind a stone coping ----
         prism(m, rear, base + .04, g + REAR, "bush-brick")
@@ -142,6 +143,8 @@ def build(p):
         gable(E + .03, -8.81, -1.12, eave - .45, eave + .2, 18.4, D / 2, bands=(eave + .75, eave + 1.5, eave + 2.25))
 
         # ---- the front's windows, west of the bay ----
+        # The bays' widths are fitted to the surveyed 25.2 m frontage from the photographs' proportions (not measured): the bay
+        # -12.6 to -8.8, one window bay, the porch -6.45 to -2.23 (OSM's), two colonnade bays to 5.5, the west corner bay.
         win(-7.6, g + 1.16, 1.5, 2.84, 2, transom=1.78)
         win(-7.6, g + 5.72, 1.4, 2.38, 2, transom=1.14)
         win(-.25, g + 1.16, 1.8, 2.84, 2, transom=1.78)
@@ -181,7 +184,7 @@ def build(p):
         win(-3.4, eave + .2, 2.4, 1.3, 4, y=-.2)
         gable(8.75, 12.45, -.1, eave - .45, eave + .2, 18.3, D / 2, bands=(eave + .9, eave + 1.7), panel=1.4)
         dormer(-7.6)
-        dormer(4.2)
+        dormer(3.65)                                    # on its bay's window axis
         stack(1.15, 2.65, 6.15, 7.05, eave + 1.5, top)
         stack(E + .1, E + 1.1, 3.9, 5.1, eave - 1.0, 19.7)
 
@@ -201,6 +204,13 @@ def build(p):
         with wall(m, u[18], u[19]):                      # the east side's canted bay
             win(0, g + 1.16, 1.4, 2.84, 2, transom=1.78)
             win(0, g + 5.72, 1.4, 2.38, 2, transom=1.14)
+        with wall(m, wd, u[9]) as w:                     # the theatre range's lane side: brick pilasters, high windows
+            for k in range(5):
+                x = -w / 2 + .4 + (w - .8) * k / 4
+                box(m, x - .25, x + .25, -.12, .05, base + .08, g + REAR - .12, "bush-brick")
+                box(m, x - .3, x + .3, -.17, .04, g + REAR - .55, g + REAR - .07, "bush-stone")
+                if k < 4:
+                    win(x + (w - .8) / 8, g + 2.4, 1.2, 1.6, 2)
         with wall(m, wd, ed):                            # the back, over the theatre range
             for x in (-7.0, 0.0, 7.0):
                 win(x, g + 5.72, 1.4, 2.38, 2, transom=1.14)
