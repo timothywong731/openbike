@@ -197,7 +197,7 @@ balusters on a plinth, a saddleback granite coping, a round painted steel pier u
 with dark contrasting nosings on a sloping waist between concrete strings (no handrails: the game scales a unit's height). No photograph, drawing or third-party model was
 used, and Google was not consulted. Each is a 1 m unit that the game tiles along the decks, stairs and sunken-square rims of
 `levels.json` (OpenStreetMap, ODbL; Environment Agency LiDAR, OGL v3); the frame each part uses is in the script's docstring and
-`game/assets/manifest/levels-kit.json`. Triangles (LOD0/LOD1): balustrade 400/136, steel parapet 172/84, stair flight 96/40, pier
+`game/assets/manifest/levels-kit.json`. Triangles (LOD0/LOD1): balustrade 400/136, steel parapet 124/60 (four bars a metre, two at LOD1; were 172/84 with eight and four), stair flight 96/40, pier
 116/44, glass parapet 76/36, coping 44/20; qa_check passed with no errors on all 12.
 
 ## The Mall's garden wall

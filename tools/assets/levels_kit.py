@@ -115,7 +115,7 @@ def parapet_glass(m, lod):
 
 def parapet_steel(m, lod):
     along_x(m, rect(.025, .08, .12), "lv-paint")                                        # bottom rail
-    bars, w = (4, .03) if lod else (8, .02)
+    bars, w = (2, .035) if lod else (4, .025)   # 4 bars a metre: kilometres of deck tile this (Task 7 review)
     for k in range(bars):
         m.box(.064 + .936 * (k + 1) / (bars + 1), 0, .1, w, w, .9, "lv-paint")
     if lod:

@@ -8,22 +8,28 @@ namespace OpenBike.World;
 /// stair-flight units, ruling R23, with a swept handrail each side, R26) and sunken squares' retaining walls (Floor - 0.3 up to Street,
 /// coped or balustraded). The kit is tools/assets/levels_kit.py's (game/assets/manifest/levels-kit.json: its "frame" says how to place
 /// it). A chunk builds the deck and ring segments whose midpoints it holds (Levels.Segments), a deck's piers with their segment and a
-/// stair with its first segment, so seams are neither doubled nor gapped. A 250 m tile's are merged into one mesh (and its LOD1s into
-/// another), a draw call per material, out to 350 m, as ParkKitDressing's.</summary>
+/// stair with its first segment, so seams are neither doubled nor gapped. A 250 m tile's slabs, walls, stairs, rails and piers are merged
+/// into one mesh (and its LOD1s into another), a draw call per material, as ParkKitDressing's; its parapets, balustrades and copings (a
+/// unit a metre, kilometres of them on the South Bank) are a MultiMesh per part (SceneryBuilder.LodPropSteps), casting no shadow. All out
+/// to 350 m.</summary>
 internal static class LevelsDressing {
   const float TileM = 250, FadeM = 20, RangeM = 350;
   static readonly float LodM = BatchLod.SwitchM(TileM, FadeM);
   const float ParapetHalfM = .17f, WallM = .5f, StairUnitM = .6f, SoffitM = .2f, StringM = .13f, RailM = .9f, BarM = .05f, MinPierM = .5f;
   const string Box = "box"; // a unit box (x 0..1, y 0..1, z +-0.5) for the handrails and their posts
 
-  /// <summary>The kit's model names (without their -lod1s).</summary>
-  internal static readonly string[] Names = ["parapet-glass", "parapet-steel", "balustrade-stone", "wall-coping", "deck-pier", "stair-flight"];
+  /// <summary>The kit's parts merged into the tiles' meshes (without their -lod1s): AssetLibrary keeps their arrays.</summary>
+  internal static readonly string[] Merged = ["deck-pier", "stair-flight"];
+  /// <summary>The kit's run parts, instanced along the runs.</summary>
+  static readonly string[] RunNames = ["parapet-glass", "parapet-steel", "balustrade-stone", "wall-coping"];
 
   /// <summary>A model's triangles by material (null where it has none of that material).</summary>
   internal sealed record Part(Sub?[] ByMat);
   internal sealed record Sub(Vector3[] V, Vector3[] N, Color[] C, int[] I);
   /// <summary>The kit as plain data for chunk workers, its materials (London Finish, London Glazing) and which is the finish.</summary>
-  internal sealed record Models(Dictionary<string, Part> Parts, Material[] Mats, int Finish);
+  internal sealed record Models(Dictionary<string, Part> Parts, Material[] Mats, int Finish, Dictionary<string, Run> Runs);
+  /// <summary>A run part's meshes, and (read at load, for the log) its triangles and surfaces.</summary>
+  internal sealed record Run(ArrayMesh Near, ArrayMesh Far, int NearTris, int FarTris, int Draws);
 
   // linear vertex colours (the kit's materials read them so): the art bible's concrete and stone, the kit's paint
   static readonly Color Concrete = Color.FromHtml("bdb4a5").SrgbToLinear(), Paving = Color.FromHtml("c9c0b1").SrgbToLinear(),
@@ -33,7 +39,7 @@ internal static class LevelsDressing {
   internal static Models? Load(Dictionary<string, ArrayMesh> urban) {
     var mats = new List<Material>();
     var parts = new Dictionary<string, Part>();
-    foreach (var name in Names.SelectMany(n => new[] { n, n + "-lod1" })) {
+    foreach (var name in Merged.SelectMany(n => new[] { n, n + "-lod1" })) {
       if (!urban.TryGetValue(name, out var mesh)) continue;
       var subs = new List<(int Mat, Sub S)>();
       var surfaces = AssetLibrary.Surfaces(mesh);
@@ -52,7 +58,8 @@ internal static class LevelsDressing {
     if (parts.Count == 0) return null;
     var finish = Math.Max(0, mats.FindIndex(m => m.ResourceName == "London Finish"));
     parts[Box] = BoxPart(mats.Count, finish);
-    return new(parts, [.. mats], finish);
+    var runs = RunNames.Where(urban.ContainsKey).ToDictionary(n => n, n => MakeRun(urban[n], urban.GetValueOrDefault(n + "-lod1") ?? urban[n]));
+    return new(parts, [.. mats], finish, runs);
   }
 
   /// <summary>Surfaces of one material joined (a part has two or three at most).</summary>
@@ -109,6 +116,7 @@ internal static class LevelsDressing {
   /// side streets inside their kerbs, which no pier stands on (Levels.Piers).</summary>
   internal static void Chunk(Steps steps, WorldData chunk, Heightmap hm, ChunkInfo c, WorldKit kit, LineIndex carriageways) {
     if (kit.LevelModels is not { } models || chunk.Area != WorldLoader.NetworkArea) return;
+    var worker = System.Diagnostics.Stopwatch.StartNew();
     var levels = kit.Levels;
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     Vector3 At(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
@@ -116,10 +124,9 @@ internal static class LevelsDressing {
     bool OwnsSegment(double[][] line, int i) => Inside((line[i][0] + line[i + 1][0]) / 2, (line[i][1] + line[i + 1][1]) / 2);
     var mats = models.Mats.Length; var fin = models.Finish;
     var tiles = new Dictionary<(int, int), Tile>();
-    Tile TileAt(Vector3 p) {
-      var k = ((int)MathF.Floor(p.X / TileM), (int)MathF.Floor(p.Z / TileM));
-      return tiles.TryGetValue(k, out var t) ? t : tiles[k] = new(mats);
-    }
+    static (int, int) Key(Vector3 p) => ((int)MathF.Floor(p.X / TileM), (int)MathF.Floor(p.Z / TileM));
+    Tile TileAt(Vector3 p) => tiles.TryGetValue(Key(p), out var t) ? t : tiles[Key(p)] = new(mats);
+    var instances = new Dictionary<((int, int) Tile, string Model), List<Transform3D>>(); // the run parts' instances
     void Put(string model, Transform3D xf, Color? tint = null) {
       if (!models.Parts.TryGetValue(model, out var near)) return;
       var far = models.Parts.GetValueOrDefault(model + "-lod1") ?? near;
@@ -141,7 +148,11 @@ internal static class LevelsDressing {
       for (var k = 1; k <= n; k++) {
         var b = Along(pts, from, to, len * k / n);
         var h = b - a; h.Y = 0;
-        if (h.LengthSquared() > 1e-8f) Put(model, new Transform3D(new Basis(b - a, Vector3.Up, Side(h)), a));
+        if (h.LengthSquared() > 1e-8f && models.Runs.ContainsKey(model)) {
+          var key = (Key(a), model);
+          if (!instances.TryGetValue(key, out var l)) instances[key] = l = [];
+          l.Add(new Transform3D(new Basis(b - a, Vector3.Up, Side(h)), a));
+        }
         a = b;
       }
     }
@@ -246,20 +257,46 @@ internal static class LevelsDressing {
       }
     }
 
-    if (tiles.Count == 0) return;
-    // One merged mesh a tile: LOD0 to LodM, cross-fading to the LOD1 there, out to RangeM.
+    if (tiles.Count == 0 && instances.Count == 0) return;
+    // A tile's merged mesh: LOD0 to LodM, cross-fading to the LOD1 there, out to RangeM; its run parts' MultiMeshes (as SceneryBuilder's
+    // props: the same switch and range), casting no shadow (thin bars, many of them). Each step's main-thread time goes to the log line,
+    // which the chunk's last step prints: a slow upload shows there without --perf.
     var shadow = kit.Detail == 2;
-    var report = new List<string>();
-    foreach (var ((tx, tz), t) in tiles) {
-      var centre = new Vector3((tx + .5f) * TileM, 0, (tz + .5f) * TileM);
-      var near = Arrays(t.Near, centre); var far = Arrays(t.Far, centre);
-      report.Add($"({tx},{tz}) {t.Near.Sum(a => a.I.Count) / 3}/{t.Far.Sum(a => a.I.Count) / 3} tris {near.Count(a => a is not null)} draw calls");
-      var name = $"Levels_{c.Id}_{tx}_{tz}";
-      steps.Add(p => Node(p, name, near, models.Mats, centre, 0, LodM, 0, FadeM, shadow));
-      steps.Add(p => Node(p, name + "_far", far, models.Mats, centre, LodM, RangeM, FadeM, 0, shadow));
+    var report = new Dictionary<(int, int), (int Near, int Far, int Draws, int Units, double Ms)>();
+    void Note((int, int) k, int near, int far, int draws, int units) {
+      var r = report.GetValueOrDefault(k);
+      report[k] = (r.Near + near, r.Far + far, r.Draws + draws, r.Units + units, r.Ms);
     }
-    GD.Print($"[levels] chunk {c.Id}: {decks} decks ({piers} piers), {stairs} stairs, {rings} sunken; tiles near/far: {string.Join("; ", report)}");
+    void Timed((int, int) k, Action<Node3D> step) => steps.Add(p => {
+      var t = System.Diagnostics.Stopwatch.GetTimestamp();
+      step(p);
+      var r = report[k]; report[k] = r with { Ms = r.Ms + System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds };
+    });
+    Vector3 Centre((int X, int Z) k) => new((k.X + .5f) * TileM, 0, (k.Z + .5f) * TileM);
+    foreach (var (k, t) in tiles) {
+      var centre = Centre(k);
+      var near = Arrays(t.Near, centre); var far = Arrays(t.Far, centre);
+      Note(k, t.Near.Sum(a => a.I.Count) / 3, t.Far.Sum(a => a.I.Count) / 3, near.Count(a => a is not null), 0);
+      var name = $"Levels_{c.Id}_{k.Item1}_{k.Item2}";
+      Timed(k, p => Node(p, name, near, models.Mats, centre, 0, LodM, 0, FadeM, shadow));
+      Timed(k, p => Node(p, name + "_far", far, models.Mats, centre, LodM, RangeM, FadeM, 0, shadow));
+    }
+    foreach (var ((k, model), xf) in instances) {
+      var run = models.Runs[model];
+      Note(k, xf.Count * run.NearTris, xf.Count * run.FarTris, run.Draws, xf.Count);
+      foreach (var step in SceneryBuilder.LodPropSteps($"Levels_{c.Id}_{k.Item1}_{k.Item2}_{model}", run.Near, run.Far, xf, Centre(k), shadow: false))
+        Timed(k, step);
+    }
+    var buildMs = worker.Elapsed.TotalMilliseconds;
+    steps.Add(_ => GD.Print($"[levels] chunk {c.Id}: {decks} decks ({piers} piers), {stairs} stairs, {rings} sunken; built {buildMs:0.0} ms; tiles "
+      + "LOD0/LOD1 tris, near-node draw calls, run units, main-thread ms: "
+      + string.Join("; ", report.Select(r => $"({r.Key.Item1},{r.Key.Item2}) {r.Value.Near}/{r.Value.Far} tris {r.Value.Draws} draws {r.Value.Units} units {r.Value.Ms:0.00} ms"))));
   }
+
+  static Run MakeRun(ArrayMesh near, ArrayMesh far) => new(near, far, Tris(near), Tris(far), near.GetSurfaceCount());
+
+  /// <summary>A kit mesh's triangles (its LOD's, as the GPU draws them).</summary>
+  static int Tris(ArrayMesh m) => Enumerable.Range(0, m.GetSurfaceCount()).Sum(s => m.SurfaceGetArrayIndexLen(s) / 3);
 
   /// <summary>Horizontal length.</summary>
   static double Flat(Vector3 v) => Math.Sqrt(v.X * v.X + v.Z * v.Z);
