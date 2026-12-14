@@ -11,11 +11,11 @@ metres, heights m OD (2 dp):
             ridden bridge, which the game's bridge model carries. A sample is lifted where DSM - DTM is in LIFT_M, and not inside a
             building (whose DSM is its roof); the deck is kept only if LIFTED_FRAC of its samples are, not counting unlifted runs at
             both ends where the DSM steps under JUMP_M onto them (a bridge landing level on its banks over a cutting; a canopy's
-            edge steps more). top: the lifted DSM median-filtered over MEDIAN_N samples, then opened (a running min, then max) over OPEN_N, which cuts any rise shorter than that back to the deck either side
-            (a canopy or roof over the deck stands above it; a ramp or an arch keeps its shape); within OPEN_N of either end, the
-            samples past a step up of over JUMP_M toward that end take the deck's level inside the step (a canopy or building the
-            deck runs into: the opening keeps a rise at an end); linearly interpolated across the rest. Where a sample lies within
-            LANE_M of a ridden centreline, top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the
+            edge steps more). top: the lifted DSM median-filtered over MEDIAN_N samples, then opened (a running min, then max)
+            over OPEN_N, which cuts any rise shorter than that back to the deck either side (a canopy or roof over the deck
+            stands above it; a ramp or an arch keeps its shape); within OPEN_N of either end, the samples past a step up of over
+            JUMP_M toward that end take the deck's level inside the step (a canopy or building the deck runs into: the opening
+            keeps a rise at an end); linearly interpolated across the rest. Where a sample lies within LANE_M of a ridden centreline, top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the
             centreline) must be CLEARANCE_M or more, else the deck is dropped and logged.
             parapet: glass where material=glass; stone where historic or heritage is tagged; glass in GLASS_BOX (Canary Wharf and
             the City); steel otherwise.
@@ -287,12 +287,12 @@ def _stairs(ways, sample_dtm, decks, deck_lines, roads, excluded, buildings):
         if abs(h[1] - h[0]) < STAIR_RISE_M:
             flat += 1
             continue
-        along = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(pts), axis=0).T))]
-        if along[-1] < abs(h[1] - h[0]):
+        if line.length < abs(h[1] - h[0]):
             steep += 1
             continue
         if h[0] > h[1]:
             pts, h = pts[::-1], h[::-1]
+        along = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(pts), axis=0).T))]
         z = np.interp(along, [0, along[-1]], h)
         out.append({"id": f"osm-{wid}", "line": [[_r(e), _r(n), _r(v)] for (e, n), v in zip(pts, z)],
                     "width": _r(width)})

@@ -247,3 +247,10 @@ def test_a_bridge_landing_level_on_its_banks_counts_its_span_not_its_ends():
     assert all(5.0 <= h <= 5.4 for h in deck["top"])
     # A tree crown 12 m up over the middle of a low bridge on flat ground steps 7 m at its edges: not banks, so still dropped.
     assert build(bridge, dtm(5), dsm_lift(5, 12, 8, 32), [], [])["decks"] == []
+
+
+def test_a_flight_mapped_downhill_keeps_its_heights_along_its_points():
+    # Mapped from the top (n 10) through n 2 to the foot (n 0) on ground rising 0.1 m a metre: turned uphill, its middle point
+    # stands at 5.2 m, 2 m along from the foot.
+    (s,) = build(osm(way(5, [(0, 10), (0, 2), (0, 0)], highway="steps")), _local(lambda p: 5 + 0.1 * p[:, 1]), dtm(5), [], [])["stairs"]
+    assert [h for _, _, h in s["line"]] == pytest.approx([5.0, 5.2, 6.0])
