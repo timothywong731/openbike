@@ -22,7 +22,7 @@ from urban import KitMesh
 
 INSCRIPTIONS = {}
 GLASS = {"garrick-club"}
-FINISH = {"gc-render": "c6baa2", "gc-rustic": "ab9f8a", "gc-plinth": "978c7a", "gc-trim": "d0c5ad", "gc-shadow": "4b4640",
+FINISH = {"gc-render": "c3b8a3", "gc-rustic": "ab9f8a", "gc-plinth": "978c7a", "gc-trim": "d0c5ad", "gc-shadow": "4b4640",
           "gc-sash": "e2ddd2", "gc-door": "4a3426", "gc-iron": "1c1b20", "gc-slate": "897f80",
           "gc-pot": "b06a4c"}
 
@@ -103,6 +103,8 @@ def garrick_club(p):
     edge = [(a, b) for a, b in zip(P, P[1:] + P[:1]) if min(a[1], b[1]) > F - .01]
     assert len(edge) == 1 and abs(abs(edge[0][0][0] - edge[0][1][0]) - (XR - XL)) < .01, edge
     base = p["ground_min"] - .3
+    # the front range's side walls (for the mansard's ends): x at y along the OSM outline's edges (-16.234, 2.206)-(XL, F) and
+    # (10.651, 1.764)-(XR, F)
     cx = lambda y: (-16.234 + (y - 2.206) / (F - 2.206) * (XL + 16.234), 10.651 + (y - 1.764) / (F - 1.764) * (XR - 10.651))
 
     # Volumes from below the lowest ground, the outline parted at y 3 (behind the front range) and -6.6 (the low tail); staggered feet
@@ -187,7 +189,7 @@ def garrick_club(p):
     for s in (-1, 1):
         x0, x1 = sorted((c + s * 1.42, c + s * 2.02))
         gc_box(m, x0, x1, -.03, .35, g - .2, BAND1[0] + .02, "gc-rustic")
-        gc_dz(m, [(-.04, 26.3), (.3, 26.3), (.62, 27.2), (.75, BAND1[1] + .02), (-.04, BAND1[1] + .02)], x0 + .12, x1 - .12,
+        gc_dz(m, [(-.04, 26.1), (.32, 26.1), (.75, 27.0), (1.05, BAND1[1] + .02), (-.04, BAND1[1] + .02)], x0 + .1, x1 - .1,
               "gc-trim")
 
     # The first-floor pedestal: the string course, balustraded aprons under the windows, pierced panels between, the sill course;
@@ -203,15 +205,16 @@ def garrick_club(p):
             gc_box(m, u - .07, u + .07, .0, .17, BAND1[1] - .01, SILL1[0] + .01, "gc-trim")
     for a, b in zip(BAY, BAY[1:]):
         mid_ = (a + b) / 2
-        gc_box(m, mid_ - .5, mid_ + .5, -.05, .04, BAND1[1] + .3, SILL1[0] - .3, "gc-shadow")
+        gc_box(m, mid_ - .5, mid_ + .5, -.05, .06, BAND1[1] + .4, BAND1[1] + .8, "gc-trim")          # a panel with its pierced fret
+        gc_box(m, mid_ - .4, mid_ + .4, .04, .08, BAND1[1] + .5, BAND1[1] + .7, "gc-shadow")
     c = BAY[DOOR]
-    gc_box(m, c - 2.25, c + 2.25, -.07, .95, BAND1[1] - .05, BAND1[1] + .3, "gc-trim")
-    gc_box(m, c - 2.2, c + 2.2, .6, .92, SILL1[0] + .05, SILL1[0] + .3, "gc-trim")
+    gc_box(m, c - 2.25, c + 2.25, -.07, 1.15, BAND1[1] - .1, BAND1[1] + .35, "gc-trim")       # well proud of the aprons
+    gc_box(m, c - 2.1, c + 2.1, .85, 1.12, SILL1[0] + .15, SILL1[0] + .45, "gc-trim")
     for j in range(13):
         u = c - 1.8 + 3.6 * j / 12
-        gc_box(m, u - .07, u + .07, .7, .84, BAND1[1] + .29, SILL1[0] + .06, "gc-trim")
+        gc_box(m, u - .07, u + .07, .92, 1.06, BAND1[1] + .34, SILL1[0] + .16, "gc-trim")
     for s in (-1, 1):
-        gc_box(m, *sorted((c + s * 2.2, c + s * 1.95)), -.045, .93, BAND1[1] + .29, SILL1[0] + .06, "gc-trim")
+        gc_box(m, *sorted((c + s * 2.2, c + s * 1.95)), -.045, 1.13, BAND1[1] + .34, SILL1[0] + .5, "gc-trim")
 
     # Piano nobile windows: architraves, consoles and segmental pediments
     for c in BAY:
