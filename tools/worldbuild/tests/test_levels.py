@@ -208,3 +208,42 @@ def test_a_stair_just_outside_a_hero_outline_is_skipped():
     slope = _local(lambda p: 5 + 0.1 * p[:, 1])
     assert build(o, slope, slope, [], [box(0, 0, 30, 10)])["stairs"] == []     # 1 m outside the outline
     assert len(build(o, slope, slope, [], [box(0, 0, 27, 10)])["stairs"]) == 1  # 4 m outside: kept
+
+
+def test_stair_towers_steeper_than_45_degrees_are_dropped(capsys):
+    # A deck at 11 m over ground at 5: a 10 m flight up to it climbs 6 m (kept); a 4 m one is a stair tower mapped as a line.
+    o = osm(way(1, line_e(0, 40, n=10), highway="footway", bridge="yes"), way(5, [(52, 10), (42, 10)], highway="steps"),
+            way(6, [(-6, 10), (-2, 10)], highway="steps"))
+    d = build(o, dtm(5), dsm_lift(5, 11, 0, 40), [], [])
+    assert [s["id"] for s in d["stairs"]] == ["osm-5"]
+    assert "dropped 1 stairs rising more than their run" in capsys.readouterr().out
+
+
+def test_a_square_open_on_one_side_to_low_ground_is_not_sunken():
+    # A 16 m pit (floor 4, street 9) whose ring has a 12 m gap at the floor's level on its south side (about 13 % of the ring): the
+    # low quarter clears SUNKEN_M, the low tenth does not. That is a slope or a quay, open to the low side (Hyde Park osm-372965965).
+    ring = square(20, 20, 16)
+    gap = box(14, 6, 26, 12)
+    open_pit = _local(lambda p: np.where(shapely.contains_xy(Polygon(ring), p[:, 0], p[:, 1]) | shapely.contains_xy(gap, p[:, 0], p[:, 1]),
+                                         4.0, 9.0))
+    assert build(osm(area(3, ring, highway="pedestrian", area="yes")), open_pit, dtm(9), [], [])["sunken"] == []
+    assert len(build(osm(area(3, ring, highway="pedestrian", area="yes")), dtm_pit(9, 4, ring), dtm(9), [], [])["sunken"]) == 1
+
+
+def test_a_level_1_walkway_is_a_deck_candidate():
+    # The South Bank's raised walks are mapped level=1 with no bridge or layer tag (osm-1121726012); the audit already reads them as
+    # decks. level=0;1 (a ramp between storeys) is not one.
+    def decks(**tags):
+        return build(osm(way(1, line_e(0, 40, n=10), highway="footway", **tags)), dtm(5), dsm_lift(5, 9, 0, 40), [], [])["decks"]
+    assert [x["id"] for x in decks(level="1")] == ["osm-1"] and decks(level="0;1") == [] and decks() == []
+
+
+def test_a_bridge_landing_level_on_its_banks_counts_its_span_not_its_ends():
+    # Outer Zoo Bridge (osm-9709917): a 40 m path bridge at 5.2 m over a 24 m cutting (DTM 1), landing on banks at 5 m: its ends are
+    # not lifted, so only 57 % of it is. The DSM runs on level onto the banks, so the fraction counts the span: a deck.
+    cutting = _local(lambda p: np.where(np.abs(p[:, 0] - 20) <= 12, 1.0, 5.0))
+    bridge = osm(way(1, line_e(0, 40, n=10), highway="path", bridge="yes", layer="1"))
+    (deck,) = build(bridge, cutting, dtm(5.2), [], [])["decks"]
+    assert all(5.0 <= h <= 5.4 for h in deck["top"])
+    # A tree crown 12 m up over the middle of a low bridge on flat ground steps 7 m at its edges: not banks, so still dropped.
+    assert build(bridge, dtm(5), dsm_lift(5, 12, 8, 32), [], [])["decks"] == []
