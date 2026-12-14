@@ -13,11 +13,11 @@ public static class AlbertBridgeLocal
 
     static bool Trade(FacadeTags? t) => t?.Shop is not null || t?.Use is "retail" or "commercial";
 
-    /// <summary>PutneyParade on Lower Richmond Road, Putney High Street and Putney Bridge Road (5.4 m plots): a shop under 9.5 m the
+    /// <summary>PutneyParade on Lower Richmond Road, Putney High Street and Putney Bridge Road (5.4 m plots): a shop 4.7-9.5 m the
     /// two-storey stock-brick parade (0), taller the three-storey red-brick parade (1: Putney High Street, a third of the others) or
-    /// the gabled bay parade (2); a house 4.7-11 m the bay-fronted terrace house (3). A shop under 4.7 m is the one-storey Parade on
-    /// purpose; a lower house (a single-storey cottage or extension), flats, pubs, churches, garages and civic buildings keep the
-    /// shared rules, which front a low building only on a side street, with the mews if its masonry is the mews'.</summary>
+    /// the gabled bay parade (2); a house 4.7-11 m the bay-fronted terrace house (3). Flats, pubs, churches, garages and civic
+    /// buildings keep the shared rules. No family fits a building under 4.7 m (the Putney Bridge Road cottage row, a one-storey
+    /// shop): null, and the district's LowByStyleOnly keeps it without a wall, as before the districts.</summary>
     public static (LondonBay Bay, int? Elevation, double Pitch)? Putney(Building b, FacadeTags? tags, string road, double east,
         double north, double width, uint seed)
     {
@@ -27,14 +27,15 @@ public static class AlbertBridgeLocal
             tags?.Use is "church" or "garage" or "garages" or "pub" or "school" or "civic" ||
             street is not ("Lower Richmond Road" or "Putney High Street" or "Putney Bridge Road")) return null;
         if (Trade(tags) || tags?.Use is null && street == "Putney High Street")
-            return b.HeightM < 4.7 ? (LondonBay.Parade, null, 5.1)
+            return b.HeightM < 4.7 ? null
                 : b.HeightM < 9.5 ? (LondonBay.PutneyParade, 0, pitch)
                 : (LondonBay.PutneyParade, street == "Putney High Street" || seed % 3 == 0 ? 1 : 2, pitch);
         return tags?.Use is "house" or "terrace" or "residential" && b.HeightM is >= 4.7 and <= 11
             ? (LondonBay.PutneyParade, 3, pitch) : null;
     }
 
-    /// <summary>RiversideBlock on the Wandsworth and Battersea riverside's streets (7 m bays), 8-36 m flats, offices of trade or
+    /// <summary>RiversideBlock on the Wandsworth and Battersea riverside's streets (7 m bays), 8-34.4 m (the tower stretched at
+    /// most a third) flats, offices of trade or
     /// unmapped blocks: under 16 m the four-storey brick (0) or, on Lombard Road and half the others, the rendered 1990s block (1);
     /// to 23 m the six-storey block with its set-back attic (2); taller the eight-storey rendered block (3). Houses, industry,
     /// warehouses, offices, hotels and churches keep the shared rules, as do sheds OSM maps only as a shop (the self-storage blocks).</summary>
@@ -42,7 +43,7 @@ public static class AlbertBridgeLocal
         double north, double width, uint seed)
     {
         const double pitch = 7;
-        if (width < 3 || b.HeightM is < 8 or > 36 || b.Style == "civic" || Named.Contains(b.Id) ||
+        if (width < 3 || b.HeightM is < 8 or > 34.4 || b.Style == "civic" || Named.Contains(b.Id) ||
             tags?.Use is not (null or "apartments" or "residential" or "commercial") || tags?.Use is null && tags?.Shop == "shop" ||
             tags?.Street is not ("Swandon Way" or "Smugglers Way" or "Juniper Drive" or "York Road" or "Gartons Way" or "Mendip Road"
                 or "Chatfield Road" or "Lombard Road" or "Bridges Court" or "Vicarage Crescent" or "Battersea Square")) return null;
@@ -53,8 +54,8 @@ public static class AlbertBridgeLocal
     /// <summary>RedMansion on Brompton Road and the Knightsbridge streets off it (6 m bays), 9-27 m (taller, stretched past a third):
     /// a building with shops (OSM's shop or trade, or no use on Brompton Road) the gabled block over shops to 18 m (0), taller the
     /// mansard one (2); homes the gabled mansion from 14.5 m (1), lower the mansard one (3). The named landmarks, modern and glass
-    /// blocks, churches and pubs keep the shared rules; so do buildings under 9 m (the mews masonry of a low one fronts only a side
-    /// street, with the mews).</summary>
+    /// blocks, churches and pubs keep the shared rules; so do buildings of 4.7-9 m, and LowByStyleOnly keeps a lower one without a
+    /// wall.</summary>
     public static (LondonBay Bay, int? Elevation, double Pitch)? Knightsbridge(Building b, FacadeTags? tags, string road, double east,
         double north, double width, uint seed)
     {

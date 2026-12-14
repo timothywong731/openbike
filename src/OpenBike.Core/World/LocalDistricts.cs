@@ -7,9 +7,10 @@ namespace OpenBike.Core.World;
 public delegate (LondonBay Bay, int? Elevation, double Pitch)? LocalStyle(Building b, FacadeTags? tags, string road,
     double east, double north, double width, uint seed);
 
-/// <summary>A district (BNG box) with its own frontage families. Families and MaxHeightM are mirrored to tools/worldbuild/local_types.json.</summary>
+/// <summary>A district (BNG box) with its own frontage families. Families and MaxHeightM are mirrored to tools/worldbuild/local_types.json.
+/// LowByStyleOnly: a building under 4.7 m gets a wall only from Style, never from the shared rules (the mews and the primary wall).</summary>
 public sealed record LocalDistrict(string Name, double E0, double N0, double E1, double N1,
-    IReadOnlyList<LondonBay> Families, double MaxHeightM, LocalStyle Style);
+    IReadOnlyList<LondonBay> Families, double MaxHeightM, LocalStyle Style, bool LowByStyleOnly = false);
 
 /// <summary>Registry of local districts; a wave adds its own entry to All instead of touching LondonFrontages.Walls.</summary>
 public static class LocalDistricts
@@ -20,9 +21,10 @@ public static class LocalDistricts
             (b, tags, road, east, _, width, seed) => WestLondon.Style(b, tags, road, east, width, seed)),
 
         // W5 albert-bridge
-        new("putney", 523150, 174850, 525300, 175960, [LondonBay.PutneyParade], 14, AlbertBridgeLocal.Putney),
-        new("wandsworth-riverside", 525700, 174860, 526900, 176760, [LondonBay.RiversideBlock], 36, AlbertBridgeLocal.Riverside),
-        new("knightsbridge", 527000, 178950, 527800, 179600, [LondonBay.RedMansion], 27, AlbertBridgeLocal.Knightsbridge),
+        new("putney", 523150, 174850, 525300, 175960, [LondonBay.PutneyParade], 14, AlbertBridgeLocal.Putney, true),
+        new("wandsworth-riverside", 525700, 174860, 526900, 176760, [LondonBay.RiversideBlock], 34.4, AlbertBridgeLocal.Riverside,
+            true),
+        new("knightsbridge", 527000, 178950, 527800, 179600, [LondonBay.RedMansion], 27, AlbertBridgeLocal.Knightsbridge, true),
 
         // W5 barnes
 

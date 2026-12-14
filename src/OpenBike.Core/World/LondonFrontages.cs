@@ -189,6 +189,8 @@ public sealed class LondonFrontages
                     Math.Clamp((int)Math.Round(width / fit.Pitch), 1, 25), Elevation: fit.Elevation, Street: street);
                 continue;
             }
+            // W5: outside west, a low building its district's Style leaves keeps the pre-district rule (no wall), not a squashed mews.
+            if (local is { LowByStyleOnly: true } && building.HeightM < 4.7) continue;
             var bay = NamedBay(building, outNorth, width);
             if (bay is null && road is not null && width >= 3.6 && building.HeightM is >= 4.7 and < 8 &&
                 WestElevation.District(street, east, north) is not null &&

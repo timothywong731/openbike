@@ -28,7 +28,7 @@ public class W5AlbertBridgeTests
     [Theory]
     [InlineData("osm-389878835", 526229.35, 175405.5, 21.4, "York Road", 2)]   // Nautical House
     [InlineData("osm-455386526", 526709.92, 176478.4, 15.63, "Lombard Road", 1)]   // Groveside Court
-    [InlineData("osm-1116653775", 526527.12, 175716.59, 35.2, "Gartons Way", 3)]   // Lambert House
+    [InlineData("osm-389878837", 526221.68, 175455.42, 33.02, "Juniper Drive", 3)]   // Discovery House
     public void Wandsworth_riverside_flats(string id, double e, double n, double height, string street, int elevation) =>
         Assert.Equal((LondonBay.RiversideBlock, (int?)elevation, 7.0),
             Style("wandsworth-riverside", id, e, n, height, "brick", street, "apartments", null));
@@ -48,5 +48,27 @@ public class W5AlbertBridgeTests
         Assert.Null(Style("knightsbridge", "osm-25739565", 527697.9, 179413.71, 22.4, "brick", "Brompton Road", "retail", "shop"));   // Harrods
         Assert.Null(Style("wandsworth-riverside", "osm-960891674", 526700, 176400, 17.3, "brick", "Lombard Road", null, "shop"));
         Assert.Null(Style("putney", "osm-1008749590", 524500, 175300, 4.0, "brick", "Putney Bridge Road", "house", null));
+        Assert.Null(Style("wandsworth-riverside", "osm-1116653775", 526527.12, 175716.59, 35.2, "brick", "Gartons Way", "apartments",
+            null));   // Lambert House: past a third's stretch of the tower
+    }
+
+    /// <summary>Review fix: a building under 4.7 m no family fits keeps the pre-district rule, no wall (the Putney Bridge Road cottage
+    /// row had taken the 7.4 m mews squashed to 0.55 on the wall facing the route: without the rule this one does); at 5 m the same
+    /// house is the terrace house.</summary>
+    [Theory]
+    [InlineData(3.95, null)]
+    [InlineData(5.0, LondonBay.PutneyParade)]
+    public void A_low_cottage_on_Putney_Bridge_Road_gets_no_wall(double height, LondonBay? bay)
+    {
+        const string id = "osm-1008749588";
+        double e = 524240, n = 175400;
+        var road = new GraphEdge("putney-bridge-road", "Putney Bridge Road", "a", "b",
+            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2 * i, n - 10, 0, 0, 0, 0, "putney-bridge-road", 2 * i, 1))],
+            100, 8);
+        var cottage = new Building(id, "", [[e - 4, n], [e + 4, n], [e + 4, n + 6], [e - 4, n + 6]], 0, height, "brick");
+        var tags = new LondonFacadeData(new() { [id] = new FacadeTags("Putney Bridge Road", Use: "house") });
+        var walls = new LondonFrontages([road], null, tags).Walls(cottage).ToArray();
+        if (bay is null) Assert.Empty(walls);
+        else Assert.Contains(walls, w => w.Bay == bay && w.OutNorth < -.9);
     }
 }

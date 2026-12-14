@@ -16,7 +16,7 @@
    "name": "wandsworth-riverside",
    "box": [525700, 174860, 526900, 176760],
    "families": ["RiversideBlock"],
-   "max_height_m": 36
+   "max_height_m": 34.4
   },
   {
    "name": "knightsbridge",
