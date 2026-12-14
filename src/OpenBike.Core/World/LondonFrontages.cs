@@ -29,6 +29,9 @@ public enum LondonBay
     Parade,
 
     // W5 albert-bridge
+    PutneyParade,
+    RiversideBlock,
+    RedMansion,
 
     // W5 barnes
 

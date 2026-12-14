@@ -5,6 +5,24 @@
    "box": [517450, 179650, 525940, 181150],
    "families": ["WestHouse", "Parade"],
    "max_height_m": 22
+  },
+  {
+   "name": "putney",
+   "box": [523150, 174850, 525300, 175960],
+   "families": ["PutneyParade"],
+   "max_height_m": 14
+  },
+  {
+   "name": "wandsworth-riverside",
+   "box": [525700, 174860, 526900, 176760],
+   "families": ["RiversideBlock"],
+   "max_height_m": 36
+  },
+  {
+   "name": "knightsbridge",
+   "box": [527000, 178950, 527800, 179600],
+   "families": ["RedMansion"],
+   "max_height_m": 27
   }
  ]
 }

@@ -20,6 +20,9 @@ public static class LocalDistricts
             (b, tags, road, east, _, width, seed) => WestLondon.Style(b, tags, road, east, width, seed)),
 
         // W5 albert-bridge
+        new("putney", 523150, 174850, 525300, 175960, [LondonBay.PutneyParade], 14, AlbertBridgeLocal.Putney),
+        new("wandsworth-riverside", 525700, 174860, 526900, 176760, [LondonBay.RiversideBlock], 36, AlbertBridgeLocal.Riverside),
+        new("knightsbridge", 527000, 178950, 527800, 179600, [LondonBay.RedMansion], 27, AlbertBridgeLocal.Knightsbridge),
 
         // W5 barnes
 

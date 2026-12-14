@@ -926,6 +926,120 @@
      "eaves": 7.23
     }
    ]
+  },
+  {
+   "bay": "PutneyParade",
+   "width": 5.4,
+   "files": [
+    {
+     "file": "putney-stock-parade",
+     "height": 8.29,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 7.23
+    },
+    {
+     "file": "putney-red-parade",
+     "height": 11.26,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 10.2
+    },
+    {
+     "file": "putney-gabled-bay-parade",
+     "height": 10.86,
+     "sign_base": 56,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.8
+    },
+    {
+     "file": "putney-bay-terrace",
+     "height": 8.4,
+     "sign_base": 8,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.5
+    }
+   ]
+  },
+  {
+   "bay": "RiversideBlock",
+   "width": 7.0,
+   "files": [
+    {
+     "file": "riverside-brick-flats",
+     "height": 13.69,
+     "sign_base": 16,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 13.55
+    },
+    {
+     "file": "riverside-render-flats",
+     "height": 13.69,
+     "sign_base": 8,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 13.55
+    },
+    {
+     "file": "riverside-attic-flats",
+     "height": 19.8,
+     "sign_base": 16,
+     "roof": "flat",
+     "storeys": 6,
+     "eaves": 18.8
+    },
+    {
+     "file": "riverside-render-tower",
+     "height": 25.9,
+     "sign_base": 8,
+     "roof": "flat",
+     "storeys": 8,
+     "eaves": 24.9
+    }
+   ]
+  },
+  {
+   "bay": "RedMansion",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "brompton-gabled-shops",
+     "height": 15.84,
+     "sign_base": 32,
+     "roof": "gable",
+     "storeys": 4,
+     "eaves": 15.84
+    },
+    {
+     "file": "hans-gabled-mansion",
+     "height": 21.74,
+     "sign_base": 32,
+     "roof": "gable",
+     "storeys": 6,
+     "eaves": 21.74
+    },
+    {
+     "file": "brompton-mansard-shops",
+     "height": 20.28,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 6,
+     "eaves": 17.98
+    },
+    {
+     "file": "thurloe-mansard-mansion",
+     "height": 13.38,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 11.08
+    }
+   ]
   }
  ],
  "turret": {
