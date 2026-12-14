@@ -146,8 +146,10 @@ public static class StreetFurniture
     /// front by a mapped item, the allowance is that front's, or the item would be left out: Chester Terrace 1.35 (its area railings,
     /// 0.18 m from its pillar box; its free-standing porticos stand 2.5 m out, its end arches 4.2 m), Cumberland Terrace 3.5 (its porticos;
     /// the arches between its blocks 6.4 m, its pillar box 0.28 m off the south one), Clarence Terrace 2.6 (2.85), Serpentine North 5.4
-    /// (5.8, its west terrace), Park Crescent East 2.9 (2.92). There a new item could stand in a part: per-side allowances, or the models'
-    /// own outlines at street-kit height, if one is ever mapped by one.</summary>
+    /// (5.8, its west terrace), Park Crescent East 2.9 (2.92), and Royal Crescent's two halves 2.35 (their area railings 2.5-2.7 m out,
+    /// their porches 3.46 and 3.47 m; the one-way and no-entry signs at the mouth between them, whose posts stand 0.26 and 0.19 m off the
+    /// railings, would be left out even at the railings' own allowance). There a new item could stand in a part: per-side allowances, or
+    /// the models' own outlines at street-kit height, if one is ever mapped by one.</summary>
     static readonly Dictionary<string, double> FaceMs = new()
     {
         // Trafalgar Square and The Mall (trafalgar_buildings.py: South Africa House's entrance base, Canada House's front, St Martin's
@@ -162,6 +164,12 @@ public static class StreetFurniture
         ["doric-villa"] = 0.84, ["cornwall-terrace"] = 2.86, ["clarence-terrace"] = 2.6, ["sussex-place"] = 2.39,
         ["hanover-terrace"] = 2.31, ["cambridge-terrace"] = 2.05, ["gloucester-gate"] = 1.83, ["park-square-garden-office"] = 0.43,
         ["hanover-gate-lodge"] = 0.35, ["chester-terrace"] = 1.35, ["cumberland-terrace"] = 3.5,
+        // W5 ealing (Ealing Broadway to Notting Hill Gate): the GLBs 0-3 m over their survey ground (tools/assets/ealing_survey.json)
+        // against the OSM outlines they replace (Royal Crescent's halves at their signs' allowance, above)
+        ["christ-the-saviour-ealing"] = 0.86, ["acton-police-station"] = 3.75, ["acton-hill-church"] = 2.97,
+        ["old-fire-station-acton"] = 0.47, ["acton-supermarket"] = 2.52, ["st-mary-acton"] = 1.35, ["george-and-dragon-acton"] = 0.37,
+        ["acton-library"] = 1.8, ["former-dominion-cinema-acton"] = 9.79, ["bush-theatre"] = 0.67, ["royal-crescent"] = 2.35,
+        ["royal-crescent-east"] = 2.35,
     };
 
     /// <summary>Apsley Gate's screen has no OSM outline: UrbanDressing.InMonument keeps the street kit off a band along it (south edge

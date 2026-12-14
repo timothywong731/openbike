@@ -130,7 +130,7 @@ public static class WestLondon
         ["osm-9261429"] = [new(528938.8, 181479.9, Kind.GrandHotel, "THE LANGHAM")],
         ["osm-1322140"] = [new(517824.2, 180756.8, Kind.Arcade, "EALING BROADWAY"), new(517850.0, 180770.3, Kind.Arcade, ""), new(517804.7, 180745.0, Kind.Arcade, "")],
         ["osm-686691593"] = [new(518890.8, 180430.2, Kind.Common, "EALING COMMON")],
-        ["osm-26295319"] = [new(519955.3, 180199.8, Kind.Grocer, ""), new(519975.5, 180205.8, Kind.Grocer, "MORRISONS")],
+        ["osm-26295319"] = [new(519955.3, 180199.8, Kind.Grocer, ""), new(519975.5, 180205.8, Kind.Grocer, "SUPERMARKET")],
         ["osm-1065790883"] = [new(520158.5, 180097.6, Kind.Oaks, "THE OAKS")],
         ["osm-502767565"] = [new(520342.0, 180053.0, Kind.TownHall, "ACTON TOWN HALL")],
         ["osm-502767566"] = [new(520382.7, 180050.0, Kind.Hotel, "ACTON CENTRE")],

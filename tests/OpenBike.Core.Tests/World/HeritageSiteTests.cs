@@ -67,7 +67,8 @@ public class HeritageSiteTests
         using var ealingFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/ealing_survey.json")));
         var ealing = ealingFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 ealing
         Assert.Equal(12, ealing);
-        Assert.Equal(53 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing, sites.Length);   // base + richmond + albert-bridge
+        // base + richmond + albert-bridge + wharf + districts + barnes + ealing
+        Assert.Equal(53 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
