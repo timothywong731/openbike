@@ -1,0 +1,91 @@
+"""OS OpenMap Local infill: OSM wins, OS fills only where OSM has no building."""
+import struct
+
+from shapely import STRtree
+from shapely.geometry import LineString, Polygon, box
+
+from worldbuild import os_buildings as ob
+
+
+def _write_shapefile(base, rings, fid="ABC-1"):
+    """A one-record Polygon shapefile (.shp, .shx, .dbf) of `rings` (lists of (x, y), closed)."""
+    pts = [p for r in rings for p in r]
+    starts, k = [], 0
+    for r in rings:
+        starts.append(k)
+        k += len(r)
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    bb = (min(xs), min(ys), max(xs), max(ys))
+    content = struct.pack("<i4d2i", 5, *bb, len(rings), len(pts)) + struct.pack(f"<{len(rings)}i", *starts) + \
+        b"".join(struct.pack("<2d", *p) for p in pts)
+    header = lambda words: struct.pack(">7i", 9994, 0, 0, 0, 0, 0, words) + struct.pack("<2i4d4d", 1000, 5, *bb, 0, 0, 0, 0)
+    rec = struct.pack(">2i", 1, len(content) // 2) + content
+    base.with_suffix(".shp").write_bytes(header((100 + len(rec)) // 2) + rec)
+    base.with_suffix(".shx").write_bytes(header((100 + 8) // 2) + struct.pack(">2i", 50, len(content) // 2))
+    field = b"ID".ljust(11, b"\0") + b"C" + b"\0" * 4 + bytes([38]) + b"\0" * 15
+    dbf = struct.pack("<4BIHH", 3, 126, 12, 14, 1, 32 + 32 + 1, 1 + 38).ljust(32, b"\0") + field + b"\r" + b" " + fid.ljust(38).encode()
+    base.with_suffix(".dbf").write_bytes(dbf + b"\x1a")
+
+
+def test_read_takes_clockwise_outers_and_their_holes(tmp_path):
+    outer = [(0, 0), (0, 20), (20, 20), (20, 0), (0, 0)]          # clockwise: an outer ring
+    hole = [(5, 5), (15, 5), (15, 15), (5, 15), (5, 5)]           # anticlockwise: a courtyard
+    _write_shapefile(tmp_path / "TQ_Building", [outer, hole])
+    got = ob.read((-1, -1, 30, 30), tmp_path / "TQ_Building.shp")
+    assert [k for k, _ in got] == ["os-ABC-1"]
+    assert got[0][1].area == 400 - 100
+    assert ob.read((100, 100, 200, 200), tmp_path / "TQ_Building.shp") == []
+
+
+def _trees(osm=(), roads=()):
+    return STRtree(list(osm) or [Polygon()]), STRtree(list(roads) or [Polygon()])
+
+
+def test_no_duplicate_where_osm_has_the_building():
+    osm = box(0, 0, 10, 10)
+    taken, blocked = _trees([osm])
+    assert ob.fill(box(0.5, 0.5, 10.5, 10.5), taken, blocked) == []          # the same building, a metre off: OSM's
+    assert ob.fill(box(0, 0, 10, 4), taken, blocked) == []                   # wholly inside OSM's
+
+
+def test_os_polygon_added_where_osm_has_none():
+    taken, blocked = _trees([box(100, 100, 110, 110)])
+    got = ob.fill(box(0, 0, 10, 10), taken, blocked)
+    assert len(got) == 1 and got[0].equals(box(0, 0, 10, 10))
+
+
+def test_slight_overlap_is_trimmed_off_osms_wall():
+    taken, blocked = _trees([box(9, 0, 30, 10)])                              # OSM's neighbour takes 1 m of a 10 m plot
+    got = ob.fill(box(0, 0, 10, 10), taken, blocked)
+    assert len(got) == 1 and got[0].bounds[2] <= 9 - ob.GAP_M + 1e-6 and got[0].area > 80
+    assert not any(g.intersects(box(9, 0, 30, 10)) for g in got)
+
+
+def test_never_on_a_road_or_side_street():
+    taken, blocked = _trees(roads=[LineString([(5, -50), (5, 50)]).buffer(3)])
+    assert ob.fill(box(0, 0, 10, 10), taken, blocked) == []
+
+
+def test_a_parade_block_is_cut_into_plots():
+    block = box(0, 0, 120, 30)                                                # 120 m of shops and their back ranges, 3 600 m2
+    got = ob.plots(block)
+    assert len(got) == 5 and all(p.length > 0 and p.area <= ob.BLOCK_M2 for p in got)
+    assert abs(sum(p.area for p in got) - block.area) < 1
+    assert max(p.bounds[2] - p.bounds[0] for p in got) <= ob.PLOT_M + 1e-6
+    assert ob.plots(box(0, 0, 20, 15)) == [box(0, 0, 20, 15)]                 # a house stays whole
+
+
+def test_infill_adds_only_what_osm_lacks(monkeypatch):
+    os_polys = [("os-A", box(10, 10, 20, 20)),     # OSM maps it but the game doesn't extrude it (a landmark stands in): OSM's
+                ("os-B", box(40, 10, 50, 20)),     # nothing in OSM: added
+                ("os-C", box(70, 10, 80, 20)),     # nothing in OSM, but the LiDAR sees no structure: no building
+                ("os-D", box(100, 10, 110, 20))]   # OSM's extruded building
+    monkeypatch.setattr(ob, "read", lambda bbox, shp: os_polys)
+    monkeypatch.setattr(ob, "osm_footprints", lambda index: [box(10, 10, 20, 20), box(100, 10, 110, 20)])
+    monkeypatch.setattr(ob.buildings, "rise", lambda p, dtm, dsm: (5.0, 1.2 if p.bounds[0] >= 70 and p.bounds[0] < 90 else 9.4))
+    osm_b = {"id": "osm-1", "footprint": [[100, 10], [110, 10], [110, 20], [100, 20]]}
+    c = {"built": {"0_0": ([osm_b], [])}, "index": [], "road_buf": LineString([(0, -50), (200, -50)]).buffer(4), "side": [],
+         "net": LineString([(0, 0), (200, 0)]), "dtm": [], "dsm": []}
+    assert ob.infill(c, shp="unused") == 1
+    added = c["built"]["0_0"][0][1]
+    assert added["id"] == "os-B-0" and added["height_m"] == 9.4 and added["base_h"] == 5.0 and added["style"] == "brick"
