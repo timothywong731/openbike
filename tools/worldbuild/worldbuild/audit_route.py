@@ -195,12 +195,12 @@ def _edges(world: Path) -> list[dict]:
 
 @lru_cache(maxsize=None)
 def _chunk(world: Path, cid: str):
-    """(terrain info, building footprints by id, trees, roads) of a chunk, or None where the world has no such chunk."""
+    """(terrain info, building and arch footprints by id, trees, roads) of a chunk, or None where it has no such chunk."""
     f = world / "chunks" / cid / "world.json"
     if not f.exists():
         return None
     c = json.loads(f.read_bytes())
-    return c["terrain"], {b["id"]: b["footprint"] for b in c["buildings"]}, c["trees"], c["roads"]
+    return c["terrain"], {b["id"]: b["footprint"] for b in c["buildings"] + c.get("arches", [])}, c["trees"], c["roads"]
 
 
 def _chunks(world: Path, bbox):
@@ -247,6 +247,7 @@ def _sites(node):
             yield from _sites(v)
 
 
+@lru_cache(maxsize=8)   # drawn and audit both want it for the same bbox
 def raised_roads(world: Path, bbox):
     """The game's raised roads (bridge decks): segments of the chunk roads and the graph's ridden edges with an end over
     DECK_GAP_M above the game's ground, buffered by half their width plus BRIDGE_SIDE_M."""
@@ -263,8 +264,8 @@ def raised_roads(world: Path, bbox):
 
 
 def drawn(world: Path, bbox):
-    """What the game stands near the road: chunk footprints (replaced buildings too: their model stands on the footprint),
-    the manifests' asset sites and the raised roads."""
+    """What the game stands near the road: chunk building and arch footprints (replaced buildings too: their model stands
+    on the footprint), the manifests' asset sites and the raised roads."""
     # ponytail: hand-placed game/world/london_p1/*.tscn content is not read; it sits at the Palace and
     # Trafalgar, where the spec's gaps are not
     feet = {i: f for _, _, c in _chunks(world, bbox) for i, f in c[1].items()}

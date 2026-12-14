@@ -150,3 +150,13 @@ def test_unknown_route_lists_ids():
     with pytest.raises(SystemExit, match="routes: .*canary-wharf"):
         main(["no-such-route"])
     assert not (ROOT / "build/audit/no-such-route.csv").exists()
+    assert not (ROOT / "build/audit/no-such-route.md").exists()
+
+
+ADMIRALTY_ARCH = (529967.8, 180310.3)   # chunk arch osm-17074208, about 90 m across
+
+
+@needs_data
+def test_the_games_arches_are_drawn():
+    assert not [f for f in audit("trafalgar-three-parks")
+                if f.kind == "empty_frontage" and f.severity == 3 and math.dist((f.e, f.n), ADMIRALTY_ARCH) <= 60]
