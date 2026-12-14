@@ -926,6 +926,120 @@
      "eaves": 7.23
     }
    ]
+  },
+  {
+   "bay": "RichmondParade",
+   "width": 5.0,
+   "files": [
+    {
+     "file": "richmond-parade-two",
+     "height": 8.29,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 7.23
+    },
+    {
+     "file": "richmond-parade-stock",
+     "height": 11.09,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 10.03
+    },
+    {
+     "file": "richmond-parade-gable",
+     "height": 10.03,
+     "sign_base": 48,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 10.03
+    },
+    {
+     "file": "richmond-parade-oriel",
+     "height": 12.33,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.03
+    }
+   ]
+  },
+  {
+   "bay": "RichmondGeorgian",
+   "width": 5.8,
+   "files": [
+    {
+     "file": "richmond-georgian-two",
+     "height": 8.04,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 6.98
+    },
+    {
+     "file": "richmond-georgian-brown",
+     "height": 10.54,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.48
+    },
+    {
+     "file": "richmond-georgian-stucco",
+     "height": 10.52,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.48
+    },
+    {
+     "file": "richmond-georgian-four",
+     "height": 12.99,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 11.93
+    }
+   ]
+  },
+  {
+   "bay": "KewRoadVilla",
+   "width": 6.6,
+   "files": [
+    {
+     "file": "kew-villa-gable",
+     "height": 8.06,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.52
+    },
+    {
+     "file": "kew-villa-hipped",
+     "height": 8.06,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 2,
+     "eaves": 6.52
+    },
+    {
+     "file": "kew-villa-tall-gable",
+     "height": 11.32,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.78
+    },
+    {
+     "file": "kew-villa-tall-hipped",
+     "height": 11.32,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 3,
+     "eaves": 9.78
+    }
+   ]
   }
  ],
  "turret": {

@@ -5,6 +5,18 @@
    "box": [517450, 179650, 525940, 181150],
    "families": ["WestHouse", "Parade"],
    "max_height_m": 22
+  },
+  {
+   "name": "richmond",
+   "box": [517700, 173650, 518500, 175560],
+   "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
+   "max_height_m": 16
+  },
+  {
+   "name": "kew",
+   "box": [518300, 175560, 519420, 178420],
+   "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
+   "max_height_m": 16
   }
  ]
 }

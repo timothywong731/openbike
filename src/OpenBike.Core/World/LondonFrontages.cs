@@ -33,6 +33,9 @@ public enum LondonBay
     // W5 barnes
 
     // W5 richmond
+    RichmondParade,
+    RichmondGeorgian,
+    KewRoadVilla,
 
     // W5 albert-hall
 
