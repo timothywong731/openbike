@@ -208,6 +208,27 @@ public class RouteMapModelTests
         Assert.Equal("Route Rd", m.StartName(0, [new MapLabel("Far", 900, 900, "place")]));
     }
 
+    [Fact] public void Overview_Within_KeepsWhatMeetsTheWindow()
+    {
+        var o = MapOverview.Parse("""
+            {"bbox":[-9000,-9000,9000,9000],
+             "water":[[[5000,5000],[5100,5000],[5100,5100],[5000,5000]], [[-50,-50],[50,-50],[50,50],[-50,-50]]],
+             "parks":[[[-2000,-2000],[2000,-2000],[2000,2000],[-2000,2000],[-2000,-2000]], [[-8000,0],[-7000,0],[-7000,900],[-8000,0]]],
+             "roads":[{"cls":"primary","pts":[[-6000,10],[6000,10]]}, {"cls":"secondary","pts":[[3000,3000],[4000,4000]]},
+                      {"cls":"tertiary","pts":[[0,0],[10,10]]}],
+             "labels":[{"text":"Far","e":8000,"n":8000}]}
+            """);
+        var near = o.Within(MapBounds.Around(0, 0, 1000));
+        Assert.Equal(-50, Assert.Single(near.Water)[0][0]);          // the far lake left out
+        Assert.Equal(-2000, Assert.Single(near.Parks)[0][0]);        // a park round the window, no corner in it, kept
+        Assert.Equal(new[] { "primary", "tertiary" }, near.Roads.Select(r => r.Cls)); // a road across it with no point inside kept
+        Assert.Equal(o.Labels, near.Labels); Assert.Equal(o.Bbox, near.Bbox);
+        Assert.Equal(3, o.Within(MapBounds.Around(0, 0, 9000)).Roads.Length);
+        Assert.Empty(o.Within(MapBounds.Around(-20000, 0, 100)).Roads);
+        Assert.True(new MapBounds(0, 0, 1, 1).Overlaps(new MapBounds(1, 1, 2, 2)));  // touching counts
+        Assert.False(new MapBounds(0, 0, 1, 1).Overlaps(new MapBounds(1.5, 0, 2, 1)));
+    }
+
     [Fact] public void RideMap_ParkNameFitsBetweenGradeAndFlagWithoutCoveringRoute()
     {
         ScreenBox[] blocked = [new(126, 0, 224, 40), new(109, 64, 126, 89)];
