@@ -1,0 +1,115 @@
+"""Coverage CLI: a straight 1 km edge with 10 m square buildings at known distances (no real world data needed)."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from worldbuild import coverage
+from worldbuild.coverage import ROOT, District
+
+REAL = ROOT / "game/world_data/london_p1"
+
+
+def _b(bid, x, y, h=10.0):
+    return {"id": bid, "name": "", "footprint": [[x, y], [x + 10, y], [x + 10, y + 10], [x, y + 10]],
+            "base_h": 0, "height_m": h, "style": "x"}
+
+
+@pytest.fixture
+def world(tmp_path):
+    root, area = tmp_path, "t"
+    d = root / "game/world_data" / area
+    # distances from the edge: osm-1 10 m (named), osm-7 12 m (two chunk files), osm-3 20 m, osm-2 25 m, osm-9 50 m
+    b1, b2, b3, b7, b9 = _b("osm-1", 100, 10), _b("osm-2", 600, 25), _b("osm-3", 300, 20), _b("osm-7", 490, 12), _b("osm-9", 700, 50)
+    for name, bs in {"0_0": [b1, b3, b7], "1_0": [b2, b7, b9]}.items():
+        (d / "chunks" / name).mkdir(parents=True)
+        (d / "chunks" / name / "world.json").write_text(json.dumps({"buildings": bs}), encoding="utf-8")
+    (d / "graph.json").write_text(json.dumps({"edges": [
+        {"id": "e1", "points": [{"e": 0, "n": 0, "h": 0}, {"e": 1000, "n": 0, "h": 0}]}]}), encoding="utf-8")
+    (d / "routes.json").write_text(json.dumps([
+        {"id": "r", "name": "r", "segments": [{"edge": "e1", "dir": 1}], "lengthM": 1000, "loop": False},
+        {"id": "rb", "name": "rb", "segments": [{"edge": "e1", "dir": 1}, {"edge": "e1", "dir": -1}], "lengthM": 2000, "loop": False}]),
+        encoding="utf-8")
+    facades = {"osm-3": {"street": "High St", "grade": "II*"}}
+    (d / "facades.json").write_text(json.dumps({"attribution": [], "buildings": facades, "streets": {}}), encoding="utf-8")
+    cs = root / "src/OpenBike.Core/World/NearbySite.cs"
+    cs.parent.mkdir(parents=True)
+    cs.write_text('"osm-1" => "hero-a",\n"osm-2" => "hero-b",\n', encoding="utf-8")
+    (root / "game/assets/models/landmarks").mkdir(parents=True)
+    (root / "game/assets/models/landmarks/hero-a.glb").write_bytes(b"glb")
+    (root / "tools/worldbuild").mkdir(parents=True)
+    (root / "tools/worldbuild/local_types.json").write_text(json.dumps(
+        {"districts": [{"name": "t", "box": [250, 0, 350, 100], "families": ["F"], "max_height_m": 22}]}), encoding="utf-8")
+    nhle = root / "nhle.geojson"
+    nhle.write_text(json.dumps({"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "MultiPoint", "coordinates": [[495, 17]]},
+         "properties": {"ListEntry": 1021941, "Name": "Old Hall", "Grade": "I"}},
+        {"type": "Feature", "geometry": {"type": "MultiPoint", "coordinates": [[705, 55]]},   # osm-9, beyond 30 m
+         "properties": {"ListEntry": 5, "Name": "Far", "Grade": "II"}}]}), encoding="utf-8")
+    return SimpleNamespace(root=root, dir=d, area=area, nhle=nhle, facades=facades,
+                           named=coverage.named_ids(root), districts=coverage.load_local_types(root),
+                           buildings=[b1, b2, b3, b7])
+
+
+def test_named_needs_its_glb(world): assert coverage.named_ids(world.root) == {"osm-1": "hero-a"}
+
+
+def test_classify_named_local_generic(world):
+    assert [coverage.classify(b, world.facades.get(b["id"]), world.named, world.districts) for b in world.buildings] == \
+        ["named", "generic", "local_type", "generic"]          # osm-1, osm-2 (no GLB), osm-3 (in box, fronts a street), osm-7
+
+
+def test_bands(world):
+    r, = coverage.route_coverage(world.dir, world.root, ["r"])
+    # 15 m: osm-1 (10 m) and osm-7 (12 m); 30 m adds osm-3 (20) and osm-2 (25); osm-9 (50) is in neither
+    assert (r.near15.total, r.near30.total) == (2, 4)
+    assert (r.near30.named, r.near30.local_type, r.near30.generic) == (1, 1, 2)
+
+
+def test_out_and_back_counts_once(world):
+    r, rb = coverage.route_coverage(world.dir, world.root, ["r", "rb"])
+    assert rb.near30 == r.near30 and rb.near30.total == 4
+
+
+def test_footprint_in_two_chunks_counts_once(world):
+    r, = coverage.route_coverage(world.dir, world.root, ["r"])
+    assert r.near30.generic == 2                                # osm-2 and osm-7 (once)
+
+
+def test_only_touched_chunks_load(world):
+    w = coverage._World(world.dir, world.root)
+    w.near(w.line("r").buffer(30))
+    assert set(w._chunks) == {(i, j) for i in range(-1, 3) for j in (-1, 0)}
+
+
+def test_local_type_respects_height(world):
+    b = dict(world.buildings[2], height_m=23)
+    assert coverage.classify(b, world.facades["osm-3"], world.named, world.districts) == "generic"
+
+
+def test_built_km_and_rates(world):
+    r, = coverage.route_coverage(world.dir, world.root, ["r"])
+    assert (r.built_km, r.named_models, r.per_km, r.share30) == (1.0, 1, 1.0, 0.5)
+
+
+def test_cli_json(world, capsys):
+    coverage.main(["--area", world.area, "--route", "r", "--json"], root=world.root)
+    assert json.loads(capsys.readouterr().out)[0]["route"] == "r"
+
+
+def test_cli_table_has_all_row(world, capsys):
+    assert coverage.main(["--area", world.area], root=world.root) == 0
+    assert "ALL (unique footprints)" in capsys.readouterr().out
+
+
+def test_candidates_from_tags_and_nhle(world):                  # osm-3 tagged II*; osm-7 holds a fixture NHLE point (grade I)
+    got = coverage.candidates(world.dir, "r", world.nhle)
+    assert [(c.id, c.grade) for c in got] == [("osm-3", "II*"), ("osm-7", "I")]
+    assert got[1].nhle == "1021941" and got[1].name == "Old Hall"
+    assert [c.id for c in coverage.candidates(world.dir, "r", None)] == ["osm-3"]
+
+
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_real_baseline():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-bridge"])}["albert-bridge"]
+    assert (r.near30.total, r.near30.named) == (1326, 5)        # 2026-12-14 baseline, before any wave

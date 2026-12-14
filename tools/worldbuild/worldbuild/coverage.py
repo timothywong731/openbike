@@ -1,0 +1,246 @@
+"""Landmark and local-type coverage per route:  python -m worldbuild.coverage [--area london_p1] [--route ID] [--json]
+(run from tools/worldbuild).  --route ID --candidates lists footprints within 30 m that carry a listing tag or hold a
+point of Historic England's NHLE Listed Building points (Open Government Licence v3).  The default --nhle file is
+tools/worldbuild/data/raw/nhle/listed_buildings_london_p1.geojson (gitignored), downloaded once from the ArcGIS
+FeatureServer https://services-eu1.arcgis.com/ZOdPfBS3aqqDYPUQ/arcgis/rest/services/National_Heritage_List_for_England_NHLE_v02_VIEW/FeatureServer/0
+queried by the london_p1 bbox (516000,170000,538500,184500; inSR/outSR 27700; f=geojson; outFields ListEntry,Name,Grade; paged 2000)."""
+import argparse
+import json
+import math
+import re
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+from shapely.geometry import LineString, Point, Polygon
+
+ROOT = Path(__file__).resolve().parents[3]
+CHUNK = 500
+NEARBY_RE = re.compile(r'((?:"osm-[\d-]+"(?:\s*or\s*)?)+)\s*=>\s*"([\w-]+)"')
+DEFAULT_NHLE = "tools/worldbuild/data/raw/nhle/listed_buildings_london_p1.geojson"
+
+
+def _load(p: Path):
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+@dataclass
+class District:
+    name: str
+    box: tuple
+    families: list
+    max_height_m: float
+
+
+@dataclass
+class Counts:
+    total: int = 0
+    named: int = 0
+    local_type: int = 0
+    generic: int = 0
+
+
+@dataclass
+class RouteCoverage:
+    route: str
+    length_m: float
+    built_km: float
+    near15: Counts
+    near30: Counts
+    named_models: int
+
+    @property
+    def share30(self) -> float:
+        return (self.near30.named + self.near30.local_type) / max(self.near30.total, 1)
+
+    @property
+    def per_km(self) -> float:
+        return self.named_models / self.built_km if self.built_km else 0.0
+
+
+@dataclass
+class Candidate:
+    along_m: int
+    id: str
+    name: str
+    grade: str | None
+    nhle: str | None
+    height_m: float
+    named: bool
+
+
+def named_ids(root: Path) -> dict[str, str]:
+    """Footprint id -> model name, for models whose GLB exists under game/assets/models/."""
+    glbs = {p.stem for p in (root / "game/assets/models").rglob("*.glb")}
+    out: dict[str, str] = {}
+    cs = root / "src/OpenBike.Core/World/NearbySite.cs"
+    if cs.exists():
+        for m in NEARBY_RE.finditer(cs.read_text(encoding="utf-8")):
+            for i in re.findall(r"osm-[\d-]+", m.group(1)):
+                out[i] = m.group(2)
+    out = {k: v for k, v in out.items() if v in glbs}
+    man = root / "game/assets/manifest/regents.json"
+    if man.exists():
+        for a in _load(man).get("assets", []):
+            for i in a.get("replaces", []):
+                out[i] = a["name"]
+    return out
+
+
+def load_local_types(root: Path) -> list[District]:
+    p = root / "tools/worldbuild/local_types.json"
+    return [District(d["name"], tuple(d["box"]), d["families"], d["max_height_m"])
+            for d in _load(p)["districts"]] if p.exists() else []
+
+
+def classify(building: dict, facade: dict | None, named: dict, districts: list) -> str:
+    if building["id"] in named:
+        return "named"
+    # ponytail: mirrors LocalDistricts.Style's outer guards only (box, fronts a street, height); exact per-wall
+    # attribution would need a Core export.
+    if facade and facade.get("street"):
+        c = Polygon(building["footprint"]).centroid
+        for d in districts:
+            e0, n0, e1, n1 = d.box
+            if e0 <= c.x <= e1 and n0 <= c.y <= n1 and building.get("height_m", 0) <= d.max_height_m:
+                return "local_type"
+    return "generic"
+
+
+class _World:
+    """Lazy chunk loader: only chunks a buffer touches are parsed; footprints dedupe by id."""
+
+    def __init__(self, world: Path, root: Path):
+        self.dir, self.root = world, root
+        g = _load(world / "graph.json")
+        self.edges = {e["id"]: [(p["e"], p["n"]) for p in e["points"]] for e in g["edges"]}
+        self.routes = {r["id"]: r for r in _load(world / "routes.json")}
+        f = world / "facades.json"
+        self.facades = _load(f).get("buildings", {}) if f.exists() else {}
+        self.named = named_ids(root)
+        self.districts = load_local_types(root)
+        self._chunks: dict[tuple, list] = {}
+        self.polys: dict[str, Polygon] = {}
+        self.bld: dict[str, dict] = {}
+
+    def line(self, route_id: str) -> LineString:
+        pts: list = []
+        for s in self.routes[route_id]["segments"]:
+            c = self.edges[s["edge"]]
+            pts += c if s["dir"] >= 0 else c[::-1]
+        return LineString(pts)
+
+    def near(self, buf) -> dict[str, Polygon]:
+        x0, y0, x1, y1 = buf.bounds
+        for i in range(math.floor(x0 / CHUNK), math.floor(x1 / CHUNK) + 1):
+            for j in range(math.floor(y0 / CHUNK), math.floor(y1 / CHUNK) + 1):
+                if (i, j) not in self._chunks:
+                    p = self.dir / "chunks" / f"{i}_{j}" / "world.json"
+                    self._chunks[(i, j)] = _load(p).get("buildings", []) if p.exists() else []
+                    for b in self._chunks[(i, j)]:
+                        if len(b["footprint"]) >= 3 and b["id"] not in self.bld:
+                            self.bld[b["id"]] = b
+                            self.polys[b["id"]] = Polygon(b["footprint"])
+        return {k: p for k, p in self.polys.items()
+                if p.bounds[0] <= x1 and p.bounds[2] >= x0 and p.bounds[1] <= y1 and p.bounds[3] >= y0
+                and p.intersects(buf)}
+
+    def kind(self, bid: str) -> str:
+        return classify(self.bld[bid], self.facades.get(bid), self.named, self.districts)
+
+
+def _counts(w: _World, ids) -> Counts:
+    c = Counts()
+    for i in ids:
+        c.total += 1
+        setattr(c, w.kind(i), getattr(c, w.kind(i)) + 1)
+    return c
+
+
+def _scan(world: Path, root: Path, route_ids):
+    w = _World(world, root)
+    ids = route_ids or list(w.routes)
+    rows, all15, all30 = [], set(), set()
+    for rid in ids:
+        line = w.line(rid)
+        n30 = w.near(line.buffer(30))
+        b15 = line.buffer(15)
+        n15 = {k for k, p in n30.items() if p.intersects(b15)}
+        all15 |= n15
+        all30 |= set(n30)
+        built, step = 0.0, 1000.0
+        for s in range(0, max(math.ceil(line.length / step), 1)):
+            a, b = s * step, min((s + 1) * step, line.length)
+            seg = LineString([line.interpolate(a + (b - a) * t / 10) for t in range(11)]).buffer(30)
+            if any(p.intersects(seg) for p in n30.values()):
+                built += (b - a) / 1000
+        models = {w.named[i] for i in n30 if i in w.named}
+        length = w.routes[rid].get("lengthM") or line.length
+        rows.append(RouteCoverage(rid, length, round(built, 2), _counts(w, n15), _counts(w, n30), len(models)))
+    return w, rows, _counts(w, all15), _counts(w, all30), {w.named[i] for i in all30 if i in w.named}
+
+
+def route_coverage(world: Path, root: Path, route_ids: list[str] | None = None) -> list[RouteCoverage]:
+    return _scan(world, root, route_ids)[1]
+
+
+def candidates(world: Path, route_id: str, nhle: Path | None) -> list[Candidate]:
+    w = _World(world, world.parents[2])  # world = <root>/game/world_data/<area>
+    line = w.line(route_id)
+    buf = line.buffer(30)
+    near = w.near(buf)
+    pts = []
+    if nhle and Path(nhle).exists():
+        for f in _load(Path(nhle))["features"]:
+            pr = f["properties"]
+            for e, n, *_ in f["geometry"]["coordinates"]:
+                pts.append((Point(e, n), pr))
+    out = []
+    for bid, poly in near.items():
+        b, fac = w.bld[bid], w.facades.get(bid, {})
+        hit = next((pr for pt, pr in pts if poly.contains(pt)), None)
+        grade = fac.get("grade") or (hit or {}).get("Grade")
+        ref = fac.get("nhle") or (str(hit["ListEntry"]) if hit else None)
+        if not (fac.get("grade") or fac.get("nhle") or hit):
+            continue
+        out.append(Candidate(round(line.project(poly.centroid)), bid, b.get("name") or (hit or {}).get("Name") or "",
+                             grade, ref, b.get("height_m", 0.0), bid in w.named))
+    return sorted(out, key=lambda c: (c.along_m, c.id))
+
+
+def _row(label, length, built, a, b, models, per_km):
+    f = lambda c: f"{c.total:5d} {c.named:4d} {c.local_type:5d} {c.generic:5d}"
+    share = (b.named + b.local_type) / max(b.total, 1)
+    return f"{label:<30}{length / 1000:6.1f}{built:6.1f} | {f(a)} | {f(b)} | {models:4d} {per_km:6.2f} {100 * share:5.1f}%"
+
+
+def main(argv=None, root: Path = ROOT) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--area", default="london_p1")
+    ap.add_argument("--route")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--candidates", action="store_true", help="list listed-building candidates (needs --route)")
+    ap.add_argument("--nhle", type=Path, default=root / DEFAULT_NHLE,
+                    help="NHLE Listed Building points GeoJSON, EPSG:27700 (Historic England, OGL v3); see module docstring")
+    a = ap.parse_args(argv)
+    world = root / "game/world_data" / a.area
+    if a.candidates:
+        for c in candidates(world, a.route, a.nhle if a.nhle.exists() else None):
+            print(f"{c.along_m:6d} {c.id:<22} {c.grade or '-':<4} {c.nhle or '-':<9} {c.height_m:5.1f} "
+                  f"{'NAMED' if c.named else '     '} {c.name}")
+        return 0
+    _, rows, t15, t30, models = _scan(world, root, [a.route] if a.route else None)
+    if a.json:
+        print(json.dumps([{**asdict(r), "share30": r.share30, "per_km": r.per_km} for r in rows]))
+        return 0
+    print("columns: route, length km, built km (1 km steps with a footprint within 30 m) | within 15 m: total named "
+          "local generic | within 30 m: same | named models, models per built km, named+local share at 30 m")
+    for r in rows:
+        print(_row(r.route, r.length_m, r.built_km, r.near15, r.near30, r.named_models, r.per_km))
+    if not a.route:
+        print(_row("ALL (unique footprints)", sum(r.length_m for r in rows), sum(r.built_km for r in rows),
+                   t15, t30, len(models), len(models) / max(sum(r.built_km for r in rows), 1e-9)))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
