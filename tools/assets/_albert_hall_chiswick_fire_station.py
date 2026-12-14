@@ -1,7 +1,7 @@
 """The former Chiswick Fire Station, 197 Chiswick High Road (not listed; OSM osm-205748412, "No 197 Chiswick Fire Station", 514 m2,
 now a restaurant).
 
-A late-Victorian fire station of 1891: orange-red brick with stone dressings, three storeys under two Dutch (shaped) gables to
+A late-Victorian fire station of 1891: red brick with stone dressings, three storeys under two Dutch (shaped) gables to
 the street, the small one over the left bay and the big one over the middle and right bays, and a tall clock tower at the west end.
 The ground storey is painted stone: three round-arched engine bays and an arched door on the left, under a plain stone fascia.
 First-floor windows in stone architraves under triangular pediments; in the gables a two-light and a four-light window, the big one
@@ -28,7 +28,7 @@ INSCRIPTIONS = []   # the fascia's CHISWICK FIRE STATION is the restaurant's: a 
 #                     fascia lettered with an earlier tenant's name, so no historic inscription survives on it; it is left plain
 TOP = (23.9, "the tower's clock-stage gable finial stands about 0.3 m over its slate pyramid, the DSM's highest cell (23.6 m OD); "
              "the survey's 23.14 is a percentile over the tower")
-PALETTE = {"cfs-brick": "cd673d", "cfs-slate": "6f6668", "cfs-paint": "ebe3d3"}
+PALETTE = {"cfs-brick": "a94a33", "cfs-slate": "6f6668", "cfs-paint": "ebe3d3"}
 
 TW, TD = 3.0, 3.0          # the tower's width along the street and depth
 DEPTH = 9.6                # the street range's depth
@@ -117,7 +117,7 @@ def build(p):
         for x0, x1, d0, d1, top in ((-half + .05, -half + .8, .3, 1.1, 12.5), (-1.95, -1.3, .7, 1.4, 13.4)):   # stacks
             box(m, x0, x1, d0, d1, g + EAVE - .3, g + top - .15, "cfs-brick")
             box(m, x0 - .1, x1 + .1, d0 - .1, d1 + .1, g + top - .2, g + top, "cfs-brick")
-            lathe(m, (x0 + x1) / 2, (d0 + d1) / 2, [(g + top - .05, .14), (g + top + .4, .11)], "cfs-paint", 6)
+            lathe(m, (x0 + x1) / 2, (d0 + d1) / 2, [(g + top - .05, .14), (g + top + .4, .11)], "cfs-brick", 6)
 
         # ---- the ground storey: painted stone, three engine bays and the side door, under the lettered fascia ----
         box(m, -half, u0, -.15, .003, base, g + 4.0, "cfs-paint")
@@ -132,7 +132,9 @@ def build(p):
         # ---- the first floor: stone architraves under pediments ----
         for cx in BAYS:
             box(m, cx - 1.1, cx + 1.1, -.2, 0, g + 5.2, g + 5.34, "portland")
-            box(m, cx - 1.05, cx + 1.05, -.08, 0, g + 5.34, g + 7.75, "portland")
+            for e in (-1, 1):                                                               # stone jambs, brick between
+                x0, x1 = sorted((cx + e * .88, cx + e * 1.1))
+                box(m, x0, x1, -.1, 0, g + 5.34, g + 7.75, "portland")
             sash(cx, -.08, g + 5.42, 1.8, 2.22, mullions=2)
             box(m, cx - 1.15, cx + 1.15, -.22, 0, g + 7.75, g + 7.92, "portland")
             slab_y(m, [(cx - 1.22, g + 7.92), (cx + 1.22, g + 7.92), (cx, g + 8.45)], -.24, .05, "portland")
