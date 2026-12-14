@@ -17,9 +17,8 @@ public static class ChelseaBridgePalaceLocal
 
     /// <summary>Chelsea's homes (6 m RedMansion, 5.8 m RichmondGeorgian), 5.7-22 m, mapped as a house, terrace, residence or flats.
     /// The red-brick Queen Anne and Pont Street Dutch mansions of Chelsea Embankment, Cheyne Court, Tite Street, Ormonde Gate, Sloane
-    /// Court and Franklins Row, and the Victorian red-brick houses of Cheyne Walk and Oakley Street west of 527 450 E (beside Albert
-    /// Bridge), take the mansion from 10 m: the entrance floor and two storeys under the mansard (3) to 17 m, taller the six-storey
-    /// gabled mansion (1); flats from 10 m on the other streets too. Lower homes, and the houses of Cheyne Walk's Georgian east end,
+    /// Court and Franklins Row take the mansion from 10 m: the entrance floor and two storeys under the mansard (3) to 17 m, taller
+    /// the six-storey gabled mansion (1); flats from 10 m on the other streets too. Lower homes, and the houses of Cheyne Walk (its Georgian stretch),
     /// Royal Hospital Road, Christchurch Street, Paradise Walk, Physic Place, Bloomfield Terrace and St Barnabas Street, take the
     /// Georgian house by height: two storeys (0) under 7.5 m, three of brown brick (1, a quarter the stucco house with its balcony, 2)
     /// under 11.5 m, four (3) to 14.5 m. Shops, offices, the Physic Garden's and the Royal Hospital's buildings, the National Army
@@ -31,9 +30,8 @@ public static class ChelseaBridgePalaceLocal
         var h = b.HeightM;
         if (width < 3 || h is < 5.7 or > 22 || b.Style is "modern" or "civic" || Named.Contains(b.Id) ||
             tags?.Use is not ("house" or "terrace" or "residential" or "apartments") || tags.Shop is "pub" or "food") return null;
-        var (ce, _) = Centre(b);
         bool mansion = street is "Chelsea Embankment" or "Cheyne Court" or "Tite Street" or "Ormonde Gate" or "Sloane Court West"
-            or "Sloane Court East" or "Franklins Row" || street is "Cheyne Walk" or "Oakley Street" && ce < 527450;
+            or "Sloane Court East" or "Franklins Row";
         bool georgian = street is "Cheyne Walk" or "Royal Hospital Road" or "Christchurch Street" or "Paradise Walk" or "Physic Place"
             or "Bloomfield Terrace" or "St. Barnabas Street";
         if (!mansion && !georgian) return null;

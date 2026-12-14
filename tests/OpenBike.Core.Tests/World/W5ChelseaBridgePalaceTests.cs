@@ -20,7 +20,7 @@ public class W5ChelseaBridgePalaceTests
     [Theory]
     [InlineData("osm-12269082", 527590.32, 177783.2, 12.8, "Cheyne Court", "apartments", LondonBay.RedMansion, 3)]   // Cheyne Court
     [InlineData("osm-902524020", 527785.07, 178018.36, 18.83, "Ormonde Gate", "apartments", LondonBay.RedMansion, 1)]
-    [InlineData("osm-905138716", 527378.32, 177677.54, 12.8, "Cheyne Walk", "house", LondonBay.RedMansion, 3)]   // by Albert Bridge
+    [InlineData("osm-905138716", 527378.32, 177677.54, 12.8, "Cheyne Walk", "house", LondonBay.RichmondGeorgian, 3)]   // Georgian stretch
     [InlineData("osm-860055609", 527568.95, 177742.97, 12.8, "Cheyne Walk", "house", LondonBay.RichmondGeorgian, 3)]   // the east end
     [InlineData("osm-903269522", 527658.94, 177847.65, 9.6, "Royal Hospital Road", "house", LondonBay.RichmondGeorgian, 1)]
     [InlineData("osm-903269523", 527655.29, 177842.24, 9.6, "Royal Hospital Road", "house", LondonBay.RichmondGeorgian, 2)]
@@ -75,8 +75,31 @@ public class W5ChelseaBridgePalaceTests
         Assert.Null(Style("victoria-grosvenor", "osm-451259199", 528917.23, 179225.65, 46.98, "brick", "Sir Simon Milton Square",
             "apartments", "food"));   // Nova
         Assert.Null(Style("pimlico-road", "osm-544503977", 528317.35, 178450.78, 7.47, "brick", "Pimlico Road", null, "shop"));
-        Assert.Null(Style("chelsea-embankment", "osm-10807015", 527842.14, 177936.39, 14.36, "brick", "Royal Hospital Road", null,
-            null));   // National Army Museum
+    }
+
+    /// <summary>The Walls the game fits (as Write_local_walls builds them: every graph edge, the chunk's roads, facades.json, the
+    /// kit): Pimlico Road and Royal Hospital Road are fronted streets (LondonFacades.Streets), so a Pimlico Road shop takes its
+    /// parade; the National Army Museum, on Royal Hospital Road, keeps its own block (no wall).</summary>
+    [Fact]
+    public void The_route_fits_pimlico_parades_and_leaves_the_national_army_museum()
+    {
+        if (!London.Available || !File.Exists(Path.Combine(London.Dir, "facades.json"))) return;
+        var ix = ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json")));
+        var edges = RoadGraph.Load(ix.World(File.ReadAllText(Path.Combine(London.Dir, "graph.json")),
+            File.ReadAllText(Path.Combine(London.Dir, "routes.json")))).Edges.Values.ToArray();
+        var facades = LondonFacadeData.Parse(File.ReadAllText(Path.Combine(London.Dir, "facades.json")));
+        var kit = FrontageKit.Parse(File.ReadAllText(Path.Combine(London.Dir, "..", "..", "assets", "manifest", "frontages.json"))).Families;
+        var walls = new Dictionary<string, LondonBay[]>();
+        foreach (var c in ix.Chunks)
+        {
+            var chunk = WorldData.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", c.Id, "world.json")));
+            var mine = chunk.Buildings.Where(b => b.Id is "osm-535769842" or "osm-10807015").ToArray();
+            if (mine.Length == 0) continue;
+            var site = new LondonFrontages(edges, chunk.Roads, facades, kit);
+            foreach (var b in mine) walls[b.Id] = site.Walls(b).Select(w => w.Bay).ToArray();
+        }
+        Assert.Contains(LondonBay.PimlicoParade, walls["osm-535769842"]);   // Sibyl Colefax & John Fowler
+        Assert.Empty(walls["osm-10807015"]);
     }
 
     [Fact]

@@ -187,14 +187,6 @@ public static class LondonFacades
         ["King's Road"] = new([(Stock, 34), (Red, 20), (Stucco, 46)], .88, .32, Stucco),
         ["Oakley Street"] = new([(Stucco, 59), (Stock, 41)], .04, .53, Stucco),
         ["Chelsea Embankment"] = new([(Red, 40), (Stock, 28), (Stucco, 32)], .06, .44, Stone),
-        // W5 chelsea-bridge-palace: the ride's own streets, so their walls face a fronted road (LocalDistricts' Style needs one). From
-        // OSM and the route walk (look-only Street View): Royal Hospital Road's Queen Anne mansions and Georgian houses, Pimlico Road's
-        // red- and stock-brick shop parades, Grosvenor Gardens' stone and brick Second Empire blocks, Victoria Square's stucco.
-        ["Royal Hospital Road"] = new([(Red, 45), (Georgian, 20), (Stock, 15), (Stucco, 10), (Modern, 10)], .1, .35, Stucco),
-        ["Pimlico Road"] = new([(Red, 40), (Stock, 30), (Stucco, 20), (Modern, 10)], .85, .3, Stucco),
-        ["Grosvenor Gardens"] = new([(Stone, 55), (Red, 30), (Stucco, 15)], .15, .85, Stone),
-        ["Beeston Place"] = new([(Red, 50), (Stone, 30), (Stucco, 20)], .05, .6, Stone),
-        ["Victoria Square"] = new([(Stucco, 100)], .05, .05, Stucco),
         ["York Road"] = new([(Stock, 25), (Modern, 45), (Glass, 30)], .31, .27, Stone),
         ["Upper Ground"] = new([(Stock, 28), (Modern, 52), (Glass, 20)], .18, .19, Stone),
         ["South Bank"] = new([(Stock, 30), (Modern, 50), (Glass, 20)], .35, .23, Stone),
@@ -208,6 +200,17 @@ public static class LondonFacades
         ["Churchill Place"] = new([(Glass, 80), (Modern, 20)], .1, 0, Stone),
         ["Westferry Road"] = new([(Modern, 50), (Glass, 25), (Stock, 25)], .1, .05, Stone),
         ["Narrow Street"] = new([(Stock, 70), (Modern, 30)], .05, .1, Stone),
+
+        // W5 task-11 (R3)
+        // chelsea-bridge-palace: the ride's own streets, so their walls face a fronted road (LocalDistricts' Style needs one). From
+        // OSM and the route walk (look-only Street View): Royal Hospital Road's Queen Anne mansions and Georgian houses, Pimlico Road's
+        // red- and stock-brick shop parades, Grosvenor Gardens' stone and brick Second Empire blocks, Victoria Square's stucco. No
+        // modern share: their few modern blocks are OSM's (worldbuild's modern style), not a roll of the mix.
+        ["Royal Hospital Road"] = new([(Red, 50), (Georgian, 20), (Stock, 18), (Stucco, 12)], .1, .35, Stucco),
+        ["Pimlico Road"] = new([(Red, 45), (Stock, 33), (Stucco, 22)], .85, .3, Stucco),
+        ["Grosvenor Gardens"] = new([(Stone, 55), (Red, 30), (Stucco, 15)], .15, .85, Stone),
+        ["Beeston Place"] = new([(Red, 50), (Stone, 30), (Stucco, 20)], .05, .6, Stone),
+        ["Victoria Square"] = new([(Stucco, 100)], .05, .05, Stucco),
     };
 
     /// <summary>Does the street have a profile (its buildings' masonry, shops and roofs follow it)?</summary>
