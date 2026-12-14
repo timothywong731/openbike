@@ -280,8 +280,9 @@ def main(argv=None, root: Path = ROOT) -> int:
                                      len(models)))
         print(json.dumps([{**asdict(r), "share30": r.share30, "per_km": r.per_km} for r in out]))
         return 0
-    print("columns: route, length km, built km (1 km steps along its streets, each once, with a footprint within 30 m) | within 15 m: total named "
-          "local generic | within 30 m: same | named models, models per built km, named+local share at 30 m")
+    print("columns: route, length km, built km (1 km steps along its streets, each once, with a footprint within 30 m) | "
+          "within 15 m: total named local generic | within 30 m: same | named models, models per built km, named+local share "
+          "at 30 m")
     for r in rows:
         print(_row(r.route, r.length_m, r.built_km, r.near15, r.near30, r.named_models, r.per_km))
     if not a.route:
