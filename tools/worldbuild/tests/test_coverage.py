@@ -175,8 +175,9 @@ def test_candidates_from_tags_and_nhle(world):                  # osm-3 tagged I
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_real_baseline():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-bridge"])}["albert-bridge"]
-    # 2026-12-14 baseline, before any wave; each wave updates these figures (named: other waves add landmarks on its streets)
-    assert r.near30.total == 1326 and r.near30.named >= 5
+    # 2026-12-14 after the albert-bridge wave (before: 5 named, 0 local, 4 models); each wave updates these figures (named:
+    # other waves add landmarks on its streets). local_type: 370 from the written walls, 650 by the box rule without them.
+    assert r.near30.total == 1326 and r.near30.named >= 28 and r.near30.local_type >= 370 and r.named_models >= 27
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")

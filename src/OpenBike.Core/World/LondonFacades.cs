@@ -281,6 +281,8 @@ public static class LondonFacades
         or LondonBay.IonicStore
 
         // W5 albert-bridge
+        or LondonBay.PutneyParade
+        or LondonBay.RiversideBlock
 
         // W5 barnes
         or LondonBay.CastelnauVilla

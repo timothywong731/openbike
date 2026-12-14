@@ -7,6 +7,24 @@
    "max_height_m": 22
   },
   {
+   "name": "putney",
+   "box": [523150, 174850, 525300, 175960],
+   "families": ["PutneyParade"],
+   "max_height_m": 14
+  },
+  {
+   "name": "wandsworth-riverside",
+   "box": [525700, 174860, 526900, 176760],
+   "families": ["RiversideBlock"],
+   "max_height_m": 34.4
+  },
+  {
+   "name": "knightsbridge",
+   "box": [527000, 178950, 527800, 179600],
+   "families": ["RedMansion"],
+   "max_height_m": 27
+  },
+  {
    "name": "barnes-village",
    "box": [521740, 176120, 522445, 176690],
    "families": ["BarnesVillage", "CastelnauVilla"],
