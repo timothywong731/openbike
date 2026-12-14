@@ -6,20 +6,24 @@ pavilions; its corners closed by the round domed turrets, the 'pepperpots': a gl
 giant Corinthian pilasters between two storeys of windows, the entablature, a balustrade, a set-back windowed drum, a cornice and
 a shallow lead dome under a finial. The middle of the Strand front is Frederick Gibberd's glazed front of the 1970s bank behind
 the Nash ends: a glass wall over the entrance canopy, leaning back as a glazed slope to the pale stone blocks over the courtyard.
-Proportions: the list entry and look-only Commons photographs (content/landmarks/SOURCES.md): "Pepperpot, Strand" (geograph
-5556091), "Corner of William IV and Adelaide Street, Charing Cross, August 2021", "London - Adelaide Street - View North",
-"Coutts, 440 Strand, July 2022", "Coutts Headquarters June 2022".
+The list entry (NHLE 1237040): stucco, three storeys and an attic, slate roofs; the Strand ranges each 12 windows wide; a pavilion
+of 5 windows at the William IV Street end; at the Adelaide Street junction "a pair of circular pavilions linked by a single window
+bay". Proportions besides: look-only Commons photographs (content/landmarks/SOURCES.md): "Pepperpot, Strand" (geograph 5556091),
+"Corner of William IV and Adelaide Street, Charing Cross, August 2021", "London - Adelaide Street - View North", "Coutts, 440
+Strand, July 2022", "Coutts Headquarters June 2022".
 
-Survey frame (osm-109555, route palace-tottenham-court-road): x across, y along bearing 139.9 deg, +y at the Strand (graph
-centreline y 35-37). The Strand front runs along y 24-26 (x -64..44), the atrium notch x -22..3 (front y 22); William IV Street is
-the -x face (x -66 -> 2, y 14 -> -40), Adelaide Street the +x face (x 18 -> 54, y -39 -> 7). The corner arcs fit circles (west
-(-67.45, 20.12) r 4.56, south (10.29, -42.87) r 4.03, east (56.02, 15.41) r 4.38); the east corner is doubled, a second round
-(47.68, 22.58) r 3.92 closing the Strand front beside the Adelaide Street one, each under its own dome in the DSM (both crowns
-sit about 1.5 m off the OSM circles towards +x -y, as the west and south ones do). EA LiDAR DTM along the outline: Strand
+Survey frame (osm-109555, route palace-tottenham-court-road): x across (+x at bearing 229.9 deg, west-south-west), y along
+bearing 139.9 deg, +y at the Strand (graph centreline y 35-37). The Strand front runs along y 24-26 (x -64..44), the atrium notch
+x -22..3 (front y 22); William IV Street is the -x face (x -66 -> 2, y 14 -> -40), Adelaide Street the +x face (x 18 -> 54,
+y -39 -> 7). The turrets (WSP_TOWERS, named after their junctions) fit the outline's corner arcs: william (Strand / William IV
+Street, (-67.45, 20.12) r 4.56), apex (William IV / Adelaide Street, (10.29, -42.87) r 4.03) and the list entry's pair at the
+Adelaide Street junction, adelaide ((56.02, 15.41) r 4.38) and adelaide-strand ((47.68, 22.58) r 3.92, closing the Strand front),
+linked by the single window bay on outline edge 52-53 (the DSM dips to about 26 m between the pair's crowns). The crowns sit
+about 1.5 m off the OSM circles towards +x -y, all four alike. EA LiDAR DTM along the outline: Strand
 12.8-13.9 m OD, William IV Street 13.9 -> 15.5 at the apex, Adelaide Street 15.5 -> 12.9; each face keeps level floors on its own
 datum (WSP_DATUM), the turrets hide the steps. DSM: the Strand parapet 28-29 m, the roofs behind it 29-32 (a slate mansard here),
 the inner blocks 34-36 (the DSM top 36.44), nothing over the atrium (the 1 m LiDAR sees through its glass), and the domes' crowns
-34.26 (west), 34.38 (east), 34.3 (the Strand's east) and 36.19 (south, on the highest ground): WSP_DOME, which sets each drum's
+34.26 (william), 34.38 (adelaide), 34.31 (adelaide-strand) and 36.19 (apex, on the highest ground): WSP_DOME, which sets each drum's
 height. The Strand front's line stands in front of the outline's small jogs (WSP_FRONTS); the outline itself is the block's mass.
 No lettering: the shops' and the bank's names are not modelled.
 """
@@ -31,14 +35,16 @@ from urban import KitMesh
 INSCRIPTIONS = {}
 GLASS = {"west-strand-pepperpots"}
 FINISH = {"wsp-stucco": "e4d4b2", "wsp-trim": "eee2c7", "wsp-shade": "b9a98a", "wsp-iron": "1c1b20", "wsp-lead": "b0aeb7",
-          "wsp-slate": "897f80", "wsp-core": "cfc8ba", "wsp-plant": "8f8a86", "wsp-glass": "3b4c58"}
+          "wsp-slate": "897f80", "wsp-core": "cfc8ba", "wsp-plant": "8f8a86"}
 
 STUCCO, TRIM, SHADE, IRON, LEAD, GLAZE = "wsp-stucco", "wsp-trim", "wsp-shade", "wsp-iron", "wsp-lead", "window-dark"
 WSP_DATUM = {"strand": 13.4, "william": 14.5, "adelaide": 14.2}       # each face's floor datum: its pavement's mean (m OD)
-WSP_TOWERS = {"west": ((-67.45, 20.12), 4.56, ("strand", "william")), "south": ((10.29, -42.87), 4.03, ("william", "adelaide")),
-              "east": ((56.02, 15.41), 4.38, ("strand", "adelaide")), "strand-east": ((47.68, 22.58), 3.92, ("strand", "adelaide"))}
-WSP_DOME = {"west": 34.26, "south": 36.19, "east": 34.38, "strand-east": 34.3}   # the DSM's crowns over each turret (m OD)
-WSP_ARCS = {"west": range(14, 21), "south": range(30, 36), "east": range(45, 52), "strand-east": (54, 55, 56, 0)}   # arc points
+WSP_TOWERS = {"william": ((-67.45, 20.12), 4.56, ("strand", "william")), "apex": ((10.29, -42.87), 4.03, ("william", "adelaide")),
+              "adelaide": ((56.02, 15.41), 4.38, ("strand", "adelaide")),
+              "adelaide-strand": ((47.68, 22.58), 3.92, ("strand", "strand"))}   # on the Strand datum, as the link bay
+WSP_DOME = {"william": 34.26, "apex": 36.19, "adelaide": 34.38, "adelaide-strand": 34.31}   # the DSM's crowns (m OD)
+WSP_ARCS = {"william": range(14, 21), "apex": range(30, 36), "adelaide": range(45, 52), "adelaide-strand": (54, 55, 56, 0)}
+WSP_LINK = (52, 53, 2.0)                  # the pair's link bay: its outline edge, and how deep it stands in front of the block
 # Each front's line: two outline points giving its direction (counter-clockwise) and the outline points it must stand in front of
 WSP_FRONTS = {"strand": (2, 11, (53, 54, 55, 56, 0, 1, 2, 3, 10, 11, 12, 13)), "william": (22, 25, (22, 23, 24, 25, 26)),
               "adelaide": (38, 42, (37, 38, 39, 40, 41, 42, 43, 44))}
@@ -113,7 +119,7 @@ def _wsp_tri(lines, d):
     return out
 
 
-def _wsp_front(m, f, D, base):
+def _wsp_front(m, f, D, base, n=None):
     """A Nash street front along the line f: its stucco skin, shopfronts, balcony, two storeys, entablature, attic and parapet;
     pavilions at the ends (giant pilasters, a raised attic). Each band ends a few millimetres off the next (no coplanar ends)."""
     b0, b1 = _wsp_clear(f, -.35)                 # the bands run into the turrets
@@ -127,7 +133,7 @@ def _wsp_front(m, f, D, base):
     _wsp_box(m, f, b0 + 0.042, b1 - 0.042, -.14, .2, D + ENTAB, D + CORNICE - .4, TRIM)                       # the frieze
     _wsp_box(m, f, b0 + 0.048, b1 - 0.048, -.62, .2, D + CORNICE - .45, D + CORNICE, TRIM)                    # the main cornice
     u0, u1 = _wsp_clear(f, .5)
-    n = max(1, round((u1 - u0) / PITCH))
+    n = n or max(1, round((u1 - u0) / PITCH))
     pitch = (u1 - u0) / n
     pav = 2 if n >= 7 else 0                        # pavilion bays at each end of a long front
     _wsp_box(m, f, u0 + .025, u1 - .025, -.05, .1, base + .02, D + FASCIA + .05, GLAZE, True)                 # the shop glass
@@ -150,6 +156,30 @@ def _wsp_front(m, f, D, base):
             a, b = max(a, b0 + .057), min(b, b1 - .057)
             _wsp_box(m, f, a, b, -.12, .7, D + PARAPET - .3, D + 17.3, STUCCO)                  # the raised attic
             _wsp_box(m, f, a - .1, b + .1, -.3, .8, D + 17.2, D + 17.5, TRIM)                   # its cornice
+
+
+def _wsp_link(m, P, base):
+    """The single window bay linking the Adelaide Street pair (list entry), on the Strand datum: shopfront between two piers, the
+    balcony, a first-floor window under its hood, a second-floor window on its sill, the frieze and the cornice as its coping,
+    stopping at the cornice (the DSM's 26 m dip between the crowns). It reaches back into the block's notch behind it."""
+    i, j, depth = WSP_LINK
+    f = _wsp_frame(P[i], P[j])
+    D, L, c = WSP_DATUM["strand"], f[6], f[6] / 2
+    _wsp_box(m, f, .02, L - .02, 0, depth + .3, base + .01, D + CORNICE - .5, STUCCO)                 # the bay
+    _wsp_box(m, f, .3, L - .3, -.05, .1, base + .02, D + FASCIA + .05, GLAZE, True)                   # shop glass
+    for u in (.4, L - .4):
+        _wsp_box(m, f, u - .35, u + .35, -.2, .15, base + .03, D + FASCIA + .02, STUCCO)              # its piers
+    _wsp_box(m, f, .032, L - .032, -.3, .2, D + FASCIA, D + BALCONY + .1, TRIM)                       # fascia
+    _wsp_box(m, f, .038, L - .038, -.95, .1, D + BALCONY, D + BALCONY + .22, STUCCO)                  # balcony
+    _wsp_box(m, f, .044, L - .044, -.92, -.87, D + BALCONY + .2, D + BALCONY + 1.15, IRON)             # railing
+    _wsp_box(m, f, .05, L - .05, -.97, -.83, D + BALCONY + 1.13, D + BALCONY + 1.2, IRON)              # handrail
+    _wsp_box(m, f, c - .58, c + .58, -.04, .1, D + BALCONY + .3, D + 7.75, GLAZE, True)              # first floor
+    _wsp_box(m, f, c - .8, c + .8, -.25, .05, D + 7.9, D + 8.12, TRIM)                                # its hood
+    _wsp_box(m, f, .056, L - .056, -.08, .2, D + FLOOR2 - .12, D + FLOOR2 + .08, TRIM)                # second-floor band
+    _wsp_box(m, f, c - .52, c + .52, -.04, .1, D + 9.15, D + 11.2, GLAZE, True)                      # second floor
+    _wsp_box(m, f, c - .62, c + .62, -.12, .05, D + 8.95, D + 9.08, TRIM)                            # its sill
+    _wsp_box(m, f, .062, L - .062, -.14, .2, D + ENTAB, D + CORNICE - .4, TRIM)                       # frieze
+    _wsp_box(m, f, .068, L - .068, -.62, depth + .25, D + CORNICE - .45, D + CORNICE, TRIM)           # cornice and coping
 
 
 def _wsp_turret(m, name, P0, base):
@@ -211,21 +241,25 @@ def west_strand_pepperpots(p):
             k = (min(d, r) - .25) / d
             pulled[i] = (c[0] + (P[i][0] - c[0]) * k, c[1] + (P[i][1] - c[1]) * k)
     P0 = [pulled.get(i, q) for i, q in enumerate(P)]
+    i, j, depth = WSP_LINK                                   # the block steps back behind the link bay, which stands lower
+    f = _wsp_frame(P[i], P[j])
+    P0 = P0[:i + 1] + [_wsp_pt(f, 0, depth), _wsp_pt(f, f[6], depth)] + P0[j:]
     P0 = P0[:5] + [(P[4][0], yb + .4), (P[9][0], yb + .4)] + P0[9:]
     solid(m, [[(x, y, base) for x, y in P0], [(x, y, ROOF) for x, y in P0]], STUCCO)
 
     # The street fronts: the Strand's two wings either side of the atrium, William IV Street, Adelaide Street
-    fronts = {"strand": [_wsp_line(P, "strand", ("strand-east", x1 + .2)), _wsp_line(P, "strand", (x0 - .2, "west"))],
-              "william": [_wsp_line(P, "william", ("west", "south"))], "adelaide": [_wsp_line(P, "adelaide", ("south", "east"))]}
+    fronts = {"strand": [_wsp_line(P, "strand", ("adelaide-strand", x1 + .2)), _wsp_line(P, "strand", (x0 - .2, "william"))],
+              "william": [_wsp_line(P, "william", ("william", "apex"))], "adelaide": [_wsp_line(P, "adelaide", ("apex", "adelaide"))]}
     for face, lines in fronts.items():
         for f in lines:
-            _wsp_front(m, f, WSP_DATUM[face], base)
+            _wsp_front(m, f, WSP_DATUM[face], base, 12 if face == "strand" else None)     # the Strand ranges: 12 windows each
+    _wsp_link(m, P, base)
 
     # The slate mansard behind the parapets and the bank's pale inner blocks (the DSM's 34-36 m), all clear of the atrium
     lines = [(_wsp_pt(f, 0, 0), _wsp_pt(f, f[6], 0)) for f in (fronts["strand"][0], fronts["william"][0], fronts["adelaide"][0])]
     lo, hi = _wsp_tri(lines, 2.0), _wsp_tri(lines, 4.5)
     gx, gy = sum(q[0] for q in P) / len(P), sum(q[1] for q in P) / len(P)
-    for corner in ("west", "south", "east"):                  # the mansard ends against each corner's drum
+    for corner in ("william", "apex", "adelaide"):            # the mansard ends against each corner's drum
         c = WSP_TOWERS[corner][0]
         d = math.dist(c, (gx, gy))
         ux, uy = (c[0] - gx) / d, (c[1] - gy) / d
