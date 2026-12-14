@@ -1,0 +1,52 @@
+using OpenBike.Core.World;
+using Xunit;
+
+namespace OpenBike.Core.Tests.World;
+
+/// <summary>W5 palace-tottenham-court-road: real buildings (ids, first footprint vertex, height, style and facades.json tags of
+/// london_p1) get their district's local frontage (LocalDistricts, PalaceTottenhamCourtRoadLocal).</summary>
+public class W5PalaceTottenhamCourtRoadTests
+{
+    static (LondonBay Bay, int? Elevation, double Pitch)? Style(string district, string id, double e, double n, double height,
+        string style, FacadeTags tags)
+    {
+        var d = LocalDistricts.At(e, n);
+        Assert.Equal(district, d?.Name);
+        var b = new Building(id, "", [[e, n]], 0, height, style);
+        return d!.Style(b, tags, "side-street", e, n, 12, LondonFrontages.AppearanceSeed(id));
+    }
+
+    [Theory]
+    [InlineData("osm-349327513", 529931.7, 180937.4, 19.2, "modern", "Charing Cross Road", null, 0)]   // Vale Royal House
+    [InlineData("osm-279088477", 529826.2, 181244.5, 12.8, "brick", "Charing Cross Road", null, 1)]   // 127-133 Charing Cross Road
+    [InlineData("osm-279007859", 529885.2, 181255.1, 12.8, "modern", "Denmark Street", "mansard", 2)]
+    [InlineData("osm-279007865", 529875.8, 181247.9, 16.0, "brick", "Denmark Street", "mansard", 3)]
+    public void Charing_cross_road_and_its_side_streets(string id, double e, double n, double height, string style, string street,
+        string? roof, int elevation) =>
+        Assert.Equal((LondonBay.CharingCrossRoad, (int?)elevation, 6.0),
+            Style("charing-cross-road", id, e, n, height, style, new FacadeTags(Street: street, Roof: roof, Material: "brick")));
+
+    [Theory]
+    [InlineData("osm-558576334", 530303.5, 180700.8, "Bedford Street", "brick", "stock", "flat", 0)]   // 44 Bedford Street (II)
+    [InlineData("osm-100013447", 530277.7, 180731.6, "Bedford Street", "stucco", "white", "flat", 1)]
+    [InlineData("osm-183362099", 530086.0, 180846.8, "Garrick Street", "brick", "stock", "mansard", 2)]
+    public void Covent_garden_shops(string id, double e, double n, string street, string material, string colour, string roof,
+        int elevation) =>
+        Assert.Equal((LondonBay.CoventGardenShop, (int?)elevation, 5.4), Style("covent-garden", id, e, n, 12.8, "brick",
+            new FacadeTags(Street: street, Levels: 4, Material: material, Colour: colour, Roof: roof)));
+
+    [Fact]
+    public void Pubs_sited_fronts_landmarks_and_churches_keep_the_shared_rules()
+    {
+        Assert.Null(Style("charing-cross-road", "osm-175157358", 529994.8, 180869.4, 12.8, "brick",
+            new FacadeTags("Charing Cross Road", Shop: "pub", Roof: "flat")));   // the Porcupine (WestLondon.Sites)
+        Assert.Null(Style("covent-garden", "osm-565171598", 530162.8, 180859.4, 9.6, "brick",
+            new FacadeTags("Rose Street", Shop: "pub", Roof: "flat")));   // the Lamb and Flag
+        Assert.Null(Style("charing-cross-road", "osm-149173471", 529893.9, 181024.6, 19.2, "brick",
+            new FacadeTags("Romilly Street", Material: "brick")));   // the Palace Theatre (a model replaces it)
+        Assert.Null(Style("charing-cross-road", "osm-349327526", 529922.9, 180994.0, 18.9, "civic",
+            new FacadeTags("Charing Cross Road", Use: "church")));   // the Welsh Chapel
+        Assert.Null(Style("covent-garden", "osm-183362109", 530113.4, 180821.1, 9.6, "brick",
+            new FacadeTags("Garrick Street", Material: "stone")));   // the Garrick Club (surveyed)
+    }
+}

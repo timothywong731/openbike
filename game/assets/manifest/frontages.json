@@ -1156,6 +1156,82 @@
    ]
   },
   {
+   "bay": "CharingCrossRoad",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "ccr-red-gable",
+     "height": 18.69,
+     "sign_base": 40,
+     "roof": "gable",
+     "storeys": 5,
+     "eaves": 18.69
+    },
+    {
+     "file": "ccr-red-arched",
+     "height": 14.84,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 13.78
+    },
+    {
+     "file": "ccr-stock-mansard",
+     "height": 13.03,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.73
+    },
+    {
+     "file": "ccr-red-mansard",
+     "height": 16.73,
+     "sign_base": 8,
+     "roof": "mansard",
+     "storeys": 5,
+     "eaves": 14.43
+    }
+   ]
+  },
+  {
+   "bay": "CoventGardenShop",
+   "width": 5.4,
+   "files": [
+    {
+     "file": "covent-stock-georgian",
+     "height": 14.09,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 13.03
+    },
+    {
+     "file": "covent-stucco-italianate",
+     "height": 15.02,
+     "sign_base": 16,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 13.98
+    },
+    {
+     "file": "covent-stock-mansard",
+     "height": 12.78,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.48
+    },
+    {
+     "file": "covent-red-mansard",
+     "height": 15.83,
+     "sign_base": 8,
+     "roof": "mansard",
+     "storeys": 5,
+     "eaves": 13.53
+    }
+   ]
+  },
+  {
    "bay": "RichmondParade",
    "width": 5.0,
    "files": [

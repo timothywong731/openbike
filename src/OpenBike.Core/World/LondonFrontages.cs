@@ -49,6 +49,10 @@ public enum LondonBay
 
     // W5 task-10 (R1, R2)
 
+    // W5 palace-tottenham-court-road
+    CharingCrossRoad,
+    CoventGardenShop,
+
     // W5 task-11 (R3)
 
     // W5 task-12 (R4, R5)

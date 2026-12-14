@@ -53,6 +53,18 @@
    "box": [518300, 175560, 519420, 178420],
    "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
    "max_height_m": 16
+  },
+  {
+   "name": "charing-cross-road",
+   "box": [529800, 180860, 530000, 181265],
+   "families": ["CharingCrossRoad"],
+   "max_height_m": 24
+  },
+  {
+   "name": "covent-garden",
+   "box": [530000, 180655, 530350, 180900],
+   "families": ["CoventGardenShop"],
+   "max_height_m": 24
   }
  ]
 }
