@@ -5,10 +5,12 @@ outline, EA LiDAR heights), the list entry and look-only CC photographs (content
 - the tower: a 33-storey slab with slightly convex long faces and narrow ends recessed at the centre between canted projections
   (list entry; the OSM outline), on eight paired wasp-waisted mosaic pilotis round a glazed ground-floor hall (2000), a
   double-height first floor behind vertical fins on a zig-zag valance, then 31 storeys of facetted precast "H turned on its side"
-  mullion units, deepest at the bottom and shallower to the top (list entry), which read as a honeycomb; an open viewing gallery
+  mullion units, deepest at the bottom and shallower to the top (list entry): continuous mullions and V-shaped (chevron) sills and
+  heads at every floor, which make the honeycomb and serrate the corners (photos); an open viewing gallery
   under a zig-zag cornice with a facetted edge (DSM 138.5 m OD) and roof plant to the DSM top (141.95 m OD);
-- the link: two glazed storeys on mosaic pilotis either side of the old roadway (infilled with glazed shops since the 2010s
-  conversion), with a set-back clerestory under a very shallow pitched apex (list entry; DSM 38 m OD at the edges, 41 in the middle);
+- the link: a continuous two-storey glazed band over a deep dark soffit (2016 photos) on mosaic pilotis either side of the old
+  roadway (list entry; the glazed shop infill under it is assumed from the 2010s conversion, not seen in a photo), with a set-back
+  clerestory under a very shallow pitched apex (list entry; DSM 38 m OD at the edges, 41 in the middle);
 - Centre Point House: shops, a 2-storey office tier of the link's height (DSM 38-39 m OD), its recessed windows behind a
   staggered concrete brise-soleil, a set-back intermediary storey and a 6-storey section (to the survey eaves, 56.3 m OD) of curtain
   walling with three tiers of projecting balconies faced in grey mosaic (list entry), a glazed stair compartment rising at the
@@ -25,9 +27,9 @@ FINISH = {"cp-concrete": "d6d0c4", "cp-glass": "3c4f52", "cp-slot": "33403f", "c
           "cp-fin": "cfc9bd", "cp-shop": "394247", "cp-curtain": "5a6a70", "cp-band": "cbc5b8", "cp-roof": "8d8984"}
 GLASS = {"centre-point"}
 INSCRIPTIONS = {}   # the CENTRE POINT letters on the gallery are a later neon addition (list entry): a building name, not built
-# 22000: the tower's 31 storeys of facetted mullion units on 44 bays round the slab are its likeness (about 14k triangles at 10 a
-# unit: four splayed reveals and the pane); the base, fins, cornice, link and House take the rest. The GLB's 1.5 MB cap, not the
-# triangles, sets the bay count.
+# 22000: the tower's 31 storeys of chevron flanges and panes on 48 bays round the slab are its likeness (about 12k triangles: a
+# bay's two flange fronts, sill, head and pane); the base, fins, cornice, link and House take the rest. The GLB's 1.5 MB cap, not
+# the triangles, sets the bay count.
 BUDGET = {"centre-point": 22000}
 
 CP_GROUND = (25.566, .0059, -.0026)   # the DTM under the outline as a plane in the survey frame (fit to its 23 vertices, +-0.25 m)
@@ -35,14 +37,15 @@ CP_FOOT = 24.9
 CP_LOBBY, CP_VALANCE, CP_SHAFT = 30.4, 31.2, 37.0   # glazed hall top, zig-zag valance top, first typical storey (photos)
 CP_STOREYS, CP_GALLERY = 31, 133.7                  # typical storeys (33 with the double first floor), gallery floor
 CP_EAVES, CP_PLANT = 138.45, 141.75                 # cornice top (DSM 138.5), plant top (DSM top 141.95)
-CP_BAY = 2.45                                       # the long faces' unit width (16 bays a face, photos)
+CP_BAY = 2.2                                        # the long faces' unit width (18 bays a face, photos)
 # the tower outline (in the order below) from the survey outline's indices; None is OSM 41117907's vertex inside the union
 CP_TOWER = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, None, 0, 1, 2, 3]
 CP_TOWER_HIDDEN = (14.246, 26.829)
 # the tower outline's runs, CCW: (first vertex, last vertex, kind); "bays" are faced with mullion units, the others plain
 CP_RUNS = [(1, 4, "bays"), (4, 5, "bays"), (5, 6, "side"), (6, 7, "slot"), (7, 8, "side"), (8, 9, "bays"), (9, 12, "bays"),
            (12, 13, "bays"), (13, 14, "side"), (14, 15, "slot"), (15, 0, "side"), (0, 1, "bays")]
-# the link's footprint (OSM 41117906 north of the House, a little into the tower), the House's, and its 6-storey section's
+# the link's footprint: OSM 41117906 north of the House (its vertices 0-3 and 14-16), cut from the House at x 12 and y -20.6
+# where the DSM drops from 56 to 41 m OD, and drawn 0.4 m into the tower; then the House's, and its 6-storey section's
 CP_LINK = [(4.37, 21.07), (7.39, -5.05), (12.0, -6.1), (12.0, -20.6), (32.77, -20.6), (27.36, 23.98), (26.6, 29.4), (14.2, 26.4),
            (4.2, 25.0)]
 CP_HOUSE = [(32.7, -20.0), (12.6, -20.0), (12.6, -6.2)]   # after the survey outline's vertices 15-22: the cut from the link
@@ -110,45 +113,69 @@ def centre_point_normal(a, b):
 
 
 def centre_point_shaft(m, pts, kinds):
-    """The typical storeys as one closed solid: a ring of rim points at every floor line, each bay's cell a pocket (four splayed
-    reveals round a recessed pane) whose depth falls from 0.95 m at the bottom to 0.5 m at the top (list entry)."""
-    n, height = len(pts), (CP_GALLERY - CP_SHAFT) / CP_STOREYS
-    zs = [CP_SHAFT + k * height for k in range(CP_STOREYS + 1)]
-    verts = [(x, y, z) for z in zs for x, y in pts]
-    faces, colors, glass = [], [], []
-    for k in range(CP_STOREYS):
-        depth = .95 - .45 * k / (CP_STOREYS - 1)
+    """The typical storeys as one closed solid. At every floor line a precast flange 0.6 m deep runs round the slab as a chevron
+    in plan: back to the face at each mullion, out to a point at each bay's centre, so sill and head are V-shaped and the edge
+    serrates at the corners; the flanges project 0.6 m at the bottom and 0.35 m at the top (the units "decrease in depth from
+    bottom to top", list entry). Between them each bay's pane sits on the face line; the continuous mullions are separate fins."""
+    n, height, t = len(pts), (CP_GALLERY - CP_SHAFT) / CP_STOREYS, .3
+    tips = []   # each bay's outward unit normal and the point midway along it
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % n]
+        nrm = centre_point_normal(a, b)
+        tips.append((nrm, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) if kinds[i] == "bay" else None)
+    verts, faces, colors, glass = [], [], [], []
+    rings = []   # per ring: (index of each pts[i], index of each bay's tip or None)
+    for k in range(CP_STOREYS + 1):
+        out = .6 - .25 * k / CP_STOREYS
+        z0 = CP_SHAFT + k * height
+        for z in (z0 - t, z0 + t):
+            pi, ti = [], []
+            for i in range(n):
+                pi.append(len(verts))
+                verts.append((*pts[i], z))
+                if tips[i]:
+                    (nx, ny), (cx, cy) = tips[i]
+                    ti.append(len(verts))
+                    verts.append((cx + nx * out, cy + ny * out, z))
+                else:
+                    ti.append(None)
+            rings.append((pi, ti))
+    for r in range(len(rings) - 1):
+        (lp, lt), (up, ut) = rings[r], rings[r + 1]
+        flange = r % 2 == 0          # rings 2k and 2k+1 bound a flange, 2k+1 and 2k+2 a storey
         for i in range(n):
             j = (i + 1) % n
-            a0, b0, b1, a1 = k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i
-            if kinds[i] != "bay":
-                faces.append((a0, b0, b1, a1))
-                colors.append("cp-slot" if kinds[i] == "slot" else "cp-concrete")
-                if kinds[i] == "slot":
+            if lt[i] is None:
+                faces.append((lp[i], lp[j], up[j], up[i]))
+                colors.append("cp-slot" if kinds[i] == "slot" and not flange else "cp-concrete")
+                if colors[-1] == "cp-slot":
                     glass.append(len(faces) - 1)
-                continue
-            a, b = pts[i], pts[j]
-            length = math.dist(a, b)
-            u = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
-            w = (-u[1] * depth, u[0] * depth)
-            side = .13 * length
-            base = len(verts)
-            for (px, py), z in (((a[0] + u[0] * side, a[1] + u[1] * side), zs[k] + .25),
-                                ((b[0] - u[0] * side, b[1] - u[1] * side), zs[k] + .25),
-                                ((b[0] - u[0] * side, b[1] - u[1] * side), zs[k + 1] - .5),
-                                ((a[0] + u[0] * side, a[1] + u[1] * side), zs[k + 1] - .5)):
-                verts.append((px + w[0], py + w[1], z))
-            bl, br, tr, tl = base, base + 1, base + 2, base + 3
-            faces += [(a0, b0, br, bl), (b0, b1, tr, br), (b1, a1, tl, tr), (a1, a0, bl, tl), (bl, br, tr, tl)]
-            colors += ["cp-concrete"] * 4 + ["cp-glass"]
-            glass.append(len(faces) - 1)
-    faces.append(tuple(reversed(range(n))))
-    faces.append(tuple(range(CP_STOREYS * n, CP_STOREYS * n + n)))
-    colors += ["cp-concrete", "cp-concrete"]
+            elif flange:             # the flange's two front faces
+                faces += [(lp[i], lt[i], ut[i], up[i]), (lt[i], lp[j], up[j], ut[i])]
+                colors += ["cp-concrete"] * 2
+            else:                    # the sill (top of the flange below), the pane, the head (soffit of the flange above)
+                faces += [(lp[i], lt[i], lp[j]), (lp[i], lp[j], up[j], up[i]), (up[i], up[j], ut[i])]
+                colors += ["cp-concrete", "cp-glass", "cp-concrete"]
+                glass.append(len(faces) - 2)
+    for ring, flip in ((rings[0], True), (rings[-1], False)):
+        loop = [v for i in range(n) for v in ((ring[0][i], ring[1][i]) if ring[1][i] is not None else (ring[0][i],))]
+        faces.append(tuple(reversed(loop)) if flip else tuple(loop))
+        colors.append("cp-concrete")
     first = len(m.finishes)
     m.add(verts, faces, colors)
     for f in glass:
         m.finishes[first + f] = (colors[f], True)
+    # the continuous mullions: a fin at every bay line, standing 0.3 m proud of the face (inside the flanges' points)
+    for i in range(n):
+        if kinds[i] != "bay" and kinds[i - 1] != "bay":
+            continue
+        n1 = centre_point_normal(pts[i - 1], pts[i])
+        n2 = centre_point_normal(pts[i], pts[(i + 1) % n])
+        bx, by = n1[0] + n2[0], n1[1] + n2[1]
+        length = math.hypot(bx, by)
+        bx, by = bx / length, by / length
+        obox(m, pts[i][0] + bx * .1, pts[i][1] + by * .1, .2, .16, CP_SHAFT - t + .05, CP_GALLERY + t - .05,
+             math.atan2(by, bx), "cp-concrete")
 
 
 def centre_point_sheen(m, first):
@@ -167,9 +194,9 @@ def centre_point_tower(m, outline):
     for p0, p1 in ((1, 4), (9, 12)):
         a, b = outline[p0], outline[p1]
         nrm = centre_point_normal(a, b)
+        length = math.dist(a, b)
         for t in (.22, .74):
             for s in (-1.25, 1.25):
-                length = math.dist(a, b)
                 cx = a[0] + (b[0] - a[0]) * t + (b[0] - a[0]) / length * s - nrm[0] * 1.2
                 cy = a[1] + (b[1] - a[1]) * t + (b[1] - a[1]) / length * s - nrm[1] * 1.2
                 lathe(m, cx, cy, [(CP_FOOT + .2, .78), (26.4, .66), (27.7, .4), (29.0, .7), (CP_LOBBY + .15, .95)],
@@ -189,9 +216,8 @@ def centre_point_tower(m, outline):
         b = pts[(i + 1) % len(pts)]
         nrm = centre_point_normal(a, b)
         ang = math.atan2(nrm[1], nrm[0])
-        for t in (.5,):
-            c = (a[0] + (b[0] - a[0]) * t - nrm[0] * .35, a[1] + (b[1] - a[1]) * t - nrm[1] * .35)
-            obox(m, c[0], c[1], .38, .09, CP_VALANCE - .1, CP_SHAFT + .1, ang, "cp-fin")
+        c = ((a[0] + b[0]) / 2 - nrm[0] * .35, (a[1] + b[1]) / 2 - nrm[1] * .35)
+        obox(m, c[0], c[1], .38, .09, CP_VALANCE - .1, CP_SHAFT + .1, ang, "cp-fin")
     centre_point_shaft(m, pts, kinds)
     # the open viewing gallery, then the zig-zag cornice projecting to the building edge with a facetted edge (list entry)
     prism(m, centre_point_offset(pts, -1.0), CP_GALLERY - .1, 136.5, "cp-gallery")
@@ -218,15 +244,17 @@ def centre_point_profile(m, poly, levels, sheen=()):
 
 def centre_point_link(m):
     """The first-floor link: glazed shops under it, two glazed storeys, a set-back clerestory and its shallow apex."""
+    first = len(m.finishes)
     prism(m, centre_point_offset(CP_LINK, -1.4), CP_FOOT + .1, 31.1, "cp-shop")
-    m.finishes[-len(CP_LINK) - 2:] = [(c, True) for c, _ in m.finishes[-len(CP_LINK) - 2:]]
+    centre_point_sheen(m, first)
+    # three mosaic pilotis each side of the old roadway (list entry), 1.1 m in from the link's west and east faces, spaced along
+    # them as in the 2014 photographs
     for (x0, y0), (x1, y1), ys in (((4.37, 21.07), (7.39, -5.05), (17.0, 6.0, -3.0)), ((27.36, 23.98), (32.77, -20.6), (17.0, 2.0, -13.0))):
         for y in ys:
             x = x0 + (x1 - x0) * (y - y0) / (y1 - y0) + (1.1 if x0 < 10 else -1.1)
             lathe(m, x, y, [(CP_FOOT + .2, .85), (27.9, .5), (31.15, 1.25)], "cp-mosaic", 6)
-    centre_point_profile(m, CP_LINK, [(31.0, 0, "cp-band"), (31.8, 0, "cp-shop"), (31.8, -.3, "cp-curtain"), (34.6, -.3, "cp-band"),
-                                      (34.6, 0, "cp-band"), (35.2, 0, "cp-shop"), (35.2, -.3, "cp-curtain"), (37.8, -.3, "cp-band"),
-                                      (37.8, 0, "cp-band"), (38.3, 0, "cp-roof")], {"cp-curtain"})
+    centre_point_profile(m, CP_LINK, [(30.6, 0, "cp-gallery"), (31.0, 0, "cp-band"), (31.5, 0, "cp-band"), (31.5, -.3, "cp-curtain"),
+                                      (37.8, -.3, "cp-band"), (37.8, 0, "cp-band"), (38.3, 0, "cp-roof")], {"cp-curtain"})
     centre_point_profile(m, CP_LINK, [(38.2, -2.0, "cp-curtain"), (40.4, -2.0, "cp-roof")], {"cp-curtain"})
     slab_y(m, [(14.6, 40.3), (25.0, 40.3), (19.8, 41.2)], -17.0, 21.0, "cp-roof")
 
@@ -260,11 +288,11 @@ def centre_point_house(m, house):
         levels += [(40.6 + k * 2.6, 0, "cp-band"), (40.9 + k * 2.6, 0, "cp-curtain")]
     centre_point_profile(m, CP_FLATS, levels + [(56.0, 0, "cp-band"), (56.3, 0, "cp-roof")], {"cp-curtain", "cp-lobby"})
     for a, b in ((CP_FLATS[0], CP_FLATS[1]), (CP_FLATS[6], CP_FLATS[7])):
-        for k, z in enumerate((41.3, 46.6, 51.9)):
+        for z in (41.3, 46.6, 51.9):
             centre_point_along(m, a, b, 7.2, 3.6, 1.6, 3.0, z, z + 1.15, "cp-mosaic", .5)
     first = len(m.finishes)
     prism(m, [(-51.0, -24.0), (-45.5, -21.0), (-46.4, -29.6), (-52.8, -29.4)], 56.1, 59.3, "cp-curtain")
-    m.finishes[first:] = [(c, True) for c, _ in m.finishes[first:]]
+    centre_point_sheen(m, first)
     obox(m, -12.0, -20.0, 4.0, 2.5, 56.1, 57.8, math.radians(12.6), "cp-plant")
 
 
