@@ -22,7 +22,7 @@ INSCRIPTIONS = [("POLICE", "Owner's direction (W5 brief): plain POLICE; blue lam
 TOP = (23.3, "the tall brick-and-Portland-stone stack the list entry calls crucial to the composition stands about 3.8 m over the "
              "ridge in the Commons photographs; the EA DSM misses it, its 19.78 m top is the flat rear stair block")
 PALETTE = {"hps-brick": "9e6c55", "hps-brick-shade": "855a48", "hps-granite": "d2d0c9", "hps-stock": "a99a7c",
-           "hps-roof": "a2a6aa", "hps-blue": "26389a"}
+           "hps-roof": "8b9095", "hps-blue": "26389a"}
 
 SETBACK = 2.95        # the front wall behind the outline's front edge (the basement area)
 XP = 9.3              # the main block's south end; the porte cochere bay beyond it
@@ -104,6 +104,8 @@ def build(p):
                 # ground floor: casements under granite voussoirs
                 opening(m, x, -.13, g + 1.6, 1.3, 2.3, "glass", trim="hps-granite")
                 casement(x, -.13, g + 1.6, 1.3, 2.3, (.33, .66))
+                opening(m, x, -.13, g - .55, 1.0, .85, "glass", trim="hps-granite")
+                box(m, x - .03, x + .03, -.23, -.17, g - .5, g + .25, "white")
                 box(m, x - .85, x + .85, -.2, -.06, g + 3.92, g + 4.4, "portland")
                 box(m, x - .17, x + .17, -.24, -.04, g + 3.95, g + 4.5, "portland")
                 # second floor: over the piers, keystones and blind recesses over
@@ -116,10 +118,10 @@ def build(p):
         opening(m, 0, -.3, g + .5, 1.5, 3.0, "wood-dark", trim="portland")
         for s in (-1, 1):
             box(m, min(s * .75, s * 1.15), max(s * .75, s * 1.15), -.3, -.05, g + .5, g + 4.0, "portland")
-        box(m, -1.35, 1.35, -.42, -.06, g + 3.95, g + 4.08, "portland")
-        box(m, -1.15, 1.15, -.3, -.04, g + 4.0, g + 4.4, "portland")
-        inscription(m, "POLICE", 2.0, -.3, g + 4.2, "iron", cap=.24)
-        box(m, -.7, .7, -.25, .05, g + 4.38, g + 5.5, "portland")
+        box(m, -1.6, 1.6, -.42, -.06, g + 3.95, g + 4.08, "portland")
+        box(m, -1.45, 1.45, -.3, -.04, g + 4.0, g + 4.52, "portland")
+        inscription(m, "POLICE", 2.8, -.3, g + 4.27, "iron", cap=.32)
+        box(m, -.7, .7, -.25, .05, g + 4.5, g + 5.5, "portland")
         # the two blue lamps on iron brackets
         for s in (-1, 1):
             x, z, y = s * 1.5 * BAY, g + 4.25, -1.05
@@ -142,9 +144,9 @@ def build(p):
         for x0, x1 in ((-half + .03, -half + .32), (half - .3, half + .03)):
             box(m, x0, x1, -SETBACK + .3, -.08, base + .06, g + .45, "hps-granite")
         box(m, -1.55, 1.55, -1.2, -.12, g - 1.3, g + .5, "stone")
-        for k in range(3):
+        for k in range(4):
             hw = 1.6 + .05 * k
-            box(m, -hw, hw, -1.64 - .44 * k, -1.0 + .03 * k, g - 1.25 - .02 * k, g + .375 - .125 * k, "stone")
+            box(m, -hw, hw, -1.2 - (SETBACK - 1.2) * (k + 1) / 4, -1.0 + .03 * k, g - 1.25 - .02 * k, g + .4 - .1 * k, "stone")
 
     # the front range's north end, toward the access road: windows on three floors
     with wall(m, FL, BL) as w:
@@ -174,6 +176,17 @@ def build(p):
             box(m, x - .25, x + .25, -.14, -.05, g + 4.35, g + 4.85, "stone-dark")
         opening(m, 0, 0, g + 5.4, 1.0, 1.9, "stone-dark", arch=6, trim="portland")
     prism(m, [FP, FR, v[15], cut(v[15], v[0], XP)], base + .05, g - .03, "stone")
+    a, b = XP + .46, v[14][0] - .46
+    passage = [cut(v[13], v[14], a), cut(v[13], v[14], b), cut(FP, FR, FR[0] - .46), cut(FP, FR, a)]
+    prism(m, offset(passage, [-.15, 0, .02, 0]), g - .3, g + .08, "stone")
+    prism(m, [v[12], v[11], v[14], v[13]], g - .32, g + .05, "stone")
+    prism(m, offset(passage, [0, 0, .02, 0]), g + 4.08, g + 4.22, "portland")
+    for u in (.27, .73):
+        for t in (.15, .38, .62, .85):
+            (x0, y0), (x1, y1), (x2, y2), (x3, y3) = passage
+            x = (1 - t) * ((1 - u) * x3 + u * x2) + t * ((1 - u) * x0 + u * x1)
+            y = (1 - t) * ((1 - u) * y3 + u * y2) + t * ((1 - u) * y0 + u * y1)
+            box(m, x - .55, x + .55, y - .6, y + .6, g + 4.02, g + 4.1, "stone-dark")
 
     # ---- the stock-brick ranges behind: flat roofs behind stone copings, sashes toward the access road and the yard ----
     for ring, z, color, d in ((middle, g + 12.7, "hps-stock", .04), (rear, g + 12.5, "hps-stock", .06),
@@ -193,6 +206,9 @@ def build(p):
         for x in (-6.0, -3.0, 0.0, 3.0, 6.0):
             for z in (1.2, 5.6, 9.4):
                 sash(x, g + z, 1.1, 1.8)
+    with wall(m, bay[0], bay[1]) as w:                # the single-storey bay toward the access road
+        for x in (-1.8, 0.0, 1.8):
+            sash(x, g + 1.4, 1.0, 1.9)
     with wall(m, rear[0], rear[1]) as w:
         for x in (-1.5, 1.5):
             for z in (1.2, 5.6, 9.4):
