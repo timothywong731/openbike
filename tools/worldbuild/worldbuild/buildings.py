@@ -79,6 +79,23 @@ def _footprint(poly):
     return [[round(x, 2), round(y, 2)] for x, y in fp.exterior.coords[:-1]]
 
 
+# OSM way ids that meet the road corridor but are clipped clear of it and kept, not dropped. Opt-in only: clipping
+# every grazing building would also bring back footprints that landmark models stand in (Marble Arch, the Quadrant's
+# Air Street passage).
+CLIPPED_KEEP = frozenset({
+    # The eased turn into Gunnersbury Lane cuts the curved corner of the Red Lion & Pineapple.
+    # Keep its Acton High Street wall for WestElevation's pub frontage.
+    1580241909,
+    # Cable Street and Shadwell (palace-limehouse, W5): the OSM centreline runs 2.5-3.5 m from the real faces.
+    96563206,     # Cable Street Studios
+    192357239,    # Church of St Mary, Cable Street
+    443612860, 443612861,   # four-storey flats at Shadwell
+    390611693,    # The Ship Apartments
+    432379979,    # four-storey flats, Horseferry Road
+    390037599,    # six-storey flats, Royal Mint Street
+})
+
+
 def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=None, near=None) -> list:
     """Buildings fully inside bbox, not touching `exclude` (road buffer).
     With `loop` (centreline pts): keep those within 300 m of it (or of `near`, any shapely geometry, when given) plus any
@@ -98,9 +115,7 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
             if bbox and not (x0 >= bbox[0] and y0 >= bbox[1] and x1 <= bbox[2] and y1 <= bbox[3]):
                 continue
             if exclude is not None and poly.intersects(exclude):
-                # The eased turn into Gunnersbury Lane cuts the curved corner of the Red Lion
-                # & Pineapple. Keep its Acton High Street wall for WestElevation's pub frontage.
-                if wid != 1580241909:
+                if wid not in CLIPPED_KEEP:
                     continue
                 poly = poly.difference(exclude.buffer(.35)).simplify(.08)
                 if poly.geom_type != "Polygon" or poly.area < 10:

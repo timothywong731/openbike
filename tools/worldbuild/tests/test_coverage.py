@@ -235,6 +235,14 @@ def test_chelsea_bridge_palace_meets_the_w5_targets():
     assert r.near30.total == 245 and r.near30.named >= 10 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_palace_limehouse_meets_the_w5_targets():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["palace-limehouse"])}["palace-limehouse"]
+    # W5 palace-limehouse (2026-12-14): 7 named and 0 local of 447 at 30 m and 5 models before; 17 named, 109 local and
+    # 15 models after on 8.7 built km. St Mary's and Cable Street Studios count only after the world rebuild (CLIPPED_KEEP).
+    assert r.near30.total == 447 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
+
+
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
 LM_BASELINE = {
     "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),

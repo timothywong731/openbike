@@ -252,6 +252,21 @@
   {"name": "kew-bridge-court", "kit_only": true, "site": {"e": 519065.7, "n": 178068.9}},
   {"name": "fountain-leisure-centre", "kit_only": true, "site": {"e": 519178.0, "n": 178288.3}},
   {"name": "our-lady-of-grace-chiswick", "kit_only": true, "site": {"e": 520817.7, "n": 178458.7}},
-  {"name": "chiswick-tower", "kit_only": true, "site": {"e": 519849.1, "n": 178430.5}}
+  {"name": "chiswick-tower", "kit_only": true, "site": {"e": 519849.1, "n": 178430.5}},
+  {"name": "norman-shaw-north", "kit_only": true, "site": {"e": 530268.2, "n": 179808.9}},
+  {"name": "cleopatras-needle", "kit_only": true, "site": {"e": 530544.9, "n": 180517.4}},
+  {"name": "st-martin-within-ludgate", "kit_only": true, "site": {"e": 531804.3, "n": 181171.7}},
+  {"name": "st-mary-aldermary", "kit_only": true, "site": {"e": 532409.4, "n": 181035.3}},
+  {"name": "st-margaret-pattens", "kit_only": true, "site": {"e": 533130.7, "n": 180838.8}},
+  {"name": "all-hallows-by-the-tower", "kit_only": true, "site": {"e": 533387.8, "n": 180686.2}},
+  {"name": "tower-hill-memorial", "kit_only": true, "site": {"e": 533503.5, "n": 180711.3}},
+  {"name": "the-black-friar", "kit_only": true, "site": {"e": 531691.1, "n": 180952.2}},
+  {"name": "unilever-house", "kit_only": true, "site": {"e": 531590.6, "n": 180901.7}},
+  {"name": "institution-of-civil-engineers", "kit_only": true, "site": {"e": 529960.7, "n": 179663.2}},
+  {"name": "st-georges-town-hall", "kit_only": true, "site": {"e": 534833.4, "n": 180898.4}},
+  {"name": "st-mary-cable-street", "kit_only": true, "site": {"e": 535368.4, "n": 180945.8}},
+  {"name": "cable-street-studios", "kit_only": true, "site": {"e": 535875.1, "n": 180977.3}},
+  {"name": "blackwall-viaduct-cable-street", "kit_only": true, "site": {"e": 534440.8, "n": 180933.4}},
+  {"name": "blackwall-viaduct-royal-mint", "kit_only": true, "site": {"e": 534026.8, "n": 180878.1}}
  ]
 }

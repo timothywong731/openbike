@@ -48,6 +48,9 @@ public static class LocalDistricts
         // W5 ealing-broadway-trafalgar-square
 
         // W5 task-10 (R1, R2)
+        // W5 palace-limehouse (R1)
+        new("cable-street", 533950, 180740, 536360, 181080, [LondonBay.CableTerrace, LondonBay.StepneyWalkup, LondonBay.StepneyDeck],
+            19.5, CableStreet.Style, true),
 
         // W5 task-11 (R3)
         new("chelsea-embankment", 527280, 177600, 527900, 178100, [LondonBay.RedMansion, LondonBay.RichmondGeorgian], 22,

@@ -283,6 +283,20 @@ public static class NearbySite
         "osm-790669282" => "royal-crescent-east",
 
         // W5 task-10 (R1, R2)
+        // W5 palace-limehouse (R1)
+        "osm-78294" => "norman-shaw-north",
+        "osm-297331784" => "cleopatras-needle",
+        "osm-107643576" => "st-martin-within-ludgate",
+        "osm-155419713" => "st-mary-aldermary",
+        "osm-141329939" => "st-margaret-pattens",
+        "osm-59213570" => "all-hallows-by-the-tower",
+        "osm-54949420" => "tower-hill-memorial",
+        "osm-166320158" => "the-black-friar",
+        "osm-159590822" => "unilever-house",
+        "osm-31116957" => "institution-of-civil-engineers",
+        "osm-41981763" => "st-georges-town-hall",
+        "osm-192357239" => "st-mary-cable-street",
+        "osm-96563206" => "cable-street-studios",
 
         // W5 task-11 (R3)
         "osm-140328710" => "grosvenor-hotel",

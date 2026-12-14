@@ -67,6 +67,12 @@
    "max_height_m": 18
   },
   {
+   "name": "cable-street",
+   "box": [533950, 180740, 536360, 181080],
+   "families": ["CableTerrace", "StepneyWalkup", "StepneyDeck"],
+   "max_height_m": 19.5
+  },
+  {
    "name": "chelsea-embankment",
    "box": [527280, 177600, 527900, 178100],
    "families": ["RedMansion", "RichmondGeorgian"],

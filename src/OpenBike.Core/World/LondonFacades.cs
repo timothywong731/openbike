@@ -310,6 +310,10 @@ public static class LondonFacades
         // W5 ealing-broadway-trafalgar-square
 
         // W5 task-10 (R1, R2)
+        // W5 palace-limehouse (R1)
+        or LondonBay.CableTerrace
+        or LondonBay.StepneyWalkup
+        or LondonBay.StepneyDeck
 
         // W5 task-11 (R3)
         or LondonBay.PimlicoParade
