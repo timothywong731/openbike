@@ -33,7 +33,7 @@ Conventions:
 | 25 | `cycle-finger-post-1`, `cycle-finger-post-2`, `cycle-finger-post-3` | yes | (none) | fingers |
 | 26 | `sign-give-way` (602), `sign-stop` (601.1), `sign-no-right-turn` (612), `sign-no-left-turn` (613), `sign-no-u-turn` (614) | no | sign | |
 | 26 | `sign-turn-left-ahead`, `sign-turn-right-ahead`, `sign-ahead-only` (606, 609), `sign-keep-left` (610) | no | sign | |
-| 26 | `sign-bus-lane-ahead` (958), `sign-bus-lane` (959), `sign-cycle-lane` (957), `sign-cycle-track` (959.1), `sign-shared-route` (956) | no | sign | |
+| 26 | `sign-bus-lane-ahead` (958), `sign-bus-lane` (959), `sign-cycle-lane` (959.1), `sign-cycle-track` (957), `sign-shared-route` (956) | no | sign | |
 | 26 | `sign-red-route`, `sign-school` (545), `sign-hump` (557.1), `sign-zone-20` (674), `sign-no-motor-vehicles` (619), `sign-no-cycling` (951), `sign-cpz` | no | sign | |
 | 26 | `sign-plate-time`, `sign-plate-distance`, `sign-plate-text` | no | sign | supplementary plates, stacked under a sign |
 | 26 | `sign-bracket` | no | sign | clamp for a sign on a lamp column or signal pole (signs come on their own single post, like the existing six) |
@@ -96,7 +96,7 @@ Weights for each slot's states live in `street-palettes.json` `states`; rules (W
 |---|---|---|---|
 | lamp | EV socket box (1 shown) | sticker band (1 shown) | banner on `lamp-column-8-banner`'s arms (1 shown) |
 | signal | sticker band on the pole (1 shown) | visors: long hoods (0) / short cut-away hoods (1) | |
-| sign | sticker on the post or the plate's back (1 shown) | | |
+| sign | sticker on the post or the plate's back (1 shown) | its own post (0 shown; 1 hidden, for a sign on `sign-bracket`, a lamp column or a signal pole) | |
 | name plate (`street-name-plate*`, palette `plate`) | the red postal district code (1 shown: `district-red`) | the name stand-in strokes (0 shown; 1 blank, for lettering the game adds) | |
 | bin | bag peeking out (1 shown) | stickers (1 shown) | |
 | cabinet | graffiti tag (1) | stickers (1) | |
