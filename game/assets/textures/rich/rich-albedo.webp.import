@@ -1,0 +1,29 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://0ljhsh5hjp2x"
+path.bptc="res://.godot/imported/rich-albedo.webp-45d00ee044f5ffdd58cc58d4509006b5.bptc.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/textures/rich/rich-albedo.webp"
+dest_files=["res://.godot/imported/rich-albedo.webp-45d00ee044f5ffdd58cc58d4509006b5.bptc.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=true
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=1
+slices/vertical=6
