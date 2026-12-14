@@ -35,6 +35,7 @@ public sealed partial class WestElevation
     public static WestElevation? StreetFront(Building b, LondonWall wall, FacadeTags? tags, Vector3 origin, float height)
     {
         if (wall.Width is < 3.6 or > 68 || height is < 4.6f or > 31 || wall.Bay is LondonBay.WestHouse or LondonBay.Mews ||
+            wall.Bay is LondonBay.PutneyParade or LondonBay.RedMansion || // W5 albert-bridge: keep the local families (R17)
             tags?.Use is "church" or "chapel" or "garage" or "garages" or "shed" or "industrial" or "train_station" or "school" ||
             District(wall.Street,wall.East,wall.North) is not { } area) return null;
         var seed = LondonFrontages.AppearanceSeed(b.Id);
