@@ -54,6 +54,15 @@ def world(tmp_path):
 def test_named_needs_its_glb(world): assert coverage.named_ids(world.root) == {"osm-1": "hero-a"}
 
 
+def test_the_palaces_replaced_footprints_are_named(world):
+    ps = world.root / "src/OpenBike.Core/World/PalaceSite.cs"
+    ps.write_text('available && id is "osm-11" or "osm-374945234" or "osm-12";', encoding="utf-8")
+    for m in ("buckingham-palace", "victoria-memorial"):
+        (world.root / "game/assets/models/landmarks" / f"{m}.glb").write_bytes(b"glb")
+    assert coverage.named_ids(world.root) == {"osm-1": "hero-a", "osm-11": "buckingham-palace",
+                                              "osm-374945234": "victoria-memorial", "osm-12": "buckingham-palace"}
+
+
 def test_classify_named_local_generic(world):
     assert [coverage.classify(b, world.facades.get(b["id"]), world.named, world.districts) for b in world.buildings] == \
         ["named", "generic", "local_type", "generic"]          # osm-1, osm-2 (no GLB), osm-3 (in box, fronts a street), osm-7
@@ -201,11 +210,21 @@ def test_ealing_meets_the_w5_targets():
     # W5 ealing (2026-12-14): 15 named at 30 m and 10 models (0.86/km) before, 28 named and 21 models on 11.6 built km after
     assert r.near30.total == 900 and r.near30.named >= 28 and r.per_km >= 1.0 and r.share30 >= 0.10
 
+
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_albert_hall_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-hall"])}["albert-hall"]
     # W5 albert-hall (2026-12-14), at 30 m on 10.8 built km: before, 10 named and 20 local of 712, 5 models (0.46/km, 4.2 %);
     # after, 21 named and 292 local, 16 models (1.48/km, 44.0 %)
     assert r.near30.total == 712 and r.near30.named >= 21 and r.per_km >= 1.0 and r.share30 >= 0.10
+
+
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_chelsea_bridge_palace_meets_the_w5_targets():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["chelsea-bridge-palace"])}["chelsea-bridge-palace"]
+    # W5 chelsea-bridge-palace (2026-12-14): 0 named and 0 local of 245 at 30 m before; 10 named and 142 local after,
+    # 9 models (eight new plus the Palace) on 5.0 built km
+    assert r.near30.total == 245 and r.near30.named >= 10 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)

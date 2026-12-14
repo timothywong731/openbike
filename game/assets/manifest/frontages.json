@@ -1232,6 +1232,82 @@
    ]
   },
   {
+   "bay": "PimlicoParade",
+   "width": 5.2,
+   "files": [
+    {
+     "file": "pimlico-red-parade",
+     "height": 10.56,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "pimlico-gabled-bay-parade",
+     "height": 9.5,
+     "sign_base": 48,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "pimlico-stucco-shop-house",
+     "height": 10.52,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.48
+    },
+    {
+     "file": "pimlico-mansard-parade",
+     "height": 12.9,
+     "sign_base": 8,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.3
+    }
+   ]
+  },
+  {
+   "bay": "GrosvenorGardens",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "victoria-square-house",
+     "height": 13.97,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.93
+    },
+    {
+     "file": "victoria-square-shop-house",
+     "height": 13.97,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.93
+    },
+    {
+     "file": "grosvenor-gardens-block",
+     "height": 24.11,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 6,
+     "eaves": 19.13
+    },
+    {
+     "file": "grosvenor-gardens-pavilion",
+     "height": 28.06,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 7,
+     "eaves": 22.58
+    }
+   ]
+  },
+  {
    "bay": "RichmondParade",
    "width": 5.0,
    "files": [

@@ -50,6 +50,12 @@ public static class LocalDistricts
         // W5 task-10 (R1, R2)
 
         // W5 task-11 (R3)
+        new("chelsea-embankment", 527280, 177600, 527900, 178100, [LondonBay.RedMansion, LondonBay.RichmondGeorgian], 22,
+            ChelseaBridgePalaceLocal.Chelsea, true),
+        new("pimlico-road", 527980, 178270, 528600, 178560,
+            [LondonBay.PimlicoParade, LondonBay.RedMansion, LondonBay.RichmondGeorgian], 17, ChelseaBridgePalaceLocal.Pimlico, true),
+        new("victoria-grosvenor", 528730, 179050, 529030, 179430, [LondonBay.GrosvenorGardens, LondonBay.RedMansion], 31,
+            ChelseaBridgePalaceLocal.Victoria, true),
 
         // W5 task-12 (R4, R5)
 

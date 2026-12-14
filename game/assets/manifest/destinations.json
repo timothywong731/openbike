@@ -128,6 +128,14 @@
   {"id": "st-mary-abbots", "name": "St Mary Abbots", "e": 525610.0, "n": 179705.1, "importance": 2, "cameo": null},
   {"id": "derry-and-toms", "name": "Derry and Toms", "e": 525603.2, "n": 179555.2, "importance": 2, "cameo": null},
   {"id": "royal-geographical-society", "name": "Royal Geographical Society", "e": 526759.0, "n": 179626.3, "importance": 2, "cameo": null},
-  {"id": "hyde-park-hotel", "name": "Hyde Park Hotel building", "e": 527807.4, "n": 179749.7, "importance": 1, "cameo": null}
+  {"id": "hyde-park-hotel", "name": "Hyde Park Hotel building", "e": 527807.4, "n": 179749.7, "importance": 1, "cameo": null},
+  {"id": "grosvenor-hotel", "name": "Grosvenor Hotel", "e": 528853.2, "n": 179036.3, "importance": 2, "cameo": null},
+  {"id": "victoria-coach-station", "name": "Victoria Coach Station", "e": 528593.6, "n": 178678.5, "importance": 1, "cameo": null},
+  {"id": "st-barnabas-pimlico", "name": "St Barnabas, Pimlico", "e": 528414.9, "n": 178448.3, "importance": 3, "cameo": null},
+  {"id": "national-audit-office", "name": "National Audit Office", "e": 528649.7, "n": 178582.2, "importance": 1, "cameo": null},
+  {"id": "royal-mews", "name": "The Royal Mews", "e": 528909.2, "n": 179402.1, "importance": 3, "cameo": null},
+  {"id": "the-orange", "name": "The Orange", "e": 528372.6, "n": 178461.2, "importance": 1, "cameo": null},
+  {"id": "swan-house", "name": "Swan House", "e": 527618.8, "n": 177712.5, "importance": 2, "cameo": null},
+  {"id": "cabmens-shelter-chelsea", "name": "Cabmen's Shelter, Chelsea Embankment", "e": 527331.2, "n": 177631.2, "importance": 1, "cameo": null}
  ]
 }

@@ -285,6 +285,14 @@ public static class NearbySite
         // W5 task-10 (R1, R2)
 
         // W5 task-11 (R3)
+        "osm-140328710" => "grosvenor-hotel",
+        "osm-742341354" => "victoria-coach-station",
+        "osm-174444765" => "st-barnabas-pimlico",
+        "osm-111759951" => "national-audit-office",
+        "osm-78961" => "royal-mews",
+        "osm-147249462" => "the-orange",
+        "osm-902224518" => "swan-house",
+        "osm-1182683505" => "cabmens-shelter-chelsea",
 
         // W5 task-12 (R4, R5)
 

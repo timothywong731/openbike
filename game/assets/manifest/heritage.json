@@ -239,6 +239,14 @@
   {"name": "st-mary-abbots", "kit_only": true, "site": {"e": 525610.0, "n": 179705.1}},
   {"name": "derry-and-toms", "kit_only": true, "site": {"e": 525603.2, "n": 179555.2}},
   {"name": "royal-geographical-society", "kit_only": true, "site": {"e": 526759.0, "n": 179626.3}},
-  {"name": "hyde-park-hotel", "kit_only": true, "site": {"e": 527807.4, "n": 179749.7}}
+  {"name": "hyde-park-hotel", "kit_only": true, "site": {"e": 527807.4, "n": 179749.7}},
+  {"name": "grosvenor-hotel", "kit_only": true, "site": {"e": 528853.2, "n": 179036.3}},
+  {"name": "victoria-coach-station", "kit_only": true, "site": {"e": 528593.6, "n": 178678.5}},
+  {"name": "st-barnabas-pimlico", "kit_only": true, "site": {"e": 528414.9, "n": 178448.3}},
+  {"name": "national-audit-office", "kit_only": true, "site": {"e": 528649.7, "n": 178582.2}},
+  {"name": "royal-mews", "kit_only": true, "site": {"e": 528909.2, "n": 179402.1}},
+  {"name": "the-orange", "kit_only": true, "site": {"e": 528372.6, "n": 178461.2}},
+  {"name": "swan-house", "kit_only": true, "site": {"e": 527618.8, "n": 177712.5}},
+  {"name": "cabmens-shelter-chelsea", "kit_only": true, "site": {"e": 527331.2, "n": 177631.2}}
  ]
 }

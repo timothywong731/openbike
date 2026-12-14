@@ -200,6 +200,17 @@ public static class LondonFacades
         ["Churchill Place"] = new([(Glass, 80), (Modern, 20)], .1, 0, Stone),
         ["Westferry Road"] = new([(Modern, 50), (Glass, 25), (Stock, 25)], .1, .05, Stone),
         ["Narrow Street"] = new([(Stock, 70), (Modern, 30)], .05, .1, Stone),
+
+        // W5 task-11 (R3)
+        // chelsea-bridge-palace: the ride's own streets, so their walls face a fronted road (LocalDistricts' Style needs one). From
+        // OSM and the route walk (look-only Street View): Royal Hospital Road's Queen Anne mansions and Georgian houses, Pimlico Road's
+        // red- and stock-brick shop parades, Grosvenor Gardens' stone and brick Second Empire blocks, Victoria Square's stucco. No
+        // modern share: their few modern blocks are OSM's (worldbuild's modern style), not a roll of the mix.
+        ["Royal Hospital Road"] = new([(Red, 50), (Georgian, 20), (Stock, 18), (Stucco, 12)], .1, .35, Stucco),
+        ["Pimlico Road"] = new([(Red, 45), (Stock, 33), (Stucco, 22)], .85, .3, Stucco),
+        ["Grosvenor Gardens"] = new([(Stone, 55), (Red, 30), (Stucco, 15)], .15, .85, Stone),
+        ["Beeston Place"] = new([(Red, 50), (Stone, 30), (Stucco, 20)], .05, .6, Stone),
+        ["Victoria Square"] = new([(Stucco, 100)], .05, .05, Stucco),
     };
 
     /// <summary>Does the street have a profile (its buildings' masonry, shops and roofs follow it)?</summary>
@@ -301,6 +312,7 @@ public static class LondonFacades
         // W5 task-10 (R1, R2)
 
         // W5 task-11 (R3)
+        or LondonBay.PimlicoParade
 
         // W5 task-12 (R4, R5)
 
