@@ -119,7 +119,7 @@
   {"id": "phoenix-theatre", "name": "Phoenix Theatre", "e": 529901.9, "n": 181169.6, "importance": 1, "cameo": null},
   {"id": "london-hippodrome", "name": "London Hippodrome", "e": 529934.8, "n": 180832.4, "importance": 1, "cameo": null},
   {"id": "trafalgar-theatre", "name": "Trafalgar Theatre", "e": 530042.5, "n": 180289.5, "importance": 1, "cameo": null},
-  {"id": "leicester-square-station", "name": "Leicester Square station", "e": 529996.3, "n": 180849.5, "importance": 1, "cameo": null},
+  {"id": "leicester-square-station", "name": "Leicester Square Station", "e": 529996.3, "n": 180849.5, "importance": 1, "cameo": null},
   {"id": "outernet", "name": "Outernet", "e": 529871.3, "n": 181296.2, "importance": 1, "cameo": null},
   {"id": "charing-cross-road-books", "name": "Charing Cross Road bookshop", "e": 529853.0, "n": 181137.7, "importance": 1, "cameo": null}
  ]
