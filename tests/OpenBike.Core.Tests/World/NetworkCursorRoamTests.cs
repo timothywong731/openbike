@@ -72,6 +72,19 @@ public class NetworkCursorRoamTests
         Assert.Equal("east-end", b.Goal!.Id);
     }
 
+    [Fact] public void Roam_ChoosingTheGoalsWayKeepsTheGoal()
+    {
+        var c = Roam("ab", 1, 800);
+        c.SetGoal(Dest("near")); // up Park Rd (Left), where "lane" is the way's first card
+        Assert.Equal(TurnChoice.Left, c.Prompt!.Default);
+        c.Choose(TurnChoice.Left);
+        Assert.Equal((TurnChoice.Left, "B"), c.Chosen);
+        Assert.Equal("near", c.Goal!.Id);
+
+        c.Choose(TurnChoice.Straight); // another way with a card: it becomes the goal
+        Assert.Equal("east-end", c.Goal!.Id);
+    }
+
     [Fact] public void Roam_PickAppliesToNearestJunctionOnly()
     {
         // J1 and J2 are 100 m apart; "lane" lies beyond J2. A card pick at J1 goes to J1, over the goal's way there.

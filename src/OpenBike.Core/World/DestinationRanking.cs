@@ -70,7 +70,7 @@ public sealed class DestinationRanking
         _dist.TryGetValue(destinationId, out var m) ? m.GetValueOrDefault((edgeId, dir), double.PositiveInfinity) : double.PositiveInfinity;
 
     /// <summary>For each way (in order) its best 0-2 cards. A destination goes under the one way that reaches it soonest (the first listed on a
-    /// tie), so a 15%-of-best keep rule is already met; cards rank by importance, then distance.</summary>
+    /// tie), so a 15%-of-best keep rule is already met; one under <c>MinCardM</c> away is dropped; cards rank by importance, then distance.</summary>
     public IReadOnlyList<IReadOnlyList<Card>> Cards(IReadOnlyList<(GraphEdge Edge, int Dir)> ways)
     {
         var lists = ways.Select(_ => new List<Card>()).ToArray();

@@ -106,16 +106,19 @@ public sealed class NetworkCursor
     }
 
     /// <summary>Picks the way at the next junction, if one is within 200 m, offers <paramref name="c"/> and turns aren't locked. Roaming,
-    /// a picked card also sets the goal: <paramref name="destinationId"/>, else the way's first card (no card: the goal stands). Route
-    /// rides ignore the destination.</summary>
+    /// a picked card also sets the goal: <paramref name="destinationId"/>, else the way's first card (no card: the goal stands; the way
+    /// toward the current goal, or one carrying its card, keeps it). Route rides ignore the destination.</summary>
     public void Choose(TurnChoice c, string? destinationId = null)
     {
-        if (_locked || Prompt is not { } p) return;
-        foreach (var o in p.Options)
-            if (o.Choice == c)
+        if (_locked || Prompt is not { } p || NextJunction() is not { } j) return;
+        for (int i = 0; i < p.Options.Count; i++)
+            if (p.Options[i] is var o && o.Choice == c)
             {
                 (_st.Pick, _st.PickNode) = (c, p.NodeId);
-                var d = destinationId is null ? o.Cards.FirstOrDefault()?.Destination : _ranking?.Reachable.FirstOrDefault(x => x.Id == destinationId);
+                var keep = destinationId is null && Goal is { } g
+                    && (_ranking!.Toward([.. j.Ways.Select(w => (w.Edge, w.Dir))], g.Id) is var (e, dir) && e == j.Ways[i].Edge && dir == j.Ways[i].Dir
+                        || o.Cards.Any(k => k.Destination.Id == g.Id));
+                var d = keep ? null : destinationId is null ? o.Cards.FirstOrDefault()?.Destination : _ranking?.Reachable.FirstOrDefault(x => x.Id == destinationId);
                 if (Roaming && d is not null) Goal = d;
                 return;
             }
@@ -125,21 +128,24 @@ public sealed class NetworkCursor
     {
         get
         {
-            var st = _st;
-            for (double d = st.Edge.LengthM - st.S; d <= PromptM; d += st.Edge.LengthM)
-            {
-                var node = EndNode(st);
-                var ways = Ways(st, node);
-                if (ways.Count > 1)
-                {
-                    var cards = _ranking?.Cards([.. ways.Select(w => (w.Edge, w.Dir))]);
-                    return new JunctionPrompt(node, d, [.. ways.Select((w, i) => (w.Choice, w.Edge.RoadName, IsRouteWay(st, w), cards?[i] ?? NoCards))],
-                        Pick(st, node, ways).Choice, _locked);
-                }
-                Cross(ref st); // a pass-through or dead end: the only way on
-            }
-            return null;
+            if (NextJunction() is not { } j) return null;
+            var cards = _ranking?.Cards([.. j.Ways.Select(w => (w.Edge, w.Dir))]);
+            return new JunctionPrompt(j.Node, j.D, [.. j.Ways.Select((w, i) => (w.Choice, w.Edge.RoadName, IsRouteWay(j.St, w), cards?[i] ?? NoCards))],
+                Pick(j.St, j.Node, j.Ways).Choice, _locked);
         }
+    }
+
+    (State St, string Node, double D, List<Way> Ways)? NextJunction()
+    {
+        var st = _st;
+        for (double d = st.Edge.LengthM - st.S; d <= PromptM; d += st.Edge.LengthM)
+        {
+            var node = EndNode(st);
+            var ways = Ways(st, node);
+            if (ways.Count > 1) return (st, node, d, ways);
+            Cross(ref st); // a pass-through or dead end: the only way on
+        }
+        return null;
     }
 
     /// <summary>Samples every 10 m from the rider over <paramref name="metres"/>, along the way the cursor will go.</summary>
