@@ -4,7 +4,7 @@ string courses, an embattled parapet, a stair turret in the north-east corner ri
 louvred belfry lights in square hood moulds, blue clock dials on the west and south faces of the middle stage (the sundial under
 the south one), and the arched west doorway under a deep Perpendicular window. E. Lapidge's 1836 body behind it: yellow stock
 brick with Bath stone dressings, straight parapets, buttressed bays of tall pointed windows, a shallow slate roof over the nave
-(rebuilt after the 1973 fire), a lower flat-roofed block to the east.
+(rebuilt after the 1973 fire), a lower flat-roofed block to the east, the glazed cafe annex to the south-west.
 Sources: the list entry (britishlistedbuildings.co.uk mirror), look-only Commons photographs (content/landmarks/SOURCES.md), the OSM
 outline and the EA LiDAR: the tower's merlons 25.3-25.5 m OD over the DTM's 6.25 at its foot, the turret 27.8 (the DSM top), the
 nave's parapet 14.6 with its ridge 16.9 on the tower's axis, the south-west block 13.7, the east block 10.2.
@@ -20,18 +20,22 @@ from city_landmarks import clip, pointed, prism, rod, solid
 from urban import KitMesh
 
 FINISH = {"smp-rag": "9f9787", "smp-ashlar": "dfd3b6", "smp-brick": "d9c389", "smp-slate": "86797b", "smp-dial": "3a78c4",
-          "smp-louvre": "3f3a36"}
+          "smp-louvre": "3f3a36", "smp-mullion": "8f8d88"}
 INSCRIPTIONS = {}
 
 RAG, ASHLAR, BRICK, SLATE, DIAL = "smp-rag", "smp-ashlar", "smp-brick", "smp-slate", "smp-dial"
-GLASS, LOUVRE, GILT, DOOR = "window-dark", "smp-louvre", "gilt", "wood-dark"
+PANE, LOUVRE, GILT, DOOR, MULLION = "window-dark", "smp-louvre", "gilt", "wood-dark", "smp-mullion"
 
 GT = 6.25                # the DTM at the tower's foot
 TU, V0, V1 = 3.05, -.3, -6.0   # the tower's body: +-TU across, its west face at V0, its east face at V1 (DSM: 5.5-6 m square)
 MERLON, CRENEL = 25.5, 24.6    # the battlements' top and the crenels' floor (DSM 25.3-25.5)
 TURRET = 27.8                   # the stair turret's merlons (the DSM top)
 PARAPET, PARAPET_SW, PARAPET_E, RIDGE = 14.6, 13.7, 10.2, 16.9
-CUT_E, CUT_SW = -10.5, -8.85    # survey-frame lines between the nave block, the east block (y < CUT_E) and the south-west one (x < CUT_SW)
+# Survey-frame lines between the nave block, the east block (y < CUT_E) and the south-west one (x < CUT_SW), and their heights, all
+# from the EA LiDAR 1 m DSM (OGL v3) sampled over the OSM outline: the nave's parapet reads 14.5-14.6 m OD, the east block's flat roof
+# 10.2 m (y -11 to -16), the south-west block's flat roof 13.6-14.1 m (x -18 to -9). The south-west block is the glazed cafe annex
+# against the church's south-west brick corner (Commons "Church of St Mary the Virgin, Putney, London 03").
+CUT_E, CUT_SW = -10.5, -8.85
 
 
 def offset(pts, d):
@@ -53,7 +57,7 @@ def st_mary_putney(p):
     base = p["ground_min"] - .3
     g = p["ground"]
     m = KitMesh()
-    k = [0]
+    k, kb = [0], [0]
 
     def foot():   # every part's own base, a few mm apart, so no two bottoms are coplanar
         k[0] += 1
@@ -77,9 +81,9 @@ def st_mary_putney(p):
 
     def onface(c, d, nn, poly, s0, s1, color):
         """A (t, z) outline on a wall through c (frame), along d, outward nn, extruded from s0 to s1 off the wall (each part's
-        hidden back a few mm deeper than the last, so no two backs are coplanar)."""
-        k[0] += 1
-        s0 -= .0015 * k[0]
+        hidden back 1.5 mm deeper than the last, in a cycle of seven: overlapping parts are made one after another)."""
+        kb[0] += 1
+        s0 -= .0015 * (kb[0] % 7)
         solid(m, [[(c[0] + d[0] * t + nn[0] * s, c[1] + d[1] * t + nn[1] * s, z) for t, z in poly] for s in (s0, s1)], color)
 
     def lface(side):
@@ -101,7 +105,7 @@ def st_mary_putney(p):
     def window(c, d, nn, tc, wd, z0, zs, za, lights=2):
         """A pointed window: an ashlar surround, dark glass, ashlar mullions."""
         onface(c, d, nn, arch(tc - wd / 2 - .18, tc + wd / 2 + .18, z0 - .2, zs, za + .2), -.06, .05, ASHLAR)
-        onface(c, d, nn, arch(tc - wd / 2, tc + wd / 2, z0, zs, za), -.06, .08, GLASS)
+        onface(c, d, nn, arch(tc - wd / 2, tc + wd / 2, z0, zs, za), -.06, .08, PANE)
         for i in range(1, lights):
             t = tc - wd / 2 + wd * i / lights
             onface(c, d, nn, rect(t - .05, t + .05, z0 - .06, za - .25), -.06, .1, ASHLAR)
@@ -111,7 +115,7 @@ def st_mary_putney(p):
     north = clip(body, lambda q: q[1] - CUT_E)
     blocks = [(clip(north, lambda q: q[0] - CUT_SW), PARAPET), (clip(north, lambda q: CUT_SW - q[0]), PARAPET_SW),
               (clip(body, lambda q: CUT_E - q[1]), PARAPET_E)]
-    for pts, top in blocks:
+    for pts, top in blocks[::2]:
         prism(m, pts, foot(), top - .35, BRICK)
         prism(m, offset(pts, .06), top - .37, top, ASHLAR)                     # the stone coping, a little proud
 
@@ -122,22 +126,62 @@ def st_mary_putney(p):
         u, v = rel[0] * n[0] + rel[1] * n[1], rel[0] * w[0] + rel[1] * w[1]
         return (on_cut(a) and on_cut(b)) or (abs(u) < 3.5 and -6.5 < v < .2)
 
-    for pts, top in blocks[:2]:
+    for pts, top in blocks[:1]:
         for i, a in enumerate(pts):
             b = pts[(i + 1) % len(pts)]
             length = math.dist(a, b)
-            if length < 2.8 or inner(a, b):
+            upper = abs(a[1] - CUT_E) < 1e-6 and abs(b[1] - CUT_E) < 1e-6    # the nave's east wall over the east block's roof
+            if length < 2.8 or (inner(a, b) and not upper):
                 continue
             d = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
             nn = (d[1], -d[0])
+            z0, zs, low = (PARAPET_E + .5, PARAPET_E + 2.0, PARAPET_E - .1) if upper else (g + 1.6, g + 4.7, None)
             bays = max(1, round(length / 4.6))
+            wd = min(2.3, length / bays - 1.1)                                # four-light Perpendicular where the bay allows
             for j in range(bays):
-                window(a, d, nn, length * (j + .5) / bays, 1.6, g + 1.6, g + 4.7, top - .95, 2)
+                window(a, d, nn, length * (j + .5) / bays, wd, z0, zs, top - .95, 4 if wd >= 2.0 else 2)
             for j in range(1, bays):                                           # buttresses between the bays
                 t = length * j / bays
-                onface(a, d, nn, rect(t - .35, t + .35, foot(), top - .5), -.1, .55, BRICK)
+                onface(a, d, nn, rect(t - .35, t + .35, low or foot(), top - .5), -.1, .55, BRICK)
                 onface(a, d, nn, [(t - .3, top - .55), (t + .3, top - .55), (t + .3, top + .1), (t, top + .35), (t - .3, top + .1)],
                        -.1, .5, ASHLAR)
+
+    # the east block: square-headed windows in ashlar surrounds
+    pts = blocks[2][0]
+    for i, a in enumerate(pts):
+        b = pts[(i + 1) % len(pts)]
+        length = math.dist(a, b)
+        if length < 2.4 or inner(a, b):
+            continue
+        d = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+        nn = (d[1], -d[0])
+        bays = max(1, round(length / 3.2))
+        for j in range(bays):
+            tc = length * (j + .5) / bays
+            onface(a, d, nn, rect(tc - .75, tc + .75, 7.7, 9.7), -.06, .05, ASHLAR)
+            onface(a, d, nn, rect(tc - .6, tc + .6, 7.85, 9.55), -.06, .08, PANE)
+
+    # ---- the glazed annex: two storeys of dark curtain glazing between grey mullions, a floor band, a flat overhanging roof and a
+    # canopy over its longest face
+    sw = blocks[1][0]
+    prism(m, sw, foot(), PARAPET_SW - .3, PANE, True)
+    prism(m, offset(sw, .35), PARAPET_SW - .32, PARAPET_SW, MULLION)
+    prism(m, offset(sw, .05), g + 3.3, g + 3.6, MULLION)
+    edges = []
+    for i, a in enumerate(sw):
+        b = sw[(i + 1) % len(sw)]
+        length = math.dist(a, b)
+        if length < .5 or inner(a, b):
+            continue
+        d = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
+        nn = (d[1], -d[0])
+        edges.append((length, a, d, nn))
+        posts = max(1, round((length - .2) / 1.5))
+        for j in range(1, posts + 1):                                          # each corner's post from the edge ending there
+            t = .1 + (length - .2) * j / posts
+            onface(a, d, nn, rect(t - .06, t + .06, foot(), PARAPET_SW - .31), -.06, .09, MULLION)
+    length, a, d, nn = max(edges)
+    onface(a, d, nn, rect(.6, length - .6, g + 3.22, g + 3.42), -.1, 1.8, MULLION)
 
     # ---- the nave roof: shallow slate, its ridge on the tower's axis, hipped at the east end ----------------------------------
     sec = lambda v, zr: [(*L(-4.6, v), PARAPET - .15), (*L(4.6, v), PARAPET - .15), (*L(0, v), zr)]
