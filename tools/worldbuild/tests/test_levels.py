@@ -328,3 +328,57 @@ def test_a_footbridge_across_or_beside_an_unbridged_road_keeps_its_dsm_top():
     walk = way(1, line_e(0, 40, n=-5), highway="footway", bridge="yes")
     (deck,) = build(osm(walk, way(9, [(-10, 10), (50, 10)], highway="primary")), dtm(2), level, road, [], widths=[5])["decks"]
     assert set(deck["top"]) == {9.0}
+
+
+def test_a_deck_whose_slab_reaches_a_ridden_carriageway_needs_clearance_there(capsys):
+    # The Albert Bridge sidewalk (osm-536751573): a bridge footway 7 m off a 16 m bridge road's centreline (its 3 m slab reaches
+    # 1.5 m into the carriageway), its DSM 3 m over the road. R30 sets it at the road's 9 m, so its slab stands in the road: it
+    # is dropped, though no sample lies within LANE_M of the centreline.
+    road = [[(-10, 10, 9.0), (50, 10, 9.0)]]
+    carriageway = way(9, [(-10, 10), (50, 10)], highway="primary", bridge="yes")
+    walk = way(1, line_e(0, 40, n=3), highway="footway", bridge="yes", width="3")
+    assert build(osm(walk, carriageway), dtm(2), dtm(12), road, [], widths=[16])["decks"] == []
+    assert "dropped deck osm-1: clearance -0.6 m" in capsys.readouterr().out
+    # 3 m further out (10 m off) its slab clears the carriageway: kept, at the road's height
+    clear = way(1, line_e(0, 40, n=0), highway="footway", bridge="yes", width="3")
+    (deck,) = build(osm(clear, carriageway), dtm(2), dtm(12), road, [], widths=[16])["decks"]
+    assert set(deck["top"]) == {9.0}
+
+
+def test_a_footway_crossing_a_ridden_bridge_keeps_its_dsm_top():
+    # Within 20 m of the bridge road all along, its ends' projections 10 m apart, but 63 degrees off its bearing: the bearing guard
+    # alone keeps R30 off it.
+    road = [[(-10, 10, 11.0), (50, 10, 11.0)]]
+    carriageway = way(9, [(-10, 10), (50, 10)], highway="primary", bridge="yes")
+    cross = way(1, [(10, 0), (20, 20)], highway="footway", bridge="yes")
+    (deck,) = build(osm(cross, carriageway), dtm(8), dtm(20), road, [], widths=[5])["decks"]
+    assert set(deck["top"]) == {20.0}
+
+
+def test_decks_shorter_than_2_m_are_dropped(capsys):
+    stub = osm(way(1, line_e(0, 1.5, n=10), highway="footway", bridge="yes"), way(2, line_e(0, 3, n=30), highway="footway", bridge="yes"))
+    assert [x["id"] for x in build(stub, dtm(5), dtm(9), [], [])["decks"]] == ["osm-2"]
+    assert "skipped 1 deck candidates shorter than 2.0 m" in capsys.readouterr().out
+
+
+def test_a_layer_minus_1_square_open_on_one_side_is_not_sunken():
+    # Heron Square (osm-1102180532) qualified on layer=-1 alone. Its low tenth must clear OPEN_M too: the 12 m gap at the floor's
+    # level of test_a_square_open_on_one_side_to_low_ground_is_not_sunken drops it, tagged or not.
+    ring = square(20, 20, 16)
+    gap = box(14, 6, 26, 12)
+    open_pit = _local(lambda p: np.where(shapely.contains_xy(Polygon(ring), p[:, 0], p[:, 1]) | shapely.contains_xy(gap, p[:, 0], p[:, 1]),
+                                         4.0, 9.0))
+    assert build(osm(area(3, ring, highway="pedestrian", area="yes", layer="-1")), open_pit, dtm(9), [], [])["sunken"] == []
+
+
+def test_a_square_with_one_edge_open_at_its_floor_is_not_sunken(capsys):
+    # The Tate Modern ramp (osm-542253510): a 30 m square whose south edge has 13 m open to ground at the floor's level (the
+    # ramp's foot). That is 8 % of the 3-6 m ring, under its low tenth, so only the edge rule sees it. A 6 m opening is kept.
+    ring = square(30, 30, 30)
+    def pit(gap):
+        return _local(lambda p: np.where(shapely.contains_xy(Polygon(ring), p[:, 0], p[:, 1]) | shapely.contains_xy(gap, p[:, 0], p[:, 1]),
+                                         4.0, 9.0))
+    sq = osm(area(3, ring, highway="pedestrian", area="yes"))
+    assert build(sq, pit(box(24, 6, 37, 15)), dtm(9), [], [])["sunken"] == []
+    assert "dropped sunken osm-3:" in capsys.readouterr().out
+    assert len(build(sq, pit(box(27, 6, 33, 15)), dtm(9), [], [])["sunken"]) == 1

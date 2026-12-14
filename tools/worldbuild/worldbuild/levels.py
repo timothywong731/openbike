@@ -20,8 +20,10 @@ metres, heights m OD (2 dp):
             keeps a rise at an end); linearly interpolated across the rest. A bridge=yes footway beside a ridden centreline on a
             bridge (Roads.bridge_profile: bearing within PARALLEL_DEG, within PARALLEL_M) takes that road's height at its nearest
             points instead (R30: a sidewalk whose line strays off the deck's edge sees the river in the DSM). Where a sample lies
-            within LANE_M of a ridden centreline, top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the
-            centreline) must be CLEARANCE_M or more, else the deck is dropped and logged.
+            within LANE_M of a ridden centreline, or the slab reaches the nearest road's carriageway (closer than half its width
+            plus half the deck's), top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the centreline) must
+            be CLEARANCE_M or more, else the deck is dropped and logged. A candidate shorter than SHORT_M is skipped (counted in a log
+            line).
             parapet: glass where material=glass; stone where historic or heritage is tagged; glass in GLASS_BOX (Canary Wharf and
             the City); steel otherwise.
   stairs[]  {id, line: [[e, n, h], ...], width}: highway=steps (not a kept deck, not mostly inside a building), h the DTM at each
@@ -34,8 +36,10 @@ metres, heights m OD (2 dp):
   sunken[]  {id, ring: [[e, n], ...], floor, street, edge: wall|balustrade}: a closed highway=pedestrian, place=square or walkway
             area=yes (not indoors, in a tunnel or covered, not a building, not on layer >= 1) with layer <= -1, or with the low
             quarter (25th percentile) of the DTM 3-6 m outside the outline SUNKEN_M or more over floor (on a slope the ring's
-            median stands over the floor, its low quarter does not) and its low tenth OPEN_M or more over it (a side open to
-            ground as low as the floor is a slope or a quay, not a pit), and depth (street - floor) in DEPTH_M: a layer -1 area the
+            median stands over the floor, its low quarter does not); either way with its low tenth OPEN_M or more over it (a side
+            open to ground as low as the floor is a slope or a quay, not a pit), no run of its ring over OPEN_RUN_M long whose
+            outside ground (the median DTM 1, 2 and 3 m out) stands under OPEN_M over the floor (a ramp's open foot, a square
+            level with the street along one side; each such drop logged), and depth (street - floor) in DEPTH_M: a layer -1 area the
             DTM sees under a metre's drop in lies under a cover or is a tagging habit (South Molton Street; a balustrade would
             ring flat paving), and a deeper pit is a shaft or a building site in the LiDAR (the Tideway shaft at Falconbrook), not
             a square. floor: the 10th percentile of the DTM inside (1 m grid); street: the plain median of the DTM 3-6 m outside
@@ -73,10 +77,13 @@ OPEN_N = 9            # 18 m: a canopy or roof over the deck shorter than this i
 JUMP_M = 1.0          # and nor is one standing this far over the deck at its end
 DECK_DEPTH_M = 0.6
 CLEARANCE_M = 3.0
+SHORT_M = 2.0         # a deck shorter than this is a mapping stub, not a walkway
 LANE_M = 1.9          # the lane rule's reach from a ridden centreline
 STAIR_MEET_M = 3.0
 SUNKEN_M = 1.5
 OPEN_M = 0.5
+OPEN_RUN_M = 10.0     # an edge open to the floor's level along this much of the ring is no retaining wall
+EDGE_OUT_M = (1.0, 2.0, 3.0)   # where that edge's outside ground is read
 STAIR_RISE_M = 0.3
 PARALLEL_DEG, PARALLEL_M = 15.0, 20.0   # R30: a bridge footway this parallel to and near a ridden bridge takes its heights
 WALL_M = 3.0
@@ -190,7 +197,8 @@ class _Roads:
                 continue
             along = shapely.line_locate_point(road, p)
             foot = shapely.line_interpolate_point(road, along)
-            if bridges is None or len(np.unique(bridges.query_nearest(foot, max_distance=self.w[i] / 2 + OWN_DECK_M)[0])) <= len(pts) / 2:
+            on = bridges.query_nearest(foot, max_distance=self.w[i] / 2 + OWN_DECK_M)[0] if bridges is not None else []
+            if len(np.unique(on)) <= len(pts) / 2:
                 continue
             if best is None or np.median(d) < best[0]:
                 best = (np.median(d), i, along)
@@ -266,7 +274,7 @@ def _deck_line(tags, pts, closed):
 
 
 def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
-    out, lines, beside = [], [], 0
+    out, lines, beside, short = [], [], 0, 0
     bridge_roads = [LineString(pts) for tags, pts, _, _ in ways
                     if tags.get("bridge", "no") != "no" and tags.get("highway") and tags["highway"] not in DECK_WAYS]
     bridges = STRtree(bridge_roads) if bridge_roads else None
@@ -276,6 +284,9 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
         if got is None or excluded(got[0]):
             continue
         line, width = got
+        if line.length < SHORT_M:
+            short += 1
+            continue
         if tags.get("man_made") == "bridge" and any(Polygon(pts).contains(l.interpolate(.5, normalized=True)) for l in lines):
             continue   # its footway is the deck already
         d, s = _samples(line)
@@ -288,7 +299,7 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
         if len(idx) < LIFTED_FRAC * _span(dsm, idx, len(s)):
             continue
         top = np.interp(d, d[idx], _ends(_opening(_median(dsm[idx]))))
-        dist, road, rw = roads.at(s, roads.reach, sample_dtm)
+        dist, road, rw = roads.at(s, roads.reach + width / 2, sample_dtm)   # the side reach, and a wide slab's
         side = dist <= rw / 2 + BRIDGE_SIDE_M   # NaN width (no road): never
         # the upper tenth of top - road, sample by sample (an arched bridge's road rises and falls with its sidewalk): where a
         # sidewalk's line strays off the deck's edge the DSM sags, which pulls a median down
@@ -299,7 +310,7 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
                 if tags.get("highway") == "footway" and tags.get("bridge", "no") != "no" else None)
         if prof is not None and np.isfinite(prof).all():
             top = prof
-        near = dist <= LANE_M
+        near = (dist <= LANE_M) | (dist < rw / 2 + width / 2)   # in a lane, or the slab over the nearest road's carriageway
         if near.any():
             clear = float(np.nanmin(top[near] - DECK_DEPTH_M - road[near]))
             if not clear >= CLEARANCE_M:
@@ -310,6 +321,7 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
         out.append({"id": f"osm-{wid}", "line": [[_r(e), _r(n)] for e, n in s], "top": [_r(v) for v in top], "width": _r(width),
                     "parapet": parapet(tags, line.centroid)})
     print(f"{beside} bridge footways take their ridden road's heights (R30)")
+    print(f"skipped {short} deck candidates shorter than {SHORT_M} m")
     return out, lines
 
 
@@ -378,6 +390,24 @@ def _sunken_candidate(tags, closed):
         or tags.get("area") == "yes" and tags.get("highway") in DECK_WAYS - {"steps"})
 
 
+def _open_run(poly, floor, sample_dtm, step=1.0):
+    """The longest run (m) of poly's ring where the outside ground (the median DTM 1, 2 and 3 m out) stands under OPEN_M over
+    floor: a side open to the floor's level (a ramp's foot, a square level with the street on one side)."""
+    ring = poly.exterior
+    d = np.arange(0.0, ring.length, step)
+    at = shapely.line_interpolate_point(ring, d)
+    outs = [shapely.get_coordinates(shapely.line_interpolate_point(poly.buffer(k).exterior,
+                                                                    shapely.line_locate_point(poly.buffer(k).exterior, at)))
+            for k in EDGE_OUT_M]
+    g = np.nanmedian(np.column_stack([np.asarray(sample_dtm(o), float) for o in outs]), axis=1)
+    open_ = np.r_[g - floor < OPEN_M, g - floor < OPEN_M]   # NaN is never open; twice round for a run across the ring's start
+    best = run = 0
+    for o in open_:
+        run = run + 1 if o else 0
+        best = max(best, run)
+    return min(best, len(d)) * step
+
+
 def sunken(osm, sample_dtm, exclude, net_lines):
     """The sunken[] entries (module docstring): one rule for levels.json and the terrain pads."""
     excluded = _excluder(exclude)
@@ -401,7 +431,10 @@ def sunken(osm, sample_dtm, exclude, net_lines):
             continue
         floor, street = float(np.nanpercentile(lo, 10)), float(np.nanmedian(hi))
         low = np.nanpercentile(hi, [10, 25]) - floor
-        if not (_layer(tags) <= -1 or low[1] >= SUNKEN_M and low[0] >= OPEN_M) or not DEPTH_M[0] <= street - floor <= DEPTH_M[1]:
+        if not ((_layer(tags) <= -1 or low[1] >= SUNKEN_M) and low[0] >= OPEN_M) or not DEPTH_M[0] <= street - floor <= DEPTH_M[1]:
+            continue
+        if (run := _open_run(poly, floor, sample_dtm)) > OPEN_RUN_M:
+            print(f"dropped sunken osm-{wid}: {run:.0f} m of its edge open at its floor's level")
             continue
         if (gap := roads.gap(poly)) < ROAD_GAP_M:
             print(f"dropped sunken osm-{wid}: {gap:.1f} m from the road")
