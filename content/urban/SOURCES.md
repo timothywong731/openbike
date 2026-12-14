@@ -311,3 +311,22 @@ The frontage families CharingCrossRoad and CoventGardenShop ([`_frontages_palace
 CharingCrossRoad (Charing Cross Road red brick and terracotta, with Denmark Street's stock brick) has four elevations: `ccr-red-arched`, `ccr-red-gable`, `ccr-red-mansard` and `ccr-stock-mansard`. CoventGardenShop (Bedford, Garrick and Cranbourn Streets stock brick and stucco, with the neighbouring Covent Garden lanes) has four: `covent-red-mansard`, `covent-stock-georgian`, `covent-stock-mansard` and `covent-stucco-italianate`. Bedford Street, Garrick Street and Cranbourn Street each gained a street profile in `LondonFacades.Streets` so that the walls facing them take these families.
 
 The builder compared the review sheets with look-only Commons photographs of the streets, downloaded to the scratch folder only: Charing Cross Road in Soho, Denmark Street from Charing Cross Road and Garrick Street, August 2023 01. The report names the titles but not the authors or licences, so they are listed as title only (look-only reference); each file page carries its own. Nothing was traced, sampled or used as texture. No shop names, brands or trade dress appear, because the fascias read the invented sign atlas. Bay spacing, brick, stucco, terracotta, mansards and balconettes are artistic interpretations. Street View and 3D Tiles consulted for comparison only. The game contains no imagery from them.
+
+## Open fallback footprints and street trees, 14 December 2026
+
+OpenStreetMap maps few of the buildings on Chiswick High Road (about 10 % building cover from Acton Lane to King Street in the
+2026-12-11 Geofabrik extract), Gunnersbury Avenue (5 %) or King Street (49 %), so those streets stood open where they are lined with
+shops, houses and trees. Where OSM maps no building, the world build now takes one from a second open source:
+
+- Building outlines: [OS OpenMap Local](https://www.ordnancesurvey.co.uk/products/os-open-map-local), release 2026-10, area TQ,
+  from the OS Data Hub's OpenData downloads. Contains OS data © Crown copyright and database right 2026. Licensed under the
+  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). OSM wins: an OS
+  outline is used only where OSM's buildings cover under 20 % of it, trimmed clear of OSM's walls, off the roads, and only where
+  the Environment Agency LiDAR above shows a structure of 3 m or more. Heights come from that LiDAR. A parade OS draws as one block
+  is cut into plots of up to 24 m, so the local frontage families (ChiswickParade, the west London shop and house kits) take them.
+- Street trees: the London Datastore's [Local Authority Maintained Trees](https://data.london.gov.uk/dataset/local-authority-maintained-trees)
+  (Greater London Authority, from the London boroughs and Transport for London), November 2025 list, licensed under the Open
+  Government Licence v3.0. Highway trees within 60 m of the network and 4 m or more from every OSM tree, with their genus.
+
+Google Street View was consulted for comparison only on Chiswick High Road, Turnham Green, King Street, Hammersmith Broadway and
+Gunnersbury Avenue: nothing was saved, traced, measured or fed to any tool. Shopfront signs read generic trade words only.
