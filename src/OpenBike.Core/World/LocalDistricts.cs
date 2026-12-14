@@ -24,6 +24,10 @@ public static class LocalDistricts
         // W5 barnes
 
         // W5 richmond
+        new("richmond", 517700, 173650, 518500, 175560, [LondonBay.RichmondParade, LondonBay.RichmondGeorgian, LondonBay.KewRoadVilla], 16,
+            Richmond.Style),
+        new("kew", 518300, 175560, 519420, 178420, [LondonBay.RichmondParade, LondonBay.RichmondGeorgian, LondonBay.KewRoadVilla], 16,
+            Richmond.Style),
 
         // W5 albert-hall
 

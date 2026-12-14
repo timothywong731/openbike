@@ -212,6 +212,14 @@ public static class NearbySite
         // W5 barnes
 
         // W5 richmond
+        "osm-24864723" => "star-and-garter",
+        "osm-222578405" => "old-vicarage-school",
+        "osm-91030820" => "odeon-richmond",
+        "osm-165333328" => "richmond-station",
+        "osm-432769894" => "orange-tree",
+        "osm-296365927" => "st-john-the-divine",
+        "osm-118583562" => "kew-campanile",
+        "osm-1086799782" => "kew-bridge-station",
 
         // W5 albert-hall
 

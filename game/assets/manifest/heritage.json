@@ -178,6 +178,14 @@
   {"name": "quadrant-victory", "kit_only": true, "site": {"e": 529296, "n": 180652}},
   {"name": "quadrant-return", "kit_only": true, "site": {"e": 529415, "n": 180617}},
   {"name": "victoria-station", "kit_only": true, "site": {"e": 528934, "n": 179003}},
-  {"name": "nova-south", "kit_only": true, "site": {"e": 528967, "n": 179194}}
+  {"name": "nova-south", "kit_only": true, "site": {"e": 528967, "n": 179194}},
+  {"name": "star-and-garter", "kit_only": true, "site": {"e": 518421.3, "n": 173741.1}},
+  {"name": "old-vicarage-school", "kit_only": true, "site": {"e": 518066.9, "n": 174395.8}},
+  {"name": "odeon-richmond", "kit_only": true, "site": {"e": 517844.6, "n": 174645.3}},
+  {"name": "richmond-station", "kit_only": true, "site": {"e": 518081.2, "n": 175171.6}},
+  {"name": "orange-tree", "kit_only": true, "site": {"e": 518076.8, "n": 175290.8}},
+  {"name": "st-john-the-divine", "kit_only": true, "site": {"e": 518165.6, "n": 175281.9}},
+  {"name": "kew-campanile", "kit_only": true, "site": {"e": 518792.3, "n": 176878.1}},
+  {"name": "kew-bridge-station", "kit_only": true, "site": {"e": 519001.8, "n": 178101.9}}
  ]
 }

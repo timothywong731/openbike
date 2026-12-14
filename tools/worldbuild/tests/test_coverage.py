@@ -179,6 +179,13 @@ def test_real_baseline():
     assert r.near30.total == 1326 and r.near30.named >= 5
 
 
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_real_richmond():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["richmond"])}["richmond"]
+    # W5 richmond, 2026-12-14: 3 named footprints within 30 m before the wave, 11 after (eight new landmarks)
+    assert r.near30.total == 657 and r.near30.named >= 11
+
+
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
 LM_BASELINE = {
     "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),

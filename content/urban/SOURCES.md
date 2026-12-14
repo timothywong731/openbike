@@ -241,3 +241,9 @@ The riding map uses the route picker's OSM-derived overview, main road classes, 
 ## Street elevations
 
 [DistrictElevation.cs](../../src/OpenBike.Core/World/DistrictElevation.cs) fits original geometry to OSM building edges and facing street names from the London extract cited above. Where available, mapped use and material guide the selection of a shop, home, warehouse or office. The bay spacing, stock brick, stucco and stone palettes, projecting shop signs, striped awnings, ironwork, glazing and window displays are artistic interpretations. The model uses no photographs as textures.
+
+## Richmond and Kew streets (W5), December 2026
+
+The frontage families RichmondParade, RichmondGeorgian and KewRoadVilla ([`_frontages_richmond.py`](../../tools/assets/_frontages_richmond.py)) are original geometry. [Richmond.cs](../../src/OpenBike.Core/World/Richmond.cs) and the `richmond` and `kew` boxes in [LocalDistricts.cs](../../src/OpenBike.Core/World/LocalDistricts.cs) choose them from the mapped building footprints, street names and `facades.json` tags, all © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights use the Environment Agency 1 m DTM and DSM cited above (Open Government Licence v3.0).
+
+The builder compared the review sheets with look-only Geograph photographs (CC BY-SA 2.0) of George Street, Richmond Hill and Kew Road, such as [Fine houses on Richmond Hill](https://www.geograph.org.uk/photo/2411949), [Houses on Kew Road](https://www.geograph.org.uk/photo/5617642) and [George Street](https://www.geograph.org.uk/photo/2518769). Nothing was traced or textured from them. Bay spacing, stucco, brick, slate and ornament are artistic interpretations. Google imagery was not used for these frontages.

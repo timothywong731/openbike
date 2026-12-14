@@ -285,6 +285,7 @@ public static class LondonFacades
         // W5 barnes
 
         // W5 richmond
+        or LondonBay.RichmondParade or LondonBay.RichmondGeorgian or LondonBay.KewRoadVilla
 
         // W5 albert-hall
 

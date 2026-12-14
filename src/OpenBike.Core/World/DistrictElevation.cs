@@ -37,6 +37,8 @@ public sealed partial class WestElevation
         if (wall.Width is < 3.6 or > 68 || height is < 4.6f or > 31 || wall.Bay is LondonBay.WestHouse or LondonBay.Mews ||
             tags?.Use is "church" or "chapel" or "garage" or "garages" or "shed" or "industrial" or "train_station" or "school" ||
             District(wall.Street,wall.East,wall.North) is not { } area) return null;
+        // A district's own families win over the procedural neighbourhood front.
+        if (LocalDistricts.At(wall.East, wall.North) is { } d && d.Name != "west" && d.Families.Contains(wall.Bay)) return null;
         var seed = LondonFrontages.AppearanceSeed(b.Id);
         // Preserve marked pubs and a share of the original four-elevation kit along each row.
         if (tags?.Shop == "pub" || (height >= 8 && seed % 5 == 1 && area != Neighbourhood.Regent)) return null;
