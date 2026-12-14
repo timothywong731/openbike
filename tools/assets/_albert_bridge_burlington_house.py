@@ -21,7 +21,8 @@ LiDAR's face: the basement area with its railings, built here as such. Bay rhyth
 look-only Commons photographs: "Burlington House, Piccadilly - DSC04252.jpg", "Piccadilly Burlington House.jpg" (the Piccadilly
 front), "Burlington House, Piccadilly, London-9932398144.jpg" (the entrance range from the courtyard), "Burlington
 House-Courtyard.jpg" (the house). The arches through the centrepiece are open to the courtyard. No lettering: the portico's
-panel carries the Academy's name, an operator name.
+panel carries the Academy's name, an operator name. The model's top, 46.65 m, is the centrepiece's vase finials (2 m tall,
+0.6 m across at most), which the 1 m DSM does not resolve: its top is 45.99 m, over the main galleries' lantern.
 """
 import math
 
@@ -31,8 +32,9 @@ from urban import KitMesh
 INSCRIPTIONS = {}
 FINISH = {"burlington-paving": "d4bfa2", "burlington-stock": "b89c74", "burlington-granite": "b78f86",
           "burlington-niche": "a89c8a"}
-# The OSM outline is the whole quadrangle (72 x 131 m): the detailed Piccadilly range and centrepiece, three courtyard faces
-# with their windows, the house's portico, statues and columns, and the galleries' roofs do not fit 15000 triangles.
+# The detailed Piccadilly range (columns, pedimented windows, vase-topped balustrade), the four-storey centrepiece with its open
+# arches and the area railings, on top of a plan that must fill the whole quadrangle (OSM way 3848545 has no courtyard hole:
+# 72 x 131 m of ranges, house and galleries), exceed 15000 triangles.
 BUDGET = {"burlington-house": 22000}
 
 AREA, PAVE, COURT = 17.6, 19.1, 19.35          # basement area floor, Piccadilly pavement, courtyard (LiDAR 19.1, 19.4-20.2)
