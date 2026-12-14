@@ -194,7 +194,8 @@ def test_barnes_meets_the_w5_targets():
     assert r.near30.total == 724 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
-@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+@pytest.mark.skipif(not (REAL / "routes.json").exists() or "palace-tottenham-court-road" not in (REAL / "routes.json").read_text(encoding="utf-8"),
+                    reason="game/world_data not built with the palace-tottenham-court-road route")
 def test_palace_tottenham_court_road_meets_the_w5_targets():
     rid = "palace-tottenham-court-road"
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, [rid])}[rid]
