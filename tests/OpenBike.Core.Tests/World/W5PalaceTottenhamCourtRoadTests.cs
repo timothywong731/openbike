@@ -135,6 +135,7 @@ public class W5PalaceTottenhamCourtRoadTests
     [InlineData("osm-41117906", "centre-point")]
     [InlineData("osm-40463234", "st-giles-in-the-fields")]
     [InlineData("osm-1902531", "dover-house")]
+    [InlineData("osm-547280182", "dover-house")]
     [InlineData("osm-139940240", "wyndhams-theatre")]
     [InlineData("osm-183362109", "garrick-club")]
     [InlineData("osm-31119923", "gwydyr-house")]

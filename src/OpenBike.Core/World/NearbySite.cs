@@ -261,7 +261,7 @@ public static class NearbySite
         // W5 palace-tottenham-court-road
         "osm-41117907" or "osm-41117906" => "centre-point",
         "osm-40463234" => "st-giles-in-the-fields",
-        "osm-1902531" => "dover-house",
+        "osm-1902531" or "osm-547280182" => "dover-house", // 547280182: the portico roof, mapped in OSM as its own building=roof
         "osm-139940240" => "wyndhams-theatre",
         "osm-183362109" => "garrick-club",
         "osm-31119923" => "gwydyr-house",
