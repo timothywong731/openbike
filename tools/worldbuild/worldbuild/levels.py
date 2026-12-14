@@ -32,7 +32,8 @@ metres, heights m OD (2 dp):
             the outline. edge: wall when deeper than WALL_M. One dropped within ROAD_GAP_M of a ridden centreline is logged (the
             lane rule: its walls and balustrade stay clear of the road). Of overlapping areas (a square and its pedestrian area)
             the larger is kept. sunken_pads() turns the same entries into terrain pads (pads.area_pads).
-Anything meeting an exclude region (Canary Wharf's Blender heroes, tools/assets/wharf_levels.json) is skipped. run() keeps the ways
+Anything within EXCLUDE_M of an exclude region (Canary Wharf's Blender heroes, tools/assets/wharf_levels.json, whose solid cover
+bands reach 2.9 m either side of each outline) is skipped, the sunken pads too. run() keeps the ways
 with a point in the area's chunks (LiDAR is only cached round the network). (c) OpenStreetMap contributors, ODbL; Environment Agency
 LiDAR, OGL v3."""
 import argparse
@@ -71,6 +72,7 @@ STREET_RING_M = (3.0, 6.0)
 ROAD_GAP_M = 4.0      # LANE_M plus the coping and balustrade
 DEPTH_M = (1.0, 10.0)
 OWN_SIDE_M, OWN_LEVEL_M = 15.0, 1.5   # a ridden bridge's carriageway half width plus its sidewalk (audit_route.BRIDGE_SIDE_M)
+EXCLUDE_M = 3.0       # the Wharf heroes' cover band (2.9 m outside the outline) and a margin
 GLASS_BOX = (531000, 180000, 538500, 181500)
 DECK_W, STAIR_W = 3.0, 2.0
 
@@ -329,7 +331,7 @@ def sunken_pads(osm, sample_dtm, exclude, net_lines):
 
 
 def _excluder(exclude):
-    ex = unary_union(list(exclude)) if exclude else None
+    ex = unary_union(list(exclude)).buffer(EXCLUDE_M) if exclude else None
     return lambda g: ex is not None and g.intersects(ex)
 
 

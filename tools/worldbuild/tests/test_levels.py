@@ -200,3 +200,11 @@ def test_stairs_rising_under_0_3_m_are_dropped(capsys):
     d = build(o, _local(lambda p: 5 + np.where(p[:, 0] > 10, 0.05, 0.02) * p[:, 1]), dtm(5), [], [])
     assert [s["id"] for s in d["stairs"]] == ["osm-6"]                 # 0.2 m: dropped; 0.5 m: kept
     assert "dropped 1 stairs rising under 0.3 m" in capsys.readouterr().out
+
+
+def test_a_stair_just_outside_a_hero_outline_is_skipped():
+    # R22: a hero builds a solid cover band 2.9 m either side of its outline, so the exclusion reaches 3 m out.
+    o = osm(way(5, [(31, 0), (31, 10)], highway="steps"))
+    slope = _local(lambda p: 5 + 0.1 * p[:, 1])
+    assert build(o, slope, slope, [], [box(0, 0, 30, 10)])["stairs"] == []     # 1 m outside the outline
+    assert len(build(o, slope, slope, [], [box(0, 0, 27, 10)])["stairs"]) == 1  # 4 m outside: kept
