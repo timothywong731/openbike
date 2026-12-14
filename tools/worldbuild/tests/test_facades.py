@@ -163,3 +163,14 @@ def test_real_file():
     oxford = [r for r in b.values() if r.get("street") == "Oxford Street"]
     assert sum("shop" in r for r in oxford) >= 10, "Oxford Street's shops from OSM"
     assert {r.get("roof") for r in b.values()} >= {"mansard", "pitched", "flat"}
+
+
+def test_os_plots_are_terraces_or_semis_off_the_high_street():
+    from shapely.geometry import box
+    from worldbuild.facades import os_use
+    assert os_use("os-A-2", box(0, 0, 6, 10), 9.0, 5, False) == "terrace"            # a plot of a long block
+    assert os_use("os-B-0", box(0, 0, 14, 10), 8.5, 1, False) == "semidetached_house"  # a pair OS draws as one
+    assert os_use("os-C-0", box(0, 0, 30, 20), 9.0, 1, False) is None                  # 600 m2 on its own: not a house
+    assert os_use("os-A-2", box(0, 0, 6, 10), 9.0, 5, True) is None                    # a high street's parade: the shop rules
+    assert os_use("os-A-2", box(0, 0, 6, 10), 18.0, 5, False) is None                  # flats
+    assert os_use("osm-1", box(0, 0, 6, 10), 9.0, 1, False) is None                    # OSM's own tags stand
