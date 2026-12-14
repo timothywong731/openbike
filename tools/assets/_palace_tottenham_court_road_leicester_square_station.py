@@ -7,13 +7,15 @@ Station (look-only Commons/Geograph photographs, content/landmarks/SOURCES.md): 
 band; over them the big semicircular windows of small white-barred panes under archivolts and keyblocks, three on Charing Cross
 Road and five on Cranbourn Street; window bays of three lights at the ends, the entrance bays under triangular pediments, a
 round oculus on the corner; a deep faience modillion cornice. Offices: Charing Cross Road in five bays (stone pavilions with
-gables at the north end and the fourth bay), Cranbourn Street in seven (pavilions with gables at both ends), two sashes a bay;
+gables at the north end and the fourth bay), Cranbourn Street in seven (pavilions with gables in the second bay and at the
+east end; as on Charing Cross Road, a brick bay between the stone corner and the first pavilion), two sashes a bay;
 the lowest floor's windows in stone surrounds, keystones over the next two; a narrow stone bay of single windows on the corner.
 Heights from the EA LiDAR DSM over the outline (sampled at 1 m in the survey frame; the survey's eaves, 42.9 m OD, is its 60th
 percentile, i.e. the roofs, not the cornice): the mansard's kerb 43.4 m OD 2-3 m behind the Cranbourn Street front, the flat behind
 it 42.4 m, the front's edge pixels 41-42 m (the cornice taken at 41.7 m); the taller rear block of the Charing Cross Road wing 45.1 m
 (3 m behind its front back to the party walls), its chimney stack on the north party wall 46.0-46.3 m (the DSM top); a raised
-block behind the Cranbourn Street end pavilion 45.0-45.3 m. The corner's pyramid and the gables do not show in the 1 m DSM; their
+block behind the Cranbourn Street end pavilion 45.0-45.3 m (x -15 to -10.8); the outline's north-east tip (x < -17.6) a steady
+31-35 m (built as a party-brick prism to 34 m). The corner's pyramid and the gables do not show in the 1 m DSM; their
 heights (44.9 and 45.4 m) are estimated from the photographs. Storeys, bays and mouldings likewise (7 levels: the two-storey station
 front, four office storeys, the mansard).
 Lettering: none. The station's name, the roundels and the shop signs are signs, not cast or carved lettering, and the
@@ -39,12 +41,14 @@ PARTY, SLATE, FRAME, GLAZE, SHOP, VOID = "lsq-party", "lsq-slate", "lsq-frame", 
 # heights: h over the survey ground, else m OD (EA LiDAR DSM, see above)
 LSQ_FAI = 8.95                         # the station's faience cornice top
 LSQ_FLOORS = (9.65, 12.6, 15.55, 18.5)  # the four office floors (h)
-LSQ_OD = {"cornice": 41.7, "kerb": 43.4, "flat": 42.4, "rear": 45.1, "tower": 45.2, "gable": 44.9, "pyramid": 45.4}
+LSQ_OD = {"cornice": 41.7, "kerb": 43.4, "flat": 42.4, "rear": 45.1, "tower": 45.2, "gable": 44.9, "pyramid": 45.4, "tip": 34.0}
+# LSQ_OD["gable"] is a check value only: the gables are built from the cornice and the bay width, and an assert holds them to it
+LSQ_TIP_X = -17.62    # the outline's north-east tip past here reads a steady 31-35 m OD in the DSM: a low party-brick prism
 LSQ_PIER = .7                          # faience piers / stone pilasters at the bay lines
 # Bays from each front's start (Charing Cross Road from its north party wall, Cranbourn Street from the corner):
 # upper storeys S pavilion (stone, gable over it) / B brick; ground storey A arch, E entrance under a pediment, W window bay
 LSQ_CCR = ("SBBSB", "EAAAW")
-LSQ_CRAN = ("SBBBBBS", "WAAAAAE")
+LSQ_CRAN = ("BSBBBBS", "WAAAAAE")
 LSQ_CCR_W, LSQ_CRAN_W = 25.77 / 5, 34.08 / 7     # the bays' widths (the OSM fronts' lengths over their bays)
 # (v, h) sections run along the fronts, each part's back face at its own depth (no two hidden faces share a plane)
 LSQ_FAI_CORNICE = [(-.04, 8.0), (.3, 8.0), (.3, 8.35), (.42, 8.35), (.42, 8.52), (.7, 8.62), (.78, 8.8), (.78, LSQ_FAI),
@@ -263,9 +267,17 @@ def leicester_square_station(p):
         f.cornice = C
         fronts[i] = f
 
-    # the body: street fronts in brick, party walls in dark brick, up to under the cornice
-    m.profile([[(x, y, g + foot) for x, y in P], [(x, y, g + C - .1) for x, y in P]],
-              [SLATE] + [BRICK if i in chain else PARTY for i in range(n)] + [SLATE])
+    # the body: street fronts in brick, party walls in dark brick, up to under the cornice; west of the low north-east tip
+    def street(a, b):                                       # an edge of a clipped outline lying on a street front
+        mx, my = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+        return any(abs((mx - edges[i][0][0]) * out[i][0] + (my - edges[i][0][1]) * out[i][1]) < .01 and math.dist(a, b) > .05
+                   and abs((b[0] - a[0]) * out[i][0] + (b[1] - a[1]) * out[i][1]) < .01 * math.dist(a, b) for i in chain)
+    body = clip(P, lambda q: q[0] - LSQ_TIP_X)
+    m.profile([[(x, y, g + foot) for x, y in body], [(x, y, g + C - .1) for x, y in body]],
+              [SLATE] + [BRICK if street(body[i], body[(i + 1) % len(body)]) else PARTY for i in range(len(body))] + [SLATE])
+    tip_block = scaled(clip(P, lambda q: LSQ_TIP_X + .02 - q[0]), .995)   # 2 cm into the body; scaled: no face shared with it
+    m.profile([[(x, y, g + foot - .01) for x, y in tip_block], [(x, y, LSQ_OD["tip"]) for x, y in tip_block]],
+              [SLATE] + [PARTY] * len(tip_block) + [SLATE])
 
     # the faience station, round all four fronts
     for i in chain:
@@ -303,7 +315,7 @@ def leicester_square_station(p):
     # the mansard: slopes along the two long fronts, the flat behind, the corner's attic under its slate pyramid
     nc, nk = out[ccr], out[cran]
     inset = lambda i, d: (lambda q: -((q[0] - edges[i][0][0]) * out[i][0] + (q[1] - edges[i][0][1]) * out[i][1]) - d)
-    flat = scaled(clip(clip(P, inset(ccr, 2.5)), inset(cran, 2.5)), .995)
+    flat = scaled(clip(clip(body, inset(ccr, 2.5)), inset(cran, 2.5)), .995)
     m.profile([[(x, y, g + C - .4) for x, y in flat], [(x, y, LSQ_OD["flat"]) for x, y in flat]], SLATE)
     kerb = LSQ_OD["kerb"] - g
     _lsq_mansard(fronts[ccr], .05, fronts[ccr].L - 2.4, kerb)
@@ -313,7 +325,7 @@ def leicester_square_station(p):
     rear = scaled(clip(clip(clip(P, inset(ccr, 3.0)), inset(cran, 8.5)), inset(ccr - 2, 0.0)), .996)   # to the light well's wall
     m.profile([[(x, y, g + C - .45) for x, y in rear], [(x, y, LSQ_OD["rear"]) for x, y in rear]],
               [SLATE] + [PARTY] * len(rear) + [SLATE])
-    tower = scaled(clip(clip(clip(P, lambda q: -12.3 - q[0]), lambda q: q[0] + 16.3), lambda q: 2.8 - q[1]), .99)
+    tower = scaled(clip(clip(clip(P, lambda q: -10.8 - q[0]), lambda q: q[0] + 15.0), lambda q: 2.8 - q[1]), .99)
     m.profile([[(x, y, g + C - .47) for x, y in tower], [(x, y, LSQ_OD["tower"]) for x, y in tower]],
               [SLATE] + [PARTY] * len(tower) + [SLATE])
     # the corner's tip (where the two fronts' lines meet) and the bisector pointing into the block
