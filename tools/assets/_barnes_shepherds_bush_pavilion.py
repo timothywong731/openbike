@@ -20,8 +20,8 @@ import math
 NAME = "shepherds-bush-pavilion"
 INSCRIPTIONS = []   # no carved inscription is cited; the cinema and hotel names are never lettered
 PALETTE = {
-    "pav-brick": "a24a35", "pav-brick-dark": "7c3629", "pav-rubbed": "bb6440", "pav-glass": "8ca3b4",
-    "pav-spandrel": "4f5b66", "pav-frame": "3b4148", "pav-clad": "d3ccbf", "pav-plant": "9a958d",
+    "pav-brick": "92493d", "pav-brick-dark": "6e3a31", "pav-rubbed": "a65f4a", "pav-glass": "687883",
+    "pav-spandrel": "3c434a", "pav-frame": "33383d", "pav-clad": "d3ccbf", "pav-plant": "9a958d",
 }
 
 TOWER = 2.0                 # the tower's depth behind the front
@@ -139,7 +139,7 @@ def build(p):
             opening(m, xc + u, 0, g + 15.25, 1.45, 1.1, "glass", trim="portland")
             box(m, xc + u - .85, xc + u + .85, -.3, .05, g + 16.3, g + 16.55, "portland")
         for (d, side, z0, z1, back) in ((.1, .1, 16.75, 17.15, 1.9), (.35, .2, 17.1, 17.55, 1.88), (.8, .3, 17.5, 18.35, 1.86),
-                                        (.65, .25, 18.3, 18.65, 1.84)):
+                                        (.65, .25, 18.3, 18.65, 1.84)):   # side: the return past the left edge, over a gap
             box(m, xa - side, xb + d, -d, back, g + z0, g + z1, "portland")
         k = 0
         while xa + .3 + .4 * k < xb - .2:
@@ -154,6 +154,17 @@ def build(p):
         top, para = g + WING[0], g + WING[1]
         prism(m, [(xs(f) - .2, f), (xr(f), f), (xr(6.0), 6.0), (20.2, 6.0), (20.2, 1.9), (xs(1.9) - .2, 1.9)], base - .03, top - .05,
               "pav-brick")
+        ring = [(xs(f) - .2, f), (xr(f), f), (xr(6.0), 6.0), (20.2, 6.0), (20.2, 1.9), (xs(1.9) - .2, 1.9)]
+        lines = []                                                  # a lead roof over it, its edges 5 cm proud
+        for p0, p1 in zip(ring, ring[1:] + ring[:1]):
+            ln = math.dist(p0, p1)
+            tx, ty = (p1[0] - p0[0]) / ln, (p1[1] - p0[1]) / ln
+            lines.append(((p0[0] + ty * .05, p0[1] - tx * .05), (tx, ty)))
+        roof = []
+        for ((px, py), (rx, ry)), ((qx, qy), (sx, sy)) in zip(lines[-1:] + lines[:-1], lines):
+            u = ((qx - px) * sy - (qy - py) * sx) / (rx * sy - ry * sx)
+            roof.append((px + rx * u, py + ry * u))
+        prism(m, roof, top - .08, top + .04, "lead")
         x0, x1 = xb, xr(f) - .05
         n = 10
         bw = (x1 - x0) / n
@@ -205,13 +216,15 @@ def build(p):
         (c1, _), (c2, z2), (c3, _), (c4, _) = blocks
         glaze(c1, (0, -1), [(g + ATTIC + .45, 29.75)])
         glaze(c1, (1, 0), floors(g + WING[1], 30.2))
-        glaze(c1, (-1, 0), floors(24.5, 30.2))
+        glaze(c1, (-1, 0), floors(6.0, 30.2))                     # the left side faces a gap, not a neighbour: open to the street
         glaze(c2, (0, -1), [(30.55, 31.85)])
         glaze(c2, (1, 0), [(29.65, 31.85)])
-        glaze(c2, (-1, 0), floors(24.5, z2))
+        glaze(c2, (-1, 0), floors(6.0, z2))
         glaze(c2, (0, 1), floors(27.4, z2))
         glaze(c3, (1, 0), floors(6.0, 27.0))
         glaze(c3, (0, 1), [(24.5, 26.5)])
+        glaze(c3, (-1, 0), floors(6.0, 27.0))
+        glaze(c4, (-1, 0), floors(6.0, 24.0))
         glaze(c4, (1, 0), floors(6.0, 24.0))
         glaze(c4, (0, 1), floors(6.0, 24.0))
         cx, cy = sum(q[0] for q in c2) / len(c2), sum(q[1] for q in c2) / len(c2)
