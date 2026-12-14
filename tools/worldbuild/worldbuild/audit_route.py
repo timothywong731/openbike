@@ -1,22 +1,34 @@
-"""Pure core of the route audit: way tags, thresholds, tall-cell clusters, report writers.
+"""python -m worldbuild.audit_route <route-id> [--area london_p1] [--world PATH] [--raw PATH]  (run from tools/worldbuild)
 
-Data loading and the CLI live elsewhere; nothing here touches world data.
+Audits a route against EA LiDAR and OSM for empty frontage, decks and sunken plazas the game does not draw, and writes
+build/audit/<route-id>.csv and .md. The pure core (tags, thresholds, clusters, writers) comes first, then the data glue.
 """
 from __future__ import annotations
 
+import argparse
 import csv
+import json
 import re
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
+import rasterio
 import shapely
+from affine import Affine
+from numpy.lib.stride_tricks import sliding_window_view
+from shapely.geometry import LineString, Point
+from shapely.ops import nearest_points
+
+from . import elevation, lidar, osm
+from .london_live import live_url
 
 TALL_M = 3.0
 FLAT_M = 0.5
-MIN_FLAT = 0.6
+MIN_FLAT = 0.7
 MIN_AREA_M2 = 60.0
 FRONTAGE_NEAR_M = 6.0
 FRONTAGE_FAR_M = 40.0
@@ -142,3 +154,251 @@ def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], s
                      f"[look]({live(f.route, f.along_m)})")
     lines += ["", "Google views are a look-only check. Take every shape and height from OSM and LiDAR.", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8")
+
+
+# --- Data glue: world data, LiDAR tiles, OSM ---
+
+ROOT = Path(__file__).resolve().parents[3]
+CHUNK_M = 500
+
+
+def _raw_default() -> Path:
+    """The raw cache is gitignored: a worktree under <primary>/.git/wt/<x> reads the primary checkout's."""
+    homes = [ROOT]
+    if ROOT.parent.name == "wt" and ROOT.parents[1].name == ".git":
+        homes.append(ROOT.parents[2])
+    for home in homes:
+        if (home / "tools/worldbuild/data/raw").is_dir():
+            return home / "tools/worldbuild/data/raw"
+    return homes[0] / "tools/worldbuild/data/raw"
+
+
+RAW = _raw_default()
+
+
+def route_points(world: Path, route_id: str) -> list[tuple[float, float, float]]:
+    """(e, n, h) along the route: its segments' graph edges in `dir` order, as london_live.viewpoints walks them."""
+    routes = {r["id"]: r for r in json.loads((world / "routes.json").read_bytes())}
+    if route_id not in routes:
+        raise SystemExit(f"unknown route '{route_id}'; routes: {', '.join(routes)}")
+    edges = {e["id"]: e for e in json.loads((world / "graph.json").read_bytes())["edges"]}
+    return [(q["e"], q["n"], q["h"]) for seg in routes[route_id]["segments"]
+            for q in edges[seg["edge"]]["points"][::seg["dir"]]]
+
+
+@lru_cache(maxsize=None)
+def _chunk(world: Path, cid: str):
+    """(terrain info, building footprints by id, trees) of a chunk, or None where the world has no such chunk."""
+    f = world / "chunks" / cid / "world.json"
+    if not f.exists():
+        return None
+    c = json.loads(f.read_bytes())
+    return c["terrain"], {b["id"]: b["footprint"] for b in c["buildings"]}, c["trees"]
+
+
+def _chunks(world: Path, bbox):
+    """Every chunk meeting bbox, and its neighbours (a footprint or crown can reach across a chunk edge)."""
+    e0, n0, e1, n1 = bbox
+    for cx in range(int(e0 // CHUNK_M) - 1, int(e1 // CHUNK_M) + 2):
+        for cz in range(int(n0 // CHUNK_M) - 1, int(n1 // CHUNK_M) + 2):
+            if (c := _chunk(world, f"{cx}_{cz}")) is not None:
+                yield cx, cz, c
+
+
+@lru_cache(maxsize=None)
+def _terrain(world: Path, cid: str):
+    c = _chunk(world, cid)
+    if c is None:
+        return None
+    t = c[0]
+    arr = np.fromfile(world / "chunks" / cid / t["file"], "<f4").reshape(t["rows"], t["cols"])
+    # Nodes sit at e0 + i * cell_m, row 0 at n0: as pixel centres for elevation's bilinear, rows running north.
+    return arr, Affine(t["cell_m"], 0, t["e0"] - t["cell_m"] / 2, 0, t["cell_m"], t["n0"] - t["cell_m"] / 2)
+
+
+def game_ground(world: Path, pts: np.ndarray) -> np.ndarray:
+    """The game's terrain height at each (e, n), bilinear in its chunk's terrain.r32; NaN where there is no chunk."""
+    p = np.asarray(pts, dtype=float).reshape(-1, 2)
+    out = np.full(len(p), np.nan)
+    cx, cz = (p[:, 0] // CHUNK_M).astype(int), (p[:, 1] // CHUNK_M).astype(int)
+    for x, z in set(zip(cx.tolist(), cz.tolist())):
+        if (g := _terrain(world, f"{x}_{z}")) is not None:
+            m = (cx == x) & (cz == z)
+            out[m] = elevation._bilinear(*g, p[m, 0], p[m, 1])
+    return out
+
+
+def _sites(node):
+    if isinstance(node, dict):
+        s = node.get("site")
+        if isinstance(s, dict) and "e" in s and "n" in s:
+            yield s["e"], s["n"]
+        for v in node.values():
+            yield from _sites(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from _sites(v)
+
+
+def drawn(world: Path, bbox):
+    """What the game stands near the road: chunk footprints (replaced buildings too: their model stands on the footprint)
+    and the manifests' asset sites."""
+    # ponytail: hand-placed game/world/london_p1/*.tscn content is not read; it sits at the Palace and
+    # Trafalgar, where the spec's gaps are not
+    feet = {i: f for _, _, c in _chunks(world, bbox) for i, f in c[1].items()}
+    sites = [s for f in sorted((world.parents[1] / "assets/manifest").glob("*.json"))
+             for s in _sites(json.loads(f.read_bytes()))]
+    return shapely.union_all(np.concatenate([
+        shapely.buffer(shapely.make_valid([shapely.Polygon(f) for f in feet.values()]), PLACED_PAD_M),
+        shapely.buffer(shapely.points(np.asarray(sites, dtype=float).reshape(-1, 2)), SITE_RADIUS_M)]))
+
+
+def tree_mask(world: Path, bbox):
+    """The game's tree crowns: chunk trees buffered by tree_radius(height), and vegetation.json genus points."""
+    e0, n0, e1, n1 = bbox
+    trees = np.asarray([t for _, _, c in _chunks(world, bbox) for t in c[2]], dtype=float).reshape(-1, 4)
+    genera = np.asarray([p for pts in json.loads((world / "vegetation.json").read_bytes())["genera"].values()
+                         for p in pts], dtype=float).reshape(-1, 2)
+    genera = genera[(genera[:, 0] >= e0 - GENUS_CROWN_M) & (genera[:, 0] <= e1 + GENUS_CROWN_M)
+                    & (genera[:, 1] >= n0 - GENUS_CROWN_M) & (genera[:, 1] <= n1 + GENUS_CROWN_M)]
+    return shapely.union_all(np.concatenate([
+        shapely.buffer(shapely.points(trees[:, :2]), [tree_radius(h) for h in trees[:, 3]]),
+        shapely.buffer(shapely.points(genera), GENUS_CROWN_M)]))
+
+
+@lru_cache(maxsize=256)
+def _lidar_tile(path: Path):
+    """A cached 500 m EA tile at 1 m (lidar.py), NaN for no data; None if absent."""
+    if not path.exists():
+        return None
+    with rasterio.open(path) as src:
+        a = src.read(1)
+    a[a < -1e30] = np.nan
+    return a
+
+
+def _lidar(raw: Path, kind: str, pts) -> np.ndarray:
+    """The 1 m LiDAR cell under each (e, n); NaN outside the cached tiles."""
+    p = np.asarray(pts, dtype=float).reshape(-1, 2)
+    out = np.full(len(p), np.nan)
+    te, tn = (p[:, 0] // lidar.TILE_M * lidar.TILE_M).astype(int), (p[:, 1] // lidar.TILE_M * lidar.TILE_M).astype(int)
+    for e, n in set(zip(te.tolist(), tn.tolist())):
+        if (a := _lidar_tile(raw / "lidar" / kind / f"{e}_{n}.tif")) is not None:
+            m = (te == e) & (tn == n)
+            col = np.clip((p[m, 0] - e).astype(int), 0, lidar.TILE_M - 1)
+            row = np.clip((n + lidar.TILE_M - p[m, 1]).astype(int), 0, lidar.TILE_M - 1)
+            out[m] = a[row, col]
+    return out
+
+
+def _tall_cells(corridor, raw: Path):
+    """Corridor 1 m cells standing over TALL_M: their centres, rise (DSM - DTM) and flatness (|DSM - its 3x3 median|)."""
+    xy, rise, flat = [], [], []
+    for e, n in lidar.tiles(corridor.bounds, corridor):
+        dsm = _lidar_tile(raw / "lidar/dsm" / f"{e}_{n}.tif")
+        dtm = _lidar_tile(raw / "lidar/dtm" / f"{e}_{n}.tif")
+        if dsm is None or dtm is None:
+            continue
+        piece = shapely.clip_by_rect(corridor, e, n, e + lidar.TILE_M, n + lidar.TILE_M)
+        cells = np.arange(lidar.TILE_M) + 0.5
+        ee, nn = np.meshgrid(e + cells, n + lidar.TILE_M - cells)   # row 0 is the tile's north edge
+        r = dsm - dtm
+        tall = shapely.contains_xy(piece, ee, nn) & (r > TALL_M)
+        med = np.median(sliding_window_view(np.pad(dsm, 1, mode="edge"), (3, 3)), axis=(-2, -1))
+        xy.append(np.column_stack([ee[tall], nn[tall]]))
+        rise.append(r[tall])
+        flat.append(np.abs(dsm - med)[tall] < FLAT_M)
+    if not xy:
+        return np.zeros((0, 2)), np.zeros(0), np.zeros(0, bool)
+    return np.concatenate(xy), np.concatenate(rise), np.concatenate(flat)
+
+
+def _median(v) -> float:
+    v = np.asarray(v)[~np.isnan(v)]
+    return float(np.median(v)) if v.size else float("nan")
+
+
+def _walkways(area: str, raw: Path, near):
+    """(tags, line, id) of the OSM walkways way_kind keeps, meeting `near`."""
+    els = [el for el in osm.fetch_area(area, osm.config(area).get("bbox_bng"), raw)["elements"]
+           if el["type"] == "way" and way_kind(el.get("tags", {}))]
+    out = [(t, LineString(p), i) for t, p, i in osm.lines({"elements": els}) if len(p) >= 2]
+    hit = shapely.intersects([g for _, g, _ in out], near)
+    return [w for w, h in zip(out, hit) if h]
+
+
+def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw: Path | None = None) -> list[Finding]:
+    world = Path(world) if world else ROOT / "game/world_data" / area
+    raw = Path(raw) if raw else RAW
+    pts = np.asarray(route_points(world, route_id))
+    line = LineString(pts[:, :2])
+    along = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(pts[:, :2], axis=0).T))])
+    reach = line.buffer(LEVEL_FAR_M)
+    for kind in ("dsm", "dtm"):
+        lidar.ensure(reach.bounds, raw / "lidar" / kind, kind, geom=reach)
+    placed = drawn(world, reach.bounds)
+    shapely.prepare(placed)
+    stops = shapely.points(pts[:, :2])
+    lift = pts[:, 2] - game_ground(world, pts[:, :2])   # the street over the game's ground: 0 where the road is burned in
+
+    def finding(e, n, kind, severity, detail, key, magnitude):
+        return Finding(route_id, line.project(Point(e, n)), e, n, kind, severity, detail, key, magnitude)
+
+    found = []
+    # (a) Empty frontage: standing structure in the 6-40 m band that nothing drawn or planted covers.
+    band = line.buffer(FRONTAGE_FAR_M).difference(line.buffer(FRONTAGE_NEAR_M))
+    xy, rise, flat = _tall_cells(band, raw)
+    crowns = tree_mask(world, band.bounds)
+    masked = shapely.contains_xy(placed, xy[:, 0], xy[:, 1]) | shapely.contains_xy(crowns, xy[:, 0], xy[:, 1])
+    for c in clusters(xy, rise, flat, masked):
+        e, n = c["centroid"]
+        found.append(finding(e, n, "empty_frontage", frontage_severity(c["area"]),
+                             f"{round(c['area'])} m² standing {c['max_rise']:.1f} m, nothing drawn",
+                             f"cluster-{round(e / 5) * 5}-{round(n / 5) * 5}", c["area"]))
+    # (b) Decks and (c) sunken ways, sampled every 2 m.
+    for tags, way, wid in _walkways(area, raw, reach):
+        d = np.append(np.arange(0.0, way.length, 2.0), way.length)
+        s = shapely.get_coordinates(shapely.line_interpolate_point(way, d))
+        on_route, at_way = nearest_points(line, way)
+        e, n = at_way.x, at_way.y
+        if way_kind(tags) == "deck":
+            gap = _median(_lidar(raw, "dsm", s) - game_ground(world, s))
+            if sev := deck_severity(gap):
+                found.append(finding(e, n, "deck", sev, f"deck {gap:.1f} m over the game's ground (OSM way {wid})",
+                                     f"way-{wid}", gap))
+            continue
+        closed_area = way.is_closed and tags.get("area") == "yes"
+        below = min(levels(tags.get("level")) + levels(tags.get("layer")), default=0) < 0
+        if not (closed_area or tags.get("highway") == "steps" or below) or placed.contains(way):
+            continue
+        drop = float(np.interp(line.project(on_route), along, pts[:, 2])) - _median(_lidar(raw, "dtm", s))
+        # The median of h(route) - game_ground over the route within LEVEL_FAR_M of the way: where the route already
+        # stands that far over the game's ground (a deck it rides), the game has lowered it.
+        if (sev := sunken_severity(drop)) and drop >= _median(lift[shapely.dwithin(stops, way, LEVEL_FAR_M)]) + 1.0:
+            found.append(finding(e, n, "sunken", sev, f"{drop:.1f} m below the street (OSM way {wid})",
+                                 f"way-{wid}", drop))
+    return sorted(dedupe(found), key=lambda f: f.along_m)
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(prog="python -m worldbuild.audit_route", description="Audit a route against EA LiDAR and OSM.")
+    ap.add_argument("route")
+    ap.add_argument("--area", default="london_p1")
+    ap.add_argument("--world", type=Path)
+    ap.add_argument("--raw", type=Path)
+    a = ap.parse_args(argv)
+    found = audit(a.route, a.area, a.world, a.raw)
+    out = ROOT / "build/audit"
+    out.mkdir(parents=True, exist_ok=True)
+    csv_path, md_path = out / f"{a.route}.csv", out / f"{a.route}.md"
+    write_csv(csv_path, found, live_url)
+    write_md(md_path, a.route, found, live_url)
+    print(csv_path)
+    print(md_path)
+    counts = Counter(f.kind for f in found)
+    for kind in ("empty_frontage", "deck", "sunken"):
+        print(f"{kind}: {counts[kind]}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,10 +1,19 @@
-"""Pure audit core. No world data needed."""
+"""Pure audit core (no world data), then the acceptance sites (skipped without the world and the raw cache)."""
+import math
+
 import numpy as np
+import pytest
 
 from worldbuild.audit_route import (
-    HEADER, Finding, clusters, dedupe, deck_severity, frontage_severity, levels,
+    HEADER, RAW, ROOT, Finding, audit, clusters, dedupe, deck_severity, frontage_severity, levels, main,
     ranked, sunken_severity, tree_radius, way_kind, write_csv, write_md,
 )
+
+WORLD = ROOT / "game/world_data/london_p1"
+needs_data = pytest.mark.skipif(
+    not ((WORLD / "graph.json").exists() and any((RAW / "lidar/dsm").glob("*.tif"))
+         and (RAW / "osm_london_p1_nine.json").exists()),
+    reason="needs game/world_data/london_p1 and the raw LiDAR/OSM cache")
 
 
 def _block(n, rise, flat=True, masked=False):
@@ -85,3 +94,46 @@ def test_writers_follow_contract(tmp_path):
     assert "[look](u12.34)" in md
     assert "Google views are a look-only check. Take every shape and height from OSM and LiDAR." in md
     assert "- **sunken s3** at 12.3 m (E 5.0, N 6.0): drop 5.0 m. [look](u12.34)" in md
+
+
+CANADA_MID = (537583.0, 180341.0)     # between One Canada Square (OSM way 5986754, centroid 537550,180304)
+                                      # and 5 Canada Square (way 175512094, centroid 537617,180378)
+ADAMS_PLAZA_WAY = 342133421           # highway=pedestrian area, level 0; DTM 6.3, deck streets ~11.3
+ADAMS_BRIDGE_WAY = 704503449          # bridge=yes covered=yes layer 1; DSM 13.3 over game ground 6.2 (2026-12-14 probe)
+
+
+@pytest.fixture(scope="module")
+def cw():
+    return audit("canary-wharf")
+
+
+@needs_data
+def test_deck_between_one_and_five_canada_square(cw):
+    assert any(f.kind == "deck" and math.dist((f.e, f.n), CANADA_MID) <= 30 for f in cw)
+
+
+@needs_data
+def test_adams_plaza_bridge_is_a_deck(cw):
+    assert any(f.kind == "deck" and f.key == f"way-{ADAMS_BRIDGE_WAY}" and f.severity >= 2 for f in cw)
+
+
+@needs_data
+def test_adams_plaza_is_sunken(cw):
+    assert any(f.kind == "sunken" and f.key == f"way-{ADAMS_PLAZA_WAY}" for f in cw)
+
+
+@needs_data
+def test_cable_street_shadwell_has_empty_frontage(cw):
+    assert any(f.kind == "empty_frontage" and 535000 <= f.e <= 535800 and 180600 <= f.n <= 181000 for f in cw)
+
+
+@needs_data
+def test_hyde_park_canopy_is_not_missing_buildings():
+    assert not [f for f in audit("hyde-park-loop") if f.kind == "empty_frontage" and f.severity == 3]
+
+
+@pytest.mark.skipif(not (WORLD / "routes.json").exists(), reason="needs game/world_data/london_p1/routes.json")
+def test_unknown_route_lists_ids():
+    with pytest.raises(SystemExit, match="routes: .*canary-wharf"):
+        main(["no-such-route"])
+    assert not (ROOT / "build/audit/no-such-route.csv").exists()
