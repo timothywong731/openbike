@@ -5,14 +5,18 @@ D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe tools/assets/
 
 Inputs: OpenStreetMap (ODbL) ways by id from Overpass (cached in tools/worldbuild/data/raw/osm_wharf_levels.json) and the EA 1 m LiDAR
 DSM and DTM (OGL v3), tiles fetched with worldbuild.lidar when missing. Exits non-zero, naming the site, if OSM lacks an outline.
-{"sites": {name: {outline [[e, n]] ccw BNG, floor, street, deck [[e, n, h]] | null, osm [way ids]}}}, heights in metres OD:
+{"sites": {name: {outline [[e, n]] ccw BNG, floor, street, rim [h per edge], deck [[e, n, h]] | null, osm [way ids]}}}, heights in metres OD:
 - floor: the 10th percentile of the DTM inside the outline (the lowest walkable level);
 - street: the upper level beside the outline. Not the plain median of the ring 3-6 m outside it: on the Wharf podium that ring is mostly
   buildings (the DTM is interpolated under them) and ground at the plaza's own level, so it reads 6.3 for Adams Plaza (floor 4.5). Instead
   it is the median DTM of the ring's points more than 2 m above the floor; if the 3-6 m ring has under 20 such points (Jubilee Place's
   stair rises beyond it) the 6-12 m, then the 12-20 m ring is used. Adams Plaza's 9.28 agrees with the existing plaza model's upper
   paving at 9.51 m OD (wharf_public.py). Accepted for these four Wharf sites only;
-- deck: the DSM every 2 m along the walkway's centreline, where the DSM is 2.5-15 m over the DTM.
+- deck: the DSM every 2 m along the walkway's centreline, where the DSM is 2.5-15 m over the DTM: the top of Adams Plaza Bridge's covered
+  shell (OSM covered=yes; its south end lands on Canada Square at 9.6 m OD, 2-3 m under these samples). The samples are median-filtered
+  over 5 and an end sample more than 1 m from its neighbour is dropped: the first and last touch a tower or canopy edge;
+- rim: one height per outline edge (edge i runs from outline[i] to outline[i + 1]): the median DTM 1-4 m outside it, the ground the
+  terrain keeps beside a sunken site, so its retaining walls can stop there.
 """
 import json
 import sys
@@ -86,9 +90,31 @@ def survey_site(name, shapes, dtm, dsm, centreline=None):
         pts = np.array([centreline.interpolate(d).coords[0] for d in np.arange(0, centreline.length, 2.0)])
         h, g = elevation.sample(dsm, pts), elevation.sample(dtm, pts)
         keep = (h - g >= 2.5) & (h - g <= 15)
-        deck = [[round(float(e), 2), round(float(n), 2), round(float(z), 2)] for (e, n), z in zip(pts[keep], h[keep])]
-    return dict(outline=[[round(e, 2), round(n, 2)] for e, n in list(outline.simplify(.3).exterior.coords)[:-1]],
-                floor=round(floor, 2), street=round(street, 2), deck=deck, osm=SITES[name])
+        deck = [[round(float(e), 2), round(float(n), 2), round(float(z), 2)] for (e, n), z in zip(pts[keep], clean(h[keep]))]
+        while len(deck) > 2 and abs(deck[0][2] - deck[1][2]) > 1:
+            deck.pop(0)
+        while len(deck) > 2 and abs(deck[-1][2] - deck[-2][2]) > 1:
+            deck.pop()
+    ring = list(outline.simplify(.3).exterior.coords)[:-1]
+    return dict(outline=[[round(e, 2), round(n, 2)] for e, n in ring], floor=round(floor, 2), street=round(street, 2),
+                rim=[round(r, 2) for r in rims(ring, dtm)], deck=deck, osm=SITES[name])
+
+
+def clean(h, window=5):
+    """A running median over `window` samples (fewer at the ends)."""
+    k = window // 2
+    return np.array([np.median(h[max(0, i - k):i + k + 1]) for i in range(len(h))])
+
+
+def rims(ring, dtm):
+    """The median DTM 1-4 m outside each edge of a ccw ring, sampled every metre along it."""
+    out = []
+    for (e0, n0), (e1, n1) in zip(ring, ring[1:] + ring[:1]):
+        length = np.hypot(e1 - e0, n1 - n0)
+        ue, un = (e1 - e0) / length, (n1 - n0) / length          # outward normal of a ccw edge: (un, -ue)
+        pts = [(e0 + ue * t + un * d, n0 + un * t - ue * d) for t in np.arange(.5, length, 1.0) for d in (1.5, 2.5, 3.5)]
+        out.append(float(np.nanmedian(elevation.sample(dtm, np.array(pts)))))
+    return out
 
 
 def main():

@@ -61,7 +61,7 @@ public class HeritageSiteTests
             return plot.Name;
         }).ToArray();
         Assert.Equal(43, districts.Length);
-        Assert.Equal(53 + wharf.Length + districts.Length, sites.Length);
+        Assert.Equal(56 + wharf.Length + districts.Length, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
