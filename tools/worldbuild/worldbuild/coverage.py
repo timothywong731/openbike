@@ -11,7 +11,7 @@ import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
@@ -31,8 +31,8 @@ def _load(p: Path):
 @dataclass
 class District:
     name: str
-    box: tuple
-    families: list
+    box: tuple[float, float, float, float]
+    families: list[str]
     max_height_m: float
 
 
@@ -97,7 +97,7 @@ def load_local_types(root: Path) -> list[District]:
             for d in _load(p)["districts"]] if p.exists() else []
 
 
-def classify(building: dict, facade: dict | None, named: dict, districts: list) -> str:
+def classify(building: dict, facade: dict | None, named: dict[str, str], districts: list[District]) -> str:
     if building["id"] in named:
         return "named"
     # ponytail: mirrors LocalDistricts.Style's outer guards only (box, fronts a street, height); exact per-wall
@@ -145,6 +145,8 @@ class _World:
         for i in range(math.floor((x0 - pad) / CHUNK), math.floor((x1 + pad) / CHUNK) + 1):
             for j in range(math.floor((y0 - pad) / CHUNK), math.floor((y1 + pad) / CHUNK) + 1):
                 if (i, j) not in self._chunks:
+                    if geom.distance(box(i * CHUNK, j * CHUNK, (i + 1) * CHUNK, (j + 1) * CHUNK)) > pad:
+                        continue  # in the route's bounds but not near its line
                     p = self.dir / "chunks" / f"{i}_{j}" / "world.json"
                     self._chunks[(i, j)] = _load(p).get("buildings", []) if p.exists() else []
                     for b in self._chunks[(i, j)]:
@@ -240,7 +242,11 @@ def main(argv=None, root: Path = ROOT) -> int:
         return 0
     _, rows, t15, t30, models = _scan(world, root, [a.route] if a.route else None)
     if a.json:
-        print(json.dumps([{**asdict(r), "share30": r.share30, "per_km": r.per_km} for r in rows]))
+        out = list(rows)
+        if not a.route:
+            out.append(RouteCoverage("ALL", sum(r.length_m for r in rows), sum(r.built_km for r in rows), t15, t30,
+                                     len(models)))
+        print(json.dumps([{**asdict(r), "share30": r.share30, "per_km": r.per_km} for r in out]))
         return 0
     print("columns: route, length km, built km (1 km steps with a footprint within 30 m) | within 15 m: total named "
           "local generic | within 30 m: same | named models, models per built km, named+local share at 30 m")

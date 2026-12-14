@@ -112,6 +112,23 @@ def test_cli_json(world, capsys):
     assert json.loads(capsys.readouterr().out)[0]["route"] == "r"
 
 
+def test_only_chunks_near_the_line_load(world):
+    # a diagonal edge: chunk 2_0 (E 1000..1500, N 0..500) is inside the route's padded bounds but 500 m from the line
+    d = world.dir
+    (d / "graph.json").write_text(json.dumps({"edges": [
+        {"id": "e1", "points": [{"e": 0, "n": 0, "h": 0}, {"e": 1000, "n": 1000, "h": 0}]}]}), encoding="utf-8")
+    w = coverage._World(d, world.root)
+    w.near(w.swept("r"), 30)
+    assert (0, 0) in w._chunks and (1, 1) in w._chunks and (2, 0) not in w._chunks and (0, 2) not in w._chunks
+
+
+def test_cli_json_has_all_row(world, capsys):
+    coverage.main(["--area", world.area, "--json"], root=world.root)
+    rows = json.loads(capsys.readouterr().out)
+    assert [r["route"] for r in rows] == ["r", "rb", "ALL"]
+    assert rows[2]["near30"]["total"] == 4 and rows[2]["named_models"] == 1
+
+
 def test_cli_table_has_all_row(world, capsys):
     assert coverage.main(["--area", world.area], root=world.root) == 0
     assert "ALL (unique footprints)" in capsys.readouterr().out
