@@ -35,7 +35,7 @@ INSCRIPTIONS = [("CHISWICK PARK STATION",
                  "Historic England list entry 1358798: a concrete frieze with the words 'Chiswick Park Station' in original sans serif "
                  "capital letters; cast on the drum's frieze in the Commons photographs Chiswick_Park_stn_building.JPG and "
                  "Chiswick_Park_station.jpg")]
-PALETTE = {"cps-brick": "b25a3c", "cps-wall": "8d5a45", "cps-concrete": "cfc6b4", "cps-concrete-dark": "8f887c",
+PALETTE = {"cps-brick": "b25a3c", "cps-wall": "8d5a45", "cps-concrete": "cfc6b4", "cps-concrete-dark": "5f584e", "cps-bank": "6d6b3f",
            "cps-canopy": "b3ab9e", "cps-render": "bcb5a8", "cps-frame": "3d7a68", "cps-glass": "9eaaa8", "cps-blue": "2d3f8f",
            "cps-dark": "2b2826", "cps-stone": "d3ccbb", "cps-fascia": "3b4a44", "cps-paving": "b9b1a6", "cps-platform": "8c8682",
            "cps-white": "e3ded4", "cps-yellow": "d9b13a", "cps-ballast": "8a7f78", "cps-sleeper": "4d4440", "cps-rail": "6a625e"}
@@ -125,7 +125,8 @@ def build(p):
 
     # ---- the embankment, walled down to the lowest ground, the ballast on top ----
     n = len(rail)
-    m.profile([[(x, y, base) for x, y in rail], [(x, y, TRACK) for x, y in rail]], ["cps-wall"] * (n + 1) + ["cps-ballast"])
+    sides = ["cps-wall"] + ["cps-bank"] * 8 + ["cps-wall"] * (n - 9)   # the abutment by Acton Lane and the hall in brick
+    m.profile([[(x, y, base) for x, y in rail], [(x, y, TRACK) for x, y in rail]], ["cps-wall"] + sides + ["cps-ballast"])
 
     # ---- the hall: the dark ground storey of piers, entrances and shopfronts; the blue band and the ledge ----
     drum(10.2, base + .01, G + 3.0, "cps-dark", .4)
@@ -154,14 +155,14 @@ def build(p):
     # ---- the drum: brick with five tall windows of small panes, the lettered frieze, the cornice slab ----
     drum(10.45, G + 2.95, G + 8.1, "cps-brick", .8)
     wz0, wz1 = G + 3.75, G + 7.9
-    for (t0, t1), cols in (((24, 40), 3), ((49.5, 72.5), 5), ((77.5, 102.5), 6), ((107.5, 130.5), 5), ((140, 156), 3)):
+    for (t0, t1), cols in (((24, 40), 3), ((49.5, 72.5), 5), ((77.5, 102.5), 5), ((107.5, 130.5), 5), ((140, 156), 3)):
         band(t0, t1, 10.3, 10.5, wz0, wz1 + .04, "cps-glass", sheen=True)
         band(t0 - .5, t1 + .5, 10.3, 10.72, wz0 - .17, wz0 + .01, "cps-concrete")      # the sill
         for k in range(cols + 1):
             t = t0 + (t1 - t0) * k / cols
             obox(m, *polar(10.49, t), .045, .07, wz0 - .05, wz1, math.radians(t + 90), "cps-frame")
-        for k in range(9):
-            z = wz0 + .05 + (wz1 - wz0 - .1) * k / 8
+        for k in range(11):
+            z = wz0 + .05 + (wz1 - wz0 - .1) * k / 10
             band(t0 + .12, t1 - .12, 10.4, 10.555, z - .045, z + .045, "cps-frame")
     drum(10.55, G + 7.95, G + 9.05, "cps-concrete", .25)
     drum(11.3, G + 9.0, G + 9.4, "cps-concrete", .5)
@@ -183,11 +184,11 @@ def build(p):
     # ---- the tower: a wide lower shaft, the set-back upper shaft, a stone band, a concrete coping ----
     tx, ty = TOWER
     top = p["top"]
-    box(m, tx - 2.05, tx + 2.05, ty - 2.05, ty + 2.05, base, top - 3.95, "cps-brick")
-    box(m, tx - 1.9, tx + 1.9, ty - 1.9, ty + 1.9, top - 4.2, top - .15, "cps-brick")
-    box(m, tx - 1.98, tx + 1.98, ty - 1.98, ty + 1.98, top - 2.7, top - 1.5, "cps-stone")
+    box(m, tx - 2.05, tx + 2.05, ty - 2.05, ty + 2.05, base, top - 2.7, "cps-brick")
+    box(m, tx - 1.9, tx + 1.9, ty - 1.9, ty + 1.9, top - 2.85, top - .15, "cps-brick")
+    box(m, tx - 1.98, tx + 1.98, ty - 1.98, ty + 1.98, top - 2.6, top - 1.3, "cps-stone")    # sits on the step
     box(m, tx - 1.97, tx + 1.97, ty - 1.97, ty + 1.97, top - .2, top, "cps-concrete")
-    box(m, tx - 2.1, tx + 2.1, ty - 2.1, ty + 2.1, top - 4.05, top - 3.9, "cps-concrete")     # the step's weathering
+    box(m, tx - 2.1, tx + 2.1, ty - 2.1, ty + 2.1, top - 2.8, top - 2.65, "cps-concrete")     # the step's weathering
 
     # ---- the shop wings: brick, a concrete coping, shopfronts; the blue band carried along the east wing ----
     for ring, d in ((east, .02), (west, .03)):
@@ -260,7 +261,7 @@ def build(p):
                for f, b, u, t in roofed], "cps-canopy")
         rib = [(-.05, PLAT - .05), (.4, PLAT - .05), (.4, PLAT + 1.9), (.9, PLAT + 2.75), (1.7, CANOPY - .32), (2.4, CANOPY - .28),
                (-.05, CANOPY - .25)]
-        for x in inner[1::2]:
+        for x in inner:
             f, b, u, t = at(x)
             k = min(1.0, max(.25, (math.dist(f, b) - 1.46) / 2.4))        # a narrow platform's ribs reach less far
             solid(m, [[(b[0] - (.36 + d * k) * u[0] + o * t[0], b[1] - (.36 + d * k) * u[1] + o * t[1], z) for d, z in rib]
