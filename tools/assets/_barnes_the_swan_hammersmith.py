@@ -17,7 +17,7 @@ import math
 
 NAME = "the-swan-hammersmith"
 INSCRIPTIONS = []   # the list entry cites no inscription; the pub's name is never lettered
-PALETTE = {"swan-brick": "b9553a", "swan-granite": "5a2628", "swan-mosaic-gold": "d9a441", "swan-mosaic-green": "4f8f74",
+PALETTE = {"swan-brick": "a63f35", "swan-granite": "5a2628", "swan-mosaic-gold": "d9a441", "swan-mosaic-green": "4f8f74",
            "swan-mosaic-rose": "c4727c", "swan-slate": "5f5c66"}
 MOSAIC = ("swan-mosaic-green", "swan-mosaic-gold", "swan-mosaic-rose")
 
@@ -115,6 +115,13 @@ def build(p):
     prism(m, off(wing, -.06), g + 13.3, g + 13.45, "cream")
     prism(m, off(wing, .3), g + 13.32, g + 13.5, "swan-slate")
     solid(m, [[(x, y, z) for x, y in r] for r, z in ((off(hip, .2), z0 - .1), (off(hip, 1.2), g + FLAT))], "swan-slate")
+    # The attics: pedimented stone dormers in the mansard, clear of the gables (Broadway, King Street, over the wing)
+    for a, b, xs in ((V[4], V[5], (4.2,)), (V[0], V[1], (-4.8, 3.9)), (p56, p60, (-3.2, 0, 3.2))):
+        with wall(m, a, b):
+            for x in xs:
+                box(m, x - .55, x + .55, .15, 1.7, z0 + .05, z0 + 1.45, "cream")
+                slab_y(m, [(x - .65, z0 + 1.45), (x + .65, z0 + 1.45), (x, z0 + 1.95)], .1, 1.7, "cream")
+                opening(m, x, .15, z0 + .3, .6, .95, "glass", arch=4, trim="cream")
 
     # The Broadway front (V4-V5): three bays, the canted bay and roundel in the middle under the central gable and chimney
     with wall(m, V[4], V[5]):
