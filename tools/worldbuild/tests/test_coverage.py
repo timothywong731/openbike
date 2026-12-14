@@ -203,6 +203,14 @@ def test_barnes_meets_the_w5_targets():
     assert r.near30.total == 724 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_chelsea_bridge_palace_meets_the_w5_targets():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["chelsea-bridge-palace"])}["chelsea-bridge-palace"]
+    # W5 chelsea-bridge-palace (2026-12-14): 0 named and 0 local of 245 at 30 m before; 10 named and 142 local after,
+    # 9 models (eight new plus the Palace) on 5.0 built km
+    assert r.near30.total == 245 and r.near30.named >= 10 and r.per_km >= 1.0 and r.share30 >= 0.10
+
+
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
 LM_BASELINE = {
     "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),
