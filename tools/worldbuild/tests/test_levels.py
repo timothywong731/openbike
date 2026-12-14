@@ -300,3 +300,31 @@ def test_a_flight_down_and_up_again_is_two_flights_from_its_low_point():
     # Under a cover (DSM 12.5 over the low point: the ground under a deck the flight crosses), the dip is not a subway's: the level
     # ends make it no flight at all.
     assert build(osm(way(5, [(0, 0), (0, 34)], highway="steps")), v, dtm(12.5), [], [])["stairs"] == []
+
+
+def test_a_bridge_footway_beside_a_ridden_bridge_takes_the_roads_heights():
+    # Waterloo Bridge's west sidewalk (osm-1234377484): a bridge=yes footway 15 m off the 5 m bridge road's centreline (outside
+    # the side reach), its DSM sagging to 8 m where its line strays off the deck's edge over the river. It takes the road's
+    # heights (11 m rising to 13 m), sampled at its nearest points on the road. The bridge's OSM carriageway lies 4 m off the
+    # graph's centreline (one of a dual carriageway's two ways), within the road's half width plus OWN_DECK_M.
+    road = [[(-10, 10, 11.0), (50, 10, 13.0)]]
+    carriageway = way(9, [(-10, 14), (50, 14)], highway="primary", bridge="yes")
+    walk = way(1, line_e(0, 40, n=-5), highway="footway", bridge="yes")
+    sag = _local(lambda p: np.where((p[:, 0] > 16) & (p[:, 0] < 30), 8.0, 11.0 + p[:, 0] / 30))
+    (deck,) = build(osm(walk, carriageway), dtm(2), sag, road, [], widths=[5])["decks"]
+    e = np.array([q[0] for q in deck["line"]]) - E0
+    assert deck["top"] == pytest.approx(11.0 + (e + 10) / 30, abs=.01)
+
+
+def test_a_footbridge_across_or_beside_an_unbridged_road_keeps_its_dsm_top():
+    road = [[(-10, 10, 11.0), (50, 10, 13.0)]]
+    carriageway = way(9, [(-10, 10), (50, 10)], highway="primary", bridge="yes")
+    level = dsm_lift(2, 9.0, -20, 60)
+    # at 45 degrees to the bridge road, ending 13 m short of it: not its sidewalk
+    skew = way(1, [(0, -30), (20, -10)], highway="footway", bridge="yes")
+    (deck,) = build(osm(skew, carriageway), dtm(2), level, road, [], widths=[5])["decks"]
+    assert set(deck["top"]) == {9.0}
+    # parallel, but beside a road that is on no bridge (no bridge road way along the centreline)
+    walk = way(1, line_e(0, 40, n=-5), highway="footway", bridge="yes")
+    (deck,) = build(osm(walk, way(9, [(-10, 10), (50, 10)], highway="primary")), dtm(2), level, road, [], widths=[5])["decks"]
+    assert set(deck["top"]) == {9.0}

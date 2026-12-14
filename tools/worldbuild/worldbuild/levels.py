@@ -17,9 +17,11 @@ metres, heights m OD (2 dp):
             OPEN_N, which cuts any rise shorter than that back to the deck either side (a canopy or roof over the deck stands
             above it; a ramp or an arch keeps its shape); within OPEN_N of either end, the samples past a step up of over
             JUMP_M toward that end take the deck's level inside the step (a canopy or building the deck runs into: the opening
-            keeps a rise at an end); linearly interpolated across the rest. Where a sample lies within LANE_M of a ridden
-            centreline, top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the centreline) must be
-            CLEARANCE_M or more, else the deck is dropped and logged.
+            keeps a rise at an end); linearly interpolated across the rest. A bridge=yes footway beside a ridden centreline on a
+            bridge (Roads.bridge_profile: bearing within PARALLEL_DEG, within PARALLEL_M) takes that road's height at its nearest
+            points instead (R30: a sidewalk whose line strays off the deck's edge sees the river in the DSM). Where a sample lies
+            within LANE_M of a ridden centreline, top - DECK_DEPTH_M - the road's height (graph.json's own, else the DTM at the
+            centreline) must be CLEARANCE_M or more, else the deck is dropped and logged.
             parapet: glass where material=glass; stone where historic or heritage is tagged; glass in GLASS_BOX (Canary Wharf and
             the City); steel otherwise.
   stairs[]  {id, line: [[e, n, h], ...], width}: highway=steps (not a kept deck, not mostly inside a building), h the DTM at each
@@ -76,6 +78,7 @@ STAIR_MEET_M = 3.0
 SUNKEN_M = 1.5
 OPEN_M = 0.5
 STAIR_RISE_M = 0.3
+PARALLEL_DEG, PARALLEL_M = 15.0, 20.0   # R30: a bridge footway this parallel to and near a ridden bridge takes its heights
 WALL_M = 3.0
 STREET_RING_M = (3.0, 6.0)
 ROAD_GAP_M = 4.0      # LANE_M plus the coping and balustrade
@@ -161,13 +164,37 @@ class _Roads:
             if not take.any():
                 continue
             dist[take], w[take] = d[take], self.w[i]
-            along = shapely.line_locate_point(line, p[take])
-            if self.h[i] is not None:
-                c = shapely.get_coordinates(line)
-                h[take] = np.interp(along, np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))], self.h[i])
-            else:
-                h[take] = sample_dtm(shapely.get_coordinates(shapely.line_interpolate_point(line, along)))
+            h[take] = self._h(i, shapely.line_locate_point(line, p[take]), sample_dtm)
         return dist, h, w
+
+    def _h(self, i, along, sample_dtm):
+        """Road i's height at these distances along it: graph.json's own, else the DTM."""
+        line = self.lines[i]
+        if self.h[i] is None:
+            return sample_dtm(shapely.get_coordinates(shapely.line_interpolate_point(line, along)))
+        return np.interp(along, np.r_[0, np.cumsum(np.hypot(*np.diff(shapely.get_coordinates(line), axis=0).T))], self.h[i])
+
+    def bridge_profile(self, line, pts, bridges, sample_dtm):
+        """R30: the heights at pts' nearest points on the ridden centreline that line runs beside (bearing within PARALLEL_DEG, over
+        half of pts within PARALLEL_M) where that centreline is on a bridge (over half those nearest points within its half width
+        plus OWN_DECK_M of a bridge road way in bridges, an STRtree: a dual carriageway's ways lie either side of the graph's
+        centreline); the nearest such centreline by median distance. None if there is none."""
+        (x0, y0), (x1, y1) = line.coords[0], line.coords[-1]
+        p, best = shapely.points(pts), None
+        for i in self.near(line, PARALLEL_M):
+            road = self.lines[i]
+            d = shapely.distance(road, p)
+            a, b = road.interpolate(road.project(Point(x0, y0))), road.interpolate(road.project(Point(x1, y1)))
+            turn = abs(np.degrees(np.arctan2(y1 - y0, x1 - x0) - np.arctan2(b.y - a.y, b.x - a.x))) % 180
+            if (d <= PARALLEL_M).mean() <= 0.5 or a.distance(b) < STEP_M or min(turn, 180 - turn) > PARALLEL_DEG:
+                continue
+            along = shapely.line_locate_point(road, p)
+            foot = shapely.line_interpolate_point(road, along)
+            if bridges is None or len(np.unique(bridges.query_nearest(foot, max_distance=self.w[i] / 2 + OWN_DECK_M)[0])) <= len(pts) / 2:
+                continue
+            if best is None or np.median(d) < best[0]:
+                best = (np.median(d), i, along)
+        return None if best is None else np.asarray(self._h(best[1], best[2], sample_dtm), float)
 
 
 def _inside(buildings, pts):
@@ -239,7 +266,10 @@ def _deck_line(tags, pts, closed):
 
 
 def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
-    out, lines = [], []
+    out, lines, beside = [], [], 0
+    bridge_roads = [LineString(pts) for tags, pts, _, _ in ways
+                    if tags.get("bridge", "no") != "no" and tags.get("highway") and tags["highway"] not in DECK_WAYS]
+    bridges = STRtree(bridge_roads) if bridge_roads else None
     order = sorted(ways, key=lambda w: w[0].get("man_made") == "bridge")   # a bridge area after the ways it carries
     for tags, pts, wid, closed in order:
         got = _deck_line(tags, pts, closed)
@@ -264,15 +294,22 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
         # sidewalk's line strays off the deck's edge the DSM sags, which pulls a median down
         if side.mean() > 0.5 and abs(np.nanpercentile(top[side] - road[side], 90)) <= OWN_LEVEL_M:
             continue
+        # R30: a bridge's own footway beside its ridden road sits at that road, not on a DSM straying off the deck's edge
+        prof = (roads.bridge_profile(line, s, bridges, sample_dtm)
+                if tags.get("highway") == "footway" and tags.get("bridge", "no") != "no" else None)
+        if prof is not None and np.isfinite(prof).all():
+            top = prof
         near = dist <= LANE_M
         if near.any():
             clear = float(np.nanmin(top[near] - DECK_DEPTH_M - road[near]))
             if not clear >= CLEARANCE_M:
                 print(f"dropped deck osm-{wid}: clearance {clear:.1f} m")
                 continue
+        beside += top is prof
         lines.append(line)
         out.append({"id": f"osm-{wid}", "line": [[_r(e), _r(n)] for e, n in s], "top": [_r(v) for v in top], "width": _r(width),
                     "parapet": parapet(tags, line.centroid)})
+    print(f"{beside} bridge footways take their ridden road's heights (R30)")
     return out, lines
 
 
