@@ -30,7 +30,8 @@ import math
 NAME = "victoria-coach-station"
 INSCRIPTIONS = []   # the original faience lettering is gone (list entry); the operator's signs are never lettered
 PALETTE = {"coach-render": "e6e1d3", "coach-shade": "c9c3b3", "coach-frame": "3d4247", "coach-plinth": "2e3a33",
-           "coach-canopy": "8d9fa8", "coach-brick": "7d5a4a"}
+           "coach-canopy": "8d9fa8", "coach-brick": "7d5a4a",
+           "coach-recess": "8e8a81"}
 
 PODIUM = 11.9                       # metres OD: the top of the ground storey and mezzanine
 FLOORS = (11.9, 15.2, 18.5, 21.8)   # the four banded storeys above it
@@ -187,7 +188,7 @@ def build(p):
             slab_y(m, [(cx - .24, g + 5.4), (cx + .24, g + 5.4), (cx, g + 5.0)], -.25, .03, "coach-frame")
 
     # The corner: the 1950s entrance under a flat canopy at the tower's foot
-    with wall(m, V[22], V[0]) as L:
+    with wall(m, V[22], V[0]):
         win(0, 6.7, 5.0, 2.7, "glass")
         win(0, 9.55, 5.0, 1.6, "glass")
         box(m, -3.2, 3.2, -2.0, .05, 9.4, 9.45 + .55, "coach-shade")
@@ -252,8 +253,8 @@ def build(p):
     # ring_e: V1, V2, kc, the tower-side arc (7 points): edges 3-8 are the curve, 9 (arc end to V1) the Elizabeth Street front
     banded(P["ring_e"], ROOF, .01, lambda i: "front" if i == ne - 1 else ("arc" if 3 <= i <= 8 else None))
     banded(P["ring_x"], EXT_ROOF, .02, lambda i: "front" if i == 2 else None)
-    box(m, 46.0, 58.0, 44.5, 49.0, EXT_ROOF - .2, 34.0, "coach-shade")      # plant room on the extension
-    box(m, -1.0, 3.5, 45.5, 49.5, ROOF - .2, 33.0, "coach-shade")          # stair head on the 1932 range
+    box(m, 46.0, 58.0, 44.5, 49.0, EXT_ROOF - .2, 34.0, "coach-shade")      # plant room on the extension (DSM)
+    box(m, -1.0, 3.5, 45.5, 49.5, ROOF - .2, 33.0, "coach-shade")          # stair head on the 1932 range (DSM)
 
     # ---- the corner tower, built square to the chamfer: local x toward Elizabeth Street, -y out over the junction ----
     rows = (12.6, 15.9, 19.2, 22.5, 25.8, 29.1)
@@ -264,9 +265,10 @@ def build(p):
             box(m, x - .2, x + .2, -.8, -.4, TOWER - .1, TOWER + .35, "coach-render")     # corner lugs
         box(m, -1.5, 1.5, 12.5, 15.5, TOWER - .2, TOWER_TOP, "coach-shade")              # lift room
         for x in (-2.85, -.95, .95, 2.85):                                                # the piers between the bays
-            box(m, x - .2, x + .2, -.92, -.5, PODIUM, 31.6, "coach-render")
-            box(m, x - .12, x + .12, -.84, -.52, 31.5, 32.1, "coach-render")
+            box(m, x - .2, x + .2, -1.2, -.5, PODIUM, 31.6, "coach-render")             # 0.6 m proud of the face
+            box(m, x - .12, x + .12, -1.1, -.52, 31.5, 32.1, "coach-render")
         for x in (-1.9, 0, 1.9):
+            box(m, x - .8, x + .8, -.63, -.57, PODIUM + .05, 31.2, "coach-recess")       # the darker recess of each bay
             for k, z in enumerate(rows):
                 win(x, z, 1.2, 1.9, y=-.6)
                 if k + 1 < len(rows):
