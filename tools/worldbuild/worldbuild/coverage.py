@@ -235,6 +235,32 @@ def route_coverage(world: Path, root: Path, route_ids: list[str] | None = None) 
     return _scan(world, root, route_ids)[1]
 
 
+FRONT_STEP_M, FRONT_M = 10.0, 30.0
+
+
+def empty_frontage(world: Path, root: Path, route_ids: list[str] | None = None) -> dict[str, float]:
+    """{route: share of its frontage with no footprint within 30 m}: each edge once, sampled every 10 m, each side a 10 m x 30 m box
+    off the centreline. A park side counts as empty too, so compare a route with itself (before and after), not with another."""
+    w = _World(world, root)
+    out = {}
+    for rid in route_ids or list(w.routes):
+        sw = w.swept(rid)
+        polys = list(w.near(sw, FRONT_M).values())
+        tree = STRtree(polys)
+        boxes = []
+        for line in getattr(sw, "geoms", [sw]):
+            for k in range(max(int(line.length // FRONT_STEP_M), 1)):
+                a, b = line.interpolate(k * FRONT_STEP_M), line.interpolate(min((k + 1) * FRONT_STEP_M, line.length))
+                dx, dy = b.x - a.x, b.y - a.y
+                d = math.hypot(dx, dy) or 1.0
+                nx, ny = -dy / d * FRONT_M, dx / d * FRONT_M
+                for s in (1, -1):
+                    boxes.append(Polygon([(a.x, a.y), (b.x, b.y), (b.x + s * nx, b.y + s * ny), (a.x + s * nx, a.y + s * ny)]))
+        hit = sum(1 for bx in boxes if len(tree.query(bx, predicate="intersects")))
+        out[rid] = round(1 - hit / max(len(boxes), 1), 4)
+    return out
+
+
 def candidates(world: Path, route_id: str, nhle: Path | None) -> list[Candidate]:
     w = _World(world, world.parents[2])  # world = <root>/game/world_data/<area>
     line = w.line(route_id)
@@ -270,6 +296,7 @@ def main(argv=None, root: Path = ROOT) -> int:
     ap.add_argument("--route")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--candidates", action="store_true", help="list listed-building candidates (needs --route)")
+    ap.add_argument("--frontage", action="store_true", help="share of each route's frontage with no footprint within 30 m")
     ap.add_argument("--nhle", type=Path, default=root / DEFAULT_NHLE,
                     help="NHLE Listed Building points GeoJSON, EPSG:27700 (Historic England, OGL v3); see module docstring")
     a = ap.parse_args(argv)
@@ -278,6 +305,10 @@ def main(argv=None, root: Path = ROOT) -> int:
         for c in candidates(world, a.route, a.nhle if a.nhle.exists() else None):
             print(f"{c.along_m:6d} {c.id:<22} {c.grade or '-':<4} {c.nhle or '-':<9} {c.height_m:5.1f} "
                   f"{'NAMED' if c.named else '     '} {c.name}")
+        return 0
+    if a.frontage:
+        got = empty_frontage(world, root, [a.route] if a.route else None)
+        print(json.dumps(got) if a.json else "\n".join(f"{k:<40}{100 * v:5.1f}% empty" for k, v in got.items()))
         return 0
     _, rows, t15, t30, models = _scan(world, root, [a.route] if a.route else None)
     if a.json:
