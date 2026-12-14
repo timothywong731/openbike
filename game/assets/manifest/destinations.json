@@ -64,7 +64,7 @@
   {"id": "piccadilly-circus", "name": "Piccadilly Circus", "e": 529560, "n": 180650, "importance": 3, "cameo": null},
   {"id": "westminster", "name": "Westminster", "e": 530350, "n": 179600, "importance": 3, "cameo": null},
   {"id": "canary-wharf", "name": "Canary Wharf", "e": 537550, "n": 180150, "importance": 3, "cameo": null},
-  {"id": "richmond-hill", "name": "Richmond Hill", "e": 517700, "n": 174000, "importance": 3, "cameo": null},
+  {"id": "richmond-hill", "name": "Richmond Hill", "e": 518242, "n": 174126, "importance": 3, "cameo": null},
   {"id": "ealing-broadway", "name": "Ealing Broadway", "e": 517800, "n": 180700, "importance": 3, "cameo": null},
   {"id": "hammersmith", "name": "Hammersmith", "e": 523400, "n": 178650, "importance": 3, "cameo": null},
   {"id": "kensington-high-street", "name": "Kensington High Street", "e": 525500, "n": 179600, "importance": 3, "cameo": null}
