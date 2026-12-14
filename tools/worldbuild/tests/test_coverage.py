@@ -175,7 +175,8 @@ def test_candidates_from_tags_and_nhle(world):                  # osm-3 tagged I
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_real_baseline():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-bridge"])}["albert-bridge"]
-    assert (r.near30.total, r.near30.named) == (1326, 5)        # 2026-12-14 baseline, before any wave
+    # 2026-12-14 baseline, before any wave; each wave updates these figures (named: other waves add landmarks on its streets)
+    assert r.near30.total == 1326 and r.near30.named >= 5
 
 
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
@@ -189,5 +190,5 @@ LM_BASELINE = {
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_every_route_matches_the_baseline_script():
-    got = {r.route: (r.near15.total, r.near30.total) for r in coverage.route_coverage(REAL, ROOT)}
-    assert got == LM_BASELINE
+    got = {r.route: (r.near15.total, r.near30.total) for r in coverage.route_coverage(REAL, ROOT, list(LM_BASELINE))}
+    assert got == LM_BASELINE                                   # only the baseline's routes: later waves add routes
