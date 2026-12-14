@@ -27,8 +27,8 @@ from urban import KitMesh
 INSCRIPTIONS = {}
 GLASS = {"phoenix-theatre"}
 FINISH = {"phx-stucco": "e2dccd", "phx-stucco-shade": "c9c0ae", "phx-brick": "93483a", "phx-brick-dark": "7a3a2d",
-          "phx-brick-back": "8b5543", "phx-render": "c7c1b5", "phx-roof": "7b7375", "phx-iron": "222024", "phx-door": "5a2620",
-          "phx-tile": "2c3632", "phx-fascia": "74261f", "phx-lamp": "e6dbbd"}
+          "phx-brick-back": "6e4234", "phx-render": "c7c1b5", "phx-roof": "7b7375", "phx-iron": "222024", "phx-door": "5a2620",
+          "phx-tile": "2c3632", "phx-fascia": "b8352b", "phx-lamp": "e6dbbd"}
 
 PHX_CANOPY = (27.5, 28.25)       # both canopies: soffit and top
 PHX_CORNICE = 36.25              # the Phoenix Street centrepiece's cornice top
@@ -236,16 +236,18 @@ def _phx_charing_cross_road(m, base):
     """The white stucco curved corner: ground storey, canopy, the column loggia, its entablature, the attic of seven lights."""
     cx, cy, R = PHX_BOW
     lo, hi = PHX_CANOPY
+    # Each tier's party-wall side stands dx in from Phoenix House's wall (osm-107056903), never over it, and a few mm off the
+    # tiers it overlaps in height, so no two side faces share a plane.
     _phx_tier(m, R - .02, base - .01, 28.3, "phx-stucco", 12.9, .02)
     _phx_tier(m, R + .03, base - .03, 24.45, "phx-iron", 12.94, .03)                     # black plinth
-    _phx_tier(m, R + 1.4, lo, hi, "phx-fascia", 12.6, -.04)                             # canopy
-    _phx_tier(m, R + 1.45, lo - .1, lo + .04, "phx-lamp", 12.63, -.05)
-    _phx_tier(m, R + 1.43, hi - .04, hi + .06, "phx-iron", 12.66, -.06)
-    _phx_tier(m, R + .1, 28.2, 28.75, "phx-stucco", 12.45, -.01)                         # the loggia's floor
-    _phx_tier(m, R - .05, 28.7, 34.05, "phx-stucco", 12.48, .03, recess=R - .9)          # flush end piers, the recessed curve
-    _phx_tier(m, R + .15, 34.0, 34.85, "phx-stucco", 12.51, -.02)                        # entablature
+    _phx_tier(m, R + 1.4, lo, hi, "phx-fascia", 12.6, .05)                              # canopy: a red fascia, no lettering
+    _phx_tier(m, R + 1.45, lo - .1, lo + .04, "phx-lamp", 12.63, .06)
+    _phx_tier(m, R + 1.43, hi - .04, hi + .06, "phx-iron", 12.66, .07)
+    _phx_tier(m, R + .1, 28.2, 28.75, "phx-stucco", 12.45, .015)                         # the loggia's floor
+    _phx_tier(m, R - .05, 28.7, 34.05, "phx-stucco", 12.48, .045, recess=R - .9)         # flush end piers, the recessed curve
+    _phx_tier(m, R + .15, 34.0, 34.85, "phx-stucco", 12.51, .025)                        # entablature
     _phx_tier(m, R - .12, 34.8, 37.3, "phx-stucco", 12.54, .01)                          # attic
-    _phx_tier(m, R + .4, 37.25, 37.8, "phx-stucco", 12.57, -.03)                         # attic cornice
+    _phx_tier(m, R + .4, 37.25, 37.8, "phx-stucco", 12.57, .055)                         # attic cornice
     _phx_tier(m, R - .3, 37.75, 38.05, "phx-stucco-shade", 12.6, .04)
     # Doors: two pairs of dark red doors on the curve's ground storey
     seg = (90 - PHX_BOW_END) / PHX_SEGMENTS
@@ -253,7 +255,7 @@ def _phx_charing_cross_road(m, base):
     for k in (1, 2, 4, 5):
         f = _phx_radial(_phx_theta(k + .5))
         _phx_lbox(m, f, -.3, .3, apo - .1, apo + .06, 24.4, 26.8, "phx-door")
-    # Four Corinthian columns in the recessed curve, three tall dark windows behind them
+    # Four Corinthian columns in the recessed curve, dark glazing on all six facets behind them
     for k in (.75, 2.25, 3.75, 5.25):
         t = math.radians(_phx_theta(k))
         _phx_column(m, cx + (R - .35) * math.cos(t), cy + (R - .35) * math.sin(t), 28.72, 34.02)
@@ -268,9 +270,7 @@ def _phx_charing_cross_road(m, base):
         _phx_lbox(m, f, -.24, .24, apo - .08, apo + .04, 35.3, 36.8, "window-dark", True)
     _phx_lbox(m, _phx_radial(90), .52, 1.0, R - .2, R - .08, 35.3, 36.8, "window-dark", True)
     for k in range(PHX_SEGMENTS + 1):
-        t = math.radians(_phx_theta(k))
-        f = (cx, cy, -math.sin(t), math.cos(t), math.cos(t), math.sin(t))
-        _phx_lbox(m, f, -.1, .1, R - .2, R - .03, 34.82, 37.28, "phx-stucco-shade")
+        _phx_lbox(m, _phx_radial(_phx_theta(k)), -.1, .1, R - .2, R - .03, 34.82, 37.28, "phx-stucco-shade")
     # Banner panels on the flush end piers
     _phx_lbox(m, _phx_radial(90), .25, 1.2, R - .1, R + .02, 29.2, 33.6, "phx-stucco-shade")
     f = (cx + R * PHX_FLITCROFT[0], cy + R * PHX_FLITCROFT[1], PHX_FLITCROFT[1], -PHX_FLITCROFT[0], *PHX_FLITCROFT)
