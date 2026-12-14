@@ -10,19 +10,22 @@ Lettering: an inscription is a cited historic carved/cast inscription or a gener
 "BOOKS", "POLICE"); never a brand, operator or theatre name.
 Pass `-- <model> ...` after the script to build only those. Survey notes in content/landmarks/SOURCES.md.
 
-Picks (model, OSM way, NHLE list entry, grade; the wiring task finalises this table):
-  centre-point                41117907/628699078    (check)     (check)
-  charing-cross-road-books    96237045              (check)     (check)
-  dominion-theatre            183366864             (check)     (check)
-  dover-house                 1902531               1066101     I
-  garrick-club                183362109             (check)     (check)
-  gwydyr-house                31119923              1066107     II*
-  leicester-square-station    139810507             (check)     (check)
-  london-hippodrome           172645316             (check)     (check)
-  phoenix-theatre             107056902             (check)     (check)
-  st-giles-in-the-fields      40463234              1245864     I
-  trafalgar-theatre           140469329             (check)     (check)
-  wyndhams-theatre            139940240             (check)     (check)
+Picks (model, OSM ways, NHLE list entry, grade):
+  centre-point                41117907/41117906             1113172     II
+  charing-cross-road-books    96237045                      not listed  -
+  dominion-theatre            183366864                     1379033     II
+  dover-house                 1902531                       1066101     I
+  flying-horse                425013598                     1357394     II*
+  garrick-club                183362109                     1066808     II*
+  gwydyr-house                31119923                      1066107     II*
+  leicester-square-station    139810507                     not listed  -
+  london-hippodrome           172645316 (+349340734 arm)    1066287     II
+  outernet                    1083568906                    not listed  -
+  phoenix-theatre             107056902                     1242926     II
+  st-giles-in-the-fields      40463234                      1245864     I
+  trafalgar-theatre           140469329                     1259399     II
+  west-strand-pepperpots      109555                        1237040     II*
+  wyndhams-theatre            139940240                     1292230     II*
 """
 import importlib
 import json
