@@ -334,7 +334,7 @@ Gunnersbury Avenue: nothing was saved, traced, measured or fed to any tool. Shop
 ## Trees, woods and heaths, 14 December 2026
 
 On the aerials trees line most of the routes, and the 1.4 world stood bare beside them. The world build now plants, from open data
-only (no Google imagery is traced, measured or stored; it was a look-only check of where trees stand):
+only (the owner's aerial screenshots were a look-only reference: nothing in them was traced, measured or stored):
 
 - Tree rows: OpenStreetMap `natural=tree_row` lines (ODbL), a tree every 8 m, 4 m or more from every mapped tree.
 - Woods, scrub, heaths, commons, gardens and parks: the polygons from OpenStreetMap (`natural=wood|scrub|heath|grassland`,
