@@ -1,0 +1,61 @@
+using System.Globalization;
+using System.Text;
+
+namespace OpenBike.Core.World;
+
+/// <summary>A district's own frontage style: the bay family, elevation and pitch for a wall, or null to leave it to the shared rules.</summary>
+public delegate (LondonBay Bay, int? Elevation, double Pitch)? LocalStyle(Building b, FacadeTags? tags, string road,
+    double east, double north, double width, uint seed);
+
+/// <summary>A district (BNG box) with its own frontage families. Families and MaxHeightM are mirrored to tools/worldbuild/local_types.json.</summary>
+public sealed record LocalDistrict(string Name, double E0, double N0, double E1, double N1,
+    IReadOnlyList<LondonBay> Families, double MaxHeightM, LocalStyle Style);
+
+/// <summary>Registry of local districts; a wave adds its own entry to All instead of touching LondonFrontages.Walls.</summary>
+public static class LocalDistricts
+{
+    public static readonly IReadOnlyList<LocalDistrict> All =
+    [
+        new("west", 517450, 179650, 525940, 181150, [LondonBay.WestHouse, LondonBay.Parade], 22,
+            (b, tags, road, east, _, width, seed) => WestLondon.Style(b, tags, road, east, width, seed)),
+
+        // W5 albert-bridge
+
+        // W5 barnes
+
+        // W5 richmond
+
+        // W5 albert-hall
+
+        // W5 ealing-broadway-trafalgar-square
+
+        // W5 task-10 (R1, R2)
+
+        // W5 task-11 (R3)
+
+        // W5 task-12 (R4, R5)
+
+    ];
+
+    /// <summary>The first district whose box holds the point (west edges inclusive for east, exclusive for north, as WestLondon.InDistrict).</summary>
+    public static LocalDistrict? At(double e, double n) =>
+        All.FirstOrDefault(d => e >= d.E0 && e < d.E1 && n > d.N0 && n < d.N1);
+
+    /// <summary>The text of tools/worldbuild/local_types.json (1-space indent, trailing newline).</summary>
+    public static string Json()
+    {
+        static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+        var sb = new StringBuilder("{\n \"districts\": [\n");
+        for (var i = 0; i < All.Count; i++)
+        {
+            var d = All[i];
+            sb.Append("  {\n")
+              .Append($"   \"name\": \"{d.Name}\",\n")
+              .Append($"   \"box\": [{N(d.E0)}, {N(d.N0)}, {N(d.E1)}, {N(d.N1)}],\n")
+              .Append($"   \"families\": [{string.Join(", ", d.Families.Select(f => $"\"{f}\""))}],\n")
+              .Append($"   \"max_height_m\": {N(d.MaxHeightM)}\n")
+              .Append(i < All.Count - 1 ? "  },\n" : "  }\n");
+        }
+        return sb.Append(" ]\n}\n").ToString();
+    }
+}

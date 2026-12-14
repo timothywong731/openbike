@@ -1,7 +1,50 @@
 namespace OpenBike.Core.World;
 
-public enum LondonBay { BrickShop, StoneArch, DepartmentStore, BrickRetail, CurtainWall, Townhouse, OrielTerrace, BalconyRetail, NashTerrace, ParkMansion, CarltonTerrace, CarltonPavilion, AdmiraltyOffice, Mews, TudorCourt, StockGrocer, EdwardianBay, TerracottaRetail, NarrowTownhouse, IonicStore,
-    MansionHotel, MansionBlock, LowShop, WestHouse, Parade }
+public enum LondonBay
+{
+    BrickShop,
+    StoneArch,
+    DepartmentStore,
+    BrickRetail,
+    CurtainWall,
+    Townhouse,
+    OrielTerrace,
+    BalconyRetail,
+    NashTerrace,
+    ParkMansion,
+    CarltonTerrace,
+    CarltonPavilion,
+    AdmiraltyOffice,
+    Mews,
+    TudorCourt,
+    StockGrocer,
+    EdwardianBay,
+    TerracottaRetail,
+    NarrowTownhouse,
+    IonicStore,
+    MansionHotel,
+    MansionBlock,
+    LowShop,
+    WestHouse,
+    Parade,
+
+    // W5 albert-bridge
+
+    // W5 barnes
+
+    // W5 richmond
+
+    // W5 albert-hall
+
+    // W5 ealing-broadway-trafalgar-square
+
+    // W5 task-10 (R1, R2)
+
+    // W5 task-11 (R3)
+
+    // W5 task-12 (R4, R5)
+
+}
 
 /// <summary>A fitted wall; Roof: its building's roofline when facades.json knows the building (F2), else null. Backdrop: a wall on
 /// one of F2's streets beyond the ridden district, which keeps to its roofline's first elevation (fewer batches off the route).
@@ -86,8 +129,8 @@ public sealed class LondonFrontages
     {
         var ring = building.Footprint;
         if (ring.Length < 3 || building.HeightM is < 2.6 or > 42) yield break;
-        var west = WestLondon.InDistrict(ring[0][0], ring[0][1]);
-        if (!west && building.HeightM < 4.7) yield break;
+        var local = LocalDistricts.At(ring[0][0], ring[0][1]);
+        if (local is null && building.HeightM < 4.7) yield break;
         var centreE = ring.Average(p => p[0]);
         var centreN = ring.Average(p => p[1]);
         var primaryWall = Enumerable.Range(0, ring.Length).MaxBy(i =>
@@ -135,12 +178,12 @@ public sealed class LondonFrontages
             if (road == Backdrop && !LondonFacades.IsFittedStreet(tags?.Street))
                 road = Facing(east, north, outEast, outNorth, building.BaseH, building.HeightM, width, building.Style == "nash_stucco", out street,
                     backdrops: false);
-            if (west && road is not null &&
-                WestLondon.Style(building, tags, road, east, width, seed) is { } local &&
-                (_kit is null || _kit.ContainsKey(local.Bay)))
+            if (local is not null && road is not null &&
+                local.Style(building, tags, road, east, north, width, seed) is { } fit &&
+                (_kit is null || _kit.ContainsKey(fit.Bay)))
             {
-                yield return new(i, local.Bay, east, north, outEast, outNorth, width,
-                    Math.Clamp((int)Math.Round(width / local.Pitch), 1, 25), Elevation: local.Elevation, Street: street);
+                yield return new(i, fit.Bay, east, north, outEast, outNorth, width,
+                    Math.Clamp((int)Math.Round(width / fit.Pitch), 1, 25), Elevation: fit.Elevation, Street: street);
                 continue;
             }
             var bay = NamedBay(building, outNorth, width);

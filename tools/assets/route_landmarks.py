@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _edges import edge_near
 from park_landmarks import GRAPH, Landmark, bvh, check_ribbon, cornice, write
 from wellington import prepare_mesh
 
@@ -393,7 +394,7 @@ if __name__ == "__main__":
         assert 750 <= tris <= 27000, (asset.name, tris)
         if asset.name in ('serpentine-bridge','memorial-gates'):
             bridge = asset.name == 'serpentine-bridge'
-            road = next(e for e in GRAPH['edges'] if e['id'] == ('west-carriage-drive' if bridge else 'constitution-hill'))
+            road = edge_near(GRAPH, 'west-carriage-drive' if bridge else 'constitution-hill', *asset.origin)
             points = [(p['e'],p['n'],p['h']) for p in road['points']]
             check_ribbon(asset,mesh,points,road['widthM'],4.5,(-5,5,-80,74) if bridge else (-3,25,-14,14))
         print(f'{asset.name}: {tris} triangles')
