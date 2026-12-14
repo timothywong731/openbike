@@ -18,7 +18,8 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
-from shapely import STRtree
+from shapely import STRtree, make_valid
+from shapely.errors import GEOSException
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
@@ -140,7 +141,12 @@ def plots(poly):
 
 def parts(geom):
     """The polygons of geom less slivers (opened by SLIVER_M) of MIN_AREA_M2 or more."""
-    geom = geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre").intersection(geom)   # a mitre regrows past a sharp corner
+    geom = make_valid(geom)   # a difference can leave a near-degenerate ring: GEOS then fails the intersection as non-noded
+    opened = geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre")
+    try:   # a mitre regrows past a sharp corner, so clip back to geom
+        geom = opened.intersection(geom)
+    except GEOSException:   # still non-noded: on a 1 mm grid, which nodes it robustly
+        geom = opened.intersection(geom, grid_size=1e-3)
     return [g for g in getattr(geom, "geoms", [geom]) if g.geom_type == "Polygon" and g.area >= MIN_AREA_M2]
 
 
