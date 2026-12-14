@@ -206,6 +206,23 @@ public static class NearbySite
         "osm-4806085" => "great-pagoda",
         "osm-4803632" => "palm-house",
         "osm-985173482" => "richmond-gate-lodge",
+
+        // W5 albert-bridge
+
+        // W5 barnes
+
+        // W5 richmond
+
+        // W5 albert-hall
+
+        // W5 ealing-broadway-trafalgar-square
+
+        // W5 task-10 (R1, R2)
+
+        // W5 task-11 (R3)
+
+        // W5 task-12 (R4, R5)
+
         _ => null
     };
 

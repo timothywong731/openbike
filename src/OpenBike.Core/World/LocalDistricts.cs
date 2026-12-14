@@ -18,6 +18,23 @@ public static class LocalDistricts
     [
         new("west", 517450, 179650, 525940, 181150, [LondonBay.WestHouse, LondonBay.Parade], 22,
             (b, tags, road, east, _, width, seed) => WestLondon.Style(b, tags, road, east, width, seed)),
+
+        // W5 albert-bridge
+
+        // W5 barnes
+
+        // W5 richmond
+
+        // W5 albert-hall
+
+        // W5 ealing-broadway-trafalgar-square
+
+        // W5 task-10 (R1, R2)
+
+        // W5 task-11 (R3)
+
+        // W5 task-12 (R4, R5)
+
     ];
 
     /// <summary>The first district whose box holds the point (west edges inclusive for east, exclusive for north, as WestLondon.InDistrict).</summary>
