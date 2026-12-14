@@ -933,31 +933,31 @@
    "files": [
     {
      "file": "castelnau-villa",
-     "height": 8.22,
+     "height": 6.62,
      "sign_base": 0,
      "roof": "gable",
      "storeys": 2,
-     "eaves": 6.8
+     "eaves": 6.06
     },
     {
      "file": "castelnau-villa-pair",
-     "height": 8.22,
+     "height": 6.62,
      "sign_base": 0,
      "roof": "gable",
      "storeys": 2,
-     "eaves": 6.8
+     "eaves": 6.06
     },
     {
      "file": "castelnau-stucco-villa",
-     "height": 8.22,
+     "height": 6.62,
      "sign_base": 0,
      "roof": "gable",
      "storeys": 2,
-     "eaves": 6.8
+     "eaves": 6.06
     },
     {
      "file": "castelnau-bay-villa",
-     "height": 10.82,
+     "height": 10.0,
      "sign_base": 0,
      "roof": "gable",
      "storeys": 3,
@@ -996,7 +996,7 @@
     {
      "file": "barnes-oriel-parade",
      "height": 10.46,
-     "sign_base": 32,
+     "sign_base": 40,
      "roof": "parapet",
      "storeys": 3,
      "eaves": 9.4
@@ -1018,7 +1018,7 @@
     {
      "file": "bush-stucco-shops",
      "height": 10.64,
-     "sign_base": 32,
+     "sign_base": 8,
      "roof": "parapet",
      "storeys": 3,
      "eaves": 9.6
@@ -1034,7 +1034,7 @@
     {
      "file": "bush-stucco-house",
      "height": 10.94,
-     "sign_base": 32,
+     "sign_base": 8,
      "roof": "parapet",
      "storeys": 3,
      "eaves": 9.9

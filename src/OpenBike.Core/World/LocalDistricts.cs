@@ -23,11 +23,11 @@ public static class LocalDistricts
 
         // W5 barnes
         new("barnes-village", 521740, 176120, 522445, 176690, [LondonBay.BarnesVillage, LondonBay.CastelnauVilla], 12,
-            (b, tags, _, _, north, width, seed) => Barnes.Style(b, tags, north, width, seed)),
+            (b, tags, _, east, north, width, seed) => Barnes.Style(b, tags, east, north, width, seed)),
         new("castelnau", 522355, 176690, 522935, 177980, [LondonBay.CastelnauVilla, LondonBay.BarnesVillage], 12,
-            (b, tags, _, _, north, width, seed) => Barnes.Style(b, tags, north, width, seed)),
+            (b, tags, _, east, north, width, seed) => Barnes.Style(b, tags, east, north, width, seed)),
         new("shepherds-bush-road", 523320, 178950, 523580, 179650, [LondonBay.BushTerrace], 14,
-            (b, tags, _, _, north, width, seed) => Barnes.Style(b, tags, north, width, seed)),
+            (b, tags, _, east, north, width, seed) => Barnes.Style(b, tags, east, north, width, seed)),
 
         // W5 richmond
 

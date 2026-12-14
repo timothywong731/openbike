@@ -576,7 +576,7 @@ public sealed class LondonFrontages
         // Cycle through all four distinct elevations in a row of shops, starting at a seeded offset.
         if (individual) style = unchecked(style + (uint)unit * ((styleSeed & 4) == 0 ? 1u : 3u));
         var variant = wall.Elevation ?? (roof is { } r ? (r == LondonRoof.Mansard ? 2 : 0) + (wall.Backdrop ? 0 : (int)(style & 1)) : (int)(style & 3));
-        if (wall.Bay == LondonBay.WestHouse && variant < 2) variant ^= bay & 1; // mirror each pair of front doors
+        if (wall.Bay is LondonBay.WestHouse or LondonBay.CastelnauVilla && variant < 2) variant ^= bay & 1; // mirror each pair of front doors
         // M12: the wall's units step five names on (sign % 8 steps 5 in 8), so neighbouring units never share a name: a block's eight
         // names in turn, or for food (LondonFacades.SignBlock: the cafe, dining-room or tea-room block by the unit's sign) names of
         // different blocks. A unit's bays keep its sign (Looks letters one of them).

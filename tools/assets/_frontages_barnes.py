@@ -1,16 +1,16 @@
 """W5 barnes: the route's local frontage families (LocalDistricts castelnau, barnes-village and shepherds-bush-road; Barnes.Style
 picks the elevation). Composed from frontages.py's Bay builders and look-only open photographs (content/urban/SOURCES.md, W5 barnes):
 
-CastelnauVilla: Castelnau's paired villas of the 1840s (Nos. 113/115 and their neighbours, geograph 3417208 and the Castelnau set on
-Commons): one house of a pair a bay, London stock brick between white stucco quoin pilasters, a semi-basement plinth with steps up to a
-raised ground floor of round-headed door and window in stucco rings, a first floor of two architraved sashes, a deep stucco eaves
-frieze and a shallow hipped slate roof with a dormer and the pair's chimney stack at the party wall. Two stock elevations (door left,
-then right: a pair reads mirrored where the plots alternate), the white-painted stucco house with its Doric porch, and the later
-three-storey house with a two-storey canted bay for the taller plots.
+CastelnauVilla: Castelnau's paired villas of the 1840s (Nos. 113/115 and their neighbours, geograph 3417208): one house of a pair a
+bay, London stock brick between white stucco quoin pilasters, a stucco plinth with steps up to a ground floor of round-headed door and
+window in stucco rings, a first floor of two architraved sashes, a deep stucco eaves frieze and a low hipped slate roof with the pair's
+chimney stack at the party wall, 6.6 m to the ridge to fit OSM's two-storey houses. Two stock elevations (door left, then right:
+LondonFrontages.Appearance alternates them along a wall, so a pair's two bays mirror), the white-painted stucco house with its Doric
+porch, and the three-storey house with a two-storey canted bay for the taller plots.
 
 BarnesVillage: Church Road and Barnes High Street (geograph 4837228, 2336468): two-storey shops (red brick under a tile-hung gable;
 painted stucco under a blocking course) and the three-storey parades by the Green (stock brick with red segmental arches under a
-shaped gable; red brick with a canted oriel through two floors under a coped parapet), painted timber shopfronts and awnings.
+shaped gable with its roof running back; red brick with a canted oriel through two floors under a coped parapet), painted timber shopfronts and awnings.
 
 BushTerrace: Shepherd's Bush Road's Victorian terraces (the street's Geograph photographs on Commons): shops under two storeys of stock brick or
 cream stucco, and the houses (many now hotels) over a semi-basement, a columned porch up its steps beside a two-storey cream canted
@@ -100,41 +100,45 @@ def rusticated(b, z0, z1):
         b.band(z, .035, .1, "shadow", inset=.04, back=.06)
 
 
-def hipped(b, foot, rise=1.42, stack_x=0.0, dormer_x=0.0, dormer="lead"):
-    """The villa's shallow hipped slate roof over deep eaves, one dormer and the pair's chimney stack at the party wall. The roofline
-    is a gable in the manifest (eaves at foot, its ridge under 2 m above)."""
+def hipped(b, foot, rise=.56, stack_x=0.0, dormer_x=None):
+    """The villa's low hipped slate roof over deep eaves (Castelnau's Italianate pitch, so the front fits OSM's two-storey height near
+    1:1), the pair's chimney stack at the party wall and, when dormer_x is given, a lead dormer. The roofline is a gable in the
+    manifest (eaves at foot, its ridge under 2 m above)."""
     width = b.width - .01
     run = rise * 1.75
     section = [(.62, foot - .02), (.62 - run, foot + rise), (-3.2, foot + rise), (-3.2, foot - .02)]
     b.add([(u, y, z) for u in (-width / 2, width / 2) for y, z in section],
           [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "slate")
-    b.box(dormer_x, -.47, foot + .1, .95, 1.0, 1.12, dormer)
-    b.sash(dormer_x, foot + .42, .55, .6, face=.12, rows=1, sill=False, lintel=False)
-    b.box(dormer_x, -.45, foot + 1.22, 1.08, 1.08, .08, "lead", bevel=.02)
-    b.stack(stack_x, -1.9, foot + .7, foot + 2.3)
+    if dormer_x is not None:
+        b.box(dormer_x, -.47, foot + .1, .95, 1.0, 1.12, "lead")
+        b.sash(dormer_x, foot + .42, .55, .6, face=.12, rows=1, sill=False, lintel=False)
+        b.box(dormer_x, -.45, foot + 1.22, 1.08, 1.08, .08, "lead", bevel=.02)
+    b.stack(stack_x, -1.9, foot + .3, foot + 1.3)
     b.roof_kind, b.foot, b.top = "gable", foot, foot + rise
 
 
 def villa(wall="stock", hand=-1, porched=False):
-    """CastelnauVilla, two storeys over a semi-basement: hand -1 the door on the left, +1 on the right."""
-    b = Bay(VILLA_W, 6.8, wall)
+    """CastelnauVilla, two storeys over a stucco plinth, 6.6 m to its ridge (most of Castelnau's houses are OSM's 6.4 m): hand -1 the
+    door on the left and the stack on the right, +1 mirrored. LondonFrontages.Appearance alternates 0 and 1 along a wall, so a pair's
+    two bays read doors outside, stacks paired at the party wall."""
+    b = Bay(VILLA_W, 6.06, wall)
     b.rows = 2
     door, window = hand * 1.75, -hand * 1.75
-    b.band(.02, .78, .17, "cream", back=.02)   # the semi-basement's stucco plinth
-    quoins(b, .78, 6.36)
-    steps(b, door, .8)
+    b.band(.02, .53, .17, "cream", back=.02)   # the stucco plinth
+    quoins(b, .55, 5.62)
+    steps(b, door, .55)
     if wall == "cream":
-        rusticated(b, .8, 3.05)
-    round_head(b, door, .86, 1.12, 2.2, door=True)
-    round_head(b, window, 1.2, 1.25, 1.82)
+        rusticated(b, .56, 2.95)
+    round_head(b, door, .6, 1.05, 2.05, door=True)
+    round_head(b, window, .9, 1.2, 1.75)
     if porched:
-        porch(b, door, .8, 3.86)
-    b.band(3.86, .12, .2, "cream")   # the first floor's sill course
+        porch(b, door, .55, 3.45)
+    b.band(3.55, .1, .2, "cream")   # the first floor's sill course
     b.dress = "architrave"
     for x in (door, window):
-        b.sash(x, 4.35, 1.15, 1.55, rows=3)
-    b.band(6.36, .44, .34, "cream" if wall != "cream" else "stone")   # the deep eaves frieze
-    hipped(b, 6.8, stack_x=-hand * (b.width / 2 - .7), dormer_x=door)
+        b.sash(x, 3.9, 1.1, 1.4, rows=3)
+    b.band(5.62, .4, .34, "cream" if wall != "cream" else "stone")   # the deep eaves frieze
+    hipped(b, 6.06, stack_x=-hand * (b.width / 2 - .7))
     return b
 
 
@@ -156,7 +160,7 @@ def bay_villa(wall="stock", hand=1):
     for x in (door, window - .7, window + .7):
         b.sash(x, 7.0, .95, 1.45, rows=2)
     b.band(8.96, .44, .34, "cream")
-    hipped(b, 9.4, stack_x=-hand * (b.width / 2 - .7), dormer_x=window)
+    hipped(b, 9.4, rise=.6, stack_x=-hand * (b.width / 2 - .7))
     return b
 
 
@@ -171,9 +175,13 @@ def village_shop(gable):
         # A three-light window, then the gable: hung tiles under white bargeboards, a small light and a finial at the apex.
         b.sash(0, 4.3, 2.5, 1.45, frame="sash", cols=3, rows=2)
         b.band(5.98, .22, .26, "stone")
+        # The hung tiles are darker than the brick below, kicked out in three shadow courses.
         apex, eave = 7.7, 6.2
         b.add([(x, y, z) for y in (-1.5, .05) for x, z in [(-2.35, eave), (2.35, eave), (0, apex)]],
-              [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "terra")
+              [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "darkbrick")
+        for z in (6.5, 6.85, 7.2):
+            half = 2.35 * (apex - z - .05) / (apex - eave) - .14
+            b.box(0, .06, z, 2 * half, .04, .05, "wine")
         for side in (-1, 1):
             b.beam((side * 2.45, .1, eave - .02), (0, .1, apex + .06), .09, "sash", 4)
         b.box(0, .1, apex - .05, .12, .12, .45, "sash")
@@ -231,6 +239,9 @@ def village_parade(oriel):
               [tuple(range(n)), tuple(reversed(range(n, 2 * n)))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)], wall)
         for (xa, za), (xc, zc) in zip(shape[2:-1], shape[3:]):
             b.beam((xa, .23, za + .04), (xc, .23, zc + .04), .06, "cream", 4)
+        # The roof behind it runs back from the street, its slates seen past the gable's shoulders.
+        b.add([(x, y, z) for y in (-.05, -2.6) for x, z in [(-2.25, base), (2.25, base), (0, base + 1.75)]],
+              [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "slate")
         b.box(0, .2, base + .55, .8, .06, .8, "reveal")
         b.cut_glass(0, base + .6, .7, .7, .232)
         b.roof_kind, b.foot, b.top = "gable", base, base + 1.9
@@ -242,7 +253,7 @@ def bush_shop(stucco):
     wall = "cream" if stucco else "stock"
     b = Bay(TERRACE_W, 9.6, wall)
     b.rows = 3
-    b.shop(TERRACE_W - .6, 3.4, fabric=not stucco, display="produce" if not stucco else "fashion")
+    b.shop(TERRACE_W - .6, 3.4, fabric=not stucco, display="produce" if not stucco else "bakery")
     b.band(4.14, .2, .24, "cream")
     for k, (z, h) in enumerate(((4.75, 1.9), (7.5, 1.4))):
         b.dress = "architrave" if k == 0 else None   # plain stone lintels on the second floor, under the cornice
@@ -294,11 +305,11 @@ MODELS = {
     "bush-bay-house": lambda: bush_house(False, 1),
     "bush-stucco-house": lambda: bush_house(True, -1),
 }
-# Sign rows (frontage_signs.py, eight names a block): the shops read the kit's food and general blocks. The houses carry no fascia,
+# Sign rows (frontage_signs.py, eight names a block: pubs 0, cafés 8, ... books and records 40, grocers 56): the shops read their display's block. The houses carry no fascia,
 # but a lettered family keeps the pub block (0) for its pub fronts only, so they name their row's blocks.
 FAMILIES = {
     "CastelnauVilla": [(name, 0) for name in list(MODELS)[:4]],
-    "BarnesVillage": list(zip(list(MODELS)[4:8], (8, 40, 56, 32))),
-    "BushTerrace": list(zip(list(MODELS)[8:], (56, 32, 56, 32))),
+    "BarnesVillage": list(zip(list(MODELS)[4:8], (8, 40, 56, 40))),   # cafés, books, grocers, records (the books block)
+    "BushTerrace": list(zip(list(MODELS)[8:], (56, 8, 56, 8))),        # grocers, cafés
 }
 OWN_ROOFS = {"CastelnauVilla", "BarnesVillage", "BushTerrace"}

@@ -60,14 +60,41 @@ public class W5BarnesTests
     public void A_west_wall_keeps_its_neighbourhood_front()
     {
         if (!London.Available) return;
-        // An Ealing shop in the west district (osm-26748611, Springbridge Road): its procedural front as it was before W5.
-        var (b, walls) = Walled("osm-26748611");
-        var wall = walls.Single(w => w.Index == 0);
-        Assert.Equal(LondonBay.LowShop, wall.Bay);
+        // An Ealing Broadway parade (osm-96400092's wall 3): Parade is one of the west district's own families, so only the guard's
+        // west exception leaves it its procedural front, as it was before W5.
+        var (b, walls) = Walled("osm-96400092");
+        var wall = walls.Single(w => w.Index == 3);
+        Assert.Equal(LondonBay.Parade, wall.Bay);
         var front = WestElevation.StreetFront(b, wall, Facades.Value.Tags(b.Id), default, (float)b.HeightM);
         Assert.NotNull(front);
-        Assert.Equal(1230, front.Mesh.Indices.Length);
-        Assert.Equal(2460, front.Mesh.Positions.Length);
+        Assert.Equal(618, front.Mesh.Indices.Length);
+        Assert.Equal(1236, front.Mesh.Positions.Length);
+    }
+
+    [Fact]
+    public void The_district_is_the_buildings_not_the_walls()
+    {
+        if (!London.Available) return;
+        // A Shepherds Bush Road shop's wall moved past the box's east edge: the building's district (its first footprint point, as
+        // LondonFrontages.Walls picks it) still keeps the neighbourhood front off its BushTerrace wall.
+        var (b, walls) = Walled("osm-148755899");
+        var wall = walls.First(w => w.Bay == LondonBay.BushTerrace) with { East = 523600 };
+        Assert.Null(LocalDistricts.At(wall.East, wall.North));
+        Assert.Null(WestElevation.StreetFront(b, wall, Facades.Value.Tags(b.Id), default, 6));
+    }
+
+    [Fact]
+    public void A_semi_detached_pair_mirrors_about_its_party_wall()
+    {
+        if (!London.Available) return;
+        // A Castelnau pair's 14.2 m front: elevation 0 (door left, stack right), then 1 (door right, stack left).
+        var (b, walls) = Walled("osm-689323227");
+        var wall = walls.Single(w => w.Index == 0);
+        Assert.Equal((LondonBay.CastelnauVilla, 2), (wall.Bay, wall.Count));
+        var kit = FrontageKit.Parse(File.ReadAllText(Path.Combine(London.Dir, "..", "..", "assets", "manifest", "frontages.json")))
+            .Families.ToDictionary(f => f.Bay);
+        Assert.Equal([0, 1], LondonFrontages.Looks(wall, LondonFrontages.AppearanceSeed(b.Id), Facades.Value.Tags(b.Id), kit, walls)
+            .Select(l => l.Variant));
     }
 
     [Theory]
