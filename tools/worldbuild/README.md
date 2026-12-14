@@ -263,6 +263,33 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - london_p1 (2026-12-08): 562 KB, 5495 buildings (wave G: 5496 before building=no stopped extruding) (51 pubs); Gloucester Place 150 (54 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
   37, Park Lane 34, Knightsbridge 32, Oxford Street 28, Marylebone Road 27, Whitehall 26, Piccadilly 16, Portman Square 13.
 
+## Audit (`audit_route.py`)
+
+Finds what a route's real surroundings have and the game does not draw, from EA LiDAR and OSM. Run it from `tools/worldbuild` with the worldbuild environment and a built `game/world_data/london_p1`:
+
+```powershell
+python -m worldbuild.audit_route canary-wharf        # one route (--area, --world, --raw override the defaults)
+foreach ($r in (Get-Content ../../game/world_data/london_p1/routes.json | ConvertFrom-Json).id) { python -m worldbuild.audit_route $r }
+```
+
+A route takes 10-30 s. An unknown id lists the valid ones and writes nothing. LiDAR tiles for the route are fetched into `data/raw/` on first use.
+
+Output is `build/audit/<route-id>.csv` and `.md` (gitignored). CSV columns: `route, along_m, e, n, kind, severity, detail, live_url`, sorted by `along_m`. Severity is 1-3, 3 worst. The `.md` ranks the findings, and each `live_url` opens the spot in the live viewer below.
+
+- `empty_frontage`: 6-40 m from the centreline, a 1 m cell standing 3 m or more over the DTM, on flat roof-like ground (at least 70% of the cluster within 0.5 m of its 3x3 median), with no game footprint, site or tree over it. Clustered at 60 m² or more. Severity by area: 150 m² is 2, 400 m² is 3.
+- `deck`: an OSM walkway that is a bridge, layer 1 or more, or level 1 or more, where the LiDAR surface is 2.5 m or more over the game's ground (3.5 is 2, 5 is 3). Ways mostly on a road the game raises are the game's own bridge and are skipped.
+- `sunken`: a closed `area=yes` walkway, steps, or a negative level or layer, not already drawn, whose DTM is 2.5 m or more below the street (same severity steps). The street height is the route's at the way's nearest point. The middle rule: the drop must also beat, by 1 m, the median of (route height minus game ground) over route points within 60 m of the way. That is 0 where the game burns the road in, so it only drops ways where the route rides a deck over lower game ground.
+
+Knobs are constants at the top of the module. `TALL_M` (3.0) and `FRONTAGE_FAR_M` (40) are the spec's and fixed. The rest were tuned against the acceptance tests in `tests/test_audit_route.py` (One/Five Canada Square and Adams Plaza Bridge decks, Adams Plaza sunken, Cable Street frontage, Hyde Park canopy not flagged): `MIN_FLAT` went from 0.6 to 0.7, because Kensington Gardens woodland reached 0.62 on flat fraction. `BRIDGE_SIDE_M` (8.0) widens raised roads past the carriageway, because the game's bridge models carry the sidewalks. `PLACED_PAD_M`, `SITE_RADIUS_M`, `GENUS_CROWN_M` and `tree_radius` set what counts as drawn or tree.
+
+Limits:
+- Hand-placed `game/world/london_p1/*.tscn` content is not read, so something placed only there still shows as missing.
+- London Bridge is not a road in the graph, so its decks are real gaps, not false positives.
+- Neighbouring gaps merge into one cluster, which can be large (17,000 m² near Cabot Square).
+- Road bridges outside the 8 m margin can still show footway decks (Blackfriars approaches).
+
+Google is look-only (index contract 6): open a `live_url` through `london_live.py` to see a spot, and never save, trace or measure what Google shows. The audit itself never calls Google.
+
 ## Live London views
 
 Run `python -m worldbuild.london_live` from `tools/worldbuild` with the worldbuild environment and a built `game/world_data/london_p1`. Open [the local viewer](http://127.0.0.1:8769/) in a WebGL 2 browser. Press Ctrl+C in the terminal to stop it. Choose another port with `--port`.
