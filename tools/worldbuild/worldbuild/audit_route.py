@@ -37,6 +37,8 @@ DECK_GAP_M = 2.5
 SUNKEN_DROP_M = 2.5
 PLACED_PAD_M = 1.5
 SITE_RADIUS_M = 8.0
+# The graph/chunk widths are carriageway only; the game's bridge models carry the sidewalks and parapets.
+BRIDGE_SIDE_M = 8.0
 GENUS_CROWN_M = 5.0
 HEADER = ("route", "along_m", "e", "n", "kind", "severity", "detail", "live_url")
 
@@ -247,7 +249,7 @@ def _sites(node):
 
 def raised_roads(world: Path, bbox):
     """The game's raised roads (bridge decks): segments of the chunk roads and the graph's ridden edges with an end over
-    DECK_GAP_M above the game's ground, buffered by half their width plus PLACED_PAD_M."""
+    DECK_GAP_M above the game's ground, buffered by half their width plus BRIDGE_SIDE_M."""
     e0, n0, e1, n1 = bbox
     roads = [(r["width_m"], np.asarray(r["points"], dtype=float)[:, :3]) for _, _, c in _chunks(world, bbox) for r in c[3]]
     roads += [(g["widthM"], np.asarray([(q["e"], q["n"], q["h"]) for q in g["points"]]))
@@ -256,7 +258,7 @@ def raised_roads(world: Path, bbox):
     for width, q in roads:
         up = q[:, 2] - game_ground(world, q[:, :2]) > DECK_GAP_M   # NaN (no chunk) is never raised
         for i in np.flatnonzero(up[:-1] | up[1:]):
-            parts.append(shapely.buffer(LineString(q[i:i + 2, :2]), width / 2 + PLACED_PAD_M))
+            parts.append(shapely.buffer(LineString(q[i:i + 2, :2]), width / 2 + BRIDGE_SIDE_M))
     return shapely.union_all(parts)
 
 
