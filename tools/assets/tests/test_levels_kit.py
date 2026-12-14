@@ -15,6 +15,7 @@ URBAN = ROOT / "game/assets/models/urban"
 BUDGET = {"parapet-glass": 400, "parapet-steel": 400, "balustrade-stone": 400, "wall-coping": 400, "deck-pier": 300, "stair-flight": 900}
 RUNS = [n for n in BUDGET if n != "deck-pier"]   # tiled end to end along +X from the origin, x 0..1
 RISE = {"stair-flight": .6}                      # what one unit climbs along its run
+SOFFIT = .2                                      # the stair waist's soffit under its first riser's foot (levels_kit.SOFFIT)
 GLBS = [n + s for n in BUDGET for s in ("", "-lod1")]
 
 
@@ -46,16 +47,17 @@ def test_frame_length_and_heights(name):
     lo, hi = pos.min(0), pos.max(0)
     part = name.removesuffix("-lod1")
     assert hi[0] - lo[0] == pytest.approx(1.0, abs=.02), (name, lo, hi)
-    if part == "deck-pier":   # centred on its point, origin at its top (the deck soffit), 1 m down
+    if part == "deck-pier":   # centred on its point, standing on y 0, 1 m up to the soffit (R24)
         assert np.abs(lo[[0, 2]] + hi[[0, 2]]).max() < 1e-3, (name, lo, hi)
-        assert (hi[1], lo[1]) == (pytest.approx(0, abs=1e-3), pytest.approx(-1, abs=1e-3)), (name, lo, hi)
+        assert (lo[1], hi[1]) == (pytest.approx(0, abs=1e-3), pytest.approx(1, abs=1e-3)), (name, lo, hi)
         return
-    assert lo[0] == pytest.approx(0, abs=1e-3) and lo[1] == pytest.approx(0, abs=1e-3), (name, lo)
+    floor = -SOFFIT if part == "stair-flight" else 0   # the stair's waist hangs under its origin (R23)
+    assert lo[0] == pytest.approx(0, abs=1e-3) and lo[1] == pytest.approx(floor, abs=1e-3), (name, lo)
     assert abs(lo[2] + hi[2]) < 1e-3, (name, "centred across the run", lo, hi)
     if part == "stair-flight":
         assert hi[2] - lo[2] == pytest.approx(3.0, abs=.02), (name, lo, hi)
-        treads = pos[(np.abs(pos[:, 2]) < 1.4) & (pos[:, 0] > .01) & (pos[:, 0] < .99)]   # between the strings, off their square ends
-        assert treads[:, 1].max() == pytest.approx(.6, abs=.02), name
+        treads = pos[(pos[:, 0] > .01) & (pos[:, 0] < .99)]   # the steps: the strings and the waist end square at x 0 and 1
+        assert treads[:, 1].max() == pytest.approx(.6, abs=.02), name   # the top tread: no handrail or post stands over them (R23)
     elif part == "wall-coping":
         assert hi[1] == pytest.approx(.35, abs=.02), (name, hi)
     else:
@@ -64,12 +66,12 @@ def test_frame_length_and_heights(name):
 
 @pytest.mark.parametrize("name", [n + s for n in RUNS for s in ("", "-lod1")])
 def test_units_tile_end_to_end(name):
-    """The far end's section, lowered by the unit's rise, is part of the near end's: the next unit carries every member on."""
+    """The far end's section, lowered by the unit's rise, is part of the near end's: the next unit carries every member on (the stair's
+    strings and sloping soffit too)."""
     pos = read(name)[0]
     rise = RISE.get(name.removesuffix("-lod1"), 0)
     def section(x, dy=0.0):
         at = pos[np.abs(pos[:, 0] - x) < 1e-3]
-        at = at[at[:, 1] >= dy - 1e-3]
         return {(round(y - dy, 3), round(z, 3)) for _, y, z in at}
     far, near = section(pos[:, 0].max(), rise), section(0.0)
     assert far and far <= near, (name, sorted(far - near)[:8])

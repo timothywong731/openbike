@@ -194,10 +194,10 @@ of one to three (were four). The leaf is a fresher green (#4f8030, under #2f4f1a
 original OpenBike geometry from `tools/assets/levels_kit.py` (no source file; run `python tools/assets/build_assets.py levels_kit`).
 They are generic forms: a steel-framed glass parapet with a stainless handrail, a painted steel bar parapet, Portland stone vase
 balusters on a plinth, a saddleback granite coping, a round painted steel pier under a bearing plate, and a York stone stair flight
-with dark contrasting nosings between concrete strings and painted handrails. No photograph, drawing or third-party model was
+with dark contrasting nosings on a sloping waist between concrete strings (no handrails: the game scales a unit's height). No photograph, drawing or third-party model was
 used, and Google was not consulted. Each is a 1 m unit that the game tiles along the decks, stairs and sunken-square rims of
 `levels.json` (OpenStreetMap, ODbL; Environment Agency LiDAR, OGL v3); the frame each part uses is in the script's docstring and
-`game/assets/manifest/levels-kit.json`. Triangles (LOD0/LOD1): balustrade 400/136, steel parapet 172/84, stair flight 172/60, pier
+`game/assets/manifest/levels-kit.json`. Triangles (LOD0/LOD1): balustrade 400/136, steel parapet 172/84, stair flight 96/40, pier
 116/44, glass parapet 76/36, coping 44/20; qa_check passed with no errors on all 12.
 
 ## The Mall's garden wall
