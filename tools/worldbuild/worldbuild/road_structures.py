@@ -157,9 +157,12 @@ def read_edge(edge, ways, dtm, dsm):
     _, nrm = _frame(xy)
     q = max(0.0, w / 2 - 0.75)
     across = np.linspace(-q, q, SURF_N) if q > 0 else np.zeros(1)
-    surf = np.nanmin(np.stack([dsm(xy + nrm * o) for o in across]), axis=0) if len(xy) else np.zeros(0)
+    stack = np.stack([dsm(xy + nrm * o) for o in across]) if len(xy) else np.zeros((1, 0))
+    with np.errstate(all="ignore"):
+        surf = np.nanmin(stack, axis=0)
+        med = np.nanmedian(stack, axis=0)
     side = np.stack([np.stack([dtm(xy + sgn * nrm * (w / 2 + d)) for d in SIDE_M], axis=1) for sgn in (1, -1)], axis=1)
-    return {"xy": xy, "s": s, "h": h, "w": w, "nrm": nrm, "dtm": dtm(xy), "surf": surf, "side": side,
+    return {"xy": xy, "s": s, "h": h, "w": w, "nrm": nrm, "dtm": dtm(xy), "surf": surf, "med": med, "side": side,
             "own": ways.own(xy, w / 2, edge["roadName"])}
 
 
@@ -184,7 +187,7 @@ def deck_surface(surf):
 def classify(edge, r, ways, over):
     """Sites along one edge: [{kind, a, b (sample indices), ...}]. over: STRtree of the lines crossing over roads (railways and
     other roads' bridges) with their tags."""
-    xy, h, s, dtm, surf, w = r["xy"], r["h"], r["s"], r["dtm"], r["surf"], r["w"]
+    xy, h, s, dtm, surf = r["xy"], r["h"], r["s"], r["dtm"], r["surf"]
     n = len(xy)
     tags = [ways.tags[i] if i >= 0 else {} for i in r["own"]]
     sites = []
@@ -251,8 +254,14 @@ def site_error(site, r):
     """The game road's height error over the site, m: against the deck's surface on a bridge, the DTM elsewhere."""
     a, b = site["a"], site["b"]
     h = r["h"][a:b]
-    if site["kind"] == "bridge":
-        ref = deck_surface(r["surf"])[a:b]
+    if site["kind"] == "bridge":   # the deck's own surface: the DSM's median across it, through-views (water, rails) dropped
+        med = r["med"]
+        lo, hi = max(a - 1, 0), min(b, len(med) - 1)
+        ends = [med[lo] if np.isfinite(med[lo]) else r["h"][lo], med[hi] if np.isfinite(med[hi]) else r["h"][hi]]
+        ref = med[a:b].copy()
+        ref[ref < np.interp(np.arange(a, b), [lo, hi], ends) - VOID_M] = np.nan
+        d = h - ref
+        return float(np.nanmedian(d)) if np.isfinite(d).any() else float("nan")
     elif site["kind"] in ("underpass", "embankment", "cutting"):
         ref = r["dtm"][a:b]
     else:
@@ -546,7 +555,6 @@ def _gaps_closed(mask, min_n):
 
 def build_layer(area, wd, raw, log=print):
     """road_structures.json's dict, and the grass the banks take: {chunk id: [(e, n)]} cells (painted by paint_banks)."""
-    from shapely.ops import unary_union
     wd, raw = Path(wd), Path(raw)
     graph, ways, over, struct = load(area, wd, raw)
     dtm, dsm = sampler(raw, "dtm"), sampler(raw, "dsm")
@@ -883,23 +891,57 @@ def climbs(graph, routes):
     return out
 
 
-FIX = {"bridge": "deck structure: slab and soffit, {parapet} parapets, abutments and wing walls, piers clear of what it spans",
-       "underpass": "span drawn over the road: deck, parapets and portal walls either side (headroom from the DSM)",
-       "tunnel": "covered run drawn as a span over the road with portal walls",
-       "embankment": "bank painted grass with a shrub fringe at the toe; W-beam barrier at the verge",
-       "cutting": "retaining wall where the side rises within 3 m of the kerb, else a grass bank",
-       "grade": "kept: real hill (profile within its grade limit)", "bump": "eased out (draping noise)"}
+def _drawn(layer):
+    """Per layer kind, an STRtree of its pieces' lines (BNG) and the pieces."""
+    out = {}
+    for k, key in (("decks", "line"), ("spans", "line"), ("walls", "line"), ("banks", "toe"), ("barriers", "line")):
+        items = [x for x in layer[k] if len(x[key]) >= 2]
+        out[k] = (STRtree([LineString([p[:2] for p in x[key]]) for x in items]) if items else None, items)
+    return out
+
+
+def _fix(kind, r, a, b, err_after, drawn, err_before):
+    """What 1.4 did at a survey site: the layer's pieces within 12 m of it, the profile change."""
+    geom = LineString(r["xy"][a:max(b, a + 2)]) if b - a >= 2 else shapely.points(r["xy"][a]).buffer(1)
+    def near(k):
+        tree, items = drawn[k]
+        return [items[i] for i in tree.query(geom, predicate="dwithin", distance=12.0)] if tree is not None else []
+    num = isinstance(err_after, float) and isinstance(err_before, float)
+    moved = f"; road moved {err_before:+.2f} -> {err_after:+.2f} m" if num and abs(err_after - err_before) >= 0.1 else ""
+    if kind == "bridge":
+        if fitted(r["xy"][a:b], modelled=True).any():
+            return "heritage bridge model (hand-fitted deck): unchanged"
+        d = near("decks")
+        if d:
+            x = d[0]
+            return (f"deck drawn ({x['over']}): slab, soffit, {x['parapet']} parapets, " + ("abutments, " if any(x["ends"]) else "")
+                    + f"{len(x['piers'])} piers" + moved)
+        return "no deck drawn (under 2.5 m over the ground, or a heritage model: the road on fill)" + moved
+    if kind in ("underpass", "tunnel"):
+        sp = near("spans")
+        if sp:
+            return f"bridge over drawn ({sp[0]['over']}): deck, soffit {sp[0]['soffit'] - float(np.nanmax(r['h'][a:b])):.1f} m up, abutment walls, parapets"
+        return "nothing drawn: no railway or bridge way over it in OSM with 3 m headroom (trees, a canopy or a footbridge the kit already has)"
+    if kind == "embankment":
+        bits = [k for k in ("banks", "barriers") if near(k)]
+        return ("shrub fringe at the toe" if "banks" in bits else "") + (" and W-beam" if "barriers" in bits else "") or \
+            "none (a basement area, a building or a junction beside it, or shorter than 6 m)"
+    if kind == "cutting":
+        return "retaining wall" if near("walls") else "none (a bank kept as ground, or a building's wall beside the road)"
+    if kind == "grade":
+        return "kept: a real hill, within the network's 12 % limit" + moved
+    if kind == "bump":
+        return ("eased out" if num and abs(err_after) < abs(err_before) - 0.1 else "kept (a sag or crest longer than draping noise)")
+    return ""
 
 
 def write_survey(path, before, after, routes_before, routes_after, layer):
-    """survey.md: every flagged site on the rideable edges (before: survey of the graph as it was; after: as rebuilt)."""
+    """survey.md: every flagged site on the rideable edges (before: the survey of the graph as it was; after: as rebuilt)."""
     from collections import Counter
 
     from .geo import bng_to_wgs84
     after_by = {e["id"]: (e, r, s) for e, r, s in after}
-    decks = {}
-    for d in layer["decks"]:
-        decks.setdefault(d["edge"], []).append(d)
+    drawn = _drawn(layer)
     rows = []
     for e, r, sites in before:
         a_e = after_by.get(e["id"])
@@ -909,19 +951,14 @@ def write_survey(path, before, after, routes_before, routes_after, layer):
             lat, lon = bng_to_wgs84(*r["xy"][m])
             err_after = ""
             if a_e is not None and len(a_e[1]["h"]) == len(r["h"]):
-                y = dict(x)
-                err_after = round(site_error(y, a_e[1]), 2)
-            fix = FIX.get(x["kind"], "")
-            if x["kind"] == "bridge":
-                p = next((d["parapet"] for d in decks.get(e["id"], []) if True), "concrete")
-                fix = fix.format(parapet=p)
-                if fitted(r["xy"][a:b], modelled=True).any():
-                    fix = "heritage bridge model (hand-fitted deck): unchanged"
-            if x["kind"] == "bump" and err_after != "" and abs(err_after) >= abs(x["error"]) - 0.05:
-                fix = "kept (sag or crest longer than the noise filter)"
-            rows.append((abs(x["error"]) if x["error"] == x["error"] else 0, x["kind"], e["roadName"], e["id"], round(r["s"][a]),
-                         round((b - a) * STEP_M), f"{lat:.5f},{lon:.5f}", x["src"], x["error"], err_after, fix,
-                         {k: v for k, v in x.items() if k in ("side", "drop", "grade", "over")}))
+                err_after = round(site_error(dict(x), a_e[1]), 2)
+            err_before = x["error"]
+            if x["kind"] == "bridge" and fitted(r["xy"][a:b], modelled=True).any():
+                err_before = err_after = "n/a"   # hand-fitted (bridges.SPANS): the DSM there sees towers, arches and lamps
+            rows.append((abs(x["error"]) if isinstance(err_before, float) and x["error"] == x["error"] else 0, x["kind"], e["roadName"],
+                         e["id"], round(r["s"][a]), round((b - a) * STEP_M), f"{lat:.5f},{lon:.5f}", x["src"], err_before, err_after,
+                         _fix(x["kind"], r, a, b, err_after, drawn, err_before),
+                         ", ".join(f"{k} {v}" for k, v in x.items() if k in ("side", "drop", "grade", "size", "over"))))
     rows.sort(key=lambda t: (t[1], -t[0]))
     count = Counter(t[1] for t in rows)
     lines = ["# Road structures survey, release 1.4", "",
@@ -932,7 +969,8 @@ def write_survey(path, before, after, routes_before, routes_after, layer):
              "## Counts by type", "", "| type | sites |", "| --- | --- |"]
     lines += [f"| {k} | {v} |" for k, v in sorted(count.items())]
     lines += ["", "## Structures written (road_structures.json)", "", "| layer | count |", "| --- | --- |"]
-    lines += [f"| {k} | {v} |" for k, v in layer["counts"].items()]
+    for k, v in layer["counts"].items():
+        lines += [f"| {kk} barrier metres | {vv} |" for kk, vv in v.items()] if isinstance(v, dict) else [f"| {k} | {v} |"]
     lines += ["", "## Climb and descent per route (m)", "", "| route | km | climb before | climb after | descent before | descent after |",
               "| --- | --- | --- | --- | --- | --- |"]
     cb, ca = climbs(*routes_before), climbs(*routes_after)
