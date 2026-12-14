@@ -17,8 +17,9 @@ Blender's own Python has none. Logs in build/asset-logs/<script>.log; the GLBs a
 modified since it started. QA runs the vendored qa_check on every GLB in one Blender
 (qa_batch.py) and gates floating parts, inside-out parts, z-fighting pairs and qa_check's error count against
 tools/assets/qa_allowlist.json: a GLB missing from the list is allowed none, so every new asset must pass qa_check outright; the list
-records the known counts of older assets, and a count above its allowance fails. Review sheets: review_sheet.py. Exit 1 when a
-script, the QA gate, the sheets or the tests fail.
+records the known counts of older assets, and a count above its allowance fails. Review sheets: review_sheet.py, and
+lettering_sheet.py for the inscriptions logged in build/lettering/*.jsonl. Exit 1 when a script, the QA gate, the sheets or the
+tests fail.
 """
 import argparse
 import json
@@ -37,7 +38,7 @@ MODELS = ROOT / "game/assets/models"
 ALLOWLIST = HERE / "qa_allowlist.json"
 BLENDER = "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"
 # Not asset builds: helpers, the QA and review tools, this file.
-HELPERS = {"build_assets", "glb_inspect", "qa_check", "qa_import", "qa_batch", "review_sheet", "turntable",
+HELPERS = {"build_assets", "glb_inspect", "qa_check", "qa_import", "qa_batch", "review_sheet", "lettering_sheet", "turntable",
            "civic", "london_landmarks"}   # london_landmarks: only the facade helpers horse_guards.py imports since M11
 # Asset scripts that need inputs outside the repository: run by hand (see each script's docstring).
 EXTERNAL = {"people": "needs Kenney's Animated Characters pack unzipped (CC0): run it by hand, see its docstring"}
@@ -170,6 +171,14 @@ def main(argv=None):
         print(f"[review] {len(sheets)} sheet(s) in {a.review_dir}" + ("" if code == 0 else " FAILED (build/asset-logs/review.log)"))
         if code:
             failed.append("review sheets failed")
+    lettering = sorted(str(p) for p in (ROOT / "build/lettering").glob("*.jsonl"))
+    if a.sheets and lettering:
+        Path(a.review_dir).mkdir(parents=True, exist_ok=True)
+        code = blender(a.blender, HERE / "lettering_sheet.py", a.review_dir, *lettering, log=logs / "lettering.log")
+        print(f"[lettering] {len(lettering)} sheet(s) in {a.review_dir}"
+              + ("" if code == 0 else " FAILED (build/asset-logs/lettering.log)"))
+        if code:
+            failed.append("lettering sheet failed")
     if a.tests:
         code = subprocess.run([sys.executable, "-m", "pytest", "tools/assets/tests", "-q"], cwd=ROOT).returncode
         if code:

@@ -48,3 +48,7 @@ def test_the_allow_list_is_sorted_and_names_shipped_glbs():
     for glb, counts in glbs.items():
         assert (ba.ROOT / glb).exists(), f"{glb} is allowed counts but no longer exists: drop it"
         assert counts and set(counts) <= set(ba.METRICS) and all(v > 0 for v in counts.values()), glb
+
+
+def test_lettering_sheet_is_a_helper_not_an_asset():
+    assert "lettering_sheet" in ba.HELPERS and "lettering_sheet" not in ba.scripts()
