@@ -6,9 +6,9 @@ roof; five storeys, nineteen bays; the end pairs of bays set forward slightly un
 London to use the French pavilion roof"; the ground floor rusticated with a central entrance; windows arched except on the third
 floor; first floor with pilasters between the windows and carved spandrels with portrait heads; second-floor windows corniced on
 carved consoles, pedimented in the pavilions; the fourth floor like the first but lower; a rich cornice; continuous first- and
-second-floor balconies. Look-only open photographs (not traced or measured): Geograph 5351748 "Grosvenor Hotel, Victoria"
-(CC BY-SA 2.0, the Wikipedia article's photograph) and Wikimedia Commons Category:Grosvenor_Hotel,_Victoria. Street View was not
-consulted.
+second-floor balconies. Photographic references, look-only (not traced or measured; not opened while this model was built, so
+a game capture should still be compared with them): Geograph 5351748 "Grosvenor Hotel, Victoria" (CC BY-SA 2.0, the photograph of
+Wikipedia's "The Clermont, Victoria") and Wikimedia Commons Category:Grosvenor_Hotel,_Victoria. Street View was not consulted.
 Heights from chelsea_bridge_palace_survey.json and the EA 1 m LiDAR DSM sampled over the footprint: the main block's flat mansard top
 at ground + 31.8 (the survey's eaves, 36.91 OD), the two pavilion roofs peaking at ground + 41.6 over 6 x 14 m platforms (the
 survey's top, 46.8 OD, is their iron cresting), about 12 m wide each; the main block about 20 m deep (24 m at the Terminus Place
