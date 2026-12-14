@@ -35,6 +35,7 @@ def test_read_takes_clockwise_outers_and_their_holes(tmp_path):
     assert [k for k, _ in got] == ["os-ABC-1"]
     assert got[0][1].area == 400 - 100
     assert ob.read((100, 100, 200, 200), tmp_path / "TQ_Building.shp") == []
+    assert ob.read((-1, -1, 30, 30), tmp_path / "TQ_Building.shp", tiles={"1_0"}) == []
 
 
 def _trees(osm=(), roads=()):
@@ -80,7 +81,7 @@ def test_infill_adds_only_what_osm_lacks(monkeypatch):
                 ("os-B", box(40, 10, 50, 20)),     # nothing in OSM: added
                 ("os-C", box(70, 10, 80, 20)),     # nothing in OSM, but the LiDAR sees no structure: no building
                 ("os-D", box(100, 10, 110, 20))]   # OSM's extruded building
-    monkeypatch.setattr(ob, "read", lambda bbox, shp: os_polys)
+    monkeypatch.setattr(ob, "read", lambda bbox, shp, tiles=None: os_polys)
     monkeypatch.setattr(ob, "osm_footprints", lambda index: [box(10, 10, 20, 20), box(100, 10, 110, 20)])
     monkeypatch.setattr(ob.buildings, "rise", lambda p, dtm, dsm: (5.0, 1.2 if p.bounds[0] >= 70 and p.bounds[0] < 90 else 9.4))
     osm_b = {"id": "osm-1", "footprint": [[100, 10], [110, 10], [110, 20], [100, 20]]}

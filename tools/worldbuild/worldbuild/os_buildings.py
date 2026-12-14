@@ -71,8 +71,9 @@ def _rings(buf, at):
     return [Polygon(p.exterior, [h for h in holes if p.contains(Polygon(h).representative_point())]) for p in polys]
 
 
-def read(bbox, shp=SHP):
-    """[(id, Polygon)] of the OS buildings whose box meets bbox (BNG e0, n0, e1, n1); id `os-<OS feature ID>`."""
+def read(bbox, shp=SHP, tiles=None):
+    """[(id, Polygon)] of the OS buildings whose box meets bbox (BNG e0, n0, e1, n1) and, given `tiles` (a set of chunk ids), whose
+    box centre lies in one of them; id `os-<OS feature ID>`."""
     shp = Path(shp)
     e0, n0, e1, n1 = bbox
     out = []
@@ -85,6 +86,8 @@ def read(bbox, shp=SHP):
                 continue
             x0, y0, x1, y1 = struct.unpack_from("<4d", buf, at + 4)
             if x1 < e0 or x0 > e1 or y1 < n0 or y0 > n1:
+                continue
+            if tiles is not None and f"{int((x0 + x1) / 2 // chunks.SIZE)}_{int((y0 + y1) / 2 // chunks.SIZE)}" not in tiles:
                 continue
             rec = header + k * width
             fid = dbf[rec + 1:rec + 39].decode("ascii").strip()
@@ -152,10 +155,11 @@ def infill(c, shp=None):
     taken = STRtree([p if p.is_valid else p.buffer(0) for p in taken])
     blocked = STRtree(list(getattr(c["road_buf"], "geoms", [c["road_buf"]])) + [LineString(pts).buffer(chunks.highway_width(tags) / 2)
                                                                                for tags, pts, _ in c["side"] if len(pts) >= 2])
+    found = [(k, b) for k, b in read(bbox, shp, set(c["built"])) if b.area >= MIN_AREA_M2]
+    near = STRtree([b for _, b in found]).query(list(getattr(c["net"], "geoms", [c["net"]])), predicate="dwithin",
+                                                distance=buildings.NEAR_M)[1] if found else []
     added = 0
-    for key, block in read(bbox, shp):
-        if block.area < MIN_AREA_M2 or c["net"].distance(block) > buildings.NEAR_M:
-            continue
+    for key, block in [found[i] for i in sorted(set(near.tolist() if len(near) else []))]:
         for j, plot in enumerate(q for p in plots(block) for q in fill(p, taken, blocked)):
             x0, y0, x1, y1 = plot.bounds
             cid = f"{int((x0 + x1) / 2 // chunks.SIZE)}_{int((y0 + y1) / 2 // chunks.SIZE)}"   # by footprint centre, as OSM's
