@@ -15,14 +15,15 @@ geograph.org.uk - 7746457", "Shaftesbury Avenue - Apollo Theatre and Rupert Stre
   the ground floor and the canopy over the foyer entrance in the east pavilion; the fly tower is the DSM top.
 - Apollo: Portland stone, three storeys and a tall attic, three bays, the outer two shallow canted pavilions whose attics are short
   round turrets with shallow domes and paired standing figures; the centre a balustraded first-floor loggia; the long iron and glass
-  canopy across the ground floor.
+  canopy across the ground floor. Its turrets are raised 0.9 m over the DSM top for legibility from the street.
 - Gielgud: Portland stone, four storeys, two windows to the avenue, the bowed corner (recessed over the ground floor; arched windows
   with balconettes on the first floor, a giant order through the second and third), the stone return to Rupert Street, cornice and
   balustrade, slate mansard; over the bow the buttressed round tower with its colonnaded drum and stone dome (the DSM top).
 - Sondheim: the 1959 rectilinear curtain wall curving round the Wardour Street corner, four storeys of glass and dark granite
   spandrels over the glazed foyer, the canopy round both faces and the thin projecting roof slab; grey brick on Wardour Street
   and brick sides and stage house behind.
-No names are lettered (the Lyric's carved name panel is left blank) and no signs or posters are built; the canopies stand 4 m up and
+The footprints follow OSM, which disagrees with the DSM by 3-4 m across this run (Rupert and Wardour Streets show as open DSM ground
+inside the Apollo's and the Sondheim's outlines). No names are lettered (the Lyric's carved name panel is left blank) and no signs or posters are built; the canopies stand 4 m up and
 reach at most 3 m over the pavement, 4 m and more clear of the avenue's lane corridor.
 """
 import math
@@ -32,7 +33,7 @@ from urban import KitMesh
 
 INSCRIPTIONS = {}
 GLASS = {"lyric-theatre", "apollo-theatre", "gielgud-theatre", "sondheim-theatre"}
-FINISH = {"shaft-red-brick": "cd673d", "shaft-back-brick": "9a7a62", "shaft-grey-brick": "5d5a5e", "shaft-granite": "3a3538",
+FINISH = {"shaft-red-brick": "c25536", "shaft-back-brick": "9a7a62", "shaft-grey-brick": "5d5a5e", "shaft-granite": "3a3538",
           "shaft-mullion": "2a282c", "shaft-slate": "897f80"}
 
 
@@ -176,32 +177,35 @@ def arched(w, z0, zs, n=6):
 
 # ---- facade elements ----------------------------------------------------------------------------------------------------------
 
-def window(k, face, s, z0, z1, w, tw=0.0, frame_color="portland", head=None, sill=True, bars=True):
-    """A sash window on the wall at tw: dark glazing in a stone surround; head 'cornice', 'pediment' or 'segment'."""
+def window(k, face, s, z0, z1, w, tw=0.0, frame_color="portland", head=None, sill=True, bars=True, m=1.0):
+    """A sash window on the wall at tw: dark glazing in a stone surround; head 'cornice', 'pediment' or 'segment';
+    m scales the dressings' reach past the opening (slimmer on brick)."""
     h = w / 2
     F = face.local(s, h + .5)
-    fbox(k, F, -h - .16, h + .16, tw - .05, tw + .06, z0 - .14, z1 + .14, frame_color)
+    fbox(k, F, -h - .16 * m, h + .16 * m, tw - .05, tw + .06, z0 - .14 * m, z1 + .14 * m, frame_color)
     fbox(k, F, -h, h, tw - .05, tw + .1, z0, z1, "window-dark", True)
     if bars:
         fbox(k, F, -.035, .035, tw, tw + .13, z0 + .02, z1 - .02, "white")
         zm = z0 + (z1 - z0) * .55
         fbox(k, F, -h + .02, h - .02, tw, tw + .125, zm - .035, zm + .035, "white")
     if sill:
-        fbox(k, F, -h - .26, h + .26, tw - .05, tw + .2, z0 - .3, z0 - .12, frame_color)
+        fbox(k, F, -h - .26 * m, h + .26 * m, tw - .05, tw + .2, z0 - .3 * m, z0 - .12 * m, frame_color)
     if head in ("cornice", "pediment", "segment"):
-        fbox(k, F, -h - .3, h + .3, tw - .05, tw + .24, z1 + .12, z1 + .32, frame_color)
+        fbox(k, F, -h - .3 * m, h + .3 * m, tw - .05, tw + .24, z1 + .12 * m, z1 + .32 * m, frame_color)
+    e, zb = h + .3 * m, z1 + .3 * m
     if head == "pediment":
-        fslab(k, F, [(-h - .3, z1 + .3), (h + .3, z1 + .3), (0, z1 + .3 + .32 * w)], tw - .05, tw + .2, frame_color)
+        fslab(k, F, [(-e, zb), (e, zb), (0, zb + .32 * w)], tw - .05, tw + .2, frame_color)
     elif head == "segment":
-        fslab(k, F, [(-h - .3, z1 + .3), (h + .3, z1 + .3)] + arc(0, z1 + .3, h + .3, .22 * w, 0, math.pi, 6)[1:-1],
+        fslab(k, F, [(-e, zb), (e, zb)] + arc(0, zb, e, .22 * w, 0, math.pi, 6)[1:-1],
               tw - .05, tw + .2, frame_color)
 
 
-def arch_window(k, face, s, z0, zs, w, tw=0.0, frame_color="portland", keystone=True, color="window-dark", sheen=True):
-    """A round-headed opening: dark glazing (or a dark recess) in a stone archivolt with a keystone."""
+def arch_window(k, face, s, z0, zs, w, tw=0.0, frame_color="portland", keystone=True, color="window-dark", sheen=True, m=1.0):
+    """A round-headed opening: dark glazing (or a dark recess) in a stone archivolt (m scales its width) with a keystone."""
     h = w / 2
     F = face.local(s, h + .5)
-    out = [(-h - .22, z0 - .1), (h + .22, z0 - .1)] + arc(0, zs, h + .22, h + .22, 0, math.pi, 6)
+    r = h + .22 * m
+    out = [(-r, z0 - .1), (r, z0 - .1)] + arc(0, zs, r, r, 0, math.pi, 6)
     fslab(k, F, out, tw - .05, tw + .07, frame_color)
     fslab(k, F, arched(w, z0, zs), tw - .05, tw + .11, color, sheen)
     if keystone:
@@ -316,8 +320,8 @@ def lyric(p):
         if kind == "link":
             for i in range(2):
                 s = s0 + unit * (i + .5)
-                window(k, face, s, z(5.7), z(7.8), 1.05, head="pediment")
-                window(k, face, s, z(9.1), z(10.9), 1.05, head="cornice")
+                window(k, face, s, z(5.7), z(7.8), .85, head="pediment", m=.55)
+                window(k, face, s, z(9.1), z(10.9), .85, head="cornice", m=.55)
                 # dormers in the mansard
                 F = face.local(s, 1.2)
                 fbox(k, F, -.75, .75, -1.9, -.45, z(12.4), z(14.3), "portland")
@@ -340,18 +344,18 @@ def lyric(p):
         pitch = 1.55 if kind == "centre" else 1.45
         for i in range(n):
             s = mid + (i - (n - 1) / 2) * pitch
-            arch_window(k, face, s, z(5.6), z(7.4), .95, .3, "portland")
-            window(k, face, s, z(9.1), z(11.0), 1.0, .3, head="cornice")
+            arch_window(k, face, s, z(5.6), z(7.4), .8, .3, "portland", m=.55)
+            window(k, face, s, z(9.1), z(11.0), .8, .3, head="cornice", m=.55)
         balustrade(k, face, s0 + .1, s1 - .1, 1.05, z(5.05), "portland", .85)
         fbox(k, P, -W / 2 + .04, W / 2 - .04, .25, 1.1, z(4.95), z(5.08), "portland-shade")           # balcony slab
         # attic: an arcade of lights; the centre's big round-headed light under a blank panel
         fbox(k, P, -W / 2 - .05, W / 2 + .05, .2, .42, z(14.9), z(15.4), "portland-shade")
         if kind == "centre":
-            arch_window(k, face, mid, z(12.7), z(13.5), 2.6, .3, "portland")
+            arch_window(k, face, mid, z(12.7), z(13.5), 2.2, .3, "portland", m=.6)
             fbox(k, P, -1.6, 1.6, .25, .36, z(16.2), z(17.0), "portland")                            # the name panel, blank
         else:
             for i in range(3):
-                arch_window(k, face, mid + (i - 1) * 1.35, z(12.7), z(13.9), .85, .3, "portland", keystone=False)
+                arch_window(k, face, mid + (i - 1) * 1.35, z(12.7), z(13.9), .72, .3, "portland", keystone=False, m=.55)
         gw = W / 2 + .05
         gable = [(-gw, z(15.35)), (gw, z(15.35)), (gw, z(16.0)), (gw - .55, z(16.3)), (gw - .55, z(17.1)), (gw - 1.1, z(17.45)),
                  (1.05, z(18.4)), (1.05, z(18.75)), (0, z(19.4)), (-1.05, z(18.75)), (-1.05, z(18.4)), (-gw + 1.1, z(17.45)),
