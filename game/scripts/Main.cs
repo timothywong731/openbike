@@ -41,6 +41,9 @@ namespace OpenBike;
 //     (App; only with --sync-base) lets simulated rides upload.
 //   --e2e-bots <evidence-dir>: scripted pace group + Race the bots run (see MainBots.cs).
 //   --lane-check <report.json>: the lane-clear release gate (see LaneCheck); exits 1 when anything static stands in a route's lane.
+//   --roam <destination-id>: selects Roam from that destination (destinations.json) once the ranking is built (exits 1 if it can't be).
+//     With --ride <s> (and no --menu-shot) it rides it on the simulated bike for s seconds, then ends the ride and quits; RideScene prints
+//     a [roam] line each time the goal changes, and its --hud-shot, --hud-at-m and --hud-turn work (see RideScene).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -66,6 +69,9 @@ public partial class Main : Control {
 
   // the route every ride type rides
   RoutePicker _routePicker = null!;
+
+  // roam: no route, from a destination (excludes a workout and a race)
+  bool _roam; Button _roamBtn = null!; OptionButton _roamFrom = null!; Control _roamBox = null!, _changeRoute = null!, _exportGpx = null!;
 
   ConnectionsView _connections = null!;
   PairingView _pairing = null!;
@@ -108,6 +114,7 @@ public partial class Main : Control {
     if (App.Arg(args, "--e2e-sync") is { } es) _ = E2ESync(es, args);
     if (App.Arg(args, "--e2e-bots") is { } eb) _ = E2EBots(eb, args);
     if (App.Arg(args, "--lane-check") is { } lc) _ = LaneCheck.Run(this, lc);
+    if (App.Arg(args, "--roam") is { } roamId) _ = RoamDev(roamId, args);
   }
 
   // ---------- layout ----------
@@ -159,13 +166,18 @@ public partial class Main : Control {
     var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; info.AddThemeConstantOverride("separation", 10); hero.AddChild(info);
     info.AddChild(Ui.Label("NEXT RIDE", "Cap"));
     _routeName = Ui.Title("", 40); _routeName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _routeName.CustomMinimumSize = new Vector2(10, 0); info.AddChild(_routeName);
+    _roamBox = new VBoxContainer { Visible = false }; _roamBox.AddThemeConstantOverride("separation", 6); info.AddChild(_roamBox);
+    _roamBox.AddChild(Ui.Label("ROAM FROM", "Cap"));
+    _roamFrom = new OptionButton { CustomMinimumSize = new Vector2(460, Ui.MinTap), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+    _roamFrom.ItemSelected += i => { App.I.SetRoamFrom(_roamFrom.GetItemMetadata((int)i).AsString()); if (_ride is null) _rideBtn.Text = RideText(); };
+    _roamBox.AddChild(_roamFrom);
     _routeStats = new HBoxContainer(); _routeStats.AddThemeConstantOverride("separation", 26); info.AddChild(_routeStats);
     var er = new HBoxContainer(); er.AddThemeConstantOverride("separation", 10); info.AddChild(er);
     _routeKind = Ui.Label("", "Small", Ui.Navy); _routeKind.SizeFlagsVertical = SizeFlags.ShrinkCenter;
     _routeKind.AddThemeStyleboxOverride("normal", Ui.Flat(Ui.Blue.Lightened(0.35f), 10, 10, 1)); er.AddChild(_routeKind);
     _routeEta = Ui.Label("", "Unit"); _routeEta.SizeFlagsVertical = SizeFlags.ShrinkCenter; _routeEta.SizeFlagsHorizontal = SizeFlags.ExpandFill; er.AddChild(_routeEta);
-    er.AddChild(Ui.Button("Change route", () => Tabs.Select("Routes"), minW: 170));
-    er.AddChild(Ui.Button("Export GPX", ExportGpx, minW: 150));
+    er.AddChild(_changeRoute = Ui.Button("Change route", () => Tabs.Select("Routes"), minW: 170));
+    er.AddChild(_exportGpx = Ui.Button("Export GPX", ExportGpx, minW: 150));
     info.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4) });
     info.AddChild(Ui.Label("RIDE TYPE", "Cap"));
 
@@ -174,6 +186,8 @@ public partial class Main : Control {
     _freeBtn = Ui.Button("Free ride", () => SetWorkout(null), minW: 140, minH: 52); _freeBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_freeBtn);
     _workoutsBtn = Ui.Button("Workout", () => Tabs.Select("Workouts"), minW: 140, minH: 52); _workoutsBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_workoutsBtn);
     _raceBtn = Ui.Button("Race", () => Tabs.Select("Race"), minW: 140, minH: 52); _raceBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_raceBtn);
+    _roamBtn = Ui.Button("Roam", () => SetRide(null, null, roam: true), minW: 140, minH: 52); _roamBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_roamBtn);
+    _roamBtn.Disabled = true; _roamBtn.TooltipText = "Roam needs the London map's destinations (they load just after start-up)"; // FillRoam enables it
     type.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
     var rw = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkEnd }; rw.AddThemeConstantOverride("separation", 2);
     rw.AddChild(Ui.Label("RIDE WITH", "Cap")); rw.AddChild(_rideWith = new BotPicker()); type.AddChild(rw);
@@ -247,14 +261,32 @@ public partial class Main : Control {
     _routeStats.AddChild(Ui.Stat(Glyph.Kind.Road, (t.LengthM / 1000).ToString("0.0", inv), "km", 34));
     _routeStats.AddChild(Ui.Stat(Glyph.Kind.Climb, t.TotalClimbM.ToString("0", inv), "m climb", 34));
     if (double.IsFinite(eta)) _routeStats.AddChild(Ui.Stat(Glyph.Kind.Clock, Math.Round(eta / 60).ToString("0", inv), "min a lap", 34));
-    _routeKind.Text = RouteMapModel.UTurns(t).Length > 0 ? "OUT AND BACK" : "LOOP";
     _routeEta.Text = double.IsFinite(eta) ? string.Create(inv, $"Lap time at {watts:0} W, {RoutePicker.PacePct:0}% of FTP") : "";
+    ShowRoam();
+  }
+
+  /// <summary>Roam has no route: the card shows ROAM FROM and its destination in place of the route's shape, name, numbers and buttons.</summary>
+  void ShowRoam() {
+    _thumb.Visible = _routeName.Visible = _routeStats.Visible = _routeEta.Visible = _changeRoute.Visible = _exportGpx.Visible = !_roam;
+    _roamBox.Visible = _roam;
+    _routeKind.Text = _roam ? "ROAM" : RouteMapModel.UTurns(App.I.Route()).Length > 0 ? "OUT AND BACK" : "LOOP";
+  }
+
+  /// <summary>The ranking is ready: ROAM FROM lists every reachable destination by name, with the saved one picked, and Roam can be chosen.</summary>
+  void FillRoam() {
+    var from = App.I.Roam(App.I.Settings.RoamFromId)?.From; _roamFrom.Clear();
+    foreach (var d in App.I.Ranking!.Reachable.OrderBy(d => d.Name)) {
+      _roamFrom.AddItem(d.Name); _roamFrom.SetItemMetadata(_roamFrom.ItemCount - 1, d.Id);
+      if (d == from) _roamFrom.Selected = _roamFrom.ItemCount - 1;
+    }
+    _roamBtn.Disabled = false; _roamBtn.TooltipText = "";
   }
   Core.Physics.PhysicsConstants? _pc;
 
   /// <summary>One line on what the chosen ride type will do: a free ride's lap ghosts, the workout's description, the race.</summary>
   void ShowMode() {
-    _modeInfo.Text = _race is { } r ? (r.Bots > 0 ? $"A mass start against {r.Bots - 1} computer riders over {RacePicker.Laps(r.Laps)}." : r.Opponent is null
+    _modeInfo.Text = _roam ? "Ride anywhere on the London map, with no laps or ghosts. At a junction pick a way: its destination becomes your goal, and the turns lead you there."
+      : _race is { } r ? (r.Bots > 0 ? $"A mass start against {r.Bots - 1} computer riders over {RacePicker.Laps(r.Laps)}." : r.Opponent is null
         ? $"No ghost yet over {RacePicker.Laps(r.Laps)}: this ride sets your PB." : $"Ridden alone against your ghost over {RacePicker.Laps(r.Laps)}.")
       : _workout is { Workout: var w } ? w.Description
       : $"Ride at your own pace. Lap ghosts: {GhostNames[(int)GhostReplays.Parse(App.I.Settings.GhostReplay)]} (change it in your profile).";
@@ -316,7 +348,7 @@ public partial class Main : Control {
 
   void ShowProfile() { _profilePanel.Visible = true; Ui.Sfx("ui_open"); }
 
-  string RideText() => _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? $"Ride {App.I.Route().Name}" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
+  string RideText() => _roam ? $"Roam from {App.I.Roam(App.I.Settings.RoamFromId)?.From.Name}" : _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? $"Ride {App.I.Route().Name}" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
 
   /// <summary>A route was picked: the buttons follow, and a ghost race is re-resolved against the new route's rides.</summary>
   void RouteChanged() {
@@ -332,12 +364,14 @@ public partial class Main : Control {
   /// <summary>Chooses a ghost race for the next ride (null = free ride). Clears a workout.</summary>
   void SetRace(RaceSetup? r) => SetRide(null, r);
 
-  void SetRide(WorkoutEntry? e, RaceSetup? race) {
-    _workout = e; _race = e is null ? race : null;
-    Ui.Mark(_freeBtn, e is null && _race is null); Ui.Mark(_workoutsBtn, e is not null); Ui.Mark(_raceBtn, _race is not null);
+  /// <param name="roam">Roam (with no workout or race): clears both.</param>
+  void SetRide(WorkoutEntry? e, RaceSetup? race, bool roam = false) {
+    _workout = e; _race = e is null ? race : null; _roam = roam && e is null && race is null;
+    Ui.Mark(_freeBtn, e is null && _race is null && !_roam); Ui.Mark(_workoutsBtn, e is not null); Ui.Mark(_raceBtn, _race is not null); Ui.Mark(_roamBtn, _roam);
     _chip.Visible = e is not null;
-    _rideWith.Disabled = _race is not null; // a ghost race is ridden alone; Race the bots brings its own field
-    _rideWith.TooltipText = _race is null ? "" : "Races ride without it: a ghost race alone, Race the bots with its own field";
+    _rideWith.Disabled = _race is not null || _roam; // a ghost race is ridden alone; Race the bots brings its own field; roam rides alone
+    _rideWith.TooltipText = _roam ? "Roam rides alone" : _race is null ? "" : "Races ride without it: a ghost race alone, Race the bots with its own field";
+    ShowRoam();
     if (e is not null) { _chipGraph.SetWorkout(e.Workout, App.I.Settings.Profile.FtpW); _chipName.Text = e.Workout.Name; _chipMeta.Text = WorkoutLibraryView.Minutes(e.Workout); }
     if (_ride is null) _rideBtn.Text = RideText();
     ShowMode();
@@ -410,6 +444,7 @@ public partial class Main : Control {
     var sim = App.I.Settings.UseSimulatedBike;
     _bikeDot.Set(sim ? Ui.Ok : App.I.BikeSlot is { } b ? Ui.LinkColor(b.State) : Ui.Idle);
     _hrDot.Set(sim ? Ui.Ok : App.I.HrSlot is { } h ? Ui.LinkColor(h.State) : Ui.Idle);
+    if (_roamBtn.Disabled && App.I.Ranking is { Reachable.Count: > 0 }) FillRoam();
     UpdateRideButton();
   }
 
@@ -560,13 +595,15 @@ public partial class Main : Control {
   // ---------- ride flow ----------
   async void StartRide() {
     if (_ride is not null || !App.I.CanRide) return;
+    var roam = _roam ? App.I.Roam(App.I.Settings.RoamFromId) : null;
+    if (_roam && roam is null) return; // never: Roam is chosen only once the ranking is ready
     _rideBtn.Disabled = true; _rideBtn.Text = "Loading…";
     var (workout, cur) = (_workout?.Workout, _race);
-    var ghosts = workout is null ? App.I.GhostIndexAsync() : null; // R3: rebuilt for every ride, off the main thread while the world loads
+    var ghosts = workout is null && roam is null ? App.I.GhostIndexAsync() : null; // R3: rebuilt for every ride, off the main thread while the world loads
     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     try {
       var rs = GD.Load<PackedScene>("res://scenes/Ride.tscn").Instantiate<RideScene>();
-      rs.ManualStart = true;
+      rs.ManualStart = true; rs.Roam = roam; // before _Ready: the world loads round the roam start
       rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished; rs.RampTestFinished += ShowRampResult; rs.RaceFinished += ShowRaceResult;
       AddChild(rs); // _Ready builds the world
       _ride = rs;
@@ -581,7 +618,8 @@ public partial class Main : Control {
           Toast("Past rides couldn't be loaded — no ghosts this ride", true);
         }
       var lost = false; var race = ix is not null && cur is not null ? RacePicker.AtStart(ix, cur, out lost) : null;
-      rs.StartRide(bike, hr, App.I.Settings.Profile, workout, race, ix);
+      if (roam is not null) rs.StartRoam(bike, hr, App.I.Settings.Profile);
+      else rs.StartRide(bike, hr, App.I.Settings.Profile, workout, race, ix);
       AudioDirector.I?.SetMusicContext(MusicContext.Ride);
       if (race is not null) GD.Print($"[ride] race {race}");
       if (lost) Toast("That ride is no longer available — racing as a time trial", true);
@@ -701,6 +739,20 @@ public partial class Main : Control {
   int _raceGen;
 
   // ---------- scripted run ----------
+  async Task RoamDev(string id, string[] args) { // dev: --roam <destination-id> [--ride <s>] (see the header)
+    try {
+      if (App.I.RoamLoad is not { } load) throw new InvalidOperationException("roam needs the London network");
+      if ((await load).Ranking.Reachable.All(d => d.Id != id)) throw new ArgumentException($"no reachable destination '{id}'");
+    } catch (Exception e) { GD.PushError($"--roam {id}: {e.Message}"); App.QuitQuietly(GetTree(), 1); return; }
+    App.I.SetRoamFrom(id); FillRoam(); SetRide(null, null, roam: true);
+    if (App.Arg(args, "--ride") is not { } rideS || args.Contains("--menu-shot")) return; // a menu shot rides it itself
+    if (App.DevRidesDirError(args, "--roam --ride") is { } err) { GD.PushError(err); App.QuitQuietly(GetTree(), 1); return; }
+    StartRide();
+    await Wait(double.Parse(rideS, CultureInfo.InvariantCulture)); // a --hud-shot quits sooner (RideScene)
+    if (_ride?.FinishRide() is { } fin) GD.Print($"[roam] saved {fin.FitPath}");
+    await Frames(2); App.QuitQuietly(GetTree());
+  }
+
   void Shot(string dir, string name) {
     System.IO.Directory.CreateDirectory(dir);
     GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(dir, name));

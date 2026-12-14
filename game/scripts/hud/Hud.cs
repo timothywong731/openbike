@@ -282,8 +282,8 @@ public partial class Hud : Control {
   bool _roam; string? _lArrived;
 
   /// <summary>Roam mode (no route): call instead of Init. Hides the lap and elevation furniture, shows the goal line, and the minimap shows the network and the rider.</summary>
-  public void InitRoam(NetworkCursor cursor, MapOverview overview) {
-    _roam = true; InitNetwork(cursor);
+  public void InitRoam(NetworkCursor cursor, MapOverview overview, int ftpW = 200) {
+    _roam = true; InitNetwork(cursor); _pgraph.FtpW = _ftpW = ftpW;
     _lapBar.Visible = _elevPanel.Visible = false;
     foreach (var c in _route.GetParent().GetChildren().Cast<Control>()) if (c != _route) c.Visible = false; // lap chip, lap timer, flag, distance to go
     _map.InitRoam(overview, cursor.Position.E, cursor.Position.N);
