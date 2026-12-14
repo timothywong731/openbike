@@ -319,6 +319,7 @@ public static class StreetFurniture
     /// spec's, a sign's by its code.</param>
     /// <param name="lane">The lane rule (LaneGuard): no piece reaches into a ridden road's corridor; a kerb piece slides along the kerb
     /// out of it first, as out of a crossing's mouth.</param>
+    /// <param name="foot">A model's footprint radius for the lane rule (its manifest's foot), null: the spec's radius.</param>
     /// <param name="atNode">May a piece standing at its own point (StreetAnchor.Node: a bollard across a side way) stand there? Default
     /// <paramref name="free"/>, which may rule out every way.</param>
     /// <remarks>Every piece keeps clear of every other item's pieces: each is a capsule (its HalfLenM along the kerb either side of its
@@ -326,7 +327,8 @@ public static class StreetFurniture
     /// spacing.</remarks>
     public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free,
         LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null, LineIndex? paved = null,
-        Func<StreetItem, string?>? model = null, LaneGuard? lane = null, Func<double, double, double, bool>? atNode = null)
+        Func<StreetItem, string?>? model = null, LaneGuard? lane = null, Func<double, double, double, bool>? atNode = null,
+        Func<string, double?>? foot = null)
     {
         var placed = new List<StreetPlacement>();
         // ponytail: a linear scan of the chunk's pieces (a few hundred at most); a LineIndex if a chunk ever holds thousands
@@ -341,10 +343,11 @@ public static class StreetFurniture
             if (SpecFor(item) is not { } spec) continue;
             var chosen = model is not null ? model(item) : DefaultModel(item);
             if (chosen is null) continue;
+            var laneR = foot?.Invoke(chosen);   // the model's own footprint for the lane rule, where its manifest gives one
             if (spec.Anchor != StreetAnchor.Kerb)
             {   // at its own point: a node's piece kept by atNode, off the ridden carriageways and out of the mouths, a wall's by the lane rule only
                 var (fe0, fn0) = item.Face is { } f0 ? (Math.Sin(f0), Math.Cos(f0)) : Toward(roads, item.E, item.N);
-                if (lane?.Blocks(item.E, item.N, spec.RadiusM) == true || !Spaced(chosen, item.E, item.N, spec.GapM)
+                if (lane?.Blocks(item.E, item.N, laneR ?? spec.RadiusM) == true || !Spaced(chosen, item.E, item.N, spec.GapM)
                     || spec.Anchor == StreetAnchor.Node && (!(atNode ?? free)(item.E, item.N, spec.RadiusM) || zones.InMouth(item.E, item.N, spec.RadiusM)
                         || ridden?.Near(item.E, item.N, spec.RadiusM) == true
                         || taken.Any(t => Apart((item.E, item.N), (item.E, item.N), t.A, t.B) < spec.RadiusM + t.R))) continue;
@@ -372,7 +375,7 @@ public static class StreetFurniture
             (double E, double N) At(double along, double setback) => (pe + te * along + ne * (reach + setback), pn + tn * along + nn * (reach + setback));
             bool Clear(double e, double n, double r, bool busStop) => !roads.Near(e, n, r) && !zones.InMouth(e, n, r)
                 && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r) && (onPaving || paved?.Near(e, n, r) != true)
-                && lane?.Blocks(e, n, r) != true;
+                && lane?.Blocks(e, n, laneR ?? r) != true;
             var bus = item.K == "bus_stop";
             // Does a piece of s stand clear here: every point along its length (SampleM apart at most, as free() and the zones are point
             // tests: between two, an obstacle may reach SampleM^2 / 8r inside, a few cm) off the roads, the mouths, a stop's zig-zags

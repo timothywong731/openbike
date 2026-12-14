@@ -86,11 +86,39 @@ public static class StreetRules
             "bollard-doric", "bollard-timber", "bollard-concrete"]).OfType<string>().Distinct();
 
     /// <summary>The states a rule forces over the palette's roll (state slot 0 of each): R-EV's socket box on a lamp, and a name plate's
-    /// red postal district where its borough's plates carry one (palette plate district-red).</summary>
+    /// red postal district where its borough's plates carry one (palette plate district-red), a lift gate's arm raised one time in four
+    /// (it has no palette family: its state is the rule's alone).</summary>
     public static int States(StreetItem item, int rolled, StreetPalette palette) =>
         item.St == "socket" ? rolled & ~3 | 1
+        : item.K == "lift_gate" ? (PropVariation.Pcg(PropVariation.Seed("lift_gate", item.E, item.N)) & 3) == 0 ? 1 : 0
         : item.K == "name_plate" ? rolled & ~3 | (palette.Plate(item.B) == "district-red" ? 1 : 0)
         : rolled;
+
+    /// <summary>The palette family a kit model paints as (docs/art/street-furniture-names.md's column): a rule kind's family where it is
+    /// one of the kind's models, else by its name (the masked existing lamps, signals and sign posts); null for none. Its far LOD's too.</summary>
+    public static string? ModelFamily(string model)
+    {
+        if (model.EndsWith("-lod1", StringComparison.Ordinal)) model = model[..^5];
+        if (Kinds.Values.FirstOrDefault(k => k.Family is not null && (k.Fallback == model || k.Variants.Contains(model))) is { } kind) return kind.Family;
+        bool Has(string s) => model.Contains(s, StringComparison.Ordinal);
+        bool Starts(string s) => model.StartsWith(s, StringComparison.Ordinal);
+        return model switch
+        {
+            _ when Has("signal") && !Has("cabinet") => "signal",
+            _ when Starts("sign-") => "sign",
+            _ when Starts("street-name-plate") => "plate",
+            _ when Has("lamp") || Has("lantern") || Starts("heritage-") || Starts("wall-bracket") => "lamp",
+            _ when Starts("guard-rail") => "pgr",
+            _ when model is "iron-rail" or "hoop-fence" or "finial-fence" or "rail-end" or "rail-corner" or "iron-gate" => "railing",
+            _ when Starts("heras-") => "heras",
+            _ when Starts("fence-") => "fence",
+            _ when Starts("front-hedge") => "hedge",
+            _ when Starts("dwarf-wall") || Starts("wall-pier") || Starts("railing-on-wall") || Starts("brick-wall") || Starts("stone-parapet") => "wall",
+            _ when Has("bollard") => "bollard",
+            _ when Starts("litter-bin") || model == "street-bin" => "bin",
+            _ => null,
+        };
+    }
 
     /// <summary>An item's palette family (PropVariation's kind), null for none: a pillar box, a bus stop.</summary>
     public static string? Family(string kind) => Kinds.TryGetValue(kind, out var k) ? k.Family : null;

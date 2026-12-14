@@ -8,6 +8,40 @@ public class StreetRulesTests
     static readonly StreetPalette Palette = StreetPalette.Parse(File.ReadAllText(
         Path.Combine(RepoHygieneTests.Root(), "game/assets/manifest/street-palettes.json")));
 
+    [Fact] // the masked existing models paint as their family until a placement varies them (WP-A, WP-B retrofits)
+    public void KitModels_PaintAsTheirFamily()
+    {
+        Assert.Equal("lamp", StreetRules.ModelFamily("modern-lamp"));
+        Assert.Equal("lamp", StreetRules.ModelFamily("park-lantern-lod1"));
+        Assert.Equal("signal", StreetRules.ModelFamily("road-signal"));
+        Assert.Equal("cabinet", StreetRules.ModelFamily("signal-cabinet"));
+        Assert.Equal("sign", StreetRules.ModelFamily("sign-no-entry"));
+        Assert.Equal("railing", StreetRules.ModelFamily("hoop-fence"));
+        Assert.Equal("wall", StreetRules.ModelFamily("dwarf-wall-brick-600"));
+        Assert.Equal("bin", StreetRules.ModelFamily("street-bin"));
+        Assert.Null(StreetRules.ModelFamily("pillar-box"));
+    }
+
+    [Fact] // a lift gate has no palette family: the rule sets its arm, down three times in four, the same at the same spot
+    public void LiftGates_RaiseOneArmInFour()
+    {
+        var states = Enumerable.Range(0, 400).Select(k => StreetRules.States(new StreetItem("lift_gate", E0 + k * 7.3, N0 + k % 13), 2, Palette)).ToList();
+        Assert.All(states, s => Assert.InRange(s, 0, 1));
+        Assert.InRange(states.Count(s => s == 1), 60, 140);
+        Assert.Equal(states[5], StreetRules.States(new StreetItem("lift_gate", E0 + 5 * 7.3, N0 + 5), 0, Palette));
+    }
+
+    [Fact] // the manifest's lane footprint and mounting (WP-A foot and mount, WP-C mount_z)
+    public void ManifestCarriesFootAndMounting()
+    {
+        var m = AssetManifest.Parse([("street-signs.json", """
+            {"dir": "res://assets/models/street/", "assets": [{"name": "sign-plate-time", "foot": 0.29, "mount": "column", "stack": 0.275},
+              {"name": "lamp-post-bin", "mount_z": 0.85}]}
+            """)]);
+        Assert.Equal((0.29, "column"), (m.Find("sign-plate-time")!.Foot, m.Find("sign-plate-time")!.Mount));
+        Assert.Equal(0.85, m.Find("lamp-post-bin")!.MountZ);
+    }
+
     const double E0 = 529000, N0 = 180000;
 
     [Fact]

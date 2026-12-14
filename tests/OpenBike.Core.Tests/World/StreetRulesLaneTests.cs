@@ -86,6 +86,19 @@ public class StreetRulesLaneTests
     }
 
     [Fact]
+    public void TheLaneRule_TakesAModelsOwnFootprint()
+    {   // a traffic island's nose 2.9 m off a 3 m road: inside the corridor by its spec's 1 m, clear by its model's 0.3 m foot
+        var road = new[] { Edge("x", "a", "b", 3, (0, 0), (0, 100)) };
+        var roads = new LineIndex();
+        roads.Add([[0, 0], [0, 100]], 1.5);
+        var island = new StreetItem("island", 2.9, 50);
+        List<StreetPlacement> With(Func<string, double?>? foot) => StreetFurniture.Place([island], roads, new CrossingZones(MarkingsData.Empty),
+            (_, _, _) => true, ridden: roads, model: i => i.K, lane: LaneGuard.For(road), foot: foot);
+        Assert.Empty(With(null));
+        Assert.Single(With(m => m == "island" ? 0.3 : null));
+    }
+
+    [Fact]
     public void ANarrowBend_LosesWhatWouldStandInItsCorridor()
     {
         // a 3 m path round a hairpin of 4 m radius: kerb lamps would stand 2.0-2.3 m out, inside the corridor and its margin

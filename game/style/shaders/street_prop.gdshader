@@ -4,7 +4,7 @@ shader_type spatial;
 // Glazing, Lamp Glass: its constants copied in by StreetKit.Tinted, one shared material per kind) with each instance's paint, wear and
 // states from INSTANCE_CUSTOM (StreetKit.Custom, Core PropVariation): rgb the slot-1 paint (linear); a an integer, exact in a float:
 // bits 0-7 the states of state slots 0-3 (two bits each), 8-11 the wear (0-15 for 0-0.35), 12-23 the slot-2 paint as sRGB 4:4:4 (0:
-// none). The mesh's UV2 (tools/assets/_variation.py): x the paint slot (0 fixed, 0.25 slot 1, 0.5 slot 2, 0.75 slot 3: slot 3 is
+// none, slot 1's: a band with no palette colour of its own takes the body's). The mesh's UV2 (tools/assets/_variation.py): x the paint slot (0 fixed, 0.25 slot 1, 0.5 slot 2, 0.75 slot 3: slot 3 is
 // left as authored here), y the state code (1 + 8 slot + mask) / 256, a face whose bit for its slot's state is off collapsed (as
 // frontages.gdshader does). A mesh with no UV2 reads (0, 0): fixed and always shown, as before.
 
@@ -37,7 +37,7 @@ void vertex() {
 		vec3 tint = INSTANCE_CUSTOM.rgb;
 		if (paint == 2) {
 			uint c = (a >> 12u) & 4095u;
-			tint = c == 0u ? vec3(1.0) : srgb_to_linear(vec3(float(c & 15u), float((c >> 4u) & 15u), float(c >> 8u)) / 15.0);
+			tint = c == 0u ? INSTANCE_CUSTOM.rgb : srgb_to_linear(vec3(float(c & 15u), float((c >> 4u) & 15u), float(c >> 8u)) / 15.0);
 		}
 		float wear = float((a >> 8u) & 15u) / 15.0 * 0.35;
 		COLOR.rgb *= tint * (1.0 - 0.25 * wear);

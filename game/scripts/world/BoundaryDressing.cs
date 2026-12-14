@@ -29,7 +29,7 @@ internal static class BoundaryDressing {
 
   /// <summary>A run type's section models, a variant picked per run; its palette family.</summary>
   static (string[] Sections, string? Family) Type(string t, double h) => t switch {
-    "iron-rail" => (["iron-rail", "hoop-fence", "finial-fence"], null),
+    "iron-rail" => (["iron-rail", "hoop-fence", "finial-fence"], "railing"),
     "railing-on-wall" => (["railing-on-wall", "railing-on-wall-fleur", "railing-on-wall-plain"], "wall"),
     "dwarf-wall" => (h is > 0 and <= 0.75 ? ["dwarf-wall-brick-600", "dwarf-wall-saddle-600", "dwarf-wall-flat-600"]
       : ["dwarf-wall-brick-900", "dwarf-wall-saddle-900", "dwarf-wall-flat-900"], "wall"),

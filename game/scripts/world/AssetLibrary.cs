@@ -102,12 +102,18 @@ public static class AssetLibrary {
     Aabb box = default; var first = true;
     foreach (var (m, xf) in parts) { var b = xf * m.GetAabb(); box = first ? b : box.Merge(b); first = false; }
     var s = height > 0 ? height / box.Size.Y : width > 0 ? width / box.Size.X : 1f;
-    var shift = new Vector3(centreXZ ? -(box.Position.X + box.Size.X / 2) : 0, -box.Position.Y, centreXZ ? -(box.Position.Z + box.Size.Z / 2) : 0);
+    // a wall or column piece (its manifest's mount: a name plate, a wall lantern, a supplementary plate) stays at its authored height
+    // and a prop built on the ground that mounts higher (mount_z: a lamp-post bin, a wall billboard) is lifted to it
+    var entry = urban ? Manifest.Find(name.EndsWith("-lod1") ? name[..^5] : name) : null;
+    var y = entry?.Mount is not null ? 0 : -box.Position.Y + (float)(entry?.MountZ ?? 0) / s;
+    var shift = new Vector3(centreXZ ? -(box.Position.X + box.Size.X / 2) : 0, y, centreXZ ? -(box.Position.Z + box.Size.Z / 2) : 0);
     var fix = new Transform3D(Basis.FromScale(Vector3.One * s), shift * s);
 
     var outMesh = new ArrayMesh { ResourceName = name }; // named: the lane check reports kit meshes by it
     var src = SourceSurfaces(glb, [.. parts.Select(p => p.mesh)]); var k = 0;
-    var kept = Merged.Value.Contains(name) ? new List<Godot.Collections.Array>() : null;
+    // a masked model (paint and state slots, furniture 1.4) draws its family's default look and keeps its own arrays for the tints
+    var look = urban && src.Any(StreetKit.Masked) ? StreetKit.DefaultLook(name) : null;   // ponytail: every masked model's arrays kept twice (CPU), a few MB
+    var kept = Merged.Value.Contains(name) || look is not null ? new List<Godot.Collections.Array>() : null;
     foreach (var (m, xf) in parts) {
       var t = fix * xf; var nb = t.Basis.Inverse().Transposed();
       for (var si = 0; si < m.GetSurfaceCount(); si++) {
@@ -121,7 +127,7 @@ public static class AssetLibrary {
           a[(int)Mesh.ArrayType.Normal] = nm;
         }
         a[(int)Mesh.ArrayType.Tangent] = default;   // not used by the mobile unshaded-ish materials; avoids transforming them
-        outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
+        outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, look is null ? a : StreetKit.Baked(a, look));
         var mat = m.SurfaceGetMaterial(si);
         if (mat is BaseMaterial3D bm) { bm = (BaseMaterial3D)bm.Duplicate(); bm.NormalEnabled = false; bm.AlbedoColor *= tint ?? Colors.White;   // per-channel modulate: brightens/greens foliage
           if (urban) { bm.VertexColorUseAsAlbedo = true; bm.VertexColorIsSrgb = false; if (Specular.TryGetValue(bm.ResourceName, out var spec)) bm.MetallicSpecular = spec; }

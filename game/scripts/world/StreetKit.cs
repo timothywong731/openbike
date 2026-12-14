@@ -48,8 +48,9 @@ internal static class StreetKit {
 
   /// <summary>A placed item's look: PropVariation by its family at its mapped spot, with the rules' forced states (R-EV's socket, a
   /// district's plate); null for an item with no family (a post box keeps its own colours).</summary>
-  internal static PropVariant? VariantOf(StreetItem? i) {
-    if (i is null || StreetRules.Family(i.K) is not { } family) return null;
+  internal static PropVariant? VariantOf(StreetItem? i, string? model = null) {
+    if (i?.K == "lift_gate") return new PropVariant(null, [null, null, null], 0, StreetRules.States(i, 0, Palette.Value), 0, 1, 0, 0);
+    if (i is null || (StreetRules.Family(i.K) ?? (model is null ? null : StreetRules.ModelFamily(model))) is not { } family) return null;
     var v = PropVariation.For(family, i.E, i.N, new PropContext(Palette.Value, i.B, i.Rc, i.Cons));
     return v with { States = StreetRules.States(i, v.States, Palette.Value) };
   }
@@ -126,7 +127,8 @@ internal static class StreetKit {
       && isLand(e, n, [0, 1, 3, 4]);
     string? Model(StreetItem i) => StreetRules.Model(i, VariantOf(i), kit.Urban.ContainsKey) ?? StreetFurniture.DefaultModel(i);
     var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
-    var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took, paved, Model, guard, AtNode);
+    var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took, paved, Model, guard, AtNode,
+      m => AssetLibrary.Manifest.Find(m)?.Foot);
     if (steps is null) return;
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf, Look? Look)>>();
@@ -135,7 +137,7 @@ internal static class StreetKit {
       var v = WorldFrame.ToLocal(p.E, p.N, hm.HeightAt(p.E, p.N), oe, on);
       var pos = new Vector3(v.X, v.Y, v.Z);
       var face = Basis.LookingAt(new Vector3((float)p.FaceE, 0, (float)-p.FaceN), Vector3.Up);   // the model's front (-Z) to the face
-      var variant = VariantOf(p.Item);
+      var variant = VariantOf(p.Item, p.Model);   // an OSM sign or signal varies as its model's family
       if (variant is not null) face = Jitter(face, variant);
       var key = ((int)MathF.Floor(pos.X / TileM), (int)MathF.Floor(pos.Z / TileM));
       if (!tiles.TryGetValue(key, out var l)) tiles[key] = l = [];
@@ -171,9 +173,44 @@ internal static class StreetKit {
   /// <summary>A placement's variation as the merge applies it: the paint slots' tints (linear; null: the face keeps its colour), the
   /// wear's shade on painted faces, and the variant (its states).</summary>
   internal sealed record Look(Color?[] Paint, float Shade, PropVariant V) {
-    internal static Look Of(PropVariant v) =>
-      new([.. v.Paint.Select(p => p is { } c ? new Color(c.R, c.G, c.B).SrgbToLinear() : (Color?)null)], 1 - 0.25f * v.Wear, v);
+    /// <summary>A variant's look; a slot with no palette colour (lamp.2 outside rpk, signal.2) takes slot 1's.</summary>
+    internal static Look Of(PropVariant v) {
+      Color? Lin(Rgb? p) => p is { } c ? new Color(c.R, c.G, c.B).SrgbToLinear() : null;
+      return new([.. v.Paint.Select(p => Lin(p) ?? Lin(v.Paint[0]))], 1 - 0.25f * v.Wear, v);
+    }
   }
+
+  static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Look> Defaults = new();
+
+  /// <summary>A kit model's look where nothing varies it (a placement with no variant, every MultiMesh outside street_prop.gdshader):
+  /// its family's first default palette colour per paint slot, every state 0, no wear; null for a model with no family or no paint. A
+  /// masked model is authored white on its painted faces (art bible section 3), so this is what it looks like untinted; one with no
+  /// family keeps its colours and still shows only its state-0 faces (a lift gate's arm down).</summary>
+  internal static Look DefaultLook(string model) => Defaults.GetOrAdd(model, m => {
+    var family = StreetRules.ModelFamily(m);
+    Rgb?[] paint = [.. Enumerable.Range(1, 3).Select(k => family is not null && Palette.Value.Paint(family, k, null, null) is { Count: > 0 } l ? l[0] : (Rgb?)null)];
+    return Look.Of(new PropVariant(null, paint, 0, 0, 0, 1, 0, 0));
+  })!;
+
+  /// <summary>A surface's arrays under a look: painted vertex colours and only the faces its states show (a copy; the input is kept).
+  /// AssetLibrary bakes each masked model's DefaultLook into the mesh it draws.</summary>
+  internal static Godot.Collections.Array Baked(Godot.Collections.Array a, Look look) {
+    if (a[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil || a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil) return a;
+    var uv2 = a[(int)Mesh.ArrayType.TexUV2].AsVector2Array(); var c = a[(int)Mesh.ArrayType.Color].AsColorArray();
+    var o = a.Duplicate();
+    o[(int)Mesh.ArrayType.Color] = c.Select((x, k) => Painted(x, uv2[k], look)).ToArray();
+    if (a[(int)Mesh.ArrayType.Index].VariantType != Variant.Type.Nil) {
+      var i = a[(int)Mesh.ArrayType.Index].AsInt32Array(); var kept = new List<int>(i.Length);
+      for (var t = 0; t + 2 < i.Length; t += 3)
+        if (look.V.Shows(Code(uv2[i[t]]))) { kept.Add(i[t]); kept.Add(i[t + 1]); kept.Add(i[t + 2]); }
+      o[(int)Mesh.ArrayType.Index] = kept.ToArray();
+    }
+    return o;
+  }
+
+  /// <summary>Whether a surface carries paint or state codes (UV2 off the fixed, always-shown corner).</summary>
+  internal static bool Masked(Godot.Collections.Array a) => a[(int)Mesh.ArrayType.TexUV2].VariantType != Variant.Type.Nil
+    && a[(int)Mesh.ArrayType.TexUV2].AsVector2Array().Any(u => u.X > 0.1f || u.Y is > 0 and < 0.25f);
 
   /// <summary>A face's state code from its UV2 (tools/assets/_variation.py): 0 for always shown.</summary>
   static int Code(Vector2 uv2) => uv2.Y < 0.25f ? (int)MathF.Round(uv2.Y * 256) : 0;
@@ -271,7 +308,8 @@ internal static class StreetKit {
       })]);
       surfaces.Clear(); verts = 0;
     }
-    foreach (var (model, xf, look) in items) {
+    foreach (var (model, xf, varied) in items) {
+      var look = varied ?? DefaultLook(model);   // a masked model is white where it is painted until tinted
       if (!kit.Urban.TryGetValue(far ? model + "-lod1" : model, out var mesh)) continue;
       if (parts(mesh) is not { } read) return null;
       if (verts > PieceVerts) Flush();
