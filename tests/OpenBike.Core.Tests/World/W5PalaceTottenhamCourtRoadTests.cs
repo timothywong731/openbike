@@ -66,4 +66,33 @@ public class W5PalaceTottenhamCourtRoadTests
         Assert.Null(Style("covent-garden", "osm-183362109", 530113.4, 180821.1, 9.6, "brick",
             new FacadeTags("Garrick Street", Material: "stone")));   // the Garrick Club (surveyed)
     }
+
+    /// <summary>W6: each landmark's OSM ways (and, ruling R9, the block under the Hippodrome's corner tower) are replaced by its model
+    /// only when the model is loaded, and the street kit keeps off its face.</summary>
+    [Theory]
+    [InlineData("osm-41117907", "centre-point")]
+    [InlineData("osm-41117906", "centre-point")]
+    [InlineData("osm-40463234", "st-giles-in-the-fields")]
+    [InlineData("osm-1902531", "dover-house")]
+    [InlineData("osm-139940240", "wyndhams-theatre")]
+    [InlineData("osm-183362109", "garrick-club")]
+    [InlineData("osm-31119923", "gwydyr-house")]
+    [InlineData("osm-425013598", "flying-horse")]
+    [InlineData("osm-109555", "west-strand-pepperpots")]
+    [InlineData("osm-183366864", "dominion-theatre")]
+    [InlineData("osm-107056902", "phoenix-theatre")]
+    [InlineData("osm-172645316", "london-hippodrome")]
+    [InlineData("osm-349340734", "london-hippodrome")]
+    [InlineData("osm-140469329", "trafalgar-theatre")]
+    [InlineData("osm-139810507", "leicester-square-station")]
+    [InlineData("osm-1083568906", "outernet")]
+    [InlineData("osm-96237045", "charing-cross-road-books")]
+    public void The_landmarks_replace_their_osm_buildings(string id, string model)
+    {
+        IReadOnlySet<string> loaded = new HashSet<string> { model };
+        Assert.Equal(model, NearbySite.ReplacedBy("london_p1", id));
+        Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));
+        Assert.True(StreetFurniture.FaceM("london_p1", id, loaded, RegentsSet.Empty) > 0);
+        Assert.True(NearbySite.Replaces("london_p1", id, loaded));
+    }
 }

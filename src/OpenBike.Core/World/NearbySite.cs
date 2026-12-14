@@ -258,6 +258,23 @@ public static class NearbySite
 
         // W5 task-10 (R1, R2)
 
+        // W5 palace-tottenham-court-road
+        "osm-41117907" or "osm-41117906" => "centre-point",
+        "osm-40463234" => "st-giles-in-the-fields",
+        "osm-1902531" => "dover-house",
+        "osm-139940240" => "wyndhams-theatre",
+        "osm-183362109" => "garrick-club",
+        "osm-31119923" => "gwydyr-house",
+        "osm-425013598" => "flying-horse",
+        "osm-109555" => "west-strand-pepperpots",
+        "osm-183366864" => "dominion-theatre",
+        "osm-107056902" => "phoenix-theatre",
+        "osm-172645316" or "osm-349340734" => "london-hippodrome",   // ruling R9: 349340734 is the unnamed block under its corner tower
+        "osm-140469329" => "trafalgar-theatre",
+        "osm-139810507" => "leicester-square-station",
+        "osm-1083568906" => "outernet",
+        "osm-96237045" => "charing-cross-road-books",
+
         // W5 task-11 (R3)
 
         // W5 task-12 (R4, R5)

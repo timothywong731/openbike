@@ -2,11 +2,11 @@
  "centre-point": {
   "bearing": 261.667,
   "eaves": 56.3,
-  "grade": null,
+  "grade": "II",
   "ground": 25.52,
   "ground_min": 25.23,
   "levels": 9,
-  "nhle": null,
+  "nhle": "1113172",
   "outline": [
    [
     26.668,
@@ -159,11 +159,11 @@
  "dominion-theatre": {
   "bearing": 218.492,
   "eaves": 44.91,
-  "grade": null,
+  "grade": "II",
   "ground": 25.75,
   "ground_min": 23.15,
   "levels": 6,
-  "nhle": null,
+  "nhle": "1379033",
   "outline": [
    [
     2.426,
@@ -391,11 +391,11 @@
  "flying-horse": {
   "bearing": 117.906,
   "eaves": 46.17,
-  "grade": null,
+  "grade": "II*",
   "ground": 25.4,
   "ground_min": 25.22,
   "levels": 6,
-  "nhle": null,
+  "nhle": "1357394",
   "outline": [
    [
     -4.684,
@@ -427,11 +427,11 @@
  "garrick-club": {
   "bearing": 20.893,
   "eaves": 39.65,
-  "grade": null,
+  "grade": "II*",
   "ground": 19.58,
   "ground_min": 16.85,
   "levels": 6,
-  "nhle": null,
+  "nhle": "1066808",
   "outline": [
    [
     -1.682,
@@ -631,11 +631,11 @@
  "london-hippodrome": {
   "bearing": 90.573,
   "eaves": 39.76,
-  "grade": null,
+  "grade": "II",
   "ground": 20.68,
   "ground_min": 19.74,
   "levels": 6,
-  "nhle": null,
+  "nhle": "1066287",
   "outline": [
    [
     -18.747,
@@ -787,11 +787,11 @@
  "phoenix-theatre": {
   "bearing": 254.369,
   "eaves": 37.66,
-  "grade": null,
+  "grade": "II",
   "ground": 23.93,
   "ground_min": 23.73,
   "levels": 4,
-  "nhle": null,
+  "nhle": "1242926",
   "outline": [
    [
     -15.598,
@@ -931,11 +931,11 @@
  "trafalgar-theatre": {
   "bearing": 72.201,
   "eaves": 20.09,
-  "grade": null,
+  "grade": "II",
   "ground": 5.75,
   "ground_min": 5.08,
   "levels": 4,
-  "nhle": null,
+  "nhle": "1259399",
   "outline": [
    [
     6.511,
@@ -995,11 +995,11 @@
  "west-strand-pepperpots": {
   "bearing": 139.899,
   "eaves": 33.05,
-  "grade": "II",
+  "grade": "II*",
   "ground": 13.89,
   "ground_min": 12.73,
   "levels": 6,
-  "nhle": null,
+  "nhle": "1237040",
   "outline": [
    [
     45.484,
@@ -1243,11 +1243,11 @@
  "wyndhams-theatre": {
   "bearing": 327.195,
   "eaves": 34.08,
-  "grade": null,
+  "grade": "II*",
   "ground": 19.42,
   "ground_min": 19.17,
   "levels": 4,
-  "nhle": null,
+  "nhle": "1292230",
   "outline": [
    [
     -5.343,
