@@ -13,7 +13,7 @@ a split pediment over a large projecting dado. Each pavilion: rusticated end pie
 middle bay a door under a carved hood up a flight of steps, a pediment with an oval cartouche, its roof a slate gable running back
 over the block (the DSM: 20.2-20.4 m along the pavilions). The centre: nine bays of stone strips (arched window, apron, square
 window with its cornice) between brick piers, a stone entablature at 18.6 m OD (the DSM eaves 18.3-18.6), a slate roof (ridge
-20.1), the bellcote over the middle bay (the DSM top 22.16) and the bracket clock two bays east of it.
+20.1), the bellcote over the middle bay (the DSM top 22.16) and the bracket clock a bay east of it.
 The Old Vestry Hall (Brydon) is the separate building behind in Chelsea Manor Gardens, outside this outline, so not built here.
 The clock's painted motto is not carved, so no lettering.
 Photographs (look-only): Commons "Chelsea Old Town Hall - geograph.org.uk - 7628836" (CC BY-SA 2.0), "Chelsea Library and Town
@@ -27,7 +27,8 @@ from urban import KitMesh
 
 INSCRIPTIONS = {}
 GLASS = {"chelsea-old-town-hall"}
-FINISH = {"cot-brick": "cd673d", "cot-slate": "897f80"}
+FINISH = {"cot-brick": "b5573a",   # the deeper, muted red-brown of the photographs (the art bible's #cd673d read orange)
+          "cot-slate": "897f80"}
 
 A = (-11.932, 27.991)                  # west end of the west pavilion's front (OSM), the hall frame's origin
 DU = (0.625649, -0.780105)             # u: along the front, west to east
@@ -188,10 +189,11 @@ def bellcote(k):
 
 
 def clock(k):
-    """The bracket clock on the pier two bays east of the bellcote, its dials up and down King's Road."""
-    u, f = 14.31 + 6 * (46.02 - 14.31) / 9, CF
+    """The bracket clock on the bay east of the bellcote (5.5/9 along the centre, geograph 2752474), its dials up and down
+    King's Road; its console stands just proud of the window cornice it crosses."""
+    u, f = 14.31 + 5.5 * (46.02 - 14.31) / 9, CF
     bx(k, u - .12, u + .12, hid(f - .05), f + .95, 17.15, 17.38, "iron")
-    bx(k, u - .1, u + .1, hid(f - .05), f + .3, 16.3, 17.2, "gilt")
+    bx(k, u - .1, u + .1, hid(f - .05), f + .34, 16.3, 17.24, "gilt")
     bx(k, u - .2, u + .2, f + .7, f + 1.6, 16.2, 17.3, "iron")
     bx(k, u - .24, u + .24, f + .66, f + 1.64, 17.28, 17.42, "gilt")
     for s in (-1, 1):
@@ -204,7 +206,8 @@ def chelsea_old_town_hall(p):
     _SEQ[0] = 0
     k = KitMesh()
     solid(k, [[(u, v, BASE) for u, v in BODY], [(u, v, 18.45) for u, v in BODY]], "cot-brick")
-    k.finishes[-1] = ("lead", False)    # the flat roof behind the slopes
+    # ponytail: one flat lead roof at 18.45 behind the slopes; the DSM rear drops to about 16.5-17, unseen from King's Road
+    k.finishes[-1] = ("lead", False)
     rear = lambda mid, n: n[1] < -.5 or (abs(n[0]) > .7 and mid[1] < -2.0)
     for z0, z1 in ((10.0, 12.6), (13.8, 16.4)):
         along_edges(k, BODY, 3.5, .6, .1, .03, z0, z1, "window-dark", min_edge=3.0, margin=1.0, keep=rear)
