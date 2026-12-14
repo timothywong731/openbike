@@ -31,7 +31,7 @@ GLASS = {"dominion-theatre"}
 FINISH = {"dominion-brick": "b29c7e",    # the buff stock brick of the fly tower and auditorium walls, weathered
           "dominion-stone": "d6cab3",    # the front's Portland stone, a weathered cream-grey (photos; the art bible's 0.78-0.7 scaling)
           "dominion-carved": "bdb09a",   # its carved plaques, panels and cartouche, a shade deeper
-          "dominion-bronze": "8a6a34"}   # the window frames and spandrels (photos: dark gilt bronze)
+          "dominion-bronze": "5e4a2c"}   # the window frames and spandrels (photos: dark bronze, not gilt)
 TOPS = {"dominion-theatre": (51.2, "EA LiDAR 1 m DSM: the fly tower's flat roof reads 51.0-51.2 m OD and nothing inside the "
                                    "footprint 1.5 m clear of its edges passes 51.6; the survey's 53.3 m top lies on the party wall "
                                    "with Corinthian House (OSM way 149173460), whose own DSM reaches 53.3")}
@@ -118,6 +118,7 @@ def dominion_theatre(p):
     # The body behind the front: everything up to the foyer roof, the auditorium block over it, the fly tower over that
     prism(m, _dom_cut(out, wmin(4.3)), BASE, 38.8, "dominion-brick")
     prism(m, _dom_off(_dom_cut(out, wmin(23.3), l1, l2), -.04), 38.7, 45.0, "dominion-brick")
+    # the +x lobe past L1 north of y = -1, where the DSM holds at 44 (the lower strip beside it, south of y = -1, falls to 36-43)
     prism(m, _dom_off(_dom_cut(out, wmin(23.3), l2, lambda q: .1 - l1(q), lambda q: q[1] + 1.0), -.07), 38.65, 44.6, "dominion-brick")
     prism(m, [(1.5, -3.0), (12.0, -3.0), (12.0, 12.5), (1.5, 12.5)], 44.95, 46.8, "dominion-brick")   # the raised block (DSM 46-47)
     solid(m, [[(-12.0, -1.0, 44.92), (2.0, -1.0, 44.92), (2.0, -29.0, 44.92), (-12.0, -23.5, 44.92)],      # the auditorium's hipped roof
