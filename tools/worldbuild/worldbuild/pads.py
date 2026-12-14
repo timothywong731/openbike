@@ -23,6 +23,8 @@ from shapely.ops import unary_union
 from . import elevation
 
 SURVEY = Path(__file__).resolve().parents[2] / "assets" / "regents_survey.json"
+WHARF = Path(__file__).resolve().parents[2] / "assets" / "wharf_levels.json"
+WHARF_SUNKEN = ("adams-plaza", "jubilee-place")   # the sunken plazas: the terrain drops to each one's floor
 APRON_M = 7.0     # the area's trench reaches 4-6 m out in the DTM (Park Square East's 6-7 m): the apron is levelled to here
 PAVEMENT_M = (7.0, 8.0, 9.0, 10.0)   # and the pavement read here (Cumberland's areas and stair wells reach 8-9 m in places)
 INSIDE_M = 1.5    # and behind the front, the wall's base (the loggia, arcade and colonnade floors stand on it)
@@ -111,6 +113,13 @@ def lido_pad():
     return Polygon([lido_bng(s, t) for s, t in LIDO_SLAB]), level, LIDO_BLEND_M
 
 
+def wharf_pads():
+    """Canary Wharf's sunken plazas (tools/assets/wharf_levels.json): the DTM levelled to each floor inside its outline, a hard edge
+    (the Blender retaining walls hide the grid's step), so terrain, trees and footpaths agree with the plaza."""
+    sites = json.loads(WHARF.read_text(encoding="utf-8"))["sites"]
+    return [(Polygon(sites[k]["outline"]), (lambda f: lambda e, n: np.full(len(e), f))(sites[k]["floor"]), 0.0) for k in WHARF_SUNKEN]
+
+
 def others(buildings, survey, own):
     """The buildings (BNG polygons) that are not a pad's own, as one geometry: less than half of one lies in a surveyed terrace
     part or in own (the lido's slab)."""
@@ -125,5 +134,7 @@ def area_pads(bbox, sample, buildings=()):
     survey = json.loads(SURVEY.read_text(encoding="utf-8"))
     out, lido = regents_pads(survey, sample, bbox), lido_pad()
     out += [lido] if lido[0].intersects(box(*bbox)) else []
+    wharf = [w for w in wharf_pads() if w[0].intersects(box(*bbox))]
+    out += wharf
     reach = unary_union([r[0] for r in out]).buffer(elevation.BLEND_MAX_M + elevation.OTHERS_M) if out else Polygon()
-    return out, others([b for b in buildings if b.intersects(reach)], survey, [lido[0]])
+    return out, others([b for b in buildings if b.intersects(reach)], survey, [lido[0]] + [w[0] for w in wharf])
