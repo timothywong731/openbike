@@ -28,6 +28,16 @@ public class W5PalaceTottenhamCourtRoadTests
         Assert.Equal((LondonBay.CharingCrossRoad, (int?)elevation, 6.0), Style("charing-cross-road", id, e, n, height, style,
             new FacadeTags(Street: street, Roof: roof, Material: "brick", Colour: colour)));
 
+    /// <summary>Final review: the family's one stock-brick elevation is the mansard range (2), so a stock front under a parapet keeps the
+    /// shared rules rather than showing a mansard over parapet side walls.</summary>
+    [Theory]
+    [InlineData("mansard", 2)]
+    [InlineData("flat", null)]
+    public void A_stock_brick_charing_cross_road_front_is_the_mansard_range_only_under_a_mansard(string roof, int? elevation) =>
+        Assert.Equal(elevation is { } v ? (LondonBay.CharingCrossRoad, (int?)v, 6.0) : null,
+            Style("charing-cross-road", "osm-561143267", 529874.84, 181100.49, 9.6, "brick",
+                new FacadeTags(Street: "Charing Cross Road", Roof: roof, Material: "brick", Colour: "stock")));
+
     [Theory]
     [InlineData("osm-558576334", 530303.5, 180700.8, "Bedford Street", "brick", "stock", "flat", 0)]   // 44 Bedford Street (II)
     [InlineData("osm-100013447", 530277.7, 180731.6, "Bedford Street", "stucco", "white", "flat", 1)]

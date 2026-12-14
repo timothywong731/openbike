@@ -6,24 +6,19 @@ namespace OpenBike.Core.World;
 /// LowByStyleOnly keeps one under 4.7 m without a wall.</summary>
 public static class PalaceTottenhamCourtRoadLocal
 {
-    // The route's surveyed landmarks (tools/assets/palace_tottenham_court_road_survey.json ways): never a local front.
-    static readonly HashSet<string> Named = ["osm-41117907", "osm-41117906", "osm-183366864", "osm-107056902", "osm-139940240",
-        "osm-172645316", "osm-96237045", "osm-139810507", "osm-40463234", "osm-183362109", "osm-140469329", "osm-1902531",
-        "osm-31119923", "osm-109555", "osm-1083568906", "osm-425013598"];
-
     /// <summary>Churches, stations, theatres (by use or by name: facades.json tags none), pubs, stone fronts (OSM's material, or a
     /// listed building whose masonry is stone), the hand-surveyed WestLondon.Sites fronts (the Porcupine) and any landmark a model
     /// replaces keep their own fronts.</summary>
     static bool Kept(Building b, FacadeTags? tags, double width, uint seed) =>
-        width < 3 || b.Style == "civic" || Named.Contains(b.Id) || WestLondon.Sites.ContainsKey(b.Id) ||
+        width < 3 || b.Style == "civic" || WestLondon.Sites.ContainsKey(b.Id) ||
         NearbySite.ReplacedBy("london_p1", b.Id) is not null || b.Name.Contains("Theatre") || b.Name.Contains("Coliseum") ||
         tags?.Material is "glass" or "stone" || tags?.Shop == "pub" || tags?.Use is "church" or "train_station" or "theatre" or "pub" ||
         tags is { Listed: true } && LondonFacades.Masonry(tags, seed, b.HeightM) == LondonMasonry.Stone;
 
     /// <summary>CharingCrossRoad on Charing Cross Road north of Cranbourn Street, its side streets the walk names and the Shaftesbury
     /// Avenue corners, 6-24 m (6 m bays). OSM's masonry wins: a stucco, white, grey or stone front keeps the shared rules (the street
-    /// profile's stone and stucco families), a stock-brick one is the stock-brick music-shop range (2), as is every low Denmark Street
-    /// front. Otherwise red brick: under 15 m the block with its arched top floor (1) or, under a mansard, the stock range (2); taller
+    /// profile's stone and stucco families), a stock-brick one under a mansard is the stock-brick music-shop range (2) (under a parapet it
+    /// keeps the shared rules), as is every low Denmark Street front. Otherwise red brick: under 15 m the block with its arched top floor (1) or, under a mansard, the stock range (2); taller
     /// the block under its shaped gable (0) or its mansard (3). The roofline is LondonFacades.Roof's, as the shared side walls'.</summary>
     public static (LondonBay Bay, int? Elevation, double Pitch)? CharingCrossRoad(Building b, FacadeTags? tags, string road,
         double east, double north, double width, uint seed)
@@ -34,7 +29,9 @@ public static class PalaceTottenhamCourtRoadLocal
                 or "Little Newport Street" or "West Street" or "Old Compton Street" or "Moor Street" or "Manette Street"
                 or "Shaftesbury Avenue")) return null;
         var low = b.HeightM < 15;
-        if (tags.Colour == "stock" || low && tags.Street == "Denmark Street") return (LondonBay.CharingCrossRoad, 2, 6.0);
+        if (low && tags.Street == "Denmark Street") return (LondonBay.CharingCrossRoad, 2, 6.0);
+        if (tags.Colour == "stock")   // the family's one stock-brick elevation is the mansard range: a stock parapet keeps the shared rules
+            return LondonFacades.Roof(tags, LondonMasonry.StockBrick, seed) == LondonRoof.Mansard ? (LondonBay.CharingCrossRoad, 2, 6.0) : null;
         var mansard = LondonFacades.Roof(tags, LondonMasonry.RedBrick, seed) == LondonRoof.Mansard;
         return (LondonBay.CharingCrossRoad, mansard ? (low ? 2 : 3) : (low ? 1 : 0), 6.0);
     }
