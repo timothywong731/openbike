@@ -1,4 +1,4 @@
-"""Acton Police Station, 250 High Street, Acton W3 (not listed; the owner's pick; OSM osm-318887955 "MPS Acton").
+"""Acton Police Station, 250 High Street, Acton W3 (not listed; the owner's pick; OSM osm-318887955).
 
 What the open photographs show (look-only, not traced or measured: Wikimedia Commons "Acton police station (44219).jpg",
 "Acton Police Station - geograph.org.uk - 2766918.jpg", "- 6120049.jpg" and "- 4059378.jpg"): a modern station, no Edwardian

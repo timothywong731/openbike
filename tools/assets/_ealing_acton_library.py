@@ -8,8 +8,8 @@ cartouche over it inscribed PASSMORE EDWARDS PUBLIC LIBRARY, its western equival
 triple-arched windows; the pediments hold strapwork cartouches with garlands; mullion and transom windows; the gable has a
 scroll-flanked oeil-de-boeuf under an arched recess on a bracket, with large scrolls at its base and apex; an arched doorway in the
 western bay; the east range (Winchester Street) was one storey, raised later. Proportions from the list entry and look-only Wikimedia
-Commons photographs ("Entrance, Acton Library, Acton High Street W3", Geograph 3599094, Robin Sones, CC BY-SA 2.0; "ActOne Cinema,
-Acton High Street - 2025-08-29.jpg"; not traced or measured). The building is a cinema now; no operator name is lettered.
+Commons photographs ("Entrance, Acton Library, Acton High Street W3", Geograph 3599094, Robin Sones, CC BY-SA 2.0; a 2025-08-29
+Commons photograph of the front; not traced or measured). The building is a cinema now; no operator name is lettered.
 
 Heights from the EA 1 m LiDAR (ealing_survey.json and the DSM across the plan): the front block under the gable (x -10.8 to 2.4)
 has eaves at about 27.1 m OD and its ridge at 32.4, running back from the front to a rear gable 9 m behind; the front gable's

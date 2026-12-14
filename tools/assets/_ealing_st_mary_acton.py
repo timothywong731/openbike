@@ -7,7 +7,7 @@ acton.JPG" and Geograph 2767026 (CC BY-SA): the north aisle a row of steep cross
 stone-capped buttresses between; the tower's buff stone bands, a clock face on each side over the nave roof, a pair of tall louvred
 belfry lights in each face, a corbel table under the battlements and a slim stair turret at the south-east angle rising over them;
 the stone-gabled porch beside the tower facing the market square. The stair turret is at the south-east angle per the photographs
-(the Street View pier right of the south face, 5731's left-hand corner); the DSM's 1 m peaks hint at the north-east angle instead. Heights from ealing_survey.json and the EA 1 m DSM.
+(5731's left-hand corner); the DSM's 1 m peaks hint at the north-east angle instead. Heights from ealing_survey.json and the EA 1 m DSM.
 
 The plan is built in the church's own frame: u east along OSM's south edge (outline vertex 8 to 9), v north. The DSM read across it
 (metres over the survey's 25.09 m ground): the tower 6.7 m square at the west end of the nave, its battlements at 27-28 and the

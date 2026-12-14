@@ -15,8 +15,8 @@ The plan (survey frame, +y toward the High Street at y = 73) is the store's ring
 diamond in this frame. Ring edges 0 and 2 front the car park off the High Street (the fascia on 2; the entrance bay stands on edge
 1); ring edges 4-6 front the market square (the fascia on 4; the turret and the main entrance on 6); the south-corner pavilion by the
 lane to the High Street stands on edge 3; edges 7-12 are the back. Both fronts are what the route sees through the gaps either side
-of the High Street frontage (ealing-walk.md "(b)"). The pavilion's middle reads open ground in the DSM (the outline is followed all
-the same).
+of the High Street frontage (walked: from the High Street the store sits back behind the old fire station, a brick wall and the
+open market square). The pavilion's middle reads open ground in the DSM (the outline is followed all the same).
 
 Heights from the EA 1 m LiDAR (ealing_survey.json and the DSM and DTM across the plan): the ground falls from 24.5 m OD on the
 market side to 21.2 on the car-park side; the flat roof at 31.7-32.3 (ROOF 32.0); the car-park front rises to about 29.6 within a

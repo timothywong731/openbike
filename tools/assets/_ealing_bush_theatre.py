@@ -1,6 +1,6 @@
 """The Bush Theatre, 7 Uxbridge Road, Shepherd's Bush: the former Passmore Edwards Public Library (OSM osm-112603207, 859 m2).
 
-Not statutorily listed: no Historic England list entry covers it (none within 150 m of the site in the NHLE extract but the Odeon,
+Not statutorily listed: no Historic England list entry covers it (none within 150 m of the site in the NHLE extract but a cinema,
 1286354, and the Hammersmith School of Building, 1358595; entry 1241675 "Passmore Edwards Public Library" is a different library in
 east London). The London Borough of Hammersmith and Fulham lists it locally as a Building of Merit. Built 1895-96 to Maurice B. Adams'
 design, paid for by J. Passmore Edwards (foundation stone 4 July 1895); a library until 2009, the Bush Theatre's home since 2011.

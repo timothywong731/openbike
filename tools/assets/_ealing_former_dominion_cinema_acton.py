@@ -5,7 +5,7 @@ The list entry: a tall, symmetrical Moderne front of brown facing brick and rend
 cantilevered glazed canopy; twin vertical fins rising from the canopy and curving inward to carry a cornice; Art Deco metal
 balustrades to the balconies; stair-tower windows and the top fascia later covered; a brick side return with pilasters expressing
 the steel frame; a pitched roof over the auditorium. Proportions from look-only photographs (Geograph 2205378 and 2767387, CC BY-SA
-2.0; the 1937 view on Cinema Treasures; none traced): two brick towers with rounded outer corners, each with a tall rendered strip
+2.0; none traced): two brick towers with rounded outer corners, each with a tall rendered strip
 over its old curved stair window; between them, set back, two glazed bow windows under small balconies either side of a tall
 central window, the canopy below and the white curved fascia above. Today the bays under the canopy are closed by white roller
 shutters.
