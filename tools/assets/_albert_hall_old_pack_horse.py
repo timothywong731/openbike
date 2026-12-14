@@ -33,7 +33,7 @@ NAME = "old-pack-horse"
 INSCRIPTIONS = [("PUBLIC HOUSE", "generic trade word, owner direction 2026-12-14 (W5 brief: a plain word on a pub fascia); the "
                                  "High Road fascia carries the pub's name in Commons 'Old Pack Horse, Chiswick, 2026-01-10.jpg'")]
 PALETTE = {"oph-brick": "c25a3a", "oph-faience": "6e3426", "oph-faience-dark": "4f241c", "oph-terracotta": "c8743f",
-           "oph-dressing": "e2d2b0", "oph-carving": "cdb994", "oph-tile": "64514b", "oph-sash": "f2ede2", "oph-door": "5a3424"}
+           "oph-dressing": "e2d2b0", "oph-carving": "cdb994", "oph-tile": "4a403c", "oph-sash": "f2ede2", "oph-door": "5a3424"}
 
 BRICK, FAI, FAID, TERRA = "oph-brick", "oph-faience", "oph-faience-dark", "oph-terracotta"
 DRESS, CARVE, TILE, SASH, DOOR = "oph-dressing", "oph-carving", "oph-tile", "oph-sash", "oph-door"
@@ -106,6 +106,7 @@ def build(p):
     prism(m, [A1, A, A2], g + 6.55, g + MC0 + .03, DRESS)                                        # the corbel over the chamfer
     prism(m, offset(square, [-.15, -.1, -.08, -.08, -.08, -.15]), g + MC0, g + MC0 + .27, DRESS)  # the main cornice
     prism(m, offset(square, [-.38, -.25, -.12, -.12, -.12, -.38]), g + MC0 + .25, g + MC1, DRESS)
+    prism(m, offset(square, [.25] * 6), g + MC1 - .02, g + MC1 + .04, TILE)     # the flat roofs behind the cornice's rim
 
     # The gabled corner block to the eaves, its buff eaves band
     corner = [P(0, 0), P(GU, 0), P(GU, GV), P(0, GV)]
@@ -182,10 +183,10 @@ def build(p):
                 sash(x, g + .72, w, 2.15, y=y, arch=6, lights=3, trim=FAID)
         for x in cols:
             column(x, y - .16)
-        box(m, x0, x1, y - .14, y + .05, g + 2.96, g + GF - .08, FAI)                          # the fascia board
+        box(m, x0, x1, y - .14, y + .05, g + 2.96, g + GF - .08, DRESS)                        # the buff fascia
         box(m, x0 - .03, x1 + .03, y - .2, y + .04, g + 2.9, g + 2.99, DRESS)
         if word:
-            inscription(m, word, 4.0, y - .14, g + 3.3, "gilt", x=wx, cap=.36)
+            inscription(m, word, 4.0, y - .14, g + 3.3, FAID, x=wx, cap=.36)
 
     def flemish_gable(x0, hw):
         """A Flemish gable on the wall's plane: brick to its shoulders and apex, buff coping, kneelers and finials, a three-light
@@ -250,19 +251,20 @@ def build(p):
             u = X(.4) + (lab - .8) * k / (n - 1)
             box(m, u - .08, u + .08, -.3, 0, g + MC0 + .02, g + MC0 + .31, DRESS)
         flemish_gable(X(hw), hw)
-        # The right part: the balustrade on the cornice, a segmental pediment with a shell, dormers in the slope
+        # The right part: the balustrade on the cornice, the segmental pediment's hood with a cartouche, dormers in the slope
         xp = X(7.8)
-        balustrade(X(GU + .15), xp - 1.2, -.05, g + MC1)
-        balustrade(xp + 1.2, X(lab) - .1, -.05, g + MC1)
-        R, half, rise = 1.277, 1.05, .55
-        zc, phi = g + 8.95 + rise - R, math.asin(half / R)
+        balustrade(X(GU + .15), xp - 1.6, -.05, g + MC1)
+        balustrade(xp + 1.6, X(lab) - .1, -.05, g + MC1)
+        half, rise, spring = 1.45, 1.1, 8.6                           # wider than the bay below, a near-semicircular hood
+        R = (half * half + rise * rise) / (2 * rise)
+        zc, phi = g + spring + rise - R, math.asin(half / R)
         arc = [(xp + R * math.sin(phi - 2 * phi * k / 8), zc + R * math.cos(phi - 2 * phi * k / 8)) for k in range(9)]
-        slab_y(m, [(xp - half, g + MC1 - .03), (xp + half, g + MC1 - .03)] + arc, -.22, 1.9, DRESS)
-        oval = lambda y, rx, rz: [(xp + rx * math.cos(t * math.tau / 12), y, g + 8.65 + rz * math.sin(t * math.tau / 12))
+        slab_y(m, [(xp - half, g + MC1 - .03), (xp + half, g + MC1 - .03)] + arc, -.22, 2.25, DRESS)
+        oval = lambda y, rx, rz: [(xp + rx * math.cos(t * math.tau / 12), y, g + 8.75 + rz * math.sin(t * math.tau / 12))
                                   for t in range(12)]
-        solid(m, [oval(-.15, .45, .55), oval(-.32, .45, .55), oval(-.38, .36, .46)], CARVE)   # its blank cartouche
+        solid(m, [oval(-.15, .55, .7), oval(-.32, .55, .7), oval(-.38, .45, .6)], CARVE)   # its blank cartouche
         for s_ in (-1, 1):                                                       # and the scrolls either side
-            slab_y(m, [(xp + s_ * .55, g + 8.05), (xp + s_ * .85, g + 8.05), (xp + s_ * .7, g + 8.75)], -.3, -.15, CARVE)
+            slab_y(m, [(xp + s_ * .7, g + 8.05), (xp + s_ * 1.1, g + 8.05), (xp + s_ * .9, g + 8.9)], -.3, -.15, CARVE)
         for u in (10.15, 12.3):
             x = X(u)
             box(m, x - .55, x + .55, .45, 2.4, g + MC1 - .03, g + 9.55, DRESS)
