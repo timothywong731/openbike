@@ -617,9 +617,11 @@ RAIL_SOUTH = [(71.6,39.0),(71.3,32.9),(73.6,32.6),(76.1,31.6),(79.9,28.4),(81.8,
               (91.5,14.3),(91.3,9.9),(91.2,1.8),(90.7,-21.7)]
 SENTRIES = [(-13.5,5.0),(13.5,5.0)]   # the two guard posts before the centre of the east front
 # Canada Gate (Green Park; WGS84 51.50253 N 0.14135 W, (-92.7, 96.9) here), its screen along the park's boundary facing the Memorial;
-# the Australia Gate's two pedestrian gates either side of Spur Road, between OSM's piers (374947926/923, 374947921/922).
+# the Australia Gate's two pedestrian gates either side of Spur Road, between OSM's piers (374947926/923, 374947921/922). The ridden
+# Spur Road (v 104.2 here) runs 6.6 m north of the middle between OSM's inner piers, so the north gate stands 2.05 m north of its
+# survey (OSM 106.15-112.25), its pier off the carriageway and out of the lane.
 CANADA = ((-93.5,86.0),(-93.5,108.0))
-AUSTRALIA = [((91.6,82.9),(91.6,89.15)),((91.1,106.15),(91.25,112.25))]
+AUSTRALIA = [((91.6,82.9),(91.6,89.15)),((91.1,108.2),(91.25,114.3))]
 # The Memorial Gardens' flower beds, OSM leisure=garden 374951657-663 (south-east) and 1173052793-799 (north-west), planted red.
 GARDEN_BEDS = [
     [(21.2,169.4),(21.2,171.4),(26.1,169.8),(33.2,166.8),(39.8,163.2),(46.3,158.6),(51.8,153.7),(54.2,156.5),(48.5,161.5),(41.7,166.0),
@@ -746,6 +748,8 @@ def stone_pier(batch, u, v, w, h, data, finial=True):
     """A Portland stone gate pier w m square and h m tall, with a cornice and a gilt crown."""
     g = data.height(u,v)
     BASE_CHECKS.append(("gatepier",u,v,g+.055 if abs(u)<=74 and 0<=v<=50 else g))
+    r = (w+.35)/2   # the cornice's half-width: the whole pier off every carriageway
+    CLEARANCE_CHECKS.extend(("gatepier",u+du,v+dv) for du in (-r,r) for dv in (-r,r))
     batch.box((u,v,g+h/2-.02),(w,w,h),"stone")
     batch.box((u,v,g+h+.15),(w+.35,w+.35,.34),"trim")
     if finial:

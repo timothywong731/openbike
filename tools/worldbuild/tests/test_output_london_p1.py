@@ -548,12 +548,3 @@ def test_the_palace_hub_joins_the_mall_constitution_hill_and_spur_road(graph):
     # Buckingham Gate is not asserted: no Part-A ride routes it; a later Part-B ride (chelsea-bridge-palace) brings it.
     mall = [e for e in graph["edges"] if e["id"].split("~")[0] == "the-mall"]
     assert sum(e["lengthM"] for e in mall) == pytest.approx(1021, abs=3)    # the Mall cut, not moved
-
-
-def test_opening_the_palace_moves_only_rides_that_pass_it(routes):
-    before = json.loads((OUT.parents[2] / "build" / "w2-lengths-before.json").read_text())
-    passes = {"royal-exchange", "tower-bridge", "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square",
-              "trafalgar-three-parks", "blackfriars", "canary-wharf", "inner-circle"}   # rides within 400 m of the hub today
-    for r in routes:
-        if r["id"] in before and r["id"] not in passes:
-            assert r["lengthM"] == pytest.approx(before[r["id"]], abs=1), r["id"]

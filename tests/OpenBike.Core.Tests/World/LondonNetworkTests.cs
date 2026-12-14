@@ -64,6 +64,25 @@ public class LondonNetworkTests {
     Assert.Equal(("charing-cross", -1), (turn.RoadId, turn.Dir));
   }
 
+  [LondonData] public void PalaceHub_FromSpurRoad_OffersTheMallAndConstitutionHill() {
+    // W2: the Victoria Memorial is a junction. Ride Spur Road, then the Queen's Gardens ring piece, towards the hub (the node nearest
+    // the Memorial): 150 m out, the prompt there offers The Mall and Constitution Hill.
+    var g = RoadGraph.Load(London.Data.Value.World);
+    double Off(string id) => double.Hypot(g.Nodes[id].E - PalaceSite.MemorialE, g.Nodes[id].N - PalaceSite.MemorialN);
+    var hub = g.Nodes.Keys.MinBy(Off)!;
+    var spur = g.Edges.Values.First(e => e.RoadName is "Spur Road");
+    var ring = g.Edges.Values.First(e => e.RoadName is "Queens Gardens" && (e.From == hub || e.To == hub));
+    var joint = ring.From == hub ? ring.To : ring.From;
+    Assert.Contains(joint, new[] { spur.From, spur.To });
+    var plan = new RoutePlan("hub-test", "hub", [(spur.Id, spur.To == joint ? 1 : -1), (ring.Id, ring.To == hub ? 1 : -1)], spur.LengthM + ring.LengthM);
+    var c = new NetworkCursor(g, plan, false);
+    c.Advance(plan.LengthM - 150);
+    var p = c.Prompt!;
+    Assert.Equal(hub, p.NodeId);
+    var names = p.Options.Select(o => o.RoadName).ToHashSet();
+    Assert.Contains("The Mall", names); Assert.Contains("Constitution Hill", names);
+  }
+
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {
     // Each route's arch stands across the road the rider comes in on, both pillars clear of every carriageway (+ the pillar's half-width),
     // within MaxBackM of the line. Three start at junctions where another road passes the line.
