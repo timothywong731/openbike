@@ -261,6 +261,11 @@ public static class NearbySite
         // W5 task-11 (R3)
 
         // W5 task-12 (R4, R5)
+        "osm-1580241909" => "red-lion-and-pineapple",
+        "osm-23729672" => "kew-bridge-court",
+        "osm-23729643" => "fountain-leisure-centre",
+        "osm-840980021" => "our-lady-of-grace-chiswick",
+        "osm-4576696" => "chiswick-tower",
 
         _ => null
     };

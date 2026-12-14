@@ -106,6 +106,11 @@
   {"id": "lombard-wharf", "name": "Lombard Wharf", "e": 526680.4, "n": 176381.2, "importance": 1, "cameo": null},
   {"id": "brompton-road-station", "name": "Brompton Road Station", "e": 527207.9, "n": 179185.7, "importance": 1, "cameo": null},
   {"id": "fortnum-and-mason", "name": "Fortnum & Mason", "e": 529305.9, "n": 180454.4, "importance": 1, "cameo": null},
-  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null}
+  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null},
+  {"id": "red-lion-and-pineapple", "name": "The Red Lion and Pineapple", "e": 519697.5, "n": 180212.1, "importance": 1, "cameo": null},
+  {"id": "kew-bridge-court", "name": "Kew Bridge Court", "e": 519065.7, "n": 178068.9, "importance": 1, "cameo": null},
+  {"id": "fountain-leisure-centre", "name": "Brentford Fountain Leisure Centre", "e": 519178.0, "n": 178288.3, "importance": 1, "cameo": null},
+  {"id": "our-lady-of-grace-chiswick", "name": "Our Lady of Grace, Chiswick", "e": 520817.7, "n": 178458.7, "importance": 1, "cameo": null},
+  {"id": "chiswick-tower", "name": "Chiswick Tower", "e": 519849.1, "n": 178430.5, "importance": 1, "cameo": null}
  ]
 }

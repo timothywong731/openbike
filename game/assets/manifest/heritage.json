@@ -217,6 +217,11 @@
   {"name": "lombard-wharf", "kit_only": true, "site": {"e": 526680.4, "n": 176381.2}},
   {"name": "brompton-road-station", "kit_only": true, "site": {"e": 527207.9, "n": 179185.7}},
   {"name": "fortnum-and-mason", "kit_only": true, "site": {"e": 529305.9, "n": 180454.4}},
-  {"name": "star-and-garter-putney", "kit_only": true, "site": {"e": 524003.7, "n": 175733.0}}
+  {"name": "star-and-garter-putney", "kit_only": true, "site": {"e": 524003.7, "n": 175733.0}},
+  {"name": "red-lion-and-pineapple", "kit_only": true, "site": {"e": 519697.5, "n": 180212.1}},
+  {"name": "kew-bridge-court", "kit_only": true, "site": {"e": 519065.7, "n": 178068.9}},
+  {"name": "fountain-leisure-centre", "kit_only": true, "site": {"e": 519178.0, "n": 178288.3}},
+  {"name": "our-lady-of-grace-chiswick", "kit_only": true, "site": {"e": 520817.7, "n": 178458.7}},
+  {"name": "chiswick-tower", "kit_only": true, "site": {"e": 519849.1, "n": 178430.5}}
  ]
 }
