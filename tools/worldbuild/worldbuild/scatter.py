@@ -57,7 +57,7 @@ def _step_off(p, avoid, grown, deep):
 
 
 def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None, avoid=None, walls=None,
-          bare=None) -> list:
+          bare=None, open_ground=None) -> list:
     """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road (points, or any shapely lines).
     avoid: where no trunk stands (no_trunk). An OSM tree in it steps out (_step_off): one with LiDAR canopy over HEIGHT_FLOOR_M within
     CROWN_M of its mapped point is a real tree and steps out at any depth unless it lies in walls (a drawn building: never moved through it), any
@@ -65,7 +65,9 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
     chunk test), so give the OSM trees round a chunk too: a tree stepping over a seam is its new chunk's. The scatter never puts a
     tree in avoid, nor in a paved highway area (landcover paints it asphalt or paving), where only the OSM trees mapped in it stand
     (Canada Gate's apron), nor in bare (more ground it leaves to OSM's trees: the ways in a tunnel, so the Hyde Park Corner island's
-    lawn over the Piccadilly Underpass, under 3 m of LiDAR canopy, has no invented tree before Wellington Arch)."""
+    lawn over the Piccadilly Underpass, under 3 m of LiDAR canopy, has no invented tree before Wellington Arch). In open_ground (the
+    heaths, grassland, meadows and pitches in a park: Barnes Common's clearings and cricket ground) the grid plants only where the LiDAR canopy is over
+    HEIGHT_FLOOR_M."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(BAND_M)
     min_d = setback_m - jitter_m
@@ -101,6 +103,11 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
         xs = xs.ravel() + rng.uniform(-jitter_m, jitter_m, xs.size)
         ys = ys.ravel() + rng.uniform(-jitter_m, jitter_m, ys.size)
         inside = contains_xy(g, xs, ys) & ~contains_xy(no_grid, xs, ys)
+        if open_ground is not None and not open_ground.is_empty:
+            o = inside & contains_xy(open_ground, xs, ys)
+            if o.any():
+                q = np.column_stack([xs[o], ys[o]])
+                inside[o] = np.nan_to_num(elevation.sample(dsm, q) - elevation.sample(dtm, q)) > HEIGHT_FLOOR_M
         for x, y in zip(xs[inside], ys[inside]):
             if ok(x, y) and (real_pts is None or real_pts.distance(Point(x, y)) > 4.0):
                 pts.append((float(x), float(y)))

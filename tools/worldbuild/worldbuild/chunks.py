@@ -12,7 +12,7 @@ from shapely import prepare
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter
+from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter, woodland
 from .geo import road_points, wgs84_to_bng
 from .roads import highway_width, resample, underground
 
@@ -341,7 +341,9 @@ def write(out, cid, c):
         piece = Polygon(w["polygon"]).buffer(0).intersection(clip)
         water += [{"polygon": [[round(x, 2), round(y, 2)] for x, y in q.exterior.coords[:-1]], "h": w["h"]}
                   for q in getattr(piece, "geoms", [piece]) if q.geom_type == "Polygon" and q.area > 1]
-    parks = [p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
+    greens = woodland.greens(sub)
+    parks = [p for k, p in greens if k == woodland.PARK]
+    heath = unary_union([p.buffer(0) for k, p in greens if k in woodland.OPEN])   # the park grid plants it only under LiDAR canopy
     reach = TREE_SEAM_M + scatter.STEP_REACH_M   # the no-trunk zone wherever a tree the chunk steps can go
     drawn = [(LineString(p), highway_width(t)) for t, p, _ in c["side"]
              if t.get("area") != "yes" and not underground(t)]   # an area's outline is no ribbon a trunk stands in; a tunnel is not drawn
@@ -354,7 +356,7 @@ def write(out, cid, c):
              "water": water,
              "buildings": built,
              "arches": arched,
-             "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls,
+             "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls, open_ground=heath,
                                     bare=unary_union([LineString(p).buffer(highway_width(t) / 2) for t, p, _ in c["side"]
                                                       if underground(t) and len(p) >= 2 and meets(LineString(p).bounds, reach)])),
              "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb, gardens=[p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden")],

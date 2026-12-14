@@ -15,6 +15,11 @@ _SELECTORS = ['["natural"~"^(water|wood|scrub)$"]', '["leisure"~"^(park|garden)$
 MAIN_QUERY = ['way["highway"]'] + [f"{k}{s}" for k in ("way", "relation") for s in _SELECTORS]
 
 
+# The greens MAIN_QUERY leaves out (woodland.py): heath, grassland, meadow, forest, commons and village greens, nature reserves (their
+# designation only: what grows there comes from the others), and the tree rows OSM draws as lines
+_GREENERY = ['["natural"~"^(heath|grassland)$"]', '["landuse"~"^(forest|meadow|village_green)$"]', '["leisure"~"^(common|nature_reserve|pitch)$"]']
+GREENERY_QUERY = [f"{k}{s}" for k in ("way", "relation") for s in _GREENERY] + ['way["natural"="tree_row"]']
+
 FEATURE_QUERY = ['way["building"]', 'relation["building"]', 'node["natural"="tree"]', 'way["barrier"~"^(fence|railing|wall)$"]',
                  'way["tourism"="zoo"]', 'relation["tourism"="zoo"]']
 
