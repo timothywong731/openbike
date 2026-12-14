@@ -48,6 +48,9 @@ public sealed class WorldKit : IDisposable {
   public readonly RegentsSet Regents;
   public readonly ArrayMesh ParkPier;
   internal readonly ParkKitDressing.Models? ParkModels;
+  /// <summary>levels.json (W4, worldbuild/levels.py): the raised decks, stairs and sunken squares LevelsDressing builds; none off the network.</summary>
+  public readonly LevelsData Levels;
+  internal readonly LevelsDressing.Models? LevelModels;
   /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
   public readonly VegetationData Vegetation;
   /// <summary>The understorey's meshes by name (game/assets/manifest/understorey.json, from tools/assets/understorey.py), swaying like the trees.</summary>
@@ -72,6 +75,8 @@ public sealed class WorldKit : IDisposable {
     Markings = area == WorldLoader.NetworkArea ? WorldLoader.ReadMarkings(area) : MarkingsData.Empty;
     ParkKit = area == WorldLoader.NetworkArea ? WorldLoader.ReadParkKit(area) : ParkKitData.Empty;
     ParkModels = ParkKitDressing.Load(Urban);
+    Levels = area == WorldLoader.NetworkArea ? WorldLoader.ReadLevels(area) : LevelsData.Empty;
+    LevelModels = Levels.Decks.Count + Levels.Stairs.Count + Levels.Sunken.Count > 0 ? LevelsDressing.Load(Urban) : null;
     Regents = area is WorldLoader.NetworkArea or WorldLoader.LegacyArea ? RegentsDressing.Load() : RegentsSet.Empty;
     ParkPier = Regents.Sites.Count > 0 && ResourceLoader.Exists(Regents.Dir + "regents-gate-pier.glb")
       ? AssetLibrary.Load("regents-gate-pier", dir: Regents.Dir, urban: true) : Pier;
@@ -99,6 +104,7 @@ public sealed class WorldKit : IDisposable {
     Frontages?.Dispose();
     foreach (var mesh in Urban.Values.Concat(Planting.Values)) mesh.Dispose();
     ParkModels?.Finish?.Dispose(); // our handle on the kit's finish (the tiles' meshes hold their own)
+    foreach (var m in LevelModels?.Mats ?? []) m.Dispose(); // likewise the levels kit's materials
     Side.Dispose();
     PalaceRoad.Dispose();
     foreach (var m in new[] { SideRed, SideSett, SideFlags, SideGravel }) m.Dispose();
@@ -130,6 +136,12 @@ public static class WorldLoader {
   public static ParkKitData ReadParkKit(string area) {
     var f = $"res://world_data/{area}/park_kit.json";
     return ParkKitData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
+  }
+
+  /// <summary>The area's levels.json (worldbuild/levels.py): empty when the area has none or it can't be read.</summary>
+  public static LevelsData ReadLevels(string area) {
+    var f = $"res://world_data/{area}/levels.json";
+    return LevelsData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
   }
 
   // Shared by the route picker and HUD, including direct starts that bypass the picker.
@@ -190,7 +202,7 @@ public static class WorldLoader {
   public static List<string> Attribution() {
     var areas = new List<string>(); var lines = new List<string>();
     foreach (var (area, file) in new[] { (LegacyArea, "world.json"), (NetworkArea, "chunks/index.json"), (NetworkArea, "markings.json"),
-      (NetworkArea, "street_furniture.json"), (NetworkArea, "park_kit.json"), (NetworkArea, "facades.json") }) {
+      (NetworkArea, "street_furniture.json"), (NetworkArea, "park_kit.json"), (NetworkArea, "facades.json"), (NetworkArea, "levels.json") }) {
       var f = $"res://world_data/{area}/{file}";
       if (!Godot.FileAccess.FileExists(f)) continue;
       try {

@@ -82,8 +82,8 @@ public class HeritageSiteTests
         using var tcrFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/palace_tottenham_court_road_survey.json")));
         var tcr = tcrFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 palace-tottenham-court-road
         Assert.Equal(15, tcr);
-        // base + richmond + albert-bridge + wharf + districts + barnes + ealing + albert-hall + chelsea-bridge-palace + acton-west + palace-limehouse + palace-tottenham-court-road
-        Assert.Equal(53 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr, sites.Length);
+        // base (56: W4 added three wharf levels heroes) + richmond + albert-bridge + wharf + districts + barnes + ealing + albert-hall + chelsea-bridge-palace + acton-west + palace-limehouse + palace-tottenham-court-road
+        Assert.Equal(56 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());

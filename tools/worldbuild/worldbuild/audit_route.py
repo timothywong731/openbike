@@ -11,7 +11,7 @@ import json
 import math
 import re
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable
@@ -25,6 +25,7 @@ from shapely.geometry import LineString, Point
 from shapely.ops import nearest_points
 
 from . import elevation, lidar, osm
+from .levels import BRIDGE_SIDE_M, EXCLUDE_M, WHARF
 from .london_live import live_url
 
 TALL_M = 3.0
@@ -40,9 +41,11 @@ SUNKEN_RELIEF_M = 1.0   # a sunken way must sit this far below its own 10-30 m s
 SPOT_M = 25.0   # the .md lists one finding of a kind per spot this wide
 PLACED_PAD_M = 1.5
 SITE_RADIUS_M = 8.0
-# The graph/chunk widths are carriageway only; the game's bridge models carry the sidewalks and parapets.
-BRIDGE_SIDE_M = 8.0
+# The graph/chunk widths are carriageway only: a raised road's reach past its half width is levels.BRIDGE_SIDE_M, shared with
+# levels.py's side rule. ponytail: only the heritage bridges' models draw that reach; elsewhere the game draws the ribbon alone.
 GENUS_CROWN_M = 5.0
+ACCEPT_M = 5.0   # an accepted e/n entry matches a finding this close
+LEVEL_MATCH_M = 1.5   # a structure covers a finding's spot only at the finding's level, give or take this
 HEADER = ("route", "along_m", "e", "n", "kind", "severity", "detail", "live_url")
 
 _WALKWAYS = {"footway", "path", "pedestrian", "steps", "cycleway", "corridor"}
@@ -59,6 +62,7 @@ class Finding:
     detail: str
     key: str
     magnitude: float
+    h: float = field(default=float("nan"), compare=False)   # its level (m OD): a deck's median DSM, a sunken floor; no CSV column
 
 
 def levels(value: str | None) -> list[int]:
@@ -153,7 +157,66 @@ def write_csv(path: Path, findings, live: Callable[[str, float], str]) -> None:
                         f.severity, f.detail, live(f.route, f.along_m)])
 
 
-def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], str]) -> None:
+def _way_id(f: Finding) -> int | None:
+    return int(f.key[4:]) if f.key.startswith("way-") else None
+
+
+def resolve(findings, levels_doc: dict | None, heroes: dict, accepted: list[dict]):
+    """(open findings, [(finding, reason)] accepted, [(finding, what draws it)] drawn). A deck or sunken finding is drawn when
+    levels.json has its way (osm-<id>, or a flight osm-<id>.1/.2 of it), or when its spot lies in a structure of its own kind at
+    its level: a deck in a deck or stair line buffered half its width plus PLACED_PAD_M, a sunken way in a sunken ring or such a
+    stair, with the structure's height there (a stair's: its range) within LEVEL_MATCH_M of the finding's h. A spot within
+    EXCLUDE_M of a Wharf hero outline (heroes: name -> outline) is drawn by that hero, which builds both kinds. An accepted
+    entry {route, kind, osm | e, n, reason} (audit_accepted.json) matches a finding of its route and kind by way id, or within
+    ACCEPT_M of e, n."""
+    doc = levels_doc or {}
+    ids = {x["id"].split(".")[0] for k in ("decks", "stairs", "sunken") for x in doc.get(k, [])}
+    shapes, cover = [], []   # cover[i]: (kinds, id, (e, n) -> (lowest, highest) height there, or None for any)
+    for x in doc.get("decks", []):
+        line = LineString(x["line"])
+        d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.asarray(x["line"]), axis=0).T))]
+        shapes.append(shapely.buffer(line, x["width"] / 2 + PLACED_PAD_M))
+        cover.append(({"deck"}, x["id"], lambda p, line=line, d=d, t=x["top"]: (np.interp(line.project(p), d, t),) * 2))
+    for x in doc.get("stairs", []):
+        z = [q[2] for q in x["line"]]
+        shapes.append(shapely.buffer(LineString([q[:2] for q in x["line"]]), x["width"] / 2 + PLACED_PAD_M))
+        cover.append(({"deck", "sunken"}, x["id"], lambda p, z=z: (min(z), max(z))))
+    for x in doc.get("sunken", []):
+        shapes.append(shapely.Polygon(x["ring"]))
+        cover.append(({"sunken"}, x["id"], lambda p, f=x["floor"]: (f, f)))
+    for name, outline in heroes.items():
+        shapes.append(shapely.buffer(outline, EXCLUDE_M))
+        cover.append(({"deck", "sunken"}, f"hero {name}", None))
+    tree = shapely.STRtree(shapes)
+    out, acc, drawn = [], [], []
+    for f in findings:
+        wid = _way_id(f)
+        by = f"osm-{wid}" if f.kind in ("deck", "sunken") and f"osm-{wid}" in ids else None
+        if by is None and f.kind in ("deck", "sunken"):
+            p = Point(f.e, f.n)
+            for i in sorted(tree.query(p, predicate="intersects")):
+                kinds, sid, level = cover[i]
+                if f.kind in kinds and (level is None or level(p)[0] - LEVEL_MATCH_M <= f.h <= level(p)[1] + LEVEL_MATCH_M):
+                    by = sid if level is None else f"{sid} (spot)"
+                    break
+        if by:
+            drawn.append((f, by))
+            continue
+        hit = next((a for a in accepted if a["route"] == f.route and a["kind"] == f.kind
+                    and (a["osm"] == wid if "osm" in a else math.dist((a["e"], a["n"]), (f.e, f.n)) <= ACCEPT_M)), None)
+        if hit:
+            acc.append((f, hit["reason"]))
+        else:
+            out.append(f)
+    return out, acc, drawn
+
+
+def wharf_heroes() -> dict:
+    """The Canary Wharf hero outlines by site name (tools/assets/wharf_levels.json)."""
+    return {k: shapely.Polygon(v["outline"]) for k, v in json.loads(WHARF.read_text(encoding="utf-8"))["sites"].items()}
+
+
+def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], str], accepted=(), drawn=()) -> None:
     counts = Counter((f.kind, f.severity) for f in findings)
     lines = [f"# Audit: {route_id}", "", "## Counts", ""]
     lines += [f"- {k} s{s}: {n}" for (k, s), n in sorted(counts.items())]
@@ -168,6 +231,15 @@ def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], s
         lines.append(f"- **{f.kind} s{f.severity}** at {round(f.along_m, 1)} m "
                      f"(E {round(f.e, 1)}, N {round(f.n, 1)}): {f.detail}. "
                      f"[look]({live(f.route, f.along_m)})")
+    if drawn:
+        lines += ["", f"{len(drawn)} deck and sunken findings are drawn by levels.json or a Wharf hero."]
+        spot = [f"- **{f.kind} s{f.severity}** at {round(f.along_m, 1)} m (E {round(f.e, 1)}, N {round(f.n, 1)}): {f.detail}. "
+                f"Drawn by {by}." for f, by in sorted(drawn, key=lambda d: d[0].along_m) if by != f"osm-{_way_id(f)}"]
+        lines += ["", "Drawn by another structure at the finding's spot and level, or by a Wharf hero:", "", *spot] if spot else []
+    if accepted:
+        lines += ["", "## Accepted", ""]
+        lines += [f"- **{f.kind} s{f.severity}** at {round(f.along_m, 1)} m (E {round(f.e, 1)}, N {round(f.n, 1)}): {f.detail}. "
+                  f"{reason}" for f, reason in sorted(accepted, key=lambda a: a[0].along_m)]
     lines += ["", "Google views are a look-only check. Take every shape and height from OSM and LiDAR.", ""]
     Path(path).write_text("\n".join(lines), encoding="utf-8")
 
@@ -175,6 +247,7 @@ def write_md(path: Path, route_id: str, findings, live: Callable[[str, float], s
 # --- Data glue: world data, LiDAR tiles, OSM ---
 
 ROOT = Path(__file__).resolve().parents[3]
+ACCEPTED = ROOT / "tools/worldbuild/audit_accepted.json"
 CHUNK_M = 500
 
 
@@ -395,8 +468,8 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
     stops = shapely.points(pts[:, :2])
     lift = pts[:, 2] - game_ground(world, pts[:, :2])   # the street over the game's ground: 0 where the road is burned in
 
-    def finding(e, n, kind, severity, detail, key, magnitude):
-        return Finding(route_id, line.project(Point(e, n)), e, n, kind, severity, detail, key, magnitude)
+    def finding(e, n, kind, severity, detail, key, magnitude, h=float("nan")):
+        return Finding(route_id, line.project(Point(e, n)), e, n, kind, severity, detail, key, magnitude, h)
 
     found = []
     # (a) Empty frontage: standing structure in the 6-40 m band that nothing drawn or planted covers.
@@ -425,7 +498,7 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
             gap = _median(_lidar(raw, "dsm", s) - game_ground(world, s))
             if sev := deck_severity(gap):
                 found.append(finding(e, n, "deck", sev, f"deck {gap:.1f} m over the game's ground (OSM way {wid})",
-                                     f"way-{wid}", gap))
+                                     f"way-{wid}", gap, _median(_lidar(raw, "dsm", s))))
             continue
         closed_area = way.is_closed and tags.get("area") == "yes"
         below = min(levels(tags.get("level")) + levels(tags.get("layer")), default=0) < 0
@@ -443,7 +516,7 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
         if _relief(raw, shapely.Polygon(way.coords) if closed_area else way, floor) < SUNKEN_RELIEF_M \
                 and not raised >= DECK_GAP_M:
             sev, detail = 1, detail + " (slope)"
-        found.append(finding(e, n, "sunken", sev, detail, f"way-{wid}", drop))
+        found.append(finding(e, n, "sunken", sev, detail, f"way-{wid}", drop, floor))
     return sorted(dedupe(found), key=lambda f: f.along_m)
 
 
@@ -454,17 +527,22 @@ def main(argv=None) -> None:
     ap.add_argument("--world", type=Path)
     ap.add_argument("--raw", type=Path)
     a = ap.parse_args(argv)
-    found = audit(a.route, a.area, a.world, a.raw)
+    world = a.world or ROOT / "game/world_data" / a.area
+    found = audit(a.route, a.area, world, a.raw)
+    lv = world / "levels.json"
+    found, accepted, drawn = resolve(found, json.loads(lv.read_bytes()) if lv.exists() else None, wharf_heroes(),
+                                       json.loads(ACCEPTED.read_bytes()) if ACCEPTED.exists() else [])
     out = ROOT / "build/audit"
     out.mkdir(parents=True, exist_ok=True)
     csv_path, md_path = out / f"{a.route}.csv", out / f"{a.route}.md"
     write_csv(csv_path, found, live_url)
-    write_md(md_path, a.route, found, live_url)
+    write_md(md_path, a.route, found, live_url, accepted, drawn)
     print(csv_path)
     print(md_path)
     counts = Counter(f.kind for f in found)
     for kind in ("empty_frontage", "deck", "sunken"):
         print(f"{kind}: {counts[kind]}")
+    print(f"drawn: {len(drawn)}, accepted: {len(accepted)}")
 
 
 if __name__ == "__main__":

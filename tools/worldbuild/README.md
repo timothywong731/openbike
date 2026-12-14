@@ -263,6 +263,14 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 - london_p1 (2026-12-08): 562 KB, 5495 buildings (wave G: 5496 before building=no stopped extruding) (51 pubs); Gloucester Place 150 (54 with a set-back roof by the LiDAR), Baker Street 67, Pall Mall
   37, Park Lane 34, Knightsbridge 32, Oxford Street 28, Marylebone Road 27, Whitehall 26, Piccadilly 16, Portman Square 13.
 
+## Levels (`levels.py`)
+
+- `.venv/Scripts/python -m worldbuild.levels london_p1 --out ../../game/world_data/london_p1` writes `levels.json` beside `graph.json`
+  (`./build.ps1 -World` runs it; `build.ps1` refuses to package a release without it): London's raised walkway `decks`, `stairs` and
+  `sunken` squares, read by Core's `LevelsData` and drawn by the game's `LevelsDressing`. Scenery only: `graph.json` and `routes.json`
+  never change. The sunken squares also lower the terrain under them (`pads.area_pads`), which takes effect when the chunks are rebuilt.
+  The module docstring has the selection rules and knobs.
+
 ## Audit (`audit_route.py`)
 
 Finds what a route's real surroundings have and the game does not draw, from EA LiDAR and OSM. Run it from `tools/worldbuild` with the worldbuild environment and a built `game/world_data/london_p1`:
@@ -280,7 +288,7 @@ Output is `build/audit/<route-id>.csv` and `.md` (gitignored). CSV columns: `rou
 - `deck`: an OSM walkway that is a bridge, layer 1 or more, or level 1 or more, where the LiDAR surface is 2.5 m or more over the game's ground (3.5 is 2, 5 is 3). Samples on a road the game raises or inside a game footprint (where the DSM is the roof) are dropped, and a way with fewer than half its samples left is skipped. The height in the detail is the DSM's first return, which can be a roof over the walkway rather than the deck itself (tower-bridge way 184122153 at London Bridge station reads 26.1 m).
 - `sunken`: a closed `area=yes` walkway, steps, or a negative level or layer, not already drawn, whose DTM is 2.5 m or more below the street (same severity steps). The street height is the route's at the way's nearest point. The middle rule: the drop must also beat, by 1 m, the median of (route height minus game ground) over route points within 60 m of the way. That is 0 where the game burns the road in, so it only drops ways where the route rides a deck over lower game ground. Relief rule: where the way's DTM is less than 1 m (`SUNKEN_RELIEF_M`) below the median DTM of a 10-30 m ring round it (round the area for a closed one), and the route is not riding a deck there (that median lift under 2.5 m), the drop is only the hillside's gradient. The finding is kept as s1 with " (slope)" on its detail (Richmond's Terrace Gardens steps). Adams Plaza sits 1.2 m below its ring, so it stays.
 
-Knobs are constants at the top of the module. `TALL_M` (3.0) and `FRONTAGE_FAR_M` (40) are the spec's and fixed. The rest were tuned against the acceptance tests in `tests/test_audit_route.py` (One/Five Canada Square and Adams Plaza Bridge decks, Adams Plaza sunken, Cable Street frontage, Hyde Park canopy not flagged): `MIN_FLAT` went from 0.6 to 0.7, because Kensington Gardens woodland reached 0.62 on flat fraction. `BRIDGE_SIDE_M` (8.0) widens raised roads past the carriageway, because the game's bridge models carry the sidewalks. `PLACED_PAD_M`, `SITE_RADIUS_M`, `GENUS_CROWN_M` and `tree_radius` set what counts as drawn or tree.
+Knobs are constants at the top of the module. `TALL_M` (3.0) and `FRONTAGE_FAR_M` (40) are the spec's and fixed. The rest were tuned against the acceptance tests in `tests/test_audit_route.py` (One/Five Canada Square and Adams Plaza Bridge decks, Adams Plaza sunken, Cable Street frontage, Hyde Park canopy not flagged): `MIN_FLAT` went from 0.6 to 0.7, because Kensington Gardens woodland reached 0.62 on flat fraction. `BRIDGE_SIDE_M` (8.0, `levels.BRIDGE_SIDE_M`, shared with levels.py's side rule) widens raised roads past the carriageway. That reach is drawn only at the five heritage bridges (Serpentine, Tower, Westminster, Hammersmith and Albert), whose models carry their sidewalks. Elsewhere the game draws only the road's ribbon at its graph width, so a level sidewalk within the reach is counted as covered though nothing draws it (a known gap: Waterloo, Kew). `PLACED_PAD_M`, `SITE_RADIUS_M`, `GENUS_CROWN_M` and `tree_radius` set what counts as drawn or tree.
 
 Limits:
 - Hand-placed `game/world/london_p1/*.tscn` content is not read, so something placed only there still shows as missing.

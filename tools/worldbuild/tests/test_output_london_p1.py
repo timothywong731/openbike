@@ -600,3 +600,9 @@ def test_the_palace_hub_joins_the_mall_constitution_hill_and_spur_road(graph):
     assert sum(e["lengthM"] for e in mall) == pytest.approx(1021, abs=3)    # the Mall cut, not moved
     # A hard cut would give pieces named the-mall-N / constitution-hill-N, whose base id Core doesn't recognise (it expects "~").
     assert not [e["id"] for e in graph["edges"] if re.match(r"^(the-mall|constitution-hill)-\d", e["id"])]
+
+
+def test_levels_layer_has_decks_and_no_low_crossings():
+    d = json.loads((OUT / "levels.json").read_text(encoding="utf-8"))
+    assert d["attribution"] and len(d["decks"]) >= 5 and d["sunken"] is not None
+    assert all(len(x["line"]) == len(x["top"]) for x in d["decks"])
