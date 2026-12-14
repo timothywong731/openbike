@@ -179,6 +179,13 @@ def test_real_baseline():
     assert r.near30.total == 1326 and r.near30.named >= 5
 
 
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_barnes_meets_the_w5_targets():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["barnes"])}["barnes"]
+    # W5 barnes (2026-12-14): 12 named and 351 local of 724 at 30 m, 11 models on 7.3 built km
+    assert r.near30.total == 724 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
+
+
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
 LM_BASELINE = {
     "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),
