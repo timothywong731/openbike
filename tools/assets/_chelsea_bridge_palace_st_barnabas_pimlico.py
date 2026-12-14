@@ -15,6 +15,9 @@ pale broach spire, lucarne of two lights, belfry triple lancets, ragstone tower 
 Barnabas Street SW1" (geograph 3440817, CC BY-SA 2.0: the tower's oculus over the nave roof, the clerestory and south aisle, the
 west front) and "Church buildings, St Barnabas Street SW1" (geograph 3440815, CC BY-SA 2.0). Street View consulted for comparison
 only (the ragstone and Bath stone colours of the group from Pimlico Road).
+The list entry names no stone for the spire; the photographs show it pale ashlar, far lighter than the ragstone. Its colour (#d9d2c2
+read from them) is scaled by 0.78 in linear light to #c2bcae, as art-bible section 2 scales sun-facing landmark stone (Admiralty
+Arch), so the spire does not clip in the golden-hour sun.
 Heights from chelsea_bridge_palace_survey.json and the EA 1 m LiDAR DSM (OGL v3): nave ridge 24.3 m OD and clerestory eaves 18 m,
 aisle eaves 11-11.5 m, chancel ridge 22 m, vestry and porch 10-12 m, the tower's eaves (the spire's foot) 30.3 m, the spire's
 point 50.1 m and its vane cross to the survey's top 51.26 m (the DSM's peak, over the spire's axis). The DSM's tower stands
@@ -25,7 +28,7 @@ import math
 
 NAME = "st-barnabas-pimlico"
 INSCRIPTIONS = []   # the list entry cites no inscription
-PALETTE = {"stb-ragstone": "837f75", "stb-rag-dark": "69655d", "stb-bath": "d6c6a0", "stb-spire": "d9d2c2",
+PALETTE = {"stb-ragstone": "837f75", "stb-rag-dark": "69655d", "stb-bath": "d6c6a0", "stb-spire": "c2bcae",
            "stb-slate": "5b5a61", "stb-door": "4e3c30", "stb-louvre": "4a4541"}
 
 RAG, PLINTH, BATH, SPIRE, SLATE = "stb-ragstone", "stb-rag-dark", "stb-bath", "stb-spire", "stb-slate"
@@ -87,17 +90,32 @@ def buttress(m, x, base, steps, color=RAG, half=.3):
         z = top - .1
 
 
-def tetra(m, pts, color):
-    """A tetrahedron, its faces turned outward."""
-    c = [sum(p[i] for p in pts) / 4 for i in range(3)]
-    faces = []
-    for f in ((0, 1, 2), (0, 1, 3), (1, 2, 3), (0, 2, 3)):
-        p, q, r = (pts[i] for i in f)
-        u = [q[i] - p[i] for i in range(3)]
-        v = [r[i] - p[i] for i in range(3)]
-        n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
-        faces.append(f if sum(n[i] * (p[i] - c[i]) for i in range(3)) > 0 else f[::-1])
-    m.add(list(pts), faces, color)
+def broach_spire(m, x, y, z0, z1, tip, e, color):
+    """One closed broach spire about (x, y): an octagon whose cardinal faces rise from the square eaves (apothem e at z0), and over
+    each corner a broach, two triangles from the eaves' corner to the middle of the octagon's diagonal face at z1, flanked by
+    slivers of that face, so every broach meets the spire on its own planes."""
+    h1 = e * (tip - z1) / (tip - z0)
+    t = math.tan(math.pi / 8)
+    verts, low, high = [], [], []
+    for k in range(4):                                   # counter-clockwise: two octagon vertices, then the corner (its slot)
+        c, s = math.cos(k * math.pi / 2), math.sin(k * math.pi / 2)
+        turn = lambda u, v: (u * c - v * s, u * s + v * c)
+        for ring, z, h, corner in ((low, z0, e, (e, e)), (high, z1, h1, (h1 / 2 * (1 + t), h1 / 2 * (1 + t)))):
+            for u, v in ((h, -h * t), (h, h * t), corner):
+                du, dv = turn(u, v)
+                ring.append(len(verts))
+                verts.append((x + du, y + dv, z))
+    verts.append((x, y, tip))
+    apex = len(verts) - 1
+    faces = [tuple(low[i] for i in range(12) if i % 3 != 2)[::-1]]      # the soffit: the octagon...
+    for k in range(4):
+        a0, b0, c0, n0 = low[3 * k], low[3 * k + 1], low[3 * k + 2], low[(3 * k + 3) % 12]
+        a1, b1, m1, n1 = high[3 * k], high[3 * k + 1], high[3 * k + 2], high[(3 * k + 3) % 12]
+        faces += [(n0, c0, b0),                                         # ...and the corner under the broach
+                  (a0, b0, b1, a1),                                     # the cardinal face
+                  (b0, c0, m1), (c0, n0, m1), (b0, m1, b1), (n0, n1, m1),   # the broach and its slivers
+                  (a1, b1, apex), (b1, m1, apex), (m1, n1, apex)]
+    m.add(verts, faces, color)
 
 
 def along(a, b, p):
@@ -108,7 +126,7 @@ def along(a, b, p):
 
 def build(p):
     from civic import wall
-    from city_landmarks import box, lathe, prism, slab_x, slab_y, solid
+    from city_landmarks import box, prism, slab_x, slab_y, solid
     from urban import KitMesh
     from _barnes_sun_inn_barnes import offset
 
@@ -254,14 +272,7 @@ def build(p):
                 window(m, d, .62, 24.55, 28.95 if d == 0 else 28.6, LOUVRE, f=.1, fill_proud=.015)
 
     # the broach spire: octagonal, its cardinal faces rising from the eaves' edge, broaches over the corners, four lucarnes
-    t = math.tan(math.pi / 8)
-    lathe(m, TXC, TYC, [(EAVE_T - .03, SPIRE_E / math.cos(math.pi / 8)), (TIP, .03)], SPIRE, 8)
-    h1 = SPIRE_E * (TIP - BROACH) / (TIP - EAVE_T)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            q = lambda u, v, z: (TXC + sx * u, TYC + sy * v, z)
-            tetra(m, [q(SPIRE_E, SPIRE_E * t, EAVE_T), q(SPIRE_E, SPIRE_E, EAVE_T), q(SPIRE_E * t, SPIRE_E, EAVE_T),
-                      q((h1 - .06) / math.sqrt(2), (h1 - .06) / math.sqrt(2), BROACH)], SPIRE)
+    broach_spire(m, TXC, TYC, EAVE_T, BROACH, TIP, SPIRE_E, SPIRE)
     apo = lambda z: SPIRE_E * (TIP - z) / (TIP - EAVE_T)
     z0, ze, za = 35.3, 37.4, 38.55
     front = apo(z0) + .3
