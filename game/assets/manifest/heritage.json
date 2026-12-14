@@ -178,6 +178,14 @@
   {"name": "quadrant-victory", "kit_only": true, "site": {"e": 529296, "n": 180652}},
   {"name": "quadrant-return", "kit_only": true, "site": {"e": 529415, "n": 180617}},
   {"name": "victoria-station", "kit_only": true, "site": {"e": 528934, "n": 179003}},
-  {"name": "nova-south", "kit_only": true, "site": {"e": 528967, "n": 179194}}
+  {"name": "nova-south", "kit_only": true, "site": {"e": 528967, "n": 179194}},
+  {"name": "st-mary-barnes", "kit_only": true, "site": {"e": 522197.0, "n": 176585.3}},
+  {"name": "old-fire-station-hammersmith", "kit_only": true, "site": {"e": 523372.6, "n": 178707.1}},
+  {"name": "hammersmith-police-station", "kit_only": true, "site": {"e": 523366.8, "n": 178797.5}},
+  {"name": "the-grampians", "kit_only": true, "site": {"e": 523499.3, "n": 179688.0}},
+  {"name": "shepherds-bush-pavilion", "kit_only": true, "site": {"e": 523308.5, "n": 179839.2}},
+  {"name": "the-george-hammersmith", "kit_only": true, "site": {"e": 523356.7, "n": 178650.4}},
+  {"name": "the-swan-hammersmith", "kit_only": true, "site": {"e": 523317.9, "n": 178622.9}},
+  {"name": "sun-inn-barnes", "kit_only": true, "site": {"e": 521821.3, "n": 176410.0}}
  ]
 }

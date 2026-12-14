@@ -19,7 +19,7 @@ The picks (the survey's ways; Historic England list entries):
 | hammersmith-police-station | osm-976661502 | II, 1362076 |
 | the-grampians | osm-223327756 | II, 1390753 |
 | shepherds-bush-pavilion | osm-14397528 | II, 1286354 (former Pavilion cinema, 1923) |
-| the-george-hammersmith | osm-13080780 | II, 1358573 |
+| the-george-hammersmith | osm-972442641 | II, 1358573 |
 | the-swan-hammersmith | osm-1002485821 | II, 1192058 |
 | sun-inn-barnes | osm-574526415 | II, 1261429 |
 """

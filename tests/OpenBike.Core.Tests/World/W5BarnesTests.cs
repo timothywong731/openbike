@@ -69,4 +69,24 @@ public class W5BarnesTests
         Assert.Equal(1230, front.Mesh.Indices.Length);
         Assert.Equal(2460, front.Mesh.Positions.Length);
     }
+
+    [Theory]
+    // Id-level checks only: all these ids, osm-13132325-1 too, are keyed by id, so no Building is needed (and none is in the fixture).
+    [InlineData("osm-462981981", "st-mary-barnes")]
+    [InlineData("osm-13132325", "old-fire-station-hammersmith")]
+    [InlineData("osm-13132325-1", "old-fire-station-hammersmith")]
+    [InlineData("osm-976661502", "hammersmith-police-station")]
+    [InlineData("osm-223327756", "the-grampians")]
+    [InlineData("osm-14397528", "shepherds-bush-pavilion")]
+    [InlineData("osm-972442641", "the-george-hammersmith")]
+    [InlineData("osm-1002485821", "the-swan-hammersmith")]
+    [InlineData("osm-574526415", "sun-inn-barnes")]
+    public void A_landmark_replaces_its_osm_building_only_with_its_glb(string id, string model)
+    {
+        var heroes = new HashSet<string> { model };
+        Assert.Equal(model, NearbySite.ReplacedBy("london_p1", id));
+        Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));   // a missing GLB keeps the OSM building drawn
+        Assert.True(NearbySite.Replaces("london_p1", id, heroes));                    // SceneryBuilder.Common skips it before frontages fit walls
+        Assert.True(StreetFurniture.FaceM("london_p1", id, heroes, RegentsSet.Empty) > 0);
+    }
 }
