@@ -70,7 +70,7 @@ public static class ChelseaBridgePalaceLocal
     /// any building OSM maps in brick, the red-brick mansions 9-27 m (over shops: the gabled block to 18 m, 0, taller the mansard one,
     /// 2; homes the mansard mansion to 17 m, 3, taller the gabled one, 1). Else GrosvenorGardens on Grosvenor Gardens, Beeston Place,
     /// Victoria Square, Lower Grosvenor Place and Buckingham Palace Road: 11-17.5 m the Regency stucco house of Victoria Square (0), over
-    /// a shopfront (1) where OSM maps a shop or, off Victoria Square and Beeston Place, no house; 19-26.5 m the French Second Empire
+    /// a shopfront (1) where OSM maps a shop or, on Buckingham Palace Road and Lower Grosvenor Place, no house; 19-26.5 m the French Second Empire
     /// block under its mansard (2), taller to 31 m the block under its pavilion roof (3). The landmarks, the modern blocks (the Nova
     /// towers, University House), pubs, mews and Eaton Lane keep the shared rules.</summary>
     public static (LondonBay Bay, int? Elevation, double Pitch)? Victoria(Building b, FacadeTags? tags, string road, double east,

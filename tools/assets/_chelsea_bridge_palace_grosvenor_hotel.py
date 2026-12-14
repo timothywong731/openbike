@@ -15,7 +15,7 @@ survey's top, 46.8 OD, is their iron cresting), about 12 m wide each; the main b
 end) over an 11 m rear range toward the train shed (victoria-station, modelled separately) and a 10.5 m wing at the south end. The
 DSM shows no central pavilion (the list entry names only the end pairs), so the centre is marked by the entrance porch and a wider
 pedimented dormer. OSM's notch at the Terminus Place corner sits under the upper floors in the DSM: it is built as an open arched
-loggia on a corner pier. Storey heights, bay widths and ornament are estimated from the photographs and the list entry.
+loggia on a corner pier. Storey heights, bay widths and ornament are estimated from the list entry and the LiDAR DSM.
 Built in a frame squared to the OSM front (u along Buckingham Palace Road from the south-west corner, v outward to the street),
 then turned into the survey frame. Built by chelsea_bridge_palace_landmarks.py.
 """

@@ -6,8 +6,8 @@ RichmondGeorgian for Chelsea's mansion flats and Georgian houses).
   and Ebury Bridge. Every shopfront is dark-painted timber between panelled pilasters under console brackets, its fascia reading
   frontage_signs' generic rows. 0: two storeys of red brick over the shop, stone sill courses and gauged heads with keystones, a
   coped parapet; 1: red brick with a white canted bay to the first floor under a shaped (Dutch) gable; 2: the stucco Georgian shop
-  house (Linley's and its neighbour's, OSM material stucco), architraves with pediments to the first floor over iron balconettes, a
-  balustraded parapet; 3: the taller stock-brick block (Daylesford's end of the road), a continuous iron balcony to the first floor
+  house (the pair at the west end, OSM material stucco), architraves with pediments to the first floor over iron balconettes, a
+  balustraded parapet; 3: the taller stock-brick block (the east end of the road), a continuous iron balcony to the first floor
   and a slate mansard with dormers. No roofline split (OWN_ROOFS): the core picks each by height and material.
 - GrosvenorGardens (6 m bay): 0: Victoria Square's 1838 Regency stucco house (four storeys, rusticated ground floor with a fanlit
   door, a continuous first-floor balcony, pedimented first-floor architraves, cornice and balustraded parapet); 1: the same over a

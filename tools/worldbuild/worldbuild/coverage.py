@@ -86,7 +86,9 @@ def named_ids(root: Path) -> dict[str, str]:
             for i in re.findall(r"osm-[\d-]+", m.group(1)):
                 out[i] = m.group(2)
     ps = root / "src/OpenBike.Core/World/PalaceSite.cs"
-    if ps.exists():  # the Palace's `id is "osm-1" or "osm-2"` line: the memorial's footprint, the rest are the palace's
+    # The Palace's `id is "osm-1" or "osm-2"` line: the memorial's footprint, the rest are the palace's. The game swaps all four only
+    # when both GLBs exist; here each needs just its own (the same while both are committed).
+    if ps.exists():
         m = re.search(r"\bid is ((?:\"osm-[\d-]+\"(?: or )?)+)", ps.read_text(encoding="utf-8"))
         for i in re.findall(r"osm-[\d-]+", m.group(1)) if m else []:
             out[i] = "victoria-memorial" if i == "osm-374945234" else "buckingham-palace"
