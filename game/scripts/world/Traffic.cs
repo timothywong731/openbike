@@ -117,6 +117,13 @@ public partial class Traffic : Node3D {
 
   static bool Own(string model) => model is VehicleFleet.Bus or VehicleFleet.Cab;
 
+  /// <summary>The scale a parked kit car stands at (CarParkDressing's MultiMeshes).</summary>
+  internal const float ParkedScale = CarScale;
+
+  /// <summary>VehicleFleet.Cars merged, one mesh a model, as the parked cars' (main thread: CarParkDressing's cars, WorldKit at load);
+  /// none without the car kit.</summary>
+  internal static ArrayMesh[] ParkedMeshes() => [.. VehicleFleet.Cars.Where(m => ResourceLoader.Exists($"{Dir}{m}.glb")).Select(m => Merge(GD.Load<PackedScene>($"{Dir}{m}.glb"), false))];
+
   /// <summary>Null when lanes.json is missing (an older pipeline run) or its lanes give no cars.</summary>
   public static Traffic? Build(LifeData life, WorldData world, RouteTrack track, WorldDetailLevel detail) {
     var sw = System.Diagnostics.Stopwatch.StartNew();

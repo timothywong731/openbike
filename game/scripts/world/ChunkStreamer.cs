@@ -197,6 +197,8 @@ public partial class ChunkStreamer : Node3D {
     var d = _dir + c.Id + "/";
     var json = Godot.FileAccess.GetFileAsString(d + "world.json");
     var w = WorldData.Parse(json);
+    if (_kit.Levels.RoadDeckWays.Count > 0) // a flyover's way is the road deck LevelsDressing draws: its ground ribbon, marks and kit go
+      w = w with { Roads = [.. w.Roads.Where(r => r.Rideable || !_kit.Levels.RoadDeckWays.Contains(RoadMarks.WayId(r.Id)))] };
     var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(d + w.Terrain.File), w.Terrain);
     var lc = Godot.FileAccess.GetFileAsBytes(d + w.Landcover.File);
     if (lc.Length != w.Terrain.Cols * w.Terrain.Rows) throw new ArgumentException($"landcover is {lc.Length} bytes, not {w.Terrain.Cols}x{w.Terrain.Rows}");

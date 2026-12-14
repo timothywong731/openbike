@@ -11,9 +11,13 @@ namespace OpenBike.World;
 /// stair with its first segment, so seams are neither doubled nor gapped. A 250 m tile's slabs, walls, stairs, rails and piers are merged
 /// into one mesh (and its LOD1s into another), a draw call per material, as ParkKitDressing's; its parapets, balustrades and copings (a
 /// unit a metre, kilometres of them on the South Bank) are a MultiMesh per part (SceneryBuilder.LodPropSteps), casting no shadow. All out
-/// to 350 m.</summary>
+/// to 350 m. A road deck (1.4: a flyover, Deck.IsRoad) is concrete and asphalt drawn here, not kit units: the slab RoadDeckDepthM deep
+/// with its fascia rising into a solid parapet each side, edge lines and dashed lane lines, a lighting column every RoadLampM on its
+/// right-hand parapet, and concrete piers (Levels.RoadPiers: one or two columns under a crosshead, clear of every carriageway). Its
+/// tiles are one mesh each, casting shadows, out to RoadRangeM (a flyover is seen across a roundabout and down the road).</summary>
 internal static class LevelsDressing {
-  const float TileM = 250, FadeM = 20, RangeM = 350;
+  const float TileM = 250, FadeM = 20, RangeM = 350, RoadRangeM = 1200, RoadLampM = 36, RoadParapetM = 1.0f, RoadParapetT = .35f,
+    EdgeLineM = 1.0f, RoadLineW = .2f, CrossheadM = 1.2f, CrossheadAlongM = 1.6f;
   static readonly float LodM = BatchLod.SwitchM(TileM, FadeM);
   const float ParapetHalfM = .17f, WallM = .5f, StairUnitM = .6f, SoffitM = .2f, StringM = .13f, RailM = .9f, BarM = .05f, MinPierM = .5f;
   const string Box = "box"; // a unit box (x 0..1, y 0..1, z +-0.5) for the handrails and their posts
@@ -33,7 +37,8 @@ internal static class LevelsDressing {
 
   // linear vertex colours (the kit's materials read them so): the art bible's concrete and stone, the kit's paint
   static readonly Color Concrete = Color.FromHtml("bdb4a5").SrgbToLinear(), Paving = Color.FromHtml("c9c0b1").SrgbToLinear(),
-    Stone = Color.FromHtml("dacbb1").SrgbToLinear(), Paint = Color.FromHtml("45424a").SrgbToLinear();
+    Stone = Color.FromHtml("dacbb1").SrgbToLinear(), Paint = Color.FromHtml("45424a").SrgbToLinear(),
+    Asphalt = Color.FromHtml("4a4752").SrgbToLinear(), Lines = Color.FromHtml("e9e7e1").SrgbToLinear();
 
   /// <summary>The kit out of the loaded urban kit (main thread, at load); null without it (--nearby-off).</summary>
   internal static Models? Load(Dictionary<string, ArrayMesh> urban) {
@@ -157,10 +162,26 @@ internal static class LevelsDressing {
       }
     }
 
-    var decks = 0; var piers = 0; var stairs = 0; var rings = 0;
+    var decks = 0; var piers = 0; var stairs = 0; var rings = 0; var roadDecks = 0;
+    var roadTiles = new Dictionary<(int, int), Acc>(); var roadLamps = new List<Transform3D>();
+    void RoadQuad(Vector3 a, Vector3 b, Vector3 cc, Vector3 d, Vector3 want, Color col) {
+      if (!roadTiles.TryGetValue(Key(a), out var t)) roadTiles[Key(a)] = t = new();
+      t.Quad(a, b, cc, d, want, col);
+    }
+    // a box from its foot centre (game frame) up h, w across (along x) and l along (along z), its bottom face too where asked
+    void RoadBox(Vector3 foot, Vector3 x, Vector3 z, float w, float l, float h, bool bottom) {
+      x = x.Normalized() * (w / 2); z = z.Normalized() * (l / 2); var up = Vector3.Up * h;
+      Vector3[] k = [foot - x - z, foot + x - z, foot + x + z, foot - x + z];
+      for (var i = 0; i < 4; i++) { var j = (i + 1) % 4; RoadQuad(k[i], k[j], k[j] + up, k[i] + up, (k[i] + k[j]) / 2 - foot, Concrete); }
+      if (bottom) RoadQuad(k[0], k[1], k[2], k[3], Vector3.Down, Concrete);
+    }
     // Decks: the slab (mitred at each point, capped at the deck's own ends), parapets each side, and the piers.
     foreach (var d in levels.Decks) {
       List<(int From, int To)> runs = [.. Levels.Segments(d.Line, c.E0, c.N0, c.E1, c.N1)];
+      if (d.IsRoad) {
+        if (RoadDeck(d, runs)) roadDecks++;
+        continue;
+      }
       if (runs.Count == 0) continue;
       decks++;
       var line = d.Line.Select((p, i) => At(p[0], p[1], d.Top[i])).ToList();
@@ -193,6 +214,71 @@ internal static class LevelsDressing {
         Put("deck-pier", new Transform3D(new Basis(dir.Normalized(), Vector3.Up * tall, Side(dir)), At(e, n, ground)));
         piers++;
       }
+    }
+
+    // A road deck: asphalt between solid parapets on a slab RoadDeckDepthM deep, its lines, lamps and piers. -> whether the chunk holds
+    // any of it.
+    bool RoadDeck(Deck d, List<(int From, int To)> runs) {
+      var line = d.Line.Select((p, i) => At(p[0], p[1], d.Top[i])).ToList();
+      float half = (float)d.Width / 2, depth = (float)Levels.RoadDeckDepthM;
+      List<Vector3> left = Offset(line, half, false), right = Offset(line, -half, false);
+      List<Vector3> li = Offset(line, half - RoadParapetT, false), ri = Offset(line, -(half - RoadParapetT), false);
+      var lanes = Math.Max(1, d.Lanes);
+      var marks = new List<(List<Vector3> L, List<Vector3> R, bool Dashed)>();
+      for (var k = 0; k <= lanes; k++) { // the edge lines (k = 0, lanes) and the lane lines between
+        var o = -(half - EdgeLineM) + k * 2 * (half - EdgeLineM) / lanes;
+        marks.Add((Offset(line, o + RoadLineW / 2, false), Offset(line, o - RoadLineW / 2, false), k > 0 && k < lanes));
+      }
+      var down = Vector3.Down * depth; var rise = Vector3.Up * RoadParapetM; var paint = Vector3.Up * .02f;
+      var any = false;
+      foreach (var (from, to) in runs) {
+        any = true;
+        for (var i = from; i < to; i++) {
+          var outL = Side(line[i + 1] - line[i]);
+          RoadQuad(li[i], li[i + 1], ri[i + 1], ri[i], Vector3.Up, Asphalt);
+          RoadQuad(left[i] + down, left[i + 1] + down, right[i + 1] + down, right[i] + down, Vector3.Down, Concrete);
+          RoadQuad(left[i] + rise, left[i + 1] + rise, left[i + 1] + down, left[i] + down, outL, Concrete);   // fascia and parapet's back
+          RoadQuad(right[i] + rise, right[i + 1] + rise, right[i + 1] + down, right[i] + down, -outL, Concrete);
+          RoadQuad(li[i], li[i + 1], li[i + 1] + rise, li[i] + rise, -outL, Concrete);                        // the parapets' faces
+          RoadQuad(ri[i], ri[i + 1], ri[i + 1] + rise, ri[i] + rise, outL, Concrete);
+          RoadQuad(left[i] + rise, left[i + 1] + rise, li[i + 1] + rise, li[i] + rise, Vector3.Up, Concrete);  // and tops
+          RoadQuad(right[i] + rise, right[i + 1] + rise, ri[i + 1] + rise, ri[i] + rise, Vector3.Up, Concrete);
+          foreach (var (ml, mr, dashed) in marks)
+            if (!dashed || i % 4 == 0) RoadQuad(ml[i] + paint, ml[i + 1] + paint, mr[i + 1] + paint, mr[i] + paint, Vector3.Up, Lines);
+          if (i == 0) RoadQuad(left[0] + rise, right[0] + rise, right[0] + down, left[0] + down, line[0] - line[1], Concrete);
+          if (i + 2 == line.Count) RoadQuad(left[i + 1] + rise, right[i + 1] + rise, right[i + 1] + down, left[i + 1] + down, line[i + 1] - line[i], Concrete);
+        }
+      }
+      // lamps on the right-hand parapet, every RoadLampM of arc length from the deck's start, their arms over the carriageway
+      double run = 0, next = RoadLampM / 2;
+      for (var i = 0; i + 1 < d.Line.Length; i++) {
+        var len = double.Hypot(d.Line[i + 1][0] - d.Line[i][0], d.Line[i + 1][1] - d.Line[i][1]);
+        for (; next <= run + len; next += RoadLampM) {
+          if (!OwnsSegment(d.Line, i)) continue;
+          var t = (float)((next - run) / Math.Max(len, 1e-9));
+          var foot = right[i].Lerp(right[i + 1], t).Lerp(ri[i].Lerp(ri[i + 1], t), .5f) + rise;
+          var z = Side(line[i + 1] - line[i]); // towards the left: across the carriageway from the right parapet
+          roadLamps.Add(new Transform3D(new Basis(Vector3.Up.Cross(z), Vector3.Up, z).Scaled(Vector3.One * 1.6f), foot)); // a 9 m column
+        }
+        run += len;
+      }
+      foreach (var (e, n, top, ue, un, cols) in Levels.RoadPiers(d, (pe, pn) => carriageways.Near(pe, pn, 0))) {
+        if (!Inside(e, n)) continue;
+        var soffit = (float)(top - Levels.RoadDeckDepthM);
+        var along = new Vector3((float)ue, 0, (float)-un); var across = Side(along);
+        var stood = false;
+        foreach (var (ce, cn) in cols) {
+          var ground = (float)hm.HeightAt(ce, cn);
+          if (soffit - CrossheadM - ground < MinPierM) continue; // the deck is at grade here
+          var foot = At(ce, cn, ground - .3);
+          RoadBox(foot, across, along, (float)Levels.ColumnHalfM * 2, (float)Levels.ColumnHalfM * 2, soffit - CrossheadM - foot.Y + .05f, false);
+          stood = true;
+        }
+        if (!stood) continue;
+        RoadBox(At(e, n, soffit - CrossheadM), across, along, (float)d.Width - 1, CrossheadAlongM, CrossheadM, true);
+        piers++; any = true;
+      }
+      return any;
     }
 
     // Stairs (R23): rising along the line, n = max(1, round(rise / 0.6)) units of X scale min(run / n, 4), each unit's foot at the last's
@@ -257,6 +343,18 @@ internal static class LevelsDressing {
       }
     }
 
+    foreach (var (k, acc) in roadTiles) {
+      var centre = Centre(k);
+      var byMat = new Acc[mats]; for (var m = 0; m < mats; m++) byMat[m] = m == fin ? acc : new();
+      var arrays = Arrays(byMat, centre);
+      var name = $"Levels_{c.Id}_{k.Item1}_{k.Item2}_road";
+      steps.Add(p => Node(p, name, arrays, models.Mats, centre, 0, RoadRangeM, 0, FadeM, true));
+    }
+    if (roadLamps.Count > 0) {
+      var centre = roadLamps.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / roadLamps.Count;
+      steps.Add(p => SceneryBuilder.Multi(p, $"Levels_{c.Id}_road_lamps", kit.Light, roadLamps, centre, RangeM * 2, kit.Detail == 2));
+    }
+    if (roadDecks > 0) steps.Add(_ => GD.Print($"[levels] chunk {c.Id}: {roadDecks} road decks, {roadTiles.Values.Sum(a => a.I.Count) / 3} tris, {roadLamps.Count} lamps"));
     if (tiles.Count == 0 && instances.Count == 0) return;
     // A tile's merged mesh: LOD0 to LodM, cross-fading to the LOD1 there, out to RangeM; its run parts' MultiMeshes (as SceneryBuilder's
     // props: the same switch and range), casting no shadow (thin bars, many of them). Each step's main-thread time goes to the log line,
