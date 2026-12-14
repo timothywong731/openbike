@@ -69,8 +69,9 @@ programme index `docs/superpowers/plans/2026-12-14-recognisability-00-index.md` 
 1. **A landmark whose GLB is missing or not yet built:** the game must keep drawing the OSM building, not leave a hole.
    This is pinned in Task 5 step 6 (`NearbySite.Replaces(area, id, emptySet)` is false for every new id).
 2. **Frontage walls, signs or street furniture left inside or against a replaced footprint:** the rider sees two
-   buildings in one place. Pinned in Task 5 step 6 (`StreetFurniture.FaceM` > 0 for every new id; `LondonFrontages.Walls`
-   yields nothing for a replaced building).
+   buildings in one place. Pinned in Task 5 step 6 (`StreetFurniture.FaceM` > 0 for every new id;
+   `NearbySite.Replaces(area, id, {model})` is true, the filter `SceneryBuilder.Common` applies before it fits any
+   frontage, so the replaced building gets no walls).
 3. **A landmark on sloping ground (Richmond Hill, Putney High Street):** its base must meet the lowest DTM point of its
    footprint, and no face may float on the high side. Pinned in the wave template's test step
    (`test_base_meets_lowest_ground`).
@@ -339,15 +340,23 @@ there and in the regenerated `frontages.json`.
 `.git/wt/w5-<route-id>`. All waves run in parallel.** Each dispatches its landmarks to parallel subagents in Blender (one
 model per subagent), then serialises steps W5-W7.
 
-Merge seams between parallel waves, each append-only:
+Merge seams between parallel waves. Two branches that each add a line straight after the same line conflict in git, so
+the shared C# lists carry one anchor comment per wave, each followed by a blank line, and a wave adds its lines only
+directly under its own anchor. The anchors are `// W5 albert-bridge`, `// W5 barnes`, `// W5 richmond`,
+`// W5 albert-hall`, `// W5 ealing-broadway-trafalgar-square`, `// W5 task-10 (R1, R2)`, `// W5 task-11 (R3)` and
+`// W5 task-12 (R4, R5)`.
 
 | Seam | Rule |
 |---|---|
-| `NearbySite.cs` | Add arms under a `// W5 <route-id>` comment, just above `_ => null`. |
+| `NearbySite.ReplacedBy` (`NearbySite.cs`) | Add arms under the wave's anchor, above `_ => null`. Before adding an arm, check the release branch for the id: a duplicate switch arm fails to compile after the merge. An id in the shared Knightsbridge and Chelsea streets belongs to the earliest wave that lists it. |
+| `LondonBay` enum (`LondonFrontages.cs`) | One value per line under the wave's anchor. |
+| `LocalDistricts.All` (`LocalDistricts.cs`) | The wave's entries under its anchor. |
+| `LondonFacades.HasRoofline` (`LondonFacades.cs`) | One `or LondonBay.<Bay>` line per family under the wave's anchor (the `or` leads the line). |
+| Core tests | In a new per-wave file, `tests/OpenBike.Core.Tests/World/W5<Route>Tests.cs`, not appended to `LocalDistrictsTests` or `NearbySiteTests`. |
 | `heritage.json`, `destinations.json` | Append entries. |
-| `LondonFrontages.cs` | One enum line per bay. |
 | `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md` | One new `##` section per wave. |
-| `frontages.json` | After a merge, regenerate on the release branch with `build_assets.py frontages`, never hand-merge it. |
+| `frontages.json`, `tools/worldbuild/local_types.json` | After a merge, regenerate on the release branch (`build_assets.py frontages`; `OPENBIKE_WRITE_GOLDEN=1`), never hand-merge them. |
+| The rebuilt frontage kit | A wave commits only its new GLBs and their `.import` files. `build_assets.py frontages` rewrites every kit GLB, `frontages.json` and `content/urban/london-frontages.blend` (3.9 MB); revert those after the wave's local rebuild. The release branch rebuilds the kit once after the merges, as "chore(assets): rebuild the wave G frontage kit" did. |
 | `qa_allowlist.json` | Untouched. |
 
 Each wave owns:
@@ -358,6 +367,7 @@ Each wave owns:
 - `tools/assets/_frontages_<wave>.py`
 - a `LocalDistricts.All` entry
 - its `NearbySite` arms
+- `tests/OpenBike.Core.Tests/World/W5<Route>Tests.cs`
 
 **W1. Survey.**
 - Run `& $py -m worldbuild.coverage --route <id>` and save the table in the PR description as "before".
@@ -406,8 +416,9 @@ blender-hardsurface-modeling and blender-asset-qa skills.
   - `test_base_meets_lowest_ground` (lowest vertex ≤ `ground_min` + 0.05, and every outline vertex has geometry down to
     the DTM under it ± 0.1);
   - `test_finish_and_budget` (`COLOR_0` on every primitive, faces ≤ 15 000);
-  - `test_inscriptions_are_sourced` (each `INSCRIPTIONS` entry has a non-empty source, and no text equals any OSM `name`
-    or `brand` of a building within 50 m, except a church or institution's carved dedication cited in the list entry);
+  - `test_inscriptions_are_sourced` (each `INSCRIPTIONS` entry has a non-empty source, and no text equals the OSM `name`
+    of a building within 50 m, except a church or institution's carved dedication cited in the list entry; OSM's `brand`
+    is not in the world data, neither `facades.json`, the chunks nor `poi.json`, so the name is the only check);
   - `test_lane_corridors_of_every_mapped_road_are_clear` (copy the helper in `test_city_landmarks.py:146-200`).
 - Run `& $py tools/assets/build_assets.py <wave>_landmarks`. Expected: built, QA clean (0 floating, 0 inside-out,
   0 z-fighting), review sheets in `build/asset-review/`, tests PASS. Read each sheet against the look-only photographs,
@@ -417,14 +428,18 @@ blender-hardsurface-modeling and blender-asset-qa skills.
 `frontages.py`'s builders, each within the 4 500-triangle budget. Families with a roofline need two non-mansards, then two
 mansards; otherwise add the family to `OWN_ROOFS`. Then:
 
-- add the `LondonBay` values (one per line) and their pitch arm in `LondonFrontages` (the `switch` at `:181`);
+- add the `LondonBay` values (one per line, under the wave's anchor). A district family's wall takes its count from its
+  `Style`'s pitch, so it needs no arm in `Walls`' `expectedWidth` switch;
 - if a family has no roofline split, add it to `LondonFacades.HasRoofline`;
 - add the `LocalDistricts.All` entry, with a box drawn tight to the route's streets (not overlapping any other box) and
   a `Style` function shaped like `WestLondon.Style`. Its guards are height, use and shop tags from `facades.json`, and
   eastings or northings for the stretches;
+  - inside a district, `Walls` no longer skips buildings under 4.7 m (`LondonFrontages.cs:133`). Where `Style` returns
+    null, a low building of mews masonry falls through to the mews rule, which has no height guard (`:201`, and the
+    primary-wall rule at `:203-206`). `Style` should return a bay for low buildings, or guard them on purpose;
 - regenerate `local_types.json` (`OPENBIKE_WRITE_GOLDEN=1`);
-- add a `LocalDistrictsTests` theory: three real buildings from the district (ids from `facades.json`) get the expected
-  bays.
+- add a theory to the wave's `W5<Route>Tests.cs`: three real buildings from the district (ids from `facades.json`) get
+  the expected bays.
 
 Run `& $py tools/assets/build_assets.py frontages` and `dotnet test`. Expected: PASS.
 
@@ -434,11 +449,13 @@ Run `& $py tools/assets/build_assets.py frontages` and `dotnet test`. Expected: 
 - Add its arms in `NearbySite.ReplacedBy`.
 - Append its `destinations.json` entry (contract 5): `importance` 3 for grade I or the route's headline, 2 for grade
   II\*, 1 otherwise; `cameo` null (W6 fills it).
-- **Test step:** add `NearbySiteTests` `InlineData` for every new id, asserting:
+- **Test step:** in the wave's `W5<Route>Tests.cs`, add `InlineData` for every new id, asserting:
   - `ReplacedBy` returns the model;
   - `Replaces(area, id, emptySet)` is false (Review Focus 1);
   - `StreetFurniture.FaceM(area, id, {model}, regents) > 0`;
-  - `new LondonFrontages(...).Walls(building)` is empty for the replaced building (Review Focus 2).
+  - `NearbySite.Replaces("london_p1", id, {model})` is true (Review Focus 2). `SceneryBuilder.Common` skips a building
+    this returns true for (`SceneryBuilder.cs:354`) before `frontages?.Fit` fits its walls, so the replaced building
+    gets no frontage. `LondonFrontages.Walls` itself knows nothing of replacement.
 
   Use `WorldFixture` if the building is in its fixture; otherwise build the `Building` from the survey outline.
 - Run `dotnet test`. Expected: PASS.
@@ -447,7 +464,9 @@ Run `& $py tools/assets/build_assets.py frontages` and `dotnet test`. Expected: 
 - Write one `content/landmarks/SOURCES.md` section and one `content/urban/SOURCES.md` section per wave, in the existing
   sections' wording. They cover the OSM ways, LiDAR tiles, NHLE list entries and look-only photograph links; add
   "Street View and 3D Tiles consulted for comparison only" where they were used, and the fonts used for lettering.
-- Run `& $py -m worldbuild.coverage --route <id>`. Expected: `share30 ≥ 0.10` and `per_km ≥ 1.0`; update
+- Run `dotnet test tests/OpenBike.Core.Tests --filter Write_local_walls -e OPENBIKE_WRITE_LOCAL_WALLS=1` (it writes
+  `build/coverage/london_p1_local_walls.json`, the walls `coverage` counts as local types), then
+  `& $py -m worldbuild.coverage --route <id>`. Expected: `share30 ≥ 0.10` and `per_km ≥ 1.0`; update
   `test_real_baseline`'s figures.
 - Re-run the audit. Expected: no `empty_frontage` row, or each remaining one has a reason in the PR.
 - Run `./build.ps1` without `-NoLaneCheck`. Expected: lane check 0.
@@ -472,7 +491,7 @@ against the list entry. Priority order:
 | # | Model | OSM | Grade, NHLE (OSM tag) | Why |
 |---|---|---|---|---|
 | 1 | `harrods` | osm-25739565 | II\*, 1294346 | terracotta and dome on Brompton Road; no lettering |
-| 2 | `v-and-a` | osm-29795 | tagged II, 1190187 (check) | Victoria and Albert Museum: Aston Webb's Cromwell Road front and crown lantern. The footprint is 32 789 m²: model the street range and lantern, and keep the rest as the OSM block by splitting the footprint in the survey |
+| 2 | `v-and-a` | osm-29795 | tagged II, 1190187 (check) | Victoria and Albert Museum: Aston Webb's Cromwell Road front and crown lantern. The footprint is 32 789 m²: the survey cannot split a footprint, so the model replaces the whole OSM footprint and builds the back ranges as plain blocks |
 | 3 | `brompton-oratory` | osm-851727368 | tagged II, 1358123 (check) | dome and Italian Baroque front on Brompton Road |
 | 4 | `st-lukes-chelsea` | osm-38215816 | I, 1265622 | Gothic Revival church, flying buttresses and tower, Sydney Street |
 | 5 | `the-lanesborough` | osm-38318289 | II\*, 1277491 | Wilkins's stucco front at Hyde Park Corner, beside existing Apsley House |
