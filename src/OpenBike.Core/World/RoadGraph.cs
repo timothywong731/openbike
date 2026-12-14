@@ -7,6 +7,9 @@ public sealed record GraphNode(string Id, double E, double N, double H, double L
 public sealed record GraphEdge(string Id, string RoadName, string From, string To, IReadOnlyList<TrackSample> Points, double LengthM, double WidthM,
     bool Cars = false)
 {
+    /// <summary>Metres from the base road's start (piece `id`) to this piece's From: pieces `id~k` follow `id~(k-1)`. 0 for an unsplit road.</summary>
+    public double BaseOffsetM { get; init; }
+
     /// <summary>The configured edge this is a piece of (<see cref="RoadGraph.BaseId"/>): what the dressing and frontage rules name.</summary>
     public string BaseId => RoadGraph.BaseId(Id);
 }
@@ -31,6 +34,7 @@ public sealed class RoadGraph
         var ns = new Dictionary<string, GraphNode>();
         foreach (var n in nodes) { ns.Add(n.Id, n); _leaving[n.Id] = []; }
         var es = new Dictionary<string, GraphEdge>();
+        var made = new List<GraphEdge>();
         foreach (var e in edges)
         {
             if (!ns.TryGetValue(e.From, out var f) || !ns.TryGetValue(e.To, out var t))
@@ -41,9 +45,20 @@ public sealed class RoadGraph
             // two must agree on every length. A single-loop world's nodes are its roads' own end points: there this changes nothing.
             var p = e.Points.Select(x => (x.E, x.N, x.H, x.Lat, x.Lon)).ToArray();
             (p[0].E, p[0].N, p[^1].E, p[^1].N) = (f.E, f.N, t.E, t.N);
-            var se = MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p, e.Cars);
-            es.Add(e.Id, se);
-            _leaving[e.From].Add((se, 1)); _leaving[e.To].Add((se, -1));
+            made.Add(MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p, e.Cars));
+        }
+        // Each piece of a cut road starts where the earlier pieces (no suffix = 1st, `~k` = kth) end.
+        var starts = new Dictionary<string, double>(); var offsets = new Dictionary<string, double>();
+        foreach (var m in made.OrderBy(m => m.Id.Contains('~') ? int.Parse(m.Id[(m.Id.IndexOf('~') + 1)..]) : 1))
+        {
+            offsets[m.Id] = starts.GetValueOrDefault(m.BaseId);
+            starts[m.BaseId] = offsets[m.Id] + m.LengthM;
+        }
+        foreach (var m in made) // in input order: Exits lists them so
+        {
+            var se = m with { BaseOffsetM = offsets[m.Id] };
+            es.Add(se.Id, se);
+            _leaving[se.From].Add((se, 1)); _leaving[se.To].Add((se, -1));
         }
         (Nodes, Edges) = (ns, es);
         // ponytail: the prompt has left/straight/right, so a crossroads at most; the pipeline splits a bigger junction into nodes.

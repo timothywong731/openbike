@@ -191,7 +191,7 @@ public static class SceneryBuilder {
     var gates = LoopBarriers(steps, world, kit);
     var loop = world.Roads.First(r => r.Rideable && r.Closed);
     var lamps = new List<Vector3>();
-    var (benches, bins) = Furniture(steps, [(loop.Points, loop.WidthM, RoadDressing.Loop)], hm, is_, kit, L, _ => true, banners, lamps: lamps);
+    var (benches, bins) = Furniture(steps, [(loop.Points, loop.WidthM, RoadDressing.Loop, 0)], hm, is_, kit, L, _ => true, banners, lamps: lamps);
     // Gates: one bench and one bin on the park side of each pier pair (the side nearer the loop's centre); bench faces the Outer Circle.
     var loopL = loop.Points.Where((_, j) => j % 3 == 0).Select(q => L(q[0], q[1], q[2])).ToList();
     var parkCentre = new Vector3(loopL.Average(q => q.X), 0, loopL.Average(q => q.Z));
@@ -285,7 +285,7 @@ public static class SceneryBuilder {
         for (double t = 0, len = double.Hypot(run[i + 1][0] - run[i][0], run[i + 1][1] - run[i][1]); t <= len; t += 2)
           osm.Add(((int)Math.Floor((run[i][0] + (run[i + 1][0] - run[i][0]) * t / Math.Max(len, 1e-9)) / 4), (int)Math.Floor((run[i][1] + (run[i + 1][1] - run[i][1]) * t / Math.Max(len, 1e-9)) / 4)));
     bool NearOsm(double e, double n) { int x = (int)Math.Floor(e / 4), y = (int)Math.Floor(n / 4); for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) if (osm.Contains((x + dx, y + dy))) return true; return false; }
-    var roads = edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N, q.H }).ToArray(), e.WidthM, RoadDressings.For(e.RoadName))).ToList();
+    var roads = edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N, q.H }).ToArray(), e.WidthM, RoadDressings.For(e.RoadName), e.BaseOffsetM)).ToList();
     var carriageways = new LineIndex(); // the network's roads (tagged by their order in roads) and this chunk's side streets
     for (var i = 0; i < roads.Count; i++) carriageways.Add(roads[i].Item1, (roads[i].WidthM > 0 ? roads[i].WidthM : 7) / 2, i);
     foreach (var r in chunk.Roads) carriageways.Add(r.Points, (r.WidthM > 0 ? r.WidthM : 6) / 2);
@@ -551,7 +551,7 @@ public static class SceneryBuilder {
   /// Lights, bushes, railings and banners (with <paramref name="banners"/>) are added as steps; the bench and bin transforms are returned
   /// (the single-loop world adds its gates' first).</summary>
   static (Dictionary<(int, int), List<Transform3D>> Benches, Dictionary<(int, int), List<Transform3D>> Bins) Furniture(Steps steps,
-      IEnumerable<(double[][] Points, double WidthM, RoadDressing Style)> roads, Heightmap hm, Func<double, double, byte[], bool> isLand, WorldKit kit,
+      IEnumerable<(double[][] Points, double WidthM, RoadDressing Style, double BaseOffsetM)> roads, Heightmap hm, Func<double, double, byte[], bool> isLand, WorldKit kit,
       Func<double, double, double, Vector3> L, Func<Vector3, bool> keep, bool banners, Func<double, double, bool>? osmRail = null,
       LineIndex? carriageways = null, LineIndex? paths = null, Func<double, double, bool>? dressed = null, Func<Vector3, bool>? keepMallLamp = null,
       Func<double, double, double, bool>? mouth = null, Func<int, string?>? streetLamp = null, Action<Vector3, Vector3, float>? took = null,
@@ -583,7 +583,7 @@ public static class SceneryBuilder {
     }
     byte[] grassWood = [1, 3], dry = [0, 1, 3, 4]; // a lamp on a town street or The Mall stands anywhere but in water
     var tag = -1;
-    foreach (var (pts, widthM, style) in roads) {
+    foreach (var (pts, widthM, style, baseOffsetM) in roads) {
       tag++;
       var halfRoad = (float)(widthM > 0 ? widthM : 7) / 2; var line = new Polyline(pts);
       bool loop = style == RoadDressing.Loop, park = style == RoadDressing.Park, street = style == RoadDressing.Street, mall = style == RoadDressing.Mall;
@@ -599,7 +599,7 @@ public static class SceneryBuilder {
           double te = (b[0] - a[0]) / seg, tn = (b[1] - a[1]) / seg;
           var mallLamp = mall && kit.Urban.ContainsKey(MallLamp);
           for (; nextLight < dist + seg; nextLight += street ? 30 : mallLamp ? MallLampM : 35) {
-            if (wide) lightOff = (float)NearbySite.MallWidth(widthM, nextLight) / 2 + 1.5f;
+            if (wide) lightOff = (float)NearbySite.MallWidth(widthM, baseOffsetM + nextLight) / 2 + 1.5f;
             var f = nextLight - dist; var slid = false;
             // A Mall lamp pair slides along the kerb, both sides alike, out of a crossing's mouth (MallLampSlideM at most) rather than lose a lamp.
             if (mallLamp && mouth is not null && CrossingZones.Slide(t => !new[] { lightOff, -lightOff }.Any(o =>

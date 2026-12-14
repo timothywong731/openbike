@@ -359,11 +359,11 @@ public static class WorldLoader {
       var mall = e.BaseId == "the-mall" && kit.WideMall;
       var red = mall || RoadMarks.Red(e.RoadName); // The Mall's ceremonial red asphalt, wide or not
       var width = (float)(e.WidthM > 0 ? e.WidthM : 6);
-      var widths = mall ? e.Points.Select(p => (float)NearbySite.MallWidth(width, p.RoadOffsetM)).ToArray() : null;
+      var widths = mall ? e.Points.Select(p => (float)NearbySite.MallWidth(width, e.BaseOffsetM + p.RoadOffsetM)).ToArray() : null;
       var mesh = MeshBuilders.RoadRibbon(pts, width, false, RideableLift + 0.005f * (i++ % 4), widths);
       if (mall)
         for (var k = 0; k < e.Points.Count; k++) {
-          var (left, right) = NearbySite.MallLaneMarks(e.Points[k].RoadOffsetM);
+          var (left, right) = NearbySite.MallLaneMarks(e.BaseOffsetM + e.Points[k].RoadOffsetM);
           mesh.Colors[k * 8 + 1] = mesh.Colors[k * 8 + 5] = left;
           mesh.Colors[k * 8 + 2] = mesh.Colors[k * 8 + 6] = right;
         }

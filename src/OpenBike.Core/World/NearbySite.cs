@@ -236,6 +236,7 @@ public static class NearbySite
             _ => LondonFrontages.IsRoad(id)
         };
 
+    /// <summary><paramref name="along"/> is base-road metres (GraphEdge.BaseOffsetM + the piece's own offset), whatever piece of the road it is on.</summary>
     public static bool PalaceRoadEdge(string id, double along, bool palace) =>
         palace && (RoadGraph.BaseId(id) is var b && (b == "the-mall" && along <= 300 || b == "constitution-hill" && along >= 490));
 }

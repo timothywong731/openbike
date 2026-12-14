@@ -148,10 +148,10 @@ public sealed class LondonFrontages
                 WestElevation.District(street, east, north) is not null &&
                 tags?.Use is not ("garage" or "garages" or "shed" or "industrial" or "church"))
                 bay = shop ? LondonBay.LowShop : LondonBay.Townhouse;
-            if (bay is null && road == "the-mall" && masonry != LondonMasonry.Service &&
+            if (bay is null && road is not null && RoadGraph.BaseId(road) == "the-mall" && masonry != LondonMasonry.Service &&
                 building.HeightM >= 8 && (width >= 8 || i == primaryWall))
                 bay = ResidentialBay(masonry, building);
-            if (bay is null && building.HeightM >= 8 && road != "the-mall")
+            if (bay is null && building.HeightM >= 8 && (road is null || RoadGraph.BaseId(road) != "the-mall"))
                 bay = road is null ? DistrictWall(building, east, north, width) is { } district
                         ? styled ? LondonFacades.Bay(tags, masonry, shop, building.HeightM, seed) : district : null
                     : Sourced(building.Id) ?? (styled ? LondonFacades.Bay(tags, masonry, shop, building.HeightM, seed) : Pick(building, road, north));
@@ -408,7 +408,7 @@ public sealed class LondonFrontages
             if (!backdrops && road.Id == Backdrop) continue;
             var outerCircle = road.Id is "outer-circle-1" or "outer-circle-2" or "outer-circle-3";
             if (outerCircle && !nash) continue;
-            var mall = road.Id == "the-mall";
+            var mall = RoadGraph.BaseId(road.Id) == "the-mall";
             var maxDistance = mall ? 129 : outerCircle ? 78 : IsParkFrontage(road.Id) ? 48
                 : road.Id is "uxbridge-road-west" or "holland-park-avenue" or "the-vale" ? 68 : 32;
             var tolerance = mall ? 13 : outerCircle ? 7 : WestLondon.InDistrict(east, north) ? 5 : 3.5;
