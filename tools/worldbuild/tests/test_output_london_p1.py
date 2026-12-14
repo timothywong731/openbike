@@ -117,6 +117,15 @@ def test_the_new_rides_are_loops_of_sane_length_through_the_owners_pins(graph, r
         assert line.distance(Point(e, n)) <= 40, (rid, lat, lon)
 
 
+@pytest.mark.parametrize("rid", ["acton-kew-bridge", "acton-hammersmith"])
+def test_the_acton_rides_join_the_ealing_ride_at_acton(graph, routes, rid):
+    edges = {e["id"]: e for e in graph["edges"]}
+    r = {r["id"]: r for r in routes}[rid]
+    nodes = {n for s in r["segments"] for n in (edges[s["edge"]]["from"], edges[s["edge"]]["to"])}
+    acton = {n for e in graph["edges"] if e["id"].split("~")[0] == "acton-high-street" for n in (e["from"], e["to"])}
+    assert nodes & acton, rid
+
+
 def test_the_nine_rides_pass_the_owners_places(graph, routes):
     # A point on each ride the owner named (BNG, metres): it passes within the tolerance.
     stops = {"canary-wharf": [(530060, 180440, 40), (533596, 180720, 40), (537600, 180250, 150)],     # Strand, Tower Hill, Canary Wharf

@@ -612,3 +612,23 @@ pins = [
   [51.5281, -0.1556],                                                                   # hint: the Inner Circle's west side
   [51.5263768, -0.1548223], [51.5261983, -0.1534487],
 ]
+
+[[rides]]
+id = "acton-kew-bridge"
+name = "Acton ⇄ Kew Bridge"
+# Gunnersbury -> Acton High Street (the Red Back Tavern) -> Chiswick -> Kew Bridge
+pins = [
+  [51.501197, -0.2846126], [51.5084291, -0.276036],
+  [51.5097, -0.2919, "Gunnersbury Avenue"],                                              # hint: west along Acton High Street, back down Gunnersbury Avenue
+  [51.4906091, -0.2844315], [51.4852191, -0.2873602],
+]
+
+[[rides]]
+id = "acton-hammersmith"
+name = "Acton ⇄ Hammersmith"
+# Acton -> Chiswick High Road -> King Street -> Hammersmith
+pins = [
+  [51.501197, -0.2846126], [51.5084291, -0.276036],
+  [51.5097, -0.2919, "Gunnersbury Avenue"],                                              # hint: west along Acton High Street, back down Gunnersbury Avenue
+  [51.4921469, -0.2785518], [51.492941, -0.2251646],
+]
