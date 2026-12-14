@@ -18,7 +18,8 @@ import zipfile
 from pathlib import Path
 
 import numpy as np
-from shapely import STRtree
+from shapely import STRtree, make_valid, set_precision
+from shapely.errors import GEOSException
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
@@ -119,6 +120,7 @@ def plots(poly):
     """A block OS draws whole (a parade with its back ranges: up to 22 700 m2 on King Street) cut across its long axis into plots of
     at most PLOT_M, so each stands at its own LiDAR height and takes a frontage family's wall (3-40 m, 1 400 m2 at most); a smaller
     building is one plot."""
+    poly = make_valid(poly)   # an OS ring can touch itself
     rect = np.array(poly.minimum_rotated_rectangle.exterior.coords[:4])
     axis = max((rect[1] - rect[0], rect[2] - rect[1]), key=np.linalg.norm)
     length = float(np.linalg.norm(axis))
@@ -140,7 +142,12 @@ def plots(poly):
 
 def parts(geom):
     """The polygons of geom less slivers (opened by SLIVER_M) of MIN_AREA_M2 or more."""
-    geom = geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre").intersection(geom)   # a mitre regrows past a sharp corner
+    geom = make_valid(geom)   # a difference can leave a near-degenerate ring: GEOS then fails the intersection as non-noded
+    opened = geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre")
+    try:   # a mitre regrows past a sharp corner, so clip back to geom
+        geom = opened.intersection(geom)
+    except GEOSException:   # GEOS's robustness limit: both snapped to a 1 mm grid (set_precision gives valid shapes), then clipped there
+        geom = set_precision(opened, 1e-3).intersection(set_precision(geom, 1e-3), grid_size=1e-3)
     return [g for g in getattr(geom, "geoms", [geom]) if g.geom_type == "Polygon" and g.area >= MIN_AREA_M2]
 
 
@@ -148,6 +155,7 @@ def fill(poly, taken, blocked):
     """OSM wins: the polygon cut clear (GAP_M) of `blocked` (an STRtree of road corridors and side-street ribbons: a service alley
     behind a parade clips its back, it doesn't drop the parade) and less the footprints in `taken` (an STRtree) that meet a piece,
     or no piece where they cover OVERLAP of it. -> [Polygon]."""
+    poly = make_valid(poly)
     roads = [blocked.geometries[i] for i in blocked.query(poly, predicate="intersects")]
     out = []
     for piece in parts(poly.difference(unary_union(roads).buffer(GAP_M))) if roads else [poly]:
@@ -173,9 +181,15 @@ def infill(c, shp=None):
     found = [(k, b) for k, b in read(bbox, shp, set(c["built"])) if b.area >= MIN_AREA_M2]
     near = STRtree([b for _, b in found]).query(list(getattr(c["net"], "geoms", [c["net"]])), predicate="dwithin",
                                                 distance=buildings.NEAR_M)[1] if found else []
-    added = 0
+    added = skipped = 0
     for key, block in [found[i] for i in sorted(set(near.tolist() if len(near) else []))]:
-        for j, plot in enumerate(q for p in plots(block) for q in fill(p, taken, blocked)):
+        try:
+            pieces = [q for p in plots(block) for q in fill(p, taken, blocked)]
+        except GEOSException as e:   # one block GEOS cannot cut is left out, not the whole network build stopped
+            skipped += 1
+            print(f"warning: OS block {key} skipped: {e}")
+            continue
+        for j, plot in enumerate(pieces):
             x0, y0, x1, y1 = plot.bounds
             cid = f"{int((x0 + x1) / 2 // chunks.SIZE)}_{int((y0 + y1) / 2 // chunks.SIZE)}"   # by footprint centre, as OSM's
             rise = buildings.rise(plot, c["dtm"], c["dsm"]) if cid in c["built"] else None
@@ -185,4 +199,6 @@ def infill(c, shp=None):
                                        "base_h": round(rise[0], 3), "height_m": round(min(rise[1], buildings.H_MAX), 2),
                                        "style": "brick"})
             added += 1
+    if skipped:
+        print(f"warning: {skipped} OS blocks skipped on GEOS errors")
     return added
