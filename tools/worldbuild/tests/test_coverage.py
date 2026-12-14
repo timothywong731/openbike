@@ -78,8 +78,23 @@ def test_footprint_in_two_chunks_counts_once(world):
 
 def test_only_touched_chunks_load(world):
     w = coverage._World(world.dir, world.root)
-    w.near(w.line("r").buffer(30))
+    w.near(w.swept("r"), 30)
     assert set(w._chunks) == {(i, j) for i in range(-1, 3) for j in (-1, 0)}
+
+
+def test_footprint_overhanging_its_chunk_is_found(world, monkeypatch):
+    # 50 m chunks: osm-8 is stored in chunk 0_1 (N 50..100), whose square lies outside the 30 m buffer (N -30..30),
+    # but its footprint reaches down to N 20, 20 m from the edge.
+    monkeypatch.setattr(coverage, "CHUNK", 50)
+    d = world.root / "game/world_data/o"
+    (d / "chunks/0_1").mkdir(parents=True)
+    big = _b("osm-8", 100, 20)
+    big["footprint"] = [[100, 20], [110, 20], [110, 70], [100, 70]]
+    (d / "chunks/0_1/world.json").write_text(json.dumps({"buildings": [big]}), encoding="utf-8")
+    for f in ("graph.json", "routes.json"):
+        (d / f).write_text((world.dir / f).read_text(encoding="utf-8"), encoding="utf-8")
+    r, = coverage.route_coverage(d, world.root, ["r"])
+    assert r.near30.total == 1
 
 
 def test_local_type_respects_height(world):
@@ -113,3 +128,18 @@ def test_candidates_from_tags_and_nhle(world):                  # osm-3 tagged I
 def test_real_baseline():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-bridge"])}["albert-bridge"]
     assert (r.near30.total, r.near30.named) == (1326, 5)        # 2026-12-14 baseline, before any wave
+
+
+# footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
+LM_BASELINE = {
+    "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),
+    "hyde-park-corner-charing-cross": (4, 10), "ealing-broadway-trafalgar-square": (525, 900),
+    "trafalgar-three-parks": (242, 423), "canary-wharf": (492, 739), "royal-exchange": (547, 836),
+    "blackfriars": (139, 243), "tower-bridge": (251, 357), "albert-hall": (443, 712), "richmond": (366, 657),
+    "barnes": (372, 724), "albert-bridge": (874, 1326), "inner-circle": (278, 504)}
+
+
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_every_route_matches_the_baseline_script():
+    got = {r.route: (r.near15.total, r.near30.total) for r in coverage.route_coverage(REAL, ROOT)}
+    assert got == LM_BASELINE

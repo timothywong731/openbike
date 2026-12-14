@@ -12,9 +12,14 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
+from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parents[3]
 CHUNK = 500
+# A footprint is stored in one chunk but can overhang its square (largest in london_p1: 168 m), so chunk selection pads
+# the buffer by this much.  ponytail: fixed margin; raise it if a rebuilt world has a larger overhang.
+OVERHANG = 200
 NEARBY_RE = re.compile(r'((?:"osm-[\d-]+"(?:\s*or\s*)?)+)\s*=>\s*"([\w-]+)"')
 DEFAULT_NHLE = "tools/worldbuild/data/raw/nhle/listed_buildings_london_p1.geojson"
 
@@ -129,10 +134,16 @@ class _World:
             pts += c if s["dir"] >= 0 else c[::-1]
         return LineString(pts)
 
-    def near(self, buf) -> dict[str, Polygon]:
-        x0, y0, x1, y1 = buf.bounds
-        for i in range(math.floor(x0 / CHUNK), math.floor(x1 / CHUNK) + 1):
-            for j in range(math.floor(y0 / CHUNK), math.floor(y1 / CHUNK) + 1):
+    def swept(self, route_id: str):
+        return unary_union([LineString(self.edges[s["edge"]]) for s in self.routes[route_id]["segments"]])
+
+    def near(self, geom, dist: float) -> dict[str, Polygon]:
+        """Footprints within `dist` m of geom (exact distance: a buffered polygon rounds its corners and drops
+        footprints at 29.98 m)."""
+        x0, y0, x1, y1 = geom.bounds
+        pad = dist + OVERHANG
+        for i in range(math.floor((x0 - pad) / CHUNK), math.floor((x1 + pad) / CHUNK) + 1):
+            for j in range(math.floor((y0 - pad) / CHUNK), math.floor((y1 + pad) / CHUNK) + 1):
                 if (i, j) not in self._chunks:
                     p = self.dir / "chunks" / f"{i}_{j}" / "world.json"
                     self._chunks[(i, j)] = _load(p).get("buildings", []) if p.exists() else []
@@ -140,9 +151,9 @@ class _World:
                         if len(b["footprint"]) >= 3 and b["id"] not in self.bld:
                             self.bld[b["id"]] = b
                             self.polys[b["id"]] = Polygon(b["footprint"])
-        return {k: p for k, p in self.polys.items()
-                if p.bounds[0] <= x1 and p.bounds[2] >= x0 and p.bounds[1] <= y1 and p.bounds[3] >= y0
-                and p.intersects(buf)}
+        ids = list(self.polys)
+        tree = STRtree([self.polys[i] for i in ids])
+        return {ids[k]: self.polys[ids[k]] for k in tree.query(geom, predicate="dwithin", distance=dist)}
 
     def kind(self, bid: str) -> str:
         return classify(self.bld[bid], self.facades.get(bid), self.named, self.districts)
@@ -162,9 +173,9 @@ def _scan(world: Path, root: Path, route_ids):
     rows, all15, all30 = [], set(), set()
     for rid in ids:
         line = w.line(rid)
-        n30 = w.near(line.buffer(30))
-        b15 = line.buffer(15)
-        n15 = {k for k, p in n30.items() if p.intersects(b15)}
+        sw = w.swept(rid)
+        n30 = w.near(sw, 30)
+        n15 = {k for k, p in n30.items() if p.dwithin(sw, 15)}
         all15 |= n15
         all30 |= set(n30)
         built, step = 0.0, 1000.0
@@ -186,8 +197,7 @@ def route_coverage(world: Path, root: Path, route_ids: list[str] | None = None) 
 def candidates(world: Path, route_id: str, nhle: Path | None) -> list[Candidate]:
     w = _World(world, world.parents[2])  # world = <root>/game/world_data/<area>
     line = w.line(route_id)
-    buf = line.buffer(30)
-    near = w.near(buf)
+    near = w.near(w.swept(route_id), 30)
     pts = []
     if nhle and Path(nhle).exists():
         for f in _load(Path(nhle))["features"]:
