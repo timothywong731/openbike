@@ -81,7 +81,7 @@ OpenBike is free and open source. Different parts of the repository have differe
 |---|---|
 | Code: everything not listed below (C#, scenes, shaders, Python tools, build scripts) | MIT, [`LICENSE`](LICENSE) |
 | OpenBike's original art: 3D models, textures, Blender sources, statues and images made for OpenBike (in `game/assets/`, `content/`, `tools/assets/` and `docs/`) | CC BY-SA 4.0, [`LICENSE-ASSETS`](LICENSE-ASSETS). Credit "OpenBike contributors"; changed versions must stay CC BY-SA. |
-| Third-party assets: the CC0 models by Kenney, Quaternius and Kay Lousberg, and the Nunito font | Their own licences (CC0 1.0; SIL OFL 1.1 for the font), listed in [`game/assets/SOURCES.md`](game/assets/SOURCES.md) |
+| Third-party assets: the CC0 models by Kenney, Quaternius and Kay Lousberg, and the Nunito, Cinzel and Fira Sans fonts | Their own licences (CC0 1.0; SIL OFL 1.1 for the fonts), listed in [`game/assets/SOURCES.md`](game/assets/SOURCES.md) |
 | Sound effects (`game/assets/sfx/`, raw takes in `content/sfx-raw/`) | Generated with ElevenLabs on the owner's paid plan, as part of the game. Contributors may use and edit them for OpenBike. ElevenLabs' terms allow them only combined with the game: don't republish them on their own, as a sound library or pack. Not covered by either licence above. |
 | Music (`game/assets/music/`) | The owner's tracks, part of the game. Use them only as part of OpenBike. Not covered by either licence above. |
 | Design references supplied by the owner (`docs/superpowers/specs/assets/**/user-*.png`, `reference-sheet.jpg`) | Reference only. Not covered by either licence. |
