@@ -8,6 +8,11 @@ public sealed class LondonDataAttribute : FactAttribute {
   public LondonDataAttribute() { if (!London.Available) Skip = $"london_p1 world data not found at {London.Dir} (gitignored; build it with tools/worldbuild)"; }
 }
 
+/// <summary>[LondonData] for a Theory: the same Skip rule.</summary>
+public sealed class LondonTheoryAttribute : TheoryAttribute {
+  public LondonTheoryAttribute() { if (!London.Available) Skip = $"london_p1 world data not found at {London.Dir} (gitignored; build it with tools/worldbuild)"; }
+}
+
 static class London {
   public static readonly string Dir = Path.Combine(Root() ?? ".", "game", "world_data", "london_p1");
   public static bool Available => File.Exists(Path.Combine(Dir, "graph.json")) && File.Exists(Path.Combine(Dir, "chunks", "index.json"));
@@ -62,6 +67,36 @@ public class LondonNetworkTests {
     Assert.Equal(("ealing-broadway", 1), (cursor.EdgeId, cursor.Dir));
     var turn = track.Sample(track.LengthM / 2 + 2);
     Assert.Equal(("charing-cross", -1), (turn.RoadId, turn.Dir));
+  }
+
+  [LondonTheory]
+  [InlineData("palace-limehouse", Skip = "B3: routed after the Palace hub merges")]
+  [InlineData("palace-tottenham-court-road", Skip = "B3: routed after the Palace hub merges")]
+  [InlineData("chelsea-bridge-palace", Skip = "B3: routed after the Palace hub merges")]
+  [InlineData("acton-kew-bridge")]
+  [InlineData("acton-hammersmith")]
+  public void NewRide_DefaultRideStaysOnRoute_AndPromptsAtEveryRealJunction(string route) {
+    var track = London.Track(route); var g = track.Graph;
+    var cursor = new NetworkCursor(g, track.Plan, false);
+    var seen = new HashSet<string>();
+    for (double d = 0; d <= track.LengthM + 50; d += 5) {
+      Assert.True(cursor.OnRoute, $"{route} left its route at {d} m");
+      if (cursor.Prompt is { } p) {
+        seen.Add(p.NodeId);
+        Assert.Single(p.Options, o => o.IsRoute);
+        Assert.Equal(p.Options.First(o => o.IsRoute).Choice, p.Default);
+      }
+      cursor.Advance(5);
+    }
+    // every node on the route with 3+ road ends was announced within 200 m; U-turn nodes (the route doubles back on one edge) are excepted
+    var segs = track.Plan.Segments;
+    var ends = g.Edges.Values.SelectMany(e => new[] { e.From, e.To }).GroupBy(n => n).ToDictionary(x => x.Key, x => x.Count());
+    for (int i = 0; i < segs.Count; i++) {
+      var (a, b) = (segs[i], segs[(i + 1) % segs.Count]);
+      if (a.Edge == b.Edge && a.Dir == -b.Dir) continue;
+      var node = a.Dir == 1 ? g.Edges[a.Edge].To : g.Edges[a.Edge].From;
+      if (ends[node] >= 3) Assert.True(seen.Contains(node), $"{route}: junction {node} (after {a.Edge}) was never announced");
+    }
   }
 
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {
