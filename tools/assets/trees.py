@@ -84,6 +84,13 @@ SPECIES = {
                          clusters=31, radius=(1.9, 2.4), flat=.84, trunk=.58, flare=.82, fork_limbs=(.05, (-.05, .4), .9, .66, .64),
                          leaves=("251620", "321c28", "40232f", "4e2b35", "5d343a", "6d3f40"),
                          bark=("6a6a66", "767570", "83817b", "908d86")),
+    # 1.4: the silver birch of the heaths, commons and side streets: a light, narrow, open crown of small clusters on limbs climbing a
+    # slender leader; fresh yellow-green leaves; white bark with dark fissured patches.
+    "silver-birch": dict(height=15, habit="spire", fork=.2, leader=.9, centre=.62, across=.2, up=.36, low=-.6, limbs=(7, 8, 6),
+                         clusters=30, radius=(1.05, 1.4), flat=.9, trunk=.3, flare=.44,
+                         spire_limbs=(.75, -.3, 1.0, .9, .6, .15, .55, .2),
+                         leaves=("2f5a22", "40712a", "588a31", "77a53a", "9bc045", "bdd657"),
+                         bark=("3b3530", "cdc8bc", "dcd8ce", "e8e5dc")),
 }
 PLANE_LIMBS = (.05, (.05, .4), 1.0, .62, .68)          # the London plane's fork_limbs (and the default)
 LIME_LIMBS = (.78, -.25, .95, .75, .55, .1, .55, .2)    # the lime's spire_limbs (and the default)
