@@ -348,7 +348,7 @@ Run `tools/assets/build_assets.py city_landmarks district_landmarks` with the pr
 - Palace Theatre (149173471), [entry 1066339](https://historicengland.org.uk/listing/the-list/list-entry/1066339).
 - Park Tower, Knightsbridge (300351504), not listed.
 - Royal Artillery Memorial (185084284), [entry 1231613](https://historicengland.org.uk/listing/the-list/list-entry/1231613).
-- Simpson's, Piccadilly (290321029), [entry 1226639](https://historicengland.org.uk/listing/the-list/list-entry/1226639).
+- Simpsons, Piccadilly (290321029), [entry 1226639](https://historicengland.org.uk/listing/the-list/list-entry/1226639).
 - Sondheim Theatre (149173477), [entry 1236175](https://historicengland.org.uk/listing/the-list/list-entry/1236175).
 - St Luke's, Chelsea (38215816), [entry 1265622](https://historicengland.org.uk/listing/the-list/list-entry/1265622).
 - St Mary's, Putney (96128938), [entry 1065519](https://historicengland.org.uk/listing/the-list/list-entry/1065519).
