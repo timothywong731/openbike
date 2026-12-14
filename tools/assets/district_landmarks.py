@@ -209,7 +209,7 @@ def entrance(m, name, p, w, far):
     elif name in {"mansion-house", "gunnersbury-mansion", "methodist-hall"}:
         colonnade(m, min(w*.81, 24), 3.83, z+.5, (t-z)*.94, 6, far)
     elif name == "barkers":
-        canopy(m, "BARKERS", 19, z+4.16, far, "jade")
+        canopy(m, "DEPARTMENT STORE", 19, z+4.16, far, "jade")
         for j in (-1, 0, 1):
             m.box(j*5.5, 1.3, z+6, 5.24, 5.1, t-z+(.7 if j else 2.8), "copper", .67)
             for u in (-1, 0, 1):

@@ -109,16 +109,6 @@ public sealed partial class WestElevation
         if (_site.Name.Length > 0) Signs.Add(new(_site.Name,P(0,y+h*.5f,z+.025f),w*.92f,h*.76f,type));
     }
 
-    void Roundel(float x, float y, float size)
-    {
-        const int slices = 36;
-        Vector3 Ring(int i, float radius) => P(x+MathF.Cos(i*MathF.Tau/slices)*radius*size,
-            y+MathF.Sin(i*MathF.Tau/slices)*radius*size, .82f);
-        for (int i=0; i<slices; ++i) Face(Ring(i,.68f),Ring(i,1),Ring(i+1,1),Ring(i+1,.68f),Red);
-        Box(x,y-.22f*size,2.36f*size,.44f*size,.87f,Blue,.73f);
-        Signs.Add(new("UNDERGROUND",P(x,y,.89f),2.18f*size,.32f*size,White));
-    }
-
     void MarketBridge()
     {
         // The station footprint is between the two OSM rail centrelines. The deck
@@ -245,11 +235,7 @@ public sealed partial class WestElevation
         Box(0,3.18f,canopy,.21f,1.52f,Slate);
         Name(3.39f,canopy,.78f,1.5f,kind == Kind.Rail ? Red : Blue);
         Box(0,4.18f,canopy,.12f,1.55f,Steel);
-        if (kind != Kind.Rail && _site.Name.Length > 0)
-        {
-            float size = kind == Kind.Market ? .55f : Math.Min(w*.26f,1.03f);
-            Roundel(glass ? w*.24f : 0,4.39f+size,size);
-        }
+        // No operator roundel or lettering: the canopy names the station only.
     }
 
     void Centre()
@@ -296,7 +282,8 @@ public sealed partial class WestElevation
     void PublicHouse()
     {
         bool pub = _site.Design == Kind.Pub;
-        uint seed = LondonFrontages.AppearanceSeed(_site.Name);
+        // Seeded by place, not name: many fronts read the same trade word.
+        uint seed = LondonFrontages.AppearanceSeed(_site.E.ToString("F1", System.Globalization.CultureInfo.InvariantCulture));
         int paint = (seed % 4) switch { 0 => Green, 1 => Burgundy, 2 => Ink, _ => 0x245356 };
         Back((seed % 3) switch { 0 => Brick, 1 => Stock, _ => Ivory });
         float y = Math.Min(3.15f,_height-.98f);
