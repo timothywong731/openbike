@@ -66,7 +66,7 @@ def way_kind(tags: dict) -> str | None:
 
 
 def _severity(value: float, floor: float) -> int:
-    if value < floor:
+    if not value >= floor:  # NaN never flags
         return 0
     return 3 if value >= 5.0 else 2 if value >= 3.5 else 1
 

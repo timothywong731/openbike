@@ -37,6 +37,10 @@ def test_severity_cuts():
     assert sunken_severity(2.4) == 0 and frontage_severity(400) == 3 and frontage_severity(150) == 2
 
 
+def test_nan_height_never_flags():
+    assert deck_severity(float("nan")) == 0 == sunken_severity(float("nan"))
+
+
 def test_tree_radius_clamped():
     assert tree_radius(1.0) == 2.0 and tree_radius(10.0) == 3.0 and tree_radius(100.0) == 8.0
 
