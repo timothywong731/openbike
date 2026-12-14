@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from worldbuild.audit_route import (
-    HEADER, RAW, ROOT, Finding, audit, clusters, dedupe, deck_severity, frontage_severity, levels, main,
+    ACCEPTED, HEADER, RAW, ROOT, Finding, audit, clusters, dedupe, deck_severity, frontage_severity, levels, main,
     ranked, resolve, sunken_severity, tree_radius, way_kind, write_csv, write_md,
 )
 from shapely.geometry import box
@@ -146,6 +146,15 @@ def test_accepted_rows_move_to_the_md_section(tmp_path):
     assert "3 deck and sunken findings are drawn" in md
     accepted_part = md.split("## Accepted")[1]
     assert "DSM lift is a canopy" in accepted_part and "the slope to the lake" in accepted_part
+
+
+
+def test_the_accepted_list_is_well_formed():
+    import json
+    rows = json.loads(ACCEPTED.read_bytes())
+    for a in rows:
+        assert a["kind"] in ("deck", "sunken") and len(a["reason"]) > 40 and ("osm" in a or {"e", "n"} <= a.keys()), a
+    assert len({(a["route"], a["kind"], a.get("osm"), a.get("e"), a.get("n")) for a in rows}) == len(rows)
 
 
 CANADA_MID = (537583.0, 180341.0)     # between One Canada Square (OSM way 5986754, centroid 537550,180304)
