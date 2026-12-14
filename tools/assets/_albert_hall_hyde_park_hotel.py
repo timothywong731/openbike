@@ -3,7 +3,7 @@
 Built 1888-91 as Hyde Park Court, a block of residential chambers by Archer and Green (Survey of London, vol. 45; Geograph
 4769149's caption), bought in 1898 and a hotel from 1902. Geograph 6381040's caption calls it Grade II, but neither the NHLE data
 here (tools/worldbuild/data/raw/nhle) nor a Historic England search gave a list entry, so none is cited. Red brick with heavy
-buff stone dressings: a stone ground storey, six storeys of brick and stone in bands and chequered piers, a cornice carrying a
+buff stone dressings: a stone ground storey, six storeys of tall stone window bays between red brick piers, a cornice carrying a
 continuous iron balcony, an attic storey and a slate mansard with stone dormers and tall red stacks, all broken by towers and
 pavilions. Two fronts are built:
 
@@ -53,6 +53,9 @@ CORNICE = S1 + 6 * FL      # 38.2
 ATTIC = 42.4               # the attic storey's top, the mansard's foot
 FLAT = 46.9                # the mansard's flat top (the survey's eaves)
 LANTERN = (1.0, -8.5)      # the DSM's peak over the centre's pyramid
+PAV, GABLE = 45.6, 47.5    # the Knightsbridge centre's stone pavilion over the cornice (the DSM's 45.6-45.9 just behind its
+                           # front) and its shaped gable, kept low so the lantern shows over it from the road (the DSM's
+                           # 49.2-49.3 over the gable's middle is a ceiling)
 INSET = 2.6                # the mansard's slope in plan
 
 
@@ -129,7 +132,7 @@ def build(p):
         solid(m, [square(x, d, h0 + .25, z0), square(x, d, h0 + .25, z0 + .3), square(x, d, h1, z1)], SLATE)
         rod(m, (x, -d, z1 - .2), (x, -d, z1 + finial), .07, IRON)
 
-    def window(x, d, z, w=1.4, h=2.15, arch=0, trim=STONE, cheap=False):
+    def window(x, d, z, w=1.5, h=2.4, arch=0, trim=STONE, cheap=False):
         if cheap:   # a plain light proud of the wall, where a framed one costs more than it shows (side walls, towers, dormers)
             pq(x - w / 2, x + w / 2, d - .05, d + .06, z, z + h, GLASS)
         else:
@@ -141,31 +144,35 @@ def build(p):
         window(x, d, ATTIC + .55, 1.0, 1.75, cheap=True)
 
     def bands(x0, x1, d, zs):
-        x0, x1 = x0 - .04, x1 + .04     # past the run's ends, so no end shares a plane with a neighbour's side
+        """Stone sill bands, past the run's ends so no end shares a plane with a neighbour's side."""
         for z0 in zs:
-            pq(x0, x1, d - .05, d + .1, z0 + .55, z0 + .72, STONE)
-            pq(x0, x1, d - .05, d + .08, z0 + 2.95, z0 + 3.2, STONE)
+            pq(x0 - .04, x1 + .04, d - .05, d + .1, z0 + .55, z0 + .72, STONE)
 
     def dress(x0, x1, nb, d=0.0, ground=False, storeys=STOREYS, attic=True, dormers=True, chequer=True, balconies=(),
-              quoins=False, cheap=False):
-        """A run of nb window bays: bands, framed windows, chequered piers, attic windows, dormers, iron balconies."""
+              cheap=False):
+        """A run of nb window bays, attic windows, dormers, iron balconies. On the fronts (chequer) the stone runs up and down:
+        a tall stone panel behind each bay's windows from the first floor to the cornice, and solid red brick piers between,
+        with a thin stone string at each floor (a course across the whole run behind the panels, as both photographs show;
+        a stone course every other 0.6 m read as horizontal stripes again). On the side walls, stone sill bands and plain
+        lights."""
         pitch = (x1 - x0) / nb
         xs = [x0 + pitch * (i + .5) for i in range(nb)]
-        bands(x0, x1, d, storeys)
+        wd = d
+        if chequer:
+            wd = d + .03                # the windows' glass and trim proud of the panels
+            hw = min(1.2, pitch / 2 - .2)
+            for x in xs:
+                pq(x - hw, x + hw, d - .05, d + .06, storeys[0], CORNICE - .46, STONE)
+            for z0 in storeys:
+                pq(x0 - .04, x1 + .04, d - .05, d + .04, z0 + .25, z0 + .6, STONE)
+        else:
+            bands(x0, x1, d, storeys)
         for j, z0 in enumerate(storeys):
             for x in xs:
-                window(x, d, z0 + .75, cheap=cheap)
+                window(x, wd, z0 + .75, cheap=cheap)
                 if j in balconies:
                     fb(x - 1.1, x + 1.1, d - .05, d + .8, z0 - .05, z0 + .12, STONE)
                     fb(x - 1.05, x + 1.05, d + .7, d + .76, z0 + .12, z0 + 1.05, IRON)
-            if chequer:
-                for i in range(1, nb):
-                    xp = x0 + pitch * i
-                    pq(xp - .32, xp + .32, d - .05, d + .06, z0 + 1.35, z0 + 1.95, STONE)
-            if quoins:
-                for xq, s in ((x0, 1), (x1, -1)):   # long and short in turn
-                    a = .9 if j % 2 else .5
-                    pq(min(xq - s * .07, xq + s * a), max(xq - s * .07, xq + s * a), d - .05, d + .07, z0 + 1.1, z0 + 2.3, STONE)
         if attic:
             for x in xs:
                 window(x, d, CORNICE + .95, 1.2, 1.9, cheap=True)
@@ -200,7 +207,7 @@ def build(p):
         for z0 in (STOREYS[2], STOREYS[4]):
             pq(x0 - .1, x1 + .1, d - .05, d + .12, z0 - .05, z0 + .25, STONE_L)
             for x in xs:
-                opening(m, x, -d, z0 + .3, pitch - .9, 2 * FL - .8, "hph-recess", arch=4, trim=STONE_L, reveal=.32)
+                opening(m, x, -d, z0 + .3, pitch - .9, 2 * FL - .8, "hph-recess", arch=5, trim=STONE_L, reveal=.32)
                 pq(x - .8, x + .8, d + .02, d + .12, z0 + .9, z0 + 2.8, GLASS)
                 pq(x - .7, x + .7, d + .02, d + .12, z0 + FL + .7, z0 + FL + 2.2, GLASS)
                 fb(x - (pitch - 1.0) / 2, x + (pitch - 1.0) / 2, d + .05, d + .3, z0 + FL - .1, z0 + FL + .75, STONE_L)
@@ -214,17 +221,18 @@ def build(p):
                 dormer(x)
             return
         # the pavilion over the cornice: two storeys of windows, the shaped gable
-        fb(x0 - .2, x1 + .2, -6.0, d + .05, CORNICE - .4, FLAT - .9, STONE)
+        fb(x0 - .2, x1 + .2, -6.0, d + .05, CORNICE - .4, PAV, STONE)
         for z in (CORNICE + .95, ATTIC + .5):
             for x in xs:
                 window(x, d + .05, z, 1.3, 2.0, trim=STONE_L)
-        c, hw, z = (x0 + x1) / 2, (x1 - x0) / 2 + .2, FLAT - .95
+        c, hw, z = (x0 + x1) / 2, (x1 - x0) / 2 + .2, PAV - .05
         top = gable_top
-        shape = [(-hw, z), (hw, z), (hw, z + .8), (hw - 1.0, z + 1.0), (hw - 1.5, z + 1.6), (hw - 1.5, top - 1.5),
-                 (hw - 2.6, top - 1.4), (hw - 3.0, top - .8), (1.2, top - .3), (0, top), (-1.2, top - .3), (-hw + 3.0, top - .8),
-                 (-hw + 2.6, top - 1.4), (-hw + 1.5, top - 1.5), (-hw + 1.5, z + 1.6), (-hw + 1.0, z + 1.0), (-hw, z + .8)]
+        f = lambda k: z + (top - z) * k     # the shaped gable's levels, as fractions of its height
+        shape = [(-hw, z), (hw, z), (hw, f(.25)), (hw - 1.0, f(.31)), (hw - 1.5, f(.49)), (hw - 1.5, f(.54)),
+                 (hw - 2.6, f(.57)), (hw - 3.0, f(.75)), (1.2, f(.91)), (0, top), (-1.2, f(.91)), (-hw + 3.0, f(.75)),
+                 (-hw + 2.6, f(.57)), (-hw + 1.5, f(.54)), (-hw + 1.5, f(.49)), (-hw + 1.0, f(.31)), (-hw, f(.25))]
         section([(c + x, zz) for x, zz in shape], -1.5, d + .12, STONE_L)
-        window(c, d + .12, z + .9, 1.4, 1.7, arch=4, trim=STONE)
+        window(c, d + .12, z + .15, 1.0, 1.15, arch=3, trim=STONE)
         rod(m, (c, -(d - .6), top - .3), (c, -(d - .6), top + .9), .08, IRON)
 
     def tower(cx, d, top):
@@ -260,13 +268,13 @@ def build(p):
     def lantern(x, d, z0):
         """The centre's lantern on its pyramid: an open octagonal drum on posts, a copper dome, a finial (the building's top)."""
         lathe(m, x, -d, [(z0 - .3, 1.25), (z0 + .2, 1.25)], STONE, 8)
-        lathe(m, x, -d, [(z0 + .1, .8), (z0 + 1.9, .8)], IRON, 8)
+        lathe(m, x, -d, [(z0 + .1, .8), (z0 + 2.9, .8)], IRON, 8)
         for k in range(8):
             a = k * math.tau / 8
             px, py = x + math.cos(a), -d + math.sin(a)
-            rod(m, (px, py, z0 + .15), (px, py, z0 + 1.95), .09, STONE_L)
-        lathe(m, x, -d, [(z0 + 1.85, 1.3), (z0 + 2.15, 1.3), (z0 + 2.6, 1.08), (z0 + 3.05, .7), (z0 + 3.3, .25)], COPPER, 8)
-        rod(m, (x, -d, z0 + 3.2), (x, -d, p["top"] + .05), .06, COPPER)
+            rod(m, (px, py, z0 + .15), (px, py, z0 + 2.95), .09, STONE_L)
+        lathe(m, x, -d, [(z0 + 2.85, 1.3), (z0 + 3.15, 1.3), (z0 + 3.6, 1.08), (z0 + 4.05, .7), (z0 + 4.3, .25)], COPPER, 8)
+        rod(m, (x, -d, z0 + 4.2), (x, -d, p["top"] + .05), .06, COPPER)
 
     # ---- the block: forecourt slab over the whole outline, the walls, the stone ground storey, cornice, attic, mansard ----------
     prism(m, offset(v, -.03), lo(), KB, "hph-paving")
@@ -287,13 +295,15 @@ def build(p):
         t = ((SE[0] - SW[0]) / w, (SE[1] - SW[1]) / w)
         along = lambda q: (q[0] - SW[0]) * t[0] + (q[1] - SW[1]) * t[1] - w / 2
         across = lambda q: (q[0] - SW[0]) * t[1] - (q[1] - SW[1]) * t[0]     # out of the wall
+        P = lambda x, d: (SW[0] + t[0] * (x + w / 2) + t[1] * d, SW[1] + t[1] * (x + w / 2) - t[0] * d)   # back to the plan
         tw, te = U(18.2), U(36.0)                       # the towers (DSM peaks at x -7.5 and x 10.5)
         p0, p1 = along(v[12]), along(v[13])             # the porch: OSM's projecting front
         # the west pavilion, proud, to a gable and a spired pyramid
         x0, x1 = -w / 2 - .15, U(8.4)
         fb(x0, x1, -9.5, .47, lo(), FLAT - .5, BRICK)
         fb(x0 - .06, x1 + .08, -9.42, .53, lo(), S1 - .98, STONE)
-        dress(x0 + .15, x1, 2, .47, ground=KB, attic=True, dormers=False, quoins=True)
+        pav_w = P(x0, -9.5), P(x0, .47)                 # its outer side, dressed below
+        dress(x0 + .15, x1, 2, .47, ground=KB, attic=True, dormers=False)
         fb(x0 - .1, x1 + .1, .2, .9, CORNICE - .45, CORNICE + .35, STONE)
         fb(x0, x1, .82, .88, CORNICE + .35, CORNICE + 1.3, IRON)
         for x in ((x0 + x1) / 2 - 1.8, (x0 + x1) / 2 + 1.8):
@@ -311,7 +321,8 @@ def build(p):
         x0, x1 = U(47.6), w / 2 + .15
         fb(x0, x1, -9.8, .47, lo(), ATTIC + .1, BRICK)
         fb(x0 - .08, x1 + .06, -9.72, .53, lo(), S1 - .97, STONE)
-        dress(x0, x1 - .15, 3, .47, ground=KB, dormers=False, quoins=True)
+        pav_e = P(x1, .47), P(x1, -9.8)
+        dress(x0, x1 - .15, 3, .47, ground=KB, dormers=False)
         fb(x0 - .1, x1 + .1, .2, .9, CORNICE - .45, CORNICE + .35, STONE)
         fb(x0, x1, .82, .88, CORNICE + .35, CORNICE + 1.3, IRON)
         cx = (x0 + x1) / 2
@@ -319,10 +330,10 @@ def build(p):
         dormer(cx, .2)
         # the centre between the towers, the lantern pyramid behind its gable
         cx = (tw + te) / 2
-        centre(tw + 2.6, te - 2.6, .3, 49.2)
+        centre(tw + 2.6, te - 2.6, .3, GABLE)
         lx, ld = along(LANTERN), across(LANTERN)
-        solid(m, [square(lx, ld, 4.6, FLAT - 1.0), square(lx, ld, .95, 56.2)], SLATE)
-        lantern(lx, ld, 56.2)
+        solid(m, [square(lx, ld, 4.6, FLAT - 1.0), square(lx, ld, .95, 55.2)], SLATE)
+        lantern(lx, ld, 55.2)
         for x in (tw, te):
             tower(x, -1.0, 54.5)
         # the porch: columns, entablature and balustrade before the centre's ground storey, the arched door, steps
@@ -334,7 +345,7 @@ def build(p):
         fb(p0 - .05, p1 + .05, 2.72, 3.0, S1 - .02, S1 + .95, STONE_L)
         for x in (p0 - .02, p1 - .33):
             fb(x, x + .35, 1.0, 2.75, S1 - .05, S1 + .9, STONE_L)
-        opening(m, pc, 0, KB + .6, 3.0, 5.4, "hph-door", arch=4, trim=STONE_L, reveal=.25)
+        opening(m, pc, 0, KB + .6, 3.0, 5.4, "hph-door", arch=5, trim=STONE_L, reveal=.25)
         for x in (p0 + .1, p1 - 2.4):
             window(x + 1.15, .1, KB + 1.4, 1.5, 3.6)
         for k in range(3):
@@ -367,7 +378,7 @@ def build(p):
         for i in range(n):
             x = -w / 2 + .5 + pitch * (i + .5)
             if abs(x - mid) > 3.2:
-                window(x, do, PARK + .7, 2.3, 4.8, arch=4, trim=STONE)
+                window(x, do, PARK + .7, 2.3, 4.8, arch=5, trim=STONE)
         fb(-w / 2 + .1, w / 2 - .1, do - .4, do + .22, 18.55, 19.45, STONE)
         fb(-w / 2 + .1, w / 2 - .1, do - .1, do + .12, 19.45, 20.35, STONE_L)
         fb(mid - 3.4, mid + 3.4, do + .2, do + 1.3, PARK - .4, PARK + .25, STONE)
@@ -375,7 +386,7 @@ def build(p):
             lathe(m, x, -(do + .75), [(PARK + .2, .45), (PARK + .6, .45), (PARK + .65, .33), (18.0, .28), (18.55, .5)], STONE_L, 8)
         fb(mid - 3.6, mid + 3.6, do - .1, do + 1.35, 18.5, 19.5, STONE)
         fb(mid - 3.55, mid + 3.55, do + 1.0, do + 1.32, 19.5, 20.5, STONE_L)
-        opening(m, mid, -do, PARK + .25, 2.6, 4.9, "hph-door", arch=4, trim=STONE_L, reveal=.2)
+        opening(m, mid, -do, PARK + .25, 2.6, 4.9, "hph-door", arch=5, trim=STONE_L, reveal=.2)
         for k in range(3):
             fb(mid - 3.2 + k * .2, mid + 3.2 - k * .2, do + 1.25 - .03 * k, do + 1.75 + .4 * (2 - k), PARK - .5 - .01 * k,
                PARK - .45 + .2 * (3 - k), STONE)
@@ -385,7 +396,7 @@ def build(p):
             dress(a, b, nb, balconies=(1,) if nb < 4 else (1, 4))
         for x, pr in bays:
             fb(x - 2.0, x + 2.0, -.5, pr, lo(), ATTIC + .1, BRICK)
-            dress(x - 2.0, x + 2.0, 1, pr, attic=False, quoins=True)
+            dress(x - 2.0, x + 2.0, 1, pr, attic=False)
             fb(x - 2.15, x + 2.15, pr - .3, pr + .35, CORNICE - .45, CORNICE + .35, STONE)
             window(x, pr, CORNICE + .95, 1.3, 1.9)
             section([(x - 2.35, ATTIC), (x + 2.35, ATTIC), (x, 51.3)], -4.0, pr - .1, SLATE)
@@ -398,11 +409,15 @@ def build(p):
         centre(c0, c1, .3)
         fb(-w / 2, w / 2, .62, .7, CORNICE + .4, CORNICE + 1.3, IRON)
 
-    # ---- the side walls and the lower east range ------------------------------------------------------------------------------
-    with wall(m, NW, SW) as w:
-        dress(-w / 2 + .3, w / 2 - .3, 5, chequer=False, attic=False, cheap=True)
+    # ---- the pavilions' outer sides, the side walls and the lower east range ---------------------------------------------------
+    with wall(m, *pav_w) as w:      # the west pavilion's side, toward One Hyde Park: windows on every storey, the stone ground
+        dress(-w / 2 + .6, w / 2 - .3, 2, ground=KB, chequer=False, attic=False, cheap=True)
+    with wall(m, *pav_e) as w:      # the east one's, over the east range and only its front part, where it stands proud of the
+        dress(-w / 2 + .3, -w / 2 + 5.4, 1, storeys=[z for z in STOREYS if z > 30], chequer=False, attic=False, cheap=True)
+    with wall(m, NW, SW) as w:      # (the side wall leans out behind it)
+        dress(-w / 2 + .3, math.dist(NW, meet(W, shift(SW, SE, 9.5))) - w / 2 - .1, 4, chequer=False, attic=False, cheap=True)
     with wall(m, SE, NE) as w:
-        dress(-w / 2 + .3, w / 2 - .3, 4, chequer=False, attic=False, cheap=True)
+        dress(-w / 2 + 5.8, w / 2 - .3, 3, chequer=False, attic=False, cheap=True)
         fb(-w / 2, w / 2, .62, .7, CORNICE + .4, CORNICE + 1.3, IRON)
     E2, O = shift(v[6], v[7], SET_E + .3), shift(v[6], v[7], .25)   # the coping stays off the neighbour (a shared wall)
     for y0, y1, z in ((v[6][1] + .2, -1.0, 30.0), (-1.0, 9.0, 25.2), (9.0, None, 17.7)):
