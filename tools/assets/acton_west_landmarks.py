@@ -17,7 +17,6 @@ Hammersmith Broadway and Kew Bridge station (barnes, richmond).
   kew-bridge-court            23729672     -        -     the white curved-end nine-storey block over Kew Bridge Road (Kew)
   fountain-leisure-centre     23729643     -        -     the leisure centre's arched pool hall on Chiswick High Road (Kew)
   our-lady-of-grace-chiswick  840980021    1096073  II    John Kelly's 1886 red brick church and bell tower, Chiswick High Road
-  king-street-turret          1002944307   -        -     the cream and red Victorian corner with its domed turret, King Street
   chiswick-tower              4576696      -        -     the seventeen-storey slab at Chiswick roundabout, the skyline marker
 """
 import importlib
