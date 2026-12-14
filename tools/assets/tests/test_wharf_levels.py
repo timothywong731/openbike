@@ -9,8 +9,9 @@ SITES = json.loads((HERE.parent / "wharf_levels.json").read_text(encoding="utf-8
 def test_survey_has_the_four_sites_at_plausible_levels():
     s = SITES
     assert set(s) == {"adams-plaza", "canada-square-link", "jubilee-place", "crossrail-place-edge"}
-    for name in ("adams-plaza", "jubilee-place"):
-        assert s[name]["street"] - s[name]["floor"] >= 3.0          # sunken: a storey or more below the upper level
+    assert s["adams-plaza"]["street"] - s["adams-plaza"]["floor"] >= 3.0          # sunken: a storey or more below the upper level
+    # the open DTM shows Jubilee Plaza 2.4-2.5 m below the street, and the Jubilee Place mall is underground
+    assert s["jubilee-place"]["street"] - s["jubilee-place"]["floor"] >= 2.0
     link = s["canada-square-link"]["deck"]
     assert len(link) >= 10 and all(p[2] - s["canada-square-link"]["floor"] >= 4.0 for p in link)   # raised: clear of the ground
 

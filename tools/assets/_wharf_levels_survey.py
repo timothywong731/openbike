@@ -7,9 +7,11 @@ Inputs: OpenStreetMap (ODbL) ways by id from Overpass (cached in tools/worldbuil
 DSM and DTM (OGL v3), tiles fetched with worldbuild.lidar when missing. Exits non-zero, naming the site, if OSM lacks an outline.
 {"sites": {name: {outline [[e, n]] ccw BNG, floor, street, deck [[e, n, h]] | null, osm [way ids]}}}, heights in metres OD:
 - floor: the 10th percentile of the DTM inside the outline (the lowest walkable level);
-- street: the median DTM of the ring 3-6 m outside the outline, over the part of it more than 2 m above the floor (the upper level;
-  the plain median is dragged down to the plaza's own level by the buildings and lawns that border the plazas on the flat side). Where
-  that ring has under 20 such points (Jubilee Place's stair rises beyond it) the 6-12 m, then the 12-20 m ring is used;
+- street: the upper level beside the outline. Not the plain median of the ring 3-6 m outside it: on the Wharf podium that ring is mostly
+  buildings (the DTM is interpolated under them) and ground at the plaza's own level, so it reads 6.3 for Adams Plaza (floor 4.5). Instead
+  it is the median DTM of the ring's points more than 2 m above the floor; if the 3-6 m ring has under 20 such points (Jubilee Place's
+  stair rises beyond it) the 6-12 m, then the 12-20 m ring is used. Adams Plaza's 9.28 agrees with the existing plaza model's upper
+  paving at 9.51 m OD (wharf_public.py). Accepted for these four Wharf sites only;
 - deck: the DSM every 2 m along the walkway's centreline, where the DSM is 2.5-15 m over the DTM.
 """
 import json
@@ -32,7 +34,8 @@ from worldbuild import elevation, lidar  # noqa: E402
 TO_BNG = Transformer.from_crs(4326, 27700, always_xy=True)
 # Adams Plaza: the pedestrian area and its two reflecting channels. Jubilee Place: the Jubilee Plaza and Reuters Plaza pedestrian areas
 # (the mall itself is underground). Crossrail Place: the building. The link: the covered footbridge, 'Adams Plaza Bridge', that runs
-# from One Canada Square's north side past Five Canada Square.
+# from One Canada Square's north side past Five Canada Square. OSM maps no other raised link between the two, so this way (704503449)
+# stands for the Canada Square link.
 SITES = {"adams-plaza": [342133421, 703111137, 703111138], "jubilee-place": [140132507, 140132513],
          "crossrail-place-edge": [281015404], "canada-square-link": [704503449]}
 ONE_FIVE = [5986754, 175512094]           # One and Five Canada Square: the link must lie within LINK_REACH of both
