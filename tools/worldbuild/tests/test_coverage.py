@@ -194,6 +194,14 @@ def test_barnes_meets_the_w5_targets():
     assert r.near30.total == 724 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_albert_hall_meets_the_w5_targets():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-hall"])}["albert-hall"]
+    # W5 albert-hall (2026-12-14), at 30 m on 10.8 built km: before, 10 named and 20 local of 712, 5 models (0.46/km, 4.2 %);
+    # after, 21 named and 292 local, 16 models (1.48/km, 44.0 %)
+    assert r.near30.total == 712 and r.near30.named >= 21 and r.per_km >= 1.0 and r.share30 >= 0.10
+
+
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect)
 LM_BASELINE = {
     "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),
