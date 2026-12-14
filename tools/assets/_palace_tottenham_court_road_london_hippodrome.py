@@ -8,7 +8,8 @@ painted timber pub front at the Charing Cross Road range's north end, a first fl
 caryatid herms on the piers, two storeys with shallow canted bays on alternate bays and iron balconies on the others, a top
 storey, the main cornice and a balustrade with urn piers, the shaped gable at the centre of Cranbourn Street (list entry) and slate
 mansards behind. The corner: a big round-arched first-floor window, columns flanking the windows above, an oculus and a pediment, two
-gladiatorial statues on the parapet beside it, and the tower over it: a square stage with a balustrade and urns carrying the open
+gladiatorial statues on the parapet beside it, and the tower over it: flush with the canted face, a tall attic stage over the
+pediment (its name panel left plain), a balustrade and urns, carrying the open
 metal cupola of ribs, arches and pierced roundels, its pedestal and the biga (a charioteer with a raised sword behind two rearing
 horses). No signage and no lettering: the tower's carved name panel is left plain, the pub and the shops unnamed (brief).
 
@@ -22,7 +23,8 @@ of the Hippodrome 2025-04-01.jpg" (the crown's ribs, arches and roundels, the pe
 shows the Crown's pub front square on: its timber front is generic (dark painted pilasters, fascia and riser), no name.
 
 Survey frame (palace_tottenham_court_road_survey.json "london-hippodrome"): x across (south), y along bearing 90.6 deg (east). OSM's
-way 172645316: the Cranbourn Street front is its long south-east edge (nodes 5-6), the bow at nodes 3-5, a lane on the west side,
+way 172645316: the Cranbourn Street front is its long south-east edge (nodes 5-6), the rounded corner at nodes 3-5 (the bow's arc
+runs through all three, 1.8 m across, its drum and dome standing on the corner behind it), a lane on the west side,
 Little Newport Street on the north. OSM maps the five-bay Charing Cross Road range (with the Crown at its north end) as its own way
 349340734 (unnamed, 16 m); the list entry and the photographs make it part of the block (the DSM reads 38-40 m OD over it, the
 Cranbourn range's height), so the model takes it in: the canted corner on OSM's chamfer (node 6 to that way's node at (8.3, 31.2)),
@@ -46,21 +48,23 @@ FINISH = {"hippodrome-terracotta": "c4876a",   # the red terracotta and sandston
           "hippodrome-granite": "34302f",      # the shopfronts' polished granite piers and fascia
           "hippodrome-iron": "2a2624",         # the crown's iron
           "hippodrome-bronze": "3d3431"}       # the chariot group and the urns (photos: near-black, warm)
-TOPS = {"london-hippodrome": (48.6, "the charioteer's sword, scaled from Commons 'London Hippodrome 2011.jpg' and 'Chariot on top of "
-                                    "the Hippodrome 2025-04-01.jpg' (crown, pedestal and group 0.9 of the crown's 5.2 m width over the "
-                                    "tower balustrade) over the LiDAR tower roof (DSM 43.0 m OD at x 9-10, y 22-23); the 1 m DSM misses "
-                                    "the open iron crown and the group, its 44.19 m top is the bow's dome")}
+TOPS = {"london-hippodrome": (48.6, "the charioteer's sword: in Commons 'London Hippodrome 2011.jpg' the crown, pedestal and group rise "
+                                    "5.6 m over the tower balustrade at the parapet's scale (42.8 px/m, parapet 39.9 m OD) and 4.6 m at "
+                                    "the crown's own (5.2 m wide), 'Chariot on top of the Hippodrome 2025-04-01.jpg' agrees; over the "
+                                    "coping at 43.72 m, on the stage roof at the LiDAR's 43.0 m OD (x 9-10, y 22-23), that is 48.3-49.3 m. "
+                                    "The 1 m DSM misses the open iron crown and the group; its 44.19 m top is the bow's dome")}
 
 TC, SH, BR, GR, PUB = "hippodrome-terracotta", "hippodrome-shade", "hippodrome-brick", "hippodrome-granite", "hippodrome-pub"
 IR, BZ, WIN = "hippodrome-iron", "hippodrome-bronze", "window-dark"
 Z0 = 19.8                    # the Cranbourn Street pavement (EA DTM along the front, 19.7-19.9)
-ROOF = 39.4
-BOW_R = 2.6                  # the bow's radius at the wall
+ROOF = 39.4                  # the roofs behind the parapet, just under the DSM eaves (39.76 m OD, the 60th percentile)
+BOW_R = 2.6                  # the bow's radius at the wall: its arc runs through OSM's corner nodes 3-5 (within 3 cm)
 PUSH = .3                    # the corner's faces stand proud of OSM way 349340734's walls
 CCR_POINT, CCR_DIR = (8.3, 31.2), (-.99962, .02756)   # way 349340734: the chamfer's north node and the Charing Cross Road wall
 PITCH = 3.6                  # the bays' pitch
 NORTH_END = (-19.05, 22.6)   # Little Newport Street, 0.3 m proud of both OSM ways' north walls
-TOWER_H = 3.0                # half the tower stage's side
+TOWER_RUN = 2.0              # the tower stage runs this far along each street wall from the chamfer, then back square to it
+TOWER_DEPTH = 6.9            # the tower stage's depth behind the chamfer
 TOWER_TOP = 42.6             # the tower stage's walls; its roof (the cornice) at 42.95, the DSM's 43.0
 PROFILE = [(42.95, 2.4), (43.6, 2.55), (44.6, 2.6), (45.4, 2.3), (45.95, 1.75), (46.35, 1.0)]   # the crown's ribs (z, r)
 GROUP = 47.35                # the pedestal's top
@@ -122,22 +126,48 @@ class HipFront:
         self.cran = (tuple(o[5]), hip_unit(o[5], o[6]))
         self.cham = hip_shift((tuple(o[6]), hip_unit(o[6], CCR_POINT)), PUSH)
         self.ccr = hip_shift((CCR_POINT, CCR_DIR), PUSH)
-        (wx, wy), (wtx, wty) = self.west
-        (cx, cy), (ctx, cty) = self.cran
-        self.centre = hip_meet((wx - BOW_R * wty, wy + BOW_R * wtx), (wtx, wty), (cx - BOW_R * cty, cy + BOW_R * ctx), (ctx, cty))
-        self.a0 = math.atan2(-wtx, wty)                       # the bow's start, on the west wall (outward normal)
-        self.da = (math.atan2(-ctx, cty) - self.a0 + math.pi) % math.tau - math.pi
-        tw = (self.centre[0] + BOW_R * math.cos(self.a0), self.centre[1] + BOW_R * math.sin(self.a0))
-        self.w0 = (tw[0] - 7.5 * wtx, tw[1] - 7.5 * wty)       # the terracotta's end on the lane side: two bays
+        (wtx, wty), (ctx, cty) = self.west[1], self.cran[1]
+        # The bow: a circle of BOW_R through OSM's middle corner node, centred on the corner's bisector, standing out of both walls
+        # (it meets them at OSM's nodes 3 and 5, so the walls are not tangent to it, as the photographs' turret projects)
+        k = hip_meet(*self.west, *self.cran)
+        bx, by = ctx - wtx, cty - wty
+        bl = math.hypot(bx, by)
+        bx, by = bx / bl, by / bl
+        q = (k[0] - o[4][0], k[1] - o[4][1])
+        dot = bx * q[0] + by * q[1]
+        s = -dot + math.sqrt(dot * dot - (q[0] ** 2 + q[1] ** 2) + BOW_R ** 2)
+        self.centre = (k[0] + s * bx, k[1] + s * by)
+        self.corner = k
+        qw = self.cut(self.west, BOW_R, 1)
+        self.w0 = (qw[0] - 7.5 * wtx, qw[1] - 7.5 * wty)       # the terracotta's end on the lane side: two bays
         self.c2 = 27.0                                        # the Charing Cross Road front, to Little Newport Street
+
+    def cut(self, line, r, sign):
+        """Where a wall line meets the bow's circle of radius r: the meeting nearer the corner (sign 1 along the lane wall towards
+        it, -1 along Cranbourn Street away from it)."""
+        (px, py), (tx, ty) = line
+        rx, ry = px - self.centre[0], py - self.centre[1]
+        b = tx * rx + ty * ry
+        t = -b + sign * math.sqrt(b * b - (rx * rx + ry * ry) + r * r)
+        return (px + t * tx, py + t * ty)
+
+    def arc(self, d):
+        """The bow's facets at offset d: nine points from the lane wall to Cranbourn Street round the corner's side."""
+        r = BOW_R + d
+        qw, qc = self.cut(hip_shift(self.west, d), r, 1), self.cut(hip_shift(self.cran, d), r, -1)
+        cx, cy = self.centre
+        a0, a1 = math.atan2(qw[1] - cy, qw[0] - cx), math.atan2(qc[1] - cy, qc[0] - cx)
+        ak = math.atan2(self.corner[1] - cy, self.corner[0] - cx)
+        da = (a1 - a0 + math.pi) % math.tau - math.pi
+        if abs((ak - a0 - da / 2 + math.pi) % math.tau - math.pi) > math.pi / 2:
+            da -= math.copysign(math.tau, da)
+        return [qw] + [(cx + r * math.cos(a0 + da * i / 8), cy + r * math.sin(a0 + da * i / 8)) for i in range(1, 8)] + [qc]
 
     def line(self, d, trim=0.0):
         """The front's polyline moved d outward: lane end, bow (8 facets), Cranbourn Street, chamfer, return end (both ends drawn
         in by trim)."""
         west, cran, cham, ccr = (hip_shift(x, d) for x in (self.west, self.cran, self.cham, self.ccr))
-        r = BOW_R + d
-        bow = [(self.centre[0] + r * math.cos(self.a0 + self.da * i / 8), self.centre[1] + r * math.sin(self.a0 + self.da * i / 8))
-               for i in range(9)]
+        bow = self.arc(d)
         d1 = hip_meet(*cran, *cham)
         d2 = hip_meet(*cham, *ccr)
         (wtx, wty), (rtx, rty) = self.west[1], ccr[1]
@@ -213,13 +243,14 @@ def hip_urn(m, x, y, z, color, s=1.0):
 
 def hip_statue(m, x, y, out):
     """A warrior on a pedestal on the parapet: a figure, a helmeted head, a spear and a shield turned to the street."""
-    lathe(m, x, y, [(39.8, .42), (40.6, .42)], TC, 4)
-    lathe(m, x, y, [(40.55, .22), (41.3, .25), (41.75, .27), (41.95, .17)], TC, 6)
-    lathe(m, x, y, [(41.93, .1), (42.05, .13), (42.25, .02)], TC, 6)
-    rod(m, (x - .3 * out[1], y + .3 * out[0], 40.58), (x - .3 * out[1], y + .3 * out[0], 42.7), .03, TC)
-    sx, sy = x + .3 * out[0], y + .3 * out[1]
+    z = ROOF + .4                                                                               # the pedestal's foot, in the parapet
+    lathe(m, x, y, [(z, .42), (z + .8, .42)], TC, 4)
+    lathe(m, x, y, [(z + .75, .22), (z + 1.5, .25), (z + 1.95, .27), (z + 2.15, .17)], TC, 6)
+    lathe(m, x, y, [(z + 2.13, .1), (z + 2.25, .13), (z + 2.45, .02)], TC, 6)
+    rod(m, (x - .3 * out[1], y + .3 * out[0], z + .78), (x - .3 * out[1], y + .3 * out[0], z + 2.9), .03, TC)
+    sx, sy = x + .28 * out[0], y + .28 * out[1]
     solid(m, [[(sx + w * out[0] + .34 * math.cos(a) * -out[1], sy + w * out[1] + .34 * math.cos(a) * out[0],
-                41.25 + .34 * math.sin(a)) for a in (math.tau * (i + .5) / 8 for i in range(8))] for w in (-.04, .06)], TC)
+                z + 1.45 + .34 * math.sin(a)) for a in (math.tau * (i + .5) / 8 for i in range(8))] for w in (-.04, .06)], TC)
 
 
 def hip_crown(m, ct, ang):
@@ -281,34 +312,42 @@ def hip_chariot(m, ct, ang):
     rod(m, P(-1.0, -.08, .92), P(-.75, -.1, .85), .04, BZ)                                         # reins arm
 
 
-def hip_tower(m, frames):
-    """The tower stage on the corner: square, set back 1 m behind the chamfer, corner pilasters, the plain name panel to the
-    junction, arched windows on its other faces, cornice, balustrade, corner pedestals with urns, then the crown."""
-    fc = frames["cham"]
-    tx, ty, nx, ny = fc[2], fc[3], fc[4], fc[5]
-    mid = hip_pt(fc, fc[6] / 2, 1.0 + TOWER_H)
-    h = TOWER_H
-    ang = math.atan2(ty, tx)
-    obox(m, mid[0], mid[1], h, h, ROOF - .1, TOWER_TOP + .02, ang, TC)
-    corners = [(mid[0] + a * h * tx + b * h * nx, mid[1] + a * h * ty + b * h * ny) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    for i, (a, b) in enumerate(zip(corners, corners[1:] + corners[:1])):
+def hip_tower(m, front):
+    """The tower on the corner, flush with the canted face: it rises from the parapet as a tall attic over the pediment (the plain
+    name panel to the junction), runs TOWER_RUN along each street wall, then back square to the chamfer; arched windows on its
+    sides, cornice, balustrade with corner pedestals and urns, then the crown. Its roof is the DSM's 43.0 m over it."""
+    walls = [hip_shift(x, .15) for x in (front.cran, front.cham, front.ccr)]      # flush with the terracotta skin
+    d1, d2 = hip_meet(*walls[0], *walls[1]), hip_meet(*walls[1], *walls[2])
+    tc, tr = walls[0][1], walls[2][1]
+    f1 = (d1[0] - TOWER_RUN * tc[0], d1[1] - TOWER_RUN * tc[1])
+    f2 = (d2[0] + TOWER_RUN * tr[0], d2[1] + TOWER_RUN * tr[1])
+    fc = hip_frame(d1, d2)
+    n = (fc[4], fc[5])
+    b2 = hip_pt(fc, (f2[0] - d1[0]) * fc[2] + (f2[1] - d1[1]) * fc[3], TOWER_DEPTH)
+    lines = [(f1, (-n[0], -n[1])), walls[0], walls[1], walls[2], (f2, n), (b2, (-fc[2], -fc[3]))]   # counter-clockwise
+    poly = lambda d: [hip_meet(*hip_shift(a, d), *hip_shift(b, d)) for a, b in zip(lines[-1:] + lines[:-1], lines)]
+    ang = math.atan2(fc[3], fc[2])
+    prism(m, poly(0), ROOF - .1, TOWER_TOP + .02, TC)
+    for u in (0, fc[6]):                                                                        # pilasters at the canted face
+        hip_box(m, fc, u - .35, u + .35, -.12, .5, ROOF - .12, TOWER_TOP + .05, TC)
+    hip_box(m, fc, .45, fc[6] - .45, -.06, .2, Z0 + 20.95, Z0 + 22.55, SH)                       # the name panel, left plain
+    pts = poly(0)
+    for a, b in (pts[0:2], pts[4:6]):                                                           # arched windows on the sides
         f = hip_frame(a, b)
-        hip_box(m, f, -.15, .5, -.15, .5, ROOF - .12, TOWER_TOP + .05, TC)                         # the corner pilaster
-        if i == 0:
-            hip_box(m, f, .9, 2 * h - .9, -.06, .2, 39.9, 42.1, SH)                              # the name panel, left plain
-        else:
-            hip_slab(m, f, hip_arch(h, .55, 39.9, 41.3), -.06, .2, WIN, True)
-    obox(m, mid[0], mid[1], h + .3, h + .3, TOWER_TOP, 42.95, ang, TC)                           # cornice
-    for s in (-1, 1):                                                                           # balustrade and coping
-        obox(m, mid[0] + s * 2.95 * nx, mid[1] + s * 2.95 * ny, 3.05, .15, 42.9, 43.55, ang, SH)
-        obox(m, mid[0] + s * 2.95 * tx, mid[1] + s * 2.95 * ty, .15, 2.85, 42.91, 43.54, ang, SH)
-        obox(m, mid[0] + s * 2.95 * nx, mid[1] + s * 2.95 * ny, 3.2, .24, 43.5, 43.72, ang, TC)
-        obox(m, mid[0] + s * 2.95 * tx, mid[1] + s * 2.95 * ty, .24, 2.9, 43.51, 43.71, ang, TC)
-    for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        x, y = mid[0] + a * 2.95 * tx + b * 2.95 * nx, mid[1] + a * 2.95 * ty + b * 2.95 * ny
+        hip_slab(m, f, hip_arch(f[6] / 2, .55, Z0 + 20.4, Z0 + 21.8), -.06, .2, WIN, True)
+    solid(m, [[(*q, z) for q in poly(d)] for d, z in ((0, TOWER_TOP), (.3, TOWER_TOP + .15), (.3, 42.95))], TC)   # cornice
+    for d0, d1_, z0, z1, trim, color in ((.1, -.2, 42.9, 43.55, .3, SH), (.22, -.3, 43.5, 43.72, .25, TC)):   # balustrade, coping
+        out, inn = poly(d0), poly(d1_)
+        for i in range(6):
+            a, b = i, (i + 1) % 6
+            e = hip_unit(out[a], out[b])
+            quad = [(p[0] + t * e[0], p[1] + t * e[1]) for p, t in ((out[a], trim), (out[b], -trim), (inn[b], -trim), (inn[a], trim))]
+            prism(m, quad, z0, z1, color)
+    for x, y in poly(-.05):
         obox(m, x, y, .36, .36, 42.88, 44.0, ang, TC)
         hip_urn(m, x, y, 44.0, BZ, 1.1)
-    hip_crown(m, mid, ang)
+    hip_crown(m, hip_pt(fc, fc[6] / 2, TOWER_DEPTH / 2), ang)
+    return f1, f2
 
 
 def london_hippodrome(p):
@@ -351,24 +390,24 @@ def london_hippodrome(p):
         hip_urn(m, *hip_pt(fcr, b, 0), Z0 + 20.2, TC)
 
     # The bow: two windows on each storey, a dark shopfront; over the parapet a drum with windows, its cornice, the lead dome
-    for i in (2, 6):
+    for i in (4,):                                                                              # OSM's bow is 1.8 m across: one window
         a, b = bow[i - 1], bow[i + 1]
         tx, ty = hip_unit(a, b)
         f = hip_frame((bow[i][0] - tx, bow[i][1] - ty), (bow[i][0] + tx, bow[i][1] + ty))
-        hip_box(m, f, .45, 1.55, -.2, .1, Z0 - .4, Z0 + 4.3, WIN, True)
-        hip_window(m, f, 1.0, .5, Z0 + 6.3, Z0 + 9.2)
+        hip_box(m, f, .55, 1.45, -.2, .1, Z0 - .4, Z0 + 4.3, WIN, True)
+        hip_window(m, f, 1.0, .45, Z0 + 6.3, Z0 + 9.2)
         hip_window(m, f, 1.0, .45, Z0 + 10.9, Z0 + 12.9)
         hip_window(m, f, 1.0, .45, Z0 + 13.7, Z0 + 15.5)
         hip_window(m, f, 1.0, .42, Z0 + 16.3, Z0 + 17.7, sill=False)
     cx, cy = front.centre
-    lathe(m, cx, cy, [(ROOF - .1, 2.3), (42.75, 2.3)], TC, 12)
-    lathe(m, cx, cy, [(42.7, 2.38), (42.95, 2.65), (43.15, 2.65)], TC, 12)
-    lathe(m, cx, cy, [(43.1, 2.4), (43.55, 2.2), (43.9, 1.75), (44.15, 1.1), (44.28, .5)], "lead", 12)
+    lathe(m, cx, cy, [(ROOF - .1, 2.1), (42.75, 2.1)], TC, 12)
+    lathe(m, cx, cy, [(42.7, 2.18), (42.95, 2.45), (43.15, 2.45)], TC, 12)
+    lathe(m, cx, cy, [(43.1, 2.2), (43.55, 2.02), (43.9, 1.62), (44.15, 1.02), (44.28, .5)], "lead", 12)
     lathe(m, cx, cy, [(44.24, .5), (44.4, .5), (44.5, .25)], "lead-dark", 8)
-    for k in range(3):
-        a = front.a0 + front.da * (k + 1) / 4
+    mid = math.atan2(bow[4][1] - cy, bow[4][0] - cx)
+    for a in (mid - .9, mid, mid + .9):
         ox, oy = math.cos(a), math.sin(a)
-        f = hip_frame((cx + 2.3 * ox + .6 * oy, cy + 2.3 * oy - .6 * ox), (cx + 2.3 * ox - .6 * oy, cy + 2.3 * oy + .6 * ox))
+        f = hip_frame((cx + 2.1 * ox + .6 * oy, cy + 2.1 * oy - .6 * ox), (cx + 2.1 * ox - .6 * oy, cy + 2.1 * oy + .6 * ox))
         hip_slab(m, f, hip_arch(.6, .4, 40.4, 41.8), -.06, .15, WIN, True)
 
     # The corner pavilion on the chamfer: an arched entrance window, columns either side of the windows above, an oculus, the pediment
@@ -388,9 +427,10 @@ def london_hippodrome(p):
         lathe(m, x, y, [(Z0 + 10.88, .33), (Z0 + 17.0, .28)], TC, 12)
         lathe(m, x, y, [(Z0 + 16.95, .3), (Z0 + 17.35, .44), (Z0 + 17.5, .44)], TC, 8)
     hip_slab(m, fc, [(-.3, Z0 + 18.78), (L + .3, Z0 + 18.78), (c, Z0 + 20.8)], -.6, .6, TC)        # pediment
-    for f, u in ((fcr, fcr[6] - 1.0), (frames["ccr"], 1.0)):                                     # the warriors either side
+    f1, f2 = hip_tower(m, front)
+    for f, q, sgn in ((fcr, f1, -1), (frames["ccr"], f2, 1)):                                    # the warriors either side
+        u = (q[0] - f[0]) * f[2] + (q[1] - f[1]) * f[3] + sgn * 1.4
         hip_statue(m, *hip_pt(f, u, .5), (-f[4], -f[5]))
-    hip_tower(m, frames)
 
     # Over Cranbourn Street: the shaped gable at its centre (list entry), the slate mansards, the chimney stacks (the list's
     # off-centre gable to Charing Cross Road is not built: no photograph found shows it)
@@ -411,7 +451,7 @@ def london_hippodrome(p):
         n = round((f[6] - m0 - m1) / 4.2)
         for k in range(n):
             c = m0 + (f[6] - m0 - m1) * (k + .5) / n
-            for z0, z1 in ((25.6, 27.9), (29.4, 31.6), (33.0, 35.0), (36.3, 37.9)):
+            for z0, z1 in ((Z0 + 5.8, Z0 + 8.1), (Z0 + 9.6, Z0 + 11.8), (Z0 + 13.2, Z0 + 15.2), (Z0 + 16.5, Z0 + 18.1)):
                 hip_box(m, f, c - .6, c + .6, -.06, .1, z0, z1, WIN, True)
                 hip_box(m, f, c - .72, c + .72, -.14, .02, z0 - .16, z0 + .02, TC)
     for u in (8.0, 19.0, 29.0):
