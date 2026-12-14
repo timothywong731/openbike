@@ -247,6 +247,11 @@
   {"name": "royal-mews", "kit_only": true, "site": {"e": 528909.2, "n": 179402.1}},
   {"name": "the-orange", "kit_only": true, "site": {"e": 528372.6, "n": 178461.2}},
   {"name": "swan-house", "kit_only": true, "site": {"e": 527618.8, "n": 177712.5}},
-  {"name": "cabmens-shelter-chelsea", "kit_only": true, "site": {"e": 527331.2, "n": 177631.2}}
+  {"name": "cabmens-shelter-chelsea", "kit_only": true, "site": {"e": 527331.2, "n": 177631.2}},
+  {"name": "red-lion-and-pineapple", "kit_only": true, "site": {"e": 519697.5, "n": 180212.1}},
+  {"name": "kew-bridge-court", "kit_only": true, "site": {"e": 519065.7, "n": 178068.9}},
+  {"name": "fountain-leisure-centre", "kit_only": true, "site": {"e": 519178.0, "n": 178288.3}},
+  {"name": "our-lady-of-grace-chiswick", "kit_only": true, "site": {"e": 520817.7, "n": 178458.7}},
+  {"name": "chiswick-tower", "kit_only": true, "site": {"e": 519849.1, "n": 178430.5}}
  ]
 }

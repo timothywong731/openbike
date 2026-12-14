@@ -197,6 +197,14 @@ def test_real_richmond():
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
+def test_real_acton_west():
+    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["acton-kew-bridge", "acton-hammersmith"])}
+    # W5 acton-west, 2026-12-14: five landmark models
+    assert r["acton-kew-bridge"].near30.total == 322 and r["acton-kew-bridge"].near30.named >= 5
+    assert r["acton-hammersmith"].near30.total == 728 and r["acton-hammersmith"].near30.named >= 5
+
+
+@pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_barnes_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["barnes"])}["barnes"]
     # W5 barnes (2026-12-14): 12 named and 351 local of 724 at 30 m, 11 models on 7.3 built km

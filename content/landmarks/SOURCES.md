@@ -456,3 +456,19 @@ Rebuild the models with `tools/assets/build_assets.py albert_hall_landmarks`. [N
 Buckingham Palace and the Victoria Memorial were modelled earlier ([PalaceSite](../../src/OpenBike.Core/World/PalaceSite.cs)), and this wave adds no model for them.
 
 The geometry, colours and ornament are original and simplified for riding speed. Rebuild with `tools/assets/build_assets.py chelsea_bridge_palace_landmarks`. [NearbySite](../../src/OpenBike.Core/World/NearbySite.cs) keeps the mapped building if a model is missing.
+
+## Acton, Chiswick, Kew Bridge and King Street (W5), December 2026
+
+[The acton-west models](../../tools/assets/acton_west_landmarks.py) are built from the `_acton_west_*.py` modules and the [Acton West survey](../../tools/assets/acton_west_survey.json). Footprints and building identifiers are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Ground levels, eaves and roof tops use the Environment Agency 1 m DTM and DSM composites described in the [worldbuild inputs](../../tools/worldbuild/README.md). Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0. Coordinates use British National Grid and heights are metres OD.
+
+- Red Lion and Pineapple (OSM way 1580241909), not listed.
+- Kew Bridge Court (23729672), not listed.
+- Fountain Leisure Centre (23729643), not listed.
+- Our Lady of Grace and St Edward, Chiswick (840980021), [Historic England entry 1096073](https://historicengland.org.uk/listing/the-list/list-entry/1096073).
+- Chiswick Tower (4576696), not listed.
+
+The geometry and colours are original. Each builder also looked at freely licensed photographs on Wikimedia Commons and Geograph, for proportions and colour only. Nothing was traced, textured or copied into the repo. They include [the Red Lion and Pineapple from the corner](https://commons.wikimedia.org/wiki/File:Red_Lion_and_Pineapple,_Acton,_W3_(4462904803).jpg), [its gable and oculus](https://commons.wikimedia.org/wiki/File:The_Red_Lion_and_Pineapple,_Acton_-_geograph.org.uk_-_4399775.jpg) and [its High Street side](https://commons.wikimedia.org/wiki/File:The_Red_Lion_and_Pineapple,_Acton_-_geograph.org.uk_-_4399774.jpg), [the Fountain Leisure Centre](https://commons.wikimedia.org/wiki/File:Brentford_Fountain_Leisure_Centre_-_geograph.org.uk_-_7436297.jpg) (CC BY-SA 2.0), [Kew Bridge Court's curved end](https://www.geograph.org.uk/photo/5725482) and [its long side](https://www.geograph.org.uk/photo/5863340) (CC BY-SA 2.0), [the Catholic church on Chiswick High Road](https://commons.wikimedia.org/wiki/File:Chiswick_Catholic_Church,_W4_-_geograph.org.uk_-_879891.jpg) (CC BY-SA 2.0), and Chiswick Tower from [the inner corner](https://commons.wikimedia.org/wiki/File:Chiswick_Tower_389_Chiswick_High_Road_2024-05-08.jpg), [the south-west](https://commons.wikimedia.org/wiki/File:Chiswick_Tower,_Gunnersbury_from_the_Southwest.jpg), [the street end](https://commons.wikimedia.org/wiki/File:Chiswick_Tower_-_geograph.org.uk_-_7209137.jpg) and [the east face](https://commons.wikimedia.org/wiki/File:BSI_Tower,_389_Chiswick_High_Road_-_geograph.org.uk_-_4017062.jpg). Each file page carries its own licence and author. Live Street View, Google Photorealistic 3D Tiles and Places were used for comparison only, to choose the landmarks. The game contains no imagery, tiles or API credentials from those services.
+
+No pub, operator or brand name is lettered on any model, and the pub's hanging signs are blank. The only lettering is LEISURE CENTRE on the leisure centre's sign band, a generic word set by [`_lettering.py`](../../tools/assets/_lettering.py) as glyph outlines in Fira Sans SemiBold (SIL Open Font License 1.1, credited in `game/assets/SOURCES.md`).
+
+Rebuild the models with `tools/assets/build_assets.py acton_west_landmarks`. [NearbySite](../../src/OpenBike.Core/World/NearbySite.cs) keeps the mapped building if a model is missing.

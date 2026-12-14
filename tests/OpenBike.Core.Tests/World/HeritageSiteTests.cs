@@ -73,8 +73,11 @@ public class HeritageSiteTests
         using var chelseaFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/chelsea_bridge_palace_survey.json")));
         var chelsea = chelseaFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 task-11 (R3)
         Assert.Equal(8, chelsea);
-        // base + richmond + albert-bridge + wharf + districts + barnes + ealing + albert-hall + chelsea-bridge-palace
-        Assert.Equal(53 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea, sites.Length);
+        using var actonWestFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/acton_west_survey.json")));
+        var actonWest = actonWestFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 acton-west
+        Assert.Equal(5, actonWest);
+        // base + richmond + albert-bridge + wharf + districts + barnes + ealing + albert-hall + chelsea-bridge-palace + acton-west
+        Assert.Equal(53 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());
