@@ -659,5 +659,5 @@ pins = [
   [51.4906829, -0.1499526], [51.4950718, -0.1460787],
   [51.4975, -0.1443, "Victoria Square"],                                                # hint: Victoria's one-way loop, within 40 m of the owner's pin
   [51.4977407, -0.1441023],
-  [51.5018725, -0.140034, "The Mall"],                                                          # hint: through the hub and on, turning back on The Mall as R1 and R2 do
+  [51.5018725, -0.140034, "The Mall"],                                                  # hint: through the hub to turn back at its node, the Victoria Memorial junction
 ]
