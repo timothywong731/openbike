@@ -22,10 +22,7 @@ Lettering: none. The station's name, the roundels and the shop signs are signs, 
 faience panel at the Cranbourn Street end carries a firm's name: none of them is modelled.
 """
 import math
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from city_landmarks import ccw, clip, obox, scaled, solid
 from urban import KitMesh
 

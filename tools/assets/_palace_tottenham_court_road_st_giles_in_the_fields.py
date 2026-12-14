@@ -16,10 +16,7 @@ From the DSM: the heights (blocking course, ridge, the steeple's stages); estima
 niche sizes, the band and the steeple's stage heights between the DSM's readings.
 """
 import math
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lettering import inscription
 from city_landmarks import box, lathe, prism, slab_y, solid
 from urban import KitMesh

@@ -1,4 +1,4 @@
-"""The palace-tottenham-court-road wave's landmarks (Soho, Charing Cross Road, Tottenham Court Road, St Giles).
+"""The palace-tottenham-court-road wave's landmarks (Whitehall, the Strand, Covent Garden, Soho, Charing Cross Road, Tottenham Court Road, St Giles).
 Run with build_assets.py palace_tottenham_court_road_landmarks. One private module per landmark, tools/assets/_palace_tottenham_court_road_<slug>.py, exposes
   MODELS: {model: builder(p) -> KitMesh}   p is the model's entry in palace_tottenham_court_road_survey.json (x across, y along p["bearing"], metres OD)
   INSCRIPTIONS: {model: [(text, source), ...]}   a pure literal: the tests read it with ast
