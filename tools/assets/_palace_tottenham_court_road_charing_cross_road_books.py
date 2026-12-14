@@ -1,16 +1,15 @@
 """107 Charing Cross Road, the big bookshop (OSM way 96237045, addr 107 Charing Cross Road; not listed). Built 1938-39 by the London
 County Council as St Martin's School of Art, a bookshop since 2014. Charing Cross Road front (look-only CC photographs,
 content/landmarks/SOURCES.md): a Portland stone ground storey of big shop windows between stone piers under a plain stone fascia;
-four storeys of orange-red brick with wide white steel windows of many small panes in a regular rhythm; a dentilled brick cornice;
+three tall art-school storeys of orange-red brick with wide white steel windows of many small panes in a regular rhythm; a dentilled brick cornice;
 over it the art school's north-light studios, a two-storey band of steel glazing leaning back between grey piers to a flat top. The
-north bay is faced in Portland stone up to the second floor, the school's doorway in it and a carved shield over the first-floor
-window; a narrow stone bay closes the south end. Behind, flat roofs with plant, an atrium well and lower stages to the Greek Street
+north bay is faced in Portland stone up to the first floor's head, the school's doorway in it and a carved shield over its first-floor
+window, rising into the brick spandrel; a narrow stone bay closes the south end. Behind, flat roofs with plant, an atrium well and lower stages to the Greek Street
 backs; the side walls are party walls (the 60 m block next door hides the north one).
 
-Footprint: OSM way 96237045 is the building (building=retail, addr:housenumber 107). The survey's first pick, way 40463232, is not
-it: a building=yes outline across the road that wraps the whole south side of Denmark Street and Flitcroft Street (No 5, 6 (II*),
-7 (II*), 9-10 Denmark Street, 6 and 12 Flitcroft Street and the Elms Lester Painting Rooms stand inside it), so this model wants
-the survey entry re-run as `charing-cross-road-books=osm-96237045` (the builder refuses any other way).
+Footprint: OSM way 96237045 is the building (building=retail, addr:housenumber 107); the survey entry is re-surveyed on it. The
+brief's way 40463232 is the Denmark Street block across the road (a building=yes outline round the south side of Denmark Street and
+Flitcroft Street, with No 5, 6 (II*), 7 (II*), 9-10 Denmark Street, 6 and 12 Flitcroft Street inside it); the builder refuses it.
 
 Survey frame (re-surveyed on osm-96237045, route palace-tottenham-court-road): x across (south-south-east), y along bearing 74.4 deg,
 +y at Charing Cross Road (graph centreline at y 28.9, the front at y 17.8-18.0). EA LiDAR: pavement 23.7-24.4 m OD; the front's
@@ -32,8 +31,8 @@ FINISH = {"ccrb-brick": "ab543a", "ccrb-brick-dark": "8f4532", "ccrb-portland": 
           "ccrb-pier": "8d8a8e", "ccrb-roof": "7f797a", "ccrb-black": "262427", "ccrb-letter": "2e2b29", "ccrb-plant": "9d978f"}
 
 FLOOR = 29.8                   # top of the stone ground storey (shop and mezzanine), the first floor
-PITCH = 3.5                    # the four brick storeys
 CORNICE = 44.3                 # the dentilled brick cornice's top
+PITCH = (CORNICE - 1.0 - FLOOR) / 3   # the three tall brick storeys, floor to the dentils (4.5 m)
 GLAZE = (1.1, 4.2, 51.8)       # the studio glazing: its foot (w), its head (w) and the studio roof
 BAYS = (3.0, 31.0, 8)          # the brick front's window columns: u from, u to, count (south end bay before, stone north bay after)
 
@@ -49,6 +48,7 @@ def _ccrb_pt(f, u, w):
 
 
 def _ccrb_solid(m, rings, wall, roof):
+    # city_landmarks.solid gives a solid one colour; this one is city_landmarks.solid with a wall and a roof colour
     """A closed solid through rings (KitMesh.profile), turned outward, each face coloured roof if it faces up, else wall."""
     mid = lambda r: [sum(p[i] for p in r) / len(r) for i in range(3)]
     a, b, n = mid(rings[0]), mid(rings[-1]), newell(rings[-1])
@@ -157,16 +157,16 @@ def charing_cross_road_books(p):
     m.faces += [tuple(start + i for i in face) for face in t.faces]
     m.finishes += t.finishes
 
-    # Four brick storeys of wide steel windows; the dentilled cornice
+    # Three tall brick storeys of wide steel windows; the dentilled cornice
     for j in range(n):
         c = u0 + pitch * (j + .5)
-        for s in range(4):
+        for s in range(3):
             z = FLOOR + s * PITCH
-            _ccrb_window(m, F, c, pitch - .85, z + .65, z + 2.95, transoms=2)
+            _ccrb_window(m, F, c, pitch - .85, z + .6, z + 3.9, transoms=3)
     _ccrb_window(m, F, 1.65, 1.2, 25.2, 27.6, mullions=1, proud=-.2)        # the south bay's narrow windows
-    for s in range(4):
+    for s in range(3):
         z = FLOOR + s * PITCH
-        _ccrb_window(m, F, 1.65, 1.2, z + .8, z + 2.8, mullions=1, proud=-.2 if s < 1 else 0)
+        _ccrb_window(m, F, 1.65, 1.2, z + .8, z + 3.6, mullions=1, transoms=2, proud=-.2 if s < 1 else 0)
     _ccrb_lbox(m, F, .04, L - .01, -.35, .3, CORNICE - .75, CORNICE - .45, "ccrb-brick-dark")
     for k in range(int((L - .4) / .6)):                                       # dentils, 0.6 m apart
         u = .3 + k * .6
@@ -175,7 +175,7 @@ def charing_cross_road_books(p):
 
     # The stone north bay: the school's doorway and ground windows, first-floor windows, the shield; brick storeys above
     b0, b1 = u1, L
-    top = FLOOR + 2 * PITCH - .55
+    top = FLOOR + PITCH - .3
     _ccrb_lbox(m, F, b0 + .02, b1 - .03, -.22, .32, base + .05, top, "ccrb-portland")
     _ccrb_lbox(m, F, b0 - .1, b1 - .02, -.36, .2, top - .35, top + .1, "ccrb-portland")
     bc = [b0 + (b1 - b0) * (k + .5) / 3 for k in range(3)]
@@ -183,13 +183,13 @@ def charing_cross_road_books(p):
     for c in (bc[0], bc[2]):
         _ccrb_window(m, F, c, 3.0, 25.2, 27.9, mullions=3, proud=-.22)
     for c in bc:
-        _ccrb_window(m, F, c, 3.0, FLOOR + .7, FLOOR + 2.9, mullions=3, proud=-.22)
-    _ccrb_lbox(m, F, bc[1] - .7, bc[1] + .7, -.42, .2, FLOOR + 3.3, FLOOR + 5.4, "ccrb-portland")      # the carved shield
-    _ccrb_lbox(m, F, bc[1] - .45, bc[1] + .45, -.5, .1, FLOOR + 3.0, FLOOR + 3.4, "ccrb-portland")
-    for s in (2, 3):
+        _ccrb_window(m, F, c, 3.0, FLOOR + .4, FLOOR + 2.6, mullions=3, proud=-.22)
+    _ccrb_lbox(m, F, bc[1] - .7, bc[1] + .7, -.42, .2, FLOOR + 3.0, FLOOR + 5.3, "ccrb-portland")      # the carved shield, over the
+    _ccrb_lbox(m, F, bc[1] - .45, bc[1] + .45, -.5, .1, FLOOR + 2.8, FLOOR + 3.15, "ccrb-portland")    # stone's top into the brick
+    for s in (1, 2):
         z = FLOOR + s * PITCH
         for c in bc:
-            _ccrb_window(m, F, c, 3.1, z + .6, z + 2.8, mullions=3)
+            _ccrb_window(m, F, c, 3.1, z + 1.0, z + 3.9, mullions=3, transoms=2)
 
     # The north-light studios: glazing leaning back from the cornice to the studio roof between grey piers, a grey coping
     g1 = _ccrb_span(P, F, gh)[1]
