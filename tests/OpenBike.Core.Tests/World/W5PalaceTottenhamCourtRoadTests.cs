@@ -157,4 +157,37 @@ public class W5PalaceTottenhamCourtRoadTests
         Assert.True(StreetFurniture.FaceM("london_p1", id, loaded, RegentsSet.Empty) > 0);
         Assert.True(NearbySite.Replaces("london_p1", id, loaded));
     }
+
+    /// <summary>Final review: the street kit and the OSM railings keep off each model's measured front (0-3 m over its ground),
+    /// LandmarkFaceM where it stands within 0.3 m of its outlines.</summary>
+    [Theory]
+    [InlineData("osm-31119923", "gwydyr-house", 6.51)]   // the paved apron, 6.5 m out on Whitehall
+    [InlineData("osm-1083568906", "outernet", 2.05)]
+    [InlineData("osm-1902531", "dover-house", 1.48)]   // its area railings on the column line
+    [InlineData("osm-547280182", "dover-house", 1.48)]
+    [InlineData("osm-172645316", "london-hippodrome", 1.37)]
+    [InlineData("osm-349340734", "london-hippodrome", 1.37)]
+    [InlineData("osm-109555", "west-strand-pepperpots", 1.32)]
+    [InlineData("osm-107056902", "phoenix-theatre", 1.27)]
+    [InlineData("osm-40463234", "st-giles-in-the-fields", 0.57)]
+    [InlineData("osm-139940240", "wyndhams-theatre", 0.48)]
+    [InlineData("osm-139810507", "leicester-square-station", 0.37)]
+    [InlineData("osm-96237045", "charing-cross-road-books", 0.31)]
+    [InlineData("osm-41117907", "centre-point", StreetFurniture.LandmarkFaceM)]
+    [InlineData("osm-425013598", "flying-horse", StreetFurniture.LandmarkFaceM)]
+    [InlineData("osm-183366864", "dominion-theatre", StreetFurniture.LandmarkFaceM)]
+    [InlineData("osm-183362109", "garrick-club", StreetFurniture.LandmarkFaceM)]
+    [InlineData("osm-140469329", "trafalgar-theatre", StreetFurniture.LandmarkFaceM)]
+    public void The_street_kit_and_railings_keep_off_the_models_fronts(string id, string model, double face)
+    {
+        IReadOnlySet<string> loaded = new HashSet<string> { model };
+        Assert.Equal(face, StreetFurniture.FaceM("london_p1", id, loaded, RegentsSet.Empty));
+        double[][] square = [[0, 0], [10, 0], [10, 10], [0, 10]];
+        Assert.Equal(face, Assert.Single(StreetFurniture.RailOutlines("london_p1", id, square, loaded, RegentsSet.Empty)).FaceM);
+        // an OSM railing section 4 m out (as Gwydyr House's run beside its own railings) goes only by its apron's allowance, and one
+        // just past any model's allowance stays
+        var clear = StreetFurniture.ClearOfBuildings(StreetFurniture.RailOutlines("london_p1", id, square, loaded, RegentsSet.Empty));
+        Assert.Equal(face < 3.9, clear(5, -4, 0));
+        Assert.True(clear(5, -face - StreetFurniture.BuildingClearM - .05, 0));
+    }
 }
