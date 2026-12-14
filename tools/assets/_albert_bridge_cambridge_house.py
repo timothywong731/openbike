@@ -1,10 +1,10 @@
-"""Cambridge House, 94 Piccadilly (Historic England 1226748, grade I): Matthew Brettingham, 1756-61, late Palladian, refaced in
-Portland stone for the Naval and Military Club (the "In and Out", c. 1865-1999); empty since. Built by albert_bridge_landmarks.py.
+"""Cambridge House, 94 Piccadilly (Historic England 1226748, grade I): Matthew Brettingham, 1756-61, late Palladian; a club
+from c. 1865 to 1999, empty since. Built by albert_bridge_landmarks.py.
 
 Survey frame (albert_bridge_survey.json, OSM way 237702955): x across, +y towards Piccadilly (centreline y 34.2), metres OD.
 The OSM outline is the house (21.6 m deep, its 7-bay front about 1.8 degrees off x), a canted bow on the garden side, a service
-wedge to the east and the strip of the "IN" carriage drive running up to Piccadilly (x 4.6-11.8, y 9-26.3); the forecourt
-itself is outside the outline, so it has no railings here, only the drive's two "IN" gate piers with their lamps and gates.
+wedge to the east and the strip of a carriage drive running up to Piccadilly (x 4.6-11.8, y 9-26.3); the forecourt
+itself is outside the outline, so it has no railings here, only the drive's two gate piers with their lamps and gate.
 Heights: the DSM over the house (36-39.4 m, one smooth ridge across the whole outline) is the redevelopment's temporary
 roof, not the house, so the storeys come from the photographs scaled to the OSM front (25.5 m for 7 bays): rusticated ground
 storey from the forecourt (10.25 m OD, the DTM in front), piano nobile with six pedimented windows and a central Venetian
@@ -16,12 +16,8 @@ import math
 
 from city_landmarks import along_edges, lathe, obox, prism, rod, scaled, solid
 from urban import KitMesh
-from _lettering import inscription
 
-INSCRIPTIONS = {"cambridge-house": [
-    ("IN", "painted on the carriage drive's gate piers, the Naval and Military Club's 'In and Out' (Wikipedia: Cambridge House; "
-           "Commons photographs geograph 5299411 and 2667536)"),
-]}
+INSCRIPTIONS = {}
 GLASS = {"cambridge-house"}
 FINISH = {"camh-slate": "897f80", "camh-brick": "8c7259", "camh-pot": "b9875c", "camh-paving": "b8ab98"}
 TOPS = {"cambridge-house": (28.9, "chimney pots from the front's proportions in Commons geograph 5299411 (7 bays over the OSM "
@@ -144,6 +140,7 @@ def die(k, u, v, lo):
 
 
 def house():
+    _BACK[0] = 0
     k = KitMesh()
     rect = [(0, -D), (W, -D), (W, 0), (0, 0)]
     prism(k, rect, BASE, 22.6, "portland")
@@ -158,9 +155,9 @@ def house():
     fslab(k, "front", [(CENTRE - .1, 25.69), (19.2, 23.3), (19.2, 23.6), (CENTRE - .1, 25.99)], -.26, .34, "portland-shade")
     fslab(k, "front", [(6.1, 23.38), (19.4, 23.38), (CENTRE, 25.92)], -4.2, -.25, "camh-slate")
 
-    # chimney stacks (u, v, across, deep, foot)
+    # chimney stacks (u, v, across, deep, foot), the four geograph 5299411 shows: one near each end, two flanking the pediment
     for u, v, w, d, foot in ((24.0, -2.2, 1.0, 1.7, 23.5), (15.3, -4.6, .9, 1.4, 25.1), (10.2, -4.6, .9, 1.4, 25.1),
-                             (6.6, -4.6, 2.4, 1.0, 25.1), (6.6, -17.0, 2.4, 1.0, 25.1), (19.0, -17.0, 1.6, 1.0, 25.1)):
+                             (6.6, -4.6, 2.4, 1.0, 25.1)):
         k.box(u, v, foot, w, d, 28.35 - foot, "camh-brick")
         k.box(u, v, 28.3, w + .3, d + .3, .22, "portland-shade")
         pots = max(2, int(w / .45))
@@ -261,7 +258,7 @@ def west_edge(y):
 
 
 def drive(m):
-    """The "IN" drive from Piccadilly down to the house: paving just over the DTM, two gate piers with lamps and an arched gate."""
+    """The carriage drive from Piccadilly down to the house: paving just over the DTM, two gate piers with lamps and an arched gate."""
     east = lambda y: 8.67 + (y - 3.147) * (11.839 - 8.67) / (26.214 - 3.147)
     top = [(9.0, 10.9), (12.208, 11.8), (13.658, 12.15), (16.0, 12.38), (20.0, 12.45), (22.5, 12.52), (24.2, 13.5),
            (25.2, 14.0), (26.25, 14.12)]
@@ -275,9 +272,6 @@ def drive(m):
         m.lathe(cx, cy, [(17.65, .07), (18.05, .07)], "iron", sides=8)
         m.rectangular(cx, cy, [(18.0, .28, .28), (18.6, .36, .36)], "warm-glass", sheen=True)
         m.rectangular(cx, cy, [(18.58, .44, .44), (18.85, .06, .06)], "iron")
-        k = KitMesh()   # "IN" on the street face: lettering faces -y, so build it on the back and turn it about the pier
-        inscription(k, "IN", .7, cy - .425, 15.9, "ink", x=cx, font="sans", cap=.4)
-        merge(m, k, lambda p, cx=cx, cy=cy: (2 * cx - p[0], 2 * cy - p[1], p[2]))
     x0, x1 = piers[0][0] + .425, piers[1][0] - .425
     y = (piers[0][1] + piers[1][1]) / 2
     crown = lambda x: 16.55 + .45 * math.sin(math.pi * (x - x0) / (x1 - x0))
