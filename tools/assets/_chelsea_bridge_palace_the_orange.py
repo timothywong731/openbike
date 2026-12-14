@@ -5,6 +5,9 @@ brackets, a corner door on the chamfer, sash windows with moulded surrounds (fir
 bars), a stucco band, a deep cornice and a plain parapet with a stack or two. Recognition cues from the list entry and look-only
 open photographs (Geograph and Wikimedia Commons views of the Pimlico Road corner), not traced or measured; Street View consulted
 for comparison only. Heights from chelsea_bridge_palace_survey.json (EA 1 m LiDAR): eaves 19.2 OD, top 21.0 (the stacks).
+Ground: the survey's single ground (6.36) suits the street fronts (DTM 6.56-6.86), but the west flank falls from 6.3 to 4.7 and the
+back rises from 4.8 to 6.6, so those walls stand on the stucco block down to the lowest ground (the plinth course) and their ground-floor
+door and sashes are set on the local DTM, not on g. The chamfer's short V1-V2 stripe (0.74 m) gets only a fascia, no openings.
 No pub name anywhere: the fascia and lantern panes are plain coloured facets. Built by chelsea_bridge_palace_landmarks.py.
 """
 NAME = "the-orange"
@@ -73,7 +76,7 @@ def build(p):
                 prism(m, [(bx - .13, -.88), (bx + .13, -.88), (bx + .13, -.62), (bx - .13, -.62)], g + 2.55, g + 2.95, "orange-lamp")
                 prism(m, [(bx - .17, -.92), (bx + .17, -.92), (bx + .17, -.58), (bx - .17, -.58)], g + 2.9, g + 3.05, "black")
 
-    # The two street fronts: Pimlico Road along the long front (V3-V4), Orange Square's side (V0-V1) beside the corner
+    # The two street fronts: Pimlico Road along the long front (V3-V4), the east front (V0-V1, facing St Barnabas Street) beside the corner
     with wall(m, V[3], V[4]) as w:
         pub_front(w, door=1)
         uppers(w, [-w / 2 + (i + .5) * (w / 5) for i in range(5)])
@@ -89,16 +92,26 @@ def build(p):
         sash(0, g + 10.35, .85, 1.75)
     with wall(m, V[1], V[2]) as w:
         box(m, -w / 2 - .03, w / 2 + .03, -.15, .06, g + 3.15, g + 3.93, "orange-green")
-    # The west flank and the back: plain sashes, a side door
+    # The west flank and the back stand on falling ground (EA DTM at 10/50/90 % along each edge); their ground-floor openings follow it
+    def dtm(samples, x, w):
+        t = x / w + .5
+        (t0, h0), (t1, h1) = (samples[0], samples[1]) if t < .5 else (samples[1], samples[2])
+        return h0 + (h1 - h0) * (t - t0) / (t1 - t0)   # linear, extrapolated past the 10 % and 90 % samples
+
+    FLANK = [(.1, 6.32), (.5, 5.40), (.9, 4.71)]   # V4 -> V5
+    BACK = [(.1, 4.76), (.5, 5.55), (.9, 6.63)]     # V5 -> V0
     with wall(m, V[4], V[5]) as w:
         uppers(w, [-w / 2 + (i + .5) * (w / 3) for i in range(3)])
-        opening(m, 0, -.02, g + .1, 1.1, 2.6, "black", trim="white")
-        for x in (-w / 3, w / 3):
-            sash(x, g + 1.3, 1.0, 1.7)
+        dx = -w / 2 + .1 * w + .2                     # the side door at the high (V4) end, on the ground there
+        opening(m, dx, -.02, dtm(FLANK, dx, w) + .1, 1.1, 2.6, "black", trim="white")
+        box(m, dx - .8, dx + .8, -.9, .06, dtm(FLANK, dx, w) - .2, dtm(FLANK, dx, w) + .05, "white")   # a step
+        for x in (w / 6, w / 3 + .8):
+            sash(x, dtm(FLANK, x, w) + 1.3, 1.0, 1.7)
     with wall(m, V[5], V[0]) as w:
         for i in range(6):
             x = -w / 2 + (i + .5) * (w / 6)
-            for z, h in ((g + 1.3, 1.7), (g + 4.75, 2.25), (g + 7.75, 2.0), (g + 10.35, 1.75)):
+            sash(x, dtm(BACK, x, w) + 1.3, .95, 1.7)
+            for z, h in ((g + 4.75, 2.25), (g + 7.75, 2.0), (g + 10.35, 1.75)):
                 sash(x, z, .95, h)
 
     # Stacks on the party wall to the survey top
