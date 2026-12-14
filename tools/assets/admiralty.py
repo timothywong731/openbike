@@ -524,9 +524,10 @@ def attic(batch):
         t = (b - a).normalized()
         return (*(a.lerp(b, (s - arc[i]) / (arc[i + 1] - arc[i])) + Vector((-t.y, t.x)) * (lz - .0025)), ly)
 
+    depth = .035
     for line, centre, span in DEDICATION:
-        cap = .48 * min(1, span / outline(line, "roman", .48, .035, log=False)[2])
-        verts, faces = buried(*outline(line, "roman", cap, .035)[:2], .035, [s - start for s in arc])
+        cap = .48 * min(1, span / outline(line, "roman", .48, depth, log=False)[2])
+        verts, faces = buried(*outline(line, "roman", cap, depth)[:2], depth, [s - start for s in arc])
         batch.mesh([on_attic(lx, centre + ly, lz) for lx, ly, lz in verts], [tuple(reversed(f)) for f in faces], "Bronze")
     p = face(12.05, 1, -3.4)
     batch.cylinder((*p, TOP - .2), .072, POLE + .2, "Limestone Trim", .036, sides=8)
