@@ -20,16 +20,18 @@ metres, heights m OD (2 dp):
             the City); steel otherwise.
   stairs[]  {id, line: [[e, n, h], ...], width}: highway=steps (not a kept deck, not mostly inside a building), h the DTM at each
             end or the top of a kept deck within STAIR_MEET_M of it, linear between them, the line running uphill. A flight within
-            LANE_M plus its half width of a ridden centreline is dropped and logged (the lane rule).
+            LANE_M plus its half width of a ridden centreline is dropped and logged (the lane rule), and so is one rising under
+            STAIR_RISE_M end to end (the DTM sees no flight: under a cover, or a step or two), counted in one log line.
   sunken[]  {id, ring: [[e, n], ...], floor, street, edge: wall|balustrade}: a closed highway=pedestrian, place=square or walkway
-            area=yes (not indoors, in a tunnel or covered, not a building, not on layer >= 1) with layer <= -1, or
-            street - floor >= SUNKEN_M, and depth (street - floor) in DEPTH_M: a layer -1 area the DTM sees under a metre's drop
-            in lies under a cover or is a tagging habit (South Molton Street; a balustrade would ring flat paving), and a deeper
-            pit is a shaft or a building site in the LiDAR (the Tideway shaft at Falconbrook), not a square. floor: the 10th
-            percentile of the DTM inside (1 m grid); street: the plain median of the DTM 3-6 m outside the outline. edge: wall when
-            deeper than WALL_M. One dropped within ROAD_GAP_M of a ridden centreline is logged (the lane rule: its walls and
-            balustrade stay clear of the road). Of overlapping areas (a square and its pedestrian area) the larger is kept.
-            sunken_pads() turns the same entries into terrain pads (pads.area_pads).
+            area=yes (not indoors, in a tunnel or covered, not a building, not on layer >= 1) with layer <= -1, or with the low
+            quarter (25th percentile) of the DTM 3-6 m outside the outline SUNKEN_M or more over floor (on a slope the ring's
+            median stands over the floor, its low quarter does not), and depth (street - floor) in DEPTH_M: a layer -1 area the
+            DTM sees under a metre's drop in lies under a cover or is a tagging habit (South Molton Street; a balustrade would
+            ring flat paving), and a deeper pit is a shaft or a building site in the LiDAR (the Tideway shaft at Falconbrook), not
+            a square. floor: the 10th percentile of the DTM inside (1 m grid); street: the plain median of the DTM 3-6 m outside
+            the outline. edge: wall when deeper than WALL_M. One dropped within ROAD_GAP_M of a ridden centreline is logged (the
+            lane rule: its walls and balustrade stay clear of the road). Of overlapping areas (a square and its pedestrian area)
+            the larger is kept. sunken_pads() turns the same entries into terrain pads (pads.area_pads).
 Anything meeting an exclude region (Canary Wharf's Blender heroes, tools/assets/wharf_levels.json) is skipped. run() keeps the ways
 with a point in the area's chunks (LiDAR is only cached round the network). (c) OpenStreetMap contributors, ODbL; Environment Agency
 LiDAR, OGL v3."""
@@ -63,6 +65,7 @@ CLEARANCE_M = 3.0
 LANE_M = 1.9          # the lane rule's reach from a ridden centreline
 STAIR_MEET_M = 3.0
 SUNKEN_M = 1.5
+STAIR_RISE_M = 0.3
 WALL_M = 3.0
 STREET_RING_M = (3.0, 6.0)
 ROAD_GAP_M = 4.0      # LANE_M plus the coping and balustrade
@@ -238,7 +241,7 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
 
 def _stairs(ways, sample_dtm, decks, deck_lines, roads, excluded, buildings):
     kept = {x["id"] for x in decks}
-    out = []
+    out, flat = [], 0
     for tags, pts, wid, _ in ways:
         if tags.get("highway") != "steps" or f"osm-{wid}" in kept or _hidden(tags) or excluded(line := LineString(pts)):
             continue
@@ -258,12 +261,16 @@ def _stairs(ways, sample_dtm, decks, deck_lines, roads, excluded, buildings):
                     h[k] = np.interp(dl.project(Point(end)), _samples(dl)[0], deck["top"])
         if np.isnan(h).any():
             continue
+        if abs(h[1] - h[0]) < STAIR_RISE_M:
+            flat += 1
+            continue
         if h[0] > h[1]:
             pts, h = pts[::-1], h[::-1]
         along = np.r_[0, np.cumsum(np.hypot(*np.diff(np.array(pts), axis=0).T))]
         z = np.interp(along, [0, along[-1]], h)
         out.append({"id": f"osm-{wid}", "line": [[_r(e), _r(n), _r(v)] for (e, n), v in zip(pts, z)],
                     "width": _r(width)})
+    print(f"dropped {flat} stairs rising under {STAIR_RISE_M} m")
     return out
 
 
@@ -303,7 +310,7 @@ def sunken(osm, sample_dtm, exclude, net_lines):
         if np.isnan(lo).all() or np.isnan(hi).all():
             continue
         floor, street = float(np.nanpercentile(lo, 10)), float(np.nanmedian(hi))
-        if not (_layer(tags) <= -1 or street - floor >= SUNKEN_M) or not DEPTH_M[0] <= street - floor <= DEPTH_M[1]:
+        if not (_layer(tags) <= -1 or np.nanpercentile(hi, 25) - floor >= SUNKEN_M) or not DEPTH_M[0] <= street - floor <= DEPTH_M[1]:
             continue
         if (gap := roads.gap(poly)) < ROAD_GAP_M:
             print(f"dropped sunken osm-{wid}: {gap:.1f} m from the road")

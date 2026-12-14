@@ -185,3 +185,18 @@ def test_shafts_raised_areas_and_dry_layer_tags_are_not_sunken():
     assert sunk(8.8, layer="-1") == [] and sunk(8.3, layer="-1") == []   # OSM says below, the DTM sees under 1 m: a cover or a habit
     assert sunk(4, layer="1") == [] and sunk(4, building="air_shaft") == []
     assert len(sunk(8, layer="-1")) == 1                    # 1 m and tagged below: sunken
+
+
+def test_a_square_on_a_slope_is_not_sunken():
+    # A 40 m pedestrian square on a 10 % slope: the ring's median stands 1.6 m over the 10th-percentile floor, but its low quarter
+    # does not: the slope, not a sunken square (R19). The pit test above still reads sunken.
+    slope = _local(lambda p: 5 + 0.1 * p[:, 1])
+    d = build(osm(area(3, square(20, 20, 40), highway="pedestrian", area="yes")), slope, slope, [], [])
+    assert d["sunken"] == []
+
+
+def test_stairs_rising_under_0_3_m_are_dropped(capsys):
+    o = osm(way(5, [(0, 0), (0, 10)], highway="steps"), way(6, [(20, 0), (20, 10)], highway="steps"))
+    d = build(o, _local(lambda p: 5 + np.where(p[:, 0] > 10, 0.05, 0.02) * p[:, 1]), dtm(5), [], [])
+    assert [s["id"] for s in d["stairs"]] == ["osm-6"]                 # 0.2 m: dropped; 0.5 m: kept
+    assert "dropped 1 stairs rising under 0.3 m" in capsys.readouterr().out
