@@ -30,8 +30,8 @@ How it is measured (nothing invented):
   single-track beam is narrower than the 1 m cells, which read the ground beside it, as do the DLR's south tracks along Cable
   Street), zT the highest cell within 1.5 m of the south edge (the noise screen), zP the highest cell within
   1.5 m of the north edge (parapet), each clamped to 1.0-1.6 m (screen 1.0-2.0 m) above its deck: the 1 m cells at an edge
-  mostly miss a 0.3 m wall and read the ground beside it, so the floor is the walk's 1 m parapet and screen (walk-notes.md,
-  "Viaduct"; a DSM cell reads 20.7 m over a 19.6 m deck at E 534336); then a 5-station running median. A rail's deck height is the median of the 3 x 3
+  mostly miss a 0.3 m wall and read the ground beside it, so the floor is a 1 m parapet and screen (the DSM reading is
+  20.7 m over a 19.6 m deck at E 534336); then a 5-station running median. A rail's deck height is the median of the 3 x 3
   DSM cells about each point. The DSM does not see a soffit: the clearance under each street is its OSM maxheight + 0.3 m (signs
   understate it), or 5.0 m where untagged, over the lowest DTM on the street within 15 m of the spine.
 """

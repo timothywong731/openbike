@@ -14,7 +14,7 @@ What it is (Survey of London, "Pier in middle of Leman Street", surveyoflondon.o
 - widened on the north 1853-5, rebuilt there 1892-3 on steel or wrought-iron girders on brick piers; Leman Street crossed by
   wrought-iron girders either side of an 1853-5 stone-faced pier that still stands in the road;
 - the DLR (1987) on "a separate concrete viaduct on tall white columns on the north side of Cable Street and Royal Mint Street".
-The walk (walk-notes.md, "Viaduct", stops 6460-6850, look-only) saw the steel/concrete deck with a corrugated noise screen about
+The route walk (look-only, "Viaduct", stops 6460-6850) saw the steel/concrete deck with a corrugated noise screen about
 8 m from the kerb and 7-8 m up, blue palisade fences at its foot, and a brick arch bridge over Cannon Street Road.
 
 Made up where no source gives it (say so if a photo shows otherwise): the DLR columns' 20 m pitch and size, the arches' 3.0 m
@@ -31,9 +31,9 @@ FINISH = {"bv-stock": "b39b6d", "bv-stock-dark": "8e7754", "bv-stone": "cbc1aa",
           "bv-door": "2f3d39", "bv-palisade": "2f5f9e", "bv-mast": "8e9290", "bv-yard": "5f615f", "bv-post": "264f86"}
 # blackwall-viaduct-royal-mint: the DSM's highest cell over the plan (58.76 m) is the 14-storey block built over the DLR's Tower
 # Gateway tracks at E 533925-534003. The viaduct's own top is the DLR's noise screen at Mansell Street: the DLR deck there (survey
-# sections zD, the DSM median over the DLR part: 21.48 m, climbing to Tower Gateway) plus the walk's 1 m screen.
+# sections zD, the DSM median over the DLR part: 21.48 m, climbing to Tower Gateway) plus a 1 m screen (the DSM reads about 20.7 m over a 19.6 m deck at E 534336).
 TOPS = {"blackwall-viaduct-royal-mint": (22.47, "DLR noise screen at Mansell Street: DSM deck 21.48 m (survey sections zD) + 1 m "
-                                                "screen (walk-notes.md); the DSM top 58.76 m is the block built over the DLR")}
+                                                "screen (DSM about 20.7 m over a 19.6 m deck at E 534336); the DSM top 58.76 m is the block built over the DLR")}
 
 ARCH, PIER = 9.14, 1.07          # the 1840 arches: 30 ft span on 3 ft 6 in piers (Survey of London)
 SPRING, RISE = 3.0, 1.9          # springing above the ground, rise of the semi-elliptical arch (made up: a 20 ft viaduct)
@@ -190,7 +190,7 @@ def viaduct(p):
             south = Face(K[j0:j1 + 1], gS[j0:j1 + 1], out_s[j0:j1 + 1])
             cap = min(min(zR[i], zD[i]) - BEAM if dlr[i] else zB[i] - .9 for i in range(j0, j1 + 1))
             arcade(m, south, cap, ring=True, piers=True, seed=j0 + 3)
-    # the bridges over the streets: girders (brick arch for Cannon Street Road, which the walk saw), the stone pier in Leman Street
+    # the bridges over the streets: girders (brick arch for Cannon Street Road, which the route walk saw, look-only), the stone pier in Leman Street
     for sp in p["spans"]:
         i0, i1 = sp["from"], sp["to"]
         z0 = sp["soffit"]
@@ -276,7 +276,7 @@ def viaduct(p):
             f0, f1 = f0 + i0, f1 + i0
             sweep(m, [[(*K[i], gS[i] - .25), (*off(S[i], out_s[i], -.04), gS[i] - .25), (*off(S[i], out_s[i], -.04), gS[i] + .05),
                        (*K[i], gS[i] + .05)] for i in range(f0, f1 + 1)], "bv-yard")
-            # the fence: a concrete plinth, its posts every 2.75 m (pointed pale tops) and a top rail; open between, as the walk saw
+            # the fence: a concrete plinth, its posts every 2.75 m (pointed pale tops) and a top rail; open between, as the route walk saw (look-only)
             sweep(m, overrun([[(*off(S[i], out_s[i], -.3), gS[i] - .15), (*S[i], gS[i] - .15), (*S[i], gS[i] + .25),
                                (*off(S[i], out_s[i], -.3), gS[i] + .25)] for i in range(f0, f1 + 1)], .05), "bv-concrete-dark")
             sweep(m, [[(*off(S[i], out_s[i], -.19), gS[i] + PALISADE - .35), (*off(S[i], out_s[i], -.11), gS[i] + PALISADE - .35),
