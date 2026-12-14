@@ -15,7 +15,9 @@ public sealed record GraphicsPreset(string Renderer, bool Ssao, int SsaoQuality,
   public static GraphicsPreset For(string? setting) => WorldDetailLevel.IndexOf(setting) switch {
     0 => new(Mobile, false, 0, false, 0, false, false, 120, 2, 1, 2048, 0, true, false, 2f, 0.5f),
     1 => new(ForwardPlus, true, 1, false, 0, true, false, 200, 4, 2, 4096, 2, false, false, 1.5f, 0.75f),
-    3 => new(ForwardPlus, true, 3, true, 3, true, true, 400, 4, 4, 8192, 4, false, true, 0.5f, 1f),
+    // Ultra, the default on a discrete GPU (graphics before frame rate: no stall over 100 ms, a 1% low of 30 FPS, docs/perf). MSAA 8x and
+    // no TAA: TAA blurred the facets and ghosted the London Eye's spokes; SDFGI muddied the shade and SSR showed nothing (1.4 screenshots).
+    3 => new(ForwardPlus, true, 4, true, 4, true, true, 500, 4, 5, 8192, 8, false, false, 0.25f, 1f),
     _ => new(ForwardPlus, true, 2, true, 1, true, true, 280, 4, 3, 4096, 4, false, false, 1f, 1f),
   };
 
