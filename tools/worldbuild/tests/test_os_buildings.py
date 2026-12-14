@@ -1,7 +1,7 @@
 """OS OpenMap Local infill: OSM wins, OS fills only where OSM has no building."""
 import struct
 
-from shapely import STRtree
+from shapely import STRtree, make_valid
 from shapely.geometry import LineString, Polygon, box
 
 from worldbuild import os_buildings as ob
@@ -110,3 +110,12 @@ def test_plots_of_a_block_never_overlap():
     got = ob.plots(block)
     assert all(p.within(block.buffer(1e-6)) for p in got)
     assert all(a.intersection(b).area < 1e-6 for i, a in enumerate(got) for b in got[i + 1:])
+
+
+def test_a_self_touching_block_still_gives_plots():
+    # a bow-tie ring touching itself at (10, 10), as a cut by two road ribbons can leave: invalid until made valid
+    bow = Polygon([(0, 0), (10, 10), (20, 0), (20, 20), (10, 10), (0, 20)])
+    assert not bow.is_valid
+    got = [q for p in ob.plots(bow) for q in ob.parts(p)]
+    assert got and all(g.is_valid for g in got)
+    assert all(g.within(make_valid(bow).buffer(1e-6)) for g in got)
