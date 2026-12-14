@@ -21,7 +21,7 @@ import math
 
 NAME = "acton-hill-church"
 INSCRIPTIONS = []   # the list entry and the photographs show no carved or cast inscription
-PALETTE = {"actonhill-rag": "a39b8a", "actonhill-slate": "56565e"}
+PALETTE = {"actonhill-rag": "948c7c", "actonhill-slate": "7d7475"}   # walls darker than the caen dressings; slate after the art bible's #897f80
 
 RAG, TILE, DRESS = "actonhill-rag", "actonhill-slate", "caen"
 EAVE, RIDGE = 6.0, 14.3            # the nave and aisles' eaves and ridge, over the ground
@@ -31,7 +31,7 @@ PARAPET = 19.9                      # the tower's parapet (its coping 0.15 highe
 
 def build(p):
     from civic import opening, wall
-    from city_landmarks import box, lathe, obox, pointed, prism, solid
+    from city_landmarks import box, lathe, obox, pointed, prism, rod, solid
     from urban import KitMesh
 
     m = KitMesh()
@@ -84,7 +84,7 @@ def build(p):
             r = mid - s * .015 * (lift > 0)   # a lifted pair laps 1.5 cm past the ridge: its ridge faces clear the lower pair's
             run(along, [low, (r, ridge - .1 - q + lift), (r, ridge + .13 + q + lift), (low[0], low[1] + .23)], a0, a1, TILE)
 
-    def pointed_opening(x, z, width, h, color, n=4):
+    def pointed_opening(x, z, width, h, color, n=4, y=0.0):
         """civic.opening's projected surround and recessed face (wall coordinates) under a two-centred pointed head whose rise
         is 1.3 times its half-span."""
         r = width / 2
@@ -93,7 +93,7 @@ def build(p):
             a, za = r - dd, z + h - dd
             zs = za - 1.3 * a
             pts = [(x - a, z + dd), (x + a, z + dd), (x + a, zs)] + pointed(x - a, x + a, zs, za, n)[::-1] + [(x - a, zs)]
-            return [(u, -depth, v) for u, v in pts]
+            return [(u, y - depth, v) for u, v in pts]
         rings = [course(0, -.09), course(0, .14), course(min(.16, r * .19), .055)]
         m.profile(rings, [DRESS] * (2 * len(rings[0]) + 1) + [color])
 
@@ -187,11 +187,12 @@ def build(p):
              (P(su0, sv0), P(su1, sv0), "s")]
     for a, b, side in faces:
         with wall(m, a, b) as w:
-            pointed_opening(0, g + 14.0, 2.3, 4.2, "soot")            # the two-light louvred bell opening
-            box(m, -.07, .07, -.12, -.03, g + 14.1, g + 17.0, DRESS)
-            for k in range(1, 6):
-                for x in (-.6, .6):
-                    box(m, x - .42, x + .42, -.11, -.05, g + 14.0 + k * .45 - .03, g + 14.0 + k * .45 + .03, "stone-dark")
+            pointed_opening(0, g + 14.0, 2.6, 4.5, RAG)                # the bell opening: two louvred lights under a hood,
+            for x in (-.6, .6):                                         # an oculus in the head
+                pointed_opening(x, g + 14.15, .95, 3.3, "soot", y=-.06)
+                for k in range(1, 6):
+                    box(m, x - .3, x + .3, -.17, -.1, g + 14.15 + k * .45 - .03, g + 14.15 + k * .45 + .03, "stone-dark")
+            rod(m, (0, -.04, g + 17.8), (0, -.1, g + 17.8), .28, DRESS, 8)
             box(m, -.65, .65, -.04, .4, g + PARAPET + .13, g + 20.95, RAG)    # the central merlon, a slit in it
             box(m, -.71, .71, -.1, .46, g + 20.9, g + 21.05, DRESS)
             box(m, -.06, .06, -.07, -.02, g + 20.2, g + 20.75, "soot")
