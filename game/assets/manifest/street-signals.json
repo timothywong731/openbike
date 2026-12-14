@@ -1,0 +1,15 @@
+{
+  "dir": "res://assets/models/street/",
+  "assets": [
+    { "name": "signal-pole-primary", "lod1": true, "kit_row": 24, "foot": 0.1 },
+    { "name": "signal-pole-primary-plain", "lod1": true, "kit_row": 24, "foot": 0.1 },
+    { "name": "signal-pole-primary-puffin", "lod1": true, "kit_row": 24, "foot": 0.25 },
+    { "name": "signal-pole-cycle", "lod1": true, "kit_row": 24, "foot": 0.3 },
+    { "name": "signal-pole-secondary", "lod1": true, "kit_row": 24, "foot": 0.1 },
+    { "name": "signal-pole-secondary-b2b", "lod1": true, "kit_row": 24, "foot": 0.1 },
+    { "name": "signal-pole-secondary-high", "lod1": true, "kit_row": 24, "foot": 0.1 },
+    { "name": "signal-mast-arm", "lod1": true, "kit_row": 24, "foot": 0.13 },
+    { "name": "signal-mast-arm-twin", "lod1": true, "kit_row": 24, "foot": 0.13 },
+    { "name": "signal-cabinet-large", "kit_row": 24, "foot": 0.57 }
+  ]
+}
