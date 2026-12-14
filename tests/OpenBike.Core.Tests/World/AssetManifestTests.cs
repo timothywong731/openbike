@@ -143,7 +143,7 @@ public class AssetManifestTests
 
     // The trees and the understorey moved out of C# lists (TreeSizing.Models, Planting.Names at 0.12.0) into their manifests: the same
     // names in the same order, so what is loaded and placed does not change.
-    static readonly string[] Species = [TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Oak, TreeSizing.Poplar, TreeSizing.Cherry, TreeSizing.Beech];
+    static readonly string[] Species = [TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Oak, TreeSizing.Poplar, TreeSizing.Cherry, TreeSizing.Beech, TreeSizing.Birch];
 
     [Fact] public void ShippedTrees_AreEveryModelTreeSizingPicks_WithAFarLodPerLook()
     {

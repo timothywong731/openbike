@@ -257,9 +257,15 @@ public static class WorldLoader {
   /// <summary>The terrain shader's surface weights per landcover cell (RGBA: paving, grass, wood, gravel; none = asphalt). A water cell
   /// reads as its bank (LandcoverShade: no 2 m grass staircase round a basin in paving); the Palace gardens' woods as lawn; the Trafalgar Square precinct as paving; Horse Guards Parade as gravel.
   /// <paramref name="red"/>: where the asphalt is the Mall's red (the roundabout round the Memorial, PalaceSite.InRedRing; the plaza before the Palace, InRedPlaza), one byte a
-  /// cell; null where there is none.</summary>
-  static byte[] LandcoverWeights(byte[] lc, TerrainInfo info, bool palace, bool square, out byte[]? red) {
+  /// cell; null where there is none. A grass cell on a heath, grassland or meadow (<paramref name="veg"/>'s heaths) reads as rough
+  /// ground: grass with the woods' darker floor and gravel's sand (Barnes Common's heath and its sandy paths).</summary>
+  static byte[] LandcoverWeights(byte[] lc, TerrainInfo info, bool palace, bool square, out byte[]? red, VegetationData? veg = null) {
     var rgba = new byte[info.Cols * info.Rows * 4];
+    double ge1 = info.E0 + (info.Cols - 1) * info.CellM, gn1 = info.N0 + (info.Rows - 1) * info.CellM;
+    var heaths = veg is null ? [] : veg.Meeting(veg.Heaths, info.E0, info.N0, ge1, gn1).Select(r => (Ring: r, Holes: veg.HolesOf(r),
+      E0: r.Min(p => p[0]), E1: r.Max(p => p[0]), N0: r.Min(p => p[1]), N1: r.Max(p => p[1]))).ToArray();
+    bool OnHeath(double e, double n) => heaths.Any(h => e >= h.E0 && e <= h.E1 && n >= h.N0 && n <= h.N1 && VegetationData.Inside(h.Ring, e, n)
+      && !h.Holes.Any(q => VegetationData.Inside(q, e, n)));
     var shade = LandcoverShade.Classes(lc, info.Cols, info.Rows);
     red = null;
     for (var y = 0; y < info.Rows; y++) {       // texture top = north = last row
@@ -268,6 +274,7 @@ public static class WorldLoader {
         var cls = shade[src + x];
         double e = info.E0 + x * info.CellM, n = info.N0 + (info.Rows - 1 - y) * info.CellM;
         var (r, g, b, a) = cls switch { 0 => (1f, 0f, 0f, 0f), 1 => (0f, 1f, 0f, 0f), 3 => (0f, 0f, 1f, 0f), _ => (0f, 0f, 0f, 0f) };
+        if (cls == 1 && heaths.Length > 0 && OnHeath(e, n)) (r, g, b, a) = (0f, 0.5f, 0.3f, 0.2f);
         if (palace && cls == 3) { var blend = (float)PalaceSite.GardenBlend(e, n); (g, b) = (blend, 1 - blend); }
         if (square && NearbySite.TrafalgarPrecinct(e, n)) (r, g, b, a) = (1, 0, 0, 0);   // the basins' floors too: paving round them
         if (cls is 0 or 4 && NearbySite.HorseGuardsParade(e, n)) (r, g, b, a) = (0, 0, 0, 1);
@@ -288,7 +295,7 @@ public static class WorldLoader {
     double oe = world.Origin.E, on = world.Origin.N;
     // The terrain material carries the landcover texture: made in the first step (main thread) from the bytes made here.
     var square = kit.Heritage.Contains("trafalgar-square");
-    var rgb = LandcoverWeights(landcover, info, kit.Palace && world.Area == "london_p1", square, out var red);
+    var rgb = LandcoverWeights(landcover, info, kit.Palace && world.Area == "london_p1", square, out var red, kit.Vegetation);
     var half = (float)info.CellM / 2;
     var north = WorldFrame.ToLocal(info.E0, info.N0 + (info.Rows - 1) * info.CellM, 0, oe, on);
     ShaderMaterial terrainMat = null!;

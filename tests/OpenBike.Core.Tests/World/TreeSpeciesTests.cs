@@ -16,7 +16,7 @@ public class TreeSpeciesTests
     [InlineData("aesculus", TreeSizing.Chestnut)] [InlineData("castanea", TreeSizing.Chestnut)] [InlineData("quercus", TreeSizing.Oak)]
     [InlineData("populus", TreeSizing.Poplar)] [InlineData("prunus", TreeSizing.Cherry)] [InlineData("pyrus", TreeSizing.Cherry)]
     [InlineData("malus", TreeSizing.Cherry)] [InlineData("sorbus", TreeSizing.Cherry)] [InlineData("crataegus", TreeSizing.Cherry)]
-    [InlineData("magnolia", TreeSizing.Cherry)] [InlineData("needleleaved", TreeSizing.Poplar)]
+    [InlineData("magnolia", TreeSizing.Cherry)] [InlineData("needleleaved", TreeSizing.Poplar)] [InlineData("betula", TreeSizing.Birch)]
     public void FromOsm_MapsGenusToTheNearestSpecies(string genus, string species) => Assert.Equal(species, TreeSpecies.FromOsm(genus));
 
     // a beech: most are green, and the kit has only the copper beech, which stands as a scattered specimen (Pick)
@@ -51,9 +51,12 @@ public class TreeSpeciesTests
 
     [Theory]
     [InlineData(TreeSite.Street, new[] { TreeSizing.Plane })]
-    [InlineData(TreeSite.Park, new[] { TreeSizing.Lime, TreeSizing.Oak, TreeSizing.Chestnut, TreeSizing.Beech, TreeSizing.Plane })]
+    [InlineData(TreeSite.Park, new[] { TreeSizing.Lime, TreeSizing.Oak, TreeSizing.Chestnut, TreeSizing.Beech, TreeSizing.Plane, TreeSizing.Birch })]
     [InlineData(TreeSite.Waterside, new[] { TreeSizing.Poplar, TreeSizing.Lime, TreeSizing.Chestnut })]
     [InlineData(TreeSite.Garden, new[] { TreeSizing.Cherry, TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Beech })]
+    [InlineData(TreeSite.Wood, new[] { TreeSizing.Oak, TreeSizing.Birch, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Cherry, TreeSizing.Poplar })]
+    [InlineData(TreeSite.Heath, new[] { TreeSizing.Birch, TreeSizing.Oak, TreeSizing.Cherry })]
+    [InlineData(TreeSite.SideStreet, new[] { TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Birch, TreeSizing.Cherry, TreeSizing.Chestnut })]
     public void Pick_EachPlaceGivesAllOfItsSpeciesAndOnlyThose(TreeSite site, string[] species)
     {
         var seen = At(20000).Select(p => TreeSpecies.Pick(null, site, 15, p.E, p.N)).ToList();
@@ -69,6 +72,12 @@ public class TreeSpeciesTests
         Assert.InRange(garden.Count(s => s == TreeSizing.Beech) / 20000.0, 0.006, 0.018);
         var water = At(4000).Select(p => TreeSpecies.Pick(null, TreeSite.Waterside, 15, p.E, p.N)).ToList();
         Assert.InRange(water.Count(s => s == TreeSizing.Poplar) / 4000.0, 0.5, 0.6);      // poplars line the water
+        var wood = At(4000).Select(p => TreeSpecies.Pick(null, TreeSite.Wood, 15, p.E, p.N)).ToList();
+        Assert.InRange(wood.Count(s => s == TreeSizing.Oak) / 4000.0, 0.35, 0.45);       // oaks lead in the woods
+        var heath = At(4000).Select(p => TreeSpecies.Pick(null, TreeSite.Heath, 15, p.E, p.N)).ToList();
+        Assert.InRange(heath.Count(s => s == TreeSizing.Birch) / 4000.0, 0.5, 0.6);      // birches on the heaths
+        var side = At(4000).Select(p => TreeSpecies.Pick(null, TreeSite.SideStreet, 15, p.E, p.N)).ToList();
+        Assert.InRange(side.Count(s => s == TreeSizing.Plane) / 4000.0, 0.35, 0.45);     // planes still lead off the main roads
     }
 
     [Fact] public void Pick_CopperBeechesAreScatteredSpecimens_NeverRowsOrClumps()
