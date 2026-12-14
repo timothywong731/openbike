@@ -106,7 +106,7 @@ def build(p):
     # ---- the front's two pavilions: projecting boxes, their outer sides on the west party wall and the Derry Street wall ----------
     xw = lambda v: front.uv(*meet(front, v, out[6], out[7], .05))[0]   # the west side (into the arcade's party wall)
     xe = lambda v: front.uv(*meet(front, v, out[4], out[5], .05))[0]   # the Derry Street side
-    prism(m, [front.p(xw(-2.0), -2.0), front.p(PAV, -2.0), front.p(PAV, PROJ), front.p(xw(PROJ), PROJ)], 12.6, 37.4, STONE)
+    prism(m, [front.p(xw(-6.0), -6.0), front.p(PAV, -6.0), front.p(PAV, PROJ), front.p(xw(PROJ), PROJ)], 12.6, 37.4, STONE)
     prism(m, [front.p(L - PAV, -2.0), front.p(xe(-2.0), -2.0), front.p(xe(PROJ), PROJ), front.p(L - PAV, PROJ)], 12.6, 37.4, STONE)
 
     def window(f, c, half, face, lights):
@@ -142,7 +142,7 @@ def build(p):
         fbox(f, u0, u1, *fascia_z, face - .1, face + .2, "dnt-bronze")
         fbox(f, u0, u1, *band_z, face - .1, face + band_out, CARVE)
 
-    def bays(f, u0, u1, count, shops, door=None, cz=(37.03, 37.92), c0=None):
+    def bays(f, u0, u1, count, shops, door=None, cz=(37.03, 37.92), c0=None, foot=12.9):
         """The middle bays: broad stone piers, two-light windows on aprons, grilles and relief panels at the top floor."""
         pitch = (u1 - u0) / count
         for j in range(count + 1):
@@ -150,7 +150,7 @@ def build(p):
             fbox(f, u - 1.15, u + 1.15, 18.85, 34.3, -.2, .35, STONE)                     # the pier
             fbox(f, u - 1.25, u + 1.25, 34.2, 34.6, .2, .42, CARVE)                       # its capital
             fbox(f, u - .75, u + .75, 34.8, 36.7, -.05, .1, CARVE)                        # the relief panel over it
-            fbox(f, u - .5, u + .5, 12.9, 17.2, -.1, .16, STONE)                          # the ground-floor pier
+            fbox(f, u - .5, u + .5, foot, 17.2, -.1, .16, STONE)                          # the ground-floor pier
         for i in range(count):
             c = u0 + pitch * (i + .5)
             window(f, c, pitch / 2 - 1.21, 0.0, 2)
@@ -208,7 +208,35 @@ def build(p):
 
     # ---- Derry Street: ten bays, shops on the four nearest the High Street, the roof garden's door further down -----------------
     storeys(derry, 0.0, derry.length, 0.0, (17.07, 18.08), (18.1, 18.87), .41)
-    bays(derry, 3.4, derry.length - .6, 10, range(4), door=7, cz=(37.06, 37.89), c0=0.0)
+    D0, D1 = 3.4, derry.length - .6
+    bays(derry, D0, D1, 10, range(4), door=7, cz=(37.06, 37.89), c0=0.0, foot=12.0)
+    # the quieter bays down the street: bronze service doors and high windows; the pavement falls from 13.6 to 12.45 m OD
+    pave = lambda u: 13.6 - 1.15 * u / derry.length
+    for i in (4, 5, 6, 8, 9):
+        c = D0 + (D1 - D0) / 10 * (i + .5)
+        if i in (5, 8):
+            g = pave(c)
+            fbox(derry, c - .9, c + .9, g - .1, g + 2.6, -.12, .08, "dnt-bronze")
+            fbox(derry, c - .75, c + .75, g + 2.75, g + 3.3, -.1, .1, "dnt-glass", True)
+        else:
+            fbox(derry, c - 1.0, c + 1.0, 14.4, 16.7, -.15, .04, "dnt-bronze")
+            fbox(derry, c - .85, c + .85, 14.5, 16.6, -.1, .1, "dnt-glass", True)
+    # a stone return pier ends the Derry Street front where the outline turns south-west (the brick back range beyond it)
+    fbox(derry, derry.length - 1.8, derry.length + .6, 11.95, 37.85, -.25, .45, STONE)
+
+    # ---- the west pavilion's stone return over the arcade (to 28.2 m OD): a fluted corner, a blank panel and a grille -----------
+    west = Frame(out[6], out[7])
+    wc = west.uv(*front.p(xw(PROJ), PROJ))[0]      # the pavilion's front corner, along the west wall
+    wb = west.uv(*front.p(xw(-6.0), -6.0))[0]      # its back
+    wf = .05                                        # the return's face, just over the party wall
+    fbox(west, wc - 2.4, wc - .02, 28.4, 34.08, wf - .2, wf + .28, STONE)
+    for k in range(4):
+        r = wc - 2.4 + 2.38 * (k + .5) / 4
+        fbox(west, r - .08, r + .08, 28.6, 34.0, wf + .22, wf + .34, STONE)
+    fbox(west, wc - 2.5, wc - .02, 34.03, 34.57, wf + .18, wf + .4, CARVE)
+    fbox(west, wb + .6, wc - 3.0, 29.2, 33.6, wf - .1, wf + .07, CARVE)                # the blank panel
+    fbox(west, wb + .9, wc - 3.3, 34.8, 36.7, wf - .1, wf + .06, "dnt-bronze")         # the grille
+    run(west, wb, wc - .3, [(wf - .6, 37.02), (wf + .3, 37.02), (wf + .75, 37.47), (wf + .75, 37.93), (wf - .6, 37.93)], STONE)
 
     # ---- the parapet round the roof garden, the flagpoles over the front -------------------------------------------------------
     for i in range(n):
