@@ -21,7 +21,7 @@ from _lettering import inscription
 from urban import KitMesh
 
 GLASS = {"star-and-garter-putney"}
-FINISH = {"sgp-brick": "b0553a", "sgp-cream": "e8dcc2", "sgp-cream-shade": "d4c6aa", "sgp-black": "2b2a2e",
+FINISH = {"sgp-brick": "a04a35", "sgp-cream": "e8dcc2", "sgp-cream-shade": "d4c6aa", "sgp-black": "2b2a2e",
           "sgp-slate": "897f80"}
 INSCRIPTIONS = {"star-and-garter-putney": [("HOTEL", "generic trade word (owner direction 2026-12-14); the gable is lettered "
                                                      "as a hotel in Commons 'Star and Garter, Putney, SW15.jpg'")]}
@@ -43,6 +43,8 @@ _BACK = [0]
 def back(t0):
     """Every box's back sits inside the wall (or the ground storey): step each a little deeper so no two hidden backs are
     coplanar."""
+    # 1.5 mm steps keep consecutive backs over QA's 1 mm z-fight distance; a 211-box cycle (at most 0.32 m deep) means two backs
+    # share a plane only 211 boxes apart, by then on another bay or face
     _BACK[0] = (_BACK[0] + 1) % 211
     return t0 - .0015 * (_BACK[0] + 1)
 
@@ -132,7 +134,7 @@ def segments(f):
     return out
 
 
-def facade(m, f, river):
+def facade(m, f, river, plain=False):
     eps = .004 * f.i                                           # corner pieces of neighbouring faces never share a plane
     segs = segments(f)
     lines = sorted({round(s0 + (s1 - s0) * k / len(cs), 4) for s0, s1, _, cs in segs for k in range(len(cs) + 1)})
@@ -144,7 +146,7 @@ def facade(m, f, river):
     for b in lines:
         f.box(m, max(0, b - .35), min(f.L, b + .35), .1, .32, BASE + eps, GROUND_TOP - .4 + eps, BLACK)
     f.box(m, .3, f.L - .3, .1, .3, GROUND_TOP - .5, GROUND_TOP - .04, BLACK)                    # fascia
-    for c in centres:
+    for c in [] if plain else centres:
         w = min(2.0, pitch - 1.0)
         f.box(m, c - w / 2, c + w / 2, .1, .2, 7.0, 9.6, DARK, True)
         f.box(m, c - .04, c + .04, .15, .24, 7.02, 9.58, BLACK)                               # mullion
@@ -154,12 +156,12 @@ def facade(m, f, river):
             f.box(m, c - w / 2, c + w / 2, .1, .19, 5.2, 6.55, BRICK)
 
     # upper storeys: cream pilasters at every bay line (broader quoins at the corners and the pavilions), dressed windows, oculi
-    for b in lines:
+    for b in sorted(ends) if plain else lines:
         w = .9 if b in ends else .6
         a0, a1 = max(0, b - w / 2), min(f.L, b + w / 2)
         a0, a1 = (0, w) if a0 == 0 else (f.L - w, f.L) if a1 == f.L else (a0, a1)
         f.box(m, a0, a1, -.05, .14 if w < .9 else .2, 10.8 + eps, CORNICE + .05 + eps, CREAM)
-    for s0, s1, kind, cs in segs:
+    for s0, s1, kind, cs in [] if plain else segs:
         for c in cs:
             w = 1.5 if kind == "west" and abs(f.d[0]) > .5 else 1.3
             window(m, f, c, *FLOORS["first"], w, pediment=True)
@@ -183,6 +185,21 @@ def balcony(m, f):
     f.box(m, s0 + .02, s1 - .02, .44, .51, BALCONY + .45, BALCONY + .49, IRON, deep=False)
 
 
+def corner_balustrade(m, f, s0, s1):
+    """The stone balustrade on the ground storey's cornice over the east corner and its steps: a plinth, dies at the ends,
+    square balusters, a rail."""
+    lo = GROUND_TOP + .23 + .006 * f.i     # the two faces' runs overlap at the corner: never at one height
+    f.box(m, s0, s1, .12, .38, lo, lo + .12, SHADE)
+    f.box(m, s0, s1, .1, .4, lo + .82, lo + .94, CREAM)
+    for a, b in ((s0 - .02, s0 + .2), (s1 - .2, s1 + .02)):                # the dies stand just past the runs' ends
+        f.box(m, a, b, .08, .42, lo + .03, lo + 1.0, CREAM)
+    a, b = s0 + .25, s1 - .25
+    n = int((b - a) / .3)
+    for k in range(n):
+        q = a + (b - a) * (k + .5) / n
+        f.box(m, q - .06, q + .06, .2, .3, lo + .1, lo + .84, CREAM, deep=False)
+
+
 def gable(m, f, c):
     """The curved gable over the middle of the Lower Richmond Road front: a segmental top, a moulded edge, ball-topped piers,
     a fascia lettered HOTEL, an oculus."""
@@ -192,7 +209,7 @@ def gable(m, f, c):
     t0 = math.atan2(zs - zc, h)
     arc = lambda rr, n=10: [(c + rr * math.cos(t0 + (math.pi - 2 * t0) * k / n), zc + rr * math.sin(t0 + (math.pi - 2 * t0) * k / n))
                             for k in range(n + 1)]
-    f.slab(m, [(c - h, z0), (c + h, z0)] + arc(r) + [], -.4, .18, CREAM)
+    f.slab(m, [(c - h, z0), (c + h, z0)] + arc(r), -.4, .18, CREAM)
     f.slab(m, arc(r + .16) + arc(r - .1)[::-1], -.38, .3, SHADE)
     for side in (-1, 1):
         s = c + side * (h + .05)
@@ -286,10 +303,14 @@ def star_and_garter(p):
 
     for f in faces:
         river = f.n[1] < -.5
-        facade(m, f, river)
+        facade(m, f, river, plain=f.n[0] > .5)   # the west end: a plain return wall, as the building runs on past the outline
         if abs(f.d[0]) > .5:
             balcony(m, f)
     gable(m, front, c)
+    east = next(f for f in faces if f.n[0] < -.5)
+    river = next(f for f in faces if f.n[1] < -.5)
+    corner_balustrade(m, east, .05, east.L)          # over the steps, wrapping onto the river front's first bay
+    corner_balustrade(m, river, .05, 3.15)
 
     pavilion(m, clip(out, lambda q: EAST_X - q[0]), west=False)
     pavilion(m, clip(out, lambda q: q[0] - WEST_X), west=True)
