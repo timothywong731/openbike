@@ -303,9 +303,10 @@ public partial class Hud : Control {
 
   void UpdateNetwork(NetworkCursor c) {
     _junction!.Refresh();
-    if (c.Roaming) { }
-    else if (c.OnRoute) { if (_elev.Ahead) _elev.ShowLap(); }
-    else if (!c.Roaming && (_aheadS -= GetProcessDeltaTime()) <= 0) { _aheadS = 0.5; _elev.ShowAhead(c.AheadProfile(2000)); } // off route: the next 2 km
+    if (!c.Roaming) {
+      if (c.OnRoute) { if (_elev.Ahead) _elev.ShowLap(); }
+      else if ((_aheadS -= GetProcessDeltaTime()) <= 0) { _aheadS = 0.5; _elev.ShowAhead(c.AheadProfile(2000)); } // off route: the next 2 km
+    }
   }
 
   // Under the banner: the junction prompt, then the lap banner (under the prompt when one shows).

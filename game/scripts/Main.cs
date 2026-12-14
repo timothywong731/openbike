@@ -71,6 +71,7 @@ public partial class Main : Control {
   RoutePicker _routePicker = null!;
 
   // roam: no route, from a destination (excludes a workout and a race)
+  string? _roamDevId; string? RoamFromId => _roamDevId ?? App.I.Settings.RoamFromId; // dev --roam: this run only, never saved
   bool _roam; Button _roamBtn = null!; OptionButton _roamFrom = null!; Control _roamBox = null!, _changeRoute = null!, _exportGpx = null!;
 
   ConnectionsView _connections = null!;
@@ -169,7 +170,7 @@ public partial class Main : Control {
     _roamBox = new VBoxContainer { Visible = false }; _roamBox.AddThemeConstantOverride("separation", 6); info.AddChild(_roamBox);
     _roamBox.AddChild(Ui.Label("ROAM FROM", "Cap"));
     _roamFrom = new OptionButton { CustomMinimumSize = new Vector2(460, Ui.MinTap), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-    _roamFrom.ItemSelected += i => { App.I.SetRoamFrom(_roamFrom.GetItemMetadata((int)i).AsString()); if (_ride is null) _rideBtn.Text = RideText(); };
+    _roamFrom.ItemSelected += i => { _roamDevId = null; App.I.SetRoamFrom(_roamFrom.GetItemMetadata((int)i).AsString()); if (_ride is null) _rideBtn.Text = RideText(); };
     _roamBox.AddChild(_roamFrom);
     _routeStats = new HBoxContainer(); _routeStats.AddThemeConstantOverride("separation", 26); info.AddChild(_routeStats);
     var er = new HBoxContainer(); er.AddThemeConstantOverride("separation", 10); info.AddChild(er);
@@ -274,7 +275,7 @@ public partial class Main : Control {
 
   /// <summary>The ranking is ready: ROAM FROM lists every reachable destination by name, with the saved one picked, and Roam can be chosen.</summary>
   void FillRoam() {
-    var from = App.I.Roam(App.I.Settings.RoamFromId)?.From; _roamFrom.Clear();
+    var from = App.I.Roam(RoamFromId)?.From; _roamFrom.Clear();
     foreach (var d in App.I.Ranking!.Reachable.OrderBy(d => d.Name)) {
       _roamFrom.AddItem(d.Name); _roamFrom.SetItemMetadata(_roamFrom.ItemCount - 1, d.Id);
       if (d == from) _roamFrom.Selected = _roamFrom.ItemCount - 1;
@@ -348,10 +349,11 @@ public partial class Main : Control {
 
   void ShowProfile() { _profilePanel.Visible = true; Ui.Sfx("ui_open"); }
 
-  string RideText() => _roam ? $"Roam from {App.I.Roam(App.I.Settings.RoamFromId)?.From.Name}" : _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? $"Ride {App.I.Route().Name}" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
+  string RideText() => _roam ? $"Roam from {App.I.Roam(RoamFromId)?.From.Name}" : _race is { } r ? RaceText(r) : _workout is not { Workout: var w } ? $"Ride {App.I.Route().Name}" : w.IsRampTest ? "Start ramp test" : $"Ride workout: {w.Name}";
 
   /// <summary>A route was picked: the buttons follow, and a ghost race is re-resolved against the new route's rides.</summary>
   void RouteChanged() {
+    if (_roam) SetRide(null, null); // a route picked on the Routes tab leaves roam
     ShowRoute();
     if (_ride is null) _rideBtn.Text = RideText();
     if (_race is not null) RefreshRace();
@@ -595,7 +597,7 @@ public partial class Main : Control {
   // ---------- ride flow ----------
   async void StartRide() {
     if (_ride is not null || !App.I.CanRide) return;
-    var roam = _roam ? App.I.Roam(App.I.Settings.RoamFromId) : null;
+    var roam = _roam ? App.I.Roam(RoamFromId) : null;
     if (_roam && roam is null) return; // never: Roam is chosen only once the ranking is ready
     _rideBtn.Disabled = true; _rideBtn.Text = "Loading…";
     var (workout, cur) = (_workout?.Workout, _race);
@@ -744,7 +746,7 @@ public partial class Main : Control {
       if (App.I.RoamLoad is not { } load) throw new InvalidOperationException("roam needs the London network");
       if ((await load).Ranking.Reachable.All(d => d.Id != id)) throw new ArgumentException($"no reachable destination '{id}'");
     } catch (Exception e) { GD.PushError($"--roam {id}: {e.Message}"); App.QuitQuietly(GetTree(), 1); return; }
-    App.I.SetRoamFrom(id); FillRoam(); SetRide(null, null, roam: true);
+    _roamDevId = id; FillRoam(); SetRide(null, null, roam: true);
     if (App.Arg(args, "--ride") is not { } rideS || args.Contains("--menu-shot")) return; // a menu shot rides it itself
     if (App.DevRidesDirError(args, "--roam --ride") is { } err) { GD.PushError(err); App.QuitQuietly(GetTree(), 1); return; }
     StartRide();
