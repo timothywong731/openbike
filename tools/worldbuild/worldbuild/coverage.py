@@ -85,6 +85,11 @@ def named_ids(root: Path) -> dict[str, str]:
         for m in NEARBY_RE.finditer(cs.read_text(encoding="utf-8")):
             for i in re.findall(r"osm-[\d-]+", m.group(1)):
                 out[i] = m.group(2)
+    ps = root / "src/OpenBike.Core/World/PalaceSite.cs"
+    if ps.exists():  # the Palace's `id is "osm-1" or "osm-2"` line: the memorial's footprint, the rest are the palace's
+        m = re.search(r"\bid is ((?:\"osm-[\d-]+\"(?: or )?)+)", ps.read_text(encoding="utf-8"))
+        for i in re.findall(r"osm-[\d-]+", m.group(1)) if m else []:
+            out[i] = "victoria-memorial" if i == "osm-374945234" else "buckingham-palace"
     out = {k: v for k, v in out.items() if v in glbs}
     man = root / "game/assets/manifest/regents.json"
     if man.exists():

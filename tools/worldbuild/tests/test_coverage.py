@@ -54,6 +54,15 @@ def world(tmp_path):
 def test_named_needs_its_glb(world): assert coverage.named_ids(world.root) == {"osm-1": "hero-a"}
 
 
+def test_the_palaces_replaced_footprints_are_named(world):
+    ps = world.root / "src/OpenBike.Core/World/PalaceSite.cs"
+    ps.write_text('available && id is "osm-11" or "osm-374945234" or "osm-12";', encoding="utf-8")
+    for m in ("buckingham-palace", "victoria-memorial"):
+        (world.root / "game/assets/models/landmarks" / f"{m}.glb").write_bytes(b"glb")
+    assert coverage.named_ids(world.root) == {"osm-1": "hero-a", "osm-11": "buckingham-palace",
+                                              "osm-374945234": "victoria-memorial", "osm-12": "buckingham-palace"}
+
+
 def test_classify_named_local_generic(world):
     assert [coverage.classify(b, world.facades.get(b["id"]), world.named, world.districts) for b in world.buildings] == \
         ["named", "generic", "local_type", "generic"]          # osm-1, osm-2 (no GLB), osm-3 (in box, fronts a street), osm-7
