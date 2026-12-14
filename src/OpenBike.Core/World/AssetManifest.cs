@@ -42,7 +42,7 @@ public sealed partial class AssetManifest
         var seen = new Dictionary<string, string>();
         foreach (var (file, json) in files.OrderBy(f => f.File, StringComparer.Ordinal))
         {
-            if (file == "destinations.json") continue;   // places, not models: read by Destinations
+            if (file is "destinations.json" or "street-palettes.json") continue;   // places and tints, not models: Destinations, StreetPalette
             File doc;
             try { doc = JsonSerializer.Deserialize<File>(json, Options) ?? throw new JsonException("empty"); }
             catch (JsonException e) { throw new JsonException($"{file}: {e.Message}", e); }
