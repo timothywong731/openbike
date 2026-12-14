@@ -200,6 +200,10 @@ used, and Google was not consulted. Each is a 1 m unit that the game tiles along
 `game/assets/manifest/levels-kit.json`. Triangles (LOD0/LOD1): balustrade 400/136, steel parapet 124/60 (four bars a metre, two at LOD1; were 172/84 with eight and four), stair flight 96/40, pier
 116/44, glass parapet 76/36, coping 44/20; qa_check passed with no errors on all 12.
 
+The audit sweep (W4 Task 9) placed no new model. Every raised or sunken finding the route audit rates 2 or 3 is drawn by
+`levels.json`, or is listed with its reason in `tools/worldbuild/audit_accepted.json`. Each reason rests on OSM tags (ODbL)
+and EA LiDAR DSM/DTM heights (OGL v3) alone. Google was not consulted; the owner's final test makes that look-only comparison.
+
 ## The Mall's garden wall
 
 `mall-garden-wall.glb` is original OpenBike geometry from `tools/assets/mall_walls.py` (moved from `high_street.py` in M10). It is a 4 m
