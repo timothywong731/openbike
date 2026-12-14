@@ -37,9 +37,9 @@ WEST = {
     "depth": 8.6,         # the main body behind the front (the outline's rear is never nearer than 9.1)
     "pavilions": [
         # osm-790740430, the south corner house toward Holland Park Avenue: its footprint, the indices of its bow's arc, and the
-        # front's line before the terrace (its bow, then its straight front to the terrace)
+        # front's line before the terrace (its flank over the lower neighbour on the avenue, its bow, its straight front)
         {"foot": [(23.01, 51.81), (28.45, 51.44), (28.33, 63.23), (26.93, 64.27), (26.0, 64.66), (24.52, 64.64), (23.32, 63.74),
-                  (22.69, 62.33), (22.6, 60.93), (23.13, 59.9), (24.03, 59.37)], "arc": (2, 10), "side": "before", "extra": []},
+                  (22.69, 62.33), (22.6, 60.93), (23.13, 59.9), (24.03, 59.37)], "arc": (2, 10), "side": "before", "extra": [(28.45, 51.44)]},
         # osm-790740427, the north corner house at the gap between the quadrants: its bow, then its side wall
         {"foot": [(-48.32, -28.29), (-49.32, -27.59), (-50.61, -27.41), (-51.98, -27.61), (-53.03, -28.72), (-53.35, -30.23),
                   (-52.42, -31.74), (-53.22, -31.98), (-51.76, -42.44), (-47.38, -41.71), (-47.07, -43.01), (-45.06, -42.52)],
@@ -251,7 +251,7 @@ def crescent(p, spec):
         deco.sweep(m, [(-.3, S + 14.5), (0, S + 14.5), (0, S + 15.35), (-.3, S + 15.35)], "white", a + .1, b - .1)
 
     # ---- the houses along the terrace ----
-    n = max(1, round(body.length / HOUSE))
+    n = max(1, round(body.length / HOUSE))       # 19 houses a quadrant: the front's length over a two-window house's ~6 m
     w = body.length / n
     doors = [s_front + (k + .5) * w - w / 4 for k in range(n)]
     gaps_balcony = [(d - 1.14, d + 1.14) for d in doors]
@@ -281,8 +281,10 @@ def crescent(p, spec):
             box(m, -.72, .72, -2.9, -2.25, S - .12, S + .37, "stone")
             opening(m, 0, -.05, S + .57, 1.05, 2.55, "black", trim="white")
             for x in (-.8, .8):
-                lathe(m, x, -1.95, [(S + .5, .17), (S + 3.35, .15), (S + 3.6, .24)], "white", 6)
+                lathe(m, x, -1.95, [(S + .5, .17), (S + 3.35, .15), (S + 3.6, .24)], "white", 5)
             box(m, -1.1, 1.1, -2.25, .3, S + 3.55, S + 4.25, "white")
+            for x in (-.8, .8):                                            # the frieze's triglyphs over the columns
+                box(m, x - .13, x + .13, -2.3, -2.2, S + 3.7, S + 4.12, "limestone")
             box(m, -1.22, 1.22, -2.37, .35, S + 4.2, S + 4.44, "white")
             box(m, -1.15, 1.15, -2.25, -2.19, S + 4.41, S + 4.56, "iron")            # the porch top's rails, open as the balcony's
             box(m, -1.15, 1.15, -2.26, -2.18, S + 5.24, S + 5.34, "iron")
@@ -294,8 +296,7 @@ def crescent(p, spec):
             opening(m, 0, .7, S + 14.68, .75, min(.8, R - S - 15.05), "glass", trim="white")
         if k:                                                              # the stack on the party wall
             with at(s_front + k * w):
-                box(m, -.4, .4, D - 3.0, D - .6, R - .4, top - .6, "sand")
-                box(m, -.48, .48, D - 3.08, D - .52, top - .66, top - .5, "sand")
+                box(m, -.4, .4, D - 3.0, D - .6, R - .4, top - .48, "sand")
                 for y in (D - 2.3, D - 1.3):
                     lathe(m, 0, y, [(top - .52, .13), (top, .11)], "clay", 4)
 
@@ -313,8 +314,8 @@ def crescent(p, spec):
         bars = int((b - a) / 1.3)
         for i in range(bars):
             s = a + (b - a) * (i + .5) / bars
-            if min(abs(s - c) for c in deco.cum) < .8:
-                continue                                                   # clear of the rails' mitred corners
+            if any(abs(s - c) < .15 + .9 * math.sqrt(max(0, o[0] ** 2 + o[1] ** 2 - 1)) for c, o in zip(deco.cum, deco.off)):
+                continue                                                   # clear of the rails' mitred corners (wider at sharper turns)
             with at(s):
                 lathe(m, 0, -.88, [(S + 4.45, .03), (S + 5.25, .03)], "iron", 3)
     for a, b in runs(gaps_area):
