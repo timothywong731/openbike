@@ -78,24 +78,26 @@ public class LondonNetworkTests {
   public void NewRide_DefaultRideStaysOnRoute_AndPromptsAtEveryRealJunction(string route) {
     var track = London.Track(route); var g = track.Graph;
     var cursor = new NetworkCursor(g, track.Plan, false);
-    var seen = new HashSet<string>();
+    var seen = new List<(string Node, double At)>(); // each announcement: the junction and how far along the route it is
     for (double d = 0; d <= track.LengthM + 50; d += 5) {
       Assert.True(cursor.OnRoute, $"{route} left its route at {d} m");
       if (cursor.Prompt is { } p) {
-        seen.Add(p.NodeId);
+        seen.Add((p.NodeId, cursor.RouteProgressM + p.DistanceM));
         Assert.Single(p.Options, o => o.IsRoute);
         Assert.Equal(p.Options.First(o => o.IsRoute).Choice, p.Default);
       }
       cursor.Advance(5);
     }
-    // every node on the route with 3+ road ends was announced within 200 m; U-turn nodes (the route doubles back on one edge) are excepted
+    // every route segment end at a node with 3+ road ends (U-turns excepted) was announced there, on that pass, within 10 m of where it falls
     var segs = track.Plan.Segments;
     var ends = g.Edges.Values.SelectMany(e => new[] { e.From, e.To }).GroupBy(n => n).ToDictionary(x => x.Key, x => x.Count());
+    double along = 0;
     for (int i = 0; i < segs.Count; i++) {
       var (a, b) = (segs[i], segs[(i + 1) % segs.Count]);
+      along += g.Edges[a.Edge].LengthM;
       if (a.Edge == b.Edge && a.Dir == -b.Dir) continue;
       var node = a.Dir == 1 ? g.Edges[a.Edge].To : g.Edges[a.Edge].From;
-      if (ends[node] >= 3) Assert.True(seen.Contains(node), $"{route}: junction {node} (after {a.Edge}) was never announced");
+      if (ends[node] >= 3) Assert.True(seen.Any(x => x.Node == node && Math.Abs(x.At - along) <= 10), $"{route}: junction {node} (after {a.Edge}, {along:0} m) was not announced on this pass");
     }
   }
 

@@ -104,7 +104,7 @@ def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes)
         assert 9000 < by[rid]["lengthM"] < 30000, rid
 
 
-@pytest.mark.parametrize("rid", [pytest.param(r, marks=pytest.mark.xfail(strict=True, reason="B3: routed after the Palace hub merges"))
+@pytest.mark.parametrize("rid", [pytest.param(r, marks=pytest.mark.xfail(strict=True, raises=KeyError, reason="B3: routed after the Palace hub merges"))
                                  if r in AFTER_HUB else r for r in NEW_RIDES])
 def test_the_new_rides_are_loops_of_sane_length_through_the_owners_pins(graph, routes, rid):
     lo, hi = NEW_RIDES[rid]
