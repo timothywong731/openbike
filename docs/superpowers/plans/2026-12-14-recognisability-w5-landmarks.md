@@ -364,10 +364,21 @@ Each wave owns:
 - Read `build/audit/<id>.csv` (W3); if it is absent, run `python -m worldbuild.audit_route <id>`.
 - List the candidates: run `& $py -m worldbuild.coverage --route <id> --candidates`, then add the named OSM buildings
   within 30 m and the wave's list below.
+- **Local landmarks, too.** Walk the whole route in `london_live.py` (Street View and 3D Tiles), and use the Places API
+  in the same look-only way.
+  - Note every building a local would steer by, listed or not: police and fire stations, town halls, libraries,
+    stations, big supermarkets, pubs on corners, cinemas, churches, odd towers. The owner's examples are Acton Police
+    Station and Morrisons.
+  - For each, find the OSM building id and the name OSM gives it. The repo stores only OSM ids and names. No Places
+    data, ids or ratings are saved.
 - Open the worst 20 audit rows and each candidate in `london_live.py`, look only, and note what a local would name there.
   Write the notes in the PR, not in the repo.
+- **Brands.** A recognisable shop or supermarket is modelled by its shape, materials and colours. Its brand name, logo
+  and trade dress stay off, as the urban SOURCES.md says; the fascia gets a generic trade word. Civic crests (for
+  example the Met Police's) stay off too; a plain "POLICE" in W1 lettering is fine.
 
-**W2. Pick.** Choose named landmarks (by grade, then prominence) and two to four local types until the plan meets the
+**W2. Pick.** Choose named landmarks by local recognisability first (what a rider would say "I'm at the X" by, listed
+or not), then grade, then prominence, and two to four local types until the plan meets the
 targets on paper:
 
 - **landmarks needed** = `ceil(built_km) − named_models_now`;
