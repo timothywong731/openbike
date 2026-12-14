@@ -175,6 +175,9 @@ public static class StreetFurniture
 
     public static StreetSpec Spec(string kind) => Specs[kind];
 
+    /// <summary>The model an item takes without a resolver: its spec's, a sign's by its code; null for the v2 kinds (StreetRules.Model).</summary>
+    public static string? DefaultModel(StreetItem item) => item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : SpecFor(item)?.Model;
+
     static StreetSpec? SpecFor(StreetItem item) =>
         item.K == "name_plate" && item.V == "wall" ? WallPlate : Specs.GetValueOrDefault(item.K);
 
@@ -336,7 +339,7 @@ public static class StreetFurniture
         {
             index++;
             if (SpecFor(item) is not { } spec) continue;
-            var chosen = model is not null ? model(item) : item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
+            var chosen = model is not null ? model(item) : DefaultModel(item);
             if (chosen is null) continue;
             if (spec.Anchor != StreetAnchor.Kerb)
             {   // at its own point: a node's piece kept by atNode, off the ridden carriageways and out of the mouths, a wall's by the lane rule only

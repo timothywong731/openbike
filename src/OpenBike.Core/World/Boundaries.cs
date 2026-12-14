@@ -6,8 +6,9 @@ namespace OpenBike.Core.World;
 /// its type T (iron-rail, railing-on-wall, dwarf-wall, brick-wall-tall, stone-parapet, fence-closeboard, fence-palisade, fence-chainlink,
 /// fence-weldmesh, fence-bowtop, front-hedge, guard-rail-osm, hedge, heras-panel), height H in metres (0: the type's own), the polyline
 /// Pts as [e, n, h] (BNG metres, ground height), its source Src ("osm/way/123" or "rule:front") and the Gaps along it, [s0, s1]
-/// metres from its first point, where gates or open plots break it.</summary>
-public sealed record BoundaryRun(string T, double H, double[][] Pts, string Src, double[][]? Gaps = null);
+/// metres from its first point, where gates or open plots break it; Piers (R-FRONT, worldbuild's extra), metres along it where a plot
+/// boundary's pier stands.</summary>
+public sealed record BoundaryRun(string T, double H, double[][] Pts, string Src, double[][]? Gaps = null, double[]? Piers = null);
 
 /// <summary>The area's boundaries.json; absent or unreadable: Empty, and the game falls back to the chunks' untyped railings.</summary>
 public sealed class BoundariesData
@@ -84,10 +85,11 @@ public static class BoundarySections
             at += len;
         }
         if (open) pieces.Add(new(BoundaryPieceKind.Post, last.E, last.N, last.H, lte, ltn, 0));
-        // a gate in each gate-wide gap, on the run at the gap's middle
-        foreach (var g in gaps.Where(g => g.Length >= 2 && g[1] - g[0] is >= GateMinM and <= GateMaxM))
+        // a gate in each gate-wide gap, on the run at the gap's middle; a post at each plot boundary's pier off the gaps
+        foreach (var (mid, kind) in gaps.Where(g => g.Length >= 2 && g[1] - g[0] is >= GateMinM and <= GateMaxM)
+            .Select(g => ((g[0] + g[1]) / 2, BoundaryPieceKind.Gate))
+            .Concat((run.Piers ?? []).Where(s => !InGap(s - 0.2, s + 0.2)).Select(s => (s, BoundaryPieceKind.Post))))
         {
-            var mid = (g[0] + g[1]) / 2;
             double run0 = 0;
             for (var i = 0; i + 1 < pts.Length; i++)
             {
@@ -96,8 +98,8 @@ public static class BoundarySections
                 if (mid > run0 + len) { run0 += len; continue; }
                 var f = len < 1e-9 ? 0 : (mid - run0) / len;
                 var (ge, gn) = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
-                if (ok(ge, gn)) pieces.Add(new(BoundaryPieceKind.Gate, ge, gn, a[2] + (b[2] - a[2]) * f, (b[0] - a[0]) / Math.Max(len, 1e-9),
-                    (b[1] - a[1]) / Math.Max(len, 1e-9), g[1] - g[0]));
+                if (ok(ge, gn) && !pieces.Any(p => p.Kind == BoundaryPieceKind.Post && double.Hypot(p.E - ge, p.N - gn) < 0.3))
+                    pieces.Add(new(kind, ge, gn, a[2] + (b[2] - a[2]) * f, (b[0] - a[0]) / Math.Max(len, 1e-9), (b[1] - a[1]) / Math.Max(len, 1e-9), 0));
                 break;
             }
         }

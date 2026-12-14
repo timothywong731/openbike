@@ -46,7 +46,7 @@ public static class StreetRules
         ["grit_bin"] = new("grit", ["grit-bin"]),
         ["market"] = new("market", ["market-stall-fruit", "market-stall-flowers", "market-stall-general"]),
         ["newsstand"] = new("market", ["newsstand", "newsstand-flower"]),
-        ["name_plate"] = new(null, ["street-name-plate-posts"]),
+        ["name_plate"] = new("plate", ["street-name-plate-posts"]),
         ["ads"] = new(null, ["ads-sign", "ads-sign-map", "ads-sign-small"]),
         ["eurobin"] = new("eurobin", ["eurobin-1100", "eurobin-1100-dome"]),
         ["a_board"] = new("a-board", ["a-board-chalk", "a-board-poster", "a-board-menu"]),
@@ -84,6 +84,13 @@ public static class StreetRules
             "lamp-column-10-twin", "lamp-column-12", "heritage-bishops-crook", "heritage-bishops-crook-double", "heritage-windsor",
             "litter-bin-westminster", "litter-bin-westminster-dent", "litter-bin-dual", "litter-bin-square-dent", "park-bin",
             "bollard-doric", "bollard-timber", "bollard-concrete"]).OfType<string>().Distinct();
+
+    /// <summary>The states a rule forces over the palette's roll (state slot 0 of each): R-EV's socket box on a lamp, and a name plate's
+    /// red postal district where its borough's plates carry one (palette plate district-red).</summary>
+    public static int States(StreetItem item, int rolled, StreetPalette palette) =>
+        item.St == "socket" ? rolled & ~3 | 1
+        : item.K == "name_plate" ? rolled & ~3 | (palette.Plate(item.B) == "district-red" ? 1 : 0)
+        : rolled;
 
     /// <summary>An item's palette family (PropVariation's kind), null for none: a pillar box, a bus stop.</summary>
     public static string? Family(string kind) => Kinds.TryGetValue(kind, out var k) ? k.Family : null;
