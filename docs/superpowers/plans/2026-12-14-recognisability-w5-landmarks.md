@@ -356,7 +356,7 @@ directly under its own anchor. The anchors are `// W5 albert-bridge`, `// W5 bar
 | `heritage.json`, `destinations.json` | Append entries. |
 | `content/landmarks/SOURCES.md` and `content/urban/SOURCES.md` | One new `##` section per wave. |
 | `frontages.json`, `tools/worldbuild/local_types.json` | After a merge, regenerate on the release branch (`build_assets.py frontages`; `OPENBIKE_WRITE_GOLDEN=1`), never hand-merge them. |
-| The rebuilt frontage kit | A wave commits only its new GLBs and their `.import` files. `build_assets.py frontages` rewrites every kit GLB, `frontages.json` and `content/urban/london-frontages.blend` (3.9 MB); revert those after the wave's local rebuild. The release branch rebuilds the kit once after the merges, as "chore(assets): rebuild the wave G frontage kit" did. |
+| The rebuilt frontage kit | A wave commits its new GLBs, their `.import` files and its regenerated `frontages.json` (FrontageKitTests reads it). `build_assets.py frontages` also rewrites every existing kit GLB and `content/urban/london-frontages.blend` (3.9 MB); revert only those after the wave's local rebuild. On merge, a `frontages.json` conflict is settled by regenerating it, never by hand-merging. A single-store family needs `FrontageKit.cs:44` relaxed, in the wave that adds it. The release branch rebuilds the kit once after the merges, as "chore(assets): rebuild the wave G frontage kit" did. |
 | `qa_allowlist.json` | Untouched. |
 
 Each wave owns:
