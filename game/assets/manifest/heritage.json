@@ -136,7 +136,6 @@
   {"name": "bank-street-quay", "kit_only": true, "site": {"e": 537335, "n": 180152}},
   {"name": "churchill-quay", "kit_only": true, "site": {"e": 537852, "n": 180222}},
   {"name": "cabot-fountain", "kit_only": true, "site": {"e": 537313, "n": 180339}},
-  {"name": "christ-saviour", "kit_only": true, "site": {"e": 517714, "n": 180759}},
   {"name": "ealing-common-station", "kit_only": true, "site": {"e": 518888, "n": 180422}},
   {"name": "acton-town-hall", "kit_only": true, "site": {"e": 520328, "n": 180025}},
   {"name": "bush-market-station", "kit_only": true, "site": {"e": 523192, "n": 180014}},
@@ -217,6 +216,18 @@
   {"name": "lombard-wharf", "kit_only": true, "site": {"e": 526680.4, "n": 176381.2}},
   {"name": "brompton-road-station", "kit_only": true, "site": {"e": 527207.9, "n": 179185.7}},
   {"name": "fortnum-and-mason", "kit_only": true, "site": {"e": 529305.9, "n": 180454.4}},
-  {"name": "star-and-garter-putney", "kit_only": true, "site": {"e": 524003.7, "n": 175733.0}}
+  {"name": "star-and-garter-putney", "kit_only": true, "site": {"e": 524003.7, "n": 175733.0}},
+  {"name": "christ-the-saviour-ealing", "kit_only": true, "site": {"e": 517714.3, "n": 180759.4}},
+  {"name": "acton-police-station", "kit_only": true, "site": {"e": 519815.2, "n": 180280.8}},
+  {"name": "acton-hill-church", "kit_only": true, "site": {"e": 519766.7, "n": 180198.8}},
+  {"name": "old-fire-station-acton", "kit_only": true, "site": {"e": 519927.0, "n": 180198.1}},
+  {"name": "acton-supermarket", "kit_only": true, "site": {"e": 519974.2, "n": 180238.1}},
+  {"name": "st-mary-acton", "kit_only": true, "site": {"e": 520027.7, "n": 180170.7}},
+  {"name": "george-and-dragon-acton", "kit_only": true, "site": {"e": 520033.2, "n": 180110.9}},
+  {"name": "acton-library", "kit_only": true, "site": {"e": 520272.1, "n": 180043.4}},
+  {"name": "former-dominion-cinema-acton", "kit_only": true, "site": {"e": 520493.0, "n": 180086.4}},
+  {"name": "bush-theatre", "kit_only": true, "site": {"e": 523219.6, "n": 179958.0}},
+  {"name": "royal-crescent", "kit_only": true, "site": {"e": 523967.9, "n": 180035.1}},
+  {"name": "royal-crescent-east", "kit_only": true, "site": {"e": 524093.1, "n": 180079.4}}
  ]
 }
