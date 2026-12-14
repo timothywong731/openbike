@@ -8,10 +8,10 @@ namespace OpenBike.Core.World;
 /// v2 (furniture 1.4, docs/superpowers/specs/2026-12-14-street-furniture-layers.md) adds kinds and these optional fields: B borough
 /// code, Rc road class, V variant hint, St state hint, Osm source id, Role and Brg (signals: primary|secondary|ped|cycle, approach
 /// bearing in radians clockwise from north), Txt (name plates, direction signs), Bollard (OSM bollard=*), Parking (supermarket: the
-/// adjoining car park's centroid [e, n]).</summary>
+/// adjoining car park's centroid [e, n]). Cons: in a conservation area (StreetRules' own items, from street_context).</summary>
 public sealed record StreetItem(string K, double E, double N, int Cap = 0, int Shelter = 0, string? Sign = null, double? Face = null,
     string? B = null, string? Rc = null, string? V = null, string? St = null, string? Osm = null, string? Role = null, double? Brg = null,
-    string? Txt = null, string? Bollard = null, double[]? Parking = null);
+    string? Txt = null, string? Bollard = null, double[]? Parking = null, bool Cons = false);
 
 /// <summary>One stretch of street_furniture.json's street_context: a graph edge's side (l or r looking from its From node), from S0 to
 /// S1 metres along graph.json's polyline, with what fronts it (shop|residential|civic|park|industrial|blank), its road class, borough,
@@ -109,15 +109,20 @@ public sealed class CrossingZones
     }
 }
 
-/// <summary>A placed street item: the kit model, its foot (BNG) and the unit direction (BNG) its front faces (the art bible's +Y).</summary>
-public sealed record StreetPlacement(string Model, double E, double N, double FaceE, double FaceN);
+/// <summary>A placed street item: the kit model, its foot (BNG) and the unit direction (BNG) its front faces (the art bible's +Y), and
+/// the item it stands for (its variation's context).</summary>
+public sealed record StreetPlacement(string Model, double E, double N, double FaceE, double FaceN, StreetItem? Item = null);
 
 /// <summary>How each kind stands: its model, its centre's setback behind the kerb face, its radius (kept off every carriageway, crossing
 /// mouth, other piece and whatever <c>free</c> rules out), the spacing between two of a model, how far it may slide along the kerb to find
 /// room, for racks and docks the module length, the most modules and the bikes a module holds, and for a long model the half length along
-/// the kerb it is checked along, end to end.</summary>
+/// the kerb it is checked along, end to end. Anchor: how it stands: by a kerb (Kerb), at its own point (Node: a barrier across a
+/// side way, a stall in a square; kept by <c>free</c> and the lane guard), or on a wall (Wall: a name plate on a building; the lane
+/// guard only).</summary>
 public sealed record StreetSpec(string? Model, double SetbackM, double RadiusM, double GapM, double SlideM,
-    double ModuleM = 0, int MaxModules = 1, int CapPerModule = 0, double HalfLenM = 0);
+    double ModuleM = 0, int MaxModules = 1, int CapPerModule = 0, double HalfLenM = 0, StreetAnchor Anchor = StreetAnchor.Kerb);
+
+public enum StreetAnchor { Kerb, Node, Wall }
 
 /// <summary>D P1's street furniture, placed from OSM's own points (never invented where OSM has none), by rule: snapped to the footway
 /// side of the nearest carriageway's kerb (within MaxFromKerbM), facing the road (a sign faces its traffic when OSM or the road says
@@ -135,7 +140,31 @@ public static class StreetFurniture
         ["sign"] = new(null, 0.6, 0.3, 6, 2),
         ["bicycle_parking"] = new("cycle-stands", 1.3, 0.6, 3, 3, 3.2, 3, 6, 1.2),
         ["bicycle_rental"] = new("cycle-hire-dock", 1.2, 0.7, 6, 3, 6.4, 4, 6, 2.6),
+        // furniture 1.4 (v2 kinds and StreetRules' own; the model from StreetRules.Model): kerbside
+        ["lamp"] = new(null, 0.6, 0.35, 12, 8), ["bin"] = new(null, 0.6, 0.3, 20, 3), ["waste_basket"] = new(null, 0.6, 0.3, 4, 3),
+        ["cabinet"] = new(null, 2.2, 0.35, 10, 4, HalfLenM: 0.5), ["signal_cabinet"] = new(null, 2.0, 0.35, 10, 6, HalfLenM: 0.5),
+        ["hydrant"] = new(null, 1.5, 0.15, 40, 3), ["utility_pole"] = new(null, 0.5, 0.2, 20, 4),
+        ["hvm_bollard"] = new(null, 0.6, 0.15, 1.2, 0.3), ["hvm_planter"] = new(null, 0.9, 0.5, 8, 2, HalfLenM: 0.75),
+        ["signal"] = new(null, 0.6, 0.2, 2.5, 3), ["ads"] = new(null, 1.2, 0.3, 30, 6, HalfLenM: 1.5),
+        ["give_way"] = new(null, 0.6, 0.3, 6, 2), ["stop"] = new(null, 0.6, 0.3, 6, 2), ["restriction"] = new(null, 0.6, 0.3, 6, 2),
+        ["bus_lane"] = new(null, 0.6, 0.3, 6, 2), ["cycle_lane"] = new(null, 0.6, 0.3, 6, 2), ["red_route"] = new(null, 0.6, 0.3, 6, 2),
+        ["school"] = new(null, 0.6, 0.3, 6, 2), ["hump"] = new(null, 0.6, 0.3, 6, 2), ["zone20"] = new(null, 0.6, 0.3, 6, 2),
+        ["recycling"] = new(null, 1.8, 0.8, 2, 3), ["telephone_hub"] = new(null, 1.0, 0.3, 3, 3, HalfLenM: 0.5),
+        ["phone_kiosk"] = new(null, 1.2, 0.7, 3, 3), ["parcel_locker"] = new(null, 2.4, 0.35, 5, 3, HalfLenM: 1.0),
+        ["charging"] = new(null, 0.5, 0.25, 2, 3), ["cctv"] = new(null, 0.6, 0.2, 10, 3), ["advert"] = new(null, 1.5, 0.3, 6, 3, HalfLenM: 0.6),
+        ["grit_bin"] = new(null, 1.2, 0.5, 10, 3), ["newsstand"] = new(null, 1.8, 0.7, 10, 4, HalfLenM: 0.6),
+        ["name_plate"] = new(null, 2.2, 0.4, 8, 3, HalfLenM: 0.5), ["eurobin"] = new(null, 0.9, 0.7, 1.4, 4),
+        ["a_board"] = new(null, 2.0, 0.4, 5, 1.5), ["trolley_row"] = new(null, 2.0, 0.45, 10, 4, HalfLenM: 1.5),
+        // at their own point: barriers across side ways, stalls, car-park bays
+        ["bollard"] = new(null, 0, 0.15, 1.0, 0, Anchor: StreetAnchor.Node), ["rising_bollard"] = new(null, 0, 0.15, 1.0, 0, Anchor: StreetAnchor.Node),
+        ["block"] = new(null, 0, 0.9, 1.5, 0, Anchor: StreetAnchor.Node), ["planter_block"] = new(null, 0, 0.75, 1.5, 0, Anchor: StreetAnchor.Node),
+        ["jersey"] = new(null, 0, 1.5, 3, 0, Anchor: StreetAnchor.Node), ["lift_gate"] = new(null, 0, 3.2, 3, 0, Anchor: StreetAnchor.Node),
+        ["cycle_barrier"] = new(null, 0, 1.0, 2, 0, Anchor: StreetAnchor.Node), ["island"] = new(null, 0, 1.0, 3, 0, Anchor: StreetAnchor.Node),
+        ["billboard"] = new(null, 0, 3.1, 8, 0, Anchor: StreetAnchor.Node), ["market"] = new(null, 0, 1.6, 4, 0, Anchor: StreetAnchor.Node),
+        ["trolley_bay"] = new(null, 0, 2.5, 10, 0, Anchor: StreetAnchor.Node),
     };
+    /// <summary>A name plate mapped on a building's face (v wall): it stands where it is mapped.</summary>
+    static readonly StreetSpec WallPlate = new(null, 0, 0.1, 8, 0, Anchor: StreetAnchor.Wall);
 
     /// <summary>The TSRGD signs the kit has, by street_furniture.json's code.</summary>
     public static readonly IReadOnlyDictionary<string, string> Signs = new Dictionary<string, string>
@@ -146,8 +175,12 @@ public static class StreetFurniture
 
     public static StreetSpec Spec(string kind) => Specs[kind];
 
-    /// <summary>Every model a placement can choose.</summary>
-    public static IEnumerable<string> Models => Specs.Values.Append(Shelter).Select(s => s.Model).OfType<string>().Concat(Signs.Values).Distinct();
+    static StreetSpec? SpecFor(StreetItem item) =>
+        item.K == "name_plate" && item.V == "wall" ? WallPlate : Specs.GetValueOrDefault(item.K);
+
+    /// <summary>Every model a placement can choose (StreetRules' too, and their extras).</summary>
+    public static IEnumerable<string> Models => Specs.Values.Append(Shelter).Select(s => s.Model).OfType<string>().Concat(Signs.Values)
+        .Concat(StreetRules.AllModels).Distinct();
 
     /// <summary>How far a piece keeps off a building's face (its radius beyond): a plain building's face is its OSM outline; a landmark's,
     /// a model standing on OSM footprints the game leaves out (a hero, NearbySite.ReplacedBy, or a Regent's model, RegentsSet.ReplacedBy),
@@ -279,11 +312,18 @@ public static class StreetFurniture
     /// <param name="took">Gets each placed piece's capsule (its ends along the kerb, its radius), for what is placed after it.</param>
     /// <param name="paved">The pedestrian streets, their half width as reach: a piece by a kerb keeps off their paving; one with no room by
     /// its kerb, mapped on or by their paving (OnPavingM), stands on it beside its node, facing the street's middle.</param>
+    /// <param name="model">The model an item takes (StreetRules.Model: its variant, what the kit has), null: left out. Default: the
+    /// spec's, a sign's by its code.</param>
+    /// <param name="lane">The lane rule (LaneGuard): no piece reaches into a ridden road's corridor; a kerb piece slides along the kerb
+    /// out of it first, as out of a crossing's mouth.</param>
+    /// <param name="atNode">May a piece standing at its own point (StreetAnchor.Node: a bollard across a side way) stand there? Default
+    /// <paramref name="free"/>, which may rule out every way.</param>
     /// <remarks>Every piece keeps clear of every other item's pieces: each is a capsule (its HalfLenM along the kerb either side of its
     /// centre, RadiusM round that), and two never come closer than their radii; a rack's or dock's own modules only keep their module
     /// spacing.</remarks>
     public static List<StreetPlacement> Place(IEnumerable<StreetItem> items, LineIndex roads, CrossingZones zones, Func<double, double, double, bool> free,
-        LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null, LineIndex? paved = null)
+        LineIndex? ridden = null, Action<(double E, double N), (double E, double N), double>? took = null, LineIndex? paved = null,
+        Func<StreetItem, string?>? model = null, LaneGuard? lane = null, Func<double, double, double, bool>? atNode = null)
     {
         var placed = new List<StreetPlacement>();
         // ponytail: a linear scan of the chunk's pieces (a few hundred at most); a LineIndex if a chunk ever holds thousands
@@ -295,12 +335,26 @@ public static class StreetFurniture
         foreach (var item in items)
         {
             index++;
-            if (!Specs.TryGetValue(item.K, out var spec)) continue;
-            var model = item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
+            if (SpecFor(item) is not { } spec) continue;
+            var chosen = model is not null ? model(item) : item.K == "sign" ? Signs.GetValueOrDefault(item.Sign ?? "") : spec.Model;
+            if (chosen is null) continue;
+            if (spec.Anchor != StreetAnchor.Kerb)
+            {   // at its own point: a node's piece kept by atNode, off the ridden carriageways and out of the mouths, a wall's by the lane rule only
+                var (fe0, fn0) = item.Face is { } f0 ? (Math.Sin(f0), Math.Cos(f0)) : Toward(roads, item.E, item.N);
+                if (lane?.Blocks(item.E, item.N, spec.RadiusM) == true || !Spaced(chosen, item.E, item.N, spec.GapM)
+                    || spec.Anchor == StreetAnchor.Node && (!(atNode ?? free)(item.E, item.N, spec.RadiusM) || zones.InMouth(item.E, item.N, spec.RadiusM)
+                        || ridden?.Near(item.E, item.N, spec.RadiusM) == true
+                        || taken.Any(t => Apart((item.E, item.N), (item.E, item.N), t.A, t.B) < spec.RadiusM + t.R))) continue;
+                placed.Add(new(chosen, item.E, item.N, fe0, fn0, item));
+                taken.Add(((item.E, item.N), (item.E, item.N), spec.RadiusM, index));
+                took?.Invoke((item.E, item.N), (item.E, item.N), spec.RadiusM);
+                continue;
+            }
+            var model1 = chosen;
             var kerb = roads.Nearest(item.E, item.N, MaxFromKerbM + 20);
             var paving = paved?.Nearest(item.E, item.N, OnPavingM + 20);
             if (paving is { } q && q.D > q.Reach + OnPavingM) paving = null;
-            if (model is null || kerb is null && paving is null) continue;
+            if (kerb is null && paving is null) continue;
             if (item.Sign == "no_entry" && item.Face is { } gate && ridden?.Nearest(item.E, item.N, 40) is { } r && r.D <= r.Reach + GateM
                 && Math.Abs(Math.Sin(gate) * r.Te + Math.Cos(gate) * r.Tn) >= Math.Cos(GateRad)) continue;
             // the line the piece stands beside: a kerb (reach: its half width), or a pedestrian street's middle (reach 0)
@@ -314,7 +368,8 @@ public static class StreetFurniture
             }
             (double E, double N) At(double along, double setback) => (pe + te * along + ne * (reach + setback), pn + tn * along + nn * (reach + setback));
             bool Clear(double e, double n, double r, bool busStop) => !roads.Near(e, n, r) && !zones.InMouth(e, n, r)
-                && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r) && (onPaving || paved?.Near(e, n, r) != true);
+                && !(busStop && zones.InZigZag(e, n, r, te, tn)) && free(e, n, r) && (onPaving || paved?.Near(e, n, r) != true)
+                && lane?.Blocks(e, n, r) != true;
             var bus = item.K == "bus_stop";
             // Does a piece of s stand clear here: every point along its length (SampleM apart at most, as free() and the zones are point
             // tests: between two, an obstacle may reach SampleM^2 / 8r inside, a few cm) off the roads, the mouths, a stop's zig-zags
@@ -329,11 +384,11 @@ public static class StreetFurniture
             void Put(string m, double along, StreetSpec s, double fe, double fn)
             {
                 var (e, n) = At(along, s.SetbackM);
-                placed.Add(new(m, e, n, fe, fn));
+                placed.Add(new(m, e, n, fe, fn, item));
                 taken.Add((At(along - s.HalfLenM, s.SetbackM), At(along + s.HalfLenM, s.SetbackM), s.RadiusM, index));
                 took?.Invoke(taken[^1].A, taken[^1].B, s.RadiusM);
             }
-            double? Room(StreetSpec s) => CrossingZones.Slide(a => Stands(a, s, bus) && At(a, s.SetbackM) is var (e, n) && Spaced(model, e, n, s.GapM), s.SlideM);
+            double? Room(StreetSpec s) => CrossingZones.Slide(a => Stands(a, s, bus) && At(a, s.SetbackM) is var (e, n) && Spaced(model1, e, n, s.GapM), s.SlideM);
             double? slide = null;
             if (kerb is { } k0 && k0.D >= OnCentreM && k0.D - k0.Reach <= MaxFromKerbM)
             {
@@ -348,13 +403,13 @@ public static class StreetFurniture
             }
             if (slide is not { } at) continue;
             var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
-            Put(model, at, spec, fe, fn);
+            Put(model1, at, spec, fe, fn);
             var modules = spec.CapPerModule > 0 ? Math.Clamp((item.Cap + spec.CapPerModule - 1) / spec.CapPerModule, 1, spec.MaxModules) : 1;
             for (int k = 1, count = 1; count < modules && k <= 2 * modules; k++)
             {
                 var along = at + (k + 1) / 2 * spec.ModuleM * (k % 2 == 1 ? 1 : -1);   // +m, -m, +2m, ...
                 var (e, n) = At(along, spec.SetbackM);
-                if (Stands(along, spec, bus) && Spaced(model, e, n, spec.ModuleM - 0.01)) { Put(model, along, spec, fe, fn); count++; }
+                if (Stands(along, spec, bus) && Spaced(model1, e, n, spec.ModuleM - 0.01)) { Put(model1, along, spec, fe, fn); count++; }
             }
             if (bus && item.Shelter == 1)
                 foreach (var a in new[] { ShelterAlongM, -ShelterAlongM })
@@ -369,6 +424,10 @@ public static class StreetFurniture
         }
         return placed;
     }
+
+    /// <summary>The unit direction (BNG) from (e, n) to the nearest road's centreline: a node piece's face when none is mapped.</summary>
+    static (double E, double N) Toward(LineIndex roads, double e, double n) =>
+        roads.Nearest(e, n, 40) is { D: > 1e-6 } k ? ((k.Pe - e) / k.D, (k.Pn - n) / k.D) : (0, 1);
 
     /// <summary>A kerb lamp keeps RowGapM along the kerb between its footprint (LampR: a hanging-basket lamp's baskets) and a stand row's
     /// ends, and never stands beside the row (in front of the stands): a lamp on the row's own footway, within RowAcrossM of its line.</summary>
