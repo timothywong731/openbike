@@ -186,6 +186,23 @@ def test_inferred_roof_runs_are_clear_of_mapped_buildings_and_each_other(index):
             assert list(tree.query(polygons[i], predicate="intersects")) == [i], b["id"]
 
 
+def test_os_infill_never_doubles_a_mapped_building(index):
+    """OS OpenMap Local plots (os-*) stand only where OSM and the roof runs have no building: each stands clear of every other
+    footprint, at the LiDAR's 3 m or more; and Chiswick High Road and King Street, where OSM maps few, have them."""
+    from shapely import STRtree
+    from worldbuild import os_buildings
+    blocks = [b for w in chunk_json(index, "world.json").values() for b in w["buildings"]]
+    polygons = [Polygon(b["footprint"]) for b in blocks]
+    tree = STRtree(polygons)
+    infill = [i for i, b in enumerate(blocks) if b["id"].startswith("os-")]
+    assert len(infill) > 2000
+    for i in infill:
+        assert polygons[i].is_valid and blocks[i]["height_m"] >= os_buildings.MIN_H_M, blocks[i]["id"]
+        assert list(tree.query(polygons[i], predicate="intersects")) == [i], blocks[i]["id"]
+    chiswick = [i for i in infill if 520424 <= polygons[i].centroid.x < 523200 and 178450 <= polygons[i].centroid.y < 178700]
+    assert len(chiswick) > 200
+
+
 def test_chunks_cover_every_road_point_and_hold_the_layers(graph, index):
     cs = index["chunks"]
     inside = lambda e, n: any(c["e0"] <= e < c["e1"] and c["n0"] <= n < c["n1"] for c in cs)

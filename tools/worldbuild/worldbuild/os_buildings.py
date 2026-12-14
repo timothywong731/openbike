@@ -8,7 +8,7 @@ Licence: Open Government Licence v3.0. Contains OS data (c) Crown copyright and 
 
 Merge (infill): OSM wins. An OS polygon is added only where OSM's buildings (every drawn one, extruded or not: a landmark stands in
 for some) and the area's other infill cover under OVERLAP of it (then trimmed clear of their walls); it is cut clear of every ridden
-road's corridor and drawn side street; it lies within NEAR_M of the network, as OSM's do; and the EA LiDAR (DSM - DTM p75 inside it)
+road's corridor, drawn side street, bridge and water; it lies within NEAR_M of the network, as OSM's do; and the EA LiDAR (DSM - DTM p75 inside it)
 stands it at least MIN_H_M: no structure there, no building (demolished since the survey, or a garage). Heights and bases come from the LiDAR as for an untagged OSM building.
 """
 import math
@@ -22,7 +22,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Polygon
 from shapely.ops import unary_union
 
-from . import buildings, chunks, net, osm as osmmod
+from . import buildings, chunks, net, osm as osmmod, roads
 
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "data" / "raw" / "os_openmap_local"
@@ -103,6 +103,18 @@ def osm_footprints(index):
     return [p for _, g, _ in osmmod.polygons({"elements": els}) for p in getattr(g, "geoms", [g]) if not p.is_empty]
 
 
+def decks(index, water):
+    """Water and OSM's bridge ways (any bridge=* way in the chunk index, at its width): OS draws a covered footbridge as a building
+    (Adams Plaza's over the dock, which W4's levels draw as a deck), so an OS outline is cut clear of them, never a block from the
+    dock floor."""
+    out = [Polygon(w["polygon"]).buffer(0) for w in water]
+    for el, _ in index:
+        t = el.get("tags", {})
+        if el["type"] == "way" and t.get("bridge", "no") != "no" and len(el.get("geometry", [])) >= 2:
+            out.append(LineString(osmmod._bng(el["geometry"])).buffer(roads.highway_width(t) / 2))
+    return out
+
+
 def plots(poly):
     """A block OS draws whole (a parade with its back ranges: up to 22 700 m2 on King Street) cut across its long axis into plots of
     at most PLOT_M, so each stands at its own LiDAR height and takes a frontage family's wall (3-40 m, 1 400 m2 at most); a smaller
@@ -128,7 +140,7 @@ def plots(poly):
 
 def parts(geom):
     """The polygons of geom less slivers (opened by SLIVER_M) of MIN_AREA_M2 or more."""
-    geom = geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre")
+    geom = geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre").intersection(geom)   # a mitre regrows past a sharp corner
     return [g for g in getattr(geom, "geoms", [geom]) if g.geom_type == "Polygon" and g.area >= MIN_AREA_M2]
 
 
@@ -156,7 +168,8 @@ def infill(c, shp=None):
     taken = osm_footprints(c["index"]) + [Polygon(b["footprint"]) for bs, arches in c["built"].values() for b in bs + arches]
     taken = STRtree([p if p.is_valid else p.buffer(0) for p in taken])
     blocked = STRtree(list(getattr(c["road_buf"], "geoms", [c["road_buf"]])) + [LineString(pts).buffer(chunks.highway_width(tags) / 2)
-                                                                               for tags, pts, _ in c["side"] if len(pts) >= 2])
+                                                                               for tags, pts, _ in c["side"] if len(pts) >= 2]
+                      + decks(c["index"], c["water"]))
     found = [(k, b) for k, b in read(bbox, shp, set(c["built"])) if b.area >= MIN_AREA_M2]
     near = STRtree([b for _, b in found]).query(list(getattr(c["net"], "geoms", [c["net"]])), predicate="dwithin",
                                                 distance=buildings.NEAR_M)[1] if found else []

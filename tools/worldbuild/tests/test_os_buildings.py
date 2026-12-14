@@ -88,8 +88,25 @@ def test_infill_adds_only_what_osm_lacks(monkeypatch):
     monkeypatch.setattr(ob, "osm_footprints", lambda index: [box(10, 10, 20, 20), box(100, 10, 110, 20)])
     monkeypatch.setattr(ob.buildings, "rise", lambda p, dtm, dsm: (5.0, 1.2 if p.bounds[0] >= 70 and p.bounds[0] < 90 else 9.4))
     osm_b = {"id": "osm-1", "footprint": [[100, 10], [110, 10], [110, 20], [100, 20]]}
-    c = {"built": {"0_0": ([osm_b], [])}, "index": [], "road_buf": LineString([(0, -50), (200, -50)]).buffer(4), "side": [],
+    c = {"built": {"0_0": ([osm_b], [])}, "index": [], "water": [], "road_buf": LineString([(0, -50), (200, -50)]).buffer(4), "side": [],
          "net": LineString([(0, 0), (200, 0)]), "dtm": [], "dsm": []}
     assert ob.infill(c, shp="unused") == 1
     added = c["built"]["0_0"][0][1]
     assert added["id"] == "os-B-0" and added["height_m"] == 9.4 and added["base_h"] == 5.0 and added["style"] == "brick"
+
+
+def test_a_covered_footbridge_is_no_block():
+    from worldbuild.geo import bng_to_wgs84
+    lat, lon = bng_to_wgs84([537570, 537570], [180345, 180440])
+    bridge = {"type": "way", "id": 704503449, "tags": {"highway": "footway", "bridge": "yes", "covered": "yes", "width": "8"},
+              "geometry": [{"lat": float(a), "lon": float(o)} for a, o in zip(lat, lon)]}
+    dock = {"polygon": [[537500, 180360], [537650, 180360], [537650, 180420], [537500, 180420]]}
+    got = ob.decks([(bridge, None)], [dock])
+    assert len(got) == 2 and got[1].contains(box(537567, 180380, 537573, 180400))
+
+
+def test_plots_of_a_block_never_overlap():
+    block = Polygon([(0, 0), (130, 3), (128, 40), (60, 22), (2, 35)])     # sharp corners: an opening's mitre regrows past them
+    got = ob.plots(block)
+    assert all(p.within(block.buffer(1e-6)) for p in got)
+    assert all(a.intersection(b).area < 1e-6 for i, a in enumerate(got) for b in got[i + 1:])
