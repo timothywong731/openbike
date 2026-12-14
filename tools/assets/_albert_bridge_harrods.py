@@ -1,9 +1,16 @@
-"""Harrods, Brompton Road (Historic England 1294346, II*): C.W. Stephens 1894-1905, pinky-buff Doulton terracotta over the whole block.
+"""Harrods, Brompton Road (Historic England 1294346, II*): C.W. Stephens 1894-1905, Doulton terracotta over the whole block.
 
 The list entry's Brompton Road elevation, bayed 2:4:3:3:3:4:2 with the nine-bay centre projecting: two lower storeys of display
-windows, three-storey giant pilasters over them, a cornice and balustrade, then the copper mansard attics (octagonal cupolas at the
-corners) and, over the centre, the attic storey, the segmental pediment over the three-bay arcade and the octagonal ribbed dome with
-its cupola. Hans Road, Hans Crescent and Basil Street carry the same storeys as plain bays of windows. No lettering.
+windows, three-storey giant pilasters over them, a cornice and balustrade, then the copper fish-scale mansard attics (octagonal
+cupolas at the corners) and, over the centre, the attic storey, the pediment over the three-bay arcade (its tympanum is the
+Britannia relief) and the octagonal ribbed dome with its pedimented dormers, oculi and cupola. Hans Road, Hans Crescent and Basil
+Street: banded walls between pilasters, grouped triple windows on bracketed sills, arched triple lights in the top storey. No lettering.
+
+Look from Wikimedia Commons photographs (look-only, never traced): "London, Harrods -- 2016 -- 4605.jpg" (the Hans Crescent
+corner: saturated orange-brown faience, verdigris only on the fish-scale mansards, terracotta cupolas and dome, grouped triple
+windows, arched triple lights under the cornice), "Harrods (2965297958).jpg" (the dome: terracotta tiles and ribs, shell-pedimented
+dormers, oculi; the low triangular pediment over the arcade) and "Harrods, London SW1 - geograph.org.uk - 1102343.jpg" (the
+Brompton Road front at night: the bay rhythm, the canopies, the dome's outline).
 
 Placed from the survey (OSM way 25739565, EA LiDAR 1 m): the front is OSM's Brompton Road edge (y 64-65 in the frame); the DSM's
 dome (54.2 m OD) stands 9.6 m behind it at x -2.5, the bay grid is 5.6 m from there (23 bays from x -72.5 to 56.3: the list entry's
@@ -19,13 +26,15 @@ from city_landmarks import lathe, prism, rod, solid
 from urban import KitMesh
 
 FINISH = {
-    "hr-terra": "d89f84", "hr-terra-lit": "e6b79c", "hr-terra-deep": "b07a64",   # pinky-buff Doulton terracotta
-    "hr-copper": "6e9f8b", "hr-copper-dark": "557f6f",                          # verdigris dome, cupolas, mansards
+    "hr-terra": "b87452", "hr-terra-lit": "cf8d68", "hr-terra-deep": "8f5a42",   # orange-brown Doulton faience (photos)
+    "hr-copper": "6e9f8b",                                                      # verdigris: the fish-scale mansards only
     "hr-awning": "2c4637", "hr-glass": "3f4f58", "hr-roof": "8b7f81",
 }
 GLASS = {"harrods"}
 INSCRIPTIONS = {"harrods": []}
-BUDGET = {"harrods": 15000}
+# 19000: a 145 x 150 m block, 350 m of side elevations in grouped triple windows and the 130 m Brompton Road front, all at hero-landmark
+# facet size (the route rides the whole front at 8 m)
+BUDGET = {"harrods": 19000}
 
 FRONT = [(-74.665, 64.126), (-9.32, 65.082), (14.703, 65.19), (58.225, 64.161)]   # OSM's Brompton Road edge, west to east
 BAY, X0, NBAYS = 5.6, -72.5, 23
@@ -106,10 +115,10 @@ def offset(pts, d):
     return out
 
 
-def cupola(m, x, y, z0, r, drum, cap, color="hr-terra"):
-    """An octagonal cupola: drum with dark openings, a ribbed copper cap, a small lantern and finial."""
+def cupola(m, x, y, z0, r, drum, cap):
+    """An octagonal terracotta cupola: drum with arched openings, a cap drawn up to a point, a pointed finial."""
     lathe(m, x, y, [(z0, r * 1.12), (z0 + .5, r * 1.12)], "hr-terra-lit", 8)
-    lathe(m, x, y, [(z0 + .45, r), (z0 + drum, r)], color, 8)
+    lathe(m, x, y, [(z0 + .45, r), (z0 + drum, r)], "hr-terra", 8)
     a = r * math.cos(math.pi / 8)
     for k in range(4):
         ang = k * math.pi / 2
@@ -117,9 +126,9 @@ def cupola(m, x, y, z0, r, drum, cap, color="hr-terra"):
         o = (x + a * math.cos(ang), y + a * math.sin(ang))
         panel(m, o, t, arch(-r * .25, r * .25, z0 + drum * .3, z0 + drum * .72, 3), -.1, .06, "hr-glass", True)
     z1 = z0 + drum
-    lathe(m, x, y, [(z1 - .05, r * 1.15), (z1 + .4, r * 1.15)], "hr-terra-lit", 8)
-    lathe(m, x, y, [(z1 + .35, r * 1.02), (z1 + cap * .45, r * .82), (z1 + cap * .8, r * .42), (z1 + cap, r * .12)], "hr-copper", 8)
-    rod(m, (x, y, z1 + cap - .1), (x, y, z1 + cap + r * .55), max(.06, r * .05), "gilt")
+    lathe(m, x, y, [(z1 - .05, r * 1.15), (z1 + .35, r * 1.15)], "hr-terra-lit", 8)
+    lathe(m, x, y, [(z1 + .3, r), (z1 + cap * .35, r * .9), (z1 + cap * .7, r * .45), (z1 + cap, r * .1)], "hr-terra-deep", 8)
+    m.beam((x, y, z1 + cap - .1), (x, y, z1 + cap + max(.6, r * .5)), max(.05, r * .045), "gilt", 4, tip=.008)
 
 
 def harrods(p):
@@ -130,6 +139,8 @@ def harrods(p):
     # ---- the block: the whole outline to the cornice, string courses and cornice all round --------------------------------------
     prism(m, outline, base, 30.0, "hr-terra")
     prism(m, offset(outline, .3), 17.8, 18.5, "hr-terra-lit")                                # over the two display storeys
+    for z in (13.45, 21.6, 24.6):                                                            # the banding between the storeys
+        prism(m, offset(outline, .12), z, z + .22, "hr-terra-lit")
     prism(m, offset(outline, .2), 27.9, 28.55, "hr-terra-deep")                              # frieze
     solid(m, [[(*q, z) for q in offset(outline, d)] for z, d in ((28.5, .25), (28.95, .75), (29.35, .75))], "hr-terra-lit")
     prism(m, offset(outline, .1), 29.3, 30.3, "hr-terra-lit")                                 # balustrade
@@ -193,34 +204,43 @@ def harrods(p):
                   dv - 1.2, dv + .5, "hr-terra")
             fbox(m, o, t, -.6, .6, dz + .5, 32.2, dv + .2, dv + .55, "hr-glass", True)
 
-    # ---- Hans Road, Hans Crescent, Basil Street: the same storeys as plain bays of windows --------------------------------------
+    # ---- Hans Road, Hans Crescent, Basil Street: pilasters, grouped triple windows on sills, arched triple lights at the top --------
     for a, b in zip(outline, outline[1:] + outline[:1]):
         length = math.dist(a, b)
         t = ((a[0] - b[0]) / length, (a[1] - b[1]) / length)          # reversed, so the frame's v points out of the block
-        if length < 4.0 or ((a[1] + b[1]) / 2 > 60 and t[0] > .9):   # the chamfers and the front (built above)
+        if length < 6.0 or ((a[1] + b[1]) / 2 > 60 and t[0] > .9):   # the chamfers and the front (built above)
             continue
-        k = max(1, int((length - 2.0) // 4.6))
+        k = max(1, int((length - 2.0) // 6.6))
+        w = (length - 2.0) / k
         for j in range(k):
-            o = (a[0] + (b[0] - a[0]) * (1.0 + (length - 2.0) * (j + .5) / k) / length,
-                 a[1] + (b[1] - a[1]) * (1.0 + (length - 2.0) * (j + .5) / k) / length)
-            fbox(m, o, t, -1.5, 1.5, g + .6, g + 4.0, -.2, .05, "hr-glass", True)
-            for z0, z1 in ((14.4, 16.9), (19.1, 21.1), (22.1, 24.1), (25.0, 27.0)):
-                fbox(m, o, t, -1.1, 1.1, z0, z1, -.2, .05, "hr-glass", True)
+            s = 1.0 + w * (j + .5)
+            o = (a[0] + (b[0] - a[0]) * s / length, a[1] + (b[1] - a[1]) * s / length)
+            for u in (-w / 2, w / 2) if j == k - 1 else (-w / 2,):
+                fbox(m, o, t, u - .4, u + .4, 18.45, 27.5, -.3, .28, "hr-terra")
+            fbox(m, o, t, -2.4, 2.4, g + .6, g + 4.0, -.2, .05, "hr-glass", True)
+            for z0, z1, sill in ((14.5, 17.0, False), (19.1, 21.4, True), (22.0, 24.3, True)):
+                fbox(m, o, t, -2.1, 2.1, z0, z1, -.2, .05, "hr-glass", True)
+                if sill:   # the triple lights' mullions and bracketed sill (the first floor is one broad light)
+                    for u in (-.7, .7):
+                        fbox(m, o, t, u - .08, u + .08, z0 + .03, z1 + .1, -.1, .1, "hr-terra-lit")
+                    fbox(m, o, t, -2.3, 2.3, z0 - .25, z0 + .05, -.1, .2, "hr-terra-lit")
+            for c in (-1.45, 0.0, 1.45):
+                panel(m, o, t, arch(c - .55, c + .55, 24.95, 26.6, 3), -.2, .05, "hr-glass", True)
 
     # ---- the pediment over the arcade, the corner turrets on the centre's balustrade -------------------------------------------
     a0, a1 = bx(ARCADE[0]), bx(ARCADE[-1] + 1)
     o, t = front_at((a0 + a1) / 2)
     hw = (a1 - a0) / 2 + .2
-    panel(m, o, t, segment(-hw, hw, 35.3, 3.4), PROJ - 1.5, PROJ + .2, "hr-terra-deep")   # the tympanum (Britannia's relief)
-    arc_out, arc_in = segment(-hw - .4, hw + .4, 35.2, 3.75, 8), segment(-hw - .4, hw + .4, 35.2, 3.75, 8, -.55)
-    panel(m, o, t, arc_out + arc_in[::-1], PROJ - 1.4, PROJ + .55, "hr-terra-lit")
+    panel(m, o, t, [(-hw, 35.3), (hw, 35.3), (0, 38.0)], PROJ - 1.5, PROJ + .2, "hr-terra-deep")   # the tympanum (Britannia's relief)
+    panel(m, o, t, [(-hw - .5, 35.2), (0, 38.45), (hw + .5, 35.2), (hw - .3, 35.2), (0, 37.85), (-hw + .3, 35.2)], PROJ - 1.4,
+          PROJ + .55, "hr-terra-lit")   # the raking cornice
     for x in (c0 + .2, c1 - .2):
         o, t = front_at(x)
         cx, cy = place(o, t, 0, PROJ - .6)
-        cupola(m, cx, cy, 35.3, .95, 2.0, 1.6)
+        cupola(m, cx, cy, 35.3, .7, 2.3, 2.0)
 
     # ---- the corner pavilions: copper mansards with segmental dormers, octagonal cupolas -----------------------------------------
-    for (x0, x1), (cx, top) in (((-72.6, bx(4)), (bx(1), 42.6)), ((bx(21), 56.6), (bx(22), 38.0))):
+    for (x0, x1), (cx, top) in (((-72.6, bx(4)), (bx(1), 42.6)), ((bx(21), 56.6), (bx(22), 39.0))):
         o0, t0 = front_at(x0)
         o1, t1 = front_at(x1)
         ring = lambda vf, vb: [place(o0, t0, 0, vf), place(o1, t1, 0, vf), place(o1, t1, 0, vb), place(o0, t0, 0, vb)]
@@ -236,7 +256,7 @@ def harrods(p):
         o, t = front_at(cx)
         px, py = place(o, t, 0, -6.0)
         drum = top - 35.0
-        cupola(m, px, py, 34.9, 2.6 if top > 38 else 1.8, drum * .55, drum * .45)
+        cupola(m, px, py, 34.9, 1.9 if top > 39 else 1.3, drum * .5, drum * .5)
 
     # ---- the dome: octagonal drum with arched lights, ribbed dome, cupola ------------------------------------------------------
     x, y = DOME
@@ -253,7 +273,7 @@ def harrods(p):
             (x + 6.05 * math.cos(ang + math.pi / 8), y + 6.05 * math.sin(ang + math.pi / 8), 43.55), .32, "hr-terra-lit")
     lathe(m, x, y, [(43.5, 6.6), (44.3, 6.6)], "hr-terra-lit", 8)
     prof = [(44.2, 6.2), (46.4, 5.8), (48.3, 4.7), (49.8, 3.1), (50.7, 1.7)]
-    lathe(m, x, y, prof, "hr-copper", 8)
+    lathe(m, x, y, prof, "hr-terra-deep", 8)              # terracotta tiles (photo), not copper
     for k in range(8):                                   # terracotta ribs on the dome's angles
         ang = k * math.pi / 4 + math.pi / 8
         pts = [(x + (r + .12) * math.cos(ang), y + (r + .12) * math.sin(ang), z) for z, r in prof]
@@ -266,7 +286,14 @@ def harrods(p):
         panel(m, o, t, [(-.8, 44.25), (.8, 44.25), (.8, 46.2)] + segment(.8, -.8, 46.2, .45, 3)[1:-1] + [(-.8, 46.2)],
               -1.0, 1.3, "hr-terra")
         fbox(m, o, t, -.45, .45, 44.8, 45.9, 1.15, 1.36, "hr-glass", True)
-    cupola(m, x, y, 50.5, 1.45, 1.9, 1.2)                 # lantern 50.5-53.6, finial to 54.4
+    for k in range(4):                                   # the oculi in cartouches on the diagonal faces
+        ang = k * math.pi / 2 + math.pi / 4
+        t = (math.sin(ang), -math.cos(ang))
+        o = (x + 4.4 * math.cos(ang), y + 4.4 * math.sin(ang))
+        ring = lambda r: [(r * math.cos(i * math.tau / 6), 48.2 + r * math.sin(i * math.tau / 6)) for i in range(6)]
+        panel(m, o, t, ring(.6), -.9, .45, "hr-terra-lit")
+        panel(m, o, t, ring(.36), .3, .52, "hr-glass", True)
+    cupola(m, x, y, 50.5, 1.3, 1.9, 1.6)                  # lantern 50.5-54.0, finial to 54.65
     return m
 
 
