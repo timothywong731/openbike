@@ -127,9 +127,22 @@ def test_cable_street_shadwell_has_empty_frontage(cw):
     assert any(f.kind == "empty_frontage" and 535000 <= f.e <= 535800 and 180600 <= f.n <= 181000 for f in cw)
 
 
+@pytest.fixture(scope="module")
+def hp():
+    return audit("hyde-park-loop")
+
+
 @needs_data
-def test_hyde_park_canopy_is_not_missing_buildings():
-    assert not [f for f in audit("hyde-park-loop") if f.kind == "empty_frontage" and f.severity == 3]
+def test_hyde_park_canopy_is_not_missing_buildings(hp):
+    assert not [f for f in hp if f.kind == "empty_frontage" and f.severity == 3]
+
+
+SERPENTINE_BRIDGE_WAYS = (574792157, 174625711)   # the cycleway and footway on the bridge the game raises
+
+
+@needs_data
+def test_the_games_raised_roads_are_drawn(hp):
+    assert not [f for f in hp if f.kind == "deck" and f.key in {f"way-{w}" for w in SERPENTINE_BRIDGE_WAYS}]
 
 
 @pytest.mark.skipif(not (WORLD / "routes.json").exists(), reason="needs game/world_data/london_p1/routes.json")

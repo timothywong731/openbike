@@ -181,19 +181,24 @@ def route_points(world: Path, route_id: str) -> list[tuple[float, float, float]]
     routes = {r["id"]: r for r in json.loads((world / "routes.json").read_bytes())}
     if route_id not in routes:
         raise SystemExit(f"unknown route '{route_id}'; routes: {', '.join(routes)}")
-    edges = {e["id"]: e for e in json.loads((world / "graph.json").read_bytes())["edges"]}
+    edges = {e["id"]: e for e in _edges(world)}
     return [(q["e"], q["n"], q["h"]) for seg in routes[route_id]["segments"]
             for q in edges[seg["edge"]]["points"][::seg["dir"]]]
 
 
 @lru_cache(maxsize=None)
+def _edges(world: Path) -> list[dict]:
+    return json.loads((world / "graph.json").read_bytes())["edges"]
+
+
+@lru_cache(maxsize=None)
 def _chunk(world: Path, cid: str):
-    """(terrain info, building footprints by id, trees) of a chunk, or None where the world has no such chunk."""
+    """(terrain info, building footprints by id, trees, roads) of a chunk, or None where the world has no such chunk."""
     f = world / "chunks" / cid / "world.json"
     if not f.exists():
         return None
     c = json.loads(f.read_bytes())
-    return c["terrain"], {b["id"]: b["footprint"] for b in c["buildings"]}, c["trees"]
+    return c["terrain"], {b["id"]: b["footprint"] for b in c["buildings"]}, c["trees"], c["roads"]
 
 
 def _chunks(world: Path, bbox):
@@ -240,9 +245,24 @@ def _sites(node):
             yield from _sites(v)
 
 
+def raised_roads(world: Path, bbox):
+    """The game's raised roads (bridge decks): segments of the chunk roads and the graph's ridden edges with an end over
+    DECK_GAP_M above the game's ground, buffered by half their width plus PLACED_PAD_M."""
+    e0, n0, e1, n1 = bbox
+    roads = [(r["width_m"], np.asarray(r["points"], dtype=float)[:, :3]) for _, _, c in _chunks(world, bbox) for r in c[3]]
+    roads += [(g["widthM"], np.asarray([(q["e"], q["n"], q["h"]) for q in g["points"]]))
+              for g in _edges(world) if any(e0 <= q["e"] <= e1 and n0 <= q["n"] <= n1 for q in g["points"])]
+    parts = []
+    for width, q in roads:
+        up = q[:, 2] - game_ground(world, q[:, :2]) > DECK_GAP_M   # NaN (no chunk) is never raised
+        for i in np.flatnonzero(up[:-1] | up[1:]):
+            parts.append(shapely.buffer(LineString(q[i:i + 2, :2]), width / 2 + PLACED_PAD_M))
+    return shapely.union_all(parts)
+
+
 def drawn(world: Path, bbox):
-    """What the game stands near the road: chunk footprints (replaced buildings too: their model stands on the footprint)
-    and the manifests' asset sites."""
+    """What the game stands near the road: chunk footprints (replaced buildings too: their model stands on the footprint),
+    the manifests' asset sites and the raised roads."""
     # ponytail: hand-placed game/world/london_p1/*.tscn content is not read; it sits at the Palace and
     # Trafalgar, where the spec's gaps are not
     feet = {i: f for _, _, c in _chunks(world, bbox) for i, f in c[1].items()}
@@ -250,7 +270,8 @@ def drawn(world: Path, bbox):
              for s in _sites(json.loads(f.read_bytes()))]
     return shapely.union_all(np.concatenate([
         shapely.buffer(shapely.make_valid([shapely.Polygon(f) for f in feet.values()]), PLACED_PAD_M),
-        shapely.buffer(shapely.points(np.asarray(sites, dtype=float).reshape(-1, 2)), SITE_RADIUS_M)]))
+        shapely.buffer(shapely.points(np.asarray(sites, dtype=float).reshape(-1, 2)), SITE_RADIUS_M),
+        [raised_roads(world, bbox)]]))
 
 
 def tree_mask(world: Path, bbox):
@@ -338,6 +359,8 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
         lidar.ensure(reach.bounds, raw / "lidar" / kind, kind, geom=reach)
     placed = drawn(world, reach.bounds)
     shapely.prepare(placed)
+    decks = raised_roads(world, reach.bounds)
+    shapely.prepare(decks)
     stops = shapely.points(pts[:, :2])
     lift = pts[:, 2] - game_ground(world, pts[:, :2])   # the street over the game's ground: 0 where the road is burned in
 
@@ -362,6 +385,11 @@ def audit(route_id: str, area: str = "london_p1", world: Path | None = None, raw
         on_route, at_way = nearest_points(line, way)
         e, n = at_way.x, at_way.y
         if way_kind(tags) == "deck":
+            # Samples on a road the game raises are drawn; a way mostly on one is the game's bridge, not a missing deck.
+            free = ~shapely.contains_xy(decks, s[:, 0], s[:, 1])
+            if free.sum() < len(s) / 2:
+                continue
+            s = s[free]
             gap = _median(_lidar(raw, "dsm", s) - game_ground(world, s))
             if sev := deck_severity(gap):
                 found.append(finding(e, n, "deck", sev, f"deck {gap:.1f} m over the game's ground (OSM way {wid})",
