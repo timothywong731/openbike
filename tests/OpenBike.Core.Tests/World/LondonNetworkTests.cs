@@ -70,10 +70,9 @@ public class LondonNetworkTests {
     var g = RoadGraph.Load(London.Data.Value.World);
     double Off(string id) => double.Hypot(g.Nodes[id].E - PalaceSite.MemorialE, g.Nodes[id].N - PalaceSite.MemorialN);
     var hub = g.Nodes.Keys.MinBy(Off)!;
-    var spur = g.Edges.Values.First(e => e.RoadName is "Spur Road");
     var ring = g.Edges.Values.First(e => e.RoadName is "Queens Gardens" && (e.From == hub || e.To == hub));
     var joint = ring.From == hub ? ring.To : ring.From;
-    Assert.Contains(joint, new[] { spur.From, spur.To });
+    var spur = g.Edges.Values.First(e => e.RoadName is "Spur Road" && (e.From == joint || e.To == joint));
     var plan = new RoutePlan("hub-test", "hub", [(spur.Id, spur.To == joint ? 1 : -1), (ring.Id, ring.To == hub ? 1 : -1)], spur.LengthM + ring.LengthM);
     var c = new NetworkCursor(g, plan, false);
     c.Advance(plan.LengthM - 150);

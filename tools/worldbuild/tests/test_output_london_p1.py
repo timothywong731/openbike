@@ -2,6 +2,7 @@
 and chunks that cover the roads."""
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -548,3 +549,5 @@ def test_the_palace_hub_joins_the_mall_constitution_hill_and_spur_road(graph):
     # Buckingham Gate is not asserted: no Part-A ride routes it; a later Part-B ride (chelsea-bridge-palace) brings it.
     mall = [e for e in graph["edges"] if e["id"].split("~")[0] == "the-mall"]
     assert sum(e["lengthM"] for e in mall) == pytest.approx(1021, abs=3)    # the Mall cut, not moved
+    # A hard cut would give pieces named the-mall-N / constitution-hill-N, whose base id Core doesn't recognise (it expects "~").
+    assert not [e["id"] for e in graph["edges"] if re.match(r"^(the-mall|constitution-hill)-\d", e["id"])]
