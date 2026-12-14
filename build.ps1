@@ -53,8 +53,8 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
 # single loop (no London) with no world life, or a route map with no London around the routes, so a missing file stops the build.
 # (The game itself still runs without overview.json, showing the roads alone, without markings.json, with the 0.11 shader lines and
 # kerbs, without vegetation.json, with no OSM hedges, beds or garden squares and species by place alone, without street_furniture.json,
-# with no post boxes, bus stops, cycle docks or signs, or without park_kit.json, with no kiosks, bandstands, fountains or telephone kiosks, or without levels.json,
-# with flat ground and no raised decks, stairs or sunken squares; the release must not.)
+# with no post boxes, bus stops, cycle docks or signs, without park_kit.json, with no kiosks, bandstands, fountains or telephone kiosks, or
+# without levels.json, with no raised decks, stairs or sunken-square walls and balustrades (the chunks' lowered ground stays); the release must not.)
 $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_park/lanes.json', 'regents_park/poi.json', 'regents_park/vegetation.json',
   'london_p1/graph.json', 'london_p1/routes.json', 'london_p1/chunks/index.json', 'london_p1/overview.json', 'london_p1/markings.json', 'london_p1/vegetation.json',
   'london_p1/street_furniture.json', 'london_p1/park_kit.json', 'london_p1/facades.json', 'london_p1/levels.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
