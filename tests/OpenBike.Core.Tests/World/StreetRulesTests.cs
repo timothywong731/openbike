@@ -99,7 +99,11 @@ public class StreetRulesTests
         Assert.Equal(4, ctx.Count);   // two ways, both sides; none on the cycle track
         Assert.Equal(("trunk", "shop", true), (StreetRules.At(ctx, 10, "l")!.Rc, StreetRules.At(ctx, 10, "l")!.Frontage, StreetRules.At(ctx, 10, "l")!.Tlrn));
         Assert.Equal("residential", StreetRules.At(ctx, 50, "r")!.Frontage);
-        Assert.Null(StreetRules.At(ctx, 90, "r"));
+        Assert.Equal("residential", StreetRules.At(ctx, 90, "r")!.Rc);   // the last street runs on over the cycle track to the edge's end
+        // a gap between runs (a junction, no lane line drawn) takes the run before it; an edge with no runs is a residential street
+        var gappy = MarkingsData.Parse("""{"ways":{"osm-1":{"hw":"primary"}},"edges":{"x":[{"from":20,"to":30,"way":"osm-1"},{"from":70,"to":75,"way":"osm-1"}]}}""");
+        Assert.All(new[] { 0.0, 50, 99 }, s => Assert.Equal("primary", StreetRules.At(StreetRules.Context(e, StreetFurnitureData.Empty, gappy), s, "l")!.Rc));
+        Assert.Equal("residential", StreetRules.At(StreetRules.Context(e, StreetFurnitureData.Empty, MarkingsData.Parse("{}")), 50, "l")!.Rc);
         // D's street_context wins, by the edge's id or its base road's (shifted)
         var data = StreetFurnitureData.Parse("""{"street_context":{"x":[{"s0":0,"s1":100,"side":"l","frontage":"civic","rc":"primary","b":"wcc"}]}}""");
         Assert.Equal("civic", Assert.Single(StreetRules.Context(e, data, markings)).Frontage);
@@ -194,5 +198,33 @@ public class StreetRulesTests
             p => p.Kind == BoundaryPieceKind.Corner);
         Assert.Equal(2, BoundarySections.Cut(new("heras-panel", 0, [[0, 0, 0], [7, 0, 0]], "rule:front"), (_, _) => true)
             .Count(p => p.Kind == BoundaryPieceKind.Section));
+    }
+}
+
+/// <summary>Plan section 1's audit on the built london_p1 world: about 73 of the 116 km of town roads had no furniture. Every Town road now
+/// takes the rules: its context covers it end to end and it is lit at the rule's pitch.</summary>
+public class LondonStreetRulesTests(Xunit.Abstractions.ITestOutputHelper output)
+{
+    [Fact]
+    public void TownRoads_AreCoveredAndLitEndToEnd()
+    {
+        if (!London.Available) return;
+        var ix = ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json")));
+        var edges = RoadGraph.Load(ix.World(File.ReadAllText(Path.Combine(London.Dir, "graph.json")),
+            File.ReadAllText(Path.Combine(London.Dir, "routes.json")))).Edges.Values.ToArray();
+        var markings = MarkingsData.Parse(File.ReadAllText(Path.Combine(London.Dir, "markings.json")));
+        var data = StreetFurnitureData.Parse(File.ReadAllText(Path.Combine(London.Dir, "street_furniture.json")));
+        double km = 0, lamps = 0;
+        foreach (var e in edges.Where(e => RoadDressings.For(e.RoadName) == RoadDressing.Town))
+        {
+            var ctx = StreetRules.Context(e, data, markings);
+            var covered = ctx.Where(c => c.Side == "l").Sum(c => Math.Min(c.S1, e.LengthM) - Math.Max(c.S0, 0));
+            Assert.True(covered > e.LengthM * 0.95, $"{e.Id}: context covers {covered:0} of {e.LengthM:0} m");
+            km += e.LengthM / 1000;
+            lamps += StreetRules.Edge(e, ctx, StreetRules.Rules.All).Count(i => i.K == "lamp");
+        }
+        output.WriteLine($"town roads {km:0.0} km, {lamps} rule lamps ({lamps / km:0} per km)");
+        Assert.True(km > 60, $"{km:0.0} km of town roads");
+        Assert.InRange(lamps / km, 22, 60);   // 28-45 m pitch, one side to both
     }
 }

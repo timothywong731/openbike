@@ -136,12 +136,20 @@ public static class StreetRules
         if (data.Context.TryGetValue(e.Id, out var own)) return own;
         if (e.Id != e.BaseId && data.Context.TryGetValue(e.BaseId, out var whole))
             return [.. whole.Select(s => s with { S0 = s.S0 - e.BaseOffsetM, S1 = s.S1 - e.BaseOffsetM }).Where(s => s.S1 > 0 && s.S0 < e.LengthM)];
-        if (!markings.Edges.TryGetValue(e.Id, out var runs)) return [];
+        // markings' runs by OSM way, each stretched to the next so the whole edge is covered (the runs stop short of junctions and
+        // where no lane line is drawn: 280 of Chiswick High Road's 1,513 m); an edge with none a residential street
+        var runs = (markings.Edges.GetValueOrDefault(e.Id) ?? []).Select(r => (r.From, Rc: RoadClass(markings.Way(r.Way).Hw)))
+            .Where(r => r.Rc is not null).OrderBy(r => r.From).ToList();
+        if (runs.Count == 0) runs.Add((0, "residential"));
         var list = new List<StreetStretch>();
-        foreach (var r in runs)
-            if (RoadClass(markings.Way(r.Way).Hw) is { } rc)
-                foreach (var side in new[] { "l", "r" })
-                    list.Add(new(r.From, r.To, side, rc is "residential" or "service" ? "residential" : "shop", rc, Tlrn: rc == "trunk"));
+        for (var i = 0; i < runs.Count; i++)
+        {
+            var (from, rc) = runs[i];
+            double s0 = i == 0 ? 0 : from, s1 = i + 1 < runs.Count ? runs[i + 1].From : e.LengthM;
+            if (s1 <= s0) continue;
+            foreach (var side in new[] { "l", "r" })
+                list.Add(new(s0, s1, side, rc is "residential" or "service" ? "residential" : "shop", rc!, Tlrn: rc == "trunk"));
+        }
         return list;
     }
 
