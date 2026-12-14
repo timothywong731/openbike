@@ -1,0 +1,12 @@
+{
+  "dir": "res://assets/models/urban/",
+  "frame": "tools/assets/levels_kit.py: runs span x 0..1 from the origin, centred in z (parapets and balustrade y 0..1.1 from the deck top; wall-coping y 0..0.35 from the wall top, 0.56 m across; stair-flight from the first riser's foot, 0.6 m rise, z +-1.5); deck-pier centred in x and z, origin at its top, y 0..-1",
+  "assets": [
+    { "name": "parapet-glass", "lod1": true },
+    { "name": "parapet-steel", "lod1": true },
+    { "name": "balustrade-stone", "lod1": true },
+    { "name": "wall-coping", "lod1": true },
+    { "name": "deck-pier", "lod1": true },
+    { "name": "stair-flight", "lod1": true }
+  ]
+}
