@@ -7,11 +7,15 @@ import json
 import math
 import random
 import struct
+import sys
 from pathlib import Path
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _variation  # noqa: E402  (the Mask UV map: art bible section 3, "Paint and state slots")
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/urban"
@@ -37,6 +41,10 @@ def linear(value):
 
 COLORS = {name: tuple(linear(int(hexcode[i:i+2], 16) / 255) for i in (0, 2, 4))
           for name, hexcode in PALETTE.items()}
+# Painted faces (art bible section 3): a face coloured with one of these names is white x occlusion and gets that paint slot in the
+# Mask UV map, so the game tints it per instance (street-palettes.json). Scripts may add names (a cavity shade of a paint).
+PAINTS = {"paint1": 1, "paint2": 2, "paint3": 3}
+COLORS.update({name: (1.0, 1.0, 1.0) for name in PAINTS})
 
 
 class KitMesh:
@@ -45,6 +53,7 @@ class KitMesh:
         self.faces = []
         self.finishes = []
         self.rng = random.Random(731)
+        self.masked = False   # write the Mask UV map even when no face is painted (all fixed), like the rest of its family
 
     def add(self, verts, faces, color, sheen=False):
         base = len(self.verts)
@@ -126,6 +135,10 @@ class KitMesh:
                 z = mesh.vertices[mesh.loops[li].vertex_index].co.z
                 contact = .82 + .18 * min(1, z/.45)
                 colors.data[li].color = (*(c*contact for c in COLORS[color]), 1)
+        slots = [PAINTS.get(color, 0) for color, _ in self.finishes]
+        if self.masked or any(slots):
+            for slot in sorted(set(slots)):
+                _variation.paint(mesh, slot, [i for i, s in enumerate(slots) if s == slot])
         return bpy.data.objects.new(name, mesh)
 
 

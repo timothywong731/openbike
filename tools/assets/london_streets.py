@@ -267,7 +267,9 @@ def main():
             bm.to_mesh(ob.data)
             bm.free()
             ob.data.update()
-            uv=ob.data.uv_layers.new(name="FinishCoordinates")
+            # the first UV map (an empty one when KitMesh wrote the Mask), so the Mask stays second: TEXCOORD_1
+            uv=ob.data.uv_layers[0] if ob.data.uv_layers else ob.data.uv_layers.new()
+            uv.name="FinishCoordinates"
             for face in ob.data.polygons:
                 axis=max(range(3),key=lambda j: abs(face.normal[j]))
                 for loop in face.loop_indices:
