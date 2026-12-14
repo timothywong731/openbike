@@ -120,11 +120,13 @@ def _node_bng(osm):
     return list(zip(map(float, e), map(float, nn)))
 
 
-def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gardens=(), blockers=()) -> list:
+def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gardens=(), blockers=(), kinds=("fence", "railing", "wall"),
+             tagged=False) -> list:
     """OSM fences, railings and walls (barrier ways, never one that is a building: the Bakerloo air shafts' wall rings) within max_dist_m
     of the road, and a park's or garden's (gardens: their polygons; a run within GARDEN_EDGE_M of one's edge) out to GARDEN_RAIL_M
     where the run's middle sees the road: the line to the road's nearest point crosses no building (blockers: footprint rings, as
-    the game draws them). Park Crescent Gardens' railings across Park Square from the Outer Circle. -> [[[e, n, h], ...]]."""
+    the game draws them). Park Crescent Gardens' railings across Park Square from the Outer Circle. -> [[[e, n, h], ...]]; kinds: the
+    barrier values taken; tagged: each run as {tags, id, pts} instead (boundaries.py keeps their types)."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(max_dist_m)
     far = road.buffer(GARDEN_RAIL_M).difference(near) if gardens else None
@@ -140,7 +142,7 @@ def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gard
 
     for el in osm["elements"]:
         t = el.get("tags", {})
-        if el["type"] != "way" or t.get("barrier") not in ("fence", "railing", "wall") or "building" in t:
+        if el["type"] != "way" or t.get("barrier") not in kinds or "building" in t:
             continue
         line = LineString(osmmod._bng(el["geometry"]))
         if clip is not None:
@@ -158,5 +160,6 @@ def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gard
                 xy = np.array(resample(list(seg.coords), step_m, closed=False))
                 h = elevation.sample(dtm, xy) if dtm is not None else np.zeros(len(xy))
                 h = np.where(np.isnan(h), 0.0, h)
-                out.append([[round(float(x), 2), round(float(y), 2), round(float(z), 3)] for (x, y), z in zip(xy, h)])
+                run = [[round(float(x), 2), round(float(y), 2), round(float(z), 3)] for (x, y), z in zip(xy, h)]
+                out.append({"tags": t, "id": el["id"], "pts": run} if tagged else run)
     return out
