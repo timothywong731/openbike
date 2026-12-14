@@ -1,1 +1,10 @@
-{"districts": [{"name": "west", "box": [517450, 179650, 525940, 181150], "families": ["WestHouse", "Parade"], "max_height_m": 22}]}
+{
+ "districts": [
+  {
+   "name": "west",
+   "box": [517450, 179650, 525940, 181150],
+   "families": ["WestHouse", "Parade"],
+   "max_height_m": 22
+  }
+ ]
+}
