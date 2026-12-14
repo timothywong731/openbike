@@ -94,7 +94,10 @@ Weights for each slot's states live in `street-palettes.json` `states`; rules (W
 
 | family | slot 0 | slot 1 | slot 2 |
 |---|---|---|---|
-| lamp | EV socket box (1 shown) | sticker band (1 shown) | |
+| lamp | EV socket box (1 shown) | sticker band (1 shown) | banner on `lamp-column-8-banner`'s arms (1 shown) |
+| signal | sticker band on the pole (1 shown) | visors: long hoods (0) / short cut-away hoods (1) | |
+| sign | sticker on the post or the plate's back (1 shown) | | |
+| name plate (`street-name-plate*`, palette `plate`) | the red postal district code (1 shown: `district-red`) | the name stand-in strokes (0 shown; 1 blank, for lettering the game adds) | |
 | bin | bag peeking out (1 shown) | stickers (1 shown) | |
 | cabinet | graffiti tag (1) | stickers (1) | |
 | eurobin | lid closed (0) / open (1) | overflow bags (1) | |
