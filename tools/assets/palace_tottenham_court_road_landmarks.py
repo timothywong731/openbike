@@ -12,7 +12,7 @@ Pass `-- <model> ...` after the script to build only those. Survey notes in cont
 
 Picks (model, OSM way, NHLE list entry, grade; the wiring task finalises this table):
   centre-point                41117907/628699078    (check)     (check)
-  charing-cross-road-books    40463232              (check)     (check)
+  charing-cross-road-books    96237045              (check)     (check)
   dominion-theatre            183366864             (check)     (check)
   dover-house                 1902531               1066101     I
   garrick-club                183362109             (check)     (check)
