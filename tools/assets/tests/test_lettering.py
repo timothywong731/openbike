@@ -109,3 +109,24 @@ def test_fit_never_exceeds_width(blender_run):
 def test_inscription_faces_the_street(blender_run):
     nx, ny, nz, xa, xn = map(float, blender_run(FACING_SNIPPET).split("@@")[1].splitlines()[0].split())
     assert ny < -.99 and xa < xn
+
+
+def test_empty_text_has_no_glyphs():
+    for text in ("", "  "):
+        with pytest.raises(ValueError, match="no glyphs"):
+            _lettering.outline(text, "sans", .3, .07)
+    with pytest.raises(ValueError, match="no glyphs"):
+        _lettering.inscription(None, "", 3.0, 0, 1, "white")
+
+
+def test_diagonal_pairs_gap_is_measured_level(blender_run):
+    # AV's nearest points sit at different heights: its whole-extent gap read 5.4 mm (0.74 px at 10 m) though it reads fine.
+    # Squeezed until the glyphs meet, the letters still raise or report no gap.
+    out = blender_run("import _lettering as L\n"
+                      "for t in ('AV', 'WAVE'): print('@@', L.outline(t, 'sans', .3, .07, log=False)[3])\n"
+                      "L.TRACKING['sans'] = .5\n"
+                      "try: print('@@', L.outline('AV', 'sans', .3, .07, log=False)[3])\n"
+                      "except ValueError as e: print('@@', -1, e)")
+    av, wave, squeezed = (float(line.split()[0]) for line in out.split("@@")[1:])
+    assert av * _lettering.PX_PER_M(10) >= 1 and wave * _lettering.PX_PER_M(10) >= 1, (av, wave)
+    assert squeezed <= 0
