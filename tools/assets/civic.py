@@ -679,6 +679,7 @@ def quadrant(m, p, name):
                         "white",
                         x + 0.21,
                         font="sans",
+                        cap=0.30,   # one size along Regent Street, shrunk only where a bay is too narrow
                     )
                 m.box(x, -0.18, g + 5.53, dx - 0.63, 0.42, 2.53, "glass")
                 m.box(x, -0.199, g + 0.19, dx - 0.56, 0.17, 0.39, c)
