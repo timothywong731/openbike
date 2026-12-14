@@ -146,7 +146,18 @@ async function load(button) {
 try {
   routes = await (await fetch("/stops")).json();
   routes.forEach(r => route.add(new Option(r.name,r.id)));
-  selectRoute();
+  const fromHash = () => {
+    const h = new URLSearchParams(location.hash.slice(1)), i = routes.findIndex(r => r.id === h.get("route"));
+    if (i < 0) return false;
+    route.selectedIndex = i;
+    selectRoute();
+    const m = Number(h.get("m")), at = points().findLastIndex(p => p.metres <= m);
+    slider.value = Math.max(0, at);
+    selectPoint();
+    return true;
+  };
+  if (!fromHash()) selectRoute();
+  addEventListener("hashchange", fromHash);
   route.onchange = selectRoute;
   slider.oninput = turn.onchange = selectPoint;
   buttons.forEach(b => b.onclick = () => load(b));

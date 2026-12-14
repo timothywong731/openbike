@@ -16,7 +16,7 @@ def test_lookup_in_primary_checkout_without_disclosing_other_keys(tmp_path, monk
 
 
 def test_reversed_route_positions_face_against_edge(tmp_path, monkeypatch):
-    monkeypatch.setattr(live, "NINE", ["example"])
+    monkeypatch.setattr(live, "ROUTE_IDS", ("example",))
     points = [dict(e=x, n=0, lat=51.5, lon=x / 10000) for x in range(0, 101, 5)]
     (tmp_path / "graph.json").write_text(json.dumps(dict(edges=[dict(id="e", points=points, roadName="Test")])))
     (tmp_path / "routes.json").write_text(json.dumps([dict(id="example", name="Test", segments=[dict(edge="e", dir=-1)])]))
@@ -24,6 +24,20 @@ def test_reversed_route_positions_face_against_edge(tmp_path, monkeypatch):
     assert [s["metres"] for s in stops] == [0, 25, 50, 75]
     assert stops[0]["lon"] == .01
     assert all(s["heading"] == 270 for s in stops)
+
+
+def test_live_url_is_local_and_rounds_metres():
+    assert live.live_url("canary-wharf", 1234.6) == "http://127.0.0.1:8769/#route=canary-wharf&m=1235"
+    assert live.live_url("richmond", 0, port=9000) == "http://127.0.0.1:9000/#route=richmond&m=0"
+
+
+def test_viewpoints_default_to_every_route(tmp_path):
+    points = [dict(e=x, n=0, lat=51.5, lon=x / 10000) for x in range(0, 101, 5)]
+    (tmp_path / "graph.json").write_text(json.dumps(dict(edges=[dict(id="e", points=points, roadName="Test")])))
+    (tmp_path / "routes.json").write_text(json.dumps(
+        [dict(id=i, name=i, segments=[dict(edge="e", dir=1)]) for i in ("a", "b")]))
+    assert live.ROUTE_IDS is None
+    assert [r["id"] for r in live.viewpoints(tmp_path)] == ["a", "b"]
 
 
 @pytest.mark.parametrize("value", ["http://tile.googleapis.com/v1/3dtiles/a", "https://other.example/v1/3dtiles/a",

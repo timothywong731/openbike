@@ -13,8 +13,11 @@ ROOT = Path(__file__).resolve().parents[3]
 WORLD = ROOT / "game/world_data/london_p1"
 TILES = "https://tile.googleapis.com"
 TILE_PUNCTUATION = {c: c for c in "-_.~+="}
-NINE = ("canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond",
-        "barnes", "albert-bridge", "inner-circle")
+ROUTE_IDS = None  # None means every route in routes.json, in file order
+
+
+def live_url(route_id, along_m, port=8769):
+    return f"http://127.0.0.1:{port}/#route={route_id}&m={round(along_m)}"
 
 
 def api_key(root=ROOT):
@@ -40,7 +43,7 @@ def viewpoints(world=WORLD):
     edges = {e["id"]: e for e in json.loads((world / "graph.json").read_bytes())["edges"]}
     routes = {r["id"]: r for r in json.loads((world / "routes.json").read_bytes())}
     result = []
-    for name in NINE:
+    for name in ROUTE_IDS or routes:
         route, points = routes[name], []
         along = 0.0
         for seg in route["segments"]:
