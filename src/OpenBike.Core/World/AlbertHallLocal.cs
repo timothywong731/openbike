@@ -29,26 +29,26 @@ public static partial class AlbertHallLocal
 
     /// <summary>The guards both districts share: a wall 3-40 m wide of a brick building (not modern or civic), no church, school,
     /// station, office, hotel or pub, no institution by name, no named block (a court, house or tower) unless a shop's own building
-    /// (a bank or shop OSM names), not flats over shops, and no shop building over 1 400 m² (a shopping centre's or an arcade's front;
-    /// flats and houses are exempt, as the mansion blocks are bigger).</summary>
+    /// (a bank or shop OSM names), not flats over shops, no shop building over 1 400 m² (a shopping centre's or an arcade's front;
+    /// flats and houses are exempt, as the mansion blocks are bigger) and no grocer over 500 m² (a supermarket).</summary>
     static bool Taken(Building b, FacadeTags? tags, double width) =>
         width is >= 3 and <= 40 && b.Style is not ("modern" or "civic") && tags?.Shop != "pub" &&
-        (Home(tags) || Area(b.Footprint) <= 1400) &&
+        (Home(tags) || Area(b.Footprint) <= 1400) && !(tags?.Shop == "grocer" && Area(b.Footprint) > 500) &&
         tags?.Use is not ("church" or "chapel" or "school" or "college" or "university" or "train_station" or "fire_station" or "office"
             or "hotel" or "industrial" or "garage" or "garages" or "shed" or "shelter" or "civic") &&
         !Institution().IsMatch(b.Name) && (Trade(tags) && !Home(tags) || !Block().IsMatch(b.Name));
 
-    /// <summary>ChiswickParade on Chiswick High Road and King Street (5.4 m plots), shops, untagged buildings and the houses between
-    /// them: 4.7-8.6 m King Street's two-storey shop cottage (0); to 11.8 m the three-storey red-brick parade (1) or, in a third of the
-    /// 80 m cells, the stock one (2); to 16 m the four-storey gabled oriel parade (3). Each stretches at most 1.19 or squashes to 0.61
-    /// (the cottage's ridge, 7.75 m, over a 4.7 m house).</summary>
+    /// <summary>ChiswickParade on Chiswick High Road and King Street (5.4 m plots), shops and untagged buildings (houses keep the shared
+    /// rules: every elevation has a shopfront): 4.7-8.6 m King Street's two-storey shop cottage (0); to 11.8 m the three-storey
+    /// red-brick parade (1) or, in a third of the 80 m cells, the stock one (2); to 16 m the four-storey gabled oriel parade (3).
+    /// Each stretches at most 1.19 or squashes to 0.61 (the cottage's ridge, 7.75 m, over a 4.7 m shop).</summary>
     public static (LondonBay Bay, int? Elevation, double Pitch)? Chiswick(Building b, FacadeTags? tags, string road, double east,
         double north, double width, uint seed)
     {
         const double pitch = 5.4;
         var h = b.HeightM;
         if (h is < 4.7 or >= 16 || !Taken(b, tags, width) || tags?.Street is not ("Chiswick High Road" or "King Street") ||
-            !(Trade(tags) || Home(tags) || tags?.Use is null)) return null;
+            !(Trade(tags) || tags?.Use is null)) return null;
         return (LondonBay.ChiswickParade, h < 8.6 ? 0 : h < 11.8 ? Cell(east, north) ? 2 : 1 : 3, pitch);
     }
 

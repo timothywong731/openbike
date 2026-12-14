@@ -39,7 +39,7 @@ public class W5AlbertHallTests
     }
 
     [Theory]
-    [InlineData("osm-205145219", "chiswick-king-street", LondonBay.ChiswickParade, 0)]   // a two-storey Chiswick High Road shop
+    [InlineData("osm-205748426", "chiswick-king-street", LondonBay.ChiswickParade, 0)]   // a two-storey Chiswick High Road shop, 80 m²
     [InlineData("osm-1004225146", "chiswick-king-street", LondonBay.ChiswickParade, 0)]  // King Street's two-storey shop row
     [InlineData("osm-205143224", "chiswick-king-street", LondonBay.ChiswickParade, 1)]   // a three-storey Chiswick High Road parade
     [InlineData("osm-205145200", "chiswick-king-street", LondonBay.ChiswickParade, 2)]   // ... in a stock-brick cell
@@ -75,7 +75,9 @@ public class W5AlbertHallTests
     [InlineData("osm-205748412")]   // Chiswick's old fire station
     [InlineData("osm-148066400")]   // a King Street shopping centre's store, 1 500 m²
     [InlineData("osm-151790043")]   // the arcade on Kensington High Street, 1 900 m²
-    public void Churches_civic_buildings_and_big_stores_keep_the_shared_rules(string id)
+    [InlineData("osm-205145219")]   // a Chiswick High Road supermarket, 1 085 m²
+    [InlineData("osm-1585560921")]  // a King Street house (use=house, no shop): every parade elevation has a shopfront
+    public void Churches_civic_buildings_big_stores_and_houses_keep_the_shared_rules(string id)
     {
         if (!London.Available) return;
         var (b, walls) = Walled(id);
