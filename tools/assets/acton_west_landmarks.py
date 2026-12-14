@@ -13,6 +13,7 @@ Picks, by local recognisability first (what a rider would say "I'm at the X" by)
 (OSM way, NHLE list entry, grade; "-" where not listed). Other waves hold Acton High Street east of Gunnersbury Lane (ealing), Acton
 Town station, the Old Pack Horse, Chiswick's old fire station and police station and Rivercourt Methodist Church (albert-hall), and
 Hammersmith Broadway and Kew Bridge station (barnes, richmond).
+  red-lion-and-pineapple      1580241909   -        -     the red brick corner pub at Gunnersbury Lane and Acton High Street (no pub name lettered)
   kew-bridge-court            23729672     -        -     the white curved-end nine-storey block over Kew Bridge Road (Kew)
   fountain-leisure-centre     23729643     -        -     the leisure centre's arched pool hall on Chiswick High Road (Kew)
   our-lady-of-grace-chiswick  840980021    1096073  II    John Kelly's 1886 red brick church and bell tower, Chiswick High Road
