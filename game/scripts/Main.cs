@@ -545,7 +545,8 @@ public partial class Main : Control {
       + "ElevenLabs' sound-effects terms, not as standalone files; every file and prompt is listed under ASSET SOURCES below.\n"
       + "\nMUSIC\nSupplied by the OpenBike owner\n"
       + "\nASSET SOURCES IN FULL (game/assets/SOURCES.md)\n" + Godot.FileAccess.GetFileAsString("res://assets/SOURCES.md")
-      + "\n\nFONT: Nunito (SIL Open Font License 1.1)\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
+      + "\n\nFONTS: Nunito (HUD), Cinzel and Fira Sans (landmark lettering), SIL Open Font License 1.1\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/OFL.txt")
+      + "\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/Cinzel-OFL.txt") + "\n" + Godot.FileAccess.GetFileAsString("res://assets/fonts/FiraSans-OFL.txt")
       + "\n\nGODOT ENGINE\n" + Engine.GetLicenseText() + "\n\nTHIRD-PARTY COPYRIGHT NOTICES\n" + GodotCopyrights() + "\n\nTHIRD-PARTY LICENCE TEXTS\n" + GodotLicenses();
     _creditsText = text; Ui.Sfx("ui_open");
     var col = new VBoxContainer { CustomMinimumSize = new Vector2(860, 0) }; col.AddThemeConstantOverride("separation", 10);

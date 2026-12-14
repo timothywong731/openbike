@@ -477,7 +477,8 @@ def foreign(m, p):
 
 
 def bank(m, survey):
-    from district_landmarks import pediment, inscription
+    from _lettering import inscription
+    from district_landmarks import pediment
     from city_landmarks import scaled
 
     ring, core = survey["outline"], survey["core"]
@@ -613,19 +614,20 @@ def bank(m, survey):
         )
 
 
-# OSM shop names at the curved street edges, keyed by elevation and bay.
+# Generic trade names, not real shops, at the curved street edges, keyed by elevation and bay.
 QUADRANT_SIGNS = {
-    "quadrant-air": {(0, 1): "VUORI"},
-    "quadrant-victory": {(0, 1): "JO MALONE", (2, 3): "THEORY"},
-    "quadrant-north": {(5, 1): "CREED"},
-    "quadrant-piccadilly": {(3, 1): "FANATICS"},
-    "quadrant-return": {(1, 1): "PIQUADRO", (1, 4): "WHITTARD"},
+    "quadrant-air": {(0, 1): "SPORTSWEAR"},
+    "quadrant-victory": {(0, 1): "PERFUMERS", (2, 3): "TAILORS"},
+    "quadrant-north": {(5, 1): "FRAGRANCE"},
+    "quadrant-piccadilly": {(3, 1): "SPORTS"},
+    "quadrant-return": {(1, 1): "LEATHER GOODS", (1, 4): "TEA MERCHANTS"},
 }
 
 
 def quadrant(m, p, name):
     """Portland shop podium, repeated sash bays, eaves and slate dormers along the Quadrant."""
-    from district_landmarks import dome, pediment, inscription
+    from _lettering import inscription
+    from district_landmarks import dome, pediment
 
     g, t, ring = p["ground"], p["eaves"], p["outline"]
     hotel = 290406000 in p["ways"]
@@ -676,6 +678,8 @@ def quadrant(m, p, name):
                         g + 4.49,
                         "white",
                         x + 0.21,
+                        font="sans",
+                        cap=0.30,   # one size along Regent Street, shrunk only where a bay is too narrow
                     )
                 m.box(x, -0.18, g + 5.53, dx - 0.63, 0.42, 2.53, "glass")
                 m.box(x, -0.199, g + 0.19, dx - 0.56, 0.17, 0.39, c)
@@ -755,7 +759,8 @@ def quadrant(m, p, name):
 
 def victoria(m, p):
     """Victoria Place elevation, projecting train shed gables and glazed cab canopy."""
-    from district_landmarks import clock, pediment, inscription
+    from _lettering import inscription
+    from district_landmarks import clock, pediment
 
     g, t = p["ground"], p["eaves"]
     for i, (a, b) in edges(p["outline"]):
@@ -840,7 +845,7 @@ def victoria(m, p):
                         8,
                     )
             m.box(0, -6.37, g + 4.96, 13.28, 0.77, 1.82, "navy")
-            inscription(m, "VICTORIA", 9.89, -6.78, g + 5.85, "white")
+            inscription(m, "VICTORIA", 9.89, -6.78, g + 5.85, "white", font="sans")
 
 
 def nova(m, p):

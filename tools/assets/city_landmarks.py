@@ -547,7 +547,7 @@ def main():
     for name, key, make in LANDMARKS:
         if only and name not in only:
             continue
-        export(name, make(False), 20000, SURVEY[key]["bearing"])
+        export(name, make(False), 20500 if name == "bank-of-england" else 20000, SURVEY[key]["bearing"])
 
 
 if __name__ == "__main__":
