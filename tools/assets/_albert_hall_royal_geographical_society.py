@@ -23,7 +23,7 @@ Heights from the EA 1 m LiDAR (albert_hall_survey.json, the DSM sampled across t
 cornice at about 32; the east wing's ridge 35.6 and its street block 27 to 30.3; the 1928-30 wing's cornice 28.6 and the hip of
 its roof 30.45; the hall's ridge 33.4; the rear flat roofs 30.4; the pavilion's canopy 23.4. The survey's top, 44.68 m OD, is
 the great central stack (one 1 m cell at frame (-20.8, -0.8), 6 m over the ridge, as tall as the Commons photographs show it);
-the other stacks from their DSM peaks (39.6-41.3). Ground: Kensington Gore and the forecourt at 19.9-20.2, Exhibition Road at
+the other stacks from their DSM peaks (37.4-41.3). Ground: Kensington Gore and the forecourt at 19.9-20.2, Exhibition Road at
 19.0-19.3; the DTM dips to 16.5 in the basement area before the centre, so the walls and a brick plinth go down to 16.23.
 
 Proportions from the list entry and look-only Wikimedia Commons and Geograph photographs, not traced or measured:
@@ -44,7 +44,7 @@ INSCRIPTIONS = [
                    "ShackletonStatue.JPG and At London 2025 870.jpg, look-only"),
 ]
 PALETTE = {"rgs-brick": "b5553a", "rgs-rubbed": "c97452", "rgs-brick30": "8e4436", "rgs-plinth": "773a2c", "rgs-tile": "57514f",
-           "rgs-lead": "959b94", "rgs-paint": "eee8dc", "rgs-bronze": "55564f", "rgs-cut": "8a8072", "rgs-zinc": "5f5e5d",
+           "rgs-lead": "959b94", "rgs-paint": "eee8dc", "rgs-bronze": "59504e", "rgs-cut": "8a8072", "rgs-zinc": "5f5e5d",
            "rgs-door": "2e4b50", "rgs-shadow": "3b2a27"}
 
 GN, GE = 19.95, 19.1      # m OD: Kensington Gore and the forecourt; Exhibition Road
@@ -109,8 +109,8 @@ def build(p):
         box(m, x - wx / 2 - .16, x + wx / 2 + .16, y - wy / 2 - .16, y + wy / 2 + .16, top - .6, top - .3, "rgs-plinth")
         box(m, x - wx / 2 - .06, x + wx / 2 + .06, y - wy / 2 - .06, y + wy / 2 + .06, top - .32, top, "rgs-brick")
 
-    def cross(x, y, z, w, h, trim="rgs-rubbed", arch=0):
-        """A cross window with leaded lights: a rubbed-brick surround, glass, a white mullion and transom."""
+    def cross(x, y, z, w, h, trim="rgs-paint", arch=0):
+        """A cross window with leaded lights: a white-painted sash frame, glass, a white mullion and transom."""
         opening(m, x, y, z, w, h, "glass", arch=arch, trim=trim)
         box(m, x - .035, x + .035, y - .1, y - .035, z + .1, z + h - .12, "rgs-paint")
         if h > 1.2:
@@ -224,15 +224,15 @@ def build(p):
         opening(m, c - 1.3, -.3, GN, 1.5, 3.2, "rgs-door", arch=8, trim="rgs-paint")
         opening(m, c + 1.3, -.3, GN, 1.7, 3.3, "rgs-brick", arch=8, trim="rgs-rubbed")
         # the balcony: a deep white cove, the slab, turned balusters, a rail
-        slab_x(m, [(-.25, GN + 4.0), (-.25, GN + 4.85), (-1.55, GN + 4.85), (-1.55, GN + 4.6), (-.6, GN + 4.1)],
-               c - a - .33, c + a + .33, "rgs-paint")
-        n = 24
+        bl, br = -w / 2 + .3, c + a + .4              # from the east corner to just west of the gable bay (~9 m)
+        slab_x(m, [(-.25, GN + 4.0), (-.25, GN + 4.85), (-1.55, GN + 4.85), (-1.55, GN + 4.6), (-.6, GN + 4.1)], bl, br, "rgs-paint")
+        n = round((br - bl) / .29)
         for k in range(1, n):
-            x = c - a - .2 + (2 * a + .4) * k / n
+            x = bl + .13 + (br - bl - .26) * k / n
             box(m, x - .045, x + .045, -1.47, -1.38, GN + 4.84, GN + 5.75, "rgs-paint")
-        for s in (-1, 1):
-            box(m, c + s * (a + .2) - .1, c + s * (a + .2) + .1, -1.5, -.25, GN + 4.8, GN + 5.85, "rgs-paint")
-        box(m, c - a - .28, c + a + .28, -1.52, -1.33, GN + 5.74, GN + 5.86, "rgs-paint")
+        for x in (bl + .13, br - .13):
+            box(m, x - .1, x + .1, -1.5, -.25, GN + 4.8, GN + 5.85, "rgs-paint")
+        box(m, bl + .05, br - .05, -1.52, -1.33, GN + 5.74, GN + 5.86, "rgs-paint")
         # the rest of the wing's front: windows and a round window either side
         for x in (c - a - 1.15, c + a + 1.35):
             cross(x, 0, GN + 1.0, 1.0, 3.2)
@@ -295,7 +295,7 @@ def build(p):
 
     def niche(xc, g, name, kind):
         """A classical stone niche in wall coordinates (-y out), its figure on a lettered pedestal block."""
-        z0, top = 23.4, 28.6
+        z0, top = g + 2.9, 28.6
         zs = z0 + 1.15
         box(m, xc - 1.2, xc + 1.2, -.55, .02, z0, z0 + .5, "portland")                               # the apron
         box(m, xc - 1.05, xc + 1.05, -.45, .04, z0 + .45, zs - .45, "portland")
