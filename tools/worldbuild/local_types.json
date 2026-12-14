@@ -53,6 +53,12 @@
    "box": [518300, 175560, 519420, 178420],
    "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
    "max_height_m": 16
+  },
+  {
+   "name": "cable-street",
+   "box": [533950, 180740, 536360, 181080],
+   "families": ["CableTerrace", "StepneyWalkup", "StepneyDeck"],
+   "max_height_m": 19.5
   }
  ]
 }

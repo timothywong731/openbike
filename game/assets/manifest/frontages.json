@@ -1156,6 +1156,120 @@
    ]
   },
   {
+   "bay": "CableTerrace",
+   "width": 4.6,
+   "files": [
+    {
+     "file": "cable-georgian",
+     "height": 10.21,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.15
+    },
+    {
+     "file": "cable-georgian-shop",
+     "height": 10.51,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.45
+    },
+    {
+     "file": "cable-corner-pub",
+     "height": 10.66,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.6
+    },
+    {
+     "file": "cable-victorian-shop",
+     "height": 12.81,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 11.75
+    }
+   ]
+  },
+  {
+   "bay": "StepneyWalkup",
+   "width": 9.0,
+   "files": [
+    {
+     "file": "stepney-walkup",
+     "height": 13.8,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 4,
+     "eaves": 11.85
+    },
+    {
+     "file": "stepney-walkup-stair",
+     "height": 13.8,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 4,
+     "eaves": 11.85
+    },
+    {
+     "file": "stepney-walkup-five",
+     "height": 16.65,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 5,
+     "eaves": 14.7
+    },
+    {
+     "file": "stepney-walkup-cream",
+     "height": 16.65,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 5,
+     "eaves": 14.7
+    }
+   ]
+  },
+  {
+   "bay": "StepneyDeck",
+   "width": 7.2,
+   "files": [
+    {
+     "file": "stepney-deck-three",
+     "height": 9.56,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 3,
+     "eaves": 8.8
+    },
+    {
+     "file": "stepney-deck-maisonette",
+     "height": 12.46,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 11.7
+    },
+    {
+     "file": "stepney-deck-brown",
+     "height": 12.46,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 11.7
+    },
+    {
+     "file": "stepney-deck-five",
+     "height": 15.36,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 5,
+     "eaves": 14.6
+    }
+   ]
+  },
+  {
    "bay": "RichmondParade",
    "width": 5.0,
    "files": [

@@ -48,6 +48,10 @@ public enum LondonBay
     // W5 ealing-broadway-trafalgar-square
 
     // W5 task-10 (R1, R2)
+    // W5 palace-limehouse (R1)
+    CableTerrace,
+    StepneyWalkup,
+    StepneyDeck,
 
     // W5 task-11 (R3)
 
