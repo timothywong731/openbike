@@ -5,7 +5,7 @@ and covent-garden entries and PalaceTottenhamCourtRoadLocal pick them).
   (Denmark, Litchfield, Newport, West, Old Compton, Moor and Manette Streets). Shopfronts between stone piers under console
   brackets on every ground floor. 0: four storeys of late-Victorian red brick over the shop, stone sill bands and buff terracotta
   lintel bands, under a two-tier shaped (Flemish) gable; 1: three storeys of red brick, the top one of arched windows in terracotta
-  voussoirs, a brick pier with stone quoins at the unit's end, a coped parapet; 2: the stock-brick range with white segmental window
+  voussoirs, stone piers at the unit's ends, a coped parapet; 2: the stock-brick range with white segmental window
   heads, two storeys under a slate mansard with dormers, over a music shop (Denmark Street's fronts); 3: three storeys of the banded
   red brick under a slate mansard, over a cafe.
 - CoventGardenShop (5.4 m bay, three windows): Bedford, Garrick and east Cranbourn Streets, New Row, Rose and Floral Streets,
@@ -22,13 +22,13 @@ names.
 import math
 
 from _frontages_albert_bridge import balconette, shaped_gable
+from _frontages_barnes import quoins
 from frontages import Bay
 
 CCR_W = 6.0
 CG_W = 5.4
 CCR_XS = (-1.9, 0, 1.9)
 CG_XS = (-1.6, 0, 1.6)
-ARCH_XS = (-2.05, -.35, 1.35)   # clear of the pier at the unit's end
 
 
 def shopfront(b, display, pier="stone"):
@@ -88,7 +88,7 @@ def ccr_red(upper, roof, display):
 
 def ccr_arched():
     """Three storeys of red brick over a cafe: the top floor's arched windows in terracotta voussoirs over a terracotta sill band, a
-    brick pier with stone quoins at the unit's end, a cornice and coped brick parapet."""
+    stone pier at each of the unit's ends, a cornice and coped brick parapet."""
     w, z0, pitch, upper = CCR_W, 4.55, 3.2, 3
     top_h = 1.45
     cornice = z0 + (upper-1)*pitch + top_h + .9
@@ -98,20 +98,15 @@ def ccr_arched():
         z = z0 + k*pitch
         if k == upper-1:
             b.band(z-.34, .12, .21, "terra", inset=.024, back=.016)
-            for x in ARCH_XS:
+            for x in CCR_XS:
                 b.arched_sash(x, z, 1.1, top_h)
             continue
         h = 2.1 if k == 0 else 1.9
         b.band(z-.34, .1, .19, "stone", inset=.024, back=.016)
         b.band(z+h+.06, .14, .17, "sandstone", inset=.024, back=.016)
-        for x in ARCH_XS:
+        for x in CCR_XS:
             b.sash(x, z, 1.1, h, rows=3, lintel=False)
-    # The pier at the unit's end, brick with stone quoins, from the shop's band to the cornice.
-    px = w/2 - .25
-    b.box(px, .1, 4.1, .49, .2, cornice-4.1+.05, "brick")
-    n = int((cornice-4.4)/.62)
-    for i in range(n):
-        b.box(px, .2, 4.4+i*.62, .46 if i % 2 else .32, .05, .3, "stone")
+    quoins(b, 4.1, cornice+.05, "stone", size=.36)   # stone piers at the unit's ends, from the shop's band to the cornice
     b.cornice(cornice)
     b.roof("parapet")
     b.rows = 1 + upper

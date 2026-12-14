@@ -11,35 +11,47 @@ public static class PalaceTottenhamCourtRoadLocal
         "osm-172645316", "osm-96237045", "osm-139810507", "osm-40463234", "osm-183362109", "osm-140469329", "osm-1902531",
         "osm-31119923", "osm-109555", "osm-1083568906", "osm-425013598"];
 
-    /// <summary>Churches, stations, theatres, pubs, the hand-surveyed WestLondon.Sites fronts (the Porcupine) and any landmark a
-    /// model replaces keep their own fronts.</summary>
-    static bool Kept(Building b, FacadeTags? tags, double width) =>
+    /// <summary>Churches, stations, theatres (by use or by name: facades.json tags none), pubs, stone fronts (OSM's material, or a
+    /// listed building whose masonry is stone), the hand-surveyed WestLondon.Sites fronts (the Porcupine) and any landmark a model
+    /// replaces keep their own fronts.</summary>
+    static bool Kept(Building b, FacadeTags? tags, double width, uint seed) =>
         width < 3 || b.Style == "civic" || Named.Contains(b.Id) || WestLondon.Sites.ContainsKey(b.Id) ||
-        NearbySite.ReplacedBy("london_p1", b.Id) is not null || tags?.Material == "glass" || tags?.Shop == "pub" ||
-        tags?.Use is "church" or "train_station" or "theatre" or "pub";
+        NearbySite.ReplacedBy("london_p1", b.Id) is not null || b.Name.Contains("Theatre") || b.Name.Contains("Coliseum") ||
+        tags?.Material is "glass" or "stone" || tags?.Shop == "pub" || tags?.Use is "church" or "train_station" or "theatre" or "pub" ||
+        tags is { Listed: true } && LondonFacades.Masonry(tags, seed, b.HeightM) == LondonMasonry.Stone;
 
-    /// <summary>CharingCrossRoad, 6-24 m (6 m bays): under 15 m the red-brick block with its arched top floor (1) or, under a
-    /// mansard, the stock-brick music-shop range (2, every low Denmark Street front); taller the red-brick block under its shaped
-    /// gable (0) or its mansard (3). The mansard is OSM's or the LiDAR's roof, else a third of the untagged roofs.</summary>
+    /// <summary>CharingCrossRoad on Charing Cross Road north of Cranbourn Street, its side streets the walk names and the Shaftesbury
+    /// Avenue corners, 6-24 m (6 m bays). OSM's masonry wins: a stucco, white, grey or stone front keeps the shared rules (the street
+    /// profile's stone and stucco families), a stock-brick one is the stock-brick music-shop range (2), as is every low Denmark Street
+    /// front. Otherwise red brick: under 15 m the block with its arched top floor (1) or, under a mansard, the stock range (2); taller
+    /// the block under its shaped gable (0) or its mansard (3). The roofline is LondonFacades.Roof's, as the shared side walls'.</summary>
     public static (LondonBay Bay, int? Elevation, double Pitch)? CharingCrossRoad(Building b, FacadeTags? tags, string road,
         double east, double north, double width, uint seed)
     {
-        if (b.HeightM is < 6 or > 24 || Kept(b, tags, width)) return null;
+        if (b.HeightM is < 6 or > 24 || Kept(b, tags, width, seed) || tags?.Material == "stucco" ||
+            tags?.Colour is "white" or "grey" ||
+            tags?.Street is not ("Charing Cross Road" or "Denmark Street" or "Litchfield Street" or "Great Newport Street"
+                or "Little Newport Street" or "West Street" or "Old Compton Street" or "Moor Street" or "Manette Street"
+                or "Shaftesbury Avenue")) return null;
         var low = b.HeightM < 15;
-        var mansard = tags?.Roof == "mansard" || tags?.Roof is null && seed % 3 == 0 || low && tags?.Street == "Denmark Street";
+        if (tags.Colour == "stock" || low && tags.Street == "Denmark Street") return (LondonBay.CharingCrossRoad, 2, 6.0);
+        var mansard = LondonFacades.Roof(tags, LondonMasonry.RedBrick, seed) == LondonRoof.Mansard;
         return (LondonBay.CharingCrossRoad, mansard ? (low ? 2 : 3) : (low ? 1 : 0), 6.0);
     }
 
-    /// <summary>CoventGardenShop, 5-24 m (5.4 m bays): under OSM's or the LiDAR's mansard the stock-brick block (2) or, from 15 m,
-    /// the red-brick and terracotta one (3), as an untagged roof from 16.5 m; else the cream stucco Italianate block (1) for a
-    /// stucco or white front or from 15 m, the Georgian stock-brick one (0) below.</summary>
+    /// <summary>CoventGardenShop on the brief's Covent Garden streets, 5-24 m (5.4 m bays), with LondonFacades.Masonry and Roof as
+    /// the shared side walls: a stucco front is the cream Italianate block (1) under a parapet, and keeps the shared rules under a
+    /// mansard (the family has no stucco mansard); under a mansard the stock-brick block (2) or, from 15 m, the red-brick and
+    /// terracotta one (3); else the Georgian stock-brick block (0), or the Italianate one from 15 m.</summary>
     public static (LondonBay Bay, int? Elevation, double Pitch)? CoventGarden(Building b, FacadeTags? tags, string road,
         double east, double north, double width, uint seed)
     {
-        if (b.HeightM is < 5 or > 24 || Kept(b, tags, width)) return null;
-        if (tags?.Roof == "mansard" || tags?.Roof is null && b.HeightM >= 16.5)
-            return (LondonBay.CoventGardenShop, b.HeightM < 15 ? 2 : 3, 5.4);
-        var stucco = tags?.Material == "stucco" || tags?.Colour == "white";
+        if (b.HeightM is < 5 or > 24 || Kept(b, tags, width, seed) ||
+            tags?.Street is not ("Bedford Street" or "Garrick Street" or "Cranbourn Street" or "New Row" or "Rose Street"
+                or "Floral Street" or "Maiden Lane" or "Chandos Place" or "Henrietta Street" or "St Martin's Court")) return null;
+        var stucco = LondonFacades.Masonry(tags, seed, b.HeightM) == LondonMasonry.Stucco;
+        var mansard = LondonFacades.Roof(tags, LondonMasonry.StockBrick, seed) == LondonRoof.Mansard;
+        if (mansard) return stucco ? null : (LondonBay.CoventGardenShop, b.HeightM < 15 ? 2 : 3, 5.4);
         return (LondonBay.CoventGardenShop, stucco || b.HeightM >= 15 ? 1 : 0, 5.4);
     }
 }

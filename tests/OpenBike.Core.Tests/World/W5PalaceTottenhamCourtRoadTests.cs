@@ -8,23 +8,25 @@ namespace OpenBike.Core.Tests.World;
 public class W5PalaceTottenhamCourtRoadTests
 {
     static (LondonBay Bay, int? Elevation, double Pitch)? Style(string district, string id, double e, double n, double height,
-        string style, FacadeTags tags)
+        string style, FacadeTags tags, string name = "")
     {
         var d = LocalDistricts.At(e, n);
         Assert.Equal(district, d?.Name);
-        var b = new Building(id, "", [[e, n]], 0, height, style);
+        var b = new Building(id, name, [[e, n]], 0, height, style);
         return d!.Style(b, tags, "side-street", e, n, 12, LondonFrontages.AppearanceSeed(id));
     }
 
+    /// <summary>Tagged roofs only (an untagged one rolls the street's mansard share), facades.json's own tags.</summary>
     [Theory]
-    [InlineData("osm-349327513", 529931.7, 180937.4, 19.2, "modern", "Charing Cross Road", null, 0)]   // Vale Royal House
-    [InlineData("osm-279088477", 529826.2, 181244.5, 12.8, "brick", "Charing Cross Road", null, 1)]   // 127-133 Charing Cross Road
-    [InlineData("osm-279007859", 529885.2, 181255.1, 12.8, "modern", "Denmark Street", "mansard", 2)]
-    [InlineData("osm-279007865", 529875.8, 181247.9, 16.0, "brick", "Denmark Street", "mansard", 3)]
+    [InlineData("osm-349340737", 529954.2, 180982.9, 16.0, "modern", "Charing Cross Road", null, "flat", 0)]
+    [InlineData("osm-993181258", 529864.55, 181095.98, 11.83, "brick", "Old Compton Street", null, "flat", 1)]
+    [InlineData("osm-279007859", 529885.2, 181255.1, 12.8, "modern", "Denmark Street", null, "mansard", 2)]   // every low Denmark St front
+    [InlineData("osm-561143267", 529874.84, 181100.49, 9.6, "brick", "Charing Cross Road", "stock", null, 2)]   // stock brick (II)
+    [InlineData("osm-279007865", 529875.8, 181247.9, 16.0, "brick", "Denmark Street", null, "mansard", 3)]
     public void Charing_cross_road_and_its_side_streets(string id, double e, double n, double height, string style, string street,
-        string? roof, int elevation) =>
-        Assert.Equal((LondonBay.CharingCrossRoad, (int?)elevation, 6.0),
-            Style("charing-cross-road", id, e, n, height, style, new FacadeTags(Street: street, Roof: roof, Material: "brick")));
+        string? colour, string? roof, int elevation) =>
+        Assert.Equal((LondonBay.CharingCrossRoad, (int?)elevation, 6.0), Style("charing-cross-road", id, e, n, height, style,
+            new FacadeTags(Street: street, Roof: roof, Material: "brick", Colour: colour)));
 
     [Theory]
     [InlineData("osm-558576334", 530303.5, 180700.8, "Bedford Street", "brick", "stock", "flat", 0)]   // 44 Bedford Street (II)
@@ -34,6 +36,65 @@ public class W5PalaceTottenhamCourtRoadTests
         int elevation) =>
         Assert.Equal((LondonBay.CoventGardenShop, (int?)elevation, 5.4), Style("covent-garden", id, e, n, 12.8, "brick",
             new FacadeTags(Street: street, Levels: 4, Material: material, Colour: colour, Roof: roof)));
+
+    /// <summary>Fix round 1: the height guards (6-24 m on Charing Cross Road's streets, 5-24 m in Covent Garden).</summary>
+    [Theory]
+    [InlineData(5.9, null)]
+    [InlineData(6.0, 1)]
+    [InlineData(24.0, 0)]
+    [InlineData(24.1, null)]
+    public void Charing_cross_road_height_guards(double height, int? elevation) =>
+        Assert.Equal(elevation is { } v ? (LondonBay.CharingCrossRoad, (int?)v, 6.0) : null,
+            Style("charing-cross-road", "osm-993181258", 529864.55, 181095.98, height, "brick",
+                new FacadeTags("Old Compton Street", Roof: "flat")));
+
+    [Theory]
+    [InlineData(4.9, null)]
+    [InlineData(5.0, 0)]
+    [InlineData(24.0, 1)]
+    [InlineData(24.1, null)]
+    public void Covent_garden_height_guards(double height, int? elevation) =>
+        Assert.Equal(elevation is { } v ? (LondonBay.CoventGardenShop, (int?)v, 5.4) : null,
+            Style("covent-garden", "osm-558576334", 530303.5, 180700.8, height, "brick",
+                new FacadeTags("Bedford Street", Material: "brick", Colour: "stock", Roof: "flat")));
+
+    /// <summary>Fix round 1: OSM's masonry wins (stucco and stone keep the shared rules), theatres and stone public buildings keep
+    /// theirs, and only the walk's streets take the families (not Chinatown, Soho's other streets or St Martin's Lane).</summary>
+    [Fact]
+    public void Stucco_stone_theatres_and_other_streets_keep_the_shared_rules()
+    {
+        Assert.Null(Style("charing-cross-road", "osm-561143268", 529873.48, 181105.26, 9.6, "brick",
+            new FacadeTags("Charing Cross Road", Material: "stucco", Colour: "white")));
+        Assert.Null(Style("covent-garden", "osm-146481553", 530163.51, 180818.34, 12.8, "modern",
+            new FacadeTags("Garrick Street", Use: "commercial", Material: "stucco", Colour: "white", Roof: "mansard")));   // no stucco mansard
+        Assert.Null(Style("covent-garden", "osm-146481556", 530035.01, 180804.53, 12.8, "brick",
+            new FacadeTags("St Martin's Lane", Material: "stone", Colour: "grey"), "No\u00ebl Coward Theatre"));
+        Assert.Null(Style("covent-garden", "osm-146481556", 530035.01, 180804.53, 12.8, "brick",
+            new FacadeTags("Garrick Street"), "No\u00ebl Coward Theatre"));   // the name guard alone
+        Assert.Null(Style("covent-garden", "osm-146481554", 530056.78, 180823.64, 9.6, "brick",
+            new FacadeTags("Garrick Street", Material: "stone")));   // Browns: the stone guard alone
+        Assert.Null(Style("charing-cross-road", "osm-993439437", 529822.15, 180876.25, 12.8, "modern",
+            new FacadeTags("Gerrard Street", Use: "retail", Material: "brick", Colour: "stock", Roof: "flat")));
+    }
+
+    /// <summary>LowByStyleOnly: in the district a building under 4.7 m gets no wall (Style's height guard leaves it, the shared mews
+    /// rule may not take it); at 5 m the same building is a Covent Garden shop.</summary>
+    [Theory]
+    [InlineData(4.5, false)]
+    [InlineData(5.0, true)]
+    public void A_low_building_in_covent_garden_gets_no_wall(double height, bool walled)
+    {
+        const string id = "osm-558576334";
+        double e = 530300, n = 180700;
+        var road = new GraphEdge("bedford-street", "Bedford Street", "a", "b",
+            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2 * i, n - 10, 0, 0, 0, 0, "bedford-street", 2 * i, 1))],
+            100, 8);
+        var low = new Building(id, "", [[e - 5, n], [e + 5, n], [e + 5, n + 8], [e - 5, n + 8]], 0, height, "brick");
+        var tags = new LondonFacadeData(new() { [id] = new FacadeTags("Bedford Street", Material: "brick", Colour: "stock", Roof: "flat") });
+        var walls = new LondonFrontages([road], null, tags).Walls(low).ToArray();
+        if (walled) Assert.Contains(walls, w => w.Bay == LondonBay.CoventGardenShop);
+        else Assert.Empty(walls);
+    }
 
     /// <summary>Ruling R10: Bedford Street has a street profile, so the route's own bedford-street edge is a main road and the
     /// Bedford Street building facing it takes the covent-garden district's wall (before, Facing found no road there).</summary>
