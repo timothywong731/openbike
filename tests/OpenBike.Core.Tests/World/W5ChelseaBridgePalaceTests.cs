@@ -110,4 +110,33 @@ public class W5ChelseaBridgePalaceTests
         foreach (var a in mine)
             Assert.DoesNotContain(LocalDistricts.All, b => b != a && a.E0 < b.E1 && b.E0 < a.E1 && a.N0 < b.N1 && b.N0 < a.N1);
     }
+
+    [Theory]
+    [InlineData("osm-140328710", "grosvenor-hotel")]
+    [InlineData("osm-742341354", "victoria-coach-station")]
+    [InlineData("osm-174444765", "st-barnabas-pimlico")]
+    [InlineData("osm-111759951", "national-audit-office")]
+    [InlineData("osm-78961", "royal-mews")]
+    [InlineData("osm-147249462", "the-orange")]
+    [InlineData("osm-902224518", "swan-house")]
+    [InlineData("osm-1182683505", "cabmens-shelter-chelsea")]
+    public void A_landmark_replaces_its_osm_building_only_with_its_glb(string id, string model)
+    {
+        var heroes = new HashSet<string> { model };
+        Assert.Equal(model, NearbySite.ReplacedBy("london_p1", id));
+        Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));
+        Assert.True(NearbySite.Replaces("london_p1", id, heroes));
+        Assert.True(StreetFurniture.FaceM("london_p1", id, heroes, RegentsSet.Empty) > 0);
+    }
+
+    [Fact]
+    public void Victoria_station_and_the_new_landmarks_have_roam_cards()
+    {
+        if (!London.Available) return;
+        var all = Destinations.Parse(File.ReadAllText(Path.Combine(London.Dir, "..", "..", "assets", "manifest", "destinations.json")));
+        var ranking = new DestinationRanking(RoadGraph.Load(London.Data.Value.World), all);
+        foreach (var id in new[] { "victoria-station", "grosvenor-hotel", "victoria-coach-station", "st-barnabas-pimlico",
+            "national-audit-office", "royal-mews", "the-orange", "swan-house", "cabmens-shelter-chelsea" })
+            Assert.Contains(ranking.Reachable, d => d.Id == id);
+    }
 }

@@ -18,7 +18,7 @@ The picks (the survey's ways; Historic England list entries):
 | victoria-coach-station | osm-742341354 | II, 1418262 | the 1932 Art Deco coach station and its corner tower |
 | st-barnabas-pimlico | osm-174444765 | I, 1265057 | Pimlico Road's Gothic Revival church and spire |
 | national-audit-office | osm-111759951 | II, 1291075 | the former Imperial Airways Empire Terminal and its clock tower |
-| royal-mews | osm-78961 | II, 1066364 | Nash's mews and its clock-tower gate on Buckingham Palace Road |
+| royal-mews | osm-78961 | I, 1066364 | Nash's mews and its clock-tower gate on Buckingham Palace Road |
 | the-orange | osm-147249462 | II, 1226938 | the stucco corner pub on Orange Square, Pimlico Road |
 | swan-house | osm-902224518 | II*, 1294208 | Norman Shaw's Queen Anne house on Chelsea Embankment |
 | cabmens-shelter-chelsea | osm-1182683505 | II, 1474999 | the green cabmen's shelter at the north end of Albert Bridge |

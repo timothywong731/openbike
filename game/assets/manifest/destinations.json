@@ -106,6 +106,14 @@
   {"id": "lombard-wharf", "name": "Lombard Wharf", "e": 526680.4, "n": 176381.2, "importance": 1, "cameo": null},
   {"id": "brompton-road-station", "name": "Brompton Road Station", "e": 527207.9, "n": 179185.7, "importance": 1, "cameo": null},
   {"id": "fortnum-and-mason", "name": "Fortnum & Mason", "e": 529305.9, "n": 180454.4, "importance": 1, "cameo": null},
-  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null}
+  {"id": "star-and-garter-putney", "name": "Star and Garter, Putney", "e": 524003.7, "n": 175733.0, "importance": 1, "cameo": null},
+  {"id": "grosvenor-hotel", "name": "Grosvenor Hotel", "e": 528853.2, "n": 179036.3, "importance": 2, "cameo": null},
+  {"id": "victoria-coach-station", "name": "Victoria Coach Station", "e": 528593.6, "n": 178678.5, "importance": 1, "cameo": null},
+  {"id": "st-barnabas-pimlico", "name": "St Barnabas, Pimlico", "e": 528414.9, "n": 178448.3, "importance": 3, "cameo": null},
+  {"id": "national-audit-office", "name": "National Audit Office", "e": 528649.7, "n": 178582.2, "importance": 1, "cameo": null},
+  {"id": "royal-mews", "name": "The Royal Mews", "e": 528909.2, "n": 179402.1, "importance": 3, "cameo": null},
+  {"id": "the-orange", "name": "The Orange", "e": 528372.6, "n": 178461.2, "importance": 1, "cameo": null},
+  {"id": "swan-house", "name": "Swan House", "e": 527618.8, "n": 177712.5, "importance": 2, "cameo": null},
+  {"id": "cabmens-shelter-chelsea", "name": "Cabmen's Shelter, Chelsea Embankment", "e": 527331.2, "n": 177631.2, "importance": 1, "cameo": null}
  ]
 }
