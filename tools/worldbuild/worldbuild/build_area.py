@@ -13,7 +13,7 @@ from shapely import contains_xy, make_valid
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, rides as ridesmod, scatter
+from . import buildings, chunks, elevation, landcover, life, lidar, network, os_buildings, osm as osmmod, pads, rides as ridesmod, scatter, street_trees
 from .geo import road_points, wgs84_to_bng
 from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
@@ -22,6 +22,7 @@ RIDE_MARGIN_M = 2000.0   # the rides' routing ways reach this far round their pi
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
                "Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0"]
+NETWORK_ATTRIBUTION = ATTRIBUTION + [os_buildings.ATTRIBUTION, street_trees.ATTRIBUTION]   # the network's infill: OS buildings, borough trees
 
 
 def _tiles(pattern, bbox):
@@ -296,8 +297,9 @@ def _build_network(area, cfg, out):
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
     routed_ids = {r["id"] for r in roads if r.get("routed")}
     shared = {
-        "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
-        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
+        "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": NETWORK_ATTRIBUTION,
+        "index": chunks.index({"elements": osm["elements"] + street_trees.nodes(osm, net)}),   # + borough trees where OSM has none
+        "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
@@ -313,6 +315,7 @@ def _build_network(area, cfg, out):
     if area == "london_p1" and any(e["id"] == "the-vale" for e in edges):
         from . import west_london
         west_london.infill(shared)
+    print(f"os infill: {os_buildings.infill(shared)} OS OpenMap Local buildings where OSM has none")   # after the roof runs: they keep their look
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):
@@ -333,7 +336,7 @@ def _build_network(area, cfg, out):
     chunks.dump(out / "graph.json", {"nodes": nodes, "edges": edges})
     chunks.dump(out / "routes.json", routes)
     chunks.dump(out / "chunks" / "index.json", {"area": area, "crs": "EPSG:27700", "origin": shared["origin"],
-                                                 "chunk_m": chunks.SIZE, "attribution": ATTRIBUTION, "chunks": index,
+                                                 "chunk_m": chunks.SIZE, "attribution": NETWORK_ATTRIBUTION, "chunks": index,
                                                  "far": chunks.far(out / "chunks", ids, osm)})
     stats = {"nodes": len(nodes), "edges": len(edges), "routes": {r["id"]: r["lengthM"] for r in routes},
              "chunks": len(index), "chunk_mb": round(sum(c["bytes"] for c in index) / 1e6, 1),
