@@ -8,7 +8,8 @@ Shadwell-Limehouse end of route `palace-limehouse` (LocalDistricts "cable-street
   Royal Mint Street.
 - StepneyWalkup: the 1930s council walk-ups (Fisher, Chamberlain, Gosling, Newton and Richard Neale Houses): red-brown brick or
   cream render over a red-painted plinth, small-paned sashes under brick lintels, a projecting stair tower with its staggered lights
-  and the access balconies beside it behind iron railings, white eaves and a steep red clay-tile hipped roof with tall stacks.
+  and the access balconies beside it behind iron railings, white eaves and a steep dark clay-tile hipped roof with tall stacks;
+  three, four or five storeys.
 - StepneyDeck: the post-war deck-access and maisonette slabs (1950s-70s): brown or yellow brick, continuous concrete galleries on the
   street side behind solid brick or steel balustrades, a regular rhythm of front doors and windows, a flat roof behind a low parapet.
 
@@ -17,8 +18,15 @@ photographs of Cable Street (content/urban/SOURCES.md, W5 palace-limehouse); not
 are plain painted boards (their sign faces repainted), and no family carries a roofline split (CableStreet.Style pins each wall's
 elevation by its building's height and use): all are OWN_ROOFS.
 """
+import frontages
 from _frontages_barnes import steps   # the three steps up to a raised ground floor
 from frontages import Bay
+
+# Two finishes of this kit's own: the walk-ups' dark clay roof tiles (plain, so the hipped roof stands apart from the red brick
+# under it) and the post-war slabs' brown brick (brick-textured, a brick wall for the kit's dressings).
+frontages.FINISH.setdefault("rooftile", ("5d3d33", 1))
+frontages.FINISH.setdefault("brownbrick", ("6c5041", .28))
+frontages.BRICK_WALLS.add("brownbrick")
 
 TERRACE_W, WALKUP_W, DECK_W = 4.6, 9.0, 7.2
 
@@ -39,7 +47,7 @@ def gauged(b, x, z, w, h, cols=3, rows=4):
 def area(b, door=None):
     """The basement area: its stone coping along the front and the iron railings on it, broken by the door's steps."""
     w = b.width
-    b.box(0, .62, -.06, w-.02, 1.15, .12, "stone")
+    b.box(0, .575, -.06, w-.02, 1.05, .12, "stone")   # 1.10 m out: the kit's deepest projection
     xs = [-w/2+.12 + .2*k for k in range(int((w-.24)/.2)+1)]
     runs = [(-w/2+.06, w/2-.06)] if door is None else [(-w/2+.06, door-.86), (door+.86, w/2-.06)]
     for a, c in runs:
@@ -47,9 +55,9 @@ def area(b, door=None):
             continue
         for x in xs:
             if a + .04 < x < c - .04:
-                b.beam((x, 1.1, .01), (x, 1.1, 1.08), .014, "iron", 4)
-        b.box((a+c)/2, 1.1, 1.03, c-a, .05, .06, "iron")
-        b.box((a+c)/2, 1.1, .2, c-a, .04, .04, "iron")
+                b.beam((x, 1.04, .01), (x, 1.04, 1.08), .014, "iron", 4)
+        b.box((a+c)/2, 1.04, 1.03, c-a, .05, .06, "iron")
+        b.box((a+c)/2, 1.04, .2, c-a, .04, .04, "iron")
 
 
 def georgian_door(b, x, base):
@@ -75,7 +83,7 @@ def terrace_house(wall="stock"):
     b.rows = 3
     door = .95
     area(b, door)
-    steps(b, door, .44, width=1.3, depth=1.12)
+    steps(b, door, .44, width=1.3, depth=1.08)
     georgian_door(b, door, .46)
     gauged(b, -.95, 1.0, 1.0, 1.8)
     for x in (-.95, .95):
@@ -176,14 +184,14 @@ def hipped_tiles(b, eaves, rise=1.95, run=1.85, dormers=()):
     b.box(0, .27, eaves-.2, w-.01, .54, .23, "cream")
     section = [(.6, eaves-.02), (.6-run, eaves+rise), (-3.2, eaves+rise), (-3.2, eaves-.02)]
     b.add([(u, y, z) for u in (-w/2+.003, w/2-.003) for y, z in section],
-          [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "darkbrick")
+          [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "rooftile")
     for sx in (-1, 1):
         b.stack(sx*(w/2-.75), -1.9, eaves+1.2, eaves+rise+1.9)
     for x in dormers:   # its face stands clear of the slope from 0.6 m above the eaves
         z0 = eaves + .62
         b.box(x, -.47, z0, 1.2, 1.0, 1.1, "cream")
         b.sash(x, z0+.18, .8, .72, face=.12, rows=2, sill=False, lintel=False)
-        b.box(x, -.45, z0+1.1, 1.34, 1.08, .1, "darkbrick", bevel=.02)
+        b.box(x, -.45, z0+1.1, 1.34, 1.08, .1, "rooftile", bevel=.02)
     b.roof_kind, b.foot, b.top = "hipped", eaves, eaves+rise
 
 
@@ -212,15 +220,15 @@ def walkup(floors, stair, wall="brick", dressed=False):
         b.box(tx, front/2+.01, eaves+.05, tw+.12, front+.12, .16, "cream", bevel=.02)
         b.box(tx, front+.01, .2, 1.3, .06, 2.3, "reveal")      # the entrance
         b.box(tx, front+.04, .22, 1.1, .05, 2.1, "ink")
-        b.box(tx, front+.48, 2.52, 1.9, 1.0, .14, "concrete")  # its canopy
+        b.box(tx, front+.22, 2.52, 1.9, .46, .14, "concrete")  # its canopy, 1.07 m out (the kit's projections stop at 1.10 m)
         for z in zs[1:]:
             tower_light(b, tx, front, z - .25, .8, 1.55)
         x0, x1 = tx + tw/2 + .02, w/2 - .02
         for k, z in enumerate(zs):
             walkup_window(b, 2.95, z + (.85 if k else 1.05), h=1.55 if k else 1.4, lintel=lintel)
             if k:
-                b.box((x0+x1)/2, .62, z-.18, x1-x0, 1.24, .18, "concrete")   # the access balcony's slab
-                balcony_rail(b, x0+.02, x1-.02, z, 1.2)
+                b.box((x0+x1)/2, .54, z-.18, x1-x0, 1.08, .18, "concrete")   # the access balcony's slab
+                balcony_rail(b, x0+.02, x1-.02, z, 1.04)
                 b.box(.15, .05, z, 1.06, .105, 2.15, "reveal")         # a flat's door
                 b.box(.15, .085, z+.02, .9, .06, 1.98, "ink")
                 b.box(.15, .066, z+2.17, 1.28, .108, .22, lintel)
@@ -257,12 +265,12 @@ def deck(floors, galleries, wall, solid):
                 b.sash(x, z+.9, 1.5, 1.4, cols=2, rows=1, lintel=False)
                 b.box(x, .066, z+2.32, 1.72, .108, .16, "concrete")
         if k in galleries:
-            b.box(0, .75, z-.22, w-.01, 1.5, .22, "concrete")   # the gallery's slab, through the bay
+            b.box(0, .55, z-.22, w-.01, 1.1, .22, "concrete")   # the gallery's slab, through the bay, 1.10 m out (the kit's limit)
             if solid:
-                b.box(0, 1.38, z-.02, w-.012, .2, 1.04, wall)
-                b.box(0, 1.38, z+.99, w-.008, .28, .09, "concrete")
+                b.box(0, .99, z-.02, w-.012, .2, 1.04, wall)
+                b.box(0, .99, z+.99, w-.008, .22, .09, "concrete")
             else:
-                balcony_rail(b, -w/2+.01, w/2-.01, z, 1.44, color="steel", step=.3)
+                balcony_rail(b, -w/2+.01, w/2-.01, z, 1.04, color="steel", step=.3)
     if 1 not in galleries:
         b.band(DECK_PITCH-.22, .2, .16, "concrete")   # the first floor's slab edge
     b.box(0, .0, eaves-.05, w-.01, .34, .74, wall)   # the parapet
@@ -276,19 +284,20 @@ MODELS = {
     "cable-georgian-shop": lambda: terrace_shop(2),
     "cable-corner-pub": corner_pub,
     "cable-victorian-shop": lambda: terrace_shop(3),
+    "stepney-walkup-three": lambda: walkup(3, True),
     "stepney-walkup": lambda: walkup(4, False),
-    "stepney-walkup-stair": lambda: walkup(4, True),
     "stepney-walkup-five": lambda: walkup(5, False, wall="stock", dressed=True),
     "stepney-walkup-cream": lambda: walkup(5, True, wall="cream"),
-    "stepney-deck-three": lambda: deck(3, (1, 2), "darkbrick", True),
+    "stepney-deck-three": lambda: deck(3, (1, 2), "brownbrick", True),
     "stepney-deck-maisonette": lambda: deck(4, (1, 3), "stock", False),
-    "stepney-deck-brown": lambda: deck(4, (1, 2, 3), "darkbrick", True),
+    "stepney-deck-brown": lambda: deck(4, (1, 2, 3), "brownbrick", True),
     "stepney-deck-five": lambda: deck(5, (1, 3), "stock", False),
 }
-# CableStreet.Style pins each wall's elevation by its building's height and use (the kit's order). No lettering: sign rows unused.
-FAMILIES = {
-    "CableTerrace": [(name, 0) for name in list(MODELS)[:4]],
-    "StepneyWalkup": [(name, 0) for name in list(MODELS)[4:8]],
-    "StepneyDeck": [(name, 0) for name in list(MODELS)[8:]],
-}
+# CableStreet.Style pins each wall's elevation by its building's height and use (these lists' order: keep it in step with
+# CableStreet.Tops). No lettering: sign rows unused.
+FAMILIES = {family: [(name, 0) for name in names] for family, names in {
+    "CableTerrace": ["cable-georgian", "cable-georgian-shop", "cable-corner-pub", "cable-victorian-shop"],
+    "StepneyWalkup": ["stepney-walkup-three", "stepney-walkup", "stepney-walkup-five", "stepney-walkup-cream"],
+    "StepneyDeck": ["stepney-deck-three", "stepney-deck-maisonette", "stepney-deck-brown", "stepney-deck-five"],
+}.items()}
 OWN_ROOFS = {"CableTerrace", "StepneyWalkup", "StepneyDeck"}

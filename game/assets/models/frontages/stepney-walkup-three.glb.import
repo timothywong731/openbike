@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://b4mczrse1c2aa"
-path="res://.godot/imported/stepney-walkup-stair.glb-72641a32680c2e2b21ab3010d2cca8f0.scn"
+uid="uid://bq5p4l7sq2oat"
+path="res://.godot/imported/stepney-walkup-three.glb-f3657ffe102fb6cd814b3cc804a27acf.scn"
 
 [deps]
 
-source_file="res://assets/models/frontages/stepney-walkup-stair.glb"
-dest_files=["res://.godot/imported/stepney-walkup-stair.glb-72641a32680c2e2b21ab3010d2cca8f0.scn"]
+source_file="res://assets/models/frontages/stepney-walkup-three.glb"
+dest_files=["res://.godot/imported/stepney-walkup-three.glb-f3657ffe102fb6cd814b3cc804a27acf.scn"]
 
 [params]
 

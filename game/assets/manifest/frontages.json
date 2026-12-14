@@ -1198,15 +1198,15 @@
    "width": 9.0,
    "files": [
     {
-     "file": "stepney-walkup",
-     "height": 13.8,
+     "file": "stepney-walkup-three",
+     "height": 10.95,
      "sign_base": 0,
      "roof": "hipped",
-     "storeys": 4,
-     "eaves": 11.85
+     "storeys": 3,
+     "eaves": 9.0
     },
     {
-     "file": "stepney-walkup-stair",
+     "file": "stepney-walkup",
      "height": 13.8,
      "sign_base": 0,
      "roof": "hipped",

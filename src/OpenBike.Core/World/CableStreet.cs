@@ -6,7 +6,8 @@ namespace OpenBike.Core.World;
 /// _frontages_palace_limehouse.py). Royal Mint Street's Victorian shops and Cable Street's Georgian terraces (192-230, Grade II), their
 /// shops and corner pubs take CableTerrace; the council flats take StepneyWalkup (the 1930s walk-ups OSM names, and the blocks whose
 /// LiDAR ridge stands 2 m or more over their eaves: a pitched roof) or StepneyDeck (the flat-roofed post-war slabs). Each wall keeps
-/// the elevation of its building's height and use, so no storey is stretched past a quarter.</summary>
+/// the elevation of its building's height and use, and a building no elevation fits within a quarter of its height (the game scales
+/// the elevation's top to the building's) keeps the shared rules: no storey is stretched or squashed past a quarter.</summary>
 public static class CableStreet
 {
     // The 1930s walk-ups along Cable Street (walk notes): pitched clay-tile roofs whatever the LiDAR reads.
@@ -16,11 +17,17 @@ public static class CableStreet
     // Replaced by their own models (W5 palace-limehouse): St George's Town Hall, the Church of St Mary, Cable Street Studios.
     static readonly HashSet<string> Landmarks = ["osm-41981763", "osm-192357239", "osm-96563206"];
 
-    // Halls, museums, stations, studios and wharves whose tags don't say so (Wilton's Music Hall, the Jack the Ripper Museum, the
-    // Wapping Telephone Exchange, Reservoir Studios, the Limehouse wharf conversions).
+    // Halls, museums, stations, studios, baths and wharves whose tags don't say so (Wilton's Music Hall, the Jack the Ripper Museum, the
+    // Wapping Telephone Exchange, Reservoir Studios, St George's Swimming Pools, the Limehouse wharf conversions), and the saints'
+    // churches named for their saint alone ("St. Pauls London Docks" on Dock Street).
     static readonly Regex Institution = new(
-        @"\b(Church|Chapel|Hall|Museum|Station|Exchange|Centre|Studios?|Wharf|Building|School|Library|Mosque|Synagogue)\b",
+        @"\b(Church|Chapel|Hall|Museum|Station|Exchange|Centre|Studios?|Wharf|Building|School|Library|Mosque|Synagogue|Pools?|Baths)\b|^St\.?\s",
         RegexOptions.IgnoreCase);
+
+    // The elevations' tops (frontages.json, the order of _frontages_palace_limehouse.FAMILIES; W5PalaceLimehouseTests checks both).
+    static readonly double[] TerraceTops = [10.21, 10.51, 10.66, 12.81];
+    static readonly double[] WalkupTops = [10.95, 13.8, 16.65, 16.65];
+    static readonly double[] DeckTops = [9.56, 12.46, 12.46, 15.36];
 
     static readonly Regex Pub = new(@"\b(Inn|Arms|Tavern|Public House)\b", RegexOptions.IgnoreCase);
 
@@ -46,25 +53,30 @@ public static class CableStreet
         // estates' side streets (Dellow, Bewley, Sage and Hardinge Streets).
         bool flats = walkup || tags?.Use == "apartments" || Regex.IsMatch(name, @" (House|Court|Mansions|Close)$") ||
             tags?.Use is null or "residential" && h >= 11 && !TerraceStreet(tags?.Street);
-        // Royal Mint Street's Victorian terrace (west of Dock Street): shops, the pubs and the flats over them alike.
+        // Royal Mint Street's Victorian terrace (west of Dock Street): its untagged fronts are the shops.
         if (east < 534150)
             return TerraceStreet(tags?.Street) ? Terrace(h, pub, shop || tags?.Use is null) : null;
         if (pub || shop)
-            return TerraceStreet(tags?.Street) && h <= 16.5 ? Terrace(h, pub, true) : null;
+            return TerraceStreet(tags?.Street) ? Terrace(h, pub, true) : null;
         // The council estates between Cannon Street Road and Butcher Row.
         if (flats && east < 536000)
         {
             bool pitched = walkup || tags is { Ridge: { } ridge, Eaves: { } eaves } && ridge - eaves >= 2;
             if (pitched)
-                return (LondonBay.StepneyWalkup, h < 14.4 ? (int)(seed & 1) : Rendered.Contains(name) ? 3 : 2, 9);
-            return (LondonBay.StepneyDeck, h < 11 ? 0 : h < 14 ? (seed & 1) == 0 ? 1 : 2 : 3, 7.2);
+                return Fit(LondonBay.StepneyWalkup, WalkupTops, h < 11 ? 0 : h < 14.4 ? 1 : Rendered.Contains(name) ? 3 : 2, h, 9);
+            return Fit(LondonBay.StepneyDeck, DeckTops, h < 11 ? 0 : h < 14 ? (seed & 1) == 0 ? 1 : 2 : 3, h, 7.2);
         }
-        if (!flats && TerraceStreet(tags?.Street) && tags?.Use is null or "house" or "residential" or "terrace" && h <= 16.5)
+        if (!flats && TerraceStreet(tags?.Street) && tags?.Use is null or "house" or "residential" or "terrace")
             return Terrace(h, false, false);
         return null;
     }
 
-    // The terrace's elevations (the kit's order): the house, the house with a shop, the corner pub, the four-storey Victorian shop.
-    static (LondonBay, int?, double) Terrace(double h, bool pub, bool shop) =>
-        (LondonBay.CableTerrace, h >= 11.3 ? 3 : pub ? 2 : shop ? 1 : 0, 4.6);
+    // The terrace's elevations (the kit's order): the house, the house with a shop, the corner pub, the four-storey Victorian shop (for
+    // shops only: a tall house or pub no elevation fits keeps the shared rules).
+    static (LondonBay, int?, double)? Terrace(double h, bool pub, bool shop) =>
+        Fit(LondonBay.CableTerrace, TerraceTops, pub ? 2 : shop ? h < 11.3 ? 1 : 3 : 0, h, 4.6);
+
+    // The elevation, where the game's vertical scale (the building's height over the elevation's top) stays within a quarter.
+    static (LondonBay, int?, double)? Fit(LondonBay bay, double[] tops, int elevation, double h, double pitch) =>
+        h / tops[elevation] is >= .75 and <= 1.25 ? (bay, elevation, pitch) : null;
 }
