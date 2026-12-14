@@ -6,7 +6,8 @@ three-stage tower with diagonal buttresses and a castellated parapet, prominentl
 acton.JPG" and Geograph 2767026 (CC BY-SA): the north aisle a row of steep cross gables, each over a tall two-light window, with
 stone-capped buttresses between; the tower's buff stone bands, a clock face on each side over the nave roof, a pair of tall louvred
 belfry lights in each face, a corbel table under the battlements and a slim stair turret at the south-east angle rising over them;
-the stone-gabled porch beside the tower facing the market square. Heights from ealing_survey.json and the EA 1 m DSM.
+the stone-gabled porch beside the tower facing the market square. The stair turret is at the south-east angle per the photographs
+(the Street View pier right of the south face, 5731's left-hand corner); the DSM's 1 m peaks hint at the north-east angle instead. Heights from ealing_survey.json and the EA 1 m DSM.
 
 The plan is built in the church's own frame: u east along OSM's south edge (outline vertex 8 to 9), v north. The DSM read across it
 (metres over the survey's 25.09 m ground): the tower 6.7 m square at the west end of the nave, its battlements at 27-28 and the
@@ -20,7 +21,7 @@ import math
 
 NAME = "st-mary-acton"
 INSCRIPTIONS = []   # the list entry and the photographs show no carved or cast lettering; the clocks are drawn without numerals
-PALETTE = {"stmaryacton-slate": "4f5259"}
+PALETTE = {"stmaryacton-slate": "4f5259", "stmaryacton-brick": "9e5545"}   # the brick a duller red than the shared "brick" (ae513a), so it does not run orange in sun
 
 # Heights over the ground (p["ground"], 25.09 m OD), from the DSM and the photographs
 S1, S2, CORBEL, PARAPET, MERLON = 11.6, 17.6, 25.0, 26.4, 27.45   # the tower's bands, corbel table, parapet and battlements
@@ -124,11 +125,11 @@ def build(p):
     # ---- the tower: three stages in red brick, buff stone bands, the corbel table and battlements --------------------------------
     tw, te, ts, tn = uv(ring[3])[0], 8.65, 16.6, uv(ring[3])[1]   # its west face on OSM's (vertex 3), the DSM's square
     quad(tw - .14, te + .1, ts - .14, tn + .14, base - .04, g + .6, "caen")
-    quad(tw, te, ts, tn, base, g + CORBEL, "brick")
+    quad(tw, te, ts, tn, base, g + CORBEL, "stmaryacton-brick")
     for z, out in ((4.6, .06), (S1, .1), (S2, .12)):
         quad(tw - out, te + out, ts - out, tn + out, g + z - .14, g + z + .14, "caen")
     quad(tw - .22, te + .22, ts - .22, tn + .22, g + CORBEL - .05, g + CORBEL + .4, "caen")
-    quad(tw - .18, te + .18, ts - .18, tn + .18, g + CORBEL + .35, g + PARAPET, "brick")
+    quad(tw - .18, te + .18, ts - .18, tn + .18, g + CORBEL + .35, g + PARAPET, "stmaryacton-brick")
     quad(tw - .26, te + .26, ts - .26, tn + .26, g + PARAPET - .02, g + PARAPET + .14, "caen")
     for k in range(6):                           # corbels under the table
         f = (k + .5) / 6
@@ -147,7 +148,7 @@ def build(p):
         for u0, u1, v0, v1 in sides:
             u0, u1 = max(u0, tw - .2), min(u1, te + .2)
             v0, v1 = max(v0, ts - .2), min(v1, tn + .2)
-            quad(u0, u1, v0, v1, g + PARAPET + .12, g + MERLON - .12, "brick")
+            quad(u0, u1, v0, v1, g + PARAPET + .12, g + MERLON - .12, "stmaryacton-brick")
             quad(u0 - .04, u1 + .04, v0 - .04, v1 + .04, g + MERLON - .14, g + MERLON, "caen")
     quad(tw + .3, te - .3, ts + .3, tn - .3, g + PARAPET + .1, g + PARAPET + .2, "lead")
 
@@ -156,7 +157,7 @@ def build(p):
         for c, half, wide, z0, z1 in ((.55, .75, .38, base - .02, g + 5.0), (.42, .62, .32, g + 5.05, g + 10.6),
                                       (.3, .5, .26, g + 10.65, g + 16.2)):
             x, y = P(cu - c * .7071, cv + dv * c * .7071)
-            obox(m, x, y, half, wide, z0, z1, a, "brick")
+            obox(m, x, y, half, wide, z0, z1, a, "stmaryacton-brick")
             obox(m, x, y, half + .06, wide + .06, z1 - .06, z1 + .14, a, "caen")
 
     faces = {"w": (P(tw, tn), P(tw, ts)), "s": (P(tw, ts), P(te, ts)), "e": (P(te, ts), P(te, tn)), "n": (P(te, tn), P(tw, tn))}
@@ -171,18 +172,18 @@ def build(p):
                 two_light(0, g + 5.6, 1.7, 4.8)
             if side == "s":
                 two_light(0, g + 5.6, 1.7, 4.8)
-            if side in ("w", "s", "n"):
+            if side in ("w", "s"):               # the small clock-stage light on the faces the square sees
                 lancet(0, g + 12.3, .5, 1.6, "soot")
 
     # ---- the stair turret at the south-east angle, over the battlements to the LiDAR top -----------------------------------------
     cu, cv, h = te - .05, ts + .35, .8
-    quad(cu - h, cu + h, cv - h, cv + h, base - .08, g + MERLON + .25, "brick")
+    quad(cu - h, cu + h, cv - h, cv + h, base - .08, g + MERLON + .25, "stmaryacton-brick")
     for z in (S1, S2):
         quad(cu - h - .06, cu + h + .06, cv - h - .06, cv + h + .06, g + z - .12, g + z + .12, "caen")
     quad(cu - h - .1, cu + h + .1, cv - h - .1, cv + h + .1, g + MERLON + .2, g + MERLON + .42, "caen")
     for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         u0, v0 = sorted((cu + su * h, cu + su * (h - .55))), sorted((cv + sv * h, cv + sv * (h - .55)))
-        quad(*u0, *v0, g + MERLON + .4, top - .12, "brick")
+        quad(*u0, *v0, g + MERLON + .4, top - .12, "stmaryacton-brick")
         quad(u0[0] - .03, u0[1] + .03, v0[0] - .03, v0[1] + .03, top - .14, top, "caen")
     quad(cu - h + .1, cu + h - .1, cv - h + .1, cv + h - .1, g + MERLON + .37, g + MERLON + .5, "lead")
     for z in (7.5, 13.0, 20.5):             # slit lights on its south face
@@ -190,9 +191,9 @@ def build(p):
 
     # ---- the nave and chancel: one slate roof from the tower to the east gable -----------------------------------------------------
     nave = [(te - .02, 15.64), uv(ring[12]), uv(ring[13]), uv(ring[14]), uv(ring[15]), (te - .02, 25.45)]
-    prism(m, [P(*q) for q in nave], base, g + NAVE_EAVE, "brick")
+    prism(m, [P(*q) for q in nave], base, g + NAVE_EAVE, "stmaryacton-brick")
     ue = (uv(ring[13])[0] + uv(ring[14])[0]) / 2
-    gable("u", te, ue - .02, 15.64, 25.4, g + NAVE_EAVE, g + NAVE_RIDGE, "brick")
+    gable("u", te, ue - .02, 15.64, 25.4, g + NAVE_EAVE, g + NAVE_RIDGE, "stmaryacton-brick")
     with wall(m, ring[13], ring[14]):            # the east window, four lights, and the gable cross
         lancet(0, g + 2.4, 3.4, 7.6)
         for x in (-.82, 0, .82):
@@ -209,9 +210,9 @@ def build(p):
     vn = lambda u: w0[1] + (u - w0[0]) * (w1[1] - w0[1]) / (w1[0] - w0[0])
     ua = uv(ring[2])[0]
     aisle = [(ua, tn + .03), (te + .02, tn + .03), (te + .02, 25.0), (39.75, 25.0), w1, w0]
-    prism(m, [P(*q) for q in aisle], base - .02, g + AISLE_EAVE, "brick")
-    gable("u", ua, 38.9, 25.3, w0[1], g + AISLE_EAVE, g + AISLE_RIDGE, "brick", mid=28.25, b1end=w1[1] - .02)
-    quad(ua + .06, te, tn + .08, 25.4, g + AISLE_EAVE - .2, g + AISLE_EAVE + .3, "brick")   # behind the tower's north face
+    prism(m, [P(*q) for q in aisle], base - .02, g + AISLE_EAVE, "stmaryacton-brick")
+    gable("u", ua, 38.9, 25.3, w0[1], g + AISLE_EAVE, g + AISLE_RIDGE, "stmaryacton-brick", mid=28.25, b1end=w1[1] - .02)
+    quad(ua + .06, te, tn + .08, 25.4, g + AISLE_EAVE - .2, g + AISLE_EAVE + .3, "stmaryacton-brick")   # behind the tower's north face
     bays = [(5.7, 9.9), (9.9, 14.1), (14.1, 18.3), (18.3, 22.5), (22.5, 26.7), (26.7, 32.1)]
     with wall(m, ring[0], ring[1]) as wl:
         wx = lambda u: (w0[0] + w1[0]) / 2 - u   # wall x (west along the wall) of an aisle u, near enough on the 2.4 degree skew
@@ -220,9 +221,9 @@ def build(p):
             two_light(wx(c), g + 2.5, 2.3 if wide else 1.7, 7.4 if wide else 7.0)
         for u in [b[0] for b in bays] + [bays[-1][1], 35.5]:   # buttresses, stone set-offs
             x = wx(u)
-            box(m, x - .32, x + .32, -.72, .05, base - .02, g + 3.2, "brick")
+            box(m, x - .32, x + .32, -.72, .05, base - .02, g + 3.2, "stmaryacton-brick")
             box(m, x - .36, x + .36, -.78, .03, g + 3.15, g + 3.35, "caen")
-            box(m, x - .28, x + .28, -.45, .04, g + 3.3, g + 6.6, "brick")
+            box(m, x - .28, x + .28, -.45, .04, g + 3.3, g + 6.6, "stmaryacton-brick")
             box(m, x - .32, x + .32, -.51, .05, g + 6.55, g + 6.75, "caen")
         for x in (wx(33.7), wx(37.3)):           # the vestry's small lights at the east end
             lancet(x, g + 2.4, .6, 2.6)
@@ -230,11 +231,11 @@ def build(p):
         two_light(0, g + 2.6, 1.6, 5.6)
     for u0, u1 in bays:
         apex = CROSS_APEX + (.4 if u1 - u0 > 5 else 0)
-        gable("v", 28.6, vn((u0 + u1) / 2) - .3, u0 + .08, u1 - .08, g + AISLE_EAVE, g + apex, "brick", oh=.25, end=.3, drop=.25)
+        gable("v", 28.6, vn((u0 + u1) / 2) - .3, u0 + .08, u1 - .08, g + AISLE_EAVE, g + apex, "stmaryacton-brick", oh=.25, end=.3, drop=.25)
         with wall(m, ring[0], ring[1]):          # its gable face in the (skewed) wall's own plane, 4 cm proud, stone-coped
             x, hw = wx((u0 + u1) / 2), (u1 - u0) / 2 - .1
             slab_y(m, [(x - hw, g + AISLE_EAVE - .35), (x + hw, g + AISLE_EAVE - .35), (x + hw, g + AISLE_EAVE), (x, g + apex - .05),
-                       (x - hw, g + AISLE_EAVE)], -.04, .5, "brick")
+                       (x - hw, g + AISLE_EAVE)], -.04, .5, "stmaryacton-brick")
             for s in (-1, 1):
                 rod(m, (x + s * (hw + .12), -.08, g + AISLE_EAVE - .08), (x, -.08, g + apex + .1), .13, "caen")
             box(m, x - .08, x + .08, -.2, -.02, g + apex + .1, g + apex + .9, "caen")   # a stone cross on each apex
@@ -247,15 +248,15 @@ def build(p):
 
     # ---- the west porch to the square, beside the tower --------------------------------------------------------------------------
     pu0, pv0, pv1 = tw + .03, uv(ring[4])[1], ts + .02
-    quad(pu0, te - .02, pv0, pv1, base - .06, g + PORCH, "brick")
+    quad(pu0, te - .02, pv0, pv1, base - .06, g + PORCH, "stmaryacton-brick")
     gable("u", pu0, te - .05, pv0, pv1, g + PORCH, g + PORCH + 1.9, "caen", oh=.15, end=.1, drop=.25)
     with wall(m, ring[3], ring[4]):              # its doorway, on the square
         lancet((uv(ring[3])[1] + pv0) / 2 - (pv0 + pv1) / 2, g + .1, 1.6, 3.2, "umber")
 
     # ---- the gabled block south-west of the tower, facing the square ----------------------------------------------------------
     sv1 = uv(ring[6])[1]
-    quad(0, 13.0, 0, sv1, base, g + SW_EAVE, "brick")
-    gable("u", 0, 13.0, 0, sv1, g + SW_EAVE, g + SW_RIDGE, "brick")
+    quad(0, 13.0, 0, sv1, base, g + SW_EAVE, "stmaryacton-brick")
+    gable("u", 0, 13.0, 0, sv1, g + SW_EAVE, g + SW_RIDGE, "stmaryacton-brick")
     for z in (3.2, 6.6):
         quad(-.04, 13.04, -.04, sv1 + .04, g + z - .1, g + z + .1, "caen")
     with wall(m, ring[7], ring[8]):
@@ -269,27 +270,27 @@ def build(p):
             lancet(x, g + 4.4, .8, 2.0)
 
     # ---- the south chapel range and its two wings round the open court ------------------------------------------------------------
-    quad(24.5, 36.0, 12.2, 15.7, base - .03, g + CHAPEL_EAVE, "brick")
-    gable("u", 24.5, 36.0, 12.2, 15.64, g + CHAPEL_EAVE, g + CHAPEL_RIDGE, "brick", oh=.3)
+    quad(24.5, 36.0, 12.2, 15.7, base - .03, g + CHAPEL_EAVE, "stmaryacton-brick")
+    gable("u", 24.5, 36.0, 12.2, 15.64, g + CHAPEL_EAVE, g + CHAPEL_RIDGE, "stmaryacton-brick", oh=.3)
     for u0, u1 in ((24.5, 27.5), (33.0, 36.0)):
-        quad(u0, u1, 8.2, 12.3, base - .07, g + CHAPEL_EAVE - .02, "brick")
-        gable("v", 8.2, 12.6, u0, u1, g + CHAPEL_EAVE, g + WING_APEX, "brick", oh=.25, end=.25)
+        quad(u0, u1, 8.2, 12.3, base - .07, g + CHAPEL_EAVE - .02, "stmaryacton-brick")
+        gable("v", 8.2, 12.6, u0, u1, g + CHAPEL_EAVE, g + WING_APEX, "stmaryacton-brick", oh=.25, end=.25)
         with wall(m, P(u0, 8.2), P(u1, 8.2)):
             lancet(0, g + 2.4, 1.1, 5.2)
 
     # ---- the lean-to, the single-storey ranges and the vestry ---------------------------------------------------------------------
     solid(m, [[(*P(u, v), z) for v, z in ((12.3, base - .05), (15.7, base - .05), (15.7, g + 7.9), (12.3, g + 4.95))] for u in (te + .02, 24.52)],
-          "brick")
+          "stmaryacton-brick")
     run("u", [(12.2, g + 4.85), (15.6, g + 7.75), (15.6, g + 7.95), (12.2, g + 5.05)], te, 24.5, "stmaryacton-slate")
-    quad(uv(ring[6])[0], 24.48, sv1 - .13, 12.4, base - .03, g + LOWER, "brick")
-    quad(12.9, uv(ring[9])[0], 0, 7.5, base - .01, g + LOW, "brick")
+    quad(uv(ring[6])[0], 24.48, sv1 - .13, 12.4, base - .03, g + LOWER, "stmaryacton-brick")
+    quad(12.9, uv(ring[9])[0], 0, 7.5, base - .01, g + LOW, "stmaryacton-brick")
     quad(12.86, uv(ring[9])[0] + .04, -.04, 7.54, g + LOW - .02, g + LOW + .16, "caen")
     with wall(m, ring[8], ring[9]):
-        for x in [-6.4 + 3.2 * k for k in range(9)]:
+        for x in [-6.4 + 3.2 * k for k in range(9)]:   # generic: nine lights at a 3.2 m pitch along the low range's south side, u 14.5-40.1 (no photo shows it)
             box(m, x - .6, x + .6, -.06, .02, g + 1.0, g + 2.6, "glass")
-    vu0, vu1, vv0 = 37.0, uv(ring[11])[0], uv(ring[10])[1]
-    prism(m, [P(vu0, vv0), P(*uv(ring[10])), P(vu1, vv0), P(vu1, 15.7), P(vu0, 15.7)], base - .04, g + VESTRY_EAVE, "brick")   # through vertex 10
-    gable("v", vv0, 15.7, vu0, vu1, g + VESTRY_EAVE, g + VESTRY_RIDGE, "brick", oh=.25, end=.25)
+    vu0, vu1, vv0 = 37.0, uv(ring[11])[0], uv(ring[10])[1]   # its west wall at the DSM's edge (3.7-4 m readings at u 36.9), its ridge 8 at u ~41
+    prism(m, [P(vu0, vv0), P(*uv(ring[10])), P(vu1, vv0), P(vu1, 15.7), P(vu0, 15.7)], base - .04, g + VESTRY_EAVE, "stmaryacton-brick")   # through vertex 10
+    gable("v", vv0, 15.7, vu0, vu1, g + VESTRY_EAVE, g + VESTRY_RIDGE, "stmaryacton-brick", oh=.25, end=.25)
     with wall(m, ring[11], ring[12]):            # its east side
         for x in (-2.6, 2.6):
             lancet(x, g + 1.0, .9, 2.4)
