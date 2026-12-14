@@ -554,10 +554,17 @@ def mall_half_width(distance):
     return 4.5 + 4.5 * t * t * (3 - 2 * t)
 
 
+def road_pieces(data, base_id):
+    """The pieces of a road, in order: base_id, base_id~2, ... by numeric suffix (as Core's GraphEdge.BaseOffsetM)."""
+    pieces=[e for e in data.graph["edges"] if e["id"]==base_id or e["id"].startswith(base_id+"~")]
+    return sorted(pieces,key=lambda e:int(e["id"].partition("~")[2] or 1))
+
+
 def road_edges(batch, data, edge_id, start, end):
-    edge=next(e for e in data.graph["edges"] if e["id"]==edge_id)
-    pts=edge["points"]; half=edge["widthM"]/2; distance=0; next_drain=35
-    for a,b in zip(pts,pts[1:]):
+    """Kerbs and paving along a road from start to end metres of the base road, across all its pieces."""
+    half=road_pieces(data,edge_id)[0]["widthM"]/2; distance=0; next_drain=35
+    segments=[(a,b) for edge in road_pieces(data,edge_id) for a,b in zip(edge["points"],edge["points"][1:])]
+    for a,b in segments:
         length=math.hypot(b["e"]-a["e"],b["n"]-a["n"])
         distance+=length
         if not start<=distance<=end or length<.01:
