@@ -16,7 +16,7 @@ public sealed class RideSession : IDisposable {
   sealed record Stamped<T>(T Value, long Ts);
 
   readonly IBikeConnector _bike; readonly IHeartRateConnector? _hr;
-  readonly RouteTrack _track; readonly Profile _profile; readonly TimeProvider _time;
+  readonly RouteTrack? _track; readonly Profile _profile; readonly TimeProvider _time;
   readonly RiderPhysics _physics; readonly TrainerController _trainer; readonly RideRecorder _recorder;
   readonly Action<BikeReading> _onBike; readonly Action<LinkState> _onBikeState;
   readonly Action<HeartRateReading>? _onHr; readonly Action<LinkState>? _onHrState;
@@ -35,25 +35,40 @@ public sealed class RideSession : IDisposable {
   int _raceLapsSeen;
   readonly PhysicsConstants _pc; readonly Func<double>? _draft; double _feltPct;
   readonly BotDirector? _bots;
+  readonly string? _roamFrom; // null _track: a roam ride; the roam start's name (null: a route ride)
 
   /// <param name="draft">The rider's current draft saving (0..0.46), read each tick; null (no computer riders) rides as before drafting.</param>
   /// <param name="bots">Computer riders, started here (before the first frame) on this route, rider and physics; their pack gives the
   /// draft (unless <paramref name="draft"/> is given). Racing them needs <paramref name="race"/> (its clock, laps and locked turns) and
   /// no workout; a ghost race has no other bots. Null rides as before computer riders.</param>
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
-      GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false, Func<double>? draft = null, BotDirector? bots = null) {
+      GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false, Func<double>? draft = null, BotDirector? bots = null)
+      : this(bike, hr, track, null, profile, pc, ridesDir, time, workout, race, lapGhosts, simulated, draft, bots) { }
+
+  /// <summary>Roam: free riding from a destination on the network, with no laps, ghosts, bots, race or workout. Saved as route "roam".</summary>
+  public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RoamStart roam, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, bool simulated = false)
+      : this(bike, hr, null, roam, profile, pc, ridesDir, time, null, null, null, simulated, null, null) { }
+
+  RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack? track, RoamStart? roam, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time,
+      WorkoutPlayer? workout, GhostRace? race, LapGhosts? lapGhosts, bool simulated, Func<double>? draft, BotDirector? bots) {
     if (bots is not null && (bots.Mode == BotMode.Race) != (race is not null && workout is null)) // the race counts unless in a workout
       throw new ArgumentException(bots.Mode == BotMode.Race ? "racing the bots takes the session's race, and no workout" : "a ghost race runs without bots", nameof(bots));
-    bots?.Start(track, profile, pc); // before anything is opened: a director already used elsewhere throws here
+    if (track is not null) bots?.Start(track, profile, pc); // before anything is opened: a director already used elsewhere throws here
     Workout = workout; _race = race; _lapGhosts = lapGhosts; _pc = pc; _bots = bots;
     _draft = draft ?? (bots is null ? null : () => bots.Pack.HumanSaving);
-    Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null); // a race locks the turns
+    if (track is not null) {
+      Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null); // a race locks the turns
+      _lastH = track.Sample(0).H;
+    } else {
+      var (edge, dir, s) = RoamStart.Place(roam!.Graph, roam.Ranking, roam.From);
+      Cursor = new NetworkCursor(roam.Graph, edge, dir, s, roam.Ranking);
+      _roamFrom = roam.From.Name; _lastH = Cursor.Position.H;
+    }
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
     _startTs = _gridTs = time.GetTimestamp(); _gridUtc = time.GetUtcNow().UtcDateTime;
-    _recorder = new RideRecorder(ridesDir, track.RouteId, track.LengthM, _gridUtc, simulated, BotModes.Flag(bots?.Mode ?? BotMode.Off));
-    _lastH = track.Sample(0).H;
+    _recorder = new RideRecorder(ridesDir, track?.RouteId ?? "roam", track?.LengthM ?? 0, _gridUtc, simulated, BotModes.Flag(bots?.Mode ?? BotMode.Off));
 
     _onBike = r => Volatile.Write(ref _lastBike, new(r, time.GetTimestamp()));
     _onBikeState = s => Volatile.Write(ref _bikeLink, (int)s);
@@ -169,12 +184,16 @@ public sealed class RideSession : IDisposable {
       views = _bots.Pack.Views;
     }
 
-    var len = _track.LengthM;
-    int laps = (int)(_progress / len);
-    if ((laps + 1) * len <= _progress) laps++; // waiting on a lap line k x L, progress / L can round just below k
+    string name = "Roam from " + _roamFrom; int lapNo = 1; double lapFraction = 0; RoamState? roam = null;
+    if (_track is { } t) {
+      var len = t.LengthM;
+      int laps = (int)(_progress / len);
+      if ((laps + 1) * len <= _progress) laps++; // waiting on a lap line k x L, progress / L can round just below k
+      (name, lapNo, lapFraction) = (t.Name, laps + 1, laps * len == _progress ? 0 : _progress % len / len);
+    } else roam = new RoamState(_roamFrom!, Cursor.Goal?.Name, Cursor.GoalDistanceM, Cursor.Arrived?.Name);
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
-      _track.Name, laps + 1, laps * len == _progress ? 0 : _progress % len / len, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
-      rs, ghosts, lap, lapElapsed, _progress, views, saving, _bots?.Group?.State, _bots?.Race?.Standings);
+      name, lapNo, lapFraction, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
+      rs, ghosts, lap, lapElapsed, _progress, views, saving, _bots?.Group?.State, _bots?.Race?.Standings, roam);
   }
 
   /// <summary>Moves the rider <paramref name="ds"/> metres. On the route, progress moves with the ride distance (on the M1 loop it is
@@ -183,6 +202,7 @@ public sealed class RideSession : IDisposable {
   // gets, and crossing the rejoin junction clears it); a leave then a rejoin would need a way back to the junction shorter than one
   // frame's travel (about 2 m at the game's 0.1 s cap). Step junction to junction (Cursor.Prompt.DistanceM) if such roads ever exist.
   void Move(double ds) {
+    if (_track is null) { _distance += ds; Cursor.Advance(ds); return; }
     double d0 = _distance, p0 = Cursor.RouteProgressM; bool was = Cursor.OnRoute;
     _distance += ds; Cursor.Advance(ds);
     if (was && Cursor.OnRoute) { _progress += ds; return; }
@@ -193,9 +213,9 @@ public sealed class RideSession : IDisposable {
 
   // On the route the rider is where the route's track puts their progress (on the M1 loop, as before: start offset and all); off it,
   // where the cursor is, with the grade over the 10 m ahead on the way it will go.
-  TrackSample Pos() => Cursor.OnRoute ? _track.Sample(_progress) : Cursor.Position;
+  TrackSample Pos() => Cursor.OnRoute ? _track!.Sample(_progress) : Cursor.Position;
   double Grade() {
-    if (Cursor.OnRoute) return _track.GradeAheadPct(_progress);
+    if (Cursor.OnRoute) return _track!.GradeAheadPct(_progress);
     var a = Cursor.AheadProfile(10);
     return (a[1].H - a[0].H) / 10 * 100.0;
   }
