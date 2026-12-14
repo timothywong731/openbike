@@ -208,6 +208,29 @@ public static class NearbySite
         "osm-985173482" => "richmond-gate-lodge",
 
         // W5 albert-bridge
+        "osm-29795" => "v-and-a",
+        "osm-237702955" => "cambridge-house",
+        "osm-38215816" => "st-lukes-chelsea",
+        "osm-185084284" => "royal-artillery-memorial",
+        "osm-25739565" => "harrods",
+        "osm-851727368" => "brompton-oratory",
+        "osm-3848545" => "burlington-house",
+        "osm-96128938" => "st-mary-putney",
+        "osm-290321029" => "simpsons-piccadilly",
+        "osm-38318289" => "the-lanesborough",
+        "osm-26706806" => "the-ritz",
+        "osm-149173471" => "palace-theatre",
+        "osm-32427834" => "chelsea-old-town-hall",
+        "osm-369245408" => "london-pavilion",
+        "osm-149173469" => "lyric-theatre",
+        "osm-149173453" => "apollo-theatre",
+        "osm-149173466" => "gielgud-theatre",
+        "osm-149173477" => "sondheim-theatre",
+        "osm-300351504" => "park-tower-knightsbridge",
+        "osm-535163549" => "lombard-wharf",
+        "osm-231522322" => "brompton-road-station",
+        "osm-211484721" => "fortnum-and-mason",
+        "osm-1011414093" => "star-and-garter-putney",
 
         // W5 barnes
 

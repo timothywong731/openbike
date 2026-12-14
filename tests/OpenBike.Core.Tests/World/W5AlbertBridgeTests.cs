@@ -71,4 +71,38 @@ public class W5AlbertBridgeTests
         if (bay is null) Assert.Empty(walls);
         else Assert.Contains(walls, w => w.Bay == bay && w.OutNorth < -.9);
     }
+
+    /// <summary>W6: each landmark's OSM way is replaced by its model only when the model is loaded, and the street kit keeps off its face.</summary>
+    [Theory]
+    [InlineData("osm-29795", "v-and-a")]
+    [InlineData("osm-237702955", "cambridge-house")]
+    [InlineData("osm-38215816", "st-lukes-chelsea")]
+    [InlineData("osm-185084284", "royal-artillery-memorial")]
+    [InlineData("osm-25739565", "harrods")]
+    [InlineData("osm-851727368", "brompton-oratory")]
+    [InlineData("osm-3848545", "burlington-house")]
+    [InlineData("osm-96128938", "st-mary-putney")]
+    [InlineData("osm-290321029", "simpsons-piccadilly")]
+    [InlineData("osm-38318289", "the-lanesborough")]
+    [InlineData("osm-26706806", "the-ritz")]
+    [InlineData("osm-149173471", "palace-theatre")]
+    [InlineData("osm-32427834", "chelsea-old-town-hall")]
+    [InlineData("osm-369245408", "london-pavilion")]
+    [InlineData("osm-149173469", "lyric-theatre")]
+    [InlineData("osm-149173453", "apollo-theatre")]
+    [InlineData("osm-149173466", "gielgud-theatre")]
+    [InlineData("osm-149173477", "sondheim-theatre")]
+    [InlineData("osm-300351504", "park-tower-knightsbridge")]
+    [InlineData("osm-535163549", "lombard-wharf")]
+    [InlineData("osm-231522322", "brompton-road-station")]
+    [InlineData("osm-211484721", "fortnum-and-mason")]
+    [InlineData("osm-1011414093", "star-and-garter-putney")]
+    public void The_landmarks_replace_their_osm_buildings(string id, string model)
+    {
+        IReadOnlySet<string> loaded = new HashSet<string> { model };
+        Assert.Equal(model, NearbySite.ReplacedBy("london_p1", id));
+        Assert.False(NearbySite.Replaces("london_p1", id, new HashSet<string>()));
+        Assert.True(StreetFurniture.FaceM("london_p1", id, loaded, RegentsSet.Empty) > 0);
+        Assert.True(NearbySite.Replaces("london_p1", id, loaded));
+    }
 }

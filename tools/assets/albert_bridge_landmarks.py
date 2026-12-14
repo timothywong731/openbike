@@ -8,24 +8,30 @@ Run with build_assets.py albert_bridge_landmarks. One private module per landmar
   TOPS: {model: (metres OD, source)}   optional, a cited top where the DSM top is trees or a spire (read by the tests)
 Pass `-- <model> ...` after the script to build only those. Survey notes in content/landmarks/SOURCES.md.
 
-Picks so far (OSM way, NHLE list entry, grade; "(check)" where the survey found none):
-  apollo-theatre            149173453   1236173  II
-  brompton-oratory          851727368   1358123  II
-  brompton-road-station     231522322   (check)  (check)
-  burlington-house          3848545     (check)  (check)
-  cambridge-house           237702955   1226748  I
-  gielgud-theatre           149173466   1236174  II
-  harrods                   25739565    1294346  II*
-  lyric-theatre             149173469   1264706  II
-  palace-theatre            149173471   1066339  II*
-  park-tower-knightsbridge  300351504   (check)  (check)
-  royal-artillery-memorial  185084284   1231613  I
-  sondheim-theatre          149173477   1236175  II
-  st-lukes-chelsea          38215816    1265622  I
-  st-mary-putney            96128938    (check)  (check)
-  the-lanesborough          38318289    1277491  II*
-  the-ritz                  26706806    1226499  II*
-  v-and-a                   29795       1190187  II
+Picks (OSM way, NHLE list entry, grade; the survey's grade and NHLE fields are superseded by this table):
+  apollo-theatre            149173453   1236173     II
+  brompton-oratory          851727368   1358123     II*
+  brompton-road-station     231522322   not listed
+  burlington-house          3848545     1389279     II*
+  cambridge-house           237702955   1226748     I
+  chelsea-old-town-hall     32427834    1224630     II
+  fortnum-and-mason         211484721   not listed
+  gielgud-theatre           149173466   1236174     II
+  harrods                   25739565    1294346     II*
+  lombard-wharf             535163549   not listed
+  london-pavilion           369245408   1226674     II
+  lyric-theatre             149173469   1264706     II
+  palace-theatre            149173471   1066339     II*
+  park-tower-knightsbridge  300351504   not listed
+  royal-artillery-memorial  185084284   1231613     I
+  simpsons-piccadilly       290321029   1226639     II*
+  sondheim-theatre          149173477   1236175     II
+  st-lukes-chelsea          38215816    1265622     I
+  st-mary-putney            96128938    1065519     II*
+  star-and-garter-putney    1011414093  not listed
+  the-lanesborough          38318289    1277491     II*
+  the-ritz                  26706806    1226499     II*
+  v-and-a                   29795       1190187     I
 """
 import importlib
 import json
