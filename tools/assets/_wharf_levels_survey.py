@@ -16,7 +16,11 @@ DSM and DTM (OGL v3), tiles fetched with worldbuild.lidar when missing. Exits no
   shell (OSM covered=yes; its south end lands on Canada Square at 9.6 m OD, 2-3 m under these samples). The samples are median-filtered
   over 5 and an end sample more than 1 m from its neighbour is dropped: the first and last touch a tower or canopy edge;
 - rim: one height per outline edge (edge i runs from outline[i] to outline[i + 1]): the median DTM 1-4 m outside it, the ground the
-  terrain keeps beside a sunken site, so its retaining walls can stop there.
+  terrain keeps beside a sunken site, so its retaining walls can stop there;
+- cover (adams-plaza and jubilee-place): per edge, one height per 2 m along it, the highest ground within COVER_M either side of it. That
+  is the game's terrain once Task 3 levels the outline to its floor with a hard edge (its 2 m grid's nodes from the DTM, those inside the
+  outline at the floor, each cell split as MeshBuilders.TerrainTile splits it), which slopes across the edge, and the raw DTM outside it.
+  The pieces' cover bands (R16) stand at least this high, so no terrain shows through or beside them.
 """
 import json
 import sys
@@ -44,6 +48,8 @@ SITES = {"adams-plaza": [342133421, 703111137, 703111138], "jubilee-place": [140
          "crossrail-place-edge": [281015404], "canada-square-link": [704503449]}
 ONE_FIVE = [5986754, 175512094]           # One and Five Canada Square: the link must lie within LINK_REACH of both
 LINK_REACH, LINK_WIDTH = 20.0, 6.0        # m; the footbridge is a mapped line, so its outline is the line grown by LINK_WIDTH / 2
+SUNKEN = ("adams-plaza", "jubilee-place")  # Task 3 levels these outlines to their floor
+COVER_M, CELL_M = 2.9, 2.0                # the cover band's reach either side of an edge (R16: a cell's diagonal and a margin); the game's grid
 
 
 def osm_ways():
@@ -96,8 +102,11 @@ def survey_site(name, shapes, dtm, dsm, centreline=None):
         while len(deck) > 2 and abs(deck[-1][2] - deck[-2][2]) > 1:
             deck.pop()
     ring = list(outline.simplify(.3).exterior.coords)[:-1]
-    return dict(outline=[[round(e, 2), round(n, 2)] for e, n in ring], floor=round(floor, 2), street=round(street, 2),
+    site = dict(outline=[[round(e, 2), round(n, 2)] for e, n in ring], floor=round(floor, 2), street=round(street, 2),
                 rim=[round(r, 2) for r in rims(ring, dtm)], deck=deck, osm=SITES[name])
+    if name in SUNKEN:
+        site["cover"] = cover(site["outline"], site["floor"], dtm)
+    return site
 
 
 def clean(h, window=5):
@@ -114,6 +123,37 @@ def rims(ring, dtm):
         ue, un = (e1 - e0) / length, (n1 - n0) / length          # outward normal of a ccw edge: (un, -ue)
         pts = [(e0 + ue * t + un * d, n0 + un * t - ue * d) for t in np.arange(.5, length, 1.0) for d in (1.5, 2.5, 3.5)]
         out.append(float(np.nanmedian(elevation.sample(dtm, np.array(pts)))))
+    return out
+
+
+def ground(pts, poly, floor, dtm):
+    """The game's terrain at pts with poly levelled to floor: bilinear DTM at the CELL_M grid's nodes (BNG multiples of CELL_M), nodes
+    inside poly at floor, and each cell's two triangles split from its south-east to its north-west corner (MeshBuilders.TerrainTile)."""
+    c, r = np.floor(pts[:, 0] / CELL_M), np.floor(pts[:, 1] / CELL_M)
+    fx, fy = pts[:, 0] / CELL_M - c, pts[:, 1] / CELL_M - r
+
+    def node(dc, dr):
+        e, n = (c + dc) * CELL_M, (r + dr) * CELL_M
+        return np.where(contains_xy(poly, e, n), floor, elevation.sample(dtm, np.column_stack([e, n])))
+    a, b, up, d = node(0, 0), node(1, 0), node(0, 1), node(1, 1)
+    return np.where(fx + fy <= 1, a + fx * (b - a) + fy * (up - a), d + (1 - fx) * (up - d) + (1 - fy) * (b - d))
+
+
+def cover(ring, floor, dtm, step=2.0):
+    """Per edge of a ccw ring, per `step` m along it: the highest ground within COVER_M of the edge (see the module docstring), in cm
+    rounded up."""
+    poly, out = Polygon(ring), []
+    offsets = np.arange(-COVER_M, COVER_M + 1e-6, .2)
+    for (e0, n0), (e1, n1) in zip(ring, ring[1:] + ring[:1]):
+        length = np.hypot(e1 - e0, n1 - n0)
+        ue, un = (e1 - e0) / length, (n1 - n0) / length          # outward normal of a ccw edge: (un, -ue)
+        row = []
+        for t0 in np.arange(0, length, step):
+            t, d = (a.ravel() for a in np.meshgrid(np.append(np.arange(t0, min(t0 + step, length), .2), min(t0 + step, length)), offsets))
+            pts = np.column_stack([e0 + ue * t + un * d, n0 + un * t - ue * d])
+            h = max(np.nanmax(ground(pts, poly, floor, dtm)), np.nanmax(elevation.sample(dtm, pts[d >= 0])))
+            row.append(float(np.ceil(h * 100) / 100))
+        out.append(row)
     return out
 
 

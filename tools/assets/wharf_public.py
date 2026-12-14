@@ -88,14 +88,20 @@ def stair(m, place, u0, u1, z0, z1, base, landing=0.):
     m.add(verts, faces if volume > 0 else [f[::-1] for f in faces], colors)
 
 
+def per(v, i):
+    """v for edge i: one value for every edge, or a dict by edge (0 for the edges it leaves out)."""
+    return v.get(i, 0.) if isinstance(v, dict) else v
+
+
 def offset(ring, d):
-    """A ccw ring's corners moved d outward along mitred edge normals."""
-    out = []
-    for (x0, y0), (x1, y1), (x2, y2) in zip(ring[-1:] + ring[:-1], ring, ring[1:] + ring[:1]):
-        l1, l2 = math.hypot(x1-x0, y1-y0), math.hypot(x2-x1, y2-y1)
-        a, b = ((y1-y0)/l1, (x0-x1)/l1), ((y2-y1)/l2, (x1-x2)/l2)
-        k = d/(1 + a[0]*b[0] + a[1]*b[1])
-        out.append((x1 + (a[0]+b[0])*k, y1 + (a[1]+b[1])*k))
+    """A ccw ring's corners where its edges meet once each is moved per(d, edge) m outward along its normal (mitres)."""
+    out, n = [], len(ring)
+    for v in range(n):
+        (ax, ay), (bx, by) = normal(ring, v-1), normal(ring, v)
+        da, db = per(d, (v-1) % n), per(d, v)
+        det = ax*by - ay*bx
+        dx, dy = (bx*db, by*db) if abs(det) < 1e-9 else ((da*by - db*ay)/det, (ax*db - bx*da)/det)
+        out.append((ring[v][0]+dx, ring[v][1]+dy))
     return out
 
 
@@ -111,11 +117,12 @@ def sharp(ring, v):
     return a[0]*b[0] + a[1]*b[1] < -.5
 
 
-def band(m, ring, edges, inner, outer, z0, z1, color):
-    """Mitred walls on the given edges of a ccw ring, from inner to outer offset (m outward), z0 and z1 one value or one per edge:
-    one swept solid per chain of neighbouring edges, stepping to a new height over 5 cm, so no faces meet inside a wall."""
+def band(m, ring, edges, inner, outer, z0, z1, color, ramp=.05, inset=0.):
+    """Mitred walls on the given edges of a ccw ring, from inner to outer offset (m outward) and from z0 to z1, each one value or a dict
+    by edge. One swept solid per chain of neighbouring edges, ending square `inset` m short of a chain's end corners, and stepping to a
+    new height over `ramp` m of the lower edge, so no faces meet inside a wall (bands stacked on one another take different insets and
+    ramps, so their end and step faces stay apart). color: one, or (top, outer, bottom, inner)."""
     a, b, n = offset(ring, inner), offset(ring, outer), len(ring)
-    at = lambda v, i: v[i] if isinstance(v, dict) else v
     chains = []
     for i in sorted(edges):
         if chains and chains[-1][-1] == i-1 and not sharp(ring, i):
@@ -125,33 +132,39 @@ def band(m, ring, edges, inner, outer, z0, z1, color):
     if len(chains) > 1 and chains[0][0] == 0 and chains[-1][-1] == n-1 and not sharp(ring, 0):
         chains[0] = chains.pop() + chains[0]
     section = lambda pa, pb, lo, hi: [(*pa, hi), (*pb, hi), (*pb, lo), (*pa, lo)]
-    def end(v, i, lo, hi):                  # a chain's end at corner v of edge i: mitred, or square at a sharp corner
-        if not sharp(ring, v):
-            return section(a[v % n], b[v % n], lo, hi)
+    def end(v, i, into):                    # a chain's end at corner v of edge i, square to the edge
         (x, y), (nx, ny) = ring[v % n], normal(ring, i)
-        return section((x+nx*inner, y+ny*inner), (x+nx*outer, y+ny*outer), lo, hi)
+        x, y = x-ny*into, y+nx*into         # (-ny, nx) runs along the edge
+        return section((x+nx*per(inner, i), y+ny*per(inner, i)), (x+nx*per(outer, i), y+ny*per(outer, i)), per(z0, i), per(z1, i))
+    def toward(v, w):                       # the section `ramp` m from corner v along the edge toward corner w
+        t = ramp/math.dist(ring[v], ring[w])
+        dx, dy = (ring[w][0]-ring[v][0])*t, (ring[w][1]-ring[v][1])*t
+        return [(p[0]+dx, p[1]+dy) for p in (a[v], b[v])]
+    colors = None if isinstance(color, str) else lambda count: ["granite"] + list(color)*(count-1) + ["granite"]
     for chain in chains:
-        assert len(chain) < n, "a closed wall needs a gap"
-        rings = [end(chain[0], chain[0], at(z0, chain[0]), at(z1, chain[0]))]
+        assert len(chain) < n or sharp(ring, chain[0]), "a closed wall needs a gap or a sharp corner"
+        rings = [end(chain[0], chain[0], inset)]
         for prev, i in zip(chain, chain[1:]):
-            rings.append(section(a[i], b[i], at(z0, prev), at(z1, prev)))
-            if (at(z0, prev), at(z1, prev)) != (at(z0, i), at(z1, i)):
-                j = (i+1) % n
-                t = .05/math.dist(ring[i], ring[j])
-                lerp = lambda p, q: (p[0]+(q[0]-p[0])*t, p[1]+(q[1]-p[1])*t)
-                rings.append(section(lerp(a[i], a[j]), lerp(b[i], b[j]), at(z0, i), at(z1, i)))
-        rings.append(end(chain[-1]+1, chain[-1], at(z0, chain[-1]), at(z1, chain[-1])))
-        m.profile(rings, color)
+            hp, hi = (per(z0, prev), per(z1, prev)), (per(z0, i), per(z1, i))
+            if hi[1] > hp[1]:
+                rings += [section(*toward(i, prev), *hp), section(a[i], b[i], *hi)]
+            else:
+                rings.append(section(a[i], b[i], *hp))
+                if hi != hp:
+                    rings.append(section(*toward(i, (i+1) % n), *hi))
+        rings.append(end(chain[-1]+1, chain[-1], -inset))
+        m.profile(rings, colors(len(rings)) if colors else color)
 
 
 def balustrade(m, ring, edges, tops, d=0., stone=True):
-    """A 1.1 m parapet on the centre line d outward of each edge. Stone: a plinth, square balusters and a moulded rail. Otherwise a
-    quayside railing: steel posts and two rails on a granite kerb."""
-    band(m, ring, edges, d-.2, d+.2, {i: tops[i]-.02 for i in edges}, {i: tops[i]+.17 for i in edges}, "granite")
-    band(m, ring, edges, d-.17 if stone else d-.05, d+.17 if stone else d+.05, {i: tops[i]+(.93 if stone else 1.03) for i in edges},
-         {i: tops[i]+1.1 for i in edges}, "pearl" if stone else "silver")
+    """A 1.1 m parapet on the centre line d outward of each edge (one value or a dict by edge). Stone: a plinth, square balusters and a
+    moulded rail. Otherwise a quayside railing: steel posts and two rails on a granite kerb."""
+    by = lambda k: {i: per(d, i)+k for i in d} if isinstance(d, dict) else d+k
+    band(m, ring, edges, by(-.2), by(.2), {i: tops[i]-.02 for i in edges}, {i: tops[i]+.17 for i in edges}, "granite", .15, .15)
+    band(m, ring, edges, by(-.17 if stone else -.05), by(.17 if stone else .05), {i: tops[i]+(.93 if stone else 1.03) for i in edges},
+         {i: tops[i]+1.1 for i in edges}, "pearl" if stone else "silver", .2, .2)
     if not stone:
-        band(m, ring, edges, d-.03, d+.03, {i: tops[i]+.55 for i in edges}, {i: tops[i]+.6 for i in edges}, "silver")
+        band(m, ring, edges, by(-.03), by(.03), {i: tops[i]+.55 for i in edges}, {i: tops[i]+.6 for i in edges}, "silver", .25, .25)
     line = offset(ring, d)
     for i in edges:
         (x0, y0), (x1, y1) = line[i], line[(i+1) % len(ring)]
@@ -200,18 +213,56 @@ PAVING = 6.2
 BAY = 5               # the outline edge open to the stair bay that rises to Canada Square (outside it, DTM 7.3-7.6 under a canopy)
 
 
-def walls(m, ring, s, inner, skip=(), full=()):
-    """Granite retaining walls on a sunken outline: from below the floor to the ground the terrain keeps outside each edge (the
-    survey's rim, at least .3 m over the level inside, at most the street), with a stone balustrade where the drop is a metre or more.
-    full: edges that stand to the street whatever the rim."""
-    edges = [i for i in range(len(ring)) if i not in skip]
-    tops = {i: s["street"] if i in full else min(max(s["rim"][i], inner+.3), s["street"]) for i in edges}
-    band(m, ring, edges, -.9, .4, s["floor"]-.5, {i: tops[i]-.14 for i in edges}, "granite")
-    band(m, ring, edges, -.98, .48, {i: tops[i]-.14 for i in edges}, tops, "pearl")
-    rail = [i for i in edges if tops[i] - min(inner, s["floor"]+.01) >= 1]
-    balustrade(m, ring, [i for i in rail if tops[i] >= s["street"]-.5], tops, -.25)
-    balustrade(m, ring, [i for i in rail if tops[i] < s["street"]-.5], tops, -.25, False)
-    return tops
+# R16: Task 3 levels the terrain to the floor inside each sunken outline with a hard edge, on the game's 2 m grid, so its cells slope
+# across the outline within a cell's diagonal (2.83 m) of it. Each sunken edge is a solid band from COVER inside the outline to COVER
+# outside it, from below the floor to at least the highest of that ground (the survey's cover heights): a retaining wall inside, paving
+# outside. The plaza reads COVER smaller each side than its OSM outline.
+COVER = 2.9
+
+
+def pieces(heights, length, tol=.3):
+    """The survey's cover heights (one per 2 m along an edge) joined into runs a metre or more long that stay within tol of each other:
+    [(t0, t1, highest)]. The runs at either end are COVER + .5 m or more, since a band's offset corners reach that far along them."""
+    out = []
+    for k, h in enumerate(heights):
+        t0, t1 = 2*k, min(2*k+2, length)
+        if out and (max(out[-1][3], h) - min(out[-1][2], h) <= tol or t1 - t0 < 1 or t0 < COVER+.5 or length - t0 < COVER+.5):
+            out[-1] = [out[-1][0], t1, min(out[-1][2], h), max(out[-1][3], h)]
+        else:
+            out.append([t0, t1, h, h])
+    return [(t0, t1, hi) for t0, t1, _, hi in out]
+
+
+def cover(m, ring, s, inner, skip=(), full=(), bare=(), stairs=()):
+    """A sunken outline's cover bands: the outline cut where the survey's cover height changes, and on each piece a granite mass from below
+    the floor to a paved top at the ground beside it (the cover height and the rim, at least .3 m over the level inside, and the street on
+    the edges in full), COVER m inside and outside the outline, with a pearl coping and a balustrade or railing on its inner edge where
+    the drop is a metre or more. skip: no band (an opening). bare: no band outside (other pieces cover it). stairs: no band inside (a
+    flight does) and one height along the edge. -> (the cut ring, its edges' outline edges, their tops)."""
+    fine, owner, height = [], [], []
+    for i, (p, q) in enumerate(zip(ring, ring[1:] + ring[:1])):
+        length = math.dist(p, q)
+        runs = pieces(s["cover"][i], length)
+        for t0, t1, h in [(0, length, max(h for *_, h in runs))] if i in stairs else runs:
+            fine.append((p[0]+(q[0]-p[0])*t0/length, p[1]+(q[1]-p[1])*t0/length))
+            owner.append(i)
+            height.append(h)
+    tops = {k: round(max(s["rim"][i], inner+.3, height[k]+.05, s["street"] if i in full else 0), 2)
+            for k, i in enumerate(owner) if i not in skip}
+    n = len(fine)
+    for k in [k for k in tops if owner[k] in bare]:       # at a corner the apron beside it meets this edge's band: stand as high as it
+        tops[k] = max([tops[k]] + [tops[j] for j in ((k-1) % n, (k+1) % n) if j in tops and owner[j] not in bare])
+    walled = [k for k in tops if owner[k] not in stairs]
+    # The bottoms differ by edge, where a narrow arm's bands overlap (Jubilee Place's hairpin); a bare edge's band stops 2 cm outside.
+    band(m, fine, list(tops), {k: -COVER for k in walled}, {k: .02 if owner[k] in bare else COVER for k in tops},
+         {k: s["floor"]-.5-.01*(owner[k] % 5) for k in tops}, tops, ("paving", "granite", "granite", "granite"))
+    band(m, fine, walled, {k: -COVER-.08 for k in walled}, {k: -COVER+.5 for k in walled}, {k: tops[k]-.14 for k in walled},
+         {k: tops[k]+.04 for k in walled}, "pearl", .1, .1)
+    rail = [k for k in walled if tops[k] - min(inner, s["floor"]+.01) >= 1]
+    d = {k: -COVER+.25 for k in walled}
+    balustrade(m, fine, [k for k in rail if tops[k] >= s["street"]-.5], tops, d)
+    balustrade(m, fine, [k for k in rail if tops[k] < s["street"]-.5], tops, d, False)
+    return fine, owner, tops
 
 
 def plaza(far):
@@ -222,7 +273,7 @@ def plaza(far):
     m = KitMesh()
     slab(m, ring, floor-.22, floor+.08, "graphite", "lagoon", True)            # the channels' water, just clear of the lowered terrain
     slab(m, WALK, floor-.1, PAVING, "granite", "paving")
-    walls(m, ring, s, PAVING, skip=(BAY,), full=(BAY-1, BAY+1))
+    cover(m, ring, s, PAVING, skip=(BAY,), full=(BAY-1, BAY+1), bare=(BAY-1, BAY+1))   # the bay's stair, escalators and landing cover it
     # Granite kerbs along the channels, and paving bands across the walk.
     for x0, y0, x1, y1 in ((-13.36, -33.91, -13.66, 17.88), (13.8, -33.66, 13.17, 19.69)):
         sign = 1 if x0 < 0 else -1
@@ -242,14 +293,19 @@ def plaza(far):
         for y in (-27, -13, 1, 13):
             for i in range(-2, 3):
                 lathe(m, x, y+i*1.4, [(floor, .2), (floor+.5, .14), (floor+1.4-abs(i)*.25, .05)], "frit", 6)
-    # The stair bay: an escalator pair on the west, the broad stair, and the landing under the bridge, from the walk (y -33.9) up to
-    # Canada Square at the outline's south rim (y -39.3).
-    ya, yb = -33.85, -39.3
+    # The stair bay: an escalator pair on the west, the broad stair, and the landing under the bridge, up to Canada Square at the
+    # outline's south rim (y -39.3). The bay (edge BAY, y -33.85) is open, so its pieces cover the ground R16 asks of a band: the stair
+    # starts COVER inside it and stays over the DTM, which climbs 1.7 m in the bay's first 2 m; a fill under the escalators stands at
+    # their incline; and the landing reaches COVER inside the walk, to the channel.
+    edge, ya, yb = -33.85, -33.85+COVER, -39.3
     stair(m, lambda e, u, z: ((-3.3, 4.7)[e], u, z), ya, yb, PAVING, street, floor-.2)
     for x0, x1 in ((-3.9, -3.3), (4.7, 5.3)):
         extrude(m, [(ya+.6, floor-.25), (ya+.6, PAVING+1), (yb, street+1), (yb, floor-.25)], x0, x1, lambda a, b: "granite")
-    m.box(7.9, (ya+yb)/2-.02, floor-.15, 5.2, abs(yb-ya)+.04, street-floor+.13, "granite")
-    foot, head = ya+2.2, yb
+    m.box(9.35, (ya+yb)/2-.02, floor-.15, 8.1, abs(yb-ya)+.04, street-floor+.13, "granite")
+    foot, head = edge+2.2, yb
+    incline = lambda y: PAVING + (street-PAVING)*(y-foot+1.2)/(head-foot+2.4) - .02
+    extrude(m, [(edge+.1, floor-.25), (edge+.1, incline(edge+.1)), (head+1.2, street-.02), (yb+.05, street-.02), (yb+.05, floor-.25)],
+            -8.1, -3.85, lambda a, b: "granite")
     for x in (-6.75, -4.75):
         extrude(m, [(foot+1.4, PAVING-.06), (foot+1.4, PAVING+.06), (foot-1.2, PAVING+.06), (head+1.2, street+.06),
                     (head, street+.06), (head, street-1), (head+1.4, street-1), (foot-1.2, PAVING-1)],
@@ -258,16 +314,17 @@ def plaza(far):
             extrude(m, [(foot+.4, PAVING+.06), (foot-.6, PAVING+1.02), (head+1.2, street+1.02), (head+.3, street+1.02),
                         (head+.3, street+.06), (head+1.2, street-.4), (foot-1.2, PAVING-.4)], x+d*.75-.05, x+d*.75+.05,
                     lambda a, b: "frit")
-    # The landing's open edge over the walk, and the quayside rail at the dock end runs with the walls.
-    balustrade(m, [(5.4, yb), (10.4, yb), (10.4, ya+.15), (5.4, ya+.15)], [2], {2: street})
+    # The landing's open edges over the walk.
+    balustrade(m, [(5.4, yb), (13.2, yb), (13.2, edge+.1), (13.2, ya-.2), (5.4, ya-.2)], [2, 3], {2: street, 3: street})
     return m
 
 
 def flight(m, ring, i, floor, top, base, going=.42):
-    """A broad stair along edge i of a ccw ring, inside it: from the floor up to top at the outline, swept between the edge's mitres."""
+    """A broad stair along edge i of a ccw ring, inside it: from the floor up to 2 cm under top at the outline, where its cover band's
+    paving goes on at top, swept between the edge's mitres."""
     n = max(1, round((top-floor)/.155))
     place = lambda e, u, z: (*offset(ring, u)[(i+e) % len(ring)], z)
-    stair(m, place, .03-going*n, .03, floor, top, base)
+    stair(m, place, .03-going*n, .03, floor, top-.02, base)
 
 
 # Jubilee Place's east terraces (frame bearing 8.3): the upper level the survey reads 6-12 m east of the court lies at the flanks of the
@@ -280,20 +337,20 @@ def jubilee_place(far):
     ground beside it. Broad stairs rise to Bank Street on the south and to the canopy's forecourt on the east, and at the canopy's flanks
     two terraces climb to the upper level, each behind a stone balustrade."""
     s, ring, _ = frame("jubilee-place", 8.3)
-    floor, street, rim = s["floor"], s["street"], s["rim"]
+    floor, street = s["floor"], s["street"]
     m = KitMesh()
     slab(m, ring, floor-.22, floor+.08, "granite", "paving")                   # 0.3 m, just clear of the lowered terrain
     east, south = 0, len(ring)-1           # (16.4, -57.6) -> (16.2, 2.0) faces the canopy; (-15.0, -56.8) -> (16.4, -57.6) Bank Street
-    walls(m, ring, s, floor, skip=(east, south, 9, 10))  # 9, 10: the tip of Reuters Plaza's hairpin, under 2 m wide: edge 11's wall serves
+    fine, owner, tops = cover(m, ring, s, floor, stairs=(east, south))
     for i, base in ((east, floor-.1), (south, floor-.12)):
-        flight(m, ring, i, floor, rim[i], base)
-    forecourt, x0 = rim[east], 16.1
+        k = owner.index(i)
+        flight(m, fine, k, floor, tops[k], base)
+    forecourt, x0 = tops[owner.index(east)], 16.3+COVER-.1     # the terraces rise from the forecourt's cover band
     n = max(1, round((street-forecourt)/.155))
     for y0, y1 in TERRACES:
         stair(m, lambda e, u, z: (u, (y0, y1)[e], z), x0, x0+.4*n, forecourt, street, floor-.15, 5)   # up, then into the slope
         for side in (y0-.15, y1+.15):
-            solid(m, [[(x0-.3, side-.15, floor-.2), (x0-.3, side+.15, floor-.2), (x0-.3, side+.15, forecourt+1),
-                       (x0-.3, side-.15, forecourt+1)],
+            solid(m, [[(x0, side-.15, floor-.2), (x0, side+.15, floor-.2), (x0, side+.15, forecourt+.6), (x0, side-.15, forecourt+.6)],
                       [(x0+.4*n, side-.15, floor-.2), (x0+.4*n, side+.15, floor-.2), (x0+.4*n, side+.15, street+.16),
                        (x0+.4*n, side-.15, street+.16)]], "granite")
         x2 = x0+.4*n+5

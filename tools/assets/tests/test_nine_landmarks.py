@@ -26,7 +26,7 @@ SURVEY = {
     "richmond-gate-lodge": (518490.6, 173703.9, 51.45),
     "hammersmith-bridge": (522974, 178095, 24.79),
     "albert-bridge": (527401, 177511, 33.59),
-    "adams-plaza": (537560.5, 180388.79, 10.38),
+    "adams-plaza": (537560.5, 180388.79, 10.84),
     "canada-square-link": (537569.35, 180392.3, 14.24),
     "jubilee-place": (537531.74, 180190.59, 9.49),
     "crossrail-place-edge": (537682.3, 180436.99, 21.59),
