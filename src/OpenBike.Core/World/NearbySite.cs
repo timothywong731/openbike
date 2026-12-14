@@ -210,6 +210,14 @@ public static class NearbySite
         // W5 albert-bridge
 
         // W5 barnes
+        "osm-462981981" => "st-mary-barnes",
+        "osm-13132325" or "osm-13132325-1" => "old-fire-station-hammersmith",
+        "osm-976661502" => "hammersmith-police-station",
+        "osm-223327756" => "the-grampians",
+        "osm-14397528" => "shepherds-bush-pavilion",
+        "osm-972442641" => "the-george-hammersmith",
+        "osm-1002485821" => "the-swan-hammersmith",
+        "osm-574526415" => "sun-inn-barnes",
 
         // W5 richmond
         "osm-24864723" => "star-and-garter",

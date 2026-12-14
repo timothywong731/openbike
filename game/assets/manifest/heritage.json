@@ -186,6 +186,14 @@
   {"name": "orange-tree", "kit_only": true, "site": {"e": 518076.8, "n": 175290.8}},
   {"name": "st-john-the-divine", "kit_only": true, "site": {"e": 518165.6, "n": 175281.9}},
   {"name": "kew-campanile", "kit_only": true, "site": {"e": 518792.3, "n": 176878.1}},
-  {"name": "kew-bridge-station", "kit_only": true, "site": {"e": 519001.8, "n": 178101.9}}
+  {"name": "kew-bridge-station", "kit_only": true, "site": {"e": 519001.8, "n": 178101.9}},
+  {"name": "st-mary-barnes", "kit_only": true, "site": {"e": 522197.0, "n": 176585.3}},
+  {"name": "old-fire-station-hammersmith", "kit_only": true, "site": {"e": 523372.6, "n": 178707.1}},
+  {"name": "hammersmith-police-station", "kit_only": true, "site": {"e": 523366.8, "n": 178797.5}},
+  {"name": "the-grampians", "kit_only": true, "site": {"e": 523499.3, "n": 179688.0}},
+  {"name": "shepherds-bush-pavilion", "kit_only": true, "site": {"e": 523308.5, "n": 179839.2}},
+  {"name": "the-george-hammersmith", "kit_only": true, "site": {"e": 523356.7, "n": 178650.4}},
+  {"name": "the-swan-hammersmith", "kit_only": true, "site": {"e": 523317.9, "n": 178622.9}},
+  {"name": "sun-inn-barnes", "kit_only": true, "site": {"e": 521821.3, "n": 176410.0}}
  ]
 }

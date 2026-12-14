@@ -75,6 +75,14 @@
   {"id": "orange-tree", "name": "The Orange Tree", "e": 518076.8, "n": 175290.8, "importance": 1, "cameo": null},
   {"id": "st-john-the-divine", "name": "St John the Divine", "e": 518165.6, "n": 175281.9, "importance": 1, "cameo": null},
   {"id": "kew-campanile", "name": "Kew Campanile", "e": 518792.3, "n": 176878.1, "importance": 1, "cameo": null},
-  {"id": "kew-bridge-station", "name": "Kew Bridge Station", "e": 519001.8, "n": 178101.9, "importance": 1, "cameo": null}
+  {"id": "kew-bridge-station", "name": "Kew Bridge Station", "e": 519001.8, "n": 178101.9, "importance": 1, "cameo": null},
+  {"id": "st-mary-barnes", "name": "St Mary's Church, Barnes", "e": 522197, "n": 176585, "importance": 3, "cameo": null},
+  {"id": "old-fire-station-hammersmith", "name": "The Old Fire Station", "e": 523373, "n": 178707, "importance": 1, "cameo": null},
+  {"id": "hammersmith-police-station", "name": "Hammersmith Police Station", "e": 523367, "n": 178798, "importance": 1, "cameo": null},
+  {"id": "the-grampians", "name": "The Grampians", "e": 523499, "n": 179688, "importance": 1, "cameo": null},
+  {"id": "shepherds-bush-pavilion", "name": "Shepherd's Bush Pavilion", "e": 523308, "n": 179839, "importance": 1, "cameo": null},
+  {"id": "the-george-hammersmith", "name": "The George, Hammersmith", "e": 523357, "n": 178650, "importance": 1, "cameo": null},
+  {"id": "the-swan-hammersmith", "name": "The Swan, Hammersmith", "e": 523318, "n": 178623, "importance": 1, "cameo": null},
+  {"id": "sun-inn-barnes", "name": "The Sun Inn, Barnes", "e": 521821, "n": 176410, "importance": 1, "cameo": null}
  ]
 }

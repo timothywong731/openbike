@@ -7,6 +7,24 @@
    "max_height_m": 22
   },
   {
+   "name": "barnes-village",
+   "box": [521740, 176120, 522445, 176690],
+   "families": ["BarnesVillage", "CastelnauVilla"],
+   "max_height_m": 12
+  },
+  {
+   "name": "castelnau",
+   "box": [522355, 176690, 522935, 177980],
+   "families": ["CastelnauVilla", "BarnesVillage"],
+   "max_height_m": 12
+  },
+  {
+   "name": "shepherds-bush-road",
+   "box": [523320, 178950, 523580, 179650],
+   "families": ["BushTerrace"],
+   "max_height_m": 14
+  },
+  {
    "name": "richmond",
    "box": [517700, 173650, 518500, 175560],
    "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
