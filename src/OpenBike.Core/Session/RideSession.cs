@@ -41,23 +41,24 @@ public sealed class RideSession : IDisposable {
   /// <param name="bots">Computer riders, started here (before the first frame) on this route, rider and physics; their pack gives the
   /// draft (unless <paramref name="draft"/> is given). Racing them needs <paramref name="race"/> (its clock, laps and locked turns) and
   /// no workout; a ghost race has no other bots. Null rides as before computer riders.</param>
+  /// <param name="ranking">The destination ranking, so the junction prompt shows destination cards (display only on a route); null shows none.</param>
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack track, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, WorkoutPlayer? workout = null,
-      GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false, Func<double>? draft = null, BotDirector? bots = null)
-      : this(bike, hr, track, null, profile, pc, ridesDir, time, workout, race, lapGhosts, simulated, draft, bots) { }
+      GhostRace? race = null, LapGhosts? lapGhosts = null, bool simulated = false, Func<double>? draft = null, BotDirector? bots = null, DestinationRanking? ranking = null)
+      : this(bike, hr, track, null, profile, pc, ridesDir, time, workout, race, lapGhosts, simulated, draft, bots, ranking) { }
 
   /// <summary>Roam: free riding from a destination on the network, with no laps, ghosts, bots, race or workout. Saved as route "roam".</summary>
   public RideSession(IBikeConnector bike, IHeartRateConnector? hr, RoamStart roam, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time, bool simulated = false)
-      : this(bike, hr, null, roam, profile, pc, ridesDir, time, null, null, null, simulated, null, null) { }
+      : this(bike, hr, null, roam, profile, pc, ridesDir, time, null, null, null, simulated, null, null, null) { }
 
   RideSession(IBikeConnector bike, IHeartRateConnector? hr, RouteTrack? track, RoamStart? roam, Profile profile, PhysicsConstants pc, string ridesDir, TimeProvider time,
-      WorkoutPlayer? workout, GhostRace? race, LapGhosts? lapGhosts, bool simulated, Func<double>? draft, BotDirector? bots) {
+      WorkoutPlayer? workout, GhostRace? race, LapGhosts? lapGhosts, bool simulated, Func<double>? draft, BotDirector? bots, DestinationRanking? ranking) {
     if (bots is not null && (bots.Mode == BotMode.Race) != (race is not null && workout is null)) // the race counts unless in a workout
       throw new ArgumentException(bots.Mode == BotMode.Race ? "racing the bots takes the session's race, and no workout" : "a ghost race runs without bots", nameof(bots));
     if (track is not null) bots?.Start(track, profile, pc); // before anything is opened: a director already used elsewhere throws here
     Workout = workout; _race = race; _lapGhosts = lapGhosts; _pc = pc; _bots = bots;
     _draft = draft ?? (bots is null ? null : () => bots.Pack.HumanSaving);
     if (track is not null) {
-      Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null); // a race locks the turns
+      Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null, ranking); // a race locks the turns
       _lastH = track.Sample(0).H;
     } else {
       var (edge, dir, s) = RoamStart.Place(roam!.Graph, roam.Ranking, roam.From);

@@ -44,7 +44,8 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   (the rider's view), goes back to --time-scale; after the last, finishes the ride.
 //   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 //   --junction-check: at the first junction prompt, presses Left, taps the straight-on button, taps Left's button and presses Up, all
-//   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits.
+//   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits. In roam it also
+//   taps a way's first card and prints the goal it set.
 //   --bots-shot <n>: n made-up computer riders round the rider (BotRiders.Fake), drawn by BotRiders; with --hud-shot or --perf.
 //   Computer riders follow the settings' Ride with (--settings-path; RideSceneBots.cs).
 // Screenshots (M1's single-loop world): -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|traffic|east-side|verge|north|park-crescent|skyline|rider-close
@@ -437,7 +438,7 @@ public partial class RideScene : Node3D {
     if (gr is not null && race!.Bots == 0) GhostFor(race.Label); else if (lg is not null) { GhostFor("PB"); GhostFor("PREV"); } // built now (see SyncGhosts)
     var bots = Director(workout is null ? race : null);
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg,
-      simulated: bike is SimulatedBike, bots: bots) { DraftFeelPct = App.I.Settings.DraftFeelPct }; // ruling R8: a simulated ride is a ghost only for simulated rides
+      simulated: bike is SimulatedBike, bots: bots, ranking: App.I.Ranking) { DraftFeelPct = App.I.Settings.DraftFeelPct }; // ruling R8: a simulated ride is a ghost only for simulated rides
     var hud = Attach(workout);
     hud.Init(_track, _streamer is not null, workout, p.FtpW); // after entering the tree so the HUD's children exist
     if (_streamer is not null) hud.InitNetwork(_session.Cursor);
@@ -613,6 +614,16 @@ public partial class RideScene : Node3D {
     await Tap(TurnChoice.Straight); GD.Print("[junction-check] tap straight-on -> " + State());
     await Tap(TurnChoice.Left); GD.Print("[junction-check] tap left (the same pooled button as before) -> " + State());
     await Key(Godot.Key.Up); GD.Print("[junction-check] key Up -> " + State());
+    if (_session!.Cursor.Roaming) { // roam: tap a card (the first way with one), which sets the goal
+      foreach (var c in Enum.GetValues<TurnChoice>()) {
+        var k = _hud!.Junction!.CardFor(c, 0);
+        if (!k.Visible) continue;
+        var id = _session.Cursor.Prompt!.Options.First(o => o.Choice == c).Cards[0].Destination.Id;
+        var at = GetViewport().GetFinalTransform() * k.GetGlobalRect().GetCenter();
+        foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Frames(2); }
+        GD.Print($"[junction-check] card {id} -> goal {_session.Cursor.Goal?.Id}"); break;
+      }
+    }
     if (shot is not null) SaveShot(shot);
     DevFinish();
   }
