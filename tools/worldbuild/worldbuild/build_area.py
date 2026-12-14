@@ -111,14 +111,15 @@ def _water(osm, dtm, bbox, tiles=None):
     return out
 
 
-def _level(dtm, bbox, roads, water, osm):
+def _level(dtm, bbox, roads, water, osm, sunken=False):
     """Levels the area's terrain pads (pads.py) into its DTM, clear of the ridden carriageways' burn reach (roads: [(centreline
     points, width_m)]) and the water, so the routes' heights and the lakes' levels never change, and never raising the ground
-    against another building (osm's). Returns (the pads' regions and base blends, the buildings): chunks.bed never raises the
-    ground in either (within elevation.OTHERS_M of a building)."""
+    against another building (osm's). sunken: a network area also drops osm's sunken squares to their floors (levels.py; the game
+    walls them from levels.json, which only a network area has). Returns (the pads' regions and base blends, the buildings):
+    chunks.bed never raises the ground in either (within elevation.OTHERS_M of a building)."""
     keep_out = unary_union([LineString([q[:2] for q in p]).buffer(w / 2 + 2.0) for p, w in roads] + [Polygon(x["polygon"]) for x in water])
     blds = [make_valid(g) for t, g, _ in osmmod.polygons(osm) if "building" in t]
-    pl, others = pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy), blds)
+    pl, others = pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy), blds, osm if sunken else None, [p for p, _ in roads])
     elevation.level(dtm, pl, keep_out=keep_out, others=others)
     return unary_union([r[0].buffer(r[2]) for r in pl]), unary_union(blds)
 
@@ -281,7 +282,8 @@ def _build_network(area, cfg, out):
     routes = network.routes(cfg["routes"], nodes, edges) + (ridesmod.routes(plan, nodes, edges) if plan else [])
     ids = chunks.tiles(corridor)
     water = _water(osm, dtm, bbox, [tuple(map(int, cid.split("_"))) for cid in ids])
-    held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm)
+    held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm,
+                         sunken=True)
 
     names = {r["id"]: set(r["osm_names"]) for r in roads}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway

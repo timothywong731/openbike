@@ -11,6 +11,8 @@ A pad never reaches a ridden carriageway's burn or water (build_area's keep_out)
 - The Serpentine Lido (tools/assets/hyde_west.py lido()): its gravel terrace is level on the plane slab(flat=True) fitted to the
   0.15 terrain, 0.3 m over it, and the DTM climbs 1-2.4 m over that plane at the cafe front and on the east terrace. The terrace is
   levelled to the plane, so the terrain meets the slab's edge and the cafe's doors.
+- The sunken squares: Canary Wharf's (wharf_pads, the survey's floors) and every other one levels.py finds (levels.sunken_pads, the
+  same rule as levels.json's sunken[]), each dropped to its floor inside its outline with a hard edge.
 """
 import json
 from pathlib import Path
@@ -20,7 +22,7 @@ import shapely
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
-from . import elevation
+from . import elevation, levels
 
 SURVEY = Path(__file__).resolve().parents[2] / "assets" / "regents_survey.json"
 WHARF = Path(__file__).resolve().parents[2] / "assets" / "wharf_levels.json"
@@ -128,13 +130,17 @@ def others(buildings, survey, own):
     return unary_union([b for b in buildings if b.intersection(mine).area < 0.5 * b.area])
 
 
-def area_pads(bbox, sample, buildings=()):
+def area_pads(bbox, sample, buildings=(), osm=None, roads=()):
     """(every pad meeting the area's bbox, the buildings near them that are not a pad's own). sample: the area's raw DTM (read
-    before any pad levels it); buildings: the area's OSM building outlines (BNG polygons)."""
+    before any pad levels it); buildings: the area's OSM building outlines (BNG polygons); osm: the area's OSM, whose sunken
+    squares (levels.sunken_pads, the Wharf heroes' own left out) are dropped to their floors; roads: the ridden centrelines
+    [(e, n[, h])] (levels drops a sunken area near one)."""
     survey = json.loads(SURVEY.read_text(encoding="utf-8"))
     out, lido = regents_pads(survey, sample, bbox), lido_pad()
     out += [lido] if lido[0].intersects(box(*bbox)) else []
     wharf = [w for w in wharf_pads() if w[0].intersects(box(*bbox))]
     out += wharf
+    generic = levels.sunken_pads(osm, sample, levels.wharf_outlines(), roads) if osm is not None else []
+    out += generic
     reach = unary_union([r[0] for r in out]).buffer(elevation.BLEND_MAX_M + elevation.OTHERS_M) if out else Polygon()
-    return out, others([b for b in buildings if b.intersects(reach)], survey, [lido[0]] + [w[0] for w in wharf])
+    return out, others([b for b in buildings if b.intersects(reach)], survey, [lido[0]] + [w[0] for w in wharf + generic])

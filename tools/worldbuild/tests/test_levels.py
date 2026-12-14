@@ -1,0 +1,187 @@
+import numpy as np
+import pytest
+import shapely
+from shapely import affinity
+from shapely.geometry import LineString, Polygon, box
+
+from worldbuild import levels, pads
+from worldbuild.geo import bng_to_wgs84
+
+# The tests draw in a local frame round (0, 0); OSM's lat/lon round trip drifts tens of metres that far from London, so every shape and
+# sampler is shifted to (E0, N0) here.
+E0, N0 = 529000.0, 182000.0
+
+
+def _ll(e, n):
+    lat, lon = bng_to_wgs84(np.array([float(e) + E0]), np.array([float(n) + N0]))
+    return {"lat": float(lat[0]), "lon": float(lon[0])}
+
+
+def osm(*elements):
+    return {"elements": list(elements)}
+
+
+def way(i, pts, **tags):
+    return {"type": "way", "id": i, "tags": tags, "geometry": [_ll(e, n) for e, n in pts]}
+
+
+area = way   # a closed ring
+
+
+def line_e(e0, e1, n):
+    return [(e0, n), (e1, n)]
+
+
+def square(e, n, w):
+    return [(e - w / 2, n - w / 2), (e + w / 2, n - w / 2), (e + w / 2, n + w / 2), (e - w / 2, n + w / 2), (e - w / 2, n - w / 2)]
+
+
+def _local(f):
+    return lambda pts: f(np.asarray(pts, float).reshape(-1, 2) - (E0, N0))
+
+
+def dtm(h):
+    return _local(lambda p: np.full(len(p), float(h)))
+
+
+def dsm_lift(base, top, e0, e1):
+    return _local(lambda p: np.where((p[:, 0] >= e0) & (p[:, 0] <= e1), float(top), float(base)))
+
+
+def dtm_pit(street, floor, ring):
+    return _local(lambda p: np.where(shapely.contains_xy(Polygon(ring), p[:, 0], p[:, 1]), float(floor), float(street)))
+
+
+def _shift(g):
+    return affinity.translate(g, E0, N0)
+
+
+def build(o, sample_dtm, sample_dsm, roads, exclude, buildings=()):
+    return levels.build(o, sample_dtm, sample_dsm, [[(e + E0, n + N0, *h) for e, n, *h in r] for r in roads],
+                        [_shift(x) for x in exclude], [_shift(b) for b in buildings])
+
+
+def test_footbridge_with_lift_becomes_a_deck():
+    d = build(osm(way(1, line_e(0, 40, n=10), highway="footway", bridge="yes")), dtm(5), dsm_lift(5, 11, e0=0, e1=40), [], [])
+    assert d["decks"][0]["id"] == "osm-1" and all(10.5 <= h <= 11.5 for h in d["decks"][0]["top"])
+
+
+def test_deck_needs_osm_tag_and_consistent_lift():
+    canopy = build(osm(way(1, line_e(0, 40, n=10), highway="footway")), dtm(5), dsm_lift(5, 18, e0=0, e1=40), [], [])
+    patchy = build(osm(way(2, line_e(0, 40, n=10), highway="footway", bridge="yes")), dtm(5), dsm_lift(5, 11, e0=0, e1=10), [], [])
+    assert canopy["decks"] == [] and patchy["decks"] == []
+
+
+def test_low_deck_over_a_ridden_road_is_dropped():
+    road = [[(20, -50), (20, 50)]]
+    d = build(osm(way(1, line_e(0, 40, n=10), highway="footway", bridge="yes")), dtm(5), dsm_lift(5, 8.5, e0=0, e1=40), road, [])
+    assert d["decks"] == []
+
+
+def test_sunken_square_reads_floor_and_street():
+    sq = build(osm(area(3, square(20, 20, 16), highway="pedestrian", area="yes", layer="-1")), dtm_pit(9, 4, square(20, 20, 16)), dtm(9), [], [])
+    s = sq["sunken"][0]
+    assert s["floor"] == pytest.approx(4, abs=.2) and s["street"] == pytest.approx(9, abs=.2) and s["edge"] == "wall"
+
+
+def test_wharf_hero_regions_are_excluded():
+    d = build(osm(way(1, line_e(0, 40, n=10), highway="footway", bridge="yes")), dtm(5), dsm_lift(5, 11, e0=0, e1=40), [], [box(-5, 0, 45, 20)])
+    assert d["decks"] == []
+
+
+def test_clearance_uses_the_networks_own_road_height(capsys):
+    deck = osm(way(1, line_e(0, 40, n=10), highway="footway", bridge="yes"))
+    low = build(deck, dtm(5), dsm_lift(5, 11, e0=0, e1=40), [[(20, -50, 7.6), (20, 50, 7.6)]], [])   # 11 - .6 - 7.6 = 2.8
+    assert low["decks"] == [] and "dropped deck osm-1: clearance 2.8 m" in capsys.readouterr().out
+    high = build(deck, dtm(5), dsm_lift(5, 11, e0=0, e1=40), [[(20, -50, 7.0), (20, 50, 7.0)]], [])  # 3.4 m: kept
+    assert [x["id"] for x in high["decks"]] == ["osm-1"]
+
+
+def test_a_way_along_the_network_is_its_own_deck():
+    d = build(osm(way(1, line_e(0, 40, n=11.5), highway="footway", bridge="yes")), dtm(5), dsm_lift(5, 11, e0=0, e1=40),
+              [[(-10, 10, 5), (50, 10, 5)]], [])
+    assert d["decks"] == []
+
+
+def test_canopy_or_roof_at_a_decks_end_is_not_its_top():
+    # A 60 m footbridge rising 11 -> 12 m whose last 6 m and a 10 m stretch of the middle run under canopies at 17 m: its top
+    # keeps the ramp end to end (under the middle one, the deck's level beside it).
+    dsm = _local(lambda p: np.where((p[:, 0] > 54) | (np.abs(p[:, 0] - 25) < 5), 17.0, 11 + p[:, 0] / 60))
+    (deck,) = build(osm(way(1, line_e(0, 60, n=10), highway="footway", bridge="yes")), dtm(5), dsm, [], [])["decks"]
+    assert deck["top"] == pytest.approx([11 + (e - E0) / 60 for e, _ in deck["line"]], abs=.25) and max(deck["top"]) < 12
+    # ...and a layer-1 walk through a building is not lifted by its roof
+    inside = build(osm(way(2, line_e(0, 40, n=10), highway="footway", layer="1")), dtm(5), dsm_lift(5, 11, 0, 40), [], [],
+                   buildings=[box(-2, 5, 42, 15)])
+    assert inside["decks"] == []
+
+
+def test_deck_parapet_by_tag():
+    def parapet(**tags):
+        d = build(osm(way(1, line_e(0, 40, n=10), highway="footway", bridge="yes", **tags)), dtm(5), dsm_lift(5, 11, 0, 40), [], [])
+        return d["decks"][0]["parapet"]
+    assert (parapet(), parapet(material="glass"), parapet(heritage="2")) == ("steel", "glass", "stone")
+
+
+def test_stairs_rise_along_their_line_and_meet_a_deck():
+    o = osm(way(1, line_e(0, 40, n=10), highway="footway", bridge="yes"), way(5, [(52, 10), (42, 10)], highway="steps"),
+            way(6, [(0, 40), (0, 50)], highway="steps"))
+    slope = _local(lambda p: 5 + 0.1 * p[:, 1])                      # the ground rises 1 m per 10 m north
+    lift = _local(lambda p: np.where((p[:, 0] >= 0) & (p[:, 0] <= 40) & (np.abs(p[:, 1] - 10) < 1), 11.0, 5 + 0.1 * p[:, 1]))
+    d = build(o, slope, lift, [], [])
+    stairs = {s["id"]: s["line"] for s in d["stairs"]}
+    deck_end, hill = stairs["osm-5"], stairs["osm-6"]
+    assert deck_end[0][2] == pytest.approx(6) and deck_end[-1][2] == pytest.approx(11)          # from the ground up to the deck's top
+    assert [h for _, _, h in hill] == pytest.approx([9, 10]) and hill[0][1] < hill[-1][1]
+
+
+def test_sunken_area_by_a_road_is_dropped_and_shallow_untagged_left_out(capsys):
+    ring = square(20, 20, 16)                                         # its edge at e 28
+    near = build(osm(area(3, ring, highway="pedestrian", area="yes", layer="-1")), dtm_pit(9, 4, ring), dtm(9),
+                 [[(31.5, -50), (31.5, 50)]], [])
+    assert near["sunken"] == [] and "dropped sunken osm-3: 3.5 m from the road" in capsys.readouterr().out
+    far = build(osm(area(3, ring, highway="pedestrian", area="yes")), dtm_pit(9, 7, ring), dtm(9), [[(33, -50), (33, 50)]], [])
+    assert [(s["id"], s["edge"]) for s in far["sunken"]] == [("osm-3", "balustrade")]           # 2 m deep, untagged: sunken
+    flat = build(osm(area(3, ring, highway="pedestrian", area="yes")), dtm_pit(9, 8, ring), dtm(9), [], [])
+    assert flat["sunken"] == []                                                                # 1 m: just paving
+
+
+def test_sunken_pads_are_the_sunken_entries():
+    ring = square(20, 20, 16)
+    o = osm(area(3, ring, highway="pedestrian", area="yes", layer="-1"))
+    (s,) = build(o, dtm_pit(9, 4, ring), dtm(9), [], [])["sunken"]
+    (pad,) = levels.sunken_pads(o, dtm_pit(9, 4, ring), [], [])
+    region, z, blend = pad
+    assert region.equals(Polygon(s["ring"])) and z(np.array([1.0]), np.array([2.0]))[0] == s["floor"] and blend == 0.0
+    assert levels.sunken_pads(o, dtm_pit(9, 4, ring), [_shift(box(0, 0, 40, 40))], []) == []   # the Wharf's own are excluded
+
+
+def test_area_pads_drop_the_generic_sunken_areas_and_count_them_as_own():
+    ring = square(20, 20, 16)
+    o = osm(area(3, ring, highway="pedestrian", area="yes", layer="-1"))
+    bbox = (E0 - 100, N0 - 100, E0 + 100, N0 + 100)
+    out, others = pads.area_pads(bbox, dtm_pit(9, 4, ring), [_shift(Polygon(ring)), _shift(box(40, 0, 50, 10))], osm=o)
+    assert out[-1][0].equals(_shift(Polygon(ring[:-1]))) and out[-1][2] == 0.0
+    assert others.equals(_shift(box(40, 0, 50, 10)))                  # the square's own outline is the pad's, not another building
+    assert len(pads.area_pads(bbox, dtm_pit(9, 4, ring))[0]) == len(out) - 1
+
+
+def test_a_sidewalk_beside_a_ridden_bridge_is_the_bridge_models():
+    # A footway 10 m off a ridden bridge's centreline at the bridge's own level: the game's bridge model carries it.
+    walk = osm(way(1, line_e(0, 40, n=20), highway="footway", bridge="yes"))
+    assert build(walk, dtm(5), dsm_lift(5, 11, 0, 40), [[(-10, 10, 11), (50, 10, 11)]], [])["decks"] == []
+    assert len(build(walk, dtm(5), dsm_lift(5, 11, 0, 40), [[(-10, 10, 5), (50, 10, 5)]], [])["decks"]) == 1   # beside a street below
+
+
+def test_stairs_by_a_ridden_road_are_dropped(capsys):
+    d = build(osm(way(5, [(0, 0), (0, 10)], highway="steps")), dtm(5), dtm(5), [[(-50, 11.5), (50, 11.5)]], [])
+    assert d["stairs"] == [] and "dropped stairs osm-5: 1.5 m from the road" in capsys.readouterr().out
+
+
+def test_shafts_raised_areas_and_dry_layer_tags_are_not_sunken():
+    ring = square(20, 20, 16)
+    def sunk(floor, **tags):
+        return build(osm(area(3, ring, highway="pedestrian", area="yes", **tags)), dtm_pit(9, floor, ring), dtm(9), [], [])["sunken"]
+    assert sunk(-30) == []                                  # a 39 m pit is a shaft or a building site in the LiDAR
+    assert sunk(8.8, layer="-1") == [] and sunk(8.3, layer="-1") == []   # OSM says below, the DTM sees under 1 m: a cover or a habit
+    assert sunk(4, layer="1") == [] and sunk(4, building="air_shaft") == []
+    assert len(sunk(8, layer="-1")) == 1                    # 1 m and tagged below: sunken
