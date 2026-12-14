@@ -16,7 +16,9 @@ seen from the route; only the roof, its dormers and the stacks show over Cheyne 
 Heights from chelsea_bridge_palace_survey.json (EA 1 m LiDAR): the DSM is g + 17 at the front wall, g + 21 over the roof's flat
 from about 3 m in, g + 13-15 over the rear wing; the survey's top (28.85) is the party-wall stacks (DSM 28.5 at 3.8 m and 5.5 m
 back from the front on the west and east party walls), so no TOP. The survey's eaves (23.25, its 60th percentile) lands on the
-roof's slopes; the carved cornice is at g + 15.7 under them. The front (V1-V2) faces the river; V0-V1 and V2-V3 are party walls
+roof's slopes; the carved cornice is at g + 15.7 under them. The party walls stand clear of both neighbours (Cheyne House's OSM top
+14.27 m OD, osm-902224519's 15.49 m) and are seen from Royal Hospital Road: there they are a darker, weathered brick with the front's
+upper string courses carried round and chimney breasts up to the stacks; below the neighbours' tops they stay plain. The front (V1-V2) faces the river; V0-V1 and V2-V3 are party walls
 (Cheyne House, number 18); the rear wing (V4-V10) faces the gardens. No lettering: the door's "OLD SWAN HOUSE" is a house name and
 "17" a number, neither is lettered. Built by chelsea_bridge_palace_landmarks.py.
 """
@@ -24,8 +26,11 @@ import math
 
 NAME = "swan-house"
 INSCRIPTIONS = []   # the house name on the door is never lettered; the swans are reliefs, no words
-PALETTE = {"swan-house-brick": "a94a34", "swan-house-paint": "ece6d8", "swan-house-tile": "6b3a33"}
-BRICK, PAINT, TILE = "swan-house-brick", "swan-house-paint", "swan-house-tile"
+PALETTE = {"swan-house-brick": "964233", "swan-house-brick-party": "7c3a2d", "swan-house-paint": "ece6d8",
+           "swan-house-tile": "6b3a33"}
+BRICK, PARTY, PAINT, TILE = "swan-house-brick", "swan-house-brick-party", "swan-house-paint", "swan-house-tile"
+# The neighbours' tops (metres OD, their OSM heights over their bases in the game's chunks): the party walls are exposed above them
+CHEYNE_HOUSE, EAST_NEIGHBOUR = 4.673 + 9.6, 2.688 + 12.8     # osm-902224517 (west, number 18) and osm-902224519 (east)
 
 # A swan in profile facing +x, wing raised (the door's and the aprons' swans), unit height; x about the breast-to-tail middle
 SWAN = [(0.0, .15), (.15, .02), (.38, .02), (.48, .12), (.46, .26), (.36, .34), (.30, .48), (.33, .64), (.38, .76), (.47, .76),
@@ -52,7 +57,7 @@ def build(p):
         opening(m, x, y, z, w, h, color, trim=PAINT)
         bars(m, x, y, z, w, h, PAINT)
 
-    # The body, the rear wing and its stone coping, the tiled roof between brick party-wall upstands
+    # The body, the rear wing and its lead flat, the tiled roof between the brick party walls
     prism(m, main, base, g + EAVES + .1, BRICK)
     prism(m, wing, base + .03, g + 13.8, BRICK)
     prism(m, offset(wing, [-.08] * len(wing)), g + 13.75, g + 14.0, "lead")   # the flat lead roof and its roll
@@ -60,24 +65,30 @@ def build(p):
               ((offset(main, [.2, -ROOF_FRONT, .2, -ROOF_BACK]), g + EAVES - .1),
                (offset(main, [.2, ROOF_IN, .2, ROOF_IN]), g + FLAT))], TILE)
 
-    def party(a, b, front, stack, width, top, pots):
-        """A party wall's upstand over the roof (front: +1 when b is the front corner, -1 when a is), and its stack: centred
-        stack metres back from the front, width wide, its pots' tops at top (metres OD)."""
+    def party(a, b, front, neighbour, stack, width, top, pots):
+        """A party wall where it stands clear of its lower neighbour (whose top is neighbour, metres OD) and on over the roof
+        (front: +1 when b is the front corner, -1 when a is): weathered darker brick, the front's two upper string courses carried
+        round it (at the third-floor sills and under the eaves), a chimney breast up to the stack, and the stack: centred stack
+        metres back from the front, width wide, its pots' tops at top (metres OD). Below the neighbour's top the wall stays plain."""
         with wall(m, a, b) as length:
             h = length / 2
             fs, bs = ((FLAT - EAVES + .1) / (ROOF_IN + r) for r in (ROOF_FRONT, ROOF_BACK))   # the slopes' rise per metre
-            sec = [(-h - .05, g + 14.6), (h + .6, g + 14.6), (h + .6, g + EAVES - .1 + .4 * fs + .3), (h - ROOF_IN, g + FLAT + .3),
-                   (-h + ROOF_IN, g + FLAT + .3), (-h - .05, g + EAVES - .1 + .25 * bs + .3)]
-            slab_y(m, [(front * x, z) for x, z in sec], -.05, .35, BRICK)
+            sec = [(-h - .05, neighbour), (h + .6, neighbour), (h + .6, g + EAVES - .1 + .4 * fs + .3),
+                   (h - ROOF_IN, g + FLAT + .3), (-h + ROOF_IN, g + FLAT + .3), (-h - .05, g + EAVES - .1 + .25 * bs + .3)]
+            slab_y(m, [(front * x, z) for x, z in sec], -.05, .35, PARTY)
+            x0, x1 = sorted((-front * h, front * (h + .55)))
+            for z in (11.45, 14.8):
+                box(m, x0, x1, -.17, -.02, g + z, g + z + .2, BRICK)
             xc = front * (h - stack)
             cap = top - .62
+            box(m, xc - width / 2 - .2, xc + width / 2 + .2, -.42, .1, neighbour + .3, cap - .02, BRICK)   # the breast
             box(m, xc - width / 2, xc + width / 2, -.06, 1.0, g + 15.0, cap, BRICK)
-            box(m, xc - width / 2 - .12, xc + width / 2 + .12, -.18, 1.12, cap - .05, cap + .17, BRICK)
+            box(m, xc - width / 2 - .32, xc + width / 2 + .32, -.54, 1.12, cap - .05, cap + .17, BRICK)
             for k in range(pots):
                 lathe(m, xc + (k - (pots - 1) / 2) * .5, .47, [(cap + .15, .15), (top - .05, .12), (top, .14)], "clay", 8)
 
-    party(V[0], V[1], 1, 3.8, 2.4, 28.62, 4)     # the broad west stack (DSM 28.5 at 3.8 m back)
-    party(V[2], V[3], -1, 5.5, 1.2, p["top"], 2)  # the tall slim east stack (the survey's top)
+    party(V[0], V[1], 1, CHEYNE_HOUSE, 3.8, 2.4, 28.62, 4)      # the broad west stack (DSM 28.5 at 3.8 m back)
+    party(V[2], V[3], -1, EAST_NEIGHBOUR, 5.5, 1.2, p["top"], 2)  # the tall slim east stack (the survey's top)
 
     # The river front (V1-V2): local x across, -y out toward the Embankment
     with wall(m, V[1], V[2]) as W:
@@ -155,6 +166,12 @@ def build(p):
     return m
 
 
+def extrude(m, plan, z0, z1, color):
+    """A wall-local plan run up from z0 to z1 (an oriel's band)."""
+    from city_landmarks import solid
+    solid(m, [[(x, y, z) for x, y in plan] for z in (z0, z1)], color)
+
+
 def swan(m, x0, z0, h, facing, y0, y1):
     from city_landmarks import slab_y
     slab_y(m, [(x0 + facing * (sx - .23) * h, z0 + sz * h) for sx, sz in SWAN], y0, y1, PAINT)
@@ -164,7 +181,7 @@ def oriel(m, cx, g):
     """A first-floor oriel, 3.3 m wide and 0.6 m out from the jettied wall, its returns curved: a moulded base on the fascia, a
     carved apron with the swan, leaded lights with white mullions and the semicircular-headed central light, a white head."""
     from civic import opening
-    from city_landmarks import box, solid
+    from city_landmarks import box
     hw, yf, yb, r = 1.65, -.85, -.15, .55
 
     def ring(d, yb=yb):
@@ -173,7 +190,7 @@ def oriel(m, cx, g):
         return [(cx - hw - d, yb)] + left + right + [(cx + hw + d, yb)]
 
     def band(z0, z1, d, back, color):
-        solid(m, [[(x, y, z) for x, y in ring(d, back)] for z in (z0, z1)], color)
+        extrude(m, ring(d, back), z0, z1, color)
 
     # each band's back in the wall at its own depth, so no two share a plane
     band(g + 3.28, g + 3.46, .05, -.12, PAINT)            # the moulded base on the fascia
@@ -199,7 +216,7 @@ def slim_oriel(m, cx, g):
         return [(cx - .6 - d, yb), (cx - .38 - d, yf - d), (cx + .38 + d, yf - d), (cx + .6 + d, yb)]
 
     def band(z0, z1, d, back, color):
-        solid(m, [[(x, y, z) for x, y in plan(d, back)] for z in (z0, z1)], color)
+        extrude(m, plan(d, back), z0, z1, color)
 
     # each part's back in the wall at its own depth, so no two share a plane
     slab_x(m, [(yb, g + 7.25), (yb, g + 7.66), (yf + .1, g + 7.66)], cx - .1, cx + .1, PAINT)
