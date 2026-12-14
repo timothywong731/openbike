@@ -628,3 +628,36 @@ pins = [
   [51.5097, -0.2919, "Gunnersbury Avenue"],                                              # hint: west along Acton High Street, back down Gunnersbury Avenue
   [51.4921469, -0.2785518], [51.492941, -0.2251646],
 ]
+
+# W2 R1-R3: the three rides through the Palace hub (the Victoria Memorial). Pins are the owner's, in order. The first two need no hints:
+# the router takes the Embankment, Cannon Street and Cable Street (R1) and Birdcage Walk, Whitehall and Charing Cross Road (R2) itself.
+[[rides]]
+id = "palace-limehouse"
+name = "Buckingham Palace ⇄ Limehouse"
+# Palace -> Westminster -> Embankment -> Tower Hill -> Cable Street -> Shadwell
+pins = [
+  [51.5020481, -0.1401028], [51.5010008, -0.1242413], [51.5094137, -0.0740904], [51.5096783, -0.0369437],
+]
+
+[[rides]]
+id = "palace-tottenham-court-road"
+name = "Buckingham Palace ⇄ Tottenham Court Road"
+# Palace -> Birdcage Walk -> Parliament Square -> Whitehall -> Trafalgar Square -> Charing Cross Road
+pins = [
+  [51.5019628, -0.1400951], [51.5013187, -0.1298613], [51.5112474, -0.1284045], [51.5164681, -0.1304009],
+]
+
+[[rides]]
+id = "chelsea-bridge-palace"
+name = "Chelsea Bridge ⇄ Buckingham Palace"
+# Chelsea Bridge -> Battersea Park -> Albert Bridge -> Pimlico -> Victoria -> Palace
+pins = [
+  [51.4833967, -0.1495351],
+  [51.4812, -0.1567, "Carriage Drive North"],                                           # hint: through Battersea Park, not back over Chelsea Bridge
+  [51.4795083, -0.1654168],
+  [51.4811279, -0.1660558],                                                             # hint: Albert Bridge
+  [51.4906829, -0.1499526], [51.4950718, -0.1460787],
+  [51.4975, -0.1443, "Victoria Square"],                                                # hint: Victoria's one-way loop, within 40 m of the owner's pin
+  [51.4977407, -0.1441023],
+  [51.5018725, -0.140034, "The Mall"],                                                  # hint: through the hub to turn back at its node, the Victoria Memorial junction
+]

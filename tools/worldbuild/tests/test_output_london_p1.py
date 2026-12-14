@@ -76,7 +76,6 @@ def test_edges_are_2m_dense_and_gentle(graph):
 # W2 part B: the new rides, their length range in metres, and the owner's pins (lat, lon) each must pass within 40 m.
 NEW_RIDES = {"palace-limehouse": (16000, 24000), "palace-tottenham-court-road": (5000, 9500), "chelsea-bridge-palace": (9000, 16000),
              "acton-kew-bridge": (7000, 12000), "acton-hammersmith": (11000, 18000)}
-AFTER_HUB = {"palace-limehouse", "palace-tottenham-court-road", "chelsea-bridge-palace"}   # B3: routed after the Palace hub merges
 OWNER_PINS = {
     "palace-limehouse": [(51.5020481, -0.1401028), (51.5010008, -0.1242413), (51.5094137, -0.0740904), (51.5096783, -0.0369437)],
     "palace-tottenham-court-road": [(51.5019628, -0.1400951), (51.5013187, -0.1298613), (51.5112474, -0.1284045), (51.5164681, -0.1304009)],
@@ -93,7 +92,7 @@ def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes)
     assert set(by) == {"regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park",
                        "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square", "trafalgar-three-parks",
                        "canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond", "barnes",
-                       "albert-bridge", "inner-circle"} | (set(NEW_RIDES) - AFTER_HUB)
+                       "albert-bridge", "inner-circle"} | set(NEW_RIDES)
     for r in routes:
         assert r["loop"] is True
         network.check_route(r, graph["nodes"], graph["edges"])
@@ -105,8 +104,7 @@ def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes)
         assert 9000 < by[rid]["lengthM"] < 30000, rid
 
 
-@pytest.mark.parametrize("rid", [pytest.param(r, marks=pytest.mark.xfail(strict=True, raises=KeyError, reason="B3: routed after the Palace hub merges"))
-                                 if r in AFTER_HUB else r for r in NEW_RIDES])
+@pytest.mark.parametrize("rid", NEW_RIDES)
 def test_the_new_rides_are_loops_of_sane_length_through_the_owners_pins(graph, routes, rid):
     lo, hi = NEW_RIDES[rid]
     r = {r["id"]: r for r in routes}[rid]
@@ -125,6 +123,20 @@ def test_the_acton_rides_join_the_ealing_ride_at_acton(graph, routes, rid):
     nodes = {n for s in r["segments"] for n in (edges[s["edge"]]["from"], edges[s["edge"]]["to"])}
     acton = {n for e in graph["edges"] if e["id"].split("~")[0] == "acton-high-street" for n in (e["from"], e["to"])}
     assert nodes & acton, rid
+
+
+@pytest.mark.parametrize("rid, street", [("palace-tottenham-court-road", "birdcage-walk"), ("chelsea-bridge-palace", "buckingham-gate")])
+def test_the_palace_rides_ride_the_streets_the_owner_named(routes, rid, street):
+    r = {r["id"]: r for r in routes}[rid]
+    assert any(re.fullmatch(street + r"(-[b-z])?(~\d+)?", s["edge"]) for s in r["segments"]), rid
+
+
+@pytest.mark.parametrize("rid", ["palace-limehouse", "palace-tottenham-court-road", "chelsea-bridge-palace"])
+def test_the_palace_rides_pass_the_victoria_memorial(graph, routes, rid):
+    edges = {e["id"]: e["points"] for e in graph["edges"]}
+    r = {r["id"]: r for r in routes}[rid]
+    points = np.array([(q["e"], q["n"]) for s in r["segments"] for q in edges[s["edge"]]])
+    assert np.linalg.norm(points - (529157.1, 179739.2), axis=1).min() <= 60, rid
 
 
 def test_the_nine_rides_pass_the_owners_places(graph, routes):
