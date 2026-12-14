@@ -68,7 +68,7 @@ def _dh_box(m, f, u0, u1, w0, w1, z0, z1, color, sheen=False):
 
 
 def _dh_slab(m, f, section, w0, w1, color, sheen=False):
-    """A convex section in the frame's u-z, run from w0 to w1."""
+    """A convex section in the frame's u-z (the house frame's s-z), run from w0 to w1."""
     solid(m, [[(*_dh_pt(f, u, w), z) for u, z in section] for w in (w0, w1)], color, sheen)
 
 
@@ -173,12 +173,13 @@ def _dh_arch_ring(m, f, cu, zs, r0, r1, w0, w1, color, n=7):
     m.profile(rings, color)
 
 
-def _dh_courses(m, f, u0, u1, w, z0, z1, pitch=.5):
-    """Banded rustication: courses pitch high with a 0.05 m channel under each, their face at w, 0.1 m deep."""
+def _dh_courses(m, f, u0, u1, w0, w1, z0, z1, pitch=.5):
+    """Banded rustication: courses about pitch high with a 0.05 m channel under each, spanning w0 to w1 (the outward end is the
+    face)."""
     n = round((z1 - z0) / pitch)
     for k in range(n):
         za = z0 + (z1 - z0) * k / n
-        _dh_box(m, f, u0, u1, w - .1, w, za + .05, za + (z1 - z0) / n, DH_STONE)
+        _dh_box(m, f, u0, u1, w0, w1, za + .05, za + (z1 - z0) / n, DH_STONE)
 
 
 def _dh_screen(m, f, out):
@@ -196,7 +197,7 @@ def _dh_screen(m, f, out):
     for u0, u1, wf, outer in ((us, 0, ws, us), (L, un, wn, un)):
         _dh_box(m, f, u0, u1, -1.2, wf - .04, DH_BASE - .01, G + DH_ENT + .02, DH_SHADE)
         e0, e1 = (u0 - .03, u1 + .03)
-        _dh_courses(m, f, e0, e1, wf, G + .45, G + 5.45)
+        _dh_courses(m, f, e0, e1, wf - .1, wf, G + .45, G + 5.45)
         _dh_box(m, f, e0 - .02, e1 + .02, wf - .3, wf + .06, DH_BASE - .02, G + .45, DH_STONE)
         _dh_entablature(m, f, u0, u1, -1.2, wf)
         a, b = (u0 + .35, u1 - .3) if outer < 0 else (u0 + .3, u1 - .35)
@@ -210,7 +211,7 @@ def _dh_screen(m, f, out):
     # The recessed screen: core, banded rustication, plinth course, entablature (stopping at the portico) and balustrade
     pl, pr = uc - 4.15, uc + 4.15                        # the portico's entablature (the DSM: 9 m wide over the cornice)
     _dh_box(m, f, 0, L, -1.15, -.04, DH_BASE - .01, G + DH_ENT + .02, DH_SHADE)
-    _dh_courses(m, f, -.05, L + .05, 0, G + .45, G + 5.45)
+    _dh_courses(m, f, -.05, L + .05, -.1, 0, G + .45, G + 5.45)
     _dh_box(m, f, -.05, L + .05, -.3, .06, DH_BASE - .02, G + .45, DH_STONE)
     for a, b in ((0, pl), (pr, L)):
         _dh_entablature(m, f, a, b, -1.15, 0)
@@ -269,7 +270,7 @@ def _dh_house(m, out):
     _dh_box(m, h, 0, S, 0, R, DH_BASE - .03, G + 12.4, DH_STONE)
     # Parade front: rusticated ground floor to the balcony band, the iron balcony, the windows
     _dh_box(m, h, .03, S - .03, -.05, .3, DH_BASE - .01, G + 4.4, DH_SHADE)
-    _dh_courses_r(m, h, -.03, S + .03, G + .5, G + 4.25)
+    _dh_courses(m, h, -.03, S + .03, -.12, .1, G + .5, G + 4.25)      # face at r = -0.12 (outward is -r)
     _dh_box(m, h, -.02, S + .02, -.2, .2, G + 4.35, G + 4.6, DH_STONE)
     _dh_box(m, h, .2, S - .2, -.85, -.19, G + 4.6, G + 4.7, DH_IRON)
     _dh_box(m, h, .2, S - .2, -.85, -.79, G + 5.55, G + 5.62, DH_IRON)
@@ -283,12 +284,12 @@ def _dh_house(m, out):
             continue
         _dh_box(m, h, s - .65, s + .65, -.06, .05, G + 5.0, G + 7.4, DH_WIN, True)
         _dh_box(m, h, s - .85, s + .85, -.2, .02, G + 7.45, G + 7.6, DH_STONE)
-        _dh_slab_r(m, h, [(s - .9, G + 7.58), (s + .9, G + 7.58), (s, G + 8.15)], -.22, .06, DH_STONE)
+        _dh_slab(m, h, [(s - .9, G + 7.58), (s + .9, G + 7.58), (s, G + 8.15)], -.22, .06, DH_STONE)
     c = bays[2]                                           # the Venetian window in its arched recess
-    _dh_slab_r(m, h, [(c - 1.75, G + 4.62), (c + 1.75, G + 4.62)] +
+    _dh_slab(m, h, [(c - 1.75, G + 4.62), (c + 1.75, G + 4.62)] +
                [(c + 1.75 * math.cos(math.pi * i / 8), G + 7.3 + 1.75 * math.sin(math.pi * i / 8)) for i in range(9)],
                -.04, .02, DH_SHADE)
-    _dh_slab_r(m, h, [(c - .6, G + 5.0), (c + .6, G + 5.0)] +
+    _dh_slab(m, h, [(c - .6, G + 5.0), (c + .6, G + 5.0)] +
                [(c + .6 * math.cos(math.pi * i / 6), G + 7.0 + .6 * math.sin(math.pi * i / 6)) for i in range(7)],
                -.08, .03, DH_WIN, True)
     for s in (-1, 1):
@@ -323,7 +324,7 @@ def _dh_house(m, out):
         for s in bays[1:4]:
             _dh_box(m, h, s - .75, s + .75, r0, r1, G + 12.85, G + 14.8, DH_STONE)
             gable = [(s - .9, G + 14.75), (s + .9, G + 14.75), (s, G + 15.4)]
-            _dh_slab_r(m, h, gable, r0 - .1, r1 + .1, DH_STONE)
+            _dh_slab(m, h, gable, r0 - .1, r1 + .1, DH_STONE)
             out_r = face - .04 if face < R / 2 else face + .04
             _dh_box(m, h, s - .4, s + .4, min(face, out_r), max(face, out_r), G + 13.2, G + 14.5, DH_WIN, True)
     for s, r, a, b in ((5.6, 3.4, 1.1, .5), (S - 5.6, 3.4, 1.1, .5), (5.6, R - 3.4, 1.1, .5), (S - 5.6, R - 3.4, 1.1, .5),
@@ -331,19 +332,6 @@ def _dh_house(m, out):
         _dh_box(m, h, s - a, s + a, r - b, r + b, G + 14.5, G + 19.2, DH_STACK)
         _dh_box(m, h, s - a - .12, s + a + .12, r - b - .12, r + b + .12, G + 19.2, G + 19.45, DH_STACK)
     return h
-
-
-def _dh_courses_r(m, h, s0, s1, z0, z1, pitch=.5):
-    """Banded rustication on the house's Parade front (face at r = -0.1)."""
-    n = round((z1 - z0) / pitch)
-    for k in range(n):
-        za = z0 + (z1 - z0) * k / n
-        _dh_box(m, h, s0, s1, -.12, .1, za + .05, za + (z1 - z0) / n, DH_STONE)
-
-
-def _dh_slab_r(m, h, section, r0, r1, color, sheen=False):
-    """A convex section in the house frame's s-z, run from r0 to r1."""
-    solid(m, [[(*_dh_pt(h, s, r), z) for s, z in section] for r in (r0, r1)], color, sheen)
 
 
 def dover_house(p):
