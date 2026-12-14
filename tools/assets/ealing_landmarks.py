@@ -17,7 +17,7 @@ The picks (the survey's ways; Historic England list entries):
 | christ-the-saviour-ealing | osm-89702384 | II, check (Bodley's church on Ealing Broadway, needle spire) |
 | acton-police-station | osm-318887955 | not listed (owner's pick; plain POLICE, no crest) |
 | acton-hill-church | osm-1067597609 | II, 1079420 (Acton Hill Methodist Church) |
-| old-fire-station-acton | osm-108646360 | not listed (hose tower on the High Street; id from the route walk) |
+| old-fire-station-acton | osm-108646380 | not listed nationally; locally listed by Ealing (No. 216 High Street, 1899) |
 | acton-supermarket | osm-26295319 | not listed (owner's pick; the supermarket's form with a generic trade word, no brand) |
 | st-mary-acton | osm-107288953 | II, 1189297 |
 | george-and-dragon-acton | osm-1066503791 | II, 1358766 |
