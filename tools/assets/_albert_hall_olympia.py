@@ -11,8 +11,8 @@ Grand Hall (Henry Edward Coe, 1886; list entry 1096048, grade II*) are not in th
 barrel vault (40.3 m OD, a 50 m span) and National's smaller vault (29 m) east of it (x < -80 in this frame), each its own OSM
 building, so neither vault is modelled here (they would stand in another building's footprint).
 
-What the footprint holds, from the EA 1 m LiDAR (albert_hall_survey.json "olympia": x across, +x west-south-west along Hammersmith
-Road, +y south-south-east toward the road, z metres OD): Central's block, x -72.6 to 27.8 and back to y -10.5, its roof at 27.8-28.4
+What the footprint holds, from the EA 1 m LiDAR (albert_hall_survey.json "olympia": x across, +x south-west along Hammersmith Road,
++y south-east toward the road, z metres OD): Central's block, x -72.6 to 27.8 and back to y -10.5, its roof at 27.8-28.4
 (median 28.4) on ground at 5.3-6.1; a raised storey 4-8 m behind the front (x -34 to 2, 31 m) and a plant block over the back
 (x -26 to -4, y -9 to 16, 33.4-33.8 m); a 3.8 m strip at the east end at 18.3 m against the neighbouring stone building; the back
 ranges behind Central at 19.9-20.0 m, lower to the south-west (13.7 m) and at the north tail (16.1 m); and the west part
@@ -27,9 +27,9 @@ geograph.org.uk - 4329737.jpg" (the whole east half: the raised parapet over the
 wide windows, louvre and vehicle opening, the dark canopy, the stair window stack) and "Olympia building, Hammersmith Road -
 geograph.org.uk - 6448214.jpg" (the west end in 2012 and the long front receding east). Built as two end pavilions, each with
 OLYMPIA on the raised parapet beside it, four window bands between them, the entrance bay with its glazing panel in the middle,
-the canopy and the roof rail. Left off: the pipes and lamp brackets, the later signs, banners and the modern main doors' detail,
-and anything of the redevelopment the LiDAR did not catch (the music hall over West Hall, the new building behind the retained
-front). Built by albert_hall_landmarks.py.
+the canopy, the east pavilion's four tall dark pipes and the roof rail. Left off: the lamp brackets, the later signs, banners and
+the modern main doors' detail, and anything of the redevelopment the LiDAR did not catch (the music hall over West Hall, the new
+building behind the retained front). Built by albert_hall_landmarks.py.
 """
 NAME = "olympia"
 INSCRIPTIONS = [("OLYMPIA", "Historic England list entry 1456674 (Olympia Central, Joseph Emberton 1929-30): 'Olympia' in relief "
@@ -56,6 +56,7 @@ LET_W, LET_E = (11.8, 32.0), (67.0, 87.2)       # the raised parapets with OLYMP
 BAY = (45.5, 58.5)                              # the entrance bay with its glazing panel
 SPANS = ((12.5, 45.0), (59.0, 86.5))            # the window bands' runs (head and sill ends)
 BANDS = (6.6, 10.2, 13.8, 17.4)                 # band sills over the pavement; each 1.7 m of steel windows
+NARROW = .75            # the relief letters' width against the sans face's (the photographs' letters are condensed)
 
 
 def build(p):
@@ -77,6 +78,10 @@ def build(p):
         return (q[0] - FW[0]) * e.d[0] + (q[1] - FW[1]) * e.d[1]
 
     behind = left(e.p(0, WALL), e.p(10, WALL))
+
+    def xbox(u0, u1, v0, v1, z0, z1, color):
+        """A box on the front with exact faces (ebox jitters a buried back, which can land two parts' backs in one plane)."""
+        prism(m, [e.p(u0, v0), e.p(u1, v0), e.p(u1, v1), e.p(u0, v1)], z0, z1, color)
     z = lambda h: G + h
 
     # ---- the masses ----
@@ -137,11 +142,12 @@ def build(p):
         ebox(m, e, u0, u1, WALL - .3, WALL + .1, z(19.75), z(22.8), RENDER)
         ebox(m, e, u0 - .05, u1 + .05, WALL - .3, WALL + .16, z(22.8), z(23.0), SHADE)
         t = KitMesh()
-        inscription(t, "OLYMPIA", u1 - u0 - 3.0, 0, z(21.3), RENDER, font="sans", cap=2.6)
+        inscription(t, "OLYMPIA", (u1 - u0 - 3.0) / NARROW, 0, z(21.3), RENDER, font="sans", cap=2.95)
         cu, face = (u0 + u1) / 2, WALL + .1
         base = len(m.verts)
-        # inscription builds the letters facing -y, 7 cm deep: turn -y out of the wall and deepen the relief to 0.28 m
-        m.verts += [(*e.p(cu + x, face - 4 * y), zz) for x, y, zz in t.verts]
+        # inscription builds the letters facing -y, 7 cm deep in its sans face (the lettering kit has no condensed one): turn -y
+        # out of the wall, narrow the glyphs to the photographs' condensed Art Deco letters and stand them about 0.27 m proud
+        m.verts += [(*e.p(cu + NARROW * x, face - 6 * y), zz) for x, y, zz in t.verts]
         m.faces += [tuple(base + i for i in f) for f in t.faces]
         m.finishes += t.finishes
 
@@ -170,6 +176,12 @@ def build(p):
             ebox(m, e, lu - .7, lu + .7, face - .1, face + .03, z(11.8), z(14.2), FRAME)
             for k in range(5):
                 ebox(m, e, lu - .66, lu + .66, face - .1, face + .12, z(12.0 + .45 * k), z(12.08 + .45 * k), SHADE)
+            # the four tall dark pipes standing off the face, tops staggered (photograph 4329737), on brackets
+            for k, top in zip((.12, .37, .62, .87), (19.0, 20.6, 18.2, 21.4)):
+                pu = lo + (hi - lo) * k
+                xbox(pu - .06, pu + .06, face + .19, face + .31, z(4.6), z(top), IRON)
+                for h in (7.5, 13.0, 18.0):
+                    xbox(pu - .04, pu + .04, face - .1, face + .25, z(h), z(h + .12), IRON)
 
     pavilion(*PAV_W, False)
     pavilion(*PAV_E, True)
@@ -200,15 +212,14 @@ def build(p):
     ebox(m, e, .6, 88.0, WALL - .1, 1.85, z(4.45), z(5.0), "oly-canopy")
     ebox(m, e, .55, 88.05, 1.8, 2.0, z(4.35), z(5.1), "oly-copper")
 
-    # the roof rail behind the parapet (exact faces: ebox's buried-back jitter could land a post's back in the rail's)
-    rail = lambda u0, u1, v0, v1, z0, z1: prism(m, [e.p(u0, v0), e.p(u1, v0), e.p(u1, v1), e.p(u0, v1)], z0, z1, IRON)
+    # the roof rail behind the parapet
+    rail = lambda u0, u1, v0, v1, z0, z1: xbox(u0, u1, v0, v1, z0, z1, IRON)
     for i in range(31):
         u = 1.0 + 98.0 * i / 30
         rail(u - .03, u + .03, -2.63, -2.57, ROOF - .1, ROOF + 1.13)
     rail(.95, 99.05, -2.65, -2.55, ROOF + 1.05, ROOF + 1.12)
 
-    # West Hall's two-storey front: a dark ribbon of glazing and a coping
+    # West Hall's two-storey front: plain, a coping only
     w = Edge((70.414, 44.934), J1, 1)
-    ebox(m, w, 1.0, w.L - 1.0, -.1, .04, 9.0, 11.4, GLASS, True)
     ebox(m, w, -.05, w.L + .2, -.3, .12, 17.85, 18.25, "oly-shade")
     return m
