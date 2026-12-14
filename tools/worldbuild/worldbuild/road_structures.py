@@ -375,7 +375,7 @@ def _bumps(h, keep=None):
 BUMP_EASE = 5
 
 
-def _feather(h, target_runs, ramp_m=20.0, grade=0.06):
+def _feather(h, target_runs, ramp_m=20.0, grade=0.05):   # the smoothstep peaks at 1.5x: 7.5 %, under the configured roads' 8 %
     """h moved to each run's target, and blended toward the run's end height either side over ramp_m, or longer so the blend never
     climbs faster than grade (a smoothstep weight: no kink in the grade). Where two blends overlap the stronger wins."""
     n = len(h)

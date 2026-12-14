@@ -76,7 +76,7 @@ def test_bumps_are_eased_and_hills_kept():
 def test_feather_is_continuous_and_holds_its_grade():
     h = np.zeros(300)
     out = rs._feather(h, [(100, 150, np.full(50, 4.0))])
-    assert np.max(np.abs(np.diff(out))) <= 0.06 * rs.STEP_M * 1.6   # smoothstep peaks at 1.5x the mean ramp grade
+    assert np.max(np.abs(np.diff(out))) <= 0.08 * rs.STEP_M   # smoothstep peaks at 1.5x the mean ramp grade
     assert out[0] == 0 and out[-1] == 0 and np.allclose(out[100:150], 4.0)
 
 
