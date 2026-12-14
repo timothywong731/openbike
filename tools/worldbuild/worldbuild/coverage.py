@@ -12,7 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import unary_union
+from shapely.ops import linemerge, substring, unary_union
 from shapely.strtree import STRtree
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -169,26 +169,34 @@ def _counts(w: _World, ids) -> Counts:
     return c
 
 
+def _built_km(swept, polys, step: float = 1000.0) -> float:
+    """Km of the route's own streets (each edge once, so an out-and-back counts once) in 1 km steps along each part of the
+    merged edges, counting a step when a footprint lies within 30 m of it (exact distance)."""
+    merged = linemerge(list(getattr(swept, "geoms", [swept])))
+    built = 0.0
+    for part in getattr(merged, "geoms", [merged]):
+        for s in range(max(math.ceil(part.length / step), 1)):
+            a, b = s * step, min((s + 1) * step, part.length)
+            seg = substring(part, a, b)
+            if any(p.dwithin(seg, 30) for p in polys):
+                built += (b - a) / 1000
+    return built
+
+
 def _scan(world: Path, root: Path, route_ids):
     w = _World(world, root)
     ids = route_ids or list(w.routes)
     rows, all15, all30 = [], set(), set()
     for rid in ids:
-        line = w.line(rid)
         sw = w.swept(rid)
         n30 = w.near(sw, 30)
         n15 = {k for k, p in n30.items() if p.dwithin(sw, 15)}
         all15 |= n15
         all30 |= set(n30)
-        built, step = 0.0, 1000.0
-        for s in range(0, max(math.ceil(line.length / step), 1)):
-            a, b = s * step, min((s + 1) * step, line.length)
-            seg = LineString([line.interpolate(a + (b - a) * t / 10) for t in range(11)]).buffer(30)
-            if any(p.intersects(seg) for p in n30.values()):
-                built += (b - a) / 1000
         models = {w.named[i] for i in n30 if i in w.named}
-        length = w.routes[rid].get("lengthM") or line.length
-        rows.append(RouteCoverage(rid, length, round(built, 2), _counts(w, n15), _counts(w, n30), len(models)))
+        length = w.routes[rid].get("lengthM") or w.line(rid).length
+        rows.append(RouteCoverage(rid, length, round(_built_km(sw, n30.values()), 2), _counts(w, n15), _counts(w, n30),
+                                  len(models)))
     return w, rows, _counts(w, all15), _counts(w, all30), {w.named[i] for i in all30 if i in w.named}
 
 
@@ -248,7 +256,7 @@ def main(argv=None, root: Path = ROOT) -> int:
                                      len(models)))
         print(json.dumps([{**asdict(r), "share30": r.share30, "per_km": r.per_km} for r in out]))
         return 0
-    print("columns: route, length km, built km (1 km steps with a footprint within 30 m) | within 15 m: total named "
+    print("columns: route, length km, built km (1 km steps along its streets, each once, with a footprint within 30 m) | within 15 m: total named "
           "local generic | within 30 m: same | named models, models per built km, named+local share at 30 m")
     for r in rows:
         print(_row(r.route, r.length_m, r.built_km, r.near15, r.near30, r.named_models, r.per_km))

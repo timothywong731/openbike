@@ -69,6 +69,7 @@ def test_bands(world):
 def test_out_and_back_counts_once(world):
     r, rb = coverage.route_coverage(world.dir, world.root, ["r", "rb"])
     assert rb.near30 == r.near30 and rb.near30.total == 4
+    assert rb.built_km == r.built_km
 
 
 def test_footprint_in_two_chunks_counts_once(world):
