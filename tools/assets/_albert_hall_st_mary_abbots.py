@@ -34,7 +34,7 @@ NAME = "st-mary-abbots"
 INSCRIPTIONS = []   # none: the list entry cites no inscription, and the noticeboards are not carved
 TOP = (101.1, "the spire's cross: 278 ft (84.7 m, Wikipedia 'St Mary Abbots', the tallest spire in London) over the tower's ground, "
               "16.3-16.5 m OD on the EA DTM; the 1 m DSM's 89.97 m is the last cell on the spire's slope, the slender tip is lost")
-PALETTE = {"sma-rag": "978f7e", "sma-bath": "d8c7a0", "sma-bath-shade": "c4b08b", "sma-spire": "d1c7ad", "sma-slate": "5f595d",
+PALETTE = {"sma-rag": "978f7e", "sma-bath": "d8c7a0", "sma-bath-shade": "c4b08b", "sma-spire": "c2bba6", "sma-slate": "5f595d",
            "sma-glass": "353c48", "sma-dark": "302c2a"}
 
 RAG, BATH, ASHLAR, SPIRE, SLATE, GLASS, DARK = ("sma-rag", "sma-bath", "sma-bath-shade", "sma-spire", "sma-slate", "sma-glass",
@@ -146,12 +146,12 @@ def cross(m, x, y, z, h, axis_dir):
     rod(m, (x - axis_dir[0] * a, y - axis_dir[1] * a, z + h * .62), (x + axis_dir[0] * a, y + axis_dir[1] * a, z + h * .62), .06, BATH)
 
 
-def turret(m, x, y, zb, z1, r, z_tip):
+def turret(m, x, y, zb, z1, r, z_tip, shaft=BATH, tip=SPIRE):
     """An octagonal corner turret: its shaft, a capping ring and an octagonal spirelet."""
     from city_landmarks import lathe
-    lathe(m, x, y, [(zb, r), (z1, r)], BATH)
+    lathe(m, x, y, [(zb, r), (z1, r)], shaft)
     lathe(m, x, y, [(z1 - .15, r + .12), (z1 + .2, r + .12)], BATH)
-    lathe(m, x, y, [(z1 + .15, r * .88), (z_tip, .03)], SPIRE)
+    lathe(m, x, y, [(z1 + .15, r * .88), (z_tip, .03)], tip)
 
 
 def build(p):
@@ -208,7 +208,7 @@ def build(p):
     face_slab(m, (NU1 + .55, wf[1]), ALONG_V, WEST, arch_pts(-1.35, 1.35, 16.72, 21.3, .7), -.1, .04, DARK)
     cross(m, NU1 + .3, wf[1], pz + 2.4, 1.0, ALONG_V)
     for v, z0 in ((NV0, 15.55), (NV1, 15.58)):
-        turret(m, NU1 - .1, v, z0, 35.2, .78, 38.8)
+        turret(m, NU1 - .1, v, z0, 35.2, .55, 38.8, RAG, BATH)   # rag shafts, Bath only for the cap and spirelet
         turret(m, NU0 + .1, v, zb(), 34.0, .7, 37.2)
 
     # ---- aisles: lean-tos, buttresses and windows; the south one runs on past the chancel as its south chapel -------------------
@@ -330,11 +330,11 @@ def build(p):
                 box(m, *us, *vs, z0, z1, RAG)
                 box(m, *sorted((TU + s1 * (e - wid), TU + s1 * e)), *sorted((TV + s2 * e, TV + s2 * (H + dep))), z0 + .002, z1 + .002,
                     RAG)
-                for zs in (z1 - .35,):                       # the set-off's weathering course
-                    box(m, *sorted((TU + s1 * (e + .03), TU + s1 * (H + dep + .06))), *sorted((TV + s2 * (e - wid - .06), TV + s2 * (e - .03))),
-                        zs, z1 - .05, BATH)
-                    box(m, *sorted((TU + s1 * (e - wid - .06), TU + s1 * (e - .03))), *sorted((TV + s2 * (e + .03), TV + s2 * (H + dep + .06))),
-                        zs + .003, z1 - .047, BATH)
+                zs = z1 - .35                                # the set-off's weathering course
+                box(m, *sorted((TU + s1 * (e + .03), TU + s1 * (H + dep + .06))), *sorted((TV + s2 * (e - wid - .06), TV + s2 * (e - .03))),
+                    zs, z1 - .05, BATH)
+                box(m, *sorted((TU + s1 * (e - wid - .06), TU + s1 * (e - .03))), *sorted((TV + s2 * (e + .03), TV + s2 * (H + dep + .06))),
+                    zs + .003, z1 - .047, BATH)
             # the double corner pinnacles on the buttresses' heads
             for x, y in ((TU + s1 * (H + .3), TV + s2 * (H - .75)), (TU + s1 * (H - .75), TV + s2 * (H + .3))):
                 box(m, x - .38, x + .38, y - .38, y + .38, 53.2, 59.6, BATH)
