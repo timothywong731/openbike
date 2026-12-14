@@ -3,8 +3,9 @@
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe tools/assets/_landmark_survey.py <wave> <name>=<id>[,<id>...][:<wall>] ... [--route <route-id>]
 
 Writes or merges tools/assets/<wave>_survey.json (keys sorted, 1-space indent). Each entry has ways, site (e, n of the outline centroid),
-bearing (degrees from grid north of the frame's +y, facing the nearest point of the route), ground (DTM median), ground_min, eaves (DSM
-60th percentile), top (DSM max), levels, outline (CCW, 0.3 m simplified, in the frame about site) and grade/nhle from facades.json.
+bearing (degrees from grid north of the frame's +y, facing the nearest point of the route), ground (DTM median over the 1 m cells and
+the outline's vertices), ground_min (their lowest), eaves (DSM 60th percentile), top (DSM max), levels, outline (CCW, 0.3 m simplified,
+in the frame about site) and grade/nhle from facades.json.
 wall is a chosen material word (brick, limestone, cream, clay, ...), not measured: default brick, or the :<wall> suffix, e.g.
 harrods=osm-25739565:clay. A superset of districts.json's per-plot keys. Ids are "osm-123" or bare "123". Reuses _city_survey's Lidar, grid and Frame.
 """
@@ -59,7 +60,10 @@ def survey_site(name: str, ids: list, world: Path, lidar, toward=None, wall: str
     bearing = 0.0 if toward is None else round(math.degrees(math.atan2(toward[0] - site[0], toward[1] - site[1])) % 360, 3)
     frame = Frame(site, bearing)
     pts = grid(union)
-    dtm, dsm = lidar.at("dtm", pts), lidar.at("dsm", pts)
+    # The outline's own vertices join the ground sample: a corner on a slope can stand below every 1 m cell centre (the models
+    # reach down to the DTM under each outline vertex), and a footprint under 1 m wide holds no cell centre at all.
+    ring = np.array([c for g in getattr(union, "geoms", [union]) for c in g.exterior.coords])
+    dtm, dsm = lidar.at("dtm", np.vstack([pts, ring])), lidar.at("dsm", pts if len(pts) else ring)
     ground, eaves = float(np.nanmedian(dtm)), float(np.nanpercentile(dsm, 60))
     facades = {}
     if (world / "facades.json").exists():

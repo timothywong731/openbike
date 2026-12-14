@@ -57,6 +57,20 @@ def test_heights_on_slope(world):
     assert s["levels"] == round((25 - s["ground"]) / 3.4)
 
 
+def test_ground_min_is_the_lowest_outline_vertex(world):
+    # the slope falls to the west: the outline's west corners (E0) stand lowest, 0.05 m below the first cell centre
+    assert ls.survey_site("a", ["osm-1"], world, Stub())["ground_min"] == pytest.approx(10, abs=.005)
+
+
+def test_footprint_narrower_than_a_cell(world):
+    c = world / "chunks" / "1_4"
+    c.mkdir()
+    (c / "world.json").write_text(json.dumps({"buildings": [dict(id="osm-5", name="", footprint=sq(E0 + 3.2, N0 + 30, .4, .4),
+                                                                 base_h=10, height_m=3, style="brick")]}))
+    s = ls.survey_site("a", ["osm-5"], world, Stub())
+    assert s["ground_min"] == pytest.approx(10.32, abs=.005) and not math.isnan(s["ground"])
+
+
 def test_bearing_faces_toward(world):
     s = ls.survey_site("a", ["osm-1"], world, Stub(), toward=(E0 + 10, N0 - 25))
     assert abs(s["bearing"] - 180) < 1
