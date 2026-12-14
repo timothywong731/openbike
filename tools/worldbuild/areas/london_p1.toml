@@ -534,11 +534,7 @@ pins = [
 [[rides]]
 id = "tower-bridge"
 name = "Buckingham Palace ⇄ Tower Bridge"
-# Buckingham Palace -> London Bridge Stn -> Tower. Spur Road and Queen's Gardens cross the Palace forecourt's paving (the Palace
-# scene's), which stands in their lane, and a junction at Horse Guards Road would cut The Mall, whose modelled width and lane marks
-# run from the Palace along its whole edge: the rides leave the Palace along The Mall to Charing Cross (any ride's avoid keeps every
-# ride off them).
-avoid = ["Spur Road", "Queens Gardens", "Queen's Gardens", "Horse Guards Road"]
+# Buckingham Palace -> London Bridge Stn -> Tower. The Palace is a hub (Spur Road, Queen's Gardens and Horse Guards Road are open to the network).
 pins = [
   [51.5020407, -0.1401154], [51.5011, -0.1241857], [51.5008586, -0.1214615], [51.4992432, -0.1048116],
   [51.5008928, -0.0937936],

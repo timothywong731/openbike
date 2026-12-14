@@ -92,7 +92,7 @@ def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes)
 def test_the_nine_rides_pass_the_owners_places(graph, routes):
     # A point on each ride the owner named (BNG, metres): it passes within the tolerance.
     stops = {"canary-wharf": [(530060, 180440, 40), (533596, 180720, 40), (537600, 180250, 150)],     # Strand, Tower Hill, Canary Wharf
-             "royal-exchange": [(528530, 179930, 60), (532800, 181130, 60), (530200, 179700, 80)],     # Wellington Arch, Bank, Parliament
+             "royal-exchange": [(528530, 179930, 60), (532800, 181130, 60), (530200, 179700, 80), (529584, 179647, 40)],   # Wellington Arch, Bank, Parliament, Birdcage Walk
              "blackfriars": [(530370, 179720, 60), (531600, 180600, 60)],                                # Westminster Bridge, Blackfriars Bridge
              "tower-bridge": [(532900, 180200, 120), (533700, 180350, 80)],                               # London Bridge station, Tower Bridge
              "albert-hall": [(519724, 180231, 40), (522700, 178500, 120), (526600, 179600, 80)],        # Acton, Hammersmith, Royal Albert Hall
@@ -533,3 +533,27 @@ def test_large_wharf_towers_have_dedicated_models():
                 towers.add(building["id"].removeprefix("osm-"))
     assert heroes <= towers
     assert not towers.difference(plots, heroes, nested)
+
+
+PALACE_HUB = (529157.1, 179739.2)
+
+
+def test_the_palace_hub_joins_the_mall_constitution_hill_and_spur_road(graph):
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    near = {k for k, n in nodes.items() if math.hypot(n["e"] - PALACE_HUB[0], n["n"] - PALACE_HUB[1]) <= 60}
+    names = {e["roadName"] for e in graph["edges"] if e["from"] in near or e["to"] in near}
+    assert {"The Mall", "Constitution Hill"} <= names
+    assert names & {"Spur Road", "Queen's Gardens", "Queens Gardens"}
+    assert "Birdcage Walk" in {e["roadName"] for e in graph["edges"]}
+    # Buckingham Gate is not asserted: no Part-A ride routes it; a later Part-B ride (chelsea-bridge-palace) brings it.
+    mall = [e for e in graph["edges"] if e["id"].split("~")[0] == "the-mall"]
+    assert sum(e["lengthM"] for e in mall) == pytest.approx(1021, abs=3)    # the Mall cut, not moved
+
+
+def test_opening_the_palace_moves_only_rides_that_pass_it(routes):
+    before = json.loads((OUT.parents[2] / "build" / "w2-lengths-before.json").read_text())
+    passes = {"royal-exchange", "tower-bridge", "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square",
+              "trafalgar-three-parks", "blackfriars", "canary-wharf", "inner-circle"}   # rides within 400 m of the hub today
+    for r in routes:
+        if r["id"] in before and r["id"] not in passes:
+            assert r["lengthM"] == pytest.approx(before[r["id"]], abs=1), r["id"]
