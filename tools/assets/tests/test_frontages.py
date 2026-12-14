@@ -210,3 +210,36 @@ def test_display_figures_stand_life_size_whatever_the_window(name):
     for points in figures:
         assert np.ptp(points[:, 1]) == pytest.approx(1.74, abs=.02)
         assert np.ptp(points[:, 0]) < .5, "one figure, not stretched along the window"
+
+
+WAVE = '''
+MODELS = {"zz-a": lambda: west_house("brick", 2), "zz-b": lambda: west_house("terra", 2), "zz-c": lambda: west_house("stock", 3),
+          "zz-d": lambda: west_house("cream", 4)}
+FAMILIES = {"ZzHouse": [(n, 8) for n in MODELS]}
+OWN_ROOFS = {"ZzHouse"}
+'''
+
+
+def test_wave_modules_merge(blender_run, tmp_path):
+    """collect() adds each _frontages_<wave>.py; a repeated model or family name raises. (Blender: frontages imports bpy.)"""
+    (tmp_path / "_frontages_zz.py").write_text("from frontages import west_house\n" + WAVE, encoding="utf-8")
+    (tmp_path / "_frontages_zzz.py").write_text("from frontages import west_house\n" + WAVE.replace('"zz-a"', '"acton-gable"')
+                                                .replace("ZzHouse", "Zzz"), encoding="utf-8")
+    out = blender_run(f'''
+import frontages
+from pathlib import Path
+base, fams, own = frontages.collect(Path({str(tmp_path / "base")!r}))
+assert not any(n.startswith("zz-") for n in base) and "ZzHouse" not in fams
+(Path({str(tmp_path)!r}) / "_frontages_zzz.py").rename(Path({str(tmp_path)!r}) / "zzz.txt")
+models, fams, own = frontages.collect(Path({str(tmp_path)!r}))
+assert {{"zz-a", "zz-b", "zz-c", "zz-d"}} <= models.keys() and len(fams["ZzHouse"]) == 4 and "ZzHouse" in own
+assert "WestHouse" in fams and "ZzHouse" not in frontages.FAMILIES
+(Path({str(tmp_path)!r}) / "zzz.txt").rename(Path({str(tmp_path)!r}) / "_frontages_zzz.py")
+try:
+    frontages.collect(Path({str(tmp_path)!r}))
+    raise SystemExit("no ValueError")
+except ValueError as e:
+    assert "acton-gable" in str(e), e
+print("@@ok")
+''')
+    assert "@@ok" in out

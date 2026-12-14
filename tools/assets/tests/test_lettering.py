@@ -4,9 +4,7 @@ D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe -m pytest too
 The Blender tests skip without Blender; the log tests skip until a build has written build/lettering/*.jsonl.
 """
 import json
-import os
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -42,24 +40,6 @@ def logged():
     if not records:
         pytest.skip("no lettering logs: build a landmark script first (build/lettering/*.jsonl)")
     return records
-
-
-@pytest.fixture
-def blender_run(tmp_path):
-    exe = os.environ.get("BLENDER", build_assets.BLENDER)
-    if not Path(exe).exists():
-        pytest.skip(f"Blender not found at {exe}")
-    script = tmp_path / "lettering_snippet.py"
-
-    def run(code):
-        script.write_text(f"import sys\nsys.path.insert(0, {str(ASSETS)!r})\n{code}\n", encoding="utf-8")
-        done = subprocess.run([exe, "-b", "--factory-startup", "--python-exit-code", "1", "--python", str(script)],
-                              cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
-        assert done.returncode == 0, done.stdout + done.stderr
-        return done.stdout
-
-    yield run
-    (LOGS / f"{script.stem}.jsonl").unlink(missing_ok=True)
 
 
 def test_fonts_are_present_and_ofl():

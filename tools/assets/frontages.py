@@ -13,6 +13,7 @@ Edwardian corner blocks LondonFrontages.Turrets finds; the manifest's "turret" g
 predate M11; E8 re-measured them from open references (OSM footprints and storey counts, EA LiDAR eaves and ridge heights, Historic
 England list entries and look-only Geograph photographs on Wikimedia Commons) and changed the townhouse (content/urban/SOURCES.md).
 """
+import importlib
 import json
 import math
 import struct
@@ -25,7 +26,8 @@ import bpy
 sys.path.insert(0, str(Path(__file__).parent))
 from urban import KitMesh, linear
 
-ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
 OUT = ROOT / "game/assets/models/frontages"
 MANIFEST = ROOT / "game/assets/manifest/frontages.json"
 SOURCE = ROOT / "content/urban/london-frontages.blend"
@@ -1534,22 +1536,55 @@ OWN_ROOFS = {"WestHouse", "Parade", "CurtainWall", "Mews", "TudorCourt", "Carlto
 TURRET = "lead-dome-turret"
 
 
-def manifest(bays, turret):
+def collect(directory=HERE):
+    """(models, families, own_roofs) of the whole kit: this module's own, then every `_frontages_<wave>.py` of `directory` in sorted
+    order (each exposes MODELS {name: builder}, FAMILIES {bay: [(file, sign_base)]} and OWN_ROOFS {bay}, and imports its builders from
+    `frontages`). A model or family name used twice raises ValueError. Wave models are built like WEST's: stagger 1 and welded
+    (new district families), unlike the turret and the pre-M12 elevations (`legacy` in main)."""
+    sys.modules.setdefault("frontages", sys.modules[__name__])   # run as a script, the waves' `from frontages import ...` finds this module
+    models = [*MODELS.items(), *((name, lambda args=args: shopfront_variant(*args)) for name,args in VARIANTS.items())]
+    models.extend((recipe[0], lambda ref=ref, recipe=recipe: detailed_front(ref, recipe))
+                  for ref, pair in DETAILED_FRONTS for recipe in pair)
+    models.extend(M12.items())
+    models.extend(WAVE_G.items())
+    models.extend(WEST.items())
+    models.append((TURRET, Turret))
+    families, own_roofs = dict(FAMILIES), set(OWN_ROOFS)
+    sys.path.insert(0, str(directory))
+    try:
+        for path in sorted(directory.glob("_frontages_*.py")):
+            wave = importlib.import_module(path.stem)
+            models.extend(wave.MODELS.items())
+            for family, files in wave.FAMILIES.items():
+                if family in families:
+                    raise ValueError(f"{path.name}: duplicate frontage family {family!r}")
+                families[family] = files
+            own_roofs |= wave.OWN_ROOFS
+    finally:
+        sys.path.remove(str(directory))
+    names = [name for name, _ in models]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise ValueError(f"duplicate frontage models: {dup}")
+    return dict(models), families, own_roofs
+
+
+def manifest(bays, turret, kit=FAMILIES, own_roofs=OWN_ROOFS):
     """frontages.json from the built bays {name: Bay} and the corner turret: per family its width and, per elevation, the file, the
     height the game fits to the building, the sign row block, the roofline, its storeys (window rows, a mansard's dormers one) and
     its eaves (the roofline's foot: LondonFrontages measures the LiDAR eaves in its storeys); the turret's file, its height above the
     roofline and its reach (LondonFrontages.Turrets keeps it behind both fronts)."""
     families = []
-    for family, files in FAMILIES.items():
+    for family, files in kit.items():
         width = bays[files[0][0]].width
         assert all(bays[f].width == width for f, _ in files), family
         roofs = [bays[f].roof_kind for f, _ in files]
-        if family not in OWN_ROOFS:
+        if family not in own_roofs:
             assert roofs[0] in ("parapet", "gable") and roofs[1] in ("parapet", "gable") and roofs[2:] == ["mansard"] * 2, (family, roofs)
         families.append({"bay": family, "width": width, "files": [
             {"file": f, "height": round(bays[f].top, 3), "sign_base": sign, "roof": bays[f].roof_kind,
              "storeys": bays[f].rows + (bays[f].roof_kind == "mansard"), "eaves": round(bays[f].foot, 3)} for f, sign in files]})
-    assert sorted(f for fam in FAMILIES.values() for f, _ in fam) == sorted(bays)
+    assert sorted(f for fam in kit.values() for f, _ in fam) == sorted(bays)
     return {"dir": "res://assets/models/frontages/", "families": families,
             "turret": {"file": TURRET, "height": round(turret.top, 3), "reach": round(turret.reach, 3)}}
 
@@ -1567,20 +1602,15 @@ def main():
     bsdf.inputs["Roughness"].default_value = .79
     OUT.mkdir(parents=True,exist_ok=True)
     assert len(MODELS) == len(VARIANTS) == 18 and not set(MODELS) & set(VARIANTS) and set(MODELS) < set(ROWS)
-    models = [*MODELS.items(), *((name, lambda args=args: shopfront_variant(*args)) for name,args in VARIANTS.items())]
-    models.extend((recipe[0], lambda ref=ref, recipe=recipe: detailed_front(ref, recipe))
-                  for ref, pair in DETAILED_FRONTS for recipe in pair)
-    models.extend(M12.items())
-    models.extend(WAVE_G.items())
-    assert len(models) == len({name for name,_ in models}) == 89
-    models.extend(WEST.items())
-    models.append((TURRET, Turret))
+    models, families, own_roofs = collect()
+    legacy = {TURRET, *MODELS, *VARIANTS, *(r[0] for _, pair in DETAILED_FRONTS for r in pair)}   # built before M12: no stagger, no weld
+    models = models.items()
     bays = {}
     for i,(name,model) in enumerate(models):
-        Bay.stagger = int(name in M12 or name in WAVE_G or name in WEST)
+        Bay.stagger = weld = int(name not in legacy)
         bay = bays[name] = model()
         bay.rows = getattr(bay, "rows", None) or ROWS.get(name)
-        ob = bay.finish_object(name, material, weld=name in M12 or name in WAVE_G or name in WEST)
+        ob = bay.finish_object(name, material, weld=bool(weld))
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.objects.active = ob
         ob.select_set(True)
@@ -1606,7 +1636,7 @@ def main():
              if len(bpy.data.objects[name].data.loop_triangles) > TRI_BUDGET}
     assert not heavy, f"over the {TRI_BUDGET}-triangle budget: {heavy}"
     turret = bays.pop(TURRET)
-    MANIFEST.write_text(json.dumps(manifest(bays, turret), indent=1) + "\n", encoding="utf-8")
+    MANIFEST.write_text(json.dumps(manifest(bays, turret, families, own_roofs), indent=1) + "\n", encoding="utf-8")
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE),compress=True)
 
 
