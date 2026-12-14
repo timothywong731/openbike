@@ -1,8 +1,8 @@
 # Street barriers, fences and walls (1.4 WP-B)
 
-Original OpenBike meshes, built in headless Blender 5.3 by `tools/assets/street_barriers.py` (54 GLBs: guard rail, Heras panels and
+Original OpenBike meshes, built in headless Blender 5.3 by `tools/assets/street_barriers.py` (28 ids, 45 GLBs with far LODs: guard rail, Heras panels and
 feet, jersey barriers, anti-ram and planter blocks, HVM, rising, timber, concrete and Doric bollards, lift gates, a cycle chicane,
-island noses, orcas and wands) and `tools/assets/street_boundaries.py` (52 GLBs: close-board, palisade, chain-link, weldmesh and
+island noses, orcas and wands) and `tools/assets/street_boundaries.py` (26 ids, 52 GLBs: close-board, palisade, chain-link, weldmesh and
 bow-top fences, privet and laurel hedges, dwarf walls, piers, railings on dwarf walls, a tall brick wall and stone parapets). They
 export to `game/assets/models/street/`, listed in `game/assets/manifest/street-barriers.json` and `street-boundaries.json`.
 
