@@ -8,6 +8,9 @@ pinnacles"), chelseaparish.org (nave 60 ft high, tower 142 ft), the EA LiDAR DSM
 aisles 19.5-20 m, porch 14.9 m, chancel 13 m OD) and look-only Commons photographs (content/landmarks/SOURCES.md).
 Built in a local frame squared to the OSM outline's long sides (u across, v along, +v the west front), then turned into the
 survey frame.
+From the DSM: the heights (tower roof, clerestory ridge, aisle, porch and chancel tops), the tower's and porch's depth and the
+nave's width; estimated from the photographs: the bay rhythm, window sizes and string courses, the pinnacles' stages and spirelets
+(their tip is the parish's 142 ft), the clock and the arcade spans.
 """
 import math
 import sys
@@ -23,7 +26,7 @@ TOPS = {"st-lukes-chelsea": (50.98, "the tower's pinnacles: 142 ft (43.28 m) ove
                                     "DTM (chelseaparish.org, history of St Luke's); the 1 m LiDAR DSM's 46.59 m max catches "
                                     "the pinnacles' lantern stages but misses their slender crocketed spirelets")}
 
-STONE, SHADE, DARK, GLASS = "stl-bath", "stl-bath-shade", "stl-shadow", "window-dark"
+STONE, SHADE, DARK, PANE = "stl-bath", "stl-bath-shade", "stl-shadow", "window-dark"
 G = 7.7          # the west door's ground (DTM along Sydney Street front), the heights' datum
 TOP = G + 142 * .3048
 
@@ -35,7 +38,7 @@ def window(m, axis, face, out, c, w, z0, z1, lights=2, transoms=1):
     rise = .8 * w
     zs = z1 - rise
     slab = slab_x if axis == "u" else slab_y
-    for d, n0, n1, color in ((.12, -.04, .02, SHADE), (0, -.05, .04, GLASS)):     # the stone surround, then the glass
+    for d, n0, n1, color in ((.12, -.04, .02, SHADE), (0, -.05, .04, PANE)):     # the stone surround, then the glass
         pts = [(a - d, z0 - d), (b + d, z0 - d), (b + d, zs)] + list(reversed(pointed(a - d, b + d, zs, z1 + d, 3))) + [(a - d, zs)]
         slab(m, pts, face + out * n0, face + out * n1, color)
 
@@ -162,9 +165,11 @@ def st_lukes(p):
     # ---- the west porch -----------------------------------------------------------------------------------------------------
     PT = G + 6.5
     for s in (-1, 1):
-        a, b = 5.9, AW - .9
-        sec = arcade(4.8, AW - .05, 7.88, PT, [(a, b, G + 3.6, G + 5.4)], 3)
+        arches = [(5.35, 7.15), (7.45, 9.25)]            # two arches on each wing's front, each under a gablet
+        sec = arcade(4.8, AW - .05, 7.88, PT, [(a, b, G + 3.6, G + 5.4) for a, b in arches], 3)
         slab_y(m, [(s * x, z) for x, z in sec], Vf - .7, Vf - .1, STONE)
+        for a, b in arches:
+            slab_y(m, [(s * (a - .12), G + 5.3), (s * (b + .12), G + 5.3), (s * (a + b) / 2, G + 8.0)], Vf - .25, Vf + .12, SHADE)
         sec = arcade(Vf - 5.6, Vf - .15, 7.85, PT, [(Vf - 4.6, Vf - 1.2, G + 3.6, G + 5.4)], 3)
         lo2, hi2 = sorted((s * (AW - .6), s * (AW + .04)))
         slab_x(m, sec, lo2, hi2, STONE)
