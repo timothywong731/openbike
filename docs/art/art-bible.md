@@ -130,6 +130,25 @@ Every London asset is shaded by vertex colour with no image textures (section 4 
   a lamp's glass (`Lamp Glass`, roughness 0.33, emission #ffd9a0 x 0.45; the emission is a material constant, so it cannot share a
   material with the gilt).
 
+### Paint and state slots (street furniture, 1.4)
+
+Street props vary per instance (borough paint, wear, stickers, open lids) without extra GLBs or materials. Every new street mesh, and
+every retrofitted one, exports a second UV map named `Mask` (glTF `TEXCOORD_1`, Godot `UV2`), written only through
+`tools/assets/_variation.py` (`paint(mesh, slot)`, `state(mesh, slot, mask)`; both take an optional `faces=`):
+
+- **Paint slot, `UV2.x`**: 0 fixed (galvanised, glass, stone, rubber, anything never tinted), 0.25 primary paint, 0.5 secondary or
+  band paint, 0.75 lid or accent. The game multiplies the vertex colour by the slot's palette tint
+  (`game/assets/manifest/street-palettes.json`) and by `1 - 0.25 * wear`.
+- **Painted faces are authored white x occlusion**: RGB is the occlusion of the rules above (contact, cavity) on white, so the tint
+  multiplies cleanly. Fixed faces keep their own albedo x occlusion.
+- **State slot, `UV2.y`**: `(1 + 8 * slot + mask) / 256`, the frontages' `Bay.shown` code. State slots are 0-6, the mask has a bit per
+  state 0-2, and a face shows only when the instance's state for its slot has its bit set. Optional faces each sit on a slot: a
+  sticker or graffiti tag (shown in state 1), a closed lid (state 0) beside its open lid (state 1), a bag, a socket box, plant fill,
+  trolley rows. A face with no code (`UV2.y` 0.25 or more) always shows. The slot meanings per family are frozen in
+  `docs/art/street-furniture-names.md`.
+- Stickers and graffiti are abstract coloured quads and scribble polylines: no text, letters or logos.
+- `Finish.a` stays 1 on rigid props.
+
 ## 4. Textures and trim sheets
 
 Vertex colour is the default. A texture is allowed only for a pattern finer than a facet that must read at riding distance: brick

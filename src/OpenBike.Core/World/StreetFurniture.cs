@@ -4,20 +4,35 @@ namespace OpenBike.Core.World;
 
 /// <summary>One street item from OSM (street_furniture.json, worldbuild/street_furniture.py), BNG metres. K: post_box, bus_stop (Shelter
 /// 1 when OSM says shelter=yes), bicycle_parking and bicycle_rental (Cap: OSM's capacity, 0 unknown), sign (Sign: 20, 30, no_entry,
-/// one_way, cycle_route or parking; Face: the bearing its face looks along, radians clockwise from north, when known).</summary>
-public sealed record StreetItem(string K, double E, double N, int Cap = 0, int Shelter = 0, string? Sign = null, double? Face = null);
+/// one_way, cycle_route or parking; Face: the bearing its face looks along, radians clockwise from north, when known).
+/// v2 (furniture 1.4, docs/superpowers/specs/2026-12-14-street-furniture-layers.md) adds kinds and these optional fields: B borough
+/// code, Rc road class, V variant hint, St state hint, Osm source id, Role and Brg (signals: primary|secondary|ped|cycle, approach
+/// bearing in radians clockwise from north), Txt (name plates, direction signs), Bollard (OSM bollard=*), Parking (supermarket: the
+/// adjoining car park's centroid [e, n]).</summary>
+public sealed record StreetItem(string K, double E, double N, int Cap = 0, int Shelter = 0, string? Sign = null, double? Face = null,
+    string? B = null, string? Rc = null, string? V = null, string? St = null, string? Osm = null, string? Role = null, double? Brg = null,
+    string? Txt = null, string? Bollard = null, double[]? Parking = null);
+
+/// <summary>One stretch of street_furniture.json's street_context: a graph edge's side (l or r looking from its From node), from S0 to
+/// S1 metres along graph.json's polyline, with what fronts it (shop|residential|civic|park|industrial|blank), its road class, borough,
+/// whether it is a TfL road (Tlrn) and in a conservation area (Cons). Drives the Core street rules (R-LAMP, R-BIN, R-CAB...).</summary>
+public sealed record StreetStretch(double S0, double S1, string Side, string Frontage, string Rc, string? B = null, bool Tlrn = false,
+    bool Cons = false);
 
 /// <summary>The area's street_furniture.json; absent or unreadable: Empty (no OSM street furniture is placed).</summary>
 public sealed class StreetFurnitureData
 {
-    sealed record File(string[]? Attribution, StreetItem?[]? Items);
+    sealed record File(string[]? Attribution, StreetItem?[]? Items, Dictionary<string, StreetStretch[]>? StreetContext);
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
-    public static readonly StreetFurnitureData Empty = new([], []);
+    public static readonly StreetFurnitureData Empty = new([], [], new Dictionary<string, StreetStretch[]>());
 
     public IReadOnlyList<string> Attribution { get; }
     public IReadOnlyList<StreetItem> Items { get; }
+    /// <summary>graph.json edge id -> its stretches (v2; empty in a v1 file).</summary>
+    public IReadOnlyDictionary<string, StreetStretch[]> Context { get; }
 
-    StreetFurnitureData(string[] attribution, StreetItem[] items) => (Attribution, Items) = (attribution, items);
+    StreetFurnitureData(string[] attribution, StreetItem[] items, IReadOnlyDictionary<string, StreetStretch[]> context) =>
+        (Attribution, Items, Context) = (attribution, items, context);
 
     public static StreetFurnitureData Parse(string? json)
     {
@@ -25,7 +40,8 @@ public sealed class StreetFurnitureData
         try
         {
             var f = JsonSerializer.Deserialize<File>(json, Options);
-            return f is null ? Empty : new(f.Attribution ?? [], [.. (f.Items ?? []).Where(i => i?.K is not null).Select(i => i!)]);
+            return f is null ? Empty : new(f.Attribution ?? [], [.. (f.Items ?? []).Where(i => i?.K is not null).Select(i => i!)],
+                f.StreetContext ?? []);
         }
         catch (JsonException) { return Empty; } // a damaged optional file is the same as an absent one
     }

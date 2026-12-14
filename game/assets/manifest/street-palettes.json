@@ -1,0 +1,109 @@
+{
+ "_schema": "Furniture plan 4.3, read by OpenBike.Core.World.StreetPalette; spec docs/superpowers/specs/2026-12-14-street-furniture-layers.md. A lookup tries road_class[rc], then boroughs[b], then default; the first block with the key wins. Block: paint {family: slot-1 colours, 'family.2', 'family.3': slot 2 and 3}, colours '#rrggbb' (sRGB) or a 'named' key; models {family: {'conservation' | rc | '*': [[model, weight], ...]}}; plate: name-plate style. states {family: [[weights of states 0-2] per state slot 0-6]}. jitter {family: {yaw: +-deg, scale: +-fraction, lean: max deg}}. Borough codes: spec section 4. First cut: the _unverified entries ('borough.key') are guesses until the look-only pass.",
+ "_unverified": [
+  "rbkc.bin", "rbkc.bin.2",
+  "lbhf.lamp", "lbhf.bin", "lbhf.models.bin",
+  "hou.lamp", "hou.models.lamp", "hou.bin",
+  "eal.lamp", "eal.models.bin",
+  "rich.lamp", "rich.models.lamp", "rich.bin",
+  "tham.lamp"
+ ],
+ "named": {
+  "black": "#1d1f21",
+  "bin-black": "#16181a",
+  "dark-green": "#24392c",
+  "grey": "#6d7275",
+  "galvanised": "#a3a7a8",
+  "gold": "#b48a3c",
+  "white-band": "#e8e6df",
+  "blue-green": "#2d4f52",
+  "steel": "#8e9294",
+  "timber": "#7a5a3a"
+ },
+ "default": {
+  "paint": {"lamp": ["galvanised", "grey"], "bin": ["bin-black"], "bollard": ["black"], "pgr": ["galvanised"], "signal": ["grey"],
+            "cabinet": ["dark-green", "grey"], "wheelie": ["#2b2b2b"], "wheelie.2": ["#2b2b2b", "#3a5a3a", "#2c4a7a", "#5a3e2a"],
+            "eurobin": ["grey", "black"], "hangar": ["dark-green", "grey", "black"]},
+  "models": {
+   "lamp": {"residential": [["lamp-column-5", 0.6], ["lamp-column-5-posttop", 0.3], ["lamp-column-5-sleeve", 0.1]],
+            "tertiary": [["lamp-column-8", 0.7], ["lamp-column-8-cobra", 0.3]],
+            "secondary": [["lamp-column-8", 0.7], ["lamp-column-8-cobra", 0.3]],
+            "primary": [["lamp-column-10", 1.0]],
+            "trunk": [["lamp-column-10", 0.5], ["lamp-column-12", 0.5]],
+            "*": [["lamp-column-5", 1.0]]},
+   "bin": {"*": [["litter-bin-square", 0.5], ["litter-bin-city", 0.5]]}
+  },
+  "plate": "plain"
+ },
+ "boroughs": {
+  "wcc": {
+   "paint": {"lamp": ["black"], "bin": ["bin-black"], "bin.2": ["gold"], "bollard": ["black"], "pgr": ["black"], "signal": ["black"]},
+   "models": {"lamp": {"conservation": [["heritage-bishops-crook", 0.3], ["lamp-column-5", 0.7]],
+                       "residential": [["lamp-column-5", 1.0]], "*": [["lamp-column-8", 1.0]]},
+              "bin": {"*": [["litter-bin-westminster", 0.85], ["litter-bin-westminster-dent", 0.15]]}},
+   "plate": "district-red"
+  },
+  "col": {
+   "paint": {"lamp": ["black"], "bin": ["bin-black", "steel"], "bollard": ["black"], "bollard.2": ["white-band"], "pgr": ["black"]},
+   "models": {"lamp": {"conservation": [["heritage-bishops-crook", 0.5], ["lamp-column-8", 0.5]], "*": [["lamp-column-8", 1.0]]},
+              "bin": {"*": [["litter-bin-city", 1.0]]}}
+  },
+  "rbkc": {
+   "paint": {"lamp": ["black"], "bin": ["bin-black"], "bin.2": ["gold"], "bollard": ["black"], "pgr": ["black"]},
+   "models": {"lamp": {"conservation": [["heritage-bishops-crook", 0.6], ["lamp-column-5", 0.4]],
+                       "residential": [["heritage-bishops-crook", 0.3], ["lamp-column-5", 0.7]]},
+              "bin": {"*": [["litter-bin-westminster", 1.0]]},
+              "bollard": {"*": [["bollard-doric", 1.0]]}}
+  },
+  "lbhf": {
+   "paint": {"lamp": ["grey", "black"], "bin": ["dark-green"], "bollard": ["black"]},
+   "models": {"bin": {"*": [["litter-bin-square", 0.85], ["litter-bin-square-dent", 0.15]]}}
+  },
+  "hou": {
+   "paint": {"lamp": ["black", "galvanised"], "bin": ["bin-black"], "bollard": ["black"]},
+   "models": {"lamp": {"conservation": [["heritage-windsor", 1.0]]}}
+  },
+  "eal": {
+   "paint": {"lamp": ["galvanised", "black"], "bollard": ["black"]},
+   "models": {"bin": {"*": [["litter-bin-dual", 1.0]]}}
+  },
+  "rich": {
+   "paint": {"lamp": ["dark-green"], "bin": ["dark-green", "bin-black"], "bollard": ["black"]},
+   "models": {"lamp": {"conservation": [["heritage-windsor", 0.5], ["heritage-bishops-crook", 0.5]]}}
+  },
+  "wand": {"paint": {"lamp": ["galvanised", "grey"], "bin": ["steel", "bin-black"], "pgr": ["galvanised"]}},
+  "lamb": {"paint": {"lamp": ["galvanised", "grey"], "bin": ["steel", "bin-black"], "pgr": ["galvanised"]}},
+  "sou": {"paint": {"lamp": ["galvanised", "grey"], "bin": ["steel", "bin-black"], "pgr": ["galvanised"]}},
+  "tham": {"paint": {"lamp": ["grey", "blue-green"], "bin": ["grey"], "pgr": ["galvanised"]}},
+  "rpk": {
+   "paint": {"lamp": ["black"], "lamp.2": ["gold"], "bin": ["bin-black"], "bollard": ["timber", "black"]},
+   "models": {"bin": {"*": [["park-bin", 1.0]]}, "bollard": {"*": [["bollard-timber", 1.0]]}}
+  }
+ },
+ "road_class": {
+  "trunk": {
+   "paint": {"lamp": ["galvanised"], "pgr": ["galvanised"], "signal": ["grey"]},
+   "models": {"lamp": {"*": [["lamp-column-10", 0.5], ["lamp-column-12", 0.5]]}}
+  }
+ },
+ "states": {
+  "lamp": [[1, 0], [0.85, 0.15]],
+  "bin": [[0.8, 0.2], [0.85, 0.15]],
+  "cabinet": [[0.6, 0.4], [0.7, 0.3]],
+  "eurobin": [[0.7, 0.3], [0.75, 0.25]],
+  "wheelie": [[0.9, 0.1]],
+  "planter": [[0.5, 0.5]],
+  "trolley-bay": [[0.25, 0.75], [0.5, 0.5], [0.75, 0.25]]
+ },
+ "jitter": {
+  "bin": {"yaw": 4, "scale": 0.03},
+  "wheelie": {"yaw": 15},
+  "eurobin": {"yaw": 6},
+  "planter": {"scale": 0.03},
+  "a-board": {"yaw": 10},
+  "trolley": {"yaw": 180},
+  "heras": {"yaw": 3, "lean": 3},
+  "utility-pole": {"lean": 2},
+  "lamp": {"yaw": 1}
+ }
+}
