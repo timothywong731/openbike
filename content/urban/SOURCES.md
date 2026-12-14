@@ -311,3 +311,17 @@ The frontage families CharingCrossRoad and CoventGardenShop ([`_frontages_palace
 CharingCrossRoad (Charing Cross Road red brick and terracotta, with Denmark Street's stock brick) has four elevations: `ccr-red-arched`, `ccr-red-gable`, `ccr-red-mansard` and `ccr-stock-mansard`. CoventGardenShop (Bedford, Garrick and Cranbourn Streets stock brick and stucco, with the neighbouring Covent Garden lanes) has four: `covent-red-mansard`, `covent-stock-georgian`, `covent-stock-mansard` and `covent-stucco-italianate`. Bedford Street, Garrick Street and Cranbourn Street each gained a street profile in `LondonFacades.Streets` so that the walls facing them take these families.
 
 The builder compared the review sheets with look-only Commons photographs of the streets, downloaded to the scratch folder only: Charing Cross Road in Soho, Denmark Street from Charing Cross Road and Garrick Street, August 2023 01. The report names the titles but not the authors or licences, so they are listed as title only (look-only reference); each file page carries its own. Nothing was traced, sampled or used as texture. No shop names, brands or trade dress appear, because the fascias read the invented sign atlas. Bay spacing, brick, stucco, terracotta, mansards and balconettes are artistic interpretations. Street View and 3D Tiles consulted for comparison only. The game contains no imagery from them.
+
+## Flyovers and surface car parks (1.4), 14 December 2026
+
+No new asset or model was added: the flyovers are drawn in code from `levels.json` (worldbuild `levels.py`, the road decks) and the car
+parks from `car_parks.json` (worldbuild `car_parks.py`), reusing the existing street lamp, tree species and kit cars.
+- Flyover plans: OpenStreetMap (ODbL) motorway, trunk, primary and secondary ways tagged `bridge` (for example the M4 and A4 Great West
+  Road over Chiswick Roundabout, ways 165355922, 5061637 and 5061638; the A4 Hammersmith Flyover, ways 2970100 and 23556392), their
+  `lanes` and `width` tags; over water they are left out. Deck heights: the Environment Agency LiDAR 1 m DSM/DTM composites (Open
+  Government Licence v3). Piers, parapets, lane lines and lighting columns are generic, from the deck's width and lanes, not measured.
+- Car parks: OpenStreetMap `amenity=parking` areas (surface or untagged `parking`), `service=parking_aisle` ways and the building
+  footprints they are cut round; bay size (2.5 x 4.8 m), aisle (6 m) and island spacing are generic UK car park dimensions. No brand
+  names or signs are drawn.
+- The owner's two aerial screenshots (Chiswick Roundabout, Acton High Street) were used look-only, to confirm that the flyover and the
+  car parks are there and what they look like. Nothing was traced, measured, cached or committed from them.
