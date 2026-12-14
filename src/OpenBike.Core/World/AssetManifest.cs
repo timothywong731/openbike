@@ -10,8 +10,12 @@ namespace OpenBike.Core.World;
 /// its real height) or "column" (about a column's axis), loaded where authored, not dropped to the ground (street furniture 1.4); MountZ:
 /// a prop built standing on the ground that mounts this high (m: a lamp-post bin, a hydrant plate, a wall billboard).</summary>
 public sealed record AssetEntry(string Name, string Dir, string Family, string? Group = null, bool KitOnly = false, int? KitRow = null, bool Lod1 = false,
-    string? Far = null, double? Foot = null, string? Mount = null, double? MountZ = null)
+    string? Far = null, double? Foot = null, string? Mount = null, double? MountZ = null, double[][]? Posts = null)
 {
+    /// <summary>The lane rule's radius about the model's origin: its foot, widened to its outermost post (an ADS stands on two, ±0.9 m
+    /// across the kerb); null where the manifest gives no foot.</summary>
+    public double? LaneRadiusM => Foot + (Posts is { Length: > 0 } p ? p.Max(q => double.Hypot(q[0], q.Length > 1 ? q[1] : 0)) : 0);
+
     public string Path => Dir + Name + ".glb";
 
     /// <summary>The far LOD's name: its shared one, else its own, else null (none).</summary>
@@ -28,7 +32,7 @@ public sealed partial class AssetManifest
 
     AssetManifest(List<AssetEntry> assets) => Assets = assets;
 
-    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1, string? Far, double? Foot, string? Mount, double? MountZ);
+    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1, string? Far, double? Foot, string? Mount, double? MountZ, double[][]? Posts);
     sealed record File(string? Dir, Entry[]? Assets);
 
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
@@ -57,7 +61,7 @@ public sealed partial class AssetManifest
                 if (!Kebab().IsMatch(name)) throw new JsonException($"{file}: \"{name}\" is not a kebab-case name");
                 if (e.KitRow < 0) throw new JsonException($"{file}: {name}'s kit_row is negative");
                 if (!seen.TryAdd(name, file)) throw new JsonException($"{name} is listed by {seen[name]} and by {file}");
-                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1, e.Far, e.Foot, e.Mount, e.MountZ));
+                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1, e.Far, e.Foot, e.Mount, e.MountZ, e.Posts));
             }
         }
         foreach (var a in assets.Where(a => a.Far is not null))

@@ -36,10 +36,12 @@ public class StreetRulesTests
     {
         var m = AssetManifest.Parse([("street-signs.json", """
             {"dir": "res://assets/models/street/", "assets": [{"name": "sign-plate-time", "foot": 0.29, "mount": "column", "stack": 0.275},
-              {"name": "lamp-post-bin", "mount_z": 0.85}]}
+              {"name": "lamp-post-bin", "mount_z": 0.85}, {"name": "ads-sign", "foot": 0.07, "posts": [[-0.9, 0], [0.9, 0]]}]}
             """)]);
         Assert.Equal((0.29, "column"), (m.Find("sign-plate-time")!.Foot, m.Find("sign-plate-time")!.Mount));
         Assert.Equal(0.85, m.Find("lamp-post-bin")!.MountZ);
+        Assert.Equal(0.97, m.Find("ads-sign")!.LaneRadiusM!.Value, 6);   // its far post, not its centre
+        Assert.Null(m.Find("lamp-post-bin")!.LaneRadiusM);
     }
 
     const double E0 = 529000, N0 = 180000;

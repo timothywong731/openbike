@@ -128,7 +128,7 @@ internal static class StreetKit {
     string? Model(StreetItem i) => StreetRules.Model(i, VariantOf(i), kit.Urban.ContainsKey) ?? StreetFurniture.DefaultModel(i);
     var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
     var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took, paved, Model, guard, AtNode,
-      m => AssetLibrary.Manifest.Find(m)?.Foot);
+      m => AssetLibrary.Manifest.Find(m)?.LaneRadiusM);
     if (steps is null) return;
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf, Look? Look)>>();
