@@ -2,16 +2,19 @@ namespace OpenBike.Core.World;
 
 public enum TurnChoice { Left, Straight, Right, UTurn }
 
-/// <summary>The next junction ahead. Options run left to right, a U-turn last. Default is the way the cursor will take there:
-/// the rider's pick, else the route's way (off route: rejoining at the leave point), else the way closest to straight ahead.</summary>
-public sealed record JunctionPrompt(string NodeId, double DistanceM, IReadOnlyList<(TurnChoice Choice, string RoadName, bool IsRoute)> Options, TurnChoice Default, bool Locked);
+/// <summary>The next junction ahead. Options run left to right, a U-turn last, each with its destination cards (none without a
+/// ranking). Default is the way the cursor will take there: the rider's pick, else the route's way (off route: rejoining at the leave
+/// point), else in roam the way toward the goal, else the way closest to straight ahead.</summary>
+public sealed record JunctionPrompt(string NodeId, double DistanceM, IReadOnlyList<(TurnChoice Choice, string RoadName, bool IsRoute, IReadOnlyList<Card> Cards)> Options, TurnChoice Default, bool Locked);
 
 /// <summary>A rider on the road network, riding a route plan. Leaving the route at a junction freezes route progress; taking the
 /// route's way again at that same junction resumes it. A U-turn mid-road (UTurn) leaves it at that point: passing the point again riding
-/// the route's way resumes it. Progress counts on across laps (laps = progress / route length).</summary>
+/// the route's way resumes it. Progress counts on across laps (laps = progress / route length).
+/// Roaming (no route) it is never on or off a route: each turn defaults toward the goal, if one is set, until the rider arrives.</summary>
 public sealed class NetworkCursor
 {
     const double PromptM = 200, ProfileStepM = 10;
+    public const double ArriveM = 50; // straight-line metres from the goal's anchor that count as there
     const double StraightRad = Math.PI / 6;  // within 30 degrees either side is straight on
     const double HeadingWindowM = 20;        // junction headings: the chord over the road's 20 m at the node, not one (maybe tiny) leg
 
@@ -29,12 +32,47 @@ public sealed class NetworkCursor
     readonly RoadGraph _g;
     readonly IReadOnlyList<(string Edge, int Dir)> _route;
     readonly bool _locked;
+    readonly DestinationRanking? _ranking;
     State _st;
 
-    public NetworkCursor(RoadGraph g, RoutePlan route, bool turnsLocked)
+    /// <summary>A route ride. With a ranking the prompt shows destination cards, for display only.</summary>
+    public NetworkCursor(RoadGraph g, RoutePlan route, bool turnsLocked, DestinationRanking? ranking = null)
     {
-        (_g, _route, _locked) = (g, route.Segments, turnsLocked);
+        (_g, _route, _locked, _ranking) = (g, route.Segments, turnsLocked, ranking);
         _st = new State { Edge = g.Edges[route.Segments[0].Edge], Dir = route.Segments[0].Dir, OnRoute = true };
+    }
+
+    /// <summary>Roam: no route, from <paramref name="s"/> metres along <paramref name="start"/> riding <paramref name="dir"/>.</summary>
+    public NetworkCursor(RoadGraph g, GraphEdge start, int dir, double s, DestinationRanking ranking)
+    {
+        (_g, _route, _ranking, Roaming) = (g, [], ranking, true);
+        _st = new State { Edge = start, Dir = dir, S = s };
+    }
+
+    public bool Roaming { get; }
+    /// <summary>Roam: where the turns default toward (null: straight on).</summary>
+    public Destination? Goal { get; private set; }
+    /// <summary>The goal reached by the last Advance (within ArriveM of its anchor), which also cleared it; null otherwise.</summary>
+    public Destination? Arrived { get; private set; }
+
+    /// <summary>Roam only (ignored on a route ride); a destination the ranking can't place clears the goal.</summary>
+    public void SetGoal(Destination? d) => Goal = Roaming && d is not null && _ranking!.Reachable.Contains(d) ? d : null;
+
+    /// <summary>Metres to the goal along the way the cursor will go to the next junction, then the shortest legal way (null: no goal,
+    /// or it can't be reached).</summary>
+    public double? GoalDistanceM
+    {
+        get
+        {
+            if (Goal is not { } g) return null;
+            var (st, a) = (_st, _ranking!.AnchorOf(g.Id));
+            var at = st.Dir == 1 ? a.OffsetM : st.Edge.LengthM - a.OffsetM;
+            if (a.EdgeId == st.Edge.Id && at >= st.S) return at - st.S; // ahead on this road
+            var node = EndNode(st);
+            var w = Pick(st, node, Ways(st, node));
+            var m = st.Edge.LengthM - st.S + _ranking.DistanceM(w.Edge.Id, w.Dir, g.Id);
+            return double.IsFinite(m) ? m : null;
+        }
     }
 
     public TrackSample Position => Sample(_st.Edge, _st.Dir, _st.S);
@@ -42,10 +80,15 @@ public sealed class NetworkCursor
     public int Dir => _st.Dir;
     public bool OnRoute => _st.OnRoute;
     public double RouteProgressM => _st.OnRoute ? _st.Progress + _st.S : _st.Progress;
-    /// <summary>Off route: the road the route goes on along from where it was left (null on route).</summary>
-    public string? RejoinRoadName => _st.OnRoute ? null : _g.Edges[_route[_st.RejoinSeg].Edge].RoadName;
+    /// <summary>Off route: the road the route goes on along from where it was left (null on route, and roaming).</summary>
+    public string? RejoinRoadName => _st.OnRoute || Roaming ? null : _g.Edges[_route[_st.RejoinSeg].Edge].RoadName;
 
-    public void Advance(double ds) { if (ds > 0 && double.IsFinite(ds)) Move(ref _st, ds); }
+    public void Advance(double ds)
+    {
+        Arrived = null;
+        if (ds > 0 && double.IsFinite(ds)) Move(ref _st, ds);
+        if (Goal is { } g && _ranking!.AnchorOf(g.Id) is var a && double.Hypot(Position.E - a.E, Position.N - a.N) <= ArriveM) (Arrived, Goal) = (g, null);
+    }
 
     /// <summary>Turns are locked (a race): no picks, no U-turns.</summary>
     public bool TurnsLocked => _locked;
@@ -62,11 +105,20 @@ public sealed class NetworkCursor
         return true;
     }
 
-    /// <summary>Picks the way at the next junction, if one is within 200 m, offers <paramref name="c"/> and turns aren't locked.</summary>
-    public void Choose(TurnChoice c)
+    /// <summary>Picks the way at the next junction, if one is within 200 m, offers <paramref name="c"/> and turns aren't locked. Roaming,
+    /// a picked card also sets the goal: <paramref name="destinationId"/>, else the way's first card (no card: the goal stands). Route
+    /// rides ignore the destination.</summary>
+    public void Choose(TurnChoice c, string? destinationId = null)
     {
-        if (_locked || Prompt is not { } p || !p.Options.Any(o => o.Choice == c)) return;
-        (_st.Pick, _st.PickNode) = (c, p.NodeId);
+        if (_locked || Prompt is not { } p) return;
+        foreach (var o in p.Options)
+            if (o.Choice == c)
+            {
+                (_st.Pick, _st.PickNode) = (c, p.NodeId);
+                var d = destinationId is null ? o.Cards.FirstOrDefault()?.Destination : _ranking?.Reachable.FirstOrDefault(x => x.Id == destinationId);
+                if (Roaming && d is not null) Goal = d;
+                return;
+            }
     }
 
     public JunctionPrompt? Prompt
@@ -80,8 +132,8 @@ public sealed class NetworkCursor
                 var ways = Ways(st, node);
                 if (ways.Count > 1)
                 {
-                    var route = RouteWay(st);
-                    return new JunctionPrompt(node, d, [.. ways.Select(w => (w.Choice, w.Edge.RoadName, Is(w, route)))],
+                    var cards = _ranking?.Cards([.. ways.Select(w => (w.Edge, w.Dir))]);
+                    return new JunctionPrompt(node, d, [.. ways.Select((w, i) => (w.Choice, w.Edge.RoadName, IsRouteWay(st, w), cards?[i] ?? NoCards))],
                         Pick(st, node, ways).Choice, _locked);
                 }
                 Cross(ref st); // a pass-through or dead end: the only way on
@@ -156,15 +208,20 @@ public sealed class NetworkCursor
             if (Is(w, _route[next])) st.Seg = next;
             else (st.OnRoute, st.RejoinSeg) = (false, next);
         }
-        else if (st.RejoinAt is null && Is(w, _route[st.RejoinSeg])) (st.OnRoute, st.Seg) = (true, st.RejoinSeg); // a U-turn's: further along
+        else if (!Roaming && st.RejoinAt is null && Is(w, _route[st.RejoinSeg])) (st.OnRoute, st.Seg) = (true, st.RejoinSeg); // a U-turn's: further along
         (st.Edge, st.Dir) = (w.Edge, w.Dir);
     }
 
     Way Pick(State st, string node, List<Way> ways) =>
         ways.Count == 1 ? ways[0]
         : (st.Pick is { } c && st.PickNode == node ? ways.Find(w => w.Choice == c) : null)
-          ?? ways.Find(w => Is(w, RouteWay(st))) // on route its way; off it, the rejoin, which only the leave point offers
+          ?? ways.Find(w => IsRouteWay(st, w)) // on route its way; off it, the rejoin, which only the leave point offers
+          ?? (Goal is { } g && _ranking!.Toward([.. ways.Select(w => (w.Edge, w.Dir))], g.Id) is { } t ? ways.Find(w => Is(w, (t.Edge.Id, t.Dir))) : null)
           ?? ways.Where(w => w.Choice != TurnChoice.UTurn).MinBy(w => Math.Abs(w.Angle))!;
+
+    static readonly IReadOnlyList<Card> NoCards = [];
+
+    bool IsRouteWay(State st, Way w) => !Roaming && Is(w, RouteWay(st));
 
     /// <summary>The route's way on at the next node: the next segment on route; off it, the rejoin (only offered at the leave point).</summary>
     (string Edge, int Dir) RouteWay(State st) => _route[st.OnRoute ? (st.Seg + 1) % _route.Count : st.RejoinSeg];
