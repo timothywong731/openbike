@@ -51,6 +51,7 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-364313092", "westminster-abbey", true)]
     [InlineData("london_p1", "osm-33849701", "serpentine-lido", false)]
     [InlineData("london_p1", "osm-20350084", "old-admiralty", true)]        // the generic block under the 1.5 model
+    [InlineData("london_p1", "osm-153661809", "piccadilly-lights", true)]   // the screen building under the 1.6 model
     [InlineData("london_p1", "osm-24923117", "apsley-gate", false)]
     [InlineData("london_p1", "osm-185548919", "admiralty-arch", false)]
     [InlineData("regents_park", "osm-185548919", "apsley-gate", false)]
