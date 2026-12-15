@@ -190,3 +190,15 @@ def test_a_garden_squares_railings_seen_from_a_route_are_drawn_further_out(monke
     gardens = [Polygon([(E0 + x, N0 + y) for x, y in p.exterior.coords]) for p in (square, hidden)]
     r = scatter.railings(osm, road, dtm="dtm", gardens=gardens, blockers=[[[E0 + x, N0 + y] for x, y in block]])
     assert len(r) == 1 and {round(p[1] - N0) for p in r[0]} == {102} and min(p[0] for p in r[0]) - E0 == pytest.approx(0, abs=0.01)
+
+
+def test_no_crown_reaches_a_raised_roads_lane():
+    """A tree standing below a raised road (a bridge's approach) whose crown is at the lane's height goes; the same tree at the
+    road's level, or one far enough off, stays: the lane is judged at the road's height over the tree's base."""
+    road = [[(0.0, 0.0, 10.0), (0.0, 100.0, 10.0)]]   # 10 m up
+    below = [8.0, 50.0, 5.0, 10.0]                       # 8 m off, 5 m down: its crown's widest is at the deck
+    level = [8.0, 60.0, 10.0, 10.0]                      # 8 m off at the road's level: the lane sees its trunk only
+    far = [30.0, 40.0, 5.0, 10.0]                        # below, but past any crown's reach
+    assert scatter.crown_envelope().max() > 0.5          # the kit's trees are read (a spreading crown reaches over half its height)
+    assert scatter.lane_clear([below, level, far], road) == [level, far]
+    assert scatter.lane_clear([below], [[(0.0, 0.0, 5.0), (0.0, 100.0, 5.0)]]) == [below]   # the same tree beside a road at its level
