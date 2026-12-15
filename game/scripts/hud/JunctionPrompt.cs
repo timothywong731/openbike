@@ -6,8 +6,8 @@ namespace OpenBike;
 /// <summary>The junction prompt, bottom centre above the elevation strip from 200 m out (JunctionView): one square card per way in a row,
 /// with a black disc and the way's arrow on its top edge, and a rounded name pill under it; a countdown bar to the junction under the row,
 /// and a status line over it: "Turns locked" in a race, "Off route — rejoin at …" off the route (shown between junctions too).
-/// A card shows the way's best destination (DestinationRanking.Cards): its cameo, or its name as text when it has none; a way with no
-/// destination shows its road name. The way the rider will take has a thicker orange frame, is a little larger and its pill is orange;
+/// A card shows the way's best destination (DestinationRanking.Cards): its cameo, or the way's road name as text when it has none, with
+/// the destination's short name on the pill (the road name when the way has no destination). The way the rider will take has a thicker orange frame, is a little larger and its pill is orange;
 /// a route ride's way has an orange frame. Left/Up/Right (Down: U-turn) or a tap picks a way, with the ui_click sound: the pill picks the
 /// way (its text is the name); in roam the card picks it and makes its destination the goal (on a route ride the card picks the way only). The four ways' cards
 /// (one per way, in key order) are made once and only updated: a junction showing up costs no node churn, and a tap never lands on a
@@ -123,7 +123,7 @@ public partial class JunctionPrompt : PanelContainer {
       if (o is null) continue;
       var card = o.Cards.FirstOrDefault(); var d = card?.Destination;
       var goal = d is not null && d.Id == _cursor.Goal?.Id && _cursor.Roaming;
-      _cards[(int)c].Show(d, d?.Name ?? o.RoadName, o.Selected || goal, o.IsRoute, CardPx);
+      _cards[(int)c].Show(d, o.RoadName, o.Selected || goal, o.IsRoute, CardPx);
       var name = d is null ? o.RoadName : Destinations.ShortName(d.Name);
       if (b.Text != name) b.Text = name; // shaped again only when the name changes
       _kms[(int)c].Text = card is null ? "" : $"{card.DistanceM / 1000:0.0} km"; _kms[(int)c].Visible = card is not null;
