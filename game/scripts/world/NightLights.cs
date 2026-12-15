@@ -72,7 +72,38 @@ public partial class NightLights : Node3D {
     }
   }
 
+  static readonly Dictionary<(int, int, int), (ArrayMesh Mesh, Transform3D Xf)> Signals = [];
+
+  /// <summary>A traffic signal pole or mast placed (its kit mesh and transform, local): its lit lenses glow at night. Any thread.</summary>
+  internal static void Signal(ArrayMesh mesh, Transform3D xf) {
+    lock (Gate) Signals[((int)MathF.Round(xf.Origin.X * 4), (int)MathF.Round(xf.Origin.Y * 4), (int)MathF.Round(xf.Origin.Z * 4))] = (mesh, xf);
+  }
+
+  // A signal model's lit lenses in its own frame (the green aspect, the Puffin's red figure): faces whose vertex colours are the lit
+  // swatches (street_signals.py), clustered into discs. Read once per model from the arrays the kit keeps (no read back).
+  static readonly Dictionary<ArrayMesh, List<(Vector3 P, Vector3 N, bool Red)>> LensCache = [];
+  static List<(Vector3 P, Vector3 N, bool Red)> Lenses(ArrayMesh mesh) {
+    if (LensCache.TryGetValue(mesh, out var known)) return known;
+    var found = new List<(Vector3 Sum, Vector3 N, int K, bool Red)>();
+    foreach (var a in AssetLibrary.Surfaces(mesh)) {
+      if (a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil) continue;
+      var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array(); var c = a[(int)Mesh.ArrayType.Color].AsColorArray();
+      var idx = a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? [.. Enumerable.Range(0, v.Length)] : a[(int)Mesh.ArrayType.Index].AsInt32Array();
+      static int Kind(Color x) => x.G > 0.35f && x.G > 2.5f * x.R && x.G > 2f * x.B ? 1 : x.R > 0.45f && x.R > 5 * x.G ? 2 : 0;
+      for (var t = 0; t + 2 < idx.Length; t += 3) {
+        var k = Kind(c[idx[t]]); if (k == 0 || Kind(c[idx[t + 1]]) != k || Kind(c[idx[t + 2]]) != k) continue;
+        var (p0, p1, p2) = (v[idx[t]], v[idx[t + 1]], v[idx[t + 2]]);
+        var n = (p1 - p0).Cross(p2 - p0); if (n.LengthSquared() < 1e-10f) continue; n = n.Normalized();
+        var ctr = (p0 + p1 + p2) / 3;
+        var j = found.FindIndex(f => f.Red == (k == 2) && f.N.Dot(n) > 0.9f && (f.Sum / f.K).DistanceTo(ctr) < 0.16f);
+        if (j < 0) found.Add((ctr, n, 1, k == 2)); else found[j] = (found[j].Sum + ctr, found[j].N, found[j].K + 1, found[j].Red);
+      }
+    }
+    return LensCache[mesh] = [.. found.Select(f => (f.Sum / f.K, f.N, f.Red))];
+  }
+
   float _dark = -1, _wait; int _glowsDone, _handouts;
+  Vector3? _signalsAt; MultiMeshInstance3D? _green, _red; int _signalSays;
   readonly List<SpotLight3D> _spots = []; readonly List<OmniLight3D> _pools = [];
   readonly Dictionary<Node3D, MultiMeshInstance3D> _bulbs = [];
 
@@ -138,6 +169,38 @@ public partial class NightLights : Node3D {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var at = cam.GlobalPosition;
     HandOut(at, d);
+    if (_signalsAt is not { } s || s.DistanceTo(at) > 60) SignalGlow(at);
+  }
+
+  // The signals' lit lenses within 350 m: two MultiMeshes of thin emissive discs (green aspects, red Puffin figures), remade as the
+  // camera moves on 60 m.
+  void SignalGlow(Vector3 at) {
+    _signalsAt = at;
+    var green = new List<Transform3D>(); var red = new List<Transform3D>();
+    List<(ArrayMesh Mesh, Transform3D Xf)> near;
+    lock (Gate) near = [.. Signals.Values.Where(x => x.Xf.Origin.DistanceTo(at) < 350)];
+    foreach (var (mesh, xf) in near)
+      foreach (var (p, n, isRed) in Lenses(mesh)) {
+        var wn = (xf.Basis * n).Normalized();
+        var b = Basis.LookingAt(wn, Math.Abs(wn.Y) > 0.95f ? Vector3.Forward : Vector3.Up).Scaled(new Vector3(0.2f, 0.2f, 0.02f));
+        (isRed ? red : green).Add(new Transform3D(b, xf * p + wn * 0.012f));
+      }
+    if (near.Count > 0 && _signalSays++ < 3) GD.Print($"[night] signals: {near.Count} near, {green.Count} green and {red.Count} red lenses");
+    _green = Discs(_green, green, new Color(0.35f, 1f, 0.5f), "SignalGreen");
+    _red = Discs(_red, red, new Color(1f, 0.2f, 0.1f), "SignalRed");
+  }
+
+  MultiMeshInstance3D Discs(MultiMeshInstance3D? node, List<Transform3D> xfs, Color glow, string name) {
+    if (node is null) {
+      node = new MultiMeshInstance3D { Name = name, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 400,
+        Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = lamp.Value.Mesh },
+        MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = glow, EmissionEnabled = true, Emission = glow, EmissionEnergyMultiplier = 3 } };
+      AddChild(node);
+    }
+    node.Visible = true;
+    node.Multimesh.InstanceCount = xfs.Count;
+    for (var i = 0; i < xfs.Count; i++) node.Multimesh.SetInstanceTransform(i, xfs[i]);
+    return node;
   }
 
   void Apply(float d) {
@@ -150,6 +213,9 @@ public partial class NightLights : Node3D {
       foreach (var s in _spots) s.Visible = false;
       foreach (var p in _pools) p.Visible = false;
       foreach (var b in _bulbs.Values) b.Visible = false;
+      if (_green is not null) _green.Visible = false;
+      if (_red is not null) _red.Visible = false;
+      _signalsAt = null;
     }
   }
 
