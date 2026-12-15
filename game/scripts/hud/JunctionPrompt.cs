@@ -3,67 +3,79 @@ using OpenBike.Core.World;
 
 namespace OpenBike;
 
-/// <summary>The junction prompt, centre-top from 200 m out (JunctionView): a button per way with its arrow and road name, a bar
-/// counting down to the junction, and a status line: "Turns locked" in a race, "Off route — rejoin at …" off the route (shown between
-/// junctions too). The route's way has an orange outline; the way the rider will take is filled orange. Left/Up/Right (Down: U-turn)
-/// or a tap picks a way, with the ui_click sound. Above each arrow sit up to two destination cards (name and distance): in roam a tap
-/// on one picks its way and sets the goal (the goal's card is orange); on a route ride they are display only. Each card has a hidden image slot. The four buttons (one per way, in key order) are made once and only updated: a junction
-/// showing up costs no node, style or icon churn, and a tap never lands on a button that a rebuild has freed.</summary>
+/// <summary>The junction prompt, bottom centre above the elevation strip from 200 m out (JunctionView): one square card per way in a row,
+/// with a black disc and the way's arrow on its top edge, and a rounded name pill under it; a countdown bar to the junction under the row,
+/// and a status line over it: "Turns locked" in a race, "Off route — rejoin at …" off the route (shown between junctions too).
+/// A card shows the way's best destination (DestinationRanking.Cards): its cameo, or its name as text when it has none; a way with no
+/// destination shows its road name. The way the rider will take has a thicker orange frame, is a little larger and its pill is orange;
+/// a route ride's way has an orange frame. Left/Up/Right (Down: U-turn) or a tap picks a way, with the ui_click sound: the pill picks the
+/// way (its text is the name); in roam the card picks it and makes its destination the goal (on a route ride the card picks the way only). The four ways' cards
+/// (one per way, in key order) are made once and only updated: a junction showing up costs no node churn, and a tap never lands on a
+/// control that a rebuild has freed.</summary>
 public partial class JunctionPrompt : PanelContainer {
-  static readonly Color Blue = new("1a3354"), Orange = Ui.Orange, White = Colors.White;
-  /// <summary>The fill of the way the rider will take (dev checks read it).</summary>
-  internal static readonly Color Picked = Orange;
+  static readonly Color White = Colors.White;
+  /// <summary>The pill fill of the way the rider will take (dev checks read it).</summary>
+  internal static readonly Color Picked = Ui.Orange;
+  const float CardPx = 104;
   readonly NetworkCursor _cursor;
-  readonly Label _status, _dist;
+  readonly Label _status, _dist; readonly PanelContainer _statusBox;
   readonly HBoxContainer _ways;
-  readonly Button[,] _cards = new Button[4, 2]; readonly Label[,] _names = new Label[4, 2], _kms = new Label[4, 2]; readonly TextureRect[,] _images = new TextureRect[4, 2];
+  readonly CameoCard.Square[] _cards = new CameoCard.Square[4];
+  readonly Button[] _buttons = new Button[4]; readonly Label[] _kms = new Label[4]; readonly int[] _style = [-1, -1, -1, -1]; // by TurnChoice
   string? _goal; // the goal the cards show (a change rebuilds)
   readonly Countdown _bar;
-  readonly Button[] _buttons = new Button[4]; readonly int[] _style = [-1, -1, -1, -1]; // by TurnChoice
   JunctionView? _shown;
-  // [selected * 2 + route]: blue, blue with the route's orange outline, orange (the rider's way), orange outlined (both)
-  static readonly StyleBoxFlat[] Styles = [Box(Blue, null), Box(Blue, Orange), Box(Orange, null), Box(Orange, Orange)];
-  static readonly StyleBoxFlat[] CardStyles = [Box(Blue, null), Box(Orange, null)]; // the goal's card is orange
-  static readonly Color CardDim = new(1, 1, 1, 0.85f);
+  static readonly StyleBoxFlat[] Pills = [CameoCard.Pill(false), CameoCard.Pill(true)];
   static readonly Color Dim = new(1, 1, 1, 0.55f);
 
   partial class Countdown : Control {
     public float Fraction = 1;
     public override void _Draw() {
       var r = Size.Y / 2;
-      DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.18f));
-      DrawRect(new Rect2(0, 0, Math.Max(Size.X * Fraction, r), Size.Y), White);
+      DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.25f));
+      DrawRect(new Rect2(0, 0, Math.Max(Size.X * Fraction, r), Size.Y), Ui.Orange);
+    }
+  }
+
+  // The black disc with the way's arrow, on the card's top edge.
+  partial class Badge : Control {
+    readonly Texture2D _arrow;
+    public Badge(Texture2D arrow) { _arrow = arrow; MouseFilter = MouseFilterEnum.Ignore; CustomMinimumSize = new Vector2(36, 36); }
+    public override void _Draw() {
+      var c = Size / 2; DrawCircle(c, 18, Colors.Black); DrawArc(c, 18, 0, Mathf.Tau, 32, White, 2, true);
+      DrawTextureRect(_arrow, new Rect2(c - new Vector2(13, 13), new Vector2(26, 26)), false);
     }
   }
 
   public JunctionPrompt(NetworkCursor cursor) {
     _cursor = cursor; Name = "JunctionPrompt"; ThemeTypeVariation = "HudPanel"; MouseFilter = MouseFilterEnum.Ignore; Visible = false;
-    AddThemeStyleboxOverride("panel", Hud.Card());
+    AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
     var v = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore }; v.AddThemeConstantOverride("separation", 8); AddChild(v);
-    v.AddChild(_status = Hud.H(Hud.Lbl("", "", Ui.Warn, al: HorizontalAlignment.Center), 20));
-    v.AddChild(_ways = Hud.Row(10, BoxContainer.AlignmentMode.Center));
+    _statusBox = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkCenter }; _statusBox.AddThemeStyleboxOverride("panel", Hud.Card(14, 4));
+    _statusBox.AddChild(_status = Hud.H(Hud.Lbl("", "", Ui.Warn, al: HorizontalAlignment.Center), 18)); v.AddChild(_statusBox);
+    v.AddChild(_ways = Hud.Row(18, BoxContainer.AlignmentMode.Center)); _ways.MouseFilter = MouseFilterEnum.Ignore;
     var bar = Hud.Row(10);
-    bar.AddChild(_bar = new Countdown { CustomMinimumSize = new Vector2(0, 8), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+    bar.AddChild(_bar = new Countdown { CustomMinimumSize = new Vector2(0, 6), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
     bar.AddChild(_dist = Hud.H(Hud.Lbl("", "", minW: 56, al: HorizontalAlignment.Right), 16));
+    _dist.AddThemeColorOverride("font_outline_color", new Color(0, 0, 0, 0.6f)); _dist.AddThemeConstantOverride("outline_size", 4);
     v.AddChild(bar);
     foreach (var c in Enum.GetValues<TurnChoice>()) { // left to right, U-turn last: as the junction lists its ways
-      var b = Ui.Button("", () => Pick(c), minW: 120, minH: 76); // Ui.Button plays ui_click
-      b.Icon = Arrow(c); b.IconAlignment = HorizontalAlignment.Center; b.VerticalIconAlignment = VerticalAlignment.Top;
-      b.AddThemeFontOverride("font", Hud.Heavy); b.AddThemeFontSizeOverride("font_size", 16); b.Visible = false;
-      var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Name = "Way" + c }; col.AddThemeConstantOverride("separation", 6);
-      for (var i = 0; i < 2; i++) col.AddChild(MakeCard(c, i));
+      var col = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Visible = false, Name = "Way" + c, Alignment = BoxContainer.AlignmentMode.End };
+      col.AddThemeConstantOverride("separation", 6);
+      var card = _cards[(int)c] = new CameoCard.Square(() => PickCard(c)); card.Button.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+      var badge = new Badge(Arrow(c)); badge.SetAnchorsPreset(LayoutPreset.CenterTop); badge.OffsetLeft = -18; badge.OffsetRight = 18; badge.OffsetTop = -20; badge.OffsetBottom = 16;
+      card.Button.AddChild(badge);
+      col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 14), MouseFilter = MouseFilterEnum.Ignore }); // room for the disc
+      col.AddChild(card.Button);
+      var km = _kms[(int)c] = Hud.H(Hud.Lbl("", al: HorizontalAlignment.Center), 12); // the distance, on the card's foot
+      var kmBox = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0.55f), CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8, ContentMarginLeft = 6, ContentMarginRight = 6 };
+      km.AddThemeStyleboxOverride("normal", kmBox); km.MouseFilter = MouseFilterEnum.Ignore;
+      km.SetAnchorsPreset(LayoutPreset.CenterBottom); km.GrowHorizontal = GrowDirection.Both; km.GrowVertical = GrowDirection.Begin; km.OffsetBottom = km.OffsetTop = -8;
+      card.Button.AddChild(km);
+      var b = Ui.Button("", () => Pick(c), minW: 0, minH: 30); b.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; // Ui.Button plays ui_click
+      b.AddThemeFontOverride("font", Hud.Heavy); b.AddThemeFontSizeOverride("font_size", 15);
       col.AddChild(b); _ways.AddChild(col); _buttons[(int)c] = b;
     }
-  }
-
-  Button MakeCard(TurnChoice c, int i) {
-    var b = Ui.Button("", () => PickCard(c, i), minW: 150, minH: 64); b.Visible = false;
-    var v = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center }; v.SetAnchorsPreset(LayoutPreset.FullRect);
-    v.AddThemeConstantOverride("separation", 0); b.AddChild(v);
-    v.AddChild(_images[(int)c, i] = new TextureRect { CustomMinimumSize = new Vector2(150, 84), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore, Visible = false }); // Task 10 fills it
-    v.AddChild(_names[(int)c, i] = Hud.H(Hud.Lbl("", al: HorizontalAlignment.Center), 16));
-    v.AddChild(_kms[(int)c, i] = Hud.Sized(Hud.Lbl("", al: HorizontalAlignment.Center), 14));
-    return _cards[(int)c, i] = b;
   }
 
   /// <summary>Call every ride frame: follows the cursor's next junction.</summary>
@@ -88,52 +100,46 @@ public partial class JunctionPrompt : PanelContainer {
 
   void Pick(TurnChoice c) { _cursor.Choose(c); Refresh(); }
 
-  void PickCard(TurnChoice c, int i) {
-    var card = _shown?.Options.FirstOrDefault(o => o.Choice == c)?.Cards.ElementAtOrDefault(i);
-    if (card is not null) _cursor.Choose(c, card.Destination.Id);
+  // The card: in roam its destination becomes the goal; otherwise (or with none) it picks the way, as the pill does.
+  void PickCard(TurnChoice c) {
+    var card = _shown?.Options.FirstOrDefault(o => o.Choice == c)?.Cards.FirstOrDefault();
+    if (card is not null && _cursor.Roaming) _cursor.Choose(c, card.Destination.Id); else _cursor.Choose(c);
     Refresh();
   }
 
-  /// <summary>Dev: the card button i (0 or 1) above the way <paramref name="c"/> (the junction check taps it through the input pipeline).</summary>
-  internal Button CardFor(TurnChoice c, int i) => _cards[(int)c, i];
+  /// <summary>Dev: the card above the way <paramref name="c"/> (one per way; <paramref name="i"/> is kept for the junction check).</summary>
+  internal Button CardFor(TurnChoice c, int i) => _cards[(int)c].Button;
 
-  /// <summary>Dev: the button for <paramref name="c"/> (the junction check taps it through the input pipeline).</summary>
+  /// <summary>Dev: the name pill for <paramref name="c"/>, which picks the way (the junction check taps it through the input pipeline).</summary>
   internal Button ButtonFor(TurnChoice c) => _buttons[(int)c];
 
   void Rebuild(JunctionView v) {
-    _status.Text = v.Status ?? ""; _status.Visible = v.Status is not null;
+    _status.Text = v.Status ?? ""; _statusBox.Visible = v.Status is not null;
     _status.AddThemeColorOverride("font_color", v.Locked ? White : Ui.Warn);
     foreach (var c in Enum.GetValues<TurnChoice>()) {
       var b = _buttons[(int)c]; var o = v.Options.FirstOrDefault(x => x.Choice == c);
-      if (b.Visible != o is not null) { b.Visible = o is not null; b.GetParent<Control>().Visible = o is not null; }
-      for (var i = 0; i < 2; i++) {
-        var k = _cards[(int)c, i]; var card = o?.Cards.ElementAtOrDefault(i);
-        if (k.Visible != card is not null) k.Visible = card is not null;
-        if (card is null) continue;
-        _names[(int)c, i].Text = card.Destination.Name; _kms[(int)c, i].Text = $"{card.DistanceM / 1000:0.0} km";
-        var live = _cursor.Roaming && !v.Locked; // a route ride or a locked race shows the cards, dimmed
-        var cs = CardStyles[card.Destination.Id == _cursor.Goal?.Id && _cursor.Roaming ? 1 : 0];
-        foreach (var name in (string[])["normal", "hover", "pressed", "disabled"]) k.AddThemeStyleboxOverride(name, cs);
-        k.MouseFilter = live ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore; k.Modulate = live ? Colors.White : CardDim;
-      }
+      var col = b.GetParent<Control>(); if (col.Visible != o is not null) col.Visible = b.Visible = o is not null;
       if (o is null) continue;
-      if (b.Text != o.RoadName) b.Text = o.RoadName; // shaped again only when the road changes
-      var st = (o.Selected ? 2 : 0) + (o.IsRoute ? 1 : 0);
-      if (st != _style[(int)c]) { foreach (var name in (string[])["normal", "hover", "pressed", "disabled"]) b.AddThemeStyleboxOverride(name, Styles[st]); _style[(int)c] = st; }
-      b.MouseFilter = v.Locked ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop;
-      b.Modulate = v.Locked && !o.IsRoute ? Dim : Colors.White;
+      var card = o.Cards.FirstOrDefault(); var d = card?.Destination;
+      var goal = d is not null && d.Id == _cursor.Goal?.Id && _cursor.Roaming;
+      _cards[(int)c].Show(d, d?.Name ?? o.RoadName, o.Selected || goal, o.IsRoute, CardPx);
+      var name = d is null ? o.RoadName : Destinations.ShortName(d.Name);
+      if (b.Text != name) b.Text = name; // shaped again only when the name changes
+      _kms[(int)c].Text = card is null ? "" : $"{card.DistanceM / 1000:0.0} km"; _kms[(int)c].Visible = card is not null;
+      var st = o.Selected ? 1 : 0;
+      if (st != _style[(int)c]) {
+        CameoCard.Style(b, Pills[st]);
+        foreach (var n in (string[])["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]) b.AddThemeColorOverride(n, st == 1 ? White : CameoCard.Navy);
+        _style[(int)c] = st;
+      }
+      var live = !v.Locked;
+      b.MouseFilter = _cards[(int)c].Button.MouseFilter = live ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+      col.Modulate = v.Locked && !o.IsRoute ? Dim : Colors.White;
     }
     _goal = _cursor.Goal?.Id;
     var ways = v.Options.Count > 0;
     _ways.Visible = ways; _bar.GetParent<Control>().Visible = ways;
-    OffsetLeft = OffsetRight = 0; OffsetBottom = OffsetTop; // shrink to the new contents, still centred (it grows both ways)
-  }
-
-  static StyleBoxFlat Box(Color bg, Color? border) {
-    var s = new StyleBoxFlat { BgColor = bg, CornerRadiusTopLeft = 12, CornerRadiusTopRight = 12, CornerRadiusBottomLeft = 12, CornerRadiusBottomRight = 12,
-      ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 8, ContentMarginBottom = 8 };
-    if (border is { } c) { s.SetBorderWidthAll(3); s.BorderColor = c; }
-    return s;
+    OffsetLeft = OffsetRight = 0; OffsetTop = OffsetBottom; // shrink to the new contents, still centred (it grows up and both ways)
   }
 
   // ---------- arrow icons (the font has no arrows): white strokes drawn into a texture once ----------

@@ -172,7 +172,7 @@ public partial class Main : Control {
     _roamBox = new VBoxContainer { Visible = false }; _roamBox.AddThemeConstantOverride("separation", 6); info.AddChild(_roamBox);
     _roamBox.AddChild(Ui.Label("ROAM FROM", "Cap"));
     _roamFrom = new OptionButton { CustomMinimumSize = new Vector2(460, Ui.MinTap), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-    _roamFrom.ItemSelected += i => { _roamDevId = null; App.I.SetRoamFrom(_roamFrom.GetItemMetadata((int)i).AsString()); if (_ride is null) _rideBtn.Text = RideText(); };
+    _roamFrom.ItemSelected += i => { _roamDevId = null; App.I.SetRoamFrom(_roamFrom.GetItemMetadata((int)i).AsString()); if (_ride is null) _rideBtn.Text = RideText(); MarkRoamCards(); };
     _roamBox.AddChild(_roamFrom);
     _routeStats = new HBoxContainer(); _routeStats.AddThemeConstantOverride("separation", 26); info.AddChild(_routeStats);
     var er = new HBoxContainer(); er.AddThemeConstantOverride("separation", 10); info.AddChild(er);
@@ -283,6 +283,7 @@ public partial class Main : Control {
       if (d == from) _roamFrom.Selected = _roamFrom.ItemCount - 1;
     }
     _roamBtn.Disabled = false; _roamBtn.TooltipText = "";
+    FillRoamCards(); // MainRoamCards.cs
   }
   Core.Physics.PhysicsConstants? _pc;
 
