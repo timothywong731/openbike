@@ -1,0 +1,221 @@
+using Godot;
+
+namespace OpenBike.World;
+
+/// <summary>London at night (1.5): the shaders' night_darkness global (lit office and home windows in building_london, frontages'
+/// flats and shop windows, the landmarks' floodlit wash in landmark_stone and rich_finish), the lamps' glass glowing, warm ground
+/// floodlights on the landmarks and lamp pools on the road near the camera (pools of real lights handed to the nearest), and Harrods'
+/// bulbs outlining its facade. Darkness 0 (day): the global is 0, no light or bulb is made and nothing runs.
+/// Hooks: RideScene adds one; AssetLibrary.Load and StreetKit.TintedMat register lamp glass (Glow); HeritageDressing and
+/// PalaceDressing register the landmarks (Landmark); SceneryBuilder.Furniture registers lamp heads (Lamp).</summary>
+public partial class NightLights : Node3D {
+  /// <summary>How dark the time of day is: Night 1, Sunset and Sunrise 0.5, the rest 0.
+  /// ponytail: a local stand-in for LightRig.Darkness until the sky's times of day land; repoint it there.</summary>
+  public static float Darkness(string? timeOfDay) => timeOfDay?.Trim().ToLowerInvariant() switch {
+    "night" => 1f, "sunset" or "sunrise" => 0.5f, _ => 0f,
+  };
+
+  /// <summary>dev --night: Darkness 1 whatever the setting (try with --look-tweak's dark sky).</summary>
+  static readonly bool Forced = OS.GetCmdlineUserArgs().Contains("--night");
+  static float Current() => Forced ? 1f : Darkness(App.I?.Settings.TimeOfDay);
+
+  const int Spots = 24, Pools = 16;             // the real lights: landmark floodlights and lamp pools near the camera
+  const float SpotNearM = 380, PoolNearM = 140; // how far from the camera they are handed out
+  const float GlowBoost = 7f;                   // lamp glass at night: its day glow times 1 + this
+  static readonly Color Warm = new(1f, 0.74f, 0.46f), Sodium = new(1f, 0.80f, 0.56f);
+
+  static readonly object Gate = new();
+  static readonly List<(GodotObject Mat, float Base)> Glows = [];
+  static readonly List<(string Name, Aabb Box, Node3D Node)> Landmarks = [];
+  static readonly Dictionary<(int, int), List<Vector3>> LampCells = [];
+  static readonly HashSet<(int, int, int)> LampKeys = [];
+  const float LampCellM = 100;
+
+  /// <summary>An emissive lamp glass material (BaseMaterial3D, or street_prop's ShaderMaterial) and its day glow: brighter at night.
+  /// Any thread.</summary>
+  internal static void Glow(Material? m, float dayEnergy) {
+    if (m is null || dayEnergy <= 0) return;
+    lock (Gate) Glows.Add((m, dayEnergy));
+  }
+
+  /// <summary>Whether a material's name is a lamp's glass (the kit's Lamp Glass, a lantern's glass, a globe or bulb).</summary>
+  internal static bool LampGlass(string? name) => name?.ToLowerInvariant() is { } n && (n.Contains("lamp") || n.Contains("lantern") || n.Contains("bulb") || n.Contains("globe"));
+
+  /// <summary>A landmark model, placed (its world box from its meshes): floodlit at night. Any thread.</summary>
+  internal static void Landmark(string name, Node3D node, IEnumerable<MeshInstance3D> meshes) {
+    Aabb? box = null;
+    foreach (var m in meshes) { var b = HeritageDressing.WorldXf(m) * m.GetAabb(); box = box is { } a ? a.Merge(b) : b; }
+    if (box is { } w) lock (Gate) Landmarks.Add((name, w, node));
+  }
+
+  /// <summary>A lamp's head (world position, the light under the lantern): a pool of light at night when near. Any thread.</summary>
+  internal static void Lamp(Vector3 head) {
+    lock (Gate) {
+      if (!LampKeys.Add(((int)MathF.Round(head.X * 2), (int)MathF.Round(head.Y * 2), (int)MathF.Round(head.Z * 2)))) return;
+      var c = ((int)MathF.Floor(head.X / LampCellM), (int)MathF.Floor(head.Z / LampCellM));
+      if (!LampCells.TryGetValue(c, out var l)) LampCells[c] = l = [];
+      l.Add(head);
+    }
+  }
+
+  float _dark = -1, _wait; int _glowsDone;
+  readonly List<SpotLight3D> _spots = []; readonly List<OmniLight3D> _pools = [];
+  readonly Dictionary<Node3D, MultiMeshInstance3D> _bulbs = [];
+
+  public override void _Ready() { Name = "NightLights"; Apply(Current()); }
+
+  public override void _ExitTree() {
+    RenderingServer.GlobalShaderParameterSet("night_darkness", 0f);
+    lock (Gate) foreach (var (m, e) in Glows) SetGlow(m, e);
+    _glowsDone = 0;
+  }
+
+  public override void _Process(double delta) {
+    if ((_wait -= (float)delta) > 0) return;
+    _wait = 0.4f;
+    var d = Current();
+    if (d != _dark) Apply(d);
+    if (d <= 0) return;
+    lock (Gate) for (; _glowsDone < Glows.Count; _glowsDone++) SetGlow(Glows[_glowsDone].Mat, Glows[_glowsDone].Base * (1 + GlowBoost * d));
+    if (GetViewport().GetCamera3D() is not { } cam) return;
+    var at = cam.GlobalPosition;
+    HandOut(at, d);
+  }
+
+  void Apply(float d) {
+    _dark = d;
+    RenderingServer.GlobalShaderParameterSet("night_darkness", d);
+    lock (Gate) foreach (var (m, e) in Glows) SetGlow(m, e * (1 + GlowBoost * d));
+    lock (Gate) _glowsDone = Glows.Count;
+    if (d <= 0) {
+      foreach (var s in _spots) s.Visible = false;
+      foreach (var p in _pools) p.Visible = false;
+      foreach (var b in _bulbs.Values) b.Visible = false;
+    }
+  }
+
+  static void SetGlow(GodotObject m, float e) {
+    if (!IsInstanceValid(m)) return;
+    if (m is BaseMaterial3D b) b.EmissionEnergyMultiplier = e;
+    else if (m is ShaderMaterial s) s.SetShaderParameter("emission_energy", e);
+  }
+
+  // The floodlights round a landmark: on the ground a few metres out from its box, every ~14 m round it (at most 12), each aimed up
+  // at the facade. ponytail: the box is axis-aligned, so a skewed footprint's lights stand off its corners; a per-model rig if one reads wrong.
+  static IEnumerable<(Vector3 From, Vector3 To)> Floods(Aabb box) {
+    var h = box.Size.Y; var y = box.Position.Y + 0.25f;
+    var lo = box.Position; var hi = box.End;
+    var per = 2 * (box.Size.X + box.Size.Z);
+    var n = Math.Clamp((int)(per / 14), 4, 12);
+    for (var i = 0; i < n; i++) {
+      var t = (i + 0.5f) / n * per; Vector3 p, inward;
+      if (t < box.Size.X) { p = new(lo.X + t, y, lo.Z); inward = Vector3.Back; }
+      else if ((t -= box.Size.X) < box.Size.Z) { p = new(hi.X, y, lo.Z + t); inward = Vector3.Left; }
+      else if ((t -= box.Size.Z) < box.Size.X) { p = new(hi.X - t, y, hi.Z); inward = Vector3.Forward; }
+      else { t -= box.Size.X; p = new(lo.X, y, hi.Z - t); inward = Vector3.Right; }
+      var from = p - inward * 3.5f;
+      yield return (from, p + inward * 2f + Vector3.Up * Math.Min(h * 0.55f, 24f));
+    }
+  }
+
+  void HandOut(Vector3 at, float d) {
+    List<(float D, Vector3 From, Vector3 To, float H)> floods = [];
+    List<(float D, Vector3 P)> lamps = [];
+    List<Node3D> harrods = [];
+    lock (Gate) {
+      Landmarks.RemoveAll(l => !IsInstanceValid(l.Node)); // a past ride's
+      foreach (var (name, box, node) in Landmarks) {
+        if (!node.IsInsideTree() || !node.IsVisibleInTree()) continue;
+        if (name == "harrods") harrods.Add(node);
+        var c = box.GetCenter(); var r = box.Size.Length() / 2;
+        if (new Vector2(c.X - at.X, c.Z - at.Z).Length() - r > SpotNearM) continue;
+        foreach (var (from, to) in Floods(box)) floods.Add((new Vector2(from.X - at.X, from.Z - at.Z).Length(), from, to, box.Size.Y));
+      }
+      var c0 = ((int)MathF.Floor(at.X / LampCellM), (int)MathF.Floor(at.Z / LampCellM));
+      for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++)
+        if (LampCells.TryGetValue((c0.Item1 + i, c0.Item2 + j), out var l))
+          foreach (var p in l) { var dd = p.DistanceTo(at); if (dd < PoolNearM) lamps.Add((dd, p)); }
+    }
+    foreach (var h in harrods) if (!_bulbs.ContainsKey(h)) _bulbs[h] = Bulbs(h);
+    foreach (var b in _bulbs) {
+      if (!IsInstanceValid(b.Key)) { b.Value.QueueFree(); _bulbs.Remove(b.Key); break; }
+      b.Value.Visible = true;
+      ((StandardMaterial3D)b.Value.MaterialOverride).EmissionEnergyMultiplier = 3.2f * d;
+    }
+
+    floods.Sort((a, b) => a.D.CompareTo(b.D));
+    for (var i = 0; i < Spots; i++) {
+      if (i >= floods.Count) { if (i < _spots.Count) _spots[i].Visible = false; continue; }
+      if (i >= _spots.Count) { var s = new SpotLight3D { ShadowEnabled = false, LightColor = Warm, SpotAngle = 38, SpotAttenuation = 0.6f, LightSpecular = 0.2f, DistanceFadeEnabled = true, DistanceFadeBegin = SpotNearM * 0.8f, DistanceFadeLength = SpotNearM * 0.2f }; AddChild(s); _spots.Add(s); }
+      var (dist, from, to, h) = floods[i]; var spot = _spots[i];
+      spot.Visible = true;
+      spot.GlobalPosition = from;
+      if (!from.IsEqualApprox(to)) spot.LookAt(to, Vector3.Up.Cross(to - from).LengthSquared() < 1e-4f ? Vector3.Forward : Vector3.Up);
+      spot.SpotRange = from.DistanceTo(to) * 1.4f + h * 0.5f + 6;
+      spot.LightEnergy = 7f * d * (1 - Mathf.SmoothStep(SpotNearM * 0.75f, SpotNearM, dist));
+    }
+
+    lamps.Sort((a, b) => a.D.CompareTo(b.D));
+    for (var i = 0; i < Pools; i++) {
+      if (i >= lamps.Count) { if (i < _pools.Count) _pools[i].Visible = false; continue; }
+      if (i >= _pools.Count) { var o = new OmniLight3D { ShadowEnabled = false, LightColor = Sodium, OmniRange = 15, OmniAttenuation = 1.4f, LightSpecular = 0.3f }; AddChild(o); _pools.Add(o); }
+      var (dist, p) = lamps[i]; var pool = _pools[i];
+      pool.Visible = true;
+      pool.GlobalPosition = p;
+      pool.LightEnergy = 2.2f * d * (1 - Mathf.SmoothStep(PoolNearM * 0.7f, PoolNearM, dist));
+    }
+  }
+
+  // Harrods' festive bulbs: small emissive bulbs every ~0.55 m along the model's creases (cornices, window heads and jambs, the
+  // roofline and the dome's ribs) above the shopfronts, one MultiMesh, no lights. Built once, the first night it is near.
+  MultiMeshInstance3D Bulbs(Node3D model) {
+    var foot = model.GlobalPosition.Y;
+    var edges = new Dictionary<(Vector3I, Vector3I), (Vector3 A, Vector3 B, List<Vector3> N)>();
+    static Vector3I Q(Vector3 v) => new((int)MathF.Round(v.X * 50), (int)MathF.Round(v.Y * 50), (int)MathF.Round(v.Z * 50));
+    foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
+      if (mi.Mesh is not ArrayMesh mesh) continue;
+      var xf = mi.GlobalTransform;
+      for (var s = 0; s < mesh.GetSurfaceCount(); s++) {
+        var name = mesh.SurfaceGetMaterial(s)?.ResourceName.ToLowerInvariant() ?? "";
+        if (name.Contains("glass") || name.Contains("glazing") || name.Contains("window")) continue;
+        var a = mesh.SurfaceGetArrays(s);
+        var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var idx = a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? [.. Enumerable.Range(0, v.Length)] : a[(int)Mesh.ArrayType.Index].AsInt32Array();
+        for (var t = 0; t + 2 < idx.Length; t += 3) {
+          Vector3 p0 = xf * v[idx[t]], p1 = xf * v[idx[t + 1]], p2 = xf * v[idx[t + 2]];
+          var n = (p1 - p0).Cross(p2 - p0); if (n.LengthSquared() < 1e-8f) continue; n = n.Normalized();
+          foreach (var (x, y) in new[] { (p0, p1), (p1, p2), (p2, p0) }) {
+            var (qa, qb) = (Q(x), Q(y)); var key = qa.X < qb.X || qa.X == qb.X && (qa.Y < qb.Y || qa.Y == qb.Y && qa.Z <= qb.Z) ? (qa, qb) : (qb, qa);
+            if (!edges.TryGetValue(key, out var e)) edges[key] = e = (x, y, []);
+            e.N.Add(n);
+          }
+        }
+      }
+    }
+    var spots = new HashSet<Vector3I>(); var xfs = new List<Transform3D>();
+    foreach (var (a, b, ns) in edges.Values) {
+      var len = a.DistanceTo(b); if (len < 0.5f) continue;
+      if (Math.Min(a.Y, b.Y) < foot + 4.2f) continue; // above the shopfronts' awnings
+      var dir = (b - a) / len;
+      if (Math.Abs(dir.Y) > 0.08f && Math.Abs(dir.Y) < 0.97f) continue; // level runs and uprights only
+      var crease = ns.Count == 1 || ns.Any(x => ns.Any(y => x.Dot(y) < 0.6f)); if (!crease) continue;
+      var wall = ns.Where(x => Math.Abs(x.Y) < 0.4f).ToList(); if (wall.Count == 0) continue;
+      var outward = wall.Aggregate(Vector3.Zero, (s, x) => s + x).Normalized() * 0.07f;
+      for (var f = 0.25f; f < len; f += 0.55f) {
+        var p = a + dir * f + outward;
+        if (!spots.Add(new Vector3I((int)MathF.Round(p.X / 0.35f), (int)MathF.Round(p.Y / 0.35f), (int)MathF.Round(p.Z / 0.35f)))) continue;
+        xfs.Add(new Transform3D(Basis.Identity, p));
+      }
+    }
+    if (xfs.Count > 30000) xfs = [.. xfs.Where((_, i) => i % (xfs.Count / 30000 + 1) == 0)];
+    var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new SphereMesh { Radius = 0.065f, Height = 0.13f, RadialSegments = 6, Rings = 3 }, InstanceCount = xfs.Count };
+    for (var i = 0; i < xfs.Count; i++) mm.SetInstanceTransform(i, xfs[i]);
+    var node = new MultiMeshInstance3D {
+      Name = "HarrodsBulbs", Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 1500,
+      MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.86f, 0.58f), EmissionEnabled = true, Emission = new Color(1f, 0.72f, 0.38f), EmissionEnergyMultiplier = 3.2f },
+    };
+    AddChild(node);
+    GD.Print($"[night] harrods: {xfs.Count} bulbs on {edges.Count} edges");
+    return node;
+  }
+}

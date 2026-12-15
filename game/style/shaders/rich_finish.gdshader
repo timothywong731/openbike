@@ -11,6 +11,8 @@ uniform float specular = 0.5;
 uniform bool glazing = false;
 // a structure's pale grey faces are concrete (the asphalt scan's fine aggregate), not ashlar; its dark paint and steel keep their finish
 uniform bool structure = false;
+uniform bool flood = false; // a landmark's walls: floodlit at night (NightLights, HeritageDressing.StoneFinish)
+#include "res://style/shaders/night.gdshaderinc"
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 world_p;
 varying vec3 world_n;
@@ -54,6 +56,7 @@ void fragment() {
 		NORMAL = rich_view(VIEW_MATRIX, nn);
 	}
 	ALBEDO = c;
+	if (night_darkness > 0.0 && flood && !glazing) EMISSION = c * night_flood(normalize(world_n), world_p.y - base_y) * night_darkness;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = spec;

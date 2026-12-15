@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://style/shaders/rich.gdshaderinc"
+#include "res://style/shaders/night.gdshaderinc"
 
 uniform sampler2D signs : filter_linear_mipmap, repeat_disable;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -126,6 +127,11 @@ void fragment() {
 			if (window_seed < .30) c = mix(c, mix(vec3(.18,.16,.13),vec3(.28,.11,.08),variation.r),curtains * .62);
 			float warm = smoothstep(.76,.94,window_seed) * (.8 + .2 * sin(phase * 2.7));
 			EMISSION = vec3(.27,.105,.032) * warm * (.22 + .48 * shade);
+			if (night_darkness > 0.0) { // night: the flats over the shops, a third lit (NightLights)
+				vec3 room = night_window(UV * 2.0 - 1.0, vec2(variation.a * 251.0, UV2.y * 977.0 + variation.r * 61.0), .34, 1.0 - smoothstep(.05, .25, fwidth(UV.y)));
+				c = mix(c, c * .35, night_darkness);
+				EMISSION += room * night_darkness * 1.4;
+			}
 		} else if (finish > 0.76) {
 			vec3 tint = mix(vec3(0.72, 0.77, 1.1), vec3(1.12, 1.0, 0.76), variation.a);
 			c *= tint;
@@ -162,4 +168,5 @@ void fragment() {
 		c = mix(c, vec3(.14,.08,.04),ruled * mask * .72);
 	}
 	ALBEDO = c;
+	if (night_darkness > 0.0 && finish > 0.76 && finish < 0.91) EMISSION *= 1.0 + 2.2 * night_darkness; // shop windows lit for the night
 }

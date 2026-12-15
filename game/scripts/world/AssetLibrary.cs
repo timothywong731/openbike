@@ -139,6 +139,7 @@ public static class AssetLibrary {
           bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
         if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort
           outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, bm);
+          if (bm.EmissionEnabled && NightLights.LampGlass(bm.ResourceName)) NightLights.Glow(outMesh.SurfaceGetMaterial(outMesh.GetSurfaceCount() - 1), bm.EmissionEnergyMultiplier); // brighter at night
           bm.Dispose();
         } else outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, mat);
       }

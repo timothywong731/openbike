@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://style/shaders/rich.gdshaderinc"
+#include "res://style/shaders/night.gdshaderinc"
 
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 world_p;
@@ -44,6 +45,7 @@ void fragment() {
 	bool rich = rich_on;
 	vec3 n = normalize(world_n), rn = n;
 	float cavity = 1.0, drip = 0.0, foot_h = 99.0, glass_share = 0.0;
+	vec3 night = vec3(0.0);
 
 	if (world_n.y > .025) {
 		vec3 slate = mix(vec3(.11,.12,.143), vec3(.22,.22,.21), seed);
@@ -130,6 +132,13 @@ void fragment() {
 		rough = mix(rich ? rough : .87, rich ? .1 : .41, pane);
 		rn = normalize(mix(rn, n, max(pane, jamb)));
 		glass_share = pane;
+		// Night: offices (glass, modern stone, the City's stone) keep many windows lit, homes fewer (NightLights; nothing by day)
+		if (night_darkness > 0.0 && pane > 0.0) {
+			float share = family == 6 ? .62 : family == 5 ? .52 : family == 4 ? .40 : family == 8 ? .30 : .24;
+			vec3 room = night_window(window_p / size, floor(grid) + vec2(seed * 97.0, seed * 31.0), share, distance_fade);
+			night = room * pane * (family == 6 || family == 5 ? 1.25 : 1.0);
+			c = mix(c, c * .35, pane * night_darkness); // the glass's day reflection goes; the room's light shows instead
+		}
 		drip = show * (1.0 - smoothstep(wide * .55, wide, abs(w.x))) * smoothstep(-tall - .55, -tall - .08, w.y) * step(w.y, -tall - .08);
 		drip = max(drip, 1.0 - smoothstep(.3, 1.8, total - h)); // and under the coping, the parapet's top
 		occlusion *= mix(1.0,.76,footing * .55 + reveal * .45);
@@ -139,6 +148,7 @@ void fragment() {
 		NORMAL = rich_view(VIEW_MATRIX, rn);
 	}
 	ALBEDO = c;
+	if (night_darkness > 0.0) EMISSION = night * night_darkness * 1.6;
 	ROUGHNESS = rough;
 	SPECULAR = rich ? .3 : .23;
 	AO = occlusion;

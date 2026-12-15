@@ -90,6 +90,7 @@ public partial class RideScene : Node3D {
     if (_perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); // the GPU's share of a frame (Perf)
 
     (_env, _) = RideLook.Build(this, App.I.Settings); // the environment, the sun and the viewport's AA from the Graphics and Time of day settings
+    AddChild(new NightLights()); // lit windows, floodlit landmarks, lamp pools: from the time of day's darkness (nothing by day)
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 

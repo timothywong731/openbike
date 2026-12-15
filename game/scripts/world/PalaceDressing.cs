@@ -31,6 +31,7 @@ public partial class PalaceDressing : Node3D {
       AddChild(model);
       if (name == "palace-furniture") furniture = model;
       if (name == "victoria-memorial") memorial = model;
+      if (name != "palace-furniture") NightLights.Landmark(name, model, model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()); // floodlit at night
       foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
         HeritageDressing.StoneFinish(mesh);
         mesh.VisibilityRangeEnd = name == "palace-furniture" ? 650 : 1500;
