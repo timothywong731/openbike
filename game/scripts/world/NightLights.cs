@@ -13,7 +13,11 @@ public partial class NightLights : Node3D {
 
   /// <summary>dev --night: Darkness 1 whatever the setting (try with --look-tweak's dark sky).</summary>
   static readonly bool Forced = OS.GetCmdlineUserArgs().Contains("--night");
-  static float Current() => Forced ? 1f : App.I is { } app ? OpenBike.Core.World.LightRig.Of(app.Settings).Darkness : 0f;
+  static float Current() => Forced ? 1f : App.I is { } app ? LightsOn(OpenBike.Core.World.LightRig.Of(app.Settings).Darkness) : 0f;
+
+  /// <summary>The lights' share of the sky's darkness (LightRig.Darkness): off up to 0.3, so golden hour (0.15) and grey days (up to 0.1
+  /// plus) keep 1.4's day look and cost; sunrise 0.29, sunset 0.36, night 1.</summary>
+  internal static float LightsOn(float darkness) => darkness <= 0.3f ? 0f : Math.Min(1f, (darkness - 0.3f) / 0.7f);
 
   const int Spots = 24, Pools = 24;             // the real lights: landmark floodlights and lamp pools near the camera
   const float SpotNearM = 380, PoolNearM = 140; // how far from the camera they are handed out
@@ -60,7 +64,7 @@ public partial class NightLights : Node3D {
   internal static void Landmark(string name, Node3D node, IEnumerable<MeshInstance3D> meshes) {
     Aabb? box = null;
     foreach (var m in meshes) { var b = HeritageDressing.WorldXf(m) * m.GetAabb(); box = box is { } a ? a.Merge(b) : b; }
-    if (box is { } w) lock (Gate) Landmarks.Add((name, w, node));
+    if (box is { } w) lock (Gate) { Landmarks.RemoveAll(l => !IsInstanceValid(l.Node)); Landmarks.Add((name, w, node)); } // a past ride's go
   }
 
   /// <summary>A lamp's head (world position, the light under the lantern): a pool of light at night when near. Any thread.</summary>
@@ -376,9 +380,10 @@ public partial class NightLights : Node3D {
     foreach (var mi in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
       if (mi.Mesh is not ArrayMesh mesh) continue;
       var xf = mi.GlobalTransform;
-      for (var s = 0; s < mesh.GetSurfaceCount(); s++) {
+      var arrays = AssetLibrary.Surfaces(mesh); // the arrays the kit keeps: no GPU read back mid-ride
+        for (var s = 0; s < arrays.Count; s++) {
         var name = mesh.SurfaceGetMaterial(s)?.ResourceName.ToLowerInvariant() ?? "";
-        var a = mesh.SurfaceGetArrays(s);
+        var a = arrays[s];
         var v = a[(int)Mesh.ArrayType.Vertex].AsVector3Array();
         var c = a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Color].AsColorArray();
         var nm = a[(int)Mesh.ArrayType.Normal].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.Normal].AsVector3Array();
