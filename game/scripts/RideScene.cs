@@ -41,7 +41,9 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   Action bar keys: Down U-turn, C camera view, G power graph, R rider list; in a workout E ERG (and Tab, -/+ as below). --hud-bar keeps
 //   the auto-hiding action bar up for the --hud-shot.
 //   --shots-at-m <m,m,...> --shots-dir <dir>: at each ride distance drops to real time, waits 3 s for the chunks, saves <dir>/<m>.png
-//   (the rider's view), goes back to --time-scale; after the last, finishes the ride.
+//   (the rider's view), goes back to --time-scale; after the last, finishes the ride. --shots-cam "e,n,h,bearing,pitch;..." (BNG metres,
+//   degrees; one per shot, an empty one keeps the rider's view) stands the camera there for that shot, HUD hidden; keep it within a few
+//   hundred metres of the shot's ride distance (the world streams round the rider).
 //   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 //   --junction-check: at the first junction prompt, presses Left, taps the straight-on button, taps Left's button and presses Up, all
 //   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits. In roam it also
