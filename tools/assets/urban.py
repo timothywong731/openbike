@@ -7,11 +7,15 @@ import json
 import math
 import random
 import struct
+import sys
 from pathlib import Path
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _variation as var  # noqa: E402  (paint masks: art bible section 3)
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/urban"
@@ -27,6 +31,7 @@ PALETTE = {
     "stone-dark": "a99e8e", "slab": "beb8ad", "tactile": "c79971", "tactile-light": "d2a27a",
     "bark-shade": "574935", "bark": "75644c",   # shrub stems (london_streets.py)
     "leaf-shade": "45632d", "leaf-core": "5d8034", "leaf-green": "799e3c", "leaf-sun": "98b948",   # planting (high_street.py, london_streets.py)
+    "paint": "ffffff", "paint-cavity": "f1f1f1", "paint2": "ffffff",   # painted faces, white x occlusion: tinted in game (_variation)
 }
 MATERIALS = {}
 
@@ -241,39 +246,40 @@ def bollard(mesh, kind):
                                 (-.35,-.28),(-.65,-.07)],"white")
 
 
-def lantern(mesh, x, y, z, size):
+def lantern(mesh, x, y, z, size, body="iron", trim="edge"):
     def levels(*values):
         return [(z+h*size,w*size,w*size) for h,w in values]
 
-    mesh.rectangular(x,y,levels((0,.24),(.08,.33),(.115,.40)),"iron",.012*size)
+    mesh.rectangular(x,y,levels((0,.24),(.08,.33),(.115,.40)),body,.012*size)
     mesh.rectangular(x,y,levels((.095,.371),(.635,.550)),"warm-glass",sheen=True)
     for a in (-1,1):
         for b in (-1,1):
             mesh.beam((x+a*.188*size,y+b*.188*size,z+.09*size),
-                      (x+a*.278*size,y+b*.278*size,z+.659*size),.019*size,"iron",4)
-        mesh.beam((x,y+a*.187*size,z+.103*size),(x,y+a*.276*size,z+.637*size),.009*size,"edge",4)
-    mesh.rectangular(x,y,levels((.630,.578),(.665,.603),(.698,.578),(.834,.23),(.853,.154)),"iron",.025*size)
+                      (x+a*.278*size,y+b*.278*size,z+.659*size),.019*size,body,4)
+        mesh.beam((x,y+a*.187*size,z+.103*size),(x,y+a*.276*size,z+.637*size),.009*size,trim,4)
+    mesh.rectangular(x,y,levels((.630,.578),(.665,.603),(.698,.578),(.834,.23),(.853,.154)),body,.025*size)
     mesh.lathe(x,y,[(z+h*size,r*size) for h,r in ((.845,.073),(.892,.048),(.938,.068),
-                                                   (.972,.052),(1.027,.007))],"edge",8)
+                                                   (.972,.052),(1.027,.007))],trim,8)
 
 
-def post(mesh, height, radius):
+def post(mesh, height, radius, body="iron", trim="edge"):
     mesh.lathe(0,0,[(0,radius*1.17),(.069,radius*1.17),(.102,radius),(.58,radius*.81),
                     (.65,radius*.84),(.70,radius*.48),(.82,radius*.37),
-                    (height-.2,radius*.22),(height-.16,radius*.30),(height,radius*.24)],"iron",10)
-    mesh.lathe(0,0,[(.181,radius*.967),(.207,radius*.967),(.224,radius*.951)],"edge",10)
+                    (height-.2,radius*.22),(height-.16,radius*.30),(height,radius*.24)],body,10)
+    mesh.lathe(0,0,[(.181,radius*.967),(.207,radius*.967),(.224,radius*.951)],trim,10)
 
 
 def lamp(mesh, kind):
+    # park and modern: painted (the lamp palette, 1.4), trims a shade darker; the ceremonial lantern keeps its iron and gilt
     if kind == "park":
-        post(mesh,3.8,.207)
-        lantern(mesh,0,0,3.79,.98)
+        post(mesh,3.8,.207,"paint","paint-cavity")
+        lantern(mesh,0,0,3.79,.98,"paint","paint-cavity")
     elif kind == "modern":
-        post(mesh,5.62,.128)
+        post(mesh,5.62,.128,"paint","paint-cavity")
         for side in (-1,1):
-            mesh.beam((0,0,5.32),(side*.63,0,5.29),.034,"iron")
-            mesh.beam((side*.62,0,5.29),(side*.82,0,5.22),.031,"iron")
-            mesh.rectangular(side*.956,0,[(5.177,.39,.272),(5.215,.46,.32),(5.270,.385,.260)],"iron",.075)
+            mesh.beam((0,0,5.32),(side*.63,0,5.29),.034,"paint")
+            mesh.beam((side*.62,0,5.29),(side*.82,0,5.22),.031,"paint")
+            mesh.rectangular(side*.956,0,[(5.177,.39,.272),(5.215,.46,.32),(5.270,.385,.260)],"paint",.075)
             mesh.rectangular(side*.967,0,[(5.173,.353,.229),(5.178,.366,.239)],"warm-glass",.075,sheen=True)
     else:
         post(mesh,5.51,.302)
@@ -354,7 +360,7 @@ def signal(mesh, ped):
         heights = (2.49,2.77)
         mesh.rectangular(0,.131,[(2.34,.31,.176),(2.93,.31,.176)],"iron",.024)
     else:
-        post(mesh,3.56,.110)
+        post(mesh,3.56,.110,"paint","paint-cavity")   # the road signal's pole: the signal palette (1.4)
         heights = (2.59,2.865,3.14)
         mesh.rectangular(0,.130,[(2.391,.385,.174),(3.341,.385,.174)],"white",.028)
         mesh.box(0,.144,2.412,.349,.16,.911,"iron",.025)
@@ -542,6 +548,7 @@ def main():
             limit = {"iron-rail":1200,"iron-gate":1200,"road-signal":1600,"pedestrian-signal":1600,
                      "signal-button":1600,"signal-cabinet":1600}.get(filename,budget)
             obj = geometry.finish(filename,limit)
+            var.by_name(obj.data,[c for c,_ in geometry.finishes])   # Mask (UV2) on the painted lamps and signals only
             collection.objects.link(obj)
             bpy.context.view_layer.objects.active = obj
             obj.select_set(True)
