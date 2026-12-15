@@ -20,8 +20,13 @@ internal static class RailwayDressing {
   /// either side of its centre, then a shoulder falling to the formation (at grade) or the deck (on a structure).</summary>
   const double BallastTopM = RailwaysData.HeadM + .05, TopHalfM = 1.5, ShoulderM = .8, ShoulderDeckM = .45, DeckBallastM = .3;
   const double RailHalfM = .035, RailDepthM = .16, ConductorHalfM = .035, ConductorDepthM = .07, LevelClearM = 8;
-  /// <summary>Where the rail kit's platform edge faces its track: its +X (the side the coping overhangs).</summary>
-  const bool EdgeFacesPlusX = true;
+  /// <summary>The rail kit's frame (rail-kit.json's frame text): the sleepers' rail pads over their base; the platform edge's coping
+  /// top over its base and its nosing's offset to -X (the track's side); the deck tops the structures scale between ground and top by.</summary>
+  const double SleeperPadM = .21, TimberPadM = .145, EdgeCopingM = .12, EdgeNosingM = .75;
+  static readonly Dictionary<string, double> DeckTop = new() {
+    ["rail-viaduct-bay-brick"] = 7.0, ["rail-viaduct-bay-brick-infill"] = 7.0, ["rail-viaduct-pier-concrete"] = 7.6, ["rail-footbridge-stair"] = 6.0 };
+  /// <summary>The pieces scaled across to an item's W (a structure carrying its tracks).</summary>
+  static readonly HashSet<string> Widened = ["rail-viaduct-bay-brick", "rail-viaduct-bay-brick-infill", "rail-viaduct-pier-concrete", "rail-girder-span-15m"];
 
   /// <summary>The rail kit's ids (frozen with the kit agent), all merged on workers (AssetLibrary keeps their arrays).</summary>
   internal static readonly string[] Names = ["rail-sleeper-concrete", "rail-sleeper-timber", "rail-conductor-rail-insulator", "rail-buffer-stop",
@@ -63,7 +68,7 @@ internal static class RailwayDressing {
     Soffit = Lin("8f887d"), Coping = Lin("dacbb1");
 
   internal sealed record Kit(RoadStructuresDressing.Models Models, ArrayMesh Sleeper, ArrayMesh Timber, ArrayMesh Insulator,
-    ShaderMaterial BallastMat, ArrayMesh[] Own, float SleeperH, float TimberH);
+    ShaderMaterial BallastMat, ArrayMesh[] Own, float InsulatorH, Dictionary<string, Color[][]> Paint);
 
   /// <summary>The rail kit out of the loaded urban kit, placeholders for what it lacks (main thread, at load: reading the pieces' arrays
   /// here is the warm-up, so a chunk's first viaduct never reads one back).</summary>
@@ -97,7 +102,20 @@ internal static class RailwayDressing {
     }
     var ballast = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/ballast.gdshader"), ResourceName = "Rail Ballast" };
     ArrayMesh sleeper = Mesh("rail-sleeper-concrete"), timber = Mesh("rail-sleeper-timber"), insulator = Mesh("rail-conductor-rail-insulator");
-    return new(models, sleeper, timber, insulator, ballast, [.. own], sleeper.GetAabb().Size.Y, timber.GetAabb().Size.Y);
+    return new(models, sleeper, timber, insulator, ballast, [.. own], insulator.GetAabb().Size.Y, PaintHints());
+  }
+
+  /// <summary>rail-kit.json's paint_hint: per model, per paint slot 1-3, the tints (linear) its painted faces (authored white) take.</summary>
+  static Dictionary<string, Color[][]> PaintHints() {
+    var o = new Dictionary<string, Color[][]>();
+    const string f = "res://assets/manifest/rail-kit.json";
+    if (!Godot.FileAccess.FileExists(f)) return o;
+    using var doc = System.Text.Json.JsonDocument.Parse(Godot.FileAccess.GetFileAsString(f));
+    foreach (var a in doc.RootElement.GetProperty("assets").EnumerateArray())
+      if (a.TryGetProperty("paint_hint", out var hint))
+        o[a.GetProperty("name").GetString()!] = [.. Enumerable.Range(1, 3).Select(k => hint.TryGetProperty($"{k}", out var l)
+          ? l.EnumerateArray().Select(c => Lin(c.GetString()!)).ToArray() : [])];
+    return o;
   }
 
   /// <summary>A box w by h by l (feet at y 0, centred on x and z), its faces flat.</summary>
@@ -166,22 +184,34 @@ internal static class RailwayDressing {
     var counts = new Dictionary<string, double>();
     void Count(string k, double n = 1) => counts[k] = counts.GetValueOrDefault(k) + n;
 
-    // a kit piece by xf (its weathering states and wear rolled from its seed)
+    // a kit piece by xf: its paint (paint_hint, a tint a slot), states and wear rolled from its seed (PropVariation's)
     void Piece(string model, Transform3D xf, double e, double n) {
       if (models.Parts.GetValueOrDefault(model) is not { } part) return;
       var seed = PropVariation.Seed(model, e, n);
-      var states = (int)(PropVariation.Pcg(seed ^ 0x9E3779B9u) & 0x3FFF);
-      bool Shows(int code) => code == 0 || ((code - 1) & 7 & 1 << ((states >> (2 * ((code - 1) >> 3)) & 3) % 3)) != 0;
-      var wear = (float)(PropVariation.Pcg(seed ^ 0x85EBCA6Bu) / 4294967296.0 * .22);
+      double R(uint i) => PropVariation.Pcg(seed ^ unchecked(i * 0x9E3779B9u)) / 4294967296.0;
+      var states = State0(model, R(1)) | (R(2) < .5 ? 0 : R(3) < .6 ? 1 : 2) << 2 | (R(4) < .8 ? 0 : 2) << 4; // aspect; weathering; moss
+      bool Shows(int code) => code == 0 || ((code - 1) & 7 & 1 << (states >> (2 * ((code - 1) >> 3)) & 3)) != 0;
+      var wear = (float)(R(5) * .22);
+      Color?[]? paint = null;
+      if (rk.Paint.TryGetValue(model, out var hint)) {
+        paint = new Color?[3];
+        for (var k = 0; k < 3; k++) paint[k] = hint[k].Length > 0 ? hint[k][(int)(R((uint)(10 + k)) * hint[k].Length)] : k > 0 ? paint[0] : null;
+      }
       var acc = Set(Structures.Contains(model) ? far : near, xf.Origin);
-      for (var m = 0; m < part.ByMat.Length && m < mats; m++) if (part.ByMat[m] is { } s) acc[m].Add(s, xf, Shows, wear);
+      for (var m = 0; m < part.ByMat.Length && m < mats; m++) if (part.ByMat[m] is { } s) acc[m].Add(s, xf, Shows, wear, paint);
       Count(model);
     }
+    // state slot 0: a signal's aspect (mostly green), a ground signal's (stop or proceed), a mileage post's quarter bars
+    static int State0(string model, double u) => model switch {
+      "rail-signal-led-3" or "rail-signal-gantry-2track" => u < .78 ? 0 : u < .93 ? 1 : 2,
+      "rail-signal-ground" => u < .6 ? 0 : u < .8 ? 1 : 2,
+      "rail-mileage-post" => (int)(u * 3),
+      _ => 0 };
     // the basis putting a piece's -Z on the compass bearing (radians), scaled across, up and along
     static Basis Turn(double bearing, float sx = 1, float sy = 1, float sz = 1) =>
       new Basis(Vector3.Up, (float)-bearing) * Basis.FromScale(new Vector3(sx, sy, sz));
     // pieces end to end along a BNG line on its ground, each sheared to the slope (posts stay upright)
-    void RunAlong(double[][] line, string model, double dh = 0, bool facePlusX = true, double[]? across = null) {
+    void RunAlong(double[][] line, string model, double dh = 0, bool facePlusX = true, double inset = 0) {
       if (models.Parts.GetValueOrDefault(model) is not { } part) return;
       var len = Math.Max(.1, part.Box.Size.Z);
       foreach (var (a, b) in RoadStructuresData.Pieces(line, len)) {
@@ -191,8 +221,9 @@ internal static class RailwayDressing {
         if (new Vector2(along.X, along.Z).LengthSquared() < 1e-4f) continue;
         var flat = new Vector3(along.X, 0, along.Z).Normalized();
         var x = new Vector3(-flat.Z, 0, flat.X); // the right of the run in the game frame
-        if (!facePlusX) x = -x;
-        var xf = new Transform3D(new Basis(x, Vector3.Up, -along / (float)len), (pa + pb) / 2);
+        var z = -along / (float)len;
+        if (!facePlusX) { x = -x; z = -z; } // turned round (not mirrored): its -X to the run's right
+        var xf = new Transform3D(new Basis(x, Vector3.Up, z), (pa + pb) / 2 + x * (float)inset);
         Piece(model, xf, mid[0], mid[1]);
       }
     }
@@ -253,7 +284,7 @@ internal static class RailwayDressing {
           var cl = RailwaysData.Offset(l, o + co);
           foreach (var (p, at, bearing) in RailwaysData.Every(cl, InsulatorM, InsulatorM / 2)) {
             if (!In(p[0], p[1]) || AtLevel(at)) continue;
-            var pos = P(p, up - ConductorDepthM - .12);
+            var pos = P(p, up - ConductorDepthM - rk.InsulatorH);
             var key = Key(pos);
             if (!insulators.TryGetValue(key, out var li)) insulators[key] = li = [];
             li.Add(new Transform3D(Turn(bearing), pos));
@@ -261,10 +292,10 @@ internal static class RailwayDressing {
         }
         // the sleepers, on the ballast's stripes (the same pitch and phase from the line's start)
         var cl0 = RailwaysData.Offset(l, o);
-        var sleeperH = timber ? rk.TimberH : rk.SleeperH;
+        var pad = timber ? TimberPadM : SleeperPadM; // the rail's foot on the sleeper's pads
         foreach (var (p, at, bearing) in RailwaysData.Every(cl0, RailwaysData.SleeperM, RailwaysData.SleeperM / 2)) {
           if (!In(p[0], p[1]) || AtLevel(at)) continue;
-          var pos = P(p, -RailwaysData.HeadM - .01 - sleeperH);
+          var pos = P(p, -RailDepthM - pad);
           var key = (Key(pos), timber);
           if (!sleepers.TryGetValue(key, out var ls)) sleepers[key] = ls = [];
           ls.Add(new Transform3D(Turn(bearing), pos));
@@ -298,8 +329,7 @@ internal static class RailwayDressing {
         var rightE = bn - an; var rightN = -(be - ae); // the run's right in BNG
         var midE = (ae + be) / 2 - ce; var midN = (an + bn) / 2 - cn;
         var trackOnRight = rightE * midE + rightN * midN > 0;
-        var h = models.Parts.GetValueOrDefault("rail-platform-edge-10m")?.Box.Size.Y ?? .3f;
-        RunAlong(e3, "rail-platform-edge-10m", -h, EdgeFacesPlusX ? trackOnRight : !trackOnRight);
+        RunAlong(e3, "rail-platform-edge-10m", -EdgeCopingM, !trackOnRight, EdgeNosingM); // its -X (the nosing) over the edge, to the track
       }
       Count("platforms");
     }
@@ -309,9 +339,9 @@ internal static class RailwayDressing {
       if (!In(it.E, it.N)) continue;
       if (models.Parts.GetValueOrDefault(it.Model) is not { } part) continue;
       var box = part.Box;
-      float sx = it.W is { } w && box.Size.X > .01f ? (float)(w / box.Size.X) : 1f;
+      float sx = Widened.Contains(it.Model) && it.W is { } w && box.Size.X > .01f ? (float)Math.Clamp(w / box.Size.X, .5, 3.0) : 1f;
       float sy = 1f; var baseH = it.H;
-      if (it.Top is { } top && it.Ground is { } g && box.Size.Y > .01f) { sy = (float)Math.Clamp((top - g) / box.Size.Y, .3, 3.0); baseH = g; }
+      if (it.Top is { } top && it.Ground is { } g && DeckTop.TryGetValue(it.Model, out var deck)) { sy = (float)Math.Clamp((top - g) / deck, .3, 3.0); baseH = g; }
       Piece(it.Model, new Transform3D(Turn(it.Yaw, sx, sy), At(it.E, it.N, baseH)), it.E, it.N);
     }
 

@@ -91,6 +91,10 @@ GIRDER_MAX_M = 60.0
 WALL_RISE_M, WALL_NEAR_M = 2.5, 6.0
 LANE_M, LANE_MARGIN_M = rs.LANE_M, rs.LANE_MARGIN_M
 HEADROOM_M = 2.4
+OLE_MAST_M = 3.0         # rail-ole-mast serves a track 3 m off it (the kit's frame)
+GIRDER_DECK_M = 0.7      # rail-girder-span-15m: its deck top over its bearings
+FOOT_WALK_M = 0.3        # rail-footbridge-span: its walk over its base
+STAIR_LANDING_M = 6.6    # rail-footbridge-stair: its top landing's middle this far along its -Z
 DIVE_M = 0.5   # a track under a ridden carriageway (not a level crossing) runs this far under the road's surface (OSM's tunnel starts late)
 RAIL_DEPTH_M = rs.SPAN_DEPTH_M["railway"]
 CROSS_LEVEL_M = 1.0
@@ -700,7 +704,7 @@ def build_layer(area, wd, raw, log=print):
                 elif model_here == "rail-viaduct-pier-concrete":
                     item(model_here, mid[0], mid[1], gi, yaw, w=width, top=top, ground=gi)
                 else:
-                    item("rail-girder-span-15m", mid[0], mid[1], top - 1.2, yaw, w=width)
+                    item("rail-girder-span-15m", mid[0], mid[1], top - GIRDER_DECK_M, yaw, w=width)
                     # piers at its ends where the ground is free (no road, no water)
                     for sgn in (-1, 1):
                         pe = mid + np.array([math.sin(yaw), math.cos(yaw)]) * sgn * GIRDER_M / 2
@@ -709,10 +713,10 @@ def build_layer(area, wd, raw, log=print):
                                 (water is not None and len(water.query(pt, predicate="intersects"))):
                             continue
                         pg = float(dtm(np.array([pe]))[0])
-                        if not np.isfinite(pg) or top - 1.2 - pg < 1.0 or not net.lane_ok([pe], pg, top, reach=width / 2)[0]:
+                        if not np.isfinite(pg) or top - GIRDER_DECK_M - pg < 1.0 or not net.lane_ok([pe], pg, top, reach=width / 2)[0]:
                             continue
                         if free("pier", pe[0], pe[1], 4.0):
-                            out["piers"].append({"e": _r(pe[0]), "n": _r(pe[1]), "top": _r(top - 1.2), "ground": _r(pg - 0.5), "yaw": round(yaw, 4),
+                            out["piers"].append({"e": _r(pe[0]), "n": _r(pe[1]), "top": _r(top - GIRDER_DECK_M), "ground": _r(pg - 0.5), "yaw": round(yaw, 4),
                                                  "w": _r(width), "l": 1.5, "kind": "brick" if kk == "viaduct-brick" else "concrete"})
                             count("piers")
                 count(model_here)
@@ -731,7 +735,7 @@ def build_layer(area, wd, raw, log=print):
                     continue
                 if not free(model, p[0], p[1], gap or every * 0.5):
                     continue
-                yaw = bearing(t, i) + (0 if side > 0 else math.pi)
+                yaw = bearing(t, i) + (math.pi if side > 0 else 0)   # -X (and a signal's -Z face) towards the track's trains
                 item(model, p[0], p[1], base, yaw)
                 count(model)
 
@@ -746,17 +750,18 @@ def build_layer(area, wd, raw, log=print):
                 lo = left[i] if np.isfinite(left[i]) else 0.0
                 ro = right[i] if np.isfinite(right[i]) else 0.0
                 group = 1 + (lo != 0) + (ro != 0)
-                base = (h[i] - HEAD_M - 0.1) if elevated[i] else float(g[i] if np.isfinite(g[i]) else h[i] - HEAD_ON_DTM_M)
+                base = float(h[i])   # the kit's OLE stands with y 0 at the rail head
                 yaw = bearing(t, i)
                 if group == 1:
-                    p = xy[i] + nrm[i] * 2.6
+                    p = xy[i] + nrm[i] * OLE_MAST_M
                     model, w = "rail-ole-mast", None
+                    yaw += math.pi   # its cantilever (-X) back over the track on its right
                 else:
                     p = xy[i] + nrm[i] * (lo + ro) / 2
                     model, w = ("rail-ole-portal-2" if group == 2 else "rail-ole-portal-4"), abs(lo - ro) + 3.4 * 2 + 2.0
                 if not free("ole", p[0], p[1], MAST_EVERY_M * 0.45):
                     continue
-                if not net.lane_ok([p], base, base + 8.0, reach=(w or 1.0) / 2)[0]:
+                if not net.lane_ok([p], base - 1.0, base + 8.0, reach=(w or 1.0) / 2)[0]:
                     continue
                 if w:
                     item(model, p[0], p[1], base, yaw, w=w)
@@ -784,7 +789,7 @@ def build_layer(area, wd, raw, log=print):
         if kind == "buffer_stop":
             p = t["xy"][i]
             model = "rail-buffer-stop"
-            if i < len(t["xy"]) / 2:
+            if i >= len(t["xy"]) / 2:   # at the way's end: its face (-Z) back along the track
                 yaw += math.pi
         else:
             minor = any("shunting" in k or "minor" in k for k in el["tags"]) or t["tags"].get("service") in ("yard", "siding")
@@ -792,7 +797,7 @@ def build_layer(area, wd, raw, log=print):
             side = 1 if off >= 0 else -1
             p = t["xy"][i] + t["nrm"][i] * side * (1.6 if minor else 2.3)
             model = "rail-signal-ground" if minor else "rail-signal-led-3"
-            if side < 0:
+            if side > 0:   # left of the way: it faces trains running along it (-Z back towards them)
                 yaw += math.pi
         if not net.lane_ok([p], base, base + 5.0, reach=1.0)[0] or not free(model, p[0], p[1], 3.0):
             continue
@@ -948,11 +953,20 @@ def furnish(poly, top, edges, net, out, count):
     yaw = math.atan2(ud[0], ud[1])
     mid = np.array(rect.centroid.coords[0])
 
+    left = np.array([-ud[1], ud[0]])
+    edge_lines = [LineString(e) for e in edges if len(e) > 1]
+
     def put(model, along, across=0.0, **kw):
-        p = mid + ud * along + np.array([-ud[1], ud[0]]) * across
+        p = mid + ud * along + left * across
         if not poly.contains(Point(p)) or not net.lane_ok([p], top, top + 3.5, reach=1.5)[0]:
             return
-        out["items"].append({"model": model, "e": _r(p[0]), "n": _r(p[1]), "h": _r(top), "yaw": round(yaw, 4), **kw})
+        y = yaw
+        if edge_lines:   # one-sided pieces face the track (-X: the left of yaw) across the nearer coping
+            near = min(edge_lines, key=lambda g: g.distance(Point(p)))
+            q = np.array(near.interpolate(near.project(Point(p))).coords[0])
+            if (q - p) @ left < 0:
+                y += math.pi
+        out["items"].append({"model": model, "e": _r(p[0]), "n": _r(p[1]), "h": _r(top), "yaw": round(y, 4), **kw})
         count(model)
 
     seed = int(abs(mid[0] * 13 + mid[1] * 7)) % 3
@@ -1002,15 +1016,19 @@ def footbridges(rail, tracks, net, dtm, dsm, item, count, free):
         d = xy[-1] - xy[0]
         yaw = math.atan2(d[0], d[1])
         n = max(1, int(math.ceil(line.length / 12.0)))
+        span_yaw = yaw - math.pi / 2   # the kit's span runs along its X
         for k in range(n):
             p = line.interpolate((k + 0.5) * line.length / n).coords[0]
             if free("rail-footbridge-span", p[0], p[1], 5.0):
-                item("rail-footbridge-span", p[0], p[1], deck, yaw)
+                item("rail-footbridge-span", p[0], p[1], deck - FOOT_WALK_M, span_yaw)
                 count("rail-footbridge-span")
         for end, sgn in ((xy[0], -1), (xy[-1], 1)):
             gh = float(dtm(np.array([end]))[0])
             if np.isfinite(gh) and deck - gh > 2.0:
-                item("rail-footbridge-stair", end[0], end[1], gh, yaw + (math.pi if sgn < 0 else 0), top=deck, ground=gh)
+                inward = yaw + (0 if sgn < 0 else math.pi)   # from this end towards the span
+                st = inward - math.pi / 2                    # the stair's +X (its open landing side) towards the span
+                o = np.array(end) - np.array([math.sin(st), math.cos(st)]) * STAIR_LANDING_M
+                item("rail-footbridge-stair", o[0], o[1], gh, st, top=deck, ground=gh)
                 count("rail-footbridge-stair")
 
 

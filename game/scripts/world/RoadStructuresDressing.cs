@@ -25,7 +25,8 @@ internal static class RoadStructuresDressing {
 
   /// <summary>A kit piece's triangles by material, with each vertex's UV2 state code (0: always shown).</summary>
   internal sealed record Part(Sub?[] ByMat, float Length, Aabb Box);
-  internal sealed record Sub(Vector3[] V, Vector3[] N, Color[] C, int[] Code, int[] I);
+  /// <summary>A piece's faces of one material; Code: each vertex's state code, Slot: its paint slot (UV2.x 0.25, 0.5, 0.75: 1-3; 0 fixed).</summary>
+  internal sealed record Sub(Vector3[] V, Vector3[] N, Color[] C, int[] Code, int[] I, int[]? Slot = null);
   internal sealed record Models(Dictionary<string, Part> Parts, Material[] Mats, int Finish);
 
   /// <summary>The kit out of the loaded urban kit (main thread, at load); null when it is missing.</summary>
@@ -48,14 +49,17 @@ internal static class RoadStructuresDressing {
         var c = a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? [.. Enumerable.Repeat(Colors.White, v.Length)] : a[(int)Mesh.ArrayType.Color].AsColorArray();
         var uv2 = a[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
         var code = uv2 is null ? new int[v.Length] : [.. uv2.Select(q => q.Y >= .25f ? 0 : (int)MathF.Round(q.Y * 256))];
+        var slot = uv2 is null ? new int[v.Length] : [.. uv2.Select(q => (int)MathF.Round(q.X * 4) is var k and >= 1 and <= 3 ? k : 0)];
         var idx = a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? [.. Enumerable.Range(0, v.Length)] : a[(int)Mesh.ArrayType.Index].AsInt32Array();
-        by.Add((k, new(v, a[(int)Mesh.ArrayType.Normal].AsVector3Array(), c, code, idx)));
+        by.Add((k, new(v, a[(int)Mesh.ArrayType.Normal].AsVector3Array(), c, code, idx, slot)));
       }
       var subs = new Sub?[by.Max(b => b.Mat) + 1];
       foreach (var g in by.GroupBy(b => b.Mat)) { // a piece's surfaces of one material joined
-        List<Vector3> v = [], n = []; List<Color> c = []; List<int> code = [], i = [];
-        foreach (var (_, s) in g) { i.AddRange(s.I.Select(x => x + v.Count)); v.AddRange(s.V); n.AddRange(s.N); c.AddRange(s.C); code.AddRange(s.Code); }
-        subs[g.Key] = new([.. v], [.. n], [.. c], [.. code], [.. i]);
+        List<Vector3> v = [], n = []; List<Color> c = []; List<int> code = [], i = [], slot = [];
+        foreach (var (_, s) in g) {
+          i.AddRange(s.I.Select(x => x + v.Count)); v.AddRange(s.V); n.AddRange(s.N); c.AddRange(s.C); code.AddRange(s.Code); slot.AddRange(s.Slot!);
+        }
+        subs[g.Key] = new([.. v], [.. n], [.. c], [.. code], [.. i], [.. slot]);
       }
       parts[name] = new(subs, mesh.GetAabb().End.X, mesh.GetAabb());
     }
@@ -79,14 +83,16 @@ internal static class RoadStructuresDressing {
       I.AddRange(flip ? [k, k + 2, k + 1, k, k + 3, k + 2] : [k, k + 1, k + 2, k, k + 2, k + 3]);
     }
     /// <summary>A kit piece placed by <paramref name="xf"/> (a mirroring one has its winding swapped), its faces whose state code
-    /// <paramref name="shows"/> refuses dropped, its colours darkened by <paramref name="wear"/>.</summary>
-    public void Add(Sub s, Transform3D xf, Func<int, bool> shows, float wear) {
+    /// <paramref name="shows"/> refuses dropped, its painted faces (authored white) tinted by <paramref name="paint"/> (linear, a slot's
+    /// colour: null keeps it), its colours darkened by <paramref name="wear"/>.</summary>
+    public void Add(Sub s, Transform3D xf, Func<int, bool> shows, float wear, Color?[]? paint = null) {
       var normal = xf.Basis.Inverse().Transposed();
       var mirror = xf.Basis.Determinant() < 0;
       var k = V.Count;
       V.AddRange(s.V.Select(p => xf * p));
       N.AddRange(s.N.Select(q => (normal * q).Normalized()));
-      C.AddRange(s.C.Select(c => c.Darkened(wear)));
+      C.AddRange(paint is null || s.Slot is null ? s.C.Select(c => c.Darkened(wear))
+        : s.C.Select((c, j) => (s.Slot[j] > 0 && paint[s.Slot[j] - 1] is { } t ? c * t : c).Darkened(wear)));
       for (var t = 0; t + 2 < s.I.Length; t += 3) {
         int a = s.I[t], b = s.I[t + 1], c = s.I[t + 2];
         if (!shows(s.Code[a])) continue;
