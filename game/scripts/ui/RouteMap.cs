@@ -175,6 +175,9 @@ public partial class RouteMap : Control {
   /// <summary>At rest: the context redrawn at the view's own scale when it was left stretched (up to ±18%).</summary>
   void Settle() { _settleIn = -1; if (_view.PxPerM != _k0) { _k0 = 0; SetView(_view); } }
 
+  /// <summary>Eases the view's centre to (e, n), the scale kept.</summary>
+  protected void FlyToPoint(double e, double n) { if (_m is null || Size.X <= 10) return; _homed = false; FlyTo(Clamp(_view with { CenterE = e, CenterN = n })); }
+
   void FlyTo(MapView to) { _from = _view; _to = to; _animT = 0; SetProcess(true); }
   void StopFly() { _animT = -1; SetProcess(_settleIn > 0); }
 

@@ -48,9 +48,10 @@ public partial class RoamMap : RouteMap {
 
   public bool HasData => !_loading.Visible;
 
-  /// <summary>Highlights the pin of destination <paramref name="id"/> (none when it has none); the view stays where it is.</summary>
+  /// <summary>Highlights the pin of destination <paramref name="id"/> (none when it has none); the view eases to it when it is off the map.</summary>
   public void SelectPin(string? id) {
     _pinSel = _pins.Select((d, i) => (d, i)).FirstOrDefault(x => x.d.Id == id, (null!, -1)).Item2;
+    if (_pinSel >= 0 && !new Rect2(Vector2.Zero, Size).Grow(-20).HasPoint(S(_pins[_pinSel].E, _pins[_pinSel].N))) FlyToPoint(_pins[_pinSel].E, _pins[_pinSel].N);
     _pinLayer.QueueRedraw(); PlacePulse();
   }
 
