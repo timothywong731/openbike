@@ -129,6 +129,27 @@ def triangulate(poly):
     return tris
 
 
+_GRIDS = {}
+
+
+def grade(x, y):
+    """The game's terrain, m OD, at a local point, from whichever chunk holds it (the building straddles E 530000)."""
+    import struct
+    a = math.radians(AZIMUTH)
+    e, n = ORIGIN[0] + x * math.cos(a) - y * math.sin(a), ORIGIN[1] + x * math.sin(a) + y * math.cos(a)
+    key = f"{int(e) // 500}_{int(n) // 500}"
+    if key not in _GRIDS:
+        folder = DATA / "chunks" / key
+        g = json.loads((folder / "world.json").read_bytes())["terrain"]
+        _GRIDS[key] = g, [h for (h,) in struct.iter_unpack("<f", (folder / g["file"]).read_bytes())]
+    g, h = _GRIDS[key]
+    q, r = (e - g["e0"]) / g["cell_m"], (n - g["n0"]) / g["cell_m"]
+    i, j = math.floor(q), math.floor(r)
+    assert 0 <= i < g["cols"] - 1 and 0 <= j < g["rows"] - 1, (e, n)
+    k, p, t = i + j * g["cols"], q - i, r - j
+    return ((1 - p) * h[k] + p * h[k + 1]) * (1 - t) + ((1 - p) * h[k + g["cols"]] + p * h[k + g["cols"] + 1]) * t
+
+
 def footprint():
     world = json.loads((DATA / "chunks" / CHUNK / "world.json").read_bytes())
     ring = [local(e, n) for e, n in next(b for b in world["buildings"] if b["id"] == WAY)["footprint"]]
@@ -448,8 +469,8 @@ def build(m):
     grade = []   # per wall: the game's lowest ground along its foot, and its ground 1.5 m out at its middle
     for i in range(len(ring)):
         E = Edge(ring[i], ring[(i + 1) % len(ring)])
-        low = min(m.grade(*E.p(u, w, 0)[:2]) for u in (.05, E.L / 2, E.L - .05) for w in (-.3, -1.5))
-        grade.append((low, m.grade(*E.p(E.L / 2, -1.5, 0)[:2])))
+        low = min(globals()["grade"](*E.p(u, w, 0)[:2]) for u in (.05, E.L / 2, E.L - .05) for w in (-.3, -1.5))
+        grade.append((low, globals()["grade"](*E.p(E.L / 2, -1.5, 0)[:2])))
     assert -3 < min(low for low, _ in grade), grade
     g = G
     roof, low, high = ranges(m, ring, g, grade)
