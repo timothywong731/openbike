@@ -408,6 +408,7 @@ def build(name,p,far):
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
                    "banqueting-house": __import__("whitehall_banqueting_house").build,
                    "portcullis-house": __import__("westminster_portcullis_house").portcullis,
+                   "supreme-court": __import__("westminster_supreme_court").supreme_court,
                    "nova-south": civic.nova}
         if name.startswith('quadrant-'):
             civic.quadrant(m, p, name)
