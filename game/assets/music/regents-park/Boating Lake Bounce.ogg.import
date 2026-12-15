@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bu6usif6qf53h"
+path="res://.godot/imported/Boating Lake Bounce.ogg-789b81e346f2bd5732163f41f12e0ac7.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/regents-park/Boating Lake Bounce.ogg"
+dest_files=["res://.godot/imported/Boating Lake Bounce.ogg-789b81e346f2bd5732163f41f12e0ac7.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

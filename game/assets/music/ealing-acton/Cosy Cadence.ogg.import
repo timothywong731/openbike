@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://ldeg8a0c6c6t"
+path="res://.godot/imported/Cosy Cadence.ogg-c97582dd64ca3e333943353134c55788.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/ealing-acton/Cosy Cadence.ogg"
+dest_files=["res://.godot/imported/Cosy Cadence.ogg-c97582dd64ca3e333943353134c55788.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

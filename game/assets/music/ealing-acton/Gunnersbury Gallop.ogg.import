@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b5dfa0r72mgc8"
+path="res://.godot/imported/Gunnersbury Gallop.ogg-d2f385fb17ff604916d068829f891496.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/ealing-acton/Gunnersbury Gallop.ogg"
+dest_files=["res://.godot/imported/Gunnersbury Gallop.ogg-d2f385fb17ff604916d068829f891496.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

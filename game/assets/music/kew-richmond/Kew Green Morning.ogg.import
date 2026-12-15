@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dsy7pjd75eajj"
+path="res://.godot/imported/Kew Green Morning.ogg-cedf7ec5b98bace08333984327e34f7d.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/kew-richmond/Kew Green Morning.ogg"
+dest_files=["res://.godot/imported/Kew Green Morning.ogg-cedf7ec5b98bace08333984327e34f7d.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

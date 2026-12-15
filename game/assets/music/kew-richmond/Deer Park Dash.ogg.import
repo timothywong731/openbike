@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cyj7uxrdyjrvs"
+path="res://.godot/imported/Deer Park Dash.ogg-5ebb7a9767bfe803558e722ea0c9ef51.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/kew-richmond/Deer Park Dash.ogg"
+dest_files=["res://.godot/imported/Deer Park Dash.ogg-5ebb7a9767bfe803558e722ea0c9ef51.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
