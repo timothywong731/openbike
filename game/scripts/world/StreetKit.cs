@@ -319,7 +319,7 @@ internal static class StreetKit {
       var look = varied ?? DefaultLook(model);   // a masked model is white where it is painted until tinted
       if (!kit.Urban.TryGetValue(far ? model + "-lod1" : model, out var mesh)) continue;
       if (parts(mesh) is not { } read) return null;
-      if (verts > PieceVerts) Flush();
+      if (verts > 0 && verts + read.Sum(p => p.V.Length) > PieceVerts) Flush();   // a piece never overshoots by a heavy model (cycle stands: 5.7k)
       var normals = xf.Basis.Inverse().Transposed();   // a scaled basis (the variant's) keeps normals true
       foreach (var part in read) {
         verts += part.V.Length;
