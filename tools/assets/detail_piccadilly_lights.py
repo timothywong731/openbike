@@ -348,8 +348,9 @@ def build(m):
     lows = []
     for i in range(len(ring)):
         E = Edge(ring[i], ring[(i + 1) % len(ring)])
-        lows.append(min(grade(*E.p(u, w, 0)[:2]) for u in (.05, E.L / 2, E.L - .05) for w in (-.3, -1.5)))
-    g = min(lows)
+        lows.append(min(grade(*E.p(u, w, 0)[:2]) for u in (.05, E.L / 2, E.L - .05) for w in (.3, -.3)))   # not further out: the Circus's subway stairs dip the terrain
+    g = min(low for low in lows if low > 19)   # the frontage; the back's terrain samples dip to 11 m (walls still reach down to it)
+    assert 19 < g < 22, g   # the Circus at about 20.5 m OD
     rows = [(None, SHOP, "Stone", DARK, "shop"), (SHOP, 8.2, "Stone", STONE, "f1"), (8.2, 11.8, "Stone", STONE, "f2"),
             (11.8, 15.4, "Stone", STONE, "f3"), (15.4, EAVES, "Stone", STONE, "f4")]
     lit = 0
