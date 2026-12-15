@@ -39,8 +39,12 @@ public class GraphicsPresetTests {
       Assert.True(hi.ShadowDistanceM > lo.ShadowDistanceM); Assert.True(hi.ShadowSplits >= lo.ShadowSplits);
       Assert.True(hi.SoftShadowQuality >= lo.SoftShadowQuality); Assert.True(hi.ShadowAtlas >= lo.ShadowAtlas);
       Assert.True(hi.Msaa >= lo.Msaa); Assert.True(hi.LodThreshold <= lo.LodThreshold); Assert.True(hi.BushDensity >= lo.BushDensity);
+      Assert.True(!lo.RichMaterials || hi.RichMaterials);
     }
   }
+
+  [Fact] public void RichMaterials_UltraOnly() => // the owner's 1.4 ruling: on for Ultra, off for Low, Medium and High
+    Assert.Equal([false, false, false, true], Levels.Select(p => p.RichMaterials));
 
   [Fact] public void Values_AreInGodotsRanges() {
     foreach (var p in Levels) {
