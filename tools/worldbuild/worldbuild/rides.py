@@ -26,6 +26,7 @@ from collections import Counter, defaultdict
 import numpy as np
 from shapely.geometry import LineString, Point
 
+from . import road_structures
 from .bridges import fit_decks
 from .geo import wgs84_to_bng
 from .network import MAX_GRADE, BIKES_IN, MERGE_M, _key
@@ -474,7 +475,7 @@ def limit(h, ds, grade=MAX_GRADE):
     return (lo + hi) / 2
 
 
-def profile(track, legs, dtm_sample):
+def profile(track, legs, dtm_sample, dsm_sample=None):
     """A ride's heights along its lap (track: points; legs: bridge flags per leg): the DTM, except along bridges, which use DSM profiles or run straight
     from abutment to abutment (an abutment lower than the ground within LOOK_M beyond it is on an untagged approach viaduct: the
     deck runs on to that ground). -> (cumulative metres at each track point, sample metres, heights)."""
@@ -502,15 +503,18 @@ def profile(track, legs, dtm_sample):
     h[bad] = np.interp(np.flatnonzero(bad), np.flatnonzero(~bad), h[~bad])
     h = np.where(deck & (raw > h), raw, h)   # where the DTM keeps an approach span as ground (Kew Bridge's south end), the deck rides on it
     fit_decks(pts, deck, h)
-    return cum, s, limit(smooth(h, 2.0, 15.0, closed=False), 2.0)
+    h = smooth(h, 2.0, 15.0, closed=False)
+    if dsm_sample is not None:   # 1.4: LiDAR decks the DTM filtered out, and draping noise (road_structures.refine)
+        h, _ = road_structures.refine(h, raw, road_structures.across(dsm_sample, pts), road_structures.fitted(pts))
+    return cum, s, limit(h, 2.0)
 
 
-def heights(plan, dtm_sample):
+def heights(plan, dtm_sample, dsm_sample=None):
     """{routed road id: heights(points along its line) -> its heights}, from the rides' lap profiles (its first ride's)."""
     at = {}   # leg -> (track index, position)
     profiles = []
     for t, (track, legs) in enumerate(plan.tracks):
-        profiles.append(profile(track, legs, dtm_sample))
+        profiles.append(profile(track, legs, dtm_sample, dsm_sample))
         for i, (u, v) in enumerate(zip(track, track[1:])):
             at.setdefault((tuple(u), tuple(v)), (t, i))
     out = {}

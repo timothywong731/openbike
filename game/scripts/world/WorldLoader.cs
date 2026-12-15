@@ -54,6 +54,10 @@ public sealed class WorldKit : IDisposable {
   /// <summary>car_parks.json (1.4, worldbuild/car_parks.py): the surface car parks CarParkDressing dresses and Ground paints as asphalt;
   /// none off the network. ParkedCars: the car kit merged, one mesh a model (VehicleFleet.Cars), loaded only when there are car parks.</summary>
   public readonly CarParksData CarParks;
+  /// <summary>road_structures.json (1.4, worldbuild/road_structures.py): the ridden roads' decks, the bridges over them, their walls and
+  /// barriers (RoadStructuresDressing); none off the network.</summary>
+  public readonly RoadStructuresData RoadStructures;
+  internal readonly RoadStructuresDressing.Models? RoadStructureModels;
   internal readonly ArrayMesh[] ParkedCars;
   /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
   public readonly VegetationData Vegetation;
@@ -82,6 +86,8 @@ public sealed class WorldKit : IDisposable {
     Levels = area == WorldLoader.NetworkArea ? WorldLoader.ReadLevels(area) : LevelsData.Empty;
     LevelModels = Levels.Decks.Count + Levels.Stairs.Count + Levels.Sunken.Count > 0 ? LevelsDressing.Load(Urban) : null;
     CarParks = area == WorldLoader.NetworkArea ? WorldLoader.ReadCarParks(area) : CarParksData.Empty;
+    RoadStructures = area == WorldLoader.NetworkArea ? WorldLoader.ReadRoadStructures(area) : RoadStructuresData.Empty;
+    RoadStructureModels = RoadStructures.Any ? RoadStructuresDressing.Load(Urban) : null;
     ParkedCars = CarParks.CarParks.Count > 0 ? Traffic.ParkedMeshes() : [];
     if (ParkedCars.Length == 0) CarParks = CarParksData.Empty;
     Regents = area is WorldLoader.NetworkArea or WorldLoader.LegacyArea ? RegentsDressing.Load() : RegentsSet.Empty;
@@ -150,6 +156,12 @@ public static class WorldLoader {
   public static CarParksData ReadCarParks(string area) {
     var f = $"res://world_data/{area}/car_parks.json";
     return CarParksData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
+  }
+
+  /// <summary>The area's road_structures.json (worldbuild/road_structures.py): empty when the area has none or it can't be read.</summary>
+  public static RoadStructuresData ReadRoadStructures(string area) {
+    var f = $"res://world_data/{area}/road_structures.json";
+    return RoadStructuresData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
   }
 
   /// <summary>The area's levels.json (worldbuild/levels.py): empty when the area has none or it can't be read.</summary>

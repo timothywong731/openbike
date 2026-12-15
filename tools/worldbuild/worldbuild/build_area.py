@@ -13,7 +13,7 @@ from shapely import contains_xy, make_valid
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, rides as ridesmod, scatter
+from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, rides as ridesmod, road_structures, scatter
 from .geo import road_points, wgs84_to_bng
 from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
@@ -274,10 +274,15 @@ def _build_network(area, cfg, out):
     dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
     dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
     turns = plan.uturns if plan else []
+    dtm_at, dsm_at = (lambda xy: elevation.sample(dtm, xy)), (lambda xy: elevation.sample(dsm, xy))
     if plan:
-        own = ridesmod.heights(plan, lambda xy: elevation.sample(dtm, xy))
+        own = ridesmod.heights(plan, dtm_at, dsm_at)
         roads = [{**r, "heights": own[r["id"]]} if r["id"] in own else r for r in roads]
-    nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m), stops=turns)
+
+    def heights(pts, closed, fill_m):   # the configured roads: the smoothed DTM, its LiDAR decks raised (road_structures.refine)
+        h = elevation.profile(dtm, pts, closed, fill_m=fill_m)
+        return road_structures.refine(h, dtm_at(pts), road_structures.across(dsm_at, pts), road_structures.fitted(pts))[0]
+    nodes, edges = network.graph(roads, heights, stops=turns)
     network.mark_uturns(nodes, cfg["network"].get("uturn", []) + turns)
     routes = network.routes(cfg["routes"], nodes, edges) + (ridesmod.routes(plan, nodes, edges) if plan else [])
     ids = chunks.tiles(corridor)
@@ -304,7 +309,7 @@ def _build_network(area, cfg, out):
         # arches only on the configured roads: a ride's road clips corner buildings (no arch: not drawn, as any in the corridor), and the
         # passages it takes (Air Street under the Quadrant, Tower Bridge's towers) are left to their landmarks
         "arch_edges": [c for c, e in zip(centres, edges) if e["_road"] not in routed_ids],
-        "net": net, "decks": landcover.decks(osm, net), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
+        "net": net, "decks": road_structures.keep_out(landcover.decks(osm, net), edges, dtm_at), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
     }

@@ -205,11 +205,16 @@ def test_chunks_cover_every_road_point_and_hold_the_layers(graph, index):
 
 def test_terrain_meets_the_road_heights(graph, index):
     """The road is burned into each chunk's terrain, so the surface under every road point is the road height (except
-    over water, where the terrain is pushed under the water surface and the road is a bridge)."""
+    over water, where the terrain is pushed under the water surface and the road is a bridge, and on 1.4's road_structures decks,
+    where the ground under keeps its own level)."""
     grids, water, own = {}, {}, configured()
+    rs = OUT / "road_structures.json"
+    decks = unary_union([LineString([p[:2] for p in d["line"]]).buffer(d["half"]) for d in
+                         json.loads(rs.read_text(encoding="utf-8"))["decks"]]) if rs.exists() else Polygon()
     for e in graph["edges"]:
-        deck = e["id"].split("~")[0] not in own   # the rides cross bridges over land too (Holborn Viaduct): the ground under is the bank's
+        ridden = e["id"].split("~")[0] not in own   # the rides cross bridges over land too (Holborn Viaduct): the ground under is the bank's
         for q in e["points"][::10]:
+            deck = ridden or decks.contains(Point(q["e"], q["n"]))
             c = next(c for c in index["chunks"] if c["e0"] <= q["e"] < c["e1"] and c["n0"] <= q["n"] < c["n1"])
             if c["id"] not in grids:
                 grids[c["id"]] = np.fromfile(OUT / "chunks" / c["id"] / "terrain.r32", dtype="<f4").reshape(251, 251)

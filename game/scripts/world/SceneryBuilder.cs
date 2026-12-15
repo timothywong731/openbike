@@ -320,6 +320,7 @@ public static class SceneryBuilder {
     ParkKitDressing.Chunk(steps, chunk, hm, edges, c, kit, carriageways, streetLamps);
     LevelsDressing.Chunk(steps, chunk, hm, c, kit, carriageways);
     CarParkDressing.Chunk(steps, chunk, hm, c, kit);
+    RoadStructuresDressing.Chunk(steps, chunk, hm, c, kit);
   }
 
   static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood
