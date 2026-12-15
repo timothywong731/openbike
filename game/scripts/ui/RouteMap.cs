@@ -49,6 +49,12 @@ public partial class RouteMap : Control {
     _base = Layer(DrawBase); _labels = Layer(DrawLabels); _routes = Layer(DrawRoutes); // the routes over the labels: never hidden by text
   }
 
+  /// <summary>Every route's line when not selected or hovered (the roam map tints them orange).</summary>
+  protected Color RouteInk { get; init; } = Other;
+  /// <summary>How far in the view is: 1 is the whole network.</summary>
+  protected double ZoomLevel => _home.PxPerM > 0 ? _view.PxPerM / _home.PxPerM : 1;
+  protected MapView View => _view;
+
   public override void _Ready() => SetProcess(false); // (process is switched on at READY: off until a fly or a zoom needs it)
 
   /// <summary>The routes and the context to draw (an empty overview: the network's roads alone). Shows the whole network.</summary>
@@ -139,8 +145,11 @@ public partial class RouteMap : Control {
     if (!(s >= 1 / Redraw && s <= Redraw)) { _k0 = _view.PxPerM; s = 1; _base.QueueRedraw(); }
     var (x, y) = _view.ToScreen(_origin.E, _origin.N);
     _base.Position = new Vector2((float)x, (float)y); _base.Scale = new Vector2((float)s, (float)s);
-    _routes.QueueRedraw(); _labels.QueueRedraw();
+    _routes.QueueRedraw(); _labels.QueueRedraw(); ViewChanged();
   }
+
+  /// <summary>The view moved or scaled: a subclass's screen-space layer redraws.</summary>
+  protected virtual void ViewChanged() { }
 
   /// <summary>The view at once, the context redrawn at its scale.</summary>
   void Jump(MapView v) { SetView(v); Settle(); }
@@ -286,14 +295,14 @@ public partial class RouteMap : Control {
     }
   }
 
-  Vector2 S(double e, double n) { var (x, y) = _view.ToScreen(e, n); return new Vector2((float)x, (float)y); }
+  protected Vector2 S(double e, double n) { var (x, y) = _view.ToScreen(e, n); return new Vector2((float)x, (float)y); }
   Vector2[] Line(string road) => [.. _m!.Roads[road].Select(p => S(p.E, p.N))];
 
   void DrawRoutes(CanvasItem c) {
     if (_m is not { } m) return;
     var sel = _sel >= 0 ? m.RouteRoads[_sel] : [];
     var hov = _hover >= 0 && _hover != _sel ? m.RouteRoads[_hover] : [];
-    foreach (var id in m.RouteRoads.SelectMany(r => r).Distinct().Except(sel).Except(hov)) c.DrawPolyline(Line(id), Other, 4, true);
+    foreach (var id in m.RouteRoads.SelectMany(r => r).Distinct().Except(sel).Except(hov)) c.DrawPolyline(Line(id), RouteInk, 4, true);
     foreach (var id in hov.Except(sel)) c.DrawPolyline(Line(id), Colors.White, 6, true);
     if (_sel < 0) return;
     var lines = sel.Select(Line).ToArray();
