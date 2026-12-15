@@ -9,6 +9,7 @@ from mathutils import Vector
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from urban import COLORS, MATERIALS, OUT, ROOT, KitMesh, ico, inspect_glb, lantern, linear, make_material, post
+import _variation as var  # noqa: E402  (paint masks: art bible section 3)
 
 COLORS.update({name: tuple(linear(int(value[i:i+2],16)/255) for i in (0,2,4)) for name,value in {
     "lime-dark":"4c632d","lime-light":"a8b94f","oak-dark":"3b5835","oak-light":"83934e",
@@ -41,23 +42,24 @@ def pipe(mesh, points, radii, sides, colors, rng):
 
 
 def swan_lamp(m, crown):
+    # painted (the lamp palette, 1.4): body paint slot 1, the crown's gilt ring slot 2, trims a shade darker
     if crown:
-        post(m,4.52,.185)
-        m.lathe(0,0,[(4.46,.09),(4.54,.22),(4.61,.26),(4.66,.25)],"antique",12)
-        lantern(m,0,0,4.64,.85)
+        post(m,4.52,.185,"paint","paint-cavity")
+        m.lathe(0,0,[(4.46,.09),(4.54,.22),(4.61,.26),(4.66,.25)],"paint2",12)
+        lantern(m,0,0,4.64,.85,"paint","paint-cavity")
         return
-    post(m,5.08,.136)
+    post(m,5.08,.136,"paint","paint-cavity")
     points=[(0,0,4.91),(0,.12,5.22),(0,.38,5.39),(0,.72,5.41),
             (0,.97,5.29),(0,1.08,5.09)]
-    pipe(m,points,[.05,.048,.045,.04,.039,.037],8,("iron","edge","iron"),m.rng)
-    m.lathe(0,1.08,[(4.76,.25),(4.84,.30),(4.93,.266),(5.11,.052)],"iron",14)
+    pipe(m,points,[.05,.048,.045,.04,.039,.037],8,("paint","paint-cavity","paint"),m.rng)
+    m.lathe(0,1.08,[(4.76,.25),(4.84,.30),(4.93,.266),(5.11,.052)],"paint",14)
     m.lathe(0,1.08,[(4.71,.19),(4.765,.245)],"warm-glass",14,sheen=True)
 
 
 def signal(m, cycle):
     h=2.44 if cycle else 3.2
     m.lathe(0,0,[(0,.111),(.082,.111),(.117,.094),(.186,.093),(.215,.096),
-                 (.259,.083),(.56,.071),(.68,.043),(h+.17,.032)],"iron",10)
+                 (.259,.083),(.56,.071),(.68,.043),(h+.17,.032)],"paint",10)   # the pole: the signal palette (1.4)
     m.box(0,.141,h-.95,.323,.203,1.01,"galvanised",bevel=.020)
     m.box(0,.183,h-.928,.294,.168,.96,"ink",bevel=.018)
     for i,colour in enumerate(("green","amber-off","red-off")):
@@ -81,14 +83,16 @@ def signal(m, cycle):
 
 
 def bollard(m, stone):
+    # stone: fixed colours; banded: painted body and collar (palette family bollard, slot 1), the reflective band fixed
     if stone:
+        m.masked=True
         m.rectangular(0,0,[(0,.33,.32),(.10,.33,.32),(.139,.264,.264),
                             (.72,.19,.19),(.827,.104,.104),(.843,.034,.034)],"stone",.04)
         m.box(0,.117,.60,.113,.020,.071,"stone-dark",bevel=.012)
     else:
-        m.lathe(0,0,[(0,.122),(.075,.121),(.104,.086),(.78,.069),(.83,.046),(.847,.016)],"iron",12)
+        m.lathe(0,0,[(0,.122),(.075,.121),(.104,.086),(.78,.069),(.83,.046),(.847,.016)],"paint1",12)
         m.lathe(0,0,[(.61,.078),(.689,.079),(.72,.075)],"reflector",12)
-        m.lathe(0,0,[(.165,.094),(.193,.092)],"edge",12)
+        m.lathe(0,0,[(.165,.094),(.193,.092)],"paint1",12)
 
 
 def manhole(m, round_lid):
@@ -109,11 +113,12 @@ def manhole(m, round_lid):
 
 
 def fence(m, hoop):
-    m.box(0,0,.161,2,.044,.036,"iron",bevel=.007)
+    # Painted (palette family railing): the iron slot 1, the finials and top rails slot 2.
+    m.box(0,0,.161,2,.044,.036,"paint1",bevel=.007)
     for x in (-.93,0,.93):
-        m.box(x,0,0,.061,.071,1.11,"iron",bevel=.007)
+        m.box(x,0,0,.061,.071,1.11,"paint1",bevel=.007)
     if hoop:
-        m.box(0,0,.739,2,.036,.035,"edge",bevel=.005)
+        m.box(0,0,.739,2,.036,.035,"paint2",bevel=.005)
         for j in range(4):
             x=(j-1.5)*.443
             centreline=[(x-.169,.18,-1,0)]
@@ -123,14 +128,14 @@ def fence(m, hoop):
             centreline.append((x+.169,.18,1,0))
             rings=[[(cx+u*.022*math.cos(t),.022*math.sin(t),z+v*.022*math.cos(t))
                     for t in (j*math.tau/8 for j in range(8))] for cx,z,u,v in centreline]
-            m.profile(rings,"iron")
+            m.profile(rings,"paint1")
     else:
-        m.box(0,0,1.013,2,.038,.058,"edge",bevel=.007)
+        m.box(0,0,1.013,2,.038,.058,"paint2",bevel=.007)
         for j in range(12):
             x=(j-5.5)*.151
-            m.box(x,0,.141,.029,.029,1.011,"iron")
+            m.box(x,0,.141,.029,.029,1.011,"paint1")
             m.rectangular(x,0,[(1.136,.032,.032),(1.205,.068,.042),
-                                (1.281,.009,.009)],"edge",bevel=.008)
+                                (1.281,.009,.009)],"paint2",bevel=.008)
 
 
 def barrier(m, works):
@@ -267,12 +272,15 @@ def main():
             bm.to_mesh(ob.data)
             bm.free()
             ob.data.update()
-            uv=ob.data.uv_layers.new(name="FinishCoordinates")
+            # the first UV map (an empty one when KitMesh wrote the Mask), so the Mask stays second: TEXCOORD_1
+            uv=ob.data.uv_layers[0] if ob.data.uv_layers else ob.data.uv_layers.new()
+            uv.name="FinishCoordinates"
             for face in ob.data.polygons:
                 axis=max(range(3),key=lambda j: abs(face.normal[j]))
                 for loop in face.loop_indices:
                     p=ob.data.vertices[ob.data.loops[loop].vertex_index].co
                     uv.data[loop].uv=((p.y,p.z),(p.x,p.z),(p.x,p.y))[axis]
+            var.by_name(ob.data,[c for c,_ in mesh.finishes])   # Mask, the second UV map, on the painted lamps and signals only
             collection.objects.link(ob)
             bpy.context.view_layer.objects.active=ob
             ob.select_set(True)

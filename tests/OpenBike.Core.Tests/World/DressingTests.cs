@@ -195,6 +195,8 @@ public class DressingTests
         Assert.Equal(RoadDressing.Park, RoadDressings.For("West Carriage Drive"));   // Hyde Park
         Assert.Equal(RoadDressing.Park, RoadDressings.For("Constitution Hill"));
         Assert.Equal(RoadDressing.Mall, RoadDressings.For("The Mall"));              // the extension
+        Assert.Equal(RoadDressing.Town, RoadDressings.For("Chiswick High Road"));    // furniture 1.4: no longer bare by default
+        Assert.Equal(RoadDressing.Town, RoadDressings.For("Whitehall"));
     }
 
     [Fact] public void WorldData_ArchesAreOptional()

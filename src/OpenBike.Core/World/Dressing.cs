@@ -149,8 +149,9 @@ public static class Landmarks
 
 /// <summary>How the street beside a network road is dressed (SceneryBuilder): Loop = M1's Outer Circle (park side only, as in M1);
 /// Park = a park drive (furniture and kerb railings on the grass both sides); Street = a town street (lamps and bins on both
-/// pavements); Mall = The Mall (lamps with flags both sides, railings on the grass).</summary>
-public enum RoadDressing { Loop, Park, Street, Mall }
+/// pavements); Mall = The Mall (lamps with flags both sides, railings on the grass); Town = any other town road: the park's kit on its
+/// grass verges, as Park, and on its pavements the street rules' lamps, bins and kit (StreetRules, furniture 1.4).</summary>
+public enum RoadDressing { Loop, Park, Street, Mall, Town }
 
 public static class RoadDressings
 {
@@ -163,7 +164,11 @@ public static class RoadDressings
             or "Holland Park Avenue" or "Notting Hill Gate" or "Bayswater Road"
             or "Regent Street" or "Pall Mall" or "Portland Place" => RoadDressing.Street,
         "The Mall" => RoadDressing.Mall,
-        _ => RoadDressing.Park, // the Hyde Park drives and tracks, Wellington Arch, Constitution Hill: grass only, so a town road stays bare
+        // the park drives and tracks: Hyde Park's and Kensington Gardens', Regent's Inner Circle, Battersea Park's, Richmond Park's
+        "West Carriage Drive" or "North Carriage Drive" or "South Carriage Drive" or "Serpentine Road" or "Rotten Row" or "The Broad Walk"
+            or "The Broadwalk" or "Mount Walk" or "Cumberland Gate" or "Constitution Hill" or "Wellington Arch" or "Inner Circle"
+            or "Carriage Drive North" or "Queen's Ride" or "The Tamsin Trail" or "Sawyer's Hill" or "Broomfield Hill" => RoadDressing.Park,
+        _ => RoadDressing.Town, // furniture 1.4: a town road was "Park" by default and stayed bare off the grass (plan §1)
     };
 }
 

@@ -1,0 +1,22 @@
+{
+ "_note": "Furniture 1.4 WP-C (tools/assets/shop_props.py; ids in docs/art/street-furniture-names.md). mount_z: the height a wall- or column-mounted piece is lifted to (it is built standing on the ground). poster: the faces on the atlas res://assets/textures/street/poster-atlas.png (tools/assets/poster_atlas.py) show cell 0 of the band; cell k adds (k % grid[0] * cell_uv[0], k // grid[0] * cell_uv[1]) to their UV.",
+ "dir": "res://assets/models/street/",
+ "assets": [
+  {"name": "a-board-chalk", "kit_row": 34},
+  {"name": "a-board-poster", "kit_row": 34, "poster": {"band": "portrait", "grid": [6, 2], "cell_uv": [0.1640625, 0.24609375]}},
+  {"name": "a-board-menu", "kit_row": 34},
+  {"name": "cafe-barrier-fabric", "kit_row": 34},
+  {"name": "cafe-barrier-glass", "kit_row": 34},
+  {"name": "cafe-barrier-timber", "kit_row": 34},
+  {"name": "market-stall-fruit", "lod1": true, "kit_row": 34},
+  {"name": "market-stall-flowers", "lod1": true, "kit_row": 34},
+  {"name": "market-stall-general", "lod1": true, "kit_row": 34},
+  {"name": "newsstand", "lod1": true, "kit_row": 34},
+  {"name": "newsstand-flower", "lod1": true, "kit_row": 34},
+  {"name": "shopping-trolley", "lod1": true, "kit_row": 34},
+  {"name": "trolley-row-4", "lod1": true, "kit_row": 34},
+  {"name": "trolley-row-8", "lod1": true, "kit_row": 34},
+  {"name": "trolley-bay-4", "lod1": true, "kit_row": 34},
+  {"name": "trolley-bay-2", "lod1": true, "kit_row": 34}
+ ]
+}

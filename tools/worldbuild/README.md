@@ -20,6 +20,7 @@ Network area (M5b): `.venv/Scripts/python -m worldbuild.build_area london_p1 --o
 
 - **OSM** via Overpass `https://overpass-api.de/api/interpreter` (`out geom`; highways, water/wood/scrub, parks/gardens/grass; ways and relations in the area bbox), cached as `data/raw/osm_<area>.json`. Licence: ODbL, (c) OpenStreetMap contributors.
 - **LiDAR** via EA WCS 2.0.1 `GetCoverage`, EPSG:27700, float32 GeoTIFF, 500 m tiles (`worldbuild/lidar.py`, cached in `data/raw/lidar/{dtm,dsm}/`). Nodata is -3.4028e38 and is treated as missing. The EA server answers 429 under load, so the fetcher paces and retries. Licence: Open Government Licence v3, contains Environment Agency information (c) Environment Agency and database right.
+- **Borough boundaries** (`boroughs.py`, release 1.4): ONS Open Geography Portal, Local Authority Districts (December 2024) Boundaries UK BFE, the 33 London districts queried in EPSG:27700 from its ArcGIS feature service, cached as `data/raw/ons_lad_2024_london_bfe.geojson` (fetched 2026-12-14). Licence: Open Government Licence v3; source: Office for National Statistics, contains OS data (c) Crown copyright and database right 2024.
   - DTM: `https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m-2022/wcs`, CoverageId `13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m`
   - DSM (first return): `https://environment.data.gov.uk/spatialdata/lidar-composite-digital-surface-model-first-return-dsm-1m/wcs`, CoverageId `df4e3ec3-315e-48aa-aaaf-b5ae74d7b2bb__Lidar_Composite_Elevation_FZ_DSM_1m`
   - Example: `...&service=WCS&version=2.0.1&request=GetCoverage&CoverageId=<id>&subset=E(528000,528100)&subset=N(183000,183100)&format=image/tiff`
@@ -216,6 +217,26 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   north) a sign's face looks along. Read by `OpenBike.Core.World.StreetFurnitureData`; placed by `StreetFurniture` (snapped to the kerb).
 - london_p1 (2026-12-07): 283 KB, 4439 items: 270 post boxes, 396 bus stops, 1370 cycle parking, 156 docking stations; signs: 1314 no
   entry, 720 one way, 123 parking, 88 cycle route, one each 20 and 30 mph (OSM tags the limits on the ways: few changes inside the area).
+
+- **v2 (release 1.4, `docs/superpowers/specs/2026-12-14-street-furniture-layers.md`)**: one more cached OSM layer per region,
+  `data/raw/osm_<area><region>_furniture.json` (`FURNITURE_SELECTORS`: signals, crossings, give-way, calming, barriers, bins, cabinets,
+  CCTV, hydrants, chargers, lockers, adverts, supermarkets, car parks, schools, markets, works sites, turn restrictions, station
+  entrances; read from the Geofabrik extract), the borough polygons (`boroughs.py`) and `graph.json`. The module docstring lists the
+  kinds and their fields. Every item gets `b` (borough code; `rpk` inside a Royal Park) and `rc`; standing items within the lane rule's
+  1.9 m + 0.3 m of a ridden centreline are left out (`dropped_in_lane`). `street_context` (`street_context.py`): each edge's sides in
+  stretches of frontage (shop, residential, civic, park, industrial, blank), road class, borough, TfL road and a conservation proxy (2+
+  Historic England listed entries within 50 m, `data/raw/nhle/listed_buildings_<area>.geojson` when present), from the built chunks'
+  buildings, the `_features` and `_shops` caches and the parks.
+
+## Boundaries (`boundaries.py`, release 1.4)
+
+- `.venv/Scripts/python -m worldbuild.boundaries london_p1 --out ../../game/world_data/london_p1` writes `boundaries.json` beside
+  `graph.json` (`./build.ps1 -World` runs it after `street_furniture`; `build.ps1` requires it). It needs the built chunks (their
+  buildings), the `_furniture` and `_features` caches and the DTM. The module docstring gives the schema.
+- Runs: OSM barrier ways (fence, railing, wall, hedge, guard_rail, retaining_wall) as `scatter.railings` selects them, typed
+  (`osm_type`); R-FRONT front-garden boundaries (`front_runs`, a pure function of the buildings layer: rebuild the layer after any
+  building infill); works-site hoarding (`heras-panel`). Gaps at gates and wherever a run meets a carriageway (or a ridden edge's lane).
+  OSM hedges are also in `vegetation.json`: the game draws one of the two.
 
 ## Vegetation layer (`vegetation.py`)
 

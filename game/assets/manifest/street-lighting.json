@@ -1,0 +1,21 @@
+{
+  "dir": "res://assets/models/street/",
+  "assets": [
+    { "name": "lamp-column-5", "lod1": true, "kit_row": 23, "foot": 0.19 },
+    { "name": "lamp-column-5-posttop", "lod1": true, "kit_row": 23, "foot": 0.19 },
+    { "name": "lamp-column-5-sleeve", "lod1": true, "kit_row": 23, "foot": 0.19 },
+    { "name": "lamp-column-8", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "lamp-column-8-cobra", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "lamp-column-8-banner", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "lamp-column-10", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "lamp-column-10-twin", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "lamp-column-12", "lod1": true, "kit_row": 23, "foot": 0.22 },
+    { "name": "heritage-bishops-crook", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "heritage-bishops-crook-double", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "heritage-windsor", "lod1": true, "kit_row": 23, "foot": 0.2 },
+    { "name": "heritage-windsor-wall", "lod1": true, "kit_row": 23, "foot": 0.05, "mount": "wall" },
+    { "name": "embankment-dolphin-lamp", "lod1": true, "kit_row": 23, "foot": 0.41 },
+    { "name": "wall-lantern", "lod1": true, "kit_row": 23, "foot": 0.05, "mount": "wall" },
+    { "name": "wall-bracket-led", "lod1": true, "kit_row": 23, "foot": 0.05, "mount": "wall" }
+  ]
+}

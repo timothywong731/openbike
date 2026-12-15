@@ -33,7 +33,7 @@ Conventions:
 | 25 | `cycle-finger-post-1`, `cycle-finger-post-2`, `cycle-finger-post-3` | yes | (none) | fingers |
 | 26 | `sign-give-way` (602), `sign-stop` (601.1), `sign-no-right-turn` (612), `sign-no-left-turn` (613), `sign-no-u-turn` (614) | no | sign | |
 | 26 | `sign-turn-left-ahead`, `sign-turn-right-ahead`, `sign-ahead-only` (606, 609), `sign-keep-left` (610) | no | sign | |
-| 26 | `sign-bus-lane-ahead` (958), `sign-bus-lane` (959), `sign-cycle-lane` (957), `sign-cycle-track` (959.1), `sign-shared-route` (956) | no | sign | |
+| 26 | `sign-bus-lane-ahead` (958), `sign-bus-lane` (959), `sign-cycle-lane` (959.1), `sign-cycle-track` (957), `sign-shared-route` (956) | no | sign | |
 | 26 | `sign-red-route`, `sign-school` (545), `sign-hump` (557.1), `sign-zone-20` (674), `sign-no-motor-vehicles` (619), `sign-no-cycling` (951), `sign-cpz` | no | sign | |
 | 26 | `sign-plate-time`, `sign-plate-distance`, `sign-plate-text` | no | sign | supplementary plates, stacked under a sign |
 | 26 | `sign-bracket` | no | sign | clamp for a sign on a lamp column or signal pole (signs come on their own single post, like the existing six) |
@@ -63,7 +63,11 @@ by road class is the placement's scale (WP-E), not a GLB. Mask retrofit, same id
 | 30 | `orca`, `wand` | no | (none) | P2 |
 
 Mask retrofit, same ids and rows: `keep-left-bollard`, `black-bollard`, `banded-bollard`, `stone-bollard`, `iron-rail`, `hoop-fence`,
-`finial-fence`, `rail-end`, `rail-corner`, `iron-gate`.
+`finial-fence`, `rail-end`, `rail-corner`, `iron-gate`. The bollards are palette family `bollard` (slot 1 the body; keep-left and
+stone keep fixed colours, a blank mask), the ironwork family `railing` (slot 1 the iron, slot 2 the finials and edge trim).
+
+Sections run along X with their ends at x = +-1 m and the same outline at both ends (piers, `guard-rail-end` and `heras-foot` are
+single pieces). `lift-gate-*` pivots at its housing with the arm along +X.
 
 `boundaries.json` run types map to sections: `iron-rail` (existing), `railing-on-wall*`, `dwarf-wall-*` (+ `wall-pier*` at plot
 boundaries), `brick-wall-tall`, `stone-parapet*`, `fence-closeboard*`, `fence-palisade`, `fence-chainlink*`, `fence-weldmesh*`,
@@ -81,12 +85,15 @@ boundaries), `brick-wall-tall`, `stone-parapet*`, `fence-closeboard*`, `fence-pa
 | 32 | `hydrant-plate-wall`, `ev-charger-bollard`, `ev-charger-bollard-twin`, `parcel-locker`, `parcel-locker-wide` | no | (none), charger, locker | `hydrant-marker` (existing) is the post plate |
 | 32 | `phone-hub`, `phone-kiosk-glass`, `cycle-hangar`, `pay-and-display-solar` | hub, kiosk, hangar | hangar | |
 | 32 | `planter-trough`, `telecom-mast`, `post-box-lamp` | no | planter | P3 |
-| 33 | `ad-panel-6sheet`, `ad-panel-6sheet-digital`, `billboard-48sheet`, `billboard-48sheet-wall` | yes | advert | poster cell from the atlas |
+| 33 | `ad-panel-6sheet`, `ad-panel-6sheet-digital`, `billboard-48sheet`, `billboard-48sheet-wall` | yes | advert | poster cell from the atlas (manifest `poster`) |
 | 33 | `bus-shelter-2bay`, `bus-shelter-cantilever`, `bus-shelter-countdown` | yes | shelter | beside the existing `bus-shelter` |
 | 34 | `a-board-chalk`, `a-board-poster`, `a-board-menu` | no | a-board | |
 | 34 | `cafe-barrier-fabric`, `cafe-barrier-glass`, `cafe-barrier-timber` | no | cafe-barrier | |
 | 34 | `market-stall-fruit`, `market-stall-flowers`, `market-stall-general`, `newsstand`, `newsstand-flower` | yes | market | |
 | 34 | `shopping-trolley`, `trolley-row-4`, `trolley-row-8`, `trolley-bay-4`, `trolley-bay-2` | yes | trolley, trolley-bay | |
+
+`litter-bin-lamp`, `hydrant-plate-wall`, `post-box-lamp` and `billboard-48sheet-wall` are built standing on the ground; placement lifts
+them by the manifest's `mount_z` (0.85, 0.9, 1.0 and 3.0 m) onto their column or wall.
 
 ## State slots per family (UV2.y; `_variation.state`)
 
@@ -94,7 +101,10 @@ Weights for each slot's states live in `street-palettes.json` `states`; rules (W
 
 | family | slot 0 | slot 1 | slot 2 |
 |---|---|---|---|
-| lamp | EV socket box (1 shown) | sticker band (1 shown) | |
+| lamp | EV socket box (1 shown) | sticker band (1 shown) | banner on `lamp-column-8-banner`'s arms (1 shown) |
+| signal | sticker band on the pole (1 shown) | visors: long hoods (0) / short cut-away hoods (1) | |
+| sign | sticker on the post or the plate's back (1 shown) | its own post (0 shown; 1 hidden, for a sign on `sign-bracket`, a lamp column or a signal pole) | |
+| name plate (`street-name-plate*`, palette `plate`) | the red postal district code (1 shown: `district-red`) | the name stand-in strokes (0 shown; 1 blank, for lettering the game adds) | |
 | bin | bag peeking out (1 shown) | stickers (1 shown) | |
 | cabinet | graffiti tag (1) | stickers (1) | |
 | eurobin | lid closed (0) / open (1) | overflow bags (1) | |
@@ -103,7 +113,19 @@ Weights for each slot's states live in `street-palettes.json` `states`; rules (W
 | trolley-bay | first row (1) | second row (1) | third row (1) |
 | charger | cable hanging (1) | | |
 | recycling, shelter | graffiti (1) | | |
+| grit | lid closed (0) / open (1) | | |
+| hangar | stickers (1) | | |
+| trolley | shopping bags in the basket (1) | | |
+| market | newsstand shutter down (0) / up (1) | | |
 | hedge | trim sharp (0) / shaggy (1) | | |
+| pgr | sticker (1 shown) | | |
+| heras | banner wrap (1 shown) | | |
+| jersey | graffiti (1 shown) | | |
+| bollard | `rising-bollard` up (0) / down (1) | | |
+| wall | graffiti (1 shown) | railing bar present (0) / missing (1) | |
+| (lift gates) | arm down (0) / raised (1) | | |
 
 Paint slots (UV2.x) per family: 1 the body, 2 a band, lid or second colour (`bin.2` the Westminster gold band, `wheelie.2` the lid,
-`bollard.2` the City white band, `lamp.2` the Royal Parks gold), 3 an accent where a family needs one.
+`bollard.2` the City white band, `lamp.2` the Royal Parks gold), 3 an accent where a family needs one. WP-B: `heras` frame,
+`heras.2` netting or scrim, `heras.3` banner or scrim band; `jersey` the plastic barrier (concrete is fixed); `block` the anti-ram
+block (the planter's granite is fixed); `fence` the timber stain, `fence.2` metal; `wall` brick or render, `wall.2` the railing.
