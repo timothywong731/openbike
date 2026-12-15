@@ -22,7 +22,7 @@ internal static class RailwayDressing {
   const double RailHalfM = .035, RailDepthM = .16, ConductorHalfM = .035, ConductorDepthM = .07, LevelClearM = 8;
   /// <summary>The rail kit's frame (rail-kit.json's frame text): the sleepers' rail pads over their base; the platform edge's coping
   /// top over its base and its nosing's offset to -X (the track's side); the deck tops the structures scale between ground and top by.</summary>
-  const double SleeperPadM = .21, TimberPadM = .145, EdgeCopingM = .12, EdgeNosingM = .75;
+  const double PaintCellM = 150, SleeperPadM = .21, TimberPadM = .145, EdgeCopingM = .12, EdgeNosingM = .75;
   static readonly Dictionary<string, double> DeckTop = new() {
     ["rail-viaduct-bay-brick"] = 7.0, ["rail-viaduct-bay-brick-infill"] = 7.0, ["rail-viaduct-pier-concrete"] = 7.6, ["rail-footbridge-stair"] = 6.0 };
   /// <summary>The pieces scaled across to an item's W (a structure carrying its tracks).</summary>
@@ -195,7 +195,10 @@ internal static class RailwayDressing {
       Color?[]? paint = null;
       if (rk.Paint.TryGetValue(model, out var hint)) {
         paint = new Color?[3];
-        for (var k = 0; k < 3; k++) paint[k] = hint[k].Length > 0 ? hint[k][(int)(R((uint)(10 + k)) * hint[k].Length)] : k > 0 ? paint[0] : null;
+        // one livery a 150 m cell (a viaduct's girders, a platform's canopies and benches): by the cell's seed, not the piece's
+        var cell = PropVariation.Seed(model, Math.Round(e / PaintCellM) * PaintCellM, Math.Round(n / PaintCellM) * PaintCellM);
+        for (var k = 0; k < 3; k++)
+          paint[k] = hint[k].Length > 0 ? hint[k][(int)(PropVariation.Pcg(cell ^ (uint)(10 + k)) / 4294967296.0 * hint[k].Length)] : k > 0 ? paint[0] : null;
       }
       var acc = Set(Structures.Contains(model) ? far : near, xf.Origin);
       for (var m = 0; m < part.ByMat.Length && m < mats; m++) if (part.ByMat[m] is { } s) acc[m].Add(s, xf, Shows, wear, paint);
