@@ -404,6 +404,7 @@ def build(name,p,far):
         import civic
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
                    "treasury": __import__("whitehall_treasury").treasury,
+                   "old-war-office": __import__("whitehall_old_war_office").build,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
                    "banqueting-house": __import__("whitehall_banqueting_house").build,
                    "portcullis-house": __import__("westminster_portcullis_house").portcullis,
@@ -438,4 +439,5 @@ if __name__ == "__main__":
     for name, plot in PLOTS.items():
         if not only or name in only:
             budget = 22000 if name in ("foreign-office", "defence-main", "treasury") else 15500 if name == "quadrant-north" else 15000
+            budget = plot.get("budget", budget)
             export(name, build(name, plot, False), budget, 0)
