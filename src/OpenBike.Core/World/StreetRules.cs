@@ -186,6 +186,24 @@ public static class StreetRules
         return list;
     }
 
+    /// <summary>The ground a street piece stands on at (e, n): the terrain, or the nearest network road's deck plus <paramref name="lift"/>
+    /// where that runs a metre or more above it within its half width + 8 m: on a bridge or a viaduct the DTM is the river or the street
+    /// below (a lamp there stood on Waterloo Bridge's riverbank, its arm through the deck).</summary>
+    public static double Ground(IEnumerable<GraphEdge> near, Func<double, double, double> terrain, double e, double n, double lift = 0)
+    {
+        var t = terrain(e, n);
+        var (d, h, w) = (double.MaxValue, 0.0, 0.0);
+        foreach (var g in near)
+            for (var i = 0; i + 1 < g.Points.Count; i++)
+            {
+                var (a, b) = (g.Points[i], g.Points[i + 1]);
+                double de = b.E - a.E, dn = b.N - a.N, len2 = de * de + dn * dn;
+                var f = len2 > 0 ? Math.Clamp(((e - a.E) * de + (n - a.N) * dn) / len2, 0, 1) : 0;
+                if (double.Hypot(a.E + f * de - e, a.N + f * dn - n) is var dq && dq < d) (d, h, w) = (dq, a.H + f * (b.H - a.H), g.WidthM);
+            }
+        return d <= w / 2 + 8 && h + lift > t + 1 ? h + lift : t;
+    }
+
     /// <summary>OSM highway=* as street_context's road class; null for ways that are not streets.</summary>
     public static string? RoadClass(string hw) => hw switch
     {

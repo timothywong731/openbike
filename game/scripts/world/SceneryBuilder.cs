@@ -311,11 +311,12 @@ public static class SceneryBuilder {
       var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
       var onRoad = Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM)));
       var clearOf = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
+      var decks = edges.Where(e => e.Points.Any(q => q.E >= c.E0 - 30 && q.E < c.E1 + 30 && q.N >= c.N0 - 30 && q.N < c.N1 + 30)).ToList();
       var runs = BoundaryDressing.Near(c, 10).Concat(StreetKit.GuardRails(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], kit)
         .Where(r => r.Pts.Any(q => q[0] >= c.E0 - 20 && q[0] < c.E1 + 20 && q[1] >= c.N0 - 20 && q[1] < c.N1 + 20)));
       var n = BoundaryDressing.Add(steps, runs, kit,
         ok: (e, n) => !guard.Blocks(e, n, 0.15) && !onRoad(e, n) && clearOf(e, n, 0) && !(palace && PalaceSite.ReplaceFurniture(e, n)),
-        owns: Inside, L: L, name: "Bound", took: (a, b, r) => kerbside.Add([[a.E, a.N], [b.E, b.N]], r),
+        owns: Inside, L: (e, n, _) => L(e, n, StreetRules.Ground(decks, hm.HeightAt, e, n, WorldLoader.RideableLift)), name: "Bound", took: (a, b, r) => kerbside.Add([[a.E, a.N], [b.E, b.N]], r),
         monument: (e, n) => UrbanDressing.InMonument(kit, e, n));
       GD.Print($"[boundary] chunk {c.Id}: {n} sections");
     }

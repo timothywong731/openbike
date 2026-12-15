@@ -24,6 +24,17 @@ public class StreetRulesTests
         Assert.Null(StreetRules.ModelFamily("pillar-box"));
     }
 
+    [Fact] // on a bridge the DTM is the river: a piece beside the deck stands on it, one off it or on an ordinary street on the terrain
+    public void StreetPieces_StandOnABridgesDeck()
+    {
+        var flat = Edge("b", "x", "y", 10, (E0, N0), (E0, N0 + 100));
+        var bridge = flat with { Points = [.. flat.Points.Select(p => p with { H = 12 })] };
+        static double River(double e, double n) => 2;
+        Assert.Equal(12.15, StreetRules.Ground([bridge], River, E0 + 6.5, N0 + 50, 0.15), 6);
+        Assert.Equal(2, StreetRules.Ground([bridge], River, E0 + 20, N0 + 50, 0.15));
+        Assert.Equal(11.5, StreetRules.Ground([bridge], (_, _) => 11.5, E0 + 6.5, N0 + 50, 0.15));
+    }
+
     [Fact] // a lift gate has no palette family: the rule sets its arm, down three times in four, the same at the same spot
     public void LiftGates_RaiseOneArmInFour()
     {

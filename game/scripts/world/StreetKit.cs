@@ -74,9 +74,10 @@ internal static class StreetKit {
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
     bool Near(double e, double n, double m) => e >= c.E0 - m && e < c.E1 + m && n >= c.N0 - m && n < c.N1 + m;
     var osm = StreetRules.Expand(Data.Value.Items.Where(i => Near(i.E, i.N, 50))).ToList();
+    var decks = edges.Where(e => e.Points.Any(p => Near(p.E, p.N, 30))).ToList();   // the roads a piece may stand on the deck of
     var items = osm.Where(i => Inside(i.E, i.N) && only?.Invoke(i) != false).ToList();
     if (only is null) {   // the rules' candidates (StreetRules) after OSM's, which win; none on the grass a park's own kit has
-      var close = edges.Where(e => e.Points.Any(p => Near(p.E, p.N, 30))).ToList();
+      var close = decks;
       var rule = close.SelectMany(e => Rules(e, kit)).Where(i => Inside(i.E, i.N))
         .Concat(StreetRules.Eurobins(chunk.Roads.Where(r => !r.Rideable && r.Points.Length >= 2).Select(r => (r.Points, (r.WidthM > 0 ? r.WidthM : 6) / 2)),
           close, e => Context(e, kit)).Where(i => Inside(i.E, i.N)))
@@ -134,10 +135,10 @@ internal static class StreetKit {
     var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf, Look? Look)>>();
     foreach (var p in placed) {
       if (!kit.Urban.ContainsKey(p.Model)) continue;
-      var v = WorldFrame.ToLocal(p.E, p.N, hm.HeightAt(p.E, p.N), oe, on);
+      var v = WorldFrame.ToLocal(p.E, p.N, StreetRules.Ground(decks, hm.HeightAt, p.E, p.N, WorldLoader.RideableLift), oe, on);
       var pos = new Vector3(v.X, v.Y, v.Z);
       var face = Basis.LookingAt(new Vector3((float)p.FaceE, 0, (float)-p.FaceN), Vector3.Up);   // the model's front (-Z) to the face
-      var variant = VariantOf(p.Item, p.Model);   // an OSM sign or signal varies as its model's family
+      var variant = VariantOf(p.Item, p.Model);
       if (variant is not null) face = Jitter(face, variant);
       var key = ((int)MathF.Floor(pos.X / TileM), (int)MathF.Floor(pos.Z / TileM));
       if (!tiles.TryGetValue(key, out var l)) tiles[key] = l = [];
