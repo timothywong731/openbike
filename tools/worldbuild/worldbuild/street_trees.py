@@ -86,8 +86,9 @@ def nodes(osm, network, path=None):
 # the boroughs map) and DEDUP_M from every mapped tree. In a green (woodland.kind: a wood, scrub, heath, common, park or garden) it is
 # a tree within REACH_M of the network, unless scatter's park grid plants there (a park, garden or lawn within its BAND_M); outside
 # the greens (a back garden, a churchyard, an estate's grounds) within NEAR_M, or out to REACH_M when TALL_M or more: it shows over
-# the terrace's roofs.
+# the terrace's roofs. A "crown" over CROWN_MAX_M is a structure (Tower Bridge's towers read 60 m): London's tallest trees are under it.
 CROWN_TOP_M, SPACING_M, CROWN_CELLS, CLEAR_M, RIDE_M = 5.0, 9, 13, 1.5, 6.0
+CROWN_MAX_M = 40.0
 ATTRIBUTION_CANOPY = "Garden trees from Environment Agency LiDAR canopy (Open Government Licence v3.0)"
 
 
@@ -157,7 +158,7 @@ def canopy_nodes(c, lidar_dir, mapped_xy, counts=None):
     for k, g in green:   # the first green (in OSM order) a crown lies in names its place
         hit = tree.query(g, predicate="intersects")
         place[hit[place[hit] == ""]] = k
-    ok = far & ~within(RIDE_M)
+    ok = far & ~within(RIDE_M) & (hs <= CROWN_MAX_M)
     ok[blocked.query(pts, predicate="intersects")[0]] = False
     if mapped is not None:
         ok[mapped.query(pts, predicate="dwithin", distance=DEDUP_M)[0]] = False

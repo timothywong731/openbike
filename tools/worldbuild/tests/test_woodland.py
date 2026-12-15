@@ -70,7 +70,7 @@ def _crown(chm, e, n, h, e0=0, n1=500):
 
 def test_crowns_fill_the_greens_and_show_over_the_roofs(tmp_path):
     """A crown is a tree in a wood near the route, in a park past the grid's band, in a back garden near the route or a tall one
-    further back; never in the grid's band of a park, on the road, in a building or on a mapped tree."""
+    further back; never in the grid's band of a park, on the road, in a building, on a mapped tree or over CROWN_MAX_M."""
     chm = np.zeros((500, 500))
     keep = {(30, 450): "wood", (150, 450): "park", (30, 300): "garden", (130, 300): "tall garden"}
     for (e, n), h in [((30, 450), 12), ((150, 450), 15), ((30, 300), 7), ((130, 300), 12),   # kept
@@ -79,7 +79,8 @@ def test_crowns_fill_the_greens_and_show_over_the_roofs(tmp_path):
                       ((250, 200), 20),     # past REACH_M
                       ((3, 100), 15),       # over the road
                       ((60, 100), 15),      # in a building
-                      ((90, 100), 15)]:     # a mapped tree
+                      ((90, 100), 15),      # a mapped tree
+                      ((30, 200), 60)]:     # a bridge tower, not a tree (over CROWN_MAX_M)
         _crown(chm, e, n, h)
     _tif(tmp_path / "dsm" / f"{E0}_{N0}.tif", 10 + chm, E0, N0 + 500)
     _tif(tmp_path / "dtm" / f"{E0}_{N0}.tif", np.full((500, 500), 10.0), E0, N0 + 500)
