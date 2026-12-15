@@ -47,18 +47,27 @@ public partial class RideScene {
     for (var i = 0; i < n; i++) into.Add(new BotView(i, $"Line {i + 1}", i, riderM + 2.5 + 2.2 * i, leftM, mps, 88, 2.8, "ride"));
   }
 
-  double[]? _shotsAt; string? _shotsDir; int _shotsNext; double _shotsScale, _shotsWait = -1; ulong _shotsT0;
+  double[]? _shotsAt; string? _shotsDir; int _shotsNext; double _shotsScale, _shotsWait = -1; ulong _shotsT0; string[] _shotsCam = [];
 
-  /// <summary>Dev --shots-at-m: true when the last shot is saved and the ride finished (the ride frame must stop).</summary>
+  /// <summary>Dev --shots-at-m: true when the last shot is saved and the ride finished (the ride frame must stop). With --shots-cam
+  /// "e,n,h,bearing,pitch;..." (BNG metres, degrees; one per shot, an empty one for the rider's view) the camera stands there instead
+  /// for that shot (the world streams round the rider, so keep it within a few hundred metres of the shot's ride distance).</summary>
   bool Shots(RideSnapshot snap) {
     if (_shotsAt is null) {
       var a = OS.GetCmdlineUserArgs();
       if (Arg(a, "--shots-at-m") is not { } at || Arg(a, "--shots-dir") is not { } dir) { _shotsAt = []; return false; }
       _shotsAt = [.. at.Split(',').Select(m => double.Parse(m, System.Globalization.CultureInfo.InvariantCulture))]; _shotsDir = dir;
+      _shotsCam = Arg(a, "--shots-cam")?.Split(';') ?? [];
       System.IO.Directory.CreateDirectory(dir);
     }
     if (_shotsNext >= _shotsAt.Length || snap.DistanceM < _shotsAt[_shotsNext]) return false;
     if (_shotsWait < 0) { _shotsScale = Engine.TimeScale; Engine.TimeScale = 1; _shotsT0 = Time.GetTicksMsec(); _shotsWait = 3000; return false; }
+    if (_shotsNext < _shotsCam.Length && _shotsCam[_shotsNext].Split(',') is { Length: 5 } spec) {
+      var v = spec.Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+      var at = WorldFrame.ToLocal(v[0], v[1], v[2], _world.Origin.E, _world.Origin.N);
+      _cam.GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3((float)Mathf.DegToRad(v[4]), (float)-Mathf.DegToRad(v[3]), 0)),
+        new Vector3(at.X, at.Y, at.Z));
+    }
     if (Time.GetTicksMsec() - _shotsT0 < _shotsWait) return false;
     GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shotsDir!, $"{_shotsAt[_shotsNext]:0}.png"));
     GD.Print($"[shots] {_shotsAt[_shotsNext]:0} m at {snap.Position.E:0} {snap.Position.N:0}");
