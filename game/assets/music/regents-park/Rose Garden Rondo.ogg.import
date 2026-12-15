@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b04mbq8ok44j7"
+path="res://.godot/imported/Rose Garden Rondo.ogg-3da846c8307572cc47558efae8e3e2c0.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/regents-park/Rose Garden Rondo.ogg"
+dest_files=["res://.godot/imported/Rose Garden Rondo.ogg-3da846c8307572cc47558efae8e3e2c0.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://vxw2igucp7s7"
+path="res://.godot/imported/Nash Terrace Promenade.ogg-5a65aa0469084c411e6fd0138f0dcec7.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/regents-park/Nash Terrace Promenade.ogg"
+dest_files=["res://.godot/imported/Nash Terrace Promenade.ogg-5a65aa0469084c411e6fd0138f0dcec7.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

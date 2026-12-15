@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://du32oyuacf5b8"
+path="res://.godot/imported/Breezy Boulevard.ogg-fe7fd7c6507ca3b1422f590535627623.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/Breezy Boulevard.ogg"
+dest_files=["res://.godot/imported/Breezy Boulevard.ogg-fe7fd7c6507ca3b1422f590535627623.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

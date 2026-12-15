@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cnxnsbbbkwyku"
+path="res://.godot/imported/Skyline Sprint.ogg-a8c4195c61d5d4c84464405235f67add.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/Skyline Sprint.ogg"
+dest_files=["res://.godot/imported/Skyline Sprint.ogg-a8c4195c61d5d4c84464405235f67add.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

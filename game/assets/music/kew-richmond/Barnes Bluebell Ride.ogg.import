@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cibcirjy683wj"
+path="res://.godot/imported/Barnes Bluebell Ride.ogg-de019283393be69d2fd463af8be3c52d.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/kew-richmond/Barnes Bluebell Ride.ogg"
+dest_files=["res://.godot/imported/Barnes Bluebell Ride.ogg-de019283393be69d2fd463af8be3c52d.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

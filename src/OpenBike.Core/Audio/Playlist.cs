@@ -28,6 +28,13 @@ public static class AudioLevels {
     var v = double.IsNaN(volume) ? 0 : Math.Clamp(volume, 0, 1);
     return v <= 0.001 ? (true, MuteDb) : (false, (float)(20 * Math.Log10(v)) + offsetDb);
   }
+
+  /// <summary>Linear gains of the outgoing and incoming track at crossfade progress t (0..1). Equal power (cos/sin, the area change)
+  /// keeps the summed loudness level through the fade; linear (the track-to-track fade) dips about 3 dB in the middle.</summary>
+  public static (float Old, float New) Crossfade(float t, bool equalPower) {
+    t = Math.Clamp(t, 0, 1);
+    return equalPower ? (MathF.Cos(t * MathF.PI / 2), MathF.Sin(t * MathF.PI / 2)) : (1 - t, t);
+  }
 }
 
 /// <summary>Pure file-name rules for the audio director (kept out of Godot types so they can be tested).</summary>

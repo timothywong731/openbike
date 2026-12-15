@@ -557,6 +557,7 @@ public partial class RideScene : Node3D {
     var t5 = Time.GetTicksUsec();
     _bikeAudio!.Surface = RoadSurfaces.ForRoad((_track?.Graph ?? Roam!.Graph).Edges[_session!.Cursor.EdgeId].RoadName); // the tyres' sound follows the road
     _bikeAudio.Tick(snap, delta);
+    AudioDirector.I?.RideArea(snap.Position.E, snap.Position.N, snap.DistanceM, delta); // the music follows the rider's London area
     if (_perf) _split = $"session {(t1 - t0) / 1000.0:0.0}, chunks {(t3 - t2) / 1000.0:0.0}, scene {(t2 - t1 + t4 - t3) / 1000.0:0.0}, HUD {(t5 - t4) / 1000.0:0.0}, audio {(Time.GetTicksUsec() - t5) / 1000.0:0.0}";
     if (snap.Workout?.Ramp is { } ramp) RaiseRamp(ramp);
     if (snap.LapCompleted is { } e && _race is null) _freeLaps.Add(new LapRow(e.Lap, e.TimeS, e.TimeS - e.DeltaVsPbS, e.DeltaVsPbS is null ? 0 : e.Rank));

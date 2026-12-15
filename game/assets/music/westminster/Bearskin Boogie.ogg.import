@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://c1dieu8jefsxh"
+path="res://.godot/imported/Bearskin Boogie.ogg-0d2d7c0570693a30545358422753c9ba.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/westminster/Bearskin Boogie.ogg"
+dest_files=["res://.godot/imported/Bearskin Boogie.ogg-0d2d7c0570693a30545358422753c9ba.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

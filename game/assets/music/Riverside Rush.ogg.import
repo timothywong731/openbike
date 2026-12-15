@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bxc20kb1hl0c8"
+path="res://.godot/imported/Riverside Rush.ogg-8e5b00e97dac4e2b84fb4ba77a5bcfcc.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/Riverside Rush.ogg"
+dest_files=["res://.godot/imported/Riverside Rush.ogg-8e5b00e97dac4e2b84fb4ba77a5bcfcc.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
