@@ -403,6 +403,12 @@ def build(name,p,far):
         prism(m,ring,p["ground"]-1.8,p["eaves"],p["wall"])
         import civic
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
+                   "st-anne-kew": __import__("detail_st_anne_kew").build,
+                   "richmond-theatre": __import__("detail_richmond_theatre").build,
+                   "st-mary-woolnoth": __import__("detail_st_mary_woolnoth").build,
+                   "hammersmith-apollo": __import__("detail_hammersmith_apollo").build,
+                   "acton-town-hall": __import__("detail_acton_town_hall").build,
+                   "barkers": __import__("detail_barkers").build,
                    "treasury": __import__("whitehall_treasury").treasury,
                    "old-war-office": __import__("whitehall_old_war_office").build,
                    "ten-downing": __import__("whitehall_ten_downing").ten_downing,

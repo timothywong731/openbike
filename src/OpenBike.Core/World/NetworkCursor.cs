@@ -76,6 +76,17 @@ public sealed class NetworkCursor
     }
 
     public TrackSample Position => Sample(_st.Edge, _st.Dir, _st.S);
+    /// <summary>The committed way ahead, a point every <paramref name="stepM"/>: to the next junction, and on along the road
+    /// picked there (Choose) once one is.</summary>
+    public IReadOnlyList<TrackSample> CommittedAhead(double stepM = 20)
+    {
+        var end = _st.Edge.LengthM - _st.S;
+        if (Chosen is not null && EdgesAhead(end + 1) is { Count: > 1 } next) end += next[1].Edge.LengthM;
+        var pts = new List<TrackSample>();
+        for (var d = 0.0; d < end; d += stepM) pts.Add(Ahead(d));
+        pts.Add(Ahead(end));
+        return pts;
+    }
     public string EdgeId => _st.Edge.Id;
     public int Dir => _st.Dir;
     public bool OnRoute => _st.OnRoute;

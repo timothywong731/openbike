@@ -13,6 +13,16 @@ public class NetworkCursorRoamTests
     static Destination Dest(string id) => R.Reachable.Single(d => d.Id == id);
     static NetworkCursor Roam(string edge, int dir, double s) => new(G, G.Edges[edge], dir, s, R);
 
+    [Fact] public void Ahead_RunsFromTheRiderToTheNextJunction()
+    {
+        var c = Roam("ab", 1, 850);
+        var a = c.CommittedAhead(20);
+        Assert.Equal((c.Position.E, c.Position.N), (a[0].E, a[0].N));
+        var end = NetworkCursor.Sample(G.Edges["ab"], 1, G.Edges["ab"].LengthM);
+        Assert.Equal((end.E, end.N), (a[^1].E, a[^1].N));
+        Assert.True(a.Count >= 2);
+    }
+
     [Fact] public void Roam_NoGoal_DefaultIsStraightest()
     {
         var c = Roam("ab", 1, 850);
