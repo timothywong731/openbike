@@ -63,7 +63,11 @@ by road class is the placement's scale (WP-E), not a GLB. Mask retrofit, same id
 | 30 | `orca`, `wand` | no | (none) | P2 |
 
 Mask retrofit, same ids and rows: `keep-left-bollard`, `black-bollard`, `banded-bollard`, `stone-bollard`, `iron-rail`, `hoop-fence`,
-`finial-fence`, `rail-end`, `rail-corner`, `iron-gate`.
+`finial-fence`, `rail-end`, `rail-corner`, `iron-gate`. The bollards are palette family `bollard` (slot 1 the body; keep-left and
+stone keep fixed colours, a blank mask), the ironwork family `railing` (slot 1 the iron, slot 2 the finials and edge trim).
+
+Sections run along X with their ends at x = +-1 m and the same outline at both ends (piers, `guard-rail-end` and `heras-foot` are
+single pieces). `lift-gate-*` pivots at its housing with the arm along +X.
 
 `boundaries.json` run types map to sections: `iron-rail` (existing), `railing-on-wall*`, `dwarf-wall-*` (+ `wall-pier*` at plot
 boundaries), `brick-wall-tall`, `stone-parapet*`, `fence-closeboard*`, `fence-palisade`, `fence-chainlink*`, `fence-weldmesh*`,
@@ -107,6 +111,14 @@ Weights for each slot's states live in `street-palettes.json` `states`; rules (W
 | charger | cable hanging (1) | | |
 | recycling, shelter | graffiti (1) | | |
 | hedge | trim sharp (0) / shaggy (1) | | |
+| pgr | sticker (1 shown) | | |
+| heras | banner wrap (1 shown) | | |
+| jersey | graffiti (1 shown) | | |
+| bollard | `rising-bollard` up (0) / down (1) | | |
+| wall | graffiti (1 shown) | railing bar present (0) / missing (1) | |
+| (lift gates) | arm down (0) / raised (1) | | |
 
 Paint slots (UV2.x) per family: 1 the body, 2 a band, lid or second colour (`bin.2` the Westminster gold band, `wheelie.2` the lid,
-`bollard.2` the City white band, `lamp.2` the Royal Parks gold), 3 an accent where a family needs one.
+`bollard.2` the City white band, `lamp.2` the Royal Parks gold), 3 an accent where a family needs one. WP-B: `heras` frame,
+`heras.2` netting or scrim, `heras.3` banner or scrim band; `jersey` the plastic barrier (concrete is fixed); `block` the anti-ram
+block (the planter's granite is fixed); `fence` the timber stain, `fence.2` metal; `wall` brick or render, `wall.2` the railing.

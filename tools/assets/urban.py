@@ -15,7 +15,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import _variation as var  # noqa: E402  (paint masks: art bible section 3)
+import _variation  # noqa: E402  (the Mask UV map: art bible section 3, "Paint and state slots")
+import _variation as var  # noqa: E402  (paint masks by swatch name: the lamps and signals)
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/urban"
@@ -42,6 +43,10 @@ def linear(value):
 
 COLORS = {name: tuple(linear(int(hexcode[i:i+2], 16) / 255) for i in (0, 2, 4))
           for name, hexcode in PALETTE.items()}
+# Painted faces (art bible section 3): a face coloured with one of these names is white x occlusion and gets that paint slot in the
+# Mask UV map, so the game tints it per instance (street-palettes.json). Scripts may add names (a cavity shade of a paint).
+PAINTS = {"paint1": 1, "paint2": 2, "paint3": 3}
+COLORS.update({name: (1.0, 1.0, 1.0) for name in PAINTS})
 
 
 class KitMesh:
@@ -50,6 +55,7 @@ class KitMesh:
         self.faces = []
         self.finishes = []
         self.rng = random.Random(731)
+        self.masked = False   # write the Mask UV map even when no face is painted (all fixed), like the rest of its family
 
     def add(self, verts, faces, color, sheen=False):
         base = len(self.verts)
@@ -131,6 +137,10 @@ class KitMesh:
                 z = mesh.vertices[mesh.loops[li].vertex_index].co.z
                 contact = .82 + .18 * min(1, z/.45)
                 colors.data[li].color = (*(c*contact for c in COLORS[color]), 1)
+        slots = [PAINTS.get(color, 0) for color, _ in self.finishes]
+        if self.masked or any(slots):
+            for slot in sorted(set(slots)):
+                _variation.paint(mesh, slot, [i for i, s in enumerate(slots) if s == slot])
         return bpy.data.objects.new(name, mesh)
 
 
@@ -210,34 +220,37 @@ def hydrant_marker(mesh):
 
 
 def ironwork(mesh, kind):
+    # Painted (palette family railing): the iron slot 1, the finials and brackets slot 2.
     if kind in ("end", "corner"):
         mesh.rectangular(0,0,[(0,.16,.16),(.055,.16,.16),(.085,.105,.105),(1.18,.105,.105),
-                              (1.214,.14,.14),(1.248,.14,.14),(1.281,.012,.012)],"iron",.014)
+                              (1.214,.14,.14),(1.248,.14,.14),(1.281,.012,.012)],"paint1",.014)
         if kind == "corner":
             for z in (.19,.97):
-                mesh.box(-.071,0,z,.075,.058,.049,"edge",.006)
-                mesh.box(0,-.071,z,.058,.075,.049,"edge",.006)
+                mesh.box(-.071,0,z,.075,.058,.049,"paint2",.006)
+                mesh.box(0,-.071,z,.058,.075,.049,"paint2",.006)
         return
     gate = kind == "gate"
     for z in (.16,.90,1.08) if gate else (.19,.97):
-        mesh.box(0,0,z,2,.053,.041,"iron",.008)
+        mesh.box(0,0,z,2,.053,.041,"paint1",.008)
     for i in range(15):
         x = -.925 + i*.132
         top = 1.19 + (.115*(1-abs(x)) if gate else 0)
-        mesh.box(x,0,.14,.025,.026,top-.14,"iron")
-        mesh.rectangular(x,0,[(top-.022,.022,.022),(top+.015,.045,.029),(top+.076,.006,.007)],"edge")
+        mesh.box(x,0,.14,.025,.026,top-.14,"paint1")
+        mesh.rectangular(x,0,[(top-.022,.022,.022),(top+.015,.045,.029),(top+.076,.006,.007)],"paint2")
     for x in ((-.969,.969) if gate else (0,)):
-        mesh.rectangular(x,0,[(0,.06,.073),(.055,.06,.073),(.078,.039,.043),(1.065,.039,.043)],"iron",.006)
+        mesh.rectangular(x,0,[(0,.06,.073),(.055,.06,.073),(.078,.039,.043),(1.065,.039,.043)],"paint1",.006)
     if gate:
-        mesh.box(.835,.039,.985,.18,.044,.032,"edge",.006)
+        mesh.box(.835,.039,.985,.18,.044,.032,"paint2",.006)
 
 
 def bollard(mesh, kind):
+    # black: painted body and collar (palette family bollard, slot 1); keep-left: a standard sign, fixed colours
     if kind == "black":
         mesh.lathe(0,0,[(0,.112),(.046,.112),(.067,.093),(.114,.077),(.697,.062),(.738,.082),
-                        (.779,.083),(.806,.077),(.859,.035),(.869,.019)],"iron",10)
-        mesh.lathe(0,0,[(.712,.078),(.739,.084),(.756,.084)],"edge",10)
+                        (.779,.083),(.806,.077),(.859,.035),(.869,.019)],"paint1",10)
+        mesh.lathe(0,0,[(.712,.078),(.739,.084),(.756,.084)],"paint1",10)
         return
+    mesh.masked = True
     mesh.rectangular(0,0,[(0,.38,.28),(.065,.38,.28),(.10,.302,.211)],"ink",.052)
     mesh.rectangular(0,0,[(.075,.292,.203),(.64,.319,.209),(.771,.298,.186),(.810,.202,.143)],"yellow",.06)
     for r, y, color in ((.126,.113,"white"),(.114,.115,"blue")):
