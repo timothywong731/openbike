@@ -404,6 +404,7 @@ def build(name,p,far):
         import civic
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
+                   "portcullis-house": __import__("westminster_portcullis_house").portcullis,
                    "nova-south": civic.nova}
         if name.startswith('quadrant-'):
             civic.quadrant(m, p, name)
