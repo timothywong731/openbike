@@ -403,6 +403,7 @@ def build(name,p,far):
         prism(m,ring,p["ground"]-1.8,p["eaves"],p["wall"])
         import civic
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
+                   "ten-downing": __import__("whitehall_ten_downing").ten_downing,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
                    "nova-south": civic.nova}
         if name.startswith('quadrant-'):
