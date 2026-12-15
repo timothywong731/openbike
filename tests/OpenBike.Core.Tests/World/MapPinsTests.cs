@@ -4,37 +4,6 @@ namespace OpenBike.Core.Tests.World;
 
 public class MapPinsTests
 {
-    // 1 px a metre, centred on (1000, 2000) in a 200 x 100 view: (e, n) is at (e - 900, 2050 - n) on screen.
-    static readonly MapView View = new(1000, 2000, 1, 200, 100);
-    static readonly Destination[] Pins = [
-        new("a", "A", 1000, 2000, 3, null),  // (100, 50)
-        new("b", "B", 1010, 2000, 1, null),  // (110, 50)
-        new("c", "C", 900, 2040, 2, null),   // (0, 10)
-    ];
-
-    [Fact]
-    public void HitTestPicksTheNearestPinInReach()
-    {
-        Assert.Equal(0, MapPins.HitTest(Pins, View, 102, 50));
-        Assert.Equal(1, MapPins.HitTest(Pins, View, 108, 51));
-        Assert.Equal(2, MapPins.HitTest(Pins, View, 3, 12));
-    }
-
-    [Fact]
-    public void HitTestMissesBeyondTheRadiusAndSlop()
-    {
-        Assert.Equal(-1, MapPins.HitTest(Pins, View, 150, 90));
-        Assert.Equal(-1, MapPins.HitTest(Pins, View, 110, 50 + MapPins.RadiusPx(1) + 6.5)); // B is small
-        Assert.Equal(0, MapPins.HitTest(Pins, View, 100, 50 + MapPins.RadiusPx(3) + 5.5));  // A is large
-    }
-
-    [Fact]
-    public void HitTestPrefersTheMoreImportantOnATie()
-    {
-        Destination[] same = [new("x", "X", 1000, 2000, 1, null), new("y", "Y", 1000, 2000, 3, null)];
-        Assert.Equal(1, MapPins.HitTest(same, View, 100, 50));
-    }
-
     [Fact]
     public void ImportantPinsAreLargerAndNamedSooner()
     {
@@ -43,5 +12,50 @@ public class MapPinsTests
         Assert.False(MapPins.Named(2, 1));
         Assert.True(MapPins.Named(2, 3));
         Assert.False(MapPins.Named(1, 6));
+    }
+
+    [Fact]
+    public void OnlyThePrincipalPinsShowOnTheWholeMap()
+    {
+        Assert.True(MapPins.Shown(3, 1));
+        Assert.False(MapPins.Shown(2, 1.5));
+        Assert.True(MapPins.Shown(2, 2));
+        Assert.False(MapPins.Shown(1, 3));
+        Assert.True(MapPins.Shown(1, 4));
+    }
+
+    [Fact]
+    public void ClusterGroupsCrowdedPointsUnderTheMostImportant()
+    {
+        (double, double, int)[] pts = [(0, 0, 1), (10, 0, 3), (100, 0, 2), (25, 0, 2)];
+        var g = MapPins.Cluster(pts, 18);
+        Assert.Equal(2, g.Length);
+        Assert.Equal(1, g[0].Lead);
+        Assert.Equal([1, 0, 3], g[0].Members); // 25 is 15 from the lead
+        Assert.Equal(2, g[1].Lead);
+        Assert.Equal([2], g[1].Members);
+    }
+
+    [Fact]
+    public void ScreenHitTestPicksTheNearestMarkInReach()
+    {
+        (double, double, double)[] marks = [(0, 0, 5), (20, 0, 11)];
+        Assert.Equal(1, MapPins.HitTest(marks, 14, 0));
+        Assert.Equal(0, MapPins.HitTest(marks, 4, 0));
+        Assert.Equal(-1, MapPins.HitTest(marks, 0, 40));
+    }
+
+    [Fact]
+    public void StepGoesToTheNearestPinThatWay()
+    {
+        Destination[] p = [new("w", "W", 0, 0, 3, null), new("o", "O", 100, 0, 3, null), new("e", "E", 300, 0, 3, null),
+            new("ne", "NE", 150, 200, 3, null), new("x", "X", 120, 0, 1, null)];
+        bool All(int i) => i != 4;
+        Assert.Equal(2, MapPins.Step(p, 1, 1, All));   // NE is nearer but 200 north: 50 + 600 > 200
+        Assert.Equal(0, MapPins.Step(p, 1, -1, All));
+        Assert.Equal(-1, MapPins.Step(p, 2, 1, All));  // nothing further east
+        Assert.Equal(4, MapPins.Step(p, 1, 1, _ => true));
+        Assert.Equal(0, MapPins.Step(p, -1, 1, All));
+        Assert.Equal(2, MapPins.Step(p, -1, -1, All));
     }
 }
