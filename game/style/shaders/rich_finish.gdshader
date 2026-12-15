@@ -11,6 +11,8 @@ uniform float specular = 0.5;
 uniform bool glazing = false;
 // a structure's pale grey faces are concrete (the asphalt scan's fine aggregate), not ashlar; its dark paint and steel keep their finish
 uniform bool structure = false;
+uniform bool flood = false; // a landmark's walls: floodlit at night (NightLights, HeritageDressing.StoneFinish)
+#include "res://style/shaders/night.gdshaderinc"
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 world_p;
 varying vec3 world_n;
@@ -54,6 +56,14 @@ void fragment() {
 		NORMAL = rich_view(VIEW_MATRIX, nn);
 	}
 	ALBEDO = c;
+	if (night_darkness > 0.0 && flood) {
+		if (!glazing) EMISSION = c * night_flood(normalize(world_n), world_p.y - base_y) * night_darkness * 0.75;
+		else { // a landmark's windows: about a third lit warm, a window (a 2.4 by 3.6 m cell) at a time
+			vec3 cell = floor(world_p / vec3(2.4, 3.6, 2.4));
+			float lit = step(night_hash(cell.xz + cell.y * vec2(7.1, 3.3)), 0.33);
+			EMISSION = vec3(1.0, 0.68, 0.36) * lit * night_darkness * 1.3;
+		}
+	}
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = spec;

@@ -334,6 +334,12 @@ public static class SceneryBuilder {
       rowGap: racks.Count == 0 ? null : (e, n) => racks.Any(r => StreetFurniture.InRowGap(e, n, r.A, r.B)));
     if (mouthDrops > 0) GD.Print($"[street] chunk {c.Id}: {mouthDrops} lamps, bins, benches or railings kept out of crossing mouths");
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
+    if (chunk.Area == WorldLoader.NetworkArea) {   // the cheering crowds along the roads (1.5): on the pavement, off other roads and buildings
+      var clearOfBuildings = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
+      RoadsideCrowd.Chunk(steps, edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], c, hm, Inside,
+        (e, n) => carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4]),
+        lamps, oe, on, WorldDetailLevel.For(App.I.Settings.WorldDetail).Spectators / 4, banners);
+    }
     var props = Planting.Props(oe, on, lamps, benches, bins);
     // OSM's post boxes, bus stops, cycle docks and signs first: the high streets' generated dressing and the planting keep off them
     var streetKit = new LineIndex();
@@ -662,10 +668,11 @@ public static class SceneryBuilder {
                 if (!urbanLooks.TryGetValue(lightKey, out var looks)) urbanLooks[lightKey] = looks = [];
                 looks.Add(StreetKit.Custom(PropVariation.For("lamp", le, ln, new PropContext(StreetKit.Palette.Value))));
                 took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos); kerbLamps.Add((pos, street ? BasketLampR : LampR));
+                NightLights.Lamp(pos + Vector3.Up * (kit.Urban[model].GetAabb().End.Y - 0.5f) - face.Z * (street ? 0.8f : 0)); // its pool of light at night
                 if (street) streetLamps?.Add(new Transform3D(face, pos));
                 if (slid) mallSlides++;
               }
-            } else if (Keep(lights, Tile(pos.X, pos.Z), light, LampR)) { lamps?.Add(pos); kerbLamps.Add((pos, LampR)); }
+            } else if (Keep(lights, Tile(pos.X, pos.Z), light, LampR)) { lamps?.Add(pos); kerbLamps.Add((pos, LampR)); NightLights.Lamp(pos + Vector3.Up * (kit.LightBox.End.Y - 0.5f)); }
             // banners: The Mall's flags on every post; M1's on the post nearest each 120 m mark (posts are 35 m apart, so exactly one is
             // within 17.5 m), on straights only
             if (banners && (mall && (dressed is null || !kit.Urban.ContainsKey("flagpole")) || loop && Math.Abs(nextLight - Math.Round(nextLight / 120) * 120) < 17.5 && line.TurnRad(nextLight, 30) < 0.1)) Keep(flags, Tile(pos.X, pos.Z), light * onPost);

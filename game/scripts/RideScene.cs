@@ -50,6 +50,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   taps a way's first card and prints the goal it set.
 //   --bots-shot <n>: n made-up computer riders round the rider (BotRiders.Fake), drawn by BotRiders; with --hud-shot or --perf.
 //   Computer riders follow the settings' Ride with (--settings-path; RideSceneBots.cs).
+//   --cameo-shot <dir> [--cameo-only id,id]: destination cameo renders (RideSceneCameos.cs).
 // Screenshots (M1's single-loop world): -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|traffic|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -90,6 +91,7 @@ public partial class RideScene : Node3D {
     if (_perf) RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true); // the GPU's share of a frame (Perf)
 
     (_env, _) = RideLook.Build(this, App.I.Settings); // the environment, the sun and the viewport's AA from the Graphics and Time of day settings
+    AddChild(new NightLights()); // lit windows, floodlit landmarks, lamp pools: from the time of day's darkness (nothing by day)
     _cam = new ChaseCamera { Near = 0.2f, Far = 6000f, Fov = 70f };
     AddChild(_cam);
 
@@ -129,6 +131,7 @@ public partial class RideScene : Node3D {
       AddChild(_gantry);
       if ((_crowd = Crowd.Build(_life, world, track!, heightAt, detail.Spectators, arch, _netLife is null ? null : _netLife.Standable)) is not null) AddChild(_crowd);
     }
+    if (_netLife is not null) AddChild(new RoadsideCheer(() => _ambient)); // the roadside crowds (built with the chunks) cheer the rider past
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");
@@ -140,6 +143,7 @@ public partial class RideScene : Node3D {
     if (Arg(args, "--hud-at-m") is { } am) _hudAtM = double.Parse(am, System.Globalization.CultureInfo.InvariantCulture);
     if (Arg(args, "--hud-turn") is { } ht) _hudTurn = Enum.Parse<TurnChoice>(ht);
     if (Arg(args, "--hud-uturn-at-m") is { } um) _hudUTurnAtM = double.Parse(um, System.Globalization.CultureInfo.InvariantCulture);
+    if (Arg(args, "--cameo-shot") is { } cameoDir) { StartCameos(cameoDir, args); return; } // RideSceneCameos.cs
     if (_palaceView is null && _shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -744,6 +748,7 @@ public partial class RideScene : Node3D {
 
   public override void _Process(double delta) {
     if (_palaceView is not null && _perf) { Perf(delta); return; }
+    if (_cameos is not null) { CameoFrame(); return; }
     if (_session is not null) {
       var t0 = Time.GetTicksUsec(); RideFrame(delta); _rideMs = (Time.GetTicksUsec() - t0) / 1000.0;
       if (_perf) Perf(delta);

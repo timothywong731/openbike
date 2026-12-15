@@ -97,7 +97,7 @@ public partial class Crowd : Node3D {
     return crowd;
   }
 
-  static Mesh Spectator(string body) {
+  internal static Mesh Spectator(string body) {
     var scene = GD.Load<PackedScene>($"{People.Dir}spectator-{body}.glb").Instantiate<Node3D>();
     var mesh = scene.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First().Mesh;
     scene.Free();

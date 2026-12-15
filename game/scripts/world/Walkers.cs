@@ -90,11 +90,12 @@ public partial class Walkers : Node3D {
   }
 
   /// <summary>Network mode: walkers on the paths of the chunks loaded now (NetworkLife; Rebind as they change), heights from the chunks.
-  /// Null when there are no paths near the start or the count is 0.</summary>
-  public static Walkers? Network(FootpathNet net, Func<double, double, double> height, Origin o, int count, Vector3 near) {
+  /// Null when there are no paths near the start or the count is 0. <paramref name="busy"/>: more places crowds gather (local centre,
+  /// radius): the high streets' pavements, so they are busier than the parks and the side streets.</summary>
+  public static Walkers? Network(FootpathNet net, Func<double, double, double> height, Origin o, int count, Vector3 near, IEnumerable<(V2 At, float R)>? busy = null) {
     if (count <= 0) return null;
     var rng = new Random();
-    var landmarks = Pedestrians.London.Select(l => { var v = WorldFrame.ToLocal(l.E, l.N, 0, o.E, o.N); return (new V2(v.X, v.Z), (float)l.RadiusM); }).ToArray();
+    var landmarks = Pedestrians.London.Select(l => { var v = WorldFrame.ToLocal(l.E, l.N, 0, o.E, o.N); return (new V2(v.X, v.Z), (float)l.RadiusM); }).Concat(busy ?? []).ToArray();
     var sim = new Pedestrians(net, count, new V2(near.X, near.Z), rng, landmarks); // crowds gather at the landmarks
     GD.Print($"[walkers] {sim.Figures.Count} people ({sim.Walkers.Count(w => w.Pair)} pairs) on {net.Count} streamed paths near the start");
     return sim.Figures.Count == 0 ? null : new Walkers(sim, height, o.E, o.N, rng) { _palace = PalaceDressing.Available };

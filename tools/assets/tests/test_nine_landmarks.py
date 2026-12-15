@@ -59,7 +59,8 @@ def test_footprint_height_finish_and_budget(name):
     gltf, _ = _glb_helpers.read(path)
     assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"])
     mesh = glb_inspect.combine(glb_inspect.load(path))
-    budget = 22000 if name in ("foreign-office", "defence-main") else 15500 if name == "quadrant-north" else 15000
+    budget = 22000 if name in ("foreign-office", "defence-main", "treasury", "cabinet-office") else 15500 if name == "quadrant-north" else 15000
+    budget = (plot or {}).get("budget", budget)
     assert len(mesh.faces) <= budget
     v = mesh.vertices
     assert np.isfinite(v).all()
@@ -72,3 +73,12 @@ def test_footprint_height_finish_and_budget(name):
             assert np.min(np.hypot(v[:, 0] - east, v[:, 2] + north)) < .03
     else:
         assert max(v[:, 1]) == pytest.approx(h, abs=.35 if name in GLAZED_ROOFS else .1)
+
+
+def test_supreme_court_tower_and_glazing():
+    """The tower's turrets reach the DSM crown (38.5 m OD); the recessed windows are on the glazing material (rich materials, night)."""
+    path = ASSETS / "models/landmarks/supreme-court.glb"
+    gltf, _ = _glb_helpers.read(path)
+    assert {"District Stone", "Heritage Window"} <= {m["name"] for m in gltf["materials"]}
+    v = glb_inspect.combine(glb_inspect.load(path)).vertices
+    assert 38.3 <= max(v[:, 1]) <= 41

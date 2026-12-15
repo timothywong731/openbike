@@ -94,7 +94,7 @@ def test_retry_5xx_then_ok_and_4xx_stops(tmp_path, monkeypatch, capsys):
 
 def test_real_toml_is_valid():
     es = g.load_entries(Path(__file__).parent.parent / "sfx.toml")
-    assert len(es) == 33 and len({e["id"] for e in es}) == 33
+    assert len(es) == 36 and len({e["id"] for e in es}) == 36
 
 
 def test_to_mono_averages_interleaved_stereo():

@@ -60,6 +60,12 @@ From 2026-12-08 to 2026-12-11 the sounds lived in an encrypted archive (`content
 media should be plain files so contributors can work on them. Commits from before 2026-12-08 were rewritten then, so old SHAs in
 notes no longer resolve.
 
+## 2026-12-15 weather beds
+
+`rain_loop`, `wind_strong_loop` and `snow_hush_loop` (entries at the end of `sfx.toml`) were generated with `generate.py` into
+`content/sfx-raw/2026-12-15/` and mastered with `master.py IN OUT --loop --even-bands` (rain and snow also `--crest 12`). Prompts in
+`game/assets/SOURCES.md`.
+
 ## Music (`music.py`, `music.toml`)
 
     python tools/sfx/music.py generate [--areas a,b] [--max-minutes 58] [--env PATH] [--raw DIR]

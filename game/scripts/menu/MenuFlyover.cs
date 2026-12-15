@@ -97,7 +97,7 @@ public partial class MenuFlyover : Node {
     GD.Print($"[flyover] stopped making in {sw.Elapsed.TotalMilliseconds:0} ms");
   }
 
-  string Key => $"{App.I.Settings.WorldDetail}/{App.I.Settings.TimeOfDay}";
+  string Key => $"{App.I.Settings.WorldDetail}/{App.I.Settings.TimeOfDay}/{App.I.Settings.Weather}";
   bool Enabled => !_devOff && !_broken && App.I.Settings.MenuFlyover && App.I.World.Chunks is not null;
   bool Wanted => Enabled && _rides == 0 && Views.Exists(v => v.IsVisibleInTree());
 
@@ -193,6 +193,7 @@ public partial class MenuFlyover : Node {
       var look = new Node3D { Name = "Look" }; _vp.AddChild(look);
       var (env, _) = RideLook.Build(look, App.I.Settings);
       Haze(env.Environment);
+      look.AddChild(new NightLights()); // the night's lit windows and floodlights (nothing by day)
       _vp.AddChild(_cam = new Camera3D { Name = "Drone", Near = 1f, Far = 4000f, Current = true });
       Aim(_dir.Pose);
     }));
@@ -205,7 +206,8 @@ public partial class MenuFlyover : Node {
 
   // The menu's haze: denser and nearer than a ride's (a rider sees down streets; a drone sees over the roofs to where the chunks end).
   static void Haze(Godot.Environment env) {
-    env.FogDepthBegin = 150; env.FogDepthEnd = 1100; env.FogDensity = Math.Max(env.FogDensity, 0.9f);
+    env.FogDepthBegin = Math.Min(env.FogDepthBegin, 150); env.FogDepthEnd = Math.Min(env.FogDepthEnd, 1100); // a fog's own nearer haze stays
+    env.FogDensity = Math.Max(env.FogDensity, 0.9f);
   }
 
   Vector2I RenderSize() => (Vector2I)((Vector2)GetWindow().Size * RenderScale).Max(new Vector2(64, 64));

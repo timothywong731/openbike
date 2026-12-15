@@ -5,7 +5,7 @@ using OpenBike.Core.Session;
 namespace OpenBike.Core.World;
 
 /// <summary>How much sky, route dressing and people a World detail setting (AppSettings.WorldDetail) draws.</summary>
-/// <param name="Walkers">People on the footpaths (pairs count two).</param>
+/// <param name="Walkers">People on the footpaths and pavements (pairs count two), raised in 1.5: London's streets looked empty.</param>
 /// <param name="Spectators">The crowd at the start/finish gantry.</param>
 /// <param name="Oncoming">Cars driving the oncoming lane round the rider.</param>
 /// <param name="Parked">Cars parked at the left kerb.</param>
@@ -24,10 +24,10 @@ public sealed record WorldDetailLevel(int Clouds, int Flocks, bool Banners, int 
   }
 
   public static WorldDetailLevel For(string? setting) => IndexOf(setting) switch {
-    0 => new(15, 1, false, 12, 12, 3, 6, 10, 2),
-    1 => new(25, 3, true, 25, 24, 5, 9, 15, 4),
-    3 => new(50, 5, true, 40, 40, 8, 12, 20, 6), // Ultra: High's life, a fuller sky
-    _ => new(40, 5, true, 40, 40, 8, 12, 20, 6),
+    0 => new(15, 1, false, 20, 12, 3, 6, 10, 2),
+    1 => new(25, 3, true, 40, 24, 5, 9, 15, 4),
+    3 => new(50, 5, true, 90, 40, 8, 12, 20, 6), // Ultra: High's life, a fuller sky
+    _ => new(40, 5, true, 70, 40, 8, 12, 20, 6),
   };
 }
 

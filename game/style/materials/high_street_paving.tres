@@ -5,6 +5,11 @@
 [sub_resource type="Shader" id="Yorkstone"]
 code = "shader_type spatial;
 #include \"res://style/shaders/rich.gdshaderinc\"
+// Weather and light (RideLook from LightRig): ground_lift scales the bounce lift (1 by day, low by moonlight), weather_wet darkens
+// and glosses wet ground, weather_snow whitens it.
+global uniform float ground_lift;
+global uniform float weather_wet;
+global uniform float weather_snow;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 stone : source_color = vec3(0.53, 0.51, 0.50); // York stone, as the terrain's paving (docs/art/surfaces.md)
 uniform float shade_lift = 0.6; // the ground's bounce into the shade (road.tres)
@@ -32,8 +37,10 @@ void fragment() {
 		ROUGHNESS = mix(0.75, 1.0, r.roughness);
 		NORMAL = rich_view(VIEW_MATRIX, r.normal);
 	}
-	EMISSION = ALBEDO * lift_tint * shade_lift;
-	SPECULAR = 0.20;
+	ALBEDO = mix(ALBEDO, vec3(0.80, 0.82, 0.86), weather_snow * 0.35) * (1.0 - 0.4 * weather_wet);
+	ROUGHNESS = mix(ROUGHNESS, 0.15, weather_wet);
+	EMISSION = ALBEDO * lift_tint * shade_lift * ground_lift;
+	SPECULAR = mix(0.20, 0.5, weather_wet);
 }
 "
 

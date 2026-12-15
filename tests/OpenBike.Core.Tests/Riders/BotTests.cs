@@ -7,6 +7,9 @@ using static OpenBike.Core.Riders.BotType;
 
 namespace OpenBike.Core.Tests.Riders;
 
+// Sim60Min_Under5s times wall-clock work, so the class runs alone after the parallel tests (the 1.5 suite's heavier world tests starved it).
+[CollectionDefinition("Timed", DisableParallelization = true)] public class TimedCollection;
+[Collection("Timed")]
 public class BotTests(ITestOutputHelper output) {
   const double Loop = 6000, Bike = DraftModel.BikeLengthM, Body = 0.6, Dt = 0.05;
   static readonly RoutePlan Plan = new("t", "Test loop", [("e", 1)], Loop);

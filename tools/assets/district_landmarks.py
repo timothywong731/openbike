@@ -403,8 +403,21 @@ def build(name,p,far):
         prism(m,ring,p["ground"]-1.8,p["eaves"],p["wall"])
         import civic
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
+                   "treasury": __import__("whitehall_treasury").treasury,
+                   "old-war-office": __import__("whitehall_old_war_office").build,
+                   "ten-downing": __import__("whitehall_ten_downing").ten_downing,
+                   "new-scotland-yard": __import__("whitehall_curtis_green").curtis_green,
+                   "mansion-house": __import__("detail_mansion_house").mansion_house,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
+                   "banqueting-house": __import__("whitehall_banqueting_house").build,
+                   "portcullis-house": __import__("westminster_portcullis_house").portcullis,
+                   "supreme-court": __import__("westminster_supreme_court").supreme_court,
+                   "methodist-hall": __import__("_westminster_methodist_hall").methodist_hall,
+                   "victoria-palace": __import__("detail_victoria_palace").victoria_palace,
+                   "westminster-cathedral": __import__("detail_westminster_cathedral").cathedral,
+                   "staple-inn": __import__("detail_staple_inn").staple_inn,
                    "nova-south": civic.nova}
+        bespoke["cabinet-office"] = __import__("whitehall_cabinet_office").cabinet_office
         if name.startswith('quadrant-'):
             civic.quadrant(m, p, name)
             return m
@@ -434,5 +447,6 @@ if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     for name, plot in PLOTS.items():
         if not only or name in only:
-            budget = 22000 if name in ("foreign-office", "defence-main") else 15500 if name == "quadrant-north" else 15000
+            budget = 22000 if name in ("foreign-office", "defence-main", "treasury", "cabinet-office") else 15500 if name == "quadrant-north" else 15000
+            budget = plot.get("budget", budget)
             export(name, build(name, plot, False), budget, 0)

@@ -196,7 +196,7 @@ public partial class RiderAvatar : Node3D {
   protected virtual StandardMaterial3D NewMat(Color c) => Paint(new StandardMaterial3D { Roughness = 0.7f }, c);
 
   /// <summary>The ride's light (the Time of day setting): how far a rider's colours are darkened and its shade lifted.</summary>
-  internal static LightRig Light => LightRig.For(App.I?.Settings.TimeOfDay);
+  internal static LightRig Light => App.I is { } app ? LightRig.Of(app.Settings) : LightRig.For(null);
 
   /// <summary>The bike's own colours (frame, tyres, metal): authored, never lifted.</summary>
   internal static bool Bike(Color c) => c == Frame || c == Tyre || c == Metal;

@@ -26,7 +26,7 @@ PALETTE = dict(
     spire="4e5560", bgreen="5b8a70", bgreen2="6f9c82", lgreen="5f9a87", granite="a59e94", asphalt="807579",
     bsoffit="3e4743", paving="a9a49a", lglass="d6c9a2", ewhite="dedbd4", eglass="8fa7b0", econc="a49d92",
     portland="d3c6af", chroof="7a4636", copper="6fa48f", chwin="4a5258",
-    abstone="d3c8ae", abshade="b7aa90", abtrim="dfd5bd", abroof="8f9599", abwin="3b4349", abclock="2f3557")
+    abstone="d3c8ae", abshade="b7aa90", abtrim="dfd5bd", abroof="b0aeb7", abwin="3b4349", abclock="2f3557")
 
 
 class Kit(KitMesh):
@@ -768,7 +768,39 @@ def lancets(m, p, u, L, n, z0, spring, crown, frac=.5, color="abwin", a0=0.0):
     step = L / n
     for i in range(n):
         a = a0 + (i + .5) * step
-        m.plate(p, u, arch(a - frac * step / 2, a + frac * step / 2, z0, spring, crown), -.1, .08, color)
+        opening(m, p, u, a - frac * step / 2, a + frac * step / 2, z0, spring, crown, w=.22, glass=color)
+
+
+def head(a0, a1, spring, crown, a):
+    """The height of a pointed head (arch's straight-sided point) over a, between its jambs a0 and a1."""
+    mid = (a0 + a1) / 2
+    return spring + (crown - spring) * (1 - abs(a - mid) / (mid - a0))
+
+
+def opening(m, p, u, a0, a1, z0, spring, crown, lights=2, transoms=(), glass="abwin", lit=True, w=.3, d=.32):
+    """A recessed pointed opening (1.5): the glass set back just proud of the wall's face (on the glazing material when lit, so the
+    rich glass and the night windows take it) inside a stone surround standing d out of the wall: jambs, a sill and a hood over the
+    point; mullions run up into the head as its tracery and transoms cross the lights. Every front lies on its own plane (glass .03,
+    transoms .13, mullions .16, jambs d, the sill d + .04, the hood d + .06), so none z-fights; backs are buried in the wall."""
+    e, mid = .06, (a0 + a1) / 2
+    m.plate(p, u, arch(a0 - e, a1 + e, z0 - e, spring, crown + e), -.1, .03, glass, sheen=lit)
+    for j0, j1 in ((a0 - w, a0), (a1, a1 + w)):
+        m.obox(p, u, j0, j1, -.1, d, z0 - .15, spring + .12, "abtrim", open=True)
+    m.obox(p, u, a0 - w - .1, a1 + w + .1, -.1, d + .04, z0 - .3, z0, "abtrim", open=True)
+    # the hood: a label a little wider than the jambs (so no side shares their plane), its halves crossing at the point by 1 cm a
+    # side and standing 2 cm apart, so they share no vertex or face
+    h, o = w * 1.5, w + .03
+    m.plate(p, u, [(a0 - o, spring), (a0, spring), (mid + .01, crown), (mid + .01, crown + h), (a0 - o, spring + h)], -.1, d + .06,
+            "abtrim")
+    m.plate(p, u, [(mid - .01, crown + h), (mid - .01, crown), (a1, spring), (a1 + o, spring), (a1 + o, spring + h)], -.1, d + .08,
+            "abtrim")
+    t = min(.11, (a1 - a0) / lights * .12)
+    for k in range(1, lights):
+        a = a0 + k * (a1 - a0) / lights
+        m.plate(p, u, [(a - t, z0 - .05), (a + t, z0 - .05), (a + t, head(a0, a1, spring, crown, a + t) - .02),
+                       (a - t, head(a0, a1, spring, crown, a - t) - .02)], -.1, .16, "abtrim")
+    for z in transoms:
+        m.obox(p, u, a0 - .02, a1 + .02, -.1, .13, z - .09, z + .09, "abtrim", open=True)
 
 
 def lean_to(m, x0, x1, y_in, y_out, z_in, z_out, color="abroof"):
@@ -796,20 +828,28 @@ def abbey_tower(m, x0, x1, y0, y1, north):
                 for k in range(4):
                     a = k * math.pi / 2 + math.pi / 4
                     m.spike((c[0] + 1.0 * math.cos(a), c[1] + 1.0 * math.sin(a)), .14, 66.8, 68.4, "abtrim")
+                for z in (68.3, 69.6):   # crockets up the spire's eight arrises (1.5)
+                    r = .7 * (71.2 - z) / 3.7
+                    for k in range(8):
+                        a = k * math.tau / 8
+                        m.spike((c[0] + r * math.cos(a), c[1] + r * math.sin(a)), .09, z, z + .45, "abtrim")
     for p, u, L in sides4((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2):
+        if not lod:
+            for a in (L * .3, L * .5, L * .7):   # the parapet's pinnacles between the corner turrets (1.5)
+                m.spike(at(p, u, a, .12), .17, 64.4, 66.3, "abtrim")
         if u[1] == 0 and abs(p[1]) < 10:   # the face against the nave
             continue
         mid = L / 2
         # the belfry's louvred two-light opening and the windows below it
-        m.plate(p, u, arch(mid - 1.9, mid + 1.9, 50.2, 57.8, 60.6), -.1, .08, "abwin")
+        opening(m, p, u, mid - 1.9, mid + 1.9, 50.2, 57.8, 60.6, transoms=(54.0,), lit=False, w=.25)   # louvres, unlit
         if lod:
             continue
-        m.plate(p, u, [(mid - .12, 50.35), (mid + .12, 50.35), (mid + .12, 59.4), (mid - .12, 59.4)], -.1, .16, "abtrim")
         for z0 in (32.6, 40.8, 49.2):
             m.obox(p, u, .2, L - .2, -.1, .3, z0, z0 + .55, "abtrim", open=True)
         for a in (L * .22, L * .78):
             m.obox(p, u, a - .3, a + .3, -.1, .24, 33.2, 62.6, "abtrim", open=True)   # panel buttresses
-        m.plate(p, u, arch(mid - 1.5, mid + 1.5, 19.5, 28.6, 31.4), -.1, .08, "abwin")
+        if u != (0, 1):   # not the east face, buried in the aisle's roof
+            opening(m, p, u, mid - 1.5, mid + 1.5, 19.5, 28.6, 31.4, transoms=(24.0,))
         if u == (0, -1):   # the west faces: the clock on the north tower, a roundel on the south
             ring = [(mid + 1.75 * math.cos(t * math.tau / 16), 45.0 + 1.75 * math.sin(t * math.tau / 16)) for t in range(16)]
             dial = [(mid + 1.45 * math.cos(t * math.tau / 16), 45.0 + 1.45 * math.sin(t * math.tau / 16)) for t in range(16)]
@@ -856,22 +896,33 @@ def abbey(lod):
         (x0, y0), (x1, y1) = HENRY7[i], HENRY7[(i + 1) % n]
         L = math.hypot(x1 - x0, y1 - y0)
         if not lod and L > 2.2 and x0 > 46.5 and x1 > 46.5:
-            m.obox((x0, y0), ((x1 - x0) / L, (y1 - y0) / L), .45, L - .45, -.1, .07, 6.5, 23.5, "abwin", open=True)
+            u = ((x1 - x0) / L, (y1 - y0) / L)
+            m.obox((x0, y0), u, .45, L - .45, -.1, .07, 6.5, 23.5, "abwin", sheen=True, open=True)
+            for k in (1, 2):   # its mullions and transoms (1.5)
+                a = .45 + (L - .9) * k / 3
+                m.obox((x0, y0), u, a - .08, a + .08, -.1, .16, 6.4, 23.6, "abtrim", open=True)
+            for z in (12.2, 17.9):
+                m.obox((x0, y0), u, .43, L - .43, -.1, .13, z - .08, z + .08, "abtrim", open=True)
     # the west front: the towers, the great west window under the gable, the porch and its door
     abbey_tower(m, -78.2, -69.2, 5.5, 15.6, True)
     abbey_tower(m, -78.2, -69.2, -15.6, -5.5, False)
     west = ((-78.0, 6.6), (0, -1))
-    m.plate(*west, arch(2.6, 10.6, 17.5, 31.2, 37.6), -.1, .08, "abwin")
+    opening(m, *west, 2.6, 10.6, 17.5, 31.2, 37.6, lights=6, transoms=(21.6, 25.8), w=.4, d=.45)   # the great west window
+    for k in range(8):   # the niches of the west front over the porch
+        a = 2.45 + k * 1.1
+        opening(m, *west, a, a + .6, 14.0, 15.9, 16.6, lights=1, glass="abshade", lit=False, w=.14, d=.24)
     m.obox(*west, .2, 13.0, -.1, .3, 34.0, 35.0, "abtrim", open=True)
     m.box2(-80.3, -77.6, -6.0, 6.0, base(), 13.6, "abshade")
-    m.plate((-80.3, 6.0), (0, -1), arch(3.8, 8.2, 3.2, 8.4, 11.2), -.1, .08, "abwin")
+    opening(m, (-80.3, 6.0), (0, -1), 3.8, 8.2, 3.2, 8.4, 11.2, lights=2, lit=False, w=.5, d=.5)   # the west door
+    for a in (1.2, 2.3, 9.1, 10.2):   # the porch's niches either side of it
+        opening(m, (-80.3, 6.0), (0, -1), a, a + .6, 5.0, 8.6, 9.4, lights=1, glass="abshade", lit=False, w=.14, d=.24)
     # the north transept's front: its rose under the gable, the porches below, the turrets either side
     front = ((10.2, 35.4), (-1, 0))
     rose = [(7.2 + 4.8 * math.cos(t * math.tau / 24), 36.2 + 4.8 * math.sin(t * math.tau / 24)) for t in range(24)]
-    m.plate(*front, rose, -.1, .08, "abwin")
-    m.plate(*front, arch(4.9, 9.5, 3.5, 11.2, 14.6), -.1, .08, "abwin")
-    m.plate((-3.8, 35.9), (-1, 0), arch(2.3, 4.3, 3.5, 9.0, 11.2), -.1, .08, "abwin")
-    m.plate((18.6, 36.0), (-1, 0), arch(2.2, 6.6, 3.5, 9.6, 12.6), -.1, .08, "abwin")
+    m.plate(*front, rose, -.1, .08, "abwin", sheen=True)
+    opening(m, *front, 4.9, 9.5, 3.5, 11.2, 14.6, lit=False, w=.45, d=.4)   # the portals, recessed in their orders (1.5)
+    opening(m, (-3.8, 35.9), (-1, 0), 2.3, 4.3, 3.5, 9.0, 11.2, lights=1, lit=False, w=.3)
+    opening(m, (18.6, 36.0), (-1, 0), 2.2, 6.6, 3.5, 9.6, 12.6, lit=False, w=.3)
     for c, r, top, tip in (((-4.4, 35.6), 1.4, 46.2, 54.0), ((10.4, 35.6), 1.4, 46.2, 54.0), ((-9.3, 35.7), 1.0, 37.0, 43.2),
                            ((18.4, 35.8), 1.0, 37.0, 43.2)):
         m.spin(c, [(base(), r), (top, r), (top, r + .2), (top + .7, r + .2), (top + .7, r * .78), (tip, 0)], "abstone",
@@ -886,9 +937,14 @@ def abbey(lod):
         m.plate(*front, [(7.2 + 1.1 * math.cos(t * math.tau / 12), 36.2 + 1.1 * math.sin(t * math.tau / 12)) for t in range(12)],
                 -.1, .2, "abtrim")
         m.plate(*front, [(3.8, 14.0), (10.6, 14.0), (7.2, 20.4)], -.1, .5, "abtrim")   # the porch's gable
-        m.plate(*front, [(1.6, 25.2), (12.8, 25.2), (12.8, 28.8), (1.6, 28.8)], -.1, .08, "abwin")   # the arcade under the rose
+        # the rose's moulded ring (1.5), proud of the wall round the glass
+        ring = [[(*at(front[0], front[1], 7.2 + r * math.cos(t * math.tau / 24), b), 36.2 + r * math.sin(t * math.tau / 24))
+                 for r, b in ((4.7, .36), (5.5, .36), (5.5, -.1), (4.7, -.1))] for t in range(24)]
+        m.loft(ring, "abtrim", wrap=True)
+        for k in range(5):   # the arcade under the rose
+            opening(m, *front, 1.7 + k * 2.24, 3.3 + k * 2.24, 25.2, 27.9, 28.8, lights=1, w=.16)
         for p, a in (((-3.8, 35.9), 3.3), ((18.6, 36.0), 2.4), ((18.6, 36.0), 5.4)):
-            m.plate(p, (-1, 0), arch(a - .8, a + .8, 16.5, 22.0, 24.6), -.1, .08, "abwin")
+            opening(m, p, (-1, 0), a - .8, a + .8, 16.5, 22.0, 24.6, lights=1, w=.2)
     # buttresses, flyers and windows along the nave's north and south sides, the transept's and the choir's
     piers = [(x, 13.4, 16.9, 28.6, 13.6, 6.75) for x in NAVE_PIERS] + [(x, -12.4, -16.6, 28.2, -12.8, -6.75) for x in NAVE_PIERS]
     for x, y_in, y_out, top, y_flyer, y_wall in piers:
@@ -904,9 +960,9 @@ def abbey(lod):
     bays = [-69.4] + list(NAVE_PIERS) + [-8.9]
     for xa, xb in zip(bays, bays[1:]):   # the nave's windows, in the far version too: its tone from Whitehall
         L = xb - xa
-        m.plate((xb, 6.6), (-1, 0), arch(.24 * L, .76 * L, 28.8, 32.2, 33.8), -.1, .08, "abwin")       # clerestory
-        m.plate((xa, -6.6), (1, 0), arch(.24 * L, .76 * L, 28.8, 32.2, 33.8), -.1, .08, "abwin")
-        m.plate((xb, 13.6), (-1, 0), arch(.22 * L, .78 * L, 7.5, 17.2, 21.2), -.1, .08, "abwin")      # north aisle
+        opening(m, (xb, 6.6), (-1, 0), .24 * L, .76 * L, 28.8, 32.2, 33.8, w=.22)           # clerestory, two lights
+        opening(m, (xa, -6.6), (1, 0), .24 * L, .76 * L, 28.8, 32.2, 33.8, w=.22)
+        opening(m, (xb, 13.6), (-1, 0), .22 * L, .78 * L, 7.5, 17.2, 21.2, transoms=(12.4,), w=.24)   # north aisle
     if lod:
         return m
     lancets(m, (31.2, 6.6), (-1, 0), 21.4, 4, 25.8, 31.2, 33.4)          # choir clerestory
@@ -914,8 +970,8 @@ def abbey(lod):
     lancets(m, (-4.2, 35.4), (0, -1), 22.4, 4, 25.8, 31.2, 33.4, a0=0)   # the transept's clerestories above the aisles
     lancets(m, (10.2, 12.9), (0, 1), 22.5, 4, 25.8, 31.2, 33.4)
     for y in (15.8, 21.7, 28.25):   # the transept aisles' windows between their buttresses
-        m.plate((-9.1, 35.9), (0, -1), arch(35.9 - y - 1.2, 35.9 - y + 1.2, 8.0, 17.6, 21.6), -.1, .08, "abwin")
-    m.plate((18.6, 12.7), (0, 1), arch(28.3 - 12.7 - 1.2, 28.3 - 12.7 + 1.2, 8.0, 17.6, 21.6), -.1, .08, "abwin")
+        opening(m, (-9.1, 35.9), (0, -1), 35.9 - y - 1.2, 35.9 - y + 1.2, 8.0, 17.6, 21.6, transoms=(12.8,), w=.24)
+    opening(m, (18.6, 12.7), (0, 1), 28.3 - 12.7 - 1.2, 28.3 - 12.7 + 1.2, 8.0, 17.6, 21.6, transoms=(12.8,), w=.24)
     for p, u, L in sides4(3.0, 0.0, 6.4, 6.8):     # the lantern's windows, above the high roofs
         lancets(m, p, u, L, 2, 43.0, 48.2, 50.2, .42)
     for p, u, L in sides4(-41.0, 0.0, 37.0, 6.6):   # the clerestory's parapet

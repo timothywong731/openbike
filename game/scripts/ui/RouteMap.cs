@@ -49,23 +49,43 @@ public partial class RouteMap : Control {
     _base = Layer(DrawBase); _labels = Layer(DrawLabels); _routes = Layer(DrawRoutes); // the routes over the labels: never hidden by text
   }
 
+  /// <summary>Every route's line when not selected or hovered (the roam map tints them orange).</summary>
+  protected Color RouteInk { get; init; } = Other;
+  /// <summary>Their width in pixels (the roam map's are thinner, so the Thames shows beside the Embankment's).</summary>
+  protected float RouteWidth { get; init; } = 4;
+  /// <summary>How far in the view is: 1 is the whole network.</summary>
+  protected double ZoomLevel => _home.PxPerM > 0 ? _view.PxPerM / _home.PxPerM : 1;
+  protected MapView View => _view;
+  /// <summary>False: no place or road names (the roam map lays out its own with its pins).</summary>
+  protected bool ContextLabels { get; init; } = true;
+  /// <summary>How far in the view may go (the roam map goes in to single landmarks).</summary>
+  protected double MaxZoomLevel { get; init; } = MaxZoom;
+
   public override void _Ready() => SetProcess(false); // (process is switched on at READY: off until a fly or a zoom needs it)
 
   /// <summary>The routes and the context to draw (an empty overview: the network's roads alone). Shows the whole network.</summary>
-  public void SetData(RouteMapModel m, MapOverview ctx) {
-    _m = m; _ctxBounds = ctx.Bounds;
+  public void SetData(RouteMapModel m, MapOverview ctx) => SetData(Prepare(m, ctx));
+
+  /// <summary>The map's cached geometry in map metres about its origin: worked out by Prepare, which needs no node (any thread).</summary>
+  public sealed record Layers(RouteMapModel M, MapBounds? CtxBounds, (double E, double N) Origin, Vector2[][] Fade, (Vector2[] Pts, int[] Idx) Water,
+    (Vector2[] Pts, int[] Idx) Parks, (Vector2[] Pairs, float W)[] CtxRoads, Vector2[][] Net,
+    (string Text, double E, double N, int Size, Color C, Vector2 Side)[] Labels,
+    (IReadOnlyList<(double E, double N, double HeadingRad, bool BothWays)> Chevrons, (double E, double N)[] UTurns, (double E, double N) Start)[] Marks);
+
+  /// <summary>Triangulates the water and parks and lays out the roads, names and route marks once (about 60 ms for London): the roam
+  /// map runs it off the main thread.</summary>
+  public static Layers Prepare(RouteMapModel m, MapOverview ctx) {
     var all = ctx.Bounds is { } b ? b.Union(m.Network) : m.Network;
-    _origin = (all.CenterE, all.CenterN);
-    Vector2 M(double e, double n) => new((float)(e - _origin.E), (float)(_origin.N - n));
+    var origin = (all.CenterE, all.CenterN);
+    Vector2 M(double e, double n) => new((float)(e - origin.CenterE), (float)(origin.CenterN - n));
+    Vector2[][] fade = [];
     if (ctx.Bounds is { } x) { // a band 600 m wide inside each side, mitred at the corners so no two overlap
       const double f = 600;
       Vector2[] o = [M(x.E0, x.N1), M(x.E1, x.N1), M(x.E1, x.N0), M(x.E0, x.N0)], i = [M(x.E0 + f, x.N1 - f), M(x.E1 - f, x.N1 - f), M(x.E1 - f, x.N0 + f), M(x.E0 + f, x.N0 + f)];
-      _fade = [.. Enumerable.Range(0, 4).Select(k => new[] { o[k], o[(k + 1) % 4], i[(k + 1) % 4], i[k] })];
-    } else _fade = [];
-    _water = Tris(ctx.Water, M); _parks = Tris(ctx.Parks, M);
-    _ctxRoads = [.. new[] { ("tertiary", 1.2f), ("secondary", 1.8f), ("primary", 2.4f) }.Select(c => (ctx.Roads.Where(r => r.Cls == c.Item1)
+      fade = [.. Enumerable.Range(0, 4).Select(k => new[] { o[k], o[(k + 1) % 4], i[(k + 1) % 4], i[k] })];
+    }
+    (Vector2[] Pairs, float W)[] ctxRoads = [.. new[] { ("tertiary", 1.2f), ("secondary", 1.8f), ("primary", 2.4f) }.Select(c => (ctx.Roads.Where(r => r.Cls == c.Item1)
       .SelectMany(r => r.Pts.Skip(1).Zip(r.Pts, (b, a) => new[] { M(a[0], a[1]), M(b[0], b[1]) }).SelectMany(x => x)).ToArray(), c.Item2))];
-    _net = [.. m.Roads.Values.Select(p => p.Select(q => M(q.E, q.N)).ToArray())];
     // Labels by priority, each text once: the overview's places, then the network's road names (each beside the middle of its longest
     // road, on the upper side, so a route along it doesn't cover it).
     var roads = m.Routes[0].Graph.Edges.Values.Where(e => e.RoadName != "").GroupBy(e => e.RoadName).Select(g => g.MaxBy(e => e.LengthM)!)
@@ -74,9 +94,17 @@ public partial class RouteMap : Control {
         var side = new Vector2((float)-(b.N - a.N), (float)-(b.E - a.E)).Normalized(); // the road's normal on screen (y south)
         return (e.RoadName, r[j].E, r[j].N, 12, new Color("a9b8cc"), side.Y > 0 ? -side : side);
       });
-    _labelList = [.. ctx.Labels.Select(l => (l.Text, l.E, l.N, 15, l.Kind switch { "park" => new Color("b6ecb0"), "landmark" => Colors.White, _ => new Color("d6e2f2") }, Vector2.Zero))
-      .Concat(roads).DistinctBy(l => l.Item1.ToLowerInvariant())];
-    _marks = [.. m.Routes.Select(t => { var s = t.Sample(0); return (RouteMapModel.Chevrons(t, ChevronsM), RouteMapModel.UTurns(t), (s.E, s.N)); })];
+    return new Layers(m, ctx.Bounds, origin, fade, Tris(ctx.Water, M), Tris(ctx.Parks, M), ctxRoads,
+      [.. m.Roads.Values.Select(p => p.Select(q => M(q.E, q.N)).ToArray())],
+      [.. ctx.Labels.Select(l => (l.Text, l.E, l.N, 15, l.Kind switch { "park" => new Color("b6ecb0"), "landmark" => Colors.White, _ => new Color("d6e2f2") }, Vector2.Zero))
+        .Concat(roads).DistinctBy(l => l.Item1.ToLowerInvariant())],
+      [.. m.Routes.Select(t => { var s = t.Sample(0); return (RouteMapModel.Chevrons(t, ChevronsM), RouteMapModel.UTurns(t), (s.E, s.N)); })]);
+  }
+
+  /// <summary>Prepared layers to draw. Shows the whole network.</summary>
+  public void SetData(Layers l) {
+    (_m, _ctxBounds, _origin, _fade, _water, _parks, _ctxRoads, _net, _labelList, _marks) =
+      (l.M, l.CtxBounds, l.Origin, l.Fade, l.Water, l.Parks, l.CtxRoads, l.Net, l.Labels, l.Marks);
     _labelSizes = null; _k0 = 0; _homed = true; Relayout();
   }
 
@@ -128,7 +156,7 @@ public partial class RouteMap : Control {
 
   /// <summary>Within the zoom limits, and kept over the map: each way the view is smaller than the map it stays inside it, else centred.</summary>
   MapView Clamp(MapView v) {
-    var k = Math.Clamp(v.PxPerM, _home.PxPerM, _home.PxPerM * MaxZoom);
+    var k = Math.Clamp(v.PxPerM, _home.PxPerM, _home.PxPerM * MaxZoomLevel);
     static double C(double c, double lo, double hi, double half) => hi - lo > 2 * half ? Math.Clamp(c, lo + half, hi - half) : (lo + hi) / 2;
     return v with { PxPerM = k, CenterE = C(v.CenterE, _clamp.E0, _clamp.E1, v.W / 2 / k), CenterN = C(v.CenterN, _clamp.N0, _clamp.N1, v.H / 2 / k) };
   }
@@ -139,14 +167,27 @@ public partial class RouteMap : Control {
     if (!(s >= 1 / Redraw && s <= Redraw)) { _k0 = _view.PxPerM; s = 1; _base.QueueRedraw(); }
     var (x, y) = _view.ToScreen(_origin.E, _origin.N);
     _base.Position = new Vector2((float)x, (float)y); _base.Scale = new Vector2((float)s, (float)s);
-    _routes.QueueRedraw(); _labels.QueueRedraw();
+    _routes.QueueRedraw(); _labels.QueueRedraw(); ViewChanged();
   }
+
+  /// <summary>The view moved or scaled: a subclass's screen-space layer redraws.</summary>
+  protected virtual void ViewChanged() { }
 
   /// <summary>The view at once, the context redrawn at its scale.</summary>
   void Jump(MapView v) { SetView(v); Settle(); }
 
   /// <summary>At rest: the context redrawn at the view's own scale when it was left stretched (up to ±18%).</summary>
   void Settle() { _settleIn = -1; if (_view.PxPerM != _k0) { _k0 = 0; SetView(_view); } }
+
+  /// <summary>Eases the view in by <paramref name="factor"/> about the screen point <paramref name="at"/>, which moves to the centre.</summary>
+  protected void FlyZoom(double factor, Vector2 at) {
+    if (_m is null || Size.X <= 10) return;
+    var (e, n) = _view.ToMap(at.X, at.Y); _homed = false;
+    FlyTo(Clamp(_view with { CenterE = e, CenterN = n, PxPerM = _view.PxPerM * factor }));
+  }
+
+  /// <summary>Eases the view's centre to (e, n), the scale kept.</summary>
+  protected void FlyToPoint(double e, double n) { if (_m is null || Size.X <= 10) return; _homed = false; FlyTo(Clamp(_view with { CenterE = e, CenterN = n })); }
 
   void FlyTo(MapView to) { _from = _view; _to = to; _animT = 0; SetProcess(true); }
   void StopFly() { _animT = -1; SetProcess(_settleIn > 0); }
@@ -164,7 +205,7 @@ public partial class RouteMap : Control {
   // ---------- input ----------
   void Zoom(double factor, Vector2 at) {
     StopFly(); _homed = false;
-    SetView(Clamp(_view.ZoomAt(factor, at.X, at.Y, _home.PxPerM, _home.PxPerM * MaxZoom)));
+    SetView(Clamp(_view.ZoomAt(factor, at.X, at.Y, _home.PxPerM, _home.PxPerM * MaxZoomLevel)));
     _settleIn = 0.15; SetProcess(true);
   }
 
@@ -261,7 +302,7 @@ public partial class RouteMap : Control {
   // Screen space, every view: each name where it is wholly on the map and clear of the selected route, its flag and U-turns, and
   // the names placed before it (most important first).
   void DrawLabels(CanvasItem c) {
-    if (_m is null) return;
+    if (_m is null || !ContextLabels) return;
     var font = GetThemeDefaultFont();
     _labelSizes ??= [.. _labelList.Select(l => font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.Size) + new Vector2(6, 2))];
     var want = _labelList.Select((l, i) => {
@@ -286,14 +327,14 @@ public partial class RouteMap : Control {
     }
   }
 
-  Vector2 S(double e, double n) { var (x, y) = _view.ToScreen(e, n); return new Vector2((float)x, (float)y); }
+  protected Vector2 S(double e, double n) { var (x, y) = _view.ToScreen(e, n); return new Vector2((float)x, (float)y); }
   Vector2[] Line(string road) => [.. _m!.Roads[road].Select(p => S(p.E, p.N))];
 
   void DrawRoutes(CanvasItem c) {
     if (_m is not { } m) return;
     var sel = _sel >= 0 ? m.RouteRoads[_sel] : [];
     var hov = _hover >= 0 && _hover != _sel ? m.RouteRoads[_hover] : [];
-    foreach (var id in m.RouteRoads.SelectMany(r => r).Distinct().Except(sel).Except(hov)) c.DrawPolyline(Line(id), Other, 4, true);
+    foreach (var id in m.RouteRoads.SelectMany(r => r).Distinct().Except(sel).Except(hov)) c.DrawPolyline(Line(id), RouteInk, RouteWidth, true);
     foreach (var id in hov.Except(sel)) c.DrawPolyline(Line(id), Colors.White, 6, true);
     if (_sel < 0) return;
     var lines = sel.Select(Line).ToArray();

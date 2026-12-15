@@ -38,7 +38,34 @@ public class DestinationsTests
         foreach (var x in d.Where(x => x.Cameo is not null))
         {
             var f = new FileInfo(Path.Combine(root, "game", x.Cameo!["res://".Length..]));
-            Assert.True(f.Exists && f.Length < 100_000, x.Id);
+            Assert.True(f.Exists && f.Length < 60_000, x.Id);
+        }
+        Assert.Equal(d.Count, d.Select(x => x.Id).Distinct().Count());
+        Assert.All(Destinations.OwnerPicks, id => Assert.Contains(d, x => x.Id == id));
+    }
+
+    [Theory]
+    [InlineData("Oxford Street", "Oxford St")]
+    [InlineData("Trafalgar Square", "Trafalgar Sq")]
+    [InlineData("Kensington High Street", "Kensington High St")]
+    [InlineData("Ealing Broadway", "Ealing Broadway")]
+    [InlineData("Old Kent Road", "Old Kent Rd")]
+    [InlineData("Streetly Roadhouse", "Streetly Roadhouse")]      // whole words only
+    [InlineData("Supermarket, King Street, Acton", "Supermarket, King St, Acton")]
+    public void ShortName_AbbreviatesRoadWords(string name, string expected) => Assert.Equal(expected, Destinations.ShortName(name));
+
+    [Fact] public void OwnerPicks_SnapWithin300mOfARideableRoad()
+    {
+        if (!London.Available) return; // the world data is built locally (gitignored)
+        var w = ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json")))
+            .World(File.ReadAllText(Path.Combine(London.Dir, "graph.json")), File.ReadAllText(Path.Combine(London.Dir, "routes.json")));
+        var all = Destinations.Parse(File.ReadAllText(Path.Combine(RepoHygieneTests.Root(), "game/assets/manifest/destinations.json")));
+        var r = new DestinationRanking(RoadGraph.Load(w), all.Where(d => Destinations.OwnerPicks.Contains(d.Id)).ToList());
+        Assert.Equal(Destinations.OwnerPicks.Order(), r.Reachable.Select(d => d.Id).Order());
+        foreach (var d in r.Reachable)
+        {
+            var a = r.AnchorOf(d.Id); // a point along an edge, not a node
+            Assert.True(double.Hypot(a.E - d.E, a.N - d.N) <= DestinationRanking.MaxAnchorM, d.Id);
         }
     }
 }
