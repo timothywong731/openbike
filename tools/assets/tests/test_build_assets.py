@@ -37,7 +37,7 @@ def test_only_the_bpy_scripts_run_in_blender():
     """Blender's Python has no Pillow, so a plain-Python script (frontage_signs) must not run in it; a script that reaches bpy only
     through a tools/assets module it imports (route_landmarks via park_landmarks) still must."""
     plain = {n for n in ba.scripts() if not ba.uses_blender(n)}
-    assert plain == {"frontage_signs", "poster_atlas", "road_markings", "surface_detail"}
+    assert plain == {"frontage_signs", "poster_atlas", "rich_textures", "road_markings", "surface_detail"}
     assert ba.uses_blender("route_landmarks") and ba.uses_blender("mall_lamp")
 
 

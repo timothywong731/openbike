@@ -100,6 +100,8 @@ public sealed class WorldKit : IDisposable {
     ParkPier = Regents.Sites.Count > 0 && ResourceLoader.Exists(Regents.Dir + "regents-gate-pier.glb")
       ? AssetLibrary.Load("regents-gate-pier", dir: Regents.Dir, urban: true) : Pier;
     var road = GD.Load<ShaderMaterial>("res://style/materials/road.tres");
+    RichMaterials.Begin(); // rich materials (Ultra): bound before the road and ground are copied
+    foreach (var m in new[] { road, Terrain, StreetPaving, LondonBuildings }) RichMaterials.Bind(m);
     if (Markings.Any) { road = (ShaderMaterial)road.Duplicate(); road.SetShaderParameter("lines", false); _ownRoad = true; } // the meshes draw them
     Road = road;
     Side = (ShaderMaterial)road.Duplicate(); Side.SetShaderParameter("dashes", 0.0f);

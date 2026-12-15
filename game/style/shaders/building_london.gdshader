@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://style/shaders/rich.gdshaderinc"
 
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec3 world_p;
@@ -6,7 +7,7 @@ varying vec3 world_n;
 varying flat vec3 finish;
 
 void vertex() {
-	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD;
 	world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	finish = COLOR.rgb;
 }
@@ -38,13 +39,23 @@ void fragment() {
 	vec3 c = wall_colour(family, seed);
 	float rough = .83;
 	float occlusion = 1.0;
+	// rich materials (rich.gdshaderinc): scanned brick, ashlar, render, concrete and slate for the drawn courses; rain stains sills, copings
+	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
+	bool rich = rich_on;
+	vec3 n = normalize(world_n), rn = n;
+	float cavity = 1.0, drip = 0.0, foot_h = 99.0, glass_share = 0.0;
 
 	if (world_n.y > .025) {
 		vec3 slate = mix(vec3(.11,.12,.143), vec3(.22,.22,.21), seed);
 		float seam = sin(world_p.z * 16.0 + cos(world_p.x * 9.0) * .9) * .028;
 		c = mix(slate, c * .61, family == 5 || family == 6 ? .65 : .16) * (1.0 + .22 * grain + seam);
+		if (rich) {
+			Rich r = rich_layer(RICH_SLATE, rich_rel, n, dpdx, dpdy, CAMERA_POSITION_WORLD, 1.0, c * (1.0 - .22 * grain - seam), 1.0);
+			c = r.albedo; rn = r.normal; cavity = r.cavity; rough = mix(.45, .85, r.roughness);
+		}
 	} else {
 		float h = UV.y - 1.5;
+		foot_h = h;
 		float total = max(1.0, finish.b * 100.0 - 1.5);
 		float first = total < 5.0 ? total : clamp(2.65 + seed * .6 + (classical ? .65 : 0.0), 2.5, total * .61);
 		float floors = max(1.0, round((total - first) / (3.15 + seed * .35 + (classical ? .28 : 0.0))));
@@ -63,8 +74,17 @@ void fragment() {
 		float mortar = smoothstep(.468,.498,max(joint.x,joint.y))
 			* (1.0 - smoothstep(.055,.25,max(fwidth(bond.x),fwidth(bond.y))));
 		float stone_tone = texture(detail, (floor(bond) + vec2(19.2,46.6)) / 61.0).g - .5;
-		c *= 1.0 + .19 * grain + (fine_brick ? .33 : .17) * stone_tone * distance_fade;
-		c = mix(c, c * .66 + (fine_brick ? vec3(.087,.073,.055) : vec3(.02)), mortar * .54);
+		if (rich && family != 6) {
+			// brick: the stock-brick scan (red brick takes it tinted); stone and modern stone: ashlar; stucco (3): the ashlar it is lined as,
+			// faint under its smooth render; service blocks (8): concrete, the asphalt scan's fine aggregate faint. Glass curtain (6): no tile.
+			int k = fine_brick ? RICH_BRICK : family == 8 ? RICH_ASPHALT : RICH_STONE;
+			float share = family == 3 ? .35 : family == 8 ? .45 : 1.0;
+			Rich r = rich_layer(k, rich_rel, n, dpdx, dpdy, CAMERA_POSITION_WORLD, k == RICH_STONE ? 1.35 : 1.0, c, family == 3 ? .4 : family == 5 || family == 8 ? .6 : 1.0);
+			c = mix(c, r.albedo, share); rn = normalize(mix(n, r.normal, share)); cavity = mix(1.0, r.cavity, share); rough = mix(.66, .98, r.roughness);
+		} else {
+			c *= 1.0 + .19 * grain + (fine_brick ? .33 : .17) * stone_tone * distance_fade;
+			c = mix(c, c * .66 + (fine_brick ? vec3(.087,.073,.055) : vec3(.02)), mortar * .54);
+		}
 		vec3 trim = mix(c * 1.27 + vec3(.032,.026,.018), vec3(.62,.54,.43), classical ? .53 : .18);
 		float footing = 1.0 - smoothstep(.37,.54,h);
 		c = mix(c, mix(c * .76, trim, .23), footing);
@@ -107,12 +127,20 @@ void fragment() {
 		c = mix(c, trim * .82, jamb);
 		c = mix(c, mix(glass, sash, bar * .78), pane);
 		c = mix(c, trim * 1.10, ledge);
-		rough = mix(.87,.41,pane);
+		rough = mix(rich ? rough : .87, rich ? .1 : .41, pane);
+		rn = normalize(mix(rn, n, max(pane, jamb)));
+		glass_share = pane;
+		drip = show * (1.0 - smoothstep(wide * .55, wide, abs(w.x))) * smoothstep(-tall - .55, -tall - .08, w.y) * step(w.y, -tall - .08);
+		drip = max(drip, 1.0 - smoothstep(.3, 1.8, total - h)); // and under the coping, the parapet's top
 		occlusion *= mix(1.0,.76,footing * .55 + reveal * .45);
+	}
+	if (rich) {
+		c = mix(rich_weather(c, world_p, n, foot_h, cavity, 1.0, drip, detail, 1.0), c, glass_share);
+		NORMAL = rich_view(VIEW_MATRIX, rn);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
-	SPECULAR = .23;
+	SPECULAR = rich ? .3 : .23;
 	AO = occlusion;
 	AO_LIGHT_AFFECT = .48;
 }

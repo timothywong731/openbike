@@ -65,8 +65,11 @@ public partial class HeritageDressing : Node3D {
   /// <summary>As GlobalPosition's setter, in or out of the tree.</summary>
   internal static void SetWorldPosition(Node3D n, Vector3 at) { var xf = WorldXf(n); xf.Origin = at; SetWorldXf(n, xf); }
 
+  /// <summary>The landmark's finishes: the ashlar shader on its stone, brick and paving, the shared glass and water; with rich
+  /// materials on (RichMaterials) its vertex-coloured surfaces take rich_finish.gdshader.</summary>
   internal static void StoneFinish(MeshInstance3D mesh) {
     if (mesh.Mesh is not ArrayMesh array) return;
+    var rich = RichMaterials.On;
     for (var i = 0; i < array.GetSurfaceCount(); i++) {
       if (array.SurfaceGetMaterial(i) is not BaseMaterial3D source) continue;
       var name = source.ResourceName.ToLowerInvariant();
@@ -82,6 +85,11 @@ public partial class HeritageDressing : Node3D {
         continue;
       }
       if (!brick && !paving && !name.Contains("stone") && !name.Contains("marble") && !name.Contains("soffit")) {
+        if (rich && (array.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0 && RichMaterials.Finish(source) is { } finish) {
+          mesh.SetSurfaceOverrideMaterial(i, finish);
+          finish.Dispose();
+          continue;
+        }
         if ((array.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0 && !source.VertexColorUseAsAlbedo) {
           using var coloured = (BaseMaterial3D)source.Duplicate();
           coloured.VertexColorUseAsAlbedo = true;
@@ -97,6 +105,7 @@ public partial class HeritageDressing : Node3D {
       material.SetShaderParameter("paving", paving);
       material.SetShaderParameter("brick", brick);
       material.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
+      if (rich) RichMaterials.Bind(material);
       mesh.SetSurfaceOverrideMaterial(i, material);
     }
   }

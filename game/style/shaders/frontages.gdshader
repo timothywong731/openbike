@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://style/shaders/rich.gdshaderinc"
 
 uniform sampler2D signs : filter_linear_mipmap, repeat_disable;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -7,6 +8,7 @@ varying flat vec4 variation;
 varying flat float plain;   // wave G: the unit's other bays carry a plain fascia (sign rows 64-127: LondonFrontages.Looks)
 varying vec3 world_p;
 varying vec3 world_n;
+varying float base_y;
 
 void vertex() {
 	variation = INSTANCE_CUSTOM;
@@ -26,8 +28,9 @@ void vertex() {
 			VERTEX = vec3(0.0);
 		}
 	}
-	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD;
 	world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	base_y = MODEL_MATRIX[3].y; // the bay's foot
 }
 
 vec3 fascia(float id) {
@@ -48,6 +51,8 @@ vec3 fascia(float id) {
 void fragment() {
 	vec3 c = COLOR.rgb;
 	float finish = UV2.x;
+	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
+	bool rich = rich_on; // rich materials (rich.gdshaderinc)
 	ROUGHNESS = 0.83;
 	SPECULAR = 0.28;
 	if (finish < 0.17) {
@@ -96,9 +101,18 @@ void fragment() {
 			c = mix(c * mix(vec3(0.92, 0.94, 1.04), vec3(1.09, 1.02, 0.91), variation.r), c * 0.81, mortar * 0.43);
 		}
 		c *= 1.0 + grain * 0.27 + patch * 0.20 * blend;
+		if (rich && !glazed) {
+			// the scan's courses for the drawn ones: the tint without its mortar, then relief and weathering
+			vec3 tint = COLOR.rgb * (brick ? mix(vec3(0.79, 0.88, 1.08), vec3(1.12, 1.04, 0.83), variation.r) : mix(vec3(0.92, 0.94, 1.04), vec3(1.09, 1.02, 0.91), variation.r));
+			vec3 wn = normalize(world_n);
+			Rich r = rich_layer(brick ? RICH_BRICK : RICH_STONE, rich_rel, wn, dpdx, dpdy, CAMERA_POSITION_WORLD, brick ? 1.0 : 1.35, tint * (1.0 + patch * 0.2), 1.0);
+			c = rich_weather(r.albedo, world_p, wn, world_p.y - base_y, r.cavity, 1.0, 0.0, detail, 1.0);
+			NORMAL = rich_view(VIEW_MATRIX, r.normal);
+			ROUGHNESS = mix(0.66, 0.98, r.roughness);
+		}
 	} else if (finish < 0.91) {
-		ROUGHNESS = 0.33;
-		SPECULAR = 0.38;
+		ROUGHNESS = rich ? 0.1 : 0.33;
+		SPECULAR = rich ? 0.55 : 0.38;
 		if (finish > .71 && finish < .73) {
 			float window_seed = fract(variation.a + UV2.y * .83);
 			float phase = TIME * .027 + window_seed * 31.0;
