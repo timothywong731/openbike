@@ -82,6 +82,7 @@ public static class NearbySite
         "osm-297204228" => "duke-of-york-column",
         "osm-1187551170" => "mall-artillery-memorial",
         "osm-133153176" => "horse-guards",
+        "osm-20350084" => "old-admiralty",
         "osm-30734422" => "st-martin-in-the-fields",
         "osm-5983916" => "london-central-mosque",
         // Hyde Park west (M11): the barracks' tower and blocks, the Serpentine Lido, Cumberland Gate Lodge
