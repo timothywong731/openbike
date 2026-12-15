@@ -24,15 +24,18 @@ internal static class RoadStructuresDressing {
     Coping = Color.FromHtml("dacbb1").SrgbToLinear(), Earth = Color.FromHtml("6f6452").SrgbToLinear();
 
   /// <summary>A kit piece's triangles by material, with each vertex's UV2 state code (0: always shown).</summary>
-  internal sealed record Part(Sub?[] ByMat, float Length);
+  internal sealed record Part(Sub?[] ByMat, float Length, Aabb Box);
   internal sealed record Sub(Vector3[] V, Vector3[] N, Color[] C, int[] Code, int[] I);
   internal sealed record Models(Dictionary<string, Part> Parts, Material[] Mats, int Finish);
 
   /// <summary>The kit out of the loaded urban kit (main thread, at load); null when it is missing.</summary>
-  internal static Models? Load(Dictionary<string, ArrayMesh> urban) {
+  internal static Models? Load(Dictionary<string, ArrayMesh> urban) => Load(urban, Names);
+
+  /// <summary>Kit pieces <paramref name="names"/> as data for merging on workers (RailwayDressing's too); null when none is there.</summary>
+  internal static Models? Load(Dictionary<string, ArrayMesh> urban, IEnumerable<string> names) {
     var mats = new List<Material>();
     var parts = new Dictionary<string, Part>();
-    foreach (var name in Names) {
+    foreach (var name in names) {
       if (!urban.TryGetValue(name, out var mesh)) continue;
       var by = new List<(int Mat, Sub S)>();
       var surfaces = AssetLibrary.Surfaces(mesh);
@@ -54,7 +57,7 @@ internal static class RoadStructuresDressing {
         foreach (var (_, s) in g) { i.AddRange(s.I.Select(x => x + v.Count)); v.AddRange(s.V); n.AddRange(s.N); c.AddRange(s.C); code.AddRange(s.Code); }
         subs[g.Key] = new([.. v], [.. n], [.. c], [.. code], [.. i]);
       }
-      parts[name] = new(subs, mesh.GetAabb().End.X);
+      parts[name] = new(subs, mesh.GetAabb().End.X, mesh.GetAabb());
     }
     if (parts.Count == 0) return null;
     var finish = mats.FindIndex(m => m.ResourceName == "London Finish");
@@ -62,7 +65,7 @@ internal static class RoadStructuresDressing {
     return new(parts, [.. mats], finish);
   }
 
-  sealed class Acc {
+  internal sealed class Acc {
     public readonly List<Vector3> V = [], N = []; public readonly List<Color> C = []; public readonly List<int> I = [];
     /// <summary>A flat quad a-b-c-d (round its edge), its front towards <paramref name="want"/>.</summary>
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 want, Color col) {

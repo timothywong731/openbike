@@ -73,6 +73,7 @@ GAUGE_M = 1.435
 TRACK_SPACING_M = 3.4
 HEAD_M, FORMATION_M = 0.17, 0.5
 HEAD_ON_DTM_M, HEAD_ON_DSM_M = 0.2, 0.1
+SPAN_HEAD_M = HEAD_M + 0.3   # on a ridden road's span the ballast's shoulders stand on its top (the span is a solid box)
 MAX_GRADE = 0.035
 JOIN_M = 40.0
 SIDE_M = (4.0, 7.0, 10.0)
@@ -92,6 +93,7 @@ LANE_M, LANE_MARGIN_M = rs.LANE_M, rs.LANE_MARGIN_M
 HEADROOM_M = 2.4
 RAIL_DEPTH_M = rs.SPAN_DEPTH_M["railway"]
 CROSS_LEVEL_M = 1.0
+LEVEL_HEAD_M = 0.17   # a level crossing's rail head: 2 cm over the ridden ribbon (drawn WorldLoader.RideableLift over the graph)
 PIN_M, PIN_REACH_M = 10.0, 60.0   # a span pins the tracks within this of its ends along the road (its line is short), feathered this far
 
 
@@ -357,9 +359,9 @@ def anchor(tracks, spans_top):
     for k, t in enumerate(tracks):
         for sid in {x for x in t["pin"] if x is not None}:
             idx = np.flatnonzero(t["pin"] == sid)
-            anchors.append((k, t["s"][idx[0]], t["s"][idx[-1]], spans_top[sid] + HEAD_ON_DSM_M, PIN_REACH_M))
+            anchors.append((k, t["s"][idx[0]], t["s"][idx[-1]], spans_top[sid] + SPAN_HEAD_M, PIN_REACH_M))
         for a, road_h in t["level"]:
-            anchors.append((k, a, a, road_h + 0.02, PIN_REACH_M))
+            anchors.append((k, a, a, road_h + LEVEL_HEAD_M, PIN_REACH_M))
     wsum = [np.zeros(len(t["s"])) for t in tracks]
     dsum = [np.zeros(len(t["s"])) for t in tracks]
     for k, lo, hi, target, reach in anchors:

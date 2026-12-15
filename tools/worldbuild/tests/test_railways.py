@@ -124,7 +124,7 @@ def test_spans_and_rails_meet():
     for ln in d["lines"]:
         if "span" in ln:
             top = spans[ln["span"]]["top"]
-            dev = [p[2] - rw.HEAD_ON_DSM_M - top for p in ln["line"]]
+            dev = [p[2] - rw.SPAN_HEAD_M - top for p in ln["line"]]
             assert abs(np.mean(dev)) < 0.4 and max(map(abs, dev)) < 1.0, ln["id"]   # on its top, at the track's own grade
             seen += 1
     assert seen > 5
