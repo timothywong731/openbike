@@ -40,6 +40,23 @@ public static class BikeLoops {
   public static double DraftWindDb(double saving) => double.IsFinite(saving) ? DraftWindDropDb * Math.Clamp(saving / DraftWindFullSaving, 0, 1) : 0;
 }
 
+/// <summary>Linear levels 0..1 for the weather beds (rain_loop, wind_strong_loop, snow_hush_loop), and the speed wind's lift in dB.</summary>
+public readonly record struct WeatherLoopLevels(double Rain, double Gusts, double Snow, double WindBoostDb);
+
+public static class WeatherLoops {
+  public const double GustsFromWind = 1.5, GustsFullWind = 3.5, WindBoostMaxDb = 4;
+
+  /// <summary>From the Weather setting's LightRig.Rain, Snow and Wind: rain at 70 % standing still rising to full with the speed wind
+  /// (8-50 km/h: more of it hits you); gusts from Wind 1.5 (calm 1, Rain 1.8) to full at Windy's 3.5, which also lifts the speed wind
+  /// loop up to 4 dB; snow's hush as it falls. The menu doesn't silence them: the Ambience bus ducks, as for the world's ambience.</summary>
+  public static WeatherLoopLevels For(double rain, double snow, double wind, double speedKmh) {
+    static double C(double x) => double.IsFinite(x) ? Math.Clamp(x, 0, 1) : 0;
+    var v = C((speedKmh - BikeLoops.WindFromKmh) / (BikeLoops.WindFullKmh - BikeLoops.WindFromKmh));
+    var g = C((wind - GustsFromWind) / (GustsFullWind - GustsFromWind));
+    return new(C(rain) * (0.7 + 0.3 * v), g, C(snow), WindBoostMaxDb * g);
+  }
+}
+
 /// <param name="Auto">Plays on its own when due; otherwise only on an event (TryFire, e.g. a car passing).</param>
 public sealed record OneShotRule(string Id, double MinGapS, double JitterS, float VolumeDb, bool Auto = true);
 
