@@ -85,12 +85,15 @@ boundaries), `brick-wall-tall`, `stone-parapet*`, `fence-closeboard*`, `fence-pa
 | 32 | `hydrant-plate-wall`, `ev-charger-bollard`, `ev-charger-bollard-twin`, `parcel-locker`, `parcel-locker-wide` | no | (none), charger, locker | `hydrant-marker` (existing) is the post plate |
 | 32 | `phone-hub`, `phone-kiosk-glass`, `cycle-hangar`, `pay-and-display-solar` | hub, kiosk, hangar | hangar | |
 | 32 | `planter-trough`, `telecom-mast`, `post-box-lamp` | no | planter | P3 |
-| 33 | `ad-panel-6sheet`, `ad-panel-6sheet-digital`, `billboard-48sheet`, `billboard-48sheet-wall` | yes | advert | poster cell from the atlas |
+| 33 | `ad-panel-6sheet`, `ad-panel-6sheet-digital`, `billboard-48sheet`, `billboard-48sheet-wall` | yes | advert | poster cell from the atlas (manifest `poster`) |
 | 33 | `bus-shelter-2bay`, `bus-shelter-cantilever`, `bus-shelter-countdown` | yes | shelter | beside the existing `bus-shelter` |
 | 34 | `a-board-chalk`, `a-board-poster`, `a-board-menu` | no | a-board | |
 | 34 | `cafe-barrier-fabric`, `cafe-barrier-glass`, `cafe-barrier-timber` | no | cafe-barrier | |
 | 34 | `market-stall-fruit`, `market-stall-flowers`, `market-stall-general`, `newsstand`, `newsstand-flower` | yes | market | |
 | 34 | `shopping-trolley`, `trolley-row-4`, `trolley-row-8`, `trolley-bay-4`, `trolley-bay-2` | yes | trolley, trolley-bay | |
+
+`litter-bin-lamp`, `hydrant-plate-wall`, `post-box-lamp` and `billboard-48sheet-wall` are built standing on the ground; placement lifts
+them by the manifest's `mount_z` (0.85, 0.9, 1.0 and 3.0 m) onto their column or wall.
 
 ## State slots per family (UV2.y; `_variation.state`)
 
@@ -110,6 +113,10 @@ Weights for each slot's states live in `street-palettes.json` `states`; rules (W
 | trolley-bay | first row (1) | second row (1) | third row (1) |
 | charger | cable hanging (1) | | |
 | recycling, shelter | graffiti (1) | | |
+| grit | lid closed (0) / open (1) | | |
+| hangar | stickers (1) | | |
+| trolley | shopping bags in the basket (1) | | |
+| market | newsstand shutter down (0) / up (1) | | |
 | hedge | trim sharp (0) / shaggy (1) | | |
 | pgr | sticker (1 shown) | | |
 | heras | banner wrap (1 shown) | | |

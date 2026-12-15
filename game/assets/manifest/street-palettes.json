@@ -44,7 +44,12 @@
             "jersey": ["barrier-red", "barrier-white"], "block": ["concrete", "concrete-buff"],
             "fence": ["fence-stain", "fence-honey", "fence-grey"], "fence.2": ["galvanised", "dark-green", "black"],
             "wall": ["brick-stock", "brick-red", "render", "render-white"], "wall.2": ["black", "dark-green"],
-            "railing": ["black", "dark-green"], "railing.2": ["black", "gold"]},
+            "railing": ["black", "dark-green"], "railing.2": ["black", "gold"],
+            "eurobin.2": ["grey", "black", "#3a5a3a", "#2c4a7a"], "recycling": ["dark-green", "#2c4a7a", "grey"],
+            "grit": ["#c9a227", "#3a5a3a"], "utility-pole": ["timber"], "cctv": ["grey", "black"], "charger": ["#e8e6df", "#2b2b2b", "#3a5a3a"],
+            "locker": ["grey", "#3a4a5a", "#5a3e2a"], "planter": ["black", "#3e3a36", "steel"], "advert": ["black", "steel"],
+            "shelter": ["steel", "black", "#3a4a5a"], "a-board": ["black", "#e8e6df", "timber"], "cafe-barrier": ["black", "#3a5a3a", "#6a2a2a", "#c9b48a"],
+            "market": ["#2c4a7a", "#3a5a3a", "#9a3a2a", "#c9a227"], "trolley": ["grey", "#3a5a3a", "#2c4a7a", "#9a3a2a"], "trolley-bay": ["grey", "#3a4a5a"]},
   "models": {
    "lamp": {"residential": [["lamp-column-5", 0.6], ["lamp-column-5-posttop", 0.3], ["lamp-column-5-sleeve", 0.1]],
             "tertiary": [["lamp-column-8", 0.7], ["lamp-column-8-cobra", 0.3]],
@@ -124,7 +129,14 @@
   "jersey": [[0.75, 0.25]],
   "bollard": [[0.85, 0.15]],
   "wall": [[0.85, 0.15], [0.95, 0.05]],
-  "hedge": [[0.7, 0.3]]
+  "hedge": [[0.7, 0.3]],
+  "recycling": [[0.8, 0.2]],
+  "shelter": [[0.85, 0.15]],
+  "charger": [[0.6, 0.4]],
+  "grit": [[0.85, 0.15]],
+  "hangar": [[0.75, 0.25]],
+  "trolley": [[0.8, 0.2]],
+  "market": [[0.3, 0.7]]
  },
  "jitter": {
   "bin": {"yaw": 4, "scale": 0.03},
