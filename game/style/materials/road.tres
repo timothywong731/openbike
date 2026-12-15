@@ -105,7 +105,7 @@ void fragment() {
 	c = mix(c, vec3(0.80, 0.82, 0.86), weather_snow * 0.3) * (1.0 - 0.45 * weather_wet); // slush on the road; wet asphalt darkens
 	ALBEDO = c;
 	EMISSION = c * lift_tint * lift * ground_lift;
-	ROUGHNESS = mix(rough, 0.3, weather_wet);
+	ROUGHNESS = mix(rough, mix(0.06, 0.4, smoothstep(-0.25, 0.2, variation)), weather_wet); // standing water in the dips
 	SPECULAR = mix(0.23, 0.4, weather_wet);
 }
 "
