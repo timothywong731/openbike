@@ -306,8 +306,11 @@ public partial class Main : Control {
     _roamMapLoading = true;
     try {
       var (model, ctx) = await _routePicker.MapData;
-      try { _roamMap.SetData(model, ctx, App.I.Ranking!.Reachable); }
-      catch (Exception e) { GD.PushError($"The roam map's context failed, drawing the roads alone: {e}"); _roamMap.SetData(model, MapOverview.Empty, App.I.Ranking!.Reachable); }
+      var layers = await Task.Run(() => {
+        try { return (RouteMap.Prepare(model, ctx), ctx); }
+        catch (Exception e) { GD.PushError($"The roam map's context failed, drawing the roads alone: {e}"); return (RouteMap.Prepare(model, MapOverview.Empty), MapOverview.Empty); }
+      });
+      _roamMap.SetData(layers.Item1, layers.Item2, App.I.Ranking!.Reachable);
       _roamMap.SelectPin(App.I.Roam(RoamFromId)?.From.Id);
     } catch (Exception e) { GD.PushError($"The roam map failed to load: {e}"); _roamMapLoading = false; }
   }

@@ -60,20 +60,28 @@ public partial class RouteMap : Control {
   public override void _Ready() => SetProcess(false); // (process is switched on at READY: off until a fly or a zoom needs it)
 
   /// <summary>The routes and the context to draw (an empty overview: the network's roads alone). Shows the whole network.</summary>
-  public void SetData(RouteMapModel m, MapOverview ctx) {
-    _m = m; _ctxBounds = ctx.Bounds;
+  public void SetData(RouteMapModel m, MapOverview ctx) => SetData(Prepare(m, ctx));
+
+  /// <summary>The map's cached geometry in map metres about its origin: worked out by Prepare, which needs no node (any thread).</summary>
+  public sealed record Layers(RouteMapModel M, MapBounds? CtxBounds, (double E, double N) Origin, Vector2[][] Fade, (Vector2[] Pts, int[] Idx) Water,
+    (Vector2[] Pts, int[] Idx) Parks, (Vector2[] Pairs, float W)[] CtxRoads, Vector2[][] Net,
+    (string Text, double E, double N, int Size, Color C, Vector2 Side)[] Labels,
+    (IReadOnlyList<(double E, double N, double HeadingRad, bool BothWays)> Chevrons, (double E, double N)[] UTurns, (double E, double N) Start)[] Marks);
+
+  /// <summary>Triangulates the water and parks and lays out the roads, names and route marks once (about 60 ms for London): the roam
+  /// map runs it off the main thread.</summary>
+  public static Layers Prepare(RouteMapModel m, MapOverview ctx) {
     var all = ctx.Bounds is { } b ? b.Union(m.Network) : m.Network;
-    _origin = (all.CenterE, all.CenterN);
-    Vector2 M(double e, double n) => new((float)(e - _origin.E), (float)(_origin.N - n));
+    var origin = (all.CenterE, all.CenterN);
+    Vector2 M(double e, double n) => new((float)(e - origin.CenterE), (float)(origin.CenterN - n));
+    Vector2[][] fade = [];
     if (ctx.Bounds is { } x) { // a band 600 m wide inside each side, mitred at the corners so no two overlap
       const double f = 600;
       Vector2[] o = [M(x.E0, x.N1), M(x.E1, x.N1), M(x.E1, x.N0), M(x.E0, x.N0)], i = [M(x.E0 + f, x.N1 - f), M(x.E1 - f, x.N1 - f), M(x.E1 - f, x.N0 + f), M(x.E0 + f, x.N0 + f)];
-      _fade = [.. Enumerable.Range(0, 4).Select(k => new[] { o[k], o[(k + 1) % 4], i[(k + 1) % 4], i[k] })];
-    } else _fade = [];
-    _water = Tris(ctx.Water, M); _parks = Tris(ctx.Parks, M);
-    _ctxRoads = [.. new[] { ("tertiary", 1.2f), ("secondary", 1.8f), ("primary", 2.4f) }.Select(c => (ctx.Roads.Where(r => r.Cls == c.Item1)
+      fade = [.. Enumerable.Range(0, 4).Select(k => new[] { o[k], o[(k + 1) % 4], i[(k + 1) % 4], i[k] })];
+    }
+    (Vector2[] Pairs, float W)[] ctxRoads = [.. new[] { ("tertiary", 1.2f), ("secondary", 1.8f), ("primary", 2.4f) }.Select(c => (ctx.Roads.Where(r => r.Cls == c.Item1)
       .SelectMany(r => r.Pts.Skip(1).Zip(r.Pts, (b, a) => new[] { M(a[0], a[1]), M(b[0], b[1]) }).SelectMany(x => x)).ToArray(), c.Item2))];
-    _net = [.. m.Roads.Values.Select(p => p.Select(q => M(q.E, q.N)).ToArray())];
     // Labels by priority, each text once: the overview's places, then the network's road names (each beside the middle of its longest
     // road, on the upper side, so a route along it doesn't cover it).
     var roads = m.Routes[0].Graph.Edges.Values.Where(e => e.RoadName != "").GroupBy(e => e.RoadName).Select(g => g.MaxBy(e => e.LengthM)!)
@@ -82,9 +90,17 @@ public partial class RouteMap : Control {
         var side = new Vector2((float)-(b.N - a.N), (float)-(b.E - a.E)).Normalized(); // the road's normal on screen (y south)
         return (e.RoadName, r[j].E, r[j].N, 12, new Color("a9b8cc"), side.Y > 0 ? -side : side);
       });
-    _labelList = [.. ctx.Labels.Select(l => (l.Text, l.E, l.N, 15, l.Kind switch { "park" => new Color("b6ecb0"), "landmark" => Colors.White, _ => new Color("d6e2f2") }, Vector2.Zero))
-      .Concat(roads).DistinctBy(l => l.Item1.ToLowerInvariant())];
-    _marks = [.. m.Routes.Select(t => { var s = t.Sample(0); return (RouteMapModel.Chevrons(t, ChevronsM), RouteMapModel.UTurns(t), (s.E, s.N)); })];
+    return new Layers(m, ctx.Bounds, origin, fade, Tris(ctx.Water, M), Tris(ctx.Parks, M), ctxRoads,
+      [.. m.Roads.Values.Select(p => p.Select(q => M(q.E, q.N)).ToArray())],
+      [.. ctx.Labels.Select(l => (l.Text, l.E, l.N, 15, l.Kind switch { "park" => new Color("b6ecb0"), "landmark" => Colors.White, _ => new Color("d6e2f2") }, Vector2.Zero))
+        .Concat(roads).DistinctBy(l => l.Item1.ToLowerInvariant())],
+      [.. m.Routes.Select(t => { var s = t.Sample(0); return (RouteMapModel.Chevrons(t, ChevronsM), RouteMapModel.UTurns(t), (s.E, s.N)); })]);
+  }
+
+  /// <summary>Prepared layers to draw. Shows the whole network.</summary>
+  public void SetData(Layers l) {
+    (_m, _ctxBounds, _origin, _fade, _water, _parks, _ctxRoads, _net, _labelList, _marks) =
+      (l.M, l.CtxBounds, l.Origin, l.Fade, l.Water, l.Parks, l.CtxRoads, l.Net, l.Labels, l.Marks);
     _labelSizes = null; _k0 = 0; _homed = true; Relayout();
   }
 

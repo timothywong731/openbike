@@ -34,9 +34,9 @@ public partial class RoamMap : RouteMap {
     AddChild(_loading);
   }
 
-  /// <summary>The map's data (RoutePicker.MapData, read off the main thread) and the destinations to pin. The map draws itself once both are in.</summary>
-  public void SetData(RouteMapModel m, MapOverview ctx, IReadOnlyList<Destination> pins) {
-    base.SetData(m, ctx);
+  /// <summary>The map's layers (RouteMap.Prepare, run off the main thread), its overview's park names and the destinations to pin.</summary>
+  public void SetData(Layers layers, MapOverview ctx, IReadOnlyList<Destination> pins) {
+    SetData(layers);
     _pins = [.. pins.OrderBy(d => d.Importance)]; // the important drawn last, on top
     _parks = [.. ctx.Labels.Where(l => l.Kind == "park").Select(l => l.Text switch {
         "The Regent's Park" => l with { Text = "Regent’s Park" }, "Royal Botanic Gardens, Kew" => l with { Text = "Kew Gardens" },
@@ -87,14 +87,14 @@ public partial class RoamMap : RouteMap {
       want.Add((p.X + r + sz.X / 2 + 2, p.Y, sz.X + 4, px + 4)); // to the right of the pin
       texts.Add((d.Name, px, i == _pinSel ? Ui.Orange.Lightened(0.35f) : Colors.White));
     }
-    // Then the parks, under the pins' names and clear of them and of the larger pins.
+    // Then the parks, under the pins' names and clear of them and of the world-famous pins.
     foreach (var l in _parks) {
       if (zoom < 2 && !KeyParks.Contains(l.Text)) continue;
       var p = S(l.E, l.N); if (!frame.HasPoint(p)) continue;
       var sz = font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, 13);
       want.Add((p.X, p.Y, sz.X + 4, 17)); texts.Add((l.Text, 13, ParkName));
     }
-    var pinBoxes = _pins.Where(d => d.Importance >= 2).Select(d => { var p = S(d.E, d.N); var r = MapPins.RadiusPx(d.Importance) + 1; return new ScreenBox(p.X - r, p.Y - r, p.X + r, p.Y + r); }).ToList();
+    var pinBoxes = _pins.Where(d => d.Importance >= 3).Select(d => { var p = S(d.E, d.N); var r = MapPins.RadiusPx(d.Importance) + 1; return new ScreenBox(p.X - r, p.Y - r, p.X + r, p.Y + r); }).ToList();
     var credit = new ScreenBox(_osm.Position.X, _osm.Position.Y, Size.X, Size.Y);
     // The picked and hovered pins' names first, over any pin; the rest clear of them, the larger pins and the credit.
     var lead = new[] { _pinSel, _pinHover }.Where(i => i >= 0).Distinct().Count(i => frame.HasPoint(S(_pins[i].E, _pins[i].N)));
@@ -107,7 +107,7 @@ public partial class RoamMap : RouteMap {
       if (i == _pinSel) continue;
       var d = _pins[i]; var p = S(d.E, d.N);
       if (!frame.HasPoint(p)) continue;
-      var r = (float)MapPins.RadiusPx(d.Importance) * (d.Importance == 1 && zoom < 2 ? 0.7f : 1) + (i == _pinHover ? 1.5f : 0); // the minor pins small on the whole map
+      var r = (float)MapPins.RadiusPx(d.Importance) * (zoom >= 2 ? 1 : d.Importance == 1 ? 0.7f : d.Importance == 2 ? 0.8f : 1) + (i == _pinHover ? 1.5f : 0); // the minor pins small on the whole map
       _pinLayer.DrawCircle(p, r + 1.6f, Navy);
       _pinLayer.DrawCircle(p, r, i == _pinHover ? Ui.Orange.Lightened(0.45f) : Colors.White);
       if (d.Importance >= 3) _pinLayer.DrawCircle(p, r * 0.42f, Navy);
