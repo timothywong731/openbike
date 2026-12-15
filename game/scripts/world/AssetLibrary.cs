@@ -138,8 +138,10 @@ public static class AssetLibrary {
           else { bm.Roughness = 1f; bm.Metallic = 0f; }
           bm.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
         if (bm.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) { bm.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor; bm.AlphaScissorThreshold = 0.5f; bm.CullMode = BaseMaterial3D.CullModeEnum.Disabled; }   // cutout, no blending sort
+          var backlit = NightLights.Backlit(bm); // a poster lit from within at night
           outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, bm);
-          if (bm.EmissionEnabled) NightLights.Glow(outMesh.SurfaceGetMaterial(outMesh.GetSurfaceCount() - 1), bm.EmissionEnergyMultiplier, bm.ResourceName); // brighter at night
+          if (backlit) NightLights.Lit(outMesh.SurfaceGetMaterial(outMesh.GetSurfaceCount() - 1));
+          else if (bm.EmissionEnabled) NightLights.Glow(outMesh.SurfaceGetMaterial(outMesh.GetSurfaceCount() - 1), bm.EmissionEnergyMultiplier, bm.ResourceName); // brighter at night
           bm.Dispose();
         } else outMesh.SurfaceSetMaterial(outMesh.GetSurfaceCount() - 1, mat);
       }

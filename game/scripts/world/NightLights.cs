@@ -24,7 +24,7 @@ public partial class NightLights : Node3D {
   static readonly Color Warm = new(1f, 0.74f, 0.46f), Sodium = new(1f, 0.80f, 0.56f);
 
   static readonly object Gate = new();
-  static readonly List<(GodotObject Mat, float Base, float Boost)> Glows = [];
+  static readonly List<(GodotObject Mat, float Day, float Night)> Glows = []; // energy: Day + Night x darkness
   static readonly List<(string Name, Aabb Box, Node3D Node)> Landmarks = [];
   static readonly Dictionary<(int, int), List<Vector3>> LampCells = [];
   static readonly HashSet<(int, int, int)> LampKeys = [];
@@ -35,8 +35,19 @@ public partial class NightLights : Node3D {
   internal static void Glow(Material? m, float dayEnergy, string? name) {
     var boost = Boost(name);
     if (m is null || dayEnergy <= 0 || boost <= 0) return;
-    lock (Gate) Glows.Add((m, dayEnergy, boost));
+    lock (Gate) Glows.Add((m, dayEnergy, dayEnergy * boost));
   }
+
+  /// <summary>A backlit poster (the bus shelters' and the street's Street Poster): at night its picture glows from within (its albedo as
+  /// its emission). Only when Dark > 0 as the kit loads, so by day the material is untouched. Call before the material is set.</summary>
+  internal static bool Backlit(BaseMaterial3D m) {
+    if (Dark <= 0 || m.ResourceName != "Street Poster" || m.AlbedoTexture is null) return false;
+    m.EmissionEnabled = true; m.EmissionTexture = m.AlbedoTexture; m.Emission = Colors.White; m.EmissionEnergyMultiplier = 0;
+    return true;
+  }
+
+  /// <summary>Registers a Backlit material once set (its night glow).</summary>
+  internal static void Lit(Material m) { lock (Gate) Glows.Add((m, 0, 0.55f)); }
 
   /// <summary>How much brighter an emissive material glows at night, by its name: a lamp's glass (the kit's Lamp Glass, a lantern, a
   /// globe or bulb) 1 + 12 times its day glow, a Belisha beacon 1 + 4, an advertising screen (bus shelters, street screens) 1 + 1.5;
@@ -123,7 +134,7 @@ public partial class NightLights : Node3D {
     if (d != _dark) Apply(d);
     if (d <= 0) return;
     RenderingServer.GlobalShaderParameterSet("night_darkness", d); // again: the menu flyover's, leaving as a ride starts, zeroes it
-    lock (Gate) for (; _glowsDone < Glows.Count; _glowsDone++) SetGlow(Glows[_glowsDone].Mat, Glows[_glowsDone].Base * (1 + Glows[_glowsDone].Boost * d));
+    lock (Gate) for (; _glowsDone < Glows.Count; _glowsDone++) SetGlow(Glows[_glowsDone].Mat, Glows[_glowsDone].Day + Glows[_glowsDone].Night * d);
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var at = cam.GlobalPosition;
     HandOut(at, d);
@@ -132,7 +143,7 @@ public partial class NightLights : Node3D {
   void Apply(float d) {
     _dark = _now = d;
     RenderingServer.GlobalShaderParameterSet("night_darkness", d);
-    lock (Gate) foreach (var (m, e, b) in Glows) SetGlow(m, e * (1 + b * d));
+    lock (Gate) foreach (var (m, e, n) in Glows) SetGlow(m, e + n * d);
     lock (Gate) _glowsDone = Glows.Count;
     if (lamp.IsValueCreated) { lamp.Value.Head.EmissionEnergyMultiplier = 6 * d; lamp.Value.Tail.EmissionEnergyMultiplier = 4 * d; }
     if (d <= 0) {
