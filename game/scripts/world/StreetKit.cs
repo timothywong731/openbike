@@ -188,6 +188,8 @@ internal static class StreetKit {
       var look = variant is null ? null : Look.Of(variant);
       var (cu, cv) = AssetLibrary.Manifest.Find(p.Model)?.PosterOffset(PropVariation.Pcg(PropVariation.Seed("poster", p.E, p.N))) ?? (0, 0);
       l.Add((p.Model, new Transform3D(face, pos), look, new Vector2((float)cu, (float)cv)));
+      if (p.Model.StartsWith("signal-pole") || p.Model.StartsWith("signal-mast")) NightLights.Signal(kit.Urban[p.Model], new Transform3D(face, pos)); // its lenses glow at night
+      if (p.Item?.K is "lamp" or "wall_lamp") NightLights.Lamp(pos + Vector3.Up * (kit.Urban[p.Model].GetAabb().End.Y - 0.5f)); // its pool of light at night
       foreach (var m in StreetRules.Extras(p.Model).Where(kit.Urban.ContainsKey))   // hung under the sign, its stack below its plate
         l.Add((m, new Transform3D(face, pos + Vector3.Down * (float)(AssetLibrary.Manifest.Find(m)?.Stack ?? 0)), look, default));
       if (p.Item is { Txt: { } txt } && !string.IsNullOrWhiteSpace(txt))
@@ -329,6 +331,7 @@ internal static class StreetKit {
     mat.SetShaderParameter("albedo", b.AlbedoColor); mat.SetShaderParameter("roughness", b.Roughness);
     mat.SetShaderParameter("metallic", b.Metallic); mat.SetShaderParameter("specular", b.MetallicSpecular);
     mat.SetShaderParameter("emission", b.Emission); mat.SetShaderParameter("emission_energy", emit);
+    NightLights.Glow(mat, emit, b.ResourceName); // brighter at night
     return TintedMats[key] = mat;
   }
   static readonly ConditionalWeakTable<ArrayMesh, Part[]> Parts = new();   // a model's surfaces, copied once (AssetLibrary.Surfaces)

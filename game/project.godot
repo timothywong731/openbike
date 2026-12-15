@@ -37,3 +37,7 @@ rich_on={
 "type": "bool",
 "value": false
 }
+night_darkness={
+"type": "float",
+"value": 0.0
+}

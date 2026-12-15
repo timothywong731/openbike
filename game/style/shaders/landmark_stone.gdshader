@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://style/shaders/rich.gdshaderinc"
+#include "res://style/shaders/night.gdshaderinc"
 
 uniform vec3 stone : source_color;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -49,5 +50,9 @@ void fragment() {
 		ALBEDO = stone * COLOR.rgb * (1.0 + 0.16 * grain + 0.11 * variation - joint * fade * (brick ? 0.24 : 0.12));
 		ROUGHNESS = 0.87 + grain * 0.16;
 		SPECULAR = 0.22;
+	}
+	// Night: the floodlights' warm wash up the walls from their feet (NightLights; nothing by day)
+	if (night_darkness > 0.0 && !paving) {
+		EMISSION = ALBEDO * night_flood(normalize(world_normal), world_p.y - base_y) * night_darkness;
 	}
 }

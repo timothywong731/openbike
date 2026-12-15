@@ -51,6 +51,7 @@ public partial class Traffic : Node3D {
     public readonly MeshInstance3D Mi = mi; public string? Edge; public int Slot; public Vector3 At; public bool Leaving; public Tween? Fade;
   }
   readonly List<ParkedMesh> _parkedCars = [];
+  readonly List<SpotLight3D> _beams = []; readonly List<(Transform3D, Aabb)> _beamCars = []; // night: the nearest cars' headlights
   readonly bool[] _kept = new bool[64];
   NetworkCursor? _cursor; double _riderD; int _parkedVersion = -1;
   const float FadeS = 0.5f;
@@ -75,7 +76,7 @@ public partial class Traffic : Node3D {
 
   MeshInstance3D[][] DistantCars(IReadOnlyList<LaneTraffic> lanes, Random rng) {
     var cars = lanes.Select(l => Enumerable.Range(0, l.Count).Select(_ => Car(_distantMeshes[rng.Next(_distantMeshes.Length)], false)).ToArray()).ToArray();
-    foreach (var c in cars.SelectMany(c => c)) AddChild(c);
+    foreach (var c in cars.SelectMany(c => c)) { AddChild(c); if (NightLights.Dark > 0) c.AddChild(NightLights.CarLamps(c.Mesh.GetAabb())); } // lamps at night
     return cars;
   }
 
@@ -110,6 +111,7 @@ public partial class Traffic : Node3D {
       _wheels[i] = wheels;
       _parts[i] = [.. Parts(car)];
       _box[i] = _parts[i].Select(mi => Within(mi, car) * mi.Mesh.GetAabb()).Aggregate((a, b) => a.Merge(b));
+      if (NightLights.Dark > 0) car.AddChild(NightLights.CarLamps(_box[i])); // head and tail lamps at night
       AddChild(car);
     }
     (_distantLanes, _distant) = ([], []);
@@ -159,6 +161,11 @@ public partial class Traffic : Node3D {
       for (var i = 0; i < on.Count; i++) Drive(i, ToG(on.Position(i)), on.Forward(i), on.SpeedMps(i), dt, c, chase);
     }
     foreach (var mi in _still) See(mi, c, chase);
+    if (NightLights.Dark > 0) { // the nearest moving vehicles' headlight beams on the road
+      _beamCars.Clear();
+      for (var i = 0; i < _cars.Length; i++) if (_cars[i].Visible) _beamCars.Add((_cars[i].GlobalTransform, _box[i]));
+      NightLights.Headlights(this, _beams, _beamCars, c);
+    }
     for (var l = 0; l < _distant.Length; l++) {
       var lane = _distantLanes[l];
       lane.Tick(dt);

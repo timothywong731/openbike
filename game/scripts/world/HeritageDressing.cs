@@ -43,6 +43,7 @@ public partial class HeritageDressing : Node3D {
         mesh.VisibilityRangeEnd = far;
         mesh.VisibilityRangeEndMargin = 50;
       }
+      NightLights.Landmark(model, meshes[0].Owner as Node3D ?? this, meshes); // floodlit at night
       GD.Print($"[heritage] {model}");
     }
   }
@@ -86,6 +87,7 @@ public partial class HeritageDressing : Node3D {
       }
       if (!brick && !paving && !name.Contains("stone") && !name.Contains("marble") && !name.Contains("soffit")) {
         if (rich && (array.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0 && RichMaterials.Finish(source) is { } finish) {
+          finish.SetShaderParameter("flood", true); // a landmark's walls: floodlit at night (NightLights)
           mesh.SetSurfaceOverrideMaterial(i, finish);
           finish.Dispose();
           continue;
