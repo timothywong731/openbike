@@ -321,6 +321,7 @@ public partial class RideScene : Node3D {
   WorldData LoadNetwork() {
     var sw = System.Diagnostics.Stopwatch.StartNew();
     var rw = App.I.World; var g = Roam?.Graph ?? App.I.Route().Graph; var kit = new WorldKit(rw.Area);
+    StreetKit.Warm(kit); // every street model read now: one first met down the road would merge its whole tile in a main-thread step
     var root = new Node3D { Name = "World" }; AddChild(root);
     WorldLoader.NetworkRoads(root, g, rw.World.Origin, kit);
     root.AddChild(WorldLoader.Beyond(g.Nodes.Values.Min(n => n.H) - 30)); // below every pit and pond: past the chunks the haze shows, not a floor over the ground

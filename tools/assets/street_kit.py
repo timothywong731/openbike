@@ -21,6 +21,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _variation as var  # noqa: E402  (paint masks: art bible section 3)
 import urban  # noqa: E402  (KitMesh, the kit's materials and its GLB check)
 
 OUT = urban.ROOT / "game/assets/models/street"
@@ -42,6 +43,7 @@ SWATCHES = {   # art bible section 2 where it has the material; the rest sampled
     "bike-grey": "9a9ca2",     # hire bikes: the street survey's grey frame and tan carrier, no operator's colour or livery
     "bike-tan": "c4ad84",
     "tyre": "232226", "metal": "a6a3a6", "screen": "2f4b58",
+    "paint": "ffffff",         # painted faces (sign posts, the Westminster lamp), white x occlusion: tinted in game (_variation)
 }
 CAVITY = .88
 GLOW = ("ffb347", .6)   # the globe's emission: Belisha beacons flash amber, so a little more than the lamps' .45
@@ -285,8 +287,9 @@ def plate(m, pts, front, back="post-grey", z=SIGN_Z):
 
 
 def sign_post(m, top):
+    """The post: painted (the sign palette, 1.4; galvanised by default)."""
     turned(m, [(0, POST_R + .006), (.04, POST_R + .006), (.05, POST_R), (top, POST_R), (top + .012, POST_R * .6)],
-           ["post-grey-cavity", "post-grey", "post-grey", "post-grey"], 8)
+           ["paint-cavity", "paint", "paint", "paint"], 8)
 
 
 def annulus(m, y, cx, cz, r0, r1, sides, colour):
@@ -384,26 +387,26 @@ def westminster_lamp(m, lod):
     sides = 12 if not lod else 8
     base = [(0, .20), (.10, .20), (.13, .17), (.62, .15), (.66, .17), (.72, .12), (.80, .09)] if not lod else \
         [(0, .20), (.13, .17), (.72, .12), (.80, .09)]
-    turned(m, base, ["iron-cavity"] + ["iron"] * (len(base) - 2), sides)
+    turned(m, base, ["paint-cavity"] + ["paint"] * (len(base) - 2), sides)
     if not lod:   # flutes on the base: ribs half proud of it
         for k in range(6):
             a = k * math.tau / 6
-            m.beam((.168 * math.cos(a), .168 * math.sin(a), .16), (.150 * math.cos(a), .150 * math.sin(a), .6), .012, "iron", 4)
-    turned(m, [(.78, .075), (4.30, .052), (4.34, .07), (4.40, .07), (4.44, .05)], "iron", sides if not lod else 6)
-    m.beam((-.32, 0, 4.36), (.32, 0, 4.36), .016, "iron", 6 if not lod else 4)   # the ladder bar
+            m.beam((.168 * math.cos(a), .168 * math.sin(a), .16), (.150 * math.cos(a), .150 * math.sin(a), .6), .012, "paint", 4)
+    turned(m, [(.78, .075), (4.30, .052), (4.34, .07), (4.40, .07), (4.44, .05)], "paint", sides if not lod else 6)
+    m.beam((-.32, 0, 4.36), (.32, 0, 4.36), .016, "paint", 6 if not lod else 4)   # the ladder bar
     if not lod:
         for x in (-.32, .32):
             verts, faces = urban.ico(1)
-            m.add([(x + v.x * .032, v.y * .032, 4.36 + v.z * .032) for v in verts], faces, "iron")
+            m.add([(x + v.x * .032, v.y * .032, 4.36 + v.z * .032) for v in verts], faces, "paint")
     # the square lantern, its faces to the road and along it; each piece starts 1 cm inside the one below
-    turned(m, [(4.43, .05), (4.56, .12), (4.62, .12)], "iron", 4)
+    turned(m, [(4.43, .05), (4.56, .12), (4.62, .12)], "paint", 4)
     turned(m, [(4.61, .11), (5.14, .19)], "glass", 4, sheen=True)                # the glass, wider at the top
-    turned(m, [(5.13, .23), (5.20, .23), (5.36, .10), (5.42, .05)], "iron", 4)
-    turned(m, [(5.41, .03), (5.50, .045), (5.60, .008)], "iron", 4 if lod else 6)
+    turned(m, [(5.13, .23), (5.20, .23), (5.36, .10), (5.42, .05)], "paint", 4)
+    turned(m, [(5.41, .03), (5.50, .045), (5.60, .008)], "paint", 4 if lod else 6)
     if not lod:   # the lantern's corner bars over the glass
         for k in range(4):
             a = (k + .5) * math.tau / 4
-            m.beam((.11 * math.cos(a), .11 * math.sin(a), 4.62), (.19 * math.cos(a), .19 * math.sin(a), 5.14), .012, "iron", 4)
+            m.beam((.11 * math.cos(a), .11 * math.sin(a), 4.62), (.19 * math.cos(a), .19 * math.sin(a), 5.14), .012, "paint", 4)
 
 
 # ---------------------------------------------------------------- build ---------------------------------------------------------------
@@ -437,6 +440,7 @@ def build(name, builder, budget, glow):
     builder(m)
     lit = any(s == LIT for _, s in m.finishes)
     ob = m.finish(name, budget)   # KitMesh.finish indexes materials by int(sheen): Finish 0, Glazing 1 (added for any sheen), the glow 2
+    var.by_name(ob.data, [c for c, _ in m.finishes])   # Mask (UV2) on the painted posts and the Westminster lamp
     if lit:
         ob.data.materials.append(glow)
     return ob

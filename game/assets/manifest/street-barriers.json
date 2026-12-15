@@ -1,0 +1,33 @@
+{
+  "dir": "res://assets/models/street/",
+  "assets": [
+    { "name": "guard-rail", "lod1": true, "kit_row": 27 },
+    { "name": "guard-rail-visibility", "lod1": true, "kit_row": 27 },
+    { "name": "guard-rail-westminster", "lod1": true, "kit_row": 27 },
+    { "name": "guard-rail-end", "kit_row": 27 },
+    { "name": "heras-panel", "lod1": true, "kit_row": 27 },
+    { "name": "heras-panel-netting", "lod1": true, "kit_row": 27 },
+    { "name": "heras-panel-scrim", "lod1": true, "kit_row": 27 },
+    { "name": "heras-foot", "kit_row": 27 },
+    { "name": "jersey-barrier", "lod1": true, "kit_row": 27 },
+    { "name": "jersey-barrier-plastic", "lod1": true, "kit_row": 27 },
+    { "name": "anti-ram-block-1200", "lod1": true, "kit_row": 28 },
+    { "name": "anti-ram-block-1800", "lod1": true, "kit_row": 28 },
+    { "name": "anti-ram-block-2400", "lod1": true, "kit_row": 28 },
+    { "name": "planter-block", "lod1": true, "kit_row": 28 },
+    { "name": "hvm-bollard", "lod1": true, "kit_row": 28 },
+    { "name": "hvm-bollard-black", "lod1": true, "kit_row": 28 },
+    { "name": "hvm-bollard-city", "lod1": true, "kit_row": 28 },
+    { "name": "rising-bollard", "kit_row": 28 },
+    { "name": "bollard-timber", "kit_row": 28 },
+    { "name": "bollard-concrete", "kit_row": 28 },
+    { "name": "bollard-doric", "kit_row": 28 },
+    { "name": "lift-gate-3", "lod1": true, "kit_row": 28 },
+    { "name": "lift-gate-5", "lod1": true, "kit_row": 28 },
+    { "name": "cycle-chicane", "kit_row": 28 },
+    { "name": "island-nose", "kit_row": 28 },
+    { "name": "island-nose-bollards", "kit_row": 28 },
+    { "name": "orca", "kit_row": 30 },
+    { "name": "wand", "kit_row": 30 }
+  ]
+}

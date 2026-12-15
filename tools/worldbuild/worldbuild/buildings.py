@@ -55,8 +55,8 @@ def _footprint_samples(poly, step=2.0):
     return np.vstack([np.array(poly.exterior.coords), np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])])
 
 
-def _measure(tags, poly, dtm_paths, dsm_paths):
-    """(lowest DTM on the footprint, building height), or None off the DTM."""
+def rise(poly, dtm_paths, dsm_paths):
+    """(lowest DTM on the footprint, DSM - DTM p75 inside it or None), or None off the DTM."""
     pts = _footprint_samples(poly)
     dtm = elevation.sample(dtm_paths, pts)
     if np.isnan(dtm).all():
@@ -66,7 +66,13 @@ def _measure(tags, poly, dtm_paths, dsm_paths):
     idtm = elevation.sample(dtm_paths, ip)
     c = (elevation.sample(dsm_paths, ip) - idtm)
     c = c[~np.isnan(c)]
-    return float(np.nanmin(dtm)), building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
+    return float(np.nanmin(dtm)), float(np.percentile(c, 75)) if len(c) else None
+
+
+def _measure(tags, poly, dtm_paths, dsm_paths):
+    """(lowest DTM on the footprint, building height), or None off the DTM."""
+    r = rise(poly, dtm_paths, dsm_paths)
+    return None if r is None else (r[0], building_height(tags, r[1]))
 
 
 def _drawn(tags):

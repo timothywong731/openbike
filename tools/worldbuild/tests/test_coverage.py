@@ -186,7 +186,8 @@ def test_real_baseline():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-bridge"])}["albert-bridge"]
     # 2026-12-14 after the albert-bridge wave (before: 5 named, 0 local, 4 models); each wave updates these figures (named:
     # other waves add landmarks on its streets). local_type: 370 from the written walls, 650 by the box rule without them.
-    assert r.near30.total == 1326 and r.near30.named >= 28 and r.near30.local_type >= 370 and r.named_models >= 27
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 1326 -> 1342
+    assert r.near30.total == 1342 and r.near30.named >= 28 and r.near30.local_type >= 370 and r.named_models >= 27
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -194,22 +195,25 @@ def test_real_richmond():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["richmond"])}["richmond"]
     # W5 richmond, 2026-12-14: 3 named footprints within 30 m before the wave, 11 after (eight new landmarks). 658 since the
     # 1.4 rebuild: Chiswick Place (osm-44689348) is now 29.5 m off, as Chiswick High Road is measured with the Acton rides
-    assert r.near30.total == 658 and r.near30.named >= 11
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 658 -> 692
+    assert r.near30.total == 692 and r.near30.named >= 11
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_real_acton_west():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["acton-kew-bridge", "acton-hammersmith"])}
     # W5 acton-west, 2026-12-14: five landmark models
-    assert r["acton-kew-bridge"].near30.total == 322 and r["acton-kew-bridge"].near30.named >= 5
-    assert r["acton-hammersmith"].near30.total == 728 and r["acton-hammersmith"].near30.named >= 5
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: acton-kew-bridge 322 -> 366, acton-hammersmith 728 -> 818
+    assert r["acton-kew-bridge"].near30.total == 366 and r["acton-kew-bridge"].near30.named >= 5
+    assert r["acton-hammersmith"].near30.total == 818 and r["acton-hammersmith"].near30.named >= 5
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
 def test_barnes_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["barnes"])}["barnes"]
     # W5 barnes (2026-12-14): 12 named and 351 local of 724 at 30 m, 11 models on 7.3 built km
-    assert r.near30.total == 724 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 724 -> 730
+    assert r.near30.total == 730 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -217,7 +221,8 @@ def test_ealing_meets_the_w5_targets():
     route = "ealing-broadway-trafalgar-square"
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, [route])}[route]
     # W5 ealing (2026-12-14): 15 named at 30 m and 10 models (0.86/km) before, 28 named and 21 models on 11.6 built km after
-    assert r.near30.total == 900 and r.near30.named >= 28 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 900 -> 927
+    assert r.near30.total == 927 and r.near30.named >= 28 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -225,7 +230,8 @@ def test_albert_hall_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-hall"])}["albert-hall"]
     # W5 albert-hall (2026-12-14), at 30 m on 10.8 built km: before, 10 named and 20 local of 712, 5 models (0.46/km, 4.2 %);
     # after, 21 named and 292 local, 16 models (1.48/km, 44.0 %)
-    assert r.near30.total == 712 and r.near30.named >= 21 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 712 -> 797
+    assert r.near30.total == 797 and r.near30.named >= 21 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -233,7 +239,8 @@ def test_chelsea_bridge_palace_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["chelsea-bridge-palace"])}["chelsea-bridge-palace"]
     # W5 chelsea-bridge-palace (2026-12-14): 0 named and 0 local of 245 at 30 m before; 10 named and 142 local after,
     # 9 models (eight new plus the Palace) on 5.0 built km
-    assert r.near30.total == 245 and r.near30.named >= 10 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 245 -> 252
+    assert r.near30.total == 252 and r.near30.named >= 10 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -242,7 +249,8 @@ def test_palace_limehouse_meets_the_w5_targets():
     # W5 palace-limehouse (2026-12-14): 7 named and 0 local of 447 at 30 m and 5 models before; 17 named, 109 local and
     # 15 models after on 8.7 built km. The 1.4 world rebuild keeps CLIPPED_KEEP's seven Cable Street and Shadwell buildings
     # (St Mary's and Cable Street Studios among them): 20 named and 111 local of 454, 18 models.
-    assert r.near30.total == 454 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 454 -> 466
+    assert r.near30.total == 466 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists() or "palace-tottenham-court-road" not in (REAL / "routes.json").read_text(encoding="utf-8"),
@@ -251,19 +259,22 @@ def test_palace_tottenham_court_road_meets_the_w5_targets():
     rid = "palace-tottenham-court-road"
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, [rid])}[rid]
     # W5 palace-tottenham-court-road (2026-12-14): 23 named and 75 local of 252 at 30 m (38.9%), 22 models on 3.3 built km
-    assert r.near30.total == 252 and r.near30.named >= 23 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 252 -> 253
+    assert r.near30.total == 253 and r.near30.named >= 23 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect). After the
 # 1.4 rebuild the five rides 1.4 re-routes by the Victoria Memorial junction (docs/releases/1.4.md) count their new courses (before:
 # canary-wharf (492, 739), royal-exchange (547, 836), blackfriars (139, 243), tower-bridge (251, 357), inner-circle (278, 504)), and
 # richmond gains Chiswick Place at 29.5 m (test_real_richmond; before (366, 657)).
-LM_BASELINE = {
-    "regents-park-outer-circle": (20, 66), "hyde-park-loop": (12, 30), "regents-hyde-park": (129, 225),
-    "hyde-park-corner-charing-cross": (4, 10), "ealing-broadway-trafalgar-square": (525, 900),
-    "trafalgar-three-parks": (242, 423), "canary-wharf": (499, 745), "royal-exchange": (527, 820),
-    "blackfriars": (141, 243), "tower-bridge": (231, 341), "albert-hall": (443, 712), "richmond": (366, 658),
-    "barnes": (372, 724), "albert-bridge": (874, 1326), "inner-circle": (264, 484)}
+LM_BASELINE = {   # 1.4 footprint infill: every route gains the OS OpenMap Local plots OSM lacks (before, in the order below: (20, 66),
+    # (12, 30), (129, 225), (4, 10), (525, 900), (242, 423), (499, 745), (527, 820), (141, 243), (231, 341), (443, 712), (366, 658),
+    # (372, 724), (874, 1326), (264, 484))
+    "regents-park-outer-circle": (22, 69), "hyde-park-loop": (13, 32), "regents-hyde-park": (132, 230),
+    "hyde-park-corner-charing-cross": (4, 10), "ealing-broadway-trafalgar-square": (538, 927),
+    "trafalgar-three-parks": (245, 427), "canary-wharf": (507, 757), "royal-exchange": (532, 833),
+    "blackfriars": (142, 244), "tower-bridge": (232, 343), "albert-hall": (487, 797), "richmond": (376, 692),
+    "barnes": (375, 730), "albert-bridge": (881, 1342), "inner-circle": (266, 489)}
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")

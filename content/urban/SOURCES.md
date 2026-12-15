@@ -325,3 +325,36 @@ parks from `car_parks.json` (worldbuild `car_parks.py`), reusing the existing st
   names or signs are drawn.
 - The owner's two aerial screenshots (Chiswick Roundabout, Acton High Street) were used look-only, to confirm that the flyover and the
   car parks are there and what they look like. Nothing was traced, measured, cached or committed from them.
+
+## Open fallback footprints and street trees, 14 December 2026
+
+OpenStreetMap maps few of the buildings on Chiswick High Road (about 10 % building cover from Acton Lane to King Street in the
+2026-12-11 Geofabrik extract), Gunnersbury Avenue (5 %) or King Street (49 %), so those streets stood open where they are lined with
+shops, houses and trees. Where OSM maps no building, the world build now takes one from a second open source:
+
+- Building outlines: [OS OpenMap Local](https://www.ordnancesurvey.co.uk/products/os-open-map-local), release 2026-10, area TQ,
+  from the OS Data Hub's OpenData downloads. Contains OS data © Crown copyright and database right 2026. Licensed under the
+  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). OSM wins: an OS
+  outline is used only where OSM's buildings cover under 20 % of it, trimmed clear of OSM's walls, off the roads, and only where
+  the Environment Agency LiDAR above shows a structure of 3 m or more. Heights come from that LiDAR. A parade OS draws as one block
+  is cut into plots of up to 24 m, so the local frontage families (ChiswickParade, the west London shop and house kits) take them.
+- Street trees: the London Datastore's [Local Authority Maintained Trees](https://data.london.gov.uk/dataset/local-authority-maintained-trees)
+  (Greater London Authority, from the London boroughs and Transport for London), November 2025 list, licensed under the Open
+  Government Licence v3.0. Highway trees within 60 m of the network and 4 m or more from every OSM tree, with their genus.
+
+Google Street View was consulted for comparison only on Chiswick High Road, Turnham Green, King Street, Hammersmith Broadway and
+Gunnersbury Avenue: nothing was saved, traced, measured or fed to any tool. Shopfront signs read generic trade words only.
+
+## Trees, woods and heaths, 14 December 2026
+
+On the aerials trees line most of the routes, and the 1.4 world stood bare beside them. The world build now plants, from open data
+only (the owner's aerial screenshots were a look-only reference: nothing in them was traced, measured or stored):
+
+- Tree rows: OpenStreetMap `natural=tree_row` lines (ODbL), a tree every 8 m, 4 m or more from every mapped tree.
+- Woods, scrub, heaths, commons, gardens and parks: the polygons from OpenStreetMap (`natural=wood|scrub|heath|grassland`,
+  `landuse=forest|meadow|village_green|grass`, `leisure=park|garden|common|nature_reserve|pitch`); the trees in them stand where
+  the Environment Agency 1 m LiDAR (DSM minus DTM, Open Government Licence v3.0) sees a crown, at its measured height. Back-garden
+  crowns 10 m or taller, which show over a terrace's roofs, are planted out to 200 m of the network; the borough street trees
+  (London Datastore, above) reach 200 m too.
+- The silver birch (`tools/assets/trees.py`) is an original model like the other seven species; the understorey uses the urban
+  kit's own shrubs.

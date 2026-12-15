@@ -370,8 +370,12 @@ public class StreetFurnitureModelsTests
     [Fact] // the menu flyover reads these models' surfaces before it streams (StreetKit.Warm)
     public void Models_AreEveryPieceThePlacementCanChoose()
     {
-        Assert.Equal(["bus-shelter", "bus-stop-flag", "cycle-hire-dock", "cycle-stands", "pillar-box", "sign-20-mph", "sign-30-mph",
-            "sign-cycle-route", "sign-no-entry", "sign-one-way", "sign-parking"], StreetFurniture.Models.Order());
+        Assert.Superset(new HashSet<string> { "bus-shelter", "bus-stop-flag", "cycle-hire-dock", "cycle-stands", "pillar-box", "sign-20-mph", "sign-30-mph",
+            "sign-cycle-route", "sign-no-entry", "sign-one-way", "sign-parking" }, StreetFurniture.Models.ToHashSet());
+        // furniture 1.4: the rules' and the v2 kinds' models (StreetRules.AllModels), every one a frozen name or a stand-in the kit has
+        var frozen = File.ReadAllText(Path.Combine(RepoHygieneTests.Root(), "docs/art/street-furniture-names.md"));
+        var kit = string.Join("\n", Directory.GetFiles(Path.Combine(RepoHygieneTests.Root(), "game/assets/manifest"), "*.json").Select(File.ReadAllText));
+        Assert.All(StreetRules.AllModels, m => Assert.True(frozen.Contains($"`{m}`") || kit.Contains($"\"{m}\""), m));
     }
 }
 

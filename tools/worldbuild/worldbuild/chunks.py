@@ -12,7 +12,7 @@ from shapely import prepare
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter
+from . import buildings, elevation, landcover, life, lidar, osm as osmmod, scatter, woodland
 from .geo import road_points, wgs84_to_bng
 from .roads import highway_width, resample, underground
 
@@ -30,6 +30,7 @@ FAR_M = 50.0          # the far ground's vertex spacing (a multiple of the chunk
 FAR_REACH_M = 2000.0  # ...out this far past the chunks (the fog is total at 1.6 km)
 FAR_BELOW_M = 1.5     # under the lowest chunk ground near each vertex (the game's far terrain LOD is 0.5 m down): never above it
 FAR_DROP_M = 0.5      # past the chunks the ground carries on this much lower (once, not per step: far landmarks stay on it)
+LANE_REACH_M = 20.0   # a ridden road this near a chunk can meet its trees' crowns (scatter.lane_clear: the widest reaches 18.4 m)
 TREE_SEAM_M = 25.0    # a chunk steps the OSM trees this far round it too, and keeps those that step into it (scatter.trees)
 
 
@@ -341,7 +342,9 @@ def write(out, cid, c):
         piece = Polygon(w["polygon"]).buffer(0).intersection(clip)
         water += [{"polygon": [[round(x, 2), round(y, 2)] for x, y in q.exterior.coords[:-1]], "h": w["h"]}
                   for q in getattr(piece, "geoms", [piece]) if q.geom_type == "Polygon" and q.area > 1]
-    parks = [p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden") or t.get("landuse") == "grass"]
+    greens = woodland.greens(sub)
+    parks = [p for k, p in greens if k == woodland.PARK]
+    heath = unary_union([p.buffer(0) for k, p in greens if k in woodland.OPEN])   # the park grid plants it only under LiDAR canopy
     reach = TREE_SEAM_M + scatter.STEP_REACH_M   # the no-trunk zone wherever a tree the chunk steps can go
     drawn = [(LineString(p), highway_width(t)) for t, p, _ in c["side"]
              if t.get("area") != "yes" and not underground(t)]   # an area's outline is no ribbon a trunk stands in; a tunnel is not drawn
@@ -354,12 +357,13 @@ def write(out, cid, c):
              "water": water,
              "buildings": built,
              "arches": arched,
-             "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls,
+             "trees": scatter.trees(near, c["net"], parks, dtm, dsm, bbox=bb, avoid=avoid, walls=walls, open_ground=heath,
                                     bare=unary_union([LineString(p).buffer(highway_width(t) / 2) for t, p, _ in c["side"]
                                                       if underground(t) and len(p) >= 2 and meets(LineString(p).bounds, reach)])),
              "railings": scatter.railings(sub, c["net"], dtm=dtm, bbox=bb, gardens=[p for t, p, _ in osmmod.polygons(sub) if t.get("leisure") in ("park", "garden")],
                                           blockers=[x["footprint"] for k, (bs, _) in c["built"].items() if meets(bounds(k), scatter.GARDEN_RAIL_M) for x in bs]),
              "attribution": c["attribution"]}
+    world["trees"] = scatter.lane_clear(world["trees"], [pts for pts, width, b in c["burn"] if meets(b, LANE_REACH_M)])   # no crown in a lane
     m = landcover.TREE_GRASS_M
     landcover.grass_under_trees(lc, terrain, [t[:2] for t in world["trees"]], parks,
                                 unary_union([g.buffer(w / 2) for g, w in drawn + list(c["edges"]) if meets(g.bounds, m + w)]))

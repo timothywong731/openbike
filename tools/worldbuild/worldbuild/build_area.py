@@ -13,7 +13,7 @@ from shapely import contains_xy, make_valid
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, rides as ridesmod, road_structures, scatter
+from . import buildings, chunks, elevation, landcover, life, lidar, network, os_buildings, osm as osmmod, pads, rides as ridesmod, road_structures, scatter, street_trees, woodland
 from .geo import road_points, wgs84_to_bng
 from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
@@ -22,6 +22,7 @@ RIDE_MARGIN_M = 2000.0   # the rides' routing ways reach this far round their pi
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
                "Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0"]
+NETWORK_ATTRIBUTION = ATTRIBUTION + [os_buildings.ATTRIBUTION, street_trees.ATTRIBUTION, street_trees.ATTRIBUTION_CANOPY]   # the network's infill: OS buildings, borough trees
 
 
 def _tiles(pattern, bbox):
@@ -261,6 +262,17 @@ def network_roads(area, cfg):
     return osm, lines, roads, plan
 
 
+def network_greenery(area, bbox, osm):
+    """The area's greenery layer (osm.GREENERY_QUERY's polygons) plus its tree rows' trees (woodland.row_nodes, off osm's trees: OSM's
+    and the boroughs'): what the network's chunks index beside osm. vegetation.py takes the same."""
+    layer = osmmod.fetch_area(area, bbox, ROOT / "data" / "raw", "_greenery", osmmod.GREENERY_QUERY)
+    mapped = [el for el in osm["elements"] if el["type"] == "node" and el.get("tags", {}).get("natural") == "tree"]
+    xy = np.column_stack(wgs84_to_bng(np.array([el["lat"] for el in mapped]), np.array([el["lon"] for el in mapped]))) if mapped else []
+    rows = woodland.row_nodes(layer, xy)
+    print(f"tree rows: {len(rows)} trees along OSM's tree rows where no tree is mapped")
+    return {"elements": woodland.polygons_only(layer)["elements"] + rows}
+
+
 def _build_network(area, cfg, out):
     """graph.json, routes.json and chunks/<cx>_<cz>/ for the roads in cfg; LiDAR only along the road corridors."""
     t0 = time.monotonic()
@@ -294,6 +306,8 @@ def _build_network(area, cfg, out):
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
     along = network.alongside(lines, roads)      # the car road a ridden track is named after: an open road, no barrier
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
+    with_borough = {"elements": osm["elements"] + street_trees.nodes(osm, net)}   # + borough trees where OSM has none
+    greenery = network_greenery(area, bbox, with_borough)
     xyz = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
     parking = {"elements": [el for el in osm["elements"] if el["type"] == "way" and any(k.startswith("parking") for k in el.get("tags", {}))]}
     pav, onc, bays = chunks.edge_life(parking, edges, names, {r["id"] for r in roads if not r.get("parking", True)},
@@ -301,8 +315,9 @@ def _build_network(area, cfg, out):
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
     routed_ids = {r["id"] for r in roads if r.get("routed")}
     shared = {
-        "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
-        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
+        "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": NETWORK_ATTRIBUTION,
+        "index": chunks.index({"elements": with_borough["elements"] + greenery["elements"]}),   # + the greens MAIN_QUERY leaves out and the rows' trees
+        "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
@@ -318,6 +333,13 @@ def _build_network(area, cfg, out):
     if area == "london_p1" and any(e["id"] == "the-vale" for e in edges):
         from . import west_london
         west_london.infill(shared)
+    print(f"os infill: {os_buildings.infill(shared)} OS OpenMap Local buildings where OSM has none")   # after the roof runs: they keep their look
+    mapped = [el for el, _ in shared["index"] if el["type"] == "node" and el.get("tags", {}).get("natural") == "tree"]
+    mapped = np.column_stack(wgs84_to_bng(np.array([el["lat"] for el in mapped]), np.array([el["lon"] for el in mapped]))) if mapped else []
+    kinds = {}
+    canopy = street_trees.canopy_nodes(shared, (ROOT / cfg["lidar"]["dsm"]).parent.parent, mapped, kinds)   # off the new walls
+    shared["index"] += chunks.index({"elements": canopy}) if canopy else []
+    print(f"garden and green trees: {len(canopy)} LiDAR crowns where no tree is mapped: {json.dumps(kinds, sort_keys=True)}")
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):
@@ -338,8 +360,8 @@ def _build_network(area, cfg, out):
     chunks.dump(out / "graph.json", {"nodes": nodes, "edges": edges})
     chunks.dump(out / "routes.json", routes)
     chunks.dump(out / "chunks" / "index.json", {"area": area, "crs": "EPSG:27700", "origin": shared["origin"],
-                                                 "chunk_m": chunks.SIZE, "attribution": ATTRIBUTION, "chunks": index,
-                                                 "far": chunks.far(out / "chunks", ids, osm)})
+                                                 "chunk_m": chunks.SIZE, "attribution": NETWORK_ATTRIBUTION, "chunks": index,
+                                                 "far": chunks.far(out / "chunks", ids, {"elements": osm["elements"] + greenery["elements"]})})
     stats = {"nodes": len(nodes), "edges": len(edges), "routes": {r["id"]: r["lengthM"] for r in routes},
              "chunks": len(index), "chunk_mb": round(sum(c["bytes"] for c in index) / 1e6, 1),
              "barriers": len(shared["barriers"]), "lidar_fetched": fetched, "lidar_s": round(t2 - t1),

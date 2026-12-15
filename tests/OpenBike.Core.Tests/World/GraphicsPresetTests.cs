@@ -15,7 +15,15 @@ public class GraphicsPresetTests {
     Assert.False(low.Ssao); Assert.False(low.Ssil); Assert.False(low.VolumetricFog); Assert.False(low.Taa);
   }
 
-  [Fact] public void High_TheDefaultAndThePerfGate_HasTheWholeLook() {
+  [Theory]
+  [InlineData(GpuType.Discrete, "Ultra")]
+  [InlineData(GpuType.Integrated, "Medium")] [InlineData(GpuType.Other, "Medium")] [InlineData(GpuType.Virtual, "Medium")] [InlineData(GpuType.Cpu, "Medium")]
+  public void DefaultSetting_UltraOnlyOnADiscreteGpu(GpuType gpu, string setting) {
+    Assert.Equal(setting, GraphicsPreset.DefaultSetting(gpu));
+    Assert.Equal(2, (int)GpuType.Discrete); // Godot's RenderingDevice.DeviceType.DiscreteGpu, cast across in App
+  }
+
+  [Fact] public void High_TheFallbackForAnUnknownSetting_HasTheWholeLook() {
     var high = GraphicsPreset.For("High");
     Assert.Equal(high, GraphicsPreset.For(null)); Assert.Equal(high, GraphicsPreset.For("bogus")); Assert.Equal(high, GraphicsPreset.For(" high "));
     Assert.True(high.Ssao); Assert.True(high.Ssil); Assert.True(high.Glow); Assert.True(high.VolumetricFog);

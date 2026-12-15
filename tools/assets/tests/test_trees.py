@@ -1,4 +1,4 @@
-"""One tree style (tools/assets/trees.py), seven species: a connected, tapering skeleton, a branch tip in every leaf cluster, sway from
+"""One tree style (tools/assets/trees.py), eight species: a connected, tapering skeleton, a branch tip in every leaf cluster, sway from
 the root, the leaf mask (UV), each species' silhouette and the triangle budget; test_untouched_assets.py retires the old trees and keeps
 every other GLB as it was, and the plane and lime are checked against release 0.11.0 here. Metric checks scale the unit-height GLBs by
 their nominal height (node extras).
@@ -18,7 +18,7 @@ import glb_inspect
 
 ROOT = Path(__file__).resolve().parents[3]
 URBAN = ROOT / "game/assets/models/urban"
-SPECIES = ("london-plane", "lime", "horse-chestnut", "oak", "lombardy-poplar", "cherry", "copper-beech")
+SPECIES = ("london-plane", "lime", "horse-chestnut", "oak", "lombardy-poplar", "cherry", "copper-beech", "silver-birch")
 TREES = [f"tree-{species}-{i}" for species in SPECIES for i in range(3)]
 # Each tree's far LOD, as the game loads it (trees.json): its own -lod1, or the one its species shares (trees.py far_variant).
 FAR = {a["name"]: a.get("far") or a["name"] + "-lod1"
@@ -148,7 +148,7 @@ def test_leaf_mask(name):
 
 # Crown width over height (leaves, metres): the columnar poplar is narrow, the domes and spreads are wide.
 SILHOUETTE = {"london-plane": (.55, 1.0), "lime": (.4, .8), "horse-chestnut": (.6, 1.1), "oak": (.7, 1.25),
-              "lombardy-poplar": (.12, .35), "cherry": (.75, 1.4), "copper-beech": (.6, 1.15)}
+              "lombardy-poplar": (.12, .35), "cherry": (.75, 1.4), "copper-beech": (.6, 1.15), "silver-birch": (.3, .6)}
 
 
 @pytest.mark.parametrize("name", TREES)

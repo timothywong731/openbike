@@ -6,7 +6,8 @@
   "hou.lamp", "hou.models.lamp", "hou.bin",
   "eal.lamp", "eal.models.bin",
   "rich.lamp", "rich.models.lamp", "rich.bin",
-  "tham.lamp"
+  "tham.lamp",
+  "wcc.sign", "col.sign", "rbkc.sign"
  ],
  "named": {
   "black": "#1d1f21",
@@ -18,12 +19,37 @@
   "white-band": "#e8e6df",
   "blue-green": "#2d4f52",
   "steel": "#8e9294",
-  "timber": "#7a5a3a"
+  "timber": "#7a5a3a",
+  "heras-orange": "#d9622b",
+  "scrim-green": "#2f5d3a",
+  "scrim-blue": "#2c4a7a",
+  "barrier-red": "#c23b2e",
+  "barrier-white": "#e8e3d8",
+  "concrete": "#9c958c",
+  "concrete-buff": "#b5aa98",
+  "fence-stain": "#8a6440",
+  "fence-honey": "#9a7a58",
+  "fence-grey": "#7b6a55",
+  "brick-stock": "#eabe5e",
+  "brick-red": "#cd673d",
+  "render": "#eadcc1",
+  "render-white": "#f0ece2"
  },
  "default": {
   "paint": {"lamp": ["galvanised", "grey"], "bin": ["bin-black"], "bollard": ["black"], "pgr": ["galvanised"], "signal": ["grey"],
+            "sign": ["galvanised"],
             "cabinet": ["dark-green", "grey"], "wheelie": ["#2b2b2b"], "wheelie.2": ["#2b2b2b", "#3a5a3a", "#2c4a7a", "#5a3e2a"],
-            "eurobin": ["grey", "black"], "hangar": ["dark-green", "grey", "black"]},
+            "eurobin": ["grey", "black"], "hangar": ["dark-green", "grey", "black"],
+            "heras": ["galvanised"], "heras.2": ["heras-orange", "scrim-green", "scrim-blue"], "heras.3": ["white-band", "scrim-blue"],
+            "jersey": ["barrier-red", "barrier-white"], "block": ["concrete", "concrete-buff"],
+            "fence": ["fence-stain", "fence-honey", "fence-grey"], "fence.2": ["galvanised", "dark-green", "black"],
+            "wall": ["brick-stock", "brick-red", "render", "render-white"], "wall.2": ["black", "dark-green"],
+            "railing": ["black", "dark-green"], "railing.2": ["black", "gold"],
+            "eurobin.2": ["grey", "black", "#3a5a3a", "#2c4a7a"], "recycling": ["dark-green", "#2c4a7a", "grey"],
+            "grit": ["#c9a227", "#3a5a3a"], "utility-pole": ["timber"], "cctv": ["grey", "black"], "charger": ["#e8e6df", "#2b2b2b", "#3a5a3a"],
+            "locker": ["grey", "#3a4a5a", "#5a3e2a"], "planter": ["black", "#3e3a36", "steel"], "advert": ["black", "steel"],
+            "shelter": ["steel", "black", "#3a4a5a"], "a-board": ["black", "#e8e6df", "timber"], "cafe-barrier": ["black", "#3a5a3a", "#6a2a2a", "#c9b48a"],
+            "market": ["#2c4a7a", "#3a5a3a", "#9a3a2a", "#c9a227"], "trolley": ["grey", "#3a5a3a", "#2c4a7a", "#9a3a2a"], "trolley-bay": ["grey", "#3a4a5a"]},
   "models": {
    "lamp": {"residential": [["lamp-column-5", 0.6], ["lamp-column-5-posttop", 0.3], ["lamp-column-5-sleeve", 0.1]],
             "tertiary": [["lamp-column-8", 0.7], ["lamp-column-8-cobra", 0.3]],
@@ -37,19 +63,21 @@
  },
  "boroughs": {
   "wcc": {
-   "paint": {"lamp": ["black"], "bin": ["bin-black"], "bin.2": ["gold"], "bollard": ["black"], "pgr": ["black"], "signal": ["black"]},
+   "paint": {"lamp": ["black"], "bin": ["bin-black"], "bin.2": ["gold"], "bollard": ["black"], "pgr": ["black"], "signal": ["black"],
+             "sign": ["black"]},
    "models": {"lamp": {"conservation": [["heritage-bishops-crook", 0.3], ["lamp-column-5", 0.7]],
                        "residential": [["lamp-column-5", 1.0]], "*": [["lamp-column-8", 1.0]]},
               "bin": {"*": [["litter-bin-westminster", 0.85], ["litter-bin-westminster-dent", 0.15]]}},
    "plate": "district-red"
   },
   "col": {
-   "paint": {"lamp": ["black"], "bin": ["bin-black", "steel"], "bollard": ["black"], "bollard.2": ["white-band"], "pgr": ["black"]},
+   "paint": {"lamp": ["black"], "bin": ["bin-black", "steel"], "bollard": ["black"], "bollard.2": ["white-band"], "pgr": ["black"],
+             "sign": ["black"]},
    "models": {"lamp": {"conservation": [["heritage-bishops-crook", 0.5], ["lamp-column-8", 0.5]], "*": [["lamp-column-8", 1.0]]},
               "bin": {"*": [["litter-bin-city", 1.0]]}}
   },
   "rbkc": {
-   "paint": {"lamp": ["black"], "bin": ["bin-black"], "bin.2": ["gold"], "bollard": ["black"], "pgr": ["black"]},
+   "paint": {"lamp": ["black"], "bin": ["bin-black"], "bin.2": ["gold"], "bollard": ["black"], "pgr": ["black"], "sign": ["black"]},
    "models": {"lamp": {"conservation": [["heritage-bishops-crook", 0.6], ["lamp-column-5", 0.4]],
                        "residential": [["heritage-bishops-crook", 0.3], ["lamp-column-5", 0.7]]},
               "bin": {"*": [["litter-bin-westminster", 1.0]]},
@@ -87,13 +115,28 @@
   }
  },
  "states": {
-  "lamp": [[1, 0], [0.85, 0.15]],
+  "lamp": [[1, 0], [0.85, 0.15], [0.7, 0.3]],
+  "signal": [[0.85, 0.15], [0.6, 0.4]],
+  "sign": [[0.9, 0.1]],
   "bin": [[0.8, 0.2], [0.85, 0.15]],
   "cabinet": [[0.6, 0.4], [0.7, 0.3]],
   "eurobin": [[0.7, 0.3], [0.75, 0.25]],
   "wheelie": [[0.9, 0.1]],
   "planter": [[0.5, 0.5]],
-  "trolley-bay": [[0.25, 0.75], [0.5, 0.5], [0.75, 0.25]]
+  "trolley-bay": [[0.25, 0.75], [0.5, 0.5], [0.75, 0.25]],
+  "pgr": [[0.85, 0.15]],
+  "heras": [[0.6, 0.4]],
+  "jersey": [[0.75, 0.25]],
+  "bollard": [[0.85, 0.15]],
+  "wall": [[0.85, 0.15], [0.95, 0.05]],
+  "hedge": [[0.7, 0.3]],
+  "recycling": [[0.8, 0.2]],
+  "shelter": [[0.85, 0.15]],
+  "charger": [[0.6, 0.4]],
+  "grit": [[0.85, 0.15]],
+  "hangar": [[0.75, 0.25]],
+  "trolley": [[0.8, 0.2]],
+  "market": [[0.3, 0.7]]
  },
  "jitter": {
   "bin": {"yaw": 4, "scale": 0.03},

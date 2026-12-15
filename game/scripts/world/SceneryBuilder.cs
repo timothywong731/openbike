@@ -107,32 +107,39 @@ public static class SceneryBuilder {
   // Mall lamps' half tiles nest in them).
   // ponytail: one world at a time, so one grid; Build and Chunk set it from the world's origin (every chunk shares it).
   static (float X, float Z) _grid;
-  static (int, int) Tile(float x, float z, float cellM = TileM) => ((int)MathF.Floor((x - _grid.X) / cellM), (int)MathF.Floor((z - _grid.Z) / cellM));
-  static Vector3 TileCentre((int, int) t, float cellM = TileM) => new(_grid.X + (t.Item1 + 0.5f) * cellM, 0, _grid.Z + (t.Item2 + 0.5f) * cellM);
+  internal static (int, int) Tile(float x, float z, float cellM = TileM) => ((int)MathF.Floor((x - _grid.X) / cellM), (int)MathF.Floor((z - _grid.Z) / cellM));
+  internal static Vector3 TileCentre((int, int) t, float cellM = TileM) => new(_grid.X + (t.Item1 + 0.5f) * cellM, 0, _grid.Z + (t.Item2 + 0.5f) * cellM);
   static float LightCellM(string model) => model == MallLamp ? MallLampCellM : TileM;
 
-  internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false) =>
-    Multi(parent, name, mesh, Packed(xf, centre), centre, range, shadow);
+  internal static void Multi(Node parent, string name, Mesh mesh, List<Transform3D> xf, Vector3 centre, float range, bool shadow = false,
+      List<Color>? custom = null) =>
+    Multi(parent, name, mesh, Packed(xf, centre, custom), centre, range, shadow, custom: custom is not null);
 
   /// <summary>A MultiMesh's instance buffer: per instance the three basis rows, each followed by its origin component, relative to
-  /// <paramref name="centre"/>. Made where the transforms are (a chunk's worker), so its step hands it over in one write.</summary>
-  internal static float[] Packed(List<Transform3D> xf, Vector3 centre) {
-    var b = new float[xf.Count * 12];
+  /// <paramref name="centre"/>, then its custom data when given (StreetKit.Custom). Made where the transforms are (a chunk's worker), so
+  /// its step hands it over in one write.</summary>
+  internal static float[] Packed(List<Transform3D> xf, Vector3 centre, List<Color>? custom = null) {
+    var stride = custom is null ? 12 : 16;
+    var b = new float[xf.Count * stride];
     for (var i = 0; i < xf.Count; i++) {
-      var (m, o, k) = (xf[i].Basis, xf[i].Origin - centre, i * 12);
+      var (m, o, k) = (xf[i].Basis, xf[i].Origin - centre, i * stride);
       (b[k], b[k + 1], b[k + 2], b[k + 3]) = (m.X.X, m.Y.X, m.Z.X, o.X);
       (b[k + 4], b[k + 5], b[k + 6], b[k + 7]) = (m.X.Y, m.Y.Y, m.Z.Y, o.Y);
       (b[k + 8], b[k + 9], b[k + 10], b[k + 11]) = (m.X.Z, m.Y.Z, m.Z.Z, o.Z);
+      if (custom is not null) (b[k + 12], b[k + 13], b[k + 14], b[k + 15]) = (custom[i].R, custom[i].G, custom[i].B, custom[i].A);
     }
     return b;
   }
 
   /// <summary>One MultiMesh node from a <see cref="Packed"/> buffer, seen from <paramref name="begin"/> to <paramref name="range"/> m
   /// (its centre's distance); a fade cross-fades that threshold over ±fade m instead of switching at once.
-  /// Self fade is Forward+ only: on Mobile it acts as Disabled without hysteresis, so there the ± margins are the hysteresis of one clean switch.</summary>
+  /// Self fade is Forward+ only: on Mobile it acts as Disabled without hysteresis, so there the ± margins are the hysteresis of one clean switch.
+  /// With <paramref name="custom"/> the buffer carries each instance's variation (StreetKit.Custom) and the model draws in its tinted
+  /// copy (StreetKit.Tinted, street_prop.gdshader).</summary>
   internal static void Multi(Node parent, string name, Mesh mesh, float[] buffer, Vector3 centre, float range, bool shadow,
-      float begin = 0, float beginFade = 0, float endFade = 0) {
-    using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = buffer.Length / 12, Buffer = buffer }; // the node holds it
+      float begin = 0, float beginFade = 0, float endFade = 0, bool custom = false) {
+    using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = custom,
+      Mesh = custom && mesh is ArrayMesh am && AssetLibrary.Masked(am) ? StreetKit.Tinted(am) : mesh, InstanceCount = buffer.Length / (custom ? 16 : 12), Buffer = buffer }; // the node holds it
     parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeBegin = begin, VisibilityRangeEnd = range,
       VisibilityRangeBeginMargin = beginFade, VisibilityRangeEndMargin = endFade,
       VisibilityRangeFadeMode = beginFade + endFade > 0 && RenderingServer.GetCurrentRenderingMethod() == "forward_plus" ? GeometryInstance3D.VisibilityRangeFadeModeEnum.Self : GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
@@ -162,10 +169,11 @@ public static class SceneryBuilder {
   /// <summary>Props with a far LOD (a manifest's lod1) as two steps, as TreeSteps: LOD0 to PropLodM from the batch, LOD1 from there to
   /// PropRange (or <paramref name="range"/>: a landmark's statues, seen as far as it is), cross-fading over ±PropLodFadeM. The batch must
   /// fit in a 250 m tile (PropLodM is sized for one).</summary>
-  internal static Action<Node3D>[] LodPropSteps(string name, Mesh near, Mesh far, List<Transform3D> xf, Vector3 centre, bool shadow, float range = PropRange) {
-    var buffer = Packed(xf, centre);
-    return [p => Multi(p, name, near, buffer, centre, PropLodM, shadow, endFade: PropLodFadeM),
-            p => Multi(p, name + "_far", far, buffer, centre, range, shadow, PropLodM, beginFade: PropLodFadeM)];
+  internal static Action<Node3D>[] LodPropSteps(string name, Mesh near, Mesh far, List<Transform3D> xf, Vector3 centre, bool shadow, float range = PropRange,
+      List<Color>? custom = null) {
+    var buffer = Packed(xf, centre, custom); var tinted = custom is not null;
+    return [p => Multi(p, name, near, buffer, centre, PropLodM, shadow, endFade: PropLodFadeM, custom: tinted),
+            p => Multi(p, name + "_far", far, buffer, centre, range, shadow, PropLodM, beginFade: PropLodFadeM, custom: tinted)];
   }
   static void Put<K>(Dictionary<K, List<Transform3D>> d, K key, Transform3D xf) where K : notnull { if (!d.TryGetValue(key, out var l)) d[key] = l = new(); l.Add(xf); }
 
@@ -249,8 +257,11 @@ public static class SceneryBuilder {
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
     foreach (var e in edges.Where(e => e.BaseId is "the-mall" or "constitution-hill" or "park-lane" or "holland-park-avenue"))
       avenues.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + AvenueM);
+    var mainRoads = new LineIndex(); // the network's roads: a street tree further off them stands on a side street (TreeSite.SideStreet)
+    foreach (var e in edges) mainRoads.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + MainRoadM);
     Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages,
-      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models);
+      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models,
+      mainRoads: mainRoads);
     frontages?.Add(steps);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
@@ -299,6 +310,19 @@ public static class SceneryBuilder {
     bool Clear(Vector3 p) => !(zones.InMouth(p.X + oe, on - p.Z, MouthClearM) && ++mouthDrops > 0);
     var kerbside = new LineIndex(); // the lamps, bins, benches and railings placed here (BNG): the street kit keeps off them
     var streetLamps = new List<Transform3D>();
+    if (chunk.Area == WorldLoader.NetworkArea && BoundaryDressing.Available) {   // the typed boundaries, cut at the lanes and the models
+      var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
+      var onRoad = Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM)));
+      var clearOf = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
+      var decks = edges.Where(e => e.Points.Any(q => q.E >= c.E0 - 30 && q.E < c.E1 + 30 && q.N >= c.N0 - 30 && q.N < c.N1 + 30)).ToList();
+      var runs = BoundaryDressing.Near(c, 10).Concat(StreetKit.GuardRails(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], kit)
+        .Where(r => r.Pts.Any(q => q[0] >= c.E0 - 20 && q[0] < c.E1 + 20 && q[1] >= c.N0 - 20 && q[1] < c.N1 + 20)));
+      var n = BoundaryDressing.Add(steps, runs, kit,
+        ok: (e, n) => !guard.Blocks(e, n, 0.15) && !onRoad(e, n) && clearOf(e, n, 0) && !(palace && PalaceSite.ReplaceFurniture(e, n)),
+        owns: Inside, L: (e, n, _) => L(e, n, StreetRules.Ground(decks, hm.HeightAt, e, n, WorldLoader.RideableLift)), name: "Bound", took: (a, b, r) => kerbside.Add([[a.E, a.N], [b.E, b.N]], r),
+        monument: (e, n) => UrbanDressing.InMonument(kit, e, n));
+      GD.Print($"[boundary] chunk {c.Id}: {n} sections");
+    }
     var racks = StreetKit.Racks(chunk, hm, edges, c, kit, footpaths, ground);   // OSM's stand rows keep their nodes: the lamps keep their gap
     var (benches, bins) = Furniture(steps, roads, hm, ground, kit, L,
       p => Free(p) && !(palace && PalaceSite.ReplaceFurniture(p.X + oe, on - p.Z)) && Clear(p),
@@ -326,6 +350,7 @@ public static class SceneryBuilder {
 
   static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood
   const double AvenueM = 30, WatersideM = 25; // an avenue's trees stand within this of its kerb; a waterside tree within this of the water
+  const double MainRoadM = 15; // a main road's street trees stand within this of its kerb
 
   /// <summary>Is BNG (e, n) on one of these carriageways, inside its kerbs? (The lane check is the safety net beyond them.)</summary>
   static Func<double, double, bool> Ridden(IEnumerable<(double[][] Points, double WidthM)> roads) {
@@ -343,10 +368,11 @@ public static class SceneryBuilder {
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it). <paramref name="park"/>: is
   /// (e, n) park ground (grass or wood). <paramref name="ridden"/>: is (e, n) on a road the routes ride (Ridden), which no railing section
   /// touches. <paramref name="avenues"/>: the tree-lined roads, whose trees are planes. <paramref name="models"/>: the footprints a landmark
-  /// model stands on (Models; default the world's), which no railing section touches.</summary>
+  /// model stands on (Models; default the world's), which no railing section touches. <paramref name="mainRoads"/>: the network's roads
+  /// (a street tree off them is a side street's); null: every street tree is a main road's.</summary>
   static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, Func<double, double, bool> park, bool landmarks = true,
       Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null, Func<double, double, bool>? ridden = null,
-      LineIndex? avenues = null, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
+      LineIndex? avenues = null, IEnumerable<(double[][] Footprint, double FaceM)>? models = null, LineIndex? mainRoads = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -379,9 +405,10 @@ public static class SceneryBuilder {
       });
     }
 
-    // Trees, one style, seven species (TreeSpecies): OSM's genus where vegetation.json has one, else by place: planes on streets and
-    // avenues, cherries in garden squares and for small canopies, poplars at the water's edge, limes, oaks and chestnuts in the parks,
-    // the odd copper beech a scattered specimen. Streamed chunks agree on each tree's species, model, size and yaw (all from its position).
+    // Trees, one style, eight species (TreeSpecies): OSM's genus where vegetation.json has one, else by place: planes on the main roads
+    // and avenues, cherries in garden squares and for small canopies, poplars at the water's edge, limes, oaks and chestnuts in the
+    // parks, oaks and birches in the woods, birches on scrub and heaths, a mix led by planes on the side streets, the odd copper beech
+    // a scattered specimen. Streamed chunks agree on each tree's species, model, size and yaw (all from its position).
     var tb = new Dictionary<((int, int), string), List<Transform3D>>();
     var water = world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
       Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
@@ -390,7 +417,9 @@ public static class SceneryBuilder {
     foreach (var w in water) shores.Add([.. w.Ring, w.Ring[0]], 0);
     var veg = kit.Vegetation;
     TreeSite Site(double e, double n) => avenues?.Near(e, n, 0) == true ? TreeSite.Avenue : veg.InGarden(e, n) ? TreeSite.Garden
-      : !park(e, n) ? TreeSite.Street : shores.Near(e, n, WatersideM) ? TreeSite.Waterside : TreeSite.Park;
+      : veg.InWood(e, n) ? TreeSite.Wood : veg.InScrub(e, n) || veg.InHeath(e, n) ? TreeSite.Heath
+      : !park(e, n) ? (mainRoads?.Near(e, n, 0) != false ? TreeSite.Street : TreeSite.SideStreet)
+      : shores.Near(e, n, WatersideM) ? TreeSite.Waterside : TreeSite.Park;
     foreach (var t in frontages is null ? world.Trees : world.Trees.Concat(frontages.GardenTrees)) {
       if (!keep(t[0], t[1])) continue;
       if (water.Any(w => t[0] >= w.MinE && t[0] <= w.MaxE && t[1] >= w.MinN && t[1] <= w.MaxN
@@ -416,7 +445,8 @@ public static class SceneryBuilder {
     bool InModel(Vector3 p) => !clear(p.X + oe, on - p.Z, 0);
     var rb = new Dictionary<((int, int), string), List<Transform3D>>();
     var kept = new List<(((int, int), string) Key, Transform3D Xf)>();
-    foreach (var run in world.Railings) {
+    // a network area with boundaries.json draws its typed runs instead (BoundaryDressing, from Chunk)
+    foreach (var run in world.Area == WorldLoader.NetworkArea && BoundaryDressing.Available ? [] : world.Railings) {
       var pts = run.Select(p => L(p[0], p[1], p[2])).ToList();
       var fence = pts.Count < 2 ? "iron-rail" : (Hash(pts[0].X + oe, on - pts[0].Z) & 7) switch {
         0 or 1 => "hoop-fence", 2 or 3 => "finial-fence", _ => "iron-rail",
@@ -562,6 +592,7 @@ public static class SceneryBuilder {
       List<Vector3>? lamps = null, List<Transform3D>? streetLamps = null, Func<double, double, bool>? rowGap = null) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
     var urbanLights = new Dictionary<((int, int), string), List<Transform3D>>();
+    var urbanLooks = new Dictionary<((int, int), string), List<Color>>();   // each lamp's paint, wear and states (street_prop.gdshader)
     var flags = new Dictionary<(int, int), List<Transform3D>>(); var rails = new Dictionary<(int, int), List<Transform3D>>();
     // A banner hangs from brackets on the post below the lamp arm: pole edge at the post (light-local z: post centre + radius), free edge
     // toward the road (+Z), face to the traffic.
@@ -590,7 +621,7 @@ public static class SceneryBuilder {
     foreach (var (pts, widthM, style, baseOffsetM) in roads) {
       tag++;
       var halfRoad = (float)(widthM > 0 ? widthM : 7) / 2; var line = new Polyline(pts);
-      bool loop = style == RoadDressing.Loop, park = style == RoadDressing.Park, street = style == RoadDressing.Street, mall = style == RoadDressing.Mall;
+      bool loop = style == RoadDressing.Loop, park = style is RoadDressing.Park or RoadDressing.Town, street = style == RoadDressing.Street, mall = style == RoadDressing.Mall;
       var wide = mall && kit.WideMall && dressed is not null;
       var lightOff = street ? halfRoad + 0.6f : halfRoad + 1.5f; var lightLand = street || mall ? dry : grassWood;
       var railOff = mall ? (wide ? 9f : halfRoad) + 3.1f : halfRoad + 1f;
@@ -626,7 +657,10 @@ public static class SceneryBuilder {
             if (street && streetLamp?.Invoke(tag) is { } own && kit.Urban.ContainsKey(own)) model = own;   // Baker Street's Westminster columns
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
-                Put(urbanLights, (Tile(pos.X, pos.Z, LightCellM(model)), model), new Transform3D(face, pos));
+                var lightKey = (Tile(pos.X, pos.Z, LightCellM(model)), model);
+                Put(urbanLights, lightKey, new Transform3D(face, pos));
+                if (!urbanLooks.TryGetValue(lightKey, out var looks)) urbanLooks[lightKey] = looks = [];
+                looks.Add(StreetKit.Custom(PropVariation.For("lamp", le, ln, new PropContext(StreetKit.Palette.Value))));
                 took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos); kerbLamps.Add((pos, street ? BasketLampR : LampR));
                 if (street) streetLamps?.Add(new Transform3D(face, pos));
                 if (slid) mallSlides++;
@@ -683,8 +717,9 @@ public static class SceneryBuilder {
     foreach (var ((tile, model), l) in urbanLights) {
       var name = $"Light_{tile.Item1}_{tile.Item2}_{model}";
       var centre = TileCentre(tile, LightCellM(model));
-      if (kit.Urban.TryGetValue(model + "-lod1", out var far)) steps.AddRange(LodPropSteps(name, kit.Urban[model], far, l, centre, kit.Detail == 2));
-      else steps.Add(p => Multi(p, name, kit.Urban[model], l, centre, PropRange, shadow: kit.Detail == 2));
+      var looks = urbanLooks[(tile, model)];
+      if (kit.Urban.TryGetValue(model + "-lod1", out var far)) steps.AddRange(LodPropSteps(name, kit.Urban[model], far, l, centre, kit.Detail == 2, custom: looks));
+      else steps.Add(p => Multi(p, name, kit.Urban[model], l, centre, PropRange, shadow: kit.Detail == 2, custom: looks));
     }
     foreach (var ((tile, type, model), l) in bushes)
       steps.Add(p => Multi(p, $"Bush_{tile.Item1}_{tile.Item2}_{type}_{model}",

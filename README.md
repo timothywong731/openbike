@@ -24,7 +24,7 @@
   <img src="docs/images/routes.jpg" width="49%" alt="The route picker with its map of the London roads">
   <img src="docs/images/report.jpg" width="49%" alt="The ride report with the ride's screenshots">
 </p>
-<p align="center"><sub>Map and world data © OpenStreetMap contributors (ODbL). Heights: Environment Agency LiDAR (OGL v3).</sub></p>
+<p align="center"><sub>Map and world data © OpenStreetMap contributors (ODbL). Heights: Environment Agency LiDAR (OGL v3). Contains OS data © Crown copyright and database right 2026. Street trees: London Datastore (OGL v3).</sub></p>
 
 ## Quick start
 
@@ -85,7 +85,7 @@ OpenBike is free and open source. Different parts of the repository have differe
 | Sound effects (`game/assets/sfx/`, raw takes in `content/sfx-raw/`) | Generated with ElevenLabs on the owner's paid plan, as part of the game. Contributors may use and edit them for OpenBike. ElevenLabs' terms allow them only combined with the game: don't republish them on their own, as a sound library or pack. Not covered by either licence above. |
 | Music (`game/assets/music/`) | The owner's tracks, part of the game. Use them only as part of OpenBike. Not covered by either licence above. |
 | Design references supplied by the owner (`docs/superpowers/specs/assets/**/user-*.png`, `reference-sheet.jpg`) | Reference only. Not covered by either licence. |
-| World data (`game/world_data/`, built by `tools/worldbuild`) | © OpenStreetMap contributors, ODbL 1.0. Contains Environment Agency information © Environment Agency and database right, Open Government Licence v3.0. Road markings follow the TSRGD 2016 diagrams, Crown copyright, Open Government Licence v3.0. |
+| World data (`game/world_data/`, built by `tools/worldbuild`) | © OpenStreetMap contributors, ODbL 1.0. Contains Environment Agency information © Environment Agency and database right, Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026 (OS OpenMap Local building outlines, Open Government Licence v3.0). Street trees from the London Datastore's Local Authority Maintained Trees (Greater London Authority, Open Government Licence v3.0). Road markings follow the TSRGD 2016 diagrams, Crown copyright, Open Government Licence v3.0. |
 
 The in-game Credits screen lists the world data, model, statue, sound, music, font and Godot engine attributions. [`CONTRIBUTING.md`](CONTRIBUTING.md) explains the licences contributions come in under.
 

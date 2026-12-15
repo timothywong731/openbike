@@ -67,3 +67,24 @@ def state(mesh, slot, mask, faces=None):
     layer = _layers(mesh)
     for li in _loops(mesh, faces):
         layer.data[li].uv = (layer.data[li].uv[0], v)
+
+
+# The kit scripts' swatch names for painted faces (white x occlusion; urban.PALETTE, the street_* SWATCHES): name -> (paint slot,
+# (state slot, mask) or None). A "-cavity" suffix (the swatch x the cavity occlusion) takes its base name's entry.
+NAMED = {"paint": (1, None), "paint2": (2, None), "paint3": (3, None)}
+
+
+def by_name(mesh, names, table=NAMED):
+    """Paint and state codes per face from its swatch name (names: one per polygon, as urban.KitMesh.finishes holds them). A mesh with
+    no named face is left without a Mask layer, so a GLB this does not concern exports as before."""
+    groups = {}
+    for i, name in enumerate(names):
+        entry = table.get(name.removesuffix("-cavity"))
+        if entry:
+            groups.setdefault(entry, []).append(i)
+    for (slot, code), faces in groups.items():
+        if slot:
+            paint(mesh, slot, faces)
+        if code:
+            state(mesh, *code, faces)
+    return bool(groups)

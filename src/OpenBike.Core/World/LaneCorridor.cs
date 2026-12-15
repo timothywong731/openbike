@@ -62,6 +62,31 @@ public static class LaneCorridor {
     }
   }
 
+  /// <summary>How far into each road a junction turn is walked (LaneCheck, LaneGuard).</summary>
+  public const double TurnM = 6;
+
+  /// <summary>Every turn at every node between two of its roads, as the lane rule walks it: TurnM in on one edge, TurnM out on the
+  /// other (BNG points, ordered along the turn), named turn:{node}:{a}>{b}. The lane check and the placement guard share it.</summary>
+  public static IEnumerable<(string Name, List<TrackSample> Points)> Turns(IEnumerable<GraphEdge> edges, double turnM = TurnM) {
+    // the points within turnM of an edge's end, ordered towards it
+    static IEnumerable<TrackSample> Into(GraphEdge e, bool atTo, double turnM) {
+      IReadOnlyList<TrackSample> pts = atTo ? e.Points : [.. e.Points.Reverse()];
+      var from = pts.Count - 1;
+      for (var d = 0.0; from > 0 && d < turnM; from--) d += double.Hypot(pts[from].E - pts[from - 1].E, pts[from].N - pts[from - 1].N);
+      return pts.Skip(from);
+    }
+    var ends = new Dictionary<string, List<(GraphEdge E, bool AtTo)>>();
+    foreach (var e in edges)
+      foreach (var (node, atTo) in new[] { (e.From, false), (e.To, true) }) {
+        if (!ends.TryGetValue(node, out var l)) ends[node] = l = [];
+        l.Add((e, atTo));
+      }
+    foreach (var (node, l) in ends)
+      for (var i = 0; i < l.Count; i++)
+        for (var j = i + 1; j < l.Count; j++)
+          yield return ($"turn:{node}:{l[i].E.Id}>{l[j].E.Id}", [.. Into(l[i].E, l[i].AtTo, turnM).Concat(Into(l[j].E, l[j].AtTo, turnM).Reverse())]);
+  }
+
   /// <summary>The signed angle from way a to way b (x, z), radians.</summary>
   static double Turn((double x, double z) a, (double x, double z) b) => Math.Atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z);
 

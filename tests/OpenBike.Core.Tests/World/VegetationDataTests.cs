@@ -54,6 +54,24 @@ public class VegetationDataTests
         Assert.Empty(old.HolesOf(old.Gardens[0]));   // an older file: no holes
     }
 
+    [Fact] public void InWoodScrubAndHeath_InsideTheirRingsOutOfTheirHoles_AndNoneForAnOlderFile()
+    {
+        // vegetation.py's woods, scrubs and heaths (1.4): Barnes Common's woods with a clearing, its scrub and its heath
+        var v = VegetationData.Parse(Json[..Json.LastIndexOf('}')] + """
+            , "woods": [[[521800, 175500], [521900, 175500], [521900, 175600], [521800, 175600], [521800, 175500]]],
+            "wood_holes": [[[[521840, 175540], [521860, 175540], [521860, 175560], [521840, 175560], [521840, 175540]]]],
+            "scrubs": [[[522000, 175500], [522050, 175500], [522050, 175550], [522000, 175500]]],
+            "heaths": [[[522100, 175500], [522200, 175500], [522200, 175600], [522100, 175600], [522100, 175500]]], "heath_holes": [[]]}
+            """);
+        Assert.True(v.InWood(521810, 175510)); Assert.False(v.InWood(521850, 175550)); Assert.False(v.InWood(522150, 175550));
+        Assert.True(v.InScrub(522040, 175510)); Assert.False(v.InScrub(522010, 175540));
+        Assert.True(v.InHeath(522150, 175550)); Assert.False(v.InHeath(521810, 175510));
+        var wood = Assert.Single(v.Meeting(v.Woods, 521700, 175400, 521850, 175550));
+        Assert.Single(v.HolesOf(wood));
+        var old = VegetationData.Parse(Json);
+        Assert.Empty(old.Woods); Assert.False(old.InWood(521810, 175510)); Assert.False(old.InHeath(522150, 175550));
+    }
+
     [Fact] public void Meeting_KeepsTheShapesWhoseBoundsMeetTheBox()
     {
         var v = VegetationData.Parse(Json);
