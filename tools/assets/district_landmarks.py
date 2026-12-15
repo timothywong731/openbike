@@ -403,6 +403,7 @@ def build(name,p,far):
         prism(m,ring,p["ground"]-1.8,p["eaves"],p["wall"])
         import civic
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
+                   "old-war-office": __import__("whitehall_old_war_office").build,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
                    "nova-south": civic.nova}
         if name.startswith('quadrant-'):
@@ -435,4 +436,5 @@ if __name__ == "__main__":
     for name, plot in PLOTS.items():
         if not only or name in only:
             budget = 22000 if name in ("foreign-office", "defence-main") else 15500 if name == "quadrant-north" else 15000
+            budget = plot.get("budget", budget)
             export(name, build(name, plot, False), budget, 0)

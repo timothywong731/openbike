@@ -60,6 +60,7 @@ def test_footprint_height_finish_and_budget(name):
     assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"])
     mesh = glb_inspect.combine(glb_inspect.load(path))
     budget = 22000 if name in ("foreign-office", "defence-main") else 15500 if name == "quadrant-north" else 15000
+    budget = (plot or {}).get("budget", budget)
     assert len(mesh.faces) <= budget
     v = mesh.vertices
     assert np.isfinite(v).all()

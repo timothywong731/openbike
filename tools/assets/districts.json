@@ -26,7 +26,7 @@
   "defence-main": {"ways": [30656117], "site": [530243, 180013], "ground": 4.4, "eaves": 36, "levels": 8, "wall": "limestone", "outline": [[-42, 76], [-34, -85], [28, -87], [47, 73], [-4, 82]]},
   "new-scotland-yard": {"ways": [31117060], "site": [530287, 179870], "ground": 4.4, "eaves": 33, "levels": 8, "wall": "silver", "outline": [[17, -16], [19, 14], [8, 14], [8, 24], [-17, 23], [-19, -22], [7, -22], [7, -14]]},
   "banqueting-house": {"ways": [140470549], "site": [530168, 180069], "ground": 4, "eaves": 26, "levels": 3, "wall": "limestone", "outline": [[-14, 14], [-7, -22], [14, -18], [6, 23], [-9, 20], [-9, 15]]},
-  "old-war-office": {"ways": [78616], "site": [530196, 180174], "ground": 5, "eaves": 30, "levels": 5, "wall": "sand", "outline": [[-70, 10], [-49, -61], [43, -35], [66, 65], [59, 69]]},
+  "old-war-office": {"ways": [78616], "site": [530196, 180174], "ground": 5, "eaves": 30, "levels": 5, "wall": "sand", "budget": 43000, "outline": [[-70, 10], [-49, -61], [43, -35], [66, 65], [59, 69]]},
   "mansion-house": {"ways": [33695114], "site": [532671, 181069], "ground": 12.4, "eaves": 32, "levels": 3, "wall": "cream", "outline": [[26, 26], [-5, 34], [-25, -26], [4, -36]]},
   "st-mary-woolnoth": {"ways": [384032820], "site": [532775, 181049], "ground": 14.6, "eaves": 28, "levels": 2, "wall": "limestone", "outline": [[-8, 11], [-13, 2], [-12, -2], [6, -15], [12, 5], [-4, 13]]},
   "staple-inn": {"ways": [172088071], "site": [531128, 181585], "ground": 20, "eaves": 36, "levels": 4, "wall": "cream", "outline": [[5, 6], [-5, 6], [-5, -6], [5, -5]]},
