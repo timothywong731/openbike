@@ -271,6 +271,13 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   never change. The sunken squares also lower the terrain under them (`pads.area_pads`), which takes effect when the chunks are rebuilt.
   The module docstring has the selection rules and knobs.
 
+## Railways (`railways.py`, 1.4)
+
+- `.venv/Scripts/python -m worldbuild.railways london_p1 --out ../../game/world_data/london_p1 [--survey ../../build/railways-1.4/survey.md]` writes `railways.json` beside `graph.json` (after `road_structures`: a ridden road's span over a railway carries its tracks at the span's top, one source of truth) and beds the at-grade track into each chunk's `terrain.r32` (the unbedded terrain is kept as `terrain.r32.prerail` and read back on a rerun; the export leaves `*.prerail` out). The module docstring is the schema.
+- Input: one extra layer from the Geofabrik extract within the chunks' tiles, cached as `data/raw/osm_london_p1_rail.json` (railway lines, platforms, stations, `landuse=railway`, signals, level crossings, buffer stops, footbridges). Tunnels, `covered=yes` and ways at layer -2 or deeper are left out.
+- Heights: the DTM along at-grade track (it sees the ballast), the DSM's deck (a rolling low quantile: trains cut back) on structures; tracks side by side averaged; shared ends joined; then the anchors (spans, level crossings) faded through the joined ways, never steeper than 3.5 %.
+- The game draws the ballast, rails, conductor rails, sleepers, platform bodies, decks, piers and retaining walls itself and places the rail kit (`game/assets/manifest/rail-kit.json`) from `items`. Every item, fence and wall keeps the lane rule (`Net.lane_ok`).
+
 ## Audit (`audit_route.py`)
 
 Finds what a route's real surroundings have and the game does not draw, from EA LiDAR and OSM. Run it from `tools/worldbuild` with the worldbuild environment and a built `game/world_data/london_p1`:
