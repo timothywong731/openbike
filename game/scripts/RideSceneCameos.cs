@@ -7,7 +7,7 @@ namespace OpenBike;
 // Dev --cameo-shot <dir> [--cameo-only id,id] (Ride.tscn, the London network; <dir> under the temp folder): for every destination of
 // importance 2 or more, plus Destinations.OwnerPicks, it stands the camera at a scripted viewpoint, waits for the chunks round it to stream in
 // fully (plus 1.5 s for the landmarks and the fades), and saves <dir>/<id>.png, the frame's centre square, and <dir>/<id>.webp (352 px,
-// lossy, quality 80: the card's file), then <dir>/sheet.jpg with them all, and quits. Walkers, traffic,
+// lossy, quality 80: the card's file), then <dir>/sheet-<n>.jpg pages of 24, and quits. Walkers, traffic,
 // the gantry and its crowd are hidden; there is no HUD or rider. The light is the settings' time of day: pass a --settings-path whose
 // TimeOfDay is GoldenHour (the default). Copy the WebPs worth keeping to game/assets/cameos/.
 // The default view: on the road, back along the destination's anchor edge (the longer way) 70 m plus half the destination's distance
@@ -73,15 +73,17 @@ public partial class RideScene {
     GD.Print($"[cameo] {id} from {v.E:0} {v.N:0} +{v.H:0} m at {v.Te:0} {v.Tn:0} +{v.Th:0} m");
     Next();
 
-    void Sheet() { // dev review: every shot in a grid, in order, 6 a row
-      const int T = 240, Cols = 6; var rows = (_cameos.Count + Cols - 1) / Cols;
-      var sheet = Image.CreateEmpty(T * Cols, T * rows, false, Image.Format.Rgb8);
-      for (var i = 0; i < _cameos.Count; i++) {
-        var f = Image.LoadFromFile(System.IO.Path.Combine(_cameoDir, _cameos[i].Id + ".webp")); f.Convert(Image.Format.Rgb8); f.Resize(T - 4, T - 4);
-        sheet.BlitRect(f, new Rect2I(0, 0, T - 4, T - 4), new Vector2I(i % Cols * T + 2, i / Cols * T + 2));
+    void Sheet() { // dev review: the shots in order, 6 by 4 a page (sheet-0.jpg, ...)
+      const int T = 240, Cols = 6, Rows = 4;
+      for (var p = 0; p * Cols * Rows < _cameos.Count; p++) {
+        var sheet = Image.CreateEmpty(T * Cols, T * Rows, false, Image.Format.Rgb8);
+        for (var i = p * Cols * Rows; i < Math.Min(_cameos.Count, (p + 1) * Cols * Rows); i++) {
+          var f = Image.LoadFromFile(System.IO.Path.Combine(_cameoDir, _cameos[i].Id + ".webp")); f.Convert(Image.Format.Rgb8); f.Resize(T - 4, T - 4);
+          var k = i - p * Cols * Rows; sheet.BlitRect(f, new Rect2I(0, 0, T - 4, T - 4), new Vector2I(k % Cols * T + 2, k / Cols * T + 2));
+        }
+        sheet.SaveJpg(System.IO.Path.Combine(_cameoDir, $"sheet-{p}.jpg"), 0.85f);
       }
-      sheet.SaveJpg(System.IO.Path.Combine(_cameoDir, "sheet.jpg"), 0.85f);
-      GD.Print("[cameo] sheet: " + string.Join(", ", _cameos.Select((c, i) => $"{i}={c.Id}")));
+      GD.Print("[cameo] sheets: " + string.Join(", ", _cameos.Select((c, i) => $"{i}={c.Id}")));
     }
 
     void Next() {
