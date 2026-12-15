@@ -157,6 +157,7 @@ public partial class Hud : Control {
     return p;
   }
   const float MenuW = 150, GraphLeft = Edge + MenuW + 12, Split = 0.55f;
+  const float JunctionBottom = 196; // the junction cards sit clear of the action bar (it rises over the bottom row)
 
   public override void _Ready() {
     MouseFilter = MouseFilterEnum.Ignore;
@@ -268,13 +269,13 @@ public partial class Hud : Control {
   Tile? _ergTile; Tile _endTile = null!;
   double _doneS, _endArmS; int _lBanner; bool? _lErgTile;
 
-  // ---------- road network: the junction prompt (centre, under the banner), the network minimap, the strip off route ----------
+  // ---------- road network: the junction prompt (bottom centre), the network minimap, the strip off route ----------
   JunctionPrompt? _junction; NetworkCursor? _cursor; double _aheadS;
 
   /// <summary>A ride on a road network: call after Init. The prompt's buttons take taps; the U-turn tile works (not with turns locked).</summary>
   public void InitNetwork(NetworkCursor cursor) {
     _cursor = cursor;
-    AddChild(_junction = Centre(new JunctionPrompt(cursor) { Theme = Ui.Theme }, 172));
+    AddChild(_junction = Centre(new JunctionPrompt(cursor) { Theme = Ui.Theme }, JunctionBottom, bottom: true)); // bottom centre, over the action bar and the elevation strip
     MoveChild(_junction, _bar.GetParent().GetIndex()); // under the action bar and the toasts
     SetUTurn(!cursor.TurnsLocked, cursor.TurnsLocked ? "U-turn: turns are locked in a race" : "U-turn (Down)");
   }
@@ -309,10 +310,9 @@ public partial class Hud : Control {
     }
   }
 
-  // Under the banner: the junction prompt, then the lap banner (under the prompt when one shows).
+  // Under the banner: the lap banner.
   void Stack() {
     var y = TopBottom + 10;
-    if (_junction is not null) { SetY(_junction, y); if (_junction.Visible) y += _junction.Size.Y + 10; }
     SetY(_gBanner, y);
   }
 

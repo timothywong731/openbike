@@ -41,3 +41,19 @@ night_darkness={
 "type": "float",
 "value": 0.0
 }
+ground_lift={
+"type": "float",
+"value": 1.0
+}
+weather_wet={
+"type": "float",
+"value": 0.0
+}
+weather_snow={
+"type": "float",
+"value": 0.0
+}
+weather_wind={
+"type": "float",
+"value": 1.0
+}

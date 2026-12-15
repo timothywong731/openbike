@@ -322,7 +322,7 @@ public partial class App : Node {
   /// feel at once (a ride reads it every frame).</summary>
   public void SetAudioWorld(AppSettings s) {
     Settings = Settings with { MusicOn = s.MusicOn, MusicVolume = s.MusicVolume, EffectsVolume = s.EffectsVolume, AmbienceVolume = s.AmbienceVolume, WorldDetail = s.WorldDetail,
-      TimeOfDay = s.TimeOfDay, DraftFeelPct = s.DraftFeelPct };
+      TimeOfDay = s.TimeOfDay, Weather = s.Weather, DraftFeelPct = s.DraftFeelPct };
     Save(); AudioDirector.I?.ApplySettings(Settings);
   }
   /// <summary>The ride camera (Audio & world, or the ride's C key): saved; a ride reads it every frame.</summary>

@@ -47,7 +47,8 @@ namespace OpenBike;
 //     With --ride <s> (and no --menu-shot) it rides it on the simulated bike for s seconds, then ends the ride and quits; RideScene prints
 //     a [roam] line each time the goal changes, and its --hud-shot, --hud-at-m and --hud-turn work (see RideScene).
 //     With --menu-shot: --roam-map-zoom <destination-id> wheels the roam map in 8 notches over that pin; --roam-map-pick <destination-id>
-//     then clicks that pin (the shot shows it picked, and the [menu-shot] line the saved start and the list's text).
+//     then clicks that pin (the shot shows it picked, and the [menu-shot] line the saved start and the list's text). --roam-map-keys <LR…>
+//     then presses Left (L) and Right (R) in turn as ui_left/ui_right actions; --roam-map-group taps the first numbered pin (it zooms in).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -277,6 +278,7 @@ public partial class Main : Control {
     _thumb.Visible = _routeName.Visible = _routeStats.Visible = _routeEta.Visible = _changeRoute.Visible = _exportGpx.Visible = !_roam;
     _roamBox.Visible = _roamMapFrame.Visible = _roam;
     _rideWithBox.Visible = !_roam; // roam rides alone: its room goes to the map
+    _routeKind.GetParent<Control>().Visible = !_roam; // roam: the map and cameo row say it, and 720 p has no room for the chip
     _routeKind.Text = _roam ? "ROAM" : RouteMapModel.UTurns(App.I.Route()).Length > 0 ? "OUT AND BACK" : "LOOP";
   }
 
@@ -289,6 +291,7 @@ public partial class Main : Control {
     }
     _roamBtn.Disabled = false; _roamBtn.TooltipText = "";
     if (!_roamMapLoading) _ = LoadRoamMap(); else _roamMap.SelectPin(from?.Id);
+    FillRoamCards(); // MainRoamCards.cs
   }
 
   /// <summary>The roam start map in a rounded frame, where the route's shape is for a route (shown in roam only).</summary>
@@ -321,12 +324,13 @@ public partial class Main : Control {
     for (var i = 0; i < _roamFrom.ItemCount; i++) if (_roamFrom.GetItemMetadata(i).AsString() == id) _roamFrom.Selected = i;
     _roamMap.SelectPin(id);
     if (_ride is null) _rideBtn.Text = RideText();
+    MarkRoamCards();
   }
   Core.Physics.PhysicsConstants? _pc;
 
   /// <summary>One line on what the chosen ride type will do: a free ride's lap ghosts, the workout's description, the race.</summary>
   void ShowMode() {
-    _modeInfo.Text = _roam ? "Ride anywhere on the London map, with no laps or ghosts. At a junction pick a way: its destination becomes your goal, and the turns lead you there."
+    _modeInfo.Text = _roam ? "No laps or ghosts: pick a way at each junction and ride to its destination." // one line, so the map and cameo row fit 720 p
       : _race is { } r ? (r.Bots > 0 ? $"A mass start against {r.Bots - 1} computer riders over {RacePicker.Laps(r.Laps)}." : r.Opponent is null
         ? $"No ghost yet over {RacePicker.Laps(r.Laps)}: this ride sets your PB." : $"Ridden alone against your ghost over {RacePicker.Laps(r.Laps)}.")
       : _workout is { Workout: var w } ? w.Description
@@ -355,6 +359,12 @@ public partial class Main : Control {
   }
 
   public override void _UnhandledInput(InputEvent e) { // Ctrl+Tab / Ctrl+Shift+Tab step through the start screen's tabs
+    // Roam on Home: Left/Right (keys or D-pad) step the start through the map's pins that way.
+    if (_roam && _ride is null && (e.IsActionPressed("ui_left", true) || e.IsActionPressed("ui_right", true)) && _menu.Visible && Tabs.Current == "Home"
+        && !_picker.Visible && !_pairing.Visible && !_profilePanel.Visible) {
+      if (_roamMap.Step(e.IsActionPressed("ui_left", true) ? -1 : 1) is { } id) PickRoam(id);
+      GetViewport().SetInputAsHandled(); return;
+    }
     if (e is not InputEventKey { Pressed: true, Keycode: Key.Tab, CtrlPressed: true } k || !_menu.Visible || _picker.Visible || _pairing.Visible || _profilePanel.Visible) return;
     if (k.ShiftPressed) Tabs.Prev(); else Tabs.Next();
     GetViewport().SetInputAsHandled();
@@ -541,6 +551,7 @@ public partial class Main : Control {
     }
     var det = Choice("Graphics", WorldDetailLevel.Names, WorldDetailLevel.IndexOf(s.WorldDetail));
     var tod = Choice("Time of day", LightRig.Labels, LightRig.IndexOf(s.TimeOfDay));
+    var weather = Choice("Weather", LightRig.WeatherLabels, LightRig.WeatherIndexOf(s.Weather, s.TimeOfDay));
     var gfxNote = Ui.Label("", "Unit", wrap: true); col.AddChild(gfxNote);
     void GfxNote() { // Low runs the Mobile renderer: Godot picks it at start-up (App.RelaunchForRenderer)
       var running = RenderingServer.GetCurrentRenderingMethod();
@@ -558,11 +569,11 @@ public partial class Main : Control {
     void Changed() {
       Dim();
       App.I.SetAudioWorld(App.I.Settings with { MusicOn = music.ButtonPressed, MusicVolume = mv.Value, EffectsVolume = fx.Value, AmbienceVolume = amb.Value,
-        WorldDetail = WorldDetailLevel.Names[det.Selected], TimeOfDay = LightRig.Names[tod.Selected], DraftFeelPct = Math.Round(feel.Value * 100) });
+        WorldDetail = WorldDetailLevel.Names[det.Selected], TimeOfDay = LightRig.Names[tod.Selected], Weather = LightRig.WeatherNames[weather.Selected], DraftFeelPct = Math.Round(feel.Value * 100) });
       GfxNote();
     }
     music.Toggled += _ => { Changed(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
-    mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed(); tod.ItemSelected += _ => Changed();
+    mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed(); tod.ItemSelected += _ => Changed(); weather.ItemSelected += _ => Changed();
     feel.ValueChanged += _ => Changed();
     fx.DragEnded += _ => AudioDirector.I?.PlaySting("notify", -4); // hear the new effects level, as a toast plays it
     Dim();
@@ -859,6 +870,13 @@ public partial class Main : Control {
       await Wait(0.6);
       GD.Print($"[menu-shot] roam map pick: settings.json RoamFromId {SettingsStore.Load(App.I.SettingsPath).RoamFromId}; list [{_roamFrom.Text}]; [{_rideBtn.Text}]");
     }
+    if (args.Contains("--roam-map-group")) { _roamMap.DevTapGroup(); await Wait(0.6); }
+    if (App.Arg(args, "--roam-map-keys") is { } keys) foreach (var key in keys) {
+      Input.ParseInputEvent(new InputEventAction { Action = key == 'L' ? "ui_left" : "ui_right", Pressed = true }); await Frames(2);
+      Input.ParseInputEvent(new InputEventAction { Action = key == 'L' ? "ui_left" : "ui_right", Pressed = false }); await Wait(0.4);
+      GD.Print($"[menu-shot] key {key}: list [{_roamFrom.Text}]");
+    }
+    if (args.Any(a => a.StartsWith("--roam-map"))) GD.Print($"[menu-shot] roam map: {_roamMap.DevRoamState()}");
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
     if (App.Arg(args, "--race-field") is { } field) { _racePicker.PickField(int.Parse(field, CultureInfo.InvariantCulture)); await Frames(2); Press(_racePicker, "Select"); await Wait(0.5); } // Race the bots
     if (App.Arg(args, "--sim-watts") is { } sw && App.I.RideDevices().Bike is SimulatedBike sb) sb.Watts = int.Parse(sw, CultureInfo.InvariantCulture); // 0: wait on the line
