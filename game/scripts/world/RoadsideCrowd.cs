@@ -73,21 +73,22 @@ internal static class RoadsideCrowd {
     Vector3 L(double e, double n, double up = 0) { var v = WorldFrame.ToLocal(e, n, Ground(e, n) + up, oe, on); return new(v.X, v.Y, v.Z); }
     static Basis Facing(double yaw) => Basis.LookingAt(new Vector3((float)Math.Sin(yaw), 0, (float)-Math.Cos(yaw)), Vector3.Up, true);
 
-    var people = People.Variants.Select(_ => new List<Transform3D>()).ToArray();
-    var custom = People.Variants.Select(_ => new List<Color>()).ToArray();
-    var boards = SignLooks.Select(_ => new List<Transform3D>()).ToArray();
-    var bars = new List<Transform3D>();
     var words = new List<(string Text, Transform3D Xf, float CapM, float RoomM, Color Ink, float RangeM)>();
     var cloth = new List<(Transform3D Xf, bool Orange)>();   // unit boxes scaled: banners, their stripes and posts
     var centres = new List<Vector3>();
-    int placed = 0, overheads = 0, lampBanners = 0;
+    int placed = 0, overheads = 0, lampBanners = 0, panels = 0;
     foreach (var s in sites) {
+      // one group of nodes per site, at its centre: a node's visibility range is measured from its origin
+      var people = People.Variants.Select(_ => new List<Transform3D>()).ToArray();
+      var custom = People.Variants.Select(_ => new List<Color>()).ToArray();
+      var boards = SignLooks.Select(_ => new List<Transform3D>()).ToArray();
+      var bars = new List<Transform3D>();
       var rng = new Random(s.Seed);
       var n = (int)Math.Round(perSite * (s.Busy ? 1.5 : 1) * (s.Junction ? 1.3 : 1));
       var lay = RoadsideCrowds.Lay(s, n, guard.Blocks, standable);
       if (lay.People.Count == 0) continue;
       centres.Add(L(s.E, s.N, 1));
-      var toRoad = lay.People[0].YawRad;
+      var toRoad = s.HeadingRad + s.Side * Math.PI / 2;   // square to the road (the people turn a little either way)
       for (var i = 0; i < lay.People.Count; i++) {
         var p = lay.People[i];
         var v = rng.Next(People.Variants.Length);
@@ -101,9 +102,9 @@ internal static class RoadsideCrowd {
         var xf = new Transform3D(Facing(toRoad), at);
         boards[look].Add(xf);
         words.Add((SignWords[rng.Next(SignWords.Length)], xf * new Transform3D(Basis.Identity, new Vector3(0, (float)(RoadsideCrowds.SignLowM + RoadsideCrowds.SignTopM) / 2, 0.02f)),
-          0.1f, 2 * (float)RoadsideCrowds.SignHalfM - 0.08f, SignLooks[look].Ink, TextRangeM));
+          0.13f, 2 * (float)RoadsideCrowds.SignHalfM - 0.08f, SignLooks[look].Ink, TextRangeM));
       }
-      placed += lay.People.Count;
+      placed += lay.People.Count; panels += lay.Barriers.Count;
       var w0 = rng.Next(BarrierWords.Length);
       for (var b = 0; b < lay.Barriers.Count; b++) {
         var bp = lay.Barriers[b];
@@ -111,36 +112,37 @@ internal static class RoadsideCrowd {
         bars.Add(xf);
         // the lettering on the road side of the panel
         var face = new Transform3D(Facing(toRoad), L(bp.E + Math.Sin(toRoad) * 0.035, bp.N + Math.Cos(toRoad) * 0.035, 0.6));
-        words.Add((BarrierWords[(w0 + b) % BarrierWords.Length], face, 0.32f, (float)RoadsideCrowds.UnitM - 0.4f, b % 2 == 0 ? Orange : White, TextRangeM));
+        words.Add((BarrierWords[(w0 + b) % BarrierWords.Length], face, 0.26f, (float)RoadsideCrowds.UnitM - 0.4f, b % 2 == 0 ? Orange : White, TextRangeM));
       }
       if (banners) {
         if (lay.Overhead is { } o) { Overhead(s, o, cloth, words, L, rng); overheads++; }
         var mid = L(s.E, s.N);
         foreach (var lamp in lamps.Where(l => new Vector2(l.X - mid.X, l.Z - mid.Z).Length() < 30)) { LampBanner(s, lamp, oe, on, cloth, words, rng); lampBanners++; }
       }
+      var centre = centres[^1] with { Y = 0 }; var name = $"Roadside{centres.Count}";
+      steps.Add(root => {
+        Warm();
+        var node = new Node3D { Name = name, Position = centre }; root.AddChild(node);
+        for (var v = 0; v < people.Length; v++) {
+          if (people[v].Count == 0) continue;
+          var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = _bodies![v], InstanceCount = people[v].Count };
+          for (var i = 0; i < people[v].Count; i++) { mm.SetInstanceTransform(i, people[v][i].Translated(-centre)); mm.SetInstanceCustomData(i, custom[v][i]); }
+          node.AddChild(new MultiMeshInstance3D { Name = $"Spectators{v}", Multimesh = mm, MaterialOverride = _mats![v], VisibilityRangeEnd = PeopleRangeM,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.On });
+        }
+        if (bars.Count > 0) SceneryBuilder.Multi(root, name + "Barriers", _barrier!, bars, centre, PeopleRangeM);
+        for (var k = 0; k < boards.Length; k++) if (boards[k].Count > 0) SceneryBuilder.Multi(root, $"{name}Signs{k}", _boards![k], boards[k], centre, SignRangeM);
+      });
     }
     Sites[c.Id] = [.. centres];
     if (placed == 0) return;
-    GD.Print($"[roadside] chunk {c.Id}: {placed} spectators at {centres.Count} sites, {bars.Count} barrier panels, {words.Count} words, {overheads} overhead and {lampBanners} lamp banners");
-    var centre = centres[0] with { Y = 0 };
-    steps.Add(root => {
+    GD.Print($"[roadside] chunk {c.Id}: {placed} spectators at {centres.Count} sites, {panels} barrier panels, {words.Count} words, {overheads} overhead and {lampBanners} lamp banners");
+    steps.Add(root => {   // the banners' cloth, then the lettering: Label3Ds in Nunito Heavy, on the boards, the barriers and the banners
       Warm();
-      var node = new Node3D { Name = "Roadside" }; root.AddChild(node);
-      for (var v = 0; v < people.Length; v++) {
-        if (people[v].Count == 0) continue;
-        var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = _bodies![v], InstanceCount = people[v].Count };
-        for (var i = 0; i < people[v].Count; i++) { mm.SetInstanceTransform(i, people[v][i]); mm.SetInstanceCustomData(i, custom[v][i]); }
-        node.AddChild(new MultiMeshInstance3D { Name = $"Spectators{v}", Multimesh = mm, MaterialOverride = _mats![v], VisibilityRangeEnd = PeopleRangeM,
-          CastShadow = GeometryInstance3D.ShadowCastingSetting.On });
-      }
-      if (bars.Count > 0) SceneryBuilder.Multi(node, "Barriers", _barrier!, bars, centre, PeopleRangeM);
-      for (var k = 0; k < boards.Length; k++) if (boards[k].Count > 0) SceneryBuilder.Multi(node, $"Signs{k}", _boards![k], boards[k], centre, SignRangeM);
+      var node = new Node3D { Name = "RoadsideText" }; root.AddChild(node);
       foreach (var (xf, orange) in cloth)
         node.AddChild(new MeshInstance3D { Name = "Banner", Mesh = orange ? _orange : _navy, Transform = xf, VisibilityRangeEnd = BannerRangeM,
           CastShadow = GeometryInstance3D.ShadowCastingSetting.On });
-    });
-    steps.Add(root => {   // the lettering: Label3Ds in Nunito Heavy, on the boards, the barriers and the banners
-      var node = root.GetNodeOrNull<Node3D>("Roadside"); if (node is null) return;
       var fade = RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
       foreach (var (text, xf, cap, room, ink, range) in words) {
         var px = cap / (FontPx * NunitoCap);

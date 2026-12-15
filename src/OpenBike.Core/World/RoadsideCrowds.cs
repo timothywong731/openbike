@@ -12,7 +12,7 @@ public static class RoadsideCrowds
     /// <summary>Across from the kerb: the barrier line, the front row and the gap between rows; along: a person's room and a barrier unit.</summary>
     public const double BarrierM = 0.6, FrontM = 1.25, RowM = 0.75, PersonM = 0.8, UnitM = 2.3;
     /// <summary>The handheld signs' board: its half width and its bottom and top above the ground.</summary>
-    public const double SignHalfM = 0.38, SignLowM = 1.95, SignTopM = 2.45;
+    public const double SignHalfM = 0.45, SignLowM = 1.85, SignTopM = 2.45;
     /// <summary>An overhead banner's underside above the road (it must stay wholly over LaneCorridor.MaxH) and its posts' offset outside the kerb.</summary>
     public const double OverheadM = 4.6, PostM = 0.5;
 
