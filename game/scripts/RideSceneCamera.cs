@@ -51,7 +51,7 @@ public partial class RideScene {
 
   /// <summary>Dev --shots-at-m: true when the last shot is saved and the ride finished (the ride frame must stop). With --shots-cam
   /// "e,n,h,bearing,pitch;..." (BNG metres, degrees; one per shot, an empty one for the rider's view) the camera stands there instead
-  /// for that shot (the world streams round the rider, so keep it within a few hundred metres of the shot's ride distance).</summary>
+  /// for that shot, the HUD hidden (the world streams round the rider, so keep it within a few hundred metres of the shot's ride distance).</summary>
   bool Shots(RideSnapshot snap) {
     if (_shotsAt is null) {
       var a = OS.GetCmdlineUserArgs();
@@ -67,6 +67,7 @@ public partial class RideScene {
       var at = WorldFrame.ToLocal(v[0], v[1], v[2], _world.Origin.E, _world.Origin.N);
       _cam.GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3((float)Mathf.DegToRad(v[4]), (float)-Mathf.DegToRad(v[3]), 0)),
         new Vector3(at.X, at.Y, at.Z));
+      foreach (var c in GetChildren()) if (c is CanvasLayer cl) cl.Visible = false; // the world alone (a placed camera's shot)
     }
     if (Time.GetTicksMsec() - _shotsT0 < _shotsWait) return false;
     GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(_shotsDir!, $"{_shotsAt[_shotsNext]:0}.png"));

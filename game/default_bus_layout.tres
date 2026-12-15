@@ -1,9 +1,8 @@
-[gd_resource type="AudioBusLayout" load_steps=2 format=3]
+[gd_resource type="AudioBusLayout" format=3 uid="uid://jau3gffjjpij"]
 
 [sub_resource type="AudioEffectCompressor" id="duck"]
 threshold = -24.0
 ratio = 6.0
-attack_us = 20.0
 release_ms = 400.0
 sidechain = &"Effects"
 
