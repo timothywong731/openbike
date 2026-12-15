@@ -47,7 +47,8 @@ public class LightRigTests {
     }
     Assert.True(LightRig.For("Midday", "Rain").Darkness > LightRig.For("Midday", "Cloudy").Darkness);
     Assert.Equal(1, LightRig.For("Night", "Rain").Darkness); // never past 1
-    Assert.True(Night.LiftScale < 0.3f && Midday.LiftScale == 1);
+    Assert.True(Night.LiftScale < 0.3f && Midday.LiftScale == 1 && Golden.LiftScale == 1 && Sunrise.LiftScale == 1);
+    Assert.Equal(1, LightRig.For("GoldenHour", "Rain").LiftScale); // only the night takes the bounce away
   }
 
   [Fact] public void Night_ADimCoolMoon_ADarkSky_HigherExposure() {

@@ -53,9 +53,9 @@ public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb Su
   public float FogSky { get; init; }
   /// <summary>The depth fog's curve (Environment fog_depth_curve): below 1 it thickens close to the camera, as fog does.</summary>
   public float FogCurve { get; init; } = 1;
-  /// <summary>The share of the ground's bounce lift (the shade_lift emission of road, paving and grass) the light leaves: 1 by day; the
-  /// moon bounces next to nothing off facades.</summary>
-  public float LiftScale => 1 - 0.8f * MathF.Min(1, Darkness);
+  /// <summary>The share of the ground's bounce lift (the shade_lift emission of road, paving and grass) the light leaves: 1 whenever the
+  /// sun is up (Darkness up to 0.5), down to 0.2 at night, as the moon bounces next to nothing off facades.</summary>
+  public float LiftScale => 1 - 0.8f * Math.Clamp((Darkness - 0.5f) * 2, 0, 1);
 
   /// <summary>Index into Names (trimmed, any case); the old "Overcast" is Midday; unknown or missing is golden hour, the default.</summary>
   public static int IndexOf(string? setting) {
