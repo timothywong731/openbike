@@ -382,3 +382,33 @@ def test_a_square_with_one_edge_open_at_its_floor_is_not_sunken(capsys):
     assert build(sq, pit(box(24, 6, 37, 15)), dtm(9), [], [])["sunken"] == []
     assert "dropped sunken osm-3:" in capsys.readouterr().out
     assert len(build(sq, pit(box(27, 6, 33, 15)), dtm(9), [], [])["sunken"]) == 1
+
+
+def test_a_motorway_viaduct_nobody_rides_is_a_road_deck():
+    d = build(osm(way(1, line_e(0, 120, n=10), highway="motorway", bridge="viaduct", layer="1", lanes="3", oneway="yes")),
+              dtm(5), dsm_lift(5, 13, e0=0, e1=120), [], [])
+    deck = d["decks"][0]
+    assert deck["kind"] == "road" and deck["lanes"] == 3 and deck["parapet"] == "concrete"
+    assert deck["width"] == pytest.approx(3 * levels.ROAD_LANE_M + 2 * levels.ROAD_EDGE_M)
+
+
+def test_a_road_bridge_over_water_is_left_to_the_bridge_models():
+    river = _shift(box(40, -50, 80, 50))
+    d = levels.build(osm(way(1, line_e(0, 120, n=10), highway="primary", bridge="yes")), dtm(5), dsm_lift(5, 13, e0=0, e1=120), [], [],
+                     water=[river])
+    assert d["decks"] == []
+
+
+def test_a_flyover_over_a_ridden_road_needs_clearance_under_its_deeper_slab(capsys):
+    road = [[(60, -50), (60, 50)]]
+    # 4 m over the road: a footbridge's 0.6 m slab would clear 3 m, a road deck's 1.5 m does not
+    low = build(osm(way(1, line_e(0, 120, n=10), highway="trunk", bridge="yes")), dtm(5), dsm_lift(5, 9, e0=0, e1=120), road, [])
+    high = build(osm(way(1, line_e(0, 120, n=10), highway="trunk", bridge="yes")), dtm(5), dsm_lift(5, 12, e0=0, e1=120), road, [])
+    assert low["decks"] == [] and "dropped deck osm-1" in capsys.readouterr().out
+    assert high["decks"][0]["kind"] == "road"
+
+
+def test_a_ridden_road_bridge_is_the_networks_own():
+    d = build(osm(way(1, line_e(0, 120, n=10), highway="primary", bridge="yes")), dtm(5), dsm_lift(5, 13, e0=0, e1=120),
+              [[(0, 10), (120, 10)]], [])
+    assert d["decks"] == []

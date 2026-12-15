@@ -26,6 +26,11 @@ metres, heights m OD (2 dp):
             line).
             parapet: glass where material=glass; stone where historic or heritage is tagged; glass in GLASS_BOX (Canary Wharf and
             the City); steel otherwise.
+            Road decks (1.4): a flyover nobody rides (the M4 over Chiswick Roundabout, the Hammersmith Flyover): a ROAD_DECK_WAYS way
+            with bridge != no, by the same lift, own-deck, beside and clearance rules (its slab ROAD_DECK_DEPTH_M deep), not over
+            water (a river bridge is left to the bridge models). Its entry adds kind: "road" and lanes (OSM's lanes, else 2), its width
+            lanes * ROAD_LANE_M plus ROAD_EDGE_M a side unless OSM tags one, parapet "concrete". The game draws it as a motorway deck
+            on concrete piers and leaves out the chunks' ground ribbon of the same way.
   stairs[]  {id, line: [[e, n, h], ...], width}: highway=steps (not a kept deck, not mostly inside a building), h the DTM at each
             end or the top of a kept deck within STAIR_MEET_M of it, linear between them, the line running uphill. A way with both
             ends on the DTM whose DTM dips DIP_M or more below both, open to the sky there (DSM - DTM under LIFT_M's floor), is a
@@ -96,6 +101,9 @@ DIP_M = 2.5           # a flight dipping this far below both its ends (the audit
 EXCLUDE_M = 3.0       # the Wharf heroes' cover band (2.9 m outside the outline) and a margin
 GLASS_BOX = (531000, 180000, 538500, 181500)
 DECK_W, STAIR_W = 3.0, 2.0
+ROAD_DECK_WAYS = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link"}
+ROAD_DECK_DEPTH_M = 1.5   # the game's road slab with its edge beams (OpenBike.Core.World.Levels.RoadDeckDepthM)
+ROAD_LANE_M, ROAD_EDGE_M = 3.65, 1.0
 
 
 def _r(v):
@@ -255,10 +263,23 @@ def parapet(tags, at):
     return "glass" if box(*GLASS_BOX).contains(at) else "steel"
 
 
+def _lanes(tags):
+    try:
+        return max(1, int(str(tags.get("lanes", "")).split(";")[0]))
+    except ValueError:
+        return 2
+
+
+def _road_deck(tags):
+    return tags.get("highway") in ROAD_DECK_WAYS and tags.get("bridge", "no") != "no"
+
+
 def _deck_line(tags, pts, closed):
     """(centreline, width) of a deck candidate, or None."""
     if _hidden(tags):
         return None
+    if _road_deck(tags):
+        return LineString(pts), _width(tags, _lanes(tags) * ROAD_LANE_M + 2 * ROAD_EDGE_M)
     if tags.get("man_made") == "bridge":
         if not closed:
             return None
@@ -273,8 +294,8 @@ def _deck_line(tags, pts, closed):
     return None
 
 
-def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
-    out, lines, beside, short = [], [], 0, 0
+def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings, water=None):
+    out, lines, beside, short, wet = [], [], 0, 0, 0
     bridge_roads = [LineString(pts) for tags, pts, _, _ in ways
                     if tags.get("bridge", "no") != "no" and tags.get("highway") and tags["highway"] not in DECK_WAYS]
     bridges = STRtree(bridge_roads) if bridge_roads else None
@@ -284,8 +305,12 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
         if got is None or excluded(got[0]):
             continue
         line, width = got
+        road_deck = _road_deck(tags)
         if line.length < SHORT_M:
             short += 1
+            continue
+        if road_deck and water is not None and len(water.query(line, predicate="intersects")):
+            wet += 1
             continue
         if tags.get("man_made") == "bridge" and any(Polygon(pts).contains(l.interpolate(.5, normalized=True)) for l in lines):
             continue   # its footway is the deck already
@@ -312,15 +337,19 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings):
             top = prof
         near = (dist <= LANE_M) | (dist < rw / 2 + width / 2)   # in a lane, or the slab over the nearest road's carriageway
         if near.any():
-            clear = float(np.nanmin(top[near] - DECK_DEPTH_M - road[near]))
+            clear = float(np.nanmin(top[near] - (ROAD_DECK_DEPTH_M if road_deck else DECK_DEPTH_M) - road[near]))
             if not clear >= CLEARANCE_M:
                 print(f"dropped deck osm-{wid}: clearance {clear:.1f} m")
                 continue
         beside += top is prof
         lines.append(line)
-        out.append({"id": f"osm-{wid}", "line": [[_r(e), _r(n)] for e, n in s], "top": [_r(v) for v in top], "width": _r(width),
-                    "parapet": parapet(tags, line.centroid)})
+        deck = {"id": f"osm-{wid}", "line": [[_r(e), _r(n)] for e, n in s], "top": [_r(v) for v in top], "width": _r(width),
+                "parapet": "concrete" if road_deck else parapet(tags, line.centroid)}
+        if road_deck:
+            deck |= {"kind": "road", "lanes": _lanes(tags)}
+        out.append(deck)
     print(f"{beside} bridge footways take their ridden road's heights (R30)")
+    print(f"{sum(d.get('kind') == 'road' for d in out)} road decks (flyovers); skipped {wet} road bridges over water")
     print(f"skipped {short} deck candidates shorter than {SHORT_M} m")
     return out, lines
 
@@ -457,15 +486,15 @@ def _excluder(exclude):
     return lambda g: ex is not None and g.intersects(ex)
 
 
-def build(osm, sample_dtm, sample_dsm, net_lines, exclude, buildings=(), widths=None):
+def build(osm, sample_dtm, sample_dsm, net_lines, exclude, buildings=(), widths=None, water=()):
     """levels.json's dict. sample_dtm/sample_dsm(points) -> heights; net_lines: the ridden centrelines [(e, n[, h])]; exclude:
     polygons to leave alone; buildings: footprints (a sample inside one is not lifted, a stair mostly inside one is indoors);
-    widths: each centreline's width (None: ROAD_W), for the bridge-side reach."""
+    widths: each centreline's width (None: ROAD_W), for the bridge-side reach; water: polygons no road deck crosses."""
     ways = list(_ways(osm))
     excluded = _excluder(exclude)
     bt = STRtree(list(buildings)) if len(buildings) else None
     roads = _Roads(net_lines, widths)
-    decks, deck_lines = _decks(ways, sample_dtm, sample_dsm, roads, excluded, bt)
+    decks, deck_lines = _decks(ways, sample_dtm, sample_dsm, roads, excluded, bt, STRtree(list(water)) if len(water) else None)
     stairs = _stairs(ways, sample_dtm, sample_dsm, decks, deck_lines, roads, excluded, bt)
     return {"attribution": ATTRIBUTION, "decks": decks, "stairs": stairs,
             "sunken": sunken(osm, sample_dtm, exclude, net_lines)}
@@ -512,11 +541,12 @@ def run(area, out_dir, raw=None):
     blds = [g for _, g in buildings_of({"elements": [el for el in feats["elements"] if el["type"] != "way" or in_chunks(el)]})]
     edges = json.loads((out_dir / "graph.json").read_text(encoding="utf-8"))["edges"]
     net = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
+    water = [g for t, g, _ in osmmod.polygons(base) if t.get("natural") == "water" or t.get("waterway") == "riverbank"]
     d = build(ways, lidar_sampler(raw, "dtm"), lidar_sampler(raw, "dsm"), net, wharf_outlines(), blds,
-              [e.get("widthM") for e in edges])
+              [e.get("widthM") for e in edges], water)
     p = out_dir / "levels.json"
     p.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
-    print(f"wrote {p}: {p.stat().st_size} bytes, {len(d['decks'])} decks, {len(d['stairs'])} stairs, {len(d['sunken'])} sunken")
+    print(f"wrote {p}: {p.stat().st_size} bytes, {len(d['decks'])} decks ({sum(x.get('kind') == 'road' for x in d['decks'])} road), {len(d['stairs'])} stairs, {len(d['sunken'])} sunken")
     return d
 
 
