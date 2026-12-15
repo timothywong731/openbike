@@ -56,8 +56,8 @@ programme index `docs/superpowers/plans/2026-12-14-recognisability-00-index.md` 
 - **Lettering:** only through `tools/assets/_lettering.py`
   `inscription(m, words, width, y, z, color, x=0, font="roman", cap=None)` (W1, contract 1). Only historic carved or cast
   inscriptions with a cited source. No shop, operator or brand names or logos (as SOURCES.md has done since M10).
-- **Perf:** a changed route stays within 5% of `docs/perf/1.3.0-baseline.md`'s mean FPS and 1%-low frame time. A new
-  route meets the worst existing route's figures.
+- **Perf:** every route, on the default preset for the machine's class (Ultra on a discrete GPU), no frame over 100 ms and a 1% low of at least 30 FPS
+  (`docs/perf/1.4.0-check.md`; it replaced "within 5% of 1.3.0").
 - **Repo rules:**
   - Never write the reference app's name anywhere.
   - Binaries stay small: a landmark GLB under 1.5 MB.
@@ -471,7 +471,7 @@ Run `& $py tools/assets/build_assets.py frontages` and `dotnet test`. Expected: 
 - Re-run the audit. Expected: no `empty_frontage` row, or each remaining one has a reason in the PR.
 - Run `./build.ps1` without `-NoLaneCheck`. Expected: lane check 0.
 - Run `& $env:GODOT --path game -- --ride <id> --perf --perf-lap --settings-path $env:TEMP/ob-perf/s.json --rides-dir
-  $env:TEMP/ob-perf/rides`. Expected: within 5% of the baseline.
+  $env:TEMP/ob-perf/rides`. Expected: no frame over 100 ms, 1% low at least 30 FPS.
 - Capture in-game screenshots (`--screenshot` at each new landmark) for the owner's final-test list.
 - Commit: `feat(assets): <route> landmarks and local types (W5)`. Open the PR into `release-1.4` (or `release-1.5`).
 

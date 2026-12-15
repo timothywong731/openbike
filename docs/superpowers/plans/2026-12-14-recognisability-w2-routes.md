@@ -27,8 +27,7 @@ Blender 5.3 (`tools/assets/palace.py`).
   (`game/scripts/LaneCheck.cs`). A release runs it without `-NoLaneCheck`.
 - **Junction size:** a junction takes at most 4 road ends (`RoadGraph` throws; `network.py` raises).
 - **Performance:**
-  - a changed route stays within 5% of its `docs/perf/1.3.0-baseline.md` mean FPS and 1%-low frame time;
-  - a new route meets the worst existing route's figures.
+  - every route, on the default preset for the machine's class (Ultra on a discrete GPU), no frame over 100 ms and a 1% low of at least 30 FPS (`docs/perf/1.4.0-check.md`; it replaced "within 5% of 1.3.0").
 - **Google is look-only.** The owner's Google Maps cycling links may be opened to compare a routed line, but nothing
   from them is saved; the pins below are the owner's own.
 - **Name rule:** never write the reference app's name in code, comments, docs, commits or branch names.
@@ -289,7 +288,7 @@ turns.
     plus `route:<metres>` views at the hub on `royal-exchange`. Check that the junction reads as one red surface with
     clean kerbs, and that nothing floats or is buried.
   - Measure: `--perf --perf-lap` on `royal-exchange`, `tower-bridge` and `hyde-park-corner-charing-cross`.
-Expected: each is within 5% of `docs/perf/1.3.0-baseline.md`.
+Expected: each meets the bar (no frame over 100 ms, 1% low at least 30 FPS).
 
 - [ ] **Step 6: Record the moved rides, drop the one-off guard, and commit**
   - Write the before and after lengths of every changed ride into the release notes draft (`docs/releases/1.4.md`,
@@ -478,7 +477,7 @@ git commit -m "feat(world): add the Palace to Limehouse, Palace to Tottenham Cou
 - [ ] **Step 2: Measure each new ride**
 
 Run: `& $env:GODOT --path game -- --ride <id> --perf --perf-lap --settings-path $env:TEMP/w2/settings.json --rides-dir $env:TEMP/w2/rides`
-Expected: mean FPS and 1%-low frame time are at least the worst existing route's in the baseline. Record them.
+Expected: no frame over 100 ms and a 1% low of at least 30 FPS. Record them.
 
 - [ ] **Step 3: Look at each start and each hub approach**
 
