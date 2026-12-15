@@ -49,6 +49,10 @@ public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb Su
   public float Snow { get; init; }
   /// <summary>The wind's strength, 1 = a breeze: how fast the clouds drift and how far the trees sway; above 2 leaves blow.</summary>
   public float Wind { get; init; } = 1;
+  /// <summary>How much of the haze lies over the sky too (Environment fog_sky_affect): 0 in clear air, most of it in fog.</summary>
+  public float FogSky { get; init; }
+  /// <summary>The depth fog's curve (Environment fog_depth_curve): below 1 it thickens close to the camera, as fog does.</summary>
+  public float FogCurve { get; init; } = 1;
   /// <summary>The share of the ground's bounce lift (the shade_lift emission of road, paving and grass) the light leaves: 1 by day; the
   /// moon bounces next to nothing off facades.</summary>
   public float LiftScale => 1 - 0.8f * MathF.Min(1, Darkness);
@@ -109,15 +113,15 @@ public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb Su
   // reaches, FogMin is its least strength, Volumetric the least near air.
   readonly record struct Weather(float Cover, float Grey, float SunKeep, float ShadowKeep, float AmbientMul, float FogMin, float FogEnd,
       float FogBegin, float Volumetric, float Exposure, float Dark, float Rain = 0, float Snow = 0, float Wind = 1, bool Heavy = false,
-      float SkyDim = 1);
+      float SkyDim = 1, float? Saturation = null, float FogSky = 0, float FogCurve = 1);
 
   static readonly Weather[] Weathers = [
     default, // Clear
     new(0.8f, 0.25f, 0.7f, 0.8f, 1.15f, 0, 0.9f, 1, 0, 1.05f, 0.05f, Wind: 1.5f),
     new(0.95f, 0.8f, 0.375f, 0.35f, 2.3f, 0.8f, 0.7f, 0.5f, 0.002f, 1.25f, 0.1f, Heavy: true),
-    new(1f, 0.85f, 0.3f, 0.25f, 1.6f, 0.85f, 0.4f, 0.3f, 0.003f, 1.0f, 0.15f, Rain: 1, Wind: 1.8f, Heavy: true, SkyDim: 0.72f),
-    new(0.9f, 0.85f, 0.35f, 0.3f, 2.1f, 0.97f, 0.12f, 0.05f, 0.02f, 1.2f, 0.1f, Wind: 0.5f, Heavy: true),
-    new(1f, 0.9f, 0.35f, 0.3f, 2.2f, 0.85f, 0.45f, 0.3f, 0.003f, 1.15f, 0.1f, Snow: 1, Heavy: true),
+    new(1f, 0.85f, 0.3f, 0.25f, 1.6f, 0.85f, 0.4f, 0.3f, 0.003f, 1.0f, 0.15f, Rain: 1, Wind: 1.8f, Heavy: true, SkyDim: 0.72f, Saturation: 1f, FogSky: 0.3f),
+    new(0.9f, 0.85f, 0.35f, 0.3f, 2.1f, 0.97f, 0.065f, 0.02f, 0.03f, 1.2f, 0.1f, Wind: 0.5f, Heavy: true, Saturation: 0.9f, FogSky: 0.9f, FogCurve: 0.6f),
+    new(1f, 0.9f, 0.35f, 0.3f, 2.2f, 0.85f, 0.45f, 0.3f, 0.003f, 1.0f, 0.1f, Snow: 1, Heavy: true, Saturation: 1f, FogSky: 0.4f),
     new(0.6f, 0.1f, 0.95f, 0.95f, 1.05f, 0, 1, 1, 0, 1, 0, Wind: 3.5f),
   ];
 
@@ -136,7 +140,7 @@ public sealed record LightRig(float SunElevationDeg, float SunAzimuthDeg, Rgb Su
       FogDensity = MathF.Max(r.FogDensity, w.FogMin), FogBeginM = r.FogBeginM * w.FogBegin, FogEndM = r.FogEndM * w.FogEnd,
       VolumetricDensity = MathF.Max(r.VolumetricDensity, w.Volumetric), Exposure = r.Exposure * w.Exposure,
       GrassLift = w.Heavy ? MathF.Min(r.GrassLift, 0.15f) : r.GrassLift, RiderScale = w.Heavy ? MathF.Max(r.RiderScale, 0.85f) : r.RiderScale,
-      RiderLift = w.Heavy ? MathF.Min(r.RiderLift, 0.2f) : r.RiderLift, Saturation = r.Darkness >= 1 ? r.Saturation : w.Heavy ? null : r.Saturation,
+      RiderLift = w.Heavy ? MathF.Min(r.RiderLift, 0.2f) : r.RiderLift, Saturation = r.Darkness >= 1 ? r.Saturation : w.Heavy ? w.Saturation : r.Saturation, FogSky = w.FogSky, FogCurve = w.FogCurve,
       AirAlbedo = w.Heavy ? null : r.AirAlbedo,
       Darkness = MathF.Min(1, r.Darkness + w.Dark), Rain = w.Rain, Snow = w.Snow, Wind = w.Wind,
     };

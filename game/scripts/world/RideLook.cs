@@ -36,7 +36,9 @@ public static class RideLook {
     if (rig.Saturation is { } saturation) env.AdjustmentSaturation = saturation;
     env.AmbientLightEnergy = rig.AmbientEnergy;
     env.FogLightColor = C(rig.FogColor); env.FogDensity = rig.FogDensity; env.FogDepthBegin = rig.FogBeginM; env.FogDepthEnd = rig.FogEndM;
+    env.FogSkyAffect = rig.FogSky; env.VolumetricFogSkyAffect = rig.FogSky; env.FogDepthCurve = rig.FogCurve;
     env.VolumetricFogEnabled = gfx.VolumetricFog; env.VolumetricFogDensity = rig.VolumetricDensity;
+    if (rig.VolumetricDensity > 0.01f) env.VolumetricFogAmbientInject = 0.6f; // a fog bank: the sky lights it, or a weak sun leaves it murky
     if (rig.AirAlbedo is { } air) env.VolumetricFogAlbedo = C(air);
     env.SsaoEnabled = gfx.Ssao; env.SsilEnabled = gfx.Ssil; env.GlowEnabled = gfx.Glow;
     env.AdjustmentColorCorrection = Lut();

@@ -15,6 +15,7 @@ uniform float translucency = 0.45;               // share of the leaf colour the
 
 // weather_wind: the weather's wind (LightRig.Wind, 1 = a breeze), set by RideLook: a gale bends the crowns further and faster
 global uniform float weather_wind;
+global uniform float weather_snow; // snow lies on the crowns' upward faces
 
 varying float leaf;
 
@@ -36,6 +37,8 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = albedo * COLOR.rgb;
+	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	ALBEDO = mix(ALBEDO, vec3(0.86, 0.88, 0.92), weather_snow * 0.75 * smoothstep(0.25, 0.75, up));
 	ROUGHNESS = 1.0;
 	BACKLIGHT = ALBEDO * translucency * leaf;
 }

@@ -29,6 +29,7 @@ uniform float stars : hint_range(0.0, 1.0) = 0.0;          // how many stars sho
 uniform float ambient_desat : hint_range(0.0, 1.0) = 0.75;     // the radiance pass (ambient fill, reflections) sees a greyer sky
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 
 float vnoise(vec2 p) {
@@ -62,11 +63,11 @@ void sky() {
 
 	if (stars > 0.0 && d.y > 0.0 && !AT_CUBEMAP_PASS) { // stars: one in some cells of a fine grid on the direction cube, fading to the horizon
 		vec3 g = d * 260.0; vec3 cell = floor(g);
-		float pick = hash(cell.xy + cell.z * 17.31);
+		float pick = hash13(cell);
 		if (pick > 1.0 - 0.012 * stars) {
-			vec3 at = cell + 0.5 + (vec3(hash(cell.yz), hash(cell.zx), hash(cell.xy + 3.1)) - 0.5) * 0.6;
+			vec3 at = cell + 0.5 + (vec3(hash13(cell + 1.7), hash13(cell + 5.3), hash13(cell + 9.1)) - 0.5) * 0.6;
 			float r = length(g - at);
-			float twinkle = 0.7 + 0.3 * hash(cell.xz + 9.7);
+			float twinkle = 0.4 + 0.6 * hash13(cell + 13.9);
 			col += vec3(0.85, 0.9, 1.0) * twinkle * (1.0 - smoothstep(0.12, 0.5, r)) * smoothstep(0.02, 0.25, d.y) * 1.6;
 		}
 	}
