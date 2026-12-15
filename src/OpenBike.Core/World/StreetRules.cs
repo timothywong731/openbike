@@ -22,6 +22,9 @@ public static class StreetRules
         ["cabinet"] = new("cabinet", ["telecom-cabinet-pcp", "telecom-cabinet-fibre", "telecom-cabinet-tv"]),
         ["signal_cabinet"] = new("cabinet", ["signal-cabinet", "signal-cabinet-large"]),
         ["hydrant"] = new(null, ["hydrant-marker"]),
+        // R-LAMP-WALL's lanterns on a building face (the palette's wall-lamp models pick: StreetKit.VariantOf), the Embankment's dolphins
+        ["wall_lamp"] = new("lamp", ["wall-lantern"], PaletteModels: true),
+        ["dolphin"] = new(null, ["embankment-dolphin-lamp"]),
         ["utility_pole"] = new("utility-pole", ["utility-pole", "utility-pole-crossarm"]),
         ["hvm_bollard"] = new("bollard", ["hvm-bollard", "hvm-bollard-black"], "black-bollard"),
         ["hvm_planter"] = new("planter", ["planter-block"]),
@@ -47,7 +50,7 @@ public static class StreetRules
         ["market"] = new("market", ["market-stall-fruit", "market-stall-flowers", "market-stall-general"]),
         ["newsstand"] = new("market", ["newsstand", "newsstand-flower"]),
         ["name_plate"] = new("plate", ["street-name-plate-posts"]),
-        ["ads"] = new(null, ["ads-sign", "ads-sign-map", "ads-sign-small"]),
+        ["ads"] = new(null, ["ads-sign"]),   // the stack type: its rows lettered by the game (the map and small types' legends are fixed)
         ["eurobin"] = new("eurobin", ["eurobin-1100", "eurobin-1100-dome"]),
         ["a_board"] = new("a-board", ["a-board-chalk", "a-board-poster", "a-board-menu"]),
         ["trolley_row"] = new("trolley", ["trolley-row-4", "trolley-row-8"]),
@@ -58,6 +61,8 @@ public static class StreetRules
     static readonly Dictionary<string, (string[] Variants, string? Fallback)> ByField = new()
     {
         ["signal:primary"] = (["signal-pole-primary", "signal-pole-primary-plain"], "road-signal"),
+        // R-SIG: a mast arm over an approach of MastLanes lanes or more (its heads over the lanes), two heads from MastTwinLanes
+        ["signal:mast"] = (["signal-mast-arm"], "signal-pole-primary"), ["signal:mast2"] = (["signal-mast-arm-twin"], "signal-mast-arm"),
         ["signal:secondary"] = (["signal-pole-secondary", "signal-pole-secondary-b2b"], "compact-road-signal"),
         ["signal:ped"] = (["signal-pole-primary-puffin"], "pedestrian-signal"),
         ["signal:cycle"] = (["signal-pole-cycle"], "cycle-road-signal"),
@@ -70,12 +75,17 @@ public static class StreetRules
         ["recycling:paper"] = (["recycling-bank-paper"], null),
         ["advert:digital"] = (["ad-panel-6sheet-digital"], null), ["billboard:wall"] = (["billboard-48sheet-wall"], null),
         ["name_plate:wall"] = (["street-name-plate", "street-name-plate-cast"], null),
+        ["hydrant:wall"] = (["hydrant-plate-wall"], "hydrant-marker"),
         ["hvm_bollard:col"] = (["hvm-bollard-city"], "black-bollard"),
     };
 
-    /// <summary>A supplementary plate stacked on the same post (sign-plate-time: the bus lane's, the red route's, the school's hours).</summary>
+    /// <summary>A supplementary plate stacked under the sign on its post (sign-plate-time: the bus lane's, the red route's hours; the
+    /// school sign carries its own 546 plate).</summary>
     public static IReadOnlyList<string> Extras(string model) =>
-        model is "sign-bus-lane" or "sign-bus-lane-ahead" or "sign-red-route" or "sign-school" ? ["sign-plate-time"] : [];
+        model is "sign-bus-lane" or "sign-bus-lane-ahead" or "sign-red-route" ? ["sign-plate-time"] : [];
+
+    /// <summary>R-SIG's mast arm: an approach with this many lanes its way (OSM lanes), and two heads on the arm from MastTwinLanes.</summary>
+    public const int MastLanes = 3, MastTwinLanes = 4;
 
     /// <summary>Every model the rules and the v2 kinds may place, their extras and stand-ins (StreetKit warms them, the kit keeps them).</summary>
     public static IEnumerable<string> AllModels => Kinds.Values.SelectMany(k => k.Variants.Append(k.Fallback))
@@ -83,16 +93,40 @@ public static class StreetRules
         .Concat(["lamp-column-5-posttop", "lamp-column-5-sleeve", "lamp-column-8-cobra", "lamp-column-8-banner", "lamp-column-10",
             "lamp-column-10-twin", "lamp-column-12", "heritage-bishops-crook", "heritage-bishops-crook-double", "heritage-windsor",
             "litter-bin-westminster", "litter-bin-westminster-dent", "litter-bin-dual", "litter-bin-square-dent", "park-bin",
-            "bollard-doric", "bollard-timber", "bollard-concrete"]).OfType<string>().Distinct();
+            "bollard-doric", "bollard-timber", "bollard-concrete", "wall-bracket-led", "heritage-windsor-wall"]).OfType<string>().Distinct();
 
     /// <summary>The states a rule forces over the palette's roll (state slot 0 of each): R-EV's socket box on a lamp, and a name plate's
     /// red postal district where its borough's plates carry one (palette plate district-red), a lift gate's arm raised one time in four
     /// (it has no palette family: its state is the rule's alone).</summary>
+    /// A lettered plate (its Txt) blanks its name stand-in (slot 1), and a lettered direction sign its legend (slot 0): the game writes them.
     public static int States(StreetItem item, int rolled, StreetPalette palette) =>
         item.St == "socket" ? rolled & ~3 | 1
         : item.K == "lift_gate" ? (PropVariation.Pcg(PropVariation.Seed("lift_gate", item.E, item.N)) & 3) == 0 ? 1 : 0
-        : item.K == "name_plate" ? rolled & ~3 | (palette.Plate(item.B) == "district-red" ? 1 : 0)
+        : item.K == "name_plate" ? rolled & ~15 | (palette.Plate(item.B) == "district-red" ? 1 : 0) | (string.IsNullOrWhiteSpace(item.Txt) ? 0 : 1 << 2)
+        : item.K == "ads" ? (string.IsNullOrWhiteSpace(item.Txt) ? 0 : 1)
         : rolled;
+
+    /// <summary>A name plate's lettering (street-name plates read in capitals): its cap height, the length it takes a letter (the font's
+    /// mean capital advance and spacing), and the lettering's room on the plate as built (between its frame and the district code).</summary>
+    public const double PlateCapM = 0.065, PlateLetterM = 0.058, PlateRoomM = 0.45, PlateMaxScale = 2.8;
+
+    /// <summary>How much longer than built a plate is drawn for its name (1 for none or a short one, PlateMaxScale at most: longer
+    /// names are lettered smaller).</summary>
+    public static double PlateScale(string? txt) =>
+        string.IsNullOrWhiteSpace(txt) ? 1 : Math.Clamp(txt.Trim().Length * PlateLetterM / PlateRoomM, 1, PlateMaxScale);
+
+    /// <summary>An advance direction sign's rows from its Txt: 'arrow|words|route' rows (arrow ^ ahead, &lt; left, &gt; right, as
+    /// worldbuild's ads_rows writes them), or OSM destinations (words alone, ahead first) joined with ';'. At most three, the stack's.</summary>
+    public static IReadOnlyList<(char Arrow, string Words, string Route)> AdsRows(string? txt)
+    {
+        var rows = new List<(char, string, string)>();
+        foreach (var part in (txt ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(3))
+        {
+            var f = part.Split('|');
+            rows.Add(f.Length == 3 && f[0] is "^" or "<" or ">" ? (f[0][0], f[1].Trim(), f[2].Trim()) : ("^<>"[rows.Count], part, ""));
+        }
+        return rows;
+    }
 
     /// <summary>The palette family a kit model paints as (docs/art/street-furniture-names.md's column): a rule kind's family where it is
     /// one of the kind's models, else by its name (the masked existing lamps, signals and sign posts); null for none. Its far LOD's too.</summary>
@@ -137,6 +171,7 @@ public static class StreetRules
         if (item.K == "bollard" && item.Bollard == "rising") item = item with { K = "rising_bollard" };
         var key = item.K switch
         {
+            "signal" when (item.Role ?? "primary") == "primary" && item.Ln >= MastLanes => item.Ln >= MastTwinLanes ? "signal:mast2" : "signal:mast",
             "signal" => $"signal:{item.Role ?? "primary"}",
             "restriction" or "bus_lane" or "cycle_lane" => $"{item.K}:{item.Sign}",
             "hvm_bollard" => $"hvm_bollard:{item.B}",
@@ -232,6 +267,65 @@ public static class StreetRules
         or "Churchill Place" or "North Colonnade" or "South Colonnade";
 
     const double PgrSetbackM = 0.45, HvmPitchM = 1.4;
+
+    /// <summary>R-LAMP-WALL: a lamp the game moves onto the building face behind it, as a wall lantern, where one stands within
+    /// WallLampReachM of its kerb point (StreetFurniture.WallAhead); else it stays a column.</summary>
+    public const string Wallable = "wallable";
+    public const double WallLampReachM = 3.0, HydrantReachM = 2.5;
+
+    /// <summary>Which lamps may go on a wall: in a conservation area on a built-up stretch, in the City (its lanes and streets are lit
+    /// from the buildings) or on a narrow street (under 8 m).</summary>
+    public static bool WallLampWanted(StreetStretch c, double widthM) =>
+        c.Cons && c.Frontage is "shop" or "residential" or "civic" && (c.B == "col" || widthM < 8);
+
+    /// <summary>The OSM lamp density override: where OSM maps OsmLampsPer of them within OsmLampReachM (about 3 a 100 m), its
+    /// lamps light the stretch and no rule lamp stands there.</summary>
+    public const int OsmLampsPer = 3;
+    public const double OsmLampReachM = 50;
+
+    /// <summary>The roads along the Thames with the cast-iron dolphin standards on their river wall (1870 onward): Victoria, Albert and
+    /// Chelsea Embankments.</summary>
+    public static bool Embankment(string roadName) => roadName is "Victoria Embankment" or "Albert Embankment" or "Chelsea Embankment";
+
+    /// <summary>The dolphin standards' pitch along the river wall. ponytail: a nominal 24 m (the LiDAR DSM does not resolve the columns
+    /// and OSM maps none); measure it from open data if a source turns up.</summary>
+    public const double DolphinPitchM = 24, DolphinReachM = 35, ParapetM = 1.0;
+
+    /// <summary>R-DOLPHIN: the dolphin standards along an Embankment's river wall: every DolphinPitchM along each stone-parapet run
+    /// (boundaries.json) that runs within DolphinReachM of an Embankment edge and along it (within 30 degrees: not a bridge's parapet),
+    /// standing on the wall's line (StreetKit lifts them onto its ParapetM coping), facing the road. Positions run from each run's
+    /// start, so every chunk agrees.</summary>
+    public static List<StreetItem> Dolphins(IEnumerable<BoundaryRun> runs, IReadOnlyCollection<GraphEdge> edges)
+    {
+        var items = new List<StreetItem>();
+        var banks = edges.Where(e => Embankment(e.RoadName) && e.Points.Count >= 2).Select(e => new Walk(e.Points)).ToList();
+        if (banks.Count == 0) return items;
+        foreach (var run in runs.Where(r => r.T == "stone-parapet" && r.Pts.Length >= 2))
+        {
+            var pts = run.Pts.Select(p => new TrackSample(p[0], p[1], 0, 0, 0, 0, "", 0, 1)).ToList();
+            var w = new Walk(pts);
+            for (var s = DolphinPitchM / 2; s < w.Length; s += DolphinPitchM)
+            {
+                var (pe, pn, te, tn) = w.At(s);
+                var hit = banks.Select(b => (B: b, Near: b.Nearest(pe, pn))).MinBy(x => x.Near.D);
+                if (hit.Near.D > DolphinReachM) continue;
+                var (qe, qn, be, bn) = hit.B.At(hit.Near.S);
+                if (Math.Abs(te * be + tn * bn) < Math.Cos(Math.PI / 6)) continue;
+                items.Add(new("dolphin", pe, pn, Face: Math.Atan2(qe - pe, qn - pn)));
+            }
+        }
+        return items;
+    }
+
+    /// <summary>Granite or concrete kerbs (furniture plan §3.6, P3): the palette's kerb stone by borough (kerb), granite in a
+    /// conservation area (kerb.2), linear; null where the palette has none (RoadMarkingMesh keeps its granite).</summary>
+    public static System.Numerics.Vector3? KerbColour(StreetPalette palette, string? borough, bool conservation)
+    {
+        var l = conservation && palette.Paint("kerb", 2, borough, null) is { Count: > 0 } heritage ? heritage : palette.Paint("kerb", 1, borough, null);
+        if (l.Count == 0) return null;
+        static float Lin(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
+        return new(Lin(l[0].R), Lin(l[0].G), Lin(l[0].B));
+    }
     static readonly HashSet<string> Poles = ["eal", "hou", "rich", "wand", "lbhf"], Sockets = ["lbhf", "rbkc", "wcc"];
 
     /// <summary>The rules' candidates along one edge, each at its kerb point (half the width plus the kind's setback out from the
@@ -244,12 +338,12 @@ public static class StreetRules
         var line = new Walk(e.Points);
         var half = (e.WidthM > 0 ? e.WidthM : 7) / 2;
         var id = e.BaseId;
-        void Add(string kind, double s, string side, double setback, StreetStretch c, string? st = null, double along = 0)
+        void Add(string kind, double s, string side, double setback, StreetStretch c, string? st = null, double along = 0, string? v = null)
         {
             var (pe, pn, te, tn) = line.At(s - e.BaseOffsetM + along);
             var k = side == "r" ? 1 : -1;   // right of the points' order is (tn, -te)
             var off = half + setback;
-            items.Add(new(kind, pe + k * tn * off, pn - k * te * off, B: c.B, Rc: c.Rc, St: st, Cons: c.Cons));
+            items.Add(new(kind, pe + k * tn * off, pn - k * te * off, B: c.B, Rc: c.Rc, St: st, Cons: c.Cons, V: v));
         }
         // the base road's metres this piece covers, and each rule's positions on a grid from a per-edge phase along it
         double s0 = e.BaseOffsetM, s1 = e.BaseOffsetM + line.Length;
@@ -280,7 +374,7 @@ public static class StreetRules
                     {
                         var setback = 0.5 + 0.3 * U("lamp:off", id);
                         var socket = c.Rc == "residential" && c.B is { } b && Sockets.Contains(b) && U("lamp:ev", s, k) < 1 / 6.0;
-                        Add("lamp", s, side, setback, c, socket ? "socket" : null);
+                        Add("lamp", s, side, setback, c, socket ? "socket" : null, v: WallLampWanted(c, e.WidthM) ? Wallable : null);
                     }
             }
         }
@@ -370,13 +464,16 @@ public static class StreetRules
     }
 
     /// <summary>OSM's items win: a rule's candidate within its kind's spacing of a mapped item of the same family (a litter bin by a
-    /// mapped waste basket, a hydrant plate by a mapped hydrant) is left out.</summary>
+    /// mapped waste basket, a hydrant plate by a mapped hydrant) is left out, and a rule lamp wherever OSM maps the street's lamps
+    /// (OsmLampsPer within OsmLampReachM: highway=street_lamp's own positions light it).</summary>
     public static IEnumerable<StreetItem> OsmWins(IEnumerable<StreetItem> rule, IReadOnlyList<StreetItem> osm)
     {
         static string Group(string k) => k switch { "waste_basket" => "bin", "bollard" => "hvm_bollard", _ => k };
         var mapped = osm.GroupBy(i => Group(i.K)).ToDictionary(g => g.Key, g => g.ToList());
+        var lamps = mapped.GetValueOrDefault("lamp") ?? [];
         return rule.Where(r => !(mapped.TryGetValue(Group(r.K), out var l)
-            && l.Any(o => double.Hypot(o.E - r.E, o.N - r.N) < StreetFurniture.Spec(r.K).GapM)));
+            && l.Any(o => double.Hypot(o.E - r.E, o.N - r.N) < StreetFurniture.Spec(r.K).GapM))
+            && !(r.K == "lamp" && lamps.Count(o => double.Hypot(o.E - r.E, o.N - r.N) < OsmLampReachM) >= OsmLampsPer));
     }
 
     /// <summary>R-PGR: pedestrian guard rail at the corners of a signalised junction (a signal item within 30 m of the node) on primary and

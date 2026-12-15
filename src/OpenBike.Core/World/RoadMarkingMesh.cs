@@ -35,9 +35,10 @@ public static class RoadMarkingMesh
     };
 
     /// <summary>The mesh of <paramref name="road"/>'s marks and kerbs. lift: its ribbon's height over the track; ground(e, n): the
-    /// terrain's height (the kerbs' backs and the tactile paving meet it); keep(e, n): is this piece ours (a chunk keeps what lies in it).</summary>
+    /// terrain's height (the kerbs' backs and the tactile paving meet it); keep(e, n): is this piece ours (a chunk keeps what lies in it);
+    /// kerb(s, side): the kerb stone's colour (linear) there, null for the granite (StreetRules.KerbColour: concrete or granite).</summary>
     public static MeshData Build(MarkRoad road, IReadOnlyList<Mark> marks, IReadOnlyList<KerbRun> kerbs, double originE, double originN, float lift,
-        Func<double, double, double> ground, Func<double, double, bool>? keep = null)
+        Func<double, double, double> ground, Func<double, double, bool>? keep = null, Func<double, int, Vector3?>? kerb = null)
     {
         var t = new Track(road.Points);
         double Half(double s) => (road.WidthAt?.Invoke(s) ?? road.WidthM) / 2;
@@ -127,7 +128,8 @@ public static class RoadMarkingMesh
                 double ga = Math.Max(Math.Min(ground(be0, bn0) - 0.05, ta - 0.05), ta - KerbBackM),
                     gz = Math.Max(Math.Min(ground(be1, bn1) - 0.05, tz - 0.05), tz - KerbBackM);
                 var shade = (float)(0.93 + 0.12 * Hash(unit + road.Id.Sum(ch => ch)));   // each stone a touch different
-                var (cr, cg, cb) = (granite.X * shade, granite.Y * shade, granite.Z * shade);
+                var stone = kerb?.Invoke((a + z) / 2, k.Side) ?? granite;
+                var (cr, cg, cb) = (stone.X * shade, stone.Y * shade, stone.Z * shade);
                 var (_, _, _, te, tn) = t.At((a + z) / 2);
                 var outward = Vector3.Normalize(new Vector3((float)tn, 0, (float)te)) * k.Side;   // local frame: right of travel is (tn, 0, te)
                 void Quad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 nrm)

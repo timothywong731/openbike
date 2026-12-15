@@ -24,7 +24,8 @@ item kinds and a top-level `street_context`.
 | `face` | number | bearing the item faces (v1 field) |
 | `role` | string | signals: `primary`, `secondary`, `ped`, `cycle` |
 | `brg` | number | signals: bearing of the approach the head faces (traffic travels along it) |
-| `txt` | string | name plates: the street name; ADS: destinations joined with `;`. Real names from OSM only, no brands |
+| `ln` | int | primary signals: lanes on the approach (`lanes:forward`/`backward`, a one-way's `lanes`, else half `lanes`); 3+ is a mast arm, 4+ a twin |
+| `txt` | string | name plates: the street name; ADS: rows joined with `;`, each OSM `destination` or `arrow\|words\|road number` (arrow `^` `<` `>`). Real names from OSM only, no brands; without a `destination` the words are generic (`Central London`, `The City`, `The North`...) |
 | `bollard` | string | OSM `bollard=*` (`fixed`, `removable`, `rising`, `foldable`) |
 | `parking` | [e, n] | supermarket: centroid of the `amenity=parking` polygon within 80 m, absent when none |
 
@@ -54,7 +55,13 @@ item kinds and a top-level `street_context`.
 | `supermarket` | `shop=supermarket` (node or way centroid) | `parking` |
 | `construction` | `landuse=construction` within 30 m | centroid here; its road-facing edges go to `boundaries.json` as `heras-panel` runs |
 | `name_plate` | each network junction corner | `txt` the side road's name, `v` `wall` / `posts`, `face` |
-| `ads` | primary/trunk signalised approaches with OSM `destination` | `txt`, `face`, 60 m before the stop line |
+| `ads` | primary/trunk signalised approaches with OSM `destination`; else a junction with ahead, left and right arms whose turn is onto a numbered or classified road and one arm carries a `ref` | `txt`, `face`, 60 m before the stop line |
+
+The game adds, from these and its other layers: a lamp the rules mark `wallable` (a built-up heritage street in the City or under
+8 m wide) and every hydrant go on the building face within 3 m / 2.5 m behind them (`wall_lamp`, the palette's `wall-lamp`
+models; `hydrant-plate-wall`); `dolphin` standards every 24 m along a stone parapet within 35 m of the Victoria, Albert or Chelsea
+Embankment; three or more OSM `highway=street_lamp` within 50 m of a rule lamp replace it. Name plates and ADS rows are lettered
+in the game (FiraSans, MSDF); their models blank their own stand-in strokes and legend by state.
 
 All items also carry `b` and `rc` where known. New kinds without a model are skipped by the game.
 
@@ -99,7 +106,9 @@ All items also carry `b` and `rc` where known. New kinds without a model are ski
 
 See the file's `_schema`. Lookup order: `road_class[rc]`, `boroughs[b]`, `default`; first block with the key wins. Per-instance
 values come from `PropVariation.For(kind, e, n, new PropContext(palette, b, rc, cons))`, deterministic on
-`(round(e*4), round(n*4), kind)`.
+`(round(e*4), round(n*4), kind)`. Beyond the furniture families: `paint.kerb` / `kerb.2` the kerb stone (by borough; `.2` in a
+conservation area), `models.wall-lamp` the wall lanterns, `models.shelter` a bus stop's shelter by road class (the cantilever
+where the footway takes no other).
 
 ## 4. Borough codes
 
