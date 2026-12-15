@@ -142,6 +142,14 @@ Generated with ElevenLabs Sound Effects v3 (model `eleven_text_to_sound_v3`) for
 - Re-mastered from the 2026-12-03 files (gain only, they were 24-27 dB under the rest): `traffic_far_loop`, `crowd_murmur_loop`; and to WAV: `church_bells_far`, `notify`.
 - Not used: two takes of a "tab switch tick" came back near silent (-50 dBFS peak); tabs play `ui_toggle`.
 
+### 2026-12-15 weather beds (1.5)
+
+Generated with ElevenLabs Sound Effects for OpenBike on the owner's ElevenLabs account, 2026-12-15, with `tools/sfx/generate.py` (`pcm_44100`, API loop mode, prompt influence 0.5, one take each; the takes are in `content/sfx-raw/2026-12-15/`). Mastered by `tools/sfx/master.py --loop --even-bands` (`rain_loop` and `snow_hush_loop` also `--crest 12`, so they reach -16 LUFS under the -1 dBTP cap). The game plays them by the Weather setting (`WeatherAudio`). Prompts:
+
+- `rain_loop` (14.75 s, loop), prompt: Steady medium rain falling on a city street, raindrops on pavement, puddles and parked cars, even continuous texture, no thunder, no traffic, no music
+- `wind_strong_loop` (14.75 s, loop), prompt: Strong gusty wind blowing through a city street and trees, rising and falling gusts, outdoor, no voices, no music
+- `snow_hush_loop` (14.75 s, loop), prompt: Very soft muffled winter ambience during snowfall in a quiet city, faint distant low hush, calm and even, no music
+
 ElevenLabs terms (checked 2026-12-07; Terms of Service and the Sound Effects terms, both "last updated 09 October 2026"): the user keeps the rights in the output (ToS 4(c)(ii)); commercial use only on a paid plan (ToS 1(c)), which the owner's account must be for any commercial release (the connector cannot read the plan tier); the Sound Effects terms (Exhibit 4, section 2) allow use, reproduction and distribution in games and applications when combined with other material, and forbid selling, licensing or distributing the output on its own, as isolated audio files or samples, or in any sound, sample or effects library; no attribution is required (credited anyway). So these files ship inside the game, are not covered by the project's code or asset licences, and must not be offered as a standalone sound pack. The owner confirmed on 2026-12-07 that the account is on a paid plan and decided that generated media is part of this repository: the game's files and the raw takes, kept as the masters in `content/sfx-raw/2026-12-07/` (`tools/sfx/README.md`, "Masters"). On 2026-12-11 the owner decided they live in the repository as plain files, as part of the game, so contributors can use and edit them for OpenBike (`tools/sfx/README.md`, "In the repository"); they are not offered as a standalone sound pack.
 
 ## Western rides and Docklands

@@ -33,6 +33,19 @@ public class RideAudioTests {
     Assert.Equal(0, BikeLoops.DraftWindDb(double.NaN));
   }
 
+  [Fact] public void WeatherLoops_FollowTheRig() {
+    Assert.Equal(new WeatherLoopLevels(0, 0, 0, 0), WeatherLoops.For(0, 0, 1, 30));            // Clear: no beds, no wind lift
+    Assert.Equal(new WeatherLoopLevels(0, 0, 0, 0), WeatherLoops.For(0, 0, 0.5, 30));          // Fog's still air
+    var rain = WeatherLoops.For(1, 0, 1.8, 0);
+    Assert.Equal(0.7, rain.Rain, 9);                                                           // standing in the rain
+    Assert.Equal(1.0, WeatherLoops.For(1, 0, 1.8, 50).Rain, 9);                                // full at 50 km/h
+    Assert.Equal(0.15, rain.Gusts, 9);                                                         // a little wind with the rain
+    var windy = WeatherLoops.For(0, 0, 3.5, 0);
+    Assert.Equal(1, windy.Gusts); Assert.Equal(4, windy.WindBoostDb);                          // Windy: gusts full, speed wind +4 dB
+    Assert.Equal(1, WeatherLoops.For(0, 1, 1, 20).Snow);
+    Assert.Equal(new WeatherLoopLevels(0, 0, 0, 0), WeatherLoops.For(double.NaN, double.NaN, double.NaN, double.NaN));
+  }
+
   // ---------- ambient one-shots ----------
   static List<(double T, string Id)> Ride(OneShotScheduler s, double seconds, Func<string, bool>? eligible = null) {
     var plays = new List<(double, string)>();
