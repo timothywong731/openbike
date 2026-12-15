@@ -157,6 +157,7 @@ public partial class Hud : Control {
     return p;
   }
   const float MenuW = 150, GraphLeft = Edge + MenuW + 12, Split = 0.55f;
+  const float JunctionBottom = 196; // the junction cards sit clear of the action bar (it rises over the bottom row)
 
   public override void _Ready() {
     MouseFilter = MouseFilterEnum.Ignore;
@@ -274,7 +275,7 @@ public partial class Hud : Control {
   /// <summary>A ride on a road network: call after Init. The prompt's buttons take taps; the U-turn tile works (not with turns locked).</summary>
   public void InitNetwork(NetworkCursor cursor) {
     _cursor = cursor;
-    AddChild(_junction = Centre(new JunctionPrompt(cursor) { Theme = Ui.Theme }, Edge + BottomRowH + 8, bottom: true)); // bottom centre, over the elevation strip
+    AddChild(_junction = Centre(new JunctionPrompt(cursor) { Theme = Ui.Theme }, JunctionBottom, bottom: true)); // bottom centre, over the action bar and the elevation strip
     MoveChild(_junction, _bar.GetParent().GetIndex()); // under the action bar and the toasts
     SetUTurn(!cursor.TurnsLocked, cursor.TurnsLocked ? "U-turn: turns are locked in a race" : "U-turn (Down)");
   }

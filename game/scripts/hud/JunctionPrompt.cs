@@ -118,7 +118,8 @@ public partial class JunctionPrompt : PanelContainer {
     _status.AddThemeColorOverride("font_color", v.Locked ? White : Ui.Warn);
     foreach (var c in Enum.GetValues<TurnChoice>()) {
       var b = _buttons[(int)c]; var o = v.Options.FirstOrDefault(x => x.Choice == c);
-      var col = b.GetParent<Control>(); if (col.Visible != o is not null) col.Visible = b.Visible = o is not null;
+      var col = b.GetParent<Control>(); if (col.Visible != o is not null) col.Visible = o is not null;
+      if (b.Visible != o is not null) b.Visible = _cards[(int)c].Button.Visible = o is not null; // the dev checks read these
       if (o is null) continue;
       var card = o.Cards.FirstOrDefault(); var d = card?.Destination;
       var goal = d is not null && d.Id == _cursor.Goal?.Id && _cursor.Roaming;
