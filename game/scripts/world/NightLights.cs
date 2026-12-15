@@ -68,7 +68,8 @@ public partial class NightLights : Node3D {
   static int _alive; // the menu flyover's and a ride's can overlap: the last to leave puts the day back
 
   /// <summary>The darkness now (0 by day): a vehicle's lamps are made only when it is above 0.</summary>
-  internal static float Dark => Current();
+  internal static float Dark => _alive > 0 ? _now : Current();
+  static float _now;
 
   // A vehicle's lamps: two headlamps and two tail lamps, emissive (no light), shared meshes and materials.
   static readonly Lazy<(SphereMesh Mesh, StandardMaterial3D Head, StandardMaterial3D Tail)> lamp = new(() => (
@@ -129,7 +130,7 @@ public partial class NightLights : Node3D {
   }
 
   void Apply(float d) {
-    _dark = d;
+    _dark = _now = d;
     RenderingServer.GlobalShaderParameterSet("night_darkness", d);
     lock (Gate) foreach (var (m, e, b) in Glows) SetGlow(m, e * (1 + b * d));
     lock (Gate) _glowsDone = Glows.Count;
@@ -200,7 +201,7 @@ public partial class NightLights : Node3D {
       spot.GlobalPosition = from;
       if (!from.IsEqualApprox(to)) spot.LookAt(to, Vector3.Up.Cross(to - from).LengthSquared() < 1e-4f ? Vector3.Forward : Vector3.Up);
       spot.SpotRange = from.DistanceTo(to) * 1.4f + h * 0.5f + 6;
-      spot.LightEnergy = 7f * d * (1 - Mathf.SmoothStep(SpotNearM * 0.75f, SpotNearM, dist));
+      spot.LightEnergy = 4.5f * d * (1 - Mathf.SmoothStep(SpotNearM * 0.75f, SpotNearM, dist));
     }
 
     lamps.Sort((a, b) => a.D.CompareTo(b.D));
