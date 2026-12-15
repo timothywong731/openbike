@@ -57,6 +57,9 @@ public partial class ChunkStreamer : Node3D {
   // outline is centred in one chunk (Hanover Terrace's west end stands over the seam)
   readonly System.Collections.Concurrent.ConcurrentDictionary<string, (double[][] Footprint, double FaceM)[]> _models = new();
   void Event(string e) { if (Events.Count < 1000) Events.Add($"{DateTime.Now:HH:mm:ss.fff} {e}"); }
+  /// <summary>The chunks' report lines ([levels], [railways], ...), posted by their last main-thread step and printed off it: Godot's print
+  /// waits for the write, 10 ms a line and up to 700 ms on a busy disk, which was the 1.4 "slow Levels_*_far add".</summary>
+  internal static readonly OpenBike.Core.Diagnostics.LogQueue Log = new(GD.Print);
 
   /// <summary>The kit its chunks are built with (the hand-placed dressing scenes place their trees from it).</summary>
   internal WorldKit Kit => _kit;
@@ -117,12 +120,14 @@ public partial class ChunkStreamer : Node3D {
       var k = 0;
       for (var i = 1; i < _adding.Count; i++) if (Chunk(_adding[i].Id).DistanceM(e, n) < Chunk(_adding[k].Id).DistanceM(e, n)) k = i;
       var (id, list, next) = _adding[k];
-      var root = _present[id]!; var t0 = _sw.Elapsed.TotalMilliseconds;
+      var root = _present[id]!; var t0 = _sw.Elapsed.TotalMilliseconds; var had = root.GetChildCount();
       try { list[next](root); }
       catch (Exception ex) { Fail(id, ex); continue; } // a broken step: the chunk is left out, not the ride frozen
       var ms = _sw.Elapsed.TotalMilliseconds - t0; steps++; MaxStepMs = Math.Max(MaxStepMs, ms);
-      if (ms > slowMs) { slowMs = ms; slow = $"{id}/{(root.GetChildCount() > 0 ? root.GetChild(-1).Name : "material")}"; }
-      if (ms > 5) Event($"slow step {id}/{(root.GetChildCount() > 0 ? root.GetChild(-1).Name : "material")} {ms:0.0} ms");
+      // named by the node it added; a step that added none (a material, a log line) is named as after the last one, not as it
+      var what = root.GetChildCount() > had ? root.GetChild(-1).Name.ToString() : had > 0 ? $"no node, after {root.GetChild(-1).Name}" : "no node";
+      if (ms > slowMs) { slowMs = ms; slow = $"{id}/{what}"; }
+      if (ms > 5) Event($"slow step {id}/{what} {ms:0.0} ms");
       if (next + 1 < list.Count) _adding[k] = (id, list, next + 1); else _adding.RemoveAt(k);
     }
     var t1 = _sw.Elapsed.TotalMilliseconds; int freed = 0; string slowFree = ""; double slowFreeMs = 0;
@@ -186,6 +191,7 @@ public partial class ChunkStreamer : Node3D {
     while (_inFlight.Exists(t => !t.IsCompleted) && sw.ElapsedMilliseconds < 3000) RenderingServer.ForceSync();
     if (_inFlight.Exists(t => !t.IsCompleted)) GD.PushWarning($"[chunks] {_inFlight.Count(t => !t.IsCompleted)} chunk build(s) still running after 3 s; the kit goes anyway");
     else if (sw.ElapsedMilliseconds > 50) GD.Print($"[chunks] waited {sw.ElapsedMilliseconds} ms for the builds still running");
+    Log.Flush(); // no line printed after the engine goes
     _kit.Dispose();
   }
 
