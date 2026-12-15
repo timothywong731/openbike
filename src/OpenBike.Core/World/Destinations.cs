@@ -11,6 +11,17 @@ public static class Destinations
     sealed record Entry(string? Id, string? Name, double? E, double? N, int Importance, string? Cameo);
     sealed record File(Entry[]? Destinations);
 
+    /// <summary>The places the owner asked for by name: each always gets a cameo shot and must lie within
+    /// <see cref="DestinationRanking.MaxAnchorM"/> of a rideable road.</summary>
+    public static readonly string[] OwnerPicks =
+        ["buckingham-palace", "trafalgar-square", "oxford-street", "canary-wharf", "ealing-broadway", "red-lion-and-pineapple", "kingston-gate"];
+
+    static readonly (string Long, string Short)[] RoadWords = [("Street", "St"), ("Square", "Sq"), ("Road", "Rd")];
+
+    /// <summary>A card's short label: the road words Street, Square and Road become St, Sq and Rd as whole words ("Broadway" and the rest stay).</summary>
+    public static string ShortName(string name) =>
+        string.Join(' ', name.Split(' ').Select(w => RoadWords.FirstOrDefault(r => w.TrimEnd(',') == r.Long) is { Long: not null } r ? r.Short + w[r.Long.Length..] : w));
+
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
 
     /// <summary>The manifest's destinations in order. Throws <see cref="JsonException"/> naming the entry for a missing id, name, e or n,
