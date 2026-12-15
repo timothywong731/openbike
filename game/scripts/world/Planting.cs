@@ -5,7 +5,9 @@ namespace OpenBike.World;
 
 /// <summary>The understorey under the trees (delivery plan C3), from the area's vegetation.json and footpaths: clipped hedges where OSM
 /// maps them and just inside every garden square's edge, a border of flower beds and shrubs inside that, the OSM flowerbeds filled with
-/// bed tiles (one colour a bed, mostly the Memorial Gardens' red), and grass tufts beside the park footpaths. Meshes from
+/// bed tiles (one colour a bed, mostly the Memorial Gardens' red), grass tufts beside the park footpaths, and (1.4) the wild ground's
+/// shrubs: laurel, hawthorn and yew under the woods' canopy, thickets in scrub, a heath's scattered hawthorn and lavender (for gorse and
+/// heather). Meshes from
 /// tools/assets/understorey.py, swaying like the trees (foliage_sway); everything is a MultiMesh with a visibility range. Nothing
 /// stands within a carriageway's reach plus RoadMarginM, within a walking pair's reach of any footpath or pavement walker line
 /// (Understorey.WalkClearM), in water, or where the Palace site or a monument owns the ground; no hedge or bed stands on a tree's trunk,
@@ -22,6 +24,14 @@ internal static class Planting {
   // what the beds and hedges keep off (each a disc this wide around its centre): a trunk (as UrbanDressing's furniture), a lamp post, a
   // bench (half its length), a bin; and an OSM hedge this near a garden's edge is its hedge (no second one inset beside it)
   const double TrunkM = 0.55, LampM = 0.3, BenchM = 1.0, BinM = 0.4, OsmHedgeM = 1.5;
+  // the wild ground (vegetation.json woods, scrubs, heaths): a shrub every StepM square (Understorey.Fill) kept one time in Keep, of
+  // these urban-kit shrubs, scaled within Scale; each keeps WildReachM off roads, paths, trunks and furniture, as a border's shrub
+  static readonly (string[] Models, double StepM, double Keep, float Lo, float Hi)[] Wild = [
+    (["laurel-shrub", "hawthorn-shrub", "yew-shrub"], 5.0, 0.55, 0.9f, 1.5f),      // woods: an understorey under the canopy
+    (["hawthorn-shrub", "laurel-shrub"], 3.0, 0.9, 1.1f, 1.9f),                       // scrub: thickets
+    (["lavender-shrub", "hawthorn-shrub"], 7.0, 0.3, 0.7f, 1.3f)];                   // heath, grassland, meadow: scattered bushes
+  const double WildReachM = 1.2;
+  const float WildRange = 320;
 
   /// <summary>How far the beds and hedges keep from a placed model's centre, if it is one they keep off (a bench, a bin, a lamp).</summary>
   internal static double? Reach(string model) => model.Contains("bench") ? BenchM : model.EndsWith("-bin") ? BinM
@@ -126,6 +136,16 @@ internal static class Planting {
         if (BushThinning.Keep(h >> 7, kit.BushDensity) && Cell(e, n, TuftCellM) is var (tx, tz)) // one tuft variant a cell: one batch
           Put(Tufts[Understorey.CellPick(Tufts.Length, tx, tz, h >> 18 & 255, keep: 1)], e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
 
+    foreach (var (kind, rings) in new[] { veg.Woods, veg.Scrubs, veg.Heaths }.Select((r, k) => (Wild[k], r)))
+      if (kit.Urban.Count > 0)
+        foreach (var ring in veg.Meeting(rings, e0, n0, e1, n1))
+          foreach (var (e, n, h) in Understorey.Fill(ring, veg.HolesOf(ring), kind.StepM, e0, n0, e1, n1)) {
+            if (!inside(e, n) || (h & 0xFFFF) / 65535.0 > kind.Keep || !BushThinning.Keep(TreeSizing.Seed(e + 0.5, n), kit.BushDensity) || !Clear(e, n, WildReachM)) continue;
+            var (cx, cz) = Cell(e, n, CellM); // two shrubs a cell: two batches
+            Put(kind.Models[Understorey.CellPick(kind.Models.Length, cx, cz, h >> 16 & 255)], e, n,
+              new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (kind.Lo + (h >> 24 & 127) / 127f * (kind.Hi - kind.Lo))), CellM);
+          }
+
     foreach (var ((model, x, z), list) in groups) {
       var tuft = model.StartsWith("grass-tuft");
       var cell = tuft ? TuftCellM : CellM;
@@ -133,7 +153,7 @@ internal static class Planting {
       var centre = new Vector3(g.X + (x + 0.5f) * cell, 0, g.Z + (z + 0.5f) * cell);
       var buffer = SceneryBuilder.Packed(list, centre);
       var mesh = kit.Planting.TryGetValue(model, out var m) ? m : kit.Urban[model];
-      var range = tuft ? TuftRange : model.StartsWith("hedge") ? HedgeRange : BedRange;
+      var range = tuft ? TuftRange : model.StartsWith("hedge") ? HedgeRange : model.EndsWith("-shrub") ? WildRange : BedRange;
       var shadow = kit.Detail > 0 && model.StartsWith("hedge");
       steps.Add(p => SceneryBuilder.Multi(p, $"Plant_{model}_{x}_{z}", mesh, buffer, centre, range, shadow, endFade: Fade));
     }

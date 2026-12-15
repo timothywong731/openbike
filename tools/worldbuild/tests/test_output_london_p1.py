@@ -533,7 +533,8 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     """An OSM tree with LiDAR canopy over 3 m within a metre of it is never dropped: it stands at its mapped point or stepped out of a
     drawn road or the ridden corridor (REAL_STEP_M at most), unless it is mapped inside a building the game extrudes (a courtyard
     or a roof garden: roofed over). Each has its own planted tree, matched one to one nearest first (vegetation.snap), so a dropped
-    tree is not passed by a neighbour's. Most stand within a metre; the Trafalgar Square rows are all there."""
+    tree is not passed by a neighbour's, nor one whose crown could reach a ridden lane (scatter.lane_clear). Most stand within a metre;
+    the Trafalgar Square rows are all there."""
     from shapely import STRtree, points, distance
     from worldbuild import build_area, elevation, scatter, vegetation, osm as osmmod
     raw = Path(__file__).resolve().parents[1] / "data" / "raw"
@@ -561,14 +562,20 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     crown = np.nan_to_num(elevation.sample(dsm, ring) - elevation.sample(dtm, ring)).reshape(-1, 5).max(axis=1)
     roofed = unary_union([Polygon(b["footprint"]) for w in worlds for b in w["buildings"] + w.get("arches", [])])
     real = mapped[(crown > scatter.HEIGHT_FLOOR_M) & ~np.array([roofed.contains(Point(p)) for p in mapped])]
+    # a tree whose crown could reach a ridden road's lane where it stands may go (scatter.lane_clear: below a raised road)
+    roads = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in load("graph.json")["edges"]]
+    at = np.column_stack([real, elevation.sample(dtm, real),
+                          np.nan_to_num(elevation.sample(dsm, real) - elevation.sample(dtm, real))]).tolist()
+    clear = set(map(tuple, (t[:2] for t in scatter.lane_clear(at, roads))))
+    lane_ok = np.array([tuple(t[:2]) in clear for t in at])
     flat = [t[:2] for w in worlds for t in w["trees"]]
     stands = set(map(tuple, flat))
     got = vegetation.snap({"real": real.tolist()}, flat)["real"]
     own = np.array([tuple(p) in stands for p in got])
     step = np.hypot(*(np.array(got) - real).T)
     # the nine routes' narrow streets (the City, Richmond) leave a few of 11,552 further to step: under 1 in 2,000 may go further
-    assert len(real) > 3000 and (~own).sum() <= len(real) / 2000, real[~own]
-    assert (step > REAL_STEP_M).sum() <= len(real) / 2000, real[step > REAL_STEP_M]
+    assert len(real) > 3000 and (~own & lane_ok).sum() <= len(real) / 2000, real[~own & lane_ok]
+    assert ((step > REAL_STEP_M) & lane_ok).sum() <= len(real) / 2000, real[(step > REAL_STEP_M) & lane_ok]
     assert (near(real) <= scatter.STEP_OUT_M + 1).mean() > 0.97   # 0.98 before the nine routes: their streets are narrower
 
 

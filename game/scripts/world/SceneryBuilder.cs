@@ -249,8 +249,11 @@ public static class SceneryBuilder {
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
     foreach (var e in edges.Where(e => e.BaseId is "the-mall" or "constitution-hill" or "park-lane" or "holland-park-avenue"))
       avenues.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + AvenueM);
+    var mainRoads = new LineIndex(); // the network's roads: a street tree further off them stands on a side street (TreeSite.SideStreet)
+    foreach (var e in edges) mainRoads.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + MainRoadM);
     Common(steps, chunk, kit, Inside, (e, n) => ground(e, n, ParkCover), landmarks: false, dressed: Dressed, frontages: frontages,
-      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models);
+      ridden: Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM))), avenues: avenues, models: models,
+      mainRoads: mainRoads);
     frontages?.Add(steps);
     // Ride-through arches: bright stone, cut from the footprint so the road runs under them (ArchGeometry), 6 m clear of its surface.
     foreach (var a in chunk.Arches ?? []) {
@@ -325,6 +328,7 @@ public static class SceneryBuilder {
 
   static readonly byte[] ParkCover = [1, 3]; // landcover grass and wood
   const double AvenueM = 30, WatersideM = 25; // an avenue's trees stand within this of its kerb; a waterside tree within this of the water
+  const double MainRoadM = 15; // a main road's street trees stand within this of its kerb
 
   /// <summary>Is BNG (e, n) on one of these carriageways, inside its kerbs? (The lane check is the safety net beyond them.)</summary>
   static Func<double, double, bool> Ridden(IEnumerable<(double[][] Points, double WidthM)> roads) {
@@ -342,10 +346,11 @@ public static class SceneryBuilder {
   /// <paramref name="keep"/>(e, n) holds; without, a landmark's building is left out (the area places it). <paramref name="park"/>: is
   /// (e, n) park ground (grass or wood). <paramref name="ridden"/>: is (e, n) on a road the routes ride (Ridden), which no railing section
   /// touches. <paramref name="avenues"/>: the tree-lined roads, whose trees are planes. <paramref name="models"/>: the footprints a landmark
-  /// model stands on (Models; default the world's), which no railing section touches.</summary>
+  /// model stands on (Models; default the world's), which no railing section touches. <paramref name="mainRoads"/>: the network's roads
+  /// (a street tree off them is a side street's); null: every street tree is a main road's.</summary>
   static void Common(Steps steps, WorldData world, WorldKit kit, Func<double, double, bool> keep, Func<double, double, bool> park, bool landmarks = true,
       Func<double, double, bool>? dressed = null, FrontageDressing.Chunk? frontages = null, Func<double, double, bool>? ridden = null,
-      LineIndex? avenues = null, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
+      LineIndex? avenues = null, IEnumerable<(double[][] Footprint, double FaceM)>? models = null, LineIndex? mainRoads = null) {
     double oe = world.Origin.E, on = world.Origin.N;
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
 
@@ -378,9 +383,10 @@ public static class SceneryBuilder {
       });
     }
 
-    // Trees, one style, seven species (TreeSpecies): OSM's genus where vegetation.json has one, else by place: planes on streets and
-    // avenues, cherries in garden squares and for small canopies, poplars at the water's edge, limes, oaks and chestnuts in the parks,
-    // the odd copper beech a scattered specimen. Streamed chunks agree on each tree's species, model, size and yaw (all from its position).
+    // Trees, one style, eight species (TreeSpecies): OSM's genus where vegetation.json has one, else by place: planes on the main roads
+    // and avenues, cherries in garden squares and for small canopies, poplars at the water's edge, limes, oaks and chestnuts in the
+    // parks, oaks and birches in the woods, birches on scrub and heaths, a mix led by planes on the side streets, the odd copper beech
+    // a scattered specimen. Streamed chunks agree on each tree's species, model, size and yaw (all from its position).
     var tb = new Dictionary<((int, int), string), List<Transform3D>>();
     var water = world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
       Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
@@ -389,7 +395,9 @@ public static class SceneryBuilder {
     foreach (var w in water) shores.Add([.. w.Ring, w.Ring[0]], 0);
     var veg = kit.Vegetation;
     TreeSite Site(double e, double n) => avenues?.Near(e, n, 0) == true ? TreeSite.Avenue : veg.InGarden(e, n) ? TreeSite.Garden
-      : !park(e, n) ? TreeSite.Street : shores.Near(e, n, WatersideM) ? TreeSite.Waterside : TreeSite.Park;
+      : veg.InWood(e, n) ? TreeSite.Wood : veg.InScrub(e, n) || veg.InHeath(e, n) ? TreeSite.Heath
+      : !park(e, n) ? (mainRoads?.Near(e, n, 0) != false ? TreeSite.Street : TreeSite.SideStreet)
+      : shores.Near(e, n, WatersideM) ? TreeSite.Waterside : TreeSite.Park;
     foreach (var t in frontages is null ? world.Trees : world.Trees.Concat(frontages.GardenTrees)) {
       if (!keep(t[0], t[1])) continue;
       if (water.Any(w => t[0] >= w.MinE && t[0] <= w.MaxE && t[1] >= w.MinN && t[1] <= w.MaxN

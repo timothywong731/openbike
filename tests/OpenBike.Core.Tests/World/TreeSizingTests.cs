@@ -7,7 +7,7 @@ public class TreeSizingTests
     [Fact] public void TreeSize_ClampsMergedCanopyGiants()
     {
         (string Species, float Lo, float Hi)[] ranges = [(TreeSizing.Plane, 10, 24), (TreeSizing.Lime, 8, 20), (TreeSizing.Chestnut, 9, 20),
-            (TreeSizing.Oak, 9, 20), (TreeSizing.Poplar, 14, 26), (TreeSizing.Cherry, 4, 9), (TreeSizing.Beech, 10, 22)];
+            (TreeSizing.Oak, 9, 20), (TreeSizing.Poplar, 14, 26), (TreeSizing.Cherry, 4, 9), (TreeSizing.Beech, 10, 22), (TreeSizing.Birch, 6, 20)];
         for (var seed = 0; seed < 5000; seed += 37)
             foreach (var (species, lo, hi) in ranges)
             {
@@ -32,7 +32,7 @@ public class TreeSizingTests
 
     [Fact] public void Model_PicksEachVariantOfTheSpeciesMesh()
     {
-        foreach (var species in new[] { TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Oak, TreeSizing.Poplar, TreeSizing.Cherry, TreeSizing.Beech })
+        foreach (var species in new[] { TreeSizing.Plane, TreeSizing.Lime, TreeSizing.Chestnut, TreeSizing.Oak, TreeSizing.Poplar, TreeSizing.Cherry, TreeSizing.Beech, TreeSizing.Birch })
         {
             var models = Enumerable.Range(0, 300).Select(i => TreeSizing.Model(species, TreeSizing.Seed(i * 11.7, i * 5.3))).ToHashSet();
             Assert.Equal(Enumerable.Range(0, species == TreeSizing.Cherry ? 2 : 3).Select(i => $"tree-{species}-{i}").ToHashSet(), models);

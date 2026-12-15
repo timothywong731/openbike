@@ -15,7 +15,7 @@ def test_borough_trees_only_where_osm_has_none(tmp_path):
     rows = [("Highways", 521100, 178510, "Platanus"),   # 1 m from OSM's tree: OSM's
             ("Highways", 521200, 178510, "Tilia"),      # added, with its genus
             ("Parks", 521300, 178510, "Quercus"),       # a park tree: scatter's grid plants parks
-            ("Highways", 521300, 178700, "Acer")]       # 200 m off the network
+            ("Highways", 521300, 178800, "Acer")]       # 300 m off the network (past REACH_M)
     csv = tmp_path / "trees.csv"
     csv.write_text("borough,lat,lon,uniqueid,taxon_genus,location\n" + "".join(
         f"Hounslow,{_ll(e, n)[0]},{_ll(e, n)[1]},{k},{g},{loc}\n" for k, (loc, e, n, g) in enumerate(rows)), encoding="utf-8")

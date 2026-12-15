@@ -5,7 +5,7 @@ from rasterio.transform import from_origin
 from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
-from . import osm as osmmod
+from . import osm as osmmod, woodland
 from .roads import NON_ROAD, highway_width, underground
 
 URBAN, GRASS, WATER, WOOD, ROAD = 0, 1, 2, 3, 4
@@ -93,9 +93,9 @@ def rasterize(osm, info, water_under_bridges=True) -> np.ndarray:
     for tags, poly, _ in osmmod.polygons(osm):
         if tags.get("natural") == "water":
             shapes[WATER].append(poly)
-        elif tags.get("natural") in ("wood", "scrub"):
+        elif woodland.kind(tags) in ("wood", "scrub"):   # a forest too
             shapes[WOOD].append(poly)
-        elif tags.get("leisure") in ("park", "garden") or tags.get("landuse") == "grass":
+        elif woodland.kind(tags) in (woodland.PARK, "green", "heath"):   # commons, village greens, heaths, grassland and meadows too
             shapes[GRASS].append(poly)
     for tags, pts, _ in osmmod.lines(osm):
         if tags["highway"] not in NON_ROAD and tags.get("area") != "yes" and not underground(tags):   # an area's outline is no street (_paved_areas); a tunnel's ground is what lies over it
