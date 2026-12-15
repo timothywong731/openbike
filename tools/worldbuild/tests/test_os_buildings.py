@@ -74,7 +74,7 @@ def test_a_parade_block_is_cut_into_plots():
     block = box(0, 0, 120, 30)                                                # 120 m of shops and their back ranges, 3 600 m2
     got = ob.plots(block)
     assert len(got) == 5 and all(p.length > 0 and p.area <= ob.BLOCK_M2 for p in got)
-    assert abs(sum(p.area for p in got) - block.area) < 1
+    assert abs(sum(p.area for p in got) - (block.area - 4 * ob.PARTY_M * 30)) < 1e-6   # all of it but the four party gaps
     assert max(p.bounds[2] - p.bounds[0] for p in got) <= ob.PLOT_M + 1e-6
     assert ob.plots(box(0, 0, 20, 15)) == [box(0, 0, 20, 15)]                 # a house stays whole
 
@@ -109,7 +109,7 @@ def test_plots_of_a_block_never_overlap():
     block = Polygon([(0, 0), (130, 3), (128, 40), (60, 22), (2, 35)])     # sharp corners: an opening's mitre regrows past them
     got = ob.plots(block)
     assert all(p.within(block.buffer(1e-6)) for p in got)
-    assert all(a.intersection(b).area < 1e-6 for i, a in enumerate(got) for b in got[i + 1:])
+    assert all(a.distance(b) >= ob.PARTY_M - 1e-6 for i, a in enumerate(got) for b in got[i + 1:])   # apart, not touching: rounding to the cm cannot make them overlap
 
 
 def test_a_self_touching_block_still_gives_plots():

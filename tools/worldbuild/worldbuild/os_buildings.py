@@ -34,6 +34,7 @@ OVERLAP = 0.2     # an OS polygon this much covered by OSM (or earlier infill) i
 MIN_H_M = 3.0     # LiDAR rise (p75) below this: a garage, a shed or a building since demolished
 MIN_AREA_M2 = 10.0
 PLOT_M, BLOCK_M, BLOCK_M2 = 24.0, 40.0, 1400.0   # plots(): a block over 40 m long or 1 400 m2 is cut into plots of at most 24 m
+PARTY_M = 0.05   # the gap plots() leaves between neighbouring plots: footprints round to the cm, so touching plots would overlap
 SLIVER_M = 1.0    # a strip narrower than twice this left beside an OSM building (the two surveys differ by a metre or so) is dropped
 GAP_M = 0.3       # an OS plot stops this short of an OSM wall, so the two never share a face
 
@@ -135,6 +136,7 @@ def plots(poly):
     out = []
     for i in range(n):
         a, b = t0 + (t1 - t0) * i / n, t0 + (t1 - t0) * (i + 1) / n
+        a, b = a + (PARTY_M / 2 if i else 0), b - (PARTY_M / 2 if i < n - 1 else 0)   # neighbours never touch, even rounded to the cm
         strip = Polygon([a * u + s0 * v, b * u + s0 * v, b * u + s1 * v, a * u + s1 * v])
         out += parts(poly.intersection(strip))
     return out
