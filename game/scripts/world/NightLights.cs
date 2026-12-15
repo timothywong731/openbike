@@ -19,9 +19,9 @@ public partial class NightLights : Node3D {
   static readonly bool Forced = OS.GetCmdlineUserArgs().Contains("--night");
   static float Current() => Forced ? 1f : Darkness(App.I?.Settings.TimeOfDay);
 
-  const int Spots = 24, Pools = 16;             // the real lights: landmark floodlights and lamp pools near the camera
+  const int Spots = 24, Pools = 24;             // the real lights: landmark floodlights and lamp pools near the camera
   const float SpotNearM = 380, PoolNearM = 140; // how far from the camera they are handed out
-  const float GlowBoost = 7f;                   // lamp glass at night: its day glow times 1 + this
+  const float GlowBoost = 12f;                   // lamp glass at night: its day glow times 1 + this
   static readonly Color Warm = new(1f, 0.74f, 0.46f), Sodium = new(1f, 0.80f, 0.56f);
 
   static readonly object Gate = new();
@@ -58,13 +58,55 @@ public partial class NightLights : Node3D {
     }
   }
 
-  float _dark = -1, _wait; int _glowsDone;
+  float _dark = -1, _wait; int _glowsDone, _handouts;
   readonly List<SpotLight3D> _spots = []; readonly List<OmniLight3D> _pools = [];
   readonly Dictionary<Node3D, MultiMeshInstance3D> _bulbs = [];
 
-  public override void _Ready() { Name = "NightLights"; Apply(Current()); }
+  static int _alive; // the menu flyover's and a ride's can overlap: the last to leave puts the day back
+
+  /// <summary>The darkness now (0 by day): a vehicle's lamps are made only when it is above 0.</summary>
+  internal static float Dark => Current();
+
+  // A vehicle's lamps: two headlamps and two tail lamps, emissive (no light), shared meshes and materials.
+  static readonly Lazy<(SphereMesh Mesh, StandardMaterial3D Head, StandardMaterial3D Tail)> lamp = new(() => (
+    new SphereMesh { Radius = 0.5f, Height = 1f, RadialSegments = 8, Rings = 4 },
+    new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.97f, 0.88f), EmissionEnabled = true, Emission = new Color(1f, 0.93f, 0.78f), EmissionEnergyMultiplier = 6 },
+    new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(0.9f, 0.05f, 0.03f), EmissionEnabled = true, Emission = new Color(1f, 0.04f, 0.02f), EmissionEnergyMultiplier = 4 }));
+
+  /// <summary>A vehicle's head and tail lamps, a node under it: <paramref name="box"/> is its parts' box in its own frame (+Z forward).
+  /// Call only at night (Dark > 0).</summary>
+  internal static Node3D CarLamps(Aabb box) {
+    var (mesh, head, tail) = lamp.Value;
+    var n = new Node3D { Name = "Lamps" };
+    var r = box.Size.X * 0.06f; var y = box.Position.Y + box.Size.Y * 0.32f; var cx = box.GetCenter().X; var sx = box.Size.X * 0.34f;
+    foreach (var (z, mat, flat) in new[] { (box.End.Z, head, 0.45f), (box.Position.Z, tail, 0.35f) })
+      foreach (var s in new[] { -1, 1 })
+        n.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = mat, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+          Position = new Vector3(cx + s * sx, y, z), Scale = new Vector3(r * 2.2f, r * 1.3f, r * flat * 2) });
+    return n;
+  }
+
+  /// <summary>Headlight beams for the few vehicles nearest <paramref name="cam"/>: (its transform, its box) each; the pool's lights
+  /// are made under <paramref name="parent"/> as needed and reused.</summary>
+  internal static void Headlights(Node parent, List<SpotLight3D> pool, List<(Transform3D Xf, Aabb Box)> cars, Vector3 cam, int most = 6) {
+    var d = Dark;
+    cars.Sort((a, b) => a.Xf.Origin.DistanceSquaredTo(cam).CompareTo(b.Xf.Origin.DistanceSquaredTo(cam)));
+    for (var i = 0; i < most; i++) {
+      if (i >= cars.Count) { if (i < pool.Count) pool[i].Visible = false; continue; }
+      if (i >= pool.Count) { var s = new SpotLight3D { ShadowEnabled = false, LightColor = new Color(1f, 0.94f, 0.82f), SpotAngle = 28, SpotRange = 32, SpotAttenuation = 0.8f, LightSpecular = 0.4f }; parent.AddChild(s); pool.Add(s); }
+      var (xf, box) = cars[i]; var spot = pool[i];
+      var front = xf * new Vector3(box.GetCenter().X, box.Position.Y + box.Size.Y * 0.32f, box.End.Z);
+      var fwd = xf.Basis.Z.Normalized();
+      spot.Visible = true;
+      spot.GlobalTransform = new Transform3D(Basis.LookingAt(fwd + Vector3.Down * 0.12f, Vector3.Up), front);
+      spot.LightEnergy = 5f * d * (1 - Mathf.SmoothStep(120f, 180f, xf.Origin.DistanceTo(cam)));
+    }
+  }
+
+  public override void _Ready() { Name = "NightLights"; _alive++; Apply(Current()); }
 
   public override void _ExitTree() {
+    if (--_alive > 0) return;
     RenderingServer.GlobalShaderParameterSet("night_darkness", 0f);
     lock (Gate) foreach (var (m, e) in Glows) SetGlow(m, e);
     _glowsDone = 0;
@@ -76,6 +118,7 @@ public partial class NightLights : Node3D {
     var d = Current();
     if (d != _dark) Apply(d);
     if (d <= 0) return;
+    RenderingServer.GlobalShaderParameterSet("night_darkness", d); // again: the menu flyover's, leaving as a ride starts, zeroes it
     lock (Gate) for (; _glowsDone < Glows.Count; _glowsDone++) SetGlow(Glows[_glowsDone].Mat, Glows[_glowsDone].Base * (1 + GlowBoost * d));
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var at = cam.GlobalPosition;
@@ -87,6 +130,7 @@ public partial class NightLights : Node3D {
     RenderingServer.GlobalShaderParameterSet("night_darkness", d);
     lock (Gate) foreach (var (m, e) in Glows) SetGlow(m, e * (1 + GlowBoost * d));
     lock (Gate) _glowsDone = Glows.Count;
+    if (lamp.IsValueCreated) { lamp.Value.Head.EmissionEnergyMultiplier = 6 * d; lamp.Value.Tail.EmissionEnergyMultiplier = 4 * d; }
     if (d <= 0) {
       foreach (var s in _spots) s.Visible = false;
       foreach (var p in _pools) p.Visible = false;
@@ -136,13 +180,14 @@ public partial class NightLights : Node3D {
         if (LampCells.TryGetValue((c0.Item1 + i, c0.Item2 + j), out var l))
           foreach (var p in l) { var dd = p.DistanceTo(at); if (dd < PoolNearM) lamps.Add((dd, p)); }
     }
-    foreach (var h in harrods) if (!_bulbs.ContainsKey(h)) _bulbs[h] = Bulbs(h);
+    foreach (var h in harrods) if (!_bulbs.ContainsKey(h) && h.GlobalPosition.DistanceTo(at) < 1400) _bulbs[h] = Bulbs(h); // built the first time it is near
     foreach (var b in _bulbs) {
       if (!IsInstanceValid(b.Key)) { b.Value.QueueFree(); _bulbs.Remove(b.Key); break; }
       b.Value.Visible = true;
       ((StandardMaterial3D)b.Value.MaterialOverride).EmissionEnergyMultiplier = 3.2f * d;
     }
 
+    if (++_handouts is 1 or 3 or 8) { lock (Gate) GD.Print($"[night] darkness {d}: {Glows.Count} lamp glasses, {Landmarks.Count} landmarks, {LampCells.Values.Sum(l => l.Count)} lamps; near: {floods.Count} floodlights, {lamps.Count} lamps"); }
     floods.Sort((a, b) => a.D.CompareTo(b.D));
     for (var i = 0; i < Spots; i++) {
       if (i >= floods.Count) { if (i < _spots.Count) _spots[i].Visible = false; continue; }
@@ -158,11 +203,11 @@ public partial class NightLights : Node3D {
     lamps.Sort((a, b) => a.D.CompareTo(b.D));
     for (var i = 0; i < Pools; i++) {
       if (i >= lamps.Count) { if (i < _pools.Count) _pools[i].Visible = false; continue; }
-      if (i >= _pools.Count) { var o = new OmniLight3D { ShadowEnabled = false, LightColor = Sodium, OmniRange = 15, OmniAttenuation = 1.4f, LightSpecular = 0.3f }; AddChild(o); _pools.Add(o); }
+      if (i >= _pools.Count) { var o = new OmniLight3D { ShadowEnabled = false, LightColor = Sodium, OmniRange = 19, OmniAttenuation = 1.1f, LightSpecular = 0.3f }; AddChild(o); _pools.Add(o); }
       var (dist, p) = lamps[i]; var pool = _pools[i];
       pool.Visible = true;
       pool.GlobalPosition = p;
-      pool.LightEnergy = 2.2f * d * (1 - Mathf.SmoothStep(PoolNearM * 0.7f, PoolNearM, dist));
+      pool.LightEnergy = 8f * d * (1 - Mathf.SmoothStep(PoolNearM * 0.7f, PoolNearM, dist));
     }
   }
 

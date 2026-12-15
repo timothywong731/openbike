@@ -193,6 +193,7 @@ public partial class MenuFlyover : Node {
       var look = new Node3D { Name = "Look" }; _vp.AddChild(look);
       var (env, _) = RideLook.Build(look, App.I.Settings);
       Haze(env.Environment);
+      look.AddChild(new NightLights()); // the night's lit windows and floodlights (nothing by day)
       _vp.AddChild(_cam = new Camera3D { Name = "Drone", Near = 1f, Far = 4000f, Current = true });
       Aim(_dir.Pose);
     }));

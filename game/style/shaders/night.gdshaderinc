@@ -6,8 +6,8 @@ global uniform float night_darkness;
 // n: world normal, h: metres above the landmark's foot. Multiply by the albedo and night_darkness.
 vec3 night_flood(vec3 n, float h) {
 	float wall = 1.0 - smoothstep(0.35, 0.85, n.y);
-	float rise = mix(1.0, 0.42, smoothstep(1.5, 38.0, h)) * smoothstep(-0.5, 0.6, h);
-	return vec3(1.0, 0.70, 0.40) * 1.15 * (0.18 + 0.82 * wall) * rise;
+	float rise = mix(1.15, 0.32, smoothstep(0.5, 26.0, h)) * smoothstep(-0.5, 0.6, h);
+	return vec3(1.0, 0.68, 0.38) * (0.15 + 0.85 * wall) * rise;
 }
 
 float night_hash(vec2 p) {

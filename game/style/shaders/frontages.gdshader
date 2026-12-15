@@ -128,7 +128,7 @@ void fragment() {
 			float warm = smoothstep(.76,.94,window_seed) * (.8 + .2 * sin(phase * 2.7));
 			EMISSION = vec3(.27,.105,.032) * warm * (.22 + .48 * shade);
 			if (night_darkness > 0.0) { // night: the flats over the shops, a third lit (NightLights)
-				vec3 room = night_window(UV * 2.0 - 1.0, vec2(variation.a * 251.0, UV2.y * 977.0 + variation.r * 61.0), .34, 1.0 - smoothstep(.05, .25, fwidth(UV.y)));
+				vec3 room = night_window(UV * 2.0 - 1.0, floor(vec2(window_seed, variation.r) * 97.0), .34, 1.0 - smoothstep(.05, .25, fwidth(UV.y)));
 				c = mix(c, c * .35, night_darkness);
 				EMISSION += room * night_darkness * 1.4;
 			}
@@ -160,6 +160,14 @@ void fragment() {
 			float blinds = (1.0 - smoothstep(.04, .20, fwidth(slat))) * smoothstep(.37, .53, fract(slat));
 			if (variation.a > .78) c = mix(c, c * .67 + vec3(.11,.086,.061), .35 + .30 * blinds);
 			if (variation.a < .16) c *= .72;
+			if (night_darkness > 0.0) { // night: an office front's floors, half the bays lit (NightLights)
+				vec3 n = abs(normalize(world_n));
+				vec2 g = vec2((n.x > n.z ? world_p.z : world_p.x) / 1.6, (world_p.y - base_y) / 3.4);
+				vec2 sharp = 1.0 - smoothstep(vec2(.08), vec2(.27), fwidth(g));
+				vec3 room = night_window(fract(g) * 2.0 - 1.0, floor(g) + vec2(variation.r * 71.0, 0.0), .5, min(sharp.x, sharp.y));
+				c = mix(c, c * .35, night_darkness);
+				EMISSION = room * night_darkness * 1.5;
+			}
 		}
 	} else if (abs(finish - .934) < .003) {
 		float ruled = smoothstep(.38,.44,fract(UV.y * 8.0)) * (1.0 - smoothstep(.49,.54,fract(UV.y * 8.0)));
@@ -168,5 +176,5 @@ void fragment() {
 		c = mix(c, vec3(.14,.08,.04),ruled * mask * .72);
 	}
 	ALBEDO = c;
-	if (night_darkness > 0.0 && finish > 0.76 && finish < 0.91) EMISSION *= 1.0 + 2.2 * night_darkness; // shop windows lit for the night
+	if (night_darkness > 0.0 && finish > 0.76 && finish < 0.91) EMISSION *= 1.0 + 1.1 * night_darkness; // shop windows lit for the night
 }
