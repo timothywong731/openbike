@@ -407,6 +407,7 @@ def build(name,p,far):
                    "old-war-office": __import__("whitehall_old_war_office").build,
                    "ten-downing": __import__("whitehall_ten_downing").ten_downing,
                    "new-scotland-yard": __import__("whitehall_curtis_green").curtis_green,
+                   "mansion-house": __import__("detail_mansion_house").mansion_house,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
                    "banqueting-house": __import__("whitehall_banqueting_house").build,
                    "portcullis-house": __import__("westminster_portcullis_house").portcullis,
