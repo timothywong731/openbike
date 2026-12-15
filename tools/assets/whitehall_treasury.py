@@ -88,7 +88,7 @@ def venetian(m, c, y, g):
 def section(m, x0, x1, n, y, kind, g, t, dz, balusters, skip):
     p = (x1 - x0) / n
     if y:   # the pavilion or centre steps forward over the rusticated base
-        m.box((x0 + x1) / 2, (y + .2) / 2, g + 8.73, x1 - x0, .2 - y, t - g - 9.78, "portland")
+        m.box((x0 + x1) / 2, (y + .2) / 2, g + 8.73, x1 - x0 - .02, .2 - y, t - g - 9.78, "portland")
     for xp in [x0 + .45] + [x0 + k * p for k in range(1, n)] + [x1 - .45]:
         if kind == "back" or any(abs(xp - s) < 1 for s in skip):
             continue
@@ -121,8 +121,8 @@ def portico(m, xc, p, arches, g, t):
     m.box(xc, -.95, g + 8.02, span + 1.6, 1.9, .78, "portland-lit")
     m.box(xc, -.9, g + 20.55, span + 1.4, 1.9, .78, "portland-lit")
     m.box(xc, -.85, g + 21.3, span + 1.2, 1.8, t - g - 22.3, "portland")
-    m.box(xc, -1.0, t - 1.05, span + 2.0, 2.2, .88, "portland-lit")
-    slab_y(m, [(xc - span / 2 - 1.1, t - .22), (xc + span / 2 + 1.1, t - .22), (xc, t + 2.9)], -2.0, .6, "portland-lit")
+    m.box(xc, -1.0, t - 1.03, span + 2.0, 2.2, .86, "portland-lit")
+    slab_y(m, [(xc - span / 2 - 1.1, t - .22), (xc + span / 2 + 1.1, t - .22), (xc, t + 2.9)], -2.0, .65, "portland-lit")
     slab_y(m, [(xc - span / 2 + .3, t + .12), (xc + span / 2 - .3, t + .12), (xc, t + 2.25)], -2.08, -1.9, "portland-shade")
 
 
