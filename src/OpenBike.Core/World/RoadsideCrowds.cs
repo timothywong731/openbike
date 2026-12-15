@@ -30,9 +30,9 @@ public static class RoadsideCrowds
     /// <summary>How likely a station is kept: by the road's dressing, raised near a landmark and at a junction.</summary>
     public static double Chance(RoadDressing style, bool nearLandmark, bool junction)
     {
-        var c = style switch { RoadDressing.Street => 0.2, RoadDressing.Mall => 0.25, RoadDressing.Park => 0.03, _ => 0.05 };
-        if (nearLandmark) c = Math.Max(c, 0.4);
-        return junction ? Math.Min(1, c + 0.35) : c;
+        var c = style switch { RoadDressing.Street => 0.1, RoadDressing.Mall => 0.12, RoadDressing.Park => 0.02, _ => 0.04 };
+        if (nearLandmark) c = Math.Max(c, 0.3);
+        return junction ? Math.Min(1, c + 0.3) : c;
     }
 
     /// <summary>The sites of every edge, those that <paramref name="owns"/> keeps (a chunk: the ones standing in it).</summary>
