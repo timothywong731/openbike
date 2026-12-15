@@ -196,3 +196,22 @@ id = "flag_flap_loop"
 seconds = 6
 loop = true
 prompt = "Flag flapping in a steady breeze, soft cloth snapping, even texture, no music"
+
+# 1.5 weather beds (2026-12-15): LightRig.Rain, Wind and Snow scale them (WeatherAudio)
+[[sfx]]
+id = "rain_loop"
+seconds = 15
+loop = true
+prompt = "Steady medium rain falling on a city street, raindrops on pavement, puddles and parked cars, even continuous texture, no thunder, no traffic, no music"
+
+[[sfx]]
+id = "wind_strong_loop"
+seconds = 15
+loop = true
+prompt = "Strong gusty wind blowing through a city street and trees, rising and falling gusts, outdoor, no voices, no music"
+
+[[sfx]]
+id = "snow_hush_loop"
+seconds = 15
+loop = true
+prompt = "Very soft muffled winter ambience during snowfall in a quiet city, faint distant low hush, calm and even, no music"
