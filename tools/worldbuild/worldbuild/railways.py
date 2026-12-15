@@ -1049,7 +1049,7 @@ def bed(wd, tracks, net):
             for cid in {(int(x // 500), int(y // 500)) for x, y in p[:, :2]} | {(int((x + dx) // 500), int((y + dy) // 500))
                                                                                     for x, y in p[::10, :2] for dx in (-6, 6) for dy in (-6, 6)}:
                 by.setdefault(cid, []).append(p)
-    changed = 0
+    changed, beds = 0, {}
     road_lines = [(LineString([(q["e"], q["n"]) for q in e["points"]]), e["widthM"] / 2 + 2.0) for e in net.edges]
     for (cx, cz), parts in by.items():
         f = Path(wd) / "chunks" / f"{cx}_{cz}" / "terrain.r32"
@@ -1089,7 +1089,31 @@ def bed(wd, tracks, net):
         new = np.where(sel, grid + w * (val - grid), grid)
         changed += int(sel.sum())
         f.write_bytes(new.astype("<f4").tobytes())
+        beds[(cx, cz)] = new
+    far_under(wd, beds)
     return changed
+
+
+def far_under(wd, beds):
+    """Keeps the far ground (index.json's far grid) a metre under every bedded chunk node, as build_area leaves it: each node's four
+    surrounding far corners no higher than its new ground less 1 m (a cutting bedded lower than the LiDAR's ground). The far grid as
+    build_area wrote it is kept beside it (.prerail) and read back first."""
+    idx = Path(wd) / "chunks" / "index.json"
+    if not idx.exists() or "far" not in (index := json.loads(idx.read_text(encoding="utf-8"))):
+        return
+    far = index["far"]
+    f = Path(wd) / "chunks" / far["file"]
+    keep = f.with_name(f.name + ".prerail")
+    if not keep.exists():
+        keep.write_bytes(f.read_bytes())
+    h = np.frombuffer(keep.read_bytes(), "<f4").reshape(far["rows"], far["cols"]).astype(float)
+    rr, cc = np.mgrid[0:251, 0:251]
+    for (cx, cz), g in beds.items():
+        fc, fr = (cx * 500 + 2 * cc - far["e0"]) / far["cell_m"], (cz * 500 + 2 * rr - far["n0"]) / far["cell_m"]
+        for r in (np.floor(fr), np.ceil(fr)):
+            for c in (np.floor(fc), np.ceil(fc)):
+                np.minimum.at(h, (r.astype(int).ravel(), c.astype(int).ravel()), (g - 1.0).ravel())
+    f.write_bytes(h.astype("<f4").tobytes())
 
 
 # ---------------------------------------------------------------- survey
