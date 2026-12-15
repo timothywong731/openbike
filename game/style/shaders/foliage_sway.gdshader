@@ -13,13 +13,17 @@ uniform float speed = 1.4;
 uniform float flutter = 0.035;                   // metres a leaf cluster trembles
 uniform float translucency = 0.45;               // share of the leaf colour the sun lights from behind
 
+// weather_wind: the weather's wind (LightRig.Wind, 1 = a breeze), set by RideLook: a gale bends the crowns further and faster
+global uniform float weather_wind;
+
 varying float leaf;
 
 void vertex() {
 	float ph = dot(MODEL_MATRIX[3].xz, vec2(0.11, 0.07));
 	// world wind into model space: v * M is transpose(M) * v, the inverse rotation for a yaw and a uniform scale (times that scale)
 	vec3 w = normalize((vec4(wind_dir.x, 0.0, wind_dir.y, 0.0) * MODEL_MATRIX).xyz);
-	float gust = 0.6 + 0.4 * sin(TIME * speed + ph) + 0.2 * sin(TIME * speed * 2.7 + ph * 1.7);
+	float wind = max(weather_wind, 0.0), pace = speed * mix(1.0, sqrt(max(wind, 1.0)), 0.6);
+	float gust = (0.6 + 0.4 * sin(TIME * pace + ph) + 0.2 * sin(TIME * pace * 2.7 + ph * 1.7)) * wind;
 	float height = length(MODEL_MATRIX[0].xyz);
 	VERTEX.xz += w.xz * amplitude * sqrt(height / 14.0) * COLOR.a * gust / height; // world metres back into the unit mesh
 	leaf = UV.x;

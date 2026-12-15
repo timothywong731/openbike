@@ -4,14 +4,86 @@ using OpenBike.Core.World;
 namespace OpenBike.Core.Tests.World;
 
 public class LightRigTests {
-  static readonly LightRig Golden = LightRig.For("GoldenHour"), Midday = LightRig.For("Midday"), Overcast = LightRig.For("Overcast");
+  static readonly LightRig Golden = LightRig.For("GoldenHour"), Midday = LightRig.For("Midday"), Overcast = LightRig.For("Midday", "Overcast"),
+    Sunrise = LightRig.For("Sunrise"), Sunset = LightRig.For("Sunset"), Night = LightRig.For("Night");
+  static IEnumerable<LightRig> All => LightRig.Names.SelectMany(t => LightRig.WeatherNames.Select(w => LightRig.For(t, w)));
 
-  [Fact] public void Names_InTheMenusOrder_GoldenHourFirstAndDefault() {
-    Assert.Equal(["GoldenHour", "Midday", "Overcast"], LightRig.Names);
-    Assert.Equal(["Golden hour", "Midday", "Overcast"], LightRig.Labels);
-    Assert.Equal(0, LightRig.IndexOf(null)); Assert.Equal(0, LightRig.IndexOf("bogus")); Assert.Equal(1, LightRig.IndexOf(" midday "));
-    Assert.Equal(Golden, LightRig.For(null)); Assert.Equal(Golden, LightRig.For("bogus"));
-    Assert.Equal("GoldenHour", new AppSettings().TimeOfDay);
+  [Fact] public void Names_InTheMenusOrder_DawnToNight_GoldenHourTheDefault() {
+    Assert.Equal(["Sunrise", "Morning", "Midday", "Afternoon", "GoldenHour", "Sunset", "Night"], LightRig.Names);
+    Assert.Equal(["Sunrise", "Morning", "Midday", "Afternoon", "Golden hour", "Sunset", "Night"], LightRig.Labels);
+    Assert.Equal(["Clear", "Cloudy", "Overcast", "Rain", "Fog", "Snow", "Windy"], LightRig.WeatherNames);
+    Assert.Equal(LightRig.WeatherNames.Length, LightRig.WeatherLabels.Length);
+    Assert.Equal(4, LightRig.IndexOf(null)); Assert.Equal(4, LightRig.IndexOf("bogus")); Assert.Equal(2, LightRig.IndexOf(" midday "));
+    Assert.Equal(6, LightRig.IndexOf("NIGHT"));
+    Assert.Equal(Golden, LightRig.For(null)); Assert.Equal(Golden, LightRig.For("bogus")); Assert.Equal(Golden, LightRig.For("GoldenHour", "Clear"));
+    Assert.Equal(0, LightRig.WeatherIndexOf(null)); Assert.Equal(0, LightRig.WeatherIndexOf("bogus")); Assert.Equal(3, LightRig.WeatherIndexOf(" rain "));
+    Assert.Equal("GoldenHour", new AppSettings().TimeOfDay); Assert.Equal("Clear", new AppSettings().Weather);
+    Assert.Equal(Golden, LightRig.Of(new AppSettings()));
+  }
+
+  [Fact] public void GoldenHour_KeepsItsPre15Values() {
+    Assert.Equal(new LightRig(28, 240, Rgb.Hex(0xffd8b0), 4.0f, true, 1f, 0.6f,
+      Rgb.Hex(0x1a62d8), Rgb.Hex(0x86c4fb), Rgb.Hex(0xffd4a3), Rgb.Hex(0xfff3ea), Rgb.Hex(0xc9c3dc), 0.6f,
+      Rgb.Hex(0xe6d0b4), 0.6f, 80, 2400, 0.0003f, 1.1f, Saturation: 1.1f, AirAlbedo: Rgb.Hex(0xffdcb4)) { Darkness = 0.15f }, Golden);
+  }
+
+  [Fact] public void LegacyOvercastTimeOfDay_IsMiddayUnderOvercastWeather() {
+    Assert.Equal(2, LightRig.IndexOf("Overcast"));
+    Assert.Equal(2, LightRig.WeatherIndexOf(null, "Overcast")); Assert.Equal(2, LightRig.WeatherIndexOf("Clear", "overcast"));
+    Assert.Equal(3, LightRig.WeatherIndexOf("Rain", "Overcast")); // a weather chosen since wins
+    Assert.Equal(Overcast, LightRig.For("Overcast")); Assert.Equal(Overcast, LightRig.For("Overcast", "Clear"));
+    Assert.Equal(Overcast, LightRig.Of(new AppSettings() with { TimeOfDay = "Overcast" }));
+  }
+
+  [Fact] public void Darkness_DayZero_GoldenLow_DawnAndDuskHalf_NightOne_HeavyWeatherAddsALittle() {
+    foreach (var t in new[] { "Morning", "Midday", "Afternoon" }) Assert.Equal(0, LightRig.For(t).Darkness);
+    Assert.InRange(Golden.Darkness, 0.05f, 0.3f);
+    Assert.InRange(Sunrise.Darkness, 0.4f, 0.6f); Assert.InRange(Sunset.Darkness, 0.4f, 0.6f);
+    Assert.Equal(1, Night.Darkness);
+    Assert.True(Midday.Darkness < Golden.Darkness && Golden.Darkness < Sunrise.Darkness && Sunrise.Darkness < Night.Darkness);
+    foreach (var w in new[] { "Overcast", "Rain", "Fog", "Snow" }) {
+      var d = LightRig.For("Midday", w).Darkness;
+      Assert.InRange(d, 0.05f, 0.25f);
+    }
+    Assert.True(LightRig.For("Midday", "Rain").Darkness > LightRig.For("Midday", "Cloudy").Darkness);
+    Assert.Equal(1, LightRig.For("Night", "Rain").Darkness); // never past 1
+    Assert.True(Night.LiftScale < 0.3f && Midday.LiftScale == 1);
+  }
+
+  [Fact] public void Night_ADimCoolMoon_ADarkSky_HigherExposure() {
+    Assert.True(Night.SunEnergy < 0.6f && Night.SunColor.B > Night.SunColor.R);
+    Assert.True(Night.SkyZenith.R + Night.SkyZenith.G + Night.SkyZenith.B < 0.3f && Night.SkyZenith.B > Night.SkyZenith.R);
+    Assert.True(Night.Exposure > Midday.Exposure + 0.1f && Night.Saturation < 1); // readable, the colour drained as moonlight drains it
+    Assert.True(Night.SunDisc); // the moon's disc
+  }
+
+  [Fact] public void SunriseAndSunset_ALowSunAndAWarmHorizon_EastThenWest() {
+    foreach (var r in new[] { Sunrise, Sunset }) {
+      Assert.InRange(r.SunElevationDeg, 2, 12);
+      Assert.True(r.SkyWarm.R > r.SkyWarm.B + 0.3f && r.SunColor.R > r.SunColor.B + 0.3f);
+    }
+    Assert.InRange(Sunrise.SunAzimuthDeg, 60, 120); Assert.InRange(Sunset.SunAzimuthDeg, 240, 300);
+  }
+
+  [Fact] public void Weather_ComposesOntoTheTimeOfDay() {
+    foreach (var t in LightRig.Names) {
+      var clear = LightRig.For(t);
+      Assert.Equal(clear, LightRig.For(t, "Clear"));
+      Assert.Equal(clear.SunAzimuthDeg, LightRig.For(t, "Rain").SunAzimuthDeg); // the sun stays where the time of day put it
+      foreach (var w in new[] { "Cloudy", "Overcast", "Rain", "Fog", "Snow" }) {
+        var r = LightRig.For(t, w);
+        Assert.True(r.CloudCover > clear.CloudCover && r.SunEnergy < clear.SunEnergy && r.ShadowOpacity < clear.ShadowOpacity, $"{t} {w}");
+      }
+      var fog = LightRig.For(t, "Fog");
+      Assert.True(fog.FogEndM < clear.FogEndM / 4 && fog.FogDensity > 0.9f && fog.VolumetricDensity > clear.VolumetricDensity * 10, t);
+      Assert.Equal(1, LightRig.For(t, "Rain").Rain); Assert.Equal(0, LightRig.For(t, "Rain").Snow);
+      Assert.Equal(1, LightRig.For(t, "Snow").Snow); Assert.Equal(0, clear.Rain + clear.Snow);
+      Assert.True(LightRig.For(t, "Windy").Wind > 2 && clear.Wind == 1);
+      Assert.False(LightRig.For(t, "Overcast").SunDisc);
+      var grey = LightRig.For(t, "Overcast").SkyZenith;
+      Assert.True(grey.B - grey.R < clear.SkyZenith.B - clear.SkyZenith.R + 1e-4f, t); // a greyer sky
+    }
+    Assert.True(LightRig.For("Night", "Overcast").SkyHorizon.G < 0.25f); // a grey night stays dark
   }
 
   [Fact] public void GoldenHour_LowWarmSun_CoolSkyFill_SunDiscOn() {
@@ -81,11 +153,12 @@ public class LightRigTests {
     static float Linear(float c) => c <= 0.04045f ? c / 12.92f : MathF.Pow((c + 0.055f) / 1.055f, 2.4f);
     static float Fill(LightRig r) => r.AmbientEnergy * Linear(MathF.Max(r.SkyHorizon.R, MathF.Max(r.SkyHorizon.G, r.SkyHorizon.B)));
     var glowFree = 0.4f * (Golden.SunEnergy + Fill(Golden));
-    foreach (var r in LightRig.Names.Select(LightRig.For)) {
+    foreach (var r in All) {
       Assert.True(r.RiderScale * (r.SunEnergy + Fill(r) + r.RiderLift) <= glowFree + 1e-4f, $"{r.SunEnergy}: {r.RiderScale} x lift {r.RiderLift}");
       Assert.True(r.RiderLift > 0, "the shade lifted"); // with the sky fill alone a rider in shade or against the sun read rust-brown (0.16)
     }
     Assert.True(Overcast.RiderScale > Midday.RiderScale && Midday.RiderScale > Golden.RiderScale); // a weaker sun can't bloom it
+    Assert.True(Night.RiderScale > Midday.RiderScale);
   }
 
   [Fact] public void SunRotation_MatchesGodotsLightFrame() {
@@ -105,7 +178,7 @@ public class LightRigTests {
   }
 
   [Fact] public void EveryRig_ColoursAreDisplayValues() {
-    foreach (var r in LightRig.Names.Select(LightRig.For))
+    foreach (var r in All)
       foreach (var c in new[] { r.SunColor, r.SkyZenith, r.SkyHorizon, r.SkyWarm, r.CloudLit, r.CloudShade, r.FogColor }) {
         Assert.InRange(c.R, 0, 1); Assert.InRange(c.G, 0, 1); Assert.InRange(c.B, 0, 1);
       }
@@ -117,8 +190,9 @@ public class LightRigTests {
       Directory.CreateDirectory(dir);
       File.WriteAllText(p, "{\"Profile\":{},\"WorldDetail\":\"Medium\"}");
       Assert.Equal("GoldenHour", SettingsStore.Load(p).TimeOfDay);
-      SettingsStore.Save(p, new AppSettings() with { TimeOfDay = "Overcast" });
-      Assert.Equal("Overcast", SettingsStore.Load(p).TimeOfDay);
+      Assert.Equal("Clear", SettingsStore.Load(p).Weather);
+      SettingsStore.Save(p, new AppSettings() with { TimeOfDay = "Night", Weather = "Snow" });
+      Assert.Equal("Night", SettingsStore.Load(p).TimeOfDay); Assert.Equal("Snow", SettingsStore.Load(p).Weather);
     } finally { Directory.Delete(dir, true); }
   }
 }

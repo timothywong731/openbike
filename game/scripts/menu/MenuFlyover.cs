@@ -97,7 +97,7 @@ public partial class MenuFlyover : Node {
     GD.Print($"[flyover] stopped making in {sw.Elapsed.TotalMilliseconds:0} ms");
   }
 
-  string Key => $"{App.I.Settings.WorldDetail}/{App.I.Settings.TimeOfDay}";
+  string Key => $"{App.I.Settings.WorldDetail}/{App.I.Settings.TimeOfDay}/{App.I.Settings.Weather}";
   bool Enabled => !_devOff && !_broken && App.I.Settings.MenuFlyover && App.I.World.Chunks is not null;
   bool Wanted => Enabled && _rides == 0 && Views.Exists(v => v.IsVisibleInTree());
 

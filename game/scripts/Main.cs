@@ -503,6 +503,7 @@ public partial class Main : Control {
     }
     var det = Choice("Graphics", WorldDetailLevel.Names, WorldDetailLevel.IndexOf(s.WorldDetail));
     var tod = Choice("Time of day", LightRig.Labels, LightRig.IndexOf(s.TimeOfDay));
+    var weather = Choice("Weather", LightRig.WeatherLabels, LightRig.WeatherIndexOf(s.Weather, s.TimeOfDay));
     var gfxNote = Ui.Label("", "Unit", wrap: true); col.AddChild(gfxNote);
     void GfxNote() { // Low runs the Mobile renderer: Godot picks it at start-up (App.RelaunchForRenderer)
       var running = RenderingServer.GetCurrentRenderingMethod();
@@ -520,11 +521,11 @@ public partial class Main : Control {
     void Changed() {
       Dim();
       App.I.SetAudioWorld(App.I.Settings with { MusicOn = music.ButtonPressed, MusicVolume = mv.Value, EffectsVolume = fx.Value, AmbienceVolume = amb.Value,
-        WorldDetail = WorldDetailLevel.Names[det.Selected], TimeOfDay = LightRig.Names[tod.Selected], DraftFeelPct = Math.Round(feel.Value * 100) });
+        WorldDetail = WorldDetailLevel.Names[det.Selected], TimeOfDay = LightRig.Names[tod.Selected], Weather = LightRig.WeatherNames[weather.Selected], DraftFeelPct = Math.Round(feel.Value * 100) });
       GfxNote();
     }
     music.Toggled += _ => { Changed(); AudioDirector.I?.PlaySting("ui_toggle", Ui.UiDb); };
-    mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed(); tod.ItemSelected += _ => Changed();
+    mv.ValueChanged += _ => Changed(); fx.ValueChanged += _ => Changed(); amb.ValueChanged += _ => Changed(); det.ItemSelected += _ => Changed(); tod.ItemSelected += _ => Changed(); weather.ItemSelected += _ => Changed();
     feel.ValueChanged += _ => Changed();
     fx.DragEnded += _ => AudioDirector.I?.PlaySting("notify", -4); // hear the new effects level, as a toast plays it
     Dim();

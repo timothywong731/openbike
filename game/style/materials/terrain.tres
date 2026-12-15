@@ -9,6 +9,11 @@ render_mode cull_disabled;
 // Landcover baked to a texture, one texel per 2 m cell, holding surface weights (linear, filtered so class edges blend over a cell):
 // r paving (York stone flags), g grass, b wood, a gravel; whatever is left is asphalt (under and between the roads). UV = local metres.
 // Albedos measured against the concept art (docs/art/surfaces.md).
+// Weather and light (RideLook from LightRig): ground_lift scales the bounce lift (1 by day, low by moonlight), weather_wet darkens
+// and glosses wet ground, weather_snow whitens it.
+global uniform float ground_lift;
+global uniform float weather_wet;
+global uniform float weather_snow;
 uniform sampler2D landcover : filter_linear, repeat_disable;
 // red_ground: where the asphalt is the Mall's red (the roundabout round the Victoria Memorial), as road.tres's palace_color and red_lift
 uniform sampler2D red_ground : filter_linear, repeat_disable, hint_default_black;
@@ -85,12 +90,14 @@ void fragment() {
 	}
 	vec3 green = lawn * w.g + floor_c * w.b;
 	vec3 hard = pave * w.r + grit * w.a + tar * road;
+	hard = mix(hard, vec3(0.80, 0.82, 0.86), weather_snow * 0.35) * (1.0 - 0.4 * weather_wet);
+	green = mix(green, vec3(0.86, 0.88, 0.92), weather_snow * 0.8 * (w.g + w.b)) * (1.0 - 0.15 * weather_wet); // lawns lie white
 	ALBEDO = hard + green;
 	vec3 green_lift = grass_lift * mix(vec3(dot(green, vec3(0.2126, 0.7152, 0.0722))), green, 0.5);
-	EMISSION = lift_tint * (shade_lift * (hard + tar * road * mix(1.0, 2.0 * red_lift - 1.0, red)) + green_lift);   // asphalt: twice the lift, red 2 x red_lift
+	EMISSION = lift_tint * (shade_lift * (hard + tar * road * mix(1.0, 2.0 * red_lift - 1.0, red)) + green_lift) * ground_lift;   // asphalt: twice the lift, red 2 x red_lift
 	float red_road = red * road;   // the red asphalt answers the sun as the road ribbons do (road.tres), so the two meet without a seam
-	ROUGHNESS = mix(1.0, 0.85 + 0.16 * aggregate, red_road);
-	SPECULAR = mix(0.16, 0.23, red_road);
+	ROUGHNESS = mix(mix(1.0, 0.85 + 0.16 * aggregate, red_road), 0.15, weather_wet * (w.r + w.a + road));
+	SPECULAR = mix(mix(0.16, 0.23, red_road), 0.5, weather_wet * (w.r + w.a + road));
 	if (rich_n != vec3(0.0)) NORMAL = rich_view(VIEW_MATRIX, rich_n);
 }
 "

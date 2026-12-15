@@ -6,7 +6,7 @@ namespace OpenBike.World;
 
 /// <summary>A ride's light and renderer look: the environment (GameStyle.tres: AgX, SSAO, SSIL, glow, haze, volumetric fog, the painted sky
 /// shader), the sun, the viewport's anti-aliasing and LOD, and the colour-grade LUT. The Graphics setting picks what is on (GraphicsPreset),
-/// the Time of day setting the light (LightRig). Low runs on the Mobile renderer, which has no SSAO, SSIL, volumetric fog or TAA, so they
+/// the Time of day and Weather settings the light (LightRig), and what falls and blows round the camera (WeatherFx). Low runs on the Mobile renderer, which has no SSAO, SSIL, volumetric fog or TAA, so they
 /// are off there whatever the preset says (e.g. a dev run with --rendering-method mobile).</summary>
 public static class RideLook {
   static ImageTexture3D? _lut;
@@ -16,7 +16,7 @@ public static class RideLook {
     var gfx = GraphicsPreset.For(settings.WorldDetail);
     var renderer = RenderingServer.GetCurrentRenderingMethod();
     if (renderer != GraphicsPreset.ForwardPlus) gfx = gfx with { Ssao = false, Ssil = false, VolumetricFog = false, Taa = false };
-    var rig = LightRig.For(settings.TimeOfDay);
+    var rig = LightRig.Of(settings);
     static Color C(Rgb c) => new(c.R, c.G, c.B);
 
     var env = (Godot.Environment)GD.Load<Godot.Environment>(Style).Duplicate(true);
@@ -25,6 +25,13 @@ public static class RideLook {
     sky.SetShaderParameter("warm", C(rig.SkyWarm)); sky.SetShaderParameter("sun_tint", C(rig.SunColor));
     sky.SetShaderParameter("sun_disc", rig.SunDisc); sky.SetShaderParameter("cloud_cover", rig.CloudCover);
     sky.SetShaderParameter("cloud_lit", C(rig.CloudLit)); sky.SetShaderParameter("cloud_shade", C(rig.CloudShade));
+    if (rig.Darkness >= 1) { // night: LIGHT0 is the moon, a smaller disc with no glow-pass bloom, over stars the clouds thin out
+      sky.SetShaderParameter("moon", true); sky.SetShaderParameter("stars", 1 - 0.8f * rig.CloudCover);
+      sky.SetShaderParameter("sun_energy", 1.3f); sky.SetShaderParameter("sun_size", 0.03f); sky.SetShaderParameter("halo_energy", 0.12f);
+    }
+    RenderingServer.GlobalShaderParameterSet("ground_lift", rig.LiftScale); // the ground's bounce lift, the wet and the snowy ground
+    RenderingServer.GlobalShaderParameterSet("weather_wet", rig.Rain); RenderingServer.GlobalShaderParameterSet("weather_snow", rig.Snow);
+    RenderingServer.GlobalShaderParameterSet("weather_wind", rig.Wind);
     env.TonemapExposure = rig.Exposure;
     if (rig.Saturation is { } saturation) env.AdjustmentSaturation = saturation;
     env.AmbientLightEnergy = rig.AmbientEnergy;
@@ -55,6 +62,7 @@ public static class RideLook {
       LightVolumetricFogEnergy = 2f, // the thin air glows toward the sun and through the canopies without whitening the rest
     };
     parent.AddChild(sun);
+    if (rig.Rain > 0 || rig.Snow > 0 || rig.Wind >= 2) parent.AddChild(new WeatherFx(rig, WorldDetailLevel.IndexOf(settings.WorldDetail)));
     // dev --look-tweak "env.tonemap_exposure=1.1;sky.zenith=#2f78e0;sun.light_energy=2.5": try values without a rebuild (numbers, #colours)
     if (App.Arg(OS.GetCmdlineUserArgs(), "--look-tweak") is { } tweak)
       foreach (var kv in tweak.Split(';', StringSplitOptions.RemoveEmptyEntries)) {
@@ -64,7 +72,7 @@ public static class RideLook {
         else if (key.StartsWith("sky.")) sky.SetShaderParameter(key[4..], val);
         else ((GodotObject)(key.StartsWith("sun.") ? sun : env)).Set(key[4..], val);
       }
-    GD.Print($"[look] {renderer}, graphics {settings.WorldDetail}, {LightRig.Names[LightRig.IndexOf(settings.TimeOfDay)]}: sun {rig.SunElevationDeg} deg at {rig.SunAzimuthDeg}, "
+    GD.Print($"[look] {renderer}, graphics {settings.WorldDetail}, {LightRig.Names[LightRig.IndexOf(settings.TimeOfDay)]} {LightRig.WeatherNames[LightRig.WeatherIndexOf(settings.Weather, settings.TimeOfDay)]}: darkness {rig.Darkness:0.##}, sun {rig.SunElevationDeg} deg at {rig.SunAzimuthDeg}, "
       + $"ssao {gfx.Ssao} ssil {gfx.Ssil} glow {gfx.Glow} volumetric {gfx.VolumetricFog}, shadows {gfx.ShadowDistanceM} m, msaa {gfx.Msaa} fxaa {gfx.Fxaa} taa {gfx.Taa}");
     return (we, sun);
   }

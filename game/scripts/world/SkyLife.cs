@@ -13,6 +13,7 @@ public partial class SkyLife : Node3D {
   readonly (float X, float Y, float Z, Basis Shape)[] _cloud;
   readonly MultiMesh _clouds, _birds;
   readonly BirdFlocks _flocks;
+  readonly LightRig _rig = LightRig.Of(App.I.Settings); // the clouds' colour, how many and how fast they drift (Weather)
   double _t;
 
   /// <param name="home">The start line (local): the first cloud box and flocks are round it, the clouds' altitude is above its height.</param>
@@ -21,13 +22,13 @@ public partial class SkyLife : Node3D {
     var rng = new Random();
     float R(float lo, float hi) => lo + (float)rng.NextDouble() * (hi - lo);
     var half = (float)CloudDrift.HalfBoxM;
-    _cloud = new (float, float, float, Basis)[detail.Clouds];
+    _cloud = new (float, float, float, Basis)[(int)(detail.Clouds * Math.Clamp(_rig.CloudCover / 0.6f, 1f, 1.7f))]; // a cloudier sky, more of them
     for (var i = 0; i < _cloud.Length; i++) // 90-160 m across, 35-55 m tall
       _cloud[i] = (home.X + R(-half, half), home.Y + R(120, 220), home.Z + R(-half, half), Basis.FromEuler(new Vector3(0, R(0, MathF.Tau), 0)) * Basis.FromScale(new Vector3(R(45, 80), R(40, 60), R(35, 60))));
     _clouds = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = CloudMesh(rng), InstanceCount = _cloud.Length };
     AddChild(new MultiMeshInstance3D { Name = "Clouds", Multimesh = _clouds, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
       MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        AlbedoColor = Tint(LightRig.For(App.I.Settings.TimeOfDay).CloudLit) } }); // the time of day's cloud colour, as the sky shader's clouds
+        AlbedoColor = Tint(_rig.CloudLit) } }); // the time of day's cloud colour, as the sky shader's clouds
 
     var clusters = life.Pois.TreeClusters.Select(c => WorldFrame.ToLocal(c.E, c.N, c.Z, world.Origin.E, world.Origin.N)).ToArray();
     _flocks = new BirdFlocks(clusters, detail.Flocks, new System.Numerics.Vector3(home.X, home.Y, home.Z), rng);
@@ -46,7 +47,7 @@ public partial class SkyLife : Node3D {
   }
 
   void Update(Vector3 cam) {
-    var drift = Wind * (float)(CloudDrift.SpeedMps * _t);
+    var drift = Wind * (float)(CloudDrift.SpeedMps * _rig.Wind * _t);
     for (var i = 0; i < _cloud.Length; i++) {
       var (x0, y, z0, shape) = _cloud[i];
       double x = CloudDrift.Wrap(x0 + drift.X, cam.X), z = CloudDrift.Wrap(z0 + drift.Z, cam.Z);

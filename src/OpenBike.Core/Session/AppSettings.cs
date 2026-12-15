@@ -9,7 +9,9 @@ namespace OpenBike.Core.Session;
 /// <param name="WorldDetail">The Graphics setting: "Low" | "Medium" | "High" | "Ultra" (WorldDetailLevel: world life; GraphicsPreset: the
 /// renderer and its effects); null when never saved: the game then picks one for the GPU (GraphicsPreset.DefaultSetting). Volumes are
 /// linear 0..1.</param>
-/// <param name="TimeOfDay">"GoldenHour" | "Midday" | "Overcast" (LightRig; missing/unknown = GoldenHour).</param>
+/// <param name="TimeOfDay">One of LightRig.Names, "Sunrise" .. "Night" (missing/unknown = GoldenHour; the pre-1.5 "Overcast" = Midday with
+/// Overcast weather).</param>
+/// <param name="Weather">One of LightRig.WeatherNames, "Clear" .. "Windy" (missing/unknown = Clear).</param>
 /// <param name="GhostReplay">Free-ride lap ghosts, parsed with GhostReplays.Parse (missing/unknown = PersonalBest).</param>
 /// <param name="AutoUpload">Queue each saved ride for the enabled services. Flags only: credentials live in the secret store, never here.</param>
 /// <param name="StravaEnabled">Set by a successful Strava connect, cleared by Disconnect.</param>
@@ -28,7 +30,7 @@ public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? Bi
     bool AutoUpload = true, bool StravaEnabled = false, bool IntervalsEnabled = false,
     bool MusicOn = true, double MusicVolume = 0.6, double EffectsVolume = 0.8, double AmbienceVolume = 0.6, string? WorldDetail = null,
     string? RouteId = null, double DraftFeelPct = 100, string BotMode = "Off", double GroupLevelWkg = 2.5, string TimeOfDay = "GoldenHour",
-    string CameraView = "Chase", bool MenuFlyover = true, string? RoamFromId = null) {
+    string CameraView = "Chase", bool MenuFlyover = true, string? RoamFromId = null, string Weather = "Clear") {
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 
