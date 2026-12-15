@@ -5,7 +5,7 @@ using OpenBike.Core.Session;
 namespace OpenBike.Core.World;
 
 /// <summary>How much sky, route dressing and people a World detail setting (AppSettings.WorldDetail) draws.</summary>
-/// <param name="Walkers">People on the footpaths and pavements (pairs count two): 1.5 doubled them, London's streets looked empty.</param>
+/// <param name="Walkers">People on the footpaths and pavements (pairs count two), raised in 1.5: London's streets looked empty.</param>
 /// <param name="Spectators">The crowd at the start/finish gantry.</param>
 /// <param name="Oncoming">Cars driving the oncoming lane round the rider.</param>
 /// <param name="Parked">Cars parked at the left kerb.</param>
