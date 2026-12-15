@@ -54,6 +54,8 @@ public partial class RouteMap : Control {
   /// <summary>How far in the view is: 1 is the whole network.</summary>
   protected double ZoomLevel => _home.PxPerM > 0 ? _view.PxPerM / _home.PxPerM : 1;
   protected MapView View => _view;
+  /// <summary>False: no place or road names (the roam map lays out its own with its pins).</summary>
+  protected bool ContextLabels { get; init; } = true;
 
   public override void _Ready() => SetProcess(false); // (process is switched on at READY: off until a fly or a zoom needs it)
 
@@ -270,7 +272,7 @@ public partial class RouteMap : Control {
   // Screen space, every view: each name where it is wholly on the map and clear of the selected route, its flag and U-turns, and
   // the names placed before it (most important first).
   void DrawLabels(CanvasItem c) {
-    if (_m is null) return;
+    if (_m is null || !ContextLabels) return;
     var font = GetThemeDefaultFont();
     _labelSizes ??= [.. _labelList.Select(l => font.GetStringSize(l.Text, HorizontalAlignment.Left, -1, l.Size) + new Vector2(6, 2))];
     var want = _labelList.Select((l, i) => {
