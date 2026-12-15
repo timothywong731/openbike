@@ -316,9 +316,12 @@ public static class StreetRules
                 var into = new Walk([.. (atEnd ? pts.Reverse() : pts).Select(q => new TrackSample(q[0], q[1], 0, 0, 0, 0, "", 0, 1))]);
                 var count = 1 + (int)(U("eurobin:n", p[0], p[1]) * 3);
                 var k = U("eurobin:side", p[0], p[1]) < 0.5 ? 1 : -1;
+                // metres into the side street past the main road's kerb and the side street's own footway (OSM starts it on the
+                // main road's centreline: 4 m from there is still on the main carriageway)
+                var kerb = Math.Max(0, hit.Edge.WidthM / 2 - hit.Near.D) + halfM + 2;
                 for (var i = 0; i < count; i++)
                 {
-                    var s = 4 + 6 * U("eurobin:s" + i, p[0], p[1]);
+                    var s = kerb + 4 + 6 * U("eurobin:s" + i, p[0], p[1]);
                     if (s > into.Length) break;
                     var (e0, n0, te, tn) = into.At(s);
                     items.Add(new("eurobin", e0 + k * tn * (halfM + 0.9), n0 - k * te * (halfM + 0.9), B: c.B, Rc: c.Rc));

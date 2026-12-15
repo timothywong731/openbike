@@ -208,7 +208,11 @@ public class StreetRulesTests
         (double[][], double)[] side = [([[E0 + 100, N0 - 5], [E0 + 100, N0 - 80]], 3)];
         var bins = StreetRules.Eurobins(side, edges, g => Shops(g));
         Assert.InRange(bins.Count, 1, 3);
-        Assert.All(bins, b => Assert.InRange(N0 - b.N, 4 + 5 - 0.01, 10 + 5 + 0.01));
+        // 4-10 m past the side street's own footway (its 3 m half and 2 m), beyond the main road's 5 m half: 14-20 m from the centreline
+        Assert.All(bins, b => Assert.InRange(N0 - b.N, 14 - 0.01, 20 + 0.01));
+        // the same when OSM starts the side street on the main road's centreline, not at its kerb
+        Assert.All(StreetRules.Eurobins([([[E0 + 100, N0], [E0 + 100, N0 - 80]], 3)], edges, g => Shops(g)),
+            b => Assert.InRange(N0 - b.N, 14 - 0.01, 20 + 0.01));
         Assert.All(bins, b => Assert.Equal(3.9, Math.Abs(b.E - E0 - 100), 6));
         Assert.Empty(StreetRules.Eurobins(side, edges, g => [new(0, 300, "r", "residential", "residential"), new(0, 300, "l", "residential", "residential")]));
     }
