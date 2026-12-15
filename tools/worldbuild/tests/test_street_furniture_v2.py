@@ -35,7 +35,7 @@ def _graph(*lines, width=7.0):
                       for k, pts in enumerate(lines)]}
 
 
-FAR = [(E0 + 5000, N0), (E0 + 5100, N0)]   # a ridden edge far away: no lane rule near the test streets
+FAR = [(E0 + 15, N0 - 100), (E0 + 15, N0 + 300)]   # a ridden edge beside the test streets: in sight, clear of the lane rule
 
 
 def _build(furniture=(), roads=(), graph=None, **kw):
@@ -250,7 +250,7 @@ def test_name_plates_name_each_arm_at_a_network_junction_and_ads_carry_destinati
     road = _ns_road(tags={"highway": "primary", "destination": "Oxford Circus;Marble Arch", "oneway": "yes"})
     cross = _cross_at(2, 100, 1010)
     sig = _node(1010, E0, N0 + 100, {"highway": "traffic_signals"})
-    d = _build([sig], [road, cross], _graph([(E0 - 300, N0 + 108), (E0 + 300, N0 + 108)]))
+    d = _build([sig], [road, cross], _graph([(E0 - 300, N0 + 108), (E0 + 300, N0 + 108)], [(E0, N0), (E0, N0 + 100)]))
     plates = _kind(d, "name_plate")
     assert {p["txt"] for p in plates} == {"North Road", "Cross Street"} and all(p["v"] == "posts" for p in plates)
     ads, = _kind(d, "ads")

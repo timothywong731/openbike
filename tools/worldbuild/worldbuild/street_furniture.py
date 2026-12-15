@@ -38,7 +38,8 @@ also `b` (borough code, boroughs.py) and `rc` (class of the nearest carriageway 
   supermarket     its centroid, `parking` the centroid of the surface car park within PARKING_M
   construction    a works site within NEAR_NET_M of the network, its centroid (its hoarding: boundaries.json)
 Points beside a road stand at its kerb (the ridden edge's half width where they are on one, else the way's drawn width) plus POLE_M
-or SIGN_M; any standing item within the lane rule's LANE_M + LANE_MARGIN_M of a ridden centreline is left out (dropped_in_lane).
+or SIGN_M; any standing item within the lane rule's LANE_M + LANE_MARGIN_M of a ridden centreline, and any item over REACH_M from every one,
+is left out (dropped_in_lane).
 """
 import argparse
 import json
@@ -305,6 +306,7 @@ NEAR_NET_M = 30.0       # works sites, markets and station entrances this close 
 CCTV_WALL_M = 1.0       # an unmounted camera this close to a building is on its wall
 NAME_WALL_M = 4.0       # a name plate goes on a building this close, else on posts
 ADS_M = 60.0            # an advance direction sign this far before the stop line
+REACH_M = 60.0          # v2 items further than this from every ridden centreline are left out: never seen from the network
 RESTRICTION = {"only_left_turn": "only_left", "only_right_turn": "only_right", "only_straight_on": "only_straight"}
 FLAT = {"calming", "crossing"}          # ground-level kinds: never left out for the lane rule
 ON_ROAD = {"bollard", "rising_bollard", "block", "planter_block", "jersey", "lift_gate", "cycle_barrier"}   # mapped across a road
@@ -1055,11 +1057,14 @@ def v2_items(furniture, net, walls=None):
 def lane_clear(items, net):
     """Leaves out each standing v2 item within LANE_M + LANE_MARGIN_M of a ridden centreline (the lane rule; flat kinds and the sites,
     supermarket and construction, stay); an island on a carriageway's centreline (only one between two separately mapped
-    carriageways stands); a market or station newsstand further than NEAR_NET_M from the network. -> (kept, {kind: left out})."""
+    carriageways stands); a market or station newsstand further than NEAR_NET_M from the network; anything further than REACH_M
+    (out of sight: the furniture layer covers every chunk, far wider than the street the rider sees). -> (kept, {kind: left out})."""
     kept, out = [], defaultdict(int)
     for it in items:
         p = (it["e"], it["n"])
-        if it["k"] not in FLAT | {"supermarket", "construction"} and net.ridden_near(p, LANE_M + LANE_MARGIN_M):
+        if net.rtree is not None and not net.ridden_near(p, REACH_M):
+            out["out_of_sight"] += 1
+        elif it["k"] not in FLAT | {"supermarket", "construction"} and net.ridden_near(p, LANE_M + LANE_MARGIN_M):
             out[it["k"]] += 1
         elif it["k"] == "island" and net.on_carriageway(p):
             out["island_on_road"] += 1
