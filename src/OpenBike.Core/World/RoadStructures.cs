@@ -69,16 +69,21 @@ public sealed class RoadStructuresData
         return m[0] >= e0 && m[0] < e1 && m[1] >= n0 && m[1] < n1;
     }
 
-    /// <summary>Points (2 m apart) a run of pieces <paramref name="pieceM"/> long fits along <paramref name="line"/>: their starts and
-    /// ends [e, n, h], each piece's start on the line and its end the point pieceM on (the last piece ends at the line's end, shortened).</summary>
-    public static List<(double[] A, double[] B)> Pieces(double[][] line, double pieceM)
+    /// <summary>The pieces of a run along <paramref name="line"/>: each its start and end [e, n, h], units <paramref name="pieceM"/>
+    /// long end to end (the last one shortened), or, given <paramref name="endM"/> and room for both, an end piece that long first and
+    /// last with the units between.</summary>
+    public static List<(double[] A, double[] B)> Pieces(double[][] line, double pieceM, double endM = 0)
     {
         var s = new double[line.Length];
         for (var i = 1; i < line.Length; i++) s[i] = s[i - 1] + Math.Sqrt(Sq(line[i][0] - line[i - 1][0]) + Sq(line[i][1] - line[i - 1][1]));
         var total = s[^1];
+        var ends = endM > 0 && total >= 2 * endM + pieceM;
+        double from = ends ? endM : 0, to = ends ? total - endM : total;
         var out_ = new List<(double[], double[])>();
-        for (var at = 0.0; at < total - 0.05; at += pieceM)
-            out_.Add((At(line, s, at), At(line, s, Math.Min(at + pieceM, total))));
+        if (ends) out_.Add((At(line, s, 0), At(line, s, endM)));
+        for (var at = from; at < to - 0.05; at += pieceM)
+            out_.Add((At(line, s, at), At(line, s, Math.Min(at + pieceM, to))));
+        if (ends) out_.Add((At(line, s, to), At(line, s, total)));
         return out_;
     }
 

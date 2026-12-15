@@ -48,4 +48,13 @@ public class RoadStructuresTests
         Assert.Equal([4, 0, 4], p[1].B);
         Assert.Equal([5, 0, 5], p[2].B);
     }
+
+    [Fact] public void Pieces_PutEndPiecesFirstAndLast_WhenThereIsRoom()
+    {
+        double[][] line = [[0, 0, 0], [10, 0, 0]];
+        var p = RoadStructuresData.Pieces(line, 2, 4);
+        Assert.Equal([0.0, 4.0, 6.0], p.Select(x => x.A[0]));
+        Assert.Equal([4.0, 6.0, 10.0], p.Select(x => x.B[0]));
+        Assert.Equal(4, RoadStructuresData.Pieces([[0, 0, 0], [8, 0, 0]], 2, 4).Count); // no room for both ends and a unit: units only
+    }
 }

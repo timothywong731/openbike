@@ -119,12 +119,14 @@ internal static class RoadStructuresDressing {
     // kit pieces end to end along a BNG line (at the line's heights), the piece's +z towards away (BNG, unit, per piece), rolled per piece
     void Run(double[][] line, string model, Func<double[], double[], (double E, double N)> away, string? end = null, string? alt = null, double dh = 0) {
       if (models?.Parts.GetValueOrDefault(model) is not { } part) return;
-      var pieces = RoadStructuresData.Pieces(line, part.Length);
+      var endPart = end is not null ? models.Parts.GetValueOrDefault(end) : null;
+      var pieces = RoadStructuresData.Pieces(line, part.Length, endPart?.Length ?? 0);
+      var ends = endPart is not null && pieces.Count >= 3 && Math.Abs(Dist(pieces[0]) - endPart.Length) < .01;
       for (var k = 0; k < pieces.Count; k++) {
         var (a, b) = pieces[k];
         var seed = PropVariation.Seed(model, a[0], a[1]);
         var name = alt is not null && models.Parts.ContainsKey(alt) && PropVariation.Pcg(seed) % 5 == 0 ? alt : model; // a dented or older piece one in five
-        if (end is not null && models.Parts.ContainsKey(end) && (k == 0 || k == pieces.Count - 1) && pieces.Count > 1) name = end;
+        if (ends && (k == 0 || k == pieces.Count - 1)) name = end!;
         var p = models.Parts[name];
         var (ae, an) = away(a, b);
         Vector3 pa = P(a, dh), pb = P(b, dh);
@@ -132,7 +134,7 @@ internal static class RoadStructuresDressing {
         if (new Vector2(along.X, along.Z).LengthSquared() < 1e-4f) continue;
         var z = At(a[0] + ae, a[1] + an, a[2]) - At(a[0], a[1], a[2]); z.Y = 0;
         var x = along / p.Length;
-        if (end is not null && name == end && k == pieces.Count - 1) { pa = pb; x = -x; } // the far end piece mirrored along the run
+        if (ends && k == pieces.Count - 1) { pa = pb; x = -x; } // the far end piece mirrored along the run
         var xf = new Transform3D(new Basis(x, Vector3.Up, z.Normalized()), pa);
         var states = (int)(PropVariation.Pcg(seed ^ 0x9E3779B9u) & 0x3FFF);
         bool Shows(int code) => code == 0 || ((code - 1) & 7 & 1 << ((states >> (2 * ((code - 1) >> 3)) & 3) % 3)) != 0;
@@ -142,6 +144,7 @@ internal static class RoadStructuresDressing {
         Count(name.StartsWith("rs-wbeam") ? "wbeam m" : name.StartsWith("rs-step") ? "step m" : "parapet m", (int)Math.Round(along.Length()));
       }
     }
+    static double Dist((double[] A, double[] B) p) => Math.Sqrt((p.B[0] - p.A[0]) * (p.B[0] - p.A[0]) + (p.B[1] - p.A[1]) * (p.B[1] - p.A[1]));
     static (double E, double N) Left(double[] a, double[] b) {
       double de = b[0] - a[0], dn = b[1] - a[1], l = Math.Max(1e-9, Math.Sqrt(de * de + dn * dn));
       return (-dn / l, de / l);
