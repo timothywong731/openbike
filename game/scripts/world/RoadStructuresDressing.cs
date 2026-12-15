@@ -339,7 +339,7 @@ internal static class RoadStructuresDressing {
     foreach (var ((k, type), l) in shrubs)
       steps.Add(p => SceneryBuilder.Multi(p, $"RoadStructures_{c.Id}_{k.Item1}_{k.Item2}_shrub{type}", kit.Bushes[type], l,
         new Vector3((k.Item1 + .5f) * TileM, 0, (k.Item2 + .5f) * TileM), ShrubRange));
-    if (counts.Count > 0) steps.Add(_ => GD.Print($"[road-structures] chunk {c.Id}: " + string.Join(", ", counts.Select(kv => $"{kv.Value} {kv.Key}"))));
+    if (counts.Count > 0) steps.Add(_ => ChunkStreamer.Log.Post($"[road-structures] chunk {c.Id}: " + string.Join(", ", counts.Select(kv => $"{kv.Value} {kv.Key}"))));
   }
 
   /// <summary>The runs of trues (index ranges, end exclusive).</summary>
