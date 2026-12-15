@@ -349,7 +349,8 @@ def anchor(tracks, spans_top):
     """The anchors applied last, across the ways they join (an OSM bridge is its own short way): each run of a track under a ridden
     road's span (its pin) held at the span's top (the deck's surface the road layer drew), each level crossing at the road's height;
     the change faded linearly to nothing PIN_REACH_M past the run (longer where it is big: never over MAX_GRADE), through the ways
-    sharing an end with it. Where fades overlap their changes are averaged by weight (continuous: no step where one takes over)."""
+    sharing an end with it. Where fades overlap their changes are averaged by weight cubed (the nearer anchor all but wins, and with no
+    step where it takes over); one alone gives weight x change."""
     at = {}
     for k, t in enumerate(tracks):
         for end, node in zip((0, len(t["s"]) - 1), t["ends"]):
@@ -377,13 +378,13 @@ def anchor(tracks, spans_top):
             s = tracks[j]["s"]
             dist = np.maximum(0, np.maximum(s - hi, lo - s)) if entry is None else off + np.abs(s - s[entry])
             w = np.clip(1 - dist / reach, 0, 1)
-            wsum[j] += w
-            dsum[j] += w * d
+            wsum[j] += w ** 3
+            dsum[j] += w ** 4 * d
             for end, node in zip((0, len(s) - 1), tracks[j]["ends"]):
                 if node is not None and dist[end] < reach:
                     todo += [(o, oe, float(dist[end])) for o, oe in at.get(node, []) if o not in seen]
     for t, w, d in zip(tracks, wsum, dsum):
-        t["h"] = t["h"] + d / np.maximum(1.0, w)
+        t["h"] = t["h"] + np.divide(d, w, out=np.zeros_like(d), where=w > 1e-12)
 
 
 def join(tracks, passes=2):
