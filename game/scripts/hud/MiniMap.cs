@@ -121,6 +121,37 @@ public partial class MiniMap : Control {
     _overlay.QueueRedraw();
   }
 
+  // Roam: the path ridden so far (a point every TrailStepM) and the committed road ahead to the next junction.
+  const double TrailStepM = 8;
+  readonly List<(double E, double N)> _trail = [];
+  IReadOnlyList<TrackSample> _ahead = [];
+
+  public void SetAhead(IReadOnlyList<TrackSample> ahead) {
+    if (!_roam) return;
+    _ahead = ahead;
+    if (ahead.Count > 0) {
+      var (e, n) = (ahead[0].E, ahead[0].N);
+      if (_trail.Count == 0 || Math.Abs(e - _trail[^1].E) + Math.Abs(n - _trail[^1].N) > TrailStepM) _trail.Add((e, n));
+    }
+    _overlay.QueueRedraw();
+  }
+
+  void DrawRoamPaths() {
+    var frame = new Rect2(Vector2.Zero, Size).Grow(40);
+    // ponytail: projects the whole trail each redraw; O(points), ~4k on a 30 km ride. Window it if long rides show up in profiles.
+    var trail = _trail.Select(p => Project(p.E, p.N)).ToList();
+    trail.Add(_dot);
+    if (trail.Count >= 2 && trail.Any(frame.HasPoint)) {
+      _overlay.DrawPolyline([.. trail], Ink, 4.6f, true);
+      _overlay.DrawPolyline([.. trail], new Color("8fc3ff"), 2.6f, true);
+    }
+    if (_ahead.Count >= 2) {
+      Vector2[] ahead = [.. _ahead.Select(p => Project(p.E, p.N))];
+      _overlay.DrawPolyline(ahead, RouteMap.Outline, 5.7f, true);
+      _overlay.DrawPolyline(ahead, Ui.Orange, 3.8f, true);
+    }
+  }
+
   public override void _Draw() => DrawRect(new Rect2(Vector2.Zero, Size), RouteMap.Land);
 
   void DrawStreets() {
@@ -163,6 +194,7 @@ public partial class MiniMap : Control {
 
   void DrawOverlay() {
     if ((_model is null && !_roam) || Size.X < 32 || Size.Y < 32) return;
+    if (_roam) DrawRoamPaths(); // under the names and the rider's dot
     var start = Project(_start.X, _start.Y);
     var top = start + new Vector2(0, -19);
     var font = GetThemeDefaultFont();

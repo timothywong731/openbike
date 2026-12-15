@@ -449,6 +449,7 @@ public partial class Hud : Control {
     _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position.E, s.Position.N);
     _pgraph.Push(s.Elapsed.TotalSeconds, s.PowerW, s.HeartRate);
     if (_cursor is { } c) UpdateNetwork(c);
+    if (_roam && _cursor is { } rc) _map.SetAhead(rc.CommittedAhead());
     if (_wkMode && s.Workout is { } ws) UpdateWorkout(s, ws);
     else if (s.Workout is null) UpdateGhosts(s);
     UpdateRiders(s, s.Workout is null ? s.Ghosts ?? [] : []);
