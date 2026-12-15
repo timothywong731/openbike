@@ -289,6 +289,7 @@ public static class StreetRules
 
     /// <summary>The dolphin standards' pitch along the river wall. ponytail: a nominal 24 m (the LiDAR DSM does not resolve the columns
     /// and OSM maps none); measure it from open data if a source turns up.</summary>
+    public const double WallLevelM = 0.5;   // a run within this of the road's height is drawn at its level (a dolphin on its coping)
     public const double DolphinPitchM = 24, DolphinReachM = 35, ParapetM = 1.0;
 
     /// <summary>R-DOLPHIN: the dolphin standards along an Embankment's river wall: every DolphinPitchM along each stone-parapet run
@@ -298,7 +299,7 @@ public static class StreetRules
     public static List<StreetItem> Dolphins(IEnumerable<BoundaryRun> runs, IReadOnlyCollection<GraphEdge> edges)
     {
         var items = new List<StreetItem>();
-        var banks = edges.Where(e => Embankment(e.RoadName) && e.Points.Count >= 2).Select(e => new Walk(e.Points)).ToList();
+        var banks = edges.Where(e => Embankment(e.RoadName) && e.Points.Count >= 2).Select(e => (W: new Walk(e.Points), e.Points)).ToList();
         if (banks.Count == 0) return items;
         foreach (var run in runs.Where(r => r.T == "stone-parapet" && r.Pts.Length >= 2))
         {
@@ -307,11 +308,16 @@ public static class StreetRules
             for (var s = DolphinPitchM / 2; s < w.Length; s += DolphinPitchM)
             {
                 var (pe, pn, te, tn) = w.At(s);
-                var hit = banks.Select(b => (B: b, Near: b.Nearest(pe, pn))).MinBy(x => x.Near.D);
+                var hit = banks.Select(b => (B: b, Near: b.W.Nearest(pe, pn))).MinBy(x => x.Near.D);
                 if (hit.Near.D > DolphinReachM) continue;
-                var (qe, qn, be, bn) = hit.B.At(hit.Near.S);
+                var (qe, qn, be, bn) = hit.B.W.At(hit.Near.S);
                 if (Math.Abs(te * be + tn * bn) < Math.Cos(Math.PI / 6)) continue;
-                items.Add(new("dolphin", pe, pn, Face: Math.Atan2(qe - pe, qn - pn)));
+                // at the road's level, as the Embankments' footway and wall are (the DTM at a river wall is often the river), on the wall's
+                // coping where the run stands there too (BoundaryDressing draws it at the run's heights), else on the footway beside it
+                var h = hit.B.Points.MinBy(p => (p.E - pe) * (p.E - pe) + (p.N - pn) * (p.N - pn))!.H;
+                var wallH = run.Pts.MinBy(p => (p[0] - pe) * (p[0] - pe) + (p[1] - pn) * (p[1] - pn))!;
+                var onWall = wallH.Length > 2 && Math.Abs(wallH[2] - h) < WallLevelM;
+                items.Add(new("dolphin", pe, pn, Face: Math.Atan2(qe - pe, qn - pn), H: h + (onWall ? ParapetM : 0)));
             }
         }
         return items;

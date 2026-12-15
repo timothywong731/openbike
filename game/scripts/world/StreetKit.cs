@@ -176,8 +176,7 @@ internal static class StreetKit {
     var letters = new List<SignText.Line>();
     foreach (var p in placed) {
       if (!kit.Urban.ContainsKey(p.Model)) continue;
-      var lift = p.Item?.K == "dolphin" ? StreetRules.ParapetM : 0;   // on the river wall's coping
-      var v = WorldFrame.ToLocal(p.E, p.N, StreetRules.Ground(decks, hm.HeightAt, p.E, p.N, WorldLoader.RideableLift) + lift, oe, on);
+      var v = WorldFrame.ToLocal(p.E, p.N, p.Item?.H ?? StreetRules.Ground(decks, hm.HeightAt, p.E, p.N, WorldLoader.RideableLift), oe, on);
       var pos = new Vector3(v.X, v.Y, v.Z);
       var face = Basis.LookingAt(new Vector3((float)p.FaceE, 0, (float)-p.FaceN), Vector3.Up);   // the model's front (-Z) to the face
       var variant = VariantOf(p.Item, p.Model);

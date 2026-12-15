@@ -12,7 +12,7 @@ namespace OpenBike.Core.World;
 /// a conservation area (StreetRules' own items, from street_context).</summary>
 public sealed record StreetItem(string K, double E, double N, int Cap = 0, int Shelter = 0, string? Sign = null, double? Face = null,
     string? B = null, string? Rc = null, string? V = null, string? St = null, string? Osm = null, string? Role = null, double? Brg = null,
-    string? Txt = null, string? Bollard = null, double[]? Parking = null, bool Cons = false, int? Ln = null);
+    string? Txt = null, string? Bollard = null, double[]? Parking = null, bool Cons = false, int? Ln = null, double? H = null);
 
 /// <summary>One stretch of street_furniture.json's street_context: a graph edge's side (l or r looking from its From node), from S0 to
 /// S1 metres along graph.json's polyline, with what fronts it (shop|residential|civic|park|industrial|blank), its road class, borough,

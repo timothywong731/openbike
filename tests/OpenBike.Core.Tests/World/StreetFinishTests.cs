@@ -109,8 +109,24 @@ public class StreetFinishTests
         Assert.All(d, i => Assert.Equal(("dolphin", E0 - 12), (i.K, i.E)));
         Assert.Equal(StreetRules.DolphinPitchM, d[1].N - d[0].N, 6);
         Assert.All(d, i => Assert.Equal(Math.PI / 2, i.Face!.Value, 6));   // east, toward the road
+        Assert.All(d, i => Assert.Equal(10, i.H));                         // at the road's level (Edge's 10 m), not the DTM's river
+        var level = wall with { Pts = [[E0 - 12, N0, 10], [E0 - 12, N0 + 300, 10]] };
+        Assert.All(StreetRules.Dolphins([level], [bank]), i => Assert.Equal(10 + StreetRules.ParapetM, i.H));   // on the coping
         Assert.Empty(StreetRules.Dolphins([wall], [bank with { RoadName = "Millbank" }]));
         Assert.Equal("embankment-dolphin-lamp", StreetRules.Model(d[0], null, _ => true));
+    }
+
+    [Fact] // the built London: the Victoria and Chelsea Embankments' river walls carry their dolphins (no-op without the world data)
+    public void TheLondonEmbankmentsGetTheirDolphins()
+    {
+        if (!London.Available) return;
+        var ix = ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json")));
+        var edges = RoadGraph.Load(ix.World(File.ReadAllText(Path.Combine(London.Dir, "graph.json")),
+            File.ReadAllText(Path.Combine(London.Dir, "routes.json")))).Edges.Values.ToArray();
+        var runs = BoundariesData.Parse(File.ReadAllText(Path.Combine(London.Dir, "boundaries.json"))).Runs;
+        var d = StreetRules.Dolphins(runs, edges);
+        Assert.InRange(d.Count(i => i.E > 530000), 30, 120);   // Victoria Embankment's river wall, where the network runs beside it
+        Assert.InRange(d.Count(i => i.E < 528000), 5, 60);     // Chelsea Embankment's (the network has 211 m of it)
     }
 
     [Fact] // a stop's shelter: the caller's first that stands either side of its flag, the cantilever where the footway is narrow
