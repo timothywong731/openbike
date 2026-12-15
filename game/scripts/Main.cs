@@ -289,6 +289,7 @@ public partial class Main : Control {
     }
     _roamBtn.Disabled = false; _roamBtn.TooltipText = "";
     if (!_roamMapLoading) _ = LoadRoamMap(); else _roamMap.SelectPin(from?.Id);
+    FillRoamCards(); // MainRoamCards.cs
   }
 
   /// <summary>The roam start map in a rounded frame, where the route's shape is for a route (shown in roam only).</summary>
@@ -321,6 +322,7 @@ public partial class Main : Control {
     for (var i = 0; i < _roamFrom.ItemCount; i++) if (_roamFrom.GetItemMetadata(i).AsString() == id) _roamFrom.Selected = i;
     _roamMap.SelectPin(id);
     if (_ride is null) _rideBtn.Text = RideText();
+    MarkRoamCards();
   }
   Core.Physics.PhysicsConstants? _pc;
 

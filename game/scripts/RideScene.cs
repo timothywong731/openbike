@@ -50,6 +50,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   taps a way's first card and prints the goal it set.
 //   --bots-shot <n>: n made-up computer riders round the rider (BotRiders.Fake), drawn by BotRiders; with --hud-shot or --perf.
 //   Computer riders follow the settings' Ride with (--settings-path; RideSceneBots.cs).
+//   --cameo-shot <dir> [--cameo-only id,id]: destination cameo renders (RideSceneCameos.cs).
 // Screenshots (M1's single-loop world): -- --screenshot <png> --shot overview|york-gate|sky|lake|crowd|walkers|traffic|east-side|verge|north|park-crescent|skyline|rider-close
 public partial class RideScene : Node3D {
   ChaseCamera _cam = null!;
@@ -141,6 +142,7 @@ public partial class RideScene : Node3D {
     if (Arg(args, "--hud-at-m") is { } am) _hudAtM = double.Parse(am, System.Globalization.CultureInfo.InvariantCulture);
     if (Arg(args, "--hud-turn") is { } ht) _hudTurn = Enum.Parse<TurnChoice>(ht);
     if (Arg(args, "--hud-uturn-at-m") is { } um) _hudUTurnAtM = double.Parse(um, System.Globalization.CultureInfo.InvariantCulture);
+    if (Arg(args, "--cameo-shot") is { } cameoDir) { StartCameos(cameoDir, args); return; } // RideSceneCameos.cs
     if (_palaceView is null && _shotPath is null && Arg(args, "--shot") is null) { // ride mode
       if (!ManualStart) Harness(args);
       return;
@@ -744,6 +746,7 @@ public partial class RideScene : Node3D {
 
   public override void _Process(double delta) {
     if (_palaceView is not null && _perf) { Perf(delta); return; }
+    if (_cameos is not null) { CameoFrame(); return; }
     if (_session is not null) {
       var t0 = Time.GetTicksUsec(); RideFrame(delta); _rideMs = (Time.GetTicksUsec() - t0) / 1000.0;
       if (_perf) Perf(delta);
