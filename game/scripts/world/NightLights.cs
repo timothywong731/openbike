@@ -9,15 +9,10 @@ namespace OpenBike.World;
 /// Hooks: RideScene adds one; AssetLibrary.Load and StreetKit.TintedMat register lamp glass (Glow); HeritageDressing and
 /// PalaceDressing register the landmarks (Landmark); SceneryBuilder.Furniture registers lamp heads (Lamp).</summary>
 public partial class NightLights : Node3D {
-  /// <summary>How dark the time of day is: Night 1, Sunset and Sunrise 0.5, the rest 0.
-  /// ponytail: a local stand-in for LightRig.Darkness until the sky's times of day land; repoint it there.</summary>
-  public static float Darkness(string? timeOfDay) => timeOfDay?.Trim().ToLowerInvariant() switch {
-    "night" => 1f, "sunset" or "sunrise" => 0.5f, _ => 0f,
-  };
 
   /// <summary>dev --night: Darkness 1 whatever the setting (try with --look-tweak's dark sky).</summary>
   static readonly bool Forced = OS.GetCmdlineUserArgs().Contains("--night");
-  static float Current() => Forced ? 1f : Darkness(App.I?.Settings.TimeOfDay);
+  static float Current() => Forced ? 1f : App.I is { } app ? OpenBike.Core.World.LightRig.Of(app.Settings).Darkness : 0f;
 
   const int Spots = 24, Pools = 24;             // the real lights: landmark floodlights and lamp pools near the camera
   const float SpotNearM = 380, PoolNearM = 140; // how far from the camera they are handed out

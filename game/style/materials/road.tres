@@ -11,6 +11,11 @@ render_mode cull_disabled;
 // draws TSRGD markings as meshes (RoadMarkings) instead. UV.x runs 0..1 across, UV.y metres along; a side street's COLOR.g is its width / 16.
 // shade_lift: the warm light sunlit facades and pavements bounce into the shade, as emission (docs/art/surfaces.md: the concept's
 // shade is ~1/2.4 of its sunlit value, the sky fill alone gives ~1/12, so ground in shadow read navy)
+// Weather and light (RideLook from LightRig): ground_lift scales the bounce lift (1 by day, low by moonlight), weather_wet darkens
+// and glosses wet ground, weather_snow whitens it.
+global uniform float ground_lift;
+global uniform float weather_wet;
+global uniform float weather_snow;
 uniform vec3 road_color : source_color = vec3(0.28, 0.27, 0.29);
 uniform float shade_lift = 1.2; // asphalt; setts 1.0, flags and gravel 0.6 (the terrain's)
 uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
@@ -97,10 +102,11 @@ void fragment() {
 		rough = mix(0.72, 1.0, r.roughness);
 		NORMAL = rich_view(VIEW_MATRIX, r.normal);
 	}
+	c = mix(c, vec3(0.80, 0.82, 0.86), weather_snow * 0.18) * (1.0 - 0.45 * weather_wet); // slush on the road; wet asphalt darkens
 	ALBEDO = c;
-	EMISSION = c * lift_tint * lift;
-	ROUGHNESS = rough;
-	SPECULAR = 0.23;
+	EMISSION = c * lift_tint * lift * ground_lift;
+	ROUGHNESS = mix(rough, mix(0.06, 0.4, smoothstep(-0.25, 0.2, variation)), weather_wet); // standing water in the dips
+	SPECULAR = mix(0.23, 0.4, weather_wet);
 }
 "
 

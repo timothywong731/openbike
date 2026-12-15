@@ -7,6 +7,11 @@
 code = "shader_type spatial;
 // Road markings, kerbs and tactile paving (RoadMarkings, RoadMarkingMesh): vertex colour = the paint's linear albedo, the atlas cell its
 // shape (alpha cut at 0.5, no blending to sort), worn by the shared surface detail so paint and granite carry the road's grain.
+// Weather and light (RideLook from LightRig): ground_lift scales the bounce lift (1 by day, low by moonlight), weather_wet darkens
+// and glosses wet ground, weather_snow whitens it.
+global uniform float ground_lift;
+global uniform float weather_wet;
+global uniform float weather_snow;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float shade_lift = 1.2; // as the road's (road.tres)
@@ -18,7 +23,8 @@ void fragment() {
 	float grain = texture(detail, world_xz / 2.1).r - 0.5;
 	float wear = texture(detail, world_xz / 23.0).g - 0.5;
 	ALBEDO = COLOR.rgb * a.rgb * (1.0 + 0.24 * grain + 0.12 * wear);
-	EMISSION = ALBEDO * lift_tint * shade_lift;
+	ALBEDO *= 1.0 - 0.35 * weather_wet;
+	EMISSION = ALBEDO * lift_tint * shade_lift * ground_lift;
 	ALPHA = a.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 0.78 + 0.1 * grain;
