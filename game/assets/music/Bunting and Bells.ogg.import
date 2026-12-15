@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cvwyj86lul0kc"
+path="res://.godot/imported/Bunting and Bells.ogg-960789db89a2af03f946f477ebe2e328.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/Bunting and Bells.ogg"
+dest_files=["res://.godot/imported/Bunting and Bells.ogg-960789db89a2af03f946f477ebe2e328.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

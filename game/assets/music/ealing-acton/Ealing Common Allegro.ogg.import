@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://mx83ynhd6eiw"
+path="res://.godot/imported/Ealing Common Allegro.ogg-8e6de2b067980c629eacad09f3cae643.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/ealing-acton/Ealing Common Allegro.ogg"
+dest_files=["res://.godot/imported/Ealing Common Allegro.ogg-8e6de2b067980c629eacad09f3cae643.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

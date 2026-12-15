@@ -89,7 +89,7 @@ internal static class CarParkDressing {
       var centre = lamps.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / lamps.Count;
       steps.Add(p => SceneryBuilder.Multi(p, $"CarParkLamps_{c.Id}", kit.Light, lamps, centre, LampRangeM, shadow));
     }
-    if (parks > 0) steps.Add(_ => GD.Print($"[carparks] chunk {c.Id}: {parks} car parks, {bays} bays, {parked} cars, {lamps.Count} columns, {trees.Values.Sum(t => t.Count)} trees"));
+    if (parks > 0) steps.Add(_ => ChunkStreamer.Log.Post($"[carparks] chunk {c.Id}: {parks} car parks, {bays} bays, {parked} cars, {lamps.Count} columns, {trees.Values.Sum(t => t.Count)} trees"));
   }
 
   static (double E, double N)[] Corners(double[] spot) => CarParks.Corners(spot, CarParks.BayW - 2 * IslandInsetM, CarParks.BayD - 2 * IslandInsetM);

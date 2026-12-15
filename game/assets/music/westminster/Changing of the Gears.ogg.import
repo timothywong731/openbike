@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dwsu3jiorcmov"
+path="res://.godot/imported/Changing of the Gears.ogg-09ec82cd0383cb1c012242e8e70d6fad.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/westminster/Changing of the Gears.ogg"
+dest_files=["res://.godot/imported/Changing of the Gears.ogg-09ec82cd0383cb1c012242e8e70d6fad.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://c5tmpqmsh10vp"
+path="res://.godot/imported/Golden Gears.ogg-c6a17eb4f8df2d3ac69a2b2e31ec80b8.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/Golden Gears.ogg"
+dest_files=["res://.godot/imported/Golden Gears.ogg-c6a17eb4f8df2d3ac69a2b2e31ec80b8.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

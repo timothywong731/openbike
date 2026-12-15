@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bhmwircs0hjbd"
+path="res://.godot/imported/Cobblestone Bounce.ogg-e83b8b6266cbb12c01611830c891826e.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/Cobblestone Bounce.ogg"
+dest_files=["res://.godot/imported/Cobblestone Bounce.ogg-e83b8b6266cbb12c01611830c891826e.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

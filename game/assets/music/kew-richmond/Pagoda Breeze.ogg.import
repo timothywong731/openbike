@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dhqapk7wv81c3"
+path="res://.godot/imported/Pagoda Breeze.ogg-5d3f3c2ce7dbb139d9037dcc998e5809.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/kew-richmond/Pagoda Breeze.ogg"
+dest_files=["res://.godot/imported/Pagoda Breeze.ogg-5d3f3c2ce7dbb139d9037dcc998e5809.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -452,6 +452,6 @@ internal static class RailwayDressing {
     foreach (var (k, l) in insulators)
       steps.Add(p => SceneryBuilder.Multi(p, $"Railways_{c.Id}_{k.Item1}_{k.Item2}_insulators", rk.Insulator, l,
         new Vector3((k.Item1 + .5f) * TileM, 0, (k.Item2 + .5f) * TileM), InsulatorRangeM));
-    if (counts.Count > 0) steps.Add(_ => GD.Print($"[railways] chunk {c.Id}: " + string.Join(", ", counts.Select(kv => $"{kv.Value:0.##} {kv.Key}"))));
+    if (counts.Count > 0) steps.Add(_ => ChunkStreamer.Log.Post($"[railways] chunk {c.Id}: " + string.Join(", ", counts.Select(kv => $"{kv.Value:0.##} {kv.Key}"))));
   }
 }

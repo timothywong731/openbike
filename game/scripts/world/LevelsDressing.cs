@@ -356,11 +356,11 @@ internal static class LevelsDressing {
       var centre = roadLamps.Aggregate(Vector3.Zero, (s, t) => s + t.Origin) / roadLamps.Count;
       steps.Add(p => SceneryBuilder.Multi(p, $"Levels_{c.Id}_road_lamps", kit.Light, roadLamps, centre, RangeM * 2, kit.Detail == 2));
     }
-    if (roadDecks > 0) steps.Add(_ => GD.Print($"[levels] chunk {c.Id}: {roadDecks} road decks, {roadTiles.Values.Sum(a => a.I.Count) / 3} tris, {roadLamps.Count} lamps"));
+    if (roadDecks > 0) steps.Add(_ => ChunkStreamer.Log.Post($"[levels] chunk {c.Id}: {roadDecks} road decks, {roadTiles.Values.Sum(a => a.I.Count) / 3} tris, {roadLamps.Count} lamps"));
     if (tiles.Count == 0 && instances.Count == 0) return;
     // A tile's merged mesh: LOD0 to LodM, cross-fading to the LOD1 there, out to RangeM; its run parts' MultiMeshes (as SceneryBuilder's
     // props: the same switch and range), casting no shadow (thin bars, many of them). Each step's main-thread time goes to the log line,
-    // which the chunk's last step prints: a slow upload shows there without --perf.
+    // which the chunk's last step posts (ChunkStreamer.Log): a slow upload shows there without --perf.
     var shadow = kit.Detail == 2;
     var report = new Dictionary<(int, int), (int Near, int Far, int Draws, int Units, double Ms)>();
     void Note((int, int) k, int near, int far, int draws, int units) {
@@ -388,7 +388,7 @@ internal static class LevelsDressing {
         Timed(k, step);
     }
     var buildMs = worker.Elapsed.TotalMilliseconds;
-    steps.Add(_ => GD.Print($"[levels] chunk {c.Id}: {decks} decks ({piers} piers), {stairs} stairs, {rings} sunken; built {buildMs:0.0} ms; tiles "
+    steps.Add(_ => ChunkStreamer.Log.Post($"[levels] chunk {c.Id}: {decks} decks ({piers} piers), {stairs} stairs, {rings} sunken; built {buildMs:0.0} ms; tiles "
       + "LOD0/LOD1 tris, near-node draw calls, run units, main-thread ms: "
       + string.Join("; ", report.Select(r => $"({r.Key.Item1},{r.Key.Item2}) {r.Value.Near}/{r.Value.Far} tris {r.Value.Draws} draws {r.Value.Units} units {r.Value.Ms:0.00} ms"))));
   }
