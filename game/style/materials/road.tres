@@ -102,7 +102,7 @@ void fragment() {
 		rough = mix(0.72, 1.0, r.roughness);
 		NORMAL = rich_view(VIEW_MATRIX, r.normal);
 	}
-	c = mix(c, vec3(0.80, 0.82, 0.86), weather_snow * 0.3) * (1.0 - 0.45 * weather_wet); // slush on the road; wet asphalt darkens
+	c = mix(c, vec3(0.80, 0.82, 0.86), weather_snow * 0.18) * (1.0 - 0.45 * weather_wet); // slush on the road; wet asphalt darkens
 	ALBEDO = c;
 	EMISSION = c * lift_tint * lift * ground_lift;
 	ROUGHNESS = mix(rough, mix(0.06, 0.4, smoothstep(-0.25, 0.2, variation)), weather_wet); // standing water in the dips
