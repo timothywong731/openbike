@@ -19,6 +19,8 @@ public class StreetRulesTests
         Assert.Equal("railing", StreetRules.ModelFamily("hoop-fence"));
         Assert.Equal("wall", StreetRules.ModelFamily("dwarf-wall-brick-600"));
         Assert.Equal("bin", StreetRules.ModelFamily("street-bin"));
+        Assert.Equal("shelter", StreetRules.ModelFamily("bus-shelter"));
+        Assert.Equal("locker", StreetRules.ModelFamily("parcel-locker-wide"));
         Assert.Null(StreetRules.ModelFamily("pillar-box"));
     }
 
