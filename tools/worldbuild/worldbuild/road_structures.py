@@ -264,8 +264,11 @@ def site_error(site, r):
         return float(np.nanmedian(d)) if np.isfinite(d).any() else float("nan")
     elif site["kind"] in ("underpass", "embankment", "cutting"):
         ref = r["dtm"][a:b]
+    elif site["kind"] == "bump":   # the profile's own residual there, against its running median
+        res = (r["h"] - _median(r["h"], int(BUMP_WIN_M / STEP_M)))[a:b]
+        return float(res[np.argmax(np.abs(res))]) if len(res) else 0.0
     else:
-        return float(site.get("size", 0.0))
+        return float(site.get("grade", 0.0))
     d = h - ref
     return float(d[np.nanargmax(np.abs(d))]) if np.isfinite(d).any() else float("nan")
 
