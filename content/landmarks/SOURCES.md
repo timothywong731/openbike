@@ -547,3 +547,13 @@ Files without an author or licence above (look-only reference): their file pages
 [`_lettering.py`](../../tools/assets/_lettering.py) sets the lettering as glyph outlines extruded to mesh. There are three inscriptions. Fira Sans SemiBold carries "BOOKS", a generic trade word, on the bookshop at 107 Charing Cross Road. Cinzel carries "GWYDYR HOUSE." on Gwydyr House, cut in the Whitehall front's lower band (source: the Commons files named above), and "H FLITCROFT ARCHITECTUS" on the frieze of St Giles in the Fields' west front (entry 1245864, "carved on the entablature"; the [Survey of London](https://www.british-history.ac.uk/survey-london/vol5/pt2/pp127-140) gives the same text). Both fonts are under the SIL Open Font License 1.1, credited in `game/assets/SOURCES.md`. No theatre, brand, operator or civic crest is lettered, and no logos or trade dress are modelled.
 
 Rebuild the models with `tools/assets/build_assets.py palace_tottenham_court_road_landmarks`. [NearbySite](../../src/OpenBike.Core/World/NearbySite.cs) leaves the mapped building in place if a GLB is missing.
+
+## Portcullis House (1.5 Westminster detail)
+
+[`westminster_portcullis_house.py`](../../tools/assets/westminster_portcullis_house.py) replaces the plain district massing of `portcullis-house` with original geometry. The footprint, site and origin are unchanged from the [district plot record](../../tools/assets/districts.json): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) way 256497249 (ODbL; `building:levels` 7). The heights come from the Environment Agency 1 m LiDAR DSM and DTM, tile 530000_179500 (**Contains Environment Agency information © Environment Agency and database right**, Open Government Licence v3.0):
+- the stone face tops out at about 31.5 m OD over Bridge Street's pavement at 6.1-7.5 m;
+- the steep outer roof rises to a flat ridge at 37 m;
+- fourteen chimney peaks stand at 39-40 m, five along Bridge Street and five along the north range at about 15 m spacing, and two more on each end range;
+- four ranges about 13.5 m deep surround a courtyard, which the DSM sees through its glass roof.
+
+The colonnade, stepped sandstone piers, bronze window bays with sloping heads, bronze roof, louvred chimneys and the courtyard's lattice glass roof are stylised, not measured. Bay counts follow a 4.2 m pier spacing. The bronze is a weathered olive patina, so the rich materials read it as metal. No photograph, Street View or 3D Tiles imagery was used.
