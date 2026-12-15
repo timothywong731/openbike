@@ -11,9 +11,9 @@ uniform float shade_lift = 0.6; // the ground's bounce into the shade (road.tres
 uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
 varying vec3 world_p;
 varying vec3 world_n;
-void vertex() { world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+void vertex() { world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD; world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
-	vec3 dpdx = dFdx(world_p), dpdy = dFdy(world_p);
+	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
 	vec2 slab = UV / vec2(0.62, 0.87);
 	slab.y += mod(floor(slab.x), 2.0) * 0.5;
 	vec2 edge = abs(fract(slab) - 0.5);
@@ -25,9 +25,9 @@ void fragment() {
 	float kerb = smoothstep(0.00, 0.19, UV.x) - smoothstep(0.17, 0.28, UV.x);
 	ALBEDO = stone * (1.0 + grain * 0.22 + shade * .24 * far_fade - joint * .29 + kerb * .11);
 	ROUGHNESS = 0.93;
-	if (rich_in(world_p)) { // the rich-materials pilot: scanned York flags for the drawn ones, their relief
+	if (rich_on) { // rich materials (Ultra): scanned York flags for the drawn ones, their relief
 		vec3 n = normalize(world_n);
-		Rich r = rich_layer(RICH_PAVING, world_p, n, dpdx, dpdy, CAMERA_POSITION_WORLD, 1.0, stone * (1.0 + grain * 0.22 + kerb * .11), 0.8);
+		Rich r = rich_layer(RICH_PAVING, rich_rel, n, dpdx, dpdy, CAMERA_POSITION_WORLD, 1.0, stone * (1.0 + grain * 0.22 + kerb * .11), 0.8);
 		ALBEDO = r.albedo;
 		ROUGHNESS = mix(0.75, 1.0, r.roughness);
 		NORMAL = rich_view(VIEW_MATRIX, r.normal);

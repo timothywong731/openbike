@@ -34,6 +34,7 @@ public partial class RegentsDressing : Node3D {
     var origin = Origin ?? (App.I.World.World.Origin.E, App.I.World.World.Origin.N);
     var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/regents_stucco.gdshader") };
     material.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
+    RichMaterials.Bind(material);
     foreach (var s in set.Sites) {
       AssetLibrary.CheckAbandon();
       var at = WorldFrame.ToLocal(s.E, s.N, 0, origin.E, origin.N);

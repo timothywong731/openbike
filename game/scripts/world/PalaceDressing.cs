@@ -32,7 +32,7 @@ public partial class PalaceDressing : Node3D {
       if (name == "palace-furniture") furniture = model;
       if (name == "victoria-memorial") memorial = model;
       foreach (var mesh in model.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>()) {
-        HeritageDressing.StoneFinish(mesh, RichMaterials.On); // the Palace is in the pilot corridor
+        HeritageDressing.StoneFinish(mesh);
         mesh.VisibilityRangeEnd = name == "palace-furniture" ? 650 : 1500;
         mesh.VisibilityRangeEndMargin = 50;
         mesh.VisibilityRangeFadeMode = GeometryInstance3D.VisibilityRangeFadeModeEnum.Self;

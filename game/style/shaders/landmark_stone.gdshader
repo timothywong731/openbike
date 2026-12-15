@@ -10,18 +10,18 @@ varying vec3 world_normal;
 varying float base_y;
 
 void vertex() {
-	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD;
 	world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	base_y = MODEL_MATRIX[3].y;
 }
 
 void fragment() {
-	vec3 dpdx = dFdx(world_p), dpdy = dFdy(world_p);
-	if (rich_in(world_p)) {
-		// the pilot: the scan's courses replace the drawn joints (rich.gdshaderinc)
+	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
+	if (rich_on) {
+		// rich materials: the scan's courses replace the drawn joints (rich.gdshaderinc)
 		vec3 wn = normalize(world_normal);
 		int k = paving ? RICH_PAVING : brick ? RICH_BRICK : max(rich_class(stone * COLOR.rgb, wn, false), RICH_STONE); // roofs: slate, lead
-		Rich r = rich_layer(k, world_p, wn, dpdx, dpdy, CAMERA_POSITION_WORLD, k == RICH_STONE ? 1.35 : 1.0, stone * COLOR.rgb, 1.0);
+		Rich r = rich_layer(k, rich_rel, wn, dpdx, dpdy, CAMERA_POSITION_WORLD, k == RICH_STONE ? 1.35 : 1.0, stone * COLOR.rgb, 1.0);
 		ALBEDO = rich_weather(mix(stone * COLOR.rgb, r.albedo, 0.8), world_p, wn, world_p.y - base_y, r.cavity, 1.0, 0.0, detail, paving ? 0.6 : 1.0);
 		NORMAL = rich_view(VIEW_MATRIX, r.normal);
 		ROUGHNESS = mix(0.66, 0.98, r.roughness);

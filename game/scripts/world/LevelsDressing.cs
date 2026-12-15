@@ -63,8 +63,10 @@ internal static class LevelsDressing {
     if (parts.Count == 0) return null;
     var finish = Math.Max(0, mats.FindIndex(m => m.ResourceName == "London Finish"));
     parts[Box] = BoxPart(mats.Count, finish);
+    var all = mats.ToArray();
+    RichMaterials.Structure(all, finish); // the decks', piers' and walls' concrete and stone (Ultra)
     var runs = RunNames.Where(urban.ContainsKey).ToDictionary(n => n, n => MakeRun(urban[n], urban.GetValueOrDefault(n + "-lod1") ?? urban[n]));
-    return new(parts, [.. mats], finish, runs);
+    return new(parts, all, finish, runs);
   }
 
   /// <summary>Surfaces of one material joined (a part has two or three at most).</summary>

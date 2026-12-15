@@ -66,7 +66,9 @@ internal static class RoadStructuresDressing {
     if (parts.Count == 0) return null;
     var finish = mats.FindIndex(m => m.ResourceName == "London Finish");
     if (finish < 0) { mats.Add(SceneryBuilder.KitMat); finish = mats.Count - 1; }
-    return new(parts, [.. mats], finish);
+    var all = mats.ToArray();
+    RichMaterials.Structure(all, finish); // brick, concrete and stone parapets, viaducts and walls (Ultra)
+    return new(parts, all, finish);
   }
 
   internal sealed class Acc {

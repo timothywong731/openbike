@@ -33,7 +33,7 @@ renderer/rendering_method="forward_plus"
 
 [shader_globals]
 
-rich_box={
-"type": "vec4",
-"value": Vector4(1, 1, 0, 0)
+rich_on={
+"type": "bool",
+"value": false
 }

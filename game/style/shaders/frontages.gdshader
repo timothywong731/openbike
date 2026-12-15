@@ -28,7 +28,7 @@ void vertex() {
 			VERTEX = vec3(0.0);
 		}
 	}
-	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD;
 	world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	base_y = MODEL_MATRIX[3].y; // the bay's foot
 }
@@ -51,8 +51,8 @@ vec3 fascia(float id) {
 void fragment() {
 	vec3 c = COLOR.rgb;
 	float finish = UV2.x;
-	vec3 dpdx = dFdx(world_p), dpdy = dFdy(world_p);
-	bool rich = rich_in(world_p); // the rich-materials pilot (rich.gdshaderinc)
+	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
+	bool rich = rich_on; // rich materials (rich.gdshaderinc)
 	ROUGHNESS = 0.83;
 	SPECULAR = 0.28;
 	if (finish < 0.17) {
@@ -105,7 +105,7 @@ void fragment() {
 			// the scan's courses for the drawn ones: the tint without its mortar, then relief and weathering
 			vec3 tint = COLOR.rgb * (brick ? mix(vec3(0.79, 0.88, 1.08), vec3(1.12, 1.04, 0.83), variation.r) : mix(vec3(0.92, 0.94, 1.04), vec3(1.09, 1.02, 0.91), variation.r));
 			vec3 wn = normalize(world_n);
-			Rich r = rich_layer(brick ? RICH_BRICK : RICH_STONE, world_p, wn, dpdx, dpdy, CAMERA_POSITION_WORLD, brick ? 1.0 : 1.35, tint * (1.0 + patch * 0.2), 1.0);
+			Rich r = rich_layer(brick ? RICH_BRICK : RICH_STONE, rich_rel, wn, dpdx, dpdy, CAMERA_POSITION_WORLD, brick ? 1.0 : 1.35, tint * (1.0 + patch * 0.2), 1.0);
 			c = rich_weather(r.albedo, world_p, wn, world_p.y - base_y, r.cavity, 1.0, 0.0, detail, 1.0);
 			NORMAL = rich_view(VIEW_MATRIX, r.normal);
 			ROUGHNESS = mix(0.66, 0.98, r.roughness);
