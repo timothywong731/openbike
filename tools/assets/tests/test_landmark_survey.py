@@ -103,7 +103,7 @@ def test_split_id_kept_as_string(world):
 
 def test_keys_superset_of_districts(world):
     d = json.loads((Path(ls.__file__).parent / "districts.json").read_text(encoding="utf-8"))
-    keys = set().union(*(p.keys() for p in d.values())) - {"front"}   # front: optional, only some plots, set by hand
+    keys = set().union(*(p.keys() for p in d.values())) - {"front", "budget"}   # front, budget: optional, only some plots, set by hand
     assert keys <= ls.survey_site("a", ["osm-1"], world, Stub()).keys()
     assert ls.survey_site("a", ["osm-1"], world, Stub())["wall"] == "brick"
     assert ls.survey_site("a", ["osm-1"], world, Stub(), wall="clay")["wall"] == "clay"
