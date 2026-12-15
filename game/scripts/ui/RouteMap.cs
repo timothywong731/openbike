@@ -51,6 +51,8 @@ public partial class RouteMap : Control {
 
   /// <summary>Every route's line when not selected or hovered (the roam map tints them orange).</summary>
   protected Color RouteInk { get; init; } = Other;
+  /// <summary>Their width in pixels (the roam map's are thinner, so the Thames shows beside the Embankment's).</summary>
+  protected float RouteWidth { get; init; } = 4;
   /// <summary>How far in the view is: 1 is the whole network.</summary>
   protected double ZoomLevel => _home.PxPerM > 0 ? _view.PxPerM / _home.PxPerM : 1;
   protected MapView View => _view;
@@ -332,7 +334,7 @@ public partial class RouteMap : Control {
     if (_m is not { } m) return;
     var sel = _sel >= 0 ? m.RouteRoads[_sel] : [];
     var hov = _hover >= 0 && _hover != _sel ? m.RouteRoads[_hover] : [];
-    foreach (var id in m.RouteRoads.SelectMany(r => r).Distinct().Except(sel).Except(hov)) c.DrawPolyline(Line(id), RouteInk, 4, true);
+    foreach (var id in m.RouteRoads.SelectMany(r => r).Distinct().Except(sel).Except(hov)) c.DrawPolyline(Line(id), RouteInk, RouteWidth, true);
     foreach (var id in hov.Except(sel)) c.DrawPolyline(Line(id), Colors.White, 6, true);
     if (_sel < 0) return;
     var lines = sel.Select(Line).ToArray();

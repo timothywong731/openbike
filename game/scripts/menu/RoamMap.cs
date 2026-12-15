@@ -23,7 +23,7 @@ public partial class RoamMap : RouteMap {
   Tween? _pulseTween;
 
   public RoamMap() {
-    RouteInk = new Color(Ui.Orange, 0.78f); ContextLabels = false; MaxZoomLevel = 30; // in to single landmarks
+    RouteInk = new Color(Ui.Orange, 0.78f); RouteWidth = 2.5f; ContextLabels = false; MaxZoomLevel = 30; // in to single landmarks
     _pinLayer.Draw += DrawPins; AddChild(_pinLayer);
     _pulse.Draw += () => { _pulse.DrawArc(Vector2.Zero, 10, 0, Mathf.Tau, 40, Ui.Orange, 3, true); };
     _pulse.Visible = false; AddChild(_pulse);
@@ -124,9 +124,12 @@ public partial class RoamMap : RouteMap {
     }
     var boxes = marks.Select(m => new ScreenBox(m.P.X - m.R - 1, m.P.Y - m.R - 1, m.P.X + m.R + 1, m.P.Y + m.R + 1)).ToList();
     var corner = new[] { new ScreenBox(_osm.Position.X, _osm.Position.Y, Size.X, Size.Y), new ScreenBox(_reset.Position.X - 4, 0, Size.X, _reset.Position.Y + _reset.Size.Y + 4) };
-    // The picked and hovered pins' names first, over any pin; the rest clear of them, the pins, the credit and the reset button.
-    var first = LabelLayout.Place(want[..lead], Size.X, Size.Y, corner, [], 0);
+    // The picked and hovered pins' names first, clear of the pins where they can be, else over them; the rest clear of them, the pins,
+    // the credit and the reset button.
     boxes.AddRange(corner);
+    var clear = LabelLayout.Place(want[..lead], Size.X, Size.Y, boxes, [], 0);
+    var over = LabelLayout.Place(want[..lead], Size.X, Size.Y, corner, [], 0);
+    var first = clear.Select((q, i) => q ?? over[i]).ToArray();
     boxes.AddRange(first.Select((q, i) => q is { } c ? new ScreenBox(c.X - want[i].W / 2, c.Y - want[i].H / 2, c.X + want[i].W / 2, c.Y + want[i].H / 2) : default));
     var at = first.Concat(LabelLayout.Place(want[lead..], Size.X, Size.Y, boxes, [], 0)).ToArray();
 
