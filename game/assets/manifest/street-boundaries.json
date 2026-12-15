@@ -1,0 +1,31 @@
+{
+  "dir": "res://assets/models/street/",
+  "assets": [
+    { "name": "fence-closeboard", "lod1": true, "kit_row": 29 },
+    { "name": "fence-closeboard-1200", "lod1": true, "kit_row": 29 },
+    { "name": "fence-closeboard-concrete", "lod1": true, "kit_row": 29 },
+    { "name": "fence-closeboard-trellis", "lod1": true, "kit_row": 29 },
+    { "name": "fence-palisade", "lod1": true, "kit_row": 29 },
+    { "name": "fence-chainlink", "lod1": true, "kit_row": 29 },
+    { "name": "fence-chainlink-barbed", "lod1": true, "kit_row": 29 },
+    { "name": "fence-weldmesh", "lod1": true, "kit_row": 29 },
+    { "name": "fence-weldmesh-1800", "lod1": true, "kit_row": 29 },
+    { "name": "fence-bowtop", "lod1": true, "kit_row": 29 },
+    { "name": "front-hedge-privet", "lod1": true, "kit_row": 29 },
+    { "name": "front-hedge-laurel", "lod1": true, "kit_row": 29 },
+    { "name": "dwarf-wall-brick-600", "lod1": true, "kit_row": 30 },
+    { "name": "dwarf-wall-brick-900", "lod1": true, "kit_row": 30 },
+    { "name": "dwarf-wall-saddle-600", "lod1": true, "kit_row": 30 },
+    { "name": "dwarf-wall-saddle-900", "lod1": true, "kit_row": 30 },
+    { "name": "dwarf-wall-flat-600", "lod1": true, "kit_row": 30 },
+    { "name": "dwarf-wall-flat-900", "lod1": true, "kit_row": 30 },
+    { "name": "wall-pier", "lod1": true, "kit_row": 30 },
+    { "name": "wall-pier-ball", "lod1": true, "kit_row": 30 },
+    { "name": "railing-on-wall", "lod1": true, "kit_row": 30 },
+    { "name": "railing-on-wall-fleur", "lod1": true, "kit_row": 30 },
+    { "name": "railing-on-wall-plain", "lod1": true, "kit_row": 30 },
+    { "name": "brick-wall-tall", "lod1": true, "kit_row": 30 },
+    { "name": "stone-parapet", "lod1": true, "kit_row": 30 },
+    { "name": "stone-parapet-plain", "lod1": true, "kit_row": 30 }
+  ]
+}

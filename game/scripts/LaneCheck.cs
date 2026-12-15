@@ -20,7 +20,7 @@ namespace OpenBike;
 /// Tilted, a warning only: every placed prop (bench, bin, lamp, bollard, sign) whose up axis leans (up . Y &lt; 0.99), on or off a road.</summary>
 public partial class LaneCheck : Node3D {
   const float CellM = 8;
-  const double HalfM = 1.9, TurnM = 6; // the corridor either side of a centreline; how far into each road a junction turn is walked
+  const double HalfM = 1.9; // the corridor either side of a centreline (junction turns: LaneCorridor.Turns)
 
   public sealed record Violation(string route, double metres, string node, string mesh, double e, double n, double h);
   public sealed record Tilt(string area, string node, string mesh, double e, double n, double upY);
@@ -48,21 +48,8 @@ public partial class LaneCheck : Node3D {
   /// <summary>Every graph edge, and at every node each turn between two of its roads: TurnM in on one, TurnM out on the other.</summary>
   static List<Path> NetworkPaths(RoadGraph g, Origin o) {
     static (double, double, double) P(TrackSample s) => (s.E, s.N, s.H);
-    var paths = g.Edges.Values.Select(e => MakePath("edge:" + e.Id, e.Points.Select(P), o)).ToList();
-    // the points within TurnM of an edge's end, ordered towards it
-    static IEnumerable<TrackSample> Into(GraphEdge e, bool atTo) {
-      IReadOnlyList<TrackSample> pts = atTo ? e.Points : [.. e.Points.Reverse()];
-      var from = pts.Count - 1;
-      for (var d = 0.0; from > 0 && d < TurnM; from--) d += double.Hypot(pts[from].E - pts[from - 1].E, pts[from].N - pts[from - 1].N);
-      return pts.Skip(from);
-    }
-    foreach (var node in g.Nodes.Keys) {
-      var ends = g.Edges.Values.SelectMany(e => new[] { (e, atTo: false), (e, atTo: true) }).Where(x => (x.atTo ? x.e.To : x.e.From) == node).ToList();
-      for (var i = 0; i < ends.Count; i++)
-        for (var j = i + 1; j < ends.Count; j++)
-          paths.Add(MakePath($"turn:{node}:{ends[i].e.Id}>{ends[j].e.Id}", Into(ends[i].e, ends[i].atTo).Concat(Into(ends[j].e, ends[j].atTo).Reverse()).Select(P), o));
-    }
-    return paths;
+    return [.. g.Edges.Values.Select(e => MakePath("edge:" + e.Id, e.Points.Select(P), o)),
+      .. LaneCorridor.Turns(g.Edges.Values).Select(t => MakePath(t.Name, t.Points.Select(P), o))];   // the placement guard's turns too
   }
 
   public static async Task Run(Node host, string reportPath) {

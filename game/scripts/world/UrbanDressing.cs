@@ -163,7 +163,7 @@ internal static class UrbanDressing {
       var street = LondonFrontages.IsRoad(edge.Id);
       var oxford = edge.BaseId == "oxford-street";
       var pavementWidth = oxford ? 5.55f : 4.65f;
-      double Half(double d) => (mall && kit.WideMall ? NearbySite.MallWidth(edge.WidthM, d) : edge.WidthM) / 2;
+      double Half(double d) => (mall && kit.WideMall ? NearbySite.MallWidth(edge.WidthM, edge.BaseOffsetM + d) : edge.WidthM) / 2;
       (double E, double N) KerbPoint(int index, int side, double extra = 0) {
         var here = edge.Points[index];
         var before = edge.Points[Math.Max(0, index - 1)];
@@ -184,7 +184,7 @@ internal static class UrbanDressing {
         de /= segment;
         dn /= segment;
         var mid = (a.RoadOffsetM + b.RoadOffsetM) / 2;
-        var edgeDressed = NearbySite.DressEdge(edge.Id, mid, edge.LengthM) && !NearbySite.PalaceRoadEdge(edge.Id, mid, kit.Palace);
+        var edgeDressed = NearbySite.DressEdge(edge.Id, mid, edge.LengthM) && !NearbySite.PalaceRoadEdge(edge.Id, edge.BaseOffsetM + mid, kit.Palace);
         var flag = mall && nextFlag < b.RoadOffsetM;
         var drain = nextDrain < b.RoadOffsetM;
         var bollard = nextBollard < b.RoadOffsetM;

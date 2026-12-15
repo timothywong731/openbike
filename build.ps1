@@ -1,6 +1,6 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and
 # london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.3.0',
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.4.0',
       [switch]$Sign, [string]$SigningThumbprint = $env:OPENBIKE_SIGNING_THUMBPRINT)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -44,19 +44,28 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
     Run '.venv/Scripts/python' @('-m', 'worldbuild.overview', 'london_p1', '--out', '../../game/world_data/london_p1') # the route picker's map
     Run '.venv/Scripts/python' @('-m', 'worldbuild.markings', 'london_p1', '--out', '../../game/world_data/london_p1') # road markings and kerbs
     Run '.venv/Scripts/python' @('-m', 'worldbuild.street_furniture', 'london_p1', '--out', '../../game/world_data/london_p1') # post boxes, bus stops, signs
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.boundaries', 'london_p1', '--out', '../../game/world_data/london_p1') # typed fences, walls, front gardens (1.4)
     Run '.venv/Scripts/python' @('-m', 'worldbuild.parkkit', 'london_p1', '--out', '../../game/world_data/london_p1') # park and street kit (D P2)
     Run '.venv/Scripts/python' @('-m', 'worldbuild.facades', 'london_p1', '--out', '../../game/world_data/london_p1') # facade styles (F2)
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.levels', 'london_p1', '--out', '../../game/world_data/london_p1') # raised decks, stairs, sunken squares (W4), flyovers
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.car_parks', 'london_p1', '--out', '../../game/world_data/london_p1') # surface car parks (1.4)
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.road_structures', 'london_p1', '--out', '../../game/world_data/london_p1') # decks, bridges over, walls, barriers (1.4)
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.railways', 'london_p1', '--out', '../../game/world_data/london_p1') # railways, platforms, the track bed (1.4; after road_structures: its spans carry the rails)
   } finally { Pop-Location }
 }
 # game/world_data is gitignored: a checkout without it would export a game that silently falls back to the
 # single loop (no London) with no world life, or a route map with no London around the routes, so a missing file stops the build.
 # (The game itself still runs without overview.json, showing the roads alone, without markings.json, with the 0.11 shader lines and
 # kerbs, without vegetation.json, with no OSM hedges, beds or garden squares and species by place alone, without street_furniture.json,
-# with no post boxes, bus stops, cycle docks or signs, or without park_kit.json, with no kiosks, bandstands, fountains or telephone kiosks;
-# the release must not.)
+# with no post boxes, bus stops, cycle docks or signs, without park_kit.json, with no kiosks, bandstands, fountains or telephone kiosks, or
+# without levels.json, with no raised decks, stairs or sunken-square walls and balustrades (the chunks' lowered ground stays) and the
+# flyovers on the ground, or without car_parks.json, with no car parks' asphalt, bays, islands or parked cars, or without
+# road_structures.json, with its ridden bridges floating and no barriers, or without boundaries.json, with no typed fences, walls or
+# front gardens, or without railways.json, with no track, platforms or viaducts; the release must not.)
 $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_park/lanes.json', 'regents_park/poi.json', 'regents_park/vegetation.json',
   'london_p1/graph.json', 'london_p1/routes.json', 'london_p1/chunks/index.json', 'london_p1/overview.json', 'london_p1/markings.json', 'london_p1/vegetation.json',
-  'london_p1/street_furniture.json', 'london_p1/park_kit.json', 'london_p1/facades.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
+  'london_p1/street_furniture.json', 'london_p1/park_kit.json', 'london_p1/facades.json', 'london_p1/levels.json',
+  'london_p1/car_parks.json', 'london_p1/road_structures.json', 'london_p1/boundaries.json', 'london_p1/railways.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
 # The music and sound effects are in the repository (README, Licence): missing ones mean a broken checkout, not an optional extra.
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { throw 'game/assets/music has no tracks' }

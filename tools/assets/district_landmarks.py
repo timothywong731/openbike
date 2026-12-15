@@ -13,6 +13,7 @@ import bpy
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+from _lettering import inscription
 from city_landmarks import export, lathe, prism, rod, slab_y
 from urban import COLORS, MATERIALS, KitMesh, linear, make_material
 
@@ -26,36 +27,6 @@ PALETTE = {
     "white": "fff9e6", "leaf": "386544", "light": "ffdc98",
 }
 PLOTS = json.loads((HERE / "districts.json").read_bytes())
-
-# A small set of raised, single-stroke capitals on a 3 by 5 grid.
-LETTERS = {
-    "A": "c1e 68", "B": "c01576 68bdc", "C": "2039ce", "D": "c015bdc",
-    "E": "20ce 67", "F": "20c 67", "G": "2039cde87", "H": "0c 2e 68", "I": "02 1d ce",
-    "J": "02 2bda", "K": "0c 26e", "L": "0ce", "M": "c042e", "N": "c0e2",
-    "O": "139db51", "P": "c01576", "Q": "139db51 7e", "R": "c01576 7e",
-    "S": "20368bec", "T": "02 1d", "U": "09db2", "V": "0d2", "W": "0c7e2",
-    "X": "0e 2c", "Y": "072 7d", "Z": "02ce", "1": "31d", "0": "139db51",
-}
-
-
-def inscription(m, words, width, y, z, color, x=0):
-    """Stroke ends overlap the fascia. Depth steps keep intersections clean."""
-    u = min(width / (len(words)*3.7), .24)
-    for j, ch in enumerate(words):
-        for chain in LETTERS.get(ch, "").split():
-            for i, (a, b) in enumerate(zip(chain, chain[1:])):
-                def end(v):
-                    r, c = divmod(int(v, 16), 3)
-                    return x + (c-1 + 3.7*(j-(len(words)-1)/2))*u, z+(2-r)*u
-                ax, az = end(a)
-                bx, bz = end(b)
-                t = math.atan2(bz-az, bx-ax)
-                radius = (.26 + .057*(i%3) + .119*LETTERS[ch].split().index(chain))*u
-                h, k = radius*math.cos(t), radius*math.sin(t)
-                section = [(ax-h-k, az+h-k), (ax-h+k, az-h-k), (bx+h+k, bz-h+k), (bx+h-k, bz+h+k)]
-                layer = (.004 * i + .035 * LETTERS[ch].split().index(chain))
-                slab_y(m, section, y-.04-layer, y+.03+layer, color)
-
 
 def dome(m, x, y, z, radius, high, color="copper", sides=12):
     r = radius
@@ -96,12 +67,12 @@ def colonnade(m, w, depth, z, h, n, far):
     pediment(m, 0, -depth-.55, z+h+.49, w+1.6, .18*w)
 
 
-def canopy(m, label, w, h, far, color="wine"):
+def canopy(m, label, w, h, far, color="wine", font="sans"):
     m.box(0, -1.23, h-.3, w, 2.95, .44, "bronze", .15)
     m.box(0, -2.58, h-.22, w+.14, .5, 1.48, color, .08)
     m.box(0, -2.59, h+1.17, w+.3, .56, .19, "gold")
     if not far:
-        inscription(m, label, w*.92, -2.83, h+.51, "white")
+        inscription(m, label, w*.92, -2.83, h+.51, "white", font=font)
         for s in (-1, 1):
             rod(m, (s*w*.4, .06, h+2.64), (s*w*.4, -2.5, h+.67), .063, "iron")
         for j in range(int(w*2)):
@@ -207,7 +178,7 @@ def entrance(m, name, p, w, far):
             for j in range(3):
                 m.box(0, .49, t-.7+j*1.25, w*(.86-.16*j), 3-j*.21, 1.55, "cream")
             if not far:
-                inscription(m, label, w*.63, -1.01, t+.09, paint)
+                inscription(m, label, w*.63, -1.01, t+.18, paint, font="sans")   # clear of the gold piers' tops
                 for j in (-2, -1, 0, 1, 2):
                     m.box(j*1.78, -.36, z+5.32, .45, 1.55, t-z-5.65, "gold")
     elif name in {"ealing-common-station", "bush-market-station"}:
@@ -226,8 +197,9 @@ def entrance(m, name, p, w, far):
         m.box(0, 1.87, t-1.43, w1, 5.04, 2.37, "clay")
         pediment(m, 0, -.79, t+.78, w1+.8, 2.94)
         if not far and name=="acton-town-hall":
-            m.box(0, -1.86, z+5.9, 12.3, .47, 1.48, "navy")
-            inscription(m, "ACTON TOWN HALL", 11.96, -2.095, z+6.63, "gold")
+            hp = (t-z)*.38   # on the portico's frieze, between the capitals and the pediment, where nothing hides it
+            m.box(0, -2.2, z+hp-.4, w1*.85+1.1, .2, .84, "navy")
+            inscription(m, "ACTON TOWN HALL", w1*.85, -2.32, z+hp+.02, "gold", cap=.55)
         if name=="hammersmith-library":
             dome(m, 0, 3, t+.82, 3.05, 4.6)
         else:
@@ -237,7 +209,7 @@ def entrance(m, name, p, w, far):
     elif name in {"mansion-house", "gunnersbury-mansion", "methodist-hall"}:
         colonnade(m, min(w*.81, 24), 3.83, z+.5, (t-z)*.94, 6, far)
     elif name == "barkers":
-        canopy(m, "BARKERS", 19, z+4.16, far, "jade")
+        canopy(m, "DEPARTMENT STORE", 19, z+4.16, far, "jade")
         for j in (-1, 0, 1):
             m.box(j*5.5, 1.3, z+6, 5.24, 5.1, t-z+(.7 if j else 2.8), "copper", .67)
             for u in (-1, 0, 1):
@@ -297,7 +269,7 @@ def entrance(m, name, p, w, far):
         m.box(0, -2.67, z+5.72, 24, 7.7, .78, "silver", 1)
         m.box(0, -6.05, z+2.87, 15, .47, 1.75, "navy")
         if not far:
-            inscription(m, "NEW SCOTLAND YARD", 14, -6.285, z+3.73, "white")
+            inscription(m, "NEW SCOTLAND YARD", 14, -6.285, z+3.73, "white", font="sans")
     elif name == "staple-inn":
         for s in (-1, 1):
             x = s*w*.25
@@ -416,7 +388,7 @@ def gates(m, far):
     m.box(.18,5.5,5.71,.22,3.24,.69,"white")
     if not far:
         start=len(m.verts)
-        inscription(m,"DOWNING STREET",3.15,-.29,6.09,"black")
+        inscription(m,"DOWNING STREET",3.15,-.29,6.09,"black",font="sans")
         m.verts[start:]=[(-y,5.5+x,z) for x,y,z in m.verts[start:]]
 
 
@@ -462,5 +434,5 @@ if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     for name, plot in PLOTS.items():
         if not only or name in only:
-            budget = 22000 if name in ("foreign-office", "defence-main") else 15000
+            budget = 22000 if name in ("foreign-office", "defence-main") else 15500 if name == "quadrant-north" else 15000
             export(name, build(name, plot, False), budget, 0)

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b85f1otwdpaeg"
+path="res://.godot/imported/Sunbeam Spin.ogg-a4e31307943bd6123524ed4b79ef7f80.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/Sunbeam Spin.ogg"
+dest_files=["res://.godot/imported/Sunbeam Spin.ogg-a4e31307943bd6123524ed4b79ef7f80.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

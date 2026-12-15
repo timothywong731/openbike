@@ -13,7 +13,7 @@ from shapely import contains_xy, make_valid
 from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
 from shapely.ops import unary_union
 
-from . import buildings, chunks, elevation, landcover, life, lidar, network, osm as osmmod, pads, rides as ridesmod, scatter
+from . import buildings, chunks, elevation, landcover, life, lidar, network, os_buildings, osm as osmmod, pads, rides as ridesmod, road_structures, scatter, street_trees, woodland
 from .geo import road_points, wgs84_to_bng
 from .roads import NON_ROAD, chain_loop, measured_widths, orient_clockwise, resample, smooth_loop, start_near
 
@@ -22,6 +22,7 @@ RIDE_MARGIN_M = 2000.0   # the rides' routing ways reach this far round their pi
 DUPLICATE_M = 25.0   # a way named like a network road and lying wholly this close to it is that road's other carriageway
 ATTRIBUTION = ["© OpenStreetMap contributors (ODbL)",
                "Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0"]
+NETWORK_ATTRIBUTION = ATTRIBUTION + [os_buildings.ATTRIBUTION, street_trees.ATTRIBUTION, street_trees.ATTRIBUTION_CANOPY]   # the network's infill: OS buildings, borough trees
 
 
 def _tiles(pattern, bbox):
@@ -111,14 +112,15 @@ def _water(osm, dtm, bbox, tiles=None):
     return out
 
 
-def _level(dtm, bbox, roads, water, osm):
+def _level(dtm, bbox, roads, water, osm, sunken=False):
     """Levels the area's terrain pads (pads.py) into its DTM, clear of the ridden carriageways' burn reach (roads: [(centreline
     points, width_m)]) and the water, so the routes' heights and the lakes' levels never change, and never raising the ground
-    against another building (osm's). Returns (the pads' regions and base blends, the buildings): chunks.bed never raises the
-    ground in either (within elevation.OTHERS_M of a building)."""
+    against another building (osm's). sunken: a network area also drops osm's sunken squares to their floors (levels.py; the game
+    walls them from levels.json, which only a network area has). Returns (the pads' regions and base blends, the buildings):
+    chunks.bed never raises the ground in either (within elevation.OTHERS_M of a building)."""
     keep_out = unary_union([LineString([q[:2] for q in p]).buffer(w / 2 + 2.0) for p, w in roads] + [Polygon(x["polygon"]) for x in water])
     blds = [make_valid(g) for t, g, _ in osmmod.polygons(osm) if "building" in t]
-    pl, others = pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy), blds)
+    pl, others = pads.area_pads(bbox, lambda xy: elevation.sample(dtm, xy), blds, osm if sunken else None, [p for p, _ in roads])
     elevation.level(dtm, pl, keep_out=keep_out, others=others)
     return unary_union([r[0].buffer(r[2]) for r in pl]), unary_union(blds)
 
@@ -260,6 +262,17 @@ def network_roads(area, cfg):
     return osm, lines, roads, plan
 
 
+def network_greenery(area, bbox, osm):
+    """The area's greenery layer (osm.GREENERY_QUERY's polygons) plus its tree rows' trees (woodland.row_nodes, off osm's trees: OSM's
+    and the boroughs'): what the network's chunks index beside osm. vegetation.py takes the same."""
+    layer = osmmod.fetch_area(area, bbox, ROOT / "data" / "raw", "_greenery", osmmod.GREENERY_QUERY)
+    mapped = [el for el in osm["elements"] if el["type"] == "node" and el.get("tags", {}).get("natural") == "tree"]
+    xy = np.column_stack(wgs84_to_bng(np.array([el["lat"] for el in mapped]), np.array([el["lon"] for el in mapped]))) if mapped else []
+    rows = woodland.row_nodes(layer, xy)
+    print(f"tree rows: {len(rows)} trees along OSM's tree rows where no tree is mapped")
+    return {"elements": woodland.polygons_only(layer)["elements"] + rows}
+
+
 def _build_network(area, cfg, out):
     """graph.json, routes.json and chunks/<cx>_<cz>/ for the roads in cfg; LiDAR only along the road corridors."""
     t0 = time.monotonic()
@@ -273,20 +286,28 @@ def _build_network(area, cfg, out):
     dtm = _tiles(str(ROOT / cfg["lidar"]["dtm"]), bbox)
     dsm = _tiles(str(ROOT / cfg["lidar"]["dsm"]), bbox)
     turns = plan.uturns if plan else []
+    dtm_at, dsm_at = (lambda xy: elevation.sample(dtm, xy)), (lambda xy: elevation.sample(dsm, xy))
     if plan:
-        own = ridesmod.heights(plan, lambda xy: elevation.sample(dtm, xy))
+        own = ridesmod.heights(plan, dtm_at, dsm_at)
         roads = [{**r, "heights": own[r["id"]]} if r["id"] in own else r for r in roads]
-    nodes, edges = network.graph(roads, lambda pts, closed, fill_m: elevation.profile(dtm, pts, closed, fill_m=fill_m), stops=turns)
+
+    def heights(pts, closed, fill_m):   # the configured roads: the smoothed DTM, its LiDAR decks raised (road_structures.refine)
+        h = elevation.profile(dtm, pts, closed, fill_m=fill_m)
+        return road_structures.refine(h, dtm_at(pts), road_structures.across(dsm_at, pts), road_structures.fitted(pts))[0]
+    nodes, edges = network.graph(roads, heights, stops=turns)
     network.mark_uturns(nodes, cfg["network"].get("uturn", []) + turns)
     routes = network.routes(cfg["routes"], nodes, edges) + (ridesmod.routes(plan, nodes, edges) if plan else [])
     ids = chunks.tiles(corridor)
     water = _water(osm, dtm, bbox, [tuple(map(int, cid.split("_"))) for cid in ids])
-    held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm)
+    held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm,
+                         sunken=True)
 
     names = {r["id"]: set(r["osm_names"]) for r in roads}
     side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
     along = network.alongside(lines, roads)      # the car road a ridden track is named after: an open road, no barrier
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
+    with_borough = {"elements": osm["elements"] + street_trees.nodes(osm, net)}   # + borough trees where OSM has none
+    greenery = network_greenery(area, bbox, with_borough)
     xyz = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in edges]
     parking = {"elements": [el for el in osm["elements"] if el["type"] == "way" and any(k.startswith("parking") for k in el.get("tags", {}))]}
     pav, onc, bays = chunks.edge_life(parking, edges, names, {r["id"] for r in roads if not r.get("parking", True)},
@@ -294,15 +315,16 @@ def _build_network(area, cfg, out):
     centres = [(LineString([q[:2] for q in p]), e["widthM"]) for p, e in zip(xyz, edges)]
     routed_ids = {r["id"] for r in roads if r.get("routed")}
     shared = {
-        "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": ATTRIBUTION,
-        "index": chunks.index(osm), "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
+        "area": area, "origin": {"e": cfg["origin"][0], "n": cfg["origin"][1]}, "attribution": NETWORK_ATTRIBUTION,
+        "index": chunks.index({"elements": with_borough["elements"] + greenery["elements"]}),   # + the greens MAIN_QUERY leaves out and the rows' trees
+        "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
         # arches only on the configured roads: a ride's road clips corner buildings (no arch: not drawn, as any in the corridor), and the
         # passages it takes (Air Street under the Quadrant, Tower Bridge's towers) are left to their landmarks
         "arch_edges": [c for c, e in zip(centres, edges) if e["_road"] not in routed_ids],
-        "net": net, "decks": landcover.decks(osm, net), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
+        "net": net, "decks": road_structures.keep_out(landcover.decks(osm, net), edges, dtm_at), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
     }
@@ -311,6 +333,13 @@ def _build_network(area, cfg, out):
     if area == "london_p1" and any(e["id"] == "the-vale" for e in edges):
         from . import west_london
         west_london.infill(shared)
+    print(f"os infill: {os_buildings.infill(shared)} OS OpenMap Local buildings where OSM has none")   # after the roof runs: they keep their look
+    mapped = [el for el, _ in shared["index"] if el["type"] == "node" and el.get("tags", {}).get("natural") == "tree"]
+    mapped = np.column_stack(wgs84_to_bng(np.array([el["lat"] for el in mapped]), np.array([el["lon"] for el in mapped]))) if mapped else []
+    kinds = {}
+    canopy = street_trees.canopy_nodes(shared, (ROOT / cfg["lidar"]["dsm"]).parent.parent, mapped, kinds)   # off the new walls
+    shared["index"] += chunks.index({"elements": canopy}) if canopy else []
+    print(f"garden and green trees: {len(canopy)} LiDAR crowns where no tree is mapped: {json.dumps(kinds, sort_keys=True)}")
     shutil.rmtree(out / "chunks", ignore_errors=True)   # a rebuild never leaves an orphan chunk for the MSI to pack
     index, trees = [], []
     for k, cid in enumerate(ids):
@@ -331,8 +360,8 @@ def _build_network(area, cfg, out):
     chunks.dump(out / "graph.json", {"nodes": nodes, "edges": edges})
     chunks.dump(out / "routes.json", routes)
     chunks.dump(out / "chunks" / "index.json", {"area": area, "crs": "EPSG:27700", "origin": shared["origin"],
-                                                 "chunk_m": chunks.SIZE, "attribution": ATTRIBUTION, "chunks": index,
-                                                 "far": chunks.far(out / "chunks", ids, osm)})
+                                                 "chunk_m": chunks.SIZE, "attribution": NETWORK_ATTRIBUTION, "chunks": index,
+                                                 "far": chunks.far(out / "chunks", ids, {"elements": osm["elements"] + greenery["elements"]})})
     stats = {"nodes": len(nodes), "edges": len(edges), "routes": {r["id"]: r["lengthM"] for r in routes},
              "chunks": len(index), "chunk_mb": round(sum(c["bytes"] for c in index) / 1e6, 1),
              "barriers": len(shared["barriers"]), "lidar_fetched": fetched, "lidar_s": round(t2 - t1),

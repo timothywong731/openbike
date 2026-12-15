@@ -24,11 +24,11 @@
   <img src="docs/images/routes.jpg" width="49%" alt="The route picker with its map of the London roads">
   <img src="docs/images/report.jpg" width="49%" alt="The ride report with the ride's screenshots">
 </p>
-<p align="center"><sub>Map and world data © OpenStreetMap contributors (ODbL). Heights: Environment Agency LiDAR (OGL v3).</sub></p>
+<p align="center"><sub>Map and world data © OpenStreetMap contributors (ODbL). Heights: Environment Agency LiDAR (OGL v3). Contains OS data © Crown copyright and database right 2026. Street trees: London Datastore (OGL v3).</sub></p>
 
 ## Quick start
 
-1. **Install.** Download `OpenBike-1.3.0.msi` from the [Releases](../../releases) page and run it. It needs 64-bit Windows 10 or 11 and installs for your user only, with no admin rights. Version 1.3.0 is unsigned. Windows may show a SmartScreen warning and an unknown publisher.
+1. **Install.** Download `OpenBike-1.4.0.msi` from the [Releases](../../releases) page and run it. It needs 64-bit Windows 10 or 11 and installs for your user only, with no admin rights. Version 1.4.0 is unsigned. Windows may show a SmartScreen warning and an unknown publisher.
 2. **Wake your devices.** Pedal to wake the trainer and put on your heart-rate strap. Close any other app that is connected to them (Wattbike Hub, a phone app), because a trainer talks to one app at a time.
 3. **Pair.** Start OpenBike and choose **Pair devices** (later, the **Trainer · HR** chip at the top right opens the same page), then tap the **Power source** tile to pick your trainer and **Heart rate** to pick your strap. OpenBike remembers them and reconnects next time. No trainer to hand? Turn on **Simulated bike (no hardware)** to try everything; its rides are saved but never uploaded.
 4. **Set your profile.** Tap the FTP and weight chip at the top right and enter your weight and FTP (or ride the ramp test from **Workouts** to measure it).
@@ -65,7 +65,7 @@ You need the .NET 10 SDK and Godot 4.7.2 .NET (mono, win64) at `tools/godot/Godo
 
 - Build: `dotnet build OpenBike.sln`
 - Export: `Godot_v4.7.2-stable_mono_win64_console.exe --headless --path game --export-release "Windows Desktop" ../build/win/OpenBike.exe`
-- Installer: `./build.ps1` (runs `dotnet test`, exports with Godot, builds `build/OpenBike-1.3.0.msi` with WiX; add `-World` to rebuild the Regent's Park and London world data first). Needs WiX (`dotnet tool install --global wix`, EULA accepted via `-acceptEula wix7`, which `build.ps1` passes) and the built world data in `game/world_data/`: `regents_park/` (world, footpaths, lanes, POI, vegetation) and `london_p1/` (graph, routes, chunks, overview, markings, vegetation, street furniture, park kit, facades). `build.ps1` names any missing file and stops; `./build.ps1 -World` rebuilds them.
+- Installer: `./build.ps1` (runs `dotnet test`, exports with Godot, builds `build/OpenBike-1.4.0.msi` with WiX; add `-World` to rebuild the Regent's Park and London world data first). Needs WiX (`dotnet tool install --global wix`, EULA accepted via `-acceptEula wix7`, which `build.ps1` passes) and the built world data in `game/world_data/`: `regents_park/` (world, footpaths, lanes, POI, vegetation) and `london_p1/` (graph, routes, chunks, overview, markings, vegetation, street furniture, park kit, facades). `build.ps1` names any missing file and stops; `./build.ps1 -World` rebuilds them.
 - The release build runs the lane-clear gate, which needs a desktop session because it opens a window; `-NoLaneCheck` is for local builds only.
 - For an Authenticode build, install a trusted code-signing certificate with its private key in the current user’s Personal store and install Windows SDK SignTool. Run `./build.ps1 -Sign -SigningThumbprint <thumbprint>` or set `OPENBIKE_SIGNING_THUMBPRINT`. The build signs and timestamps the exported executable before packaging and the MSI afterwards. It fails if either signature or timestamp cannot be verified. Local builds without signing credentials are unsigned. [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) can still affect newly signed downloads.
 - The per-user MSI installs to `%LOCALAPPDATA%\Programs\OpenBike` with a Start-menu shortcut. Uninstall never touches `Documents\OpenBike\Rides`.
@@ -81,11 +81,11 @@ OpenBike is free and open source. Different parts of the repository have differe
 |---|---|
 | Code: everything not listed below (C#, scenes, shaders, Python tools, build scripts) | MIT, [`LICENSE`](LICENSE) |
 | OpenBike's original art: 3D models, textures, Blender sources, statues and images made for OpenBike (in `game/assets/`, `content/`, `tools/assets/` and `docs/`) | CC BY-SA 4.0, [`LICENSE-ASSETS`](LICENSE-ASSETS). Credit "OpenBike contributors"; changed versions must stay CC BY-SA. |
-| Third-party assets: the CC0 models by Kenney, Quaternius and Kay Lousberg, and the Nunito font | Their own licences (CC0 1.0; SIL OFL 1.1 for the font), listed in [`game/assets/SOURCES.md`](game/assets/SOURCES.md) |
+| Third-party assets: the CC0 models by Kenney, Quaternius and Kay Lousberg, and the Nunito, Cinzel and Fira Sans fonts | Their own licences (CC0 1.0; SIL OFL 1.1 for the fonts), listed in [`game/assets/SOURCES.md`](game/assets/SOURCES.md) |
 | Sound effects (`game/assets/sfx/`, raw takes in `content/sfx-raw/`) | Generated with ElevenLabs on the owner's paid plan, as part of the game. Contributors may use and edit them for OpenBike. ElevenLabs' terms allow them only combined with the game: don't republish them on their own, as a sound library or pack. Not covered by either licence above. |
-| Music (`game/assets/music/`) | The owner's tracks, part of the game. Use them only as part of OpenBike. Not covered by either licence above. |
+| Music (`game/assets/music/`) | The owner's tracks and tracks generated with ElevenLabs Music under the owner's account, part of the game. Use them only as part of OpenBike, never as a separate music collection. Not covered by either licence above. |
 | Design references supplied by the owner (`docs/superpowers/specs/assets/**/user-*.png`, `reference-sheet.jpg`) | Reference only. Not covered by either licence. |
-| World data (`game/world_data/`, built by `tools/worldbuild`) | © OpenStreetMap contributors, ODbL 1.0. Contains Environment Agency information © Environment Agency and database right, Open Government Licence v3.0. Road markings follow the TSRGD 2016 diagrams, Crown copyright, Open Government Licence v3.0. |
+| World data (`game/world_data/`, built by `tools/worldbuild`) | © OpenStreetMap contributors, ODbL 1.0. Contains Environment Agency information © Environment Agency and database right, Open Government Licence v3.0. Contains OS data © Crown copyright and database right 2026 (OS OpenMap Local building outlines, Open Government Licence v3.0). Street trees from the London Datastore's Local Authority Maintained Trees (Greater London Authority, Open Government Licence v3.0). Road markings follow the TSRGD 2016 diagrams, Crown copyright, Open Government Licence v3.0. |
 
 The in-game Credits screen lists the world data, model, statue, sound, music, font and Godot engine attributions. [`CONTRIBUTING.md`](CONTRIBUTING.md) explains the licences contributions come in under.
 

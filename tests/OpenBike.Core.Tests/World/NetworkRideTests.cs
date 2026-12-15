@@ -81,14 +81,14 @@ public class NetworkRideTests : IDisposable
     }
 
     // ---------- junction prompt ----------
-    static readonly (TurnChoice, string, bool)[] AtB = [(TurnChoice.Left, "Park Rd", true), (TurnChoice.Straight, "East Rd", false)];
+    static readonly (TurnChoice, string, bool, IReadOnlyList<Card>)[] AtB = [(TurnChoice.Left, "Park Rd", true, []), (TurnChoice.Straight, "East Rd", false, [])];
 
     [Fact] public void JunctionView_ArrowsCountdownAndSelection()
     {
         Assert.Null(JunctionView.For(null, onRoute: true, null)); // nothing within 200 m: hidden
         var v = JunctionView.For(new JunctionPrompt("B", 150, AtB, TurnChoice.Straight, false), true, null)!;
         Assert.Null(v.Status);
-        Assert.Equal([new JunctionOption(TurnChoice.Left, "Park Rd", true, false), new JunctionOption(TurnChoice.Straight, "East Rd", false, true)], v.Options);
+        Assert.Equal([new JunctionOption(TurnChoice.Left, "Park Rd", true, false, []), new JunctionOption(TurnChoice.Straight, "East Rd", false, true, [])], v.Options);
         Assert.Equal((0.75, "150 m"), (v.Fraction, v.Distance));
         Assert.True(v.Accepts(TurnChoice.Left)); Assert.False(v.Accepts(TurnChoice.Right)); // no road to the right
         Assert.Equal("10 m", JunctionView.For(new JunctionPrompt("B", 0.4, AtB, TurnChoice.Left, false), true, null)!.Distance);

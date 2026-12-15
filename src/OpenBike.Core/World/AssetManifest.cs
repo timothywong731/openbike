@@ -5,15 +5,32 @@ namespace OpenBike.Core.World;
 
 /// <summary>One asset a manifest lists: <c>Dir + Name + ".glb"</c>. Group: a set placement picks from by index (shrub, groundcover);
 /// KitOnly: loaded only for the dev kit view, never in a ride; KitRow: the kit view's row; Lod1: a far LOD <c>Name-lod1.glb</c> sits beside it;
-/// Far: the far LOD it shares instead, another entry's <c>-lod1</c> (a tree variant's species LOD, so the far batches merge).</summary>
+/// Far: the far LOD it shares instead, another entry's <c>-lod1</c> (a tree variant's species LOD, so the far batches merge).
+/// Foot: the radius (m) of what stands between 0.15 and 2.3 m, for the lane guard; Mount: "wall" (authored in front of the wall plane at
+/// its real height) or "column" (about a column's axis), loaded where authored, not dropped to the ground (street furniture 1.4); MountZ:
+/// a prop built standing on the ground that mounts this high (m: a lamp-post bin, a hydrant plate, a wall billboard). Stack: a
+/// supplementary plate's height and its gap (m): stacked under a sign, it hangs that much below the sign's own plate.</summary>
 public sealed record AssetEntry(string Name, string Dir, string Family, string? Group = null, bool KitOnly = false, int? KitRow = null, bool Lod1 = false,
-    string? Far = null)
+    string? Far = null, double? Foot = null, string? Mount = null, double? MountZ = null, double[][]? Posts = null, PosterCells? Poster = null,
+    double? Stack = null)
 {
+    /// <summary>The UV offset that shows atlas cell <paramref name="k"/> (wrapped to the grid) on the model's poster faces, which are
+    /// authored on cell 0 (WP-C, tools/assets/poster_atlas.py); zero without a poster.</summary>
+    public (double U, double V) PosterOffset(uint k) => Poster is { Grid: [var cols, var rows], CellUv: [var cu, var cv] } && cols * rows > 0
+        ? ((k % (uint)(cols * rows)) % (uint)cols * cu, (k % (uint)(cols * rows)) / (uint)cols * cv) : (0, 0);
+
+    /// <summary>The lane rule's radius about the model's origin: its foot, widened to its outermost post (an ADS stands on two, ±0.9 m
+    /// across the kerb); null where the manifest gives no foot.</summary>
+    public double? LaneRadiusM => Foot + (Posts is { Length: > 0 } p ? p.Max(q => double.Hypot(q[0], q.Length > 1 ? q[1] : 0)) : 0);
+
     public string Path => Dir + Name + ".glb";
 
     /// <summary>The far LOD's name: its shared one, else its own, else null (none).</summary>
     public string? FarName => Far ?? (Lod1 ? Name + "-lod1" : null);
 }
+
+/// <summary>A model's poster faces on the atlas: its band, the band's grid (columns, rows) and one cell's UV size.</summary>
+public sealed record PosterCells(string? Band, int[] Grid, double[] CellUv);
 
 /// <summary>The game's asset lists, from <c>game/assets/manifest/*.json</c> (art bible section 6): one file per family, so a new asset stream
 /// adds a file instead of editing a C# list. A file is <c>{ "dir": "res://.../", "assets": [{ "name", "group"?, "kit_only"?, "kit_row"?,
@@ -25,7 +42,7 @@ public sealed partial class AssetManifest
 
     AssetManifest(List<AssetEntry> assets) => Assets = assets;
 
-    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1, string? Far);
+    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1, string? Far, double? Foot, string? Mount, double? MountZ, double[][]? Posts, PosterCells? Poster, double? Stack);
     sealed record File(string? Dir, Entry[]? Assets);
 
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
@@ -42,6 +59,7 @@ public sealed partial class AssetManifest
         var seen = new Dictionary<string, string>();
         foreach (var (file, json) in files.OrderBy(f => f.File, StringComparer.Ordinal))
         {
+            if (file is "destinations.json" or "street-palettes.json") continue;   // places and tints, not models: Destinations, StreetPalette
             File doc;
             try { doc = JsonSerializer.Deserialize<File>(json, Options) ?? throw new JsonException("empty"); }
             catch (JsonException e) { throw new JsonException($"{file}: {e.Message}", e); }
@@ -53,7 +71,7 @@ public sealed partial class AssetManifest
                 if (!Kebab().IsMatch(name)) throw new JsonException($"{file}: \"{name}\" is not a kebab-case name");
                 if (e.KitRow < 0) throw new JsonException($"{file}: {name}'s kit_row is negative");
                 if (!seen.TryAdd(name, file)) throw new JsonException($"{name} is listed by {seen[name]} and by {file}");
-                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1, e.Far));
+                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1, e.Far, e.Foot, e.Mount, e.MountZ, e.Posts, e.Poster, e.Stack));
             }
         }
         foreach (var a in assets.Where(a => a.Far is not null))

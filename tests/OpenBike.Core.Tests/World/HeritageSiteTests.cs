@@ -60,8 +60,30 @@ public class HeritageSiteTests
             Assert.Contains(new HeritageSite(plot.Name, location[0].GetDouble(), location[1].GetDouble()), sites);
             return plot.Name;
         }).ToArray();
-        Assert.Equal(43, districts.Length);
-        Assert.Equal(53 + wharf.Length + districts.Length, sites.Length);
+        Assert.Equal(42, districts.Length);
+        using var barnesFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/barnes_survey.json")));
+        var barnes = barnesFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 barnes
+        Assert.Equal(8, barnes);
+        using var ealingFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/ealing_survey.json")));
+        var ealing = ealingFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 ealing
+        Assert.Equal(12, ealing);
+        using var albertHallFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/albert_hall_survey.json")));
+        var albertHall = albertHallFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 albert-hall
+        Assert.Equal(11, albertHall);
+        using var chelseaFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/chelsea_bridge_palace_survey.json")));
+        var chelsea = chelseaFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 task-11 (R3)
+        Assert.Equal(8, chelsea);
+        using var actonWestFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/acton_west_survey.json")));
+        var actonWest = actonWestFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 acton-west
+        Assert.Equal(5, actonWest);
+        using var palaceFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/palace_limehouse_survey.json")));
+        var palace = palaceFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 palace-limehouse
+        Assert.Equal(15, palace);
+        using var tcrFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/palace_tottenham_court_road_survey.json")));
+        var tcr = tcrFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 palace-tottenham-court-road
+        Assert.Equal(15, tcr);
+        // base (56: W4 added three wharf levels heroes) + richmond + albert-bridge + wharf + districts + barnes + ealing + albert-hall + chelsea-bridge-palace + acton-west + palace-limehouse + palace-tottenham-court-road
+        Assert.Equal(56 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());

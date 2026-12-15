@@ -28,7 +28,7 @@ public partial class RideScene {
     if (Arg(OS.GetCmdlineUserArgs(), "--bots-shot") is { } nb) _fakeBots = int.Parse(nb);
     if (Arg(OS.GetCmdlineUserArgs(), "--bots-line") is { } nl) { _fakeBots = int.Parse(nl); _fakeLine = true; } // RideSceneCamera.cs
     if (d is null && _fakeBots == 0) return;
-    AddChild(_bots = new BotRiders(_track, _world.Origin, WorldDetailLevel.For(App.I.Settings.WorldDetail).BotRigs));
+    AddChild(_bots = new BotRiders(_track!, _world.Origin, WorldDetailLevel.For(App.I.Settings.WorldDetail).BotRigs)); // StartRide only: never roaming
     if (d?.Group is not null && _ambient is not null) _chatter = _ambient.AddEmitter("chatter_loop", Vector3.Zero, ChatterDb, ChatterRangeM);
   }
 
@@ -54,7 +54,7 @@ public partial class RideScene {
     if (_perf) { _botsFrames++; _botsSum += views.Count; _botsMax = Math.Max(_botsMax, views.Count); }
     if (_chatter is not null && views.Count > 0) { // the middle of the group (the pack keeps them in the order the group was placed)
       var m = views[views.Count / 2];
-      _chatter.Position = At(_track.Sample(m.ProgressM), 0, m.LateralM, _world.Origin).Origin + Vector3.Up * 1.5f;
+      _chatter.Position = At(_track!.Sample(m.ProgressM), 0, m.LateralM, _world.Origin).Origin + Vector3.Up * 1.5f;
     }
   }
 

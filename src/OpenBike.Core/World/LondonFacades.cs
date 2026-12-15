@@ -122,6 +122,11 @@ public static class LondonFacades
         ["Aldwych"] = new([(Stone, 80), (Red, 15), (Modern, 5)], .35, .55, Stone, Palazzi: true, Domes: .3),
         ["Shaftesbury Avenue"] = new([(Red, 45), (Stone, 40), (Stock, 15)], .9, .55, Stone, Domes: .35),
         ["Charing Cross Road"] = new([(Red, 40), (Stone, 30), (Stock, 25), (Modern, 5)], .95, .4, Stone),
+        // W5 palace-tottenham-court-road (ruling R10): Covent Garden's route streets, four storeys of stock brick and cream stucco
+        // over shopfronts (Garrick Street's slate mansards), so their own edges front the covent-garden district's walls.
+        ["Bedford Street"] = new([(Stock, 45), (Stucco, 35), (Red, 15), (Modern, 5)], .85, .35, Stucco),
+        ["Garrick Street"] = new([(Stucco, 45), (Stock, 40), (Red, 10), (Modern, 5)], .8, .6, Stucco),
+        ["Cranbourn Street"] = new([(Stock, 45), (Stucco, 25), (Red, 20), (Modern, 10)], .95, .35, Stucco),
         ["High Holborn"] = new([(Stone, 45), (Red, 25), (Modern, 30)], .7, .35, Stone),
         ["Newgate Street"] = new([(Stone, 55), (Modern, 30), (Glass, 15)], .45, .2, Stone),
         ["St Paul's Churchyard"] = new([(Stone, 85), (Modern, 15)], .4, .25, Stone),
@@ -200,6 +205,17 @@ public static class LondonFacades
         ["Churchill Place"] = new([(Glass, 80), (Modern, 20)], .1, 0, Stone),
         ["Westferry Road"] = new([(Modern, 50), (Glass, 25), (Stock, 25)], .1, .05, Stone),
         ["Narrow Street"] = new([(Stock, 70), (Modern, 30)], .05, .1, Stone),
+
+        // W5 task-11 (R3)
+        // chelsea-bridge-palace: the ride's own streets, so their walls face a fronted road (LocalDistricts' Style needs one). From
+        // OSM and the route walk (look-only Street View): Royal Hospital Road's Queen Anne mansions and Georgian houses, Pimlico Road's
+        // red- and stock-brick shop parades, Grosvenor Gardens' stone and brick Second Empire blocks, Victoria Square's stucco. No
+        // modern share: their few modern blocks are OSM's (worldbuild's modern style), not a roll of the mix.
+        ["Royal Hospital Road"] = new([(Red, 50), (Georgian, 20), (Stock, 18), (Stucco, 12)], .1, .35, Stucco),
+        ["Pimlico Road"] = new([(Red, 45), (Stock, 33), (Stucco, 22)], .85, .3, Stucco),
+        ["Grosvenor Gardens"] = new([(Stone, 55), (Red, 30), (Stucco, 15)], .15, .85, Stone),
+        ["Beeston Place"] = new([(Red, 50), (Stone, 30), (Stucco, 20)], .05, .6, Stone),
+        ["Victoria Square"] = new([(Stucco, 100)], .05, .05, Stucco),
     };
 
     /// <summary>Does the street have a profile (its buildings' masonry, shops and roofs follow it)?</summary>
@@ -276,8 +292,40 @@ public static class LondonFacades
 
     /// <summary>Do the family's four elevations split by roofline (frontages.json: 0-1 parapet, 2-3 mansard)? Glass, mews, the
     /// Tudor court and Carlton's pavilions keep their own roofs.</summary>
-    public static bool HasRoofline(LondonBay bay) =>
-        bay is not (LondonBay.WestHouse or LondonBay.Parade or LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion or LondonBay.IonicStore);
+    public static bool HasRoofline(LondonBay bay) => bay is not (
+        LondonBay.WestHouse or LondonBay.Parade or LondonBay.CurtainWall or LondonBay.Mews or LondonBay.TudorCourt or LondonBay.CarltonPavilion
+        or LondonBay.IonicStore
+
+        // W5 albert-bridge
+        or LondonBay.PutneyParade
+        or LondonBay.RiversideBlock
+
+        // W5 barnes
+        or LondonBay.CastelnauVilla
+        or LondonBay.BarnesVillage
+        or LondonBay.BushTerrace
+
+        // W5 richmond
+        or LondonBay.RichmondParade or LondonBay.RichmondGeorgian or LondonBay.KewRoadVilla
+
+        // W5 albert-hall
+        or LondonBay.ChiswickParade
+        or LondonBay.KensingtonTerrace
+
+        // W5 ealing-broadway-trafalgar-square
+
+        // W5 task-10 (R1, R2)
+        // W5 palace-limehouse (R1)
+        or LondonBay.CableTerrace
+        or LondonBay.StepneyWalkup
+        or LondonBay.StepneyDeck
+
+        // W5 task-11 (R3)
+        or LondonBay.PimlicoParade
+
+        // W5 task-12 (R4, R5)
+
+    );
 
     /// <summary>The roofline: OSM's roof:shape or the LiDAR (facades.json's roof), else the street's share of mansards; glass and
     /// modern blocks are flat.</summary>

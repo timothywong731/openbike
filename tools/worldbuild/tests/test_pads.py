@@ -125,3 +125,24 @@ def test_others_are_the_buildings_that_are_not_a_pads_own():
             Polygon([(21, 0), (30, 0), (30, 10), (21, 10)])]                               # its neighbour
     got = pads.others(blds, survey, [])
     assert got.equals(blds[1])
+
+
+def test_wharf_pad_lowers_the_plaza_to_its_floor():
+    arr, tf = _dtm(9.0)
+    level_array(arr, tf, [(box(10, 10, 30, 30), lambda e, n: np.full(len(e), 4.0), 0.0)])
+    assert _at(arr, tf, 20.5, 20.5) == 4.0 and _at(arr, tf, 9.5, 20.5) == 9.0    # hard edge: no bank outside
+
+
+def test_wharf_pad_never_lowers_the_route():
+    arr, tf = _dtm(9.0)
+    level_array(arr, tf, [(box(10, 10, 30, 30), lambda e, n: np.full(len(e), 4.0), 0.0)], keep_out=box(0, 18, 40, 22))
+    assert _at(arr, tf, 20.5, 20.5) == 9.0
+
+
+def test_area_pads_include_the_wharf_sunken_sites():
+    regions = [r for r, *_ in pads.wharf_pads()]
+    assert len(regions) == 2 and all(r.area > 100 for r in regions)
+    levels = [lvl(np.zeros(1), np.zeros(1))[0] for _, lvl, _ in pads.wharf_pads()]
+    assert levels == [4.47, 6.03]
+    out, _ = pads.area_pads((537000, 180000, 538000, 181000), lambda xy: np.zeros(len(xy)))
+    assert [o[0].equals(r) for o, r in zip(out[-2:], regions)] == [True, True]

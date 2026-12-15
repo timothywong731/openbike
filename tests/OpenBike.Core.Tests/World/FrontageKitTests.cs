@@ -28,7 +28,8 @@ public class FrontageKitTests
             foreach (var e in f.Files)
             {
                 Assert.True(File.Exists(Path.Combine(Root(), "game/assets/models/frontages", e.File + ".glb")), e.File);
-                Assert.InRange(e.Height, f.Bay == LondonBay.Parade ? 4 : 7, 30);   // wave G: the Portland-stone hotel stands to 29 m
+                // Wave G: the Portland-stone hotel stands to 29 m; W5: Castelnau's two-storey villas to 6.6 m, OSM's two-storey height.
+                Assert.InRange(e.Height, f.Bay == LondonBay.Parade ? 4 : f.Bay == LondonBay.CastelnauVilla ? 6.5f : 7, 30);
                 Assert.InRange(e.SignBase, 0, 56);
                 Assert.InRange(e.Storeys, f.Bay == LondonBay.Parade ? 1 : 2, 8);   // M12: storeys and eaves, which LondonFrontages fits families by
                 Assert.InRange(e.Eaves, f.Bay == LondonBay.Parade ? 4 : 6, e.Height);

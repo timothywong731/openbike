@@ -188,6 +188,22 @@ standing 0.03 m out), pink, purple and bacopa white in turn, and its leaf is all
 of one to three (were four). The leaf is a fresher green (#4f8030, under #2f4f1a, were #466f24 and #263f12) and each mound lumpier
 (its corners' radii hashed over 26 %, were 16 %). 396 / 100 triangles (were 260 / 100), within the small-kit budget of 400 / 150.
 
+## Levels kit (W4, raised walkways, stairs and sunken squares)
+
+`parapet-glass`, `parapet-steel`, `balustrade-stone`, `wall-coping`, `deck-pier` and `stair-flight` (each with its `-lod1`) are
+original OpenBike geometry from `tools/assets/levels_kit.py` (no source file; run `python tools/assets/build_assets.py levels_kit`).
+They are generic forms: a steel-framed glass parapet with a stainless handrail, a painted steel bar parapet, Portland stone vase
+balusters on a plinth, a saddleback granite coping, a round painted steel pier under a bearing plate, and a York stone stair flight
+with dark contrasting nosings on a sloping waist between concrete strings (no handrails: the game scales a unit's height). No photograph, drawing or third-party model was
+used, and Google was not consulted. Each is a 1 m unit that the game tiles along the decks, stairs and sunken-square rims of
+`levels.json` (OpenStreetMap, ODbL; Environment Agency LiDAR, OGL v3); the frame each part uses is in the script's docstring and
+`game/assets/manifest/levels-kit.json`. Triangles (LOD0/LOD1): balustrade 400/136, steel parapet 124/60 (four bars a metre, two at LOD1; were 172/84 with eight and four), stair flight 96/40, pier
+116/44, glass parapet 76/36, coping 44/20; qa_check passed with no errors on all 12.
+
+The audit sweep (W4 Task 9) placed no new model. Every raised or sunken finding the route audit rates 2 or 3 is drawn by
+`levels.json`, or is listed with its reason in `tools/worldbuild/audit_accepted.json`. Each reason rests on OSM tags (ODbL)
+and EA LiDAR DSM/DTM heights (OGL v3) alone. Google was not consulted; the owner's final test makes that look-only comparison.
+
 ## The Mall's garden wall
 
 `mall-garden-wall.glb` is original OpenBike geometry from `tools/assets/mall_walls.py` (moved from `high_street.py` in M10). It is a 4 m
@@ -241,3 +257,121 @@ The riding map uses the route picker's OSM-derived overview, main road classes, 
 ## Street elevations
 
 [DistrictElevation.cs](../../src/OpenBike.Core/World/DistrictElevation.cs) fits original geometry to OSM building edges and facing street names from the London extract cited above. Where available, mapped use and material guide the selection of a shop, home, warehouse or office. The bay spacing, stock brick, stucco and stone palettes, projecting shop signs, striped awnings, ironwork, glazing and window displays are artistic interpretations. The model uses no photographs as textures.
+
+## Richmond and Kew streets (W5), December 2026
+
+The frontage families RichmondParade, RichmondGeorgian and KewRoadVilla ([`_frontages_richmond.py`](../../tools/assets/_frontages_richmond.py)) are original geometry. [Richmond.cs](../../src/OpenBike.Core/World/Richmond.cs) and the `richmond` and `kew` boxes in [LocalDistricts.cs](../../src/OpenBike.Core/World/LocalDistricts.cs) choose them from the mapped building footprints, street names and `facades.json` tags, all © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights use the Environment Agency 1 m DTM and DSM cited above (Open Government Licence v3.0).
+
+The builder compared the review sheets with look-only Geograph photographs (CC BY-SA 2.0) of George Street, Richmond Hill and Kew Road, such as [Fine houses on Richmond Hill](https://www.geograph.org.uk/photo/2411949), [Houses on Kew Road](https://www.geograph.org.uk/photo/5617642) and [George Street](https://www.geograph.org.uk/photo/2518769). Nothing was traced or textured from them. Bay spacing, stucco, brick, slate and ornament are artistic interpretations. Google imagery was not used for these frontages.
+
+## Barnes local frontages (W5)
+
+Three local families of four elevations, composed in `tools/assets/_frontages_barnes.py` from the kit's own builders, for the districts `LocalDistricts` boxes around the barnes route (`Barnes.Style` pins each wall's elevation by street, use and height): `CastelnauVilla` (Castelnau's paired villas of the 1840s in stock brick or white stucco, 6.6 m to a low hipped roof to fit OSM's two-storey houses, the stock pair mirrored about its party wall, and a three-storey house with a canted bay; also the village's Victorian houses), `BarnesVillage` (the two- and three-storey shops of Church Road and Barnes High Street, and the parade at Castelnau's bridge end) and `BushTerrace` (Shepherds Bush Road's shop terraces and its houses over a semi-basement, many now hotels). They keep their own roofs (no roofline split), pass the QA gate with no errors and no allowlist entry and keep to the 4,500-triangle budget (1,398-2,584). The fascias read the kit's invented names only. Look-only photographs, never traced, sampled or used as texture, all Geograph on Wikimedia Commons, CC BY-SA 2.0: [No.113 and No.115, Castelnau](https://www.geograph.org.uk/photo/3417208) (David Anstiss), [Church Road](https://commons.wikimedia.org/wiki/File:Church_Road_-_geograph.org.uk_-_4837228.jpg) (Martin Addison), [Church Road in Barnes](https://commons.wikimedia.org/wiki/File:Church_Road_in_Barnes_-_geograph.org.uk_-_2336468.jpg) (Steve Daniels) and, for Shepherds Bush Road's terraces, [Houses on Shepherd's Bush Road, Hammersmith](https://commons.wikimedia.org/wiki/File:Houses_on_Shepherd%27s_Bush_Road,_Hammersmith_-_geograph.org.uk_-_5115013.jpg) (David Howard; stock-brick houses over a semi-basement, two-storey cream canted bays, porches up their steps) and [Shepherd's Bush Road, W6](https://commons.wikimedia.org/wiki/File:Shepherd%27s_Bush_Road,_W6_-_geograph.org.uk_-_861728.jpg) (Philip Perry; three-storey terraces with shops on the ground floor). Street View and 3D Tiles were consulted along the route for comparison only; nothing from them is saved or used.
+
+## Albert Bridge local frontages, 14 December 2026
+
+The frontage families PutneyParade, RiversideBlock and RedMansion ([`_frontages_albert_bridge.py`](../../tools/assets/_frontages_albert_bridge.py)) are original geometry with original palettes. [AlbertBridgeLocal.cs](../../src/OpenBike.Core/World/AlbertBridgeLocal.cs) and the `putney`, `wandsworth-riverside` and `knightsbridge` boxes in [LocalDistricts.cs](../../src/OpenBike.Core/World/LocalDistricts.cs) choose them from the mapped building edges, street names and `facades.json` tags, all © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights use the Environment Agency 1 m DTM and DSM cited above (Open Government Licence v3.0).
+
+The builder compared the review sheets with look-only Geograph photographs (CC BY-SA 2.0) of the three districts, such as [Businesses on Lower Richmond Road](https://www.geograph.org.uk/photo/7299840), [New flats on York Road, Battersea](https://www.geograph.org.uk/photo/5981171) and [63 Putney High Street](https://www.geograph.org.uk/photo/3647708). Nothing was traced or textured from them, and no photograph is used as a texture. The fascias read generic trade words, not shop or brand names. Bay spacing, brick, render, terracotta, glazing and balconies are artistic interpretations. Live Street View was consulted for comparison only, during the route walk. The game contains no imagery from it.
+
+## Generic trade lettering, 14 December 2026
+
+Owner direction: no real shop, pub, hotel, chain or operator name, logo, roundel or trade dress is lettered on a fascia. The surveyed fronts in [WestLondon.cs](../../src/OpenBike.Core/World/WestLondon.cs) now read a generic trade word: every pub PUB and the one inn INN; the shops BOOKS, BOOKSHOP, LAW BOOKS, STATIONERS, COFFEE, CAFE, BAKERY, BUTCHER, GALLERY, GIFTS, SOUVENIRS, FASHION and DEPARTMENT STORE; the four hotels HOTEL (among them the Langham, 9261429, and the hotel on Notting Hill Gate, 112660662); the Regent Street toy shop (272198123) TOYS; and Broadcasting House (10811256) BROADCASTING. The pub fronts take their paint from their position, no longer from their name. The station fronts lose the operator's roundel and its UNDERGROUND bar; their canopies read the place name only. The Kensington High Street store's canopy (`barkers` in `tools/assets/district_landmarks.py`) reads DEPARTMENT STORE. Names that stay are single-site building, theatre, hall and place names, not trading names: the Orange Tree, Bush, Trafalgar and Adelphi theatres, the Vaudeville, the Coronet, Bush Hall, the Marianne North Gallery, United House, Acton Town Hall, Acton Centre, Kensington Arcade, The Oaks, the station and market names, and the district theatres' canopies (Empire, Richmond, Victoria Palace, Coronet, Olympic, Apollo). Historic carved inscriptions and a plain POLICE stay as cited in [the landmark sources](../landmarks/SOURCES.md).
+
+## Albert Hall local frontages (W5), December 2026
+
+The frontage families ChiswickParade and KensingtonTerrace ([`_frontages_albert_hall.py`](../../tools/assets/_frontages_albert_hall.py)) are original geometry with original palettes. ChiswickParade has four elevations for Chiswick High Road and King Street (a two-storey shop cottage, a red-brick and a stock-brick three-storey parade, and a four-storey parade with a canted oriel under a Dutch gable). KensingtonTerrace has four stock-brick terraces for Hammersmith Road and Kensington High Street (shops, a stucco-based house and two mansard variants). The kensington district also reuses RedMansion from [`_frontages_albert_bridge.py`](../../tools/assets/_frontages_albert_bridge.py) for the red mansion blocks of Hammersmith Road and the late-Victorian red run near the Town Hall end of Kensington High Street. [AlbertHallLocal.cs](../../src/OpenBike.Core/World/AlbertHallLocal.cs) and the `chiswick-king-street` and `kensington` boxes in [LocalDistricts.cs](../../src/OpenBike.Core/World/LocalDistricts.cs) choose them from the mapped building edges, street names and `facades.json` tags, all © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights use the Environment Agency 1 m DTM and DSM cited above (Open Government Licence v3.0).
+
+The builder compared the review sheets with look-only photographs on Wikimedia Commons, used for proportions, materials and window rhythm only. Nothing was traced, sampled or textured from them, and none is in the repo. All are Geograph photographs under CC BY-SA 2.0 unless noted:
+
+- Chiswick High Road: [Geograph 5954539](https://commons.wikimedia.org/wiki/File:Shops_on_Chiswick_High_Road_-_geograph.org.uk_-_5954539.jpg), [5863341](https://commons.wikimedia.org/wiki/File:Shops_on_Chiswick_High_Road_-_geograph.org.uk_-_5863341.jpg), [4531899](https://commons.wikimedia.org/wiki/File:Shops_on_Chiswick_High_Road_-_geograph.org.uk_-_4531899.jpg) and [6511462](https://commons.wikimedia.org/wiki/File:Shops_on_Chiswick_High_Road_-_geograph.org.uk_-_6511462.jpg) (David Howard), [5153354](https://commons.wikimedia.org/wiki/File:Shops_on_the_Chiswick_High_Road_-_geograph.org.uk_-_5153354.jpg) and [5255035](https://commons.wikimedia.org/wiki/File:Chiswick_High_Road_-_geograph.org.uk_-_5255035.jpg) (Nigel Mykura), [8020339](https://commons.wikimedia.org/wiki/File:Shops_and_restaurants_on_Chiswick_High_Road_-_geograph.org.uk_-_8020339.jpg) (Philip Jeffrey) and [7278363](https://commons.wikimedia.org/wiki/File:Businesses_on_Chiswick_High_Road,_London_-_geograph.org.uk_-_7278363.jpg) (JThomas).
+- King Street, Hammersmith: [Geograph 7981054](https://commons.wikimedia.org/wiki/File:Shops_in_King_Street,_Hammersmith_-_geograph.org.uk_-_7981054.jpg) (Alan Hughes), [3381699](https://commons.wikimedia.org/wiki/File:King_Street,_Hammersmith_-_geograph.org.uk_-_3381699.jpg) (Derek Harper), [849103](https://commons.wikimedia.org/wiki/File:Shops_on_King_Street,_W6_(1)_-_geograph.org.uk_-_849103.jpg) and [849104](https://commons.wikimedia.org/wiki/File:Shops_on_King_Street,_W6_(2)_-_geograph.org.uk_-_849104.jpg) (Danny Robinson) and [7278354](https://commons.wikimedia.org/wiki/File:Businesses_on_King_Street,_London_-_geograph.org.uk_-_7278354.jpg) (JThomas).
+- Kensington High Street and Hammersmith Road: [Geograph 3164549](https://commons.wikimedia.org/wiki/File:Kensington,_High_Street_looking_west_-_geograph.org.uk_-_3164549.jpg) (Dr Neil Clifton), [1326006](https://commons.wikimedia.org/wiki/File:Kensington_High_Street_-_View_West_-_geograph.org.uk_-_1326006.jpg) (Whatlep), [1739925](https://commons.wikimedia.org/wiki/File:London_,_Kensington_-_Kensington_High_Street_-_geograph.org.uk_-_1739925.jpg) (Lewis Clarke), [1998790](https://commons.wikimedia.org/wiki/File:High_Street_Kensington_W14_-_geograph.org.uk_-_1998790.jpg) (Robin Sones), [3199358](https://commons.wikimedia.org/wiki/File:Shops_on_High_Street_Kensington_-_geograph.org.uk_-_3199358.jpg) (David Howard), [2066849](https://commons.wikimedia.org/wiki/File:Interesting_minaret_on_the_parade_of_shops_on_Kensington_High_Street_-_geograph.org.uk_-_2066849.jpg) (Robert Lamb), [1540751](https://commons.wikimedia.org/wiki/File:Kensington_High_Street_-_geograph.org.uk_-_1540751.jpg) (Sebastian Ballard), [2059057](https://commons.wikimedia.org/wiki/File:Kensington_High_St_-_geograph.org.uk_-_2059057.jpg) (John Lord), [809120](https://commons.wikimedia.org/wiki/File:Outdoor_equipment_shops_in_Kensington_High_Street_-_geograph.org.uk_-_809120.jpg) (David Hawgood) and, for Palace Mansions on Hammersmith Road, [Spudgun67's photograph](https://commons.wikimedia.org/wiki/File:Sir_Joseph_Lyons_-_11a_Palace_Mansions_Hammersmith_Road_West_Kensington_London_W14_8QN_(2).jpg) (CC BY-SA 4.0).
+
+The fascias carry sign blocks only, with no shop, brand or operator names. Bay spacing, brick, stucco, slate, mansards and ornament are artistic interpretations. Live Street View was consulted for comparison only, during the route walk. The game contains no imagery from it.
+
+## Chelsea Bridge to the Palace local frontages (W5), 14 December 2026
+
+The frontage families PimlicoParade and GrosvenorGardens ([`_frontages_chelsea_bridge_palace.py`](../../tools/assets/_frontages_chelsea_bridge_palace.py)) are original geometry with original palettes. PimlicoParade has four elevations: the red-brick parade, the one with a canted bay under a Dutch gable, the stucco Georgian shop house and the taller stock-brick block under a mansard. GrosvenorGardens has four: the Regency stucco house of Victoria Square, the same over a shopfront, the Second Empire block under its mansard and the taller block under a pavilion roof. [ChelseaBridgePalaceLocal.cs](../../src/OpenBike.Core/World/ChelseaBridgePalaceLocal.cs) and the `chelsea-embankment`, `pimlico-road` and `victoria-grosvenor` boxes in [LocalDistricts.cs](../../src/OpenBike.Core/World/LocalDistricts.cs) choose them from the mapped building footprints, street names and `facades.json` tags, all © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights use the Environment Agency 1 m DTM and DSM cited above (Open Government Licence v3.0).
+
+Chelsea's red-brick mansions and Georgian houses reuse RedMansion (from the Albert Bridge set) and RichmondGeorgian (from the Richmond set), with no new elevations. RedMansion also serves the red-brick streets by the Palace. The canted bay and Dutch gable are the Richmond builders. The landmarks and Buckingham Palace keep their own models.
+
+The look comes from Street View consulted for comparison only along Pimlico Road, Grosvenor Gardens, Victoria Square, Buckingham Palace Road, Chelsea Embankment, Cheyne Court and Royal Hospital Road. Nothing was saved, traced, measured or textured, and the game contains no imagery from it. The docstring cites no photographs. The fascias read generic trade words, not shop, brand or operator names.
+
+## Cable Street and Stepney local frontages (W5), 14 December 2026
+
+The frontage families CableTerrace, StepneyWalkup and StepneyDeck ([`_frontages_palace_limehouse.py`](../../tools/assets/_frontages_palace_limehouse.py)) are original geometry with original palettes. [CableStreet.cs](../../src/OpenBike.Core/World/CableStreet.cs) and the `cable-street` box in [LocalDistricts.cs](../../src/OpenBike.Core/World/LocalDistricts.cs) choose them from the mapped building footprints, street names and `facades.json` tags, all © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights use the Environment Agency 1 m DTM and DSM cited above (Open Government Licence v3.0).
+
+The builder compared the review sheets with six look-only photographs from Wikimedia Commons and Geograph of 230 Cable Street, Richard Neale House, Gosling House, a Cable Street view in Shadwell, the former pub on Cable Street at St Mary's, and Cable Street at Shadwell. Their links were not recorded. Nothing was traced or textured from them, and no photograph is used as a texture. Bay spacing, brick, render, tile and galleries are artistic interpretations. The fascias carry no lettering. Live Street View was consulted for comparison only, to identify the building types along Cable Street. The game contains no imagery from it.
+
+## Palace to Tottenham Court Road local frontages (W5), 14 December 2026
+
+The frontage families CharingCrossRoad and CoventGardenShop ([`_frontages_palace_tottenham_court_road.py`](../../tools/assets/_frontages_palace_tottenham_court_road.py)) are original geometry with original palettes. [PalaceTottenhamCourtRoadLocal.cs](../../src/OpenBike.Core/World/PalaceTottenhamCourtRoadLocal.cs) and the `charing-cross-road` and `covent-garden` boxes in [LocalDistricts.cs](../../src/OpenBike.Core/World/LocalDistricts.cs) choose them from the mapped building footprints, street names and `facades.json` tags, all © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Heights use the Environment Agency 1 m DTM and DSM cited above (Open Government Licence v3.0).
+
+CharingCrossRoad (Charing Cross Road red brick and terracotta, with Denmark Street's stock brick) has four elevations: `ccr-red-arched`, `ccr-red-gable`, `ccr-red-mansard` and `ccr-stock-mansard`. CoventGardenShop (Bedford, Garrick and Cranbourn Streets stock brick and stucco, with the neighbouring Covent Garden lanes) has four: `covent-red-mansard`, `covent-stock-georgian`, `covent-stock-mansard` and `covent-stucco-italianate`. Bedford Street, Garrick Street and Cranbourn Street each gained a street profile in `LondonFacades.Streets` so that the walls facing them take these families.
+
+The builder compared the review sheets with look-only Commons photographs of the streets, downloaded to the scratch folder only: Charing Cross Road in Soho, Denmark Street from Charing Cross Road and Garrick Street, August 2023 01. The report names the titles but not the authors or licences, so they are listed as title only (look-only reference); each file page carries its own. Nothing was traced, sampled or used as texture. No shop names, brands or trade dress appear, because the fascias read the invented sign atlas. Bay spacing, brick, stucco, terracotta, mansards and balconettes are artistic interpretations. Street View and 3D Tiles consulted for comparison only. The game contains no imagery from them.
+
+## Flyovers and surface car parks (1.4), 14 December 2026
+
+No new asset or model was added: the flyovers are drawn in code from `levels.json` (worldbuild `levels.py`, the road decks) and the car
+parks from `car_parks.json` (worldbuild `car_parks.py`), reusing the existing street lamp, tree species and kit cars.
+- Flyover plans: OpenStreetMap (ODbL) motorway, trunk, primary and secondary ways tagged `bridge` (for example the M4 and A4 Great West
+  Road over Chiswick Roundabout, ways 165355922, 5061637 and 5061638; the A4 Hammersmith Flyover, ways 2970100 and 23556392), their
+  `lanes` and `width` tags; over water they are left out. Deck heights: the Environment Agency LiDAR 1 m DSM/DTM composites (Open
+  Government Licence v3). Piers, parapets, lane lines and lighting columns are generic, from the deck's width and lanes, not measured.
+- Car parks: OpenStreetMap `amenity=parking` areas (surface or untagged `parking`), `service=parking_aisle` ways and the building
+  footprints they are cut round; bay size (2.5 x 4.8 m), aisle (6 m) and island spacing are generic UK car park dimensions. No brand
+  names or signs are drawn.
+- The owner's two aerial screenshots (Chiswick Roundabout, Acton High Street) were used look-only, to confirm that the flyover and the
+  car parks are there and what they look like. Nothing was traced, measured, cached or committed from them.
+
+## Open fallback footprints and street trees, 14 December 2026
+
+OpenStreetMap maps few of the buildings on Chiswick High Road (about 10 % building cover from Acton Lane to King Street in the
+2026-12-11 Geofabrik extract), Gunnersbury Avenue (5 %) or King Street (49 %), so those streets stood open where they are lined with
+shops, houses and trees. Where OSM maps no building, the world build now takes one from a second open source:
+
+- Building outlines: [OS OpenMap Local](https://www.ordnancesurvey.co.uk/products/os-open-map-local), release 2026-10, area TQ,
+  from the OS Data Hub's OpenData downloads. Contains OS data © Crown copyright and database right 2026. Licensed under the
+  [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). OSM wins: an OS
+  outline is used only where OSM's buildings cover under 20 % of it, trimmed clear of OSM's walls, off the roads, and only where
+  the Environment Agency LiDAR above shows a structure of 3 m or more. Heights come from that LiDAR. A parade OS draws as one block
+  is cut into plots of up to 24 m, so the local frontage families (ChiswickParade, the west London shop and house kits) take them.
+- Street trees: the London Datastore's [Local Authority Maintained Trees](https://data.london.gov.uk/dataset/local-authority-maintained-trees)
+  (Greater London Authority, from the London boroughs and Transport for London), November 2025 list, licensed under the Open
+  Government Licence v3.0. Highway trees within 60 m of the network and 4 m or more from every OSM tree, with their genus.
+
+Google Street View was consulted for comparison only on Chiswick High Road, Turnham Green, King Street, Hammersmith Broadway and
+Gunnersbury Avenue: nothing was saved, traced, measured or fed to any tool. Shopfront signs read generic trade words only.
+
+## Trees, woods and heaths, 14 December 2026
+
+On the aerials trees line most of the routes, and the 1.4 world stood bare beside them. The world build now plants, from open data
+only (the owner's aerial screenshots were a look-only reference: nothing in them was traced, measured or stored):
+
+- Tree rows: OpenStreetMap `natural=tree_row` lines (ODbL), a tree every 8 m, 4 m or more from every mapped tree.
+- Woods, scrub, heaths, commons, gardens and parks: the polygons from OpenStreetMap (`natural=wood|scrub|heath|grassland`,
+  `landuse=forest|meadow|village_green|grass`, `leisure=park|garden|common|nature_reserve|pitch`); the trees in them stand where
+  the Environment Agency 1 m LiDAR (DSM minus DTM, Open Government Licence v3.0) sees a crown, at its measured height. Back-garden
+  crowns 10 m or taller, which show over a terrace's roofs, are planted out to 200 m of the network; the borough street trees
+  (London Datastore, above) reach 200 m too.
+- The silver birch (`tools/assets/trees.py`) is an original model like the other seven species; the understorey uses the urban
+  kit's own shrubs.
+
+## Rich-materials textures, 14 December 2026 (network-wide on Ultra from 1.4)
+
+The tiling set (`game/assets/textures/rich/`, two 6-layer 1024 px WebP strips, 3.3 MB since 1.4; `docs/art/rich-materials-pilot.md`) is
+packed by `tools/assets/rich_textures.py` from six CC0 scans on Poly Haven (https://polyhaven.com/license: CC0, no attribution required;
+credited here all the same). The script divides each colour map by its own mean, so the game's vertex colours stay the tint, and packs
+the OpenGL normal, roughness and ambient occlusion into one RGBA layer. No Google imagery: Street View, 3D Tiles and Places are
+look-only references and no texture comes from them.
+
+| layer | Poly Haven asset | author | real width |
+|---|---|---|---|
+| brick (London stock) | [Yellow Brick](https://polyhaven.com/a/yellow_brick) | Rob Tuytel | 2.0 m |
+| stone (Portland, Anston ashlar) | [Sandstone Blocks 08](https://polyhaven.com/a/sandstone_blocks_08) | Rob Tuytel | 3.0 m |
+| slate (Welsh slate, iron roof tiles) | [Roof Slates 03](https://polyhaven.com/a/roof_slates_03) | Rob Tuytel | 3.0 m |
+| metal (lead, copper) | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel | 2.0 m |
+| paving (York stone flags) | [Rectangular Paving](https://polyhaven.com/a/rectangular_paving) | Dimitrios Savva | 2.0 m |
+| asphalt | [Asphalt 01](https://polyhaven.com/a/asphalt_01) | Dario Barresi, Charlotte Baglioni | 2.08 m |

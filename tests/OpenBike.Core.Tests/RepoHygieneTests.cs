@@ -11,7 +11,7 @@ public class RepoHygieneTests
   static readonly string[] BinaryExts =
     { ".png", ".jpg", ".jpeg", ".glb", ".gltf-bin", ".bin", ".woff", ".woff2", ".ttf", ".otf", ".r32", ".u8", ".msi", ".exe", ".dll", ".pck", ".wav", ".ogg", ".ico", ".zip" };
 
-  static string Root()
+  internal static string Root()
   {
     var root = AppContext.BaseDirectory;
     while (root != null && !File.Exists(Path.Combine(root, "OpenBike.sln")) && !Directory.Exists(Path.Combine(root, ".git")))

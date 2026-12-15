@@ -1,0 +1,274 @@
+{
+ "dir": "res://assets/models/rail/",
+ "frame": "tools/assets/rail.py: metres, origin at the centre of the footprint at its base (lowest vertex y 0). Track-aligned pieces run along glTF -Z (Blender +Y), their units ending at z +-L/2 and tiling end to end: sleepers 2.5 x 0.28 (timber 2.6 x 0.25) across the track, rail centres x +-0.7535, rail foot on the pads at y 0.21 (timber 0.145); cable trough L 2; fences L 3 (2.4 high, a post at the +Z end); cutting wall L 10, 4 m; viaduct bays L 10, 9 m wide, deck top (track bed) y 7.0 between parapets x +-4.05, parapet top 8.1; concrete pier L 25, a pier at z 0, deck top y 7.6 between upstands x +-3.95; girder span L 15, bearings at y 0, deck top y 0.7 between webs x +-4.3; platform edge L 10, coping top y 0.12 on the procedural body, nosing at x -0.75; canopy bays L 6, a column at the centre. One-sided pieces face the track at -X (platform edge, cutting wall, OLE cantilevers, REB doors, location case, shelter, bench, lamp, help point): yaw 180 for the other side. Signals and the buffer stop face -Z, the art bible's front (Basis.LookingAt turns them toward a train coming along +Z), the buffer heads at z -1.4, y 1.05. OLE: y 0 is rail-head level; contact wire y 4.7, catenary 6.1, wire stubs z +-0.6 for the procedural spans; ole-mast at x 0 serves a track at x -3.0; portal-2 tracks x +-1.7 (masts +-4.6); portal-4 and headspan tracks x +-1.7, +-5.1 (masts +-8.0, +-8.5). Footbridge span runs along X (x +-6) across the tracks, walking surface y 0.3 above its base; the stair rises along -Z from z +8.1 to a top landing (z -5.1..-8.1, walking surface y 6.0) open on +X for the span (span base at y 5.7). UV2 paint slots: paint_hint lists sRGB tints per slot (suggestions; painted faces are authored white). State slot 0: signal aspect (0 green, 1 yellow, 2 red; ground signal 0 stop, 1-2 proceed) and mileage-post quarter bars; slot 1 weathering (states 1-2); slot 2 moss and plants (state 2).",
+ "assets": [
+  {
+   "name": "rail-sleeper-concrete",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-sleeper-timber",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-conductor-rail-insulator",
+   "lod1": false,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-buffer-stop",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-cable-trough-2m",
+   "lod1": false,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-location-case",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-reb",
+   "lod1": true,
+   "kit_row": 36,
+   "paint_hint": {
+    "1": [
+     "#3f5a3f",
+     "#5a5f63",
+     "#7b2a2a",
+     "#2c4a7a"
+    ]
+   }
+  },
+  {
+   "name": "rail-signal-led-3",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-signal-ground",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-signal-gantry-2track",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-mileage-post",
+   "lod1": true,
+   "kit_row": 36
+  },
+  {
+   "name": "rail-ole-mast",
+   "lod1": true,
+   "kit_row": 37
+  },
+  {
+   "name": "rail-ole-portal-2",
+   "lod1": true,
+   "kit_row": 37
+  },
+  {
+   "name": "rail-ole-portal-4",
+   "lod1": true,
+   "kit_row": 37
+  },
+  {
+   "name": "rail-ole-headspan",
+   "lod1": true,
+   "kit_row": 37
+  },
+  {
+   "name": "rail-fence-palisade-3m",
+   "lod1": true,
+   "kit_row": 38
+  },
+  {
+   "name": "rail-fence-mesh-3m",
+   "lod1": true,
+   "kit_row": 38
+  },
+  {
+   "name": "rail-fence-post-concrete",
+   "lod1": true,
+   "kit_row": 38
+  },
+  {
+   "name": "rail-viaduct-bay-brick",
+   "lod1": true,
+   "kit_row": 39
+  },
+  {
+   "name": "rail-viaduct-bay-brick-infill",
+   "lod1": true,
+   "kit_row": 39,
+   "paint_hint": {
+    "1": [
+     "#1f2a24",
+     "#7b2a2a",
+     "#2c4a7a",
+     "#e6dcc2",
+     "#2b2d31"
+    ]
+   }
+  },
+  {
+   "name": "rail-viaduct-pier-concrete",
+   "lod1": true,
+   "kit_row": 39
+  },
+  {
+   "name": "rail-girder-span-15m",
+   "lod1": true,
+   "kit_row": 39,
+   "paint_hint": {
+    "1": [
+     "#5d6a63",
+     "#3c5241",
+     "#3d566e",
+     "#6b2430"
+    ]
+   }
+  },
+  {
+   "name": "rail-cutting-wall-10m",
+   "lod1": true,
+   "kit_row": 39
+  },
+  {
+   "name": "rail-footbridge-span",
+   "lod1": true,
+   "kit_row": 39,
+   "paint_hint": {
+    "1": [
+     "#3c5241",
+     "#3d566e",
+     "#e6dcc2",
+     "#5d6a63"
+    ]
+   }
+  },
+  {
+   "name": "rail-footbridge-stair",
+   "lod1": true,
+   "kit_row": 39,
+   "paint_hint": {
+    "1": [
+     "#3c5241",
+     "#3d566e",
+     "#e6dcc2",
+     "#5d6a63"
+    ]
+   }
+  },
+  {
+   "name": "rail-platform-edge-10m",
+   "lod1": false,
+   "kit_row": 40
+  },
+  {
+   "name": "rail-platform-canopy-bay",
+   "lod1": true,
+   "kit_row": 40,
+   "paint_hint": {
+    "1": [
+     "#2f4a3a",
+     "#6b2430",
+     "#2a3a5c",
+     "#e6dcc2"
+    ],
+    "2": [
+     "#e6dcc2",
+     "#2f4a3a",
+     "#b8a27a"
+    ]
+   }
+  },
+  {
+   "name": "rail-platform-canopy-modern",
+   "lod1": true,
+   "kit_row": 40,
+   "paint_hint": {
+    "1": [
+     "#5a5f63",
+     "#2b2d31",
+     "#2f4a3a"
+    ]
+   }
+  },
+  {
+   "name": "rail-platform-shelter",
+   "lod1": true,
+   "kit_row": 40,
+   "paint_hint": {
+    "1": [
+     "#2b2d31",
+     "#5a5f63",
+     "#2a3a5c"
+    ]
+   }
+  },
+  {
+   "name": "rail-platform-lamp",
+   "lod1": true,
+   "kit_row": 40,
+   "paint_hint": {
+    "1": [
+     "#2b2d31",
+     "#5a5f63",
+     "#2f4a3a"
+    ]
+   }
+  },
+  {
+   "name": "rail-platform-bench",
+   "lod1": true,
+   "kit_row": 40,
+   "paint_hint": {
+    "1": [
+     "#2b2d31",
+     "#5a5f63",
+     "#2a3a5c",
+     "#6b2430"
+    ]
+   }
+  },
+  {
+   "name": "rail-platform-sign-blank",
+   "lod1": false,
+   "kit_row": 40,
+   "paint_hint": {
+    "1": [
+     "#2a3a5c",
+     "#2b2d31",
+     "#2f4a3a",
+     "#6b2430"
+    ]
+   }
+  },
+  {
+   "name": "rail-help-point",
+   "lod1": true,
+   "kit_row": 40,
+   "paint_hint": {
+    "1": [
+     "#2a3a5c",
+     "#2f4a3a",
+     "#6b2430"
+    ]
+   }
+  },
+  {
+   "name": "rail-ticket-gate-line",
+   "lod1": true,
+   "kit_row": 40
+  }
+ ]
+}

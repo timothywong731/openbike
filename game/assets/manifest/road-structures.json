@@ -1,0 +1,56 @@
+{
+ "dir": "res://assets/models/street/",
+ "frame": "tools/assets/road_structures.py: each model is one unit of a run along +X, x 0..L from its start (L 2, rs-wbeam-end 4, rs-parapet-brick-pier 0.6), feet at y 0 on the ground or deck top; members along X end square at x 0 and L, so unit k+1 goes at unit k's x L (X scale 0.8-1.25, each unit yawed and pitched to the road); a post or joint sits at x 0 only. One-sided pieces (W-beams, parapets): the traffic face is z 0, the piece runs back into +z (road at -z; decals reach z -0.003). Depths: W-beam 0.35 (rs-wbeam-end 0.585, flared back 0.25 at x 0), concrete parapet 0.40, brick parapet 0.50, brick pier 0.6, steel parapet 0.35. Heights: W-beam 0.765 (beam centre 0.61), step barrier 0.9, concrete parapet 1.25, brick parapet 1.3, pier 1.5, steel parapet 1.15. rs-step-barrier-2m and rs-step-barrier-end are two-sided, centred on z 0 (z +-0.3). The ends tile onto their unit at x L and are mirrored (scale X -1) for a run's far end.",
+ "assets": [
+  {
+   "name": "rs-wbeam-2m",
+   "lod1": true,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-wbeam-2m-dent",
+   "lod1": true,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-wbeam-end",
+   "lod1": false,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-step-barrier-2m",
+   "lod1": true,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-step-barrier-end",
+   "lod1": false,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-parapet-concrete-2m",
+   "lod1": true,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-parapet-concrete-2m-old",
+   "lod1": true,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-parapet-brick-2m",
+   "lod1": true,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-parapet-brick-pier",
+   "lod1": true,
+   "kit_row": 35
+  },
+  {
+   "name": "rs-parapet-steel-2m",
+   "lod1": true,
+   "kit_row": 35
+  }
+ ]
+}

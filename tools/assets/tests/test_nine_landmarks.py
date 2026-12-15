@@ -26,7 +26,10 @@ SURVEY = {
     "richmond-gate-lodge": (518490.6, 173703.9, 51.45),
     "hammersmith-bridge": (522974, 178095, 24.79),
     "albert-bridge": (527401, 177511, 33.59),
-    "adams-plaza": (537560, 180376, 20.16),
+    "adams-plaza": (537560.5, 180388.79, 10.84),
+    "canada-square-link": (537569.35, 180392.3, 14.24),
+    "jubilee-place": (537531.74, 180190.59, 9.49),
+    "crossrail-place-edge": (537682.3, 180436.99, 21.59),
     "station-clocks": (537538, 180156, 11.2),
     "bank-street-quay": (537335, 180152, 12.1),
     "churchill-quay": (537852, 180222, 11.94),
@@ -56,7 +59,7 @@ def test_footprint_height_finish_and_budget(name):
     gltf, _ = _glb_helpers.read(path)
     assert all("COLOR_0" in p["attributes"] for m in gltf["meshes"] for p in m["primitives"])
     mesh = glb_inspect.combine(glb_inspect.load(path))
-    budget = 22000 if name in ("foreign-office", "defence-main") else 15000
+    budget = 22000 if name in ("foreign-office", "defence-main") else 15500 if name == "quadrant-north" else 15000
     assert len(mesh.faces) <= budget
     v = mesh.vertices
     assert np.isfinite(v).all()

@@ -5,6 +5,7 @@
 [sub_resource type="Shader" id="Shader_road"]
 code = "shader_type spatial;
 render_mode cull_disabled;
+#include \"res://style/shaders/rich.gdshaderinc\"
 // Asphalt (warm grey, aged: albedo ~0.14), red asphalt (The Mall's ceremonial red) and, for side streets, granite setts, York stone flags
 // or gravel (docs/art/surfaces.md). lines: the shader's own centre, edge and yellow lines (the single-loop world); the London network
 // draws TSRGD markings as meshes (RoadMarkings) instead. UV.x runs 0..1 across, UV.y metres along; a side street's COLOR.g is its width / 16.
@@ -28,7 +29,9 @@ uniform vec3 flag_color : source_color = vec3(0.53, 0.51, 0.50);
 uniform vec3 gravel_color : source_color = vec3(0.60, 0.55, 0.47);
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 varying vec2 world_xz;
-void vertex() { world_xz = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; }
+varying vec3 world_p;
+varying vec3 world_n;
+void vertex() { world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD; world_xz = world_p.xz; world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // a running-bond block pattern in road terms (across, along metres): per-block tone, joint darkness faded out with distance
 vec2 blocks(vec2 p, vec2 size) {
@@ -41,6 +44,7 @@ vec2 blocks(vec2 p, vec2 size) {
 	return vec2(hash(floor(b)) - 0.5, joint);
 }
 void fragment() {
+	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
 	float centre = 1.0 - smoothstep(0.012, 0.02, abs(UV.x - 0.5));
 	float dash = step(fract(UV.y / 8.0), 0.5);
 	float edge = 1.0 - smoothstep(0.02, 0.03, min(UV.x, 1.0 - UV.x));
@@ -85,9 +89,17 @@ void fragment() {
 		c = mix(asphalt, vec3(.79, .53, .10), restriction * (.88 + aggregate * .18));
 		c = mix(c, line_color * (.81 + aggregate * .12), centre * dash * drawn);
 	}
+	float rough = 0.85 + 0.16 * aggregate;
+	if (rich_on && surface != 1 && surface != 3) { // rich materials (Ultra): scanned asphalt or flags, their relief
+		vec3 n = world_n * (FRONT_FACING ? 1.0 : -1.0);
+		Rich r = rich_layer(surface == 2 ? RICH_PAVING : RICH_ASPHALT, rich_rel, n, dpdx, dpdy, CAMERA_POSITION_WORLD, 1.0, vec3(1.0), 0.8);
+		c *= mix(vec3(1.0), r.albedo, 0.75);
+		rough = mix(0.72, 1.0, r.roughness);
+		NORMAL = rich_view(VIEW_MATRIX, r.normal);
+	}
 	ALBEDO = c;
 	EMISSION = c * lift_tint * lift;
-	ROUGHNESS = 0.85 + 0.16 * aggregate;
+	ROUGHNESS = rough;
 	SPECULAR = 0.23;
 }
 "

@@ -4,7 +4,8 @@ using System.Text.Json.Serialization;
 namespace OpenBike.Core.World;
 
 /// <summary>An area's vegetation.json (tools/worldbuild/worldbuild/vegetation.py): the OSM genus of the tagged trees, keyed by their
-/// world.json position, and the hedges, flowerbeds, garden squares and paved park areas as BNG lines and rings (each ring's inner rings beside it: HolesOf).
+/// world.json position, and the hedges, flowerbeds, garden squares, paved park areas, woods, scrubs and heaths as BNG lines and rings
+/// (each ring's inner rings beside it: HolesOf).
 /// Read once per area; read-only after, so chunk workers share it. A missing file is <see cref="Empty"/>: species by place alone, no OSM
 /// hedges or beds.</summary>
 public sealed class VegetationData
@@ -12,17 +13,26 @@ public sealed class VegetationData
     sealed record File(Dictionary<string, double[][]>? Genera, double[][][]? Hedges, double[][][]? Flowerbeds, double[][][]? Gardens,
         [property: JsonPropertyName("flowerbed_holes")] double[][][][]? FlowerbedHoles = null,
         [property: JsonPropertyName("garden_holes")] double[][][][]? GardenHoles = null,
-        [property: JsonPropertyName("paved_parks")] double[][][]? PavedParks = null);
+        [property: JsonPropertyName("paved_parks")] double[][][]? PavedParks = null,
+        double[][][]? Woods = null, double[][][]? Scrubs = null, double[][][]? Heaths = null,
+        [property: JsonPropertyName("wood_holes")] double[][][][]? WoodHoles = null,
+        [property: JsonPropertyName("scrub_holes")] double[][][][]? ScrubHoles = null,
+        [property: JsonPropertyName("heath_holes")] double[][][][]? HeathHoles = null);
 
     public static readonly VegetationData Empty = new(new File(null, null, null, null));
     readonly Dictionary<double[][], double[][][]> _holes = new(ReferenceEqualityComparer.Instance);
 
     readonly Dictionary<(long, long), string> _genus = [];
-    readonly (double E0, double N0, double E1, double N1)[] _gardenBox, _pavedBox;
+    readonly (double E0, double N0, double E1, double N1)[] _gardenBox, _pavedBox, _woodBox, _scrubBox, _heathBox;
     public IReadOnlyList<double[][]> Hedges { get; }
     public IReadOnlyList<double[][]> Flowerbeds { get; }
     public IReadOnlyList<double[][]> Gardens { get; }
     public IReadOnlyList<double[][]> PavedParks { get; }
+    /// <summary>The woods (natural=wood, landuse=forest), scrub and open ground (heath, grassland, meadow), each kind's union cut to
+    /// the chunks: the understorey (Planting), woodland species (TreeSite.Wood) and a heath's ground.</summary>
+    public IReadOnlyList<double[][]> Woods { get; }
+    public IReadOnlyList<double[][]> Scrubs { get; }
+    public IReadOnlyList<double[][]> Heaths { get; }
 
     VegetationData(File f)
     {
@@ -31,7 +41,11 @@ public sealed class VegetationData
         Hedges = f.Hedges ?? []; Flowerbeds = f.Flowerbeds ?? []; Gardens = f.Gardens ?? [];
         _gardenBox = [.. Gardens.Select(Box)];
         PavedParks = f.PavedParks ?? []; _pavedBox = [.. PavedParks.Select(Box)];
-        foreach (var (rings, holes) in new[] { (Flowerbeds, f.FlowerbedHoles), (Gardens, f.GardenHoles) })
+        Woods = f.Woods ?? []; _woodBox = [.. Woods.Select(Box)];
+        Scrubs = f.Scrubs ?? []; _scrubBox = [.. Scrubs.Select(Box)];
+        Heaths = f.Heaths ?? []; _heathBox = [.. Heaths.Select(Box)];
+        foreach (var (rings, holes) in new[] { (Flowerbeds, f.FlowerbedHoles), (Gardens, f.GardenHoles), (Woods, f.WoodHoles),
+                     (Scrubs, f.ScrubHoles), (Heaths, f.HeathHoles) })
             for (var i = 0; i < Math.Min(rings.Count, holes?.Length ?? 0); i++)
                 if (holes![i].Length > 0) _holes[rings[i]] = holes[i];
     }
@@ -52,12 +66,23 @@ public sealed class VegetationData
     public string? Genus(double e, double n) => _genus.GetValueOrDefault(Key(e, n));
 
     /// <summary>Is (e, n) inside a garden square?</summary>
-    public bool InGarden(double e, double n)
+    public bool InGarden(double e, double n) => In(Gardens, _gardenBox, e, n);
+
+    /// <summary>Is (e, n) in a wood (or a forest)?</summary>
+    public bool InWood(double e, double n) => In(Woods, _woodBox, e, n);
+
+    /// <summary>Is (e, n) in scrub?</summary>
+    public bool InScrub(double e, double n) => In(Scrubs, _scrubBox, e, n);
+
+    /// <summary>Is (e, n) on a heath, grassland or meadow?</summary>
+    public bool InHeath(double e, double n) => In(Heaths, _heathBox, e, n);
+
+    bool In(IReadOnlyList<double[][]> rings, (double E0, double N0, double E1, double N1)[] boxes, double e, double n)
     {
-        for (var i = 0; i < Gardens.Count; i++)
+        for (var i = 0; i < rings.Count; i++)
         {
-            var b = _gardenBox[i];
-            if (e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && Inside(Gardens[i], e, n) && !InHole(Gardens[i], e, n)) return true;
+            var b = boxes[i];
+            if (e >= b.E0 && e <= b.E1 && n >= b.N0 && n <= b.N1 && Inside(rings[i], e, n) && !InHole(rings[i], e, n)) return true;
         }
         return false;
     }
@@ -193,6 +218,25 @@ public static class Understorey
         }
         if (Math.Abs(area) < 1e-9 || holes?.Any(h => VegetationData.Inside(h, ce / (3 * area), cn / (3 * area))) == true) yield break;
         yield return (ce / (3 * area), cn / (3 * area), yaw, Math.Clamp(Math.Sqrt(Math.Abs(area) / 2) / TileM, 0.5, 1));
+    }
+
+    /// <summary>A jittered grid over the ring, out of its <paramref name="holes"/>, within the box (a chunk's, with its margin): one
+    /// point in each <paramref name="stepM"/> square of the BNG lattice, placed in its square by the square's hash, so neighbouring chunks
+    /// agree on every point and each keeps the ones inside it. Hash: the point's own position seed (TreeSizing.Seed).</summary>
+    public static IEnumerable<(double E, double N, int Hash)> Fill(IReadOnlyList<double[]> ring, IReadOnlyList<double[][]>? holes, double stepM,
+        double e0, double n0, double e1, double n1)
+    {
+        double ra = Math.Max(e0, ring.Min(p => p[0])), rb = Math.Min(e1, ring.Max(p => p[0]));
+        double sa = Math.Max(n0, ring.Min(p => p[1])), sb = Math.Min(n1, ring.Max(p => p[1]));
+        for (var i = (long)Math.Floor(ra / stepM); i * stepM <= rb; i++)
+            for (var j = (long)Math.Floor(sa / stepM); j * stepM <= sb; j++)
+            {
+                var h = TreeSizing.Seed(i * stepM + 0.37, j * stepM + 0.71);
+                double e = (i + (h & 1023) / 1024.0) * stepM, n = (j + (h >> 10 & 1023) / 1024.0) * stepM;
+                if (e < e0 || e > e1 || n < n0 || n > n1 || !VegetationData.Inside(ring, e, n)
+                    || holes?.Any(q => VegetationData.Inside(q, e, n)) == true) continue;
+                yield return (e, n, TreeSizing.Seed(e, n));
+            }
     }
 
     /// <summary>Grass tufts beside a footpath: at every <paramref name="stepM"/> along it, one each side between TuftNearM and TuftFarM out

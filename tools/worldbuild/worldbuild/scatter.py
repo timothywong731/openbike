@@ -1,5 +1,10 @@
+import functools
+import json
+import struct
+from pathlib import Path
+
 import numpy as np
-from shapely import contains_xy, prepare
+from shapely import STRtree, contains_xy, points, prepare
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import nearest_points, unary_union
 
@@ -57,7 +62,7 @@ def _step_off(p, avoid, grown, deep):
 
 
 def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter_m=3, seed=1, bbox=None, avoid=None, walls=None,
-          bare=None) -> list:
+          bare=None, open_ground=None) -> list:
     """OSM natural=tree points plus jittered-grid scatter inside park polygons near the road (points, or any shapely lines).
     avoid: where no trunk stands (no_trunk). An OSM tree in it steps out (_step_off): one with LiDAR canopy over HEIGHT_FLOOR_M within
     CROWN_M of its mapped point is a real tree and steps out at any depth unless it lies in walls (a drawn building: never moved through it), any
@@ -65,7 +70,9 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
     chunk test), so give the OSM trees round a chunk too: a tree stepping over a seam is its new chunk's. The scatter never puts a
     tree in avoid, nor in a paved highway area (landcover paints it asphalt or paving), where only the OSM trees mapped in it stand
     (Canada Gate's apron), nor in bare (more ground it leaves to OSM's trees: the ways in a tunnel, so the Hyde Park Corner island's
-    lawn over the Piccadilly Underpass, under 3 m of LiDAR canopy, has no invented tree before Wellington Arch)."""
+    lawn over the Piccadilly Underpass, under 3 m of LiDAR canopy, has no invented tree before Wellington Arch). In open_ground (the
+    heaths, grassland, meadows and pitches in a park: Barnes Common's clearings and cricket ground) the grid plants only where the LiDAR canopy is over
+    HEIGHT_FLOOR_M."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(BAND_M)
     min_d = setback_m - jitter_m
@@ -101,6 +108,11 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
         xs = xs.ravel() + rng.uniform(-jitter_m, jitter_m, xs.size)
         ys = ys.ravel() + rng.uniform(-jitter_m, jitter_m, ys.size)
         inside = contains_xy(g, xs, ys) & ~contains_xy(no_grid, xs, ys)
+        if open_ground is not None and not open_ground.is_empty:
+            o = inside & contains_xy(open_ground, xs, ys)
+            if o.any():
+                q = np.column_stack([xs[o], ys[o]])
+                inside[o] = np.nan_to_num(elevation.sample(dsm, q) - elevation.sample(dtm, q)) > HEIGHT_FLOOR_M
         for x, y in zip(xs[inside], ys[inside]):
             if ok(x, y) and (real_pts is None or real_pts.distance(Point(x, y)) > 4.0):
                 pts.append((float(x), float(y)))
@@ -109,6 +121,75 @@ def trees(osm, road_pts, park_polys, dtm, dsm, spacing_m=12, setback_m=8, jitter
     xy = np.array(pts)
     h, ch = _heights(dtm, dsm, xy, np.array([p for _, p in kept] + pts[len(kept):]))
     return [[round(float(x), 2), round(float(y), 2), round(float(z), 3), round(float(c), 2)] for (x, y), z, c in zip(xy, h, ch)]
+
+
+# The lane rule (game/scripts/LaneCheck.cs): nothing static LANE_LOW_M to LANE_HIGH_M over a ridden road within LANE_HALF_M of its
+# centreline. A crown over a road at its own level is clear (RIDE_M), but one standing below a raised road reaches its lane at the
+# crown's widest (Blackfriars Bridge's approach). The game picks the species, so a tree is judged at every size TreeSizing.Size may
+# give it (each species' range: keep in step) against the widest any kit model reaches at each height (crown_envelope).
+LANE_LOW_M, LANE_HIGH_M, LANE_HALF_M = 0.15, 2.3, 1.9
+TREE_SIZES = [(10, 24), (8, 20), (9, 20), (14, 26), (4, 9), (10, 22), (6, 20)]   # TreeSizing.Size: metres, lo-hi, per species
+TREE_MODELS = Path(__file__).resolve().parents[3] / "game/assets/models/urban"
+ENVELOPE_BANDS = 50
+
+
+def _glb_vertices(path):
+    """A GLB's mesh vertices (glTF y up), with each node's translation (the kit's trees have no rotation or scale)."""
+    b = Path(path).read_bytes()
+    n = struct.unpack_from("<I", b, 12)[0]
+    doc, data = json.loads(b[20:20 + n]), b[20 + n + 8:]
+    out = []
+    for node in doc["nodes"]:
+        if "mesh" not in node:
+            continue
+        for pr in doc["meshes"][node["mesh"]]["primitives"]:
+            a = doc["accessors"][pr["attributes"]["POSITION"]]
+            v = doc["bufferViews"][a["bufferView"]]
+            xyz = np.frombuffer(data, "<f4", a["count"] * 3, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, 3)
+            out.append(xyz + np.array(node.get("translation", [0, 0, 0])))
+    return np.vstack(out)
+
+
+@functools.cache
+def crown_envelope(models=TREE_MODELS):
+    """The widest any tree model (tree-*.glb, unit height) reaches from its trunk, radius / height, per ENVELOPE_BANDS height bands;
+    a band takes its neighbours' too (a face spans its vertices' bands)."""
+    env = np.zeros(ENVELOPE_BANDS)
+    for p in Path(models).glob("tree-*.glb"):
+        v = _glb_vertices(p)
+        top = v[:, 1].max()
+        np.maximum.at(env, np.clip((v[:, 1] / top * ENVELOPE_BANDS).astype(int), 0, ENVELOPE_BANDS - 1), np.hypot(v[:, 0], v[:, 2]) / top)
+    return np.maximum.reduce([env, np.r_[env[1:], 0], np.r_[0, env[:-1]]])
+
+
+def lane_clear(trees, roads, envelope=None):
+    """The trees ([e, n, h, canopy]) whose crown, at any size and species, keeps out of every ridden road's lane (roads: [(e, n, h)]
+    points, sampled each metre). -> the kept trees."""
+    if not trees or not roads:
+        return trees
+    env = crown_envelope() if envelope is None else np.asarray(envelope)
+    bands = len(env)
+    samples = []
+    for r in roads:
+        a = np.asarray(r, dtype=float)
+        d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a[:, :2], axis=0).T))])
+        t = np.linspace(0, d[-1], max(2, int(d[-1]) + 2))
+        samples.append(np.column_stack([np.interp(t, d, a[:, k]) for k in range(3)]))
+    q = np.vstack(samples)
+    t = np.asarray(trees, dtype=float)
+    ti, qi = STRtree(points(q[:, :2])).query(points(t[:, :2]), predicate="dwithin", distance=env.max() * max(hi for _, hi in TREE_SIZES) + LANE_HALF_M)
+    reach = np.hypot(*(t[ti, :2] - q[qi, :2]).T) - LANE_HALF_M
+    low, high = q[qi, 2] + LANE_LOW_M - t[ti, 2], q[qi, 2] + LANE_HIGH_M - t[ti, 2]   # the lane over the tree's trunk base
+    span = np.array([[env[a:b + 1].max(initial=0) for b in range(bands)] for a in range(bands)])   # span[a, b]: the widest in bands a-b
+    bad = np.zeros(len(t), bool)
+    for lo, hi in TREE_SIZES:
+        for s in np.linspace(0.9, 1.1, 5):   # TreeSizing.Size's seeded +-10 %
+            size = np.clip(t[ti, 3] * s, lo, hi)
+            b0 = np.floor(low / size * bands).astype(int)
+            b1 = np.floor(high / size * bands).astype(int)
+            wide = np.where((b1 < 0) | (b0 >= bands), 0, span[np.clip(b0, 0, bands - 1), np.clip(b1, 0, bands - 1)])
+            bad[ti[wide * size > reach]] = True
+    return [tr for tr, b in zip(trees, bad) if not b]
 
 
 def _node_bng(osm):
@@ -120,11 +201,13 @@ def _node_bng(osm):
     return list(zip(map(float, e), map(float, nn)))
 
 
-def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gardens=(), blockers=()) -> list:
+def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gardens=(), blockers=(), kinds=("fence", "railing", "wall"),
+             tagged=False) -> list:
     """OSM fences, railings and walls (barrier ways, never one that is a building: the Bakerloo air shafts' wall rings) within max_dist_m
     of the road, and a park's or garden's (gardens: their polygons; a run within GARDEN_EDGE_M of one's edge) out to GARDEN_RAIL_M
     where the run's middle sees the road: the line to the road's nearest point crosses no building (blockers: footprint rings, as
-    the game draws them). Park Crescent Gardens' railings across Park Square from the Outer Circle. -> [[[e, n, h], ...]]."""
+    the game draws them). Park Crescent Gardens' railings across Park Square from the Outer Circle. -> [[[e, n, h], ...]]; kinds: the
+    barrier values taken; tagged: each run as {tags, id, pts} instead (boundaries.py keeps their types)."""
     road = road_pts if hasattr(road_pts, "geom_type") else LineString(road_pts)
     near = road.buffer(max_dist_m)
     far = road.buffer(GARDEN_RAIL_M).difference(near) if gardens else None
@@ -140,7 +223,7 @@ def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gard
 
     for el in osm["elements"]:
         t = el.get("tags", {})
-        if el["type"] != "way" or t.get("barrier") not in ("fence", "railing", "wall") or "building" in t:
+        if el["type"] != "way" or t.get("barrier") not in kinds or "building" in t:
             continue
         line = LineString(osmmod._bng(el["geometry"]))
         if clip is not None:
@@ -158,5 +241,6 @@ def railings(osm, road_pts, max_dist_m=30, dtm=None, bbox=None, step_m=5.0, gard
                 xy = np.array(resample(list(seg.coords), step_m, closed=False))
                 h = elevation.sample(dtm, xy) if dtm is not None else np.zeros(len(xy))
                 h = np.where(np.isnan(h), 0.0, h)
-                out.append([[round(float(x), 2), round(float(y), 2), round(float(z), 3)] for (x, y), z in zip(xy, h)])
+                run = [[round(float(x), 2), round(float(y), 2), round(float(z), 3)] for (x, y), z in zip(xy, h)]
+                out.append({"tags": t, "id": el["id"], "pts": run} if tagged else run)
     return out

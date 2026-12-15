@@ -926,6 +926,690 @@
      "eaves": 7.23
     }
    ]
+  },
+  {
+   "bay": "PutneyParade",
+   "width": 5.4,
+   "files": [
+    {
+     "file": "putney-stock-parade",
+     "height": 8.29,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 7.23
+    },
+    {
+     "file": "putney-red-parade",
+     "height": 11.26,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 10.2
+    },
+    {
+     "file": "putney-gabled-bay-parade",
+     "height": 10.86,
+     "sign_base": 56,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.8
+    },
+    {
+     "file": "putney-bay-terrace",
+     "height": 8.4,
+     "sign_base": 8,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.5
+    }
+   ]
+  },
+  {
+   "bay": "RiversideBlock",
+   "width": 7.0,
+   "files": [
+    {
+     "file": "riverside-brick-flats",
+     "height": 13.69,
+     "sign_base": 16,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 13.55
+    },
+    {
+     "file": "riverside-render-flats",
+     "height": 13.69,
+     "sign_base": 8,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 13.55
+    },
+    {
+     "file": "riverside-attic-flats",
+     "height": 19.8,
+     "sign_base": 16,
+     "roof": "flat",
+     "storeys": 6,
+     "eaves": 18.8
+    },
+    {
+     "file": "riverside-render-tower",
+     "height": 25.9,
+     "sign_base": 8,
+     "roof": "flat",
+     "storeys": 8,
+     "eaves": 24.9
+    }
+   ]
+  },
+  {
+   "bay": "RedMansion",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "brompton-gabled-shops",
+     "height": 15.84,
+     "sign_base": 32,
+     "roof": "gable",
+     "storeys": 4,
+     "eaves": 15.84
+    },
+    {
+     "file": "hans-gabled-mansion",
+     "height": 21.74,
+     "sign_base": 32,
+     "roof": "gable",
+     "storeys": 6,
+     "eaves": 21.74
+    },
+    {
+     "file": "brompton-mansard-shops",
+     "height": 20.28,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 6,
+     "eaves": 17.98
+    },
+    {
+     "file": "thurloe-mansard-mansion",
+     "height": 13.38,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 11.08
+    }
+   ]
+  },
+  {
+   "bay": "ChiswickParade",
+   "width": 5.4,
+   "files": [
+    {
+     "file": "king-street-shop-cottage",
+     "height": 7.75,
+     "sign_base": 8,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.1
+    },
+    {
+     "file": "chiswick-red-parade",
+     "height": 10.56,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "chiswick-stock-parade",
+     "height": 10.56,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "chiswick-gabled-oriel-parade",
+     "height": 13.42,
+     "sign_base": 56,
+     "roof": "gable",
+     "storeys": 4,
+     "eaves": 13.42
+    }
+   ]
+  },
+  {
+   "bay": "KensingtonTerrace",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "kensington-stock-shops",
+     "height": 13.71,
+     "sign_base": 56,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.65
+    },
+    {
+     "file": "kensington-stucco-house",
+     "height": 13.71,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.65
+    },
+    {
+     "file": "kensington-mansard-shops",
+     "height": 14.95,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 5,
+     "eaves": 12.65
+    },
+    {
+     "file": "kensington-arched-mansard",
+     "height": 12.35,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.05
+    }
+   ]
+  },
+  {
+   "bay": "CastelnauVilla",
+   "width": 7.2,
+   "files": [
+    {
+     "file": "castelnau-villa",
+     "height": 6.62,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.06
+    },
+    {
+     "file": "castelnau-villa-pair",
+     "height": 6.62,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.06
+    },
+    {
+     "file": "castelnau-stucco-villa",
+     "height": 6.62,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.06
+    },
+    {
+     "file": "castelnau-bay-villa",
+     "height": 10.0,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.4
+    }
+   ]
+  },
+  {
+   "bay": "BarnesVillage",
+   "width": 5.0,
+   "files": [
+    {
+     "file": "barnes-gable-shop",
+     "height": 7.7,
+     "sign_base": 8,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.2
+    },
+    {
+     "file": "barnes-stucco-shop",
+     "height": 7.28,
+     "sign_base": 40,
+     "roof": "flat",
+     "storeys": 2,
+     "eaves": 6.5
+    },
+    {
+     "file": "barnes-shaped-gable",
+     "height": 11.3,
+     "sign_base": 56,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.4
+    },
+    {
+     "file": "barnes-oriel-parade",
+     "height": 10.46,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.4
+    }
+   ]
+  },
+  {
+   "bay": "BushTerrace",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "bush-shop-terrace",
+     "height": 10.66,
+     "sign_base": 56,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.6
+    },
+    {
+     "file": "bush-stucco-shops",
+     "height": 10.64,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.6
+    },
+    {
+     "file": "bush-bay-house",
+     "height": 10.96,
+     "sign_base": 56,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.9
+    },
+    {
+     "file": "bush-stucco-house",
+     "height": 10.94,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.9
+    }
+   ]
+  },
+  {
+   "bay": "PimlicoParade",
+   "width": 5.2,
+   "files": [
+    {
+     "file": "pimlico-red-parade",
+     "height": 10.56,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "pimlico-gabled-bay-parade",
+     "height": 9.5,
+     "sign_base": 48,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.5
+    },
+    {
+     "file": "pimlico-stucco-shop-house",
+     "height": 10.52,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.48
+    },
+    {
+     "file": "pimlico-mansard-parade",
+     "height": 12.9,
+     "sign_base": 8,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.3
+    }
+   ]
+  },
+  {
+   "bay": "GrosvenorGardens",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "victoria-square-house",
+     "height": 13.97,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.93
+    },
+    {
+     "file": "victoria-square-shop-house",
+     "height": 13.97,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 12.93
+    },
+    {
+     "file": "grosvenor-gardens-block",
+     "height": 24.11,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 6,
+     "eaves": 19.13
+    },
+    {
+     "file": "grosvenor-gardens-pavilion",
+     "height": 28.06,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 7,
+     "eaves": 22.58
+    }
+   ]
+  },
+  {
+   "bay": "CableTerrace",
+   "width": 4.6,
+   "files": [
+    {
+     "file": "cable-georgian",
+     "height": 10.21,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.15
+    },
+    {
+     "file": "cable-georgian-shop",
+     "height": 10.51,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.45
+    },
+    {
+     "file": "cable-corner-pub",
+     "height": 10.66,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.6
+    },
+    {
+     "file": "cable-victorian-shop",
+     "height": 12.81,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 11.75
+    }
+   ]
+  },
+  {
+   "bay": "StepneyWalkup",
+   "width": 9.0,
+   "files": [
+    {
+     "file": "stepney-walkup-three",
+     "height": 10.95,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 3,
+     "eaves": 9.0
+    },
+    {
+     "file": "stepney-walkup",
+     "height": 13.8,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 4,
+     "eaves": 11.85
+    },
+    {
+     "file": "stepney-walkup-five",
+     "height": 16.65,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 5,
+     "eaves": 14.7
+    },
+    {
+     "file": "stepney-walkup-cream",
+     "height": 16.65,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 5,
+     "eaves": 14.7
+    }
+   ]
+  },
+  {
+   "bay": "StepneyDeck",
+   "width": 7.2,
+   "files": [
+    {
+     "file": "stepney-deck-three",
+     "height": 9.56,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 3,
+     "eaves": 8.8
+    },
+    {
+     "file": "stepney-deck-maisonette",
+     "height": 12.46,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 11.7
+    },
+    {
+     "file": "stepney-deck-brown",
+     "height": 12.46,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 4,
+     "eaves": 11.7
+    },
+    {
+     "file": "stepney-deck-five",
+     "height": 15.36,
+     "sign_base": 0,
+     "roof": "flat",
+     "storeys": 5,
+     "eaves": 14.6
+    }
+   ]
+  },
+  {
+   "bay": "CharingCrossRoad",
+   "width": 6.0,
+   "files": [
+    {
+     "file": "ccr-red-gable",
+     "height": 18.69,
+     "sign_base": 40,
+     "roof": "gable",
+     "storeys": 5,
+     "eaves": 18.69
+    },
+    {
+     "file": "ccr-red-arched",
+     "height": 14.84,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 13.78
+    },
+    {
+     "file": "ccr-stock-mansard",
+     "height": 13.03,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.73
+    },
+    {
+     "file": "ccr-red-mansard",
+     "height": 16.73,
+     "sign_base": 8,
+     "roof": "mansard",
+     "storeys": 5,
+     "eaves": 14.43
+    }
+   ]
+  },
+  {
+   "bay": "CoventGardenShop",
+   "width": 5.4,
+   "files": [
+    {
+     "file": "covent-stock-georgian",
+     "height": 14.09,
+     "sign_base": 32,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 13.03
+    },
+    {
+     "file": "covent-stucco-italianate",
+     "height": 15.02,
+     "sign_base": 16,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 13.98
+    },
+    {
+     "file": "covent-stock-mansard",
+     "height": 12.78,
+     "sign_base": 40,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.48
+    },
+    {
+     "file": "covent-red-mansard",
+     "height": 15.83,
+     "sign_base": 8,
+     "roof": "mansard",
+     "storeys": 5,
+     "eaves": 13.53
+    }
+   ]
+  },
+  {
+   "bay": "RichmondParade",
+   "width": 5.0,
+   "files": [
+    {
+     "file": "richmond-parade-two",
+     "height": 8.29,
+     "sign_base": 8,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 7.23
+    },
+    {
+     "file": "richmond-parade-stock",
+     "height": 11.09,
+     "sign_base": 40,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 10.03
+    },
+    {
+     "file": "richmond-parade-gable",
+     "height": 10.03,
+     "sign_base": 48,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 10.03
+    },
+    {
+     "file": "richmond-parade-oriel",
+     "height": 12.33,
+     "sign_base": 32,
+     "roof": "mansard",
+     "storeys": 4,
+     "eaves": 10.03
+    }
+   ]
+  },
+  {
+   "bay": "RichmondGeorgian",
+   "width": 5.8,
+   "files": [
+    {
+     "file": "richmond-georgian-two",
+     "height": 8.04,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 2,
+     "eaves": 6.98
+    },
+    {
+     "file": "richmond-georgian-brown",
+     "height": 10.54,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.48
+    },
+    {
+     "file": "richmond-georgian-stucco",
+     "height": 10.52,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 3,
+     "eaves": 9.48
+    },
+    {
+     "file": "richmond-georgian-four",
+     "height": 12.99,
+     "sign_base": 0,
+     "roof": "parapet",
+     "storeys": 4,
+     "eaves": 11.93
+    }
+   ]
+  },
+  {
+   "bay": "KewRoadVilla",
+   "width": 6.6,
+   "files": [
+    {
+     "file": "kew-villa-gable",
+     "height": 8.06,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 2,
+     "eaves": 6.52
+    },
+    {
+     "file": "kew-villa-hipped",
+     "height": 8.06,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 2,
+     "eaves": 6.52
+    },
+    {
+     "file": "kew-villa-tall-gable",
+     "height": 11.32,
+     "sign_base": 0,
+     "roof": "gable",
+     "storeys": 3,
+     "eaves": 9.78
+    },
+    {
+     "file": "kew-villa-tall-hipped",
+     "height": 11.32,
+     "sign_base": 0,
+     "roof": "hipped",
+     "storeys": 3,
+     "eaves": 9.78
+    }
+   ]
   }
  ],
  "turret": {

@@ -129,20 +129,24 @@ flags; foliage colours come from the tree models (M7).
 
 ## 5. Graphics presets
 
-The Graphics setting (settings.json `WorldDetail`, default High) sets world life (WorldDetailLevel) and the renderer (GraphicsPreset):
+The Graphics setting (settings.json `WorldDetail`; with none saved, Ultra on a discrete GPU and Medium otherwise, `GraphicsPreset.DefaultSetting`) sets world life (WorldDetailLevel) and the renderer (GraphicsPreset):
 
 | | Low | Medium | High | Ultra |
 |---|---|---|---|---|
 | renderer | Mobile | Forward+ | Forward+ | Forward+ |
-| SSAO | off | low, half size | medium | high |
-| SSIL | off | off | low, half size | high |
+| SSAO | off | low, half size | medium | ultra |
+| SSIL | off | off | low, half size | ultra |
 | glow | off | on | on | on |
 | volumetric fog (shafts) | off | off | on | on |
-| sun shadows | 120 m, 2 splits, very low soft filter, 2048 atlas | 200 m, 4 splits, low, 4096 | 280 m, 4 splits, medium, 4096 | 400 m, 4 splits, high, 8192 |
-| anti-aliasing | FXAA | MSAA 2x | MSAA 4x | MSAA 4x + TAA |
-| mesh LOD threshold | 2 px | 1.5 px | 1 px | 0.5 px |
+| sun shadows | 120 m, 2 splits, very low soft filter, 2048 atlas | 200 m, 4 splits, low, 4096 | 280 m, 4 splits, medium, 4096 | 500 m, 4 splits, ultra, 8192 |
+| anti-aliasing | FXAA | MSAA 2x | MSAA 4x | MSAA 8x |
+| mesh LOD threshold | 2 px | 1.5 px | 1 px | 0.25 px |
 | verge bushes | 50 % | 75 % | 100 % | 100 % |
 | world life | Low | Medium | High | High, more clouds |
+
+Ultra was raised in 1.4 (graphics before frame rate). Tried there and left out, judged from screenshots at six fixed spots: SDFGI
+darkened the shaded walls to a muddy brown against the golden-hour pastels; SSR showed no visible reflection on the Thames or the
+Canary Wharf glass (their shaders paint their own); TAA softened the facets and ghosted the London Eye's spokes, so MSAA 8x replaced it.
 
 **Switching renderer.** Godot picks the renderer at start-up. `project.godot` says Forward+. When the saved preset wants the other
 renderer (Low wants Mobile), the game relaunches itself once at start-up with Godot's own `--rendering-method mobile` and quits, before

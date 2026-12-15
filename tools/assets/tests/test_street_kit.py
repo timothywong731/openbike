@@ -70,8 +70,9 @@ def test_a_sign_faces_blender_plus_y(name):
         n, rgb = part["normals"], part["rgba"][:, :3]
         face = (n[:, 2] < -.99) & (part["positions"][:, 1] > 2.0)
         assert face.any() and not np.isclose(rgb[face], grey, atol=.01).all(axis=1).all(), "a coloured face toward -Z"
-        back = (n[:, 2] > .99) & (part["positions"][:, 1] > 2.2)
-        assert np.isclose(rgb[back], grey, atol=.01).all(), "the plate's back is the post's grey"
+        painted = np.ptp(rgb, axis=1) < .002   # the post, white x occlusion: tinted in game (1.4 paint masks)
+        back = (n[:, 2] > .99) & (part["positions"][:, 1] > 2.2) & ~painted
+        assert back.any() and np.isclose(rgb[back], grey, atol=.01).all(), "the plate's back is the post's grey"
 
 
 def test_triangle_budgets_and_lods():
@@ -117,6 +118,22 @@ def test_no_brand_colours_or_names():
     s = swatches()
     flag = np.unique(np.concatenate([p["rgba"][:, :3] for p in glb("bus-stop-flag")]).round(4), axis=0)
     assert not any(np.allclose(c, linear(s["sign-blue"]), atol=.01) for c in flag), "no blue bar (a roundel's) on the flag"
+
+
+def test_painted_posts_and_lamp_carry_paint_slot_1():
+    """1.4 retrofit (art bible section 3): the sign posts and the Westminster lamp's iron are white x occlusion on paint slot 1."""
+    import _variation as var
+    gltf_names = [n for n in names() if n.startswith("sign-") or n.startswith("westminster-lamp")]
+    for name in gltf_names:
+        gltf, binary = raw.read(STREET / f"{name}.glb")
+        slots = set()
+        for p in gltf["meshes"][0]["primitives"]:
+            rgb = raw.accessor(gltf, binary, p["attributes"]["COLOR_0"])[:, :3]
+            for c, uv in zip(rgb, raw.accessor(gltf, binary, p["attributes"]["TEXCOORD_1"])):
+                paint = var.decode(tuple(uv))[0]
+                assert (paint == 1) == (np.ptp(c) < .002 and c.min() > .55), (name, c, paint)
+                slots.add(paint)
+        assert 1 in slots, name
 
 
 def test_manifest_lists_every_asset_with_its_lods_and_kit_rows():

@@ -79,6 +79,8 @@ public partial class App : Node {
     }
     Settings = SettingsStore.Load(SettingsPath, out var reset);
     if (reset) Startup.Add(("Settings were reset (couldn't read settings.json)", true));
+    if (Settings.WorldDetail is null) // first start: a preset for the GPU, in memory until a settings save; a saved choice is never overridden
+      Settings = Settings with { WorldDetail = GraphicsPreset.DefaultSetting((GpuType)(int)RenderingServer.GetVideoAdapterType()) };
     if (RelaunchForRenderer()) return;
     _simPersisted = Settings.UseSimulatedBike;
     if (args.Contains("--sim")) Settings = Settings with { UseSimulatedBike = true }; // in memory only, never saved
@@ -86,6 +88,7 @@ public partial class App : Node {
     World = WorldLoader.ReadRideWorld(args.Contains("--legacy-world"), out var worldError); // dev --legacy-world: the M1 loop even with the network
     if (worldError is not null) Startup.Add((worldError, true));
     _routeArg = Arg(args, "--route");
+    if (World.Chunks is not null) RoamLoad = LoadRoam(World.World, Godot.FileAccess.GetFileAsString("res://assets/manifest/destinations.json"));
     // Dev overrides (hex, not saved): --bike-addr / --hr-addr
     ulong? Addr(string key, ulong? saved) {
       if (Arg(args, key) is not { } v) return saved;
@@ -336,6 +339,31 @@ public partial class App : Node {
   /// <summary>The route picked on the start screen (Regent's Park by default); safe off the main thread.</summary>
   public RouteTrack Route() { var w = World; return w.Routes[RouteList.Pick([.. w.Routes.Select(r => r.RouteId)], _routeArg ?? Settings.RouteId)]; }
   public void SetRoute(string id) { _routeArg = null; Settings = Settings with { RouteId = id }; Save(); }
+
+  /// <summary>Roam: the network's own graph and the destinations ranked over it, built off the main thread at launch; null in the single-loop
+  /// world. Faulted (and logged) when destinations.json can't be read: there are no roam rides then.</summary>
+  public Task<(RoadGraph Graph, DestinationRanking Ranking)>? RoamLoad { get; private set; }
+  /// <summary>Null until RoamLoad has finished, and without roam.</summary>
+  public DestinationRanking? Ranking => RoamLoad is { IsCompletedSuccessfully: true } t ? t.Result.Ranking : null;
+  /// <summary>A roam ride from destination <paramref name="fromId"/>, else (null or unreachable) the first reachable one by name; null until
+  /// Ranking is ready, or when no destination is reachable.</summary>
+  public RoamStart? Roam(string? fromId) {
+    if (RoamLoad is not { IsCompletedSuccessfully: true } t) return null;
+    var (g, r) = t.Result;
+    return (r.Reachable.FirstOrDefault(d => d.Id == fromId) ?? r.Reachable.OrderBy(d => d.Name).FirstOrDefault()) is { } from ? new RoamStart(g, r, from) : null;
+  }
+  public void SetRoamFrom(string id) { Settings = Settings with { RoamFromId = id }; Save(); }
+
+  // The ranking walks every destination over the whole graph: a moment's work, kept off the start screen's first frames.
+  static Task<(RoadGraph, DestinationRanking)> LoadRoam(WorldData w, string json) => Task.Run(() => {
+    try {
+      var sw = System.Diagnostics.Stopwatch.StartNew();
+      var g = RoadGraph.Load(w); var all = Destinations.Parse(json);
+      var r = new DestinationRanking(g, all, m => GD.Print("[roam] " + m)); // a destination too far from every road is dropped, with its reason
+      GD.Print($"[roam] {r.Reachable.Count} of {all.Count} destinations ranked in {sw.ElapsedMilliseconds} ms");
+      return (g, r);
+    } catch (Exception e) { GD.PushError($"Roam unavailable: {e}"); throw; }
+  });
 
   /// <summary>Dev flags that save rides need an explicit --rides-dir under the temp folder, so they never write into the real Rides
   /// folder. Null when allowed, else the reason.</summary>

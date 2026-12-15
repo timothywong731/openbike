@@ -98,6 +98,20 @@ def test_no_building_is_extruded_inside_an_edge_corridor(tmp_path):
     assert sorted(b["name"] for b in buildings.extract(osm, dtm, dsm, [], exclude=near)) == ["Clear of road", "Clear of track"]
 
 
+def test_an_opted_in_building_is_clipped_clear_of_the_corridor_not_dropped(tmp_path):
+    """Cable Street's faces sit inside the 3.5 m corridor: ids in CLIPPED_KEEP are clipped and kept, others dropped."""
+    dtm, dsm = _tif(tmp_path / "dtm.tif", 20.0), _tif(tmp_path / "dsm.tif", 31.0)
+    track = (LineString([(X0 + 10, Y0 + 100), (X0 + 190, Y0 + 100)]), 4.0)
+    near = chunks.corridor([track])
+    kept = next(iter(buildings.CLIPPED_KEEP))
+    osm = {"elements": [_building(kept, _box(20, 102, 40, 120), name="Kept"),      # 2 m off: overlaps the 3.5 m corridor
+                        _building(999, _box(60, 102, 80, 120), name="Dropped")]}
+    (b,) = buildings.extract(osm, dtm, dsm, [], exclude=near)
+    assert b["name"] == "Kept"
+    assert not Polygon(b["footprint"]).intersects(near)
+    assert Polygon(b["footprint"]).area > 200
+
+
 def test_a_building_no_outline_is_never_extruded(tmp_path):
     """building=no maps an outline that is no building (the Royal Academy of Music's campus, osm-80888189, was a 16 m block)."""
     dtm, dsm = _tif(tmp_path / "dtm.tif", 20.0), _tif(tmp_path / "dsm.tif", 31.0)

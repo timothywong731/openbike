@@ -22,11 +22,21 @@ TONES = {
     "London Glazing": ("526b7e", "d9a52a"),
 }
 SLATE, BRONZE = "897f80", "59504e"
+LETTERING = ROOT / "build/lettering/admiralty.jsonl"
+# The attic dedication's x-spans (m) in the Blender built-in font, stretched 1.43x, before it was set in Cinzel (2026-12-14)
+OLD_SPANS = {"ANNO DECIMO EDWARDI SEPTIMI REGIS": 17.377, "VICTORIAE REGINAE CIVES GRATISSIMI MDCCCCX": 21.533}
 
 
 def linear(hexcode):
     c = np.array([int(hexcode[i:i + 2], 16) / 255 for i in (0, 2, 4)])
     return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+
+@pytest.fixture
+def logged_admiralty():
+    if not LETTERING.exists():
+        pytest.skip("no lettering log: build admiralty first (build/lettering/admiralty.jsonl)")
+    return [json.loads(line) for line in LETTERING.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
 @pytest.fixture(scope="module")
@@ -97,3 +107,10 @@ def test_the_ridden_passage_is_clear(parts):
         ground = a[2] + (b[2] - a[2]) * np.clip(along / length, 0, 1)
         inside = (along >= 0) & (along <= length) & (across < half) & (near[:, 1] > ground + .165) & (near[:, 1] < ground + 6)
         assert not inside.any(), f"vertices in the ride near {a.round(1)}: {near[inside][:3].round(2)}"
+
+
+def test_dedication_is_set_in_the_roman_face_within_the_old_span(logged_admiralty):
+    lines = {r["text"]: r for r in logged_admiralty}
+    assert set(lines) == {"ANNO DECIMO EDWARDI SEPTIMI REGIS", "VICTORIAE REGINAE CIVES GRATISSIMI MDCCCCX"}
+    for text, span in OLD_SPANS.items():
+        assert lines[text]["font"] == "roman" and lines[text]["width"] <= span + 1e-6

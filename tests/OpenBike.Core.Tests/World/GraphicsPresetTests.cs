@@ -15,7 +15,15 @@ public class GraphicsPresetTests {
     Assert.False(low.Ssao); Assert.False(low.Ssil); Assert.False(low.VolumetricFog); Assert.False(low.Taa);
   }
 
-  [Fact] public void High_TheDefaultAndThePerfGate_HasTheWholeLook() {
+  [Theory]
+  [InlineData(GpuType.Discrete, "Ultra")]
+  [InlineData(GpuType.Integrated, "Medium")] [InlineData(GpuType.Other, "Medium")] [InlineData(GpuType.Virtual, "Medium")] [InlineData(GpuType.Cpu, "Medium")]
+  public void DefaultSetting_UltraOnlyOnADiscreteGpu(GpuType gpu, string setting) {
+    Assert.Equal(setting, GraphicsPreset.DefaultSetting(gpu));
+    Assert.Equal(2, (int)GpuType.Discrete); // Godot's RenderingDevice.DeviceType.DiscreteGpu, cast across in App
+  }
+
+  [Fact] public void High_TheFallbackForAnUnknownSetting_HasTheWholeLook() {
     var high = GraphicsPreset.For("High");
     Assert.Equal(high, GraphicsPreset.For(null)); Assert.Equal(high, GraphicsPreset.For("bogus")); Assert.Equal(high, GraphicsPreset.For(" high "));
     Assert.True(high.Ssao); Assert.True(high.Ssil); Assert.True(high.Glow); Assert.True(high.VolumetricFog);
@@ -31,8 +39,12 @@ public class GraphicsPresetTests {
       Assert.True(hi.ShadowDistanceM > lo.ShadowDistanceM); Assert.True(hi.ShadowSplits >= lo.ShadowSplits);
       Assert.True(hi.SoftShadowQuality >= lo.SoftShadowQuality); Assert.True(hi.ShadowAtlas >= lo.ShadowAtlas);
       Assert.True(hi.Msaa >= lo.Msaa); Assert.True(hi.LodThreshold <= lo.LodThreshold); Assert.True(hi.BushDensity >= lo.BushDensity);
+      Assert.True(!lo.RichMaterials || hi.RichMaterials);
     }
   }
+
+  [Fact] public void RichMaterials_UltraOnly() => // the owner's 1.4 ruling: on for Ultra, off for Low, Medium and High
+    Assert.Equal([false, false, false, true], Levels.Select(p => p.RichMaterials));
 
   [Fact] public void Values_AreInGodotsRanges() {
     foreach (var p in Levels) {

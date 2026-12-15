@@ -1,0 +1,106 @@
+{
+ "districts": [
+  {
+   "name": "west",
+   "box": [517450, 179650, 525940, 181150],
+   "families": ["WestHouse", "Parade"],
+   "max_height_m": 22
+  },
+  {
+   "name": "putney",
+   "box": [523150, 174850, 525300, 175960],
+   "families": ["PutneyParade"],
+   "max_height_m": 14
+  },
+  {
+   "name": "wandsworth-riverside",
+   "box": [525700, 174860, 526900, 176760],
+   "families": ["RiversideBlock"],
+   "max_height_m": 34.4
+  },
+  {
+   "name": "knightsbridge",
+   "box": [527000, 178950, 527800, 179600],
+   "families": ["RedMansion"],
+   "max_height_m": 27
+  },
+  {
+   "name": "barnes-village",
+   "box": [521740, 176120, 522445, 176690],
+   "families": ["BarnesVillage", "CastelnauVilla"],
+   "max_height_m": 12
+  },
+  {
+   "name": "castelnau",
+   "box": [522355, 176690, 522935, 177980],
+   "families": ["CastelnauVilla", "BarnesVillage"],
+   "max_height_m": 12
+  },
+  {
+   "name": "shepherds-bush-road",
+   "box": [523320, 178950, 523580, 179650],
+   "families": ["BushTerrace"],
+   "max_height_m": 14
+  },
+  {
+   "name": "richmond",
+   "box": [517700, 173650, 518500, 175560],
+   "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
+   "max_height_m": 16
+  },
+  {
+   "name": "kew",
+   "box": [518300, 175560, 519420, 178420],
+   "families": ["RichmondParade", "RichmondGeorgian", "KewRoadVilla"],
+   "max_height_m": 16
+  },
+  {
+   "name": "chiswick-king-street",
+   "box": [520300, 178380, 523320, 178760],
+   "families": ["ChiswickParade"],
+   "max_height_m": 16
+  },
+  {
+   "name": "kensington",
+   "box": [523620, 178550, 525950, 179650],
+   "families": ["KensingtonTerrace", "RedMansion"],
+   "max_height_m": 18
+  },
+  {
+   "name": "cable-street",
+   "box": [533950, 180740, 536360, 181080],
+   "families": ["CableTerrace", "StepneyWalkup", "StepneyDeck"],
+   "max_height_m": 19.5
+  },
+  {
+   "name": "charing-cross-road",
+   "box": [529800, 180860, 530000, 181265],
+   "families": ["CharingCrossRoad"],
+   "max_height_m": 24
+  },
+  {
+   "name": "covent-garden",
+   "box": [530000, 180655, 530350, 180900],
+   "families": ["CoventGardenShop"],
+   "max_height_m": 24
+  },
+  {
+   "name": "chelsea-embankment",
+   "box": [527280, 177600, 527900, 178100],
+   "families": ["RedMansion", "RichmondGeorgian"],
+   "max_height_m": 22
+  },
+  {
+   "name": "pimlico-road",
+   "box": [527980, 178270, 528600, 178560],
+   "families": ["PimlicoParade", "RedMansion", "RichmondGeorgian"],
+   "max_height_m": 17
+  },
+  {
+   "name": "victoria-grosvenor",
+   "box": [528730, 179050, 529030, 179430],
+   "families": ["GrosvenorGardens", "RedMansion"],
+   "max_height_m": 31
+  }
+ ]
+}

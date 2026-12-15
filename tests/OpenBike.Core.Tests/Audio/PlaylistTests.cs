@@ -59,12 +59,12 @@ public class PlaylistTests {
 
   [Fact] public void Settings_AudioDefaults_AndOldFilesLoad() {
     var d = new AppSettings();
-    Assert.True(d.MusicOn); Assert.Equal(0.6, d.MusicVolume); Assert.Equal(0.8, d.EffectsVolume); Assert.Equal(0.6, d.AmbienceVolume); Assert.Equal("High", d.WorldDetail);
+    Assert.True(d.MusicOn); Assert.Equal(0.6, d.MusicVolume); Assert.Equal(0.8, d.EffectsVolume); Assert.Equal(0.6, d.AmbienceVolume); Assert.Null(d.WorldDetail); // the game picks one for the GPU
     var f = Path.Combine(Path.GetTempPath(), "ob-aud-" + Guid.NewGuid().ToString("N") + ".json");
     try {
       File.WriteAllText(f, "{\"Profile\":{},\"HrAddress\":1}");
       var s = SettingsStore.Load(f, out var reset);
-      Assert.False(reset); Assert.True(s.MusicOn); Assert.Equal(0.6, s.MusicVolume); Assert.Equal("High", s.WorldDetail);
+      Assert.False(reset); Assert.True(s.MusicOn); Assert.Equal(0.6, s.MusicVolume); Assert.Null(s.WorldDetail);
       SettingsStore.Save(f, s with { MusicOn = false, EffectsVolume = 0.1, WorldDetail = "Low" });
       var r = SettingsStore.Load(f); Assert.False(r.MusicOn); Assert.Equal(0.1, r.EffectsVolume); Assert.Equal("Low", r.WorldDetail);
     } finally { File.Delete(f); }

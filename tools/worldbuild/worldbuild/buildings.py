@@ -55,8 +55,8 @@ def _footprint_samples(poly, step=2.0):
     return np.vstack([np.array(poly.exterior.coords), np.column_stack([xs.ravel()[inside], ys.ravel()[inside]])])
 
 
-def _measure(tags, poly, dtm_paths, dsm_paths):
-    """(lowest DTM on the footprint, building height), or None off the DTM."""
+def rise(poly, dtm_paths, dsm_paths):
+    """(lowest DTM on the footprint, DSM - DTM p75 inside it or None), or None off the DTM."""
     pts = _footprint_samples(poly)
     dtm = elevation.sample(dtm_paths, pts)
     if np.isnan(dtm).all():
@@ -66,7 +66,13 @@ def _measure(tags, poly, dtm_paths, dsm_paths):
     idtm = elevation.sample(dtm_paths, ip)
     c = (elevation.sample(dsm_paths, ip) - idtm)
     c = c[~np.isnan(c)]
-    return float(np.nanmin(dtm)), building_height(tags, float(np.percentile(c, 75)) if len(c) else None)
+    return float(np.nanmin(dtm)), float(np.percentile(c, 75)) if len(c) else None
+
+
+def _measure(tags, poly, dtm_paths, dsm_paths):
+    """(lowest DTM on the footprint, building height), or None off the DTM."""
+    r = rise(poly, dtm_paths, dsm_paths)
+    return None if r is None else (r[0], building_height(tags, r[1]))
 
 
 def _drawn(tags):
@@ -77,6 +83,23 @@ def _drawn(tags):
 def _footprint(poly):
     fp = orient(Polygon(poly.exterior), 1.0)  # ponytail: exterior only; courtyards are roofed over. Add a holes field to the contract to keep them.
     return [[round(x, 2), round(y, 2)] for x, y in fp.exterior.coords[:-1]]
+
+
+# OSM way ids that meet the road corridor but are clipped clear of it and kept, not dropped. Opt-in only: clipping
+# every grazing building would also bring back footprints that landmark models stand in (Marble Arch, the Quadrant's
+# Air Street passage).
+CLIPPED_KEEP = frozenset({
+    # The eased turn into Gunnersbury Lane cuts the curved corner of the Red Lion & Pineapple.
+    # Keep its Acton High Street wall for WestElevation's pub frontage.
+    1580241909,
+    # Cable Street and Shadwell (palace-limehouse, W5): the OSM centreline runs 2.5-3.5 m from the real faces.
+    96563206,     # Cable Street Studios
+    192357239,    # Church of St Mary, Cable Street
+    443612860, 443612861,   # four-storey flats at Shadwell
+    390611693,    # The Ship Apartments
+    432379979,    # four-storey flats, Horseferry Road
+    390037599,    # six-storey flats, Royal Mint Street
+})
 
 
 def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=None, near=None) -> list:
@@ -98,9 +121,7 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
             if bbox and not (x0 >= bbox[0] and y0 >= bbox[1] and x1 <= bbox[2] and y1 <= bbox[3]):
                 continue
             if exclude is not None and poly.intersects(exclude):
-                # The eased turn into Gunnersbury Lane cuts the curved corner of the Red Lion
-                # & Pineapple. Keep its Acton High Street wall for WestElevation's pub frontage.
-                if wid != 1580241909:
+                if wid not in CLIPPED_KEEP:
                     continue
                 poly = poly.difference(exclude.buffer(.35)).simplify(.08)
                 if poly.geom_type != "Polygon" or poly.area < 10:

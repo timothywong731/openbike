@@ -9,6 +9,9 @@ public readonly record struct MapBounds(double E0, double N0, double E1, double 
     public double CenterE => (E0 + E1) / 2;
     public double CenterN => (N0 + N1) / 2;
     public MapBounds Union(MapBounds o) => new(Math.Min(E0, o.E0), Math.Min(N0, o.N0), Math.Max(E1, o.E1), Math.Max(N1, o.N1));
+    public bool Overlaps(MapBounds o) => E0 <= o.E1 && o.E0 <= E1 && N0 <= o.N1 && o.N0 <= N1;
+    /// <summary>The square <paramref name="halfM"/> each way of (e, n).</summary>
+    public static MapBounds Around(double e, double n, double halfM) => new(e - halfM, n - halfM, e + halfM, n + halfM);
 
     public static MapBounds Of(IEnumerable<(double E, double N)> pts)
     {
@@ -128,6 +131,24 @@ public sealed class MapOverview
     public MapLabel[] Labels { get; init; } = [];
 
     public MapBounds? Bounds => Bbox.Length == 4 ? new MapBounds(Bbox[0], Bbox[1], Bbox[2], Bbox[3]) : null;
+
+    MapBounds[]? _waterBox, _parkBox, _roadBox; // each item's bounds, worked out on the first Within
+
+    /// <summary>The water, parks and roads whose bounds meet <paramref name="window"/>, labels and bbox kept. The HUD minimap draws this
+    /// window round the rider: Godot's canvas renders every command of a drawn item each frame, seen or clipped, so all of London's
+    /// context cost about 9 ms of render CPU a frame.</summary>
+    public MapOverview Within(MapBounds window)
+    {
+        static MapBounds Box(double[][] pts) => MapBounds.Of(pts.Select(p => (p[0], p[1])));
+        _waterBox ??= [.. Water.Select(Box)]; _parkBox ??= [.. Parks.Select(Box)]; _roadBox ??= [.. Roads.Select(r => Box(r.Pts))];
+        return new MapOverview
+        {
+            Bbox = Bbox, Labels = Labels,
+            Water = [.. Water.Where((_, i) => _waterBox[i].Overlaps(window))],
+            Parks = [.. Parks.Where((_, i) => _parkBox[i].Overlaps(window))],
+            Roads = [.. Roads.Where((_, i) => _roadBox[i].Overlaps(window))],
+        };
+    }
 
     public static readonly MapOverview Empty = new();
     static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true, RespectNullableAnnotations = true };

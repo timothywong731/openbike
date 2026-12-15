@@ -19,7 +19,9 @@ namespace OpenBike;
 /// --flyover-shot &lt;png&gt; (once the shot is in: the window and, as &lt;png&gt;-raw.png, the flyover alone; then quits),
 /// --flyover-perf s (frame times over s seconds of menu from launch: while it builds and while it flies; then quits),
 /// --flyover-seq &lt;dir&gt; (every shot, or --flyover's one, held in turn at --flyover-seq-at's seconds, default 1,12.5,24, or every s
-/// seconds with /s: the flyover alone saved as &lt;dir&gt;/&lt;shot&gt;-&lt;t&gt;.png; then quits).</summary>
+/// seconds with /s: the flyover alone saved as &lt;dir&gt;/&lt;shot&gt;-&lt;t&gt;.png; then quits),
+/// --flyover-view e,n,groundH,lookUpM,bearingDeg,rangeM,heightM[,fovDeg] (one still shot, id "view", of any place: evidence captures; with
+/// --flyover-shot and --flyover-at).</summary>
 public partial class MenuFlyover : Node {
   /// <summary>The flyover's render size against the window's: full on Medium and up; half on Low (the mobile renderer, for slower PCs),
   /// where under the darkened menu the softer picture doesn't show and the GPU draws a quarter of the pixels.</summary>
@@ -31,7 +33,8 @@ public partial class MenuFlyover : Node {
   readonly string[] _args = OS.GetCmdlineUserArgs();
   bool _devOff, _broken; string? _fixed, _shotPng; double? _holdAt; int _seed; double _perfS;
   int _rides, _frames, _builds, _dirSeed;
-  FlyoverDirector Director() => new(FlyoverShots.London, _dirSeed, _fixed, _holdAt);
+  FlyoverShot[] _shots = FlyoverShots.London;
+  FlyoverDirector Director() => new(_shots, _dirSeed, _fixed, _holdAt);
   Task<Parts?>? _making; double _makeStartMs, _wantedS; static volatile bool _abandon;
   SubViewport? _vp; Camera3D? _cam; ChunkStreamer? _streamer; FlyoverDirector? _dir; Origin _o = null!;
   readonly Queue<(string Name, Action Run)> _steps = new();
@@ -54,6 +57,11 @@ public partial class MenuFlyover : Node {
     var mode = App.Arg(_args, "--flyover");
     _devOff = mode is null ? _args.Any(RendererSwitch.IsHarness) : mode == "off"; // a capture or scripted run keeps the still unless asked
     _fixed = mode is null or "off" or "random" ? null : mode;
+    if (App.Arg(_args, "--flyover-view") is { } view) {
+      var v = view.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+      _shots = [new("view", "Evidence view", v[0], v[1], v[2], v[3], v[4], v[4], v[5], v[5], v[6], v[6], FovDeg: v.Length > 7 ? v[7] : 45)];
+      (_fixed, _devOff) = ("view", false);
+    }
     _seed = App.Arg(_args, "--flyover-seed") is { } s ? int.Parse(s, CultureInfo.InvariantCulture) : mode is null ? System.Environment.TickCount : 1;
     if (App.Arg(_args, "--flyover-at") is { } at) _holdAt = double.Parse(at, CultureInfo.InvariantCulture);
     _shotPng = App.Arg(_args, "--flyover-shot");
@@ -269,7 +277,7 @@ public partial class MenuFlyover : Node {
   Queue<(string Id, double T, string Png)>? _seq; double _seqWait; string? _seqFor;
   Queue<(string Id, double T, string Png)> SeqPlan(string dir, string at) {
     var q = new Queue<(string, double, string)>();
-    foreach (var shot in FlyoverShots.London.Where(s => _fixed is null || s.Id == _fixed)) {
+    foreach (var shot in _shots.Where(s => _fixed is null || s.Id == _fixed)) {
       var ts = at.StartsWith('/') ? Enumerable.Range(0, (int)(shot.DurationS / double.Parse(at[1..], CultureInfo.InvariantCulture)) + 1)
           .Select(i => i * double.Parse(at[1..], CultureInfo.InvariantCulture)) : at.Split(',').Select(t => double.Parse(t, CultureInfo.InvariantCulture));
       foreach (var t in ts) q.Enqueue((shot.Id, t, System.IO.Path.Combine(System.IO.Path.GetFullPath(dir), $"{shot.Id}-{t:00.0}.png")));
@@ -279,7 +287,7 @@ public partial class MenuFlyover : Node {
   void Seq() {
     if (_seq is not { Count: > 0 } q) return;
     var (id, t, png) = q.Peek();
-    if (_seqFor != png) { _dir = new FlyoverDirector(FlyoverShots.London, 1, id, t); _seqFor = png; _seqWait = 0; return; }
+    if (_seqFor != png) { _dir = new FlyoverDirector(_shots, 1, id, t); _seqFor = png; _seqWait = 0; return; }
     if (!_dir!.Playing || (_seqWait += GetProcessDeltaTime()) < 0.8) return; // its ground in, the TAA and fades settled
     System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(png)!);
     _vp!.GetTexture().GetImage().SavePng(png); q.Dequeue();

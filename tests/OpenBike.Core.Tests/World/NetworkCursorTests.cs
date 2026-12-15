@@ -52,13 +52,15 @@ public class NetworkCursorTests
         return $"{{\"nodes\":[{string.Join(",", nodes)}],\"edges\":[{string.Join(",", edges)}]}}";
     }
 
-    const string Routes = """
+    internal const string Routes = """
         [{"id":"square","name":"Square","segments":[{"edge":"ab","dir":1},{"edge":"bc","dir":1},{"edge":"cd","dir":1},
           {"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}],"lengthM":4000,"loop":true}]
         """;
 
     static WorldData W() => WorldData.Parse(WorldFixture.Json()).WithNetwork(Graph(), Routes);
     static NetworkCursor Cursor(bool locked = false) { var g = RoadGraph.Load(W()); return new NetworkCursor(g, g.Route("square"), locked); }
+    // The prompt's arrows without their destination cards (NetworkCursorRoamTests covers those).
+    static IEnumerable<(TurnChoice, string, bool)> Arrows(JunctionPrompt p) => p.Options.Select(o => (o.Choice, o.RoadName, o.IsRoute));
 
     // A ride's junction cuts a configured edge into "regent-street", "regent-street~2"...: the dressing rules see the one road.
     [Fact] public void BaseId_IsTheEdgeBeforeARidesCut()
@@ -109,7 +111,7 @@ public class NetworkCursorTests
         var p = c.Prompt!;
         Assert.Equal("B", p.NodeId);
         Assert.Equal(200, p.DistanceM, 9);
-        Assert.Equal(new[] { (TurnChoice.Left, "Park Rd", true), (TurnChoice.Straight, "East Rd", false) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Left, "Park Rd", true), (TurnChoice.Straight, "East Rd", false) }, Arrows(p));
         Assert.Equal((TurnChoice.Left, false), (p.Default, p.Locked)); // no input: stay on the route, though it turns
         c.Advance(300);
         Assert.Equal(("bc", true), (c.EdgeId, c.OnRoute));
@@ -149,14 +151,14 @@ public class NetworkCursorTests
         c.Advance(900); c.Choose(TurnChoice.Straight); c.Advance(1000); // off route on East Rd, 100 m short of E
         var p = c.Prompt!;
         Assert.Equal("E", p.NodeId);
-        Assert.Equal(new[] { (TurnChoice.Left, "Loop Rd", false), (TurnChoice.Straight, "Loop Rd", false) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Left, "Loop Rd", false), (TurnChoice.Straight, "Loop Rd", false) }, Arrows(p));
         Assert.Equal(TurnChoice.Straight, p.Default);
         c.Advance(200);
         Assert.Equal(("loop", 1), (c.EdgeId, c.Dir)); // straight on, round the loop
         c.Advance(LoopM - 150); // 50 m short of E again, arriving heading south-west
         p = c.Prompt!;
         // Neither way is within 30 degrees: back along East Rd is 45 right, round the loop again 135 left. The smaller turn wins.
-        Assert.Equal(new[] { (TurnChoice.Left, "Loop Rd", false), (TurnChoice.Right, "East Rd", false) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Left, "Loop Rd", false), (TurnChoice.Right, "East Rd", false) }, Arrows(p));
         Assert.Equal(TurnChoice.Right, p.Default);
         c.Advance(100);
         Assert.Equal(("be", -1, false), (c.EdgeId, c.Dir, c.OnRoute));
@@ -177,7 +179,7 @@ public class NetworkCursorTests
         c.Advance(900); // 50 m short of B, the leave point
         var p = c.Prompt!;
         Assert.Equal("B", p.NodeId);
-        Assert.Equal(new[] { (TurnChoice.Straight, "Route Rd", false), (TurnChoice.Right, "Park Rd", true) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Straight, "Route Rd", false), (TurnChoice.Right, "Park Rd", true) }, Arrows(p));
         Assert.Equal(1000, c.RouteProgressM, 9); // still frozen
         c.Choose(TurnChoice.Right); c.Advance(100);
         Assert.Equal(("bc", true), (c.EdgeId, c.OnRoute));
@@ -211,7 +213,7 @@ public class NetworkCursorTests
         c.Advance(900); // 50 m short of B, the leave point
         var p = c.Prompt!;
         // Straight on (back down the route the wrong way) is the straightest; with no input the rider drifts back onto the route.
-        Assert.Equal(new[] { (TurnChoice.Straight, "Route Rd", false), (TurnChoice.Right, "Park Rd", true) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Straight, "Route Rd", false), (TurnChoice.Right, "Park Rd", true) }, Arrows(p));
         Assert.Equal(TurnChoice.Right, p.Default);
         c.Advance(100);
         Assert.Equal(("bc", true), (c.EdgeId, c.OnRoute));
@@ -240,7 +242,7 @@ public class NetworkCursorTests
         var p = b.Prompt!;
         Assert.Equal(("J2", TurnChoice.Straight), (p.NodeId, p.Default));
         Assert.Equal(new[] { (TurnChoice.Left, "East Lane", false), (TurnChoice.Straight, "Route Rd", true), (TurnChoice.Right, "West Lane", false) },
-            p.Options);
+            Arrows(p));
         b.Advance(100);
         Assert.Equal(("j2a", true), (b.EdgeId, b.OnRoute));
     }
@@ -252,7 +254,7 @@ public class NetworkCursorTests
         c.Advance(3450); c.Choose(TurnChoice.Left); c.Advance(300); // East Lane, 50 m short of E2
         var p = c.Prompt!;
         Assert.Equal("E2", p.NodeId);
-        Assert.Equal(new[] { (TurnChoice.Straight, "Upper Fork", false), (TurnChoice.Right, "Lower Fork", false) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Straight, "Upper Fork", false), (TurnChoice.Right, "Lower Fork", false) }, Arrows(p));
         Assert.Equal(TurnChoice.Straight, p.Default);
     }
 
@@ -265,7 +267,7 @@ public class NetworkCursorTests
         c.Choose(TurnChoice.Right); c.Advance(500); // Up Rd, 50 m short of X2
         var p = c.Prompt!;
         Assert.Equal("X2", p.NodeId);
-        Assert.Equal(new[] { (TurnChoice.Straight, "Bend Rd", false), (TurnChoice.Right, "Back Rd", false) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Straight, "Bend Rd", false), (TurnChoice.Right, "Back Rd", false) }, Arrows(p));
         Assert.Equal(TurnChoice.Straight, p.Default); // off route: the smaller turn
     }
 
@@ -276,7 +278,7 @@ public class NetworkCursorTests
         c.Advance(3450); c.Choose(TurnChoice.Right); c.Advance(RoadGraph.Load(W()).Edges["j2w"].LengthM); // West Lane, 50 m short of W2
         var p = c.Prompt!;
         Assert.Equal("W2", p.NodeId);
-        Assert.Equal(new[] { (TurnChoice.Straight, "Far West Rd", false), (TurnChoice.Right, "Up Rd", false) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Straight, "Far West Rd", false), (TurnChoice.Right, "Up Rd", false) }, Arrows(p));
     }
 
     [Fact] public void DeadEnd_ForcesUTurn()
@@ -307,7 +309,7 @@ public class NetworkCursorTests
         c.Advance(1000); // past C on the route, 100 m short of D
         var p = c.Prompt!;
         Assert.Equal("D", p.NodeId);
-        Assert.Equal(new[] { (TurnChoice.Left, "Route Rd", true), (TurnChoice.UTurn, "Route Rd", false) }, p.Options);
+        Assert.Equal(new[] { (TurnChoice.Left, "Route Rd", true), (TurnChoice.UTurn, "Route Rd", false) }, Arrows(p));
         c.Choose(TurnChoice.UTurn); c.Advance(150);
         Assert.Equal(("cd", -1, false), (c.EdgeId, c.Dir, c.OnRoute));
         Assert.Equal(Math.PI / 2, c.Position.HeadingRad, 6); // back east

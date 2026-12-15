@@ -32,7 +32,6 @@ public static class NearbySite
         "osm-289660527" => "quadrant-return",
         "osm-6036811" => "victoria-station",
         "osm-451259201" => "nova-south",
-        "osm-89702384" => "christ-saviour",
         "osm-686691593" => "ealing-common-station",
         "osm-502767565" => "acton-town-hall",
         "osm-932670052" => "bush-market-station",
@@ -206,6 +205,133 @@ public static class NearbySite
         "osm-4806085" => "great-pagoda",
         "osm-4803632" => "palm-house",
         "osm-985173482" => "richmond-gate-lodge",
+
+        // W5 albert-bridge
+        "osm-29795" => "v-and-a",
+        "osm-237702955" => "cambridge-house",
+        "osm-38215816" => "st-lukes-chelsea",
+        "osm-185084284" => "royal-artillery-memorial",
+        "osm-25739565" => "harrods",
+        "osm-851727368" => "brompton-oratory",
+        "osm-3848545" => "burlington-house",
+        "osm-96128938" => "st-mary-putney",
+        "osm-290321029" => "simpsons-piccadilly",
+        "osm-38318289" => "the-lanesborough",
+        "osm-26706806" => "the-ritz",
+        "osm-149173471" => "palace-theatre",
+        "osm-32427834" => "chelsea-old-town-hall",
+        "osm-369245408" => "london-pavilion",
+        "osm-149173469" => "lyric-theatre",
+        "osm-149173453" => "apollo-theatre",
+        "osm-149173466" => "gielgud-theatre",
+        "osm-149173477" => "sondheim-theatre",
+        "osm-300351504" => "park-tower-knightsbridge",
+        "osm-535163549" => "lombard-wharf",
+        "osm-231522322" => "brompton-road-station",
+        "osm-211484721" => "fortnum-and-mason",
+        "osm-1011414093" => "star-and-garter-putney",
+
+        // W5 barnes
+        "osm-462981981" => "st-mary-barnes",
+        "osm-13132325" or "osm-13132325-1" => "old-fire-station-hammersmith",
+        "osm-976661502" => "hammersmith-police-station",
+        "osm-223327756" => "the-grampians",
+        "osm-14397528" => "shepherds-bush-pavilion",
+        "osm-972442641" => "the-george-hammersmith",
+        "osm-1002485821" => "the-swan-hammersmith",
+        "osm-574526415" => "sun-inn-barnes",
+
+        // W5 richmond
+        "osm-24864723" => "star-and-garter",
+        "osm-222578405" => "old-vicarage-school",
+        "osm-91030820" => "odeon-richmond",
+        "osm-165333328" => "richmond-station",
+        "osm-432769894" => "orange-tree",
+        "osm-296365927" => "st-john-the-divine",
+        "osm-118583562" => "kew-campanile",
+        "osm-1086799782" => "kew-bridge-station",
+
+        // W5 albert-hall
+        "osm-3159273" => "acton-town-station",
+        "osm-285295097" => "chiswick-park-station",
+        "osm-175629798" => "old-pack-horse",
+        "osm-205748416" => "chiswick-police-station",
+        "osm-205748412" => "chiswick-fire-station",
+        "osm-1228717961" => "rivercourt-methodist",
+        "osm-991442039" => "olympia",
+        "osm-110348060" => "st-mary-abbots",
+        "osm-34119034" => "derry-and-toms",
+        "osm-23734116" => "royal-geographical-society",
+        "osm-130376173" => "hyde-park-hotel",
+
+        // W5 ealing-broadway-trafalgar-square
+        "osm-89702384" => "christ-the-saviour-ealing",
+        "osm-318887955" => "acton-police-station",
+        "osm-1067597609" => "acton-hill-church",
+        "osm-108646380" => "old-fire-station-acton",
+        "osm-26295319" => "acton-supermarket",
+        "osm-107288953" => "st-mary-acton",
+        "osm-1066503791" => "george-and-dragon-acton",
+        "osm-1065872462" => "acton-library",
+        "osm-543985620" => "former-dominion-cinema-acton",
+        "osm-112603207" => "bush-theatre",
+        "osm-790740428" => "royal-crescent",
+        "osm-790740430" => "royal-crescent",
+        "osm-790740427" => "royal-crescent",
+        "osm-790669284" => "royal-crescent-east",
+        "osm-790669283" => "royal-crescent-east",
+        "osm-790669282" => "royal-crescent-east",
+
+        // W5 task-10 (R1, R2)
+        // W5 palace-limehouse (R1)
+        "osm-78294" => "norman-shaw-north",
+        "osm-297331784" => "cleopatras-needle",
+        "osm-107643576" => "st-martin-within-ludgate",
+        "osm-155419713" => "st-mary-aldermary",
+        "osm-141329939" => "st-margaret-pattens",
+        "osm-59213570" => "all-hallows-by-the-tower",
+        "osm-54949420" => "tower-hill-memorial",
+        "osm-166320158" => "the-black-friar",
+        "osm-159590822" => "unilever-house",
+        "osm-31116957" => "institution-of-civil-engineers",
+        "osm-41981763" => "st-georges-town-hall",
+        "osm-192357239" => "st-mary-cable-street",
+        "osm-96563206" => "cable-street-studios",
+
+        // W5 palace-tottenham-court-road
+        "osm-41117907" or "osm-41117906" => "centre-point",
+        "osm-40463234" => "st-giles-in-the-fields",
+        "osm-1902531" or "osm-547280182" => "dover-house", // 547280182: the portico roof, mapped in OSM as its own building=roof
+        "osm-139940240" => "wyndhams-theatre",
+        "osm-183362109" => "garrick-club",
+        "osm-31119923" => "gwydyr-house",
+        "osm-425013598" => "flying-horse",
+        "osm-109555" => "west-strand-pepperpots",
+        "osm-183366864" => "dominion-theatre",
+        "osm-107056902" => "phoenix-theatre",
+        "osm-172645316" or "osm-349340734" => "london-hippodrome",   // ruling R9: 349340734 is the unnamed block under its corner tower
+        "osm-140469329" => "trafalgar-theatre",
+        "osm-139810507" => "leicester-square-station",
+        "osm-1083568906" => "outernet",
+        "osm-96237045" => "charing-cross-road-books",
+
+        // W5 task-11 (R3)
+        "osm-140328710" => "grosvenor-hotel",
+        "osm-742341354" => "victoria-coach-station",
+        "osm-174444765" => "st-barnabas-pimlico",
+        "osm-111759951" => "national-audit-office",
+        "osm-78961" => "royal-mews",
+        "osm-147249462" => "the-orange",
+        "osm-902224518" => "swan-house",
+        "osm-1182683505" => "cabmens-shelter-chelsea",
+
+        // W5 task-12 (R4, R5)
+        "osm-1580241909" => "red-lion-and-pineapple",
+        "osm-23729672" => "kew-bridge-court",
+        "osm-23729643" => "fountain-leisure-centre",
+        "osm-840980021" => "our-lady-of-grace-chiswick",
+        "osm-4576696" => "chiswick-tower",
+
         _ => null
     };
 
@@ -236,6 +362,7 @@ public static class NearbySite
             _ => LondonFrontages.IsRoad(id)
         };
 
+    /// <summary><paramref name="along"/> is base-road metres (GraphEdge.BaseOffsetM + the piece's own offset), whatever piece of the road it is on.</summary>
     public static bool PalaceRoadEdge(string id, double along, bool palace) =>
         palace && (RoadGraph.BaseId(id) is var b && (b == "the-mall" && along <= 300 || b == "constitution-hill" && along >= 490));
 }

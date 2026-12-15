@@ -8,6 +8,11 @@ public sealed class LondonDataAttribute : FactAttribute {
   public LondonDataAttribute() { if (!London.Available) Skip = $"london_p1 world data not found at {London.Dir} (gitignored; build it with tools/worldbuild)"; }
 }
 
+/// <summary>[LondonData] for a Theory: the same Skip rule.</summary>
+public sealed class LondonTheoryAttribute : TheoryAttribute {
+  public LondonTheoryAttribute() { if (!London.Available) Skip = $"london_p1 world data not found at {London.Dir} (gitignored; build it with tools/worldbuild)"; }
+}
+
 static class London {
   public static readonly string Dir = Path.Combine(Root() ?? ".", "game", "world_data", "london_p1");
   public static bool Available => File.Exists(Path.Combine(Dir, "graph.json")) && File.Exists(Path.Combine(Dir, "chunks", "index.json"));
@@ -62,6 +67,56 @@ public class LondonNetworkTests {
     Assert.Equal(("ealing-broadway", 1), (cursor.EdgeId, cursor.Dir));
     var turn = track.Sample(track.LengthM / 2 + 2);
     Assert.Equal(("charing-cross", -1), (turn.RoadId, turn.Dir));
+  }
+
+  [LondonTheory]
+  [InlineData("palace-limehouse")]
+  [InlineData("palace-tottenham-court-road")]
+  [InlineData("chelsea-bridge-palace")]
+  [InlineData("acton-kew-bridge")]
+  [InlineData("acton-hammersmith")]
+  public void NewRide_DefaultRideStaysOnRoute_AndPromptsAtEveryRealJunction(string route) {
+    var track = London.Track(route); var g = track.Graph;
+    var cursor = new NetworkCursor(g, track.Plan, false);
+    var seen = new List<(string Node, double At)>(); // each announcement: the junction and how far along the route it is
+    for (double d = 0; d <= track.LengthM + 50; d += 5) {
+      Assert.True(cursor.OnRoute, $"{route} left its route at {d} m");
+      if (cursor.Prompt is { } p) {
+        seen.Add((p.NodeId, cursor.RouteProgressM + p.DistanceM));
+        Assert.Single(p.Options, o => o.IsRoute);
+        Assert.Equal(p.Options.First(o => o.IsRoute).Choice, p.Default);
+      }
+      cursor.Advance(5);
+    }
+    // every route segment end at a node with 3+ road ends (U-turns excepted) was announced there, on that pass, within 10 m of where it falls
+    var segs = track.Plan.Segments;
+    var ends = g.Edges.Values.SelectMany(e => new[] { e.From, e.To }).GroupBy(n => n).ToDictionary(x => x.Key, x => x.Count());
+    double along = 0;
+    for (int i = 0; i < segs.Count; i++) {
+      var (a, b) = (segs[i], segs[(i + 1) % segs.Count]);
+      along += g.Edges[a.Edge].LengthM;
+      if (a.Edge == b.Edge && a.Dir == -b.Dir) continue;
+      var node = a.Dir == 1 ? g.Edges[a.Edge].To : g.Edges[a.Edge].From;
+      if (ends[node] >= 3) Assert.True(seen.Any(x => x.Node == node && Math.Abs(x.At - along) <= 10), $"{route}: junction {node} (after {a.Edge}, {along:0} m) was not announced on this pass");
+    }
+  }
+
+  [LondonData] public void PalaceHub_FromSpurRoad_OffersTheMallAndConstitutionHill() {
+    // W2: the Victoria Memorial is a junction. Ride Spur Road, then the Queen's Gardens ring piece, towards the hub (the node nearest
+    // the Memorial): 150 m out, the prompt there offers The Mall and Constitution Hill.
+    var g = RoadGraph.Load(London.Data.Value.World);
+    double Off(string id) => double.Hypot(g.Nodes[id].E - PalaceSite.MemorialE, g.Nodes[id].N - PalaceSite.MemorialN);
+    var hub = g.Nodes.Keys.MinBy(Off)!;
+    var ring = g.Edges.Values.First(e => e.RoadName is "Queens Gardens" && (e.From == hub || e.To == hub));
+    var joint = ring.From == hub ? ring.To : ring.From;
+    var spur = g.Edges.Values.First(e => e.RoadName is "Spur Road" && (e.From == joint || e.To == joint));
+    var plan = new RoutePlan("hub-test", "hub", [(spur.Id, spur.To == joint ? 1 : -1), (ring.Id, ring.To == hub ? 1 : -1)], spur.LengthM + ring.LengthM);
+    var c = new NetworkCursor(g, plan, false);
+    c.Advance(plan.LengthM - 150);
+    var p = c.Prompt!;
+    Assert.Equal(hub, p.NodeId);
+    var names = p.Options.Select(o => o.RoadName).ToHashSet();
+    Assert.Contains("The Mall", names); Assert.Contains("Constitution Hill", names);
   }
 
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {

@@ -7,11 +7,16 @@ import json
 import math
 import random
 import struct
+import sys
 from pathlib import Path
 
 import bmesh
 import bpy
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _variation  # noqa: E402  (the Mask UV map: art bible section 3, "Paint and state slots")
+import _variation as var  # noqa: E402  (paint masks by swatch name: the lamps and signals)
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "game/assets/models/urban"
@@ -27,6 +32,7 @@ PALETTE = {
     "stone-dark": "a99e8e", "slab": "beb8ad", "tactile": "c79971", "tactile-light": "d2a27a",
     "bark-shade": "574935", "bark": "75644c",   # shrub stems (london_streets.py)
     "leaf-shade": "45632d", "leaf-core": "5d8034", "leaf-green": "799e3c", "leaf-sun": "98b948",   # planting (high_street.py, london_streets.py)
+    "paint": "ffffff", "paint-cavity": "f1f1f1", "paint2": "ffffff",   # painted faces, white x occlusion: tinted in game (_variation)
 }
 MATERIALS = {}
 
@@ -37,6 +43,10 @@ def linear(value):
 
 COLORS = {name: tuple(linear(int(hexcode[i:i+2], 16) / 255) for i in (0, 2, 4))
           for name, hexcode in PALETTE.items()}
+# Painted faces (art bible section 3): a face coloured with one of these names is white x occlusion and gets that paint slot in the
+# Mask UV map, so the game tints it per instance (street-palettes.json). Scripts may add names (a cavity shade of a paint).
+PAINTS = {"paint1": 1, "paint2": 2, "paint3": 3}
+COLORS.update({name: (1.0, 1.0, 1.0) for name in PAINTS})
 
 
 class KitMesh:
@@ -45,6 +55,7 @@ class KitMesh:
         self.faces = []
         self.finishes = []
         self.rng = random.Random(731)
+        self.masked = False   # write the Mask UV map even when no face is painted (all fixed), like the rest of its family
 
     def add(self, verts, faces, color, sheen=False):
         base = len(self.verts)
@@ -126,6 +137,10 @@ class KitMesh:
                 z = mesh.vertices[mesh.loops[li].vertex_index].co.z
                 contact = .82 + .18 * min(1, z/.45)
                 colors.data[li].color = (*(c*contact for c in COLORS[color]), 1)
+        slots = [PAINTS.get(color, 0) for color, _ in self.finishes]
+        if self.masked or any(slots):
+            for slot in sorted(set(slots)):
+                _variation.paint(mesh, slot, [i for i, s in enumerate(slots) if s == slot])
         return bpy.data.objects.new(name, mesh)
 
 
@@ -205,34 +220,37 @@ def hydrant_marker(mesh):
 
 
 def ironwork(mesh, kind):
+    # Painted (palette family railing): the iron slot 1, the finials and brackets slot 2.
     if kind in ("end", "corner"):
         mesh.rectangular(0,0,[(0,.16,.16),(.055,.16,.16),(.085,.105,.105),(1.18,.105,.105),
-                              (1.214,.14,.14),(1.248,.14,.14),(1.281,.012,.012)],"iron",.014)
+                              (1.214,.14,.14),(1.248,.14,.14),(1.281,.012,.012)],"paint1",.014)
         if kind == "corner":
             for z in (.19,.97):
-                mesh.box(-.071,0,z,.075,.058,.049,"edge",.006)
-                mesh.box(0,-.071,z,.058,.075,.049,"edge",.006)
+                mesh.box(-.071,0,z,.075,.058,.049,"paint2",.006)
+                mesh.box(0,-.071,z,.058,.075,.049,"paint2",.006)
         return
     gate = kind == "gate"
     for z in (.16,.90,1.08) if gate else (.19,.97):
-        mesh.box(0,0,z,2,.053,.041,"iron",.008)
+        mesh.box(0,0,z,2,.053,.041,"paint1",.008)
     for i in range(15):
         x = -.925 + i*.132
         top = 1.19 + (.115*(1-abs(x)) if gate else 0)
-        mesh.box(x,0,.14,.025,.026,top-.14,"iron")
-        mesh.rectangular(x,0,[(top-.022,.022,.022),(top+.015,.045,.029),(top+.076,.006,.007)],"edge")
+        mesh.box(x,0,.14,.025,.026,top-.14,"paint1")
+        mesh.rectangular(x,0,[(top-.022,.022,.022),(top+.015,.045,.029),(top+.076,.006,.007)],"paint2")
     for x in ((-.969,.969) if gate else (0,)):
-        mesh.rectangular(x,0,[(0,.06,.073),(.055,.06,.073),(.078,.039,.043),(1.065,.039,.043)],"iron",.006)
+        mesh.rectangular(x,0,[(0,.06,.073),(.055,.06,.073),(.078,.039,.043),(1.065,.039,.043)],"paint1",.006)
     if gate:
-        mesh.box(.835,.039,.985,.18,.044,.032,"edge",.006)
+        mesh.box(.835,.039,.985,.18,.044,.032,"paint2",.006)
 
 
 def bollard(mesh, kind):
+    # black: painted body and collar (palette family bollard, slot 1); keep-left: a standard sign, fixed colours
     if kind == "black":
         mesh.lathe(0,0,[(0,.112),(.046,.112),(.067,.093),(.114,.077),(.697,.062),(.738,.082),
-                        (.779,.083),(.806,.077),(.859,.035),(.869,.019)],"iron",10)
-        mesh.lathe(0,0,[(.712,.078),(.739,.084),(.756,.084)],"edge",10)
+                        (.779,.083),(.806,.077),(.859,.035),(.869,.019)],"paint1",10)
+        mesh.lathe(0,0,[(.712,.078),(.739,.084),(.756,.084)],"paint1",10)
         return
+    mesh.masked = True
     mesh.rectangular(0,0,[(0,.38,.28),(.065,.38,.28),(.10,.302,.211)],"ink",.052)
     mesh.rectangular(0,0,[(.075,.292,.203),(.64,.319,.209),(.771,.298,.186),(.810,.202,.143)],"yellow",.06)
     for r, y, color in ((.126,.113,"white"),(.114,.115,"blue")):
@@ -241,39 +259,40 @@ def bollard(mesh, kind):
                                 (-.35,-.28),(-.65,-.07)],"white")
 
 
-def lantern(mesh, x, y, z, size):
+def lantern(mesh, x, y, z, size, body="iron", trim="edge"):
     def levels(*values):
         return [(z+h*size,w*size,w*size) for h,w in values]
 
-    mesh.rectangular(x,y,levels((0,.24),(.08,.33),(.115,.40)),"iron",.012*size)
+    mesh.rectangular(x,y,levels((0,.24),(.08,.33),(.115,.40)),body,.012*size)
     mesh.rectangular(x,y,levels((.095,.371),(.635,.550)),"warm-glass",sheen=True)
     for a in (-1,1):
         for b in (-1,1):
             mesh.beam((x+a*.188*size,y+b*.188*size,z+.09*size),
-                      (x+a*.278*size,y+b*.278*size,z+.659*size),.019*size,"iron",4)
-        mesh.beam((x,y+a*.187*size,z+.103*size),(x,y+a*.276*size,z+.637*size),.009*size,"edge",4)
-    mesh.rectangular(x,y,levels((.630,.578),(.665,.603),(.698,.578),(.834,.23),(.853,.154)),"iron",.025*size)
+                      (x+a*.278*size,y+b*.278*size,z+.659*size),.019*size,body,4)
+        mesh.beam((x,y+a*.187*size,z+.103*size),(x,y+a*.276*size,z+.637*size),.009*size,trim,4)
+    mesh.rectangular(x,y,levels((.630,.578),(.665,.603),(.698,.578),(.834,.23),(.853,.154)),body,.025*size)
     mesh.lathe(x,y,[(z+h*size,r*size) for h,r in ((.845,.073),(.892,.048),(.938,.068),
-                                                   (.972,.052),(1.027,.007))],"edge",8)
+                                                   (.972,.052),(1.027,.007))],trim,8)
 
 
-def post(mesh, height, radius):
+def post(mesh, height, radius, body="iron", trim="edge"):
     mesh.lathe(0,0,[(0,radius*1.17),(.069,radius*1.17),(.102,radius),(.58,radius*.81),
                     (.65,radius*.84),(.70,radius*.48),(.82,radius*.37),
-                    (height-.2,radius*.22),(height-.16,radius*.30),(height,radius*.24)],"iron",10)
-    mesh.lathe(0,0,[(.181,radius*.967),(.207,radius*.967),(.224,radius*.951)],"edge",10)
+                    (height-.2,radius*.22),(height-.16,radius*.30),(height,radius*.24)],body,10)
+    mesh.lathe(0,0,[(.181,radius*.967),(.207,radius*.967),(.224,radius*.951)],trim,10)
 
 
 def lamp(mesh, kind):
+    # park and modern: painted (the lamp palette, 1.4), trims a shade darker; the ceremonial lantern keeps its iron and gilt
     if kind == "park":
-        post(mesh,3.8,.207)
-        lantern(mesh,0,0,3.79,.98)
+        post(mesh,3.8,.207,"paint","paint-cavity")
+        lantern(mesh,0,0,3.79,.98,"paint","paint-cavity")
     elif kind == "modern":
-        post(mesh,5.62,.128)
+        post(mesh,5.62,.128,"paint","paint-cavity")
         for side in (-1,1):
-            mesh.beam((0,0,5.32),(side*.63,0,5.29),.034,"iron")
-            mesh.beam((side*.62,0,5.29),(side*.82,0,5.22),.031,"iron")
-            mesh.rectangular(side*.956,0,[(5.177,.39,.272),(5.215,.46,.32),(5.270,.385,.260)],"iron",.075)
+            mesh.beam((0,0,5.32),(side*.63,0,5.29),.034,"paint")
+            mesh.beam((side*.62,0,5.29),(side*.82,0,5.22),.031,"paint")
+            mesh.rectangular(side*.956,0,[(5.177,.39,.272),(5.215,.46,.32),(5.270,.385,.260)],"paint",.075)
             mesh.rectangular(side*.967,0,[(5.173,.353,.229),(5.178,.366,.239)],"warm-glass",.075,sheen=True)
     else:
         post(mesh,5.51,.302)
@@ -354,7 +373,7 @@ def signal(mesh, ped):
         heights = (2.49,2.77)
         mesh.rectangular(0,.131,[(2.34,.31,.176),(2.93,.31,.176)],"iron",.024)
     else:
-        post(mesh,3.56,.110)
+        post(mesh,3.56,.110,"paint","paint-cavity")   # the road signal's pole: the signal palette (1.4)
         heights = (2.59,2.865,3.14)
         mesh.rectangular(0,.130,[(2.391,.385,.174),(3.341,.385,.174)],"white",.028)
         mesh.box(0,.144,2.412,.349,.16,.911,"iron",.025)
@@ -542,6 +561,7 @@ def main():
             limit = {"iron-rail":1200,"iron-gate":1200,"road-signal":1600,"pedestrian-signal":1600,
                      "signal-button":1600,"signal-cabinet":1600}.get(filename,budget)
             obj = geometry.finish(filename,limit)
+            var.by_name(obj.data,[c for c,_ in geometry.finishes])   # Mask (UV2) on the painted lamps and signals only
             collection.objects.link(obj)
             bpy.context.view_layer.objects.active = obj
             obj.select_set(True)

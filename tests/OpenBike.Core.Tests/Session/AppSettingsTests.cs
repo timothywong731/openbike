@@ -90,6 +90,14 @@ public class AppSettingsTests : IDisposable {
     Assert.Equal("hyde-park-loop", SettingsStore.Load(P).RouteId);
   }
 
+  [Fact] public void AppSettings_RoundTripsRoamFromId() {
+    Directory.CreateDirectory(Path.GetDirectoryName(P)!);
+    File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before roam
+    Assert.Null(SettingsStore.Load(P).RoamFromId); // null: the first destination by name
+    SettingsStore.Save(P, new AppSettings() with { RoamFromId = "trafalgar-square" });
+    Assert.Equal("trafalgar-square", SettingsStore.Load(P).RoamFromId);
+  }
+
   [Fact] public void SyncFlags_DefaultForOldFiles_AndRoundTrip() {
     Directory.CreateDirectory(Path.GetDirectoryName(P)!);
     File.WriteAllText(P, System.Text.Json.JsonSerializer.Serialize(new { Profile = new Profile(), UseSimulatedBike = false })); // written before M4

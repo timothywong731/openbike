@@ -2,6 +2,7 @@
 and chunks that cover the roads."""
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 from worldbuild import network
+from worldbuild.geo import wgs84_to_bng
 
 OUT = Path(__file__).resolve().parents[3] / "game" / "world_data" / "london_p1"
 pytestmark = pytest.mark.skipif(not (OUT / "graph.json").exists(), reason="london_p1 not built")
@@ -71,13 +73,26 @@ def test_edges_are_2m_dense_and_gentle(graph):
             assert np.abs(a[5:, 2] - a[:-5, 2]).max() / 10 < limit, e["id"]
 
 
+# W2 part B: the new rides, their length range in metres, and the owner's pins (lat, lon) each must pass within 40 m.
+NEW_RIDES = {"palace-limehouse": (16000, 24000), "palace-tottenham-court-road": (5000, 9500), "chelsea-bridge-palace": (9000, 16000),
+             "acton-kew-bridge": (7000, 12000), "acton-hammersmith": (11000, 18000)}
+OWNER_PINS = {
+    "palace-limehouse": [(51.5020481, -0.1401028), (51.5010008, -0.1242413), (51.5094137, -0.0740904), (51.5096783, -0.0369437)],
+    "palace-tottenham-court-road": [(51.5019628, -0.1400951), (51.5013187, -0.1298613), (51.5112474, -0.1284045), (51.5164681, -0.1304009)],
+    "chelsea-bridge-palace": [(51.4833967, -0.1495351), (51.4795083, -0.1654168), (51.4906829, -0.1499526), (51.4950718, -0.1460787),
+                              (51.4977407, -0.1441023), (51.5018725, -0.140034)],
+    "acton-kew-bridge": [(51.501197, -0.2846126), (51.5084291, -0.276036), (51.4906091, -0.2844315), (51.4852191, -0.2873602)],
+    "acton-hammersmith": [(51.501197, -0.2846126), (51.5084291, -0.276036), (51.4921469, -0.2785518), (51.492941, -0.2251646)],
+}
+
+
 def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes):
     assert isinstance(routes, list)
     by = {r["id"]: r for r in routes}
     assert set(by) == {"regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park",
                        "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square", "trafalgar-three-parks",
                        "canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond", "barnes",
-                       "albert-bridge", "inner-circle"}
+                       "albert-bridge", "inner-circle"} | set(NEW_RIDES)
     for r in routes:
         assert r["loop"] is True
         network.check_route(r, graph["nodes"], graph["edges"])
@@ -89,10 +104,45 @@ def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes)
         assert 9000 < by[rid]["lengthM"] < 30000, rid
 
 
+@pytest.mark.parametrize("rid", NEW_RIDES)
+def test_the_new_rides_are_loops_of_sane_length_through_the_owners_pins(graph, routes, rid):
+    lo, hi = NEW_RIDES[rid]
+    r = {r["id"]: r for r in routes}[rid]
+    pts = {e["id"]: [(p["e"], p["n"]) for p in e["points"]] for e in graph["edges"]}
+    assert r["loop"] is True and lo <= r["lengthM"] <= hi, (rid, r["lengthM"])
+    line = LineString([q for s in r["segments"] for q in pts[s["edge"]][::s["dir"]]])
+    for lat, lon in OWNER_PINS[rid]:
+        e, n = wgs84_to_bng(lat, lon)
+        assert line.distance(Point(e, n)) <= 40, (rid, lat, lon)
+
+
+@pytest.mark.parametrize("rid", ["acton-kew-bridge", "acton-hammersmith"])
+def test_the_acton_rides_join_the_ealing_ride_at_acton(graph, routes, rid):
+    edges = {e["id"]: e for e in graph["edges"]}
+    r = {r["id"]: r for r in routes}[rid]
+    nodes = {n for s in r["segments"] for n in (edges[s["edge"]]["from"], edges[s["edge"]]["to"])}
+    acton = {n for e in graph["edges"] if e["id"].split("~")[0] == "acton-high-street" for n in (e["from"], e["to"])}
+    assert nodes & acton, rid
+
+
+@pytest.mark.parametrize("rid, street", [("palace-tottenham-court-road", "birdcage-walk"), ("chelsea-bridge-palace", "buckingham-gate")])
+def test_the_palace_rides_ride_the_streets_the_owner_named(routes, rid, street):
+    r = {r["id"]: r for r in routes}[rid]
+    assert any(re.fullmatch(street + r"(-[b-z])?(~\d+)?", s["edge"]) for s in r["segments"]), rid
+
+
+@pytest.mark.parametrize("rid", ["palace-limehouse", "palace-tottenham-court-road", "chelsea-bridge-palace"])
+def test_the_palace_rides_pass_the_victoria_memorial(graph, routes, rid):
+    edges = {e["id"]: e["points"] for e in graph["edges"]}
+    r = {r["id"]: r for r in routes}[rid]
+    points = np.array([(q["e"], q["n"]) for s in r["segments"] for q in edges[s["edge"]]])
+    assert np.linalg.norm(points - (529157.1, 179739.2), axis=1).min() <= 60, rid
+
+
 def test_the_nine_rides_pass_the_owners_places(graph, routes):
     # A point on each ride the owner named (BNG, metres): it passes within the tolerance.
     stops = {"canary-wharf": [(530060, 180440, 40), (533596, 180720, 40), (537600, 180250, 150)],     # Strand, Tower Hill, Canary Wharf
-             "royal-exchange": [(528530, 179930, 60), (532800, 181130, 60), (530200, 179700, 80)],     # Wellington Arch, Bank, Parliament
+             "royal-exchange": [(528530, 179930, 60), (532800, 181130, 60), (530200, 179700, 80), (529584, 179647, 40)],   # Wellington Arch, Bank, Parliament, Birdcage Walk
              "blackfriars": [(530370, 179720, 60), (531600, 180600, 60)],                                # Westminster Bridge, Blackfriars Bridge
              "tower-bridge": [(532900, 180200, 120), (533700, 180350, 80)],                               # London Bridge station, Tower Bridge
              "albert-hall": [(519724, 180231, 40), (522700, 178500, 120), (526600, 179600, 80)],        # Acton, Hammersmith, Royal Albert Hall
@@ -136,13 +186,31 @@ def test_inferred_roof_runs_are_clear_of_mapped_buildings_and_each_other(index):
             assert list(tree.query(polygons[i], predicate="intersects")) == [i], b["id"]
 
 
+def test_os_infill_never_doubles_a_mapped_building(index):
+    """OS OpenMap Local plots (os-*) stand only where OSM and the roof runs have no building: each stands clear of every other
+    footprint, at the LiDAR's 3 m or more; and Chiswick High Road and King Street, where OSM maps few, have them."""
+    from shapely import STRtree
+    from worldbuild import os_buildings
+    blocks = [b for w in chunk_json(index, "world.json").values() for b in w["buildings"]]
+    polygons = [Polygon(b["footprint"]) for b in blocks]
+    tree = STRtree(polygons)
+    infill = [i for i, b in enumerate(blocks) if b["id"].startswith("os-")]
+    assert len(infill) > 2000
+    for i in infill:
+        assert polygons[i].is_valid and blocks[i]["height_m"] >= os_buildings.MIN_H_M, blocks[i]["id"]
+        assert list(tree.query(polygons[i], predicate="intersects")) == [i], blocks[i]["id"]
+    chiswick = [i for i in infill if 520424 <= polygons[i].centroid.x < 523200 and 178450 <= polygons[i].centroid.y < 178700]
+    assert len(chiswick) > 200
+
+
 def test_chunks_cover_every_road_point_and_hold_the_layers(graph, index):
     cs = index["chunks"]
     inside = lambda e, n: any(c["e0"] <= e < c["e1"] and c["n0"] <= n < c["n1"] for c in cs)
     assert all(inside(q["e"], q["n"]) for e in graph["edges"] for q in e["points"])
     for c in cs:
         d = OUT / "chunks" / c["id"]
-        assert {f.name for f in d.iterdir()} == {"world.json", "terrain.r32", "landcover.u8", "footpaths.json", "lanes.json", "barriers.json"}
+        # terrain.r32.prerail: railways.py's backup of the chunk's terrain before it bedded the track (export_presets leaves it out)
+        assert {f.name for f in d.iterdir()} - {"terrain.r32.prerail"} == {"world.json", "terrain.r32", "landcover.u8", "footpaths.json", "lanes.json", "barriers.json"}
         w = json.loads((d / "world.json").read_text(encoding="utf-8"))
         t = w["terrain"]
         assert (t["e0"], t["n0"], t["cols"], t["rows"]) == (c["e0"], c["n0"], 251, 251)
@@ -155,11 +223,16 @@ def test_chunks_cover_every_road_point_and_hold_the_layers(graph, index):
 
 def test_terrain_meets_the_road_heights(graph, index):
     """The road is burned into each chunk's terrain, so the surface under every road point is the road height (except
-    over water, where the terrain is pushed under the water surface and the road is a bridge)."""
+    over water, where the terrain is pushed under the water surface and the road is a bridge, and on 1.4's road_structures decks,
+    where the ground under keeps its own level)."""
     grids, water, own = {}, {}, configured()
+    rs = OUT / "road_structures.json"
+    decks = unary_union([LineString([p[:2] for p in d["line"]]).buffer(d["half"]) for d in
+                         json.loads(rs.read_text(encoding="utf-8"))["decks"]]) if rs.exists() else Polygon()
     for e in graph["edges"]:
-        deck = e["id"].split("~")[0] not in own   # the rides cross bridges over land too (Holborn Viaduct): the ground under is the bank's
+        ridden = e["id"].split("~")[0] not in own   # the rides cross bridges over land too (Holborn Viaduct): the ground under is the bank's
         for q in e["points"][::10]:
+            deck = ridden or decks.contains(Point(q["e"], q["n"]))
             c = next(c for c in index["chunks"] if c["e0"] <= q["e"] < c["e1"] and c["n0"] <= q["n"] < c["n1"])
             if c["id"] not in grids:
                 grids[c["id"]] = np.fromfile(OUT / "chunks" / c["id"] / "terrain.r32", dtype="<f4").reshape(251, 251)
@@ -461,7 +534,8 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     """An OSM tree with LiDAR canopy over 3 m within a metre of it is never dropped: it stands at its mapped point or stepped out of a
     drawn road or the ridden corridor (REAL_STEP_M at most), unless it is mapped inside a building the game extrudes (a courtyard
     or a roof garden: roofed over). Each has its own planted tree, matched one to one nearest first (vegetation.snap), so a dropped
-    tree is not passed by a neighbour's. Most stand within a metre; the Trafalgar Square rows are all there."""
+    tree is not passed by a neighbour's, nor one whose crown could reach a ridden lane (scatter.lane_clear). Most stand within a metre;
+    the Trafalgar Square rows are all there."""
     from shapely import STRtree, points, distance
     from worldbuild import build_area, elevation, scatter, vegetation, osm as osmmod
     raw = Path(__file__).resolve().parents[1] / "data" / "raw"
@@ -489,14 +563,20 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     crown = np.nan_to_num(elevation.sample(dsm, ring) - elevation.sample(dtm, ring)).reshape(-1, 5).max(axis=1)
     roofed = unary_union([Polygon(b["footprint"]) for w in worlds for b in w["buildings"] + w.get("arches", [])])
     real = mapped[(crown > scatter.HEIGHT_FLOOR_M) & ~np.array([roofed.contains(Point(p)) for p in mapped])]
+    # a tree whose crown could reach a ridden road's lane where it stands may go (scatter.lane_clear: below a raised road)
+    roads = [[(q["e"], q["n"], q["h"]) for q in e["points"]] for e in load("graph.json")["edges"]]
+    at = np.column_stack([real, elevation.sample(dtm, real),
+                          np.nan_to_num(elevation.sample(dsm, real) - elevation.sample(dtm, real))]).tolist()
+    clear = set(map(tuple, (t[:2] for t in scatter.lane_clear(at, roads))))
+    lane_ok = np.array([tuple(t[:2]) in clear for t in at])
     flat = [t[:2] for w in worlds for t in w["trees"]]
     stands = set(map(tuple, flat))
     got = vegetation.snap({"real": real.tolist()}, flat)["real"]
     own = np.array([tuple(p) in stands for p in got])
     step = np.hypot(*(np.array(got) - real).T)
     # the nine routes' narrow streets (the City, Richmond) leave a few of 11,552 further to step: under 1 in 2,000 may go further
-    assert len(real) > 3000 and (~own).sum() <= len(real) / 2000, real[~own]
-    assert (step > REAL_STEP_M).sum() <= len(real) / 2000, real[step > REAL_STEP_M]
+    assert len(real) > 3000 and (~own & lane_ok).sum() <= len(real) / 2000, real[~own & lane_ok]
+    assert ((step > REAL_STEP_M) & lane_ok).sum() <= len(real) / 2000, real[(step > REAL_STEP_M) & lane_ok]
     assert (near(real) <= scatter.STEP_OUT_M + 1).mean() > 0.97   # 0.98 before the nine routes: their streets are narrower
 
 
@@ -533,3 +613,26 @@ def test_large_wharf_towers_have_dedicated_models():
                 towers.add(building["id"].removeprefix("osm-"))
     assert heroes <= towers
     assert not towers.difference(plots, heroes, nested)
+
+
+PALACE_HUB = (529157.1, 179739.2)
+
+
+def test_the_palace_hub_joins_the_mall_constitution_hill_and_spur_road(graph):
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    near = {k for k, n in nodes.items() if math.hypot(n["e"] - PALACE_HUB[0], n["n"] - PALACE_HUB[1]) <= 60}
+    names = {e["roadName"] for e in graph["edges"] if e["from"] in near or e["to"] in near}
+    assert {"The Mall", "Constitution Hill"} <= names
+    assert names & {"Spur Road", "Queen's Gardens", "Queens Gardens"}
+    assert "Birdcage Walk" in {e["roadName"] for e in graph["edges"]}
+    # Buckingham Gate is not asserted: no Part-A ride routes it; a later Part-B ride (chelsea-bridge-palace) brings it.
+    mall = [e for e in graph["edges"] if e["id"].split("~")[0] == "the-mall"]
+    assert sum(e["lengthM"] for e in mall) == pytest.approx(1021, abs=3)    # the Mall cut, not moved
+    # A hard cut would give pieces named the-mall-N / constitution-hill-N, whose base id Core doesn't recognise (it expects "~").
+    assert not [e["id"] for e in graph["edges"] if re.match(r"^(the-mall|constitution-hill)-\d", e["id"])]
+
+
+def test_levels_layer_has_decks_and_no_low_crossings():
+    d = json.loads((OUT / "levels.json").read_text(encoding="utf-8"))
+    assert d["attribution"] and len(d["decks"]) >= 5 and d["sunken"] is not None
+    assert all(len(x["line"]) == len(x["top"]) for x in d["decks"])

@@ -1,0 +1,12 @@
+{
+  "dir": "res://assets/models/urban/",
+  "frame": "tools/assets/levels_kit.py: runs span x 0..1 from the origin, centred in z (parapets and balustrade y 0..1.1 from the deck top; wall-coping y 0..0.35 from the wall top, 0.56 m across). stair-flight (R23): origin at the first riser's foot, 0.6 m rise, 3 m wide (z +-1.5), a soffit sloping from (0, -0.2) to (1, 0.4); for rise R and run L place n = max(1, round(R / 0.6)) units at X scale min(L / n, 4), Y scale R / (0.6 n), Z scale width / 3, unit k+1 at unit k's (1, 0.6), spread along the line on the terrain where L / n > 4; AssetLibrary.Load lifts it 0.2 (its soffit to y 0), so set each loaded unit 0.2 x its Y scale below its riser's foot. deck-pier (R24): centred in x and z, base on y 0, 1 m tall; stand it on the ground, Y scale Top - 0.6 - ground",
+  "assets": [
+    { "name": "parapet-glass", "lod1": true },
+    { "name": "parapet-steel", "lod1": true },
+    { "name": "balustrade-stone", "lod1": true },
+    { "name": "wall-coping", "lod1": true },
+    { "name": "deck-pier", "lod1": true },
+    { "name": "stair-flight", "lod1": true }
+  ]
+}

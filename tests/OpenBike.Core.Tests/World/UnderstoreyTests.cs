@@ -122,4 +122,18 @@ public class UnderstoreyTests
         Assert.Single(Enumerable.Range(0, 100).Select(i => Understorey.CellPick(3, 4, -7, i * 977, keep: 1)).Distinct());   // one tuft variant a cell
         Assert.Equal(2, Enumerable.Range(0, 100).Select(i => Understorey.CellPick(2, 4, -7, i * 977)).Distinct().Count());   // a group no bigger than keep: all of it
     }
+
+    [Fact] public void Fill_OnePointASquare_InTheRingOutOfItsHoles_AndChunksAgree()
+    {
+        double[][] ring = [[521800, 175500], [521900, 175500], [521900, 175600], [521800, 175600], [521800, 175500]];
+        double[][][] holes = [[[521840, 175540], [521860, 175540], [521860, 175560], [521840, 175560], [521840, 175540]]];
+        var all = Understorey.Fill(ring, holes, 5, 521000, 175000, 522000, 176000).ToList();
+        Assert.InRange(all.Count, 370, 385);   // 400 squares, less the hole's 16 (and the odd edge square's point outside)
+        Assert.All(all, p => Assert.True(VegetationData.Inside(ring, p.E, p.N) && !VegetationData.Inside(holes[0], p.E, p.N)));
+        Assert.All(all, p => Assert.Equal(TreeSizing.Seed(p.E, p.N), p.Hash));
+        // two chunks split at 521850: together they give exactly the whole ring's points
+        var west = Understorey.Fill(ring, holes, 5, 521000, 175000, 521850, 176000).Where(p => p.E < 521850);
+        var east = Understorey.Fill(ring, holes, 5, 521850, 175000, 522000, 176000).Where(p => p.E >= 521850);
+        Assert.Equal(all.OrderBy(p => p.E).ThenBy(p => p.N), west.Concat(east).OrderBy(p => p.E).ThenBy(p => p.N));
+    }
 }
