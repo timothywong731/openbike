@@ -164,7 +164,7 @@ public static class StreetFurniture
         ["trolley_bay"] = new(null, 0, 2.5, 10, 0, Anchor: StreetAnchor.Node),
     };
     /// <summary>A name plate mapped on a building's face (v wall): it stands where it is mapped.</summary>
-    static readonly StreetSpec WallPlate = new(null, 0, 0.1, 8, 0, Anchor: StreetAnchor.Wall);
+    static readonly StreetSpec WallPlate = new(null, 0, 0.1, 8, 0, HalfLenM: 0.6, Anchor: StreetAnchor.Wall);   // a plate up to 1.2 m long
 
     /// <summary>The TSRGD signs the kit has, by street_furniture.json's code.</summary>
     public static readonly IReadOnlyDictionary<string, string> Signs = new Dictionary<string, string>
@@ -347,7 +347,10 @@ public static class StreetFurniture
             if (spec.Anchor != StreetAnchor.Kerb)
             {   // at its own point: a node's piece kept by atNode, off the ridden carriageways and out of the mouths, a wall's by the lane rule only
                 var (fe0, fn0) = item.Face is { } f0 ? (Math.Sin(f0), Math.Cos(f0)) : Toward(roads, item.E, item.N);
-                if (lane?.Blocks(item.E, item.N, laneR ?? spec.RadiusM) == true || !Spaced(chosen, item.E, item.N, spec.GapM)
+                // its length runs along the wall (across its face): a corner plate facing along the road reaches toward it, so both ends
+                // are tested as well as its middle
+                bool InLane(double along) => lane?.Blocks(item.E + fn0 * along, item.N - fe0 * along, laneR ?? spec.RadiusM) == true;
+                if (InLane(0) || spec.HalfLenM > 0 && (InLane(spec.HalfLenM) || InLane(-spec.HalfLenM)) || !Spaced(chosen, item.E, item.N, spec.GapM)
                     || spec.Anchor == StreetAnchor.Node && (!(atNode ?? free)(item.E, item.N, spec.RadiusM) || zones.InMouth(item.E, item.N, spec.RadiusM)
                         || ridden?.Near(item.E, item.N, spec.RadiusM) == true
                         || taken.Any(t => Apart((item.E, item.N), (item.E, item.N), t.A, t.B) < spec.RadiusM + t.R))) continue;

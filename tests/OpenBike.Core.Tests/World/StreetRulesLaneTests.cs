@@ -99,6 +99,19 @@ public class StreetRulesLaneTests
     }
 
     [Fact]
+    public void AWallPlate_FacingAlongTheRoad_KeepsItsEndsOutOfTheLane()
+    {   // a corner building's end wall 2.2 m off a 5 m road's centreline, its plate facing along the road: its 0.5 m half length reaches
+        // 1.7 m from the line, so it goes; turned to face the road (its length along the kerb) it stays
+        var road = new[] { Edge("x", "a", "b", 5, (0, 0), (0, 100)) };
+        var roads = new LineIndex();
+        roads.Add([[0, 0], [0, 100]], 2.5);
+        List<StreetPlacement> Plate(double face) => StreetFurniture.Place([new StreetItem("name_plate", 2.2, 50, V: "wall", Face: face)], roads,
+            new CrossingZones(MarkingsData.Empty), (_, _, _) => true, ridden: roads, model: i => i.K, lane: LaneGuard.For(road), foot: _ => 0.045);
+        Assert.Empty(Plate(0));             // facing north, along the road
+        Assert.Single(Plate(-Math.PI / 2));   // facing west, at the road
+    }
+
+    [Fact]
     public void ANarrowBend_LosesWhatWouldStandInItsCorridor()
     {
         // a 3 m path round a hairpin of 4 m radius: kerb lamps would stand 2.0-2.3 m out, inside the corridor and its margin
