@@ -16,7 +16,7 @@
   "hammersmith-apollo": {"ways": [29204026], "site": [523369, 178361], "ground": 5, "eaves": 22, "levels": 3, "wall": "sand", "outline": [[13, 36], [-9, 32], [-36, 11], [-25, -8], [-6, -24], [3, -44], [21, -34], [18, -26], [30, -20]]},
   "victoria-palace": {"ways": [107160897], "site": [529040, 179184], "ground": 4.4, "eaves": 22, "levels": 3, "wall": "cream", "outline": [[-16, -9], [-5, -10], [-7, -26], [17, -24], [20, 24], [-12, 27]]},
   "westminster-cathedral": {"ways": [10810446], "site": [529248, 179074], "ground": 5, "eaves": 28, "levels": 3, "wall": "brick", "outline": [[-2, 56], [-43, 31], [14, -60], [40, -40], [36, -28], [43, -13]]},
-  "methodist-hall": {"ways": [185101970], "site": [529893, 179553], "ground": 4, "eaves": 28, "levels": 4, "wall": "sand", "outline": [[27, -25], [30, 1], [25, 28], [-26, 28], [-27, -26]]},
+  "methodist-hall": {"ways": [185101970], "site": [529893, 179553], "ground": 4, "eaves": 23.5, "levels": 4, "wall": "sand", "outline": [[27, -25], [30, 1], [25, 28], [-26, 28], [-27, -26]]},
   "supreme-court": {"ways": [39811548], "site": [530026, 179601], "ground": 4, "eaves": 23, "levels": 4, "wall": "sand", "outline": [[18, -20], [11, 27], [-16, 23], [-12, -26]]},
   "portcullis-house": {"ways": [256497249], "site": [530250, 179710], "ground": 4, "eaves": 28, "levels": 5, "wall": "umber", "outline": [[-37, -26], [37, -27], [38, 26], [-37, 27]]},
   "treasury": {"ways": [78284], "site": [530030, 179746], "ground": 4, "eaves": 28, "levels": 5, "wall": "sand", "outline": [[102, -55], [109, 41], [-96, 51], [-107, 16], [-105, -34]]},
