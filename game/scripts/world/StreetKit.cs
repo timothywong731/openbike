@@ -132,7 +132,7 @@ internal static class StreetKit {
       m => AssetLibrary.Manifest.Find(m)?.LaneRadiusM);
     if (steps is null) return;
     double oe = chunk.Origin.E, on = chunk.Origin.N;
-    var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf, Look? Look)>>();
+    var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf, Look? Look, Vector2 Cell)>>();
     foreach (var p in placed) {
       if (!kit.Urban.ContainsKey(p.Model)) continue;
       var v = WorldFrame.ToLocal(p.E, p.N, StreetRules.Ground(decks, hm.HeightAt, p.E, p.N, WorldLoader.RideableLift), oe, on);
@@ -143,7 +143,9 @@ internal static class StreetKit {
       var key = ((int)MathF.Floor(pos.X / TileM), (int)MathF.Floor(pos.Z / TileM));
       if (!tiles.TryGetValue(key, out var l)) tiles[key] = l = [];
       var look = variant is null ? null : Look.Of(variant);
-      foreach (var m in StreetRules.Extras(p.Model).Where(kit.Urban.ContainsKey).Prepend(p.Model)) l.Add((m, new Transform3D(face, pos), look));
+      var (cu, cv) = AssetLibrary.Manifest.Find(p.Model)?.PosterOffset(PropVariation.Pcg(PropVariation.Seed("poster", p.E, p.N))) ?? (0, 0);
+      foreach (var m in StreetRules.Extras(p.Model).Where(kit.Urban.ContainsKey).Prepend(p.Model))
+        l.Add((m, new Transform3D(face, pos), look, m == p.Model ? new Vector2((float)cu, (float)cv) : default));
     }
     GD.Print($"[street] chunk {c.Id}: {items.Count} OSM street items placed as {placed.Count} pieces ("
       + string.Join(", ", placed.GroupBy(p => p.Model).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")) + ")");
@@ -231,7 +233,7 @@ internal static class StreetKit {
     return v.Scale != 1 ? b.Scaled(Vector3.One * v.Scale) : b;
   }
 
-  sealed record Part(string Key, Material? Mat, Vector3[] V, Vector3[] N, Color[] C, int[] I, Vector2[]? Uv2);
+  sealed record Part(string Key, Material? Mat, Vector3[] V, Vector3[] N, Color[] C, int[] I, Vector2[]? Uv2, Vector2[]? Uv);
 
   /// <summary>A MultiMesh instance's INSTANCE_CUSTOM for street_prop.gdshader: rgb the slot-1 paint (linear, white for none), a the
   /// states of state slots 0-3, the wear in 16 steps and the slot-2 paint as sRGB 4:4:4 (0 none), packed below 2^24 so a float holds it.
@@ -291,25 +293,29 @@ internal static class StreetKit {
     var c = a[(int)Mesh.ArrayType.Color].VariantType == Variant.Type.Nil ? [.. v.Select(_ => Colors.White)] : a[(int)Mesh.ArrayType.Color].AsColorArray();
     var i = a[(int)Mesh.ArrayType.Index].VariantType == Variant.Type.Nil ? [.. Enumerable.Range(0, v.Length)] : a[(int)Mesh.ArrayType.Index].AsInt32Array();
     var uv2 = a[(int)Mesh.ArrayType.TexUV2].VariantType == Variant.Type.Nil ? null : a[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
-    return new Part(mat?.ResourceName is { Length: > 0 } k ? k : $"#{s}", mat, v, a[(int)Mesh.ArrayType.Normal].AsVector3Array(), c, i, uv2);
+    // texture UVs only where the material samples a texture (the poster atlas): the rest are vertex colour alone
+    var uv = mat is BaseMaterial3D { AlbedoTexture: not null } && a[(int)Mesh.ArrayType.TexUV].VariantType != Variant.Type.Nil
+      ? a[(int)Mesh.ArrayType.TexUV].AsVector2Array() : null;
+    return new Part(mat?.ResourceName is { Length: > 0 } k ? k : $"#{s}", mat, v, a[(int)Mesh.ArrayType.Normal].AsVector3Array(), c, i, uv2, uv);
   })]);
 
   /// <summary>A tile's street items merged (their LOD1 when <paramref name="far"/>, medium models only), one surface per material, in
   /// pieces of about <see cref="PieceVerts"/> vertices; null when <paramref name="parts"/> has not read a model yet.</summary>
-  static List<List<(Material? Mat, Godot.Collections.Array Arrays)>>? Pieces(List<(string Model, Transform3D Xf, Look? Look)> items, Vector3 centre,
+  static List<List<(Material? Mat, Godot.Collections.Array Arrays)>>? Pieces(List<(string Model, Transform3D Xf, Look? Look, Vector2 Cell)> items, Vector3 centre,
       WorldKit kit, bool far, Func<ArrayMesh, Part[]?> parts) {
     var pieces = new List<List<(Material?, Godot.Collections.Array)>>(); var verts = 0;
-    var surfaces = new Dictionary<string, (Material? Mat, List<Vector3> V, List<Vector3> N, List<Color> C, List<int> I)>();
+    var surfaces = new Dictionary<string, (Material? Mat, List<Vector3> V, List<Vector3> N, List<Color> C, List<int> I, List<Vector2> U)>();
     void Flush() {
       if (surfaces.Count > 0) pieces.Add([.. surfaces.Values.Select(o => {
         var a = new Godot.Collections.Array(); a.Resize((int)Mesh.ArrayType.Max);
         a[(int)Mesh.ArrayType.Vertex] = o.V.ToArray(); a[(int)Mesh.ArrayType.Normal] = o.N.ToArray();
         a[(int)Mesh.ArrayType.Color] = o.C.ToArray(); a[(int)Mesh.ArrayType.Index] = o.I.ToArray();
+        if (o.U.Count > 0) a[(int)Mesh.ArrayType.TexUV] = o.U.ToArray();
         return (o.Mat, a);
       })]);
       surfaces.Clear(); verts = 0;
     }
-    foreach (var (model, xf, varied) in items) {
+    foreach (var (model, xf, varied, cell) in items) {
       var look = varied ?? DefaultLook(model);   // a masked model is white where it is painted until tinted
       if (!kit.Urban.TryGetValue(far ? model + "-lod1" : model, out var mesh)) continue;
       if (parts(mesh) is not { } read) return null;
@@ -317,8 +323,12 @@ internal static class StreetKit {
       var normals = xf.Basis.Inverse().Transposed();   // a scaled basis (the variant's) keeps normals true
       foreach (var part in read) {
         verts += part.V.Length;
-        if (!surfaces.TryGetValue(part.Key, out var o)) surfaces[part.Key] = o = (part.Mat, [], [], [], []);
+        if (!surfaces.TryGetValue(part.Key, out var o)) surfaces[part.Key] = o = (part.Mat, [], [], [], [], []);
         var b = o.V.Count;
+        if (part.Uv is { } uv) {   // a textured surface (a poster on the atlas: its cell per placement) keeps its UVs
+          while (o.U.Count < b) o.U.Add(default);
+          foreach (var u in uv) o.U.Add(u + cell);
+        } else if (o.U.Count > 0) for (var k = 0; k < part.V.Length; k++) o.U.Add(default);
         foreach (var v in part.V) o.V.Add(xf * v - centre);
         foreach (var n in part.N) o.N.Add((normals * n).Normalized());
         if (look is null || part.Uv2 is not { } uv2) {

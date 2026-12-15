@@ -55,6 +55,13 @@ public class StreetRulesTests
         Assert.Equal(0.85, m.Find("lamp-post-bin")!.MountZ);
         Assert.Equal(0.97, m.Find("ads-sign")!.LaneRadiusM!.Value, 6);   // its far post, not its centre
         Assert.Null(m.Find("lamp-post-bin")!.LaneRadiusM);
+        var ad = AssetManifest.Parse([("street-clutter.json", """
+            {"dir": "res://assets/models/street/", "assets": [{"name": "billboard-48sheet", "poster": {"band": "landscape", "grid": [4, 4], "cell_uv": [0.25, 0.125]}}]}
+            """)]).Find("billboard-48sheet")!;
+        Assert.Equal((0.0, 0.0), ad.PosterOffset(0));
+        Assert.Equal((0.75, 0.25), ad.PosterOffset(11));   // cell 11: column 3, row 2
+        Assert.Equal(ad.PosterOffset(11), ad.PosterOffset(27));   // wrapped to the grid's 16 cells
+        Assert.Equal((0.0, 0.0), m.Find("lamp-post-bin")!.PosterOffset(5));
     }
 
     const double E0 = 529000, N0 = 180000;
