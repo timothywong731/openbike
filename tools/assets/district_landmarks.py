@@ -405,6 +405,7 @@ def build(name,p,far):
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
                    "treasury": __import__("whitehall_treasury").treasury,
                    "old-war-office": __import__("whitehall_old_war_office").build,
+                   "ten-downing": __import__("whitehall_ten_downing").ten_downing,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
                    "banqueting-house": __import__("whitehall_banqueting_house").build,
                    "portcullis-house": __import__("westminster_portcullis_house").portcullis,
