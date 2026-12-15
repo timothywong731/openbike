@@ -209,7 +209,8 @@ def test_chunks_cover_every_road_point_and_hold_the_layers(graph, index):
     assert all(inside(q["e"], q["n"]) for e in graph["edges"] for q in e["points"])
     for c in cs:
         d = OUT / "chunks" / c["id"]
-        assert {f.name for f in d.iterdir()} == {"world.json", "terrain.r32", "landcover.u8", "footpaths.json", "lanes.json", "barriers.json"}
+        # terrain.r32.prerail: railways.py's backup of the chunk's terrain before it bedded the track (export_presets leaves it out)
+        assert {f.name for f in d.iterdir()} - {"terrain.r32.prerail"} == {"world.json", "terrain.r32", "landcover.u8", "footpaths.json", "lanes.json", "barriers.json"}
         w = json.loads((d / "world.json").read_text(encoding="utf-8"))
         t = w["terrain"]
         assert (t["e0"], t["n0"], t["cols"], t["rows"]) == (c["e0"], c["n0"], 251, 251)

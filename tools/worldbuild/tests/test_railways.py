@@ -90,7 +90,7 @@ def test_layer_is_smooth_and_joined():
         if len(p) > 2:
             ds = np.hypot(*np.diff(p[:, :2], axis=0).T)
             worst = max(worst, float(np.max(np.abs(np.diff(p[:, 2])) / np.maximum(ds, 0.5))))
-    assert worst < 0.12   # the DLR's flying junction at Canary Wharf, between two spans, is the steepest (one short run)
+    assert worst < 0.14   # the DLR's dive under Cable Street (its OSM tunnel starts late) and its flying junction at Canary Wharf
     ends = {}
     for ln in d["lines"]:
         for p in (ln["line"][0], ln["line"][-1]):
@@ -113,6 +113,12 @@ def test_layer_keeps_the_lane_rule():
     for x in d["crossings"]:
         if x["kind"] == "over":
             assert x["clearance"] > 2.3, x
+    for ln in d["lines"]:   # the track itself: under a ridden road, over it on a span, or at a level crossing; never in its lane
+        if ln.get("span") or ln.get("level"):
+            continue
+        p = np.array(ln["line"])
+        ok = net.lane_ok(p[:, :2], p[:, 2] - rw.HEAD_M - 0.3, p[:, 2])
+        assert ok.all(), (ln["id"], p[~ok][:3].tolist())
 
 
 @built

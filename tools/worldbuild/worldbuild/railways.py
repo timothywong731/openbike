@@ -91,6 +91,7 @@ GIRDER_MAX_M = 60.0
 WALL_RISE_M, WALL_NEAR_M = 2.5, 6.0
 LANE_M, LANE_MARGIN_M = rs.LANE_M, rs.LANE_MARGIN_M
 HEADROOM_M = 2.4
+DIVE_M = 0.5   # a track under a ridden carriageway (not a level crossing) runs this far under the road's surface (OSM's tunnel starts late)
 RAIL_DEPTH_M = rs.SPAN_DEPTH_M["railway"]
 CROSS_LEVEL_M = 1.0
 LEVEL_HEAD_M = 0.17   # a level crossing's rail head: 2 cm over the ridden ribbon (drawn WorldLoader.RideableLift over the graph)
@@ -345,19 +346,19 @@ def heights(tags, r, kind):
     return h
 
 
-def anchor(tracks, spans_top):
+def anchor(tracks, spans_top, extra=None):
     """The anchors applied last, across the ways they join (an OSM bridge is its own short way): each run of a track under a ridden
     road's span (its pin) held at the span's top (the deck's surface the road layer drew), each level crossing at the road's height;
     the change faded linearly to nothing PIN_REACH_M past the run (longer where it is big: never over MAX_GRADE), through the ways
     sharing an end with it. Where fades overlap their changes are averaged by weight cubed (the nearer anchor all but wins, and with no
-    step where it takes over); one alone gives weight x change."""
+    step where it takes over); one alone gives weight x change. With extra (k, from s, to s, target): only those."""
     at = {}
     for k, t in enumerate(tracks):
         for end, node in zip((0, len(t["s"]) - 1), t["ends"]):
             if node is not None:
                 at.setdefault(node, []).append((k, end))
-    anchors = []
-    for k, t in enumerate(tracks):
+    anchors = [(k, lo, hi, target, PIN_REACH_M) for k, lo, hi, target in extra or []]
+    for k, t in enumerate(tracks if extra is None else []):
         for sid in {x for x in t["pin"] if x is not None}:
             idx = np.flatnonzero(t["pin"] == sid)
             anchors.append((k, t["s"][idx[0]], t["s"][idx[-1]], spans_top[sid] + SPAN_HEAD_M, PIN_REACH_M))
@@ -385,6 +386,28 @@ def anchor(tracks, spans_top):
                     todo += [(o, oe, float(dist[end])) for o, oe in at.get(node, []) if o not in seen]
     for t, w, d in zip(tracks, wsum, dsum):
         t["h"] = t["h"] + np.divide(d, w, out=np.zeros_like(d), where=w > 1e-12)
+
+
+def dives(tracks, net):
+    """Runs of track inside a ridden road's lane (within its half width plus 0.5 m, at least LANE_M + LANE_MARGIN_M, of the centreline)
+    standing in the lane's band over the road, away from level crossings and span pins: the track goes under the road there (a portal
+    ramp whose OSM tunnel starts late), held DIVE_M under the road's surface."""
+    out = []
+    for k, t in enumerate(tracks):
+        idx, dist = net.near(t["xy"], 12.0)
+        bad = np.zeros(len(t["s"]), bool)
+        for i in np.flatnonzero(idx >= 0):
+            j = idx[i]
+            if dist[i] > max(LANE_M + LANE_MARGIN_M, net.half[j] + 0.5) or t["pin"][i] is not None:
+                continue
+            if any(abs(t["s"][i] - a) < 8 for a, _ in t["level"]):
+                continue
+            head = t["h"][i]
+            bad[i] = net.h[j] - DIVE_M < head < net.h[j] + HEADROOM_M   # its rails, sleepers and ballast in the lane's band
+        for a, b in runs(bad, 1, 2):
+            road = float(np.min(net.h[idx[a:b][idx[a:b] >= 0]]))
+            out.append((k, t["s"][a], t["s"][b - 1], road - DIVE_M))
+    return out
 
 
 def join(tracks, passes=2):
@@ -569,6 +592,11 @@ def build_layer(area, wd, raw, log=print):
         t["h"] = hold_grade(rolling(t["h"], 7, np.mean), t["s"], MAX_GRADE * 1.4)
     join(tracks)
     anchor(tracks, spans_top)
+    for _ in range(4):   # a dive's fade can pull the track beside it into the lane's band: dive again until none does
+        dv = dives(tracks, net)
+        if not dv:
+            break
+        anchor(tracks, spans_top, dv)
     for t in tracks:   # a pinned track standing clear of the ground is on a bridge
         up = (t["h"] - HEAD_M - FORMATION_M - np.nan_to_num(t["dtm"], nan=-99) > LIFT_M) & np.array([p is not None for p in t["pin"]])
         t["kind"] = np.where(up & np.isin(t["kind"], ["surface", "embankment", "cutting"]), "girder", t["kind"])
@@ -646,6 +674,9 @@ def build_layer(area, wd, raw, log=print):
                 if not free(model, mid[0], mid[1], every * 0.6):
                     continue
                 if top - gi < LIFT_M:
+                    sl = slice(max(a, i - 3), min(b, i + 4))
+                    if not net.lane_ok(xy[sl], np.nan_to_num(g[sl], nan=gi) - 0.3, top, reach=width / 2).all():
+                        continue   # its fascias would wall a ridden road: the road layer's span carries the track there
                     out["decks"].append({"id": f"w{t['way']}:d{i}", "line": [[_r(x), _r(y), _r(z)] for (x, y), z in
                                                                             zip(xy[max(a, i - 3):min(b, i + 4)], h[max(a, i - 3):min(b, i + 4)])],
                                          "half": _r(width / 2), "depth": 0.8, "ground": [_r(v) for v in g[max(a, i - 3):min(b, i + 4)]]})

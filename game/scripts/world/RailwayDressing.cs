@@ -237,10 +237,10 @@ internal static class RailwayDressing {
       }
       Count("ballast km", Enumerable.Range(0, l.Length - 1).Where(i => held[i]).Sum(i => s[i + 1] - s[i]) / 1000);
       // the rails and conductor rails: boxes along each, their tops at the rail head (a conductor's own height)
-      void Bar(double off, double topDh, double half, double depth, Color top, Color sides) {
+      void Bar(double off, double topDh, double half, double depth, Color top, Color sides, bool gapAtLevel = false) {
         double[][] a = RailwaysData.Offset(l, off - half), b = RailwaysData.Offset(l, off + half);
         for (var i = 0; i + 1 < l.Length; i++) {
-          if (!held[i]) continue;
+          if (!held[i] || gapAtLevel && AtLevel((s[i] + s[i + 1]) / 2)) continue; // conductor rails stop short of a level crossing
           Quad(false, P(a[i], topDh), P(a[i + 1], topDh), P(b[i + 1], topDh), P(b[i], topDh), Vector3.Up, top);
           Quad(false, P(a[i], topDh), P(a[i + 1], topDh), P(a[i + 1], topDh - depth), P(a[i], topDh - depth), P(a[i]) - P(b[i]), sides);
           Quad(false, P(b[i], topDh), P(b[i + 1], topDh), P(b[i + 1], topDh - depth), P(b[i], topDh - depth), P(b[i]) - P(a[i]), sides);
@@ -249,7 +249,7 @@ internal static class RailwayDressing {
       foreach (var o in offsets) {
         foreach (var sgn in new[] { -1.0, 1.0 }) Bar(o + sgn * (line.Gauge / 2 + RailHalfM), 0, RailHalfM, RailDepthM, RailTop, RailSide);
         foreach (var (co, up) in RailwaysData.Conductors(line.Elec, line.Gauge)) {
-          Bar(o + co, up, ConductorHalfM, ConductorDepthM, Conductor, RailSide);
+          Bar(o + co, up, ConductorHalfM, ConductorDepthM, Conductor, RailSide, true);
           var cl = RailwaysData.Offset(l, o + co);
           foreach (var (p, at, bearing) in RailwaysData.Every(cl, InsulatorM, InsulatorM / 2)) {
             if (!In(p[0], p[1]) || AtLevel(at)) continue;
