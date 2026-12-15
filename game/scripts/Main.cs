@@ -277,6 +277,7 @@ public partial class Main : Control {
     _thumb.Visible = _routeName.Visible = _routeStats.Visible = _routeEta.Visible = _changeRoute.Visible = _exportGpx.Visible = !_roam;
     _roamBox.Visible = _roamMapFrame.Visible = _roam;
     _rideWithBox.Visible = !_roam; // roam rides alone: its room goes to the map
+    _routeKind.GetParent<Control>().Visible = !_roam; // roam: the map and cameo row say it, and 720 p has no room for the chip
     _routeKind.Text = _roam ? "ROAM" : RouteMapModel.UTurns(App.I.Route()).Length > 0 ? "OUT AND BACK" : "LOOP";
   }
 
@@ -328,7 +329,7 @@ public partial class Main : Control {
 
   /// <summary>One line on what the chosen ride type will do: a free ride's lap ghosts, the workout's description, the race.</summary>
   void ShowMode() {
-    _modeInfo.Text = _roam ? "Ride anywhere on the London map, with no laps or ghosts. At a junction pick a way: its destination becomes your goal, and the turns lead you there."
+    _modeInfo.Text = _roam ? "No laps or ghosts: pick a way at each junction and ride to its destination." // one line, so the map and cameo row fit 720 p
       : _race is { } r ? (r.Bots > 0 ? $"A mass start against {r.Bots - 1} computer riders over {RacePicker.Laps(r.Laps)}." : r.Opponent is null
         ? $"No ghost yet over {RacePicker.Laps(r.Laps)}: this ride sets your PB." : $"Ridden alone against your ghost over {RacePicker.Laps(r.Laps)}.")
       : _workout is { Workout: var w } ? w.Description
