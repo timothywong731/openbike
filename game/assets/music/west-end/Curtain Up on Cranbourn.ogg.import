@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cjnqthdvpnnoa"
+path="res://.godot/imported/Curtain Up on Cranbourn.ogg-f1dba45e48655ab642f97d812afc5a6c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/west-end/Curtain Up on Cranbourn.ogg"
+dest_files=["res://.godot/imported/Curtain Up on Cranbourn.ogg-f1dba45e48655ab642f97d812afc5a6c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4
