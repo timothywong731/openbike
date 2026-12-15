@@ -440,6 +440,6 @@ if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     for name, plot in PLOTS.items():
         if not only or name in only:
-            budget = 22000 if name in ("foreign-office", "defence-main", "treasury") else 15500 if name == "quadrant-north" else 15000
+            budget = 22000 if name in ("foreign-office", "defence-main", "treasury", "cabinet-office") else 15500 if name == "quadrant-north" else 15000
             budget = plot.get("budget", budget)
             export(name, build(name, plot, False), budget, 0)
