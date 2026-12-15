@@ -58,6 +58,10 @@ public sealed class WorldKit : IDisposable {
   /// barriers (RoadStructuresDressing); none off the network.</summary>
   public readonly RoadStructuresData RoadStructures;
   internal readonly RoadStructuresDressing.Models? RoadStructureModels;
+  /// <summary>railways.json (1.4, worldbuild/railways.py): the open-air railways RailwayDressing draws; none off the network. RailwayKit:
+  /// the rail kit as data (placeholders for any piece it lacks), loaded only when there are railways.</summary>
+  public readonly RailwaysData Railways;
+  internal readonly RailwayDressing.Kit? RailwayKit;
   internal readonly ArrayMesh[] ParkedCars;
   /// <summary>The area's vegetation.json (tree genera, hedges, flowerbeds, garden squares); empty when the area has none.</summary>
   public readonly VegetationData Vegetation;
@@ -88,6 +92,8 @@ public sealed class WorldKit : IDisposable {
     CarParks = area == WorldLoader.NetworkArea ? WorldLoader.ReadCarParks(area) : CarParksData.Empty;
     RoadStructures = area == WorldLoader.NetworkArea ? WorldLoader.ReadRoadStructures(area) : RoadStructuresData.Empty;
     RoadStructureModels = RoadStructures.Any ? RoadStructuresDressing.Load(Urban) : null;
+    Railways = area == WorldLoader.NetworkArea ? WorldLoader.ReadRailways(area) : RailwaysData.Empty;
+    RailwayKit = Railways.Any ? RailwayDressing.Load(Urban) : null;
     ParkedCars = CarParks.CarParks.Count > 0 ? Traffic.ParkedMeshes() : [];
     if (ParkedCars.Length == 0) CarParks = CarParksData.Empty;
     Regents = area is WorldLoader.NetworkArea or WorldLoader.LegacyArea ? RegentsDressing.Load() : RegentsSet.Empty;
@@ -119,6 +125,7 @@ public sealed class WorldKit : IDisposable {
     ParkModels?.Finish?.Dispose(); // our handle on the kit's finish (the tiles' meshes hold their own)
     foreach (var m in LevelModels?.Mats ?? []) m.Dispose(); // likewise the levels kit's materials
     foreach (var m in ParkedCars) m.Dispose();
+    if (RailwayKit is { } rk) { foreach (var m in rk.Own) m.Dispose(); rk.BallastMat.Dispose(); }
     Side.Dispose();
     PalaceRoad.Dispose();
     foreach (var m in new[] { SideRed, SideSett, SideFlags, SideGravel }) m.Dispose();
@@ -162,6 +169,12 @@ public static class WorldLoader {
   public static RoadStructuresData ReadRoadStructures(string area) {
     var f = $"res://world_data/{area}/road_structures.json";
     return RoadStructuresData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
+  }
+
+  /// <summary>The area's railways.json (worldbuild/railways.py): empty when the area has none or it can't be read.</summary>
+  public static RailwaysData ReadRailways(string area) {
+    var f = $"res://world_data/{area}/railways.json";
+    return RailwaysData.Parse(Godot.FileAccess.FileExists(f) ? Godot.FileAccess.GetFileAsString(f) : null);
   }
 
   /// <summary>The area's levels.json (worldbuild/levels.py): empty when the area has none or it can't be read.</summary>

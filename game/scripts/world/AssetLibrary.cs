@@ -46,7 +46,7 @@ public static class AssetLibrary {
   internal static void CheckAbandon() { if (Abandon?.Invoke() == true) throw new OperationCanceledException(); }
 
   /// <summary>The kit models StreetKit, ParkKitDressing and LevelsDressing merge into tiles: Load keeps their arrays (Surfaces), so none is read back.</summary>
-  static readonly Lazy<HashSet<string>> Merged = new(() => [.. StreetFurniture.Models.Concat(ParkKitDressing.Names).Concat(LevelsDressing.Merged).Concat(RoadStructuresDressing.Names).SelectMany(n => new[] { n, n + "-lod1" })]);
+  static readonly Lazy<HashSet<string>> Merged = new(() => [.. StreetFurniture.Models.Concat(ParkKitDressing.Names).Concat(LevelsDressing.Merged).Concat(RoadStructuresDressing.Names).Concat(RailwayDressing.Names).SelectMany(n => new[] { n, n + "-lod1" })]);
   static readonly ConditionalWeakTable<ArrayMesh, List<Godot.Collections.Array>> Kept = new();
   static readonly ConditionalWeakTable<ArrayMesh, ArrayMesh> MaskedMeshes = new();
 
