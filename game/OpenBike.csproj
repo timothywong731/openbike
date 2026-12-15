@@ -8,6 +8,9 @@
     <Version Condition="'$(OpenBikeVersion)' != ''">$(OpenBikeVersion)</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Server GC (DATAS sizes it to the game): chunk building churns a ~900 MB heap, and workstation GC's blocking collections
+         stopped every thread for 20-60 ms each, up to 3 in one frame (a 183 ms frame on Regent's Park). -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
 
   <ItemGroup>

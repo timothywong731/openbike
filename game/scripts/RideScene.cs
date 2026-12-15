@@ -688,6 +688,8 @@ public partial class RideScene : Node3D {
   void Perf(double delta) {
     var now = Time.GetTicksUsec(); var dt = _perfLast == 0 ? 0 : (now - _perfLast) / 1e6; _perfLast = now;
     var gc = GC.CollectionCount(0); var gcs = gc - _perfGc; _perfGc = gc; // collections of any generation since the last frame
+    var gc2 = GC.CollectionCount(2); var gcs2 = gc2 - _perfGc2; _perfGc2 = gc2;
+    var pause = GC.GetTotalPauseDuration().TotalMilliseconds; var paused = pause - _perfPause; _perfPause = pause; // ms the GC stopped every managed thread
     _perfT += dt;
     var gpu = RenderingServer.ViewportGetMeasuredRenderTimeGpu(GetViewport().GetViewportRid()); // ms, a frame or two late
     if (_perfT > 4) { _perfN++; _perfDraw += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame); _perfPrimitives += RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame); _perfCanvas += GetViewport().GetRenderInfo(Viewport.RenderInfoType.Canvas, Viewport.RenderInfo.DrawCallsInFrame); _perfDt.Add(dt); _perfEd.Add(delta / Engine.TimeScale); _perfGpu += gpu; _perfGpuMax = Math.Max(_perfGpuMax, gpu); }
@@ -698,7 +700,7 @@ public partial class RideScene : Node3D {
       _perfLines.Add($"[perf] slow frame {dt * 1000:0.0} ms at {_perfT:0.0} s, {DateTime.Now:HH:mm:ss.fff}: ride frame {_rideMs:0.0} ms ({_split})"
         + $"{(chunks == "" ? "" : "; this frame " + chunks)}{(_prevChunks == "" ? "" : "; previous frame " + _prevChunks)}"
         + $"; all _Process {Performance.GetMonitor(Performance.Monitor.TimeProcess) * 1000:0.0} ms, physics {Performance.GetMonitor(Performance.Monitor.TimePhysicsProcess) * 1000:0.0} ms"
-        + $", render CPU {RenderingServer.ViewportGetMeasuredRenderTimeCpu(GetViewport().GetViewportRid()):0.0} ms; GPU {gpu:0.0} ms; GCs {gcs}");
+        + $", render CPU {RenderingServer.ViewportGetMeasuredRenderTimeCpu(GetViewport().GetViewportRid()):0.0} ms; GPU {gpu:0.0} ms; GCs {gcs} ({gcs2} full, paused {paused:0.0} ms, heap {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB)");
     _prevChunks = chunks;
     if (_perfLap ? (_snap?.Lap ?? 1) <= 1 : _perfT <= 12) return;
     _perf = false; // once: the quit lands at the frame's end
@@ -709,6 +711,7 @@ public partial class RideScene : Node3D {
     _perfDt.Sort(); _perfEd.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
     GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps (engine delta {1 / _perfEd[(int)(_perfEd.Count * 0.99)]:0.0} fps), max frame {_perfDt[^1] * 1000:0.0} ms,"
       + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
+    GD.Print($"[perf] GC: {GC.CollectionCount(0)} collections ({GC.CollectionCount(2)} full), {GC.GetTotalPauseDuration().TotalMilliseconds:0} ms paused in all, heap {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB, {(System.Runtime.GCSettings.IsServerGC ? "server" : "workstation")} GC");
     if (_botsFrames > 0) GD.Print($"[perf] bots: {_botsSum / _botsFrames:0.0} alive on average, at most {_botsMax}");
     if (_streamer is { } st) GD.Print($"[perf] chunks: {st.Loads} loaded, {st.Unloads} unloaded, {st.GetChildCount()} nodes under the streamer, longest step {st.MaxStepMs:0.0} ms, most chunk work in a frame {st.MaxFrameMs:0.0} ms, longest free {st.MaxFreeMs:0.0} ms, frames on an unbuilt chunk {st.Holes}; objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
     App.QuitQuietly(GetTree());
@@ -730,7 +733,7 @@ public partial class RideScene : Node3D {
   /// <summary>The U-turn tile and the Down key: turns the rider round on the road they are on (a road network, turns not locked).</summary>
   bool DoUTurn() => _streamer is not null && _session?.UTurn() == true;
 
-  double _perfT, _perfDraw, _perfCanvas, _perfPrimitives, _rideMs, _perfGpu, _perfGpuMax; int _perfN, _perfGc; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
+  double _perfT, _perfDraw, _perfCanvas, _perfPrimitives, _rideMs, _perfGpu, _perfGpuMax, _perfPause; int _perfN, _perfGc, _perfGc2; bool _perf, _perfLap; ulong _perfLast; readonly List<double> _perfDt = new(), _perfEd = new();
   string _split = "", _prevChunks = ""; readonly List<string> _perfLines = new();
 
   public override void _Process(double delta) {
