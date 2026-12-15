@@ -257,6 +257,22 @@ def test_name_plates_name_each_arm_at_a_network_junction_and_ads_carry_destinati
     assert ads["txt"] == "Oxford Circus;Marble Arch" and ads["n"] < N0 + 50 and ads["e"] < E0
 
 
+def test_ads_without_destinations_carry_the_junctions_road_numbers_and_generic_words_and_signals_their_lanes():
+    road = _ns_road(tags={"highway": "primary", "ref": "A4", "lanes": "4"})
+    cross = _road(2, {"highway": "primary", "name": "Cross Street", "ref": "A315;A4020"}, [(E0 - 120, N0 + 100), (E0, N0 + 100),
+                                                                                           (E0 + 120, N0 + 100)], [201, 1010, 202])
+    sig = _node(1010, E0, N0 + 100, {"highway": "traffic_signals"})
+    d = _build([sig], [road, cross], _graph([(E0 - 300, N0 + 108), (E0 + 300, N0 + 108)], [(E0, N0), (E0, N0 + 100)]))
+    north, = [a for a in _kind(d, "ads") if a["n"] < N0 + 60]
+    assert north["txt"] == "^|The North|A4;<|The West|A315;>|The City|A315", "ahead, left and right from the northbound approach"
+    assert all(s["ln"] == 2 for s in _kind(d, "signal") if s["role"] == "primary" and s["brg"] in (0.0, math.pi)), "half a two-way's 4"
+    assert sf.lanes_toward({"lanes": "3", "oneway": "yes"}, 1) == 3 and sf.lanes_toward({"lanes": "3", "oneway": "yes"}, -1) is None
+    assert sf.lanes_toward({"lanes:backward": "3", "lanes": "5"}, -1) == 3 and sf.lanes_toward({}, 1) is None
+    quiet = _cross_at(3, 100, 1010, "Side Street")   # a residential crossroads with no road number: no sign
+    d = _build([sig], [_ns_road(tags={"highway": "primary"}), quiet], _graph([(E0 - 300, N0 + 108), (E0 + 300, N0 + 108)]))
+    assert not _kind(d, "ads")
+
+
 def test_items_carry_their_borough_and_road_class():
     left = Polygon([(E0 - 1000, N0 - 1000), (E0 + 0.5, N0 - 1000), (E0 + 0.5, N0 + 1000), (E0 - 1000, N0 + 1000)])
     right = Polygon([(E0 + 0.5, N0 - 1000), (E0 + 1000, N0 - 1000), (E0 + 1000, N0 + 1000), (E0 + 0.5, N0 + 1000)])

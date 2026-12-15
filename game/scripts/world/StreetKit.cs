@@ -17,7 +17,11 @@ namespace OpenBike.World;
 /// Furniture 1.4: StreetRules' own items join OSM's along the town roads (lamps, bins, cabinets, hydrants, poles, the security
 /// bollards, A-boards, eurobins), every piece is kept out of the ridden lanes (LaneGuard), and each is varied by Core PropVariation at
 /// merge time, on the worker: its paint slots tinted from street-palettes.json, darkened by wear, its optional faces (stickers, bags,
-/// sockets) shown by state, yaw, lean and scale jittered. A model a package has not built yet is skipped (StreetRules.Model).</summary>
+/// sockets) shown by state, yaw, lean and scale jittered. A model a package has not built yet is skipped (StreetRules.Model).
+/// Finishing: street-name plates are as long as their names and lettered with them, advance direction signs with their rows (Label3D in
+/// the MSDF sign face, FiraSans); lamps on heritage streets and hydrant plates go on the building face behind them where there is one
+/// (StreetFurniture.WallAhead); dolphin standards line the Embankments' river wall; a bus stop's shelter is the palette's pick for its
+/// road, the cantilever where the footway takes no other; a supplementary plate hangs under its sign by its manifest's stack.</summary>
 internal static class StreetKit {
   const float TileM = 250, FadeM = 20, FarM = 350;
   const int PieceVerts = 12000;   // a merged mesh's upload (a main-thread step) stays a few ms: a dense tile's items split into pieces
@@ -49,11 +53,32 @@ internal static class StreetKit {
   /// <summary>A placed item's look: PropVariation by its family at its mapped spot, with the rules' forced states (R-EV's socket, a
   /// district's plate); null for an item with no family (a post box keeps its own colours).</summary>
   internal static PropVariant? VariantOf(StreetItem? i, string? model = null) {
-    if (i?.K == "lift_gate") return new PropVariant(null, [null, null, null], 0, StreetRules.States(i, 0, Palette.Value), 0, 1, 0, 0);
+    if (i?.K is "lift_gate" or "ads") return new PropVariant(null, [null, null, null], 0, StreetRules.States(i, 0, Palette.Value), 0, 1, 0, 0);
     if (i is null || (StreetRules.Family(i.K) ?? (model is null ? null : StreetRules.ModelFamily(model))) is not { } family) return null;
-    var v = PropVariation.For(family, i.E, i.N, new PropContext(Palette.Value, i.B, i.Rc, i.Cons));
+    var context = new PropContext(Palette.Value, i.B, i.Rc, i.Cons);
+    var v = PropVariation.For(family, i.E, i.N, context);
+    if (i.K == "wall_lamp") v = v with { Model = PropVariation.For("wall-lamp", i.E, i.N, context).Model };   // painted as a lamp, its own models
     return v with { States = StreetRules.States(i, v.States, Palette.Value) };
   }
+
+  /// <summary>The borough code (street_furniture.json's b) round (e, n): the commonest among the items in its 100 m cell, else in the
+  /// nearest cells round it; null where none are near. For what has no street_context (a side street's kerbs).</summary>
+  internal static string? BoroughAt(double e, double n) {
+    int x = (int)Math.Floor(e / 100), y = (int)Math.Floor(n / 100);
+    for (var r = 0; r <= 3; r++)
+      for (var dx = -r; dx <= r; dx++)
+        for (var dy = -r; dy <= r; dy++)
+          if ((Math.Abs(dx) == r || Math.Abs(dy) == r) && Boroughs.Value.TryGetValue((x + dx, y + dy), out var b)) return b;
+    return null;
+  }
+  static readonly Lazy<Dictionary<(int, int), string>> Boroughs = new(() => Data.Value.Items.Where(i => i.B is not null)
+    .GroupBy(i => ((int)Math.Floor(i.E / 100), (int)Math.Floor(i.N / 100)))
+    .ToDictionary(g => g.Key, g => g.GroupBy(i => i.B!).OrderByDescending(b => b.Count()).ThenBy(b => b.Key, StringComparer.Ordinal).First().Key));
+
+  /// <summary>A stop's shelters in order: the palette's pick for its road (family shelter), then the cantilever for a narrow footway.</summary>
+  static IEnumerable<string> Shelters(StreetItem i, WorldKit kit) =>
+    new[] { PropVariation.For("shelter", i.E, i.N, new PropContext(Palette.Value, i.B, i.Rc, i.Cons)).Model ?? "bus-shelter", "bus-shelter-cantilever" }
+      .Distinct().Where(kit.Urban.ContainsKey);
 
   // ponytail: Racks plans with no kerbside and without the bins and benches (it only needs the rows' ends), and the row-gap checks are
   // per chunk: a lamp in the next chunk is not seen across the seam. Pass the neighbours' racks if a seam lamp ever stands in a row
@@ -83,6 +108,9 @@ internal static class StreetKit {
           close, e => Context(e, kit)).Where(i => Inside(i.E, i.N)))
         .Where(i => i.K is "hvm_bollard" or "hvm_planter" || !isLand(i.E, i.N, [1, 3]));
       items.AddRange(StreetRules.OsmWins(rule, osm));
+      // the dolphin standards on the Embankments' river wall (R-DOLPHIN, from the boundaries' stone parapets)
+      if (kit.Urban.ContainsKey("embankment-dolphin-lamp"))
+        items.AddRange(StreetRules.Dolphins(BoundaryDressing.Near(c, 0), decks).Where(i => Inside(i.E, i.N)));
     }
     if (items.Count == 0) return;
     // the kerbs to snap to: the network's carriageways (The Mall at its modelled width, as RoadMarks) and the chunk's motor roads
@@ -126,26 +154,51 @@ internal static class StreetKit {
     bool AtNode(double e, double n, double r) => Inside(e, n) && buildings(e, n, r) && !trees.Near(e, n, r) && kerbside?.Near(e, n, r) != true
       && !Monument(e, n, r) && !(kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n)))
       && isLand(e, n, [0, 1, 3, 4]);
+    // R-LAMP-WALL and the hydrant plates: a lamp the rules mark wallable, and every hydrant, goes on the building face behind it (walking
+    // away from the nearest carriageway) where one stands near enough, facing the road; else it stays at the kerb
+    StreetItem OnWall(StreetItem i) {
+      var lamp = i.K == "lamp" && i.V == StreetRules.Wallable;
+      if (!lamp && i.K != "hydrant") return i;
+      var reach = lamp ? StreetRules.WallLampReachM : StreetRules.HydrantReachM;
+      if (carriageways.Nearest(i.E, i.N, 30) is { D: > 1e-6 } k
+          && StreetFurniture.WallAhead(i.E, i.N, (i.E - k.Pe) / k.D, (i.N - k.Pn) / k.D, reach, buildings) is { } w)
+        return i with { K = lamp ? "wall_lamp" : i.K, E = w.E, N = w.N, V = "wall", Face = Math.Atan2(k.Pe - i.E, k.Pn - i.N) };
+      return lamp ? i with { V = null } : i;
+    }
+    items = [.. items.Select(OnWall)];
     string? Model(StreetItem i) => StreetRules.Model(i, VariantOf(i), kit.Urban.ContainsKey) ?? StreetFurniture.DefaultModel(i);
     var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
     var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took, paved, Model, guard, AtNode,
-      m => AssetLibrary.Manifest.Find(m)?.LaneRadiusM);
+      m => AssetLibrary.Manifest.Find(m)?.LaneRadiusM, i => Shelters(i, kit));
     if (steps is null) return;
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     var tiles = new Dictionary<(int, int), List<(string Model, Transform3D Xf, Look? Look, Vector2 Cell)>>();
+    var letters = new List<SignText.Line>();
     foreach (var p in placed) {
       if (!kit.Urban.ContainsKey(p.Model)) continue;
-      var v = WorldFrame.ToLocal(p.E, p.N, StreetRules.Ground(decks, hm.HeightAt, p.E, p.N, WorldLoader.RideableLift), oe, on);
+      var v = WorldFrame.ToLocal(p.E, p.N, p.Item?.H ?? StreetRules.Ground(decks, hm.HeightAt, p.E, p.N, WorldLoader.RideableLift), oe, on);
       var pos = new Vector3(v.X, v.Y, v.Z);
       var face = Basis.LookingAt(new Vector3((float)p.FaceE, 0, (float)-p.FaceN), Vector3.Up);   // the model's front (-Z) to the face
       var variant = VariantOf(p.Item, p.Model);
       if (variant is not null) face = Jitter(face, variant);
+      var upright = face;   // the lettering's: the plate's stretch would stretch the letters too
+      if (p.Item is { K: "name_plate" } plate) face *= Basis.FromScale(new Vector3((float)StreetRules.PlateScale(plate.Txt), 1, 1));
       var key = ((int)MathF.Floor(pos.X / TileM), (int)MathF.Floor(pos.Z / TileM));
       if (!tiles.TryGetValue(key, out var l)) tiles[key] = l = [];
       var look = variant is null ? null : Look.Of(variant);
       var (cu, cv) = AssetLibrary.Manifest.Find(p.Model)?.PosterOffset(PropVariation.Pcg(PropVariation.Seed("poster", p.E, p.N))) ?? (0, 0);
-      foreach (var m in StreetRules.Extras(p.Model).Where(kit.Urban.ContainsKey).Prepend(p.Model))
-        l.Add((m, new Transform3D(face, pos), look, m == p.Model ? new Vector2((float)cu, (float)cv) : default));
+      l.Add((p.Model, new Transform3D(face, pos), look, new Vector2((float)cu, (float)cv)));
+      foreach (var m in StreetRules.Extras(p.Model).Where(kit.Urban.ContainsKey))   // hung under the sign, its stack below its plate
+        l.Add((m, new Transform3D(face, pos + Vector3.Down * (float)(AssetLibrary.Manifest.Find(m)?.Stack ?? 0)), look, default));
+      if (p.Item is { Txt: { } txt } && !string.IsNullOrWhiteSpace(txt))
+        letters.AddRange(p.Item.K == "ads" ? SignText.Ads(p.Model, txt, new Transform3D(upright, pos))
+          : p.Item.K == "name_plate" ? SignText.Plate(p.Model, txt, new Transform3D(face, pos), upright) : []);
+    }
+    if (letters.Count > 0) {   // the lettering, a few dozen Label3Ds a chunk, in steps of a tile's worth
+      for (var k = 0; k < letters.Count; k += 48) {
+        var batch = letters.GetRange(k, Math.Min(48, letters.Count - k));
+        steps.Add(p => SignText.Add(p, batch));
+      }
     }
     GD.Print($"[street] chunk {c.Id}: {items.Count} OSM street items placed as {placed.Count} pieces ("
       + string.Join(", ", placed.GroupBy(p => p.Model).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}")) + ")");
@@ -285,6 +338,7 @@ internal static class StreetKit {
   public static void Warm(WorldKit kit) {
     foreach (var m in StreetFurniture.Models.SelectMany(m => new[] { m, m + "-lod1" }))
       if (kit.Urban.TryGetValue(m, out var mesh)) Read(mesh);
+    SignText.Warm();
   }
 
   static Part[] Read(ArrayMesh mesh) => Parts.GetValue(mesh, m => [.. AssetLibrary.Surfaces(m).Select((a, s) => {

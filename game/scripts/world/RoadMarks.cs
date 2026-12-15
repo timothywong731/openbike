@@ -62,7 +62,10 @@ internal static class RoadMarks {
     var tiles = new Dictionary<(int, int), List<MeshData>>();
     var beaconAt = new List<System.Numerics.Vector3>();
     static (int, int) Tile(double e, double n) => ((int)Math.Floor(e / TileM), (int)Math.Floor(n / TileM));
-    void Add(MarkRoad road, Func<double, double, bool> kerbOk, float lift) {
+    // Furniture plan §3.6 (P3): the kerb stone by borough and heritage (street-palettes.json kerb, kerb.2): a network edge's by its
+    // street_context stretch, a side street's by its borough (StreetKit.BoroughAt)
+    var palette = StreetKit.Palette.Value;
+    void Add(MarkRoad road, Func<double, double, bool> kerbOk, float lift, Func<double, int, System.Numerics.Vector3?>? kerb) {
       if (road.Points.Select(p => (p[0], p[1])).Distinct().Count() < 2) return; // a degenerate piece clipped at the chunk's edge
       var (marks, kerbs, beacons) = RoadMarkings.Place(road, data, index, kerbOk, Ground);
       if (beacons.Count > 0) {
@@ -75,7 +78,7 @@ internal static class RoadMarks {
       var touched = road.Points.Where(p => Near(p[0], p[1], 20)).SelectMany(p => new[] { Tile(p[0] - 20, p[1] - 20), Tile(p[0] + 20, p[1] + 20),
         Tile(p[0] - 20, p[1] + 20), Tile(p[0] + 20, p[1] - 20) }).ToHashSet();
       foreach (var tile in touched) {
-        var m = RoadMarkingMesh.Build(road, marks, kerbs, oe, on, lift, hm.HeightAt, (x, y) => Inside(x, y) && Tile(x, y) == tile && !Unpainted(x, y));
+        var m = RoadMarkingMesh.Build(road, marks, kerbs, oe, on, lift, hm.HeightAt, (x, y) => Inside(x, y) && Tile(x, y) == tile && !Unpainted(x, y), kerb);
         if (m.Indices.Length == 0) continue;
         if (!tiles.TryGetValue(tile, out var l)) tiles[tile] = l = [];
         l.Add(m);
@@ -97,7 +100,8 @@ internal static class RoadMarks {
       // The Palace kit's authored kerbs own the Mall's first 300 m and the end of Constitution Hill (NearbySite.PalaceRoadEdge).
       var palaceEnd = kit.Palace && e.BaseId is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
       bool KerbOk(double x, double y) => !Authored(x, y) && (palaceEnd is null || !NearbySite.PalaceRoadEdge(e.Id, e.BaseOffsetM + palaceEnd.Nearest(x, y).S, true));
-      Add(road, KerbOk, NetworkLift);
+      var ctx = StreetKit.Context(e, kit);
+      Add(road, KerbOk, NetworkLift, (s, side) => StreetRules.At(ctx, s, side < 0 ? "l" : "r") is { } st ? StreetRules.KerbColour(palette, st.B, st.Cons) : null);
     }
     for (var j = 0; j < sides.Count; j++) {
       var s = sides[j];
@@ -105,7 +109,9 @@ internal static class RoadMarks {
       var tags = data.Way(WayId(s.Id));
       if (!RoadMarkings.Carriageway(tags)) continue; // footways, cycle tracks, plazas: no lines, no kerbs
       var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j, EdgeLines: RoadMarkings.ParkRoad(s.Name));
-      Add(road, (x, y) => !Authored(x, y), SideLift);
+      var mid = s.Points[s.Points.Length / 2];
+      var stone = StreetRules.KerbColour(palette, StreetKit.BoroughAt(mid[0], mid[1]), false);
+      Add(road, (x, y) => !Authored(x, y), SideLift, (_, _) => stone);
     }
     foreach (var ((tx, tz), parts) in tiles) {
       var arrays = MeshConvert.Arrays(MeshBuilders.Merge(parts), out var centre);

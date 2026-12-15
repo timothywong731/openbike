@@ -105,6 +105,7 @@ Weights for each slot's states live in `street-palettes.json` `states`; rules (W
 | signal | sticker band on the pole (1 shown) | visors: long hoods (0) / short cut-away hoods (1) | |
 | sign | sticker on the post or the plate's back (1 shown) | its own post (0 shown; 1 hidden, for a sign on `sign-bracket`, a lamp column or a signal pole) | |
 | name plate (`street-name-plate*`, palette `plate`) | the red postal district code (1 shown: `district-red`) | the name stand-in strokes (0 shown; 1 blank, for lettering the game adds) | |
+| direction sign (`ads-sign`, `ads-sign-small`) | the legend's words and road numbers, not its arrows (0 shown; 1 blank, for the rows the game letters: generic place words, real road numbers) | | |
 | bin | bag peeking out (1 shown) | stickers (1 shown) | |
 | cabinet | graffiti tag (1) | stickers (1) | |
 | eurobin | lid closed (0) / open (1) | overflow bags (1) | |

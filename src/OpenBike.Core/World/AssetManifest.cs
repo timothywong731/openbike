@@ -8,9 +8,11 @@ namespace OpenBike.Core.World;
 /// Far: the far LOD it shares instead, another entry's <c>-lod1</c> (a tree variant's species LOD, so the far batches merge).
 /// Foot: the radius (m) of what stands between 0.15 and 2.3 m, for the lane guard; Mount: "wall" (authored in front of the wall plane at
 /// its real height) or "column" (about a column's axis), loaded where authored, not dropped to the ground (street furniture 1.4); MountZ:
-/// a prop built standing on the ground that mounts this high (m: a lamp-post bin, a hydrant plate, a wall billboard).</summary>
+/// a prop built standing on the ground that mounts this high (m: a lamp-post bin, a hydrant plate, a wall billboard). Stack: a
+/// supplementary plate's height and its gap (m): stacked under a sign, it hangs that much below the sign's own plate.</summary>
 public sealed record AssetEntry(string Name, string Dir, string Family, string? Group = null, bool KitOnly = false, int? KitRow = null, bool Lod1 = false,
-    string? Far = null, double? Foot = null, string? Mount = null, double? MountZ = null, double[][]? Posts = null, PosterCells? Poster = null)
+    string? Far = null, double? Foot = null, string? Mount = null, double? MountZ = null, double[][]? Posts = null, PosterCells? Poster = null,
+    double? Stack = null)
 {
     /// <summary>The UV offset that shows atlas cell <paramref name="k"/> (wrapped to the grid) on the model's poster faces, which are
     /// authored on cell 0 (WP-C, tools/assets/poster_atlas.py); zero without a poster.</summary>
@@ -40,7 +42,7 @@ public sealed partial class AssetManifest
 
     AssetManifest(List<AssetEntry> assets) => Assets = assets;
 
-    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1, string? Far, double? Foot, string? Mount, double? MountZ, double[][]? Posts, PosterCells? Poster);
+    sealed record Entry(string? Name, string? Group, bool KitOnly, int? KitRow, bool Lod1, string? Far, double? Foot, string? Mount, double? MountZ, double[][]? Posts, PosterCells? Poster, double? Stack);
     sealed record File(string? Dir, Entry[]? Assets);
 
     static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, PropertyNameCaseInsensitive = true };
@@ -69,7 +71,7 @@ public sealed partial class AssetManifest
                 if (!Kebab().IsMatch(name)) throw new JsonException($"{file}: \"{name}\" is not a kebab-case name");
                 if (e.KitRow < 0) throw new JsonException($"{file}: {name}'s kit_row is negative");
                 if (!seen.TryAdd(name, file)) throw new JsonException($"{name} is listed by {seen[name]} and by {file}");
-                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1, e.Far, e.Foot, e.Mount, e.MountZ, e.Posts, e.Poster));
+                assets.Add(new AssetEntry(name, dir, family, e.Group, e.KitOnly, e.KitRow, e.Lod1, e.Far, e.Foot, e.Mount, e.MountZ, e.Posts, e.Poster, e.Stack));
             }
         }
         foreach (var a in assets.Where(a => a.Far is not null))

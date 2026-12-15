@@ -18,7 +18,9 @@ also `b` (borough code, boroughs.py) and `rc` (class of the nearest carriageway 
   signal          role primary (nearside at the stop line), secondary (far side of the junction, offside), cycle (a cycle track's),
                   ped (each kerb of a signal crossing); brg: the controlled traffic's bearing; face: back at it
   signal_cabinet  a mapped street_cabinet=traffic_signals, else one per signalised junction behind its first primary
-  ads             advance direction sign ADS_M before a trunk / primary road's primary signal whose way has OSM destination: txt
+  ads             advance direction sign ADS_M before a trunk / primary road's primary signal: txt its way's OSM destination, else (a
+                  major crossroads) rows 'arrow|words|route' (arrow ^ < >) from the arms' OSM refs and generic words (ads_rows)
+                  signal primaries also carry ln, the approach's lanes in its direction (lanes_toward) where OSM counts them
   crossing        (flat) each kerb mouth of a highway=crossing node on a carriageway, v its kind, brg across the road from it
   island          a traffic or crossing island, only off every carriageway's centreline (so only between separate carriageways)
   give_way, stop  602 / 601.1 by the left kerb of the traffic heading for the junction, facing it
@@ -524,7 +526,8 @@ def signals(nodes, net):
                 # past the junction ahead, else (a stand-alone signal crossing) just past the stop line, across the road
                 far = _ahead(net.loc[ahead[0]], brg, net.jhalf(ahead[0]) + 2.0) if ahead else _ahead(p, brg, 3.0)
             face = (brg + math.pi) % math.tau
-            prim = _item("signal", _left(stop, brg, half + POLE_M), f"node/{x}", role="cycle" if cyc else "primary", brg=brg, face=face)
+            prim = _item("signal", _left(stop, brg, half + POLE_M), f"node/{x}", role="cycle" if cyc else "primary", brg=brg, face=face,
+                         ln=None if cyc else lanes_toward(wt, dirn))
             items.append(prim)
             firsts.append((x, prim, brg))
             if not cyc:
@@ -711,6 +714,67 @@ def restrictions(relations, net):
 def _oneway(t):
     d = _dirs(t)
     return d[0] if len(d) == 1 else 0
+
+
+def lanes_toward(t, dirn):
+    """The lanes a way carries in travel direction dirn (OSM lanes:forward / lanes:backward, a one-way's lanes, half a two-way's), or
+    None where OSM gives no count."""
+    own = _num(t.get("lanes:forward" if dirn == 1 else "lanes:backward"))
+    if own:
+        return own
+    n = _num(t.get("lanes"))
+    if not n:
+        return None
+    ow = _oneway(t)
+    return n if ow == dirn else None if ow else max(1, n // 2)
+
+
+CENTRE = (530050.0, 180450.0)   # Charing Cross, where London's road distances are measured from
+CITY = (532300.0, 181300.0)
+CENTRAL_M = 1500.0              # within this of Charing Cross a sign never points to Central London
+ADS_TURN = math.radians(40)     # an arm within this of the approach's bearing is ahead; out to 150 degrees, a left or right turn
+
+
+def _words(x, brg):
+    """Generic destination words for an arm leaving junction point x on bearing brg (no single site, borough or brand): Central London
+    toward Charing Cross from further than CENTRAL_M, the City toward it from the west, else the compass's The North / East / South /
+    West."""
+    def toward(p, within=math.radians(45)):
+        return _turn(_bearing(x, p), brg) < within
+    if math.dist(x, CENTRE) > CENTRAL_M and toward(CENTRE):
+        return "Central London"
+    if x[0] < CITY[0] - 800 and math.dist(x, CITY) > 800 and toward(CITY):
+        return "The City"
+    return ("The North", "The East", "The South", "The West")[int(((brg + math.pi / 4) % math.tau) // (math.pi / 2))]
+
+
+def _road_no(t):
+    """A way's road number (OSM ref, its first where several), or ''."""
+    return (t.get("ref") or "").split(";")[0].strip()
+
+
+def ads_rows(net, x, brg):
+    """The rows of an advance direction sign before junction node x for traffic arriving on bearing brg: 'arrow|words|route' for the
+    arm ahead (^), the left turn (<) and the right (>), from each arm's OSM ref and generic words (_words); None unless the junction
+    has all three, some road number among them, and a turn onto a numbered or classified road (a major junction, not every crossroads)."""
+    p, arms = net.loc[x], {}
+    for i, k in net.at.get(x, ()):
+        t, pts = net.roads[i][0], net.roads[i][1]
+        if t.get("highway") not in CARRIAGEWAY or t.get("highway") in ("residential", "living_street", "unclassified"):
+            continue
+        for dirn in _dirs(t):   # arms traffic may leave x along
+            if not 0 <= k + dirn < len(pts):
+                continue
+            q, b = _along(_seq(pts, k, dirn, False), 25.0)
+            turn = (b - brg + math.pi) % math.tau - math.pi   # + clockwise: a right turn
+            side = "^" if abs(turn) < ADS_TURN else "<" if -math.radians(150) < turn < 0 else ">" if 0 < turn < math.radians(150) else None
+            if side and (side not in arms or abs(turn) < abs(arms[side][2])):
+                arms[side] = (t, b, turn)
+    if set(arms) != {"^", "<", ">"} or not any(_road_no(t) for t, _, _ in arms.values()):
+        return None
+    if not any(_road_no(arms[s][0]) or arms[s][0].get("highway", "").removesuffix("_link") in ("trunk", "primary", "secondary") for s in "<>"):
+        return None
+    return [f"{s}|{_words(p, arms[s][1])}|{_road_no(arms[s][0])}" for s in "^<>"]
 
 
 def _lane(t, k):
@@ -1015,9 +1079,10 @@ def name_plates(net, walls=None):
 
 
 def direction_signs(net, primaries):
-    """Advance direction signs: ADS_M before each primary signal on a trunk or primary road whose way carries OSM destination tags (in
-    its direction), by the left kerb, facing the traffic. txt: the destinations joined with ';'."""
-    items = []
+    """Advance direction signs: ADS_M before each primary signal on a trunk or primary road, by the left kerb, facing the traffic. txt:
+    the way's OSM destination tags (in its direction) joined with ';'; where it has none (almost all of London), the junction's rows
+    from its arms' road numbers and generic words (ads_rows, 'arrow|words|route' joined with ';'), at a major crossroads only."""
+    items, seen = [], set()
     for it, (i, k, dirn) in primaries:
         t, pts = net.roads[i][0], net.roads[i][1]
         if t.get("highway", "").removesuffix("_link") not in ("trunk", "primary", "motorway"):
@@ -1025,7 +1090,16 @@ def direction_signs(net, primaries):
         dest = t.get("destination:" + ("forward" if dirn == 1 else "backward")) or (t.get("destination") if _oneway(t) == dirn or
                                                                                     _oneway(t) == 0 and dirn == 1 else None)
         if not dest:
-            continue
+            x = net.roads[i][3][k]
+            junction = x if net.arms(x) > 2 else next((y for y, _ in net.walk(i, k, dirn, JUNCTION_LOOK_M) if net.arms(y) > 2), None)
+            brg0 = _bearing(pts[k - dirn], pts[k]) if 0 <= k - dirn < len(pts) else None
+            if junction is None or brg0 is None or (junction, round(brg0, 1)) in seen:
+                continue
+            seen.add((junction, round(brg0, 1)))
+            rows = ads_rows(net, junction, brg0)
+            if not rows:
+                continue
+            dest = ";".join(rows)
         back = _seq(pts, k, dirn, True)
         if _length(back) < ADS_M * 0.5:
             continue
