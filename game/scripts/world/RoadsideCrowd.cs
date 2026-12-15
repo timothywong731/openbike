@@ -117,7 +117,7 @@ internal static class RoadsideCrowd {
       if (banners) {
         if (lay.Overhead is { } o) { Overhead(s, o, cloth, words, L, rng); overheads++; }
         var mid = L(s.E, s.N);
-        foreach (var lamp in lamps.Where(l => new Vector2(l.X - mid.X, l.Z - mid.Z).Length() < 30)) { LampBanner(s, lamp, oe, on, cloth, words, rng); lampBanners++; }
+        foreach (var lamp in lamps.Where(l => new Vector2(l.X - mid.X, l.Z - mid.Z).Length() < 30)) { if (LampBanner(s, lamp, oe, on, cloth, words, rng, (c, lo, hi) => { double e = c.X + oe, n = on - c.Z, g = L(e, n).Y; return !guard.Blocks(e, n, 0.35, lo - g, hi - g); })) lampBanners++; }
       }
       var centre = centres[^1] with { Y = 0 }; var name = $"Roadside{centres.Count}";
       steps.Add(root => {
@@ -187,17 +187,20 @@ internal static class RoadsideCrowd {
   }
 
   /// <summary>A banner on a lamp post: cloth hanging from 2.7 m to 4.0 m, from the post toward the road, its faces to the traffic.</summary>
-  static void LampBanner(RoadsideCrowds.Site s, Vector3 post, double oe, double on, List<(Transform3D, bool)> cloth,
-      List<(string, Transform3D, float, float, Color, float)> words, Random rng) {
+  /// <paramref name="clear"/>(cloth centre, bottom y, top y): false where the cloth would stand in a lane (a road above the lamp's foot, a
+  /// crossing road's lamp at a junction), and the banner is left off.
+  static bool LampBanner(RoadsideCrowds.Site s, Vector3 post, double oe, double on, List<(Transform3D, bool)> cloth,
+      List<(string, Transform3D, float, float, Color, float)> words, Random rng, Func<Vector3, float, float, bool> clear) {
     var road = WorldFrame.ToLocal(s.E, s.N, 0, oe, on);
     var toRoad = new Vector3(road.X - post.X, 0, road.Z - post.Z);
     var along = new Vector3((float)Math.Sin(s.HeadingRad), 0, (float)-Math.Cos(s.HeadingRad));
     toRoad -= along * toRoad.Dot(along);   // square to the road
-    if (toRoad.Length() < 1) return;
+    if (toRoad.Length() < 1) return false;
     toRoad = toRoad.Normalized();
     const float W = 0.6f, Low = 2.7f, High = 4.0f;
     var basis = Basis.LookingAt(along, Vector3.Up, true);   // +z along the road: the cloth's faces look up and down it
     var centre = post + toRoad * (0.18f + W / 2) + Vector3.Up * (Low + High) / 2;
+    if (!clear(centre, post.Y + Low, post.Y + High)) return false;
     var orange = rng.Next(2) == 0;
     cloth.Add((new Transform3D(Sized(basis, W, High - Low, 0.03f), centre), orange));
     var text = LampWords[rng.Next(LampWords.Length)];
@@ -205,6 +208,7 @@ internal static class RoadsideCrowd {
       var face = way > 0 ? basis : basis.Rotated(Vector3.Up, MathF.PI);
       words.Add((text, new Transform3D(face, centre + face.Z * 0.025f), 0.14f, W - 0.1f, orange ? Navy : White, TextRangeM));
     }
+    return true;
   }
 }
 
@@ -220,7 +224,7 @@ public partial class RoadsideCheer : Node {
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var r = cam.GlobalPosition;
     foreach (var m in RoadsideCrowd.Materials) m.SetShaderParameter("rider", r);
-    foreach (var sites in RoadsideCrowd.Sites.Values)
+    foreach (var (_, sites) in RoadsideCrowd.Sites) // not .Values: that locks and copies the dictionary every frame
       foreach (var s in sites) {
         var d = new Vector2(s.X - r.X, s.Z - r.Z).Length();
         if (d > ResetM) _cheered.Remove(s);

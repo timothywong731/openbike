@@ -206,7 +206,8 @@ public partial class MenuFlyover : Node {
 
   // The menu's haze: denser and nearer than a ride's (a rider sees down streets; a drone sees over the roofs to where the chunks end).
   static void Haze(Godot.Environment env) {
-    env.FogDepthBegin = Math.Min(env.FogDepthBegin, 150); env.FogDepthEnd = Math.Min(env.FogDepthEnd, 1100); // a fog's own nearer haze stays env.FogDensity = Math.Max(env.FogDensity, 0.9f);
+    env.FogDepthBegin = Math.Min(env.FogDepthBegin, 150); env.FogDepthEnd = Math.Min(env.FogDepthEnd, 1100); // a fog's own nearer haze stays
+    env.FogDensity = Math.Max(env.FogDensity, 0.9f);
   }
 
   Vector2I RenderSize() => (Vector2I)((Vector2)GetWindow().Size * RenderScale).Max(new Vector2(64, 64));

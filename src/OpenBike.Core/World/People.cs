@@ -362,9 +362,31 @@ public sealed class Pedestrians {
     return false;
   }
 
-  internal static bool In(IReadOnlyList<(Vector2 At, float R)> spots, Vector2 p) {
-    for (var k = 0; k < spots.Count; k++) if (Vector2.DistanceSquared(p, spots[k].At) < spots[k].R * spots[k].R) return true;
+  public static bool In(IReadOnlyList<(Vector2 At, float R)> spots, Vector2 p) {
+    if (spots.Count <= 8) { // the landmarks alone: a scan
+      for (var k = 0; k < spots.Count; k++) if (Vector2.DistanceSquared(p, spots[k].At) < spots[k].R * spots[k].R) return true;
+      return false;
+    }
+    // 1.5's high streets add hundreds of spots and In runs per walker per frame and per path point in a Pick: a grid, built once a list
+    if (!Grids.TryGetValue(spots, out var grid)) Grids.AddOrUpdate(spots, grid = SpotGrid(spots));
+    if (!grid.TryGetValue(Cell(p), out var near)) return false;
+    foreach (var (at, r) in near) if (Vector2.DistanceSquared(p, at) < r * r) return true;
     return false;
+  }
+
+  const float SpotCellM = 100;
+  static (int, int) Cell(Vector2 p) => ((int)MathF.Floor(p.X / SpotCellM), (int)MathF.Floor(p.Y / SpotCellM));
+  static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<(Vector2 At, float R)>, Dictionary<(int, int), List<(Vector2 At, float R)>>> Grids = new();
+  static Dictionary<(int, int), List<(Vector2 At, float R)>> SpotGrid(IReadOnlyList<(Vector2 At, float R)> spots) {
+    var grid = new Dictionary<(int, int), List<(Vector2 At, float R)>>();
+    foreach (var s in spots) {
+      var (lo, hi) = (Cell(s.At - new Vector2(s.R)), Cell(s.At + new Vector2(s.R)));
+      for (var i = lo.Item1; i <= hi.Item1; i++) for (var j = lo.Item2; j <= hi.Item2; j++) {
+        if (!grid.TryGetValue((i, j), out var l)) grid[(i, j)] = l = [];
+        l.Add(s);
+      }
+    }
+    return grid;
   }
 
   readonly IReadOnlyList<(Vector2 At, float R)> _spots;
