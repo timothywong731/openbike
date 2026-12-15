@@ -922,7 +922,7 @@ def platforms(rail, tracks, net, out, count):
                                      "ring": [[_r(x), _r(y)] for x, y in ring], "h": _r(top),
                                      "edges": [[[_r(x), _r(y)] for x, y in e] for e in edges]})
             count("platforms")
-            furnish(part, top, edges, net, out, count)
+            furnish(part, top, lines, tree, net, out, count)
     # stations
     blds = []
     for el in rail["elements"]:
@@ -938,7 +938,7 @@ def platforms(rail, tracks, net, out, count):
             count("stations")
 
 
-def furnish(poly, top, edges, net, out, count):
+def furnish(poly, top, lines, tree, net, out, count):
     """A platform's furniture: canopies along its middle, lamps, benches, a shelter, blank signs and a help point (module docstring)."""
     rect = poly.minimum_rotated_rectangle
     c = list(rect.exterior.coords)[:4]
@@ -954,18 +954,16 @@ def furnish(poly, top, edges, net, out, count):
     mid = np.array(rect.centroid.coords[0])
 
     left = np.array([-ud[1], ud[0]])
-    edge_lines = [LineString(e) for e in edges if len(e) > 1]
 
     def put(model, along, across=0.0, **kw):
         p = mid + ud * along + left * across
         if not poly.contains(Point(p)) or not net.lane_ok([p], top, top + 3.5, reach=1.5)[0]:
             return
-        y = yaw
-        if edge_lines:   # one-sided pieces face the track (-X: the left of yaw) across the nearer coping
-            near = min(edge_lines, key=lambda g: g.distance(Point(p)))
-            q = np.array(near.interpolate(near.project(Point(p))).coords[0])
-            if (q - p) @ left < 0:
-                y += math.pi
+        # one-sided pieces face (-X: the left of yaw) the nearest track centreline. Not the nearer "edge": on a narrow platform the
+        # far side can be one too (a side shared with a second OSM platform polygon, or within 3 m of a track beyond it)
+        t = lines[int(tree.query_nearest(Point(p))[0])]
+        q = np.array(t.interpolate(t.project(Point(p))).coords[0])
+        y = yaw + (math.pi if (q - p) @ left < 0 else 0.0)
         out["items"].append({"model": model, "e": _r(p[0]), "n": _r(p[1]), "h": _r(top), "yaw": round(y, 4), **kw})
         count(model)
 

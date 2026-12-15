@@ -134,3 +134,25 @@ def test_spans_and_rails_meet():
             assert abs(np.mean(dev)) < 0.4 and max(map(abs, dev)) < 1.0, ln["id"]   # on its top, at the track's own grade
             seen += 1
     assert seen > 5
+
+
+def test_platform_furniture_faces_its_track():
+    """One-sided pieces (-X the track side, rail-kit frame) face the nearest track on narrow platforms either side of it, and on an
+    island between two tracks each faces the nearer one."""
+    import math
+    from shapely.geometry import LineString, box
+    from shapely.strtree import STRtree
+    net = rw.Net({"edges": [{"id": "r", "roadName": "R", "widthM": 7.0,
+                             "points": [{"e": float(x), "n": 1000.0, "h": 5.0} for x in range(0, 101, 2)]}]})
+    lines = [LineString([(0, 0), (200, 0)]), LineString([(0, 13), (200, 13)])]
+    tree = STRtree(lines)
+    for plat in (box(20, 1.6, 180, 4.8), box(20, -4.8, 180, -1.6), box(20, 1.6, 180, 10.4)):   # left, right, island
+        out = {"items": []}
+        rw.furnish(plat, 5.0, lines, tree, net, out, lambda *a: None)
+        one = [it for it in out["items"] if it["model"] in ("rail-platform-lamp", "rail-platform-bench", "rail-platform-shelter",
+                                                            "rail-help-point")]
+        assert one
+        for it in one:
+            neg_x = np.array([-math.cos(it["yaw"]), math.sin(it["yaw"])])   # the kit's -X in BNG: the left of the bearing
+            track_n = 0.0 if abs(it["n"]) < abs(it["n"] - 13) else 13.0
+            assert neg_x @ np.array([0.0, track_n - it["n"]]) > 0, it
