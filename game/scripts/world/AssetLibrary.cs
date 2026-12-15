@@ -48,6 +48,10 @@ public static class AssetLibrary {
   /// <summary>The kit models StreetKit, ParkKitDressing and LevelsDressing merge into tiles: Load keeps their arrays (Surfaces), so none is read back.</summary>
   static readonly Lazy<HashSet<string>> Merged = new(() => [.. StreetFurniture.Models.Concat(ParkKitDressing.Names).Concat(LevelsDressing.Merged).SelectMany(n => new[] { n, n + "-lod1" })]);
   static readonly ConditionalWeakTable<ArrayMesh, List<Godot.Collections.Array>> Kept = new();
+  static readonly ConditionalWeakTable<ArrayMesh, ArrayMesh> MaskedMeshes = new();
+
+  /// <summary>Whether Load baked a default look into the mesh (it has paint or state slots and keeps its raw arrays for the tints).</summary>
+  internal static bool Masked(ArrayMesh m) => MaskedMeshes.TryGetValue(m, out _);
 
   /// <summary>A mesh's surfaces' arrays: those Load kept (Merged), else read back from the RenderingServer (a stall of about a frame).</summary>
   public static List<Godot.Collections.Array> Surfaces(ArrayMesh m) =>
@@ -141,6 +145,7 @@ public static class AssetLibrary {
     }
     scene.Free();
     if (kept is not null) Kept.Add(outMesh, kept);
+    if (look is not null) MaskedMeshes.Add(outMesh, outMesh);
     GD.Print($"[assets] {name}: src {box.Size.X:0.##}x{box.Size.Y:0.##}x{box.Size.Z:0.##} scale {s:0.###} surfaces {outMesh.GetSurfaceCount()}");
     return outMesh;
   }

@@ -139,7 +139,7 @@ public static class SceneryBuilder {
   internal static void Multi(Node parent, string name, Mesh mesh, float[] buffer, Vector3 centre, float range, bool shadow,
       float begin = 0, float beginFade = 0, float endFade = 0, bool custom = false) {
     using var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = custom,
-      Mesh = custom && mesh is ArrayMesh am ? StreetKit.Tinted(am) : mesh, InstanceCount = buffer.Length / (custom ? 16 : 12), Buffer = buffer }; // the node holds it
+      Mesh = custom && mesh is ArrayMesh am && AssetLibrary.Masked(am) ? StreetKit.Tinted(am) : mesh, InstanceCount = buffer.Length / (custom ? 16 : 12), Buffer = buffer }; // the node holds it
     parent.AddChild(new MultiMeshInstance3D { Name = name, Multimesh = mm, Position = centre, VisibilityRangeBegin = begin, VisibilityRangeEnd = range,
       VisibilityRangeBeginMargin = beginFade, VisibilityRangeEndMargin = endFade,
       VisibilityRangeFadeMode = beginFade + endFade > 0 && RenderingServer.GetCurrentRenderingMethod() == "forward_plus" ? GeometryInstance3D.VisibilityRangeFadeModeEnum.Self : GeometryInstance3D.VisibilityRangeFadeModeEnum.Disabled,
@@ -581,6 +581,7 @@ public static class SceneryBuilder {
       List<Vector3>? lamps = null, List<Transform3D>? streetLamps = null, Func<double, double, bool>? rowGap = null) {
     var lights = new Dictionary<(int, int), List<Transform3D>>(); var benches = new Dictionary<(int, int), List<Transform3D>>(); var bins = new Dictionary<(int, int), List<Transform3D>>();
     var urbanLights = new Dictionary<((int, int), string), List<Transform3D>>();
+    var urbanLooks = new Dictionary<((int, int), string), List<Color>>();   // each lamp's paint, wear and states (street_prop.gdshader)
     var flags = new Dictionary<(int, int), List<Transform3D>>(); var rails = new Dictionary<(int, int), List<Transform3D>>();
     // A banner hangs from brackets on the post below the lamp arm: pole edge at the post (light-local z: post centre + radius), free edge
     // toward the road (+Z), face to the traffic.
@@ -645,7 +646,10 @@ public static class SceneryBuilder {
             if (street && streetLamp?.Invoke(tag) is { } own && kit.Urban.ContainsKey(own)) model = own;   // Baker Street's Westminster columns
             if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
-                Put(urbanLights, (Tile(pos.X, pos.Z, LightCellM(model)), model), new Transform3D(face, pos));
+                var lightKey = (Tile(pos.X, pos.Z, LightCellM(model)), model);
+                Put(urbanLights, lightKey, new Transform3D(face, pos));
+                if (!urbanLooks.TryGetValue(lightKey, out var looks)) urbanLooks[lightKey] = looks = [];
+                looks.Add(StreetKit.Custom(PropVariation.For("lamp", le, ln, new PropContext(StreetKit.Palette.Value))));
                 took?.Invoke(pos, pos, street ? BasketLampR : LampR); lamps?.Add(pos); kerbLamps.Add((pos, street ? BasketLampR : LampR));
                 if (street) streetLamps?.Add(new Transform3D(face, pos));
                 if (slid) mallSlides++;
@@ -702,8 +706,9 @@ public static class SceneryBuilder {
     foreach (var ((tile, model), l) in urbanLights) {
       var name = $"Light_{tile.Item1}_{tile.Item2}_{model}";
       var centre = TileCentre(tile, LightCellM(model));
-      if (kit.Urban.TryGetValue(model + "-lod1", out var far)) steps.AddRange(LodPropSteps(name, kit.Urban[model], far, l, centre, kit.Detail == 2));
-      else steps.Add(p => Multi(p, name, kit.Urban[model], l, centre, PropRange, shadow: kit.Detail == 2));
+      var looks = urbanLooks[(tile, model)];
+      if (kit.Urban.TryGetValue(model + "-lod1", out var far)) steps.AddRange(LodPropSteps(name, kit.Urban[model], far, l, centre, kit.Detail == 2, custom: looks));
+      else steps.Add(p => Multi(p, name, kit.Urban[model], l, centre, PropRange, shadow: kit.Detail == 2, custom: looks));
     }
     foreach (var ((tile, type, model), l) in bushes)
       steps.Add(p => Multi(p, $"Bush_{tile.Item1}_{tile.Item2}_{type}_{model}",
