@@ -89,6 +89,8 @@ def test_elevated_runs_need_the_ground_to_fall_both_sides():
     assert rs.elevated([edge], ramp) == {}
     out = rs.keep_out(None, [edge], pit)
     assert out.contains(LineString([(25, 0), (35, 0)]))
+    fill = lambda xy: np.where(np.abs(np.asarray(xy)[:, 0] - 30) < 10, 8.0, 10.0)   # 2 m of fill: burned, no deck
+    assert rs.keep_out(None, [edge], fill) is None   # nothing added to the OSM decks
 
 
 def test_fitted_masks_the_serpentine_bridge_but_not_its_neighbours():

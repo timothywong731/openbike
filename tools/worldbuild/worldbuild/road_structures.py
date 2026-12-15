@@ -446,8 +446,9 @@ def keep_out(decks, edges, dtm_at):
     polys = []
     for eid, runs in elevated(edges, dtm_at).items():
         xy = [(q["e"], q["n"]) for q in by[eid]["points"]]
-        for a, b in runs:
-            if b - a >= 2:
+        lift = np.array([q["h"] for q in by[eid]["points"]]) - np.asarray(dtm_at(np.array(xy)), float)
+        for a, b in runs:   # only what the layer draws as a deck (FILL_M up somewhere): the road on lower fill keeps its burn
+            if b - a >= 2 and np.nanmax(lift[a:b]) >= FILL_M:
                 polys.append(LineString(xy[a:b]).buffer(by[eid]["widthM"] / 2 + 3.0, cap_style="flat"))
     if not polys:
         return decks
@@ -622,7 +623,7 @@ def build_layer(area, wd, raw, log=print):
                          "road" if any(i not in own_ids for i in carriage.query(mid, predicate="crosses")) else "ground")
             cls = {t.get("highway") for t in seg_tags}
             lidar_only = not osm_bridge[a:b].any()
-            parapet = ("steel" if slight or (over_kind == "water" and w < 8) else
+            parapet = ("steel" if slight or (over_kind == "water" and w < 8 and not cls & MODERN) else
                        "concrete" if cls & MODERN or lidar_only else
                        "brick" if over_kind == "railway" else "concrete")
             half = w / 2 + (0.6 if slight else DECK_EDGE_M)
