@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build/texture-sources"
 OUT = ROOT / "game/assets/textures/rich"
 SIZE = 1024
-QUALITY = 88
+QUALITY = 80
+ALPHA_QUALITY = 70  # the occlusion only darkens the light grime: compressed harder (1.4: the set 6.3 -> 3.3 MB)
 
 # class -> Poly Haven asset id (CC0, https://polyhaven.com/a/<id>); the tile's real width is in the shader (rich.gdshaderinc).
 SETS = {
@@ -71,10 +72,10 @@ def main():
         albedo.paste(a, (0, i * SIZE))
         packed.paste(p, (0, i * SIZE))
     albedo.save(OUT / "rich-albedo.webp", quality=QUALITY, method=6)
-    packed.save(OUT / "rich-nrm.webp", quality=QUALITY, alpha_quality=QUALITY, method=6)
+    packed.save(OUT / "rich-nrm.webp", quality=QUALITY, alpha_quality=ALPHA_QUALITY, method=6)
     total = sum(p.stat().st_size for p in OUT.glob("*.webp"))
     print(f"rich textures: {len(SETS)} layers, {total / 1e6:.2f} MB in {OUT.relative_to(ROOT)}")
-    assert total < 15e6, "the rich texture set must stay under 15 MB (no LFS)"
+    assert total < 4e6, "the rich texture set must stay under 4 MB (no LFS)"
 
 
 if __name__ == "__main__":

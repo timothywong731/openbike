@@ -359,9 +359,9 @@ only (the owner's aerial screenshots were a look-only reference: nothing in them
 - The silver birch (`tools/assets/trees.py`) is an original model like the other seven species; the understorey uses the urban
   kit's own shrubs.
 
-## Rich-materials pilot textures, 14 December 2026
+## Rich-materials textures, 14 December 2026 (network-wide on Ultra from 1.4)
 
-The pilot's tiling set (`game/assets/textures/rich/`, two 6-layer 1024 px WebP strips, 6.3 MB; `docs/art/rich-materials-pilot.md`) is
+The tiling set (`game/assets/textures/rich/`, two 6-layer 1024 px WebP strips, 3.3 MB since 1.4; `docs/art/rich-materials-pilot.md`) is
 packed by `tools/assets/rich_textures.py` from six CC0 scans on Poly Haven (https://polyhaven.com/license: CC0, no attribution required;
 credited here all the same). The script divides each colour map by its own mean, so the game's vertex colours stay the tint, and packs
 the OpenGL normal, roughness and ambient occlusion into one RGBA layer. No Google imagery: Street View, 3D Tiles and Places are

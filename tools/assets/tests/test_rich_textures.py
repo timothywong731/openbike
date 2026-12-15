@@ -1,4 +1,4 @@
-"""The rich-materials pilot's texture set (tools/assets/rich_textures.py): six square layers per strip, under the 15 MB budget."""
+"""The rich-materials pilot's texture set (tools/assets/rich_textures.py): six square layers per strip, under the 4 MB budget."""
 import struct
 from pathlib import Path
 
@@ -23,4 +23,4 @@ def test_two_strips_of_six_layers_under_budget():
     for p in strips:
         assert webp_size(p) == (1024, 6 * 1024), p.name
         assert "slices/vertical=6" in (p.parent / (p.name + ".import")).read_text()
-    assert sum(p.stat().st_size for p in strips) < 15e6
+    assert sum(p.stat().st_size for p in strips) < 4e6
