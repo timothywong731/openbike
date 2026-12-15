@@ -411,6 +411,7 @@ def build(name,p,far):
                    "portcullis-house": __import__("westminster_portcullis_house").portcullis,
                    "supreme-court": __import__("westminster_supreme_court").supreme_court,
                    "methodist-hall": __import__("_westminster_methodist_hall").methodist_hall,
+                   "victoria-palace": __import__("detail_victoria_palace").victoria_palace,
                    "nova-south": civic.nova}
         bespoke["cabinet-office"] = __import__("whitehall_cabinet_office").cabinet_office
         if name.startswith('quadrant-'):
