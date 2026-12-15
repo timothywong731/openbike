@@ -407,6 +407,7 @@ def build(name,p,far):
                    "richmond-theatre": __import__("detail_richmond_theatre").build,
                    "st-mary-woolnoth": __import__("detail_st_mary_woolnoth").build,
                    "hammersmith-apollo": __import__("detail_hammersmith_apollo").build,
+                   "acton-town-hall": __import__("detail_acton_town_hall").build,
                    "treasury": __import__("whitehall_treasury").treasury,
                    "old-war-office": __import__("whitehall_old_war_office").build,
                    "ten-downing": __import__("whitehall_ten_downing").ten_downing,
