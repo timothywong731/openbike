@@ -267,8 +267,10 @@ def site_error(site, r):
     elif site["kind"] == "bump":   # the profile's own residual there, against its running median
         res = (r["h"] - _median(r["h"], int(BUMP_WIN_M / STEP_M)))[a:b]
         return float(res[np.argmax(np.abs(res))]) if len(res) else 0.0
-    else:
-        return float(site.get("grade", 0.0))
+    else:   # a grade site: the steepest 10 m there now
+        k = max(1, int(GRADE_M / STEP_M))
+        hh, ss = r["h"][a:b + k], r["s"][a:b + k]
+        return round(float(np.max(np.abs(hh[k:] - hh[:-k]) / np.maximum(ss[k:] - ss[:-k], 1e-6))), 3) if len(hh) > k else 0.0
     d = h - ref
     return float(d[np.nanargmax(np.abs(d))]) if np.isfinite(d).any() else float("nan")
 
