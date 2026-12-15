@@ -35,7 +35,7 @@ public partial class HeritageDressing : Node3D {
       AssetLibrary.CheckAbandon();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
       var at = new Vector3(p.X, p.Y, p.Z);
-      var meshes = Place(dir + model + ".glb", at);
+      var meshes = Place(dir + model + ".glb", at, RichMaterials.Inside(e, n));
       // Keep the full silhouette and facade at every distance. Taller buildings remain visible farther away.
       var box = meshes.Select(m => m.GetAabb()).Aggregate((a, b) => a.Merge(b));
       var far = Math.Clamp(20 * box.Size.Y, FarM, SkylineM);
@@ -49,12 +49,12 @@ public partial class HeritageDressing : Node3D {
 
   const float FarM = 1500, SkylineM = 6000;
 
-  List<MeshInstance3D> Place(string path, Vector3 at) {
+  List<MeshInstance3D> Place(string path, Vector3 at, bool rich) {
     var node = GD.Load<PackedScene>(path).Instantiate<Node3D>();
     AddChild(node);
     SetWorldPosition(node, at);
     var meshes = node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList();
-    foreach (var mesh in meshes) StoneFinish(mesh);
+    foreach (var mesh in meshes) StoneFinish(mesh, rich);
     return meshes;
   }
 
@@ -65,7 +65,9 @@ public partial class HeritageDressing : Node3D {
   /// <summary>As GlobalPosition's setter, in or out of the tree.</summary>
   internal static void SetWorldPosition(Node3D n, Vector3 at) { var xf = WorldXf(n); xf.Origin = at; SetWorldXf(n, xf); }
 
-  internal static void StoneFinish(MeshInstance3D mesh) {
+  /// <summary>The landmark's finishes: the ashlar shader on its stone, brick and paving, the shared glass and water; with
+  /// <paramref name="rich"/> (the rich-materials pilot's corridor) its vertex-coloured surfaces take rich_finish.gdshader.</summary>
+  internal static void StoneFinish(MeshInstance3D mesh, bool rich = false) {
     if (mesh.Mesh is not ArrayMesh array) return;
     for (var i = 0; i < array.GetSurfaceCount(); i++) {
       if (array.SurfaceGetMaterial(i) is not BaseMaterial3D source) continue;
@@ -82,6 +84,11 @@ public partial class HeritageDressing : Node3D {
         continue;
       }
       if (!brick && !paving && !name.Contains("stone") && !name.Contains("marble") && !name.Contains("soffit")) {
+        if (rich && (array.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0 && RichMaterials.Finish(source) is { } finish) {
+          mesh.SetSurfaceOverrideMaterial(i, finish);
+          finish.Dispose();
+          continue;
+        }
         if ((array.SurfaceGetFormat(i) & Mesh.ArrayFormat.FormatColor) != 0 && !source.VertexColorUseAsAlbedo) {
           using var coloured = (BaseMaterial3D)source.Duplicate();
           coloured.VertexColorUseAsAlbedo = true;
@@ -97,6 +104,7 @@ public partial class HeritageDressing : Node3D {
       material.SetShaderParameter("paving", paving);
       material.SetShaderParameter("brick", brick);
       material.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
+      if (rich) RichMaterials.Bind(material);
       mesh.SetSurfaceOverrideMaterial(i, material);
     }
   }

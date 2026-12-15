@@ -358,3 +358,20 @@ only (the owner's aerial screenshots were a look-only reference: nothing in them
   (London Datastore, above) reach 200 m too.
 - The silver birch (`tools/assets/trees.py`) is an original model like the other seven species; the understorey uses the urban
   kit's own shrubs.
+
+## Rich-materials pilot textures, 14 December 2026
+
+The pilot's tiling set (`game/assets/textures/rich/`, two 6-layer 1024 px WebP strips, 6.3 MB; `docs/art/rich-materials-pilot.md`) is
+packed by `tools/assets/rich_textures.py` from six CC0 scans on Poly Haven (https://polyhaven.com/license: CC0, no attribution required;
+credited here all the same). The script divides each colour map by its own mean, so the game's vertex colours stay the tint, and packs
+the OpenGL normal, roughness and ambient occlusion into one RGBA layer. No Google imagery: Street View, 3D Tiles and Places are
+look-only references and no texture comes from them.
+
+| layer | Poly Haven asset | author | real width |
+|---|---|---|---|
+| brick (London stock) | [Yellow Brick](https://polyhaven.com/a/yellow_brick) | Rob Tuytel | 2.0 m |
+| stone (Portland, Anston ashlar) | [Sandstone Blocks 08](https://polyhaven.com/a/sandstone_blocks_08) | Rob Tuytel | 3.0 m |
+| slate (Welsh slate, iron roof tiles) | [Roof Slates 03](https://polyhaven.com/a/roof_slates_03) | Rob Tuytel | 3.0 m |
+| metal (lead, copper) | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel | 2.0 m |
+| paving (York stone flags) | [Rectangular Paving](https://polyhaven.com/a/rectangular_paving) | Dimitrios Savva | 2.0 m |
+| asphalt | [Asphalt 01](https://polyhaven.com/a/asphalt_01) | Dario Barresi, Charlotte Baglioni | 2.08 m |
