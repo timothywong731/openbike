@@ -405,6 +405,7 @@ def build(name,p,far):
         bespoke = {"gunnersbury-mansion": civic.gunnersbury, "foreign-office": civic.foreign,
                    "defence-main": civic.defence, "victoria-station": civic.victoria,
                    "nova-south": civic.nova}
+        bespoke["cabinet-office"] = __import__("whitehall_cabinet_office").cabinet_office
         if name.startswith('quadrant-'):
             civic.quadrant(m, p, name)
             return m
@@ -434,5 +435,5 @@ if __name__ == "__main__":
     only = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     for name, plot in PLOTS.items():
         if not only or name in only:
-            budget = 22000 if name in ("foreign-office", "defence-main") else 15500 if name == "quadrant-north" else 15000
+            budget = 22000 if name in ("foreign-office", "defence-main", "cabinet-office") else 15500 if name == "quadrant-north" else 15000
             export(name, build(name, plot, False), budget, 0)
