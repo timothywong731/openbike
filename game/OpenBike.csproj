@@ -17,6 +17,14 @@
     <GarbageCollectionAdaptationMode>0</GarbageCollectionAdaptationMode>
   </PropertyGroup>
 
+  <!-- At most 8 GC heaps (1.4, low-RAM PCs): each heap carries its own gen 0 budget, so a 48-thread PC held 3.5 GB of GC memory where
+       8 heaps hold 1.5 GB, with no longer pauses (docs/perf/1.4.0-check.md). A PC with 8 threads or fewer is unchanged. Unpinned: a capped
+       heap count otherwise pins the GC's threads to the first 8 CPUs, under Godot's own threads. -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="8" />
+    <RuntimeHostConfigurationOption Include="System.GC.NoAffinitize" Value="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\src\OpenBike.Core\OpenBike.Core.csproj" />
     <ProjectReference Include="..\src\OpenBike.Ble.Windows\OpenBike.Ble.Windows.csproj" />
