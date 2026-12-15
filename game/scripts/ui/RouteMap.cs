@@ -56,6 +56,8 @@ public partial class RouteMap : Control {
   protected MapView View => _view;
   /// <summary>False: no place or road names (the roam map lays out its own with its pins).</summary>
   protected bool ContextLabels { get; init; } = true;
+  /// <summary>How far in the view may go (the roam map goes in to single landmarks).</summary>
+  protected double MaxZoomLevel { get; init; } = MaxZoom;
 
   public override void _Ready() => SetProcess(false); // (process is switched on at READY: off until a fly or a zoom needs it)
 
@@ -152,7 +154,7 @@ public partial class RouteMap : Control {
 
   /// <summary>Within the zoom limits, and kept over the map: each way the view is smaller than the map it stays inside it, else centred.</summary>
   MapView Clamp(MapView v) {
-    var k = Math.Clamp(v.PxPerM, _home.PxPerM, _home.PxPerM * MaxZoom);
+    var k = Math.Clamp(v.PxPerM, _home.PxPerM, _home.PxPerM * MaxZoomLevel);
     static double C(double c, double lo, double hi, double half) => hi - lo > 2 * half ? Math.Clamp(c, lo + half, hi - half) : (lo + hi) / 2;
     return v with { PxPerM = k, CenterE = C(v.CenterE, _clamp.E0, _clamp.E1, v.W / 2 / k), CenterN = C(v.CenterN, _clamp.N0, _clamp.N1, v.H / 2 / k) };
   }
@@ -175,6 +177,13 @@ public partial class RouteMap : Control {
   /// <summary>At rest: the context redrawn at the view's own scale when it was left stretched (up to ±18%).</summary>
   void Settle() { _settleIn = -1; if (_view.PxPerM != _k0) { _k0 = 0; SetView(_view); } }
 
+  /// <summary>Eases the view in by <paramref name="factor"/> about the screen point <paramref name="at"/>, which moves to the centre.</summary>
+  protected void FlyZoom(double factor, Vector2 at) {
+    if (_m is null || Size.X <= 10) return;
+    var (e, n) = _view.ToMap(at.X, at.Y); _homed = false;
+    FlyTo(Clamp(_view with { CenterE = e, CenterN = n, PxPerM = _view.PxPerM * factor }));
+  }
+
   /// <summary>Eases the view's centre to (e, n), the scale kept.</summary>
   protected void FlyToPoint(double e, double n) { if (_m is null || Size.X <= 10) return; _homed = false; FlyTo(Clamp(_view with { CenterE = e, CenterN = n })); }
 
@@ -194,7 +203,7 @@ public partial class RouteMap : Control {
   // ---------- input ----------
   void Zoom(double factor, Vector2 at) {
     StopFly(); _homed = false;
-    SetView(Clamp(_view.ZoomAt(factor, at.X, at.Y, _home.PxPerM, _home.PxPerM * MaxZoom)));
+    SetView(Clamp(_view.ZoomAt(factor, at.X, at.Y, _home.PxPerM, _home.PxPerM * MaxZoomLevel)));
     _settleIn = 0.15; SetProcess(true);
   }
 

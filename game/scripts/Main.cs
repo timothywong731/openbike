@@ -47,7 +47,8 @@ namespace OpenBike;
 //     With --ride <s> (and no --menu-shot) it rides it on the simulated bike for s seconds, then ends the ride and quits; RideScene prints
 //     a [roam] line each time the goal changes, and its --hud-shot, --hud-at-m and --hud-turn work (see RideScene).
 //     With --menu-shot: --roam-map-zoom <destination-id> wheels the roam map in 8 notches over that pin; --roam-map-pick <destination-id>
-//     then clicks that pin (the shot shows it picked, and the [menu-shot] line the saved start and the list's text).
+//     then clicks that pin (the shot shows it picked, and the [menu-shot] line the saved start and the list's text). --roam-map-keys <LR…>
+//     then presses Left (L) and Right (R) in turn as ui_left/ui_right actions; --roam-map-group taps the first numbered pin (it zooms in).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -355,6 +356,12 @@ public partial class Main : Control {
   }
 
   public override void _UnhandledInput(InputEvent e) { // Ctrl+Tab / Ctrl+Shift+Tab step through the start screen's tabs
+    // Roam on Home: Left/Right (keys or D-pad) step the start through the map's pins that way.
+    if (_roam && _ride is null && (e.IsActionPressed("ui_left", true) || e.IsActionPressed("ui_right", true)) && _menu.Visible && Tabs.Current == "Home"
+        && !_picker.Visible && !_pairing.Visible && !_profilePanel.Visible) {
+      if (_roamMap.Step(e.IsActionPressed("ui_left", true) ? -1 : 1) is { } id) PickRoam(id);
+      GetViewport().SetInputAsHandled(); return;
+    }
     if (e is not InputEventKey { Pressed: true, Keycode: Key.Tab, CtrlPressed: true } k || !_menu.Visible || _picker.Visible || _pairing.Visible || _profilePanel.Visible) return;
     if (k.ShiftPressed) Tabs.Prev(); else Tabs.Next();
     GetViewport().SetInputAsHandled();
@@ -859,6 +866,13 @@ public partial class Main : Control {
       await Wait(0.6);
       GD.Print($"[menu-shot] roam map pick: settings.json RoamFromId {SettingsStore.Load(App.I.SettingsPath).RoamFromId}; list [{_roamFrom.Text}]; [{_rideBtn.Text}]");
     }
+    if (args.Contains("--roam-map-group")) { _roamMap.DevTapGroup(); await Wait(0.6); }
+    if (App.Arg(args, "--roam-map-keys") is { } keys) foreach (var key in keys) {
+      Input.ParseInputEvent(new InputEventAction { Action = key == 'L' ? "ui_left" : "ui_right", Pressed = true }); await Frames(2);
+      Input.ParseInputEvent(new InputEventAction { Action = key == 'L' ? "ui_left" : "ui_right", Pressed = false }); await Wait(0.4);
+      GD.Print($"[menu-shot] key {key}: list [{_roamFrom.Text}]");
+    }
+    if (args.Any(a => a.StartsWith("--roam-map"))) GD.Print($"[menu-shot] roam map: {_roamMap.DevRoamState()}");
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
     if (App.Arg(args, "--race-field") is { } field) { _racePicker.PickField(int.Parse(field, CultureInfo.InvariantCulture)); await Frames(2); Press(_racePicker, "Select"); await Wait(0.5); } // Race the bots
     if (App.Arg(args, "--sim-watts") is { } sw && App.I.RideDevices().Bike is SimulatedBike sb) sb.Watts = int.Parse(sw, CultureInfo.InvariantCulture); // 0: wait on the line
