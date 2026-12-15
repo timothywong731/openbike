@@ -136,3 +136,61 @@ The lane check (`--lane-check`, with the flag) found **0 violations and 0 tilted
    more stylised, a day or two of work)?
 4. **Where does it switch?** Always on, Ultra and Cinematic only, or its own graphics setting?
 5. **The hand work**: should the landmarks above get relief geometry (rustication, panelling) in the same pass, or later?
+
+## 1.4: network-wide on Ultra
+
+The owner's rulings on the five questions (2026-12-15): ship it; cleaner, as London is today (light grime only, no heavy soot runs,
+subtle rain staining under sills and copings); keep the six CC0 scans, credited; on for Ultra (the default on a discrete GPU), off for
+Low, Medium and High; no relief geometry on the landmarks in this release. There is no Cinematic preset yet: `GraphicsPreset.RichMaterials`
+is set on Ultra, and a preset above it should set it too.
+
+- **Switch.** `rich_box` became the global `rich_on`, which `RichMaterials.Begin` sets for each world kit from the Graphics preset.
+  `--rich-materials` and `--no-rich-materials` override the preset, for comparison shots and perf runs.
+- **Coverage.** Everything the pilot drew in the corridor, now everywhere:
+  - the generic buildings by facade masonry: London stock, red, Georgian, mews and Tudor brick take the brick scan, tinted by the
+    palette; Portland stone and modern stone take ashlar; stucco takes the ashlar faintly under its smooth render (35 %, low relief);
+    service blocks take concrete (the asphalt scan's fine aggregate at 45 %); glass curtain walls take no tile, only the glossier glass;
+  - the frontages, every landmark's stone, brick and vertex-coloured surfaces, the Palace, the mosque;
+  - the Nash terraces (`regents_stucco.gdshader`): stucco faint, slate and lead roofs their scans;
+  - roads, pavements and paved ground;
+  - the road-structure, railway and levels kits: their London Finish swaps in place for `rich_finish` in `structure` mode, so brick
+    parapets and viaducts take brick, pale walls, piers and decks concrete, flat pale tops (bridge footways) York flags, and dark paint
+    and steel keep their finish. The swap keeps the material index, so the merged chunk meshes draw as many surfaces as before.
+  - Not covered: the street, park and boundary kits (MultiMeshes with `street_prop.gdshader`), kerb modules, setts, gravel, water,
+    statues, trees, people.
+- **Weathering.** `rich_weather` now adds a little grime in the scan's cavities, a faint splash-back and underside shade, faint broad
+  blotches and no general soot runs. Rain staining is passed in as `streak`: the generic buildings stain below their sills and within
+  1.8 m under the coping, broken into runs by the noise. At most 40 % toward the grime colour (was 80 %).
+- **Far from the origin.** Brick courses broke into per-pixel noise kilometres from the origin (Hammersmith, Richmond): the face frame
+  came from `cross(dFdx(world_p), dFdy(world_p))`, whose float precision there wobbles from pixel to pixel. Each rich shader now keeps
+  `rich_rel` (the fragment from the camera) for the derivatives and tile coordinates, and a wall whose shading normal agrees with the
+  drawn face takes its frame from the normal. Kerbs and footway edges, whose normals point up, still take the drawn face's.
+- **Textures.** The same six layers at 1024 px, repacked at WebP quality 80 (occlusion alpha 70): 6.3 MB down to **3.3 MB** in the repo,
+  under a 4 MB budget test. The import is unchanged (BC7 arrays, about 16 MB of VRAM with mipmaps, loaded only when rich materials are on).
+- **Draw calls.** Only materials change, so the draw calls are the same with and without (perf table below).
+
+Before-and-after shots at 13 spots across the network (Ultra, `--no-rich-materials` against `--rich-materials`, 1280x720,
+`--palace-view route:<m>`): `build/rich-materials-1.4/` (not committed), with `contact-sheet.jpg`.
+
+### Frame rate, Ultra, with and without (2026-12-15)
+
+The `docs/perf/1.4.0-check.md` command (`--perf --perf-lap --time-scale 10`, fresh settings, so Ultra on this discrete GPU), with
+`DOTNET_gcServer=1` and `DOTNET_GCDynamicAdaptationMode=0`, one route at a time, each with `--rich-materials` then `--no-rich-materials`.
+The bar: no frame over 100 ms, a 1% low of at least 30 FPS.
+
+| route | run | mean | 1% low (FPS) | max frame (ms) | frames over 33 ms | GPU mean / longest (ms) | draw calls |
+|---|---|---|---|---|---|---|---|
+| trafalgar-three-parks | rich | 60.0 | 53.1 | 51.9 | 1 | 5.6 / 16.4 | 1862 |
+| trafalgar-three-parks | off | 60.0 | 53.5 | 52.7 | 1 | 5.5 / 15.1 | 1860 |
+| albert-hall | rich | 60.0 | 52.8 | 29.4 | 0 | 5.5 / 16.4 | 1552 |
+| albert-hall | off | 60.0 | 52.8 | 28.5 | 0 | 5.4 / 15.1 | 1554 |
+| richmond | rich | 60.0 | 53.1 | 57.7 | 1 | 4.9 / 15.4 | 1174 |
+| richmond | off | 60.0 | 52.3 | 100.9 | 1 | 4.8 / 15.0 | 1177 |
+| canary-wharf | rich | 60.0 | 53.9 | 54.6 | 1 | 5.2 / 18.1 | 1795 |
+| canary-wharf | off | 60.0 | 53.7 | 55.8 | 1 | 5.1 / 16.6 | 1796 |
+| ealing-broadway-trafalgar-square | rich | 60.0 | 52.9 | 40.2 | 2 | 5.5 / 19.9 | 1652 |
+| ealing-broadway-trafalgar-square | off | 60.0 | 51.9 | 36.8 | 2 | 5.4 / 24.3 | 1649 |
+
+Every route passes with rich materials on. They cost about 0.1 ms of GPU a frame on average and add no draw calls (the counts differ by a
+few either way with the traffic). The one frame over 100 ms, 100.9 ms on richmond, was in the run without them: a single frame, as in
+`docs/perf/1.4.0-check.md`. The logs are in `build/rich-materials-1.4/perf-*.log` (not committed).
