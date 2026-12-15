@@ -16,7 +16,7 @@ SIGNS = manifest("street-signs.json")
 SW = swatches("street_signs.py")
 SRC = (ROOT / "tools/assets/street_signs.py").read_text(encoding="utf-8")
 STATES = {"post": (1, 0b001), "sign-sticker-a": (0, 0b010), "sign-sticker-b": (0, 0b010), "district-red": (0, 0b010),
-          "name-ink": (1, 0b001)}
+          "name-ink": (1, 0b001), "ads-legend": (0, 0b001), "ads-route": (0, 0b001)}
 ADS, PLATE, FINGER, SIGN = (700, 250), (150, None), (300, 120), (400, None)
 # name: (height m, (LOD0, LOD1) budget)
 SPEC = {
@@ -73,6 +73,14 @@ def test_a_posted_sign_hides_its_post_and_carries_a_sticker(name):
     """Variation: the post on state slot 1 (shown in state 0, hidden when the sign is on a bracket), a sticker on slot 0."""
     codes = {var.decode(tuple(uv))[1] for part in glb(name) for uv in part["mask"]}
     assert {var.state_code(1, 0b001), var.state_code(0, 0b010)} <= codes, name
+
+
+@pytest.mark.parametrize("name", ["ads-sign", "ads-sign-small"])
+def test_a_direction_signs_legend_blanks_for_the_games_lettering(name):
+    """Its words and route numbers on state slot 0 (shown in state 0); the far LOD's bars stay."""
+    codes = {var.decode(tuple(uv))[1] for part in glb(name) for uv in part["mask"]}
+    far = {var.decode(tuple(uv))[1] for part in glb(name + "-lod1") for uv in part["mask"]}
+    assert var.state_code(0, 0b001) in codes and var.state_code(0, 0b001) not in far, name
 
 
 @pytest.mark.parametrize("name", [n for n in SIGNS if n.startswith("street-name-plate")])

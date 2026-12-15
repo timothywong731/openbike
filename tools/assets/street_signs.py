@@ -21,8 +21,9 @@ an advance direction sign's panel and a finger post's fingers start at 2.45 and 
 Paint and state (art bible section 3, docs/art/street-furniture-names.md): a sign's post is painted (slot 1, family `sign`) and sits on
 state slot 1 (shown in state 0; state 1 hides it for a sign clamped to a lamp column or signal pole with `sign-bracket`); a sticker on
 the post on slot 0 (state 1). The bracket is painted. Name plates: the red postal district code on slot 0 (state 1, palette `plate`
-`district-red`), the name stand-in strokes on slot 1 (shown in state 0; state 1 blanks them for the game's own lettering). Advance
-direction signs and finger posts are untinted (palette none). Sign faces are fixed colours.
+`district-red`), the name stand-in strokes on slot 1 (shown in state 0; state 1 blanks them for the game's own lettering). An advance
+direction sign's words and route numbers (not its arrows) on slot 0 likewise (state 1: the game letters its own rows; the far LOD's bars
+stay). Advance direction signs and finger posts are untinted (palette none). Sign faces are fixed colours.
 """
 import math
 import sys
@@ -46,12 +47,15 @@ SWATCHES = {   # TSRGD colours as street_kit draws them; painted faces white x o
     "sign-sticker-a": "dcc63e", "sign-sticker-b": "4a86c0",   # abstract stickers on a post (state), no text
     "district-red": "c43a2c",                      # the name plate's postal district code (state)
     "name-ink": "1f2a44",                          # the name plate's stand-in strokes (state)
+    "ads-legend": "e9e9e6", "ads-route": "eec83a",  # a direction sign's words and route numbers (state: the game letters its own;
+                                                   # a shade off sign-white and ads-yellow, so a face tells them apart)
 }
 CAVITY = .88
 urban.COLORS.update({k: tuple(urban.linear(int(v[i:i + 2], 16) / 255) for i in (0, 2, 4)) for k, v in SWATCHES.items()})
 urban.COLORS.update({k + "-cavity": tuple(c * CAVITY for c in urban.COLORS[k]) for k in SWATCHES})
 MASKS = var.NAMED | {"post": (1, (1, 0b001)), "sign-sticker-a": (0, (0, 0b010)), "sign-sticker-b": (0, (0, 0b010)),
-                     "district-red": (0, (0, 0b010)), "name-ink": (0, (1, 0b001))}
+                     "district-red": (0, (0, 0b010)), "name-ink": (0, (1, 0b001)),
+                     "ads-legend": (0, (0, 0b001)), "ads-route": (0, (0, 0b001))}
 
 LOW = 2.1                  # a plate's lower edge over the footway
 SIGN_Z = 2.4               # street_kit's plate centre: where sign-bracket's channel sits
@@ -535,9 +539,9 @@ def ads(m, lod, w, h, ground, rows, legend="sign-white", diagram=None):
         end = w / 2 - .12 - (width(route) * .12 + .1 if route else 0)
         assert not words or u0 + width(words) * .12 < end, (words, "runs into its route number or off the panel")
         if words:
-            write(m, yy, words, u0, base, .12, legend)
+            write(m, yy, words, u0, base, .12, legend if lod else "ads-legend")
         if route:
-            write(m, yy, route, w / 2 - .12, base, .12, "ads-yellow", "right")
+            write(m, yy, route, w / 2 - .12, base, .12, "ads-yellow" if lod else "ads-route", "right")
 
 
 UP, LEFT, RIGHT = [(0, -.08), (0, .14)], [(.1, -.08), (.1, .04), (-.1, .04)], [(-.1, -.08), (-.1, .04), (.1, .04)]
