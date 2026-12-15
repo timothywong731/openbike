@@ -3,7 +3,7 @@
 Per building of the area's chunks, what OSM and the EA LiDAR say about its street front, never invented:
 - street: the named street it fronts (its addr:street when that street runs within FRONT_M of the footprint, else the nearest named
   street within FRONT_M);
-- levels (building:levels), use (building=*), listed grade (listed_status / heritage), the Historic England entry (ref:GB:nhle);
+- levels (building:levels), use (building=*; an OS OpenMap Local plot's is its house type, os_use), listed grade (listed_status / heritage), the Historic England entry (ref:GB:nhle);
 - material and colour family from building:material and building:colour (brick, stucco, stone, glass, modern; stock, red, dark,
   white, grey);
 - roof: OSM's roof:shape when mapped (mansard, pitched, flat, dome; a gabled or hipped roof is flat, behind its parapet, unless the
@@ -210,6 +210,20 @@ def fronting(poly, tags, named, tree):
     return pick[1], pick[2]
 
 
+HOUSE_H_M, SEMI_M2, SHOP_NEAR_M = 12.0, 300.0, 40.0
+
+
+def os_use(bid, poly, height_m, plots, shops_near):
+    """An OS OpenMap Local plot's house type, which OSM would tag (os_buildings: OS gives none), or None: one of several plots cut
+    from a long block is a terrace; a house-sized building on its own a semi (OS draws a semi-detached pair as one); none over
+    HOUSE_H_M (flats), none with an OSM shop or cafe within SHOP_NEAR_M (a high street's parade keeps the shop rules)."""
+    if not bid.startswith("os-") or shops_near or height_m > HOUSE_H_M:
+        return None
+    if plots > 1:
+        return "terrace"
+    return "semidetached_house" if poly.area <= SEMI_M2 else None
+
+
 def build(chunk_buildings, features, roads, shops, dtm, dsm):
     """facades.json's dict for chunk_buildings [{id, footprint}], from the OSM features (building ways), roads (highway ways) and
     shop/food nodes, and the LiDAR rasters."""
@@ -220,6 +234,7 @@ def build(chunk_buildings, features, roads, shops, dtm, dsm):
              for el in shops.get("elements", []) if el["type"] == "node"]
     node_tree = STRtree([p for p, _ in nodes]) if nodes else None
     out, per_street = {}, Counter()
+    blocks = Counter(b["id"].rsplit("-", 1)[0] for b in chunk_buildings if b["id"].startswith("os-"))
     for b in chunk_buildings:
         poly = Polygon(b["footprint"])
         if not poly.is_valid or poly.area < 1:
@@ -233,6 +248,10 @@ def build(chunk_buildings, features, roads, shops, dtm, dsm):
         if street:
             rec["street"] = street
             per_street[street] += 1
+        near = node_tree is not None and len(node_tree.query(poly, predicate="dwithin", distance=SHOP_NEAR_M)) > 0
+        use = os_use(b["id"], poly, b.get("height_m", 0.0), blocks[b["id"].rsplit("-", 1)[0]], near)
+        if use:
+            tags = {**tags, "building": use}
         lv = bmod._num(tags.get("building:levels", ""))
         if lv:
             rec["levels"] = int(round(lv))

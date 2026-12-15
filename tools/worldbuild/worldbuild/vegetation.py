@@ -20,11 +20,11 @@ from pathlib import Path
 
 import numpy as np
 
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString, MultiLineString, Polygon, box
 
 from shapely.ops import unary_union
 
-from . import landcover, osm as osmmod, scatter
+from . import landcover, osm as osmmod, scatter, street_trees
 
 ROOT = Path(__file__).resolve().parents[1]
 QUERY = ['way["barrier"="hedge"]', 'way["landuse"="flowerbed"]', 'relation["landuse"="flowerbed"]']
@@ -120,6 +120,10 @@ def build(area, out_dir):
     out = Path(out_dir)
     world = [out / "world.json"] if (out / "world.json").exists() else sorted(out.glob("chunks/*/world.json"))
     planted = [t for f in world for t in json.loads(f.read_text(encoding="utf-8"))["trees"]]
+    if (out / "graph.json").exists():   # a network area's chunks plant the borough street trees too (build_area): their genera
+        g = json.loads((out / "graph.json").read_text(encoding="utf-8"))
+        net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in g["edges"]])
+        feats = {"elements": feats["elements"] + street_trees.nodes(feats, net)}
     data = {"genera": snap(trees(feats, bbox), planted), **build_layers(veg, base, bbox)}
     (out / "vegetation.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {out / 'vegetation.json'}: {sum(map(len, data['genera'].values()))} tagged trees in {len(data['genera'])} genera, "
