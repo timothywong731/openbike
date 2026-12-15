@@ -18,6 +18,7 @@ public partial class NetworkLife : Node {
   readonly Origin _o;
   readonly RoadGraph _g;
   readonly string[] _carEdges;
+  readonly MarkingsData _markings;
   readonly FootpathNet.Roads _roads;
   readonly Func<string, double, double, int, bool>? _kerbOk; // where the markings let a car park (KerbParking; null without markings.json)
   readonly Func<string, double, bool> _busRoad; // where a bus runs: OSM bus lanes and main roads (KerbParking.BusRoad), else the town streets
@@ -30,6 +31,7 @@ public partial class NetworkLife : Node {
   public NetworkLife(ChunkStreamer streamer, ChunkIndex ix, WorldData world, RoadGraph graph) {
     Name = "NetworkLife"; _chunkM = ix.ChunkM; _o = world.Origin; _g = graph;
     _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
+    _markings = streamer.Kit.Markings;
     _kerbOk = KerbParking.For(streamer.Kit.Markings, graph.Edges.Values);
     _busRoad = KerbParking.BusRoad(streamer.Kit.Markings) ?? ((edge, _) => LondonFrontages.IsRoad(edge));
     var cuts = WalkerClearance.Cuts(graph.Edges.Values, streamer.Kit.WideMall); // The Mall by its drawn width: no walker in its carriageway
@@ -65,11 +67,17 @@ public partial class NetworkLife : Node {
 
   /// <summary>The walkers, on the paths of the chunks loaded now (round the route's start, at the ride's start). They pause at the
   /// lakes' nearest path points (the area's poi.json), as on the M1 loop; the network has no bench list.</summary>
+  const double BusyStepM = 60, BusyR = 40;
   public Walkers? MakeWalkers(int count, Vector3 near, IEnumerable<Lake> lakes) {
     V2 Flat(double e, double n) { var v = WorldFrame.ToLocal(e, n, 0, _o.E, _o.N); return new(v.X, v.Z); }
-    _stops = [.. lakes.Select(l => (Flat(l.E, l.N), (float)Math.Sqrt(l.AreaM2 / Math.PI) + 40))];
+    // and wait at the crossings (1.5): each end of every mapped crossing is a stop, as a bench is
+    var kerbs = _markings.Crossings.Where(c => c.Points.Length >= 2).SelectMany(c => new[] { c.Points[0], c.Points[^1] }).Select(p => (Flat(p[0], p[1]), 3f));
+    _stops = [.. lakes.Select(l => (Flat(l.E, l.N), (float)Math.Sqrt(l.AreaM2 / Math.PI) + 40)), .. kerbs];
     _netDirty = false;
-    return _walkers = Walkers.Network(FootpathNet.Join(_chunks.Values.SelectMany(c => c.Paths), _stops), HeightAt, _o, count, near);
+    // the high streets draw people as the landmarks do (1.5): a spot every BusyStepM along each, its pavements in reach
+    var busy = _g.Edges.Values.Where(e => RoadDressings.For(e.RoadName) == RoadDressing.Street)
+      .SelectMany(e => RoadsideCrowds.Stations(e.Points, BusyStepM)).Select(s => (Flat(s.E, s.N), (float)BusyR)).ToList();
+    return _walkers = Walkers.Network(FootpathNet.Join(_chunks.Values.SelectMany(c => c.Paths), _stops), HeightAt, _o, count, near, busy);
   }
 
   /// <summary>The traffic round the rider (RiderTraffic), with the bays and arches of the chunks loaded now, and the distant cars on the

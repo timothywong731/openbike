@@ -334,6 +334,12 @@ public static class SceneryBuilder {
       rowGap: racks.Count == 0 ? null : (e, n) => racks.Any(r => StreetFurniture.InRowGap(e, n, r.A, r.B)));
     if (mouthDrops > 0) GD.Print($"[street] chunk {c.Id}: {mouthDrops} lamps, bins, benches or railings kept out of crossing mouths");
     PropSteps(steps, benches, bins, kit, chunk.Area == "london_p1" ? Dressed : null, oe, on, districtStreets);
+    if (chunk.Area == WorldLoader.NetworkArea) {   // the cheering crowds along the roads (1.5): on the pavement, off other roads and buildings
+      var clearOfBuildings = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
+      RoadsideCrowd.Chunk(steps, edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], c, hm, Inside,
+        (e, n) => carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4]),
+        lamps, oe, on, WorldDetailLevel.For(App.I.Settings.WorldDetail).Spectators / 4, banners);
+    }
     var props = Planting.Props(oe, on, lamps, benches, bins);
     // OSM's post boxes, bus stops, cycle docks and signs first: the high streets' generated dressing and the planting keep off them
     var streetKit = new LineIndex();

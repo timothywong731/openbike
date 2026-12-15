@@ -131,6 +131,7 @@ public partial class RideScene : Node3D {
       AddChild(_gantry);
       if ((_crowd = Crowd.Build(_life, world, track!, heightAt, detail.Spectators, arch, _netLife is null ? null : _netLife.Standable)) is not null) AddChild(_crowd);
     }
+    if (_netLife is not null) AddChild(new RoadsideCheer(() => _ambient)); // the roadside crowds (built with the chunks) cheer the rider past
     _ridesDir = Arg(args, "--rides-dir") ?? App.I.RidesDir;
     if (Arg(args, "--time-scale") is { } ts) Engine.TimeScale = double.Parse(ts, System.Globalization.CultureInfo.InvariantCulture);
     _autoLap = args.Contains("--auto-lap"); _noHr = args.Contains("--no-hr"); _hudShot = Arg(args, "--hud-shot");

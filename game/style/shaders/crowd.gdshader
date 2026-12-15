@@ -5,15 +5,21 @@ shader_type spatial;
 // excite is 1 at rest; the rider's lap or finish raises it for 4 s (CrowdExcitement), so they bounce higher and wave and clap faster.
 uniform sampler2D skin : source_color, filter_linear_mipmap;
 uniform float excite = 1.0;
+// The roadside crowds (RoadsideCrowd.cs, 1.5): rider is the camera's place (RoadsideCheer), and near_cheer how much harder someone cheers
+// with it close (fully within 8 m, nothing past 35 m). The gantry's leaves near_cheer at 0.
+uniform vec3 rider = vec3(1e6);
+uniform float near_cheer = 0.0;
 
 void vertex() {
 	float k = excite - 1.0;
+	// the rider's nearness lifts the bounce and the wave, not the tempo: a tempo moving with distance would scrub the phase (TIME is large)
+	float near = near_cheer * smoothstep(35.0, 8.0, distance(MODEL_MATRIX[3].xyz, rider));
 	float t = TIME * (4.5 + 3.5 * k) * (0.85 + 0.3 * INSTANCE_CUSTOM.g) + INSTANCE_CUSTOM.r * 6.2832;
 	float shear = INSTANCE_CUSTOM.b > 0.5
 		? -sign(VERTEX.x) * (0.5 + 0.5 * sin(2.0 * t)) * 0.5   // clap: the hands meet over the head
-		: sin(t) * (0.3 + 0.1 * k);                              // wave
+		: sin(t) * (0.3 + 0.1 * (k + near));                            // wave
 	VERTEX.x += UV2.x * UV2.y * shear;
-	VERTEX.y += max(sin(t), 0.0) * (0.02 + 0.05 * k);          // bounce: 2 cm at rest, 9.5 cm at the peak of a cheer
+	VERTEX.y += max(sin(t), 0.0) * (0.02 + 0.05 * (k + near));          // bounce: 2 cm at rest, 9.5 cm at the peak of a cheer
 }
 
 void fragment() {
