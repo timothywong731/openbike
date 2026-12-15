@@ -59,3 +59,36 @@ that the sounds and the music are tracked and that every sound is credited in `g
 From 2026-12-08 to 2026-12-11 the sounds lived in an encrypted archive (`content/sfx.7z`, removed). The owner then decided the
 media should be plain files so contributors can work on them. Commits from before 2026-12-08 were rewritten then, so old SHAs in
 notes no longer resolve.
+
+## Music (`music.py`, `music.toml`)
+
+    python tools/sfx/music.py generate [--areas a,b] [--max-minutes 58] [--env PATH] [--raw DIR]
+    python tools/sfx/music.py encode IN OUT.ogg
+    python tools/sfx/music.py check FILE.ogg ...
+
+The area music (game/assets/music/<area>/<title>.ogg, areas in `game/assets/music/areas.json`) comes from ElevenLabs Music
+(`POST /v1/music`, model `music_v2_5`, `force_instrumental`, 125 s, mp3 44.1 kHz 128 kbps). `music.toml` holds every track's prompt
+and the shared `brief`, which `music.py` appends to every prompt: upbeat, positive workout music with a steady beat to pedal to,
+bright major keys, no quiet, slow or gloomy stretches, no vocals. The area sets the instruments and the style, never the energy.
+Never name a real song, artist, score, label or lyric in a prompt (Music Terms 2.1).
+
+- `generate` requests each missing track, keeps the take in `--raw` (default `D:/Repositories/openbike/build/music-raw/<today>/`,
+  git-ignored), encodes it and checks it. A track that fails the check is generated once more (a true-peak miss is first re-encoded
+  with a harder limiter); a second failure is reported and not written. It stops at the first error that isn't a 429/5xx and
+  before `--max-minutes` of audio has been requested in the run. It prints the credits used.
+- `encode` trims leading and trailing silence, gains to -14 LUFS integrated (-2 dBFS limiter, -3.5 on a retry), 20 ms fade-in,
+  3 s fade-out, 44.1 kHz stereo OGG Vorbis at 112 kbps. The 15 general tracks were converted from the owner's mp3s the same way.
+- `check`: length 110-160 s, no silence over 2 s, true peak at or under -0.5 dBTP, -14 +/- 1 LUFS, and no low-energy stretch
+  (short-term loudness 10 LU or more under the track's for 8 s or longer, away from the first 4 s and last 6 s). Vocals can't be
+  measured here; `force_instrumental` guarantees none.
+- Tests: `python -m pytest tools/sfx/tests/test_music.py` (HTTP and ffmpeg mocked).
+
+Plan limits: on the owner's Creator plan Eleven Music has a 62-minute monthly generation limit (Music Terms, Exhibit A), shared
+with the credit balance. The 2026-12-15 run generated four areas (westminster, regents-park, kew-richmond, ealing-acton; 26 takes,
+54 minutes, 42,975 credits). The other nine areas' prompts are ready: run `generate` again in the next billing period.
+
+Terms (ElevenLabs Music Terms, 9 October 2026): paid-plan output is cleared for commercial use with no attribution, except film,
+TV, radio and "Studio Games" (monetised games above the Indie thresholds). Section 4.2 forbids compiling or contributing to a
+"Music Library", a collection of output made available to third parties to use, license, download or incorporate, and Exhibit A
+lists Music Library distribution as prohibited on Creator. The tracks are in this public repository as part of the game, and the
+README's Licence table grants no rights to them; don't publish them anywhere as a stand-alone collection.

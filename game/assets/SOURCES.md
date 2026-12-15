@@ -60,7 +60,26 @@ Wave G (0.18) re-finished them again, vertex colour only (`dark-bronze`: body #2
 
 ## Music (`game/assets/music/`)
 
-Supplied by the OpenBike owner. The tracks are the owner's local files: the folder is git-ignored and packed into the installer by the export preset. Any mp3 or ogg the owner adds there joins the shuffled playlist.
+The music is part of the game and is tracked in git as plain files (owner's decision of 2026-12-11). Every track is instrumental,
+44.1 kHz stereo OGG Vorbis at 112 kbps, loudness-matched to -14 LUFS integrated with the true peak under -0.5 dBTP, with a 3 s
+fade-out (`tools/sfx/music.py encode`; README in `tools/sfx/`). Use the tracks only as part of OpenBike: don't republish them as a
+separate music collection, library or pack (ElevenLabs Music Terms, section 4.2).
+
+General playlist (`game/assets/music/*.ogg`, on the menu and outside every music area), supplied by the OpenBike owner as 192 kbps
+mp3 and re-encoded to OGG on 2026-12-15: Breezy Boulevard, Bunting and Bells, Cobblestone Bounce, Freewheel Fizz, Golden Gears, Hilltop Hooray, Lemonade Lap, Marigold Groove, Pedal Parade, Pixel Climb, Riverside Rush, Rolling Sunshine, Skyline Sprint, Sunbeam Spin, Victory Lane.
+
+Area playlists (`game/assets/music/<area>/`): generated with ElevenLabs Music (model `music_v2_5`, `force_instrumental`, 125 s)
+under the owner's paid ElevenLabs account and its Music Terms, 2026-12-15, with `tools/sfx/music.py generate`. The prompts are in
+`tools/sfx/music.toml` (each track's prompt plus the shared upbeat-workout brief, so the set can be regenerated); the areas are the
+BNG polygons in `game/assets/music/areas.json`. The raw takes (128 kbps mp3, as delivered) are kept outside git in the owner's
+`build/music-raw/2026-12-15/`.
+
+- `westminster/`: Changing of the Gears, Quarter Chime Cavalcade, Sovereign Sprint, Bearskin Boogie, The Mall at Full Tilt, Parliament Pedal Power
+- `regents-park/`: Outer Circle Overture, Rose Garden Rondo, Boating Lake Bounce, Nash Terrace Promenade, Primrose Pace, Elegant Escapade
+- `kew-richmond/`: Kew Green Morning, Deer Park Dash, Riverside Meadow Run, Pagoda Breeze, Barnes Bluebell Ride, Richmond Hill Rise
+- `ealing-acton/`: Ealing Common Allegro, Teacups and Tailwinds, Acton Allegretto, Gunnersbury Gallop, Cosy Cadence, Sunday Sonata Sprint
+
+Not generated yet (their prompts are ready; until then these areas play the general playlist): `city`, `west-end`, `oxford-regent`, `tower-bridge`, `canary-wharf`, `hyde-park`, `south-ken`, `chiswick-hammersmith`, `chelsea-battersea`.
 
 ## Sound effects (`game/assets/sfx/`)
 

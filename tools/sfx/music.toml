@@ -1,0 +1,411 @@
+# OpenBike area music: prompts for ElevenLabs Music (tools/sfx/music.py). Six tracks per London area; the files are
+# game/assets/music/<area>/<title>.ogg. music.py appends `brief` to every prompt, so every track is upbeat workout music:
+# the area sets the instruments and style, never the energy or the mood. Never name a real song, artist, score, label or
+# lyric here (ElevenLabs Music Terms 2.1). Public-domain motifs (the Westminster Quarters chime, military drum styles) are fine.
+
+model = "music_v2_5"
+seconds = 125
+brief = "Upbeat, positive, uplifting workout music for an indoor cycling ride, with a steady driving beat to pedal to from start to finish. Bright major key, energetic and joyful throughout: no slow, sleepy, ambient, quiet or melancholic sections, no minor-key gloom, no long breakdowns. Instrumental only: no vocals, no singing, no choir, no spoken words."
+
+# ---- westminster: British, formal, Westminster bells, royal guards' brass and snare; rousing and triumphant ----
+[[track]]
+area = "westminster"
+title = "Changing of the Gears"
+prompt = "Rousing ceremonial march-pop at 120 BPM in D major: crisp military snare rolls, a proud brass section, tubular bells playing the Westminster Quarters chime pattern in the intro and at each big hook, a driving kick and bass under the march."
+
+[[track]]
+area = "westminster"
+title = "Quarter Chime Cavalcade"
+prompt = "Triumphant orchestral pop at 124 BPM in E-flat major: carillon bells, bright trumpets, pizzicato strings and cymbal swells over a four-on-the-floor beat, like a royal parade at full stride."
+
+[[track]]
+area = "westminster"
+title = "Sovereign Sprint"
+prompt = "Energetic brass-band electro at 128 BPM in C major: tuba bassline, cornets and glockenspiel, a crisp marching snare layered over a punchy dance beat, a big heroic horn hook."
+
+[[track]]
+area = "westminster"
+title = "Bearskin Boogie"
+prompt = "Proud, funky British brass at 116 BPM in G major: a fife-and-drum corps riff over a groovy electric bass and hand claps, French horns answering the fifes, playful and confident."
+
+[[track]]
+area = "westminster"
+title = "The Mall at Full Tilt"
+prompt = "Uplifting orchestral anthem at 126 BPM in B-flat major: timpani and a full brass choir, strings in fast driving ostinato, a bell tree on the downbeats, a steady pounding pulse, triumphant and celebratory."
+
+[[track]]
+area = "westminster"
+title = "Parliament Pedal Power"
+prompt = "Pomp-and-pageantry rock at 122 BPM in F major: bright electric guitar power chords with a ceremonial brass section and pipe organ, marching snare cadences, a peal of church bells riding over the full band."
+
+# ---- regents-park: elegant, classical, bright and energetic ----
+[[track]]
+area = "regents-park"
+title = "Outer Circle Overture"
+prompt = "Elegant uptempo string orchestra at 120 BPM in D major over a driving pop beat: fast bright violins, harpsichord sparkle, warm cellos and a steady kick, graceful and joyful."
+
+[[track]]
+area = "regents-park"
+title = "Rose Garden Rondo"
+prompt = "Baroque-inspired dance at 116 BPM in G major: lively violins and cello with a harpsichord continuo, recorder melody, light electronic drums keeping a firm pulse, sunny and lively."
+
+[[track]]
+area = "regents-park"
+title = "Boating Lake Bounce"
+prompt = "Bouncy piano-and-strings pop at 124 BPM in F major: pizzicato strings, a cheerful clarinet melody, bright piano chords and a punchy beat, playful and elegant."
+
+[[track]]
+area = "regents-park"
+title = "Nash Terrace Promenade"
+prompt = "Light classical promenade with a steady modern beat at 118 BPM in B-flat major: woodwind melody, warm horns, flowing strings and triangle, refined but brisk and cheerful."
+
+[[track]]
+area = "regents-park"
+title = "Primrose Pace"
+prompt = "Neo-classical electronic at 122 BPM in A major: rippling piano arpeggios, soaring string swells and a steady house kick, uplifting and graceful."
+
+[[track]]
+area = "regents-park"
+title = "Elegant Escapade"
+prompt = "Upbeat chamber orchestra with a driving beat at 126 BPM in C major: quick violin runs, oboe and flute trading the melody, timpani accents, graceful but full of energy."
+
+# ---- kew-richmond: natural, birdsong, wildlife, pastoral; lively ----
+[[track]]
+area = "kew-richmond"
+title = "Kew Green Morning"
+prompt = "Lively pastoral folk-pop at 118 BPM in G major: strummed acoustic guitar, bright fiddle melody, hand percussion and a steady kick, birdsong accents in the gaps, sunny and fresh."
+
+[[track]]
+area = "kew-richmond"
+title = "Deer Park Dash"
+prompt = "Upbeat acoustic-electronic at 124 BPM in D major: banjo and mandolin over light synth pulses and a driving kick, birdsong and woodpecker accents, bounding and joyful."
+
+[[track]]
+area = "kew-richmond"
+title = "Riverside Meadow Run"
+prompt = "Bright indie-folk at 120 BPM in A major: ukulele, tin whistle melody, claps and stomps, a flowing bassline like a running river, carefree and energetic."
+
+[[track]]
+area = "kew-richmond"
+title = "Pagoda Breeze"
+prompt = "Orchestral pastoral pop at 116 BPM in C major: flutes and strings, marimba patterns, a steady pop beat, birdsong in the intro and the breaks, airy and cheerful."
+
+[[track]]
+area = "kew-richmond"
+title = "Barnes Bluebell Ride"
+prompt = "Upbeat Celtic-flavoured folk-rock at 126 BPM in E major: tin whistle and accordion leads, a frame-drum groove with a driving rock kit, rolling acoustic guitars, spirited and bright."
+
+[[track]]
+area = "kew-richmond"
+title = "Richmond Hill Rise"
+prompt = "Uplifting acoustic anthem at 122 BPM in F major: piano and layered acoustic guitars, strings building through the track, a steady beat and a light wash of birdsong, joyful and soaring."
+
+# ---- ealing-acton: cozy, soft, light classical; bright and energetic ----
+[[track]]
+area = "ealing-acton"
+title = "Ealing Common Allegro"
+prompt = "Uptempo string-pop at 120 BPM in G major: a string quartet playing fast bright figures over a driving pop beat, warm piano chords, cosy and cheerful."
+
+[[track]]
+area = "ealing-acton"
+title = "Teacups and Tailwinds"
+prompt = "Light classical chamber-pop at 116 BPM in D major: pizzicato strings, a flute melody, harpsichord and brushed snare with a steady kick, sunny and homely."
+
+[[track]]
+area = "ealing-acton"
+title = "Acton Allegretto"
+prompt = "Piano-led baroque-pop at 124 BPM in A major: bouncy piano arpeggios, a cello ostinato, glockenspiel highlights and a crisp beat, warm and lively."
+
+[[track]]
+area = "ealing-acton"
+title = "Gunnersbury Gallop"
+prompt = "Light orchestral gallop at 126 BPM in C major: clarinets and strings racing in a cheerful melody, triangle and snare, a galloping bass line, joyful."
+
+[[track]]
+area = "ealing-acton"
+title = "Cosy Cadence"
+prompt = "Acoustic chamber-folk-pop at 118 BPM in F major: fingerpicked acoustic guitar, violin melody, upright piano and shakers over a steady kick, warm and bright."
+
+[[track]]
+area = "ealing-acton"
+title = "Sunday Sonata Sprint"
+prompt = "Neo-classical pop at 122 BPM in E-flat major: harp glissandos, a lush string section and an oboe melody over upbeat electronic drums, light and spirited."
+
+# ---- city: busy, urban, rush; energetic and optimistic ----
+[[track]]
+area = "city"
+title = "Square Mile Rush"
+prompt = "Driving urban breakbeat at 128 BPM in A major: bright synth stabs, ticking hi-hats like clocks, a punchy bass and an optimistic lead synth, busy and upbeat."
+
+[[track]]
+area = "city"
+title = "Ticker Tape Tempo"
+prompt = "Bustling nu-funk at 124 BPM in E major: staccato strings, clavinet, typewriter-like percussion and sharp brass hits over a tight groove, busy and positive."
+
+[[track]]
+area = "city"
+title = "Cheapside Cadence"
+prompt = "Uptempo garage-house at 120 BPM in D major: shuffled two-step drums, chopped piano chords, warm sub bass and bright pads, confident and sunny."
+
+[[track]]
+area = "city"
+title = "Bank Junction Bounce"
+prompt = "Upbeat electro-pop at 126 BPM in G major: arpeggiated synths, a fast-moving bassline, handclaps and an uplifting synth lead, energetic and optimistic."
+
+[[track]]
+area = "city"
+title = "Ludgate Hill Climb"
+prompt = "Rock-funk at 118 BPM in C major: crunchy guitar riffs, a tight horn section, busy tambourine and a rising build that keeps pushing forward, determined and bright."
+
+[[track]]
+area = "city"
+title = "Rush Hour Sunrise"
+prompt = "Cinematic electronic at 122 BPM in F major: a pulsing synth bass, bright strings and bells, driving drums, forward motion and morning optimism."
+
+# ---- west-end: nightlife, jazz, musical theatre ----
+[[track]]
+area = "west-end"
+title = "Curtain Up on Cranbourn"
+prompt = "Big-band swing with a driving four-on-the-floor kick at 128 BPM in B-flat major: punchy horn section, walking upright bass, stride piano, showtime energy."
+
+[[track]]
+area = "west-end"
+title = "Neon Stage Door"
+prompt = "Electro-swing at 124 BPM in F major: muted trumpet and clarinet hooks, a swing drum loop, plucky bass and sparkling nightlife synths, fun and bright."
+
+[[track]]
+area = "west-end"
+title = "Soho Spotlight"
+prompt = "Upbeat jazz-funk at 118 BPM in D major: Rhodes piano, tenor saxophone hooks, slap bass and tight drums, a rooftop-party groove."
+
+[[track]]
+area = "west-end"
+title = "Matinee Dash"
+prompt = "Musical-theatre overture pop at 126 BPM in G major: a pit orchestra with brass stabs, xylophone runs, tap-dance-like percussion and a jubilant finale feel."
+
+[[track]]
+area = "west-end"
+title = "Leicester Square Shuffle"
+prompt = "Latin jazz and mambo energy at 120 BPM in E-flat major: congas and timbales, piano montuno, a bright trombone section, danceable and joyful."
+
+[[track]]
+area = "west-end"
+title = "Encore at Eight"
+prompt = "High-energy cabaret-disco at 130 BPM in C major: sweeping strings, brass, piano glissandos and a pumping bass line, a glittering showstopper."
+
+# ---- oxford-regent: shopping, fun, pop ----
+[[track]]
+area = "oxford-regent"
+title = "Shopping Bag Swing"
+prompt = "Bubbly pop at 122 BPM in C major: rubbery synth bass, claps, bright piano chords and a playful flute-like synth hook, fun and carefree."
+
+[[track]]
+area = "oxford-regent"
+title = "Window Display Disco"
+prompt = "Disco-pop at 124 BPM in A major: four-on-the-floor drums, lush strings, funky guitar and cowbell, glossy and fun."
+
+[[track]]
+area = "oxford-regent"
+title = "Oxford Circus Carousel"
+prompt = "Fairground pop at 126 BPM in G major: a calliope-style organ, glockenspiel, bouncy bass and a punchy beat, playful and whirling."
+
+[[track]]
+area = "oxford-regent"
+title = "Regent Street Sparkle"
+prompt = "Sparkling dance-pop at 118 BPM in D major: bell synths, chopped synth chords and punchy drums, glittery and happy."
+
+[[track]]
+area = "oxford-regent"
+title = "Marylebone Mood Lift"
+prompt = "Funky pop at 120 BPM in F major: brass hooks, slap bass, tambourine and electric piano, sunny and feel-good."
+
+[[track]]
+area = "oxford-regent"
+title = "Sale Day Stride"
+prompt = "Electro-pop at 128 BPM in E major: bouncy arpeggios, bright supersaw chords and a big energetic hook, upbeat and exciting."
+
+# ---- tower-bridge: British, stately, rousing ----
+[[track]]
+area = "tower-bridge"
+title = "Bascule Fanfare"
+prompt = "Rousing anthem at 122 BPM in C major: a brass fanfare, timpani, strings and driving drums, stately and triumphant."
+
+[[track]]
+area = "tower-bridge"
+title = "Ravens Take Flight"
+prompt = "Positive orchestral rock at 126 BPM in D major: electric guitars, soaring strings and French horns over a big steady beat, heroic and bright."
+
+[[track]]
+area = "tower-bridge"
+title = "Bridge Lift Anthem"
+prompt = "British brass band pop at 120 BPM in E-flat major: cornets, euphoniums and glockenspiel over a pounding beat, proud and joyful."
+
+[[track]]
+area = "tower-bridge"
+title = "Borough Market Bustle"
+prompt = "Lively folk-orchestral at 118 BPM in G major: accordion, fiddles, brass and a stomping beat, cheerful and busy."
+
+[[track]]
+area = "tower-bridge"
+title = "Tower Hill Triumph"
+prompt = "Uplifting cinematic electronic at 128 BPM in B-flat major: big drums, brass stabs and soaring strings over a pulsing synth bass, victorious."
+
+[[track]]
+area = "tower-bridge"
+title = "Thames Crown Procession"
+prompt = "Regal march-pop at 124 BPM in F major: pipe organ, bright trumpets, snare cadences and bells, stately and rousing."
+
+# ---- canary-wharf: modern, busy, office, electronic; optimistic ----
+[[track]]
+area = "canary-wharf"
+title = "Glass Tower Glide"
+prompt = "Progressive house at 124 BPM in A major: shimmering plucks, a rolling bassline, sidechained pads and a euphoric lead, sleek and optimistic."
+
+[[track]]
+area = "canary-wharf"
+title = "Docklands Data Stream"
+prompt = "Upbeat electro at 128 BPM in E major: an arpeggiated sequencer, glitchy percussion accents and bright supersaw chords, fast and modern."
+
+[[track]]
+area = "canary-wharf"
+title = "Canada Square Circuit"
+prompt = "Retro-futurist synth-pop at 126 BPM in C major: analogue synth leads, gated drums and sparkling arpeggios, confident and bright."
+
+[[track]]
+area = "canary-wharf"
+title = "Limehouse Lights"
+prompt = "House with a garage swing at 120 BPM in D major: warm keys, chopped melodic synths and a crisp groove, optimistic evening energy."
+
+[[track]]
+area = "canary-wharf"
+title = "Overdrive at the Quay"
+prompt = "Big-room electro at 130 BPM in G major: a punchy kick, rising synth sweeps and bright anthemic chords, high energy and positive."
+
+[[track]]
+area = "canary-wharf"
+title = "Westferry Wavelength"
+prompt = "Nu-disco electro-funk at 118 BPM in F major: synth bass, funky guitar and glossy pads, slick and upbeat."
+
+# ---- hyde-park: breezy, open, light orchestral ----
+[[track]]
+area = "hyde-park"
+title = "Serpentine Sail"
+prompt = "Breezy light orchestral pop at 120 BPM in A major: flutes, strings and acoustic guitar over light driving drums, open and sunny."
+
+[[track]]
+area = "hyde-park"
+title = "Rotten Row Canter"
+prompt = "Galloping orchestral pop at 124 BPM in D major: horns and strings with a steady kick and a cantering rhythm, bright and free."
+
+[[track]]
+area = "hyde-park"
+title = "Kite Over Kensington"
+prompt = "Airy indie-orchestral at 118 BPM in G major: glockenspiel, strings, ukulele and claps, light and uplifting."
+
+[[track]]
+area = "hyde-park"
+title = "Speakers' Corner Spin"
+prompt = "Upbeat orchestral pop at 126 BPM in C major: piano, bright brass and warm synth pads over a lively beat, cheerful and open."
+
+[[track]]
+area = "hyde-park"
+title = "Park Lane Breeze"
+prompt = "Sunny pop-orchestral at 122 BPM in F major: mandolin, strings and light percussion with a steady groove, breezy and happy."
+
+[[track]]
+area = "hyde-park"
+title = "Open Sky Allegro"
+prompt = "Fast bright strings over a dance beat at 128 BPM in E major, woodwind flourishes and a soaring melody, wide open and exhilarating."
+
+# ---- south-ken: grand, orchestral, wonder ----
+[[track]]
+area = "south-ken"
+title = "Dome of Wonder"
+prompt = "Grand orchestral pop at 122 BPM in C major: full orchestra and pipe organ swells over driving drums, a sense of wonder and joy."
+
+[[track]]
+area = "south-ken"
+title = "Fossil Hall Fanfare"
+prompt = "Adventurous orchestral at 126 BPM in D major: brass, strings, timpani and marimba, playful discovery and excitement."
+
+[[track]]
+area = "south-ken"
+title = "Exhibition Road Expedition"
+prompt = "Uplifting orchestral-electronic hybrid at 120 BPM in G major: pulsing synths, sweeping strings and bold horns, adventurous and bright."
+
+[[track]]
+area = "south-ken"
+title = "Stargazer Sprint"
+prompt = "Cosmic orchestral at 128 BPM in A major: celesta, harp, strings and synth arpeggios over big drums, wide-eyed and energetic."
+
+[[track]]
+area = "south-ken"
+title = "Albertopolis Allegro"
+prompt = "Grand concert-hall energy at 124 BPM in E-flat major: strings in fast runs, brass and cymbals over a steady driving beat, majestic and joyful."
+
+[[track]]
+area = "south-ken"
+title = "Knightsbridge Glitter"
+prompt = "Glamorous orchestral pop at 118 BPM in F major: harp, strings, piano and a groovy bass, sparkling and upbeat."
+
+# ---- chiswick-hammersmith: riverside, indie pop, easy-going but upbeat ----
+[[track]]
+area = "chiswick-hammersmith"
+title = "Hammersmith Bridge Jangle"
+prompt = "Jangly indie pop at 120 BPM in D major: chiming guitars, melodic bass and tight drums, bright and easy-going."
+
+[[track]]
+area = "chiswick-hammersmith"
+title = "King Street Kick"
+prompt = "Indie dance at 124 BPM in A major: four-on-the-floor drums, funky guitar and catchy synth hooks, upbeat and fun."
+
+[[track]]
+area = "chiswick-hammersmith"
+title = "Chiswick Mall Glide"
+prompt = "Sunny indie-folk-pop at 116 BPM in G major: acoustic and electric guitars, Hammond organ and tambourine over a steady beat, relaxed but lively."
+
+[[track]]
+area = "chiswick-hammersmith"
+title = "Fulham Flyby"
+prompt = "Upbeat surf-indie at 126 BPM in E major: reverb guitars, driving drums and a bouncing bass, sunny riverside energy."
+
+[[track]]
+area = "chiswick-hammersmith"
+title = "Putney Rowing Rhythm"
+prompt = "Indie pop at 118 BPM in C major with a rowing-stroke rhythm: synth pads, guitar arpeggios and a steady pulse, smooth and positive."
+
+[[track]]
+area = "chiswick-hammersmith"
+title = "Riverbank Radiance"
+prompt = "Dreamy but driving indie pop at 122 BPM in F major: shimmering guitars, Rhodes piano and punchy drums, warm and bright."
+
+# ---- chelsea-battersea: chic, stylish, nu-disco ----
+[[track]]
+area = "chelsea-battersea"
+title = "King's Road Glitterball"
+prompt = "Nu-disco at 122 BPM in D major: filtered strings, funky guitar and a rubbery bass, chic and glamorous."
+
+[[track]]
+area = "chelsea-battersea"
+title = "Albert Bridge Lights"
+prompt = "Filtered disco house at 120 BPM in F major: chopped strings, phaser guitars and a pumping beat, stylish and sparkling."
+
+[[track]]
+area = "chelsea-battersea"
+title = "Battersea Boogie"
+prompt = "Boogie-funk at 124 BPM in G major: synth bass, clavinet, claps and brass hits, groovy and upbeat."
+
+[[track]]
+area = "chelsea-battersea"
+title = "Sloane Strut"
+prompt = "Chic disco-funk at 118 BPM in E-flat major: a string section, chicken-scratch guitar, bass and sizzling hi-hats, confident and stylish."
+
+[[track]]
+area = "chelsea-battersea"
+title = "Power Station Pulse"
+prompt = "Indie-dance nu-disco at 126 BPM in C major: arpeggiated synths, cowbell and a driving bass, energetic and cool."
+
+[[track]]
+area = "chelsea-battersea"
+title = "Embankment Elegance"
+prompt = "Sophisticated nu-disco at 116 BPM in B-flat major: Rhodes piano, strings, slap bass and glossy pads, smooth and upbeat."
