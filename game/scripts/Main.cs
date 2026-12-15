@@ -46,6 +46,8 @@ namespace OpenBike;
 //   --roam <destination-id>: selects Roam from that destination (destinations.json) once the ranking is built (exits 1 if it can't be).
 //     With --ride <s> (and no --menu-shot) it rides it on the simulated bike for s seconds, then ends the ride and quits; RideScene prints
 //     a [roam] line each time the goal changes, and its --hud-shot, --hud-at-m and --hud-turn work (see RideScene).
+//     With --menu-shot: --roam-map-zoom <destination-id> wheels the roam map in 8 notches over that pin; --roam-map-pick <destination-id>
+//     then clicks that pin (the shot shows it picked, and the [menu-shot] line the saved start and the list's text).
 public partial class Main : Control {
   public const string NotFoundText = "Not found — it may be connected to another app or phone (Wattbike Hub, Garmin Connect…). Close that app or turn off the phone's Bluetooth.";
 
@@ -75,6 +77,7 @@ public partial class Main : Control {
   // roam: no route, from a destination (excludes a workout and a race)
   string? _roamDevId; string? RoamFromId => _roamDevId ?? App.I.Settings.RoamFromId; // dev --roam: this run only, never saved
   bool _roam; Button _roamBtn = null!; OptionButton _roamFrom = null!; Control _roamBox = null!, _changeRoute = null!, _exportGpx = null!;
+  RoamMap _roamMap = null!; Control _roamMapFrame = null!, _rideWithBox = null!; bool _roamMapLoading;
 
   ConnectionsView _connections = null!;
   PairingView _pairing = null!;
@@ -166,13 +169,14 @@ public partial class Main : Control {
     // the hero card: the next ride
     var hero = new HBoxContainer(); hero.AddThemeConstantOverride("separation", 28);
     _thumb = new RouteThumb { CustomMinimumSize = new Vector2(340, 0) }; hero.AddChild(_thumb);
+    hero.AddChild(_roamMapFrame = RoamMapFrame());
     var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; info.AddThemeConstantOverride("separation", 10); hero.AddChild(info);
     info.AddChild(Ui.Label("NEXT RIDE", "Cap"));
     _routeName = Ui.Title("", 40); _routeName.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _routeName.CustomMinimumSize = new Vector2(10, 0); info.AddChild(_routeName);
     _roamBox = new VBoxContainer { Visible = false }; _roamBox.AddThemeConstantOverride("separation", 6); info.AddChild(_roamBox);
     _roamBox.AddChild(Ui.Label("ROAM FROM", "Cap"));
     _roamFrom = new OptionButton { CustomMinimumSize = new Vector2(460, Ui.MinTap), FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-    _roamFrom.ItemSelected += i => { _roamDevId = null; App.I.SetRoamFrom(_roamFrom.GetItemMetadata((int)i).AsString()); if (_ride is null) _rideBtn.Text = RideText(); };
+    _roamFrom.ItemSelected += i => PickRoam(_roamFrom.GetItemMetadata((int)i).AsString());
     _roamBox.AddChild(_roamFrom);
     _routeStats = new HBoxContainer(); _routeStats.AddThemeConstantOverride("separation", 26); info.AddChild(_routeStats);
     var er = new HBoxContainer(); er.AddThemeConstantOverride("separation", 10); info.AddChild(er);
@@ -192,7 +196,7 @@ public partial class Main : Control {
     _roamBtn = Ui.Button("Roam", () => SetRide(null, null, roam: true), minW: 140, minH: 52); _roamBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_roamBtn);
     _roamBtn.Disabled = true; _roamBtn.TooltipText = "Roam needs the London map's destinations (they load just after start-up)"; // FillRoam enables it
     type.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-    var rw = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkEnd }; rw.AddThemeConstantOverride("separation", 2);
+    var rw = _rideWithBox = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkEnd }; rw.AddThemeConstantOverride("separation", 2);
     rw.AddChild(Ui.Label("RIDE WITH", "Cap")); rw.AddChild(_rideWith = new BotPicker()); type.AddChild(rw);
     info.AddChild(type);
     var chip = new HBoxContainer(); chip.AddThemeConstantOverride("separation", 14);
@@ -271,7 +275,8 @@ public partial class Main : Control {
   /// <summary>Roam has no route: the card shows ROAM FROM and its destination in place of the route's shape, name, numbers and buttons.</summary>
   void ShowRoam() {
     _thumb.Visible = _routeName.Visible = _routeStats.Visible = _routeEta.Visible = _changeRoute.Visible = _exportGpx.Visible = !_roam;
-    _roamBox.Visible = _roam;
+    _roamBox.Visible = _roamMapFrame.Visible = _roam;
+    _rideWithBox.Visible = !_roam; // roam rides alone: its room goes to the map
     _routeKind.Text = _roam ? "ROAM" : RouteMapModel.UTurns(App.I.Route()).Length > 0 ? "OUT AND BACK" : "LOOP";
   }
 
@@ -283,6 +288,39 @@ public partial class Main : Control {
       if (d == from) _roamFrom.Selected = _roamFrom.ItemCount - 1;
     }
     _roamBtn.Disabled = false; _roamBtn.TooltipText = "";
+    if (!_roamMapLoading) _ = LoadRoamMap(); else _roamMap.SelectPin(from?.Id);
+  }
+
+  /// <summary>The roam start map in a rounded frame, where the route's shape is for a route (shown in roam only).</summary>
+  Control RoamMapFrame() {
+    _roamMap = new RoamMap();
+    _roamMap.PinPicked += PickRoam;
+    var frame = new PanelContainer { CustomMinimumSize = new Vector2(340, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f, Visible = false, ClipChildren = ClipChildrenMode.AndDraw }; // the shape's room, and most of the spare
+    frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = RouteMap.Land, CornerRadiusTopLeft = 10, CornerRadiusTopRight = 10, CornerRadiusBottomLeft = 10, CornerRadiusBottomRight = 10 });
+    frame.AddChild(_roamMap);
+    return frame;
+  }
+
+  /// <summary>The map's data (the route picker's, read off the main thread at startup) and the reachable destinations as its pins, once.</summary>
+  async Task LoadRoamMap() {
+    _roamMapLoading = true;
+    try {
+      var (model, ctx) = await _routePicker.MapData;
+      var layers = await Task.Run(() => {
+        try { return (RouteMap.Prepare(model, ctx), ctx); }
+        catch (Exception e) { GD.PushError($"The roam map's context failed, drawing the roads alone: {e}"); return (RouteMap.Prepare(model, MapOverview.Empty), MapOverview.Empty); }
+      });
+      _roamMap.SetData(layers.Item1, layers.Item2, App.I.Ranking!.Reachable);
+      _roamMap.SelectPin(App.I.Roam(RoamFromId)?.From.Id);
+    } catch (Exception e) { GD.PushError($"The roam map failed to load: {e}"); _roamMapLoading = false; }
+  }
+
+  /// <summary>A roam start picked in the list or on the map: saved, and the other of the two shows it.</summary>
+  void PickRoam(string id) {
+    _roamDevId = null; App.I.SetRoamFrom(id);
+    for (var i = 0; i < _roamFrom.ItemCount; i++) if (_roamFrom.GetItemMetadata(i).AsString() == id) _roamFrom.Selected = i;
+    _roamMap.SelectPin(id);
+    if (_ride is null) _rideBtn.Text = RideText();
   }
   Core.Physics.PhysicsConstants? _pc;
 
@@ -812,6 +850,15 @@ public partial class Main : Control {
     }
     await Wait(lib >= 0 || race >= 0 || aw || args.Contains("--workout") || args.Contains("--lap-ghosts") || args.Contains("--routes") || args.Contains("--pairing") || args.Contains("--profile") || args.Contains("--tab") ? 2 : 13);
     GD.Print($"[menu-shot] start screen needs {_menu.GetChild<Control>(1).GetCombinedMinimumSize()} of {GetViewportRect().Size}; tab {Tabs.Current}");
+    if (App.Arg(args, "--roam-map-zoom") is { } rz) { for (var n = 0; n < 8; n++) _roamMap._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Factor = 1, Position = _roamMap.DevPinPoint(rz) }); await Wait(0.5); }
+    if (App.Arg(args, "--roam-map-pick") is { } rp) {
+      var at = _roamMap.DevPinPoint(rp);
+      _roamMap._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at });
+      _roamMap._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at });
+      _roamMap._GuiInput(new InputEventMouseMotion { Position = at + new Vector2(0, 40) }); // the pointer moves off: the pick's own look
+      await Wait(0.6);
+      GD.Print($"[menu-shot] roam map pick: settings.json RoamFromId {SettingsStore.Load(App.I.SettingsPath).RoamFromId}; list [{_roamFrom.Text}]; [{_rideBtn.Text}]");
+    }
     if (App.Arg(args, "--race-row") is { } row) { _racePicker.PickRow(int.Parse(row, CultureInfo.InvariantCulture)); Press(_racePicker, "Select"); await Wait(0.5); }
     if (App.Arg(args, "--race-field") is { } field) { _racePicker.PickField(int.Parse(field, CultureInfo.InvariantCulture)); await Frames(2); Press(_racePicker, "Select"); await Wait(0.5); } // Race the bots
     if (App.Arg(args, "--sim-watts") is { } sw && App.I.RideDevices().Bike is SimulatedBike sb) sb.Watts = int.Parse(sw, CultureInfo.InvariantCulture); // 0: wait on the line

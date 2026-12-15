@@ -32,6 +32,8 @@ public partial class RoutePicker : Control {
   int _sel = -1, _hover = -1;
 
   public RouteMap Map => _map;
+  /// <summary>The map's data, read off the main thread from startup (the roam map shares it).</summary>
+  public Task<(RouteMapModel Model, MapOverview Ctx)> MapData => _prep.Get();
 
   public override void _Ready() {
     var w = App.I.World;
