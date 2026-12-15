@@ -330,7 +330,7 @@ internal static class StreetKit {
     mat.SetShaderParameter("albedo", b.AlbedoColor); mat.SetShaderParameter("roughness", b.Roughness);
     mat.SetShaderParameter("metallic", b.Metallic); mat.SetShaderParameter("specular", b.MetallicSpecular);
     mat.SetShaderParameter("emission", b.Emission); mat.SetShaderParameter("emission_energy", emit);
-    if (NightLights.LampGlass(b.ResourceName)) NightLights.Glow(mat, emit); // brighter at night
+    NightLights.Glow(mat, emit, b.ResourceName); // brighter at night
     return TintedMats[key] = mat;
   }
   static readonly ConditionalWeakTable<ArrayMesh, Part[]> Parts = new();   // a model's surfaces, copied once (AssetLibrary.Surfaces)

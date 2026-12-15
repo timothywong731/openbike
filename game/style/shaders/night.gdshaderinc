@@ -26,12 +26,12 @@ vec3 night_window(vec2 u, vec2 id, float share, float sharp) {
 	// a worker: one in three lit windows, standing or seated somewhere across the pane
 	float fx = (night_hash(id + vec2(3.7, 9.2)) - 0.5) * 0.9;
 	float seated = step(0.5, night_hash(id + vec2(8.1, 1.3))) * 0.35;
-	vec2 hd = (u - vec2(fx, 0.02 - seated)) / vec2(0.17, 0.14);
+	vec2 hd = (u - vec2(fx, 0.08 - seated)) / vec2(0.25, 0.21);
 	float head = 1.0 - smoothstep(0.85, 1.15, length(hd));
-	vec2 tb = abs(u - vec2(fx, -0.72 - seated)) - vec2(0.30, 0.52);
-	float torso = 1.0 - smoothstep(-0.04, 0.04, length(max(tb + vec2(0.1), 0.0)) - 0.1 + min(max(tb.x, tb.y), 0.0));
+	vec2 tb = abs(u - vec2(fx, -0.78 - seated)) - vec2(0.46, 0.62);
+	float torso = 1.0 - smoothstep(-0.05, 0.05, length(max(tb + vec2(0.22), 0.0)) - 0.22 + min(max(tb.x, tb.y), 0.0));
 	float figure = max(head, torso) * step(night_hash(id + vec2(2.9, 7.7)), 0.34) * sharp;
 	// some blinds half down
 	float blind = step(0.78, night_hash(id + vec2(5.5, 3.3))) * smoothstep(0.32, 0.36, u.y) * 0.55;
-	return tone * ceiling * lit * (1.0 - 0.9 * figure) * (1.0 - blind);
+	return tone * ceiling * lit * (1.0 - 0.82 * figure) * (1.0 - blind);
 }

@@ -56,7 +56,7 @@ void fragment() {
 		NORMAL = rich_view(VIEW_MATRIX, nn);
 	}
 	ALBEDO = c;
-	if (night_darkness > 0.0 && flood && !glazing) EMISSION = c * night_flood(normalize(world_n), world_p.y - base_y) * night_darkness;
+	if (night_darkness > 0.0 && flood && !glazing) EMISSION = c * night_flood(normalize(world_n), world_p.y - base_y) * night_darkness * 0.75;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = spec;

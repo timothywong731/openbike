@@ -21,11 +21,10 @@ public partial class NightLights : Node3D {
 
   const int Spots = 24, Pools = 24;             // the real lights: landmark floodlights and lamp pools near the camera
   const float SpotNearM = 380, PoolNearM = 140; // how far from the camera they are handed out
-  const float GlowBoost = 12f;                   // lamp glass at night: its day glow times 1 + this
   static readonly Color Warm = new(1f, 0.74f, 0.46f), Sodium = new(1f, 0.80f, 0.56f);
 
   static readonly object Gate = new();
-  static readonly List<(GodotObject Mat, float Base)> Glows = [];
+  static readonly List<(GodotObject Mat, float Base, float Boost)> Glows = [];
   static readonly List<(string Name, Aabb Box, Node3D Node)> Landmarks = [];
   static readonly Dictionary<(int, int), List<Vector3>> LampCells = [];
   static readonly HashSet<(int, int, int)> LampKeys = [];
@@ -33,13 +32,17 @@ public partial class NightLights : Node3D {
 
   /// <summary>An emissive lamp glass material (BaseMaterial3D, or street_prop's ShaderMaterial) and its day glow: brighter at night.
   /// Any thread.</summary>
-  internal static void Glow(Material? m, float dayEnergy) {
-    if (m is null || dayEnergy <= 0) return;
-    lock (Gate) Glows.Add((m, dayEnergy));
+  internal static void Glow(Material? m, float dayEnergy, string? name) {
+    var boost = Boost(name);
+    if (m is null || dayEnergy <= 0 || boost <= 0) return;
+    lock (Gate) Glows.Add((m, dayEnergy, boost));
   }
 
-  /// <summary>Whether a material's name is a lamp's glass (the kit's Lamp Glass, a lantern's glass, a globe or bulb).</summary>
-  internal static bool LampGlass(string? name) => name?.ToLowerInvariant() is { } n && (n.Contains("lamp") || n.Contains("lantern") || n.Contains("bulb") || n.Contains("globe"));
+  /// <summary>How much brighter an emissive material glows at night, by its name: a lamp's glass (the kit's Lamp Glass, a lantern, a
+  /// globe or bulb) 1 + 12 times its day glow, a Belisha beacon 1 + 4, an advertising screen (bus shelters, street screens) 1 + 1.5;
+  /// 0: left alone.</summary>
+  internal static float Boost(string? name) => name?.ToLowerInvariant() is not { } n ? 0
+    : n.Contains("lamp") || n.Contains("lantern") || n.Contains("bulb") || n.Contains("globe") ? 12 : n.Contains("beacon") ? 4 : n.Contains("screen") ? 1.5f : 0;
 
   /// <summary>A landmark model, placed (its world box from its meshes): floodlit at night. Any thread.</summary>
   internal static void Landmark(string name, Node3D node, IEnumerable<MeshInstance3D> meshes) {
@@ -108,7 +111,7 @@ public partial class NightLights : Node3D {
   public override void _ExitTree() {
     if (--_alive > 0) return;
     RenderingServer.GlobalShaderParameterSet("night_darkness", 0f);
-    lock (Gate) foreach (var (m, e) in Glows) SetGlow(m, e);
+    lock (Gate) foreach (var (m, e, _) in Glows) SetGlow(m, e);
     _glowsDone = 0;
   }
 
@@ -119,7 +122,7 @@ public partial class NightLights : Node3D {
     if (d != _dark) Apply(d);
     if (d <= 0) return;
     RenderingServer.GlobalShaderParameterSet("night_darkness", d); // again: the menu flyover's, leaving as a ride starts, zeroes it
-    lock (Gate) for (; _glowsDone < Glows.Count; _glowsDone++) SetGlow(Glows[_glowsDone].Mat, Glows[_glowsDone].Base * (1 + GlowBoost * d));
+    lock (Gate) for (; _glowsDone < Glows.Count; _glowsDone++) SetGlow(Glows[_glowsDone].Mat, Glows[_glowsDone].Base * (1 + Glows[_glowsDone].Boost * d));
     if (GetViewport().GetCamera3D() is not { } cam) return;
     var at = cam.GlobalPosition;
     HandOut(at, d);
@@ -128,7 +131,7 @@ public partial class NightLights : Node3D {
   void Apply(float d) {
     _dark = d;
     RenderingServer.GlobalShaderParameterSet("night_darkness", d);
-    lock (Gate) foreach (var (m, e) in Glows) SetGlow(m, e * (1 + GlowBoost * d));
+    lock (Gate) foreach (var (m, e, b) in Glows) SetGlow(m, e * (1 + b * d));
     lock (Gate) _glowsDone = Glows.Count;
     if (lamp.IsValueCreated) { lamp.Value.Head.EmissionEnergyMultiplier = 6 * d; lamp.Value.Tail.EmissionEnergyMultiplier = 4 * d; }
     if (d <= 0) {
@@ -253,14 +256,14 @@ public partial class NightLights : Node3D {
       }
     }
     if (xfs.Count > 30000) xfs = [.. xfs.Where((_, i) => i % (xfs.Count / 30000 + 1) == 0)];
-    var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new SphereMesh { Radius = 0.065f, Height = 0.13f, RadialSegments = 6, Rings = 3 }, InstanceCount = xfs.Count };
+    var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = new SphereMesh { Radius = 0.085f, Height = 0.17f, RadialSegments = 6, Rings = 3 }, InstanceCount = xfs.Count };
     for (var i = 0; i < xfs.Count; i++) mm.SetInstanceTransform(i, xfs[i]);
     var node = new MultiMeshInstance3D {
       Name = "HarrodsBulbs", Multimesh = mm, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 1500,
       MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1f, 0.86f, 0.58f), EmissionEnabled = true, Emission = new Color(1f, 0.72f, 0.38f), EmissionEnergyMultiplier = 3.2f },
     };
     AddChild(node);
-    GD.Print($"[night] harrods: {xfs.Count} bulbs on {edges.Count} edges");
+    GD.Print($"[night] harrods: {xfs.Count} bulbs on {edges.Count} edges, foot {model.GlobalPosition}");
     return node;
   }
 }
