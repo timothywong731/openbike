@@ -41,7 +41,9 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   Action bar keys: Down U-turn, C camera view, G power graph, R rider list; in a workout E ERG (and Tab, -/+ as below). --hud-bar keeps
 //   the auto-hiding action bar up for the --hud-shot.
 //   --shots-at-m <m,m,...> --shots-dir <dir>: at each ride distance drops to real time, waits 3 s for the chunks, saves <dir>/<m>.png
-//   (the rider's view), goes back to --time-scale; after the last, finishes the ride.
+//   (the rider's view), goes back to --time-scale; after the last, finishes the ride. --shots-cam "e,n,h,bearing,pitch;..." (BNG metres,
+//   degrees; one per shot, an empty one keeps the rider's view) stands the camera there for that shot, HUD hidden; keep it within a few
+//   hundred metres of the shot's ride distance (the world streams round the rider).
 //   --perf [--perf-lap]: frame times over seconds 4-12 (--perf-lap: until lap 1 ends), wall clock, so --time-scale runs measure real frames.
 //   --junction-check: at the first junction prompt, presses Left, taps the straight-on button, taps Left's button and presses Up, all
 //   through the input pipeline, prints the prompt and the cursor's way after each (and --hud-shot if given), quits. In roam it also
@@ -712,7 +714,9 @@ public partial class RideScene : Node3D {
     _perfDt.Sort(); _perfEd.Sort(); // 1 % low = the frame rate 99 % of frames beat (the 99th-percentile frame time)
     GD.Print($"[perf] median {1 / _perfDt[_perfDt.Count / 2]:0.0} fps, 1% low {1 / _perfDt[(int)(_perfDt.Count * 0.99)]:0.0} fps (engine delta {1 / _perfEd[(int)(_perfEd.Count * 0.99)]:0.0} fps), max frame {_perfDt[^1] * 1000:0.0} ms,"
       + $" frames over 50 ms {_perfDt.Count(d => d > 0.05)}, over 33 ms {_perfDt.Count(d => d > 1 / 30.0)}, over {_perfDt.Count} frames");
-    GD.Print($"[perf] GC: {GC.CollectionCount(0)} collections ({GC.CollectionCount(2)} full), {GC.GetTotalPauseDuration().TotalMilliseconds:0} ms paused in all, heap {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB, {(System.Runtime.GCSettings.IsServerGC ? "server" : "workstation")} GC");
+    GD.Print($"[perf] GC: {GC.CollectionCount(0)} collections ({GC.CollectionCount(2)} full), {GC.GetTotalPauseDuration().TotalMilliseconds:0} ms paused in all, heap {GC.GetGCMemoryInfo().HeapSizeBytes >> 20} MB, {(System.Runtime.GCSettings.IsServerGC ? "server" : "workstation")} GC"
+      + $" ({GC.GetConfigurationVariables().GetValueOrDefault("HeapCount")} heaps), peak working set {System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64 >> 20} MB"
+      + $" (now: GC committed {GC.GetGCMemoryInfo().TotalCommittedBytes >> 20} MB, Godot {(long)Performance.GetMonitor(Performance.Monitor.MemoryStatic) >> 20} MB, video {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) >> 20} MB)");
     if (_botsFrames > 0) GD.Print($"[perf] bots: {_botsSum / _botsFrames:0.0} alive on average, at most {_botsMax}");
     if (_streamer is { } st) GD.Print($"[perf] chunks: {st.Loads} loaded, {st.Unloads} unloaded, {st.GetChildCount()} nodes under the streamer, longest step {st.MaxStepMs:0.0} ms, most chunk work in a frame {st.MaxFrameMs:0.0} ms, longest free {st.MaxFreeMs:0.0} ms, frames on an unbuilt chunk {st.Holes}; objects {Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
     App.QuitQuietly(GetTree());

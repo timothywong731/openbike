@@ -145,7 +145,8 @@ def plots(poly):
 def parts(geom):
     """The polygons of geom less slivers (opened by SLIVER_M) of MIN_AREA_M2 or more."""
     geom = make_valid(geom)   # a difference can leave a near-degenerate ring: GEOS then fails the intersection as non-noded
-    opened = geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre")
+    # a mitre buffer can come back self-intersecting (os-32E71B2C-...): GEOS then fails the clip, and the 1 mm snap below too, as invalid
+    opened = make_valid(geom.buffer(-SLIVER_M, join_style="mitre").buffer(SLIVER_M, join_style="mitre"))
     try:   # a mitre regrows past a sharp corner, so clip back to geom
         geom = opened.intersection(geom)
     except GEOSException:   # GEOS's robustness limit: both snapped to a 1 mm grid (set_precision gives valid shapes), then clipped there
