@@ -336,6 +336,7 @@ public static class NearbySite
 
         // 1.6.2 city
         "osm-4959489" => "30-st-mary-axe",
+        "osm-23988892" => "lloyds-building",
 
         _ => null
     };

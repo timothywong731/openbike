@@ -32,6 +32,13 @@ def turn(pts, deg):
     return [(x * c - y * s, x * s + y * c) for x, y in pts]
 
 
+def turn_mesh(m, deg):
+    """Every vertex of the KitMesh turned deg anticlockwise about the frame's origin (a model built square to its own walls)."""
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    m.verts = [(x * c - y * s, x * s + y * c, z) for x, y, z in m.verts]
+    return m
+
+
 def run(name, build, finish, budget=15000):
     """Build name from its survey entry and export it (Blender only)."""
     import bpy
