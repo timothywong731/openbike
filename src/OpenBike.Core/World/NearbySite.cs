@@ -397,6 +397,7 @@ public static class NearbySite
         "osm-11833610" => "michelin-house",
         "osm-33887712" => "peace-pagoda",
         "osm-6543238" => "hammersmith-town-hall",
+        "osm-26748711" => "ealing-town-hall",
 
         _ => null
     };

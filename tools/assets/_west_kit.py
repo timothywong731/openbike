@@ -26,6 +26,9 @@ kit.TONES |= {
     "w-tile-blue": "7f9bb8",    # its tile panels, abstract
     "w-tile-ochre": "d0a650",
     "w-niche": "c4bcae",        # the Peace Pagoda's niche backs
+    "w-rag": "958a73",          # Ealing Town Hall: christ-the-saviour-ealing's rag, Bath stone and slate
+    "w-bath": "d9cba8",
+    "w-slate-dark": "6f7277",
 }
 
 
