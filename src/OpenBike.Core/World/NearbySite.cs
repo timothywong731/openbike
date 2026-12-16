@@ -338,6 +338,7 @@ public static class NearbySite
         "osm-24436446" => "natural-history-museum",
         "osm-904705" => "kensington-palace",
         "osm-372965957" or "osm-372965958" or "osm-372965959" or "osm-372965960" or "osm-372965961" => "albert-memorial",   // the podium and the four continent groups
+        "osm-27765411" => "science-museum",
 
         _ => null
     };
