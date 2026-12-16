@@ -396,6 +396,7 @@ public static class NearbySite
         "osm-545040" => "st-jamess-palace",
         "osm-161800467" => "marlborough-house",
         "osm-157534204" => "reform-club",
+        "osm-38446815" => "the-athenaeum",
 
         _ => null
     };

@@ -340,6 +340,7 @@
   {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}},
   {"name": "st-jamess-palace", "kit_only": true, "site": {"e": 529335.6, "n": 180040.7}},
   {"name": "marlborough-house", "kit_only": true, "site": {"e": 529464.3, "n": 180096.2}},
-  {"name": "reform-club", "kit_only": true, "site": {"e": 529638.7, "n": 180274.8}}
+  {"name": "reform-club", "kit_only": true, "site": {"e": 529638.7, "n": 180274.8}},
+  {"name": "the-athenaeum", "kit_only": true, "site": {"e": 529687.3, "n": 180303.9}}
  ]
 }
