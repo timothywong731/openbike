@@ -100,6 +100,7 @@ internal static class StreetKit {
     bool Near(double e, double n, double m) => e >= c.E0 - m && e < c.E1 + m && n >= c.N0 - m && n < c.N1 + m;
     var osm = StreetRules.Expand(Data.Value.Items.Where(i => Near(i.E, i.N, 50))).ToList();
     var decks = edges.Where(e => e.Points.Any(p => Near(p.E, p.N, 30))).ToList();   // the roads a piece may stand on the deck of
+    var bridges = kit.RoadStructures.Decks.Where(d => d.Line.Any(p => Near(p[0], p[1], 30))).ToList();   // their drawn decks (OverVoid)
     var items = osm.Where(i => Inside(i.E, i.N) && only?.Invoke(i) != false).ToList();
     if (only is null) {   // the rules' candidates (StreetRules) after OSM's, which win; none on the grass a park's own kit has
       var close = decks;
@@ -149,23 +150,16 @@ internal static class StreetKit {
     bool Free(double e, double n, double r) => Inside(e, n) && !all.Near(e, n, r) && buildings(e, n, r)
       && !across.Near(e, n, r + .45) && !trees.Near(e, n, r) && kerbside?.Near(e, n, r) != true && !Monument(e, n, r)
       && !(kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n)))
-      && isLand(e, n, [0, 1, 3, 4]);
+      && isLand(e, n, [0, 1, 3, 4]) && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, r, WorldLoader.RideableLift);
     // a piece at its own point (a bollard across a side way, a stall in a square) may stand on a way, never in a building
     bool AtNode(double e, double n, double r) => Inside(e, n) && buildings(e, n, r) && !trees.Near(e, n, r) && kerbside?.Near(e, n, r) != true
       && !Monument(e, n, r) && !(kit.Palace && (PalaceSite.ReplaceFurniture(e, n) || PalaceSite.InForecourt(e, n) || PalaceSite.InMemorial(e, n)))
-      && isLand(e, n, [0, 1, 3, 4]);
-    // R-LAMP-WALL and the hydrant plates: a lamp the rules mark wallable, and every hydrant, goes on the building face behind it (walking
-    // away from the nearest carriageway) where one stands near enough, facing the road; else it stays at the kerb
-    StreetItem OnWall(StreetItem i) {
-      var lamp = i.K == "lamp" && i.V == StreetRules.Wallable;
-      if (!lamp && i.K != "hydrant") return i;
-      var reach = lamp ? StreetRules.WallLampReachM : StreetRules.HydrantReachM;
-      if (carriageways.Nearest(i.E, i.N, 30) is { D: > 1e-6 } k
-          && StreetFurniture.WallAhead(i.E, i.N, (i.E - k.Pe) / k.D, (i.N - k.Pn) / k.D, reach, buildings) is { } w)
-        return i with { K = lamp ? "wall_lamp" : i.K, E = w.E, N = w.N, V = "wall", Face = Math.Atan2(k.Pe - i.E, k.Pn - i.N) };
-      return lamp ? i with { V = null } : i;
-    }
-    items = [.. items.Select(OnWall)];
+      && isLand(e, n, [0, 1, 3, 4]) && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, r, WorldLoader.RideableLift);
+    // R-LAMP-WALL, the hydrant plates and the wall name plates go on the face behind them where a wall the game draws from its outline
+    // stands near enough (StreetFurniture.OnWall: never a landmark's or a replaced building's), facing the road; else a column, a marker, posts
+    var walls = StreetFurniture.ClearOfBuildings(chunk.Buildings
+      .Where(b => !StreetFurniture.ModelStandsIn(chunk.Area, b.Id, kit.Heritage, kit.Regents, kit.Palace, kit.ParkKit)).Select(b => (b.Footprint, 0d)));
+    items = [.. items.Select(i => StreetFurniture.OnWall(i, carriageways, buildings, walls))];
     string? Model(StreetItem i) => StreetRules.Model(i, VariantOf(i), kit.Urban.ContainsKey) ?? StreetFurniture.DefaultModel(i);
     var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
     var placed = StreetFurniture.Place(items, carriageways, new CrossingZones(kit.Markings), Free, ridden, took, paved, Model, guard, AtNode,

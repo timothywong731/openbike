@@ -33,6 +33,12 @@ public class StreetRulesTests
         Assert.Equal(12.15, StreetRules.Ground([bridge], River, E0 + 6.5, N0 + 50, 0.15), 6);
         Assert.Equal(2, StreetRules.Ground([bridge], River, E0 + 20, N0 + 50, 0.15));
         Assert.Equal(11.5, StreetRules.Ground([bridge], (_, _) => 11.5, E0 + 6.5, N0 + 50, 0.15));
+        // the drawn deck stops at Half (here 6.5 m): past it the lift would hang a piece in the air over the river
+        var deck = new RoadDeck("d", "b", [[E0, N0, 12], [E0, N0 + 100, 12]], 6.5, [2, 2], 1, "concrete", "water", [true, true], [], [true, true]);
+        Assert.False(StreetRules.OverVoid([bridge], [deck], River, E0 + 6, N0 + 50, 0.3, 0.15));
+        Assert.True(StreetRules.OverVoid([bridge], [deck], River, E0 + 9, N0 + 50, 0.3, 0.15));
+        Assert.False(StreetRules.OverVoid([bridge], [deck], River, E0 + 20, N0 + 50, 0.3, 0.15));   // off the lift: on the terrain
+        Assert.False(StreetRules.OverVoid([bridge], [], River, E0 + 9, N0 + 50, 0.3, 0.15));   // a hero bridge: its model is the deck
     }
 
     [Fact] // a lift gate has no palette family: the rule sets its arm, down three times in four, the same at the same spot

@@ -230,6 +230,33 @@ public static class StreetFurniture
 
     const double WallStepM = 0.05, WallGapM = 0.02;
 
+    /// <summary>How far a name plate worldbuild marks for a wall (v wall: a building within its NAME_WALL_M of the corner) may move onto it.</summary>
+    public const double NamePlateReachM = 4.0;
+
+    /// <summary>Puts a wall fixture on the face behind it: R-LAMP-WALL's lamps (V Wallable), every hydrant (its plate) and the name plates
+    /// worldbuild marks for a wall (v wall, mapped at the corner up to NamePlateReachM off the building) go on the first face found by
+    /// walking away from the nearest carriageway (WallAhead), facing the road. Only a face drawn from its own outline holds one
+    /// (<paramref name="walls"/>). A landmark model's face is not, because it stands somewhere up to FaceM proud of the outline it
+    /// replaces. Nor is a building nothing draws. Without a face the lamp stays a column, the hydrant a marker by the kerb, and the plate
+    /// goes on posts. <paramref name="clear"/>: every building's keep-off (ClearOfBuildings with FaceM); <paramref name="walls"/>:
+    /// ClearOfBuildings of the buildings drawn from their outlines (not ModelStandsIn).</summary>
+    public static StreetItem OnWall(StreetItem i, LineIndex carriageways, Func<double, double, double, bool> clear, Func<double, double, double, bool> walls)
+    {
+        bool lamp = i.K == "lamp" && i.V == StreetRules.Wallable, plate = i.K == "name_plate" && i.V == "wall";
+        if (!lamp && !plate && i.K != "hydrant") return i;
+        var reach = lamp ? StreetRules.WallLampReachM : plate ? NamePlateReachM : StreetRules.HydrantReachM;
+        if (carriageways.Nearest(i.E, i.N, 30) is { D: > 1e-6 } k
+            && WallAhead(i.E, i.N, (i.E - k.Pe) / k.D, (i.N - k.Pn) / k.D, reach, clear) is { } w && !walls(w.E, w.N, 0))
+            return i with { K = lamp ? "wall_lamp" : i.K, E = w.E, N = w.N, V = "wall", Face = Math.Atan2(k.Pe - i.E, k.Pn - i.N) };
+        return lamp ? i with { V = null } : plate ? i with { V = "posts" } : i;
+    }
+
+    /// <summary>Does a model stand in a building's stead, so the game draws no wall on its outline? A hero (NearbySite.ReplacedBy, its
+    /// GLB present), a Regent's model, the Palace's authored site, a park kiosk or pavilion (SceneryBuilder leaves each out).</summary>
+    public static bool ModelStandsIn(string area, string buildingId, IReadOnlySet<string> heroes, RegentsSet regents, bool palace, ParkKitData parkKit) =>
+        PalaceSite.ReplacesBuilding(area, buildingId, palace) || NearbySite.Replaces(area, buildingId, heroes) || parkKit.Replaces(buildingId)
+        || regents.Replaces(area, buildingId);
+
     /// <summary>How far a piece keeps off a building's face (its radius beyond): a plain building's face is its OSM outline; a landmark's,
     /// a model standing on OSM footprints the game leaves out (a hero, NearbySite.ReplacedBy, or a Regent's model, RegentsSet.ReplacedBy),
     /// stands FaceM proud of them (its bases, steps, porticos, area railings): LandmarkFaceM unless measured further.</summary>
