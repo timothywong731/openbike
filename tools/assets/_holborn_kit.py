@@ -43,19 +43,20 @@ def mass(m, table, color, roof=None):
                   [color] * len(tris) + [roof or color] * len(tris) + [color] * n)
 
 
-def column(m, x, y, z0, z1, r, color, sides=12, ionic=True, along_u=True):
+def column(m, x, y, z0, z1, r, color, sides=12, ionic=True, along_u=True, ang=None):
     """A lean classical column, plinth to abacus (about 150 triangles): a square plinth, a base torus, the tapering shaft, the neck,
-    and an Ionic capital (the volutes as a cushion along u or v) or a Doric echinus, under a square abacus."""
-    from city_landmarks import box, lathe
-    q = r * 1.35
-    box(m, x - q, x + q, y - q, y + q, z0, z0 + .32, color)
+    and an Ionic capital (the volutes as a cushion along u or v) or a Doric echinus, under a square abacus. ang: the square parts and
+    the volutes turned to a wall running at ang radians (columns along a curved or slanting front)."""
+    from city_landmarks import box, lathe, obox
+    if ang is None:
+        ang = 0.0 if along_u else math.pi / 2
+    sq = lambda h, z0_, z1_, a=None, b=None: obox(m, x, y, a or h, b or h, z0_, z1_, ang, color)
+    sq(r * 1.35, z0, z0 + .32)
     lathe(m, x, y, [(z0 + .3, r * 1.25), (z0 + .62, r * 1.18), (z0 + .66, r), (z1 - .62, r * .86), (z1 - .5, r * .95)]
           + ([] if ionic else [(z1 - .24, r * 1.18)]), color, sides)
     if ionic:
-        a, b = (r * 1.5, r * .9) if along_u else (r * .9, r * 1.5)
-        box(m, x - a, x + a, y - b, y + b, z1 - .56, z1 - .2, color)
-    q = r * 1.2
-    box(m, x - q, x + q, y - q, y + q, z1 - .22, z1, color)
+        sq(0, z1 - .56, z1 - .2, r * 1.5, r * .9)
+    sq(r * 1.2, z1 - .22, z1)
 
 
 def run(name, build, finish, budget=15000):

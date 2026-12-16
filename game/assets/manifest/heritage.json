@@ -364,6 +364,7 @@
   {"name": "st-brides", "kit_only": true, "site": {"e": 531558.0, "n": 181127.1}},
   {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
   {"name": "british-museum", "kit_only": true, "site": {"e": 530042.3, "n": 181712.5}},
-  {"name": "freemasons-hall", "kit_only": true, "site": {"e": 530489.2, "n": 181246.7}}
+  {"name": "freemasons-hall", "kit_only": true, "site": {"e": 530489.2, "n": 181246.7}},
+  {"name": "australia-house", "kit_only": true, "site": {"e": 530855.0, "n": 181010.1}}
  ]
 }
