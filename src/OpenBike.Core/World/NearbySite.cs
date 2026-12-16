@@ -340,6 +340,7 @@ public static class NearbySite
         "osm-201247295" => "20-fenchurch-street",
         "osm-539317283" => "guildhall",
         "osm-19248252" => "old-bailey",
+        "osm-90244113" => "st-mary-le-bow",
 
         _ => null
     };

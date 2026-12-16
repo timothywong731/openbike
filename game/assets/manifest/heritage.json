@@ -292,6 +292,7 @@
   {"name": "lloyds-building", "kit_only": true, "site": {"e": 533161.0, "n": 181085.0}},
   {"name": "20-fenchurch-street", "kit_only": true, "site": {"e": 533088.7, "n": 180888.0}},
   {"name": "guildhall", "kit_only": true, "site": {"e": 532492.9, "n": 181386.6}},
-  {"name": "old-bailey", "kit_only": true, "site": {"e": 531810.8, "n": 181325.5}}
+  {"name": "old-bailey", "kit_only": true, "site": {"e": 531810.8, "n": 181325.5}},
+  {"name": "st-mary-le-bow", "kit_only": true, "site": {"e": 532387.0, "n": 181145.1}}
  ]
 }
