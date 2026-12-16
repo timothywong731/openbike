@@ -481,6 +481,7 @@ public static class NearbySite
         "osm-142173262" => "st-dunstan-in-the-east",
         "osm-150335045" => "st-andrew-undershaft",
         "osm-159646583" => "former-midland-bank",
+        "osm-356857428" => "st-vedast-foster-lane",
 
         _ => null
     };
