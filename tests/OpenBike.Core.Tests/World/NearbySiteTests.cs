@@ -55,6 +55,77 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-24923117", "apsley-gate", false)]
     [InlineData("london_p1", "osm-185548919", "admiralty-arch", false)]
     [InlineData("regents_park", "osm-185548919", "apsley-gate", false)]
+    // 1.6.2 southbank
+    [InlineData("london_p1", "osm-123444154", "bfi-imax", true)]
+    [InlineData("london_p1", "osm-2023676", "national-theatre", true)]
+    [InlineData("london_p1", "osm-5987419", "royal-festival-hall", true)]
+    [InlineData("london_p1", "osm-25298098", "oxo-tower", true)]
+    [InlineData("london_p1", "osm-24642569", "tate-modern", true)]   // one outline: the power station and the Blavatnik Building
+    // 1.6.2 chelsea
+    [InlineData("london_p1", "osm-147249460", "royal-court-theatre", true)]
+    [InlineData("london_p1", "osm-5317958", "duke-of-yorks-hq", true)]
+    [InlineData("london_p1", "osm-146130119", "harvey-nichols", true)]
+    [InlineData("london_p1", "osm-41211136", "st-pauls-knightsbridge", true)]
+    [InlineData("london_p1", "osm-10807065", "royal-hospital-chelsea", true)]
+    // 1.6.2 city
+    [InlineData("london_p1", "osm-4959489", "30-st-mary-axe", true)]
+    [InlineData("london_p1", "osm-23988892", "lloyds-building", true)]
+    [InlineData("london_p1", "osm-201247295", "20-fenchurch-street", true)]
+    [InlineData("london_p1", "osm-539317283", "guildhall", true)]
+    [InlineData("london_p1", "osm-19248252", "old-bailey", true)]
+    [InlineData("london_p1", "osm-90244113", "st-mary-le-bow", true)]
+    [InlineData("london_p1", "osm-143412191", "no-1-poultry", true)]
+    // 1.6.2 kensington
+    [InlineData("london_p1", "osm-24436446", "natural-history-museum", true)]
+    [InlineData("london_p1", "osm-904705", "kensington-palace", true)]
+    [InlineData("london_p1", "osm-372965957", "albert-memorial", true)]
+    [InlineData("london_p1", "osm-372965958", "albert-memorial", true)]
+    [InlineData("london_p1", "osm-372965959", "albert-memorial", true)]
+    [InlineData("london_p1", "osm-372965960", "albert-memorial", true)]
+    [InlineData("london_p1", "osm-372965961", "albert-memorial", true)]
+    [InlineData("london_p1", "osm-27765411", "science-museum", true)]
+    [InlineData("london_p1", "osm-788526940", "queens-tower", true)]
+    [InlineData("london_p1", "osm-27765400", "royal-college-of-music", true)]
+    // 1.6.2 borough
+    [InlineData("london_p1", "osm-26183417", "southwark-cathedral", true)]   // the cathedral under the 1.6.2 model
+    [InlineData("london_p1", "osm-3374550", "monument", true)]   // the column's pedestal under the 1.6.2 model
+    [InlineData("london_p1", "osm-143415208", "fishmongers-hall", true)]   // the livery hall under the 1.6.2 model
+    [InlineData("london_p1", "osm-143415212", "st-magnus-the-martyr", true)]   // the church under the 1.6.2 model
+    [InlineData("london_p1", "osm-82770861", "borough-market", true)]   // the market sheds under the 1.6.2 model
+    [InlineData("london_p1", "osm-140208745", "cannon-street-station", true)]   // the station under the 1.6.2 model
+    // 1.6.2 strand
+    [InlineData("london_p1", "osm-372841786", "somerset-house", true)]      // the river range, the terrace and the Strand block
+    [InlineData("london_p1", "osm-60368357", "somerset-house", true)]
+    [InlineData("london_p1", "osm-372841787", "somerset-house", true)]
+    [InlineData("london_p1", "osm-95199889", "savoy-hotel", true)]
+    [InlineData("london_p1", "osm-27038418", "charing-cross-station", true)]
+    [InlineData("london_p1", "osm-25904239", "bush-house", true)]
+    [InlineData("london_p1", "osm-147969007", "blackfriars-station", true)]      // the station and the river piers OSM maps as columns under the deck
+    [InlineData("london_p1", "osm-147968999", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-147969002", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-147969004", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438911", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438912", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438919", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438920", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-4245075", "waterloo-station", true)]
+    // 1.6.2 westend
+    [InlineData("london_p1", "osm-5022282", "bt-tower", true)]          // the procedural skyline tower gives way to the model
+    [InlineData("london_p1", "osm-39814415", "selfridges", true)]
+    [InlineData("london_p1", "osm-48180840", "liberty", true)]
+    [InlineData("london_p1", "osm-10811256", "broadcasting-house", true)]
+    [InlineData("london_p1", "osm-9261429", "the-langham", true)]
+    [InlineData("london_p1", "osm-65489484", "london-palladium", true)]
+    // 1.6.2 millbank
+    [InlineData("london_p1", "osm-24553580", "tate-britain", true)]
+    [InlineData("london_p1", "osm-32998733", "sis-building", true)]
+    [InlineData("london_p1", "osm-24553530", "millbank-tower", true)]   // the tower and the podium OSM maps round its foot
+    [InlineData("london_p1", "osm-111633682", "millbank-tower", true)]
+    [InlineData("london_p1", "osm-4965216", "battersea-power-station", true)]
+    // 1.6.2 sloane
+    [InlineData("london_p1", "osm-28682626", "peter-jones", true)]
+    [InlineData("london_p1", "osm-223451081", "holy-trinity-sloane-street", true)]
+    [InlineData("london_p1", "osm-95437784", "cadogan-hall", true)]
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

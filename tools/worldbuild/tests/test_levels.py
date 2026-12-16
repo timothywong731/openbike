@@ -412,3 +412,14 @@ def test_a_ridden_road_bridge_is_the_networks_own():
     d = build(osm(way(1, line_e(0, 120, n=10), highway="primary", bridge="yes")), dtm(5), dsm_lift(5, 13, e0=0, e1=120),
               [[(0, 10), (120, 10)]], [])
     assert d["decks"] == []
+
+
+def test_a_bridge_model_draws_its_footways():
+    """1.6.2 bridges: London Bridge's model draws its east footway, so levels leaves the OSM footway decks on it out."""
+    import math
+    from worldbuild.bridges import SPANS
+    e, n, bearing, _ = SPANS["london-bridge"]
+    b = math.radians(bearing)
+    at = lambda side, along: (e + side * math.cos(b) + along * math.sin(b), n - side * math.sin(b) + along * math.cos(b))
+    assert levels._on_model([at(18, 0), at(-10, 150)]).all()
+    assert not levels._on_model([at(25, 0), at(18, 230), at(0, -215)]).any()

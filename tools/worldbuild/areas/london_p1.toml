@@ -661,3 +661,34 @@ pins = [
   [51.4977407, -0.1441023],
   [51.5018725, -0.140034, "The Mall"],                                                  # hint: through the hub to turn back at its node, the Victoria Memorial junction
 ]
+
+# 1.6.2: three more of the owner's rides. Pins are the owner's, in order; hints are marked.
+[[rides]]
+id = "chelsea-bridge-westminster"
+name = "Chelsea Bridge ⇄ Westminster"
+# Chelsea Bridge -> Grosvenor Road -> Millbank -> Lambeth Bridge roundabout -> Parliament Square -> Victoria Street -> Victoria
+pins = [
+  [51.4858279, -0.149995],
+  [51.48533, -0.13675, "Grosvenor Road"], [51.49215, -0.12546, "Millbank"],               # hints: along the river, not by Victoria
+  [51.496515, -0.125516], [51.5002434, -0.1267732],
+  [51.49799, -0.13356, "Victoria Street"],                                              # hint: Victoria Street, not Birdcage Walk
+  [51.4966065, -0.1436727],
+]
+
+[[rides]]
+id = "chelsea-bridge-knightsbridge"
+name = "Chelsea Bridge ⇄ Knightsbridge"
+# Chelsea Bridge (north over the river) -> Chelsea Bridge Road -> Lower Sloane Street -> Sloane Square -> Sloane Street -> Knightsbridge
+pins = [
+  [51.4830437, -0.1495443], [51.4918994, -0.1574326], [51.501695, -0.1603545],
+]
+
+[[rides]]
+id = "south-bank-bank"
+name = "South Bank ⇄ Bank"
+# BFI IMAX roundabout -> Stamford Street -> across Blackfriars Road -> Southwark Street -> Borough High Street -> London Bridge ->
+# King William Street -> Bank
+pins = [
+  [51.5048789, -0.1136318], [51.5071356, -0.1044241], [51.5049044, -0.0957427], [51.5063624, -0.0883707], [51.5107868, -0.0867134],
+  [51.5133626, -0.0888814],
+]

@@ -334,6 +334,65 @@ public static class NearbySite
         "osm-840980021" => "our-lady-of-grace-chiswick",
         "osm-4576696" => "chiswick-tower",
 
+        // 1.6.2 southbank
+        "osm-123444154" => "bfi-imax",
+        "osm-2023676" => "national-theatre",
+        "osm-5987419" => "royal-festival-hall",
+        "osm-25298098" => "oxo-tower",
+        "osm-24642569" => "tate-modern",
+        // 1.6.2 chelsea
+        "osm-147249460" => "royal-court-theatre",
+        "osm-5317958" => "duke-of-yorks-hq",
+        "osm-146130119" => "harvey-nichols",
+        "osm-41211136" => "st-pauls-knightsbridge",
+        "osm-10807065" => "royal-hospital-chelsea",
+        // 1.6.2 city
+        "osm-4959489" => "30-st-mary-axe",
+        "osm-23988892" => "lloyds-building",
+        "osm-201247295" => "20-fenchurch-street",
+        "osm-539317283" => "guildhall",
+        "osm-19248252" => "old-bailey",
+        "osm-90244113" => "st-mary-le-bow",
+        "osm-143412191" => "no-1-poultry",
+        // 1.6.2 kensington
+        "osm-24436446" => "natural-history-museum",
+        "osm-904705" => "kensington-palace",
+        "osm-372965957" or "osm-372965958" or "osm-372965959" or "osm-372965960" or "osm-372965961" => "albert-memorial",   // the podium and the four continent groups
+        "osm-27765411" => "science-museum",
+        "osm-788526940" => "queens-tower",
+        "osm-27765400" => "royal-college-of-music",
+        // 1.6.2 borough
+        "osm-26183417" => "southwark-cathedral",
+        "osm-3374550" => "monument",
+        "osm-143415208" => "fishmongers-hall",
+        "osm-143415212" => "st-magnus-the-martyr",
+        "osm-82770861" => "borough-market",
+        "osm-140208745" => "cannon-street-station",
+        // 1.6.2 strand
+        "osm-372841786" or "osm-60368357" or "osm-372841787" => "somerset-house",
+        "osm-95199889" => "savoy-hotel",
+        "osm-27038418" => "charing-cross-station",
+        "osm-25904239" => "bush-house",
+        "osm-147969007" or "osm-147968999" or "osm-147969002" or "osm-147969004"
+            or "osm-164438911" or "osm-164438912" or "osm-164438919" or "osm-164438920" => "blackfriars-station",
+        "osm-4245075" => "waterloo-station",
+        // 1.6.2 westend
+        "osm-5022282" => "bt-tower",
+        "osm-39814415" => "selfridges",
+        "osm-48180840" => "liberty",
+        "osm-10811256" => "broadcasting-house",
+        "osm-9261429" => "the-langham",
+        "osm-65489484" => "london-palladium",
+        // 1.6.2 millbank
+        "osm-24553580" => "tate-britain",
+        "osm-32998733" => "sis-building",
+        "osm-24553530" or "osm-111633682" => "millbank-tower",
+        "osm-4965216" => "battersea-power-station",
+        // 1.6.2 sloane
+        "osm-28682626" => "peter-jones",
+        "osm-223451081" => "holy-trinity-sloane-street",
+        "osm-95437784" => "cadogan-hall",
+
         _ => null
     };
 
