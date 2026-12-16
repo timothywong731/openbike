@@ -382,6 +382,11 @@
   {"name": "butlers-wharf", "kit_only": true, "site": {"e": 533793.3, "n": 180061.0}},
   {"name": "royal-academy-of-music", "kit_only": true, "site": {"e": 528334.7, "n": 182123.5}},
   {"name": "planetarium-dome", "kit_only": true, "site": {"e": 528096.7, "n": 182055.8}},
-  {"name": "st-johns-wood-church", "kit_only": true, "site": {"e": 527145.9, "n": 182887.1}}
+  {"name": "st-johns-wood-church", "kit_only": true, "site": {"e": 527145.9, "n": 182887.1}},
+  {"name": "british-museum", "kit_only": true, "site": {"e": 530042.3, "n": 181712.5}},
+  {"name": "freemasons-hall", "kit_only": true, "site": {"e": 530489.2, "n": 181246.7}},
+  {"name": "australia-house", "kit_only": true, "site": {"e": 530855.0, "n": 181010.1}},
+  {"name": "kings-building", "kit_only": true, "site": {"e": 530830.3, "n": 180852.5}},
+  {"name": "india-house", "kit_only": true, "site": {"e": 530681.8, "n": 180963.7}}
  ]
 }

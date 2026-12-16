@@ -446,6 +446,12 @@ public static class NearbySite
         "osm-1185513871" or "osm-1185513872" or "osm-684622787" => "royal-academy-of-music",
         "osm-684695074" => "planetarium-dome",
         "osm-24168098" => "st-johns-wood-church",
+        // 1.6.3 holborn
+        "osm-177044" => "british-museum",
+        "osm-28416499" => "freemasons-hall",
+        "osm-5987602" => "australia-house",
+        "osm-115809009" => "kings-building",
+        "osm-25904243" => "india-house",
 
         _ => null
     };
