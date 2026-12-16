@@ -476,6 +476,7 @@ public static class NearbySite
         "osm-81071485" => "theatre-royal-drury-lane",
         // 1.6.4 southbank2
         "osm-46250966" => "shell-centre",
+        "osm-28967337" => "sea-containers-house",
 
         _ => null
     };
