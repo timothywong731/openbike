@@ -366,6 +366,7 @@
   {"name": "whitehall-court", "kit_only": true, "site": {"e": 530293.5, "n": 180191.1}},
   {"name": "shell-mex-house", "kit_only": true, "site": {"e": 530477.4, "n": 180644.7}},
   {"name": "st-pauls-covent-garden", "kit_only": true, "site": {"e": 530301.5, "n": 180848.9}},
-  {"name": "royal-opera-house", "kit_only": true, "site": {"e": 530379.7, "n": 180994.8}}
+  {"name": "royal-opera-house", "kit_only": true, "site": {"e": 530379.7, "n": 180994.8}},
+  {"name": "covent-garden-market", "kit_only": true, "site": {"e": 530368.5, "n": 180899.5}}
  ]
 }

@@ -427,6 +427,7 @@ public static class NearbySite
         "osm-78595" => "shell-mex-house",
         "osm-173544229" => "st-pauls-covent-garden",
         "osm-33721672" => "royal-opera-house",
+        "osm-633369346" => "covent-garden-market",
 
         _ => null
     };
