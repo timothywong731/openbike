@@ -310,15 +310,18 @@ public static class SceneryBuilder {
     bool Clear(Vector3 p) => !(zones.InMouth(p.X + oe, on - p.Z, MouthClearM) && ++mouthDrops > 0);
     var kerbside = new LineIndex(); // the lamps, bins, benches and railings placed here (BNG): the street kit keeps off them
     var streetLamps = new List<Transform3D>();
+    // the roads a piece may stand on the deck of (StreetRules.Ground), and nothing stands in the air beside a bridge's drawn deck (OverVoid)
+    var decks = edges.Where(e => e.Points.Any(q => q.E >= c.E0 - 30 && q.E < c.E1 + 30 && q.N >= c.N0 - 30 && q.N < c.N1 + 30)).ToList();
+    var bridges = kit.RoadStructures.Decks.Where(d => d.Line.Any(q => q[0] >= c.E0 - 30 && q[0] < c.E1 + 30 && q[1] >= c.N0 - 30 && q[1] < c.N1 + 30)).ToList();
     if (chunk.Area == WorldLoader.NetworkArea && BoundaryDressing.Available) {   // the typed boundaries, cut at the lanes and the models
       var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
       var onRoad = Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM)));
       var clearOf = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
-      var decks = edges.Where(e => e.Points.Any(q => q.E >= c.E0 - 30 && q.E < c.E1 + 30 && q.N >= c.N0 - 30 && q.N < c.N1 + 30)).ToList();
       var runs = BoundaryDressing.Near(c, 10).Concat(StreetKit.GuardRails(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], kit)
         .Where(r => r.Pts.Any(q => q[0] >= c.E0 - 20 && q[0] < c.E1 + 20 && q[1] >= c.N0 - 20 && q[1] < c.N1 + 20)));
       var n = BoundaryDressing.Add(steps, runs, kit,
-        ok: (e, n) => !guard.Blocks(e, n, 0.15) && !onRoad(e, n) && clearOf(e, n, 0) && !(palace && PalaceSite.ReplaceFurniture(e, n)),
+        ok: (e, n) => !guard.Blocks(e, n, 0.15) && !onRoad(e, n) && clearOf(e, n, 0) && !(palace && PalaceSite.ReplaceFurniture(e, n))
+          && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, 0, WorldLoader.RideableLift),
         owns: Inside, L: (e, n, _) => L(e, n, StreetRules.Ground(decks, hm.HeightAt, e, n, WorldLoader.RideableLift)), name: "Bound", took: (a, b, r) => kerbside.Add([[a.E, a.N], [b.E, b.N]], r),
         monument: (e, n) => UrbanDressing.InMonument(kit, e, n));
       GD.Print($"[boundary] chunk {c.Id}: {n} sections");
@@ -337,7 +340,8 @@ public static class SceneryBuilder {
     if (chunk.Area == WorldLoader.NetworkArea) {   // the cheering crowds along the roads (1.5): on the pavement, off other roads and buildings
       var clearOfBuildings = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
       RoadsideCrowd.Chunk(steps, edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], c, hm, Inside,
-        (e, n) => carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4]),
+        (e, n) => carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4])
+          && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, 0.3, WorldLoader.RideableLift),
         lamps, oe, on, WorldDetailLevel.For(App.I.Settings.WorldDetail).Spectators / 4, banners);
     }
     var props = Planting.Props(oe, on, lamps, benches, bins);
@@ -386,10 +390,9 @@ public static class SceneryBuilder {
     var london = world.Area == WorldLoader.NetworkArea;
     var buckets = new Dictionary<((int, int), string), List<MeshData>>();
     foreach (var b in world.Buildings) {
-      if (PalaceSite.ReplacesBuilding(world.Area, b.Id, kit.Palace)) continue;
-      if (NearbySite.Replaces(world.Area, b.Id, kit.Heritage)) continue;
-      if (kit.ParkKit.Replaces(b.Id)) continue; // a kiosk, pavilion, hut or bandstand stands in (ParkKitDressing)
-      if (kit.Regents.Replaces(world.Area, b.Id)) continue; // a Nash terrace, Park Crescent or a lodge stands in (RegentsDressing)
+      // the Palace's site, a hero, a park kiosk (ParkKitDressing) or a Nash terrace (RegentsDressing) stands in; the street kit hangs
+      // nothing on such an outline (StreetFurniture.OnWall)
+      if (StreetFurniture.ModelStandsIn(world.Area, b.Id, kit.Heritage, kit.Regents, kit.Palace, kit.ParkKit)) continue;
       if (b.Name == "London Central Mosque") { if (landmarks) steps.Add(p => Mosque(p, b, L, kit)); continue; }
       if (b.Name == "BT Tower") { if (landmarks) steps.Add(p => BtTower(p, b, L, kit)); continue; }
       var fp = b.Footprint.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); }).ToList();
