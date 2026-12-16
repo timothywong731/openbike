@@ -84,7 +84,7 @@ def build(p):
     m = KitMesh()
     z0 = g - .3
     # ---- the lower storey: the three arches through the rusticated mass, its channelled courses, arch rings and pilasters ----
-    side_a, side_zs, side_za = (4.0, 5.45), g + 2.45, g + 3.175
+    side_zs, side_za = g + 2.45, g + 3.175
     arches = [(-5.45, -4.0, side_zs, side_za), (-2.3, 2.3, g + 3.6, g + 5.0), (4.0, 5.45, side_zs, side_za)]
     slab_v(m, arcaded(-HL, HL, z0, g + 6.32, arches, 10), -HD, HD, STONE)
     for s in (1, -1):

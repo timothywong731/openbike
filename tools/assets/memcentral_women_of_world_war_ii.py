@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _memcentral_kit import feat, guard, plinth, run, to_uv, turn   # noqa: E402
-from city_landmarks import box, lathe   # noqa: E402
+from city_landmarks import box   # noqa: E402
 from urban import KitMesh   # noqa: E402
 
 NAME = "women-of-world-war-ii"

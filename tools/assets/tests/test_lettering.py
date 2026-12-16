@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 import _lettering
-import build_assets
 
 ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "tools/assets"

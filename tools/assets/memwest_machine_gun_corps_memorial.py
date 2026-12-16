@@ -32,7 +32,7 @@ MARBLE, SHADE, LINE, BRONZE, STEP = "mg-marble", "mg-marble-shade", "mg-line", "
 
 
 def build(p):
-    from _memwest_kit import KitMesh, figure, grade, lathe, local, obox, prism, put, solid
+    from _memwest_kit import KitMesh, grade, lathe, local, prism, put, solid
 
     ring = [local(p, *q) for q in OUTLINE_BNG]
     cx, cy = sum(x for x, _ in ring) / 4, sum(y for _, y in ring) / 4

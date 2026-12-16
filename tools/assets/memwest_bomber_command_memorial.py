@@ -75,7 +75,6 @@ def build(p):
     # the entablature over the fronts: the architrave beam, the frieze with its triglyphs, the cornice and the blocking course
     for v0, v1, side in ((V0, V0 + 1.25, -1), (V1 - 1.25, V1, 1)):
         box(U0 + END - .02, U1 - END + .02, v0 + .01 * (side < 0), v1 - .01 * (side > 0), TOP_COL - .02, ARCH + .01, STONE)
-    inner = [(U0 + 1.25, V0 + 1.25), (U1 - 1.25, V0 + 1.25), (U1 - 1.25, V1 - 1.25), (U0 + 1.25, V1 - 1.25)]
     def frame(z0, z1, grow, color, depth=1.25):
         """A rectangular frame round the hall from z0 to z1, its outer faces grow off the walls, depth deep, the middle open: the
         long bars run full length, the end bars sit between them a centimetre inside their ends (no shared corner, no shared

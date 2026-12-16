@@ -1,5 +1,4 @@
 """London park monuments. See content/landmarks/SOURCES.md for the plan, materials and estimated dimensions."""
-import math
 import sys
 from pathlib import Path
 

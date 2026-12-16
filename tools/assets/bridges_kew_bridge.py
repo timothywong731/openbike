@@ -14,7 +14,6 @@ Frame: bridges.SPANS["kew-bridge"] (bearing -2.36: +y runs north to Brentford), 
 road; the road surface is the ridden road (+0.06 m) all the way across, from Kew Green to the Kew Bridge Road junction. Lane rule: the
 nearest static parts, the kerbs, stand 5 m off the ride.
 """
-import math
 import sys
 from pathlib import Path
 
