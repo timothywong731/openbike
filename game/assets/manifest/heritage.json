@@ -341,6 +341,7 @@
   {"name": "port-of-london-authority", "kit_only": true, "site": {"e": 533453.4, "n": 180798.9}},
   {"name": "trinity-house", "kit_only": true, "site": {"e": 533524.5, "n": 180798.7}},
   {"name": "leadenhall-building", "kit_only": true, "site": {"e": 533167.7, "n": 181181.3}},
-  {"name": "st-george-in-the-east", "kit_only": true, "site": {"e": 534744.9, "n": 180797.2}}
+  {"name": "st-george-in-the-east", "kit_only": true, "site": {"e": 534744.9, "n": 180797.2}},
+  {"name": "royal-mint-court", "kit_only": true, "site": {"e": 533870.5, "n": 180685.0}}
  ]
 }
