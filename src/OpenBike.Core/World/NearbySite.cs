@@ -336,6 +336,7 @@ public static class NearbySite
 
         // 1.6.2 westend
         "osm-5022282" => "bt-tower",
+        "osm-39814415" => "selfridges",
 
         _ => null
     };
