@@ -93,6 +93,22 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-143415212", "st-magnus-the-martyr", true)]   // the church under the 1.6.2 model
     [InlineData("london_p1", "osm-82770861", "borough-market", true)]   // the market sheds under the 1.6.2 model
     [InlineData("london_p1", "osm-140208745", "cannon-street-station", true)]   // the station under the 1.6.2 model
+    // 1.6.2 strand
+    [InlineData("london_p1", "osm-372841786", "somerset-house", true)]      // the river range, the terrace and the Strand block
+    [InlineData("london_p1", "osm-60368357", "somerset-house", true)]
+    [InlineData("london_p1", "osm-372841787", "somerset-house", true)]
+    [InlineData("london_p1", "osm-95199889", "savoy-hotel", true)]
+    [InlineData("london_p1", "osm-27038418", "charing-cross-station", true)]
+    [InlineData("london_p1", "osm-25904239", "bush-house", true)]
+    [InlineData("london_p1", "osm-147969007", "blackfriars-station", true)]      // the station and the river piers OSM maps as columns under the deck
+    [InlineData("london_p1", "osm-147968999", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-147969002", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-147969004", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438911", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438912", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438919", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-164438920", "blackfriars-station", true)]
+    [InlineData("london_p1", "osm-4245075", "waterloo-station", true)]
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));
