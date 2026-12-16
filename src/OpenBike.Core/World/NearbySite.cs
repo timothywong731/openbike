@@ -428,6 +428,7 @@ public static class NearbySite
         "osm-173544229" => "st-pauls-covent-garden",
         "osm-33721672" => "royal-opera-house",
         "osm-633369346" => "covent-garden-market",
+        "osm-81071485" => "theatre-royal-drury-lane",
 
         _ => null
     };
