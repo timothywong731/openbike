@@ -334,6 +334,13 @@ public static class NearbySite
         "osm-840980021" => "our-lady-of-grace-chiswick",
         "osm-4576696" => "chiswick-tower",
 
+        // 1.6.2 southbank
+        "osm-123444154" => "bfi-imax",
+        "osm-2023676" => "national-theatre",
+        "osm-5987419" => "royal-festival-hall",
+        "osm-25298098" => "oxo-tower",
+        "osm-24642569" => "tate-modern",
+
         _ => null
     };
 
