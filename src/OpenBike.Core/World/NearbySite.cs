@@ -481,6 +481,7 @@ public static class NearbySite
         "osm-171614694" => "news-building",
         "osm-25913652" => "queen-elizabeth-hall",
         "osm-23486376" => "old-vic",
+        "osm-109866484" or "osm-109866481" => "young-vic",
 
         _ => null
     };
