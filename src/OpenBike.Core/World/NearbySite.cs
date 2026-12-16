@@ -395,6 +395,7 @@ public static class NearbySite
         // 1.6.3 westmin
         "osm-54486345" => "st-margarets-westminster",
         "osm-219800264" => "apollo-victoria",
+        "osm-26706894" => "the-dorchester",
 
         _ => null
     };

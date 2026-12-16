@@ -339,6 +339,7 @@
   {"name": "chelsea-bridge", "kit_only": true, "site": {"e": 528568.145, "n": 177789.165}},
   {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}},
   {"name": "st-margarets-westminster", "kit_only": true, "site": {"e": 530124.8, "n": 179546.4}},
-  {"name": "apollo-victoria", "kit_only": true, "site": {"e": 529037.2, "n": 179040.0}}
+  {"name": "apollo-victoria", "kit_only": true, "site": {"e": 529037.2, "n": 179040.0}},
+  {"name": "the-dorchester", "kit_only": true, "site": {"e": 528322.3, "n": 180339.1}}
  ]
 }
