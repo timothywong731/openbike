@@ -427,6 +427,7 @@ public static class NearbySite
         "osm-85472866" => "chelsea-old-church",
         "osm-38338967" or "osm-778240812" => "st-pauls-hammersmith",
         "osm-35393530" => "holy-trinity-brompton",
+        "osm-5547383" => "albert-hall-mansions",
 
         _ => null
     };
