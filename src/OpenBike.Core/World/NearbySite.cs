@@ -341,6 +341,7 @@ public static class NearbySite
         "osm-539317283" => "guildhall",
         "osm-19248252" => "old-bailey",
         "osm-90244113" => "st-mary-le-bow",
+        "osm-143412191" => "no-1-poultry",
 
         _ => null
     };
