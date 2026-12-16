@@ -162,6 +162,7 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-27051948", "hays-galleria", true)]   // the wharf and galleria under the 1.6.3 model
     [InlineData("london_p1", "osm-256517866", "ivory-house", true)]   // the warehouse and its arcade under the 1.6.3 model
     [InlineData("london_p1", "osm-256517865", "ivory-house", true)]   // the warehouse and its arcade under the 1.6.3 model
+    [InlineData("london_p1", "osm-93612990", "butlers-wharf", true)]   // Butlers Wharf Buildings under the 1.6.3 model
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

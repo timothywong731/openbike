@@ -427,6 +427,7 @@ public static class NearbySite
         "osm-952004363" => "guys-tower",
         "osm-27051948" => "hays-galleria",
         "osm-256517866" or "osm-256517865" => "ivory-house",
+        "osm-93612990" => "butlers-wharf",
 
         _ => null
     };

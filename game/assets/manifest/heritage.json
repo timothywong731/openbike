@@ -366,6 +366,7 @@
   {"name": "former-city-hall", "kit_only": true, "site": {"e": 533446.9, "n": 180180.1}},
   {"name": "guys-tower", "kit_only": true, "site": {"e": 532870.6, "n": 180019.4}},
   {"name": "hays-galleria", "kit_only": true, "site": {"e": 533102.4, "n": 180285.1}},
-  {"name": "ivory-house", "kit_only": true, "site": {"e": 533945.5, "n": 180474.2}}
+  {"name": "ivory-house", "kit_only": true, "site": {"e": 533945.5, "n": 180474.2}},
+  {"name": "butlers-wharf", "kit_only": true, "site": {"e": 533793.3, "n": 180061.0}}
  ]
 }
