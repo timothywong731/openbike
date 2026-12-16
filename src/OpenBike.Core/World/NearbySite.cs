@@ -476,6 +476,7 @@ public static class NearbySite
         "osm-81071485" => "theatre-royal-drury-lane",
         // 1.6.4 memwest
         "osm-559265033" => "wellington-statue",
+        "osm-2403931" => "bomber-command-memorial",
 
         _ => null
     };
