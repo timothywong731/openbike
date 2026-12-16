@@ -394,6 +394,7 @@ public static class NearbySite
         "osm-95437784" => "cadogan-hall",
         // 1.6.3 westmin
         "osm-54486345" => "st-margarets-westminster",
+        "osm-219800264" => "apollo-victoria",
 
         _ => null
     };
