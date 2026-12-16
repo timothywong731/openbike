@@ -424,6 +424,7 @@ public static class NearbySite
         "osm-32893368" => "daily-express-building",
         // 1.6.3 haymarket
         "osm-153661824" => "theatre-royal-haymarket",
+        "osm-143641503" => "his-majestys-theatre",
 
         _ => null
     };

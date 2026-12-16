@@ -363,6 +363,7 @@
   {"name": "st-mary-le-strand", "kit_only": true, "site": {"e": 530775.5, "n": 180932.3}},
   {"name": "st-brides", "kit_only": true, "site": {"e": 531558.0, "n": 181127.1}},
   {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
-  {"name": "theatre-royal-haymarket", "kit_only": true, "site": {"e": 529784.3, "n": 180510.5}}
+  {"name": "theatre-royal-haymarket", "kit_only": true, "site": {"e": 529784.3, "n": 180510.5}},
+  {"name": "his-majestys-theatre", "kit_only": true, "site": {"e": 529735.7, "n": 180454.5}}
  ]
 }
