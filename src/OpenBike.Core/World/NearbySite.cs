@@ -334,6 +334,9 @@ public static class NearbySite
         "osm-840980021" => "our-lady-of-grace-chiswick",
         "osm-4576696" => "chiswick-tower",
 
+        // 1.6.2 borough
+        "osm-26183417" => "southwark-cathedral",
+
         _ => null
     };
 
