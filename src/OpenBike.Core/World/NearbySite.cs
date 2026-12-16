@@ -427,6 +427,7 @@ public static class NearbySite
         "osm-143641503" => "his-majestys-theatre",
         "osm-96237011" => "st-jamess-piccadilly",
         "osm-128812567" => "royal-institution",
+        "osm-59161723" => "national-portrait-gallery",
 
         _ => null
     };
