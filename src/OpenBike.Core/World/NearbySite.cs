@@ -397,6 +397,7 @@ public static class NearbySite
         "osm-161800467" => "marlborough-house",
         "osm-157534204" => "reform-club",
         "osm-38446815" => "the-athenaeum",
+        "osm-107035569" => "london-coliseum",
 
         _ => null
     };
