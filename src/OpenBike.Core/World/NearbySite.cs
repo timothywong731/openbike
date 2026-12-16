@@ -427,6 +427,7 @@ public static class NearbySite
         "osm-1924304" => "custom-house",
         "osm-166431059" => "tower-42",
         "osm-146986837" => "st-bartholomews-gatehouse",
+        "osm-145631775" => "old-billingsgate",
 
         _ => null
     };
