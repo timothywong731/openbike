@@ -410,6 +410,12 @@ public static class NearbySite
         "osm-157534204" => "reform-club",
         "osm-38446815" => "the-athenaeum",
         "osm-107035569" => "london-coliseum",
+        // 1.6.3 tower
+        "osm-1020011" => "port-of-london-authority",
+        "osm-435775216" => "trinity-house",
+        "osm-309413981" => "leadenhall-building",
+        "osm-24348883" => "st-george-in-the-east",
+        "osm-386041136" => "royal-mint-court",
 
         _ => null
     };
