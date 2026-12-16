@@ -482,6 +482,16 @@ public static class NearbySite
         "osm-25913652" => "queen-elizabeth-hall",
         "osm-23486376" => "old-vic",
         "osm-109866484" or "osm-109866481" => "young-vic",
+        // 1.6.4 citychurches
+        "osm-166436974" or "osm-166437382" => "st-michael-cornhill",
+        "osm-104053780" => "st-stephen-walbrook",
+        "osm-126469807" => "st-lawrence-jewry",
+        "osm-142173262" => "st-dunstan-in-the-east",
+        "osm-150335045" => "st-andrew-undershaft",
+        "osm-159646583" => "former-midland-bank",
+        "osm-356857428" => "st-vedast-foster-lane",
+        "osm-145692496" => "st-katharine-cree",
+        "osm-107740117" => "st-botolph-aldgate",
 
         _ => null
     };
