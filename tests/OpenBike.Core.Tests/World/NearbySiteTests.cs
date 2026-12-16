@@ -215,6 +215,16 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-33721672", "royal-opera-house", true)]   // the opera house under the 1.6.3 model
     [InlineData("london_p1", "osm-633369346", "covent-garden-market", true)]   // the market hall under the 1.6.3 model
     [InlineData("london_p1", "osm-81071485", "theatre-royal-drury-lane", true)]   // the theatre under the 1.6.3 model
+    // 1.6.4 bridges-river: the river span's ways, left out (ribbons, footpaths, levels decks) only when the bridge's GLB is there
+    [InlineData("london_p1", "osm-201619353", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1070252761", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-119724182", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1358467398", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1227359387", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1409636119", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1417638424", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-378460901", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-683608887", "lambeth-bridge", true)]
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

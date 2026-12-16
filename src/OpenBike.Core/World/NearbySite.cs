@@ -474,6 +474,10 @@ public static class NearbySite
         "osm-33721672" => "royal-opera-house",
         "osm-633369346" => "covent-garden-market",
         "osm-81071485" => "theatre-royal-drury-lane",
+        // 1.6.4 bridges-river: the Thames bridges no ride crosses, each standing in for its OSM ways on the river span (their chunk ribbons,
+        // footpaths and levels.json footway decks: ChunkStreamer, WorldKit)
+        "osm-201619353" or "osm-1070252761" or "osm-119724182" or "osm-1358467398" or "osm-1227359387" or "osm-1409636119"
+            or "osm-1417638424" or "osm-378460901" or "osm-683608887" => "lambeth-bridge",
 
         _ => null
     };
