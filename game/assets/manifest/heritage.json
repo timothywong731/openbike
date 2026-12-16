@@ -292,6 +292,11 @@
   {"name": "national-theatre", "kit_only": true, "site": {"e": 530988.4, "n": 180362.3}},
   {"name": "royal-festival-hall", "kit_only": true, "site": {"e": 530797.7, "n": 180222.3}},
   {"name": "oxo-tower", "kit_only": true, "site": {"e": 531378.0, "n": 180522.9}},
-  {"name": "tate-modern", "kit_only": true, "site": {"e": 531991.3, "n": 180446.9}}
+  {"name": "tate-modern", "kit_only": true, "site": {"e": 531991.3, "n": 180446.9}},
+  {"name": "royal-court-theatre", "kit_only": true, "site": {"e": 528086.6, "n": 178679.8}},
+  {"name": "duke-of-yorks-hq", "kit_only": true, "site": {"e": 527928.2, "n": 178465.6}},
+  {"name": "harvey-nichols", "kit_only": true, "site": {"e": 527830.3, "n": 179678.3}},
+  {"name": "st-pauls-knightsbridge", "kit_only": true, "site": {"e": 528112.1, "n": 179671.3}},
+  {"name": "royal-hospital-chelsea", "kit_only": true, "site": {"e": 528002.1, "n": 178077.6}}
  ]
 }

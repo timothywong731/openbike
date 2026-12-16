@@ -340,6 +340,12 @@ public static class NearbySite
         "osm-5987419" => "royal-festival-hall",
         "osm-25298098" => "oxo-tower",
         "osm-24642569" => "tate-modern",
+        // 1.6.2 chelsea
+        "osm-147249460" => "royal-court-theatre",
+        "osm-5317958" => "duke-of-yorks-hq",
+        "osm-146130119" => "harvey-nichols",
+        "osm-41211136" => "st-pauls-knightsbridge",
+        "osm-10807065" => "royal-hospital-chelsea",
 
         _ => null
     };
