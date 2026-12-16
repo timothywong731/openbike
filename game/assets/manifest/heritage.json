@@ -331,6 +331,7 @@
   {"name": "london-palladium", "kit_only": true, "site": {"e": 529153.2, "n": 181155.5}},
   {"name": "tate-britain", "kit_only": true, "site": {"e": 530084.9, "n": 178573.1}},
   {"name": "sis-building", "kit_only": true, "site": {"e": 530325.3, "n": 178147.1}},
-  {"name": "millbank-tower", "kit_only": true, "site": {"e": 530204.3, "n": 178683.8}}
+  {"name": "millbank-tower", "kit_only": true, "site": {"e": 530204.3, "n": 178683.8}},
+  {"name": "battersea-power-station", "kit_only": true, "site": {"e": 528939.2, "n": 177502.3}}
  ]
 }
