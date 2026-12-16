@@ -273,8 +273,10 @@ LM_BASELINE = {   # 1.4 footprint infill: every route gains the OS OpenMap Local
     "regents-park-outer-circle": (22, 69), "hyde-park-loop": (13, 32), "regents-hyde-park": (132, 230),
     "hyde-park-corner-charing-cross": (4, 10), "ealing-broadway-trafalgar-square": (538, 927),
     "trafalgar-three-parks": (245, 427), "canary-wharf": (507, 757), "royal-exchange": (532, 833),
-    "blackfriars": (142, 244), "tower-bridge": (232, 343), "albert-hall": (487, 797), "richmond": (376, 692),
+    "blackfriars": (142, 244), "tower-bridge": (232, 342), "albert-hall": (487, 797), "richmond": (376, 692),
     "barnes": (375, 730), "albert-bridge": (881, 1342), "inner-circle": (266, 489)}
+# 1.6.2: tower-bridge 343 -> 342 at 30 m: south-bank-bank rides London Bridge, so OSM way 658688686 (a one-level footprint under its
+# south end, across the carriageway) is no longer drawn.
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")

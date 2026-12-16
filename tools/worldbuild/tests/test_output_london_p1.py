@@ -75,7 +75,9 @@ def test_edges_are_2m_dense_and_gentle(graph):
 
 # W2 part B: the new rides, their length range in metres, and the owner's pins (lat, lon) each must pass within 40 m.
 NEW_RIDES = {"palace-limehouse": (16000, 24000), "palace-tottenham-court-road": (5000, 9500), "chelsea-bridge-palace": (9000, 16000),
-             "acton-kew-bridge": (7000, 12000), "acton-hammersmith": (11000, 18000)}
+             "acton-kew-bridge": (7000, 12000), "acton-hammersmith": (11000, 18000),
+             # 1.6.2
+             "chelsea-bridge-westminster": (6000, 11000), "chelsea-bridge-knightsbridge": (3500, 7500), "south-bank-bank": (4000, 9000)}
 OWNER_PINS = {
     "palace-limehouse": [(51.5020481, -0.1401028), (51.5010008, -0.1242413), (51.5094137, -0.0740904), (51.5096783, -0.0369437)],
     "palace-tottenham-court-road": [(51.5019628, -0.1400951), (51.5013187, -0.1298613), (51.5112474, -0.1284045), (51.5164681, -0.1304009)],
@@ -83,6 +85,10 @@ OWNER_PINS = {
                               (51.4977407, -0.1441023), (51.5018725, -0.140034)],
     "acton-kew-bridge": [(51.501197, -0.2846126), (51.5084291, -0.276036), (51.4906091, -0.2844315), (51.4852191, -0.2873602)],
     "acton-hammersmith": [(51.501197, -0.2846126), (51.5084291, -0.276036), (51.4921469, -0.2785518), (51.492941, -0.2251646)],
+    "chelsea-bridge-westminster": [(51.4858279, -0.149995), (51.496515, -0.125516), (51.5002434, -0.1267732), (51.4966065, -0.1436727)],
+    "chelsea-bridge-knightsbridge": [(51.4830437, -0.1495443), (51.4918994, -0.1574326), (51.501695, -0.1603545)],
+    "south-bank-bank": [(51.5048789, -0.1136318), (51.5071356, -0.1044241), (51.5049044, -0.0957427), (51.5063624, -0.0883707),
+                        (51.5107868, -0.0867134), (51.5133626, -0.0888814)],
 }
 
 
@@ -137,6 +143,28 @@ def test_the_palace_rides_pass_the_victoria_memorial(graph, routes, rid):
     r = {r["id"]: r for r in routes}[rid]
     points = np.array([(q["e"], q["n"]) for s in r["segments"] for q in edges[s["edge"]]])
     assert np.linalg.norm(points - (529157.1, 179739.2), axis=1).min() <= 60, rid
+
+
+# 1.6.2: the streets the owner's directions name, in the order the ride takes them on its way out (graph.json roadName). south-bank-bank
+# crosses Blackfriars Road at the owner's second pin, where Stamford Street runs on as Southwark Street.
+OWNER_STREETS = {
+    "chelsea-bridge-westminster": ["Grosvenor Road", "Millbank", "Parliament Square", "Victoria Street"],
+    "chelsea-bridge-knightsbridge": ["Chelsea Bridge", "Chelsea Bridge Road", "Lower Sloane Street", "Sloane Square", "Sloane Street"],
+    "south-bank-bank": ["Stamford Street", "Southwark Street", "Borough High Street", "London Bridge",
+                        "King William Street"],
+}
+
+
+@pytest.mark.parametrize("rid", OWNER_STREETS)
+def test_the_162_rides_take_the_owners_streets_in_order(graph, routes, rid):
+    names = {e["id"]: e["roadName"] for e in graph["edges"]}
+    r = {r["id"]: r for r in routes}[rid]
+    ridden = [names[s["edge"]] for s in r["segments"]]
+    ridden = ridden[:len(ridden) // 2 + 1]   # out and back: the way out
+    at = -1
+    for street in OWNER_STREETS[rid]:
+        assert street in ridden[at + 1:], (rid, street, ridden)
+        at = ridden.index(street, at + 1)
 
 
 def test_the_nine_rides_pass_the_owners_places(graph, routes):
@@ -588,6 +616,9 @@ def test_every_real_osm_tree_in_the_chunks_stands(index):
     ("blackfriars-bridge", 531637, 180700, 12.8),
     ("waterloo-bridge", 530837, 180428, 14.8),
     ("kew-bridge", 519002, 177845, 11.4),
+    ("chelsea-bridge", 528568, 177789, 12.31),   # 1.6.2: chelsea-bridge-knightsbridge crosses it
+    ("london-bridge", 532806, 180521, 15.12),    # 1.6.2: south-bank-bank crosses it
+    ("borough-high-street-b", 532743, 180280, 8.39),   # 1.6.2: its approach, past the railway bridge (bridges.GROUND)
 ])
 def test_thames_road_meets_surveyed_crown(graph, edge, east, north, crown):
     pts = next(e["points"] for e in graph["edges"] if e["id"] == edge)
