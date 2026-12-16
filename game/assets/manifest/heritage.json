@@ -332,6 +332,9 @@
   {"name": "tate-britain", "kit_only": true, "site": {"e": 530084.9, "n": 178573.1}},
   {"name": "sis-building", "kit_only": true, "site": {"e": 530325.3, "n": 178147.1}},
   {"name": "millbank-tower", "kit_only": true, "site": {"e": 530204.3, "n": 178683.8}},
-  {"name": "battersea-power-station", "kit_only": true, "site": {"e": 528939.2, "n": 177502.3}}
+  {"name": "battersea-power-station", "kit_only": true, "site": {"e": 528939.2, "n": 177502.3}},
+  {"name": "peter-jones", "kit_only": true, "site": {"e": 527906.8, "n": 178646.5}},
+  {"name": "holy-trinity-sloane-street", "kit_only": true, "site": {"e": 528019.3, "n": 178746.6}},
+  {"name": "cadogan-hall", "kit_only": true, "site": {"e": 528024.6, "n": 178816.1}}
  ]
 }

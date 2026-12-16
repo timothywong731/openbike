@@ -388,6 +388,10 @@ public static class NearbySite
         "osm-32998733" => "sis-building",
         "osm-24553530" or "osm-111633682" => "millbank-tower",
         "osm-4965216" => "battersea-power-station",
+        // 1.6.2 sloane
+        "osm-28682626" => "peter-jones",
+        "osm-223451081" => "holy-trinity-sloane-street",
+        "osm-95437784" => "cadogan-hall",
 
         _ => null
     };
