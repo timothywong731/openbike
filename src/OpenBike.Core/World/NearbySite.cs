@@ -426,6 +426,7 @@ public static class NearbySite
         "osm-8877349" => "former-city-hall",
         "osm-952004363" => "guys-tower",
         "osm-27051948" => "hays-galleria",
+        "osm-256517866" or "osm-256517865" => "ivory-house",
 
         _ => null
     };
