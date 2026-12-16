@@ -410,6 +410,7 @@
   {"name": "boudica-group", "kit_only": true, "site": {"e": 530327.9, "n": 179686.3}},
   {"name": "women-of-world-war-ii", "kit_only": true, "site": {"e": 530153.9, "n": 179955.8}},
   {"name": "guards-crimean-war-memorial", "kit_only": true, "site": {"e": 529690.3, "n": 180369.6}},
-  {"name": "raf-memorial", "kit_only": true, "site": {"e": 530365.8, "n": 180009.5}}
+  {"name": "raf-memorial", "kit_only": true, "site": {"e": 530365.8, "n": 180009.5}},
+  {"name": "battle-of-britain-monument", "kit_only": true, "site": {"e": 530344.9, "n": 179891.8}}
  ]
 }
