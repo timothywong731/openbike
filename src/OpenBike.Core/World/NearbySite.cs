@@ -478,6 +478,7 @@ public static class NearbySite
         "osm-46250966" => "shell-centre",
         "osm-28967337" => "sea-containers-house",
         "osm-25913653" => "hayward-gallery",
+        "osm-171614694" => "news-building",
 
         _ => null
     };
