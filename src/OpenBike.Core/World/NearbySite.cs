@@ -501,6 +501,7 @@ public static class NearbySite
         "osm-559265033" => "wellington-statue",
         "osm-2403931" => "bomber-command-memorial",
         // 1.6.4 cityarch
+        "osm-100684524" => "temple-bar",
         "osm-1244235520" => "paternoster-square-column",
         "osm-27186037" => "pavilion-of-the-fountains",
         // 1.6.4 bridges-river: the Thames bridges no ride crosses, each standing in for its OSM ways on the river span (their chunk ribbons,
@@ -520,7 +521,7 @@ public static class NearbySite
         "osm-717332347" => "22-bishopsgate",
         "osm-96937598" => "heron-tower",
         "osm-150335048" => "willis-building",
-        "osm-702815278" or "osm-665615923" => "100-bishopsgate",
+        "osm-702815278" or "osm-665615923" or "osm-669101328" => "100-bishopsgate",
         "osm-498820075" => "the-scalpel",
         "osm-1136851840" => "8-bishopsgate",
         // 1.6.4 memcentral

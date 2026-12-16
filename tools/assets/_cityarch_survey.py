@@ -1,13 +1,11 @@
-"""The 1.6.4 cityarch survey: tools/assets/_landmark_survey.py, plus the outlines the world chunks do not hold.
+"""The 1.6.4 cityarch survey: tools/assets/_landmark_survey.py, plus explicit OSM outlines.
 
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe tools/assets/_cityarch_survey.py
 
 Writes tools/assets/lm164_cityarch_survey.json. Paternoster Square Column's octagonal base (osm-1244235520) and the Italian Gardens'
-Pavilion of the Fountains (osm-27186037) are chunk buildings and are surveyed as every landmark is. The others are not chunk buildings, so the game draws nothing there today and the models are sited by
-heritage.json alone, as the cenotaph is (no NearbySite arm; their survey entries carry "ways": [] and the OSM element in "osm"):
-- Temple Bar is OSM way 100684524, but a footway runs through its central arch, so worldbuild never extrudes it; its ring below is the
-  way's nodes in BNG (Geofabrik greater-london extract, 2026-12-11);
-- the three memorials are OSM nodes; their outlines are regular polygons about the node, the size of the real base (see each builder).
+Pavilion of the Fountains (osm-27186037) are chunk buildings and are surveyed as every landmark is. Temple Bar uses the original nodes of OSM way 100684524
+in BNG (Geofabrik greater-london extract, 2026-12-11). NearbySite also suppresses the extrusion present in the London chunks.
+The three memorials use regular polygons about their OSM nodes at the size of the real bases (see each builder).
 """
 import math
 import sys
