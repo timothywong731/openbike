@@ -130,6 +130,22 @@ def gable_y(m, v0, v1, u0, u1, eave, ridge, color, ov=.3):
     slab_y(m, [(u0 - ov, eave), (u1 + ov, eave), ((u0 + u1) / 2, ridge)], v0, v1, color)
 
 
+def column(m, x, y, z0, z1, r, color, along_u=True, ionic=True, sides=12):
+    """A classical column from z0 to z1 (abacus top): a square plinth, a moulded base, the shaft with its taper, and an Ionic
+    capital (volutes as a cushion running along u or v) or a Doric/Tuscan one."""
+    from city_landmarks import box, lathe
+    q = r * 1.4
+    box(m, x - q, x + q, y - q, y + q, z0, z0 + .3, color)
+    levels = [(z0 + .3, r * 1.3), (z0 + .5, r * 1.3), (z0 + .55, r * 1.12), (z0 + .75, r * 1.08), (z0 + .8, r), (z1 - .75, r * .86),
+              (z1 - .62, r * .96), (z1 - .45, r * .96)]
+    lathe(m, x, y, levels + ([] if ionic else [(z1 - .2, r * 1.15)]), color, sides)
+    if ionic:
+        a, b = (r * 1.45, r * .95) if along_u else (r * .95, r * 1.45)
+        box(m, x - a, x + a, y - b, y + b, z1 - .58, z1 - .22, color)
+    q = r * 1.22
+    box(m, x - q, x + q, y - q, y + q, z1 - .22, z1, color)
+
+
 def run(name, build, finish, budget=15000):
     """Build one landmark headless and export its GLB."""
     import bpy

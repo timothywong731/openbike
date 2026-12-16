@@ -337,6 +337,7 @@ public static class NearbySite
         // 1.6.2 borough
         "osm-26183417" => "southwark-cathedral",
         "osm-3374550" => "monument",
+        "osm-143415208" => "fishmongers-hall",
 
         _ => null
     };

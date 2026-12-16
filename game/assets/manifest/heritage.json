@@ -289,6 +289,7 @@
   {"name": "outernet", "kit_only": true, "site": {"e": 529871.3, "n": 181296.2}},
   {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
   {"name": "southwark-cathedral", "kit_only": true, "site": {"e": 532684.7, "n": 180306.8}},
-  {"name": "monument", "kit_only": true, "site": {"e": 532925.0, "n": 180760.1}}
+  {"name": "monument", "kit_only": true, "site": {"e": 532925.0, "n": 180760.1}},
+  {"name": "fishmongers-hall", "kit_only": true, "site": {"e": 532807.4, "n": 180668.9}}
  ]
 }
