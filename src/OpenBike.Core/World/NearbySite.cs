@@ -394,6 +394,7 @@ public static class NearbySite
         "osm-95437784" => "cadogan-hall",
         // 1.6.3 stjames
         "osm-545040" => "st-jamess-palace",
+        "osm-161800467" => "marlborough-house",
 
         _ => null
     };
