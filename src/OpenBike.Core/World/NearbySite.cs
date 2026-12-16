@@ -426,6 +426,7 @@ public static class NearbySite
         "osm-23699364" => "kew-standpipe-tower",
         "osm-85472866" => "chelsea-old-church",
         "osm-38338967" or "osm-778240812" => "st-pauls-hammersmith",
+        "osm-35393530" => "holy-trinity-brompton",
 
         _ => null
     };
