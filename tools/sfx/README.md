@@ -91,7 +91,7 @@ Never name a real song, artist, score, label or lyric in a prompt (Music Terms 2
 
 Plan limits: on the owner's Creator plan Eleven Music has a 62-minute monthly generation limit (Music Terms, Exhibit A), shared
 with the credit balance. The 2026-12-15 run generated four areas (westminster, regents-park, kew-richmond, ealing-acton; 26 takes,
-54 minutes, 42,975 credits). The other nine areas' prompts are ready: run `generate` again in the next billing period.
+54 minutes, 42,975 credits). A second run that evening generated three of west-end's six tracks (6.25 minutes, 5,157 credits), which brought the month to about 60 of its 62 minutes. The other eight areas and west-end's last three tracks wait for the next billing period: run `generate` again then.
 
 Terms (ElevenLabs Music Terms, 9 October 2026): paid-plan output is cleared for commercial use with no attribution, except film,
 TV, radio and "Studio Games" (monetised games above the Indie thresholds). Section 4.2 forbids compiling or contributing to a
