@@ -482,6 +482,7 @@ public static class NearbySite
         "osm-150335045" => "st-andrew-undershaft",
         "osm-159646583" => "former-midland-bank",
         "osm-356857428" => "st-vedast-foster-lane",
+        "osm-145692496" => "st-katharine-cree",
 
         _ => null
     };
