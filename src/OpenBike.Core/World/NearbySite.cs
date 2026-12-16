@@ -424,6 +424,7 @@ public static class NearbySite
         "osm-32893368" => "daily-express-building",
         // 1.6.3 regents
         "osm-1185513871" or "osm-1185513872" or "osm-684622787" => "royal-academy-of-music",
+        "osm-684695074" => "planetarium-dome",
 
         _ => null
     };
