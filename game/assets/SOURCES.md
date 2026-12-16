@@ -78,8 +78,9 @@ BNG polygons in `game/assets/music/areas.json`. The raw takes (128 kbps mp3, as 
 - `regents-park/`: Outer Circle Overture, Rose Garden Rondo, Boating Lake Bounce, Nash Terrace Promenade, Primrose Pace, Elegant Escapade
 - `kew-richmond/`: Kew Green Morning, Deer Park Dash, Riverside Meadow Run, Pagoda Breeze, Barnes Bluebell Ride, Richmond Hill Rise
 - `ealing-acton/`: Ealing Common Allegro, Teacups and Tailwinds, Acton Allegretto, Gunnersbury Gallop, Cosy Cadence, Sunday Sonata Sprint
+- `west-end/` (3 of 6, a second run the same evening; the monthly music limit stopped it): Curtain Up on Cranbourn, Neon Stage Door, Soho Spotlight
 
-Not generated yet (their prompts are ready; until then these areas play the general playlist): `city`, `west-end`, `oxford-regent`, `tower-bridge`, `canary-wharf`, `hyde-park`, `south-ken`, `chiswick-hammersmith`, `chelsea-battersea`.
+Not generated yet (their prompts are ready; until then these areas play the general playlist): `city`, `oxford-regent`, `tower-bridge`, `canary-wharf`, `hyde-park`, `south-ken`, `chiswick-hammersmith`, `chelsea-battersea`.
 
 ## Sound effects (`game/assets/sfx/`)
 
