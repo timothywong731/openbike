@@ -336,6 +336,7 @@ public static class NearbySite
 
         // 1.6.2 kensington
         "osm-24436446" => "natural-history-museum",
+        "osm-904705" => "kensington-palace",
 
         _ => null
     };
