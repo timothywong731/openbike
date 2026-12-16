@@ -415,6 +415,7 @@
   {"name": "eleanor-cross", "kit_only": true, "site": {"e": 530199.7, "n": 180500.2}},
   {"name": "charles-i-statue", "kit_only": true, "site": {"e": 530039.0, "n": 180372.9}},
   {"name": "york-water-gate", "kit_only": true, "site": {"e": 530365.9, "n": 180470.7}},
-  {"name": "churchill-statue", "kit_only": true, "site": {"e": 530142.4, "n": 179653.2}}
+  {"name": "churchill-statue", "kit_only": true, "site": {"e": 530142.4, "n": 179653.2}},
+  {"name": "gladstone-memorial", "kit_only": true, "site": {"e": 530934.9, "n": 181023.1}}
  ]
 }
