@@ -396,6 +396,7 @@ public static class NearbySite
         "osm-1020011" => "port-of-london-authority",
         "osm-435775216" => "trinity-house",
         "osm-309413981" => "leadenhall-building",
+        "osm-24348883" => "st-george-in-the-east",
 
         _ => null
     };
