@@ -109,6 +109,13 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-164438919", "blackfriars-station", true)]
     [InlineData("london_p1", "osm-164438920", "blackfriars-station", true)]
     [InlineData("london_p1", "osm-4245075", "waterloo-station", true)]
+    // 1.6.2 westend
+    [InlineData("london_p1", "osm-5022282", "bt-tower", true)]          // the procedural skyline tower gives way to the model
+    [InlineData("london_p1", "osm-39814415", "selfridges", true)]
+    [InlineData("london_p1", "osm-48180840", "liberty", true)]
+    [InlineData("london_p1", "osm-10811256", "broadcasting-house", true)]
+    [InlineData("london_p1", "osm-9261429", "the-langham", true)]
+    [InlineData("london_p1", "osm-65489484", "london-palladium", true)]
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

@@ -376,6 +376,13 @@ public static class NearbySite
         "osm-147969007" or "osm-147968999" or "osm-147969002" or "osm-147969004"
             or "osm-164438911" or "osm-164438912" or "osm-164438919" or "osm-164438920" => "blackfriars-station",
         "osm-4245075" => "waterloo-station",
+        // 1.6.2 westend
+        "osm-5022282" => "bt-tower",
+        "osm-39814415" => "selfridges",
+        "osm-48180840" => "liberty",
+        "osm-10811256" => "broadcasting-house",
+        "osm-9261429" => "the-langham",
+        "osm-65489484" => "london-palladium",
 
         _ => null
     };

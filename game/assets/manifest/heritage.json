@@ -322,6 +322,12 @@
   {"name": "charing-cross-station", "kit_only": true, "site": {"e": 530280.8, "n": 180430.9}},
   {"name": "bush-house", "kit_only": true, "site": {"e": 530751.0, "n": 180993.0}},
   {"name": "blackfriars-station", "kit_only": true, "site": {"e": 531726.4, "n": 180718.3}},
-  {"name": "waterloo-station", "kit_only": true, "site": {"e": 531026.6, "n": 179851.5}}
+  {"name": "waterloo-station", "kit_only": true, "site": {"e": 531026.6, "n": 179851.5}},
+  {"name": "bt-tower", "kit_only": true, "site": {"e": 529225.4, "n": 181922.2}},
+  {"name": "selfridges", "kit_only": true, "site": {"e": 528273.4, "n": 181142.0}},
+  {"name": "liberty", "kit_only": true, "site": {"e": 529158.7, "n": 181074.9}},
+  {"name": "broadcasting-house", "kit_only": true, "site": {"e": 528907.3, "n": 181621.6}},
+  {"name": "the-langham", "kit_only": true, "site": {"e": 528882.8, "n": 181494.0}},
+  {"name": "london-palladium", "kit_only": true, "site": {"e": 529153.2, "n": 181155.5}}
  ]
 }
