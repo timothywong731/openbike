@@ -387,6 +387,12 @@
   {"name": "freemasons-hall", "kit_only": true, "site": {"e": 530489.2, "n": 181246.7}},
   {"name": "australia-house", "kit_only": true, "site": {"e": 530855.0, "n": 181010.1}},
   {"name": "kings-building", "kit_only": true, "site": {"e": 530830.3, "n": 180852.5}},
-  {"name": "india-house", "kit_only": true, "site": {"e": 530681.8, "n": 180963.7}}
+  {"name": "india-house", "kit_only": true, "site": {"e": 530681.8, "n": 180963.7}},
+  {"name": "kew-standpipe-tower", "kit_only": true, "site": {"e": 518815.8, "n": 178028.6}},
+  {"name": "chelsea-old-church", "kit_only": true, "site": {"e": 527098.3, "n": 177595.8}},
+  {"name": "st-pauls-hammersmith", "kit_only": true, "site": {"e": 523293.6, "n": 178440.2}},
+  {"name": "holy-trinity-brompton", "kit_only": true, "site": {"e": 527134.1, "n": 179246.6}},
+  {"name": "albert-hall-mansions", "kit_only": true, "site": {"e": 526685.7, "n": 179624.0}},
+  {"name": "leighton-house", "kit_only": true, "site": {"e": 524827.1, "n": 179271.5}}
  ]
 }

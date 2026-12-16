@@ -452,6 +452,13 @@ public static class NearbySite
         "osm-5987602" => "australia-house",
         "osm-115809009" => "kings-building",
         "osm-25904243" => "india-house",
+        // 1.6.3 kensw
+        "osm-23699364" => "kew-standpipe-tower",
+        "osm-85472866" => "chelsea-old-church",
+        "osm-38338967" or "osm-778240812" => "st-pauls-hammersmith",
+        "osm-35393530" => "holy-trinity-brompton",
+        "osm-5547383" => "albert-hall-mansions",
+        "osm-115594423" => "leighton-house",
 
         _ => null
     };
