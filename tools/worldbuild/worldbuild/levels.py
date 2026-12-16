@@ -57,6 +57,7 @@ with a point in the area's chunks (LiDAR is only cached round the network). (c) 
 LiDAR, OGL v3."""
 import argparse
 import json
+import math
 from pathlib import Path
 
 import numpy as np
@@ -104,6 +105,10 @@ DECK_W, STAIR_W = 3.0, 2.0
 ROAD_DECK_WAYS = {"motorway", "motorway_link", "trunk", "trunk_link", "primary", "primary_link", "secondary", "secondary_link"}
 ROAD_DECK_DEPTH_M = 1.5   # the game's road slab with its edge beams (OpenBike.Core.World.Levels.RoadDeckDepthM)
 ROAD_LANE_M, ROAD_EDGE_M = 3.65, 1.0
+# 1.6.2 bridges: the heritage bridge models that draw their footways (their OSM bridge=yes footways are skipped), each with its half
+# width off bridges.SPANS' axis, over the stations road_structures.MODEL_STATIONS gives it. London Bridge's east footway is mapped as
+# its own ways, 16-20.5 m off the axis.
+MODEL_WALKS = {"london-bridge": 21.0}
 
 
 def _r(v):
@@ -294,8 +299,22 @@ def _deck_line(tags, pts, closed):
     return None
 
 
+def _on_model(s):
+    """Which samples lie on a MODEL_WALKS bridge model."""
+    from .bridges import SPANS
+    from .road_structures import MODEL_STATIONS
+    s, out = np.asarray(s, float).reshape(-1, 2), np.zeros(len(s), bool)
+    for k, half in MODEL_WALKS.items():
+        e, n, bearing, _ = SPANS[k]
+        b, (lo, hi) = math.radians(bearing), MODEL_STATIONS[k]
+        dx, dy = s[:, 0] - e, s[:, 1] - n
+        along, side = dx * math.sin(b) + dy * math.cos(b), dx * math.cos(b) - dy * math.sin(b)
+        out |= (np.abs(side) < half) & (along >= lo) & (along <= hi)
+    return out
+
+
 def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings, water=None):
-    out, lines, beside, short, wet = [], [], 0, 0, 0
+    out, lines, beside, short, wet, modelled = [], [], 0, 0, 0, 0
     bridge_roads = [LineString(pts) for tags, pts, _, _ in ways
                     if tags.get("bridge", "no") != "no" and tags.get("highway") and tags["highway"] not in DECK_WAYS]
     bridges = STRtree(bridge_roads) if bridge_roads else None
@@ -315,6 +334,9 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings, water=None)
         if tags.get("man_made") == "bridge" and any(Polygon(pts).contains(l.interpolate(.5, normalized=True)) for l in lines):
             continue   # its footway is the deck already
         d, s = _samples(line)
+        if not road_deck and _on_model(s).mean() > 0.5:
+            modelled += 1   # 1.6.2 bridges: the model draws it
+            continue
         own = roads.at(s, OWN_DECK_M, sample_dtm)[0]
         if (own <= OWN_DECK_M).mean() > 0.5:
             continue
@@ -350,7 +372,7 @@ def _decks(ways, sample_dtm, sample_dsm, roads, excluded, buildings, water=None)
         out.append(deck)
     print(f"{beside} bridge footways take their ridden road's heights (R30)")
     print(f"{sum(d.get('kind') == 'road' for d in out)} road decks (flyovers); skipped {wet} road bridges over water")
-    print(f"skipped {short} deck candidates shorter than {SHORT_M} m")
+    print(f"skipped {short} deck candidates shorter than {SHORT_M} m and {modelled} on a bridge model that draws its footways")
     return out, lines
 
 

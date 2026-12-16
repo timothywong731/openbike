@@ -96,7 +96,8 @@ def test_elevated_runs_need_the_ground_to_fall_both_sides():
 def test_fitted_masks_the_serpentine_bridge_but_not_its_neighbours():
     assert rs.fitted([(526919.5, 180172.8)]).all()
     assert not rs.fitted([(527015.0, 180225.0)], modelled=True).any()
-    assert rs.fitted([(528568.145, 177789.165)], modelled=True).all()   # 1.6.2 bridges: Chelsea Bridge is a heritage model
+    assert rs.fitted([(528568.145, 177789.165), (532806, 180521)], modelled=True).all()   # 1.6.2 bridges: Chelsea and London Bridges are heritage models
+    assert not rs.fitted([(532764.7, 180310.0)], modelled=True).any()   # London Bridge's model stops at Duke Street Hill: Borough High Street's deck
 
 
 @pytest.mark.skipif(not (OUT / "road_structures.json").exists(), reason="london_p1 not built")
