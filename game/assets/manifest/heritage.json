@@ -365,6 +365,7 @@
   {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
   {"name": "theatre-royal-haymarket", "kit_only": true, "site": {"e": 529784.3, "n": 180510.5}},
   {"name": "his-majestys-theatre", "kit_only": true, "site": {"e": 529735.7, "n": 180454.5}},
-  {"name": "st-jamess-piccadilly", "kit_only": true, "site": {"e": 529411.8, "n": 180503.8}}
+  {"name": "st-jamess-piccadilly", "kit_only": true, "site": {"e": 529411.8, "n": 180503.8}},
+  {"name": "royal-institution", "kit_only": true, "site": {"e": 529010.0, "n": 180622.0}}
  ]
 }
