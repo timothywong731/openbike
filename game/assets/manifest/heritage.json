@@ -409,6 +409,7 @@
   {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}},
   {"name": "wellington-statue", "kit_only": true, "site": {"e": 528401.1, "n": 179841.7}},
   {"name": "bomber-command-memorial", "kit_only": true, "site": {"e": 528569.5, "n": 179887.0}},
-  {"name": "machine-gun-corps-memorial", "kit_only": true, "site": {"e": 528449.3, "n": 179871.7}}
+  {"name": "machine-gun-corps-memorial", "kit_only": true, "site": {"e": 528449.3, "n": 179871.7}},
+  {"name": "australian-war-memorial", "kit_only": true, "site": {"e": 528399.4, "n": 179749.9}}
  ]
 }
