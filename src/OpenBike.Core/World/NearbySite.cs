@@ -498,6 +498,13 @@ public static class NearbySite
         "osm-117008110" => "royal-college-of-organists",
         "osm-154306055" => "one-hyde-park",
 
+        // 1.6.4 citycluster
+        "osm-717332347" => "22-bishopsgate",
+        "osm-96937598" => "heron-tower",
+        "osm-150335048" => "willis-building",
+        "osm-702815278" or "osm-665615923" => "100-bishopsgate",
+        "osm-498820075" => "the-scalpel",
+        "osm-1136851840" => "8-bishopsgate",
         _ => null
     };
 

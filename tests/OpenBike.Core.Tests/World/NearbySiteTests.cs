@@ -240,6 +240,14 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-438951124", "darwin-building", true)]   // the college block under the 1.6.4 model
     [InlineData("london_p1", "osm-117008110", "royal-college-of-organists", true)]   // the former college under the 1.6.4 model
     [InlineData("london_p1", "osm-154306055", "one-hyde-park", true)]   // the four pavilions under the 1.6.4 model
+    // 1.6.4 citycluster
+    [InlineData("london_p1", "osm-717332347", "22-bishopsgate", true)]   // the tower under the 1.6.4 model
+    [InlineData("london_p1", "osm-96937598", "heron-tower", true)]   // the tower under the 1.6.4 model
+    [InlineData("london_p1", "osm-150335048", "willis-building", true)]   // the tower under the 1.6.4 model
+    [InlineData("london_p1", "osm-702815278", "100-bishopsgate", true)]   // the site and its tower under one 1.6.4 model
+    [InlineData("london_p1", "osm-665615923", "100-bishopsgate", true)]
+    [InlineData("london_p1", "osm-498820075", "the-scalpel", true)]   // the tower under the 1.6.4 model
+    [InlineData("london_p1", "osm-1136851840", "8-bishopsgate", true)]   // the tower under the 1.6.4 model
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

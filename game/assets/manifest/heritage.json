@@ -426,6 +426,12 @@
   {"name": "st-george-wharf-tower", "kit_only": true, "site": {"e": 530079.4, "n": 177893.2}},
   {"name": "darwin-building", "kit_only": true, "site": {"e": 526498.8, "n": 179613.9}},
   {"name": "royal-college-of-organists", "kit_only": true, "site": {"e": 526527.4, "n": 179559.5}},
-  {"name": "one-hyde-park", "kit_only": true, "site": {"e": 527716.0, "n": 179730.9}}
+  {"name": "one-hyde-park", "kit_only": true, "site": {"e": 527716.0, "n": 179730.9}},
+  {"name": "22-bishopsgate", "kit_only": true, "site": {"e": 533116.1, "n": 181241.4}},
+  {"name": "heron-tower", "kit_only": true, "site": {"e": 533255.6, "n": 181447.7}},
+  {"name": "willis-building", "kit_only": true, "site": {"e": 533224.1, "n": 181066.6}},
+  {"name": "100-bishopsgate", "kit_only": true, "site": {"e": 533245.0, "n": 181376.1}},
+  {"name": "the-scalpel", "kit_only": true, "site": {"e": 533255.4, "n": 181113.6}},
+  {"name": "8-bishopsgate", "kit_only": true, "site": {"e": 533086.5, "n": 181173.7}}
  ]
 }
