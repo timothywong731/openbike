@@ -395,6 +395,7 @@ public static class NearbySite
         // 1.6.3 stjames
         "osm-545040" => "st-jamess-palace",
         "osm-161800467" => "marlborough-house",
+        "osm-157534204" => "reform-club",
 
         _ => null
     };

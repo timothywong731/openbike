@@ -82,7 +82,7 @@ public class HeritageSiteTests
         using var tcrFile = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/palace_tottenham_court_road_survey.json")));
         var tcr = tcrFile.RootElement.EnumerateObject().Count(m => sites.Any(s => s.Name == m.Name));   // W5 palace-tottenham-court-road
         Assert.Equal(15, tcr);
-        var lm162 = 5 + 5 + 7 + 6 + 6 + 6 + 6 + 4 + 3 + 2 + 2;   // 1.6.2 landmark groups (southbank, then each merged group's count; bridges last)
+        var lm162 = 5 + 5 + 7 + 6 + 6 + 6 + 6 + 4 + 3 + 2 + 3;   // 1.6.2 landmark groups (southbank, then each merged group's count; bridges last)
         // base (58: W4 added three wharf levels heroes, 1.5 the Old Admiralty, 1.6 the Piccadilly Circus screen) + richmond + albert-bridge + wharf + districts + barnes + ealing + albert-hall + chelsea-bridge-palace + acton-west + palace-limehouse + palace-tottenham-court-road
         Assert.Equal(58 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr + lm162, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
