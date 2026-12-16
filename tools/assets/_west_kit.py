@@ -25,6 +25,7 @@ kit.TONES |= {
     "w-tyre": "6f6b6c",         # Michelin House's tyre forms, mid grey (darker reads as glass)
     "w-tile-blue": "7f9bb8",    # its tile panels, abstract
     "w-tile-ochre": "d0a650",
+    "w-niche": "c4bcae",        # the Peace Pagoda's niche backs
 }
 
 
