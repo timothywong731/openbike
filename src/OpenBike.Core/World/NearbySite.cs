@@ -338,6 +338,7 @@ public static class NearbySite
         "osm-147249460" => "royal-court-theatre",
         "osm-5317958" => "duke-of-yorks-hq",
         "osm-146130119" => "harvey-nichols",
+        "osm-41211136" => "st-pauls-knightsbridge",
 
         _ => null
     };

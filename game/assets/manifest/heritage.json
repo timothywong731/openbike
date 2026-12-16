@@ -290,6 +290,7 @@
   {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
   {"name": "royal-court-theatre", "kit_only": true, "site": {"e": 528086.6, "n": 178679.8}},
   {"name": "duke-of-yorks-hq", "kit_only": true, "site": {"e": 527928.2, "n": 178465.6}},
-  {"name": "harvey-nichols", "kit_only": true, "site": {"e": 527830.3, "n": 179678.3}}
+  {"name": "harvey-nichols", "kit_only": true, "site": {"e": 527830.3, "n": 179678.3}},
+  {"name": "st-pauls-knightsbridge", "kit_only": true, "site": {"e": 528112.1, "n": 179671.3}}
  ]
 }

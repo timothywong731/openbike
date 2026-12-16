@@ -119,6 +119,21 @@ def window(m, x, z, w, h, arch=0, trim="c-portland", reveal=.2, y=0.0):
     m.finishes[-1] = ("c-glass", True)
 
 
+def lancet(m, x, z, w, h, trim="c-portland", reveal=.2, y=0.0, n=4):
+    """A pointed (equilateral) arched window, as civic.opening: a surround standing `reveal` proud of the wall at y, its chamfered
+    inner face stepping back to the pane on the Heritage Window material. z is the sill, h the height to the apex."""
+    from city_landmarks import pointed
+
+    def course(d, depth):
+        a, b, zs, top = x - w / 2 + d, x + w / 2 - d, z + h - w * .87, z + h - d
+        arch = pointed(a, b, zs, max(top, zs + (b - a) / 2 + .01), n)
+        return [(u, y - depth, v) for u, v in [(a, z + d), (b, z + d), (b, zs)] + arch[::-1] + [(a, zs)]]
+    rings = [course(0, -.09), course(0, reveal), course(min(.14, w * .12), .055)]
+    k = len(rings[0])
+    m.profile(rings, [trim] * (2 * k + 1) + ["c-glass"])
+    m.finishes[-1] = ("c-glass", True)
+
+
 def row(L, pitch, margin=1.0):
     """Centres of windows pitch apart along an edge of length L (edge frame: x from -L/2), clear of the ends by margin."""
     n = int((L - 2 * margin) // pitch)
