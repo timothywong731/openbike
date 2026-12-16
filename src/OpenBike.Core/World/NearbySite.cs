@@ -474,6 +474,8 @@ public static class NearbySite
         "osm-33721672" => "royal-opera-house",
         "osm-633369346" => "covent-garden-market",
         "osm-81071485" => "theatre-royal-drury-lane",
+        // 1.6.4 cityarch
+        "osm-1244235520" => "paternoster-square-column",
 
         _ => null
     };
