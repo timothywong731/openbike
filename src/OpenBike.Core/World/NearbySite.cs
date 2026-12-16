@@ -477,6 +477,7 @@ public static class NearbySite
         // 1.6.4 southbank2
         "osm-46250966" => "shell-centre",
         "osm-28967337" => "sea-containers-house",
+        "osm-25913653" => "hayward-gallery",
 
         _ => null
     };

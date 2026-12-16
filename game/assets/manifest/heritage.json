@@ -408,6 +408,7 @@
   {"name": "covent-garden-market", "kit_only": true, "site": {"e": 530368.5, "n": 180899.5}},
   {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}},
   {"name": "shell-centre", "kit_only": true, "site": {"e": 530801.9, "n": 179997.1}},
-  {"name": "sea-containers-house", "kit_only": true, "site": {"e": 531485.6, "n": 180527.4}}
+  {"name": "sea-containers-house", "kit_only": true, "site": {"e": 531485.6, "n": 180527.4}},
+  {"name": "hayward-gallery", "kit_only": true, "site": {"e": 530886.6, "n": 180265.7}}
  ]
 }
