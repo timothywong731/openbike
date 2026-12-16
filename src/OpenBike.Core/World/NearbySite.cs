@@ -426,6 +426,7 @@ public static class NearbySite
         "osm-3850933" => "st-helens-bishopsgate",
         "osm-1924304" => "custom-house",
         "osm-166431059" => "tower-42",
+        "osm-146986837" => "st-bartholomews-gatehouse",
 
         _ => null
     };
