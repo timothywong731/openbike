@@ -93,6 +93,25 @@ def hip(m, ring, z0, z1, inset, color):
     solid(m, [[(x, y, z0) for x, y in ring], [(x, y, z1) for x, y in top]], color)
 
 
+def scaled_solid(m, quad, levels, color):
+    """A solid of rings: the plan polygon scaled about its centroid by s at each (z, s) level (a square dome, a spire, a cap)."""
+    from city_landmarks import solid
+    cx, cy = sum(p[0] for p in quad) / len(quad), sum(p[1] for p in quad) / len(quad)
+    solid(m, [[(cx + s * (x - cx), cy + s * (y - cy), z) for x, y in quad] for z, s in levels], color)
+
+
+def corner_quad(a, corner, b, da, db, inset=.1):
+    """The plan of a corner pavilion: a parallelogram in the corner between the edges towards a and towards b, da and db along them,
+    held `inset` inside both faces."""
+    ua = ((a[0] - corner[0]) / math.dist(a, corner), (a[1] - corner[1]) / math.dist(a, corner))
+    ub = ((b[0] - corner[0]) / math.dist(b, corner), (b[1] - corner[1]) / math.dist(b, corner))
+    p0 = (corner[0] + (ua[0] + ub[0]) * inset * 1.4, corner[1] + (ua[1] + ub[1]) * inset * 1.4)
+    p1 = (p0[0] + ua[0] * da, p0[1] + ua[1] * da)
+    p3 = (p0[0] + ub[0] * db, p0[1] + ub[1] * db)
+    quad = [p0, p3, (p1[0] + p3[0] - p0[0], p1[1] + p3[1] - p0[1]), p1]
+    return quad if area(quad) > 0 else quad[::-1]
+
+
 def window(m, x, z, w, h, arch=0, trim="c-portland", reveal=.2, y=0.0):
     """civic.opening: a surround standing `reveal` proud of the wall at y, the pane set back in it on the Heritage Window material."""
     from civic import opening

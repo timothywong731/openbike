@@ -337,6 +337,7 @@ public static class NearbySite
         // 1.6.2 chelsea
         "osm-147249460" => "royal-court-theatre",
         "osm-5317958" => "duke-of-yorks-hq",
+        "osm-146130119" => "harvey-nichols",
 
         _ => null
     };
