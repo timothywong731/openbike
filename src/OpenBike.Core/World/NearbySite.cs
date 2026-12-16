@@ -395,6 +395,7 @@ public static class NearbySite
         // 1.6.3 fleet
         "osm-2335557" => "royal-courts-of-justice",
         "osm-25904232" => "st-clement-danes",
+        "osm-25904245" => "st-mary-le-strand",
 
         _ => null
     };
