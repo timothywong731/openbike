@@ -203,8 +203,10 @@ public partial class ChunkStreamer : Node3D {
     var d = _dir + c.Id + "/";
     var json = Godot.FileAccess.GetFileAsString(d + "world.json");
     var w = WorldData.Parse(json);
-    if (_kit.Levels.RoadDeckWays.Count > 0) // a flyover's way is the road deck LevelsDressing draws: its ground ribbon, marks and kit go
-      w = w with { Roads = [.. w.Roads.Where(r => r.Rideable || !_kit.Levels.RoadDeckWays.Contains(RoadMarks.WayId(r.Id)))] };
+    // a flyover's way is the road deck LevelsDressing draws, and a heritage bridge no ride crosses draws its own ways (1.6.4
+    // bridges-river: NearbySite): their ground ribbons, marks and kit go
+    w = w with { Roads = [.. w.Roads.Where(r => r.Rideable || !_kit.Levels.RoadDeckWays.Contains(RoadMarks.WayId(r.Id))
+      && !NearbySite.Replaces(w.Area, RoadMarks.WayId(r.Id), _kit.Heritage))] };
     var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(d + w.Terrain.File), w.Terrain);
     var lc = Godot.FileAccess.GetFileAsBytes(d + w.Landcover.File);
     if (lc.Length != w.Terrain.Cols * w.Terrain.Rows) throw new ArgumentException($"landcover is {lc.Length} bytes, not {w.Terrain.Cols}x{w.Terrain.Rows}");
@@ -213,6 +215,7 @@ public partial class ChunkStreamer : Node3D {
     Check(); WorldLoader.Ground(steps, w, hm, lc, _kit);
     Check(); RoadMarks.Chunk(steps, w, hm, lc, _edges, c, _kit);
     var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
+    paths = [.. paths.Where(f => !NearbySite.Replaces(w.Area, RoadMarks.WayId(f.Id[(f.Id.LastIndexOf('/') + 1)..]), _kit.Heritage))]; // nobody walks its river level
     _models.TryAdd(c.Id, SceneryBuilder.Models(w, _kit));
     var (cx, cz) = (int.Parse(c.Id.Split('_')[0]), int.Parse(c.Id.Split('_')[1]));
     var models = _ix.Chunks.Where(n => n.Id.Split('_') is [var x, var z] && Math.Abs(int.Parse(x) - cx) <= 1 && Math.Abs(int.Parse(z) - cz) <= 1)

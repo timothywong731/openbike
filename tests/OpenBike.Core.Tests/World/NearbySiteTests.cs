@@ -248,6 +248,61 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-665615923", "100-bishopsgate", true)]
     [InlineData("london_p1", "osm-498820075", "the-scalpel", true)]   // the tower under the 1.6.4 model
     [InlineData("london_p1", "osm-1136851840", "8-bishopsgate", true)]   // the tower under the 1.6.4 model
+    // 1.6.4 memcentral
+    [InlineData("london_p1", "osm-231879495", "boudica-group", false)]   // an artwork area, not a chunk building: sited, replaces nothing
+    [InlineData("london_p1", "osm-297183679", "women-of-world-war-ii", false)]   // on the island, not a chunk building: sited, replaces nothing
+    [InlineData("london_p1", "osm-572758808", "guards-crimean-war-memorial", true)]   // the memorial's outline under the 1.6.4 model
+    [InlineData("london_p1", "osm-n25507033", "raf-memorial", false)]   // an OSM node: sited, replaces nothing
+    [InlineData("london_p1", "osm-n25507034", "battle-of-britain-monument", false)]   // an OSM node: sited, replaces nothing
+    [InlineData("london_p1", "osm-n10969212579", "eleanor-cross", false)]   // an OSM node in the station forecourt: sited, replaces nothing
+    [InlineData("london_p1", "osm-267214563", "charles-i-statue", false)]   // the pedestal on its island, not a chunk building: sited, replaces nothing
+    [InlineData("london_p1", "osm-1184091184", "york-water-gate", true)]   // the gate's outline under the 1.6.4 model
+    [InlineData("london_p1", "osm-n347142989", "churchill-statue", false)]   // an OSM node: sited, replaces nothing
+    [InlineData("london_p1", "osm-n1928917133", "gladstone-memorial", false)]   // an OSM node: sited, replaces nothing
+    // 1.6.4 memwest
+    [InlineData("london_p1", "osm-559265033", "wellington-statue", true)]   // the dais under the 1.6.4 model
+    [InlineData("london_p1", "osm-2403931", "bomber-command-memorial", true)]   // the OSM outline under the 1.6.4 model
+    // 1.6.4 cityarch
+    [InlineData("london_p1", "osm-1244235520", "paternoster-square-column", true)]   // the column's octagonal base
+    [InlineData("london_p1", "osm-27186037", "pavilion-of-the-fountains", true)]
+    // 1.6.4 bridges-river: the river span's ways, left out (ribbons, footpaths, levels decks) only when the bridge's GLB is there
+    [InlineData("london_p1", "osm-201619353", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1070252761", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-119724182", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1358467398", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1227359387", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1409636119", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-1417638424", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-378460901", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-683608887", "lambeth-bridge", true)]
+    [InlineData("london_p1", "osm-749336136", "vauxhall-bridge", true)]
+    [InlineData("london_p1", "osm-742204207", "vauxhall-bridge", true)]
+    [InlineData("london_p1", "osm-742204209", "vauxhall-bridge", true)]
+    [InlineData("london_p1", "osm-742204210", "vauxhall-bridge", true)]
+    [InlineData("london_p1", "osm-1083956949", "vauxhall-bridge", true)]
+    [InlineData("london_p1", "osm-23017704", "battersea-bridge", true)]
+    [InlineData("london_p1", "osm-536788085", "battersea-bridge", true)]
+    [InlineData("london_p1", "osm-536788089", "battersea-bridge", true)]
+    [InlineData("london_p1", "osm-7225371", "millennium-bridge", true)]
+    [InlineData("london_p1", "osm-7225360", "millennium-bridge", true)]
+    [InlineData("london_p1", "osm-7225364", "millennium-bridge", true)]
+    [InlineData("london_p1", "osm-3713268", "millennium-bridge", true)]
+    [InlineData("london_p1", "osm-7225356", "millennium-bridge", true)]
+    [InlineData("london_p1", "osm-739664513", "putney-bridge", true)]
+    [InlineData("london_p1", "osm-739664512", "putney-bridge", true)]
+    [InlineData("london_p1", "osm-739664511", "putney-bridge", true)]
+    [InlineData("london_p1", "osm-1443360236", "putney-bridge", true)]
+    [InlineData("london_p1", "osm-220100006", "putney-bridge", true)]
+    [InlineData("london_p1", "osm-292718364", "putney-bridge", true)]
+    [InlineData("london_p1", "osm-292718369", "putney-bridge", true)]
+    [InlineData("london_p1", "osm-22957506", "richmond-bridge", true)]
+    [InlineData("london_p1", "osm-2700151", "southwark-bridge", true)]
+    [InlineData("london_p1", "osm-290644470", "southwark-bridge", true)]
+    [InlineData("london_p1", "osm-290644472", "southwark-bridge", true)]
+    [InlineData("london_p1", "osm-1555346830", "southwark-bridge", true)]
+    [InlineData("london_p1", "osm-1555346833", "southwark-bridge", true)]
+    [InlineData("london_p1", "osm-4254123", "golden-jubilee-bridges", true)]
+    [InlineData("london_p1", "osm-4254120", "golden-jubilee-bridges", true)]
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

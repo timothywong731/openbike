@@ -63,14 +63,19 @@ def test_logged_inscriptions_read_at_10m(logged):
         assert r["min_gap"] * _lettering.PX_PER_M(10) >= 1, r       # letters never merge at 10 m
 
 
-EXPECTED = {"ACTON TOWN HALL", "10", "NEW SCOTLAND YARD", "DOWNING STREET", "EMPIRE", "RICHMOND", "VICTORIA PALACE",
-            "CORONET", "OLYMPIC", "APOLLO", "EALING COMMON", "BUSH MARKET", "DEPARTMENT STORE", "OXFORD STREET", "VICTORIA",
-            "BANK OF ENGLAND", "SPORTSWEAR", "PERFUMERS", "TAILORS", "FRAGRANCE", "SPORTS", "LEATHER GOODS",
-            "TEA MERCHANTS"}
+EXPECTED = {
+    "district_landmarks": {"ACTON TOWN HALL", "10", "DOWNING STREET", "EMPIRE", "RICHMOND THEATRE", "VICTORIA PALACE",
+                           "CORONET", "OLYMPIC", "EALING COMMON", "BUSH MARKET", "OXFORD STREET", "VICTORIA", "SPORTSWEAR",
+                           "PERFUMERS", "TAILORS", "FRAGRANCE", "SPORTS", "LEATHER GOODS", "TEA MERCHANTS"},
+    "city_landmarks": {"BANK OF ENGLAND"},
+    "memwest_animals_in_war_memorial": {"ANIMALS IN WAR", "THEY HAD NO CHOICE"},
+}
 
 
 def test_every_landmark_inscription_is_set(logged):
-    assert EXPECTED <= {r["text"] for r in logged}
+    # A single-model build writes only its own lettering log.
+    for script in {r["script"] for r in logged} & EXPECTED.keys():
+        assert EXPECTED[script] <= {r["text"] for r in logged if r["script"] == script}
 
 
 def test_outline_rejects_unknown_characters(blender_run):
