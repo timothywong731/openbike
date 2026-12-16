@@ -467,6 +467,13 @@ public static class NearbySite
         "osm-25445915" or "osm-946492563" or "osm-946492562" => "wellington-barracks",
         "osm-26637290" => "guards-chapel",
         "osm-8244903" => "qeii-centre",
+        // 1.6.3 covent
+        "osm-5485985" or "osm-369231406" => "whitehall-court",
+        "osm-78595" => "shell-mex-house",
+        "osm-173544229" => "st-pauls-covent-garden",
+        "osm-33721672" => "royal-opera-house",
+        "osm-633369346" => "covent-garden-market",
+        "osm-81071485" => "theatre-royal-drury-lane",
 
         _ => null
     };

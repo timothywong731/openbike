@@ -400,6 +400,12 @@
   {"name": "institute-of-directors", "kit_only": true, "site": {"e": 529761.1, "n": 180349.4}},
   {"name": "wellington-barracks", "kit_only": true, "site": {"e": 529368.5, "n": 179535.4}},
   {"name": "guards-chapel", "kit_only": true, "site": {"e": 529522.6, "n": 179585.4}},
-  {"name": "qeii-centre", "kit_only": true, "site": {"e": 529967.8, "n": 179612.1}}
+  {"name": "qeii-centre", "kit_only": true, "site": {"e": 529967.8, "n": 179612.1}},
+  {"name": "whitehall-court", "kit_only": true, "site": {"e": 530293.5, "n": 180191.1}},
+  {"name": "shell-mex-house", "kit_only": true, "site": {"e": 530477.4, "n": 180644.7}},
+  {"name": "st-pauls-covent-garden", "kit_only": true, "site": {"e": 530301.5, "n": 180848.9}},
+  {"name": "royal-opera-house", "kit_only": true, "site": {"e": 530379.7, "n": 180994.8}},
+  {"name": "covent-garden-market", "kit_only": true, "site": {"e": 530368.5, "n": 180899.5}},
+  {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}}
  ]
 }
