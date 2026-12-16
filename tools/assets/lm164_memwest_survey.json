@@ -193,6 +193,41 @@
   "wall": "limestone",
   "ways": []
  },
+ "new-zealand-war-memorial": {
+  "bearing": 0.0,
+  "eaves": 17.6,
+  "grade": null,
+  "ground": 17.12,
+  "ground_min": 15.82,
+  "levels": 1,
+  "nhle": null,
+  "osm": "node 260278473",
+  "outline": [
+   [
+    9.31,
+    3.28
+   ],
+   [
+    3.3,
+    9.29
+   ],
+   [
+    -9.28,
+    -3.3
+   ],
+   [
+    -3.27,
+    -9.31
+   ]
+  ],
+  "site": [
+   528488.1,
+   179857.5
+  ],
+  "top": 18.72,
+  "wall": "granite",
+  "ways": []
+ },
  "wellington-statue": {
   "bearing": 0.0,
   "eaves": 17.54,
