@@ -394,6 +394,7 @@ public static class NearbySite
         "osm-95437784" => "cadogan-hall",
         // 1.6.3 west
         "osm-640554759" => "design-museum",
+        "osm-11833610" => "michelin-house",
 
         _ => null
     };

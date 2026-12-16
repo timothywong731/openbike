@@ -22,6 +22,9 @@ kit.TONES |= {
     "w-concrete": "c9c3b6",
     "w-purple-brick": "a8584a",  # Hammersmith's red-purple brick, held lighter than #5a3b30
     "w-slate-green": "8a9488",  # a weathered green slate
+    "w-tyre": "6f6b6c",         # Michelin House's tyre forms, mid grey (darker reads as glass)
+    "w-tile-blue": "7f9bb8",    # its tile panels, abstract
+    "w-tile-ochre": "d0a650",
 }
 
 
