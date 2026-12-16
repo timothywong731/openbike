@@ -363,6 +363,7 @@
   {"name": "st-mary-le-strand", "kit_only": true, "site": {"e": 530775.5, "n": 180932.3}},
   {"name": "st-brides", "kit_only": true, "site": {"e": 531558.0, "n": 181127.1}},
   {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
-  {"name": "whitehall-court", "kit_only": true, "site": {"e": 530293.5, "n": 180191.1}}
+  {"name": "whitehall-court", "kit_only": true, "site": {"e": 530293.5, "n": 180191.1}},
+  {"name": "shell-mex-house", "kit_only": true, "site": {"e": 530477.4, "n": 180644.7}}
  ]
 }
