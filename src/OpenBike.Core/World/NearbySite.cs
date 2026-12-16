@@ -340,6 +340,7 @@ public static class NearbySite
         "osm-48180840" => "liberty",
         "osm-10811256" => "broadcasting-house",
         "osm-9261429" => "the-langham",
+        "osm-65489484" => "london-palladium",
 
         _ => null
     };

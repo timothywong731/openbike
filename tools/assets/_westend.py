@@ -187,27 +187,3 @@ def gable(m, a, d, n, u0, u1, z, rise, w0, w1, face, roof):
     b = [P(u0, w1, z), P(u1, w1, z), P(um, w1, z + rise)]
     convex(m, [f, b, [f[0], f[1], b[1], b[0]], [f[1], f[2], b[2], b[1]], [f[2], f[0], b[0], b[2]]], [face, roof, roof, roof, roof])
 
-
-def inset(ring, d, step=.25):
-    """A CCW ring moved d inward in small steps, an edge that would turn over collapsed into its midpoint as it goes (a poor man's
-    straight skeleton, for roofs over outlines whose short steps fold a plain offset)."""
-    ring = list(ring)
-    done = 0.0
-    while done < d - 1e-9:
-        h = min(step, d - done)
-        new = offset(ring, -h)
-        keep = []
-        for i in range(len(ring)):
-            j = (i + 1) % len(ring)
-            a, b, A, B = ring[i], ring[j], new[i], new[j]
-            if (B[0] - A[0]) * (b[0] - a[0]) + (B[1] - A[1]) * (b[1] - a[1]) <= .05 * math.dist(a, b) ** 2 or math.dist(A, B) < .1:
-                keep.append(j)   # edge i turns over: its end merges into its start
-        if keep and len(ring) - len(keep) >= 3:
-            for j in keep:
-                i = (j - 1) % len(ring)
-                new[i] = ((new[i][0] + new[j][0]) / 2, (new[i][1] + new[j][1]) / 2)
-            new = [p for k, p in enumerate(new) if k not in set(keep)]
-            ring = [p for k, p in enumerate(ring) if k not in set(keep)]
-            continue   # redo this step from the reduced ring
-        ring, done = new, done + h
-    return ring
