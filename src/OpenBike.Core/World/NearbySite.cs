@@ -427,6 +427,7 @@ public static class NearbySite
         "osm-28416499" => "freemasons-hall",
         "osm-5987602" => "australia-house",
         "osm-115809009" => "kings-building",
+        "osm-25904243" => "india-house",
 
         _ => null
     };
