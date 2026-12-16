@@ -477,6 +477,7 @@ public static class NearbySite
         // 1.6.4 memcentral
         "osm-572758808" => "guards-crimean-war-memorial",
 
+        "osm-1184091184" => "york-water-gate",
         _ => null
     };
 

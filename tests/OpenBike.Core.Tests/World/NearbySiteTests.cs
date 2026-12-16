@@ -223,6 +223,7 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-n25507034", "battle-of-britain-monument", false)]   // an OSM node: sited, replaces nothing
     [InlineData("london_p1", "osm-n10969212579", "eleanor-cross", false)]   // an OSM node in the station forecourt: sited, replaces nothing
     [InlineData("london_p1", "osm-267214563", "charles-i-statue", false)]   // the pedestal on its island, not a chunk building: sited, replaces nothing
+    [InlineData("london_p1", "osm-1184091184", "york-water-gate", true)]   // the gate's outline under the 1.6.4 model
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));
