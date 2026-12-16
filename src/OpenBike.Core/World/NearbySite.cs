@@ -505,6 +505,10 @@ public static class NearbySite
         "osm-702815278" or "osm-665615923" => "100-bishopsgate",
         "osm-498820075" => "the-scalpel",
         "osm-1136851840" => "8-bishopsgate",
+        // 1.6.4 memcentral
+        "osm-572758808" => "guards-crimean-war-memorial",
+
+        "osm-1184091184" => "york-water-gate",
         _ => null
     };
 

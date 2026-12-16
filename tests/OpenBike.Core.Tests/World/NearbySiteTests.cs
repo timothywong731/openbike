@@ -248,6 +248,17 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-665615923", "100-bishopsgate", true)]
     [InlineData("london_p1", "osm-498820075", "the-scalpel", true)]   // the tower under the 1.6.4 model
     [InlineData("london_p1", "osm-1136851840", "8-bishopsgate", true)]   // the tower under the 1.6.4 model
+    // 1.6.4 memcentral
+    [InlineData("london_p1", "osm-231879495", "boudica-group", false)]   // an artwork area, not a chunk building: sited, replaces nothing
+    [InlineData("london_p1", "osm-297183679", "women-of-world-war-ii", false)]   // on the island, not a chunk building: sited, replaces nothing
+    [InlineData("london_p1", "osm-572758808", "guards-crimean-war-memorial", true)]   // the memorial's outline under the 1.6.4 model
+    [InlineData("london_p1", "osm-n25507033", "raf-memorial", false)]   // an OSM node: sited, replaces nothing
+    [InlineData("london_p1", "osm-n25507034", "battle-of-britain-monument", false)]   // an OSM node: sited, replaces nothing
+    [InlineData("london_p1", "osm-n10969212579", "eleanor-cross", false)]   // an OSM node in the station forecourt: sited, replaces nothing
+    [InlineData("london_p1", "osm-267214563", "charles-i-statue", false)]   // the pedestal on its island, not a chunk building: sited, replaces nothing
+    [InlineData("london_p1", "osm-1184091184", "york-water-gate", true)]   // the gate's outline under the 1.6.4 model
+    [InlineData("london_p1", "osm-n347142989", "churchill-statue", false)]   // an OSM node: sited, replaces nothing
+    [InlineData("london_p1", "osm-n1928917133", "gladstone-memorial", false)]   // an OSM node: sited, replaces nothing
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));
