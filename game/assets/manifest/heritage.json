@@ -338,6 +338,7 @@
   {"name": "cadogan-hall", "kit_only": true, "site": {"e": 528024.6, "n": 178816.1}},
   {"name": "chelsea-bridge", "kit_only": true, "site": {"e": 528568.145, "n": 177789.165}},
   {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}},
-  {"name": "royal-courts-of-justice", "kit_only": true, "site": {"e": 531027.3, "n": 181164.0}}
+  {"name": "royal-courts-of-justice", "kit_only": true, "site": {"e": 531027.3, "n": 181164.0}},
+  {"name": "st-clement-danes", "kit_only": true, "site": {"e": 530981.2, "n": 181041.4}}
  ]
 }

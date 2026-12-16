@@ -394,6 +394,7 @@ public static class NearbySite
         "osm-95437784" => "cadogan-hall",
         // 1.6.3 fleet
         "osm-2335557" => "royal-courts-of-justice",
+        "osm-25904232" => "st-clement-danes",
 
         _ => null
     };
