@@ -425,6 +425,7 @@ public static class NearbySite
         // 1.6.3 bankside
         "osm-8877349" => "former-city-hall",
         "osm-952004363" => "guys-tower",
+        "osm-27051948" => "hays-galleria",
 
         _ => null
     };
