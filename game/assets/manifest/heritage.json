@@ -292,6 +292,7 @@
   {"name": "kensington-palace", "kit_only": true, "site": {"e": 525847.8, "n": 180021.7}},
   {"name": "albert-memorial", "kit_only": true, "site": {"e": 526580.3, "n": 179739.0}},
   {"name": "science-museum", "kit_only": true, "site": {"e": 526706.0, "n": 179171.6}},
-  {"name": "queens-tower", "kit_only": true, "site": {"e": 526647.2, "n": 179287.8}}
+  {"name": "queens-tower", "kit_only": true, "site": {"e": 526647.2, "n": 179287.8}},
+  {"name": "royal-college-of-music", "kit_only": true, "site": {"e": 526628.2, "n": 179435.6}}
  ]
 }
