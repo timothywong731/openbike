@@ -424,6 +424,7 @@ public static class NearbySite
         "osm-32893368" => "daily-express-building",
         // 1.6.3 kensw
         "osm-23699364" => "kew-standpipe-tower",
+        "osm-85472866" => "chelsea-old-church",
 
         _ => null
     };
