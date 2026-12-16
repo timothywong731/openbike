@@ -17,6 +17,7 @@ from city_landmarks import pointed, solid   # noqa: E402  (city_landmarks import
 
 SURVEY = HERE / "lm162_borough_survey.json"
 GLASS = "bk-glass"
+PANE = .012
 
 
 def survey(name):
@@ -59,14 +60,15 @@ def shape(kind, a, b, z0, z1, d=0.0, n=4):
 def window(m, o, ang, w, z0, z1, kind="round", frame="stone", fw=.18, proud=.12, depth=.1, pane=GLASS, n=4, lights=1,
            sill=True):
     """A recessed window in one solid: a frame fw wide standing proud of the wall, its reveal returning depth behind the wall face,
-    and the pane at the back (GLASS: the Heritage Window glazing; another colour for a door leaf or a blind panel). lights > 1
-    adds stone mullions."""
+    and the pane at the back (GLASS: the Heritage Window glazing; another colour for a door leaf or a blind panel). The walls are
+    solid, so the pane stands PANE (1.2 cm) proud of the wall face, recessed behind the frame's front by proud - PANE: behind the
+    face it would be hidden by the wall. lights > 1 adds stone mullions."""
     c, s = math.cos(ang), math.sin(ang)
     pt = lambda a, nn, z: (o[0] + nn * c - a * s, o[1] + nn * s + a * c, z)
     a, b = -w / 2, w / 2
     outer, inner = shape(kind, a, b, z0, z1, fw, n), shape(kind, a, b, z0, z1, 0, n)
     rings = [[pt(x, -depth - .03, z) for x, z in outer], [pt(x, proud, z) for x, z in outer],
-             [pt(x, proud, z) for x, z in inner], [pt(x, -depth, z) for x, z in inner]]
+             [pt(x, proud, z) for x, z in inner], [pt(x, PANE, z) for x, z in inner]]
     solid(m, rings, [frame] * (1 + 3 * len(outer)) + [pane])
     if pane == GLASS:
         m.finishes[-1] = (GLASS, True)

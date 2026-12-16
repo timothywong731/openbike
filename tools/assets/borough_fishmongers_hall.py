@@ -53,7 +53,7 @@ def tiers(m, o, ang, at, rows, kind="square", frame=SHADE):
     for a in at:
         p = (o[0] - a * s, o[1] + a * c)
         for z0, z1, w in rows:
-            window(m, p, ang, w, z0, z1, kind, frame, fw=.2, proud=.1, depth=.14)
+            window(m, p, ang, w, z0, z1, kind, frame, fw=.2, proud=.18, depth=.14)
 
 
 def build(p):
