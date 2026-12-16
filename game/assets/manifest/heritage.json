@@ -365,6 +365,7 @@
   {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
   {"name": "lancaster-house", "kit_only": true, "site": {"e": 529253.0, "n": 179962.2}},
   {"name": "clarence-house", "kit_only": true, "site": {"e": 529300.0, "n": 179982.4}},
-  {"name": "carlton-house-terrace-west", "kit_only": true, "site": {"e": 529688.1, "n": 180189.0}}
+  {"name": "carlton-house-terrace-west", "kit_only": true, "site": {"e": 529688.1, "n": 180189.0}},
+  {"name": "institute-of-directors", "kit_only": true, "site": {"e": 529761.1, "n": 180349.4}}
  ]
 }

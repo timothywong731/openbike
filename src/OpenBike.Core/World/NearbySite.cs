@@ -426,6 +426,7 @@ public static class NearbySite
         "osm-4266524" => "lancaster-house",
         "osm-54478457" => "clarence-house",
         "osm-4266528" => "carlton-house-terrace-west",
+        "osm-38446590" => "institute-of-directors",
 
         _ => null
     };
