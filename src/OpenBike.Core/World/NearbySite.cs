@@ -386,6 +386,7 @@ public static class NearbySite
         // 1.6.2 millbank
         "osm-24553580" => "tate-britain",
         "osm-32998733" => "sis-building",
+        "osm-24553530" or "osm-111633682" => "millbank-tower",
 
         _ => null
     };

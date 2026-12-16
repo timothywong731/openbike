@@ -12,9 +12,32 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from _borough_kit import GLASS, column, door, feat, gable_x, gable_y, plinth, rect, to_uv, turn, window   # noqa: E402,F401
+from _borough_kit import GLASS, column, door, feat, gable_x, gable_y, plinth, rect, to_uv, triangulate, turn, window   # noqa: E402,F401
 
 SURVEY = json.loads((HERE / "lm162_millbank_survey.json").read_text(encoding="utf-8"))
+
+
+def prism(m, rings, segs, bottom, top):
+    """A closed solid through CCW rings of equal length, bottom to top (segs[i]: the finish between rings i and i+1), its caps
+    ear-clipped (the terraces' rings are concave)."""
+    n, base = len(rings[0]), len(m.verts)
+    tris = triangulate([p[:2] for p in rings[0]])
+    m.verts.extend(p for r in rings for p in r)
+    top0 = (len(rings) - 1) * n
+    faces = [(base + c, base + b, base + a) for a, b, c in tris]
+    fin = [bottom] * len(tris)
+    for k in range(len(rings) - 1):
+        s = base + k * n
+        faces += [(s + i, s + (i + 1) % n, s + n + (i + 1) % n, s + n + i) for i in range(n)]
+        fin += [segs[k]] * n
+    faces += [(base + top0 + a, base + top0 + b, base + top0 + c) for a, b, c in tris]
+    fin += [top] * len(tris)
+    m.faces.extend(faces)
+    m.finishes.extend(fin)
+
+
+def at(ring, z):
+    return [(x, y, z) for x, y in ring]
 
 
 def run(name, build, finish, budget=15000):

@@ -20,8 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _borough_kit import triangulate   # noqa: E402
-from _millbank import run   # noqa: E402
+from _millbank import at, prism, run   # noqa: E402
 from _southbank import offset   # noqa: E402
 from urban import KitMesh   # noqa: E402
 
@@ -38,29 +37,6 @@ TH = math.radians(22.0)
 TOWERS = ((-5.0, -11.5, 3.6), (9.5, -13.0, 3.6))     # the twin towers: centre x, y and half width in the building's grid
 TOWER_TOP, CROWN, MAST_TOP = 59.5, 62.6, 66.6
 
-
-
-def prism(m, rings, segs, bottom, top):
-    """A closed solid through CCW rings of equal length, bottom to top (segs[i]: the finish between rings i and i+1), its caps
-    ear-clipped (the terraces' rings are concave)."""
-    n, base = len(rings[0]), len(m.verts)
-    tris = triangulate([p[:2] for p in rings[0]])
-    m.verts.extend(p for r in rings for p in r)
-    top0 = (len(rings) - 1) * n
-    faces = [(base + c, base + b, base + a) for a, b, c in tris]
-    fin = [bottom] * len(tris)
-    for k in range(len(rings) - 1):
-        s = base + k * n
-        faces += [(s + i, s + (i + 1) % n, s + n + (i + 1) % n, s + n + i) for i in range(n)]
-        fin += [segs[k]] * n
-    faces += [(base + top0 + a, base + top0 + b, base + top0 + c) for a, b, c in tris]
-    fin += [top] * len(tris)
-    m.faces.extend(faces)
-    m.finishes.extend(fin)
-
-
-def at(ring, z):
-    return [(x, y, z) for x, y in ring]
 
 
 def tier(m, ring, z0, floor, zt, top=GREEN):
