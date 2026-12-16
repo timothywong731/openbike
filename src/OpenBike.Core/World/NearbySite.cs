@@ -425,6 +425,7 @@ public static class NearbySite
         // 1.6.3 haymarket
         "osm-153661824" => "theatre-royal-haymarket",
         "osm-143641503" => "his-majestys-theatre",
+        "osm-96237011" => "st-jamess-piccadilly",
 
         _ => null
     };
