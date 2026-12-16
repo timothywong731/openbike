@@ -481,6 +481,7 @@ public static class NearbySite
         "osm-150335048" => "willis-building",
         "osm-702815278" or "osm-665615923" => "100-bishopsgate",
         "osm-498820075" => "the-scalpel",
+        "osm-1136851840" => "8-bishopsgate",
         _ => null
     };
 
