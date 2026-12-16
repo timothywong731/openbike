@@ -478,6 +478,7 @@ public static class NearbySite
         "osm-184057015" => "st-george-wharf-tower",
         "osm-438951124" => "darwin-building",
         "osm-117008110" => "royal-college-of-organists",
+        "osm-154306055" => "one-hyde-park",
 
         _ => null
     };
