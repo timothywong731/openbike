@@ -67,6 +67,41 @@
    2403931
   ]
  },
+ "machine-gun-corps-memorial": {
+  "bearing": 0.0,
+  "eaves": 16.4,
+  "grade": null,
+  "ground": 16.15,
+  "ground_min": 16.09,
+  "levels": 1,
+  "nhle": null,
+  "osm": "way 185555774",
+  "outline": [
+   [
+    -3.4,
+    1.7
+   ],
+   [
+    -3.43,
+    -1.55
+   ],
+   [
+    3.33,
+    -1.6
+   ],
+   [
+    3.35,
+    1.65
+   ]
+  ],
+  "site": [
+   528449.3,
+   179871.7
+  ],
+  "top": 19.21,
+  "wall": "limestone",
+  "ways": []
+ },
  "wellington-statue": {
   "bearing": 0.0,
   "eaves": 17.54,
