@@ -63,7 +63,7 @@ def window(m, axis, face, out, c, w, z0, z1, surround, lights=2, transoms=1, ris
             box(m, n0, n1, s0, s1, h0, h1, surround)
     for i in range(1, lights):
         s = a + w * i / lights
-        bar(s - .06, s + .06, z0 + .03, zs + .25 * (z1 - zs))
+        bar(s - .06, s + .06, z0 + .03, zs + .25 * (z1 - zs) if arch else z1 + .07)
     for j in range(1, transoms + 1):
         zt = z0 + (zs - z0) * j / (transoms + 1)
         bar(a + .05, b - .05, zt - .06, zt + .06, -.04, .075)
