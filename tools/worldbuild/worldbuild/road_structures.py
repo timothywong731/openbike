@@ -296,7 +296,11 @@ def across(sample, xy, half=ACROSS_M, k=SURF_N):
 
 # The Serpentine Bridge (route_landmarks' frame, as UrbanDressing's): its road rides West Carriage Drive's fill and its masonry is a model
 SERPENTINE = (526919.5, 180172.8, 90 - 64.9, [(-69, 0), (63, 0)])
-MODELLED = {"tower-bridge", "westminster-bridge", "hammersmith-bridge", "albert-bridge"}   # SPANS the game draws as heritage models
+MODELLED = {"tower-bridge", "westminster-bridge", "hammersmith-bridge", "albert-bridge",   # SPANS the game draws as heritage models
+            "chelsea-bridge", "london-bridge"}   # 1.6.2 bridges
+# 1.6.2 bridges: the stations a model covers where it stops short of its knots' 40 m margins. London Bridge's model starts at the Duke
+# Street Hill junction: Borough High Street and Duke Street Hill keep their own decks up to it.
+MODEL_STATIONS = {"london-bridge": (-209, 216)}
 
 
 def fitted(pts, modelled=False):
@@ -305,12 +309,13 @@ def fitted(pts, modelled=False):
     from .bridges import SPANS
     p = np.asarray(pts, float).reshape(-1, 2)
     out = np.zeros(len(p), bool)
-    spans = [v for k, v in SPANS.items() if not modelled or k in MODELLED] + [SERPENTINE]
-    for e, n, bearing, knots in spans:
+    spans = [(k, v) for k, v in SPANS.items() if not modelled or k in MODELLED] + [("serpentine", SERPENTINE)]
+    for k, (e, n, bearing, knots) in spans:
+        lo, hi = MODEL_STATIONS[k] if modelled and k in MODEL_STATIONS else (knots[0][0] - 40, knots[-1][0] + 40)
         b = math.radians(bearing)
         dx, dy = p[:, 0] - e, p[:, 1] - n
         along, side = dx * math.sin(b) + dy * math.cos(b), dx * math.cos(b) - dy * math.sin(b)
-        out |= (np.abs(side) < 14) & (along >= knots[0][0] - 40) & (along <= knots[-1][0] + 40)
+        out |= (np.abs(side) < 14) & (along >= lo) & (along <= hi)
     return out
 
 
