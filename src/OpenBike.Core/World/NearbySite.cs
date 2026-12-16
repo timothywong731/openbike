@@ -425,6 +425,7 @@ public static class NearbySite
         // 1.6.3 regents
         "osm-1185513871" or "osm-1185513872" or "osm-684622787" => "royal-academy-of-music",
         "osm-684695074" => "planetarium-dome",
+        "osm-24168098" => "st-johns-wood-church",
 
         _ => null
     };

@@ -364,6 +364,7 @@
   {"name": "st-brides", "kit_only": true, "site": {"e": 531558.0, "n": 181127.1}},
   {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
   {"name": "royal-academy-of-music", "kit_only": true, "site": {"e": 528334.7, "n": 182123.5}},
-  {"name": "planetarium-dome", "kit_only": true, "site": {"e": 528096.7, "n": 182055.8}}
+  {"name": "planetarium-dome", "kit_only": true, "site": {"e": 528096.7, "n": 182055.8}},
+  {"name": "st-johns-wood-church", "kit_only": true, "site": {"e": 527145.9, "n": 182887.1}}
  ]
 }
