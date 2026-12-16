@@ -1,5 +1,6 @@
-"""Shared by the 1.6.2 hero bridges (bridges_chelsea_bridge.py, bridges_london_bridge.py): the ridden road's heights along a
-bridges.SPANS frame, sweeps that follow them, and the export. Local x runs across the span (east of the bearing), y along it, z m OD.
+"""Shared by the hero bridges (1.6.2: bridges_chelsea_bridge.py, bridges_london_bridge.py; 1.6.4: Waterloo, Blackfriars and Kew
+Bridges): the ridden road's heights along a bridges.SPANS frame, sweeps that follow them, arch barrels, and the export. Local x runs
+across the span (east of the bearing), y along it, z m OD.
 
 The deck follows the graph's own road (game/world_data/london_p1/graph.json), not the SPANS knots alone: bridges.fit_decks feathers
 the knots onto each approach over 40 m, so off the knots' ends the road runs up to 0.5 m under them. Reading the road keeps the
@@ -42,8 +43,25 @@ def sweep(m, stations, road, x0, x1, z0, z1, colour, lo, hi, inset=0.0):
     [lo + inset, hi - inset]. A distinct inset per piece keeps the end caps of overlapping pieces off one plane."""
     at = lambda v, y: v(y) if callable(v) else v
     ys = np.unique(np.clip(stations, lo + inset, hi - inset))
-    solid(m, [[(x, y, road(y) + at(z, y)) for x, z in ((x0, at(z0, y)), (x1, at(z0, y)), (x1, at(z1, y)), (x0, at(z1, y)))]
-              for y in ys], colour)
+    solid(m, [[(at(x, y), y, road(y) + at(z, y)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))] for y in ys], colour)
+
+
+def arch(a, b, spring, crown, elliptic=False):
+    """soffit(y): an arch's underside from its springing at stations a and b (height spring, m OD) to crown at mid span, segmental
+    (a parabola, close to a flat segment) or elliptic."""
+    def soffit(y):
+        t = min(1.0, abs(2 * (y - a) / (b - a) - 1))
+        return spring + (crown - spring) * (math.sqrt(1 - t * t) if elliptic else 1 - t * t)
+    return soffit
+
+
+def vault(m, ys, lower, upper, x0, x1, colour, flat=False):
+    """A solid between heights lower(y) and upper(y) (m OD) over the stations ys, from x0 to x1 across (numbers or functions of y):
+    an arch's barrel from its soffit up into the deck, or the ring along its face. flat: the top is straight between the ends (a
+    barrel's top, buried in the slab), so its section has no run of nearly collinear points."""
+    at = lambda v, y: v(y) if callable(v) else v
+    section = [(y, lower(y)) for y in ys] + [(y, upper(y)) for y in (ys[::-1] if not flat else (ys[-1], ys[0]))]
+    solid(m, [[(at(x, y), y, z) for y, z in section] for x in (x0, x1)], colour)
 
 
 def build(name, make, finish, budget=15000):
@@ -56,4 +74,4 @@ def build(name, make, finish, budget=15000):
     export(name, make(), budget, SPANS[name][2])
 
 
-__all__ = ["SPANS", "KitMesh", "TOP", "ridden", "sweep", "build", "lathe", "rod", "solid"]
+__all__ = ["SPANS", "KitMesh", "TOP", "ridden", "sweep", "arch", "vault", "build", "lathe", "rod", "solid"]

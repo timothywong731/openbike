@@ -37,6 +37,12 @@ SURVEY = {
     # 1.6.2 bridges: the tops of the towers' gilt galleons (the LiDAR's tower tops are 16.1-16.6 m over the deck)
     "chelsea-bridge": (528568.145, 177789.165, 28.75),
     "london-bridge": (532806, 180521, 16.26),   # its parapets' coping at the crown
+    "pavilion-of-the-fountains": (526703.3, 180690.9, 28.54),
+    "italian-gardens-fountains": (526710.8, 180646.2, 18.36),
+    # 1.6.4 bridges-ridden
+    "waterloo-bridge": (530837, 180428, 16.07),   # its parapets' coping at the crown
+    "blackfriars-bridge": (531637, 180700, 13.97),
+    "kew-bridge": (519002, 177845, 12.56),
 }
 
 
@@ -93,7 +99,10 @@ GRAPH = ROOT / "game/world_data/london_p1/graph.json"
 
 @pytest.mark.skipif(not GRAPH.exists(), reason="london_p1 not built")
 @pytest.mark.parametrize("name, edges", [("chelsea-bridge", {"chelsea-bridge"}),
-                                         ("london-bridge", {"london-bridge", "king-william-street-b"})])
+                                         ("london-bridge", {"london-bridge", "king-william-street-b"}),
+                                         ("waterloo-bridge", {"waterloo-bridge"}),
+                                         ("blackfriars-bridge", {"blackfriars-bridge"}),
+                                         ("kew-bridge", {"kew-bridge"})])   # 1.6.4 bridges-ridden
 def test_hero_bridge_deck_is_the_ridden_road(name, edges):
     """Along the ridden road over the bridge the model's top surface lies just under the ribbon (the road + 0.15 m) at the centreline
     and 1.9 m either side, so there is no gap under the ride and nothing of the model stands in the lane."""

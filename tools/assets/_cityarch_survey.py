@@ -2,8 +2,8 @@
 
 D:/Repositories/openbike/tools/worldbuild/.venv/Scripts/python.exe tools/assets/_cityarch_survey.py
 
-Writes tools/assets/lm164_cityarch_survey.json. Paternoster Square Column's octagonal base is a chunk building (osm-1244235520) and is
-surveyed as every landmark is. The others are not chunk buildings, so the game draws nothing there today and the models are sited by
+Writes tools/assets/lm164_cityarch_survey.json. Paternoster Square Column's octagonal base (osm-1244235520) and the Italian Gardens'
+Pavilion of the Fountains (osm-27186037) are chunk buildings and are surveyed as every landmark is. The others are not chunk buildings, so the game draws nothing there today and the models are sited by
 heritage.json alone, as the cenotaph is (no NearbySite arm; their survey entries carry "ways": [] and the OSM element in "osm"):
 - Temple Bar is OSM way 100684524, but a footway runs through its central arch, so worldbuild never extrudes it; its ring below is the
   way's nodes in BNG (Geofabrik greater-london extract, 2026-12-11);
@@ -47,6 +47,7 @@ def _footprints(world, ids):
 def main():
     ls._footprints = _footprints
     ls.main([WAVE, "paternoster-square-column=1244235520:limestone", "--route", "royal-exchange"])
+    ls.main([WAVE, "pavilion-of-the-fountains=27186037:limestone", "--route", "trafalgar-three-parks"])
     for name, (_, _, route) in EXTRA.items():
         ls.main([WAVE, f"{name}=osm-{name}:limestone", "--route", route])
     path = ls.HERE / f"{WAVE}_survey.json"

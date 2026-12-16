@@ -106,9 +106,12 @@ ROAD_DECK_WAYS = {"motorway", "motorway_link", "trunk", "trunk_link", "primary",
 ROAD_DECK_DEPTH_M = 1.5   # the game's road slab with its edge beams (OpenBike.Core.World.Levels.RoadDeckDepthM)
 ROAD_LANE_M, ROAD_EDGE_M = 3.65, 1.0
 # 1.6.2 bridges: the heritage bridge models that draw their footways (their OSM bridge=yes footways are skipped), each with its half
-# width off bridges.SPANS' axis, over the stations road_structures.MODEL_STATIONS gives it. London Bridge's east footway is mapped as
-# its own ways, 16-20.5 m off the axis.
-MODEL_WALKS = {"london-bridge": 21.0}
+# width off its middle (m across bridges.SPANS' axis at station 0, and per metre along it), over the stations
+# road_structures.model_stations gives it. London Bridge's east footway is mapped as its own ways, 16-20.5 m off the axis.
+MODEL_WALKS = {"london-bridge": (21.0, 0.0, 0.0),
+               "waterloo-bridge": (13.5, -4.2, -.0215),   # the west footway and cycle track, the deck skewed
+               "blackfriars-bridge": (17.5, 8.55, 0.0),
+               "kew-bridge": (9.5, .65, 0.0)}
 
 
 def _r(v):
@@ -302,14 +305,14 @@ def _deck_line(tags, pts, closed):
 def _on_model(s):
     """Which samples lie on a MODEL_WALKS bridge model."""
     from .bridges import SPANS
-    from .road_structures import MODEL_STATIONS
+    from .road_structures import model_stations
     s, out = np.asarray(s, float).reshape(-1, 2), np.zeros(len(s), bool)
-    for k, half in MODEL_WALKS.items():
-        e, n, bearing, _ = SPANS[k]
-        b, (lo, hi) = math.radians(bearing), MODEL_STATIONS[k]
+    for k, (half, mid, skew) in MODEL_WALKS.items():
+        e, n, bearing, knots = SPANS[k]
+        b, (lo, hi) = math.radians(bearing), model_stations(k, knots)
         dx, dy = s[:, 0] - e, s[:, 1] - n
         along, side = dx * math.sin(b) + dy * math.cos(b), dx * math.cos(b) - dy * math.sin(b)
-        out |= (np.abs(side) < half) & (along >= lo) & (along <= hi)
+        out |= (np.abs(side - mid - skew * along) < half) & (along >= lo) & (along <= hi)
     return out
 
 

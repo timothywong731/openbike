@@ -133,6 +133,42 @@
    1244235520
   ]
  },
+ "pavilion-of-the-fountains": {
+  "bearing": 348.746,
+  "eaves": 22.2,
+  "grade": null,
+  "ground": 16.25,
+  "ground_min": 15.56,
+  "levels": 2,
+  "nhle": null,
+  "outline": [
+   [
+    -6.225,
+    -5.868
+   ],
+   [
+    5.982,
+    -6.217
+   ],
+   [
+    6.311,
+    5.943
+   ],
+   [
+    -5.888,
+    6.28
+   ]
+  ],
+  "site": [
+   526703.3,
+   180690.9
+  ],
+  "top": 28.45,
+  "wall": "limestone",
+  "ways": [
+   27186037
+  ]
+ },
  "seven-dials-pillar": {
   "bearing": 304.641,
   "eaves": 24.09,

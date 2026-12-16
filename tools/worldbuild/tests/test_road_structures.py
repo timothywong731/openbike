@@ -98,6 +98,9 @@ def test_fitted_masks_the_serpentine_bridge_but_not_its_neighbours():
     assert not rs.fitted([(527015.0, 180225.0)], modelled=True).any()
     assert rs.fitted([(528568.145, 177789.165), (532806, 180521)], modelled=True).all()   # 1.6.2 bridges: Chelsea and London Bridges are heritage models
     assert not rs.fitted([(532764.7, 180310.0)], modelled=True).any()   # London Bridge's model stops at Duke Street Hill: Borough High Street's deck
+    assert rs.fitted([(531637, 180700), (519002, 177670)], modelled=True).all()   # Blackfriars and Kew's long south approach
+    assert not rs.fitted([(531637, 180850), (519002, 177660)], modelled=True).any()   # beyond the abutments
+    assert rs.fitted([(530837, 180428), (530689.5, 180662.8)], modelled=True).all()   # 1.6.4 bridges-ridden: Waterloo Bridge, over the Embankment
 
 
 @pytest.mark.skipif(not (OUT / "road_structures.json").exists(), reason="london_p1 not built")
@@ -113,6 +116,14 @@ def test_layer_keeps_the_lane_rule():
         assert not len(tree.query(geom, predicate="dwithin", distance=rs.LANE_M)), ln[0]
     for s in d["spans"]:
         assert s["walls"] >= rs.LANE_M and s["soffit"] - max(p[2] for p in s["line"]) >= rs.SPAN_CLEAR_M
+
+
+@pytest.mark.skipif(not (OUT / "road_structures.json").exists(), reason="london_p1 not built")
+def test_no_generic_span_under_a_bridge_model():
+    """1.6.4 bridges-ridden: a heritage bridge model's arch spans the road under it (Waterloo Bridge's north arch over the Embankment),
+    so the layer draws no generic structure over the road there."""
+    d = json.loads((OUT / "road_structures.json").read_text(encoding="utf-8"))
+    assert not [s["id"] for s in d["spans"] if rs.fitted([s["line"][len(s["line"]) // 2][:2]], modelled=True).any()]
 
 
 @pytest.mark.skipif(not (OUT / "graph.json").exists(), reason="london_p1 not built")

@@ -297,10 +297,16 @@ def across(sample, xy, half=ACROSS_M, k=SURF_N):
 # The Serpentine Bridge (route_landmarks' frame, as UrbanDressing's): its road rides West Carriage Drive's fill and its masonry is a model
 SERPENTINE = (526919.5, 180172.8, 90 - 64.9, [(-69, 0), (63, 0)])
 MODELLED = {"tower-bridge", "westminster-bridge", "hammersmith-bridge", "albert-bridge",   # SPANS the game draws as heritage models
-            "chelsea-bridge", "london-bridge"}   # 1.6.2 bridges
+            "chelsea-bridge", "london-bridge",   # 1.6.2 bridges
+            "waterloo-bridge", "blackfriars-bridge", "kew-bridge"}   # 1.6.4 bridges-ridden
 # 1.6.2 bridges: the stations a model covers where it stops short of its knots' 40 m margins. London Bridge's model starts at the Duke
 # Street Hill junction: Borough High Street and Duke Street Hill keep their own decks up to it.
-MODEL_STATIONS = {"london-bridge": (-209, 216)}
+MODEL_STATIONS = {"london-bridge": (-209, 216), "blackfriars-bridge": (-157, 140), "kew-bridge": (-179, 128)}
+
+
+def model_stations(k, knots):
+    """The stations along a SPANS axis that its heritage model covers: MODEL_STATIONS, else its knots and 40 m either side."""
+    return MODEL_STATIONS.get(k, (knots[0][0] - 40, knots[-1][0] + 40))
 
 
 def fitted(pts, modelled=False):
@@ -311,7 +317,7 @@ def fitted(pts, modelled=False):
     out = np.zeros(len(p), bool)
     spans = [(k, v) for k, v in SPANS.items() if not modelled or k in MODELLED] + [("serpentine", SERPENTINE)]
     for k, (e, n, bearing, knots) in spans:
-        lo, hi = MODEL_STATIONS[k] if modelled and k in MODEL_STATIONS else (knots[0][0] - 40, knots[-1][0] + 40)
+        lo, hi = model_stations(k, knots) if modelled else (knots[0][0] - 40, knots[-1][0] + 40)
         b = math.radians(bearing)
         dx, dy = p[:, 0] - e, p[:, 1] - n
         along, side = dx * math.sin(b) + dy * math.cos(b), dx * math.cos(b) - dy * math.sin(b)
@@ -686,8 +692,8 @@ def build_layer(area, wd, raw, log=print):
             hits.append(((a + b) // 2, "railway", None))
         taken = np.zeros(n, bool)
         for k, kind, way in hits:
-            if taken[k] or on_deck[k]:
-                continue
+            if taken[k] or on_deck[k] or modelled[k]:
+                continue   # (modelled: the structure over the road is a heritage bridge model, whose arch spans it: 1.6.4 bridges-ridden)
             gap = r["surf"] - h
             if not np.isfinite(gap[k]) or gap[k] < SPAN_CLEAR_M:
                 continue

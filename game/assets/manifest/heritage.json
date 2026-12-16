@@ -454,6 +454,25 @@
   {"name": "little-ben", "kit_only": true, "site": {"e": 529027.1, "n": 179137.2}},
   {"name": "seven-dials-pillar", "kit_only": true, "site": {"e": 530066.3, "n": 181090.4}},
   {"name": "lambeth-bridge", "kit_only": true, "site": {"e": 530397.5, "n": 178960.2}},
-  {"name": "vauxhall-bridge", "kit_only": true, "site": {"e": 530140.1, "n": 178178.78}}
+  {"name": "vauxhall-bridge", "kit_only": true, "site": {"e": 530140.1, "n": 178178.78}},
+  {"name": "battersea-bridge", "kit_only": true, "site": {"e": 527001.6, "n": 177374.75}},
+  {"name": "millennium-bridge", "kit_only": true, "site": {"e": 532053.9, "n": 180676.95}},
+  {"name": "putney-bridge", "kit_only": true, "site": {"e": 524230.95, "n": 175734.15}},
+  {"name": "richmond-bridge", "kit_only": true, "site": {"e": 517715.55, "n": 174512.8}},
+  {"name": "southwark-bridge", "kit_only": true, "site": {"e": 532365.0, "n": 180602.4}},
+  {"name": "animals-in-war-memorial", "kit_only": true, "site": {"e": 527955.4, "n": 180733.6}},
+  {"name": "pavilion-of-the-fountains", "kit_only": true, "site": {"e": 526703.3, "n": 180690.9}},
+  {"name": "waterloo-bridge", "kit_only": true, "site": {"e": 530837, "n": 180428}},
+  {"name": "blackfriars-bridge", "kit_only": true, "site": {"e": 531637, "n": 180700}},
+  {"name": "kew-bridge", "kit_only": true, "site": {"e": 519002, "n": 177845}},
+  {"name": "hungerford-bridge", "kit_only": true, "site": {"e": 530577.31, "n": 180243.85}},
+  {"name": "golden-jubilee-bridges", "kit_only": true, "site": {"e": 530577.31, "n": 180243.85}},
+  {"name": "seven-july-memorial", "kit_only": true, "site": {"e": 528299.6, "n": 180178.1}},
+  {"name": "queen-elizabeth-gate", "kit_only": true, "site": {"e": 528332.6, "n": 179970.5}},
+  {"name": "cavalry-memorial", "kit_only": true, "site": {"e": 528119.9, "n": 180026.1}},
+  {"name": "physical-energy", "kit_only": true, "site": {"e": 526524.8, "n": 180220.9}},
+  {"name": "speke-monument", "kit_only": true, "site": {"e": 526459.6, "n": 180468.6}},
+  {"name": "buxton-memorial-fountain", "kit_only": true, "site": {"e": 530272.9, "n": 179132.2}},
+  {"name": "italian-gardens-fountains", "kit_only": true, "site": {"e": 526710.8, "n": 180646.2}}
  ]
 }

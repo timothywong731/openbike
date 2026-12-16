@@ -992,3 +992,73 @@ carriageway with footways either side, parapets renewed late in the 20th century
 downstream, Pomeroy's upstream, each with an attribute), painted burgundy and orange with blue and white trim. The deck rises from
 8.4 m OD at the banks to 11.1 m (LiDAR). The 24 m overall width, the springing, the open spandrels' standards, the solid parapet and
 the figures' size and pose (stylised, not portraits of the sculptures) are estimated.
+
+**Battersea Bridge** (battersea-bridge): OSM ways 23017704 (carriageway), 536788085 and 536788089 (footways); the four piers'
+stations and widths from the gaps OSM leaves for them in the river's polygon. [Historic England list entry 1080752](https://historicengland.org.uk/listing/the-list/list-entry/1080752)
+(Grade II), read on [britishlistedbuildings.co.uk](https://britishlistedbuildings.co.uk/101080752-battersea-bridge-chelsea-riverside-ward):
+Bazalgette, 1890; five spans of unequal radii rising to a central apex; stone cutwaters with channelled rustication, each carrying a
+stone pilaster to the road; wrought-iron spans with ribbed outer margins and iron spandrel panels; a cornice along the road line, a
+stone pedestal over each pilaster and an iron balustrade of coupled colonnettes between them. The deck rises from 7.2 m OD at the banks
+to 11.2 m at the apex (LiDAR). The springing, the 13 m width, the balustrade's rhythm, the lamps on the pedestals and the green and gold
+paint are estimated; the foliage on the spandrel panels is left plain.
+
+**The Millennium Bridge** (millennium-bridge): OSM ways 7225371 (the deck), 7225360 and 7225364 (the Bankside landing's ramps), 3713268
+and 7225356 (their ends). The [Wikipedia article](https://en.wikipedia.org/wiki/Millennium_Bridge,_London) (read): 325 m long, sections
+of 81, 144 and 108 m, an aluminium deck 4 m wide on two river piers, eight cables below the deck's level pulling against the banks
+(a very shallow profile). The deck runs from 7.6 m OD on the Bankside landing to 14.2 m by the north pier and lands at 11.3 m at the
+north end (LiDAR, smoothed over 36 m to drop its lamps). The piers' stations (laid from the north end by the spans), the V-shaped arms
+over them, the transverse arms every 8 m, the cables' sag (drawn as one bundle a side) and the balustrade are estimated; the landing's
+two ramps are drawn as one 9 m landing.
+
+**Putney Bridge** (putney-bridge): OSM ways 739664513, 739664512, 739664511, 1443360236 and 220100006 (the carriageway's pieces),
+292718364 and 292718369 (footways); the four piers' stations and widths from the gaps OSM leaves for them in the river's polygon.
+[Historic England list entry 1079799](https://historicengland.org.uk/listing/the-list/list-entry/1079799) (Grade II), read on
+[britishlistedbuildings.co.uk](https://britishlistedbuildings.co.uk/101079799-putney-bridge-palace-riverside-ward): Bazalgette, 1884, grey
+granite, five segmental arches of channelled masonry, plain buttresses over the cutwaters, a bold cornice, a plain solid parapet,
+three-light lamp standards centred over each arch. The deck rises from 8.8 m OD at the banks to 11.3 m (LiDAR). The springing and the
+23 m width (OSM's footways 10-11 m off the axis) are estimated; the channelled joints are left out.
+
+**Richmond Bridge** (richmond-bridge): OSM way 22957506 and the river's polygon across it (the piers are not mapped).
+[Historic England list entry 1180951](https://historicengland.org.uk/listing/the-list/list-entry/1180951) (Grade I), read on
+[britishlistedbuildings.co.uk](https://britishlistedbuildings.co.uk/101180951-richmond-bridge-twickenham-riverside-ward): Paine and Couse,
+1777, widened 1937, Portland stone; five moulded segmental arches rising to the widest and tallest in the centre, flanked by two
+semicircular land arches; semicircular cutwaters; a bracketed cornice; balustraded parapets, solid over the cutwaters; iron lamp
+standards over the cutwaters. The deck runs from 7.5 m OD at the Twickenham end over a 10.7 m crown to 10.4 m on the Richmond bank
+(LiDAR). The spans (12.6 to 18 m), the pier widths, the springing, the 11.2 m width and the cutwaters' plan (drawn pointed) are
+estimated.
+
+**Southwark Bridge** (southwark-bridge): OSM ways 2700151 (carriageway), 290644470 and 1555346830 (cycle tracks), 290644472 and
+1555346833 (footways); the four piers' stations from the gaps OSM leaves for them in the river's polygon. [Historic England list entry 1252452](https://historicengland.org.uk/listing/the-list/list-entry/1252452)
+(Grade II), read on [britishlistedbuildings.co.uk](https://britishlistedbuildings.co.uk/101252452): five steel arches on rusticated
+granite piers, the spans 123, 131, 141, 131 and 123 ft, the piers spaced to line up with Blackfriars and London Bridge, piers and
+turrets by Sir Ernest George (1913-21, Basil Mott). The deck rises from 10.6 m OD at the south end to 12.9 m (LiDAR) and runs on at
+10.4 m over Upper Thames Street. The turrets' form (rusticated pier-heads standing out from the parapet, with lamps), the open
+spandrels, the railing and the green and yellow paint are estimated, as is the 16.8 m width from OSM's footways.
+
+## 1.6.4 Park Lane and the Italian Gardens
+
+**Animals in War Memorial** follows OpenStreetMap way 1482687218 and the EA 1 m DSM for the curved wall and coping. The two short inscriptions and the arrangement of mules, horse and dog follow the [description of the memorial](https://en.wikipedia.org/wiki/Animals_in_War_Memorial). The gap, stairs and relief silhouettes are estimates. The wall is a monument in OSM and replaces no building.
+
+**Pavilion of the Fountains** replaces OSM way 27186037. The arches, stonework and tower follow [Historic England 1217601](https://historicengland.org.uk/listing/the-list/list-entry/1217601), read via British Listed Buildings. The builder names the two Wikimedia Commons photographs used for visual reference only. The plan and heights come from the cityarch survey of OSM and EA LiDAR.
+
+## 1.6.4 bridges-ridden: the hero bridges the rides cross
+
+[`bridges_waterloo_bridge.py`](../../tools/assets/bridges_waterloo_bridge.py) builds `waterloo-bridge`, Sir Giles Gilbert Scott's bridge (1939-45) that the inner-circle ride crosses, with its south approach. Its form follows [Historic England list entry 1275000](https://historicengland.org.uk/listing/the-list/list-entry/1275000) (Grade II*), read through its britishlistedbuildings.co.uk copy because the Historic England page refuses automated reads: a closed-spandrel multiple-arch bridge 24 m wide, three 75 m spans between two of 72 m, on four hollow piers 35 m long and 5 m wide faced in granite; shallow segmental arches on boat-shaped cutwaters with faceted, broached buttresses at the springs; the springers, spandrels and parapet clad in Portland stone, plainly detailed, with a chamfer on the arches and a ribbed band on the parapet; quadrant abutments with dog-leg stairs down to the Embankment. The outline, the four piers (`bridge:support=pier` ways 1256346290-1256346293) and the South Bank steps (ways 66535223, 66535226 and 151764570) come from OSM way 208169532 and its neighbours, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The deck edges (24.5 m apart, the deck skewed about 1.2 degrees off the road's line), the abutments and the ground under the approach viaduct come from the Environment Agency 1 m DSM and DTM. Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0. The deck surface is the ride's road (`bridges.SPANS["waterloo-bridge"]`). The approach's piers, the stair treads and the band's depth are estimated. Nothing is lettered, and no Google imagery was used. The model draws the west footway and cycle track, so `levels.py` leaves out the OSM decks mapped on them (`MODEL_WALKS`), and `road_structures.py` draws no generic span under it.
+
+**Blackfriars Bridge** follows OSM way 123464163 and [Historic England 1064717](https://historicengland.org.uk/listing/the-list/list-entry/1064717) via British Listed Buildings. EA LiDAR places the edges, pulpit refuges and north underpass. The five red iron arches, granite piers and Portland stone capitals are simplified. The road follows the west cycle track.
+
+**Kew Bridge** follows OSM ways 576806537 and 4004743, [Historic England 1193845](https://historicengland.org.uk/listing/the-list/list-entry/1193845) via British Listed Buildings and the EA LiDAR parapet and riverbank profiles. The three elliptical arches, smaller approach arches, shields and cornice are stylised. Both decks use the ridden graph heights and replace generic road structures and footways.
+
+**Hungerford and the Golden Jubilee footbridges** use the axis of OSM railway way 256367743 and footways 4254123 and 4254120. The railway layer supplies the tracks, signals and girders. EA 1 m DSM sections set the through trusses at roughly 16 m OD, the railway at 12.6 m and the walks at 12 m. The [bridge history](https://en.wikipedia.org/wiki/Hungerford_Bridge_and_Golden_Jubilee_Bridges) and [University of Bristol study](https://research-information.bris.ac.uk/files/332857202/Nepomuceno_et_al._2022_ch129_published.pdf) inform the paired 4.7 m decks and six inclined masts per side. Pier stations, the mast height and the reduced cable fans are estimates.
+
+## 1.6.4 park monuments and fountains
+
+The plans use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL. Ground levels use the Environment Agency 1 m terrain model. Contains Environment Agency information © Environment Agency and database right, licensed under the Open Government Licence v3.0. Several thin sculptures are absent from the surface model. The builders record estimated heights in those cases. The figures, metalwork and fountain ornament are original faceted interpretations.
+
+- **7 July Memorial** uses the corners of OSM way 643041333. The [Royal Parks account](https://www.royalparks.org.uk/visit/parks/hyde-park/monuments) gives the height of 3.5 m and the four groups of stainless steel pillars. Their spacing on the lawn is approximate.
+- **Queen Elizabeth Gate** follows OSM way 1267571368. The colour, curved metalwork and lion and unicorn motif follow the [Royal Parks description](https://www.royalparks.org.uk/visit/parks/hyde-park/monuments). The west leaf stands open at the ride crossing.
+- **Cavalry Memorial** uses OSM node 2688373746 and [Historic England 1278118](https://historicengland.org.uk/listing/the-list/list-entry/1278118) for the stone base and mounted St George. The bronze frieze, dragon and rider are simplified.
+- **Physical Energy** is placed at OSM node 5354727053. The mounted bronze follows [Historic England 1216829](https://historicengland.org.uk/listing/the-list/list-entry/1216829) with an estimated plinth and stance.
+- **Speke Monument** uses OSM node 158685115, the stepped base in [Historic England 1216828](https://historicengland.org.uk/listing/the-list/list-entry/1216828) and the red granite identified by [The Royal Parks](https://www.royalparks.org.uk/visit/parks/kensington-gardens/monuments).
+- **Buxton Memorial Fountain** uses OSM node 381106509. The octagonal plan, pointed arches, four basins and multicoloured spire follow [Historic England 1066151](https://historicengland.org.uk/listing/the-list/list-entry/1066151). The spire height and enamel pattern are estimates.
+- **Italian Gardens fountains** use the six mapped water polygons in chunk 1053_361. The basin centres and water heights come from that chunk. Marble rosettes and the taller Tazza follow [The Royal Parks](https://www.royalparks.org.uk/visit/parks/kensington-gardens/italian-gardens). Sizes are estimated.

@@ -17,7 +17,7 @@ ASSETS = ROOT / "game/assets"
 SURVEY = json.loads((ROOT / "tools/assets/lm164_bridges_river_survey.json").read_text(encoding="utf-8"))
 SITES = {m["name"]: m for m in json.loads((ASSETS / "manifest/heritage.json").read_text())["assets"]}
 NEARBY = (ROOT / "src/OpenBike.Core/World/NearbySite.cs").read_text(encoding="utf-8")
-BUILT = [name for name in SURVEY if (ASSETS / "models/landmarks" / (name + ".glb")).exists()]
+BUILT = list(SURVEY)
 
 
 def arms(model):
@@ -54,9 +54,11 @@ def test_deck_follows_the_lidar_and_piers_stand_in_the_river(name):
     for y, crown, _ in p["profile"]:
         if abs(y) > p["length"] / 4:
             continue
-        east, north = y * math.sin(b), y * math.cos(b)
-        hits, _ = glb_inspect._vertical_hits(np.array([[east, 0, -north]]), tris)
-        h = hits[np.isfinite(hits) & (hits < crown + 2)]
-        assert len(h) and abs(h.max() - crown) < 1.5, (name, y, crown, h)
-        checked += 1
+        # The two walks flank the survey axis, which follows the railway.
+        for x in ((-21, 28.5) if name == "golden-jubilee-bridges" else (0,)):
+            east, north = y * math.sin(b) + x * math.cos(b), y * math.cos(b) - x * math.sin(b)
+            hits, _ = glb_inspect._vertical_hits(np.array([[east, 0, -north]]), tris)
+            h = hits[np.isfinite(hits) & (hits < crown + 2)]
+            assert len(h) and abs(h.max() - crown) < 1.5, (name, x, y, crown, h)
+            checked += 1
     assert checked >= 10
