@@ -416,6 +416,12 @@ public static class NearbySite
         "osm-309413981" => "leadenhall-building",
         "osm-24348883" => "st-george-in-the-east",
         "osm-386041136" => "royal-mint-court",
+        // 1.6.3 fleet
+        "osm-2335557" => "royal-courts-of-justice",
+        "osm-25904232" => "st-clement-danes",
+        "osm-25904245" => "st-mary-le-strand",
+        "osm-4076420" => "st-brides",
+        "osm-32893368" => "daily-express-building",
 
         _ => null
     };

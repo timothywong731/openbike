@@ -357,6 +357,11 @@
   {"name": "trinity-house", "kit_only": true, "site": {"e": 533524.5, "n": 180798.7}},
   {"name": "leadenhall-building", "kit_only": true, "site": {"e": 533167.7, "n": 181181.3}},
   {"name": "st-george-in-the-east", "kit_only": true, "site": {"e": 534744.9, "n": 180797.2}},
-  {"name": "royal-mint-court", "kit_only": true, "site": {"e": 533870.5, "n": 180685.0}}
+  {"name": "royal-mint-court", "kit_only": true, "site": {"e": 533870.5, "n": 180685.0}},
+  {"name": "royal-courts-of-justice", "kit_only": true, "site": {"e": 531027.3, "n": 181164.0}},
+  {"name": "st-clement-danes", "kit_only": true, "site": {"e": 530981.2, "n": 181041.4}},
+  {"name": "st-mary-le-strand", "kit_only": true, "site": {"e": 530775.5, "n": 180932.3}},
+  {"name": "st-brides", "kit_only": true, "site": {"e": 531558.0, "n": 181127.1}},
+  {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}}
  ]
 }
