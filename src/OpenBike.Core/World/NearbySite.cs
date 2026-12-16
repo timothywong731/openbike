@@ -336,6 +336,7 @@ public static class NearbySite
 
         // 1.6.2 strand
         "osm-372841786" or "osm-60368357" or "osm-372841787" => "somerset-house",
+        "osm-95199889" => "savoy-hotel",
 
         _ => null
     };
