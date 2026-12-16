@@ -339,6 +339,7 @@
   {"name": "chelsea-bridge", "kit_only": true, "site": {"e": 528568.145, "n": 177789.165}},
   {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}},
   {"name": "port-of-london-authority", "kit_only": true, "site": {"e": 533453.4, "n": 180798.9}},
-  {"name": "trinity-house", "kit_only": true, "site": {"e": 533524.5, "n": 180798.7}}
+  {"name": "trinity-house", "kit_only": true, "site": {"e": 533524.5, "n": 180798.7}},
+  {"name": "leadenhall-building", "kit_only": true, "site": {"e": 533167.7, "n": 181181.3}}
  ]
 }

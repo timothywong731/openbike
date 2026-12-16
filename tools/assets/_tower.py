@@ -86,6 +86,18 @@ def cross(p, d, q, e):
     return (p[0] + d[0] * k, p[1] + d[1] * k)
 
 
+def face(m, pts, hint, color, sheen=False):
+    """One planar polygon, wound so its normal (right hand) agrees with hint (the 1.6.2 City group's)."""
+    n = [0.0, 0.0, 0.0]
+    for (x1, y1, z1), (x2, y2, z2) in zip(pts, pts[1:] + pts[:1]):
+        n[0] += (y1 - y2) * (z1 + z2)
+        n[1] += (z1 - z2) * (x1 + x2)
+        n[2] += (x1 - x2) * (y1 + y2)
+    if sum(a * b for a, b in zip(n, hint)) < 0:
+        pts = pts[::-1]
+    m.add([tuple(p) for p in pts], [tuple(range(len(pts)))], color, sheen)
+
+
 def place(m, sub, th, ox, oy):
     """sub's vertices turned th radians anticlockwise and moved to (ox, oy), appended to m."""
     c, s = math.cos(th), math.sin(th)

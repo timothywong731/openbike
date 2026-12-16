@@ -395,6 +395,7 @@ public static class NearbySite
         // 1.6.3 tower
         "osm-1020011" => "port-of-london-authority",
         "osm-435775216" => "trinity-house",
+        "osm-309413981" => "leadenhall-building",
 
         _ => null
     };
