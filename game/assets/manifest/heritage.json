@@ -289,6 +289,7 @@
   {"name": "outernet", "kit_only": true, "site": {"e": 529871.3, "n": 181296.2}},
   {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
   {"name": "natural-history-museum", "kit_only": true, "site": {"e": 526699.6, "n": 179081.4}},
-  {"name": "kensington-palace", "kit_only": true, "site": {"e": 525847.8, "n": 180021.7}}
+  {"name": "kensington-palace", "kit_only": true, "site": {"e": 525847.8, "n": 180021.7}},
+  {"name": "albert-memorial", "kit_only": true, "site": {"e": 526580.3, "n": 179739.0}}
  ]
 }
