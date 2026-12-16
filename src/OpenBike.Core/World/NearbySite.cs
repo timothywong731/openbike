@@ -339,6 +339,7 @@ public static class NearbySite
         "osm-2023676" => "national-theatre",
         "osm-5987419" => "royal-festival-hall",
         "osm-25298098" => "oxo-tower",
+        "osm-24642569" => "tate-modern",
 
         _ => null
     };

@@ -291,6 +291,7 @@
   {"name": "bfi-imax", "kit_only": true, "site": {"e": 531019.6, "n": 180118.6}},
   {"name": "national-theatre", "kit_only": true, "site": {"e": 530988.4, "n": 180362.3}},
   {"name": "royal-festival-hall", "kit_only": true, "site": {"e": 530797.7, "n": 180222.3}},
-  {"name": "oxo-tower", "kit_only": true, "site": {"e": 531378.0, "n": 180522.9}}
+  {"name": "oxo-tower", "kit_only": true, "site": {"e": 531378.0, "n": 180522.9}},
+  {"name": "tate-modern", "kit_only": true, "site": {"e": 531991.3, "n": 180446.9}}
  ]
 }
