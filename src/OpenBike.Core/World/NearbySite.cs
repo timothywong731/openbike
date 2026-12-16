@@ -428,6 +428,7 @@ public static class NearbySite
         "osm-166431059" => "tower-42",
         "osm-146986837" => "st-bartholomews-gatehouse",
         "osm-145631775" => "old-billingsgate",
+        "osm-145477213" => "smithfield-market",
 
         _ => null
     };
