@@ -424,6 +424,7 @@ public static class NearbySite
         "osm-32893368" => "daily-express-building",
         // 1.6.3 cityeast
         "osm-3850933" => "st-helens-bishopsgate",
+        "osm-1924304" => "custom-house",
 
         _ => null
     };
