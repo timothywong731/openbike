@@ -340,6 +340,7 @@
   {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}},
   {"name": "design-museum", "kit_only": true, "site": {"e": 525026.9, "n": 179418.7}},
   {"name": "michelin-house", "kit_only": true, "site": {"e": 527249.0, "n": 178716.8}},
-  {"name": "peace-pagoda", "kit_only": true, "site": {"e": 527930.5, "n": 177502.3}}
+  {"name": "peace-pagoda", "kit_only": true, "site": {"e": 527930.5, "n": 177502.3}},
+  {"name": "hammersmith-town-hall", "kit_only": true, "site": {"e": 522697.3, "n": 178466.3}}
  ]
 }

@@ -396,6 +396,7 @@ public static class NearbySite
         "osm-640554759" => "design-museum",
         "osm-11833610" => "michelin-house",
         "osm-33887712" => "peace-pagoda",
+        "osm-6543238" => "hammersmith-town-hall",
 
         _ => null
     };
