@@ -28,9 +28,10 @@ TH = math.radians(-11.8)
 G0 = 5.5                       # the street and river-walk level the fronts stand on
 E, W, N, S = 0.0, math.pi, math.pi / 2, -math.pi / 2
 # blocks: u0, u1, v0, v1, top (the parapet's top)
-RIVER = (-12.2, 12.2, -22.1, -9.5, 27.2)
+RIVER = (-12.2, 12.2, -22.1, -12.6, 27.2)
+FILLS = ((-11.8, 12.15, -12.6, -10.7, 27.2), (-9.6, 12.1, -10.7, -9.1, 27.2))   # its back, stepping in with OSM's notches
 WING = (-16.4, -12.2, -22.0, -12.8, 28.8)
-MIDDLE = (-4.0, 12.9, -9.5, 16.0, 31.4)
+MIDDLE = (-4.0, 12.9, -9.1, 16.0, 31.4)
 WEST = (-9.7, -4.0, -10.6, 16.0, 26.2)
 NORTH = (-14.0, 12.1, 18.8, 28.4, 31.3)
 LINK = (-10.0, 12.0, 16.0, 18.8, 31.3)
@@ -48,12 +49,13 @@ def block(m, b, k, cornice=True):
 
 
 def tiers(m, o, ang, at, rows, kind="square", frame=SHADE):
-    """Windows along one front: at the positions along the wall (a), one per tier (z0, z1, width)."""
-    c, s = math.cos(ang), math.sin(ang)
+    """Windows along one front: at the positions along the wall (u on a north or south front, v on an east or west one), one per
+    tier (z0, z1, width). A ground-storey window keeps to a 6 cm frame and no sill, out of the footpath's 2.3 m."""
     for a in at:
-        p = (o[0] - a * s, o[1] + a * c)
+        p = (a, o[1]) if ang in (N, S) else (o[0], a)
         for z0, z1, w in rows:
-            window(m, p, ang, w, z0, z1, kind, frame, fw=.2, proud=.18, depth=.14)
+            low = z0 < G0 + 2.6
+            window(m, p, ang, w, z0, z1, kind, frame, fw=.2, proud=.06 if low else .18, depth=.14, sill=not low)
 
 
 def build(p):
@@ -63,6 +65,8 @@ def build(p):
     for k, b in enumerate((RIVER, WING, MIDDLE, WEST, NORTH)):
         block(m, b, k)
     block(m, LINK, 5, cornice=False)
+    for k, b in enumerate(FILLS):
+        block(m, b, 6 + k, cornice=False)
     # the river terrace: the rusticated basement's arcade on the river walk, a string course, the balustrade
     u0, u1, v0, v1, top = TERRACE
     box(m, u0, u1, v0, v1, G0 - .25, top, RUSTIC)

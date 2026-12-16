@@ -48,17 +48,18 @@ def rect(a, b, z0, z1):
     return [(a, z0), (b, z0), (b, z1), (a, z1)]
 
 
-def shape(kind, a, b, z0, z1, d=0.0, n=4):
+def shape(kind, a, b, z0, z1, d=0.0, n=4, foot=None):
     """An opening's outline in (a, z), anticlockwise, grown by d all round: square, round or
-    pointed (an equilateral-ish Gothic head). Same point count for every d."""
+    pointed (an equilateral-ish Gothic head). Same point count for every d. foot: how far the bottom grows (default d)."""
+    f = d if foot is None else foot
     if kind == "square":
-        return [(a - d, z0 - d), (b + d, z0 - d), (b + d, z1 + d), (a - d, z1 + d)]
+        return [(a - d, z0 - f), (b + d, z0 - f), (b + d, z1 + d), (a - d, z1 + d)]
     zs = z1 - (b - a) / 2 if kind == "round" else z1 - (b - a) * .72
-    return [(a - d, z0 - d), (b + d, z0 - d), (b + d, zs)] + list(reversed(pointed(a - d, b + d, zs, z1 + d, n))) + [(a - d, zs)]
+    return [(a - d, z0 - f), (b + d, z0 - f), (b + d, zs)] + list(reversed(pointed(a - d, b + d, zs, z1 + d, n))) + [(a - d, zs)]
 
 
 def window(m, o, ang, w, z0, z1, kind="round", frame="stone", fw=.18, proud=.12, depth=.1, pane=GLASS, n=4, lights=1,
-           sill=True):
+           sill=True, foot=None):
     """A recessed window in one solid: a frame fw wide standing proud of the wall, its reveal returning depth behind the wall face,
     and the pane at the back (GLASS: the Heritage Window glazing; another colour for a door leaf or a blind panel). The walls are
     solid, so the pane stands PANE (1.2 cm) proud of the wall face, recessed behind the frame's front by proud - PANE: behind the
@@ -66,7 +67,7 @@ def window(m, o, ang, w, z0, z1, kind="round", frame="stone", fw=.18, proud=.12,
     c, s = math.cos(ang), math.sin(ang)
     pt = lambda a, nn, z: (o[0] + nn * c - a * s, o[1] + nn * s + a * c, z)
     a, b = -w / 2, w / 2
-    outer, inner = shape(kind, a, b, z0, z1, fw, n), shape(kind, a, b, z0, z1, 0, n)
+    outer, inner = shape(kind, a, b, z0, z1, fw, n, foot), shape(kind, a, b, z0, z1, 0, n)
     rings = [[pt(x, -depth - .03, z) for x, z in outer], [pt(x, proud, z) for x, z in outer],
              [pt(x, proud, z) for x, z in inner], [pt(x, PANE, z) for x, z in inner]]
     solid(m, rings, [frame] * (1 + 3 * len(outer)) + [pane])
@@ -83,8 +84,8 @@ def window(m, o, ang, w, z0, z1, kind="round", frame="stone", fw=.18, proud=.12,
 
 def door(m, o, ang, w, z0, z1, kind="pointed", frame="stone", leaf="bk-door", n=4):
     """A doorway: a deep moulded frame and a dark leaf at the back of its reveal (no glass). Its threshold stands 2 cm over z0, so
-    the reveal's floor never lies in the plinth's top."""
-    window(m, o, ang, w, z0 + .02, z1, kind, frame, fw=.32, proud=.2, depth=.25, pane=leaf, n=n, sill=False)
+    the reveal's floor never lies in the plinth's top, and the frame stops 1 cm under z0 rather than running down into the plinth."""
+    window(m, o, ang, w, z0 + .02, z1, kind, frame, fw=.32, proud=.13, depth=.25, pane=leaf, n=n, sill=False, foot=.03)
 
 
 def triangulate(poly):
