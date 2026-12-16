@@ -288,6 +288,7 @@
   {"name": "leicester-square-station", "kit_only": true, "site": {"e": 529996.3, "n": 180849.5}},
   {"name": "outernet", "kit_only": true, "site": {"e": 529871.3, "n": 181296.2}},
   {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
-  {"name": "southwark-cathedral", "kit_only": true, "site": {"e": 532684.7, "n": 180306.8}}
+  {"name": "southwark-cathedral", "kit_only": true, "site": {"e": 532684.7, "n": 180306.8}},
+  {"name": "monument", "kit_only": true, "site": {"e": 532925.0, "n": 180760.1}}
  ]
 }
