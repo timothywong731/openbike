@@ -422,6 +422,8 @@ public static class NearbySite
         "osm-25904245" => "st-mary-le-strand",
         "osm-4076420" => "st-brides",
         "osm-32893368" => "daily-express-building",
+        // 1.6.3 regents
+        "osm-1185513871" or "osm-1185513872" or "osm-684622787" => "royal-academy-of-music",
 
         _ => null
     };
