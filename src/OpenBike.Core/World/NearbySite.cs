@@ -477,6 +477,7 @@ public static class NearbySite
         // 1.6.4 citychurches
         "osm-166436974" or "osm-166437382" => "st-michael-cornhill",
         "osm-104053780" => "st-stephen-walbrook",
+        "osm-126469807" => "st-lawrence-jewry",
 
         _ => null
     };

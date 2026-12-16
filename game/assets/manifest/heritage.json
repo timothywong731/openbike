@@ -408,6 +408,7 @@
   {"name": "covent-garden-market", "kit_only": true, "site": {"e": 530368.5, "n": 180899.5}},
   {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}},
   {"name": "st-michael-cornhill", "kit_only": true, "site": {"e": 532950.6, "n": 181103.8}},
-  {"name": "st-stephen-walbrook", "kit_only": true, "site": {"e": 532648.6, "n": 181029.0}}
+  {"name": "st-stephen-walbrook", "kit_only": true, "site": {"e": 532648.6, "n": 181029.0}},
+  {"name": "st-lawrence-jewry", "kit_only": true, "site": {"e": 532461.9, "n": 181319.4}}
  ]
 }
