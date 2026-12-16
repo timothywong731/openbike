@@ -386,6 +386,7 @@ public static class NearbySite
         // 1.6.2 sloane
         "osm-28682626" => "peter-jones",
         "osm-223451081" => "holy-trinity-sloane-street",
+        "osm-95437784" => "cadogan-hall",
 
         _ => null
     };
