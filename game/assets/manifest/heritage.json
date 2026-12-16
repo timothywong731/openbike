@@ -328,6 +328,10 @@
   {"name": "liberty", "kit_only": true, "site": {"e": 529158.7, "n": 181074.9}},
   {"name": "broadcasting-house", "kit_only": true, "site": {"e": 528907.3, "n": 181621.6}},
   {"name": "the-langham", "kit_only": true, "site": {"e": 528882.8, "n": 181494.0}},
-  {"name": "london-palladium", "kit_only": true, "site": {"e": 529153.2, "n": 181155.5}}
+  {"name": "london-palladium", "kit_only": true, "site": {"e": 529153.2, "n": 181155.5}},
+  {"name": "tate-britain", "kit_only": true, "site": {"e": 530084.9, "n": 178573.1}},
+  {"name": "sis-building", "kit_only": true, "site": {"e": 530325.3, "n": 178147.1}},
+  {"name": "millbank-tower", "kit_only": true, "site": {"e": 530204.3, "n": 178683.8}},
+  {"name": "battersea-power-station", "kit_only": true, "site": {"e": 528939.2, "n": 177502.3}}
  ]
 }

@@ -383,6 +383,11 @@ public static class NearbySite
         "osm-10811256" => "broadcasting-house",
         "osm-9261429" => "the-langham",
         "osm-65489484" => "london-palladium",
+        // 1.6.2 millbank
+        "osm-24553580" => "tate-britain",
+        "osm-32998733" => "sis-building",
+        "osm-24553530" or "osm-111633682" => "millbank-tower",
+        "osm-4965216" => "battersea-power-station",
 
         _ => null
     };
