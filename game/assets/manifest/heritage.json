@@ -292,6 +292,7 @@
   {"name": "monument", "kit_only": true, "site": {"e": 532925.0, "n": 180760.1}},
   {"name": "fishmongers-hall", "kit_only": true, "site": {"e": 532807.4, "n": 180668.9}},
   {"name": "st-magnus-the-martyr", "kit_only": true, "site": {"e": 532910.6, "n": 180670.3}},
-  {"name": "borough-market", "kit_only": true, "site": {"e": 532609.4, "n": 180227.3}}
+  {"name": "borough-market", "kit_only": true, "site": {"e": 532609.4, "n": 180227.3}},
+  {"name": "cannon-street-station", "kit_only": true, "site": {"e": 532593.0, "n": 180779.8}}
  ]
 }

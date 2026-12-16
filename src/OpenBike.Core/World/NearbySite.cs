@@ -340,6 +340,7 @@ public static class NearbySite
         "osm-143415208" => "fishmongers-hall",
         "osm-143415212" => "st-magnus-the-martyr",
         "osm-82770861" => "borough-market",
+        "osm-140208745" => "cannon-street-station",
 
         _ => null
     };
