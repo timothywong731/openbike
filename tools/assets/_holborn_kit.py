@@ -7,10 +7,10 @@ the survey frame and calls run(). Two materials: London Finish, and Heritage Win
 door, feature and plinth helpers are the borough group's (_borough_kit.py); the lane-rule guard is the fleet group's (_fleet_kit.py).
 
 The roofs behind the fronts follow the EA 1 m DSM: `python tools/assets/_holborn_kit.py <name> <th-degrees> <threshold> ... [cut boxes
-u0,v0,u1,v1 ...]` (the worldbuild venv: shapely and rasterio) writes the builder's entry of lm163_holborn_mass.json, the footprint in
-the axis frame cut into nested blocks at the DSM's levels, less the boxes the builder models by hand. A block
-holds the 1 m cells whose DSM reaches its threshold, opened by 2 m (chimneys, plant and tree crowns drop out), simplified 1.2 m, kept
-3 cm inside the block below so no two walls share a plane, and topped at its cells' median height.
+u0,v0,u1,v1 ...] [floor=<z>: the whole footprint to z first]` (the worldbuild venv: shapely and rasterio) writes the builder's entry
+of lm163_holborn_mass.json, the footprint in the axis frame cut into nested blocks at the DSM's levels, less the boxes the builder
+models by hand. A block holds the 1 m cells whose DSM reaches its threshold, opened by 2 m (chimneys, plant and tree crowns drop out),
+simplified 1.2 m, kept 3 cm inside the block below so no two walls share a plane, and topped at its cells' median height.
 """
 import json
 import math
@@ -94,7 +94,7 @@ def _no_holes(g):
     return out
 
 
-def massing(name, th, thresholds, exclude=(), simp=1.2, min_area=40.0, r_open=2.0):
+def massing(name, th, thresholds, exclude=(), simp=1.2, min_area=40.0, r_open=2.0, floor=None):
     from shapely.geometry import MultiPolygon, Polygon, box
     from shapely.ops import unary_union
     import numpy as np
@@ -110,10 +110,14 @@ def massing(name, th, thresholds, exclude=(), simp=1.2, min_area=40.0, r_open=2.
              if fp.contains(box(u - .5, v - .5, u + .5, v + .5).centroid)]
     h = Lidar().at("dsm", [f.world(u * c - v * s, u * s + v * c) for u, v in cells])
     rows, prev, z0 = [], fp, p["ground_min"] - .3
+    if floor is not None:                                                   # the whole footprint up to its main cornice first
+        rows.append([round(z0, 2), floor, [[[round(x, 2), round(y, 2)] for x, y in list(q.exterior.coords)[:-1]]
+                                           for g in getattr(fp, "geoms", [fp]) for q in _no_holes(g.simplify(.05))]])
+        z0 = floor - .05
     for k, t in enumerate(thresholds):
         sel = unary_union([box(u - .5, v - .5, u + .5, v + .5) for (u, v), z in zip(cells, h) if z >= t])
         sel = sel.buffer(-r_open, join_style=2).buffer(r_open, join_style=2).intersection(fp).simplify(simp)
-        if k:
+        if k or floor is not None:
             sel = sel.intersection(prev.buffer(-.03, join_style=2))
         sel = sel.buffer(-.015, join_style=2)                               # parts that touch at a corner come apart
         parts = [g for g in getattr(sel, "geoms", [sel]) if isinstance(g, Polygon) and g.area >= min_area]
@@ -130,10 +134,11 @@ def massing(name, th, thresholds, exclude=(), simp=1.2, min_area=40.0, r_open=2.
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]   # <name> <th> <threshold> ... [u0,v0,u1,v1 ...: boxes the builder models by hand, left out]
+    a = sys.argv[1:]   # <name> <th> [floor=<z>] <threshold> ... [u0,v0,u1,v1 ...: boxes the builder models by hand, left out]
     cuts = [[float(q) for q in b.split(",")] for b in a[2:] if "," in b]
-    table = massing(a[0], math.radians(float(a[1])), [float(t) for t in a[2:] if "," not in t],
-                    [[(u0, v0), (u1, v0), (u1, v1), (u0, v1)] for u0, v0, u1, v1 in cuts])
+    floor = next((float(b[6:]) for b in a[2:] if b.startswith("floor=")), None)
+    table = massing(a[0], math.radians(float(a[1])), [float(t) for t in a[2:] if "," not in t and "=" not in t],
+                    [[(u0, v0), (u1, v0), (u1, v1), (u0, v1)] for u0, v0, u1, v1 in cuts], floor=floor)
     out = json.loads(MASS.read_text(encoding="utf-8")) if MASS.exists() else {}
     out[a[0]] = table
     MASS.write_text("{\n" + ",\n".join(f" {json.dumps(k)}: {json.dumps(v, separators=(',', ':'))}" for k, v in sorted(out.items()))

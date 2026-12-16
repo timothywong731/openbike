@@ -424,6 +424,7 @@ public static class NearbySite
         "osm-32893368" => "daily-express-building",
         // 1.6.3 holborn
         "osm-177044" => "british-museum",
+        "osm-28416499" => "freemasons-hall",
 
         _ => null
     };
