@@ -338,6 +338,7 @@ public static class NearbySite
         "osm-372841786" or "osm-60368357" or "osm-372841787" => "somerset-house",
         "osm-95199889" => "savoy-hotel",
         "osm-27038418" => "charing-cross-station",
+        "osm-25904239" => "bush-house",
 
         _ => null
     };
