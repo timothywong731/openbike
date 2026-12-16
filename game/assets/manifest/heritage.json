@@ -422,6 +422,11 @@
   {"name": "former-midland-bank", "kit_only": true, "site": {"e": 532628.4, "n": 181150.9}},
   {"name": "st-vedast-foster-lane", "kit_only": true, "site": {"e": 532204.8, "n": 181270.5}},
   {"name": "st-katharine-cree", "kit_only": true, "site": {"e": 533397.9, "n": 181139.5}},
-  {"name": "st-botolph-aldgate", "kit_only": true, "site": {"e": 533578.0, "n": 181214.5}}
+  {"name": "st-botolph-aldgate", "kit_only": true, "site": {"e": 533578.0, "n": 181214.5}},
+  {"name": "st-george-wharf-tower", "kit_only": true, "site": {"e": 530079.4, "n": 177893.2}},
+  {"name": "darwin-building", "kit_only": true, "site": {"e": 526498.8, "n": 179613.9}},
+  {"name": "royal-college-of-organists", "kit_only": true, "site": {"e": 526527.4, "n": 179559.5}},
+  {"name": "vauxhall-bus-station", "kit_only": true, "site": {"e": 530335.1, "n": 177940.1}},
+  {"name": "one-hyde-park", "kit_only": true, "site": {"e": 527716.0, "n": 179730.9}}
  ]
 }
