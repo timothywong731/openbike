@@ -310,6 +310,12 @@
   {"name": "albert-memorial", "kit_only": true, "site": {"e": 526580.3, "n": 179739.0}},
   {"name": "science-museum", "kit_only": true, "site": {"e": 526706.0, "n": 179171.6}},
   {"name": "queens-tower", "kit_only": true, "site": {"e": 526647.2, "n": 179287.8}},
-  {"name": "royal-college-of-music", "kit_only": true, "site": {"e": 526628.2, "n": 179435.6}}
+  {"name": "royal-college-of-music", "kit_only": true, "site": {"e": 526628.2, "n": 179435.6}},
+  {"name": "southwark-cathedral", "kit_only": true, "site": {"e": 532684.7, "n": 180306.8}},
+  {"name": "monument", "kit_only": true, "site": {"e": 532925.0, "n": 180760.1}},
+  {"name": "fishmongers-hall", "kit_only": true, "site": {"e": 532807.4, "n": 180668.9}},
+  {"name": "st-magnus-the-martyr", "kit_only": true, "site": {"e": 532910.6, "n": 180670.3}},
+  {"name": "borough-market", "kit_only": true, "site": {"e": 532609.4, "n": 180227.3}},
+  {"name": "cannon-street-station", "kit_only": true, "site": {"e": 532593.0, "n": 180779.8}}
  ]
 }

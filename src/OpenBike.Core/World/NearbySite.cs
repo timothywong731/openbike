@@ -361,6 +361,13 @@ public static class NearbySite
         "osm-27765411" => "science-museum",
         "osm-788526940" => "queens-tower",
         "osm-27765400" => "royal-college-of-music",
+        // 1.6.2 borough
+        "osm-26183417" => "southwark-cathedral",
+        "osm-3374550" => "monument",
+        "osm-143415208" => "fishmongers-hall",
+        "osm-143415212" => "st-magnus-the-martyr",
+        "osm-82770861" => "borough-market",
+        "osm-140208745" => "cannon-street-station",
 
         _ => null
     };
