@@ -480,6 +480,7 @@ public static class NearbySite
         "osm-25913653" => "hayward-gallery",
         "osm-171614694" => "news-building",
         "osm-25913652" => "queen-elizabeth-hall",
+        "osm-23486376" => "old-vic",
 
         _ => null
     };

@@ -411,6 +411,7 @@
   {"name": "sea-containers-house", "kit_only": true, "site": {"e": 531485.6, "n": 180527.4}},
   {"name": "hayward-gallery", "kit_only": true, "site": {"e": 530886.6, "n": 180265.7}},
   {"name": "news-building", "kit_only": true, "site": {"e": 532825.6, "n": 180226.5}},
-  {"name": "queen-elizabeth-hall", "kit_only": true, "site": {"e": 530833.2, "n": 180314.1}}
+  {"name": "queen-elizabeth-hall", "kit_only": true, "site": {"e": 530833.2, "n": 180314.1}},
+  {"name": "old-vic", "kit_only": true, "site": {"e": 531328.7, "n": 179814.8}}
  ]
 }
