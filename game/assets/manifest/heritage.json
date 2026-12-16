@@ -414,6 +414,7 @@
   {"name": "st-andrew-undershaft", "kit_only": true, "site": {"e": 533254.0, "n": 181173.1}},
   {"name": "former-midland-bank", "kit_only": true, "site": {"e": 532628.4, "n": 181150.9}},
   {"name": "st-vedast-foster-lane", "kit_only": true, "site": {"e": 532204.8, "n": 181270.5}},
-  {"name": "st-katharine-cree", "kit_only": true, "site": {"e": 533397.9, "n": 181139.5}}
+  {"name": "st-katharine-cree", "kit_only": true, "site": {"e": 533397.9, "n": 181139.5}},
+  {"name": "st-botolph-aldgate", "kit_only": true, "site": {"e": 533578.0, "n": 181214.5}}
  ]
 }
