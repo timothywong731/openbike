@@ -329,6 +329,7 @@
   {"name": "broadcasting-house", "kit_only": true, "site": {"e": 528907.3, "n": 181621.6}},
   {"name": "the-langham", "kit_only": true, "site": {"e": 528882.8, "n": 181494.0}},
   {"name": "london-palladium", "kit_only": true, "site": {"e": 529153.2, "n": 181155.5}},
-  {"name": "peter-jones", "kit_only": true, "site": {"e": 527906.8, "n": 178646.5}}
+  {"name": "peter-jones", "kit_only": true, "site": {"e": 527906.8, "n": 178646.5}},
+  {"name": "holy-trinity-sloane-street", "kit_only": true, "site": {"e": 528019.3, "n": 178746.6}}
  ]
 }

@@ -385,6 +385,7 @@ public static class NearbySite
         "osm-65489484" => "london-palladium",
         // 1.6.2 sloane
         "osm-28682626" => "peter-jones",
+        "osm-223451081" => "holy-trinity-sloane-street",
 
         _ => null
     };
