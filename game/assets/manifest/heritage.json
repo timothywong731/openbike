@@ -362,6 +362,13 @@
   {"name": "st-clement-danes", "kit_only": true, "site": {"e": 530981.2, "n": 181041.4}},
   {"name": "st-mary-le-strand", "kit_only": true, "site": {"e": 530775.5, "n": 180932.3}},
   {"name": "st-brides", "kit_only": true, "site": {"e": 531558.0, "n": 181127.1}},
-  {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}}
+  {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
+  {"name": "st-helens-bishopsgate", "kit_only": true, "site": {"e": 533206.1, "n": 181280.1}},
+  {"name": "custom-house", "kit_only": true, "site": {"e": 533176.8, "n": 180618.0}},
+  {"name": "tower-42", "kit_only": true, "site": {"e": 533052.0, "n": 181328.1}},
+  {"name": "st-bartholomews-gatehouse", "kit_only": true, "site": {"e": 531914.4, "n": 181666.7}},
+  {"name": "old-billingsgate", "kit_only": true, "site": {"e": 533061.0, "n": 180625.1}},
+  {"name": "smithfield-market", "kit_only": true, "site": {"e": 531832.2, "n": 181755.5}},
+  {"name": "one-new-change", "kit_only": true, "site": {"e": 532246.1, "n": 181156.3}}
  ]
 }

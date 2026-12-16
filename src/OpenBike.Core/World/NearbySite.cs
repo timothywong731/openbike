@@ -422,6 +422,14 @@ public static class NearbySite
         "osm-25904245" => "st-mary-le-strand",
         "osm-4076420" => "st-brides",
         "osm-32893368" => "daily-express-building",
+        // 1.6.3 cityeast
+        "osm-3850933" => "st-helens-bishopsgate",
+        "osm-1924304" => "custom-house",
+        "osm-166431059" => "tower-42",
+        "osm-146986837" => "st-bartholomews-gatehouse",
+        "osm-145631775" => "old-billingsgate",
+        "osm-145477213" => "smithfield-market",
+        "osm-33083748" => "one-new-change",
 
         _ => null
     };
