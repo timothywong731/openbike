@@ -411,6 +411,7 @@
   {"name": "st-stephen-walbrook", "kit_only": true, "site": {"e": 532648.6, "n": 181029.0}},
   {"name": "st-lawrence-jewry", "kit_only": true, "site": {"e": 532461.9, "n": 181319.4}},
   {"name": "st-dunstan-in-the-east", "kit_only": true, "site": {"e": 533150.6, "n": 180721.1}},
-  {"name": "st-andrew-undershaft", "kit_only": true, "site": {"e": 533254.0, "n": 181173.1}}
+  {"name": "st-andrew-undershaft", "kit_only": true, "site": {"e": 533254.0, "n": 181173.1}},
+  {"name": "former-midland-bank", "kit_only": true, "site": {"e": 532628.4, "n": 181150.9}}
  ]
 }

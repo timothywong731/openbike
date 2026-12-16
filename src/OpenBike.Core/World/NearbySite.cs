@@ -480,6 +480,7 @@ public static class NearbySite
         "osm-126469807" => "st-lawrence-jewry",
         "osm-142173262" => "st-dunstan-in-the-east",
         "osm-150335045" => "st-andrew-undershaft",
+        "osm-159646583" => "former-midland-bank",
 
         _ => null
     };
