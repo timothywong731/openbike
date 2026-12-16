@@ -422,6 +422,8 @@ public static class NearbySite
         "osm-25904245" => "st-mary-le-strand",
         "osm-4076420" => "st-brides",
         "osm-32893368" => "daily-express-building",
+        // 1.6.3 covent
+        "osm-5485985" or "osm-369231406" => "whitehall-court",
 
         _ => null
     };
