@@ -289,6 +289,7 @@
   {"name": "outernet", "kit_only": true, "site": {"e": 529871.3, "n": 181296.2}},
   {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
   {"name": "somerset-house", "kit_only": true, "site": {"e": 530738.2, "n": 180784.3}},
-  {"name": "savoy-hotel", "kit_only": true, "site": {"e": 530541.0, "n": 180692.1}}
+  {"name": "savoy-hotel", "kit_only": true, "site": {"e": 530541.0, "n": 180692.1}},
+  {"name": "charing-cross-station", "kit_only": true, "site": {"e": 530280.8, "n": 180430.9}}
  ]
 }
