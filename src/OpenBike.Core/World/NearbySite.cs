@@ -338,6 +338,7 @@ public static class NearbySite
         "osm-4959489" => "30-st-mary-axe",
         "osm-23988892" => "lloyds-building",
         "osm-201247295" => "20-fenchurch-street",
+        "osm-539317283" => "guildhall",
 
         _ => null
     };

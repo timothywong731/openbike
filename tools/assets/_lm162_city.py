@@ -39,6 +39,44 @@ def turn_mesh(m, deg):
     return m
 
 
+def window(m, axis, face, out, c, w, z0, z1, surround, lights=2, transoms=1, rise=.6, arch=True, pane="lm-pane", sheen=True):
+    """A window on a wall square to axis ('u': the wall at x = face, 'v': at y = face), out its outward sign: a stone surround 0.14 m
+    wider, the pane 0.04 m proud of it (Heritage Window glass), mullions and transoms standing over the pane. arch: a pointed head
+    rising rise x the width (0.5 is round); else square."""
+    from city_landmarks import box, pointed, slab_x, slab_y
+    a, b = c - w / 2, c + w / 2
+    zs = z1 - rise * w if arch else z1
+    slab = slab_y if axis == "v" else slab_x
+    for d, n0, n1, color, gl in ((.14, -.06, .03, surround, False), (0, -.07, .05, pane, sheen)):
+        head = list(reversed(pointed(a - d, b + d, zs, z1 + d, 3))) if arch else []
+        pts = [(a - d, z0 - d), (b + d, z0 - d), (b + d, zs + (0 if arch else d))] + head + [(a - d, zs + (0 if arch else d))]
+        lo, hi = sorted((face + out * n0, face + out * n1))
+        slab(m, pts, lo, hi, color)
+        if gl:
+            m.finishes[-len(pts) - 2:] = [(color, True)] * (len(pts) + 2)
+
+    def bar(s0, s1, h0, h1, d0=-.05, d1=.09):
+        n0, n1 = sorted((face + out * d0, face + out * d1))
+        if axis == "v":
+            box(m, s0, s1, n0, n1, h0, h1, surround)
+        else:
+            box(m, n0, n1, s0, s1, h0, h1, surround)
+    for i in range(1, lights):
+        s = a + w * i / lights
+        bar(s - .06, s + .06, z0 + .03, zs + .25 * (z1 - zs))
+    for j in range(1, transoms + 1):
+        zt = z0 + (zs - z0) * j / (transoms + 1)
+        bar(a + .05, b - .05, zt - .06, zt + .06, -.04, .075)
+
+
+def pinnacle(m, x, y, z0, half, shaft, spire, color, tip=None):
+    """A square pinnacle: its shaft, a pyramid spire and a small finial knob."""
+    from city_landmarks import box, lathe
+    box(m, x - half, x + half, y - half, y + half, z0, z0 + shaft, color)
+    lathe(m, x, y, [(z0 + shaft - .02, half * 1.2 * math.sqrt(2)), (z0 + shaft + spire, .03)], color, 4)
+    lathe(m, x, y, [(z0 + shaft + spire * .8, .001 + half * .35), (z0 + shaft + spire * 1.08, .02)], tip or color, 6)
+
+
 def run(name, build, finish, budget=15000):
     """Build name from its survey entry and export it (Blender only)."""
     import bpy
