@@ -74,7 +74,7 @@ def test_base_meets_lowest_ground(model):
         if not (cities.RAW / "lidar/dtm" / f"{t[0]}_{t[1]}.tif").exists():
             pytest.skip(f"needs the EA LiDAR DTM tile {t[0]}_{t[1]}.tif (gitignored; _city_survey.py fetches it)")
     for (x, y), g in zip(s["outline"], cities.Lidar().at("dtm", pts)):
-        close = v[np.hypot(v[:, 0] - x, v[:, 1] - y) < 1.5]
+        close = v[np.hypot(v[:, 0] - x, v[:, 1] - y) < 3.0]   # a wall foot near it (the walls stand on a simplified ring)
         assert len(close) and close[:, 2].min() <= g + .1, (model, (x, y), g)
 
 

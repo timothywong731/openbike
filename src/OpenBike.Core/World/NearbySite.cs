@@ -336,6 +336,7 @@ public static class NearbySite
 
         // 1.6.2 southbank
         "osm-123444154" => "bfi-imax",
+        "osm-2023676" => "national-theatre",
 
         _ => null
     };
