@@ -394,6 +394,7 @@ public static class NearbySite
         "osm-95437784" => "cadogan-hall",
         // 1.6.3 tower
         "osm-1020011" => "port-of-london-authority",
+        "osm-435775216" => "trinity-house",
 
         _ => null
     };

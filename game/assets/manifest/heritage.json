@@ -338,6 +338,7 @@
   {"name": "cadogan-hall", "kit_only": true, "site": {"e": 528024.6, "n": 178816.1}},
   {"name": "chelsea-bridge", "kit_only": true, "site": {"e": 528568.145, "n": 177789.165}},
   {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}},
-  {"name": "port-of-london-authority", "kit_only": true, "site": {"e": 533453.4, "n": 180798.9}}
+  {"name": "port-of-london-authority", "kit_only": true, "site": {"e": 533453.4, "n": 180798.9}},
+  {"name": "trinity-house", "kit_only": true, "site": {"e": 533524.5, "n": 180798.7}}
  ]
 }
