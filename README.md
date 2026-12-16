@@ -28,7 +28,7 @@
 
 ## Quick start
 
-1. **Install.** Download `OpenBike-1.6.4.msi` from the [Releases](../../releases) page and run it. It needs 64-bit Windows 10 or 11 and installs for your user only, with no admin rights. Version 1.6.4 is unsigned. Windows may show a SmartScreen warning and an unknown publisher.
+1. **Install.** Download [OpenBike-1.6.4-rev2.msi](../../releases/download/v1.6.4/OpenBike-1.6.4-rev2.msi) and run it. It needs 64-bit Windows 10 or 11 and installs for your user only, with no admin rights. Version 1.6.4 is unsigned. Windows may show a SmartScreen warning and an unknown publisher.
 2. **Wake your devices.** Pedal to wake the trainer and put on your heart-rate strap. Close any other app that is connected to them (Wattbike Hub, a phone app), because a trainer talks to one app at a time.
 3. **Pair.** Start OpenBike and choose **Pair devices** (later, the **Trainer · HR** chip at the top right opens the same page), then tap the **Power source** tile to pick your trainer and **Heart rate** to pick your strap. OpenBike remembers them and reconnects next time. No trainer to hand? Turn on **Simulated bike (no hardware)** to try everything; its rides are saved but never uploaded.
 4. **Set your profile.** Tap the FTP and weight chip at the top right and enter your weight and FTP (or ride the ramp test from **Workouts** to measure it).

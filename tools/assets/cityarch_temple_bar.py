@@ -14,8 +14,8 @@ the upper storey; beasts flank them on the parapet (griffins to the north, the l
 oculus each.
 
 Built in the gate's own frame: u along the OSM outline's long axis, v across it (+v grid north when north_v is 1), z metres OD,
-then turned into the survey frame (lm164_cityarch_survey.json; the outline is the OSM way's, which a footway runs through, so no chunk
-holds it and nothing is replaced: heritage.json sites it as the cenotaph). Heights: the ground 16.4-16.8 m OD (DTM), the gate's
+then turned into the survey frame (lm164_cityarch_survey.json; NearbySite replaces the generic extrusion of OSM way
+100684524 so the pedestrian and carriage arches stay open). Heights: the ground 16.4-16.8 m OD (DTM), the gate's
 body 13-14 m over it in the EA 1 m DSM (the DSM is patchy over the gate, and its survey top, 31.7 m OD, is Juxon House's parapet
 next door), so the pediment's lead apex is set at 13.9 m (30.3 m OD). Storey heights, the arches' spans and the bay widths are
 guessed from look-only Wikimedia Commons photographs ("1393844 I TEMPLE BAR, ST PAUL'S CHURCHYARD London 20250615 0001.jpg" and

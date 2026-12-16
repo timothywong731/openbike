@@ -244,8 +244,9 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-717332347", "22-bishopsgate", true)]   // the tower under the 1.6.4 model
     [InlineData("london_p1", "osm-96937598", "heron-tower", true)]   // the tower under the 1.6.4 model
     [InlineData("london_p1", "osm-150335048", "willis-building", true)]   // the tower under the 1.6.4 model
-    [InlineData("london_p1", "osm-702815278", "100-bishopsgate", true)]   // the site and its tower under one 1.6.4 model
+    [InlineData("london_p1", "osm-702815278", "100-bishopsgate", true)]   // the site, tower and east wing share one model
     [InlineData("london_p1", "osm-665615923", "100-bishopsgate", true)]
+    [InlineData("london_p1", "osm-669101328", "100-bishopsgate", true)]
     [InlineData("london_p1", "osm-498820075", "the-scalpel", true)]   // the tower under the 1.6.4 model
     [InlineData("london_p1", "osm-1136851840", "8-bishopsgate", true)]   // the tower under the 1.6.4 model
     // 1.6.4 memcentral
@@ -263,6 +264,7 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-559265033", "wellington-statue", true)]   // the dais under the 1.6.4 model
     [InlineData("london_p1", "osm-2403931", "bomber-command-memorial", true)]   // the OSM outline under the 1.6.4 model
     // 1.6.4 cityarch
+    [InlineData("london_p1", "osm-100684524", "temple-bar", true)]
     [InlineData("london_p1", "osm-1244235520", "paternoster-square-column", true)]   // the column's octagonal base
     [InlineData("london_p1", "osm-27186037", "pavilion-of-the-fountains", true)]
     // 1.6.4 bridges-river: the river span's ways, left out (ribbons, footpaths, levels decks) only when the bridge's GLB is there
