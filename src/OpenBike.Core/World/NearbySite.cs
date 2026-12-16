@@ -497,6 +497,9 @@ public static class NearbySite
         "osm-438951124" => "darwin-building",
         "osm-117008110" => "royal-college-of-organists",
         "osm-154306055" => "one-hyde-park",
+        // 1.6.4 memwest
+        "osm-559265033" => "wellington-statue",
+        "osm-2403931" => "bomber-command-memorial",
 
         // 1.6.4 citycluster
         "osm-717332347" => "22-bishopsgate",

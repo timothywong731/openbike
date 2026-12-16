@@ -259,6 +259,9 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-1184091184", "york-water-gate", true)]   // the gate's outline under the 1.6.4 model
     [InlineData("london_p1", "osm-n347142989", "churchill-statue", false)]   // an OSM node: sited, replaces nothing
     [InlineData("london_p1", "osm-n1928917133", "gladstone-memorial", false)]   // an OSM node: sited, replaces nothing
+    // 1.6.4 memwest
+    [InlineData("london_p1", "osm-559265033", "wellington-statue", true)]   // the dais under the 1.6.4 model
+    [InlineData("london_p1", "osm-2403931", "bomber-command-memorial", true)]   // the OSM outline under the 1.6.4 model
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

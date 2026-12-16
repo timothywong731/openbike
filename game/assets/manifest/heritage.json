@@ -442,6 +442,11 @@
   {"name": "charles-i-statue", "kit_only": true, "site": {"e": 530039.0, "n": 180372.9}},
   {"name": "york-water-gate", "kit_only": true, "site": {"e": 530365.9, "n": 180470.7}},
   {"name": "churchill-statue", "kit_only": true, "site": {"e": 530142.4, "n": 179653.2}},
-  {"name": "gladstone-memorial", "kit_only": true, "site": {"e": 530934.9, "n": 181023.1}}
+  {"name": "gladstone-memorial", "kit_only": true, "site": {"e": 530934.9, "n": 181023.1}},
+  {"name": "wellington-statue", "kit_only": true, "site": {"e": 528401.1, "n": 179841.7}},
+  {"name": "bomber-command-memorial", "kit_only": true, "site": {"e": 528569.5, "n": 179887.0}},
+  {"name": "machine-gun-corps-memorial", "kit_only": true, "site": {"e": 528449.3, "n": 179871.7}},
+  {"name": "australian-war-memorial", "kit_only": true, "site": {"e": 528399.4, "n": 179749.9}},
+  {"name": "new-zealand-war-memorial", "kit_only": true, "site": {"e": 528488.1, "n": 179857.5}}
  ]
 }
