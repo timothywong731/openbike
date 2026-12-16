@@ -425,6 +425,7 @@ public static class NearbySite
         // 1.6.3 kensw
         "osm-23699364" => "kew-standpipe-tower",
         "osm-85472866" => "chelsea-old-church",
+        "osm-38338967" or "osm-778240812" => "st-pauls-hammersmith",
 
         _ => null
     };

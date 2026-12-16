@@ -364,6 +364,7 @@
   {"name": "st-brides", "kit_only": true, "site": {"e": 531558.0, "n": 181127.1}},
   {"name": "daily-express-building", "kit_only": true, "site": {"e": 531527.8, "n": 181196.6}},
   {"name": "kew-standpipe-tower", "kit_only": true, "site": {"e": 518815.8, "n": 178028.6}},
-  {"name": "chelsea-old-church", "kit_only": true, "site": {"e": 527098.3, "n": 177595.8}}
+  {"name": "chelsea-old-church", "kit_only": true, "site": {"e": 527098.3, "n": 177595.8}},
+  {"name": "st-pauls-hammersmith", "kit_only": true, "site": {"e": 523293.6, "n": 178440.2}}
  ]
 }
