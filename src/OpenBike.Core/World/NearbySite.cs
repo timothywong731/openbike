@@ -392,6 +392,8 @@ public static class NearbySite
         "osm-28682626" => "peter-jones",
         "osm-223451081" => "holy-trinity-sloane-street",
         "osm-95437784" => "cadogan-hall",
+        // 1.6.3 stjames
+        "osm-545040" => "st-jamess-palace",
 
         _ => null
     };
