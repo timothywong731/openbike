@@ -126,3 +126,83 @@ def corners(m, ring, z0, z1, c, depth, color, proud=0.0):
         n1, n2 = (d1[1] * proud, -d1[0] * proud), (d2[1] * proud, -d2[0] * proud)
         pts = [(v[0] - d1[0] * c + n1[0], v[1] - d1[1] * c + n1[1]), outer[i], (v[0] + d2[0] * c + n2[0], v[1] + d2[1] * c + n2[1]), inner[i]]
         prism(m, pts, z0, z1, color)
+
+
+def offset_edges(ring, ds):
+    """A CCW ring with edge i moved ds[i] outward (negative: inward), each corner where its two moved edges meet (parallel
+    neighbours keep the vertex moved along their shared normal)."""
+    lines = []
+    for (a, b, L, d, n), di in zip(edges(ring), ds):
+        lines.append(((a[0] + n[0] * di, a[1] + n[1] * di), d))
+    out = []
+    for i in range(len(ring)):
+        (p, d1), (q, d2) = lines[i - 1], lines[i]
+        den = d1[0] * d2[1] - d1[1] * d2[0]
+        if abs(den) < 1e-6:
+            out.append(q)
+            continue
+        t = ((q[0] - p[0]) * d2[1] - (q[1] - p[1]) * d2[0]) / den
+        out.append((p[0] + d1[0] * t, p[1] + d1[1] * t))
+    return out
+
+
+def convex(m, faces, colors, glass=()):
+    """A convex piece from its faces (lists of 3D points), each wound away from the piece's centre, vertices shared by position."""
+    pts = [p for f in faces for p in f]
+    c = [sum(p[i] for p in pts) / len(pts) for i in range(3)]
+    index, verts, out = {}, [], []
+    for f in faces:
+        fc = [sum(p[i] for p in f) / len(f) for i in range(3)]
+        nx = ny = nz = 0.0
+        for i, (x, y, z) in enumerate(f):
+            x1, y1, z1 = f[(i + 1) % len(f)]
+            nx, ny, nz = nx + (y - y1) * (z + z1), ny + (z - z1) * (x + x1), nz + (x - x1) * (y + y1)
+        if nx * (fc[0] - c[0]) + ny * (fc[1] - c[1]) + nz * (fc[2] - c[2]) < 0:
+            f = f[::-1]
+        ids = []
+        for p in f:
+            key = tuple(round(v, 5) for v in p)
+            if key not in index:
+                index[key] = len(verts)
+                verts.append(p)
+            ids.append(index[key])
+        out.append(tuple(ids))
+    first = len(m.finishes)
+    m.add(verts, out, list(colors) if not isinstance(colors, str) else colors)
+    sheen(m, first, glass)
+
+
+def gable(m, a, d, n, u0, u1, z, rise, w0, w1, face, roof):
+    """A gable on the edge from a (direction d, outward normal n): its front triangle w0 out from the edge (negative: in), run
+    back to w1 in, eaves at z, apex rise over them."""
+    def P(u, w, h):
+        return (a[0] + d[0] * u - n[0] * w, a[1] + d[1] * u - n[1] * w, h)
+    um = (u0 + u1) / 2
+    f = [P(u0, -w0, z), P(u1, -w0, z), P(um, -w0, z + rise)]
+    b = [P(u0, w1, z), P(u1, w1, z), P(um, w1, z + rise)]
+    convex(m, [f, b, [f[0], f[1], b[1], b[0]], [f[1], f[2], b[2], b[1]], [f[2], f[0], b[0], b[2]]], [face, roof, roof, roof, roof])
+
+
+def inset(ring, d, step=.25):
+    """A CCW ring moved d inward in small steps, an edge that would turn over collapsed into its midpoint as it goes (a poor man's
+    straight skeleton, for roofs over outlines whose short steps fold a plain offset)."""
+    ring = list(ring)
+    done = 0.0
+    while done < d - 1e-9:
+        h = min(step, d - done)
+        new = offset(ring, -h)
+        keep = []
+        for i in range(len(ring)):
+            j = (i + 1) % len(ring)
+            a, b, A, B = ring[i], ring[j], new[i], new[j]
+            if (B[0] - A[0]) * (b[0] - a[0]) + (B[1] - A[1]) * (b[1] - a[1]) <= .05 * math.dist(a, b) ** 2 or math.dist(A, B) < .1:
+                keep.append(j)   # edge i turns over: its end merges into its start
+        if keep and len(ring) - len(keep) >= 3:
+            for j in keep:
+                i = (j - 1) % len(ring)
+                new[i] = ((new[i][0] + new[j][0]) / 2, (new[i][1] + new[j][1]) / 2)
+            new = [p for k, p in enumerate(new) if k not in set(keep)]
+            ring = [p for k, p in enumerate(ring) if k not in set(keep)]
+            continue   # redo this step from the reduced ring
+        ring, done = new, done + h
+    return ring
