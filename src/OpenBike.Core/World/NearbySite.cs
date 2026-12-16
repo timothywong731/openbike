@@ -338,6 +338,7 @@ public static class NearbySite
         "osm-5022282" => "bt-tower",
         "osm-39814415" => "selfridges",
         "osm-48180840" => "liberty",
+        "osm-10811256" => "broadcasting-house",
 
         _ => null
     };

@@ -110,13 +110,15 @@ def edges(ring):
     return out
 
 
-def corners(m, ring, z0, z1, c, depth, color, proud=0.0):
-    """A pier at each convex corner of a CCW ring: c along both edges, depth in from the face, its face proud of it."""
+def corners(m, ring, z0, z1, c, depth, color, proud=0.0, ell=False, skip=None):
+    """A pier at each convex corner of a CCW ring: c along both edges, depth in from the face, its face proud of it. ell: an L in
+    plan, depth deep along both faces (the plain quad's inner corner can fall on its diagonal, leaving a degenerate triangle).
+    skip(vertex): leave that corner bare."""
     inner, outer = offset(ring, -depth), offset(ring, proud)
     n = len(ring)
     for i in range(n):
         a, v, b = ring[i - 1], ring[i], ring[(i + 1) % n]
-        if (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0]) <= 0:
+        if (v[0] - a[0]) * (b[1] - v[1]) - (v[1] - a[1]) * (b[0] - v[0]) <= 0 or skip and skip(v):
             continue
         l1, l2 = math.dist(a, v), math.dist(v, b)
         if min(l1, l2) < 2 * c:
@@ -125,6 +127,9 @@ def corners(m, ring, z0, z1, c, depth, color, proud=0.0):
         d2 = ((b[0] - v[0]) / l2, (b[1] - v[1]) / l2)
         n1, n2 = (d1[1] * proud, -d1[0] * proud), (d2[1] * proud, -d2[0] * proud)
         pts = [(v[0] - d1[0] * c + n1[0], v[1] - d1[1] * c + n1[1]), outer[i], (v[0] + d2[0] * c + n2[0], v[1] + d2[1] * c + n2[1]), inner[i]]
+        if ell:
+            k1, k2 = (d1[1] * depth, -d1[0] * depth), (d2[1] * depth, -d2[0] * depth)
+            pts = [(v[0] - d1[0] * c - k1[0], v[1] - d1[1] * c - k1[1])] + pts[:3] + [(v[0] + d2[0] * c - k2[0], v[1] + d2[1] * c - k2[1]), inner[i]]
         prism(m, pts, z0, z1, color)
 
 

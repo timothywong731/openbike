@@ -290,6 +290,7 @@
   {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
   {"name": "bt-tower", "kit_only": true, "site": {"e": 529225.4, "n": 181922.2}},
   {"name": "selfridges", "kit_only": true, "site": {"e": 528273.4, "n": 181142.0}},
-  {"name": "liberty", "kit_only": true, "site": {"e": 529158.7, "n": 181074.9}}
+  {"name": "liberty", "kit_only": true, "site": {"e": 529158.7, "n": 181074.9}},
+  {"name": "broadcasting-house", "kit_only": true, "site": {"e": 528907.3, "n": 181621.6}}
  ]
 }
