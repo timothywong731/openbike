@@ -339,6 +339,8 @@ public static class NearbySite
         "osm-95199889" => "savoy-hotel",
         "osm-27038418" => "charing-cross-station",
         "osm-25904239" => "bush-house",
+        "osm-147969007" or "osm-147968999" or "osm-147969002" or "osm-147969004"
+            or "osm-164438911" or "osm-164438912" or "osm-164438919" or "osm-164438920" => "blackfriars-station",
 
         _ => null
     };
