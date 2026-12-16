@@ -374,6 +374,11 @@
   {"name": "his-majestys-theatre", "kit_only": true, "site": {"e": 529735.7, "n": 180454.5}},
   {"name": "st-jamess-piccadilly", "kit_only": true, "site": {"e": 529411.8, "n": 180503.8}},
   {"name": "royal-institution", "kit_only": true, "site": {"e": 529010.0, "n": 180622.0}},
-  {"name": "national-portrait-gallery", "kit_only": true, "site": {"e": 529997.2, "n": 180601.3}}
+  {"name": "national-portrait-gallery", "kit_only": true, "site": {"e": 529997.2, "n": 180601.3}},
+  {"name": "former-city-hall", "kit_only": true, "site": {"e": 533446.9, "n": 180180.1}},
+  {"name": "guys-tower", "kit_only": true, "site": {"e": 532870.6, "n": 180019.4}},
+  {"name": "hays-galleria", "kit_only": true, "site": {"e": 533102.4, "n": 180285.1}},
+  {"name": "ivory-house", "kit_only": true, "site": {"e": 533945.5, "n": 180474.2}},
+  {"name": "butlers-wharf", "kit_only": true, "site": {"e": 533793.3, "n": 180061.0}}
  ]
 }
