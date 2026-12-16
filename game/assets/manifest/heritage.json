@@ -289,6 +289,7 @@
   {"name": "outernet", "kit_only": true, "site": {"e": 529871.3, "n": 181296.2}},
   {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
   {"name": "30-st-mary-axe", "kit_only": true, "site": {"e": 533302.1, "n": 181252.2}},
-  {"name": "lloyds-building", "kit_only": true, "site": {"e": 533161.0, "n": 181085.0}}
+  {"name": "lloyds-building", "kit_only": true, "site": {"e": 533161.0, "n": 181085.0}},
+  {"name": "20-fenchurch-street", "kit_only": true, "site": {"e": 533088.7, "n": 180888.0}}
  ]
 }
