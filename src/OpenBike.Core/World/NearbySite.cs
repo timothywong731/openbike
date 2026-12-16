@@ -397,6 +397,7 @@ public static class NearbySite
         "osm-219800264" => "apollo-victoria",
         "osm-26706894" => "the-dorchester",
         "osm-80888188" => "st-marylebone-church",
+        "osm-110753809" => "riba",
 
         _ => null
     };
