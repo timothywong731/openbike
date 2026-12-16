@@ -407,6 +407,7 @@
   {"name": "royal-opera-house", "kit_only": true, "site": {"e": 530379.7, "n": 180994.8}},
   {"name": "covent-garden-market", "kit_only": true, "site": {"e": 530368.5, "n": 180899.5}},
   {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}},
-  {"name": "boudica-group", "kit_only": true, "site": {"e": 530327.9, "n": 179686.3}}
+  {"name": "boudica-group", "kit_only": true, "site": {"e": 530327.9, "n": 179686.3}},
+  {"name": "women-of-world-war-ii", "kit_only": true, "site": {"e": 530153.9, "n": 179955.8}}
  ]
 }
