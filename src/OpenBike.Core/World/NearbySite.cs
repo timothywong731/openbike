@@ -428,6 +428,7 @@ public static class NearbySite
         "osm-4266528" => "carlton-house-terrace-west",
         "osm-38446590" => "institute-of-directors",
         "osm-25445915" or "osm-946492563" or "osm-946492562" => "wellington-barracks",
+        "osm-26637290" => "guards-chapel",
 
         _ => null
     };
