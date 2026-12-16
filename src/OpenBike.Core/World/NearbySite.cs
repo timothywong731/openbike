@@ -478,6 +478,7 @@ public static class NearbySite
         // 1.6.4 citycluster
         "osm-717332347" => "22-bishopsgate",
         "osm-96937598" => "heron-tower",
+        "osm-150335048" => "willis-building",
         _ => null
     };
 
