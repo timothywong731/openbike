@@ -160,6 +160,7 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-5485985", "whitehall-court", true)]   // Whitehall Court and the National Liberal Club under one model
     [InlineData("london_p1", "osm-369231406", "whitehall-court", true)]
     [InlineData("london_p1", "osm-78595", "shell-mex-house", true)]   // the office block under the 1.6.3 model
+    [InlineData("london_p1", "osm-173544229", "st-pauls-covent-garden", true)]   // the church under the 1.6.3 model
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

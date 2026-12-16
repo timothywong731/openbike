@@ -425,6 +425,7 @@ public static class NearbySite
         // 1.6.3 covent
         "osm-5485985" or "osm-369231406" => "whitehall-court",
         "osm-78595" => "shell-mex-house",
+        "osm-173544229" => "st-pauls-covent-garden",
 
         _ => null
     };
