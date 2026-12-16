@@ -338,6 +338,7 @@ public static class NearbySite
         "osm-26183417" => "southwark-cathedral",
         "osm-3374550" => "monument",
         "osm-143415208" => "fishmongers-hall",
+        "osm-143415212" => "st-magnus-the-martyr",
 
         _ => null
     };
