@@ -476,6 +476,7 @@ public static class NearbySite
         "osm-81071485" => "theatre-royal-drury-lane",
         // 1.6.4 citychurches
         "osm-166436974" or "osm-166437382" => "st-michael-cornhill",
+        "osm-104053780" => "st-stephen-walbrook",
 
         _ => null
     };
