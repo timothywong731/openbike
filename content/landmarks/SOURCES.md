@@ -876,3 +876,12 @@ with the LCC arms, cast-iron balustrades on lattice pylons with single lights, d
 red, and an obelisk with a stone pine cone at each end. The deck rises from 7.6 m OD at the banks to 11.6 m at the crown (LiDAR). The
 pier widths (the 19.2 m the spans leave, shared), the rib depths, the springing level, the lamp and obelisk heights and the 18 m deck
 width are estimated; the nine ribs are drawn as one red barrel with deeper outer ribs and open spandrel standards.
+
+**Vauxhall Bridge** (vauxhall-bridge): OSM ways 749336136 (carriageway), 742204210 (cycle track), 742204207, 742204209 and 1083956949
+(footways); the four piers' stations from the gaps OSM leaves for them in the river's polygon. [Historic England list entry 1393011](https://historicengland.org.uk/listing/the-list/list-entry/1393011)
+(Grade II*), read on [britishlistedbuildings.co.uk](https://britishlistedbuildings.co.uk/101393011-vauxhall-bridge-tachbrook-ward): five
+two-pinned steel arches of thirteen ribs on granite-faced piers, 231.6 m overall (spans 39.6, 43.9, 45.4, 43.9 and 39.6 m), a 15.2 m
+carriageway with footways either side, parapets renewed late in the 20th century, bronze female figures on the piers (Drury's
+downstream, Pomeroy's upstream, each with an attribute), painted burgundy and orange with blue and white trim. The deck rises from
+8.4 m OD at the banks to 11.1 m (LiDAR). The 24 m overall width, the springing, the open spandrels' standards, the solid parapet and
+the figures' size and pose (stylised, not portraits of the sculptures) are estimated.
