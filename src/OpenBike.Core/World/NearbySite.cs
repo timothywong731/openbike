@@ -334,6 +334,9 @@ public static class NearbySite
         "osm-840980021" => "our-lady-of-grace-chiswick",
         "osm-4576696" => "chiswick-tower",
 
+        // 1.6.2 strand
+        "osm-372841786" or "osm-60368357" or "osm-372841787" => "somerset-house",
+
         _ => null
     };
 

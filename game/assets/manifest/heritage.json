@@ -287,6 +287,7 @@
   {"name": "trafalgar-theatre", "kit_only": true, "site": {"e": 530042.5, "n": 180289.5}},
   {"name": "leicester-square-station", "kit_only": true, "site": {"e": 529996.3, "n": 180849.5}},
   {"name": "outernet", "kit_only": true, "site": {"e": 529871.3, "n": 181296.2}},
-  {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}}
+  {"name": "charing-cross-road-books", "kit_only": true, "site": {"e": 529853.0, "n": 181137.7}},
+  {"name": "somerset-house", "kit_only": true, "site": {"e": 530738.2, "n": 180784.3}}
  ]
 }
