@@ -422,6 +422,8 @@ public static class NearbySite
         "osm-25904245" => "st-mary-le-strand",
         "osm-4076420" => "st-brides",
         "osm-32893368" => "daily-express-building",
+        // 1.6.3 pallmall
+        "osm-4266524" => "lancaster-house",
 
         _ => null
     };
