@@ -346,6 +346,14 @@ public static class NearbySite
         "osm-146130119" => "harvey-nichols",
         "osm-41211136" => "st-pauls-knightsbridge",
         "osm-10807065" => "royal-hospital-chelsea",
+        // 1.6.2 city
+        "osm-4959489" => "30-st-mary-axe",
+        "osm-23988892" => "lloyds-building",
+        "osm-201247295" => "20-fenchurch-street",
+        "osm-539317283" => "guildhall",
+        "osm-19248252" => "old-bailey",
+        "osm-90244113" => "st-mary-le-bow",
+        "osm-143412191" => "no-1-poultry",
 
         _ => null
     };
