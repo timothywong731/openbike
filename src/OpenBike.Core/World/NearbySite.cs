@@ -424,6 +424,7 @@ public static class NearbySite
         "osm-32893368" => "daily-express-building",
         // 1.6.3 pallmall
         "osm-4266524" => "lancaster-house",
+        "osm-54478457" => "clarence-house",
 
         _ => null
     };
