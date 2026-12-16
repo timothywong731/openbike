@@ -338,6 +338,7 @@ public static class NearbySite
         "osm-123444154" => "bfi-imax",
         "osm-2023676" => "national-theatre",
         "osm-5987419" => "royal-festival-hall",
+        "osm-25298098" => "oxo-tower",
 
         _ => null
     };
