@@ -392,6 +392,88 @@ public static class NearbySite
         "osm-28682626" => "peter-jones",
         "osm-223451081" => "holy-trinity-sloane-street",
         "osm-95437784" => "cadogan-hall",
+        // 1.6.3 westmin
+        "osm-54486345" => "st-margarets-westminster",
+        "osm-219800264" => "apollo-victoria",
+        "osm-26706894" => "the-dorchester",
+        "osm-80888188" => "st-marylebone-church",
+        "osm-110753809" => "riba",
+        // 1.6.3 west
+        "osm-640554759" => "design-museum",
+        "osm-11833610" => "michelin-house",
+        "osm-33887712" => "peace-pagoda",
+        "osm-6543238" => "hammersmith-town-hall",
+        "osm-26748711" => "ealing-town-hall",
+        // 1.6.3 stjames
+        "osm-545040" => "st-jamess-palace",
+        "osm-161800467" => "marlborough-house",
+        "osm-157534204" => "reform-club",
+        "osm-38446815" => "the-athenaeum",
+        "osm-107035569" => "london-coliseum",
+        // 1.6.3 tower
+        "osm-1020011" => "port-of-london-authority",
+        "osm-435775216" => "trinity-house",
+        "osm-309413981" => "leadenhall-building",
+        "osm-24348883" => "st-george-in-the-east",
+        "osm-386041136" => "royal-mint-court",
+        // 1.6.3 fleet
+        "osm-2335557" => "royal-courts-of-justice",
+        "osm-25904232" => "st-clement-danes",
+        "osm-25904245" => "st-mary-le-strand",
+        "osm-4076420" => "st-brides",
+        "osm-32893368" => "daily-express-building",
+        // 1.6.3 cityeast
+        "osm-3850933" => "st-helens-bishopsgate",
+        "osm-1924304" => "custom-house",
+        "osm-166431059" => "tower-42",
+        "osm-146986837" => "st-bartholomews-gatehouse",
+        "osm-145631775" => "old-billingsgate",
+        "osm-145477213" => "smithfield-market",
+        "osm-33083748" => "one-new-change",
+        // 1.6.3 haymarket
+        "osm-153661824" => "theatre-royal-haymarket",
+        "osm-143641503" => "his-majestys-theatre",
+        "osm-96237011" => "st-jamess-piccadilly",
+        "osm-128812567" => "royal-institution",
+        "osm-59161723" => "national-portrait-gallery",
+        // 1.6.3 bankside
+        "osm-8877349" => "former-city-hall",
+        "osm-952004363" => "guys-tower",
+        "osm-27051948" => "hays-galleria",
+        "osm-256517866" or "osm-256517865" => "ivory-house",
+        "osm-93612990" => "butlers-wharf",
+        // 1.6.3 regents
+        "osm-1185513871" or "osm-1185513872" or "osm-684622787" => "royal-academy-of-music",
+        "osm-684695074" => "planetarium-dome",
+        "osm-24168098" => "st-johns-wood-church",
+        // 1.6.3 holborn
+        "osm-177044" => "british-museum",
+        "osm-28416499" => "freemasons-hall",
+        "osm-5987602" => "australia-house",
+        "osm-115809009" => "kings-building",
+        "osm-25904243" => "india-house",
+        // 1.6.3 kensw
+        "osm-23699364" => "kew-standpipe-tower",
+        "osm-85472866" => "chelsea-old-church",
+        "osm-38338967" or "osm-778240812" => "st-pauls-hammersmith",
+        "osm-35393530" => "holy-trinity-brompton",
+        "osm-5547383" => "albert-hall-mansions",
+        "osm-115594423" => "leighton-house",
+        // 1.6.3 pallmall
+        "osm-4266524" => "lancaster-house",
+        "osm-54478457" => "clarence-house",
+        "osm-4266528" => "carlton-house-terrace-west",
+        "osm-38446590" => "institute-of-directors",
+        "osm-25445915" or "osm-946492563" or "osm-946492562" => "wellington-barracks",
+        "osm-26637290" => "guards-chapel",
+        "osm-8244903" => "qeii-centre",
+        // 1.6.3 covent
+        "osm-5485985" or "osm-369231406" => "whitehall-court",
+        "osm-78595" => "shell-mex-house",
+        "osm-173544229" => "st-pauls-covent-garden",
+        "osm-33721672" => "royal-opera-house",
+        "osm-633369346" => "covent-garden-market",
+        "osm-81071485" => "theatre-royal-drury-lane",
 
         _ => null
     };

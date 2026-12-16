@@ -126,6 +126,95 @@ public class NearbySiteTests
     [InlineData("london_p1", "osm-28682626", "peter-jones", true)]
     [InlineData("london_p1", "osm-223451081", "holy-trinity-sloane-street", true)]
     [InlineData("london_p1", "osm-95437784", "cadogan-hall", true)]
+    // 1.6.3 westmin
+    [InlineData("london_p1", "osm-54486345", "st-margarets-westminster", true)]
+    [InlineData("london_p1", "osm-219800264", "apollo-victoria", true)]
+    [InlineData("london_p1", "osm-26706894", "the-dorchester", true)]
+    [InlineData("london_p1", "osm-80888188", "st-marylebone-church", true)]
+    [InlineData("london_p1", "osm-110753809", "riba", true)]
+    // 1.6.3 west
+    [InlineData("london_p1", "osm-640554759", "design-museum", true)]
+    [InlineData("london_p1", "osm-11833610", "michelin-house", true)]
+    [InlineData("london_p1", "osm-33887712", "peace-pagoda", true)]
+    [InlineData("london_p1", "osm-6543238", "hammersmith-town-hall", true)]
+    [InlineData("london_p1", "osm-26748711", "ealing-town-hall", true)]
+    // 1.6.3 stjames
+    [InlineData("london_p1", "osm-545040", "st-jamess-palace", true)]   // the palace's ranges and courts under the 1.6.3 model
+    [InlineData("london_p1", "osm-161800467", "marlborough-house", true)]   // the house under the 1.6.3 model
+    [InlineData("london_p1", "osm-157534204", "reform-club", true)]   // the club under the 1.6.3 model
+    [InlineData("london_p1", "osm-38446815", "the-athenaeum", true)]   // the club house under the 1.6.3 model
+    [InlineData("london_p1", "osm-107035569", "london-coliseum", true)]   // the theatre under the 1.6.3 model
+    // 1.6.3 tower
+    [InlineData("london_p1", "osm-1020011", "port-of-london-authority", true)]
+    [InlineData("london_p1", "osm-435775216", "trinity-house", true)]
+    [InlineData("london_p1", "osm-309413981", "leadenhall-building", true)]
+    [InlineData("london_p1", "osm-24348883", "st-george-in-the-east", true)]
+    [InlineData("london_p1", "osm-386041136", "royal-mint-court", true)]
+    // 1.6.3 fleet
+    [InlineData("london_p1", "osm-2335557", "royal-courts-of-justice", true)]
+    [InlineData("london_p1", "osm-25904232", "st-clement-danes", true)]
+    [InlineData("london_p1", "osm-25904245", "st-mary-le-strand", true)]
+    [InlineData("london_p1", "osm-4076420", "st-brides", true)]
+    [InlineData("london_p1", "osm-32893368", "daily-express-building", true)]
+    // 1.6.3 cityeast
+    [InlineData("london_p1", "osm-3850933", "st-helens-bishopsgate", true)]
+    [InlineData("london_p1", "osm-1924304", "custom-house", true)]
+    [InlineData("london_p1", "osm-166431059", "tower-42", true)]
+    [InlineData("london_p1", "osm-146986837", "st-bartholomews-gatehouse", true)]
+    [InlineData("london_p1", "osm-145631775", "old-billingsgate", true)]
+    [InlineData("london_p1", "osm-145477213", "smithfield-market", true)]
+    [InlineData("london_p1", "osm-33083748", "one-new-change", true)]
+    // 1.6.3 haymarket
+    [InlineData("london_p1", "osm-153661824", "theatre-royal-haymarket", true)]
+    [InlineData("london_p1", "osm-143641503", "his-majestys-theatre", true)]
+    [InlineData("london_p1", "osm-96237011", "st-jamess-piccadilly", true)]
+    [InlineData("london_p1", "osm-128812567", "royal-institution", true)]
+    [InlineData("london_p1", "osm-59161723", "national-portrait-gallery", true)]
+    // 1.6.3 bankside
+    [InlineData("london_p1", "osm-8877349", "former-city-hall", true)]   // the building under the 1.6.3 model
+    [InlineData("london_p1", "osm-952004363", "guys-tower", true)]   // the Tower Wing under the 1.6.3 model
+    [InlineData("london_p1", "osm-27051948", "hays-galleria", true)]   // the wharf and galleria under the 1.6.3 model
+    [InlineData("london_p1", "osm-256517866", "ivory-house", true)]   // the warehouse and its arcade under the 1.6.3 model
+    [InlineData("london_p1", "osm-256517865", "ivory-house", true)]   // the warehouse and its arcade under the 1.6.3 model
+    [InlineData("london_p1", "osm-93612990", "butlers-wharf", true)]   // Butlers Wharf Buildings under the 1.6.3 model
+    // 1.6.3 regents
+    [InlineData("london_p1", "osm-1185513871", "royal-academy-of-music", true)]
+    [InlineData("london_p1", "osm-1185513872", "royal-academy-of-music", true)]
+    [InlineData("london_p1", "osm-684622787", "royal-academy-of-music", true)]   // the Duke's Hall wing
+    [InlineData("london_p1", "osm-684695074", "planetarium-dome", true)]   // the dome with the museum block on one outline
+    [InlineData("london_p1", "osm-24168098", "st-johns-wood-church", true)]
+    // 1.6.3 holborn
+    [InlineData("london_p1", "osm-177044", "british-museum", true)]
+    [InlineData("london_p1", "osm-28416499", "freemasons-hall", true)]
+    [InlineData("london_p1", "osm-5987602", "australia-house", true)]
+    [InlineData("london_p1", "osm-115809009", "kings-building", true)]
+    [InlineData("london_p1", "osm-25904243", "india-house", true)]
+    // 1.6.3 kensw
+    [InlineData("london_p1", "osm-23699364", "kew-standpipe-tower", true)]
+    [InlineData("london_p1", "osm-85472866", "chelsea-old-church", true)]
+    [InlineData("london_p1", "osm-38338967", "st-pauls-hammersmith", true)]
+    [InlineData("london_p1", "osm-778240812", "st-pauls-hammersmith", true)]
+    [InlineData("london_p1", "osm-35393530", "holy-trinity-brompton", true)]
+    [InlineData("london_p1", "osm-5547383", "albert-hall-mansions", true)]
+    [InlineData("london_p1", "osm-115594423", "leighton-house", true)]
+    // 1.6.3 pallmall
+    [InlineData("london_p1", "osm-4266524", "lancaster-house", true)]
+    [InlineData("london_p1", "osm-54478457", "clarence-house", true)]
+    [InlineData("london_p1", "osm-4266528", "carlton-house-terrace-west", true)]
+    [InlineData("london_p1", "osm-38446590", "institute-of-directors", true)]
+    [InlineData("london_p1", "osm-25445915", "wellington-barracks", true)]
+    [InlineData("london_p1", "osm-946492563", "wellington-barracks", true)]
+    [InlineData("london_p1", "osm-946492562", "wellington-barracks", true)]
+    [InlineData("london_p1", "osm-26637290", "guards-chapel", true)]
+    [InlineData("london_p1", "osm-8244903", "qeii-centre", true)]
+    // 1.6.3 covent
+    [InlineData("london_p1", "osm-5485985", "whitehall-court", true)]   // Whitehall Court and the National Liberal Club under one model
+    [InlineData("london_p1", "osm-369231406", "whitehall-court", true)]
+    [InlineData("london_p1", "osm-78595", "shell-mex-house", true)]   // the office block under the 1.6.3 model
+    [InlineData("london_p1", "osm-173544229", "st-pauls-covent-garden", true)]   // the church under the 1.6.3 model
+    [InlineData("london_p1", "osm-33721672", "royal-opera-house", true)]   // the opera house under the 1.6.3 model
+    [InlineData("london_p1", "osm-633369346", "covent-garden-market", true)]   // the market hall under the 1.6.3 model
+    [InlineData("london_p1", "osm-81071485", "theatre-royal-drury-lane", true)]   // the theatre under the 1.6.3 model
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

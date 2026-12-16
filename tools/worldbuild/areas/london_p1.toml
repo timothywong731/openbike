@@ -673,6 +673,10 @@ pins = [
   [51.496515, -0.125516], [51.5002434, -0.1267732],
   [51.49799, -0.13356, "Victoria Street"],                                              # hint: Victoria Street, not Birdcage Walk
   [51.4966065, -0.1436727],
+  # hint: on past the station up Buckingham Palace Road to chelsea-bridge-palace's Victoria Square junction (owner, 1.6.3). The owner's
+  # pin alone snaps to Victoria Street 95 m short of Buckingham Palace Road, and a ride's end joins only a configured road within 25 m,
+  # so the ride turned back at a dead end in front of the station.
+  [51.4974839, -0.1442719, "Victoria Square"],
 ]
 
 [[rides]]
