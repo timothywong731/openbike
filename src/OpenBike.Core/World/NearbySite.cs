@@ -430,6 +430,12 @@ public static class NearbySite
         "osm-145631775" => "old-billingsgate",
         "osm-145477213" => "smithfield-market",
         "osm-33083748" => "one-new-change",
+        // 1.6.3 haymarket
+        "osm-153661824" => "theatre-royal-haymarket",
+        "osm-143641503" => "his-majestys-theatre",
+        "osm-96237011" => "st-jamess-piccadilly",
+        "osm-128812567" => "royal-institution",
+        "osm-59161723" => "national-portrait-gallery",
 
         _ => null
     };
