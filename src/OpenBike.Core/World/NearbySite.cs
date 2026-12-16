@@ -425,6 +425,7 @@ public static class NearbySite
         // 1.6.3 pallmall
         "osm-4266524" => "lancaster-house",
         "osm-54478457" => "clarence-house",
+        "osm-4266528" => "carlton-house-terrace-west",
 
         _ => null
     };
