@@ -296,7 +296,8 @@ def across(sample, xy, half=ACROSS_M, k=SURF_N):
 
 # The Serpentine Bridge (route_landmarks' frame, as UrbanDressing's): its road rides West Carriage Drive's fill and its masonry is a model
 SERPENTINE = (526919.5, 180172.8, 90 - 64.9, [(-69, 0), (63, 0)])
-MODELLED = {"tower-bridge", "westminster-bridge", "hammersmith-bridge", "albert-bridge"}   # SPANS the game draws as heritage models
+MODELLED = {"tower-bridge", "westminster-bridge", "hammersmith-bridge", "albert-bridge",   # SPANS the game draws as heritage models
+            "chelsea-bridge"}   # 1.6.2 bridges
 
 
 def fitted(pts, modelled=False):

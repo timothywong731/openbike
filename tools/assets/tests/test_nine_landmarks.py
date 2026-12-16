@@ -34,6 +34,8 @@ SURVEY = {
     "bank-street-quay": (537335, 180152, 12.1),
     "churchill-quay": (537852, 180222, 11.94),
     "cabot-fountain": (537313, 180339, 17.61),
+    # 1.6.2 bridges: the tops of the towers' gilt galleons (the LiDAR's tower tops are 16.1-16.6 m over the deck)
+    "chelsea-bridge": (528568.145, 177789.165, 28.75),
 }
 
 
@@ -82,3 +84,34 @@ def test_supreme_court_tower_and_glazing():
     assert {"District Stone", "Heritage Window"} <= {m["name"] for m in gltf["materials"]}
     v = glb_inspect.combine(glb_inspect.load(path)).vertices
     assert 38.3 <= max(v[:, 1]) <= 41
+
+
+# 1.6.2 bridges: the hero bridges whose decks the rides cross (road_structures.MODELLED draws no generic deck under them)
+GRAPH = ROOT / "game/world_data/london_p1/graph.json"
+
+
+@pytest.mark.skipif(not GRAPH.exists(), reason="london_p1 not built")
+@pytest.mark.parametrize("name, edges", [("chelsea-bridge", {"chelsea-bridge"})])
+def test_hero_bridge_deck_is_the_ridden_road(name, edges):
+    """Along the ridden road over the bridge the model's top surface lies just under the ribbon (the road + 0.15 m) at the centreline
+    and 1.9 m either side, so there is no gap under the ride and nothing of the model stands in the lane."""
+    e0, n0 = SITES[name]["site"]["e"], SITES[name]["site"]["n"]
+    mesh = glb_inspect.combine(glb_inspect.load(ASSETS / "models/landmarks" / (name + ".glb")))
+    tris = mesh.vertices[mesh.faces]
+    lo, hi = tris[..., [0, 2]].reshape(-1, 2).min(0), tris[..., [0, 2]].reshape(-1, 2).max(0)
+    edges_pts = [p for x in json.loads(GRAPH.read_text(encoding="utf-8"))["edges"] if x["id"] in edges for p in x["points"]]
+    checked = 0
+    for a, b in zip(edges_pts, edges_pts[1:]):
+        d = np.array([b["e"] - a["e"], b["n"] - a["n"]])
+        side = np.array([-d[1], d[0]]) / max(np.hypot(*d), 1e-9)
+        for off in (-1.9, 0, 1.9):
+            x, north = a["e"] - e0 + side[0] * off, a["n"] - n0 + side[1] * off
+            if not (lo[0] < x < hi[0] and lo[1] < -north < hi[1]):
+                continue
+            hits, _ = glb_inspect._vertical_hits(np.array([[x, 0, -north]]), tris)
+            if np.isnan(hits).all():
+                continue
+            top = np.nanmax(hits)
+            assert a["h"] - .05 < top <= a["h"] + .15, (name, a, off, top)
+            checked += 1
+    assert checked > 200
