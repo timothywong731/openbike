@@ -475,6 +475,8 @@ public static class NearbySite
         "osm-633369346" => "covent-garden-market",
         "osm-81071485" => "theatre-royal-drury-lane",
 
+        // 1.6.4 citycluster
+        "osm-717332347" => "22-bishopsgate",
         _ => null
     };
 
