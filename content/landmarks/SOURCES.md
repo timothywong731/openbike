@@ -966,3 +966,29 @@ One standalone builder per landmark, `tools/assets/cityarch_<name>.py`, builds e
 [`cityarch_little_ben.py`](../../tools/assets/cityarch_little_ben.py) builds `little-ben`, the cast-iron clock tower of 1892 (Gillett and Johnston) on the island at the corner of Vauxhall Bridge Road and Victoria Street, sited on OSM node 294898184 (no footprint, so nothing is replaced). Its composition follows [Historic England list entry 1066147](https://historicengland.org.uk/listing/the-list/list-entry/1066147) (Grade II): "Square in section, 4 main stages of decorated cast iron, clock stage widest, pinnacled and crowned by narrow octagonal stage with ogee dome and weathervane". Wikipedia's "Little Ben" gives the maker, the dates and its removal and return around the Victoria station works; Britain Express gives the 26 ft (8 m) height. The black paint with gilt bands and panels, the red spandrels round the white dials, the stepped base, the corner pinnacles and the gilt weathervane follow the look-only Commons photographs "Little Ben 2020.jpg" and "Little Ben 2024-03-15.jpg". The LiDAR predates its return, so only the ground (4.8 m OD) is from it. The stages' heights and widths and the faces' orientation (square to the grid) are estimated. The dials carry batons and hands, no numerals; no lettering.
 
 [`cityarch_seven_dials_pillar.py`](../../tools/assets/cityarch_seven_dials_pillar.py) builds `seven-dials-pillar`, the sundial pillar in the middle of the Seven Dials junction (the replica of 1988-89 after Edward Pierce's column of 1693-94), sited on OSM node 344093927 (no footprint, so nothing is replaced). It is not listed. Wikipedia's "Seven Dials" gives the history and the dimensions: an 8 ft (2.4 m) plinth, a 20 ft (6.1 m) Doric column and a 10 ft (3.0 m) dial block with its pinnacle, six dials on the block, the column itself being the seventh. The round steps, the square pedestal and its cornice, the plain shaft and abacus, the hexagonal block with a round blue dial and a gilt gnomon on each face, and the pinnacle with its gilt ball follow the look-only Commons photographs "Seven Dials (Geograph-5808655-by-John-Sutton).jpg" and "Seven Dials north west facing 2963.jpg". The ground (23.7-23.9 m OD) and the pedestal's height are from the LiDAR. The steps' radius, the widths and the dials' orientation are estimated. No lettering.
+## 1.6.4 bridges-river: the Thames bridges no ride crosses
+
+Each is a kit-only heritage model sited at the midpoint of its OSM centreline (tools/assets/lm164_bridges_river_survey.json, written by
+tools/assets/_bridges_river.py), its deck following the crown of the [Environment Agency](https://environment.data.gov.uk/) 1 m LiDAR DSM
+along that line (OGL v3) and its piers standing in the river at the chunks' water level. NearbySite stands it in for the OSM ways on its
+river span (OpenStreetMap contributors, ODbL), whose ground ribbons, footpaths and levels.json footway decks the game then leaves out.
+Spans, colours and fittings follow the Historic England list entries, read through their britishlistedbuildings.co.uk copies (the list
+itself refuses automated reads). No lettering: crests and arms are plain shields.
+
+**Lambeth Bridge** (lambeth-bridge): OSM ways 201619353, 1070252761, 119724182, 1358467398 (carriageway), 378460901, 683608887
+(footways), 1227359387, 1417638424 and 1409636119 (cycle tracks). [Historic England list entry 1393007](https://historicengland.org.uk/listing/the-list/list-entry/1393007)
+(Grade II), read on [britishlistedbuildings.co.uk](https://britishlistedbuildings.co.uk/101393007-lambeth-bridge-and-attached-parapets-light-standards-associated-walls-to-approaches-and-obelisks-bishops-ward):
+five shallow steel arches of nine ribs, 236.5 m overall (spans 38.1, 45.4, 50.3, 45.4 and 38.1 m), piers cased in polished Cornish granite
+with the LCC arms, cast-iron balustrades on lattice pylons with single lights, double lamps on granite uprights over the piers, painted
+red, and an obelisk with a stone pine cone at each end. The deck rises from 7.6 m OD at the banks to 11.6 m at the crown (LiDAR). The
+pier widths (the 19.2 m the spans leave, shared), the rib depths, the springing level, the lamp and obelisk heights and the 18 m deck
+width are estimated; the nine ribs are drawn as one red barrel with deeper outer ribs and open spandrel standards.
+
+**Vauxhall Bridge** (vauxhall-bridge): OSM ways 749336136 (carriageway), 742204210 (cycle track), 742204207, 742204209 and 1083956949
+(footways); the four piers' stations from the gaps OSM leaves for them in the river's polygon. [Historic England list entry 1393011](https://historicengland.org.uk/listing/the-list/list-entry/1393011)
+(Grade II*), read on [britishlistedbuildings.co.uk](https://britishlistedbuildings.co.uk/101393011-vauxhall-bridge-tachbrook-ward): five
+two-pinned steel arches of thirteen ribs on granite-faced piers, 231.6 m overall (spans 39.6, 43.9, 45.4, 43.9 and 39.6 m), a 15.2 m
+carriageway with footways either side, parapets renewed late in the 20th century, bronze female figures on the piers (Drury's
+downstream, Pomeroy's upstream, each with an attribute), painted burgundy and orange with blue and white trim. The deck rises from
+8.4 m OD at the banks to 11.1 m (LiDAR). The 24 m overall width, the springing, the open spandrels' standards, the solid parapet and
+the figures' size and pose (stylised, not portraits of the sculptures) are estimated.

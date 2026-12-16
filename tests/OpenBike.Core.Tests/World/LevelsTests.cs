@@ -23,6 +23,15 @@ public class LevelsTests
         Assert.Same(LevelsData.Empty, LevelsData.Parse(null));
     }
 
+    [Fact] public void Without_DropsOnlyTheNamedDecks()   // 1.6.4 bridges-river: a heritage bridge's own footways
+    {
+        var d = LevelsData.Parse(Json).Without(id => id == "d1");
+        Assert.Empty(d.Decks);
+        Assert.Single(d.Stairs);
+        Assert.Single(d.Sunken);
+        Assert.Single(LevelsData.Parse(Json).Without(_ => false).Decks);
+    }
+
     [Fact] public void Segments_PartitionAcrossAdjacentChunks()
     {
         double[][] line = [[490, 0], [500, 0], [510, 0], [520, 0]];

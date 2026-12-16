@@ -87,7 +87,8 @@ public sealed class WorldKit : IDisposable {
     Markings = area == WorldLoader.NetworkArea ? WorldLoader.ReadMarkings(area) : MarkingsData.Empty;
     ParkKit = area == WorldLoader.NetworkArea ? WorldLoader.ReadParkKit(area) : ParkKitData.Empty;
     ParkModels = ParkKitDressing.Load(Urban);
-    Levels = area == WorldLoader.NetworkArea ? WorldLoader.ReadLevels(area) : LevelsData.Empty;
+    Levels = (area == WorldLoader.NetworkArea ? WorldLoader.ReadLevels(area) : LevelsData.Empty)
+      .Without(id => NearbySite.Replaces(area, id, Heritage)); // 1.6.4 bridges-river: a heritage bridge draws its own footways
     LevelModels = Levels.Decks.Count + Levels.Stairs.Count + Levels.Sunken.Count > 0 ? LevelsDressing.Load(Urban) : null;
     CarParks = area == WorldLoader.NetworkArea ? WorldLoader.ReadCarParks(area) : CarParksData.Empty;
     RoadStructures = area == WorldLoader.NetworkArea ? WorldLoader.ReadRoadStructures(area) : RoadStructuresData.Empty;

@@ -41,6 +41,9 @@ public sealed class LevelsData
         RoadDeckWays = Decks.Where(d => d.IsRoad).Select(d => d.Id).ToHashSet();
     }
 
+    /// <summary>These levels less the decks <paramref name="drop"/> names (a model draws them: a heritage bridge's own footways).</summary>
+    public LevelsData Without(Func<string, bool> drop) => new(new File([.. Attribution], [.. Decks.Where(d => !drop(d.Id))], [.. Stairs], [.. Sunken]));
+
     public static LevelsData Parse(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return Empty;

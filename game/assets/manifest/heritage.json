@@ -452,6 +452,8 @@
   {"name": "paternoster-square-column", "kit_only": true, "site": {"e": 531978.7, "n": 181236.4}},
   {"name": "national-firefighters-memorial", "kit_only": true, "site": {"e": 532054.2, "n": 181043.6}},
   {"name": "little-ben", "kit_only": true, "site": {"e": 529027.1, "n": 179137.2}},
-  {"name": "seven-dials-pillar", "kit_only": true, "site": {"e": 530066.3, "n": 181090.4}}
+  {"name": "seven-dials-pillar", "kit_only": true, "site": {"e": 530066.3, "n": 181090.4}},
+  {"name": "lambeth-bridge", "kit_only": true, "site": {"e": 530397.5, "n": 178960.2}},
+  {"name": "vauxhall-bridge", "kit_only": true, "site": {"e": 530140.1, "n": 178178.78}}
  ]
 }

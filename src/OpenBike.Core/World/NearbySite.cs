@@ -502,6 +502,11 @@ public static class NearbySite
         "osm-2403931" => "bomber-command-memorial",
         // 1.6.4 cityarch
         "osm-1244235520" => "paternoster-square-column",
+        // 1.6.4 bridges-river: the Thames bridges no ride crosses, each standing in for its OSM ways on the river span (their chunk ribbons,
+        // footpaths and levels.json footway decks: ChunkStreamer, WorldKit)
+        "osm-201619353" or "osm-1070252761" or "osm-119724182" or "osm-1358467398" or "osm-1227359387" or "osm-1409636119"
+            or "osm-1417638424" or "osm-378460901" or "osm-683608887" => "lambeth-bridge",
+        "osm-749336136" or "osm-742204207" or "osm-742204209" or "osm-742204210" or "osm-1083956949" => "vauxhall-bridge",
 
         // 1.6.4 citycluster
         "osm-717332347" => "22-bishopsgate",
