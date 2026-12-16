@@ -337,6 +337,7 @@
   {"name": "holy-trinity-sloane-street", "kit_only": true, "site": {"e": 528019.3, "n": 178746.6}},
   {"name": "cadogan-hall", "kit_only": true, "site": {"e": 528024.6, "n": 178816.1}},
   {"name": "chelsea-bridge", "kit_only": true, "site": {"e": 528568.145, "n": 177789.165}},
-  {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}}
+  {"name": "london-bridge", "kit_only": true, "site": {"e": 532806, "n": 180521}},
+  {"name": "st-margarets-westminster", "kit_only": true, "site": {"e": 530124.8, "n": 179546.4}}
  ]
 }
