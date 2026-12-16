@@ -397,6 +397,7 @@ public static class NearbySite
         "osm-25904232" => "st-clement-danes",
         "osm-25904245" => "st-mary-le-strand",
         "osm-4076420" => "st-brides",
+        "osm-32893368" => "daily-express-building",
 
         _ => null
     };
