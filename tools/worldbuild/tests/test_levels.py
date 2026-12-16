@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import shapely
 from shapely import affinity
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import Polygon, box
 
 from worldbuild import levels, pads
 from worldbuild.geo import bng_to_wgs84

@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _cityarch_kit import axis, box, guard, lathe, run, solid, to_uv, turn   # noqa: E402
+from _cityarch_kit import axis, guard, lathe, run, solid, to_uv, turn   # noqa: E402
 from urban import KitMesh   # noqa: E402
 
 NAME = "little-ben"

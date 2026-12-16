@@ -8,7 +8,7 @@ lm164_west2_survey.json and adds glass(), a prism on the Heritage Window glazing
 """
 import _borough_kit as kit
 from _covent_kit import *  # noqa: F401,F403  (the builders take the covent helpers from here; importing it points the kit at its survey)
-from _covent_kit import plinth
+from _covent_kit import GLASS, plinth
 
 kit.SURVEY = kit.HERE / "lm164_west2_survey.json"
 
