@@ -409,6 +409,7 @@
   {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}},
   {"name": "temple-bar", "kit_only": true, "site": {"e": 531972.1, "n": 181193.3}},
   {"name": "paternoster-square-column", "kit_only": true, "site": {"e": 531978.7, "n": 181236.4}},
-  {"name": "national-firefighters-memorial", "kit_only": true, "site": {"e": 532054.2, "n": 181043.6}}
+  {"name": "national-firefighters-memorial", "kit_only": true, "site": {"e": 532054.2, "n": 181043.6}},
+  {"name": "little-ben", "kit_only": true, "site": {"e": 529027.1, "n": 179137.2}}
  ]
 }
