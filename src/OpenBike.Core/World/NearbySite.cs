@@ -474,6 +474,14 @@ public static class NearbySite
         "osm-33721672" => "royal-opera-house",
         "osm-633369346" => "covent-garden-market",
         "osm-81071485" => "theatre-royal-drury-lane",
+        // 1.6.4 southbank2
+        "osm-46250966" => "shell-centre",
+        "osm-28967337" => "sea-containers-house",
+        "osm-25913653" => "hayward-gallery",
+        "osm-171614694" => "news-building",
+        "osm-25913652" => "queen-elizabeth-hall",
+        "osm-23486376" => "old-vic",
+        "osm-109866484" or "osm-109866481" => "young-vic",
 
         _ => null
     };
