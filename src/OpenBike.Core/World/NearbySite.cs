@@ -500,6 +500,8 @@ public static class NearbySite
         // 1.6.4 memwest
         "osm-559265033" => "wellington-statue",
         "osm-2403931" => "bomber-command-memorial",
+        // 1.6.4 cityarch
+        "osm-1244235520" => "paternoster-square-column",
 
         // 1.6.4 citycluster
         "osm-717332347" => "22-bishopsgate",

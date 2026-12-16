@@ -262,6 +262,8 @@ public class NearbySiteTests
     // 1.6.4 memwest
     [InlineData("london_p1", "osm-559265033", "wellington-statue", true)]   // the dais under the 1.6.4 model
     [InlineData("london_p1", "osm-2403931", "bomber-command-memorial", true)]   // the OSM outline under the 1.6.4 model
+    // 1.6.4 cityarch
+    [InlineData("london_p1", "osm-1244235520", "paternoster-square-column", true)]   // the column's octagonal base
     public void ReplacementsRequireTheMatchingAsset(string area, string feature, string model, bool replace)
     {
         Assert.Equal(replace, NearbySite.Replaces(area, feature, new HashSet<string> { model }));

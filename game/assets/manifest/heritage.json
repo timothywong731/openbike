@@ -447,6 +447,11 @@
   {"name": "bomber-command-memorial", "kit_only": true, "site": {"e": 528569.5, "n": 179887.0}},
   {"name": "machine-gun-corps-memorial", "kit_only": true, "site": {"e": 528449.3, "n": 179871.7}},
   {"name": "australian-war-memorial", "kit_only": true, "site": {"e": 528399.4, "n": 179749.9}},
-  {"name": "new-zealand-war-memorial", "kit_only": true, "site": {"e": 528488.1, "n": 179857.5}}
+  {"name": "new-zealand-war-memorial", "kit_only": true, "site": {"e": 528488.1, "n": 179857.5}},
+  {"name": "temple-bar", "kit_only": true, "site": {"e": 531972.1, "n": 181193.3}},
+  {"name": "paternoster-square-column", "kit_only": true, "site": {"e": 531978.7, "n": 181236.4}},
+  {"name": "national-firefighters-memorial", "kit_only": true, "site": {"e": 532054.2, "n": 181043.6}},
+  {"name": "little-ben", "kit_only": true, "site": {"e": 529027.1, "n": 179137.2}},
+  {"name": "seven-dials-pillar", "kit_only": true, "site": {"e": 530066.3, "n": 181090.4}}
  ]
 }
