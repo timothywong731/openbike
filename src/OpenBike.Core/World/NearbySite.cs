@@ -339,6 +339,7 @@ public static class NearbySite
         "osm-5317958" => "duke-of-yorks-hq",
         "osm-146130119" => "harvey-nichols",
         "osm-41211136" => "st-pauls-knightsbridge",
+        "osm-10807065" => "royal-hospital-chelsea",
 
         _ => null
     };
