@@ -392,6 +392,8 @@ public static class NearbySite
         "osm-28682626" => "peter-jones",
         "osm-223451081" => "holy-trinity-sloane-street",
         "osm-95437784" => "cadogan-hall",
+        // 1.6.3 west
+        "osm-640554759" => "design-museum",
 
         _ => null
     };
