@@ -18,7 +18,7 @@ SURVEY = json.loads((HERE / "lm162_chelsea_survey.json").read_text(encoding="utf
 # Art bible section 2 swatches (named after its table) and their shades; brick stays lighter than #5a3b30 so it never reads as glass.
 TONES = {
     "c-portland": "e3d5bc", "c-portland-shade": "cfc1a8", "c-stucco": "e8dfcb", "c-red-brick": "cd673d", "c-red-brick-dark": "b0563d",
-    "c-stock": "c9a46a", "c-stock-dark": "b08d58", "c-slate": "7e7371", "c-lead": "b0aeb7", "c-lead-dark": "8c8a93",
+    "c-stock": "d8aa62", "c-stock-dark": "bb9252", "c-slate": "7e7371", "c-lead": "b0aeb7", "c-lead-dark": "8c8a93",
     "c-ragstone": "b3ab98", "c-ragstone-shade": "9d957f", "c-glass": "3b515c", "c-door": "4a3a2e", "c-gilt": "d9a52a",
     "c-iron": "30363e", "c-copper": "4f9a86",
 }
