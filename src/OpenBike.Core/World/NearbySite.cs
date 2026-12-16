@@ -404,6 +404,12 @@ public static class NearbySite
         "osm-33887712" => "peace-pagoda",
         "osm-6543238" => "hammersmith-town-hall",
         "osm-26748711" => "ealing-town-hall",
+        // 1.6.3 stjames
+        "osm-545040" => "st-jamess-palace",
+        "osm-161800467" => "marlborough-house",
+        "osm-157534204" => "reform-club",
+        "osm-38446815" => "the-athenaeum",
+        "osm-107035569" => "london-coliseum",
 
         _ => null
     };
