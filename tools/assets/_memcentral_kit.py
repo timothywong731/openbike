@@ -96,7 +96,8 @@ def horse(color, rear=0.0, step=False):
     nose = (poll[0] + .55 * math.cos(a), poll[1] + .55 * math.sin(a))
     t.beam((poll[0] - .04, 0, poll[1] + .02), (nose[0], 0, nose[1]), .12, color, 6, tip=.075)     # the head
     for s in (-1, 1):
-        t.beam((poll[0] - .02, s * .05, poll[1] + .06), (poll[0] - .04, s * .07, poll[1] + .2), .03, color, 4, tip=.01)  # ears
+        ear = (poll[0] - .02, poll[1] + .06) if rear else (poll[0] - .06, poll[1] + .02)      # rooted in the neck's top
+        t.beam((ear[0], s * .05, ear[1]), (ear[0] - .02, s * .07, ear[1] + .14), .03, color, 4, tip=.01)  # ears
         # the hind legs: thigh to hock, cannon to the hoof
         hock = (hip[0] - .22, .5 if rear == 0 else .42)
         t.beam((hip[0] - .1, s * .15, hip[1] - .05), (hock[0], s * .14, hock[1]), .1, color, 6, tip=.065)
