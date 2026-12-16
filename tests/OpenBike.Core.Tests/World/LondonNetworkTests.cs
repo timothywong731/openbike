@@ -122,6 +122,20 @@ public class LondonNetworkTests {
     Assert.Contains("The Mall", names); Assert.Contains("Constitution Hill", names);
   }
 
+  [LondonData] public void VictoriaStreet_PastTheStation_IsAJunctionInRoam() {
+    // 1.6.3 (owner): Victoria Street no longer stops dead in front of the station. It runs on to Buckingham Palace Road and up it to the
+    // Victoria Square junction, so a roam rider heading west along Victoria Street 100 m from its end is offered a choice there.
+    var g = RoadGraph.Load(London.Data.Value.World);
+    double Off(string id, double e, double n) => double.Hypot(g.Nodes[id].E - e, g.Nodes[id].N - n);
+    var vs = g.Edges.Values.Where(e => e.RoadName is "Victoria Street").MinBy(e => Math.Min(Off(e.From, 528877, 179164), Off(e.To, 528877, 179164)))!;
+    int dir = Off(vs.To, 528877, 179164) < Off(vs.From, 528877, 179164) ? 1 : -1;
+    var c = new NetworkCursor(g, vs, dir, vs.LengthM - 100, new DestinationRanking(g, []));
+    var p = c.Prompt!;
+    Assert.True(Off(p.NodeId, 528914, 179248) < 10, $"prompt at {p.NodeId}");
+    var names = p.Options.Select(o => o.RoadName).ToHashSet();
+    Assert.Contains("Victoria Square", names); Assert.Contains("Buckingham Palace Road", names);
+  }
+
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {
     // Each route's arch stands across the road the rider comes in on, both pillars clear of every carriageway (+ the pillar's half-width),
     // within MaxBackM of the line. Three start at junctions where another road passes the line.

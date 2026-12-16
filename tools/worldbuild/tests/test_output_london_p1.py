@@ -167,6 +167,24 @@ def test_the_162_rides_take_the_owners_streets_in_order(graph, routes, rid):
         at = ridden.index(street, at + 1)
 
 
+def test_victoria_street_runs_on_past_the_station_to_a_junction(graph, routes):
+    """1.6.3 (owner): chelsea-bridge-westminster turned back at a dead end on Victoria Street in front of the station, 95 m short of
+    Buckingham Palace Road. It now runs on up Buckingham Palace Road to chelsea-bridge-palace's Victoria Square junction and turns there."""
+    nodes = {n["id"]: (n["e"], n["n"]) for n in graph["nodes"]}
+    ends = {}
+    for e in graph["edges"]:
+        for k in (e["from"], e["to"]):
+            ends.setdefault(k, []).append(e["roadName"])
+    assert not [k for k, v in ends.items() if len(v) == 1 and math.dist(nodes[k], (528930, 179160)) < 100]   # no dead end by the station
+    hub = min(nodes, key=lambda k: math.dist(nodes[k], (528914, 179248)))
+    assert math.dist(nodes[hub], (528914, 179248)) < 10
+    assert sorted(ends[hub]) == ["Buckingham Palace Road", "Buckingham Palace Road", "Victoria Square"]
+    edges = {e["id"]: e for e in graph["edges"]}
+    r = {r["id"]: r for r in routes}["chelsea-bridge-westminster"]
+    turn = r["segments"][len(r["segments"]) // 2 - 1]
+    assert (edges[turn["edge"]]["to"] if turn["dir"] == 1 else edges[turn["edge"]]["from"]) == hub
+
+
 def test_the_nine_rides_pass_the_owners_places(graph, routes):
     # A point on each ride the owner named (BNG, metres): it passes within the tolerance.
     stops = {"canary-wharf": [(530060, 180440, 40), (533596, 180720, 40), (537600, 180250, 150)],     # Strand, Tower Hill, Canary Wharf
