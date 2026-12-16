@@ -393,6 +393,13 @@
   {"name": "st-pauls-hammersmith", "kit_only": true, "site": {"e": 523293.6, "n": 178440.2}},
   {"name": "holy-trinity-brompton", "kit_only": true, "site": {"e": 527134.1, "n": 179246.6}},
   {"name": "albert-hall-mansions", "kit_only": true, "site": {"e": 526685.7, "n": 179624.0}},
-  {"name": "leighton-house", "kit_only": true, "site": {"e": 524827.1, "n": 179271.5}}
+  {"name": "leighton-house", "kit_only": true, "site": {"e": 524827.1, "n": 179271.5}},
+  {"name": "lancaster-house", "kit_only": true, "site": {"e": 529253.0, "n": 179962.2}},
+  {"name": "clarence-house", "kit_only": true, "site": {"e": 529300.0, "n": 179982.4}},
+  {"name": "carlton-house-terrace-west", "kit_only": true, "site": {"e": 529688.1, "n": 180189.0}},
+  {"name": "institute-of-directors", "kit_only": true, "site": {"e": 529761.1, "n": 180349.4}},
+  {"name": "wellington-barracks", "kit_only": true, "site": {"e": 529368.5, "n": 179535.4}},
+  {"name": "guards-chapel", "kit_only": true, "site": {"e": 529522.6, "n": 179585.4}},
+  {"name": "qeii-centre", "kit_only": true, "site": {"e": 529967.8, "n": 179612.1}}
  ]
 }

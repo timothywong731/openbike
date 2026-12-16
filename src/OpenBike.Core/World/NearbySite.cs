@@ -459,6 +459,14 @@ public static class NearbySite
         "osm-35393530" => "holy-trinity-brompton",
         "osm-5547383" => "albert-hall-mansions",
         "osm-115594423" => "leighton-house",
+        // 1.6.3 pallmall
+        "osm-4266524" => "lancaster-house",
+        "osm-54478457" => "clarence-house",
+        "osm-4266528" => "carlton-house-terrace-west",
+        "osm-38446590" => "institute-of-directors",
+        "osm-25445915" or "osm-946492563" or "osm-946492562" => "wellington-barracks",
+        "osm-26637290" => "guards-chapel",
+        "osm-8244903" => "qeii-centre",
 
         _ => null
     };
