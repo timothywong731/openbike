@@ -367,6 +367,7 @@
   {"name": "chelsea-old-church", "kit_only": true, "site": {"e": 527098.3, "n": 177595.8}},
   {"name": "st-pauls-hammersmith", "kit_only": true, "site": {"e": 523293.6, "n": 178440.2}},
   {"name": "holy-trinity-brompton", "kit_only": true, "site": {"e": 527134.1, "n": 179246.6}},
-  {"name": "albert-hall-mansions", "kit_only": true, "site": {"e": 526685.7, "n": 179624.0}}
+  {"name": "albert-hall-mansions", "kit_only": true, "site": {"e": 526685.7, "n": 179624.0}},
+  {"name": "leighton-house", "kit_only": true, "site": {"e": 524827.1, "n": 179271.5}}
  ]
 }
