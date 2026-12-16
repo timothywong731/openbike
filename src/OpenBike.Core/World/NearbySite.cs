@@ -424,6 +424,7 @@ public static class NearbySite
         "osm-32893368" => "daily-express-building",
         // 1.6.3 bankside
         "osm-8877349" => "former-city-hall",
+        "osm-952004363" => "guys-tower",
 
         _ => null
     };
