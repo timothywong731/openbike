@@ -409,6 +409,7 @@
   {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}},
   {"name": "22-bishopsgate", "kit_only": true, "site": {"e": 533116.1, "n": 181241.4}},
   {"name": "heron-tower", "kit_only": true, "site": {"e": 533255.6, "n": 181447.7}},
-  {"name": "willis-building", "kit_only": true, "site": {"e": 533224.1, "n": 181066.6}}
+  {"name": "willis-building", "kit_only": true, "site": {"e": 533224.1, "n": 181066.6}},
+  {"name": "100-bishopsgate", "kit_only": true, "site": {"e": 533245.0, "n": 181376.1}}
  ]
 }
