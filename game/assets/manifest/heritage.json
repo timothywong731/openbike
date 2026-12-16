@@ -342,6 +342,11 @@
   {"name": "apollo-victoria", "kit_only": true, "site": {"e": 529037.2, "n": 179040.0}},
   {"name": "the-dorchester", "kit_only": true, "site": {"e": 528322.3, "n": 180339.1}},
   {"name": "st-marylebone-church", "kit_only": true, "site": {"e": 528284.5, "n": 182033.2}},
-  {"name": "riba", "kit_only": true, "site": {"e": 528804.0, "n": 181892.3}}
+  {"name": "riba", "kit_only": true, "site": {"e": 528804.0, "n": 181892.3}},
+  {"name": "design-museum", "kit_only": true, "site": {"e": 525026.9, "n": 179418.7}},
+  {"name": "michelin-house", "kit_only": true, "site": {"e": 527249.0, "n": 178716.8}},
+  {"name": "peace-pagoda", "kit_only": true, "site": {"e": 527930.5, "n": 177502.3}},
+  {"name": "hammersmith-town-hall", "kit_only": true, "site": {"e": 522697.3, "n": 178466.3}},
+  {"name": "ealing-town-hall", "kit_only": true, "site": {"e": 517538.1, "n": 180718.6}}
  ]
 }

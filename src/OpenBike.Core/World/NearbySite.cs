@@ -398,6 +398,12 @@ public static class NearbySite
         "osm-26706894" => "the-dorchester",
         "osm-80888188" => "st-marylebone-church",
         "osm-110753809" => "riba",
+        // 1.6.3 west
+        "osm-640554759" => "design-museum",
+        "osm-11833610" => "michelin-house",
+        "osm-33887712" => "peace-pagoda",
+        "osm-6543238" => "hammersmith-town-hall",
+        "osm-26748711" => "ealing-town-hall",
 
         _ => null
     };
