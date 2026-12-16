@@ -408,6 +408,7 @@
   {"name": "covent-garden-market", "kit_only": true, "site": {"e": 530368.5, "n": 180899.5}},
   {"name": "theatre-royal-drury-lane", "kit_only": true, "site": {"e": 530539.8, "n": 181019.9}},
   {"name": "st-george-wharf-tower", "kit_only": true, "site": {"e": 530079.4, "n": 177893.2}},
-  {"name": "darwin-building", "kit_only": true, "site": {"e": 526498.8, "n": 179613.9}}
+  {"name": "darwin-building", "kit_only": true, "site": {"e": 526498.8, "n": 179613.9}},
+  {"name": "royal-college-of-organists", "kit_only": true, "site": {"e": 526527.4, "n": 179559.5}}
  ]
 }

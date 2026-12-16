@@ -477,6 +477,7 @@ public static class NearbySite
         // 1.6.4 west2
         "osm-184057015" => "st-george-wharf-tower",
         "osm-438951124" => "darwin-building",
+        "osm-117008110" => "royal-college-of-organists",
 
         _ => null
     };
