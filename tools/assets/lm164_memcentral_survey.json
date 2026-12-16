@@ -107,6 +107,42 @@
    267214563
   ]
  },
+ "churchill-statue": {
+  "bearing": 0.0,
+  "eaves": 5.35,
+  "grade": null,
+  "ground": 5.35,
+  "ground_min": 5.33,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    -0.897,
+    1.923
+   ],
+   [
+    -1.923,
+    -0.897
+   ],
+   [
+    0.897,
+    -1.923
+   ],
+   [
+    1.923,
+    0.897
+   ]
+  ],
+  "site": [
+   530142.4,
+   179653.2
+  ],
+  "top": 6.78,
+  "wall": "stone",
+  "ways": [
+   "osm-n347142989"
+  ]
+ },
  "eleanor-cross": {
   "bearing": 0.0,
   "eaves": 14.28,
@@ -157,6 +193,58 @@
   "wall": "stone",
   "ways": [
    "osm-n10969212579"
+  ]
+ },
+ "gladstone-memorial": {
+  "bearing": 0.0,
+  "eaves": 14.82,
+  "grade": null,
+  "ground": 14.35,
+  "ground_min": 14.15,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    3.234,
+    1.339
+   ],
+   [
+    1.339,
+    3.234
+   ],
+   [
+    -1.339,
+    3.234
+   ],
+   [
+    -3.234,
+    1.339
+   ],
+   [
+    -3.234,
+    -1.339
+   ],
+   [
+    -1.339,
+    -3.234
+   ],
+   [
+    1.339,
+    -3.234
+   ],
+   [
+    3.234,
+    -1.339
+   ]
+  ],
+  "site": [
+   530934.9,
+   181023.1
+  ],
+  "top": 20.24,
+  "wall": "stone",
+  "ways": [
+   "osm-n1928917133"
   ]
  },
  "guards-crimean-war-memorial": {

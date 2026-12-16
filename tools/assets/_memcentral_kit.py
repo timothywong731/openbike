@@ -50,6 +50,10 @@ SITES = {
     "charles-i-statue": ("osm-267214563", [(530039.4, 180374.7), (530037.6, 180374.1), (530038.6, 180371.1),
                                            (530040.4, 180371.7)]),
     "york-water-gate": ("osm-1184091184", None),
+    # the roughly square plinth (Historic England 1392374), its size read from the statue's scale; turned to face Parliament
+    "churchill-statue": ("n347142989", _rect(530142.4, 179653.2, 3.0, 3.0, 110.0)),
+    # the circular pedestal's plinth and the allegorical groups round it, about 7 m across (the LiDAR DSM's low platform)
+    "gladstone-memorial": ("n1928917133", _octagon(530934.9, 181023.1, 3.5)),
 }
 
 
