@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import shapely
 from shapely import affinity
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import Polygon, box
 
 from worldbuild import levels, pads
 from worldbuild.geo import bng_to_wgs84
@@ -423,3 +423,10 @@ def test_a_bridge_model_draws_its_footways():
     at = lambda side, along: (e + side * math.cos(b) + along * math.sin(b), n - side * math.sin(b) + along * math.cos(b))
     assert levels._on_model([at(18, 0), at(-10, 150)]).all()
     assert not levels._on_model([at(25, 0), at(18, 230), at(0, -215)]).any()
+    # 1.6.4 bridges-ridden: Waterloo Bridge's west footway and cycle track, on a deck skewed off its SPANS axis
+    e, n, bearing, _ = SPANS["waterloo-bridge"]
+    b = math.radians(bearing)
+    assert levels._on_model([at(-8, -300), at(-19, 250)]).all()
+    assert not levels._on_model([at(-30, 0), at(20, 150), at(0, 330)]).any()
+    assert levels._on_model([(531660, 180700), (519010, 177845)]).all()   # east footways at Blackfriars and Kew
+    assert not levels._on_model([(531669, 180700), (519020, 177845)]).any()

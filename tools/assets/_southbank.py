@@ -60,8 +60,9 @@ def at(ring, z):
     return [(x, y, z) for x, y in ring]
 
 
-def run(name, build, budget=15000, palette=None):
-    """Build NAME from its survey entry and write game/assets/models/landmarks/NAME.glb."""
+def run(name, build, budget=15000, palette=None, survey=None):
+    """Build NAME from its survey entry (in survey, default lm162_southbank_survey.json) and write
+    game/assets/models/landmarks/NAME.glb."""
     import bpy
     from city_landmarks import export
     from urban import COLORS, MATERIALS, linear, make_material
@@ -70,5 +71,5 @@ def run(name, build, budget=15000, palette=None):
     MATERIALS[True] = make_material("Heritage Window", .32, .04)
     for key, value in (palette or {}).items():
         COLORS[key] = tuple(linear(int(value[i:i + 2], 16) / 255) for i in (0, 2, 4))
-    p = SURVEY[name]
+    p = (survey or SURVEY)[name]
     export(name, build(p), budget, p["bearing"])

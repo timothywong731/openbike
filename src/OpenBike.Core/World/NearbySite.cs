@@ -474,7 +474,59 @@ public static class NearbySite
         "osm-33721672" => "royal-opera-house",
         "osm-633369346" => "covent-garden-market",
         "osm-81071485" => "theatre-royal-drury-lane",
+        // 1.6.4 southbank2
+        "osm-46250966" => "shell-centre",
+        "osm-28967337" => "sea-containers-house",
+        "osm-25913653" => "hayward-gallery",
+        "osm-171614694" => "news-building",
+        "osm-25913652" => "queen-elizabeth-hall",
+        "osm-23486376" => "old-vic",
+        "osm-109866484" or "osm-109866481" => "young-vic",
+        // 1.6.4 citychurches
+        "osm-166436974" or "osm-166437382" => "st-michael-cornhill",
+        "osm-104053780" => "st-stephen-walbrook",
+        "osm-126469807" => "st-lawrence-jewry",
+        "osm-142173262" => "st-dunstan-in-the-east",
+        "osm-150335045" => "st-andrew-undershaft",
+        "osm-159646583" => "former-midland-bank",
+        "osm-356857428" => "st-vedast-foster-lane",
+        "osm-145692496" => "st-katharine-cree",
+        "osm-107740117" => "st-botolph-aldgate",
+        // 1.6.4 west2
+        "osm-184057015" => "st-george-wharf-tower",
+        "osm-438951124" => "darwin-building",
+        "osm-117008110" => "royal-college-of-organists",
+        "osm-154306055" => "one-hyde-park",
+        // 1.6.4 memwest
+        "osm-559265033" => "wellington-statue",
+        "osm-2403931" => "bomber-command-memorial",
+        // 1.6.4 cityarch
+        "osm-1244235520" => "paternoster-square-column",
+        "osm-27186037" => "pavilion-of-the-fountains",
+        // 1.6.4 bridges-river: the Thames bridges no ride crosses, each standing in for its OSM ways on the river span (their chunk ribbons,
+        // footpaths and levels.json footway decks: ChunkStreamer, WorldKit)
+        "osm-201619353" or "osm-1070252761" or "osm-119724182" or "osm-1358467398" or "osm-1227359387" or "osm-1409636119"
+            or "osm-1417638424" or "osm-378460901" or "osm-683608887" => "lambeth-bridge",
+        "osm-749336136" or "osm-742204207" or "osm-742204209" or "osm-742204210" or "osm-1083956949" => "vauxhall-bridge",
 
+        "osm-23017704" or "osm-536788085" or "osm-536788089" => "battersea-bridge",
+        "osm-7225371" or "osm-7225360" or "osm-7225364" or "osm-3713268" or "osm-7225356" => "millennium-bridge",
+        "osm-739664513" or "osm-739664512" or "osm-739664511" or "osm-1443360236" or "osm-220100006"
+            or "osm-292718364" or "osm-292718369" => "putney-bridge",
+        "osm-22957506" => "richmond-bridge",
+        "osm-2700151" or "osm-290644470" or "osm-290644472" or "osm-1555346830" or "osm-1555346833" => "southwark-bridge",
+        "osm-4254123" or "osm-4254120" => "golden-jubilee-bridges",
+        // 1.6.4 citycluster
+        "osm-717332347" => "22-bishopsgate",
+        "osm-96937598" => "heron-tower",
+        "osm-150335048" => "willis-building",
+        "osm-702815278" or "osm-665615923" => "100-bishopsgate",
+        "osm-498820075" => "the-scalpel",
+        "osm-1136851840" => "8-bishopsgate",
+        // 1.6.4 memcentral
+        "osm-572758808" => "guards-crimean-war-memorial",
+
+        "osm-1184091184" => "york-water-gate",
         _ => null
     };
 

@@ -1,0 +1,394 @@
+{
+ "battle-of-britain-monument": {
+  "bearing": 0.0,
+  "eaves": 4.63,
+  "grade": null,
+  "ground": 4.61,
+  "ground_min": 4.54,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    -3.02,
+    -12.21
+   ],
+   [
+    -0.244,
+    -12.576
+   ],
+   [
+    3.02,
+    12.21
+   ],
+   [
+    0.244,
+    12.576
+   ]
+  ],
+  "site": [
+   530344.9,
+   179891.8
+  ],
+  "top": 6.4,
+  "wall": "stone",
+  "ways": [
+   "osm-n25507034"
+  ]
+ },
+ "boudica-group": {
+  "bearing": 0.0,
+  "eaves": 10.62,
+  "grade": null,
+  "ground": 7.37,
+  "ground_min": 6.13,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    -2.3,
+    -2.8
+   ],
+   [
+    2.2,
+    -3.0
+   ],
+   [
+    2.3,
+    2.8
+   ],
+   [
+    -2.2,
+    2.9
+   ]
+  ],
+  "site": [
+   530327.9,
+   179686.3
+  ],
+  "top": 12.81,
+  "wall": "stone",
+  "ways": [
+   231879495
+  ]
+ },
+ "charles-i-statue": {
+  "bearing": 0.0,
+  "eaves": 7.79,
+  "grade": null,
+  "ground": 7.78,
+  "ground_min": 7.65,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    0.4,
+    1.8
+   ],
+   [
+    -1.4,
+    1.2
+   ],
+   [
+    -0.4,
+    -1.8
+   ],
+   [
+    1.4,
+    -1.2
+   ]
+  ],
+  "site": [
+   530039.0,
+   180372.9
+  ],
+  "top": 7.82,
+  "wall": "stone",
+  "ways": [
+   267214563
+  ]
+ },
+ "churchill-statue": {
+  "bearing": 0.0,
+  "eaves": 5.35,
+  "grade": null,
+  "ground": 5.35,
+  "ground_min": 5.33,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    -0.897,
+    1.923
+   ],
+   [
+    -1.923,
+    -0.897
+   ],
+   [
+    0.897,
+    -1.923
+   ],
+   [
+    1.923,
+    0.897
+   ]
+  ],
+  "site": [
+   530142.4,
+   179653.2
+  ],
+  "top": 6.78,
+  "wall": "stone",
+  "ways": [
+   "osm-n347142989"
+  ]
+ },
+ "eleanor-cross": {
+  "bearing": 0.0,
+  "eaves": 14.28,
+  "grade": null,
+  "ground": 12.74,
+  "ground_min": 12.67,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    2.402,
+    0.995
+   ],
+   [
+    0.995,
+    2.402
+   ],
+   [
+    -0.995,
+    2.402
+   ],
+   [
+    -2.402,
+    0.995
+   ],
+   [
+    -2.402,
+    -0.995
+   ],
+   [
+    -0.995,
+    -2.402
+   ],
+   [
+    0.995,
+    -2.402
+   ],
+   [
+    2.402,
+    -0.995
+   ]
+  ],
+  "site": [
+   530199.7,
+   180500.2
+  ],
+  "top": 25.99,
+  "wall": "stone",
+  "ways": [
+   "osm-n10969212579"
+  ]
+ },
+ "gladstone-memorial": {
+  "bearing": 0.0,
+  "eaves": 14.82,
+  "grade": null,
+  "ground": 14.35,
+  "ground_min": 14.15,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    3.234,
+    1.339
+   ],
+   [
+    1.339,
+    3.234
+   ],
+   [
+    -1.339,
+    3.234
+   ],
+   [
+    -3.234,
+    1.339
+   ],
+   [
+    -3.234,
+    -1.339
+   ],
+   [
+    -1.339,
+    -3.234
+   ],
+   [
+    1.339,
+    -3.234
+   ],
+   [
+    3.234,
+    -1.339
+   ]
+  ],
+  "site": [
+   530934.9,
+   181023.1
+  ],
+  "top": 20.24,
+  "wall": "stone",
+  "ways": [
+   "osm-n1928917133"
+  ]
+ },
+ "guards-crimean-war-memorial": {
+  "bearing": 0.0,
+  "eaves": 11.33,
+  "grade": null,
+  "ground": 10.74,
+  "ground_min": 10.43,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    -2.31,
+    1.1
+   ],
+   [
+    -0.44,
+    -2.56
+   ],
+   [
+    2.39,
+    -1.12
+   ],
+   [
+    0.52,
+    2.54
+   ]
+  ],
+  "site": [
+   529690.3,
+   180369.6
+  ],
+  "top": 17.58,
+  "wall": "stone",
+  "ways": [
+   572758808
+  ]
+ },
+ "raf-memorial": {
+  "bearing": 0.0,
+  "eaves": 5.62,
+  "grade": null,
+  "ground": 4.5,
+  "ground_min": 3.8,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    -2.648,
+    -1.889
+   ],
+   [
+    1.889,
+    -2.648
+   ],
+   [
+    2.648,
+    1.889
+   ],
+   [
+    -1.889,
+    2.648
+   ]
+  ],
+  "site": [
+   530365.8,
+   180009.5
+  ],
+  "top": 11.63,
+  "wall": "stone",
+  "ways": [
+   "osm-n25507033"
+  ]
+ },
+ "women-of-world-war-ii": {
+  "bearing": 0.0,
+  "eaves": 4.43,
+  "grade": null,
+  "ground": 4.43,
+  "ground_min": 4.3,
+  "levels": 1,
+  "nhle": null,
+  "outline": [
+   [
+    -1.0,
+    2.4
+   ],
+   [
+    -0.7,
+    -2.5
+   ],
+   [
+    1.1,
+    -2.4
+   ],
+   [
+    0.8,
+    2.5
+   ]
+  ],
+  "site": [
+   530153.9,
+   179955.8
+  ],
+  "top": 4.43,
+  "wall": "stone",
+  "ways": [
+   297183679
+  ]
+ },
+ "york-water-gate": {
+  "bearing": 0.0,
+  "eaves": 7.97,
+  "grade": "I",
+  "ground": 3.19,
+  "ground_min": 2.57,
+  "levels": 1,
+  "nhle": "1237938",
+  "outline": [
+   [
+    -0.29,
+    5.12
+   ],
+   [
+    -4.45,
+    -2.43
+   ],
+   [
+    0.34,
+    -5.06
+   ],
+   [
+    4.5,
+    2.49
+   ]
+  ],
+  "site": [
+   530365.9,
+   180470.7
+  ],
+  "top": 24.04,
+  "wall": "stone",
+  "ways": [
+   1184091184
+  ]
+ }
+}
