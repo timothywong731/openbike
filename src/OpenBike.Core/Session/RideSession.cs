@@ -60,12 +60,11 @@ public sealed class RideSession : IDisposable {
     if (track is not null) {
       Cursor = new NetworkCursor(track.Graph, track.Plan, turnsLocked: workout == null && race != null, ranking); // a race locks the turns
       _lastH = track.Sample(0).H;
-    } else {
-      ArgumentNullException.ThrowIfNull(roam);
+    } else if (roam is not null) {
       var (edge, dir, s) = RoamStart.Place(roam.Graph, roam.Ranking, roam.From);
       Cursor = new NetworkCursor(roam.Graph, edge, dir, s, roam.Ranking);
       _roamFrom = roam.From.Name; _lastH = Cursor.Position.H;
-    }
+    } else throw new ArgumentNullException(nameof(roam));
     _bike = bike; _hr = hr; _track = track; _profile = profile; _time = time;
     _physics = RiderPhysics.WithSpeed(profile.WeightKg, pc, 0);
     _trainer = new TrainerController(bike, time) { DifficultyPct = profile.TrainerDifficultyPct };
