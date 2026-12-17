@@ -8,8 +8,11 @@ uniform bool wheel;
 varying vec3 local;
 varying vec3 panel;
 varying flat int variant;
+varying float plate;
 void vertex() {
 	variant = INSTANCE_ID;
+	// Isolate the kit's raised plate mesh before the body transform changes its height.
+	plate = abs(VERTEX.x) < 0.18 && abs(VERTEX.z) > 1.0 && VERTEX.y < 0.42 ? 1.0 : 0.0;
 	local = VERTEX;
 	panel = abs(NORMAL);
 }
@@ -69,9 +72,9 @@ void fragment() {
 		}
 	}
 	// White front and reflective yellow rear registration plates on the bumper.
-	if (!painted && panel.z > 0.86 && abs(local.z) > 0.95 && abs(local.x) < 0.185 && abs(local.y - 0.31) < 0.044) {
+	if (!painted && cell == ivec2(7, 2) && panel.z > 0.86 && plate > 0.999) {
 		c = local.z < 0.0 ? vec3(0.89, 0.57, 0.035) : vec3(0.81);
-		float ink = smoothstep(0.0, 0.52, cos(local.x * 138.0)) * (1.0 - smoothstep(0.021, 0.032, abs(local.y - 0.31)));
+		float ink = smoothstep(0.0, 0.52, cos(local.x * 138.0)) * (1.0 - smoothstep(0.10, 0.13, abs(local.x)));
 		c *= 1.0 - ink * 0.88 * close;
 	}
 	ALBEDO = c * mix(0.68, 1.04, smoothstep(-0.7, 0.36, height));
