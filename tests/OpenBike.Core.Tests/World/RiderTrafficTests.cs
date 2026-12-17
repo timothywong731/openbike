@@ -107,6 +107,28 @@ public class RiderTrafficTests {
     }
   }
 
+  [Fact] public void OncomingCarsKeepTheWholeBodyBetweenRiderAndTrack() {
+    var g = Graph();
+    var markings = Marks("cd", """{"hw":"primary","track":"right"}""");
+    Assert.False(Kerb(markings)("cd", 100, 106, 1));
+    var t = new RiderTraffic(g, g.Edges.Keys, 8, 0, new Random(5), markings: markings);
+    var c = new NetworkCursor(g, g.Route("square"), false);
+    int seen = 0;
+    for (int r = 1; r <= 4200; r++) {
+      c.Advance(1); t.Tick(1 / 9.0, c, r);
+      for (int i = 0; i < t.Count; i++) {
+        if (!t.Shown(i)) continue;
+        var seg = t.Way.First(s => t.D(i) >= s.D0 && t.D(i) <= s.End);
+        if (seg.Edge.Id != "cd" || seg.Dir != 1 || t.D(i) - seg.D0 < 12 || seg.End - t.D(i) < 12) continue;
+        var car = t.Car(i);
+        var offset = -NetworkLifeTests.Project(seg.Edge, seg.Dir, car.E, car.N).Lat;
+        Assert.InRange(offset, .75 + TrafficPlan.CarHalfM, 4.5 - RoadMarkings.TrackInsetM - TrafficPlan.CarHalfM);
+        seen++;
+      }
+    }
+    Assert.True(seen > 0);
+  }
+
   [Fact] public void Buses_OnlyOnBusRoads_ClearOfTheRidersSide() {
     // Two bus slots of eight; only Park Rd (B-C) and C-D are bus roads. Over three laps every shown bus is on a bus road, and so is the
     // whole way from the rider to it; it drives BusLaneM out, its inner side where a car's is; buses do show; cars still drive elsewhere.

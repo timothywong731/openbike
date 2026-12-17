@@ -17,12 +17,13 @@ static class People {
 
 /// <summary>People walking the footpaths and pavements round the camera (Pedestrians: pairs chat at benches and lake viewpoints), the
 /// count from the World detail setting. Each is an instance of one of the pedestrian figures (tools/assets/pedestrians.py, listed in
-/// pedestrians.json: ten adults, two children; faceted, vertex coloured, facing -Z); the instances of a figure share its imported
-/// AnimationLibrary (walk, idle), every walk made to move WalkMps at speed 1. Within AnimatedM they run their AnimationPlayer (the walk clip at the pace they walk,
+/// pedestrians.json: ten adults, two children; vertex coloured, facing -Z); the instances of a figure share its imported
+/// AnimationLibrary (walk, idle), every walk made to move WalkMps at speed 1. Within the animation range they run their AnimationPlayer (the walk clip at the pace they walk,
 /// idle while they stand) and cast shadows; out to VisibleM they hold a frozen frame; beyond that they are hidden. Each pair gives a
 /// chatter_loop emitter its position. Sits at the scene origin: local positions are world positions.</summary>
 public partial class Walkers : Node3D {
-  public const float VisibleM = 180, AnimatedM = 60;
+  public const float VisibleM = 180;
+  readonly float _animatedM = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail) switch { 3 => VisibleM, 2 => 105, _ => 60 };
   const float TurnRadS = 4, MaxAnimSpeed = 2.5f, ChatterDb = -10, ChatterRangeM = 30;
   const float WalkMps = 1.4f; // every figure's walk at speed 1 (pedestrians.py WALK_MPS; a child takes quicker steps)
 
@@ -46,7 +47,7 @@ public partial class Walkers : Node3D {
     Name = "Walkers"; _sim = sim; _height = height; _oe = oe; _on = on;
     var m = AssetLibrary.Manifest;
     var figures = m.Group("pedestrian").Concat(m.Group("pedestrian-child")).Select(n => GD.Load<PackedScene>(m.Find(n)!.Dir + n + ".glb")).ToArray();
-    var finish = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = false, Roughness = .9f }; // the London kit's way
+    var finish = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/pedestrian.gdshader") };
     _people = new Person[sim.Figures.Count];
     for (var i = 0; i < _people.Length; i++) {
       var node = figures[rng.Next(figures.Length)].Instantiate<Node3D>();
@@ -55,6 +56,7 @@ public partial class Walkers : Node3D {
       var anim = node.FindChildren("*", "AnimationPlayer", true, false).OfType<AnimationPlayer>().First();
       var mesh = node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().First();
       mesh.MaterialOverride = finish;
+      mesh.SetInstanceShaderParameter("outfit", (i * 13 % 17) / 16f);
       mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
       _people[i] = new Person(node, anim, mesh, WalkMps);
     }
@@ -125,7 +127,7 @@ public partial class Walkers : Node3D {
     for (var i = 0; i < _people.Length; i++) {
       var (fig, p) = (figures[i], _people[i]);
       var d = new Vector2(fig.Position.X - c.X, fig.Position.Y - c.Z).Length();
-      var mode = i >= _people.Length - reserved || d > VisibleM ? Mode.Hidden : d > AnimatedM ? Mode.Frozen : fig.Walking ? Mode.Walk : Mode.Idle;
+      var mode = i >= _people.Length - reserved || d > VisibleM ? Mode.Hidden : d > _animatedM ? Mode.Frozen : fig.Walking ? Mode.Walk : Mode.Idle;
       if (mode == Mode.Hidden) {
         if (p.Mode != Mode.Hidden) { p.Node.Visible = false; p.Anim.Pause(); p.Mode = Mode.Hidden; }
         continue;

@@ -28,6 +28,7 @@ public static class RoadMarkingMesh
         Paint.White => new(0.62f, 0.61f, 0.58f),
         Paint.Yellow => new(0.66f, 0.40f, 0.035f),
         Paint.Red => new(0.36f, 0.025f, 0.022f),
+        Paint.CycleBlue => new(0.032f, 0.085f, 0.136f),
         Paint.BusRed => new(0.20f, 0.045f, 0.040f),
         Paint.Granite => new(0.24f, 0.235f, 0.225f),
         Paint.TactileBuff => new(0.40f, 0.30f, 0.17f),
@@ -42,7 +43,7 @@ public static class RoadMarkingMesh
     {
         var t = new Track(road.Points);
         double Half(double s) => (road.WidthAt?.Invoke(s) ?? road.WidthM) / 2;
-        var b = new MeshBuilders.Builder(marks.Count * 4 + kerbs.Sum(k => (int)((k.S1 - k.S0) / KerbStepM + 2) * 12), marks.Count * 6);
+        var b = new MeshBuilders.Builder(marks.Count * 4 + kerbs.Sum(k => (int)((k.S1 - k.S0) / KerbStepM + 2) * 16), marks.Count * 6);
         Vector3 L(double e, double n, double h) => WorldFrame.ToLocal(e, n, h, originE, originN);
         double Road(double s) => t.At(s).H + lift;
 
@@ -103,8 +104,6 @@ public static class RoadMarkingMesh
             b.Tri(idx[1], idx[2], idx[3], Vector3.UnitY);
         }
 
-        var (su, sv, _, _) = Cell(Glyph.Solid);
-        su += 0.1f; sv += 0.1f;                                         // inside the plain white cell
         var granite = Colour(Paint.Granite);
         var unit = 0;
         foreach (var k in kerbs)
@@ -120,27 +119,38 @@ public static class RoadMarkingMesh
             for (var i = 0; i + 1 < s.Length; i++, unit++)
             {
                 double a = s[i], z = s[i + 1];
-                var (fe0, fn0) = t.Offset(a, k.Side * Half(a)); var (fe1, fn1) = t.Offset(z, k.Side * Half(z));
-                var (be0, bn0) = t.Offset(a, k.Side * (Half(a) + RoadMarkings.KerbW)); var (be1, bn1) = t.Offset(z, k.Side * (Half(z) + RoadMarkings.KerbW));
+                double edge0 = Half(a) - k.InsetM, edge1 = Half(z) - k.InsetM;
+                var (fe0, fn0) = t.Offset(a, k.Side * edge0); var (fe1, fn1) = t.Offset(z, k.Side * edge1);
+                var (be0, bn0) = t.Offset(a, k.Side * (edge0 + RoadMarkings.KerbW)); var (be1, bn1) = t.Offset(z, k.Side * (edge1 + RoadMarkings.KerbW));
                 if (keep?.Invoke((fe0 + be1) / 2, (fn0 + bn1) / 2) == false) continue;
                 double ya = Road(a), yz = Road(z), ta = ya + RoadMarkings.KerbHeight(k, a), tz = yz + RoadMarkings.KerbHeight(k, z);
                 // the back meets the terrain, but never hangs more than KerbBackM below the top (a bridge deck over a lake or a railway)
                 double ga = Math.Max(Math.Min(ground(be0, bn0) - 0.05, ta - 0.05), ta - KerbBackM),
                     gz = Math.Max(Math.Min(ground(be1, bn1) - 0.05, tz - 0.05), tz - KerbBackM);
+                if (k.InsetM > 0) (ga, gz) = (ya - FaceSink, yz - FaceSink);
                 var shade = (float)(0.93 + 0.12 * Hash(unit + road.Id.Sum(ch => ch)));   // each stone a touch different
                 var stone = kerb?.Invoke((a + z) / 2, k.Side) ?? granite;
                 var (cr, cg, cb) = (stone.X * shade, stone.Y * shade, stone.Z * shade);
                 var (_, _, _, te, tn) = t.At((a + z) / 2);
                 var outward = Vector3.Normalize(new Vector3((float)tn, 0, (float)te)) * k.Side;   // local frame: right of travel is (tn, 0, te)
-                void Quad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 nrm)
+                // A 15 mm eased edge catches the light. The drop is shallower at driveway ramps.
+                const float bevel = .015f;
+                var top0 = L(fe0, fn0, ta); var top1 = L(fe1, fn1, tz);
+                var lip0 = top0 - Vector3.UnitY * Math.Min(bevel, (float)(ta - ya) * .5f);
+                var lip1 = top1 - Vector3.UnitY * Math.Min(bevel, (float)(tz - yz) * .5f);
+                var cap0 = Vector3.Lerp(top0, L(be0, bn0, ta), bevel / (float)RoadMarkings.KerbW);
+                var cap1 = Vector3.Lerp(top1, L(be1, bn1, tz), bevel / (float)RoadMarkings.KerbW);
+                // Negative V distinguishes stone from the painted atlas. U is continuous along the kerb, including drops.
+                void Quad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 nrm, float v0, float v1)
                 {
-                    int i0 = b.Vert(p0, nrm, cr, cg, cb, su, sv), i1 = b.Vert(p1, nrm, cr, cg, cb, su, sv),
-                        i2 = b.Vert(p2, nrm, cr, cg, cb, su, sv), i3 = b.Vert(p3, nrm, cr, cg, cb, su, sv);
+                    int i0 = b.Vert(p0, nrm, cr, cg, cb, (float)a, v0), i1 = b.Vert(p1, nrm, cr, cg, cb, (float)z, v0),
+                        i2 = b.Vert(p2, nrm, cr, cg, cb, (float)z, v1), i3 = b.Vert(p3, nrm, cr, cg, cb, (float)a, v1);
                     b.Tri(i0, i1, i2, nrm); b.Tri(i0, i2, i3, nrm);
                 }
-                Quad(L(fe0, fn0, ya - FaceSink), L(fe1, fn1, yz - FaceSink), L(fe1, fn1, tz), L(fe0, fn0, ta), -outward);      // the face to the road
-                Quad(L(fe0, fn0, ta), L(fe1, fn1, tz), L(be1, bn1, tz), L(be0, bn0, ta), Vector3.UnitY);                        // the top
-                Quad(L(be0, bn0, ta), L(be1, bn1, tz), L(be1, bn1, gz), L(be0, bn0, ga), outward);                             // the back
+                Quad(L(fe0, fn0, ya - FaceSink), L(fe1, fn1, yz - FaceSink), lip1, lip0, -outward, -1, -2);
+                Quad(lip0, lip1, cap1, cap0, Vector3.Normalize(Vector3.UnitY - outward), -2, -2.1f);
+                Quad(cap0, cap1, L(be1, bn1, tz), L(be0, bn0, ta), Vector3.UnitY, -2.1f, -3);
+                Quad(L(be0, bn0, ta), L(be1, bn1, tz), L(be1, bn1, gz), L(be0, bn0, ga), outward, -3, -4);
             }
         }
         return b.Build();

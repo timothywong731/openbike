@@ -85,7 +85,7 @@ public partial class NetworkLife : Node {
   public Traffic? MakeTraffic(WorldDetailLevel detail, IEnumerable<AmbientRoad> ambientRoads) {
     var rng = new Random();
     var buses = VehicleFleet.Buses(detail.Oncoming);   // on top of the cars: their slots stay empty off the bus roads
-    var rt = new RiderTraffic(_g, _carEdges, detail.Oncoming + buses, detail.Parked, rng, _kerbOk, _busRoad, buses);
+    var rt = new RiderTraffic(_g, _carEdges, detail.Oncoming + buses, detail.Parked, rng, _kerbOk, _busRoad, buses, _markings);
     var distant = TrafficPlan.NetworkDistant(ambientRoads, _g, _o.E, _o.N, detail.Distant, rng);
     _trafficDirty = true; Feed(rt);
     GD.Print($"[traffic] network: {rt.Count} moving, up to {detail.Parked} parked, on {_carEdges.Length} car roads of {_g.Edges.Count}; "

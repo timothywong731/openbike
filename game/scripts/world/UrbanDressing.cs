@@ -17,7 +17,7 @@ internal static class UrbanDressing {
 
   internal static QuadMesh FlagCloth() {
     using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/union_flag.gdshader") };
-    return new QuadMesh { Size = new Vector2(1.48f, 2.96f), SubdivideWidth = 4, SubdivideDepth = 11, Material = material };
+    return new QuadMesh { Size = new Vector2(1.48f, 2.96f), SubdivideWidth = 12, SubdivideDepth = 23, Material = material };
   }
 
   internal static (Vector3 From, Vector3 At) KitView(Node3D root, int row) {

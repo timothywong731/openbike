@@ -72,6 +72,16 @@ void fragment() {
 		surface_c = gravel_color * (1.0 + 0.35 * grit + 0.15 * aggregate + 0.14 * variation);
 		lift = shade_lift * 0.5;
 	}
+	// Two wheel paths per lane. Keep broad wear faint at junctions and weather the gutter independently.
+	float margin = min(UV.x, 1.0 - UV.x);
+	float verge = 1.0 - smoothstep(0.005, 0.085, margin);
+	float tracks = 1.0 - smoothstep(0.012, 0.068, abs(abs(margin - 0.25) - 0.098));
+	float repair = texture(detail, world_xz / 11.5).g;
+	float chips = texture(detail, world_xz / 0.85).b - 0.5;
+	float asphalt_weight = surface == 0 ? 1.0 - 0.8 * (palace ? COLOR.r : 0.0) : 0.0;
+	float polish = tracks * asphalt_weight;
+	surface_c *= 1.0 + asphalt_weight * (0.27 * chips + 0.14 * (repair - 0.5) - verge * (0.25 + 0.16 * aggregate))
+		- polish * (0.085 + 0.055 * variation);
 	float stripes = centre;
 	if (mall_lanes) {
 		float thin = mix(0.019, 0.0095, max(COLOR.g, COLOR.b));
@@ -81,7 +91,7 @@ void fragment() {
 		stripes = max(stripes, max(left, right) * 0.77);
 	}
 	float drawn = lines ? 1.0 : 0.0;
-	vec3 c = mix(surface_c, line_color * (0.95 + 0.08 * aggregate), max(stripes * dash * dashes, edge * 0.5 * dashes) * drawn);
+	vec3 c = mix(surface_c, line_color * (0.69 + 0.14 * aggregate + 0.1 * chips), max(stripes * dash * dashes, edge * 0.5 * dashes) * drawn);
 	if (street_width > 0.0) {
 		float from_kerb = min(UV.x, 1.0 - UV.x) * street_width;
 		float gutter = 1.0 - smoothstep(0.09, 0.62, from_kerb);
@@ -98,15 +108,15 @@ void fragment() {
 	if (rich_on && surface != 1 && surface != 3) { // rich materials (Ultra): scanned asphalt or flags, their relief
 		vec3 n = world_n * (FRONT_FACING ? 1.0 : -1.0);
 		Rich r = rich_layer(surface == 2 ? RICH_PAVING : RICH_ASPHALT, rich_rel, n, dpdx, dpdy, CAMERA_POSITION_WORLD, 1.0, vec3(1.0), 0.8);
-		c *= mix(vec3(1.0), r.albedo, 0.75);
+		c *= mix(vec3(1.0), r.albedo, 0.94) * mix(0.91, 1.0, r.cavity);
 		rough = mix(0.72, 1.0, r.roughness);
 		NORMAL = rich_view(VIEW_MATRIX, r.normal);
 	}
 	c = mix(c, vec3(0.80, 0.82, 0.86), weather_snow * 0.18) * (1.0 - 0.45 * weather_wet); // slush on the road; wet asphalt darkens
 	ALBEDO = c;
 	EMISSION = c * lift_tint * lift * ground_lift;
-	ROUGHNESS = mix(rough, mix(0.06, 0.4, smoothstep(-0.25, 0.2, variation)), weather_wet); // standing water in the dips
-	SPECULAR = mix(0.23, 0.4, weather_wet);
+	ROUGHNESS = mix(clamp(rough - 0.16 * polish, 0.38, 1.0), mix(0.06, 0.4, smoothstep(-0.25, 0.2, variation)), weather_wet); // standing water in the dips
+	SPECULAR = mix(0.23 + 0.11 * polish, 0.4, weather_wet);
 }
 "
 

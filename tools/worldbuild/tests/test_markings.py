@@ -116,6 +116,15 @@ def test_a_tunnel_is_never_marked_nor_an_edge_run():
     graph = {"edges": [{"id": "over", "roadName": "Over", "widthM": 3, "points": [{"e": 528300 + 2 * k, "n": 179850.0} for k in range(101)]}]}
     d = mk.build(osm, graph)
     assert "osm-1" not in d["ways"] and all(r["way"] != "osm-1" for r in d["edges"]["over"])
+    assert d["ways"]["osm-2"]["hw"] == "cycleway"
+
+
+def test_tracks_lanes_and_separately_mapped_ways_are_distinct():
+    rec = mk.way_record({"highway": "primary", "cycleway": "lane", "cycleway:left": "track"})
+    assert rec["track"] == "left" and rec["cycle"] == "right"
+    rec = mk.way_record({"highway": "primary", "cycleway": "track", "cycleway:right": "separate"})
+    assert rec["track"] == "left" and "cycle" not in rec
+    assert mk.lane_side({"cycleway": "track"}, "cycleway", -1, "track") == "right"
 
 
 def test_run_measures_clearances_with_the_areas_measured_widths(tmp_path, monkeypatch):

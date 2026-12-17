@@ -19,7 +19,7 @@ public static class SceneryBuilder {
   internal static QuadMesh Cloth(float w, float h, int segW, int segH, float amp) {
     var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/flag_wave.gdshader") };
     mat.SetShaderParameter("width_m", w); mat.SetShaderParameter("amplitude", amp);
-    return new QuadMesh { Size = new Vector2(w, h), SubdivideWidth = segW, SubdivideDepth = segH, Material = mat };
+    return new QuadMesh { Size = new Vector2(w, h), SubdivideWidth = segW * 2, SubdivideDepth = segH * 2, Material = mat };
   }
 
   // Trees sway: each imported surface gets the foliage_sway shader with its own albedo (every tree mesh is one white-albedo surface).
@@ -31,6 +31,9 @@ public static class SceneryBuilder {
         if (m.SurfaceGetMaterial(s) is not BaseMaterial3D bm) continue;
         if (!mats.TryGetValue(bm.AlbedoColor, out var sm)) {
           mats[bm.AlbedoColor] = sm = new ShaderMaterial { Shader = shader };
+          sm.SetShaderParameter("foliage", Foliage.Leaves.Value);
+          sm.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
+          sm.SetShaderParameter("quality", WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail));
           sm.SetShaderParameter("albedo", bm.AlbedoColor); sm.SetShaderParameter("wind_dir", new Vector2(SkyLife.Wind.X, SkyLife.Wind.Z));
         }
         m.SurfaceSetMaterial(s, sm);
@@ -179,11 +182,22 @@ public static class SceneryBuilder {
 
   static (double e, double n) Centroid(double[][] ring) => (ring.Average(p => p[0]), ring.Average(p => p[1]));
 
-  /// <summary>A landcover lookup: is BNG (e, n) one of these classes? (False off the grid.)</summary>
-  static Func<double, double, byte[], bool> Landcover(TerrainInfo info, byte[] landcover) => (e, n, classes) => {
-    int c = (int)((e - info.E0) / info.CellM + 0.5), r = (int)((n - info.N0) / info.CellM + 0.5);
-    return c >= 0 && r >= 0 && c < info.Cols && r < info.Rows && Array.IndexOf(classes, landcover[r * info.Cols + c]) >= 0;
-  };
+  static (double[][] Ring, double MinE, double MaxE, double MinN, double MaxN)[] Banks(WorldData world) => world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
+      Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
+      MinN: w.Polygon.Min(p => p[1]), MaxN: w.Polygon.Max(p => p[1]))).ToArray();
+
+  static Func<double, double, byte[], bool> Landcover(WorldData world, byte[] landcover) {
+    var info = world.Terrain;
+    var water = Banks(world);
+    return (e, n, classes) => {
+      int c = (int)((e - info.E0) / info.CellM + 0.5), r = (int)((n - info.N0) / info.CellM + 0.5);
+      if (c < 0 || r < 0 || c >= info.Cols || r >= info.Rows || Array.IndexOf(classes, landcover[r * info.Cols + c]) < 0) return false;
+      // Coarse cover cells can say grass inside the actual shoreline, especially on the loop.
+      foreach (var w in water)
+        if (e >= w.MinE && e <= w.MaxE && n >= w.MinN && n <= w.MaxN && InWater(w.Ring, e, n)) return false;
+      return true;
+    };
+  }
 
   /// <summary>The single-loop world's scenery (M1), built at once.</summary>
   /// <param name="banners">Lamp-post banners (World detail Medium and High).</param>
@@ -194,7 +208,7 @@ public static class SceneryBuilder {
     _grid = WorldFrame.Grid(oe, on, TileM);
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
     var steps = new Steps();
-    var is_ = Landcover(world.Terrain, landcover);
+    var is_ = Landcover(world, landcover);
     Common(steps, world, kit, (_, _) => true, (e, n) => is_(e, n, ParkCover), ridden: Ridden(world.Roads.Where(r => r.Rideable).Select(r => (r.Points, r.WidthM))));
     var gates = LoopBarriers(steps, world, kit);
     var loop = world.Roads.First(r => r.Rideable && r.Closed);
@@ -253,7 +267,7 @@ public static class SceneryBuilder {
       || kit.Heritage.Contains("serpentine-north") && double.Hypot(e - 527008, n - 180269) < 49;
     var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
       ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm) : null;
-    var ground = Landcover(chunk.Terrain, landcover);
+    var ground = Landcover(chunk, landcover);
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
     foreach (var e in edges.Where(e => e.BaseId is "the-mall" or "constitution-hill" or "park-lane" or "holland-park-avenue"))
       avenues.Add([.. e.Points.Select(q => new[] { q.E, q.N })], e.WidthM / 2 + AvenueM);
@@ -419,9 +433,7 @@ public static class SceneryBuilder {
     // parks, oaks and birches in the woods, birches on scrub and heaths, a mix led by planes on the side streets, the odd copper beech
     // a scattered specimen. Streamed chunks agree on each tree's species, model, size and yaw (all from its position).
     var tb = new Dictionary<((int, int), string), List<Transform3D>>();
-    var water = world.Water.Where(w => w.Polygon.Length >= 3).Select(w => (
-      Ring: w.Polygon, MinE: w.Polygon.Min(p => p[0]), MaxE: w.Polygon.Max(p => p[0]),
-      MinN: w.Polygon.Min(p => p[1]), MaxN: w.Polygon.Max(p => p[1]))).ToArray();
+    var water = Banks(world);
     var shores = new LineIndex();
     foreach (var w in water) shores.Add([.. w.Ring, w.Ring[0]], 0);
     var veg = kit.Vegetation;
@@ -664,7 +676,7 @@ public static class SceneryBuilder {
             var alternate = mall ? model : street ? "swan-neck-lamp" : "crown-lantern";
             if ((tag + (int)(nextLight / 105)) % 3 != 0 && kit.Urban.ContainsKey(alternate)) model = alternate;
             if (street && streetLamp?.Invoke(tag) is { } own && kit.Urban.ContainsKey(own)) model = own;   // Baker Street's Westminster columns
-            if (dressed?.Invoke(le, ln) == true && kit.Urban.ContainsKey(model)) {
+            if ((kit.Detail > 0 || dressed?.Invoke(le, ln) == true) && kit.Urban.ContainsKey(model)) {
               if (model == MallLamp && keepMallLamp is not null ? keepMallLamp(pos) : keep(pos)) {
                 var lightKey = (Tile(pos.X, pos.Z, LightCellM(model)), model);
                 Put(urbanLights, lightKey, new Transform3D(face, pos));
@@ -689,7 +701,7 @@ public static class SceneryBuilder {
             var pos = L(e2, n2, hm.HeightAt(e2, n2)); var sc = 0.8f + 0.7f * ((h >> 10 & 255) / 255f);
             var type = h >> 18 & 1;
             var variant = UrbanDressing.Shrubs[Understorey.CellPick(UrbanDressing.Shrubs.Length, Tile(pos.X, pos.Z).Item1, Tile(pos.X, pos.Z).Item2, h >> 14 & 255)]; // two shrubs a tile: two batches
-            var model = dressed?.Invoke(e2, n2) == true && kit.Urban.ContainsKey(variant) ? variant : "";
+            var model = (kit.Detail > 0 || dressed?.Invoke(e2, n2) == true) && kit.Urban.ContainsKey(variant) ? variant : "";
             Keep(bushes, (Tile(pos.X, pos.Z), model.Length == 0 ? type : 0, model), new Transform3D(Basis.FromEuler(new Vector3(0, (h >> 19 & 1023) / 1024f * MathF.Tau, 0)).Scaled(Vector3.One * sc), pos));
           }
           for (; !mall && nextBench < dist + seg; nextBench += street ? 90 : 200) {
@@ -733,8 +745,9 @@ public static class SceneryBuilder {
     }
     foreach (var ((tile, type, model), l) in bushes)
       steps.Add(p => Multi(p, $"Bush_{tile.Item1}_{tile.Item2}_{type}_{model}",
-        model.Length > 0 ? kit.Urban[model] : kit.Bushes[type], l, TileCentre(tile), PropRange));
-    foreach (var (k, l) in rails) steps.Add(p => Multi(p, $"Kerb_{k.Item1}_{k.Item2}", kit.Rail, l, TileCentre(k), RailRange));
+        model.Length > 0 ? kit.Urban[model] : kit.Bushes[type], l, TileCentre(tile), PropRange, shadow: kit.Detail == 2));
+    var rail = kit.Detail == 2 && kit.Urban.TryGetValue("iron-rail", out var iron) ? iron : kit.Rail;
+    foreach (var (k, l) in rails) steps.Add(p => Multi(p, $"Kerb_{k.Item1}_{k.Item2}", rail, l, TileCentre(k), RailRange, shadow: kit.Detail == 2));
     foreach (var (k, l) in flags) steps.Add(p => Multi(p, $"Banner_{k.Item1}_{k.Item2}", kit.Banner, l, TileCentre(k), PropRange));
     return (benches, bins);
   }
@@ -743,7 +756,7 @@ public static class SceneryBuilder {
       Func<double, double, bool>? dressed = null, double oe = 0, double on = 0, LineIndex? streets = null) {
     string Model(Transform3D t, string model) {
       var (e, n) = (t.Origin.X + oe, on - t.Origin.Z);
-      if (dressed?.Invoke(e, n) != true) return "";
+      if (kit.Detail == 0 && dressed?.Invoke(e, n) != true) return "";
       if (model == "park-bin" && streets?.Near(e, n, 0) == true) model = "street-bin";
       return kit.Urban.ContainsKey(model) ? model : "";
     }
@@ -752,7 +765,7 @@ public static class SceneryBuilder {
         foreach (var group in transforms.GroupBy(t => Model(t, model))) {
           var list = group.ToList();
           var mesh = group.Key.Length > 0 ? kit.Urban[group.Key] : fallback;
-          steps.Add(p => Multi(p, $"{name}_{tile.Item1}_{tile.Item2}_{group.Key}", mesh, list, TileCentre(tile), PropRange));
+          steps.Add(p => Multi(p, $"{name}_{tile.Item1}_{tile.Item2}_{group.Key}", mesh, list, TileCentre(tile), PropRange, shadow: kit.Detail == 2));
         }
   }
 

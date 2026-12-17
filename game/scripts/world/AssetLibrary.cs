@@ -130,6 +130,9 @@ public static class AssetLibrary {
           for (var i = 0; i < nm.Length; i++) nm[i] = (nb * nm[i]).Normalized();
           a[(int)Mesh.ArrayType.Normal] = nm;
         }
+        if (name.StartsWith("grass-tuft")) Foliage.Grass(a);
+        else if (entry?.Family == "trees" || name.EndsWith("-shrub") || name.StartsWith("hedge-"))
+          Foliage.Shape(a, entry?.Family == "trees", name.EndsWith("-lod1"));
         a[(int)Mesh.ArrayType.Tangent] = default;   // not used by the mobile unshaded-ish materials; avoids transforming them
         outMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, look is null ? a : StreetKit.Baked(a, look));
         var mat = m.SurfaceGetMaterial(si);

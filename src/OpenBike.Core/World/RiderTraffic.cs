@@ -44,6 +44,7 @@ public sealed class RiderTraffic {
   readonly int _parkedMax, _seed, _buses;
   readonly Func<string, double, double, int, bool>? _kerbOk;
   readonly Func<string, double, bool>? _busRoad;
+  readonly MarkingsData? _markings;
   readonly Random _rng;
   readonly double[] _d, _v, _want;
   readonly bool[] _shown;
@@ -76,8 +77,10 @@ public sealed class RiderTraffic {
   /// <param name="kerbOk">Where a car may park (KerbParking.For: edge, from, to, side); null: at every bay slot.</param>
   /// <param name="busRoad">Where a bus may run (KerbParking.BusRoad: edge, metres along it); null: nowhere.</param>
   /// <param name="buses">How many of the moving cars, the first ones, are buses (VehicleFleet.Buses).</param>
+  /// <param name="markings">Cycle lanes and separators the oncoming vehicles must keep clear of.</param>
   public RiderTraffic(RoadGraph graph, IEnumerable<string> carEdges, int oncoming, int parked, Random rng,
-      Func<string, double, double, int, bool>? kerbOk = null, Func<string, double, bool>? busRoad = null, int buses = 0) {
+      Func<string, double, double, int, bool>? kerbOk = null, Func<string, double, bool>? busRoad = null, int buses = 0, MarkingsData? markings = null) {
+    _markings = markings;
     _g = graph; _cars = [.. carEdges]; _parkedMax = Math.Max(0, parked); _rng = rng; _seed = rng.Next();
     (_kerbOk, _busRoad, _buses) = (kerbOk, busRoad, Math.Max(0, buses));
     var n = Math.Max(0, oncoming);
@@ -117,7 +120,7 @@ public sealed class RiderTraffic {
     if (jumped) { Array.Fill(_shown, false); Spread(); }
     else Follow(dt);
     for (var i = 0; i < Count; i++)
-      if (_shown[i] && (_d[i] < riderD - (Bus(i) ? BusPassedM : PassedM) || !CarAt(_d[i]))) _shown[i] = false;
+      if (_shown[i] && (_d[i] < riderD - (Bus(i) ? BusPassedM : PassedM) || !(Bus(i) ? BusAt(_d[i]) : CarAt(_d[i])))) _shown[i] = false;
     Spawn();
     if (changed || !(Math.Abs(riderD - _parkR) < ReParkM)) Park();
   }
@@ -127,6 +130,7 @@ public sealed class RiderTraffic {
     var d = _d[i];
     var (a, b) = (Point(d - ChordM), Point(d + ChordM));
     var (c, h, lane) = (Point(d), Math.Atan2(b.E - a.E, b.N - a.N), Bus(i) ? BusLaneM : LaneM);
+    if (_markings is not null) lane = CycleClearance(d, Bus(i), lane);
     return new(c.E + Math.Cos(h) * lane, c.N - Math.Sin(h) * lane, c.H, h + Math.PI, Pitch(b, a));
   }
 
@@ -196,10 +200,35 @@ public sealed class RiderTraffic {
   static double Pitch(TrackSample from, TrackSample to) =>
     Math.Atan2(to.H - from.H, double.Hypot(to.E - from.E, to.N - from.N));
 
+  // Ease in before the divider reaches the front bumper, and out after the tail clears the last stone.
+  double CycleClearance(double d, bool bus, double lane) {
+    double half = bus ? BusHalfM : TrafficPlan.CarHalfM, end = bus ? BusHalfLengthM : 2.5;
+    const double blend = 16;
+    foreach (var seg in _way) {
+      if (seg.End < d - blend - end || seg.D0 > d + blend + end ||
+          !_markings!.Edges.TryGetValue(seg.Edge.Id, out var runs)) continue;
+      var s = seg.Dir == 1 ? d - seg.D0 : seg.End - d;
+      for (int k = 0; k < runs.Length; k++) {
+        double a = k == 0 ? 0 : runs[k].From, z = k + 1 == runs.Length ? seg.Edge.LengthM : runs[k + 1].From;
+        double gap = Math.Max(0, Math.Max(a - s, s - z) - end);
+        if (gap >= blend) continue;
+        var tags = _markings.Way(runs[k].Way);
+        bool rev = runs[k].Rev == 1;
+        bool track = RoadMarkings.Side(tags.Track, seg.Dir, rev) is not null;
+        if (!track && RoadMarkings.Side(tags.Cycle, seg.Dir, rev) is null) continue;
+        double limit = seg.Edge.WidthM / 2 - (track ? RoadMarkings.TrackInsetM : RoadMarkings.CycleLaneM) - half - .12;
+        var u = gap / blend;
+        lane = Math.Min(lane, limit + ((bus ? BusLaneM : LaneM) - limit) * u * u * (3 - 2 * u));
+      }
+    }
+    return lane;
+  }
+
   bool CarAt(double d) {
     var i = Find(_way, d);
     if (i < 0 || !_cars.Contains(_way[i].Edge.Id)) return false;
     foreach (var x in _sharp) if (Math.Abs(x - d) < CornerM) return false;
+    if (_markings is not null && CycleClearance(d, false, LaneM) < TrafficPlan.CarHalfM + .75) return false;
     if (_carFree.Length == 0) return true;
     var p = Point(d);
     return !InCarFree(p.E, p.N);
@@ -231,7 +260,7 @@ public sealed class RiderTraffic {
   }
 
   bool BusAt(double d) {
-    if (!CarAt(d)) return false;
+    if (!CarAt(d) || _markings is not null && CycleClearance(d, true, BusLaneM) < BusHalfM + .75) return false;
     var s = _way[Find(_way, d)];
     var along = Math.Clamp(d - s.D0, 0, s.Edge.LengthM);
     return _busRoad!(s.Edge.Id, s.Dir == 1 ? along : s.Edge.LengthM - along);

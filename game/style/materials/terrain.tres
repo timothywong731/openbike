@@ -32,19 +32,11 @@ uniform float shade_lift = 0.6; // asphalt takes the road's 1.2 (road.tres)
 uniform float grass_lift = 0.25;
 uniform vec3 lift_tint : source_color = vec3(1.0, 0.96, 0.92);
 uniform vec3 paving : source_color = vec3(0.53, 0.51, 0.50);
-uniform vec3 grass : source_color = vec3(0.41, 0.57, 0.17);
+uniform vec3 grass : source_color = vec3(0.32, 0.48, 0.23);
 uniform vec3 wood : source_color = vec3(0.34, 0.47, 0.20);
 uniform vec3 gravel : source_color = vec3(0.60, 0.55, 0.47);
 uniform vec3 asphalt : source_color = vec3(0.28, 0.27, 0.29);
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-// low-poly facets: a triangle grid (cells of 'size' metres), one tone per triangle
-float facet(vec2 p, float size) {
-	vec2 q = p / size;
-	q.x += q.y * 0.5;
-	vec2 c = floor(q);
-	vec2 f = fract(q);
-	return hash(c * 2.0 + step(f.y, f.x));
-}
 varying vec3 world_p;
 varying vec3 world_n;
 void vertex() { world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD; world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
@@ -64,18 +56,19 @@ void fragment() {
 	float near = 1.0 - smoothstep(0.03, 0.12, max(aa.x, aa.y));
 	float joint = smoothstep(0.5 - 1.5 * max(aa.x, aa.y) - 0.02, 0.5, max(abs(fract(f.x) - 0.5), abs(fract(f.y) - 0.5))) * near;
 	float tone = hash(floor(f)) - 0.5;
-	vec3 pave = paving * (1.0 + 0.11 * tone * near + 0.12 * grain + 0.10 * patches - 0.24 * joint);
-	// grass and wood floor: faceted tones (1.7 m triangles, a coarser 6 m layer) warming toward yellow in the lighter facets
-	float t1 = facet(UV, 1.7) - 0.5, t2 = facet(UV + 31.0, 6.0) - 0.5;
-	float lit = 0.18 * t1 + 0.10 * t2 + 0.22 * patches;
-	vec3 lawn = grass * (1.0 + lit) * mix(vec3(1.0), vec3(1.07, 1.04, 0.78), clamp(t1 + 0.5 * patches + 0.3, 0.0, 1.0) * 0.5);
-	vec3 floor_c = wood * (1.0 + 0.8 * lit);
+	vec3 pave = paving * (1.0 + 0.11 * tone * near + 0.12 * grain + 0.10 * patches - 0.39 * joint);
+	// Soft-edged clover patches and blade-scale grain keep the lawn continuous across terrain triangles.
+	float tuft = texture(detail, UV / 2.6).g - 0.5;
+	float blade = texture(detail, UV * vec2(1.2, 2.8)).b - 0.5;
+	float lit = 0.35 * tuft + 0.19 * patches + 0.41 * grain + 0.64 * blade;
+	vec3 lawn = grass * (1.0 + lit) * mix(vec3(0.77, 0.91, 1.14), vec3(1.06, 1.01, 0.78), smoothstep(-0.2, 0.24, tuft + patches));
+	vec3 floor_c = wood * (1.0 + 0.82 * lit);
 	// Grass and wood floor (never paving): warm and cool drifts tens of metres across; on the lawn, faint mowing stripes 3 m wide that fade
 	// out before they would shimmer.
 	float drift = texture(detail, UV / 31.0 + vec2(0.37, 0.11)).g - 0.5;
 	vec3 drift_tint = mix(vec3(0.86, 0.98, 1.06), vec3(1.14, 1.07, 0.78), drift + 0.5);
 	float stripe = (step(0.5, fract(UV.x / 6.0 + 0.13 * floor(UV.y / 90.0))) - 0.5) * (1.0 - smoothstep(0.08, 0.3, fwidth(UV.x / 6.0)));
-	lawn *= drift_tint * (1.0 + 0.12 * stripe);
+	lawn *= drift_tint * (1.0 + 0.065 * stripe);
 	floor_c *= drift_tint;
 	vec3 grit = gravel * (1.0 + 0.30 * grain + 0.10 * aggregate + 0.12 * patches);
 	vec3 tar = mix(asphalt, red_asphalt, red) * (1.0 + 0.30 * aggregate + 0.10 * patches);
@@ -87,6 +80,11 @@ void fragment() {
 		pave = mix(pave, rp.albedo, 0.85);
 		tar *= mix(vec3(1.0), ra.albedo, 0.75);
 		rich_n = normalize(n + (rp.normal - n) * w.r + (ra.normal - n) * road);
+	}
+	if (rich_on && w.g + w.b > 0.02) {
+		vec3 n = rich_n == vec3(0.0) ? world_n : rich_n;
+		vec2 blades = textureGrad(detail, UV * vec2(1.6, 3.1), dpdx.xz * vec2(1.6, 3.1), dpdy.xz * vec2(1.6, 3.1)).rg - 0.5;
+		rich_n = normalize(n + vec3(blades.x, 0.0, blades.y) * (w.g + w.b) * 0.68);
 	}
 	vec3 green = lawn * w.g + floor_c * w.b;
 	vec3 hard = pave * w.r + grit * w.a + tar * road;

@@ -187,6 +187,32 @@ public class RoadMarkingsTests
     }
 
     [Fact]
+    public void ProtectedTracksHaveAnInsetKerbButPaintedLanesAndCrossingsStayClear()
+    {
+        var road = Road(width: 9, tags: Street with { Track = "left", Cycle = "right" }, rev: true);
+        var data = Data("""{"crossings":[{"kind":"plain","points":[[528990,180100],[529010,180100]]}]}""");
+        var (marks, kerbs, _) = RoadMarkings.Place(road, data, Index(road));
+        var dividers = kerbs.Where(k => k.InsetM > 0).ToArray();
+        Assert.NotEmpty(dividers);
+        Assert.All(dividers, k => Assert.True(k.Side == 1 && (k.S1 < 98.5 || k.S0 > 101.5)));
+        Assert.Contains(marks, m => m.Paint == Paint.CycleBlue && m.Layer == Layer.Surface && m.O0 > 0);
+        var mesh = RoadMarkingMesh.Build(road, [], dividers, E0, N0, .15f, (_, _) => 10);
+        Assert.NotEmpty(mesh.Indices);
+        for (int i = 0; i < mesh.Positions.Length; i += 3) Assert.InRange(mesh.Positions[i], 2.8f, 3.01f);
+        var narrow = road with { WidthM = 7 };
+        Assert.DoesNotContain(RoadMarkings.Place(narrow, None, Index(narrow)).Kerbs, k => k.InsetM > 0);
+    }
+
+    [Fact]
+    public void DedicatedTwoWayTrackGetsOpposingCyclistSymbols()
+    {
+        var road = Road(width: 4, tags: new WayTags(Hw: "cycleway"));
+        var marks = RoadMarkings.Place(road, None, Index(road)).Marks;
+        Assert.Contains(marks, m => m.Glyph == Glyph.Cycle && m.Up == Up.Back && m.O0 > 0);
+        Assert.Contains(marks, m => m.Glyph == Glyph.Cycle && m.Up == Up.Ahead && m.O0 < 0);
+    }
+
+    [Fact]
     public void ACycleTracksCrossingsHaveNoZigZags()
     {
         // zig-zags keep motor traffic from stopping and overtaking at a crossing: the car-free tracks ridden as roads (Park Lane's,
@@ -552,6 +578,9 @@ public class RoadMarkingsTests
         // the arrow's top (v0) is ahead: north = -z
         var top = Enumerable.Range(4, 4).MinBy(i => P(i).Z);
         Assert.Equal(v0, m.Uvs[top * 2 + 1], 4);
+        var stone = Enumerable.Range(8, m.Positions.Length / 3 - 8);
+        Assert.All(stone, i => Assert.InRange(m.Uvs[2 * i + 1], -4f, -1f));
+        Assert.Contains(stone, i => m.Normals[3 * i + 1] is > .70f and < .71f && P(i).X < 3.52f);
         var maxY = Enumerable.Range(8, m.Positions.Length / 3 - 8).Max(i => P(i).Y);
         Assert.Equal(10.15f + (float)RoadMarkings.KerbUpM, maxY, 3);
         Assert.All(Enumerable.Range(8, m.Positions.Length / 3 - 8), i => Assert.InRange(P(i).X, 3.5f - 1e-3f, 3.5f + (float)RoadMarkings.KerbW + 1e-3f));
