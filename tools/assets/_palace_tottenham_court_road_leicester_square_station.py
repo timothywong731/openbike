@@ -326,7 +326,7 @@ def leicester_square_station(p):
     m.profile([[(x, y, g + C - .47) for x, y in tower], [(x, y, LSQ_OD["tower"]) for x, y in tower]],
               [SLATE] + [PARTY] * len(tower) + [SLATE])
     # the corner's tip (where the two fronts' lines meet) and the bisector pointing into the block
-    (a1, b1), (a2, b2) = edges[ccr], edges[cran]
+    (a1, _b1), (a2, _b2) = edges[ccr], edges[cran]
     d1, d2 = dirs[ccr], dirs[cran]
     den = d1[0] * d2[1] - d1[1] * d2[0]
     t = ((a2[0] - a1[0]) * d2[1] - (a2[1] - a1[1]) * d2[0]) / den

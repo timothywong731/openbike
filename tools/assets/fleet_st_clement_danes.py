@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _fleet_kit import feat, guard, plinth, rect, run, turn, window   # noqa: E402
+from _fleet_kit import feat, guard, plinth, run, turn, window   # noqa: E402
 from _chelsea_kit import offset, simple   # noqa: E402
 from city_landmarks import box, lathe, solid   # noqa: E402
 from urban import KitMesh   # noqa: E402

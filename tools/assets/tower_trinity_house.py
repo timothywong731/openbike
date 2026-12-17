@@ -136,7 +136,6 @@ def extension(m):
              ((-20.2, BAY), (-23.2, EXT_FRONT), 1), ((-11.1, EXT_FRONT), (-14.0, BAY), 1)]   # anticlockwise: the normal is out
     for a, b, n in faces:
         d = (b[0] - a[0], b[1] - a[1])
-        L = math.hypot(*d)
         ang = math.atan2(-d[0], d[1])
         for j in range(n):
             k = (j + .5) / n

@@ -160,7 +160,6 @@ def st_mary_aldermary(p):
 
     # ---- the tower ------------------------------------------------------------------------------------------------------------
     cu, cv = (TU0 + TU1) / 2, (TV0 + TV1) / 2
-    hu, hv = (TU1 - TU0) / 2, (TV1 - TV0) / 2
     box(m, TU0, TU1, TV0, TV1, base - .03, PAR + .22, STONE)
     box(m, TU0 - .12, TU1 + .12, TV0 - .12, TV1 + .12, base - .05, G + .95, SHADE)          # its plinth
     for z in (G + 7.9, G + 13.4, G + 20.6):                                                 # string courses between the stages

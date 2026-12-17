@@ -23,7 +23,7 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import street_barriers as sb  # noqa: E402  (the kit, its helpers and run())
-from street_barriers import LAYER, along_x, along_y, placed  # noqa: E402
+from street_barriers import LAYER, along_x, along_y  # noqa: E402
 
 sb.urban.COLORS.update({k: tuple(sb.urban.linear(int(v[i:i + 2], 16) / 255) for i in (0, 2, 4)) for k, v in {
     "tile": "7a4a3c",                                                   # creasing tiles under a brick-on-edge coping
@@ -193,7 +193,7 @@ def hedge(m, species):
                               for y, z in base]))
 
     def colour(g, e):
-        (x0, p0), (x1, p1) = rings[g], rings[g + 1]
+        (_x0, p0), (_x1, _p1) = rings[g], rings[g + 1]
         a, b = p0[e], p0[(e + 1) % len(p0)]
         nz = Vector((0, b[0] - a[0], b[1] - a[1])).cross(Vector((1, 0, 0))).normalized().z   # the edge's outward normal (y, z)
         return cols[0] if nz > .5 else cols[2] if nz < -.5 else cols[1]

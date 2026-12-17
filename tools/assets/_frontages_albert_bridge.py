@@ -20,7 +20,6 @@ knightsbridge entries and AlbertBridgeLocal pick them).
 Proportions from OSM footprints, building:levels and EA LiDAR heights (facades.json); the look from look-only Wikimedia Commons
 photographs of the streets (no shop, brand or operator names: the fascias read frontage_signs' generic rows).
 """
-import math
 
 from frontages import Bay
 

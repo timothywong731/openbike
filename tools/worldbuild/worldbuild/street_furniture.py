@@ -52,7 +52,7 @@ from pathlib import Path
 
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import nearest_points, unary_union
+from shapely.ops import unary_union
 
 from . import osm as osmmod
 from .roads import highway_width

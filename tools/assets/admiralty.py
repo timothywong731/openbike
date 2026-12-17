@@ -409,9 +409,9 @@ def return_wings(batch):
         ((40.20,18.16),(44.78,-.60),(47.57,-3.93),(46.34,-6.50),
          (51.19,-27.65),(48.80,-31.49),(28.30,-35.61)),
     )
-    for outline in returns:
-        ring = list(reversed(outline)) if sum(a[0]*b[1]-b[0]*a[1] for a,b in
-                                              zip(outline, outline[1:]+outline[:1])) < 0 else list(outline)
+    for perimeter in returns:
+        ring = list(reversed(perimeter)) if sum(a[0]*b[1]-b[0]*a[1] for a,b in
+                                              zip(perimeter, perimeter[1:]+perimeter[:1])) < 0 else list(perimeter)
         n = len(ring)
         verts = [(*p, z) for z in (BASE, PARAPET) for p in ring]
         batch.mesh(verts, [tuple(range(n-1,-1,-1)), tuple(range(n,n*2))] +

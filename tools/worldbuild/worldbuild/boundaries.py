@@ -40,7 +40,7 @@ from pathlib import Path
 
 import numpy as np
 from shapely import STRtree, contains_xy, prepare
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import LineString, Point
 from shapely.ops import unary_union
 
 from . import elevation, osm as osmmod, scatter

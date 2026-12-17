@@ -47,7 +47,7 @@ def column(m, x, y, z0, z1, r, color, sides=12, ionic=True, along_u=True, ang=No
     """A lean classical column, plinth to abacus (about 150 triangles): a square plinth, a base torus, the tapering shaft, the neck,
     and an Ionic capital (the volutes as a cushion along u or v) or a Doric echinus, under a square abacus. ang: the square parts and
     the volutes turned to a wall running at ang radians (columns along a curved or slanting front)."""
-    from city_landmarks import box, lathe, obox
+    from city_landmarks import lathe, obox
     if ang is None:
         ang = 0.0 if along_u else math.pi / 2
     sq = lambda h, z0_, z1_, a=None, b=None: obox(m, x, y, a or h, b or h, z0_, z1_, ang, color)
@@ -82,7 +82,7 @@ def run(name, build, finish, budget=15000):
 def _no_holes(g):
     """A polygon with holes cut into hole-free pieces across each hole's centre, the cut 4 cm wide so no two pieces share a vertex or
     a wall (ponytail: one cut per hole, enough for courtyards)."""
-    from shapely.geometry import MultiPolygon, Polygon, box
+    from shapely.geometry import Polygon, box
     if not g.interiors:
         return [g]
     c = g.interiors[0].centroid

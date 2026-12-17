@@ -211,7 +211,7 @@ def build(p):
         """The longest run of x (along the tracks) over which fn(x) is inside the railway's outline, its ends bisected."""
         xs = [lo + .5 * i for i in range(int((hi - lo) / .5) + 1)]
         ok = [inside(fn(x), rail) for x in xs]
-        runs, start = [], None
+        runs, start, prev = [], None, None
         for x, good in zip(xs + [None], ok + [False]):
             if good and start is None:
                 start = x

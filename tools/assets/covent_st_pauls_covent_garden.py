@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _covent_kit import (box, column, door, feat, guard, hip, lathe, plinth, rect, run, spots, to_uv, turn, window)   # noqa: E402
+from _covent_kit import (box, column, door, feat, guard, hip, plinth, rect, run, spots, to_uv, turn, window)   # noqa: E402
 from urban import KitMesh   # noqa: E402
 
 NAME = "st-pauls-covent-garden"

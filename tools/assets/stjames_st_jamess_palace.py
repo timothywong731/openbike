@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _stjames_kit import (box, disc, door, feat, gable_x, gable_y, lathe, merlons, obox, plinth, prism, rect, ring_merlons,   # noqa: E402
+from _stjames_kit import (box, disc, door, feat, gable_x, gable_y, lathe, merlons, plinth, prism, rect, ring_merlons,   # noqa: E402
                           run, to_uv, turn, window, windows)
 from urban import KitMesh   # noqa: E402
 

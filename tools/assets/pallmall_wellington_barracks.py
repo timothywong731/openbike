@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _pallmall_kit import (band, box, edges, feat, order, pediment, pilasters, plinth, rect, ring, run, to_uv, turn,  # noqa: E402
+from _pallmall_kit import (band, box, edges, feat, order, pediment, plinth, rect, ring, run, to_uv, turn,  # noqa: E402
                            window)
 from _stjames_kit import SURVEY, disc   # noqa: E402
 from urban import KitMesh   # noqa: E402

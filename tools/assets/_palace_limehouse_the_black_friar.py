@@ -74,7 +74,7 @@ def band(m, path, section, color, trim=0.0):
 
 def build(p):
     from civic import opening, wall
-    from city_landmarks import box, clip, lathe, obox, prism, rod, slab_y, solid
+    from city_landmarks import box, lathe, obox, prism, rod, slab_y, solid
     from urban import KitMesh
 
     m = KitMesh()
@@ -90,7 +90,6 @@ def build(p):
     q = at(p8, p0, 4.7 / math.dist(p8, p0))
     n = at(o[4], p5, (.4 - o[4][1]) / (p5[1] - o[4][1]))
     tall = [q, n, p5, p6, p7, p8]
-    behind = lambda r: (n[0] - q[0]) * (r[1] - q[1]) - (n[1] - q[1]) * (r[0] - q[0])   # > 0: the wedge's side
 
     # The rear block runs 0.3 m under the wedge, its two cut corners 6 cm inside the wedge's faces (no coplanar walls)
     tx, ty = unit((p0[0] - p8[0], p0[1] - p8[1]))             # along Queen Victoria Street; inward is (-ty, tx)

@@ -49,7 +49,7 @@ RV = 6.5                      # the ridge's and the Acton Lane gable's line, met
 
 
 def build(p):
-    from civic import bars, opening, wall
+    from civic import opening, wall
     from city_landmarks import box, lathe, newell, obox, prism, rod, slab_y, solid
     from urban import KitMesh
     from _barnes_sun_inn_barnes import offset

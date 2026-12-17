@@ -42,7 +42,7 @@ from pathlib import Path
 
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge
 
 from _city_survey import Frame, Lidar, grid
 from _landmark_survey import AREA, HERE, nearest_on_route

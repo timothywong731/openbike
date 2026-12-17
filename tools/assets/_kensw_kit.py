@@ -27,7 +27,7 @@ def square(m, cx, cy, levels, color):
 
 def gable_end(m, o, ang, w, z0, z1, d0, d1, color):
     """A triangular gable face (base w wide at z0, apex at z1) on the wall through o facing ang, d0..d1 off the wall."""
-    feat(m, o, ang, [(-w / 2, z0), (w / 2, z0), (0, z1)], d0, d1, color)
+    kit.feat(m, o, ang, [(-w / 2, z0), (w / 2, z0), (0, z1)], d0, d1, color)
 
 
 

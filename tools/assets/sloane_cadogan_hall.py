@@ -70,7 +70,7 @@ def campanile(m, p):
     from city_landmarks import box, lathe, obox
     from civic import wall
     x0, x1, y0, y1 = TW
-    cx, cy, w = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0
+    cx, cy, _w = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0
     top = p["top"]
     box(m, x0, x1, y0, y1, G + 14.5, G + 30.4, PS)
     box(m, x0 - .22, x1 + .22, y0 - .22, y1 + .22, PARAPET - .3, PARAPET + .14, SH)        # string at the parapet line

@@ -12,7 +12,6 @@ Proportions from OSM's footprints and building:levels and look-only Commons and 
 on Richmond Hill and Kew Road (content/urban/SOURCES.md, W5 richmond); nothing traced. No lettering of their own: the parade's
 fascias read the frontage sign atlas's invented names (frontage_signs.py), as every kit shopfront does.
 """
-import math
 
 from frontages import Bay
 
