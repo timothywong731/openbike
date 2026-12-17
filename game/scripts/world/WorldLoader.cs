@@ -18,7 +18,8 @@ public sealed class Steps : List<Action<Node3D>> {
 public sealed class WorldKit : IDisposable {
   public static readonly string[] Styles = { "nash_stucco", "brick", "modern", "civic" };
   public readonly ShaderMaterial Terrain = GD.Load<ShaderMaterial>("res://style/materials/terrain.tres");
-  public readonly Material Road, Water = GD.Load<Material>("res://style/materials/water.tres");
+  public readonly Material Road;
+  public readonly ShaderMaterial Water = GD.Load<ShaderMaterial>("res://style/materials/water.tres");
   public readonly ShaderMaterial Side;
   /// <summary>markings.json (B4): with it, the London network's lines are TSRGD meshes (RoadMarks) and its kerbs are swept granite.</summary>
   public readonly MarkingsData Markings;
@@ -28,7 +29,8 @@ public sealed class WorldKit : IDisposable {
   readonly bool _ownRoad;
   internal readonly Material StreetPaving = GD.Load<Material>("res://style/materials/high_street_paving.tres");
   public readonly bool Palace = PalaceDressing.Available;
-  public readonly int Detail = Math.Min(WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail), WorldDetailLevel.High); // 0..2: Ultra dresses as High
+  public readonly int Quality = WorldDetailLevel.IndexOf(App.I.Settings.WorldDetail);
+  public int Detail => Math.Min(Quality, WorldDetailLevel.High); // older placement tables have three levels
   public readonly float BushDensity = GraphicsPreset.For(App.I.Settings.WorldDetail).BushDensity;
   public readonly HashSet<string> Heritage;
   public readonly Dictionary<string, ArrayMesh> Urban;
@@ -79,9 +81,10 @@ public sealed class WorldKit : IDisposable {
   public readonly Aabb LightBox; // read on the main thread once: banners hang from the post (workers build chunks)
 
   public WorldKit(string area) {
+    Water.SetShaderParameter("reflection_steps", Quality > WorldDetailLevel.High ? 32 : Quality == WorldDetailLevel.High ? 16 : 0);
     Heritage = area == WorldLoader.NetworkArea ? HeritageDressing.Available() : [];
     Vegetation = WorldLoader.ReadVegetation(area);
-    Urban = area == WorldLoader.NetworkArea ? UrbanDressing.Load() : [];
+    Urban = area == WorldLoader.NetworkArea ? UrbanDressing.Load() : AssetLibrary.LoadKit(false, family => family == "urban-kit");
     if (area == WorldLoader.NetworkArea) Frontages = new();
     if (Urban.ContainsKey("flagpole")) UnionFlag = UrbanDressing.FlagCloth();
     Markings = area == WorldLoader.NetworkArea ? WorldLoader.ReadMarkings(area) : MarkingsData.Empty;
@@ -110,7 +113,16 @@ public sealed class WorldKit : IDisposable {
     PalaceRoad.SetShaderParameter("mall_lanes", WideMall && !Markings.Any);
     ShaderMaterial SideAs(string key, Variant value) { var m = (ShaderMaterial)Side.Duplicate(); m.SetShaderParameter(key, value); return m; }
     SideRed = SideAs("palace", true); SideSett = SideAs("surface", 1); SideFlags = SideAs("surface", 2); SideGravel = SideAs("surface", 3);
-    foreach (var m in Buildings.Values) ((ShaderMaterial)m).SetShaderParameter("sink_m", SceneryBuilder.SinkM);
+    foreach (var (style, m) in Buildings) {
+      var wall = (ShaderMaterial)m;
+      wall.SetShaderParameter("sink_m", SceneryBuilder.SinkM);
+      wall.SetShaderParameter("brick", style == "brick");
+      RichMaterials.Bind(wall);
+    }
+    if (Urban.TryGetValue("park-bench", out var bench))
+      for (int s = 0; s < bench.GetSurfaceCount(); s++)
+        bench.SurfaceSetMaterial(s, StreetKit.TintedMat(bench.SurfaceGetMaterial(s), timber: true));
+    SceneryBuilder.Sway([.. Urban.Where(pair => pair.Key.EndsWith("-shrub")).Select(pair => pair.Value)]);
     SceneryBuilder.Sway([.. Trees.Values.SelectMany(t => new[] { t.Near, t.Far }).Distinct()]); // M5a: trees sway, in both worlds
     Rail = AssetLibrary.Load("fence", width: 2f);   // 2 m section; only X is stretched (before the yaw), so no shear
     Barrier = AssetLibrary.Load("barrier", width: 2.4f); BarrierW = Barrier.GetAabb().Size.X;

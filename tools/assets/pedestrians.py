@@ -1,4 +1,4 @@
-"""The people on the pavements (delivery plan G2): ten adults and two children, faceted, each outfit its own skinned GLB with a walk and
+"""The people on the pavements (delivery plan G2): ten adults and two children, each outfit its own skinned GLB with a walk and
 an idle clip, scripted here from nothing (no character pack), so they rebuild from the repository alone.
 
 blender -b --factory-startup --python-exit-code 1 --python tools/assets/pedestrians.py
@@ -92,8 +92,11 @@ def parts(fig, outfit):
     leg = skin if style in ("skirt", "dress", "shorts") else bottom
     for side, tag in ((-1, "L"), (1, "R")):
         x = side * f.hip_x
+        # Contrast sole and a narrower ankle above the toe box.
         part(f"shin.{tag}", lambda x=x: (
-            m.box(x, .035 * h, 0, .058 * h, .155 * h, f.ankle_z + .006 * h, shoes, .01 * h),
+            m.box(x, .035 * h, 0, .059 * h, .155 * h, .012 * h, "charcoal" if shoes == "shoe-white" else "stone", .012 * h),
+            m.rectangular(x, .035 * h, [(.010*h, .058*h, .153*h), (.032*h, .056*h, .147*h),
+                                        (f.ankle_z + .006*h, .049*h, .079*h)], shoes, .015*h),
             m.beam((x, 0, f.ankle_z), (x, 0, f.knee_z + .006 * h), .030 * h, leg if style != "shorts" else skin, 6, .040 * h)))
         thigh = bottom if style in ("trousers", "coat", "shorts") else skin
         top_z = f.hip_z + (.008 if side < 0 else .012) * h   # the two thighs' top caps overlap in the middle: not at one height
@@ -114,7 +117,13 @@ def parts(fig, outfit):
     part("spine", lambda: m.rectangular(0, 0, [(.56 * h, .185 * h * build, .118 * h), (.70 * h, .20 * h * build, .128 * h),
                                                (.785 * h, .245 * h * build, .122 * h), (.815 * h, .19 * h * build, .10 * h)],
                                         top, .025 * h))
+    if not fig.child:
+        part("spine", lambda: m.lathe(0, 0, [(.803*h, .052*h), (.828*h, .039*h)],
+                                      "stone" if style == "coat" else top, 6))
     if bag.startswith("backpack"):
+        for sign in (-1, 1):
+            part("spine", lambda s=sign: m.beam((s*.083*h*build, .045*h, .65*h),
+                                                (s*.079*h*build, .052*h, .81*h), .011*h, bag.split(":")[1], 4))
         part("spine", lambda: m.box(0, -.095 * h, .60 * h, .15 * h * build, .07 * h, .17 * h, bag.split(":")[1], .015 * h))
     elif bag.startswith("shoulder"):
         # on the right hip, clear of the swinging arm, its strap from the bag's top across the chest to the left shoulder
@@ -125,6 +134,14 @@ def parts(fig, outfit):
     z0 = f.neck_z + .015 * h
     part("head", lambda: m.lathe(0, .005 * h, [(z0, .55 * hd), (z0 + .45 * hd, .95 * hd), (z0 + 1.15 * hd, hd),
                                                (z0 + 1.75 * hd, .82 * hd), (z0 + 2.1 * hd, .42 * hd)], skin, 8))
+    # The face follows the head joint. Hair starts above the brows, leaving a clear eye line.
+    for sign in (-1, 1):
+        part("head", lambda s=sign: (
+            m.box(s*.35*hd, .94*hd, z0+.88*hd, .135*hd, .17*hd, .16*hd, "hair-black"),
+            m.lathe(s*.935*hd, 0, [(z0+.60*hd, .084*hd), (z0+.98*hd, .155*hd)], skin, 5)))
+    part("head", lambda: (
+        m.lathe(0, 1.02*hd, [(z0+.61*hd, .15*hd), (z0+.95*hd, .053*hd)], skin, 5),
+        m.box(0, .975*hd, z0+.408*hd, .34*hd, .10*hd, .041*hd, "hair-brown")))
     top_z = z0 + 2.1 * hd
     if style_hair.startswith("hat"):
         colour = style_hair.split(":")[1]
@@ -303,6 +320,9 @@ def body(fig, outfit, arm):
     mesh.materials.append(urban.MATERIALS[False])
     colors = mesh.color_attributes.new(name="Finish", type="BYTE_COLOR", domain="CORNER")
     for face, (color, _) in zip(mesh.polygons, m.finishes):
+        # Soften the rounded limbs, head and torso while retaining hard edges on shoes, seams and caps.
+        if len(face.vertices) == 4 and abs(face.normal.z) < .96 and color not in ("hair-black", "shoe-white", "shoe-dark", "shoe-brown"):
+            face.use_smooth = True
         for li in face.loop_indices:
             z = mesh.vertices[mesh.loops[li].vertex_index].co.z
             colors.data[li].color = (*(c * (.82 + .18 * min(1, z / .45)) for c in urban.COLORS[color]), 1)

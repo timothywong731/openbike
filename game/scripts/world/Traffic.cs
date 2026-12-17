@@ -101,9 +101,9 @@ public partial class Traffic : Node3D {
         var model = Scene(m).Instantiate<Node3D>();
         model.Rotation = new Vector3(0, Mathf.Pi, 0); model.Scale = Vector3.One / CarScale;
         car.AddChild(model);
-        foreach (var mi in Parts(model)) { mi.VisibilityRangeEnd = LodM; VertexColour(mi); }
+        foreach (var mi in Parts(model)) { mi.VisibilityRangeEnd = LodM; Finish(mi, true); }
         car.AddChild(new MeshInstance3D { Name = "far", Mesh = Far(m), VisibilityRangeBegin = LodM, VisibilityRangeEnd = VisibleM });
-      } else foreach (var mi in Parts(car)) mi.VisibilityRangeEnd = VisibleM;
+      } else foreach (var mi in Parts(car)) { mi.VisibilityRangeEnd = VisibleM; Finish(mi, false); }
       _wheelR[i] = Own(m) ? -OwnWheelR[m] : WheelR;
       // the four road wheels (the SUV's spare on its tailgate is "wheel-back"); their meshes are centred on the axle
       var wheels = Parts(car).Where(m => m.Name.ToString() is var s && s.StartsWith("wheel-") && (s.Contains("left") || s.Contains("right"))).ToArray();
@@ -288,7 +288,7 @@ public partial class Traffic : Node3D {
   static IEnumerable<MeshInstance3D> Parts(Node car) => car.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>();
 
   // One surface for the whole car (every part shares the kit's colormap material), so a parked or distant car is one draw call. The bus
-  // and cab (own) are turned and scaled into the kit's frame, their glazing merged into their finish (its sheen is lost; one draw call).
+  // and cab (own) are turned and scaled into the kit's frame, with the same paint and glass response as the moving vehicles.
   static ArrayMesh Merge(PackedScene scene, bool own) {
     var car = scene.Instantiate<Node3D>();
     var st = new SurfaceTool();
@@ -297,7 +297,7 @@ public partial class Traffic : Node3D {
     foreach (var mi in Parts(car)) {
       var xf = Within(mi, car);
       for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++) st.AppendFrom(mi.Mesh, s, frame * xf);
-      mat ??= own ? VertexColour(mi.GetActiveMaterial(0)) : mi.GetActiveMaterial(0);
+      mat ??= Finish(mi.GetActiveMaterial(0), own, false);
     }
     var mesh = st.Commit();
     mesh.SurfaceSetMaterial(0, mat);
@@ -305,16 +305,19 @@ public partial class Traffic : Node3D {
     return mesh;
   }
 
-  // The bus's and cab's materials as the London kit's: vertex colour (linear) as albedo (AssetLibrary.Load). One copy per material.
-  static readonly Dictionary<Material, Material> Coloured = [];
-  static Material VertexColour(Material m) {
-    if (Coloured.TryGetValue(m, out var c)) return c;
-    if (m is not BaseMaterial3D b) return Coloured[m] = m;
-    b = (BaseMaterial3D)b.Duplicate();
-    (b.VertexColorUseAsAlbedo, b.VertexColorIsSrgb) = (true, false);
-    return Coloured[m] = b;
+  static readonly Dictionary<(Material, bool), Material> Finishes = [];
+  static Material Finish(Material m, bool own, bool wheel) {
+    if (m is not BaseMaterial3D b || (!own && b.AlbedoTexture is null)) return m;
+    if (Finishes.TryGetValue((m, wheel), out var cached)) return cached;
+    var mat = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/vehicle.gdshader") };
+    mat.SetShaderParameter("painted", own);
+    mat.SetShaderParameter("wheel", wheel);
+    if (!own) mat.SetShaderParameter("palette", b.AlbedoTexture);
+    return Finishes[(m, wheel)] = mat;
   }
-  static void VertexColour(MeshInstance3D mi) {
-    for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++) mi.SetSurfaceOverrideMaterial(s, VertexColour(mi.Mesh.SurfaceGetMaterial(s)));
+  static void Finish(MeshInstance3D mi, bool own) {
+    var wheel = mi.Name.ToString().StartsWith("wheel-");
+    for (var s = 0; s < mi.Mesh.GetSurfaceCount(); s++)
+      mi.SetSurfaceOverrideMaterial(s, Finish(mi.Mesh.SurfaceGetMaterial(s), own, wheel));
   }
 }

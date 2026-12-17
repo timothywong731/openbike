@@ -107,7 +107,7 @@ internal static class RoadMarks {
       var s = sides[j];
       if (square && s.WidthM <= 4 && s.Name == "Trafalgar Square" && s.Points.Any(p => NearbySite.TrafalgarPrecinct(p[0], p[1]))) continue;
       var tags = data.Way(WayId(s.Id));
-      if (!RoadMarkings.Carriageway(tags)) continue; // footways, cycle tracks, plazas: no lines, no kerbs
+      if (!RoadMarkings.Carriageway(tags) && !(tags.Hw == "cycleway" && tags.Surf is null && tags.Red == 0)) continue;
       var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j, EdgeLines: RoadMarkings.ParkRoad(s.Name));
       var mid = s.Points[s.Points.Length / 2];
       var stone = StreetRules.KerbColour(palette, StreetKit.BoroughAt(mid[0], mid[1]), false);

@@ -175,9 +175,12 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   (only ways and crossings meeting the chunks are kept). An optional node query (traffic signals at junctions, yellow boxes) is fetched once
   from Overpass into `data/raw/osm_<area>_nodes.json`; when Overpass is at capacity the file is written without them (the markings stand).
 - Schema (BNG metres, sides left/right of the way's node order): `{attribution, ways: {"osm-<id>": {hw, oneway, round, lanes, fwd, bwd,
-  nolines, bus, cycle, kerb_l, kerb_r, turn_f, turn_b, surf, red, giveway: [[e, n]]}}, edges: {<edge>: [{from, to, way, rev}]},
+  nolines, bus, cycle, track, kerb_l, kerb_r, turn_f, turn_b, surf, red, giveway: [[e, n]]}}, edges: {<edge>: [{from, to, way, rev}]},
   crossings: [{kind: zebra|signals|cycle|plain, points, island, tactile, clear}], signals: [[e, n]], boxes: [[e, n]]}`. Keys at their default
   (0, absent) are left out. Read by `OpenBike.Core.World.MarkingsData`; placement by `RoadMarkings` (TSRGD 2016, Crown copyright, OGL v3).
+- Rebuild markings for 1.7 to include independent cycleways and the sides of protected tracks. Older files still load.
+  The optional `track` field comes from `cycleway=track` and its side tags. The game adds dividers where width and
+  crossings permit. A `separate` tag leaves the path to its own geometry.
 - Kerbside: `parking:<side>:restriction` no_parking = double yellow (single with a `:conditional`), no_stopping = red route; `parking:<side>`
   lane/street_side = bays, `no` = double yellow; the older `parking:lane:<side>` likewise. Bus and cycle lanes from `busway:*` and
   `cycleway:*` = lane; bus lanes also from the lanes scheme (`psv:lanes`/`bus:lanes` designated in a direction's first lane, `lanes:psv`/
