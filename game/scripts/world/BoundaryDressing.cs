@@ -41,10 +41,13 @@ internal static class BoundaryDressing {
         if (!owns(p.E,p.N)) continue;
         // The smoothed terrain can start dropping several metres inland of a vertical quay.
         // Carry the flags back to level ground, stopping before the carriageway.
-        double paving = 3.6;
-        while (paving < 11 && terrain.HeightAt(p.E-p.Tn*paving,p.N+p.Te*paving) < p.H-.14) paving += .5;
-        while (paving > .5 && (road(p.E-p.Tn*paving,p.N+p.Te*paving)
-            || guard.Blocks(p.E-p.Tn*paving,p.N+p.Te*paving,1))) paving -= .5;
+        double paving = .3;
+        for (double reach = .6; reach <= 11; reach += .5) {
+          double e = p.E-p.Tn*reach, n = p.N+p.Te*reach;
+          if (road(e,n) || guard.Blocks(e,n,1)) break;
+          paving = reach;
+          if (reach >= 3.5 && terrain.HeightAt(e,n) >= p.H-.14) break;
+        }
         bool ring = lamp && standard%4 == 1 || Math.Abs(p.N-179845) < p.LengthM/2 && Math.Abs(p.E-530346) < 3;
         walls.Add(WestElevation.Quay(p, origin, lamp, paving, kit.Quality > 0 && ring));
         kerbside.Add([[p.E-p.Te*p.LengthM/2,p.N-p.Tn*p.LengthM/2],[p.E+p.Te*p.LengthM/2,p.N+p.Tn*p.LengthM/2]],lamp ? .56 : .3);
