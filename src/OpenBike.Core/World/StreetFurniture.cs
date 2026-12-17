@@ -233,6 +233,15 @@ public static class StreetFurniture
     /// <summary>How far a name plate worldbuild marks for a wall (v wall: a building within its NAME_WALL_M of the corner) may move onto it.</summary>
     public const double NamePlateReachM = 4.0;
 
+    public static LineIndex DrawnWalls(IEnumerable<Building> buildings)
+    {
+        var walls = new LineIndex();
+        foreach (var b in buildings)
+            if (b.Footprint.Length > 2 && b.HeightM >= 2.4 && b.Name is not ("BT Tower" or "London Central Mosque"))
+                walls.Add([.. b.Footprint, b.Footprint[0]], 0);
+        return walls;
+    }
+
     /// <summary>Puts a wall fixture on the face behind it: R-LAMP-WALL's lamps (V Wallable), every hydrant (its plate) and the name plates
     /// worldbuild marks for a wall (v wall, mapped at the corner up to NamePlateReachM off the building) go on the first face found by
     /// walking away from the nearest carriageway (WallAhead), facing the road. Only a face drawn from its own outline holds one
@@ -240,15 +249,24 @@ public static class StreetFurniture
     /// replaces. Nor is a building nothing draws. Without a face the lamp stays a column, the hydrant a marker by the kerb, and the plate
     /// goes on posts. <paramref name="clear"/>: every building's keep-off (ClearOfBuildings with FaceM); <paramref name="walls"/>:
     /// ClearOfBuildings of the buildings drawn from their outlines (not ModelStandsIn).</summary>
-    public static StreetItem OnWall(StreetItem i, LineIndex carriageways, Func<double, double, double, bool> clear, Func<double, double, double, bool> walls)
+    public static StreetItem OnWall(StreetItem i, LineIndex carriageways, Func<double, double, double, bool> clear, LineIndex walls)
     {
         bool lamp = i.K == "lamp" && i.V == StreetRules.Wallable, plate = i.K == "name_plate" && i.V == "wall";
         if (!lamp && !plate && i.K != "hydrant") return i;
         var reach = lamp ? StreetRules.WallLampReachM : plate ? NamePlateReachM : StreetRules.HydrantReachM;
         if (carriageways.Nearest(i.E, i.N, 30) is { D: > 1e-6 } k
-            && WallAhead(i.E, i.N, (i.E - k.Pe) / k.D, (i.N - k.Pn) / k.D, reach, clear) is { } w && !walls(w.E, w.N, 0))
-            return i with { K = lamp ? "wall_lamp" : i.K, E = w.E, N = w.N, V = "wall", Face = Math.Atan2(k.Pe - i.E, k.Pn - i.N) };
-        return lamp ? i with { V = null } : plate ? i with { V = "posts" } : i;
+            && WallAhead(i.E, i.N, (i.E - k.Pe) / k.D, (i.N - k.Pn) / k.D, reach, clear) is { } w && walls.Nearest(w.E, w.N, BuildingClearM) is { } wall)
+        {
+            // The wall can be oblique to the street. Both ends of the stretched plate need backing.
+            var sign = (k.Pe - wall.Pe) * wall.Tn - (k.Pn - wall.Pn) * wall.Te >= 0 ? 1 : -1;
+            var (fe, fn) = (sign * wall.Tn, -sign * wall.Te);
+            var half = plate ? .46 * StreetRules.PlateScale(i.Txt) : .08;
+            bool Backed(double s) => walls.Near(wall.Pe + s * wall.Te, wall.Pn + s * wall.Tn, .012);
+            if (Backed(-half) && Backed(half))
+                return i with { K = lamp ? "wall_lamp" : i.K, E = wall.Pe + .002 * fe, N = wall.Pn + .002 * fn,
+                    V = "wall", Face = Math.Atan2(fe, fn) };
+        }
+        return lamp ? i with { V = null } : plate ? i with { V = "posts", Face = null } : i;
     }
 
     /// <summary>Does a model stand in a building's stead, so the game draws no wall on its outline? A hero (NearbySite.ReplacedBy, its
@@ -486,7 +504,9 @@ public static class StreetFurniture
                     slide = Room(spec = spec with { SetbackM = setback });
             }
             if (slide is not { } at) continue;
-            var (fe, fn) = item.Face is { } f ? (Math.Sin(f), Math.Cos(f)) : (-ne, -nn);
+            // A posted street name runs parallel to the kerb that actually accepted it.
+            var (fe, fn) = item.K != "name_plate" && item.Face is { } f ? (Math.Sin(f), Math.Cos(f))
+                : item.K == "sign" && item.Sign != "parking" ? (-nn, ne) : (-ne, -nn); // face approaching left-hand traffic
             Put(model1, at, spec, fe, fn);
             var modules = spec.CapPerModule > 0 ? Math.Clamp((item.Cap + spec.CapPerModule - 1) / spec.CapPerModule, 1, spec.MaxModules) : 1;
             for (int k = 1, count = 1; count < modules && k <= 2 * modules; k++)

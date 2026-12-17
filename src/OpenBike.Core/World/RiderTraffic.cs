@@ -214,9 +214,10 @@ public sealed class RiderTraffic {
         if (gap >= blend) continue;
         var tags = _markings.Way(runs[k].Way);
         bool rev = runs[k].Rev == 1;
-        bool track = RoadMarkings.Side(tags.Track, seg.Dir, rev) is not null;
-        if (!track && RoadMarkings.Side(tags.Cycle, seg.Dir, rev) is null) continue;
-        double limit = seg.Edge.WidthM / 2 - (track ? RoadMarkings.TrackInsetM : RoadMarkings.CycleLaneM) - half - .12;
+        var space = RoadMarkings.CycleSpace(tags, seg.Dir, rev, seg.Edge.WidthM);
+        // An oncoming vehicle travels opposite to the rider. Never spawn it against a mapped one-way flow.
+        if (tags.Oneway * (rev ? -1 : 1) * seg.Dir > 0) return 0;
+        double limit = seg.Edge.WidthM / 2 - space - half - .12;
         var u = gap / blend;
         lane = Math.Min(lane, limit + ((bus ? BusLaneM : LaneM) - limit) * u * u * (3 - 2 * u));
       }

@@ -157,8 +157,8 @@ internal static class StreetKit {
       && isLand(e, n, [0, 1, 3, 4]) && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, r, WorldLoader.RideableLift);
     // R-LAMP-WALL, the hydrant plates and the wall name plates go on the face behind them where a wall the game draws from its outline
     // stands near enough (StreetFurniture.OnWall: never a landmark's or a replaced building's), facing the road; else a column, a marker, posts
-    var walls = StreetFurniture.ClearOfBuildings(chunk.Buildings
-      .Where(b => !StreetFurniture.ModelStandsIn(chunk.Area, b.Id, kit.Heritage, kit.Regents, kit.Palace, kit.ParkKit)).Select(b => (b.Footprint, 0d)));
+    var walls = StreetFurniture.DrawnWalls(chunk.Buildings
+      .Where(b => !StreetFurniture.ModelStandsIn(chunk.Area, b.Id, kit.Heritage, kit.Regents, kit.Palace, kit.ParkKit)));
     items = [.. items.Select(i => StreetFurniture.OnWall(i, carriageways, buildings, walls))];
     string? Model(StreetItem i) => StreetRules.Model(i, VariantOf(i), kit.Urban.ContainsKey) ?? StreetFurniture.DefaultModel(i);
     var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
@@ -174,7 +174,7 @@ internal static class StreetKit {
       var pos = new Vector3(v.X, v.Y, v.Z);
       var face = Basis.LookingAt(new Vector3((float)p.FaceE, 0, (float)-p.FaceN), Vector3.Up);   // the model's front (-Z) to the face
       var variant = VariantOf(p.Item, p.Model);
-      if (variant is not null) face = Jitter(face, variant);
+      if (variant is not null && p.Item is not ({ K: "name_plate" } or { V: "wall" })) face = Jitter(face, variant);
       var upright = face;   // the lettering's: the plate's stretch would stretch the letters too
       if (p.Item is { K: "name_plate" } plate) face *= Basis.FromScale(new Vector3((float)StreetRules.PlateScale(plate.Txt), 1, 1));
       var key = ((int)MathF.Floor(pos.X / TileM), (int)MathF.Floor(pos.Z / TileM));

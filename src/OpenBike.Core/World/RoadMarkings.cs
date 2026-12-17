@@ -18,7 +18,7 @@ public readonly record struct Mark(double S0, double O0, double S1, double O1, d
     Layer Layer = Layer.Paint);
 
 /// <summary>A granite kerb along one side (Side -1 left, 1 right) from S0 to S1, dropped flush at each crossing in Drops.</summary>
-public sealed record KerbRun(double S0, double S1, int Side, IReadOnlyList<double> Drops, double InsetM = 0);
+public sealed record KerbRun(double S0, double S1, int Side, IReadOnlyList<double> Drops, double InsetM = 0, double WidthM = RoadMarkings.KerbW);
 
 /// <summary>A stretch of a road with one OSM way's tags; Rev: the way runs against the road's point order.</summary>
 public sealed record MarkSpan(double From, WayTags Tags, bool Rev = false);
@@ -216,17 +216,32 @@ public static class RoadMarkings
     /// <summary>Does this way carry motor traffic (its markings: centre and lane lines, kerbside lines, bus lanes)?</summary>
     public static bool Carriageway(WayTags t) => Rank.ContainsKey(t.Hw.EndsWith("_link") ? t.Hw[..^5] : t.Hw);
 
+    // Width includes the cycle space. Only motor lanes count towards OSM lanes and turn:lanes.
+    internal static double CycleSpace(WayTags t, int side, bool rev, double width)
+    {
+        if (Side(t.Track, side, rev) is not null) return width >= 10.5 ? 2.3 : TrackInsetM;
+        return Side(t.Cycle, side, rev) is not null && Side(t.Bus, side, rev) is null ? CycleLaneM : 0;
+    }
+
+    static double LaneEdge(WayTags t, bool rev, double width, double fraction)
+    {
+        var left = CycleSpace(t, -1, rev, width);
+        var right = CycleSpace(t, 1, rev, width);
+        return left + Math.Max(0, width - left - right) * fraction - width / 2;
+    }
+
     /// <summary>Lanes forward (along +s) and back on a stretch, and the centre line's offset as a fraction of the half width (-1 left kerb).</summary>
     public static (int Fwd, int Back, double CentreFrac) Lanes(WayTags t, bool rev, double widthM)
     {
         var oneway = t.Oneway * (rev ? -1 : 1);
-        var n = t.Lanes ?? (oneway != 0 ? (widthM >= 6.5 ? 2 : 1) : widthM >= (Carriageway(t) ? MinCentreWidthM : 3) ? 2 : 1); // a two-way track: one each way
+        var motorWidth = widthM - CycleSpace(t, -1, rev, widthM) - CycleSpace(t, 1, rev, widthM);
+        var n = t.Lanes ?? (oneway != 0 ? (motorWidth >= 6.5 ? 2 : 1) : widthM >= (Carriageway(t) ? MinCentreWidthM : 3) ? 2 : 1); // a two-way track: one each way
         n = Math.Max(1, n);
         int wf = t.Fwd ?? (t.Oneway == 1 ? n : t.Oneway == -1 ? 0 : n / 2), wb = t.Bwd ?? n - wf;
         if (t.Fwd is null && t.Bwd is not null) wf = n - wb;
         var (f, b) = rev ? (wb, wf) : (wf, wb);
         if (f + b <= 0) (f, b) = (oneway < 0 ? 0 : 1, oneway < 0 ? 1 : 0);
-        return (f, b, -1 + 2.0 * f / (f + b));
+        return (f, b, widthM > 0 ? LaneEdge(t, rev, widthM, (double)f / (f + b)) * 2 / widthM : 0);
     }
 
     internal static string? Side(string? v, int side, bool rev) => v is null ? null :
@@ -507,7 +522,7 @@ public static class RoadMarkings
             if (!car && Half(mid) * 2 > 6) lines = false;   // a wide car-free plaza (Apsley Way) has no lines
             if (lines && f > 0 && b > 0 && Half(mid) * 2 >= (car ? MinCentreWidthM : 3))
             {
-                Func<double, double> co = q => -Half(q) + 2 * Half(q) * f / n;
+                Func<double, double> co = q => LaneEdge(tg, sp.Rev, 2 * Half(q), (double)f / n);
                 foreach (var (p, q) in Subtract([(a, z)], [.. blockedCentre, .. hazard]))
                     Along(marks, p, q, co, LineW, Paint.White, CentreDashM, CentreGapM);
                 foreach (var (p, q) in Subtract(Intersect([(a, z)], hazard), blockedCentre))
@@ -519,7 +534,7 @@ public static class RoadMarkings
                     if (k == f && f > 0 && b > 0) continue;   // the centre line
                     var kk = k;
                     foreach (var (p, q) in Subtract([(a, z)], blockedLanes))
-                        Along(marks, p, q, s => -Half(s) + 2 * Half(s) * kk / n, LineW, Paint.White, CentreDashM, CentreGapM);
+                        Along(marks, p, q, s => LaneEdge(tg, sp.Rev, 2 * Half(s), (double)kk / n), LineW, Paint.White, CentreDashM, CentreGapM);
                 }
             // A separately mapped cycleway has its own ribbon. Preserve ceremonial red and paved paths.
             if (tg.Hw == "cycleway" && !road.Cars && tg.Red == 0 && tg.Surf is null && Half(mid) >= 1)
@@ -542,8 +557,8 @@ public static class RoadMarkings
             {
                 var runs = Subtract(Intersect([(a, z)], clear[side]), blockedKerbside);
                 var traffic = side < 0 ? Up.Ahead : Up.Back;   // the nearside lane's traffic (keep left)
-                var bus = car && Side(tg.Bus, side, sp.Rev) is not null && (side < 0 ? f : b) > 0;
                 var track = car && Side(tg.Track, side, sp.Rev) is not null;
+                var bus = car && !track && Side(tg.Bus, side, sp.Rev) is not null && (side < 0 ? f : b) > 0;
                 var cycle = !bus && (track || car && Side(tg.Cycle, side, sp.Rev) is not null);
                 if (bus)
                     foreach (var (p, q) in runs)
@@ -558,19 +573,21 @@ public static class RoadMarkings
                     foreach (var (p, q) in runs)
                     {
                         // Clear of driveways, crossings and stop boxes. Ramp down at both ends of each island.
+                        var inset = CycleSpace(tg, side, sp.Rev, road.WidthM);
+                        var width = inset > TrackInsetM ? 1.85 : CycleLaneM;
                         bool island = track && road.WidthAt is null && road.WidthM >= 8.5 && q - p > 8;
                         if (island)
                             foreach (var (lo, hi) in Subtract([(p, q)], blockedCentre))
                                 if (hi - lo > 8)
-                                    kerbs.Add(new KerbRun(lo + 1, hi - 1, side, [lo - DropHalfM + 1, hi + DropHalfM - 1], TrackInsetM));
+                                    kerbs.Add(new KerbRun(lo + 1, hi - 1, side, [lo - DropHalfM + 1, hi + DropHalfM - 1], inset, inset - width));
                         if (track || Half(mid) >= 3.5)
-                            Along(marks, p, q, s => side * (Half(s) - CycleLaneM / 2), CycleLaneM - .04, Paint.CycleBlue, layer: Layer.Surface);
-                        Along(marks, p, q, s => side * (Half(s) - CycleLaneM + (island ? .1 : 0)), CycleLineW, Paint.White);
+                            Along(marks, p, q, s => side * (Half(s) - width / 2), width - .04, Paint.CycleBlue, layer: Layer.Surface);
+                        Along(marks, p, q, s => side * (Half(s) - width + (island ? .1 : 0)), CycleLineW, Paint.White);
                         for (var s = p + (track && q - p > 22 ? 14 : 6); s + 2 < q; s += track ? 42 : SymbolEveryM)
-                            marks.Add(new Mark(s - 0.9, side * (Half(s) - CycleLaneM / 2), s + 0.9, side * (Half(s) - CycleLaneM / 2), 0.9,
+                            marks.Add(new Mark(s - 0.9, side * (Half(s) - width / 2), s + 0.9, side * (Half(s) - width / 2), 0.9,
                                 Paint.White, Glyph.Cycle, traffic));
                     }
-                var kerb = !car || track ? null : sp.Rev ? (side < 0 ? tg.KerbR : tg.KerbL) : (side < 0 ? tg.KerbL : tg.KerbR);
+                var kerb = !car || cycle ? null : sp.Rev ? (side < 0 ? tg.KerbR : tg.KerbL) : (side < 0 ? tg.KerbL : tg.KerbR);
                 if (edged && !bus && !cycle && kerb is null)   // 1012.1 edge line, cut like the kerbside lines
                     foreach (var (p, q) in runs)
                         Along(marks, p, q, s => side * (Half(s) - EdgeLineM), LineW, Paint.White);
@@ -605,12 +622,14 @@ public static class RoadMarkings
                 {
                     var s = end - dir * back;
                     if (blockedLanes.Any(r => s > r.Item1 - ArrowM && s < r.Item2 + ArrowM)) continue;
-                    var laneW = 2 * Half(s) / n;
+                    var left = LaneEdge(tg, sp.Rev, 2 * Half(s), 0);
+                    var right = LaneEdge(tg, sp.Rev, 2 * Half(s), 1);
+                    var laneW = (right - left) / n;
                     for (var k = 0; k < lanes.Length; k++)
                     {
                         var glyph = ArrowFor(lanes[k]);
                         if (glyph is null) continue;
-                        var o = dir > 0 ? -Half(s) + (k + 0.5) * laneW : Half(s) - (k + 0.5) * laneW;
+                        var o = dir > 0 ? left + (k + 0.5) * laneW : right - (k + 0.5) * laneW;
                         marks.Add(new Mark(s - ArrowM / 2, o, s + ArrowM / 2, o, Math.Min(ArrowW, laneW * 0.6), Paint.White, glyph.Value, dir > 0 ? Up.Ahead : Up.Back));
                     }
                 }
@@ -626,6 +645,24 @@ public static class RoadMarkings
         foreach (var side in new[] { -1, 1 })
             foreach (var (a, z) in Subtract(kerbClear[side], bare).Where(r => r.Item2 - r.Item1 >= 2))
                 kerbs.Add(new KerbRun(a, z, side, [.. crossings.Select(c => c.S).Where(s => s >= a - DropHalfM && s <= z + DropHalfM)]));
+        // A separate cycleway already has its own centreline. Only border the side beside a motor road.
+        if (!road.Cars && spans.Any(sp => sp.Tags.Hw == "cycleway" && sp.Tags.Surf is null && sp.Tags.Red == 0))
+            foreach (var side in new[] { -1, 1 })
+            {
+                bool BesideRoad(double s)
+                {
+                    var tags = spans[SpanAt(s).I].Tags;
+                    if (tags.Hw != "cycleway" || tags.Surf is not null || tags.Red != 0) return false;
+                    var (e, n) = t.Offset(s, side * (Half(s) + .18));
+                    return others.Near(e, n, 2.4, tag => tag != road.Tag && others.Rank(tag) >= 0);
+                }
+                foreach (var (a, z) in Subtract(Intersect(Runs(BesideRoad), clear[side]), [.. blockedCentre, .. blockedKerbside]))
+                {
+                    if (z - a < 9) continue;
+                    kerbs.Add(new KerbRun(a + 1, z - 1, side, [a + 1 - DropHalfM, z - 1 + DropHalfM]));
+                    Along(marks, a + 1, z - 1, s => side * (Half(s) - .18), .08, Paint.White);
+                }
+            }
         return (marks, kerbs, beacons);
     }
 

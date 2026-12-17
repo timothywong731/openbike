@@ -8,7 +8,7 @@ namespace OpenBike.Core.World;
 /// Bus, Cycle (painted lane), Track (protected cycle lane): "left", "right" or "both". Surf: "sett", "flags" or "gravel" (absent: asphalt). GiveWay: the way's ends that give way.</summary>
 public sealed record WayTags(string Hw = "", int Oneway = 0, int Round = 0, int? Lanes = null, int? Fwd = null, int? Bwd = null, int Nolines = 0,
     string? Bus = null, string? Cycle = null, string? KerbL = null, string? KerbR = null, string? TurnF = null, string? TurnB = null,
-    string? Surf = null, int Red = 0, double[][]? Giveway = null, string? Track = null)
+    string? Surf = null, int Red = 0, double[][]? Giveway = null, string? Track = null, double PathM = 0, int Split = 0)
 {
     public static readonly WayTags None = new();
 }

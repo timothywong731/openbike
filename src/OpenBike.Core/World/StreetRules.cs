@@ -239,25 +239,23 @@ public static class StreetRules
         return d <= w / 2 + 8 && h + lift > t + 1 ? h + lift : t;
     }
 
-    /// <summary>Would a piece r in radius at (e, n) hang in the air beside a bridge? Ground lifts it onto the deck anywhere within the
-    /// road's half width + 8 m, but a deck road_structures.json draws (RoadDeck) stops at its parapets, Half off its line: past them,
-    /// with a deck that near, nothing stands under the piece but the river, the railway or the street below. A deck a landmark model
-    /// draws (Westminster Bridge, Tower Bridge) has no RoadDeck and is the model's to judge. <paramref name="lift"/>: as Ground's.</summary>
+    /// <summary>Off the road, an elevated foot needs a deck underneath it at the same height.
+    /// A nearby approach or a road on another level cannot support a sign.</summary>
     public static bool OverVoid(IEnumerable<GraphEdge> near, IReadOnlyList<RoadDeck> decks, Func<double, double, double> terrain, double e, double n, double r,
         double lift = 0)
     {
-        var (inside, close) = (false, false);
+        var foot = Ground(near, terrain, e, n, lift);
+        if (foot == terrain(e, n)) return false;
         foreach (var d in decks)
-            for (var i = 0; i + 1 < d.Line.Length && !inside; i++)
+            for (var i = 0; i + 1 < d.Line.Length; i++)
             {
                 double[] a = d.Line[i], b = d.Line[i + 1];
                 double de = b[0] - a[0], dn = b[1] - a[1], len2 = de * de + dn * dn;
                 var f = len2 > 0 ? Math.Clamp(((e - a[0]) * de + (n - a[1]) * dn) / len2, 0, 1) : 0;
                 var q = double.Hypot(a[0] + f * de - e, a[1] + f * dn - n);
-                inside = q <= d.Half - r;
-                close |= q <= d.Half + 8;
+                if (q <= d.Half - r && Math.Abs(foot - (a[2] + f * (b[2] - a[2]) + lift)) <= .25) return false;
             }
-        return close && !inside && Ground(near, terrain, e, n, lift) != terrain(e, n);   // lifted off the terrain onto a deck that is not there
+        return true;
     }
 
     /// <summary>OSM highway=* as street_context's road class; null for ways that are not streets.</summary>

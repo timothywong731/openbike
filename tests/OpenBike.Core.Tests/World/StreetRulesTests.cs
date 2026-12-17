@@ -38,7 +38,8 @@ public class StreetRulesTests
         Assert.False(StreetRules.OverVoid([bridge], [deck], River, E0 + 6, N0 + 50, 0.3, 0.15));
         Assert.True(StreetRules.OverVoid([bridge], [deck], River, E0 + 9, N0 + 50, 0.3, 0.15));
         Assert.False(StreetRules.OverVoid([bridge], [deck], River, E0 + 20, N0 + 50, 0.3, 0.15));   // off the lift: on the terrain
-        Assert.False(StreetRules.OverVoid([bridge], [], River, E0 + 9, N0 + 50, 0.3, 0.15));   // a hero bridge: its model is the deck
+        Assert.True(StreetRules.OverVoid([bridge], [], River, E0 + 9, N0 + 50, 0.3, 0.15));   // no support beyond the road
+        Assert.True(StreetRules.OverVoid([bridge], [deck with { Line = [[E0, N0, 7], [E0, N0 + 100, 7]] }], River, E0 + 6, N0 + 50, .3, .15));
     }
 
     [Fact] // a lift gate has no palette family: the rule sets its arm, down three times in four, the same at the same spot
