@@ -387,3 +387,13 @@ Environment Agency 1 m LiDAR Composite DSM and DTM (Open Government Licence v3.0
 The cladding, colours, plain text lettering, railings, garden walls and planting are
 original interpretations. Other streets use mapped building uses, setbacks and
 materials where available, with the surface scans credited above.
+
+## Victoria and Chelsea Embankment river walls
+
+The quay control lines in WestElevation.Quay.cs use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+(ODbL) ways 159663101, 1453910407, 204032970, 1467972274 and 908301691, with
+the Thames shoreline from the London water polygons between mapped wall sections.
+Pier access follows Embankment, Temple and Crown pier locations. Pavement levels
+use the Environment Agency 1 m LiDAR Composite DTM sampled inland of the drop
+(Open Government Licence v3.0). Coping profiles, coursing and the spacing of the
+existing dolphin standards are modelled approximations.
