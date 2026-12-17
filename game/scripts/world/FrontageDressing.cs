@@ -13,6 +13,7 @@ internal sealed class FrontageDressing : IDisposable {
   readonly (Mesh Mesh, Aabb Bounds, float Reach)? _turret;   // F1: the lead-dome corner turret
   readonly ShaderMaterial? _finish;
   readonly ShaderMaterial? _localFinish;
+  internal Material? LocalFinish => _localFinish;
   readonly Dictionary<LondonBay, FrontageFamily> _families = [];   // M12: the loaded kit's heights and storeys, which LondonFrontages fits by
 
   public bool Available => _meshes.Count > 0;

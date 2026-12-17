@@ -331,6 +331,7 @@ public static class SceneryBuilder {
       var guard = LaneGuard.For(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges]);
       var onRoad = Ridden(edges.Select(e => (e.Points.Select(q => new[] { q.E, q.N }).ToArray(), e.WidthM)));
       var clearOf = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
+      BoundaryDressing.Quays(steps, kit, chunk.Origin, c, guard, Inside, onRoad, kerbside);
       var runs = BoundaryDressing.Near(c, 10).Concat(StreetKit.GuardRails(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], kit)
         .Where(r => r.Pts.Any(q => q[0] >= c.E0 - 20 && q[0] < c.E1 + 20 && q[1] >= c.N0 - 20 && q[1] < c.N1 + 20)));
       var n = BoundaryDressing.Add(steps, runs, kit,

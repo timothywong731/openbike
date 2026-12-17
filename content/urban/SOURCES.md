@@ -378,7 +378,7 @@ look-only references and no texture comes from them.
 
 ## London forecourts and front gardens
 
-The Chiswick trade store uses � [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+The Chiswick trade store uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
 (ODbL), building [1237806831](https://www.openstreetmap.org/way/1237806831),
 shop [4547852748](https://www.openstreetmap.org/node/4547852748), parking
 [193346814](https://www.openstreetmap.org/way/193346814) and access
@@ -387,3 +387,14 @@ Environment Agency 1 m LiDAR Composite DSM and DTM (Open Government Licence v3.0
 The cladding, colours, plain text lettering, railings, garden walls and planting are
 original interpretations. Other streets use mapped building uses, setbacks and
 materials where available, with the surface scans credited above.
+
+## Victoria and Chelsea Embankment river walls
+
+The quay control lines in WestElevation.Quay.cs use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+(ODbL) ways 159663101, 1453910407, 204032970, 1467972274 and 908301691, with
+the Thames shoreline from the London water polygons between mapped wall sections.
+Pier access follows Embankment, Temple and Crown pier locations. Pavement levels
+use the Environment Agency 1 m LiDAR Composite DTM sampled inland of the drop
+(Open Government Licence v3.0). Coping profiles, coursing and the spacing of the
+existing dolphin standards are modelled approximations. The lifebuoy by OSM node
+11222183486 is supplemented by illustrative rings on selected lamp bases.
