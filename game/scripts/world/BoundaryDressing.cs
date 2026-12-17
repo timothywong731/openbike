@@ -21,7 +21,7 @@ internal static class BoundaryDressing {
     .Where(r => !WestElevation.ReplacedQuay(r))
     .Select(r => (r, r.Pts.Min(p => p[0]), r.Pts.Min(p => p[1]), r.Pts.Max(p => p[0]), r.Pts.Max(p => p[1])))]);
 
-  internal static void Quays(Steps steps, WorldKit kit, Origin origin, ChunkInfo chunk, LaneGuard guard,
+  internal static void Quays(Steps steps, WorldKit kit, Origin origin, ChunkInfo chunk, Heightmap terrain, LaneGuard guard,
       Func<double,double,bool> owns, Func<double,double,bool> road, LineIndex kerbside) {
     var walls = new List<MeshData>();
     var lamps = new List<Transform3D>();
@@ -39,7 +39,10 @@ internal static class BoundaryDressing {
           standard++;
         }
         if (!owns(p.E,p.N)) continue;
+        // The smoothed terrain can start dropping several metres inland of a vertical quay.
+        // Carry the flags back to level ground, stopping before the carriageway.
         double paving = 3.6;
+        while (paving < 11 && terrain.HeightAt(p.E-p.Tn*paving,p.N+p.Te*paving) < p.H-.14) paving += .5;
         while (paving > .5 && (road(p.E-p.Tn*paving,p.N+p.Te*paving)
             || guard.Blocks(p.E-p.Tn*paving,p.N+p.Te*paving,1))) paving -= .5;
         bool ring = lamp && standard%4 == 1 || Math.Abs(p.N-179845) < p.LengthM/2 && Math.Abs(p.E-530346) < 3;
