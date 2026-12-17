@@ -245,7 +245,7 @@ public static class StreetRules
         double lift = 0)
     {
         var foot = Ground(near, terrain, e, n, lift);
-        if (foot == terrain(e, n)) return false;
+        if (foot <= terrain(e, n)) return false;
         foreach (var d in decks)
             for (var i = 0; i + 1 < d.Line.Length; i++)
             {

@@ -7,7 +7,9 @@ uniform bool painted;
 uniform bool wheel;
 varying vec3 local;
 varying vec3 panel;
+varying flat int variant;
 void vertex() {
+	variant = INSTANCE_ID;
 	local = VERTEX;
 	panel = abs(NORMAL);
 }
@@ -21,6 +23,15 @@ void fragment() {
 	bool alloy = !painted && cell == ivec2(11, 2);
 	float close = 1.0 - smoothstep(14.0, 40.0, length(VERTEX));
 	float height = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+	// Use a stable paint per instance so a parked row can share one mesh and moving cars keep their colour.
+	if (!painted && cell.y == 1) {
+		int finish = (variant * 5 + cell.x) % 9;
+		if (finish < 2) c = vec3(0.055, 0.068, 0.082);
+		else if (finish < 4) c = vec3(0.36, 0.39, 0.42);
+		else if (finish == 4) c = vec3(0.69, 0.71, 0.70);
+		else if (finish == 5) c = vec3(0.029, 0.074, 0.14);
+		else c = c * 0.48 + vec3(0.014);
+	}
 	if (glass) {
 		float sky = smoothstep(-0.15, 0.9, (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).y);
 		c = mix(vec3(0.012, 0.023, 0.036), vec3(0.095, 0.185, 0.265), sky);
@@ -56,6 +67,12 @@ void fragment() {
 				(1.0 - smoothstep(0.009, 0.017, abs(local.y - 0.55)));
 			c = mix(c * (1.0 - gap * close * 0.8), vec3(0.48, 0.52, 0.56), close * max(trim, handle));
 		}
+	}
+	// White front and reflective yellow rear registration plates on the bumper.
+	if (!painted && panel.z > 0.86 && abs(local.z) > 0.95 && abs(local.x) < 0.185 && abs(local.y - 0.31) < 0.044) {
+		c = local.z < 0.0 ? vec3(0.89, 0.57, 0.035) : vec3(0.81);
+		float ink = smoothstep(0.0, 0.52, cos(local.x * 138.0)) * (1.0 - smoothstep(0.021, 0.032, abs(local.y - 0.31)));
+		c *= 1.0 - ink * 0.88 * close;
 	}
 	ALBEDO = c * mix(0.68, 1.04, smoothstep(-0.7, 0.36, height));
 	ROUGHNESS = (glass ? 0.105 : rubber ? 0.88 : 0.31) * (1.0 - 0.33 * weather_wet);

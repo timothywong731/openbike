@@ -103,6 +103,15 @@ internal static class Planting {
       }
     }
 
+    if (dressed && e0 < 519335 && e1 > 519320 && n0 < 178555 && n1 > 178470)
+      foreach (var edge in WestElevation.Forecourt) {
+        Hedge(edge.Select(p => new[] { p[0]-1.1, p[1] }).ToArray(), Hedges[1], 1.38f);
+        if (kit.Quality > 0)
+          foreach (var p in edge) {
+            double e = p[0]-2.3, n = p[1];
+            if (inside(e,n) && Clear(e,n,1.1)) Put(UrbanDressing.Shrubs[0],e,n,Basis.Identity,CellM);
+          }
+      }
     foreach (var line in veg.Meeting(veg.Hedges, e0, n0, e1, n1)) osmHedges.Add(line, 0);
     foreach (var line in veg.Meeting(veg.Hedges, e0, n0, e1, n1)) {
       var h = TreeSizing.Seed(line[0][0], line[0][1]);
