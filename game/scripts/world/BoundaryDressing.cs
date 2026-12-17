@@ -18,7 +18,46 @@ internal static class BoundaryDressing {
   static readonly Lazy<BoundariesData> Data = new(() =>
     BoundariesData.Parse(Godot.FileAccess.FileExists(File) ? Godot.FileAccess.GetFileAsString(File) : null));
   static readonly Lazy<(BoundaryRun Run, double E0, double N0, double E1, double N1)[]> Boxed = new(() => [.. Data.Value.Runs
+    .Where(r => !WestElevation.ReplacedQuay(r))
     .Select(r => (r, r.Pts.Min(p => p[0]), r.Pts.Min(p => p[1]), r.Pts.Max(p => p[0]), r.Pts.Max(p => p[1])))]);
+
+  internal static void Quays(Steps steps, WorldKit kit, Origin origin, ChunkInfo chunk, LaneGuard guard,
+      Func<double,double,bool> owns, Func<double,double,bool> road, LineIndex kerbside) {
+    var walls = new List<MeshData>();
+    var lamps = new List<Transform3D>();
+    foreach (var run in WestElevation.Quays) {
+      if (!run.Pts.Any(p => p[0] >= chunk.E0-100 && p[0] < chunk.E1+100 && p[1] >= chunk.N0-100 && p[1] < chunk.N1+100)) continue;
+      // Station the standards before selecting a chunk so both halves of a wall share the same spacing.
+      double pitch = StreetRules.DolphinPitchM / 2;
+      int standard = 0;
+      foreach (var p in BoundarySections.Cut(run, (e,n) => !guard.Blocks(e,n,.6) && !road(e,n))) {
+        if (p.Kind != BoundaryPieceKind.Section) continue;
+        pitch += p.LengthM;
+        bool lamp = pitch >= StreetRules.DolphinPitchM;
+        if (lamp) {
+          pitch -= StreetRules.DolphinPitchM;
+          standard++;
+        }
+        if (!owns(p.E,p.N)) continue;
+        double paving = 3.6;
+        while (paving > .5 && (road(p.E-p.Tn*paving,p.N+p.Te*paving)
+            || guard.Blocks(p.E-p.Tn*paving,p.N+p.Te*paving,1))) paving -= .5;
+        bool ring = lamp && standard%4 == 1 || Math.Abs(p.N-179845) < p.LengthM/2 && Math.Abs(p.E-530346) < 3;
+        walls.Add(WestElevation.Quay(p, origin, lamp, paving, kit.Quality > 0 && ring));
+        kerbside.Add([[p.E-p.Te*p.LengthM/2,p.N-p.Tn*p.LengthM/2],[p.E+p.Te*p.LengthM/2,p.N+p.Tn*p.LengthM/2]],lamp ? .56 : .3);
+        if (!lamp) continue;
+        var v = WorldFrame.ToLocal(p.E,p.N,p.H+1.25,origin.E,origin.N);
+        lamps.Add(new(Basis.LookingAt(new Vector3((float)-p.Tn,0,(float)-p.Te),Vector3.Up),new(v.X,v.Y,v.Z)));
+      }
+    }
+    if (walls.Count == 0) return;
+    var arrays = MeshConvert.Arrays(MeshBuilders.Merge(walls),out var centre);
+    steps.Add(parent => {
+      WorldLoader.Instance(parent,"ThamesQuay",arrays,centre,kit.Frontages?.LocalFinish ?? SceneryBuilder.KitMat,900,shadow:true);
+      if (lamps.Count > 0 && kit.Urban.TryGetValue("embankment-dolphin-lamp",out var lamp))
+        SceneryBuilder.Multi(parent,"QuayLamps",lamp,lamps,centre,600,shadow:true);
+    });
+  }
 
   /// <summary>Whether the area has boundaries.json (with any run): then the chunks' untyped railings are not drawn.</summary>
   internal static bool Available => Data.Value.Runs.Count > 0;
