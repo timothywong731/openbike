@@ -212,10 +212,10 @@ public partial class ChunkStreamer : Node3D {
     if (lc.Length != w.Terrain.Cols * w.Terrain.Rows) throw new ArgumentException($"landcover is {lc.Length} bytes, not {w.Terrain.Cols}x{w.Terrain.Rows}");
     var barriers = ChunkIndex.Barriers(Godot.FileAccess.FileExists(d + "barriers.json") ? Godot.FileAccess.GetFileAsString(d + "barriers.json") : null);
     var steps = new Steps();
-    Check(); WorldLoader.Ground(steps, w, hm, lc, _kit);
-    Check(); RoadMarks.Chunk(steps, w, hm, lc, _edges, c, _kit);
     var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
     paths = [.. paths.Where(f => !NearbySite.Replaces(w.Area, RoadMarks.WayId(f.Id[(f.Id.LastIndexOf('/') + 1)..]), _kit.Heritage))]; // nobody walks its river level
+    Check(); WorldLoader.Ground(steps, w, hm, lc, _kit, paths);
+    Check(); RoadMarks.Chunk(steps, w, hm, lc, _edges, c, _kit);
     _models.TryAdd(c.Id, SceneryBuilder.Models(w, _kit));
     var (cx, cz) = (int.Parse(c.Id.Split('_')[0]), int.Parse(c.Id.Split('_')[1]));
     var models = _ix.Chunks.Where(n => n.Id.Split('_') is [var x, var z] && Math.Abs(int.Parse(x) - cx) <= 1 && Math.Abs(int.Parse(z) - cz) <= 1)

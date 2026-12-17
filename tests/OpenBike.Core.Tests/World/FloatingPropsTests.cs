@@ -11,23 +11,42 @@ public class FloatingPropsTests(ITestOutputHelper output)
     static readonly double[][] Block = [[E0 + 6, N0 - 10], [E0 + 20, N0 - 10], [E0 + 20, N0 + 10], [E0 + 6, N0 + 10]];
     static LineIndex Road() => new LineIndex().Add([[E0, N0 - 50], [E0, N0 + 50]], 3);   // a 6 m carriageway running north
 
+    [Fact]
+    public void SignIsFlushWithAnObliqueWallOrStandsOnPostsAtACorner()
+    {
+        double[][] block = [[E0 + 5, N0 - 4], [E0 + 7, N0 + 4], [E0 + 14, N0 + 4], [E0 + 14, N0 - 4]];
+        var clear = StreetFurniture.ClearOfBuildings([(block, 0)]);
+        var walls = new LineIndex().Add([.. block, block[0]], 0);
+        var plate = new StreetItem("name_plate", E0 + 3.6, N0, V: "wall", Txt: "Long London Street", Face: 0);
+        var fitted = StreetFurniture.OnWall(plate, Road(), clear, walls);
+        Assert.Equal("wall", fitted.V);
+        Assert.Equal(Math.Atan2(-4, 1), fitted.Face!.Value, 6);
+        Assert.Equal(.002, walls.Nearest(fitted.E, fitted.N, 1)!.Value.D, 5);
+        var corner = StreetFurniture.OnWall(plate with { N = N0 - 3.9 }, Road(), clear, walls);
+        Assert.Equal("posts", corner.V);
+        var post = Assert.Single(StreetFurniture.Place([corner], Road(), new CrossingZones(MarkingsData.Empty),
+            (_, _, _) => true, model: _ => "street-name-plate-posts"));
+        Assert.Equal((-1d, 0d), (post.FaceE, post.FaceN));
+    }
+
     [Fact] // a corner plate mapped 3 m off the building goes on its face, facing the road; with no face drawn there it goes on posts
     public void AWallPlateHangsOnTheDrawnFaceBehindIt_ElseGoesOnPosts()
     {
         var plate = new StreetItem("name_plate", E0 + 3, N0, V: "wall", Txt: "Test Street", Face: 0);
         var clear = StreetFurniture.ClearOfBuildings([(Block, 0)]);
-        var on = StreetFurniture.OnWall(plate, Road(), clear, clear);
-        Assert.Equal(("wall", E0 + 5.98, N0), (on.V, Math.Round(on.E, 2), on.N));
+        var walls = new LineIndex().Add([.. Block, Block[0]], 0);
+        var on = StreetFurniture.OnWall(plate, Road(), clear, walls);
+        Assert.Equal(("wall", E0 + 5.998, N0), (on.V, Math.Round(on.E, 3), on.N));
         Assert.Equal(-Math.PI / 2, on.Face!.Value, 6);   // facing west, to the road
         // the same outline under a landmark model (FaceM proud) or a building nothing draws: no wall to hang on
         var landmark = StreetFurniture.ClearOfBuildings([(Block, 2.0)]);
-        var none = StreetFurniture.ClearOfBuildings([]);
+        var none = new LineIndex();
         Assert.Equal(("posts", E0 + 3), (StreetFurniture.OnWall(plate, Road(), landmark, none).V, StreetFurniture.OnWall(plate, Road(), landmark, none).E));
         Assert.Equal("posts", StreetFurniture.OnWall(plate, Road(), clear, none).V);
         // too far for a plate: posts; a wallable lamp stays a column, a hydrant a marker
-        Assert.Equal("posts", StreetFurniture.OnWall(plate with { E = E0 + 1.5 }, Road(), clear, clear).V);
+        Assert.Equal("posts", StreetFurniture.OnWall(plate with { E = E0 + 1.5 }, Road(), clear, walls).V);
         Assert.Equal(("lamp", null), StreetFurniture.OnWall(new StreetItem("lamp", E0 + 4, N0, V: StreetRules.Wallable), Road(), landmark, none) is var l ? (l.K, l.V) : default);
-        Assert.Equal("wall_lamp", StreetFurniture.OnWall(new StreetItem("lamp", E0 + 4, N0, V: StreetRules.Wallable), Road(), clear, clear).K);
+        Assert.Equal("wall_lamp", StreetFurniture.OnWall(new StreetItem("lamp", E0 + 4, N0, V: StreetRules.Wallable), Road(), clear, walls).K);
         Assert.Null(StreetFurniture.OnWall(new StreetItem("hydrant", E0 + 4, N0), Road(), landmark, none).V);
     }
 
@@ -88,7 +107,7 @@ public class FloatingPropsTests(ITestOutputHelper output)
             }
             var buildings = StreetFurniture.ClearOfBuildings(chunk.Buildings.Select(b => (b.Footprint, StreetFurniture.FaceM("london_p1", b.Id, heroes, regents))));
             var drawn = chunk.Buildings.Where(b => !StreetFurniture.ModelStandsIn("london_p1", b.Id, heroes, regents, true, parkKit)).ToArray();
-            var walls = StreetFurniture.ClearOfBuildings(drawn.Select(b => (b.Footprint, 0d)));
+            var walls = StreetFurniture.DrawnWalls(drawn);
             var outlines = new LineIndex();
             foreach (var b in drawn.Where(b => b.Footprint.Length > 2)) outlines.Add([.. b.Footprint, b.Footprint[0]], 0);
             var mounted = items.Select(i => StreetFurniture.OnWall(i, carriageways, buildings, walls)).ToList();
@@ -105,8 +124,10 @@ public class FloatingPropsTests(ITestOutputHelper output)
                 var where = i.B ?? "-";
                 if (i.K == "wall_lamp" || i.V == "wall")
                 {   // hung on a face: the nearest outline the game draws is right behind it
-                    var gap = outlines.Nearest(p.E, p.N, 10) is { } o ? o.D : 10;
-                    if (gap > LooseM) found.Add(("wall:" + i.K, where, p.E, p.N, gap, p.Model));
+                    double Gap(double s) => outlines.Nearest(p.E + s * p.FaceN, p.N - s * p.FaceE, 10)?.D ?? 10;
+                    var half = i.K == "name_plate" ? .46 * StreetRules.PlateScale(i.Txt) : .08;
+                    var gap = Math.Max(Gap(0), Math.Max(Gap(-half), Gap(half)));
+                    if (gap > .015) found.Add(("wall:" + i.K, where, p.E, p.N, gap, p.Model));
                     continue;
                 }
                 // the foot as StreetKit sets it, against what is drawn under it: the terrain, a ridden road's ribbon, a bridge's deck
@@ -117,10 +138,7 @@ public class FloatingPropsTests(ITestOutputHelper output)
                     if (Along(e, p.E, p.N) is var (d, h) && d <= e.WidthM / 2) under = Math.Max(under, h + 0.15);
                 foreach (var d in structures.Decks)
                     if (Along(d.Line, p.E, p.N) is var (dd, dh) && dd <= d.Half) under = Math.Max(under, dh + 0.15);
-                if (foot - under <= LooseM || heroes.Contains(close.MinBy(e => Along(e, p.E, p.N)!.Value.D)!.BaseId)) continue;   // a landmark bridge's deck is its model's
-                // beside a deck road_structures draws; else lifted to a road the DTM runs over a metre below with no deck drawn: a
-                // landmark bridge's approach (Tower Bridge's, the Serpentine's: the model draws the deck) or a dip in the DTM
-                // beside the road (a hillside terrace, a building site), reported, not failed
+                if (foot - under <= LooseM) continue;
                 var beside = decks.Nearest(p.E, p.N, 40) is { } k && k.D <= k.Reach + 8;
                 found.Add(((beside ? "over:" : "lifted:") + i.K, where, p.E, p.N, foot - under, p.Model));
             }
@@ -131,7 +149,7 @@ public class FloatingPropsTests(ITestOutputHelper output)
         foreach (var f in found.OrderBy(f => f.Kind.StartsWith("lifted:")).ThenByDescending(f => f.Gap).Take(40))
             output.WriteLine($"  {f.Kind} {f.What} at ({f.E:0.00}, {f.N:0.00}) {f.Where}: {f.Gap:0.00} m");
         Assert.True(placedCount > 10000, $"{placedCount}");
-        Assert.DoesNotContain(found, f => !f.Kind.StartsWith("lifted:"));
+        Assert.Empty(found);
     }
 
     static (double D, double H)? Along(GraphEdge e, double pe, double pn) =>

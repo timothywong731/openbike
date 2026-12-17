@@ -19,6 +19,7 @@ internal static class RoadStructuresDressing {
   internal static readonly string[] Names = ["rs-wbeam-2m", "rs-wbeam-2m-dent", "rs-wbeam-end", "rs-step-barrier-2m", "rs-step-barrier-end",
     "rs-parapet-concrete-2m", "rs-parapet-concrete-2m-old", "rs-parapet-brick-2m", "rs-parapet-brick-pier", "rs-parapet-steel-2m"];
 
+  static readonly Color Steel = Color.FromHtml("455964").SrgbToLinear(), Bearing = Color.FromHtml("34393e").SrgbToLinear();
   static readonly Color Concrete = Color.FromHtml("bdb4a5").SrgbToLinear(), Soffit = Color.FromHtml("8f887d").SrgbToLinear(),
     Paving = Color.FromHtml("c9c0b1").SrgbToLinear(), Brick = Color.FromHtml("8a4e3a").SrgbToLinear(),
     Coping = Color.FromHtml("dacbb1").SrgbToLinear(), Earth = Color.FromHtml("6f6452").SrgbToLinear();
@@ -185,6 +186,14 @@ internal static class RoadStructuresDressing {
           Quad(P(innerL[i], fw), P(innerL[i + 1], fw), P(innerL[i + 1], -SkinM), P(innerL[i], -SkinM), P(l[i]) - P(innerL[i]), Concrete);
           Quad(P(innerR[i], fw), P(innerR[i + 1], fw), P(innerR[i + 1], -SkinM), P(innerR[i], -SkinM), P(l[i]) - P(innerR[i]), Concrete);
         }
+        if (foot > 0 && kit.Detail > 0) {
+          // A dressed nosing and a recessed drainage joint run along each footway.
+          foreach (var (kerb, edge) in new[] { (innerL, left), (innerR, right) }) {
+            Vector3 Strip(int j, float x) => P(kerb[j], FootwayM + .006).Lerp(P(edge[j], FootwayM + .006), x);
+            Quad(Strip(i, 0), Strip(i + 1, 0), Strip(i + 1, .14f), Strip(i, .14f), Vector3.Up, Coping);
+            Quad(Strip(i, .14f), Strip(i + 1, .14f), Strip(i + 1, .17f), Strip(i, .17f), Vector3.Up, Soffit);
+          }
+        }
         var top = foot > 0 ? FootwayM : -SkinM;
         Quad(P(left[i], top), P(left[i + 1], top), P(left[i + 1], -depth), P(left[i], -depth), P(left[i]) - P(l[i]), Concrete);
         Quad(P(right[i], top), P(right[i + 1], top), P(right[i + 1], -depth), P(right[i], -depth), P(right[i]) - P(l[i]), Concrete);
@@ -229,6 +238,12 @@ internal static class RoadStructuresDressing {
         if (high - low < .5) continue;
         Prism([P(C(-PierT / 2, w, low)), P(C(PierT / 2, w, low)), P(C(PierT / 2, -w, low)), P(C(-PierT / 2, -w, low))],
               [P(C(-PierT / 2, w, high)), P(C(PierT / 2, w, high)), P(C(PierT / 2, -w, high)), P(C(-PierT / 2, -w, high))], Concrete);
+        if (kit.Detail > 0 && high - low > 1.6) {
+          Vector3[] Cap(double h, double r, double reach) =>
+            [P(C(-r, reach, h)), P(C(r, reach, h)), P(C(r, -reach, h)), P(C(-r, -reach, h))];
+          Prism(Cap(high - .66, .52, w), Cap(high - .21, .87, w + .42), Concrete, bottom: true);
+          Prism(Cap(high - .21, .74, w + .26), Cap(high - .025, .74, w + .26), Bearing);
+        }
         Count("piers");
       }
       // the parapets, where the lane rule and the junctions let them stand
@@ -257,13 +272,34 @@ internal static class RoadStructuresDressing {
       // the deck across the road from reach to reach, its soffit SpanClear over the road at least
       double[] Q(double[] p, double across, double h, double back = 0) => [p[0] + le * across - de * back, p[1] + ln * across - dn * back, h];
       Vector3[] Box(double h) => [P(Q(a, span.Reach, h)), P(Q(b, span.Reach, h)), P(Q(b, -span.Reach, h)), P(Q(a, -span.Reach, h))];
-      Prism(Box(span.Soffit), Box(span.Top), Concrete, bottom: true);
+      bool girders = kit.Detail > 0 && len > 2 && span.Top - span.Soffit > .7;
+      var slab = span.Soffit + (girders ? .35 : 0);
+      Prism(Box(slab), Box(span.Top), Concrete, bottom: true);
+      // Cross-girders run perpendicular to the ridden road. Recess the underside to retain the surveyed clearance.
+      if (girders) {
+        var metal = span.Over == "railway" ? Steel : Soffit;
+        Vector3[] Beam(double centre, double width, double reach, double h) =>
+          [P(Q(a, -reach, h, -centre + width / 2)), P(Q(a, reach, h, -centre + width / 2)),
+           P(Q(a, reach, h, -centre - width / 2)), P(Q(a, -reach, h, -centre - width / 2))];
+        var bays = Math.Max(2, (int)Math.Ceiling(len / 2.4));
+        for (int j = 0; j <= bays; j++) {
+          var x = j * len / bays;
+          Prism(Beam(x, .32, span.Walls + .1, span.Soffit), Beam(x, .32, span.Walls + .1, span.Soffit + .09), metal, bottom: true);
+          Prism(Beam(x, .13, span.Walls + .1, span.Soffit + .09), Beam(x, .13, span.Walls + .1, span.Soffit + .35), metal);
+          if (j != 0 && j != bays) continue;
+          Prism(Beam(x, .22, span.Reach, span.Top - .25), Beam(x, .22, span.Reach, span.Top - .08), Coping, bottom: true);
+        }
+      }
       // the abutment (portal) walls either side of the road, the road's length along, from under the road to the soffit
       foreach (var s in new[] { 1.0, -1.0 }) {
         var o = s * span.Walls; var o2 = s * (span.Walls + PortalT);
         Vector3[] f = [P(Q(a, o, road - .5, 1)), P(Q(b, o, road - .5, -1)), P(Q(b, o2, road - .5, -1)), P(Q(a, o2, road - .5, 1))];
         Vector3[] t = [P(Q(a, o, span.Soffit, 1)), P(Q(b, o, span.Soffit, -1)), P(Q(b, o2, span.Soffit, -1)), P(Q(a, o2, span.Soffit, 1))];
         Prism(f, t, span.Over == "railway" ? Brick : Concrete);
+        if (girders) {
+          var cap = t.Select(v => v + Vector3.Up * (float)(slab - span.Soffit)).ToArray();
+          Prism(t, cap, Coping);
+        }
       }
       // a parapet along each of its sides (across the road), on top, facing in
       var model = span.Parapet == "brick" ? "rs-parapet-brick-2m" : "rs-parapet-concrete-2m";

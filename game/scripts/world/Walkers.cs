@@ -32,6 +32,7 @@ public partial class Walkers : Node3D {
     public readonly Node3D Node = node; public readonly AnimationPlayer Anim = anim; public readonly GeometryInstance3D Mesh = mesh;
     public readonly float Stride = stride;
     public Mode Mode = Mode.Hidden; public float Yaw;
+    public WalkerGlance? Glance;
   }
 
   readonly Pedestrians _sim;
@@ -59,6 +60,11 @@ public partial class Walkers : Node3D {
       mesh.SetInstanceShaderParameter("outfit", (i * 13 % 17) / 16f);
       mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
       _people[i] = new Person(node, anim, mesh, WalkMps);
+      if (i % 3 == 0 && node.FindChildren("*", "Skeleton3D", true, false).FirstOrDefault() is Skeleton3D rig && rig.FindBone("head") is var head && head >= 0) {
+        var glance = new WalkerGlance { Head = head, Active = false };
+        rig.AddChild(glance);
+        _people[i].Glance = glance;
+      }
     }
     _rng = rng;
   }
@@ -128,6 +134,13 @@ public partial class Walkers : Node3D {
       var (fig, p) = (figures[i], _people[i]);
       var d = new Vector2(fig.Position.X - c.X, fig.Position.Y - c.Z).Length();
       var mode = i >= _people.Length - reserved || d > VisibleM ? Mode.Hidden : d > _animatedM ? Mode.Frozen : fig.Walking ? Mode.Walk : Mode.Idle;
+      if (p.Glance is { } glance) {
+        float angle = Mathf.AngleDifference(p.Yaw, Mathf.Atan2(fig.Position.X - c.X, fig.Position.Y - c.Z));
+        float target = mode is Mode.Walk or Mode.Idle && d < 14 && Math.Abs(angle) < 1.9f
+          ? Mathf.Clamp(angle, -.65f, .65f) * Mathf.SmoothStep(0, 1, (14 - d) / 6) : 0;
+        glance.Yaw = Mathf.MoveToward(glance.Yaw, target, 2.1f * (float)delta);
+        glance.Active = Math.Abs(glance.Yaw) > .001f;
+      }
       if (mode == Mode.Hidden) {
         if (p.Mode != Mode.Hidden) { p.Node.Visible = false; p.Anim.Pause(); p.Mode = Mode.Hidden; }
         continue;

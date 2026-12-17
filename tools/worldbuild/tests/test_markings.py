@@ -65,7 +65,7 @@ def test_build_finds_give_way_ends_crossings_red_roads_and_edge_runs():
     assert "giveway" in d["ways"]["osm-3"]                                # a tertiary ending on a primary's end still gives way
     assert d["ways"]["osm-3"]["red"] == 1 and "red" not in d["ways"]["osm-1"]
     assert mk.way_record({"highway": "tertiary", "name": "Queens Gardens"})["red"] == 1   # OSM spells the Memorial's ring without the apostrophe
-    assert "osm-5" not in d["ways"]                                       # footways are never carriageways
+    assert d["ways"]["osm-5"]["path_m"] == 1.8 and "giveway" not in d["ways"]["osm-5"]
     assert d["crossings"] == [{"kind": "zebra", "points": [[529050.0, 179995.0], [529050.0, 180005.0]]}]
     runs = d["edges"]["main"]
     assert [r["way"] for r in runs] == ["osm-1"] and runs[0]["rev"] == 1 and runs[0]["to"] == 200.0
@@ -117,6 +117,20 @@ def test_a_tunnel_is_never_marked_nor_an_edge_run():
     d = mk.build(osm, graph)
     assert "osm-1" not in d["ways"] and all(r["way"] != "osm-1" for r in d["edges"]["over"])
     assert d["ways"]["osm-2"]["hw"] == "cycleway"
+
+
+def test_paths_keep_their_own_width_and_surface_without_stealing_car_lanes():
+    osm = {"elements": [
+        _way(1, {"highway": "footway", "width": "2.6", "bicycle": "designated", "segregated": "yes"},
+             [(528300, 179851), (528500, 179851)], [11, 12]),
+        _way(2, {"highway": "cycleway"}, [(528300, 179852), (528500, 179852)], [21, 22]),
+        _way(3, {"highway": "primary", "lanes": "3"}, [(528300, 179855), (528500, 179855)], [31, 32]),
+    ]}
+    data = mk.build(osm, {"edges": [{"id": "test", "cars": True, "points": [{"e": x, "n": 179852} for x in (528310, 528490)]}]})
+    assert data["ways"]["osm-1"] == {"hw": "footway", "path_m": 2.6, "surf": "flags", "split": 1}
+    assert data["edges"]["test"][0]["way"] == "osm-3"
+    assert mk.way_record({"highway": "service", "service": "alley"})["surf"] == "sett"
+    assert "surf" not in mk.way_record({"highway": "service", "service": "alley", "surface": "asphalt"})
 
 
 def test_tracks_lanes_and_separately_mapped_ways_are_distinct():

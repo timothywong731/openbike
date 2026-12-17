@@ -111,14 +111,16 @@ public class StreetFurnitureTests
     }
 
     [Fact]
-    public void ASignFacesItsTraffic_OrTheRoadWhenOsmSaysNothing()
+    public void ASignFacesItsMappedTrafficOrTheNearestApproach()
     {
         // face = bearing the face looks along: pi faces south, toward traffic coming north
         var s = Assert.Single(Place(Road(), Zones(), new StreetItem("sign", E0 - 6, N0 + 100, Sign: "no_entry", Face: Math.PI)));
         Assert.Equal("sign-no-entry", s.Model);
         Assert.Equal((0, -1), (Math.Round(s.FaceE, 6), Math.Round(s.FaceN, 6)));
         var t = Assert.Single(Place(Road(), Zones(), new StreetItem("sign", E0 - 6, N0 + 100, Sign: "one_way")));
-        Assert.Equal(1, t.FaceE, 6);
+        Assert.Equal((0d, -1d), (t.FaceE, t.FaceN));
+        var speed = Assert.Single(Place(Road(), Zones(), new StreetItem("sign", E0 + 6, N0 + 100, Sign: "20")));
+        Assert.Equal((0d, 1d), (speed.FaceE, speed.FaceN));
         Assert.Empty(Place(Road(), Zones(), new StreetItem("sign", E0 - 6, N0 + 100, Sign: "give_way")));   // a sign the kit has no model for
     }
 

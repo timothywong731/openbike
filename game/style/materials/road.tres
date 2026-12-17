@@ -79,7 +79,8 @@ void fragment() {
 	float repair = texture(detail, world_xz / 11.5).g;
 	float chips = texture(detail, world_xz / 0.85).b - 0.5;
 	float asphalt_weight = surface == 0 ? 1.0 - 0.8 * (palace ? COLOR.r : 0.0) : 0.0;
-	float polish = tracks * asphalt_weight;
+	bool walking = dashes == 0.0 && COLOR.b < 0.75;
+	float polish = walking ? 0.0 : tracks * asphalt_weight;
 	surface_c *= 1.0 + asphalt_weight * (0.27 * chips + 0.14 * (repair - 0.5) - verge * (0.25 + 0.16 * aggregate))
 		- polish * (0.085 + 0.055 * variation);
 	float stripes = centre;
@@ -111,6 +112,16 @@ void fragment() {
 		c *= mix(vec3(1.0), r.albedo, 0.94) * mix(0.91, 1.0, r.cavity);
 		rough = mix(0.72, 1.0, r.roughness);
 		NORMAL = rich_view(VIEW_MATRIX, r.normal);
+	}
+	if (walking) {
+		float m = margin * COLOR.g * 16.0;
+		float aa = max(fwidth(m), 0.005);
+		float joint = 1.0 - smoothstep(0.009, 0.019 + aa, abs(m - 0.105));
+		c *= 1.0 - 0.32 * joint - 0.16 * (1.0 - smoothstep(0.0, 0.1, m));
+		if (COLOR.b > 0.4) {
+			float line = 1.0 - smoothstep(0.04, 0.04 + aa, abs(road_p.x));
+			c = mix(c, vec3(0.76, 0.74, 0.67), line);
+		}
 	}
 	c = mix(c, vec3(0.80, 0.82, 0.86), weather_snow * 0.18) * (1.0 - 0.45 * weather_wet); // slush on the road; wet asphalt darkens
 	ALBEDO = c;

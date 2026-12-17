@@ -147,6 +147,17 @@ def way_record(tags):
         rec["turn_b"] = b
     s = tags.get("surface", "")
     surf = "sett" if s in SETT else "flags" if s == "paving_stones" else "gravel" if s in GRAVEL else None
+    if tags["highway"] in ("path", "footway"):
+        # The clipped walking paths carry the geometry. Only retain surface and width here.
+        shared = tags.get("bicycle") == "designated"
+        width = highway_width(tags) if "width" in tags else 3 if shared else 1.8
+        rec["path_m"] = round(max(0.9, min(width, 4.5)), 2)
+        if shared and tags.get("segregated") == "yes":
+            rec["split"] = 1
+        if not s:
+            surf = "gravel" if tags["highway"] == "path" else "flags"
+    if not s and tags.get("service") == "alley":
+        surf = "sett"
     if surf:
         rec["surf"] = surf
     if tags.get("surface:colour") == "red" or (tags.get("name") in RED_NAMES and tags.get("ref") != "A4020"):  # Ealing also has The Mall
@@ -268,7 +279,7 @@ def clearances(crossings, ways, geoms, ends, by_node):
 def build(osm, graph, extent=None, nodes=None):
     """osm: the area's cached Overpass JSON; graph: graph.json; extent: (e0, n0, e1, n1) to keep; nodes: optional node query JSON."""
     clip = box(*extent) if extent else None
-    ways, geoms, by_node, ends = {}, {}, {}, {}
+    ways, geoms, by_node, ends, out_ways = {}, {}, {}, {}, {}
     crossings = []
     for el in osm["elements"]:
         t = el.get("tags", {})
@@ -287,6 +298,8 @@ def build(osm, graph, extent=None, nodes=None):
                     c["tactile"] = 0
                 crossings.append(c)
             continue
+        if t["highway"] in ("footway", "path") and not underground(t) and t.get("bridge", "no") == "no" and t.get("area") != "yes":
+            out_ways[f"osm-{el['id']}"] = way_record(t)
         if t["highway"] in NON_ROAD or underground(t):   # a tunnel is neither drawn (chunks.side_streets) nor marked
             continue
         key = f"osm-{el['id']}"
@@ -311,7 +324,6 @@ def build(osm, graph, extent=None, nodes=None):
             if any(ways[k][1].get("round") or rank(ways[k][0]) > r or (rank(ways[k][0]) == r and 0 < j < m - 1) for k, j, m in others):
                 e, nn = geoms[key].coords[0 if i == 0 else -1]
                 giveway.setdefault(key, []).append([_r(e), _r(nn)])
-    out_ways = {}
     for key, (t, rec) in ways.items():
         if rank(t) < 0 and t["highway"] != "cycleway" and not rec.get("red") and not rec.get("surf"):
             continue   # other paths only need their surface or colour
@@ -334,6 +346,9 @@ def build(osm, graph, extent=None, nodes=None):
             near = [w for w in near if geoms[w].distance(Point(p)) <= reach and ways[w][0]["highway"] not in ("footway", "steps")]
             if not near:
                 continue
+            # Parallel cycle tracks may share the road name. Do not copy their lane count onto a motor road.
+            if e.get("cars"):
+                near = [w for w in near if rank(ways[w][0]) >= 0] or near
             best = min(near, key=lambda w: (ways[w][0].get("name", "") != e.get("roadName", ""), geoms[w].distance(Point(p))))
             if runs and runs[-1]["way"] == best:
                 runs[-1]["to"] = _r(cum[k])

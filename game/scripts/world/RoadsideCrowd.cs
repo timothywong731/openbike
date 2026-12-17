@@ -34,11 +34,13 @@ internal static class RoadsideCrowd {
   internal static IReadOnlyList<ShaderMaterial> Materials => _mats ?? [];
 
   // Main thread (a step): the meshes and materials, made once.
+  static QuadMesh? _flag;
   static void Warm() {
     if (_mats is not null) return;
     var shader = GD.Load<Shader>("res://style/shaders/crowd.gdshader");
     _mats = [.. People.Variants.Select((_, v) => { var m = new ShaderMaterial { Shader = shader }; m.SetShaderParameter("skin", People.Skin(v)); m.SetShaderParameter("near_cheer", 1.6f); return m; })];
     _bodies = [.. People.Variants.Select(v => Crowd.Spectator(v.Body))];
+    _flag = UrbanDressing.FlagCloth(barrier: true);
     const float u = (float)RoadsideCrowds.UnitM;
     _barrier = new SceneryBuilder.Kit()
       .Box(new Vector3(0.05f, 0.9f, u - 0.1f), new Vector3(0, 0.6f, 0), Navy)
@@ -83,6 +85,7 @@ internal static class RoadsideCrowd {
       var custom = People.Variants.Select(_ => new List<Color>()).ToArray();
       var boards = SignLooks.Select(_ => new List<Transform3D>()).ToArray();
       var bars = new List<Transform3D>();
+      var flags = new List<Transform3D>();
       var rng = new Random(s.Seed);
       var n = (int)Math.Round(perSite * (s.Busy ? 1.5 : 1) * (s.Junction ? 1.3 : 1));
       var lay = RoadsideCrowds.Lay(s, n, guard.Blocks, standable);
@@ -112,6 +115,10 @@ internal static class RoadsideCrowd {
         bars.Add(xf);
         // the lettering on the road side of the panel
         var face = new Transform3D(Facing(toRoad), L(bp.E + Math.Sin(toRoad) * 0.035, bp.N + Math.Cos(toRoad) * 0.035, 0.6));
+        if (banners && b % 3 == 1) {
+          flags.Add(face.Translated(face.Basis.Z * .012f + Vector3.Up * .065f));
+          continue;
+        }
         words.Add((BarrierWords[(w0 + b) % BarrierWords.Length], face, 0.26f, (float)RoadsideCrowds.UnitM - 0.4f, b % 2 == 0 ? Orange : White, TextRangeM));
       }
       if (banners) {
@@ -130,6 +137,7 @@ internal static class RoadsideCrowd {
           node.AddChild(new MultiMeshInstance3D { Name = $"Spectators{v}", Multimesh = mm, MaterialOverride = _mats![v], VisibilityRangeEnd = PeopleRangeM,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.On });
         }
+        if (flags.Count > 0) SceneryBuilder.Multi(root, name + "UnionFlags", _flag!, flags, centre, SignRangeM);
         if (bars.Count > 0) SceneryBuilder.Multi(root, name + "Barriers", _barrier!, bars, centre, PeopleRangeM);
         for (var k = 0; k < boards.Length; k++) if (boards[k].Count > 0) SceneryBuilder.Multi(root, $"{name}Signs{k}", _boards![k], boards[k], centre, SignRangeM);
       });
