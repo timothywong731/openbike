@@ -67,8 +67,8 @@ class Kit(urban.KitMesh):
     states (art bible section 3). Every Kit mesh writes the Mask UV map, painted or not."""
 
     def __init__(self, lod=0):
-        super().__init__()
-        self.lod, self.masked, self.state, self.states, self.split = lod, True, None, [], False
+        super().__init__(masked=True)
+        self.lod, self.state, self.states, self.split = lod, None, [], False
 
     def add(self, verts, faces, color, sheen=False):
         if self.split:   # fan each face into triangles: a jittered (non-planar) quad then shades as two true facets

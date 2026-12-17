@@ -164,7 +164,8 @@ def stair_flight(m, lod):
     """Built SOFFIT higher than its frame (main() lowers it). The section's caps are triangulated by hand: the inner corners lie on one
     line, so an n-gon's own triangulation (or any one fan) can leave a zero-area triangle or a triangle outside the sawtooth. A band
     fans from the soffit's foot over the inner corners; each step fans from its own inner corner."""
-    t, c, s = SOFFIT, *((0, 0) if lod else (.01, .03))   # nosing chamfer, nosing strip: 0.01-0.04 and 0.03-0.12 m over X scale 1-4
+    t = SOFFIT
+    c, s = (0, 0) if lod else (.01, .03)   # nosing chamfer, nosing strip: 0.01-0.04 and 0.03-0.12 m over X scale 1-4
     poly, edges = [(0, -t), (1, .6 - t), (1, .6)], ["lv-concrete-in", "lv-concrete"]   # the soffit, the end of the waist
     corners, caps = [2], []
     for i in (3, 2, 1, 0):   # down the flight from the top tread: tread, nosing strip, chamfer, riser

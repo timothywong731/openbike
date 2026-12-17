@@ -97,8 +97,8 @@ public static class PropVariation
     static (double H, double S, double V) Hsv(Rgb c)
     {
         double r = c.R, g = c.G, b = c.B, max = Math.Max(r, Math.Max(g, b)), d = max - Math.Min(r, Math.Min(g, b));
-        var h = d == 0 ? 0 : max == r ? (g - b) / d % 6 : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
-        return ((h / 6 + 1) % 1, max == 0 ? 0 : d / max, max);
+        var h = d <= 0 ? 0 : r >= max ? (g - b) / d % 6 : g >= max ? (b - r) / d + 2 : (r - g) / d + 4;
+        return ((h / 6 + 1) % 1, max <= 0 ? 0 : d / max, max);
     }
 
     static Rgb FromHsv(double h, double s, double v)

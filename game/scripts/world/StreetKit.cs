@@ -279,7 +279,7 @@ internal static class StreetKit {
   internal static Basis Jitter(Basis face, PropVariant v) {
     var b = face * new Basis(Vector3.Up, v.YawRad);
     if (v.LeanRad > 0) b = new Basis(new Vector3(MathF.Cos(v.LeanAzimuthRad), 0, MathF.Sin(v.LeanAzimuthRad)), v.LeanRad) * b;
-    return v.Scale != 1 ? b.Scaled(Vector3.One * v.Scale) : b;
+    return b.Scaled(Vector3.One * v.Scale);
   }
 
   sealed record Part(string Key, Material? Mat, Vector3[] V, Vector3[] N, Color[] C, int[] I, Vector2[]? Uv2, Vector2[]? Uv);

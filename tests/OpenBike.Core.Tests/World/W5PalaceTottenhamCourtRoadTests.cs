@@ -97,7 +97,7 @@ public class W5PalaceTottenhamCourtRoadTests
         const string id = "osm-558576334";
         double e = 530300, n = 180700;
         var road = new GraphEdge("bedford-street", "Bedford Street", "a", "b",
-            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2 * i, n - 10, 0, 0, 0, 0, "bedford-street", 2 * i, 1))],
+            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2d * i, n - 10, 0, 0, 0, 0, "bedford-street", 2d * i, 1))],
             100, 8);
         var low = new Building(id, "", [[e - 5, n], [e + 5, n], [e + 5, n + 8], [e - 5, n + 8]], 0, height, "brick");
         var tags = new LondonFacadeData(new() { [id] = new FacadeTags("Bedford Street", Material: "brick", Colour: "stock", Roof: "flat") });
@@ -114,7 +114,7 @@ public class W5PalaceTottenhamCourtRoadTests
         const string id = "osm-558576334";   // 44 Bedford Street
         double e = 530300, n = 180700;
         var road = new GraphEdge("bedford-street", "Bedford Street", "a", "b",
-            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2 * i, n - 10, 0, 0, 0, 0, "bedford-street", 2 * i, 1))],
+            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2d * i, n - 10, 0, 0, 0, 0, "bedford-street", 2d * i, 1))],
             100, 8);
         var shop = new Building(id, "", [[e - 5, n], [e + 5, n], [e + 5, n + 8], [e - 5, n + 8]], 0, 12.8, "brick");
         var tags = new LondonFacadeData(new() { [id] = new FacadeTags("Bedford Street", Levels: 4, Material: "brick", Colour: "stock",

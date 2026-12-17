@@ -63,7 +63,7 @@ OPEN_SHARE, SAME_SHARE = 0.10, 0.70
 OSM_WINS_M = 2.0
 FRONT_TYPES = [("railing-on-wall", 0.35), ("dwarf-wall", 0.35), ("front-hedge", 0.20), ("iron-rail", 0.10)]
 ATTRIBUTION = ["Boundary runs: OSM barrier ways, buildings and works sites (c) OpenStreetMap contributors, ODbL",
-               "Ground heights: contains Environment Agency information (c) Environment Agency and database right, Open Government "
+               "Ground heights: contains Environment Agency information (c) Environment Agency and database right, Open Government " +
                "Licence v3.0"]
 
 
@@ -87,7 +87,7 @@ def osm_type(tags):
             t = "stone-parapet"
         elif h is not None and h <= 1.2:
             t = "dwarf-wall"
-        elif (h is not None and h > 1.2) or wall == "brick" or mat in ("brick", "concrete"):
+        elif h is not None or wall == "brick" or mat in ("brick", "concrete"):
             t = "brick-wall-tall"
         else:
             t = "dwarf-wall"

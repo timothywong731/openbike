@@ -46,13 +46,13 @@ public class RailwaysTests
 
     [Fact] public void Simplify_KeepsBendsAndSlopesAndDropsStraightRuns()
     {
-        double[][] straight = [.. Enumerable.Range(0, 6).Select(i => new double[] { i * 2, 0, 0 })];
+        double[][] straight = [.. Enumerable.Range(0, 6).Select(i => new double[] { i * 2d, 0, 0 })];
         Assert.Equal([0, 5], RailwaysData.Simplify(straight));
         double[][] bend = [[0, 0, 0], [2, 0, 0], [4, 0, 0], [6, 1, 0], [8, 2, 0]];
         Assert.Contains(2, RailwaysData.Simplify(bend));
         double[][] hump = [[0, 0, 0], [2, 0, 0], [4, 0, .5], [6, 0, 0], [8, 0, 0]];
         Assert.Contains(2, RailwaysData.Simplify(hump));
-        double[][] longRun = [.. Enumerable.Range(0, 21).Select(i => new double[] { i * 2, 0, 0 })];
+        double[][] longRun = [.. Enumerable.Range(0, 21).Select(i => new double[] { i * 2d, 0, 0 })];
         Assert.True(RailwaysData.Simplify(longRun).Length >= 4);   // nothing longer than 12 m
     }
 

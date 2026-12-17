@@ -47,7 +47,7 @@ public class LightRigTests {
     }
     Assert.True(LightRig.For("Midday", "Rain").Darkness > LightRig.For("Midday", "Cloudy").Darkness);
     Assert.Equal(1, LightRig.For("Night", "Rain").Darkness); // never past 1
-    Assert.True(Night.LiftScale < 0.3f && Midday.LiftScale == 1 && Golden.LiftScale == 1 && Sunrise.LiftScale == 1);
+    Assert.True(Night.LiftScale < 0.3f && Math.Abs(Midday.LiftScale - 1) < 1e-6 && Math.Abs(Golden.LiftScale - 1) < 1e-6 && Math.Abs(Sunrise.LiftScale - 1) < 1e-6);
     Assert.Equal(1, LightRig.For("GoldenHour", "Rain").LiftScale); // only the night takes the bounce away
   }
 
@@ -79,7 +79,7 @@ public class LightRigTests {
       Assert.True(fog.FogEndM < clear.FogEndM / 4 && fog.FogDensity > 0.9f && fog.VolumetricDensity > clear.VolumetricDensity * 10, t);
       Assert.Equal(1, LightRig.For(t, "Rain").Rain); Assert.Equal(0, LightRig.For(t, "Rain").Snow);
       Assert.Equal(1, LightRig.For(t, "Snow").Snow); Assert.Equal(0, clear.Rain + clear.Snow);
-      Assert.True(LightRig.For(t, "Windy").Wind > 2 && clear.Wind == 1);
+      Assert.True(LightRig.For(t, "Windy").Wind > 2 && Math.Abs(clear.Wind - 1) < 1e-6);
       Assert.False(LightRig.For(t, "Overcast").SunDisc);
       var grey = LightRig.For(t, "Overcast").SkyZenith;
       Assert.True(grey.B - grey.R < clear.SkyZenith.B - clear.SkyZenith.R + 1e-4f, t); // a greyer sky
@@ -123,7 +123,7 @@ public class LightRigTests {
     // warm air (the volumetric fog's albedo) bring the glow back without a warmer sun on the bronze. Midday and Overcast keep their own
     // haze and GameStyle's air (null).
     Assert.True(Golden.FogColor.R - Golden.FogColor.B > 0.1f);
-    Assert.True(Golden.AirAlbedo is { } air && air.R - air.B > 0.1f && air.R == 1f);
+    Assert.True(Golden.AirAlbedo is { } air && air.R - air.B > 0.1f && Math.Abs(air.R - 1) < 1e-6);
     Assert.Null(Midday.AirAlbedo); Assert.Null(Overcast.AirAlbedo);
   }
 

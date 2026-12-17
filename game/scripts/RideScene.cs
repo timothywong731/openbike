@@ -577,8 +577,8 @@ public partial class RideScene : Node3D {
       System.IO.Directory.CreateDirectory(dir);
       GetViewport().GetTexture().GetImage().SavePng(System.IO.Path.Combine(dir, $"task13-lap-{++_lapShots}.png"));
     }
-    if (snap.Lap > 1) { // never roaming: no laps
-      GD.Print($"LAP1 sim time {_simTime:0.0} s ({_simTime / 60:0.00} min), length {_track!.LengthM:0} m, avg {_track.LengthM / _simTime * 3.6:0.0} km/h, power {snap.PowerW} W");
+    if (snap.Lap > 1 && _track is not null) { // never roaming: no laps
+      GD.Print($"LAP1 sim time {_simTime:0.0} s ({_simTime / 60:0.00} min), length {_track.LengthM:0} m, avg {_track.LengthM / _simTime * 3.6:0.0} km/h, power {snap.PowerW} W");
       DevFinish();
     }
   }

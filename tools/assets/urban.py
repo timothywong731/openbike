@@ -50,12 +50,12 @@ COLORS.update({name: (1.0, 1.0, 1.0) for name in PAINTS})
 
 
 class KitMesh:
-    def __init__(self):
+    def __init__(self, *, masked=False):
         self.verts = []
         self.faces = []
         self.finishes = []
         self.rng = random.Random(731)
-        self.masked = False   # write the Mask UV map even when no face is painted (all fixed), like the rest of its family
+        self.masked = masked   # write the Mask UV map even when no face is painted (all fixed), like the rest of its family
 
     def add(self, verts, faces, color, sheen=False):
         base = len(self.verts)

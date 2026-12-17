@@ -17,7 +17,7 @@ public sealed record AssetEntry(string Name, string Dir, string Family, string? 
     /// <summary>The UV offset that shows atlas cell <paramref name="k"/> (wrapped to the grid) on the model's poster faces, which are
     /// authored on cell 0 (WP-C, tools/assets/poster_atlas.py); zero without a poster.</summary>
     public (double U, double V) PosterOffset(uint k) => Poster is { Grid: [var cols, var rows], CellUv: [var cu, var cv] } && cols * rows > 0
-        ? ((k % (uint)(cols * rows)) % (uint)cols * cu, (k % (uint)(cols * rows)) / (uint)cols * cv) : (0, 0);
+        ? ((k % (uint)(cols * rows)) % (uint)cols * cu, Math.Floor((k % (uint)(cols * rows)) / (double)cols) * cv) : (0, 0);
 
     /// <summary>The lane rule's radius about the model's origin: its foot, widened to its outermost post (an ADS stands on two, ±0.9 m
     /// across the kerb); null where the manifest gives no foot.</summary>

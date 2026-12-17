@@ -107,7 +107,7 @@ def massing(name, th, thresholds, exclude=(), simp=1.2, min_area=40.0, r_open=2.
     for ex in exclude:
         fp = fp.difference(Polygon(ex))
     u0, v0, u1, v1 = fp.bounds
-    cells = [(u, v) for u in np.arange(math.floor(u0), u1, 1.0) + .5 for v in np.arange(math.floor(v0), v1, 1.0) + .5
+    cells = [(u, v) for u in np.arange(math.floor(u0) + .5, u1 + .5, 1.0) for v in np.arange(math.floor(v0) + .5, v1 + .5, 1.0)
              if fp.contains(box(u - .5, v - .5, u + .5, v + .5).centroid)]
     h = Lidar().at("dsm", [f.world(u * c - v * s, u * s + v * c) for u, v in cells])
     rows, prev, z0 = [], fp, p["ground_min"] - .3

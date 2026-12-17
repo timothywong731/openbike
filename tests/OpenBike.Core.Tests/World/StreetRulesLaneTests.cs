@@ -78,8 +78,8 @@ public class StreetRulesLaneTests
         GraphEdge[] edges = [Edge("eastbound", "a", "b", 6, (0, 5), (200, 5)), Edge("westbound", "c", "d", 6, (200, -5), (0, -5))];
         var placed = Run(edges, new StreetItem("island", 100, 0), new StreetItem("island", 150, 5.5));
         AssertClear(edges, placed);
-        Assert.Contains(placed, p => p.Item!.K == "island" && p.E == 100);
-        Assert.DoesNotContain(placed, p => p.Item!.K == "island" && p.E == 150);
+        Assert.Contains(placed, p => p.Item!.K == "island" && Math.Abs(p.E - 100) < 1e-6);
+        Assert.DoesNotContain(placed, p => p.Item!.K == "island" && Math.Abs(p.E - 150) < 1e-6);
         Assert.Contains(placed, p => p.Item!.K == "lamp" && p.N > 5);   // each 6 m carriageway lit on one side
         Assert.Contains(placed, p => p.Item!.K == "lamp" && p.N < -5);
         Assert.Contains(placed, p => Math.Abs(p.N) < 2);                  // and the reserve has kit: 3-4 m from either line
