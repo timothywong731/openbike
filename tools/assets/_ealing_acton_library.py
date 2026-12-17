@@ -242,7 +242,7 @@ def build(p):
         fbox(ex - .95, ex + .95, -BAY_D - .3, -BAY_D + .08, base + .12, FL, BATH)
 
     # ---- Winchester Street: banded ground floor, tall first-floor windows; small pediments over the later rear storey ----
-    with wall(m, q[4], q[5]) as w:
+    with wall(m, q[4], q[5]):
         mid = (q[4][1] + q[5][1]) / 2
         y0, y1 = q[4][1] - mid, q[5][1] - mid
         for k in range(7):
@@ -260,7 +260,7 @@ def build(p):
                 slab_y(m, [(u - 1.1, EAST - .2), (u + 1.1, EAST - .2), (u, EAST + .55)], -.14, .02, BATH)
 
     # the west side and the back: a few plain sashes
-    with wall(m, q[0], q[1]) as w:
+    with wall(m, q[0], q[1]):
         for u in (-8.0, -4.0, 4.0):
             opening(m, u, 0, F1 + .8, 1.2, 2.2, "glass", trim=BATH)
 

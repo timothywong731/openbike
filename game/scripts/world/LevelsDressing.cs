@@ -230,7 +230,7 @@ internal static class LevelsDressing {
       for (int j = 1; j < line.Count; j++) distance[j] = distance[j - 1] + line[j - 1].DistanceTo(line[j]);
       var marks = new List<(List<Vector3> L, List<Vector3> R, bool Dashed)>();
       for (var k = 0; k <= lanes; k++) { // the edge lines (k = 0, lanes) and the lane lines between
-        var o = -(half - EdgeLineM) + k * 2 * (half - EdgeLineM) / lanes;
+        var o = -(half - EdgeLineM) + k * 2f * (half - EdgeLineM) / lanes;
         marks.Add((Offset(line, o + RoadLineW / 2, false), Offset(line, o - RoadLineW / 2, false), k > 0 && k < lanes));
       }
       var down = Vector3.Down * depth; var rise = Vector3.Up * RoadParapetM; var paint = Vector3.Up * .02f;

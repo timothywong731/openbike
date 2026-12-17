@@ -284,7 +284,7 @@ def balustrade(m, z, xa, xb, ka, kb, posts, step=.42):
 
 def build(m, p):
     _register()
-    g, t = p["ground"], p["eaves"]
+    g, _t = p["ground"], p["eaves"]
     del m.verts[:], m.faces[:], m.finishes[:]   # the plot's generic prism: rebuilt below as main block and annex
     o = [tuple(map(float, q)) for q in p["outline"]]
     # The main block's north wall meets the east wall where the annex begins.
@@ -313,7 +313,7 @@ def build(m, p):
     band(m, main, -1.1, top - .05, top + .32, "bh-lead")                           # lead flat behind the balustrade
     band(m, annex, -.8, g + 12.85, g + 13.1, "bh-lead")
 
-    kl, km, ka = mitres(low), mitres(main), mitres(annex)
+    kl, km, _ka = mitres(low), mitres(main), mitres(annex)
     # Lower walls: 0 Whitehall, 1 south, 2 east (main), 3 east (annex), 4 north (annex), 5 west (annex, the door), 6 stub.
     for i in range(len(low)):
         u, v = low[i], low[(i + 1) % len(low)]

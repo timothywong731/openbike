@@ -12,7 +12,7 @@ build_assets.py runs it in plain Python. Run from anywhere: python tools/assets/
 import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageStat
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build/texture-sources"

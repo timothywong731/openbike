@@ -52,7 +52,7 @@ from pathlib import Path
 
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import nearest_points, unary_union
+from shapely.ops import unary_union
 
 from . import osm as osmmod
 from .roads import highway_width
@@ -65,9 +65,9 @@ CARRIAGEWAY = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclass
 INSET_M = 5.0     # a derived sign stands this far along the way from the node it marks (clear of the junction's mouth)
 MIN_WAY_M = 20.0  # shorter ways (slip pieces, junction stubs) imply no signs
 PARKING = {"lane", "street_side", "on_street", "half_on_kerb", "on_kerb", "parallel", "diagonal", "perpendicular"}
-ATTRIBUTION = ["Street furniture placed at OpenStreetMap's post boxes, bus stops, cycle parking, docking stations and traffic signs: "
+ATTRIBUTION = ["Street furniture placed at OpenStreetMap's post boxes, bus stops, cycle parking, docking stations and traffic signs: " +
                "(c) OpenStreetMap contributors, ODbL",
-               "Traffic signs after the Traffic Signs Regulations and General Directions 2016 (diagrams 670, 616, 652, 955, 801): Crown "
+               "Traffic signs after the Traffic Signs Regulations and General Directions 2016 (diagrams 670, 616, 652, 955, 801): Crown " +
                "copyright, used under the Open Government Licence v3.0"]
 
 
@@ -317,9 +317,9 @@ RC = {"motorway": "trunk", "trunk": "trunk", "primary": "primary", "secondary": 
       "unclassified": "residential", "residential": "residential", "living_street": "residential", "service": "service",
       "busway": "service"}
 BOOTHS = {"k2", "k6", "k8"}             # park_kit.json's heritage kiosks
-ATTRIBUTION_V2 = ["Signals, crossings, traffic calming, barriers, bins, cabinets, CCTV, hydrants, chargers, lockers, adverts, "
+ATTRIBUTION_V2 = ["Signals, crossings, traffic calming, barriers, bins, cabinets, CCTV, hydrants, chargers, lockers, adverts, " +
                   "supermarkets, car parks, schools, works sites and turn restrictions: (c) OpenStreetMap contributors, ODbL",
-                  "Traffic signs after the Traffic Signs Regulations and General Directions 2016 (diagrams 545, 557.1, 601.1, 602, "
+                  "Traffic signs after the Traffic Signs Regulations and General Directions 2016 (diagrams 545, 557.1, 601.1, 602, " +
                   "606-614, 674, 956-959.1 and the red route signs): Crown copyright, used under the Open Government Licence v3.0"]
 
 

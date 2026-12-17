@@ -702,7 +702,7 @@ public partial class Main : Control {
     }
   }
 
-  void ClosePause() { if (_pause is not null) _pause.Visible = false; _pause?.QueueFree(); _pause = null; CloseAudioWorld(); }
+  void ClosePause() { if (_pause is not null) { _pause.Visible = false; _pause.QueueFree(); } _pause = null; CloseAudioWorld(); }
 
   void ShowRampResult(RampResult r) {
     var d = _rampDialog = new RampResultDialog(r, App.I.Settings.Profile.FtpW);
@@ -861,7 +861,7 @@ public partial class Main : Control {
     }
     await Wait(lib >= 0 || race >= 0 || aw || args.Contains("--workout") || args.Contains("--lap-ghosts") || args.Contains("--routes") || args.Contains("--pairing") || args.Contains("--profile") || args.Contains("--tab") ? 2 : 13);
     GD.Print($"[menu-shot] start screen needs {_menu.GetChild<Control>(1).GetCombinedMinimumSize()} of {GetViewportRect().Size}; tab {Tabs.Current}");
-    if (App.Arg(args, "--roam-map-zoom") is { } rz) { for (var n = 0; n < 8; n++) _roamMap._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Factor = 1, Position = _roamMap.DevPinPoint(rz) }); await Wait(0.5); }
+    if (App.Arg(args, "--roam-map-zoom") is { } rz) { for (var n = 0; n < 8; n++) { _roamMap._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true, Factor = 1, Position = _roamMap.DevPinPoint(rz) }); } await Wait(0.5); }
     if (App.Arg(args, "--roam-map-pick") is { } rp) {
       var at = _roamMap.DevPinPoint(rp);
       _roamMap._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at });

@@ -249,7 +249,7 @@ public class StreetRulesTests
         var pieces = BoundarySections.Cut(run, (_, _) => true);
         Assert.Equal(5, pieces.Count(p => p.Kind == BoundaryPieceKind.Section));
         Assert.Equal(2, pieces.Count(p => p.Kind == BoundaryPieceKind.Post));
-        Assert.Equal(5.5, pieces.Single(p => p.Kind == BoundaryPieceKind.Section && p.E == 5).H, 6);
+        Assert.Equal(5.5, pieces.Single(p => p.Kind == BoundaryPieceKind.Section && Math.Abs(p.E - 5) < 1e-6).H, 6);
         // a gate-wide gap: its sections go, posts close both sides, a gate stands in it
         var gated = BoundarySections.Cut(run with { Gaps = [[4.5, 5.5]] }, (_, _) => true);
         Assert.Equal(4, gated.Count(p => p.Kind == BoundaryPieceKind.Section));   // only the 4-6 section overlaps the gap

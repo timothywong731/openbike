@@ -140,7 +140,7 @@ public sealed class WorldKit : IDisposable {
     ParkModels?.Finish?.Dispose(); // our handle on the kit's finish (the tiles' meshes hold their own)
     foreach (var m in LevelModels?.Mats ?? []) m.Dispose(); // likewise the levels kit's materials
     foreach (var m in ParkedCars) m.Dispose();
-    if (RailwayKit is { } rk) { foreach (var m in rk.Own) m.Dispose(); rk.BallastMat.Dispose(); }
+    if (RailwayKit is { } rk) { foreach (var m in rk.Own) { m.Dispose(); } rk.BallastMat.Dispose(); }
     Side.Dispose();
     PalaceRoad.Dispose();
     foreach (var m in new[] { SideRed, SideSett, SideFlags, SideGravel }) m.Dispose();

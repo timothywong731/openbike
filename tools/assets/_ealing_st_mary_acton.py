@@ -34,7 +34,7 @@ LOW, LOWER, PORCH = 3.6, 2.9, 4.2
 
 
 def build(p):
-    from civic import opening, wall
+    from civic import wall
     from city_landmarks import box, obox, pointed, prism, rod, slab_y, solid
     from urban import KitMesh
 
@@ -214,7 +214,7 @@ def build(p):
     gable("u", ua, 38.9, 25.3, w0[1], g + AISLE_EAVE, g + AISLE_RIDGE, "stmaryacton-brick", mid=28.25, b1end=w1[1] - .02)
     quad(ua + .06, te, tn + .08, 25.4, g + AISLE_EAVE - .2, g + AISLE_EAVE + .3, "stmaryacton-brick")   # behind the tower's north face
     bays = [(5.7, 9.9), (9.9, 14.1), (14.1, 18.3), (18.3, 22.5), (22.5, 26.7), (26.7, 32.1)]
-    with wall(m, ring[0], ring[1]) as wl:
+    with wall(m, ring[0], ring[1]):
         wx = lambda u: (w0[0] + w1[0]) / 2 - u   # wall x (west along the wall) of an aisle u, near enough on the 2.4 degree skew
         for u0, u1 in bays:
             c, wide = (u0 + u1) / 2, u1 - u0 > 5

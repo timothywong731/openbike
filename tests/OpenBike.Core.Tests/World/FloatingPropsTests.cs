@@ -90,7 +90,7 @@ public class FloatingPropsTests(ITestOutputHelper output)
                 var t = chunk.Terrain; int col = (int)((e - t.E0) / t.CellM + 0.5), row = (int)((n - t.N0) / t.CellM + 0.5);
                 return col >= 0 && row >= 0 && col < t.Cols && row < t.Rows && cover[row * t.Cols + col] is 0 or 1 or 3 or 4;
             }
-            LineIndex carriageways = new(), all = new(), ridden = new(), paved = new(), ribbons = new();
+            LineIndex carriageways = new(), all = new(), ridden = new(), paved = new();
             foreach (var e in close)
             {
                 var half = (e.BaseId == "the-mall" ? NearbySite.MallWidth(e.WidthM, 400) : e.WidthM) / 2;

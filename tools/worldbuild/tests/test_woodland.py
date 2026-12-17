@@ -2,7 +2,7 @@
 landcover of the new greens and vegetation.json's woods, scrubs and heaths."""
 import numpy as np
 import pytest
-from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
+from shapely.geometry import MultiLineString, Point, Polygon, box
 
 from worldbuild import landcover, scatter, street_trees as st, vegetation, woodland
 from worldbuild.geo import bng_to_wgs84, wgs84_to_bng

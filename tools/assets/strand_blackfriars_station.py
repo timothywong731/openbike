@@ -31,7 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _strand_kit import Edge, KitMesh, build, edges, offset, prism, rect, simplify  # noqa: F401
-from city_landmarks import slab_y, solid  # noqa: E402
+from city_landmarks import slab_y  # noqa: E402
 
 NAME = "blackfriars-station"
 FINISH = {"bf-pv": "6e7c8e", "bf-pv2": "7a889a", "bf-steel": "c9cccb", "bf-soffit": "b9bcb8", "bf-edge": "d6d8d4",
@@ -263,8 +263,8 @@ def make(site):
     screens(m, bounds)
     bridge(m, site)
     gs, gn = abutments(m, site)
-    parts = north(m, site, fp)
-    pav = bankside(m, site, fp)
+    north(m, site, fp)
+    bankside(m, site, fp)
     print(f"ground: Bankside abutment {gs:.2f}, Embankment abutment {gn:.2f}")
     # every plan point inside the outline
     for v in m.verts:

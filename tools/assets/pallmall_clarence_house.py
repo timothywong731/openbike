@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _pallmall_kit import (at, balustrade, band, box, cornice, door, edges, normal, order, pilasters, plinth, rect, run,  # noqa: E402
+from _pallmall_kit import (at, balustrade, band, box, cornice, door, edges, normal, order, pilasters, plinth, run,  # noqa: E402
                            spots, to_uv, turn, window, windows)
 from urban import KitMesh   # noqa: E402
 

@@ -126,7 +126,7 @@ def elevated_tag(t):
 
 
 def electrification(t):
-    e, v = t.get("electrified", ""), t.get("voltage", "")
+    e, _v = t.get("electrified", ""), t.get("voltage", "")
     ole = "contact_line" in e
     rail = "rail" in e.split(";") or "4th_rail" in e or "3rd_rail" in e
     if ole and rail:
@@ -644,7 +644,6 @@ def build_layer(area, wd, raw, log=print):
         tr = int(str(t["tags"].get("tracks", "1")).split(";")[0]) if str(t["tags"].get("tracks", "1")).split(";")[0].isdigit() else 1
         at_grade = np.array([x in ("surface", "embankment", "cutting") for x in kind])
         elevated = ~at_grade
-        lift = h - HEAD_M - FORMATION_M - g
         # --- the runs of one kind (the span runs split out)
         label = np.array([f"{kk}|{sp}" for kk, sp in zip(kind, t["span"])], dtype=object)
         cut = [0] + [i for i in range(1, n) if label[i] != label[i - 1]] + [n]

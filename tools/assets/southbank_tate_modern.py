@@ -91,7 +91,7 @@ def switch_house(m, foot):
     foot_ring, top_ring = [UV(u, v) for u, v in SW_FOOT], [UV(u, v) for u, v in SW_TOP]
     sect = lambda z: [(a[0] + (b[0] - a[0]) * (z - foot) / (SW_Z - foot), a[1] + (b[1] - a[1]) * (z - foot) / (SW_Z - foot))
                       for a, b in zip(foot_ring, top_ring)]
-    rings, segs, z = [at(sect(foot), foot)], [], foot
+    rings, segs, _z = [at(sect(foot), foot)], [], foot
     for k, zk in enumerate([7.4 + 4.2 * j for j in range(15) if 7.4 + 4.2 * j < SW_Z - 2]):
         rings.append(at(sect(zk), zk))
         segs.append(("tm-sw-brick" if k % 2 else "tm-sw-dark", False))

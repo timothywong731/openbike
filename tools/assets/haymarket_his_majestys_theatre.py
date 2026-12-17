@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _haymarket_kit import (box, course, door, feat, giant, grow, guard, lathe, plinth, rect, run, spots, to_uv,   # noqa: E402
-                            turn, window, windows)
+                            turn, window)
 from _tower import loft   # noqa: E402
 from city_landmarks import clip, slab_x   # noqa: E402
 from urban import KitMesh   # noqa: E402

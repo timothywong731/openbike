@@ -75,7 +75,7 @@ public partial class SkyLife : Node3D {
       var r = 0.3f + 0.22f * (1 - MathF.Abs(x)) + (float)rng.NextDouble() * 0.08f;
       var c = new Vector3(x, r * 0.3f, ((float)rng.NextDouble() - 0.5f) * 0.35f);
       foreach (var (a, b, d) in ico) {
-        Vector3 P(Vector3 q) { q = c + q * r; if (q.Y < 0) q.Y *= .32f; return q; }
+        Vector3 P(Vector3 q) { q = c + q * r; if (q.Y < 0) { q.Y *= .32f; } return q; }
         Vector3 pa = P(a), pb = P(b), pd = P(d);
         var n = (pb - pa).Cross(pd - pa);
         if (n.LengthSquared() < 1e-10f) continue;

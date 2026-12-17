@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _borough_kit import column, door, feat, plinth, rect, run, to_uv, turn, window   # noqa: E402
+from _borough_kit import column, door, plinth, run, to_uv, turn, window   # noqa: E402
 from city_landmarks import box   # noqa: E402
 from urban import KitMesh   # noqa: E402
 

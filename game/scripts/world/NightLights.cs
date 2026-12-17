@@ -143,7 +143,7 @@ public partial class NightLights : Node3D {
     var d = Dark;
     cars.Sort((a, b) => a.Xf.Origin.DistanceSquaredTo(cam).CompareTo(b.Xf.Origin.DistanceSquaredTo(cam)));
     for (var i = 0; i < most; i++) {
-      if (i >= cars.Count) { if (i < pool.Count) pool[i].Visible = false; continue; }
+      if (i >= cars.Count) { if (i < pool.Count) { pool[i].Visible = false; } continue; }
       if (i >= pool.Count) { var s = new SpotLight3D { ShadowEnabled = false, LightColor = new Color(1f, 0.94f, 0.82f), SpotAngle = 28, SpotRange = 32, SpotAttenuation = 0.8f, LightSpecular = 0.4f }; parent.AddChild(s); pool.Add(s); }
       var (xf, box) = cars[i]; var spot = pool[i];
       var front = xf * new Vector3(box.GetCenter().X, box.Position.Y + box.Size.Y * 0.32f, box.End.Z);
@@ -167,7 +167,7 @@ public partial class NightLights : Node3D {
     if ((_wait -= (float)delta) > 0) return;
     _wait = 0.4f;
     var d = Current();
-    if (d != _dark) Apply(d);
+    if (!d.Equals(_dark)) Apply(d);
     if (d <= 0) return;
     RenderingServer.GlobalShaderParameterSet("night_darkness", d); // again: the menu flyover's, leaving as a ride starts, zeroes it
     lock (Gate) for (; _glowsDone < Glows.Count; _glowsDone++) SetGlow(Glows[_glowsDone].Mat, Glows[_glowsDone].Day + Glows[_glowsDone].Night * d);
@@ -312,7 +312,7 @@ public partial class NightLights : Node3D {
     if (++_handouts is 1 or 3 or 8) { lock (Gate) GD.Print($"[night] darkness {d}: {Glows.Count} lamp glasses, {Landmarks.Count} landmarks, {LampCells.Values.Sum(l => l.Count)} lamps; near: {floods.Count} floodlights, {lamps.Count} lamps"); }
     floods.Sort((a, b) => a.D.CompareTo(b.D));
     for (var i = 0; i < Spots; i++) {
-      if (i >= floods.Count) { if (i < _spots.Count) _spots[i].Visible = false; continue; }
+      if (i >= floods.Count) { if (i < _spots.Count) { _spots[i].Visible = false; } continue; }
       if (i >= _spots.Count) { var s = new SpotLight3D { ShadowEnabled = false, LightColor = Warm, SpotAngle = 38, SpotAttenuation = 0.6f, LightSpecular = 0.2f, DistanceFadeEnabled = true, DistanceFadeBegin = SpotNearM * 0.8f, DistanceFadeLength = SpotNearM * 0.2f }; AddChild(s); _spots.Add(s); }
       var (dist, from, to, h) = floods[i]; var spot = _spots[i];
       spot.Visible = true;
@@ -324,7 +324,7 @@ public partial class NightLights : Node3D {
 
     lamps.Sort((a, b) => a.D.CompareTo(b.D));
     for (var i = 0; i < Pools; i++) {
-      if (i >= lamps.Count) { if (i < _pools.Count) _pools[i].Visible = false; continue; }
+      if (i >= lamps.Count) { if (i < _pools.Count) { _pools[i].Visible = false; } continue; }
       if (i >= _pools.Count) { var o = new OmniLight3D { ShadowEnabled = false, LightColor = Sodium, OmniRange = 19, OmniAttenuation = 1.1f, LightSpecular = 0.3f }; AddChild(o); _pools.Add(o); }
       var (dist, p) = lamps[i]; var pool = _pools[i];
       pool.Visible = true;

@@ -15,7 +15,7 @@ from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from city_landmarks import export, lathe, obox, prism, rod, solid
+from city_landmarks import export, lathe, obox, rod, solid
 from urban import COLORS, MATERIALS, KitMesh, linear, make_material
 from wharf import PAINT, PLOTS, SURVEY
 

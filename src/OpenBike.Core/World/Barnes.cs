@@ -34,7 +34,7 @@ public static class Barnes
                 return (LondonBay.CastelnauVilla, h >= 8.5 ? 3 : Painted(east, north) ? 2 : width >= 10.8 ? 0 : (int)(seed & 1), 7.2);
             case "Shepherds Bush Road" when h is >= 8 and < 14 && width <= 40:
                 if (commercial) return (LondonBay.BushTerrace, (int)(seed & 1), 6);
-                if (House(tags) || hotel || tags?.Use is null) return (LondonBay.BushTerrace, Painted(east, north) ? 3 : 2, 6);
+                if (House(tags) || hotel || tags!.Use is null) return (LondonBay.BushTerrace, Painted(east, north) ? 3 : 2, 6);
                 return null;
             default:
                 return null;

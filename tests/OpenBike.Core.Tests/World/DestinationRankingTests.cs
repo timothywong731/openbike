@@ -77,6 +77,6 @@ public class DestinationRankingTests
         var g = G();
         var r = new DestinationRanking(g, [D("x", 1200, 0)]);
         var w = r.Toward([Way(g, "bc", 1), Way(g, "be", 1)], "x");
-        Assert.Equal(("be", 1), (w!.Value.Edge.Id, w.Value.Dir));
+        Assert.Equal(("be", 1), (w.GetValueOrDefault().Edge.Id, w.GetValueOrDefault().Dir));
     }
 }

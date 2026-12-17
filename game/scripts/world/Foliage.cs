@@ -59,7 +59,7 @@ internal static class Foliage {
     for (var i = 0; i < points.Length; i++) {
       if (shrub) {
         var c = colours[i];
-        if (c.G < c.R || c.G < c.B) continue;
+        if (c.G < Math.Max(c.R, c.B)) continue;
         uv[i] = new Vector2(1, .41f);
         colours[i] = c with { A = Mathf.Clamp(points[i].Y * .23f, 0, .35f) };
       }

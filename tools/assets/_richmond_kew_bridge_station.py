@@ -100,7 +100,6 @@ def kew_bridge_station(p):
         w = .2
         section(face, [(a - w, SPRING)] + pointed(a - w, b + w, SPRING, top + w, 8) + [(b + w, SPRING), (b, SPRING)]
                 + pointed(a, b, SPRING, top, 8)[::-1] + [(a, SPRING)], -.04, .07, "kbs-stucco")
-        g0 = z0
         if fill == "door":
             panel(face, a + .01, b - .01, z0, SPRING + .02, -.12, .02, "kbs-navy")
             g0 = SPRING

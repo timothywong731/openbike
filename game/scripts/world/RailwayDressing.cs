@@ -262,7 +262,7 @@ internal static class RailwayDressing {
         if (!held[i] || AtLevel((s[i] + s[i + 1]) / 2)) continue;
         var bed = BedAt(P(l[i]));
         for (var k = 0; k + 1 < cross.Count; k++) {
-          var (o0, d0, u0) = cross[k]; var (o1, d1, u1) = cross[k + 1];
+          var (_, d0, u0) = cross[k]; var (_, d1, u1) = cross[k + 1];
           var strip = u0 is > -9 and < 9 && u1 is > -9 and < 9 && u1 > u0; // a track's own top strip
           float U(double u) => strip ? (float)u : 9f;
           bed.Quad(P(side[k][i], d0), P(side[k][i + 1], d0), P(side[k + 1][i + 1], d1), P(side[k + 1][i], d1),

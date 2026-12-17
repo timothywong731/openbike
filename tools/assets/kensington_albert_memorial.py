@@ -73,7 +73,7 @@ def beast(m, x, y, kind, ang, z):
 
 
 def build(p):
-    from city_landmarks import arcade, box, lathe, obox, prism, slab_x, slab_y
+    from city_landmarks import arcade, box, lathe, prism, slab_x, slab_y
     from civic import wall
     from urban import KitMesh
 

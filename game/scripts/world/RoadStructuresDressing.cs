@@ -114,7 +114,8 @@ internal static class RoadStructuresDressing {
     Vector3 P(double[] p, double dh = 0) => At(p[0], p[1], p[2] + dh);
     bool Holds(double[][] line) => RoadStructuresData.Holds(line, c.E0, c.N0, c.E1, c.N1);
     double Ground(double e, double n) { var h = hm.HeightAt(e, n); return double.IsFinite(h) ? h : double.NaN; }
-    var mats = Math.Max(1, models?.Mats.Length ?? 1); var fin = models?.Finish ?? 0;
+    var materials = models?.Mats ?? [SceneryBuilder.KitMat];
+    var mats = Math.Max(1, materials.Length); var fin = models?.Finish ?? 0;
     var tiles = new Dictionary<(int, int), Acc[]>();
     static (int, int) Key(Vector3 p) => ((int)MathF.Floor(p.X / TileM), (int)MathF.Floor(p.Z / TileM));
     Acc[] TileAt(Vector3 p) => tiles.TryGetValue(Key(p), out var t) ? t : tiles[Key(p)] = [.. Enumerable.Range(0, mats).Select(_ => new Acc())];
@@ -130,7 +131,7 @@ internal static class RoadStructuresDressing {
     void Count(string k, int n = 1) => counts[k] = counts.GetValueOrDefault(k) + n;
     // kit pieces end to end along a BNG line (at the line's heights), the piece's +z towards away (BNG, unit, per piece), rolled per piece
     void Run(double[][] line, string model, Func<double[], double[], (double E, double N)> away, string? end = null, string? alt = null, double dh = 0) {
-      if (models?.Parts.GetValueOrDefault(model) is not { } part) return;
+      if (models is null || !models.Parts.TryGetValue(model, out var part)) return;
       var endPart = end is not null ? models.Parts.GetValueOrDefault(end) : null;
       var pieces = RoadStructuresData.Pieces(line, part.Length, endPart?.Length ?? 0);
       var ends = endPart is not null && pieces.Count >= 3 && Math.Abs(Dist(pieces[0]) - endPart.Length) < .01;
@@ -345,7 +346,6 @@ internal static class RoadStructuresDressing {
       }
     }
 
-    var materials = models?.Mats ?? [SceneryBuilder.KitMat];
     foreach (var (k, accs) in tiles) {
       var centre = new Vector3((k.Item1 + .5f) * TileM, 0, (k.Item2 + .5f) * TileM);
       var arrays = accs.Select(a => {

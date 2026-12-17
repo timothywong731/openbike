@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _chelsea_kit import lancet, main, oculus, section_slab
+from _chelsea_kit import lancet, main, oculus
 
 NAME = "st-pauls-knightsbridge"
 G = 10.2                                  # the ground at the west front, m OD
