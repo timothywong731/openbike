@@ -99,6 +99,7 @@ public sealed class LondonFrontages
 
     readonly RoadRun[] _roads;
     readonly LineIndex _routeViews = new();
+    readonly LineIndex _access = new();
     readonly LineIndex _streets = new();   // every carriageway the chunk knows: does a corner block's side wall face a street?
     readonly LondonFacadeData? _facades;
     readonly Dictionary<LondonBay, FrontageFamily>? _kit;
@@ -121,7 +122,8 @@ public sealed class LondonFrontages
         foreach (var road in main) district.Add(road.Item3, 0);
         var side = (sideStreets ?? []).Where(r => r.WidthM >= 5 && !string.IsNullOrEmpty(r.Name));
         foreach (var e in all) _streets.Add(e.Points.Select(p => new[] { p.E, p.N }).ToArray(), e.WidthM / 2);
-        foreach (var r in side) _streets.Add(r.Points, r.WidthM / 2);
+        foreach (var r in sideStreets ?? [])
+            (r.WidthM >= 5 && !string.IsNullOrEmpty(r.Name) ? _streets : _access).Add(r.Points, r.WidthM / 2);
         var park = all.Where(e => IsParkFrontage(e.Id) || e.BaseId == "the-mall")
             .Select(e => (Id: e.BaseId, e.WidthM, e.Points.Where((_, i) => i % 4 == 0)
                 .Select(p => new[] { p.E, p.N, p.H }).ToArray(), e.RoadName));
@@ -134,7 +136,7 @@ public sealed class LondonFrontages
     }
 
     public bool NearRoute(double e, double n, double distance) => _routeViews.Near(e, n, distance);
-    public bool GardenClear(double e, double n, double distance) => !_streets.Near(e, n, distance);
+    public bool GardenClear(double e, double n, double distance) => !_streets.Near(e, n, distance) && !_access.Near(e,n,distance);
 
     const string Backdrop = "backdrop";
 

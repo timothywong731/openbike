@@ -66,7 +66,12 @@ public sealed partial class WestElevation
     void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, int colour)
     {
         var n = Vector3.Normalize(Vector3.Cross(b-a, c-a));
-        int V(Vector3 v) => _mesh.Vert(v, n, (colour >> 16)/255f, (colour >> 8 & 255)/255f, (colour & 255)/255f, 0, 0);
+        // rich_finish reads the scan layer in UV.x for special finishes, otherwise picks masonry by tint.
+        int layer = colour switch {
+            Zinc or Steel or Iron => 3, Slab => 4, Glass or Sky => -2,
+            Orange or 0x497637 or 0x536f30 or 0x799b3e or 0x6f9344 => -1,
+            Stock or Brick or 0x794938 or 0x92604a or 0x846252 => 0, _ => 9 };
+        int V(Vector3 v) => _mesh.Vert(v, n, (colour >> 16)/255f, (colour >> 8 & 255)/255f, (colour & 255)/255f, layer, 0);
         int i = V(a), j = V(b), k = V(c), l = V(d);
         _mesh.Tri(i, j, k, n);
         _mesh.Tri(i, k, l, n);
@@ -343,7 +348,7 @@ public sealed partial class WestElevation
     public static IEnumerable<(MeshData Wall, double[]? Tree)> Gardens(LondonWall wall, uint seed,
         Origin origin, Heightmap ground, LondonFrontages site, Func<double,double,double,bool> clear)
     {
-        if (wall.Bay != LondonBay.WestHouse || wall.Width / wall.Count < 4.5) yield break;
+        if (wall.Width / wall.Count is < 4.5 or > 12) yield break;
         double pitch = wall.Width / wall.Count;
         for (int i = 0; i < wall.Count; ++i)
         {
@@ -355,7 +360,7 @@ public sealed partial class WestElevation
             for (int depth=9; depth>=4; --depth)
             {
                 double x = e + wall.OutEast*depth, y = n + wall.OutNorth*depth;
-                if (!site.GardenClear(x,y,radius+1.8) || !clear(x,y,radius+.3)) continue;
+                if (!site.GardenClear(x-wall.OutEast*1.3,y-wall.OutNorth*1.3,radius+1.4) || !site.GardenClear(x,y,radius+1.8) || !clear(x,y,radius+.3)) continue;
                 double h = ground.HeightAt(x,y);
                 if (Math.Abs(h-ground.HeightAt(e,n)) > 1.2) continue;
                 var bed = new WestElevation(WorldFrame.ToLocal(x,y,h,origin.E,origin.N),
