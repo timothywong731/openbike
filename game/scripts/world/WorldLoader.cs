@@ -140,7 +140,7 @@ public sealed class WorldKit : IDisposable {
     ParkModels?.Finish?.Dispose(); // our handle on the kit's finish (the tiles' meshes hold their own)
     foreach (var m in LevelModels?.Mats ?? []) m.Dispose(); // likewise the levels kit's materials
     foreach (var m in ParkedCars) m.Dispose();
-    if (RailwayKit is { } rk) { foreach (var m in rk.Own) m.Dispose(); rk.BallastMat.Dispose(); }
+    if (RailwayKit is { } rk) { foreach (var m in rk.Own) { m.Dispose(); } rk.BallastMat.Dispose(); }
     Side.Dispose();
     PalaceRoad.Dispose();
     foreach (var m in new[] { SideRed, SideSett, SideFlags, SideGravel }) m.Dispose();
@@ -346,7 +346,7 @@ public static class WorldLoader {
 
   /// <summary>Terrain, roads and water of one world.json: the single-loop area, or one chunk of a network area (whose roads are its
   /// side streets: the network's own roads come from the graph, see <see cref="NetworkRoads"/>). Safe off the main thread.</summary>
-  public static void Ground(Steps steps, WorldData world, Heightmap hm, byte[] landcover, WorldKit kit) {
+  public static void Ground(Steps steps, WorldData world, Heightmap hm, byte[] landcover, WorldKit kit, Footpath[]? paths = null) {
     var info = world.Terrain;
     double oe = world.Origin.E, on = world.Origin.N;
     // The terrain material carries the landcover texture: made in the first step (main thread) from the bytes made here.
@@ -406,6 +406,28 @@ public static class WorldLoader {
         if (kit.Palace && world.Area == "london_p1" && r.Points.Any(p => PalaceSite.InForecourt(p[0], p[1]) || PalaceSite.InMemorial(p[0], p[1]) || surface != 1 && PalaceSite.InRedPlaza(p[0], p[1])))
           ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on, plaza: surface != 1);
         if (ribbon.Indices.Length > 0) l.Add(ribbon);
+      }
+    }
+    // Mapped paths sit below street ribbons at crossings. Drape both edges on the terrain, especially on sloping banks.
+    if (paths is not null && kit.Quality > 0) {
+      foreach (var path in paths) {
+        if (path.Kind != "osm" || path.Points.Length < 2) continue;
+        var tags = kit.Markings.Way(path.Id[(path.Id.LastIndexOf('/') + 1)..]);
+        if (tags.PathM is not (>= .9 and <= 4.5)) continue;
+        var pts = path.Points.Select(p => WorldFrame.ToLocal(p[0], p[1], p[2], oe, on)).ToList();
+        var ribbon = MeshBuilders.RoadRibbon(pts, (float)tags.PathM, path.Closed, 0);
+        int surface = tags.Surf switch { "sett" => 2, "flags" => 3, "gravel" => 4, _ => 0 };
+        for (int j = 0; j < ribbon.Positions.Length / 3; j++) {
+          double e = oe + ribbon.Positions[j * 3], n = on - ribbon.Positions[j * 3 + 2];
+          ribbon.Positions[j * 3 + 1] = (float)hm.HeightAt(e, n) + .043f + surface * .004f;
+          ribbon.Colors[j * 4 + 1] = (float)tags.PathM / 16;
+          ribbon.Colors[j * 4 + 2] = tags.Split == 1 ? .5f : .25f;
+        }
+        if (kit.Palace) ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on, plaza: true);
+        if (ribbon.Indices.Length == 0) continue;
+        var key = ((int)Math.Floor((path.Points[0][0] - info.E0) / SideTileM), (int)Math.Floor((path.Points[0][1] - info.N0) / SideTileM), surface);
+        if (!buckets.TryGetValue(key, out var batch)) buckets[key] = batch = new();
+        batch.Add(ribbon);
       }
     }
     Material[] surfaces = [kit.Side, kit.SideRed, kit.SideSett, kit.SideFlags, kit.SideGravel];

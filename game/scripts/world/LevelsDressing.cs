@@ -226,9 +226,11 @@ internal static class LevelsDressing {
       List<Vector3> left = Offset(line, half, false), right = Offset(line, -half, false);
       List<Vector3> li = Offset(line, half - RoadParapetT, false), ri = Offset(line, -(half - RoadParapetT), false);
       var lanes = Math.Max(1, d.Lanes);
+      var distance = new float[line.Count];
+      for (int j = 1; j < line.Count; j++) distance[j] = distance[j - 1] + line[j - 1].DistanceTo(line[j]);
       var marks = new List<(List<Vector3> L, List<Vector3> R, bool Dashed)>();
       for (var k = 0; k <= lanes; k++) { // the edge lines (k = 0, lanes) and the lane lines between
-        var o = -(half - EdgeLineM) + k * 2 * (half - EdgeLineM) / lanes;
+        var o = -(half - EdgeLineM) + k * 2f * (half - EdgeLineM) / lanes;
         marks.Add((Offset(line, o + RoadLineW / 2, false), Offset(line, o - RoadLineW / 2, false), k > 0 && k < lanes));
       }
       var down = Vector3.Down * depth; var rise = Vector3.Up * RoadParapetM; var paint = Vector3.Up * .02f;
@@ -245,8 +247,23 @@ internal static class LevelsDressing {
           RoadQuad(ri[i], ri[i + 1], ri[i + 1] + rise, ri[i] + rise, outL, Concrete);
           RoadQuad(left[i] + rise, left[i + 1] + rise, li[i + 1] + rise, li[i] + rise, Vector3.Up, Concrete);  // and tops
           RoadQuad(right[i] + rise, right[i + 1] + rise, ri[i + 1] + rise, ri[i] + rise, Vector3.Up, Concrete);
-          foreach (var (ml, mr, dashed) in marks)
-            if (!dashed || i % 4 == 0) RoadQuad(ml[i] + paint, ml[i + 1] + paint, mr[i + 1] + paint, mr[i] + paint, Vector3.Up, Lines);
+          // Space broken lines by metres along the whole flyover, including where a chunk clips the run.
+          var length = distance[i + 1] - distance[i];
+          if (length > .001f)
+            foreach (var (ml, mr, dashed) in marks) {
+              if (!dashed) {
+                RoadQuad(ml[i] + paint, ml[i + 1] + paint, mr[i + 1] + paint, mr[i] + paint, Vector3.Up, Lines);
+                continue;
+              }
+              const float period = (float)(RoadMarkings.CentreDashM + RoadMarkings.CentreGapM);
+              for (var start = Mathf.Floor(distance[i] / period) * period; start < distance[i + 1]; start += period) {
+                float a = Math.Max(0, (start - distance[i]) / length);
+                float b = Math.Min(1, (start + (float)RoadMarkings.CentreDashM - distance[i]) / length);
+                if (b <= a) continue;
+                RoadQuad(ml[i].Lerp(ml[i + 1], a) + paint, ml[i].Lerp(ml[i + 1], b) + paint,
+                         mr[i].Lerp(mr[i + 1], b) + paint, mr[i].Lerp(mr[i + 1], a) + paint, Vector3.Up, Lines);
+              }
+            }
           if (i == 0) RoadQuad(left[0] + rise, right[0] + rise, right[0] + down, left[0] + down, line[0] - line[1], Concrete);
           if (i + 2 == line.Count) RoadQuad(left[i + 1] + rise, right[i + 1] + rise, right[i + 1] + down, left[i + 1] + down, line[i + 1] - line[i], Concrete);
         }

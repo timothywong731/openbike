@@ -266,7 +266,7 @@ public static class SceneryBuilder {
       || kit.Heritage.Contains("serpentine-south") && double.Hypot(e - 526761, n - 179994) < 56
       || kit.Heritage.Contains("serpentine-north") && double.Hypot(e - 527008, n - 180269) < 49;
     var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
-      ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm) : null;
+      ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm, kit.Quality) : null;
     var ground = Landcover(chunk, landcover);
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
     foreach (var e in edges.Where(e => e.BaseId is "the-mall" or "constitution-hill" or "park-lane" or "holland-park-avenue"))

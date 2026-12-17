@@ -375,3 +375,15 @@ look-only references and no texture comes from them.
 | metal (lead, copper) | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel | 2.0 m |
 | paving (York stone flags) | [Rectangular Paving](https://polyhaven.com/a/rectangular_paving) | Dimitrios Savva | 2.0 m |
 | asphalt | [Asphalt 01](https://polyhaven.com/a/asphalt_01) | Dario Barresi, Charlotte Baglioni | 2.08 m |
+
+## London forecourts and front gardens
+
+The Chiswick trade store uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+(ODbL), building [1237806831](https://www.openstreetmap.org/way/1237806831),
+shop [4547852748](https://www.openstreetmap.org/node/4547852748), parking
+[193346814](https://www.openstreetmap.org/way/193346814) and access
+[131959349](https://www.openstreetmap.org/way/131959349). Height checks use the
+Environment Agency 1 m LiDAR Composite DSM and DTM (Open Government Licence v3.0).
+The cladding, colours, plain text lettering, railings, garden walls and planting are
+original interpretations. Other streets use mapped building uses, setbacks and
+materials where available, with the surface scans credited above.

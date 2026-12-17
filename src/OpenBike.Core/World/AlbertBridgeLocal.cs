@@ -26,11 +26,11 @@ public static class AlbertBridgeLocal
         if (width < 3 || b.HeightM > 14 || b.Style == "civic" || Named.Contains(b.Id) || tags?.Shop == "pub" ||
             tags?.Use is "church" or "garage" or "garages" or "pub" or "school" or "civic" ||
             street is not ("Lower Richmond Road" or "Putney High Street" or "Putney Bridge Road")) return null;
-        if (Trade(tags) || tags?.Use is null && street == "Putney High Street")
+        if (Trade(tags) || tags!.Use is null && street == "Putney High Street")
             return b.HeightM < 4.7 ? null
                 : b.HeightM < 9.5 ? (LondonBay.PutneyParade, 0, pitch)
                 : (LondonBay.PutneyParade, street == "Putney High Street" || seed % 3 == 0 ? 1 : 2, pitch);
-        return tags?.Use is "house" or "terrace" or "residential" && b.HeightM is >= 4.7 and <= 11
+        return tags!.Use is "house" or "terrace" or "residential" && b.HeightM is >= 4.7 and <= 11
             ? (LondonBay.PutneyParade, 3, pitch) : null;
     }
 
@@ -65,7 +65,7 @@ public static class AlbertBridgeLocal
             tags?.Material == "glass" || tags?.Use is "church" or "oratory" || tags?.Shop == "pub" ||
             street is not ("Brompton Road" or "Thurloe Place" or "Brompton Square" or "Montpelier Street" or "Cheval Place"
                 or "Brompton Place" or "Beauchamp Place" or "Hans Road" or "Ovington Gardens")) return null;
-        return Trade(tags) || tags?.Use is null && street == "Brompton Road"
+        return Trade(tags) || tags!.Use is null && street == "Brompton Road"
             ? (LondonBay.RedMansion, b.HeightM < 18 ? 0 : 2, pitch)
             : (LondonBay.RedMansion, b.HeightM < 14.5 ? 3 : 1, pitch);
     }

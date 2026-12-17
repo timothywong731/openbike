@@ -27,5 +27,5 @@ def rakes(m, o, ang, half, zb, zp, n0, n1, color, w=.4):
     """A pediment's two raking cornices on the wall through o (normal ang): strips from the ends (half either side, at zb) up to the
     apex (zp), w deep at the apex, n0..n1 off the wall; they stop 2 cm past the apex so their end faces never meet."""
     for s in (-1, 1):
-        feat(m, o, ang, [(s * (half + .2), zb - .02), (s * (half - .5), zb - .02), (-s * .02, zp - .02), (-s * .02, zp + w)], n0, n1,
+        kit.feat(m, o, ang, [(s * (half + .2), zb - .02), (s * (half - .5), zb - .02), (-s * .02, zp - .02), (-s * .02, zp + w)], n0, n1,
              color)

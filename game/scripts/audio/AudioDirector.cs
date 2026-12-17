@@ -145,10 +145,10 @@ public partial class AudioDirector : Node {
     var dt = (float)delta;
     _ctxDb = Mathf.MoveToward(_ctxDb, _ctxTarget, 24f * dt);
     if (!_musicOn || _playlist is null) return;
+    bool fading = _fade < 1;
+    if (fading) _fade = Math.Min(1, _fade + dt / _fadeS);
     var (gOld, gNew) = AudioLevels.Crossfade(_fade, _equalPower);
-    if (_fade < 1) {
-      _fade = Math.Min(1, _fade + dt / _fadeS);
-      (gOld, gNew) = AudioLevels.Crossfade(_fade, _equalPower);
+    if (fading) {
       if (_old is not null) { _old.VolumeDb = _ctxDb + Mathf.LinearToDb(Math.Max(0.0001f, gOld)); if (_fade >= 1) { _old.QueueFree(); _old = null; } }
     }
     if (_cur is not null) _cur.VolumeDb = _ctxDb + Mathf.LinearToDb(Math.Max(0.0001f, gNew));

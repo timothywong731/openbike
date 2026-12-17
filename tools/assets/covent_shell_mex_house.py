@@ -22,8 +22,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _covent_kit import (box, feat, guard, lathe, normal, plinth, rect, rect_ring, ringband, run, spots, strips, to_uv, turn,   # noqa: E402
-                         window, GLASS, PANE)
+from _covent_kit import (box, feat, guard, lathe, normal, plinth, rect_ring, ringband, run, spots, strips, to_uv, turn,   # noqa: E402
+                         window)
 from urban import KitMesh   # noqa: E402
 
 NAME = "shell-mex-house"

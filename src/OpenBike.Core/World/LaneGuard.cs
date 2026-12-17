@@ -42,8 +42,8 @@ public sealed class LaneGuard
     /// <summary>The guard of a network's edges and their junction turns, made once per edge collection (the streamer passes the same
     /// array to every chunk).</summary>
     public static LaneGuard For(IReadOnlyCollection<GraphEdge> edges) => Cache.GetValue(edges, _ => new(
-        edges.Select(e => (IReadOnlyList<(double, double)>)[.. e.Points.Select(p => (p.E, p.N))])
-            .Concat(LaneCorridor.Turns(edges).Select(t => (IReadOnlyList<(double, double)>)[.. t.Points.Select(p => (p.E, p.N))]))));
+        edges.Select(e => e.Points.Select(p => (p.E, p.N)).ToArray())
+            .Concat(LaneCorridor.Turns(edges).Select(t => t.Points.Select(p => (p.E, p.N)).ToArray()))));
 
     /// <summary>Would a prop r in radius at (e, n), standing from z0 to z1 m above the road, reach into a lane's corridor?</summary>
     public bool Blocks(double e, double n, double r, double z0 = 0, double z1 = 3)

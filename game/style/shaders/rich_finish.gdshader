@@ -11,6 +11,7 @@ uniform float specular = 0.5;
 uniform bool glazing = false;
 // a structure's pale grey faces are concrete (the asphalt scan's fine aggregate), not ashlar; its dark paint and steel keep their finish
 uniform bool structure = false;
+uniform bool local_front = false;
 uniform bool flood = false; // a landmark's walls: floodlit at night (NightLights, HeritageDressing.StoneFinish)
 #include "res://style/shaders/night.gdshaderinc"
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -25,13 +26,13 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = COLOR.rgb;
+	vec3 c = local_front ? pow(COLOR.rgb, vec3(2.2)) : COLOR.rgb;
 	float rough = roughness, metal = metallic, spec = specular;
 	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
 	if (rich_on) {
 		vec3 n = normalize(world_n);
 		float h = world_p.y - base_y;
-		int k = rich_class(c, n, glazing);
+		int k = local_front && UV.x < 8.0 ? int(round(UV.x)) : rich_class(c, n, glazing);
 		if (structure && k < 0) k = RICH_NONE;
 		bool concrete = structure && k == RICH_STONE && n.y <= 0.9;
 		if (k == RICH_STONE && n.y > 0.9 && (structure || h < 1.0)) k = RICH_PAVING; // a bridge's footway, a landmark's forecourt or steps

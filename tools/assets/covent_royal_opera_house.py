@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _covent_kit import (box, feat, guard, lathe, plinth, rect, rect_ring, ringband, run, section, spots, strips, to_uv, turn,   # noqa: E402
-                         window, GLASS, PANE)
+                         window, GLASS)
 from _tower import giant, place   # noqa: E402
 from urban import KitMesh   # noqa: E402
 

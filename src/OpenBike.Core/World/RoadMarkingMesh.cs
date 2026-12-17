@@ -121,7 +121,7 @@ public static class RoadMarkingMesh
                 double a = s[i], z = s[i + 1];
                 double edge0 = Half(a) - k.InsetM, edge1 = Half(z) - k.InsetM;
                 var (fe0, fn0) = t.Offset(a, k.Side * edge0); var (fe1, fn1) = t.Offset(z, k.Side * edge1);
-                var (be0, bn0) = t.Offset(a, k.Side * (edge0 + RoadMarkings.KerbW)); var (be1, bn1) = t.Offset(z, k.Side * (edge1 + RoadMarkings.KerbW));
+                var (be0, bn0) = t.Offset(a, k.Side * (edge0 + k.WidthM)); var (be1, bn1) = t.Offset(z, k.Side * (edge1 + k.WidthM));
                 if (keep?.Invoke((fe0 + be1) / 2, (fn0 + bn1) / 2) == false) continue;
                 double ya = Road(a), yz = Road(z), ta = ya + RoadMarkings.KerbHeight(k, a), tz = yz + RoadMarkings.KerbHeight(k, z);
                 // the back meets the terrain, but never hangs more than KerbBackM below the top (a bridge deck over a lake or a railway)
@@ -138,8 +138,8 @@ public static class RoadMarkingMesh
                 var top0 = L(fe0, fn0, ta); var top1 = L(fe1, fn1, tz);
                 var lip0 = top0 - Vector3.UnitY * Math.Min(bevel, (float)(ta - ya) * .5f);
                 var lip1 = top1 - Vector3.UnitY * Math.Min(bevel, (float)(tz - yz) * .5f);
-                var cap0 = Vector3.Lerp(top0, L(be0, bn0, ta), bevel / (float)RoadMarkings.KerbW);
-                var cap1 = Vector3.Lerp(top1, L(be1, bn1, tz), bevel / (float)RoadMarkings.KerbW);
+                var cap0 = Vector3.Lerp(top0, L(be0, bn0, ta), bevel / (float)k.WidthM);
+                var cap1 = Vector3.Lerp(top1, L(be1, bn1, tz), bevel / (float)k.WidthM);
                 // Negative V distinguishes stone from the painted atlas. U is continuous along the kerb, including drops.
                 void Quad(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 nrm, float v0, float v1)
                 {

@@ -38,7 +38,8 @@ public class StreetRulesTests
         Assert.False(StreetRules.OverVoid([bridge], [deck], River, E0 + 6, N0 + 50, 0.3, 0.15));
         Assert.True(StreetRules.OverVoid([bridge], [deck], River, E0 + 9, N0 + 50, 0.3, 0.15));
         Assert.False(StreetRules.OverVoid([bridge], [deck], River, E0 + 20, N0 + 50, 0.3, 0.15));   // off the lift: on the terrain
-        Assert.False(StreetRules.OverVoid([bridge], [], River, E0 + 9, N0 + 50, 0.3, 0.15));   // a hero bridge: its model is the deck
+        Assert.True(StreetRules.OverVoid([bridge], [], River, E0 + 9, N0 + 50, 0.3, 0.15));   // no support beyond the road
+        Assert.True(StreetRules.OverVoid([bridge], [deck with { Line = [[E0, N0, 7], [E0, N0 + 100, 7]] }], River, E0 + 6, N0 + 50, .3, .15));
     }
 
     [Fact] // a lift gate has no palette family: the rule sets its arm, down three times in four, the same at the same spot
@@ -248,7 +249,7 @@ public class StreetRulesTests
         var pieces = BoundarySections.Cut(run, (_, _) => true);
         Assert.Equal(5, pieces.Count(p => p.Kind == BoundaryPieceKind.Section));
         Assert.Equal(2, pieces.Count(p => p.Kind == BoundaryPieceKind.Post));
-        Assert.Equal(5.5, pieces.Single(p => p.Kind == BoundaryPieceKind.Section && p.E == 5).H, 6);
+        Assert.Equal(5.5, pieces.Single(p => p.Kind == BoundaryPieceKind.Section && Math.Abs(p.E - 5) < 1e-6).H, 6);
         // a gate-wide gap: its sections go, posts close both sides, a gate stands in it
         var gated = BoundarySections.Cut(run with { Gaps = [[4.5, 5.5]] }, (_, _) => true);
         Assert.Equal(4, gated.Count(p => p.Kind == BoundaryPieceKind.Section));   // only the 4-6 section overlaps the gap

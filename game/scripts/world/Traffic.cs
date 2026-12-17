@@ -35,7 +35,7 @@ public partial class Traffic : Node3D {
   readonly ArrayMesh[] _parked, _distantMeshes; // merged, one per VehicleFleet.Parked / Distant model
   readonly Node3D[] _cars;
   readonly MeshInstance3D[][] _wheels;
-  readonly float[] _roll, _wheelR; // _wheelR: metres, negative for a vehicle that faces -z (its wheels turn the other way about x)
+  readonly float[] _roll, _wheelR, _steering; // _wheelR: metres, negative for a vehicle that faces -z (its wheels turn the other way about x)
   readonly bool[] _near;
   readonly Aabb[] _box; // each pooled oncoming car's parts, in its node's frame (NearCamera)
   readonly MeshInstance3D[][] _parts;
@@ -91,7 +91,7 @@ public partial class Traffic : Node3D {
     _parked = [.. VehicleFleet.Parked.Select(m => Merge(Scene(m), Own(m)))];
     _distantMeshes = [.. VehicleFleet.Distant.Select(Far)];
     _model = VehicleFleet.Oncoming(n, buses, rng);
-    _cars = new Node3D[n]; _wheels = new MeshInstance3D[n][]; _roll = new float[n]; _wheelR = new float[n]; _near = new bool[n];
+    _cars = new Node3D[n]; _wheels = new MeshInstance3D[n][]; _roll = new float[n]; _steering = new float[n]; _wheelR = new float[n]; _near = new bool[n];
     _box = new Aabb[n]; _parts = new MeshInstance3D[n][]; _see = new float[n];
     for (var i = 0; i < n; i++) {
       var m = _model[i];
@@ -182,11 +182,19 @@ public partial class Traffic : Node3D {
 
   // Oncoming car i at p facing fwd (local x, z): its wheels turn, and passing the camera it plays its pass-by.
   void Drive(int i, Vector3 p, V2 fwd, float speed, float dt, Vector3 cam, bool chase, float pitch = 0) {
-    Put(_cars[i], p, fwd, pitch);
+    // Estimate front wheel angle from curvature, ignoring jumps when a pooled vehicle respawns.
+    var car = _cars[i];
+    var travel = car.Position.DistanceTo(p);
+    var turn = Mathf.AngleDifference(car.Rotation.Y, Mathf.Atan2(fwd.X, fwd.Y));
+    var wheelbase = _model[i] == VehicleFleet.Bus ? 5.8f : 2.65f;
+    var angle = travel > .001f && travel < 3 ? Mathf.Atan(wheelbase * turn / travel) : 0f;
+    _steering[i] = travel > 3 ? 0 : Mathf.Lerp(_steering[i], Mathf.Clamp(angle, -.52f, .52f), 1 - Mathf.Exp(-10 * dt));
+    Put(car, p, fwd, pitch);
     var see = chase ? NearCamera.Transparency(Clear(_cars[i], _box[i], cam)) : 0;
     if (see != _see[i]) { _see[i] = see; foreach (var mi in _parts[i]) mi.Transparency = see; }
     _roll[i] = (_roll[i] + speed * dt / _wheelR[i]) % Mathf.Tau;
-    foreach (var w in _wheels[i]) w.Rotation = new Vector3(_roll[i], 0, 0);   // about the axle (x): forward is +z
+    foreach (var w in _wheels[i])
+      w.Rotation = new Vector3(_roll[i], w.Position.Z * _wheelR[i] > 0 ? _steering[i] : 0, 0);
     var d = p.DistanceTo(cam);
     if (d < PassM && !_near[i]) {
       _near[i] = true;

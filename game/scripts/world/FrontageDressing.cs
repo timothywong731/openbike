@@ -12,6 +12,7 @@ internal sealed class FrontageDressing : IDisposable {
   readonly Dictionary<LondonBay, (Mesh?[] Meshes, Aabb[] Bounds, FrontageFile[] Files, float Width)> _meshes = [];
   readonly (Mesh Mesh, Aabb Bounds, float Reach)? _turret;   // F1: the lead-dome corner turret
   readonly ShaderMaterial? _finish;
+  readonly ShaderMaterial? _localFinish;
   readonly Dictionary<LondonBay, FrontageFamily> _families = [];   // M12: the loaded kit's heights and storeys, which LondonFrontages fits by
 
   public bool Available => _meshes.Count > 0;
@@ -34,6 +35,12 @@ internal sealed class FrontageDressing : IDisposable {
     _finish.SetShaderParameter("signs", signs);
     _finish.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
     RichMaterials.Bind(_finish);
+    if (RichMaterials.On) {
+      _localFinish = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/rich_finish.gdshader") };
+      _localFinish.SetShaderParameter("local_front", true);
+      _localFinish.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
+      RichMaterials.Bind(_localFinish);
+    }
     if (!Godot.FileAccess.FileExists(Manifest)) return;
     var (dir, families, turret) = FrontageKit.Parse(Godot.FileAccess.GetFileAsString(Manifest));
     foreach (var family in families) {
@@ -58,7 +65,7 @@ internal sealed class FrontageDressing : IDisposable {
     return mesh;
   }
 
-  public sealed class Chunk(FrontageDressing kit, LondonFrontages site, Heightmap ground) {
+  public sealed class Chunk(FrontageDressing kit, LondonFrontages site, Heightmap ground, int quality) {
     readonly Dictionary<(int X, int Z, LondonBay Bay, int Variant), List<(Transform3D Transform, Color Finish)>> _tiles = [];
     readonly Dictionary<(int X, int Z), List<(Transform3D Transform, Color Finish)>> _turrets = [];
 
@@ -68,9 +75,17 @@ internal sealed class FrontageDressing : IDisposable {
     Func<double,double,double,bool>? _clear;
     public List<double[]> GardenTrees { get; } = [];
 
+    bool Clear(WorldData world, double e, double n, double radius) {
+      _clear ??= StreetFurniture.ClearOfBuildings(world.Buildings.Select(other => (other.Footprint, 0d)));
+      return _clear(e,n,radius);
+    }
+
     public HashSet<int>? Fit(Building b, WorldData world) {
       HashSet<int>? fitted = null;
-      foreach (var (index, front) in WestElevation.Fit(b, world.Origin, ground.HeightAt)) {
+      _gardens.AddRange(WestElevation.Boundary(b, world.Origin, ground.HeightAt, site, quality));
+      foreach (var (index, front) in WestElevation.Fit(b, world.Origin, ground.HeightAt)
+          .Concat(WestElevation.Trade(b, kit.Facades.Tags(b.Id), world.Origin, ground.HeightAt, site, quality,
+              (e,n,r) => Clear(world,e,n,r)))) {
         _locals.Add(front);
         (fitted ??= []).Add(index);
       }
@@ -86,20 +101,20 @@ internal sealed class FrontageDressing : IDisposable {
         var along = new Vector3(-normal.Z, 0, normal.X);
         var width = (float)(wall.Width / wall.Count);
         var seed = LondonFrontages.AppearanceSeed(b.Id);
-        if (WestElevation.StreetFront(b, wall, kit.Facades.Tags(b.Id), p, (float)height) is { } local) {
-          _locals.Add(local);
-          (fitted ??= []).Add(wall.Index);
-          continue;
-        }
-        if (wall.Bay == LondonBay.WestHouse) {
-          _clear ??= StreetFurniture.ClearOfBuildings(world.Buildings.Select(other => (other.Footprint, 0d)));
-          foreach (var (garden, tree) in WestElevation.Gardens(wall, seed, world.Origin, ground, site, _clear)) {
+        if (wall.Bay == LondonBay.WestHouse || quality > 0 && wall.Bay is LondonBay.Townhouse
+            or LondonBay.NarrowTownhouse or LondonBay.CastelnauVilla or LondonBay.KewRoadVilla or LondonBay.RichmondGeorgian) {
+          foreach (var (garden, tree) in WestElevation.Gardens(wall, seed, world.Origin, ground, site, (e,n,r) => Clear(world,e,n,r))) {
             _gardens.Add(garden);
             if (tree is null || _planted.Near(tree[0], tree[1], 4) ||
                 world.Trees.Any(t => double.Hypot(t[0]-tree[0], t[1]-tree[1]) < 4)) continue;
             GardenTrees.Add(tree);
             _planted.Add([tree, tree], 0);
           }
+        }
+        if (WestElevation.StreetFront(b, wall, kit.Facades.Tags(b.Id), p, (float)height) is { } local) {
+          _locals.Add(local);
+          (fitted ??= []).Add(wall.Index);
+          continue;
         }
         var i = 0;
         foreach (var look in LondonFrontages.Looks(wall, seed, kit.Facades.Tags(b.Id), kit._families, walls)) {
@@ -133,12 +148,12 @@ internal sealed class FrontageDressing : IDisposable {
     public void Add(Steps steps) {
       if (_gardens.Count > 0) {
         var beds = MeshConvert.Arrays(MeshBuilders.Merge(_gardens), out var centre);
-        steps.Add(parent => WorldLoader.Instance(parent, "FrontGardens", beds, centre, SceneryBuilder.KitMat, 690, shadow: true));
+        steps.Add(parent => WorldLoader.Instance(parent, "FrontGardens", beds, centre, kit._localFinish ?? SceneryBuilder.KitMat, 690, shadow: true));
       }
       if (_locals.Count > 0) {
         var arrays = MeshConvert.Arrays(MeshBuilders.Merge(_locals.Select(f => f.Mesh)), out var centre);
         steps.Add(parent => {
-          WorldLoader.Instance(parent, "LocalFronts", arrays, centre, SceneryBuilder.KitMat, Range, shadow: true);
+          WorldLoader.Instance(parent, "LocalFronts", arrays, centre, kit._localFinish ?? SceneryBuilder.KitMat, Range, shadow: true);
           foreach (var front in _locals)
             foreach (var sign in front.Signs) {
               var pos = sign.Position;
@@ -198,5 +213,6 @@ internal sealed class FrontageDressing : IDisposable {
       foreach (var mesh in model.Meshes) mesh?.Dispose();
     _turret?.Mesh.Dispose();
     _finish?.Dispose();
+    _localFinish?.Dispose();
   }
 }

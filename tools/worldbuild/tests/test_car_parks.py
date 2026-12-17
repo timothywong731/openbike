@@ -1,8 +1,7 @@
 import math
 
 import numpy as np
-import pytest
-from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry import LineString, Polygon, box
 
 from worldbuild import car_parks
 from worldbuild.geo import bng_to_wgs84

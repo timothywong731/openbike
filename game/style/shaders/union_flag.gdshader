@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 global uniform float weather_wind;
 varying float fold;
+uniform bool barrier;
 
 
 uniform vec3 blue : source_color = vec3(0.02, 0.10, 0.33);
@@ -19,8 +20,11 @@ void vertex() {
 	float ripple = 0.16 * sin(a) + 0.045 * sin(b);
 	float lift = min(gust * 0.32, 0.83);
 	// The horizontal rail pins the entire top seam. A gust lifts the hem downwind.
-	VERTEX.z += drop * (lift + ripple * (0.34 + gust));
-	VERTEX.y += drop * drop * lift * (0.36 + 0.08 * sin(a));
+	float curl = 0.035 * sin(24.0 * UV.x - 2.1 * t + phase) * drop * drop * gust;
+	float blow = drop * (lift + ripple * (0.34 + gust)) + curl;
+	VERTEX.z += barrier ? max(0.0, blow) * .19 : blow;
+	VERTEX.y += drop * drop * lift * (0.36 + 0.08 * sin(a)) * (barrier ? .18 : 1.0);
+	if (!barrier) VERTEX.x += drop * gust * .075 * sin(4.0 * drop + phase - t * .45);
 	float slope = lift + (0.34 + gust) * (ripple + drop * (1.232 * cos(a) + 0.225 * cos(b)));
 	NORMAL = normalize(vec3(-drop * (0.352*cos(a) + 0.585*cos(b)) * (0.34 + gust) / 1.48, slope / 2.96, 1.0));
 	fold = 0.94 + 0.06 * cos(b) * drop;
@@ -28,7 +32,7 @@ void vertex() {
 
 void fragment() {
 	// Rotate the 2:1 flag artwork to hang vertically. Offset the red saltires in opposite halves.
-	vec2 p = vec2(UV.y, 1.0 - UV.x) - 0.5;
+	vec2 p = (barrier ? UV : vec2(UV.y, 1.0 - UV.x)) - 0.5;
 	float d1 = p.y - p.x;
 	float d2 = p.y + p.x;
 	float aa = max(fwidth(p.x), fwidth(p.y));

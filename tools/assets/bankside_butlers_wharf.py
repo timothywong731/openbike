@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _bankside import GLASS, feat, grow, plinth, rect, run, window   # noqa: E402
+from _bankside import feat, grow, plinth, rect, run, window   # noqa: E402
 from city_landmarks import clip, lathe   # noqa: E402
 from urban import KitMesh   # noqa: E402
 

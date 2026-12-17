@@ -28,7 +28,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _westmin import GLASS, door, feat, plinth, rect, run, window   # noqa: E402
+from _westmin import door, feat, plinth, rect, run, window   # noqa: E402
 from city_landmarks import box, lathe   # noqa: E402
 from urban import KitMesh   # noqa: E402
 

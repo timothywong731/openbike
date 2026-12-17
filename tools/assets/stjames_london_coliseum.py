@@ -21,7 +21,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _stjames_kit import (box, column, door, feat, lathe, prism, rect, run, spots, to_uv, turn,   # noqa: E402
                           window, windows)
-from city_landmarks import slab_x   # noqa: E402
 from urban import KitMesh   # noqa: E402
 
 NAME = "london-coliseum"

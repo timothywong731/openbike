@@ -40,7 +40,7 @@ public partial class Main {
       var on = d.Id == from;
       card.Show(d, d.Name, on, false, 76);
       CameoCard.Style(pill, CameoCard.Pill(on));
-      foreach (var n in (string[])["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]) pill.AddThemeColorOverride(n, on ? Colors.White : CameoCard.Navy);
+      foreach (var n in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color" }) pill.AddThemeColorOverride(n, on ? Colors.White : CameoCard.Navy);
     }
   }
 }

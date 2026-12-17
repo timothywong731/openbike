@@ -63,7 +63,7 @@ public class W5AlbertBridgeTests
         const string id = "osm-1008749588";
         double e = 524240, n = 175400;
         var road = new GraphEdge("putney-bridge-road", "Putney Bridge Road", "a", "b",
-            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2 * i, n - 10, 0, 0, 0, 0, "putney-bridge-road", 2 * i, 1))],
+            [.. Enumerable.Range(0, 51).Select(i => new TrackSample(e - 50 + 2d * i, n - 10, 0, 0, 0, 0, "putney-bridge-road", 2d * i, 1))],
             100, 8);
         var cottage = new Building(id, "", [[e - 4, n], [e + 4, n], [e + 4, n + 6], [e - 4, n + 6]], 0, height, "brick");
         var tags = new LondonFacadeData(new() { [id] = new FacadeTags("Putney Bridge Road", Use: "house") });

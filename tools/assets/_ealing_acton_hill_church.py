@@ -186,7 +186,7 @@ def build(p):
     faces = [(P(su1, sv1), P(su0, sv1), "n"), (P(su1, sv0), P(su1, sv1), "e"), (P(su0, sv1), P(su0, sv0), "w"),
              (P(su0, sv0), P(su1, sv0), "s")]
     for a, b, side in faces:
-        with wall(m, a, b) as w:
+        with wall(m, a, b):
             pointed_opening(0, g + 14.0, 2.6, 4.5, RAG)                # the bell opening: two louvred lights under a hood,
             for x in (-.6, .6):                                         # an oculus in the head
                 pointed_opening(x, g + 14.15, .95, 3.3, "soot", y=-.06)

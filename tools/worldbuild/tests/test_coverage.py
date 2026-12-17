@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from worldbuild import coverage
-from worldbuild.coverage import ROOT, District
+from worldbuild.coverage import ROOT
 
 REAL = ROOT / "game/world_data/london_p1"
 

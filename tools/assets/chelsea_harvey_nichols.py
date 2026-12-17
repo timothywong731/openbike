@@ -52,7 +52,7 @@ def pavilion(m, quad, top):
     scaled_solid(m, quad, [(top - .05, .07), (top + .9, .02)], "c-iron")                 # finial
     for i in range(4):
         a, b = quad[i], quad[(i + 1) % 4]
-        with wall(m, a, b) as w:
+        with wall(m, a, b):
             m.box(0, 1.1, G + 24.5, 1.9, 1.9, 2.6 * k + .4, ST)
             window(m, 0, G + 25.0, 1.1, 1.7 * k, arch=6, reveal=.08, y=.15)
 

@@ -94,7 +94,7 @@ public static class ChelseaBridgePalaceLocal
         if (h < 11 || h is > 17.5 and < 19) return null;
         if (h <= 17.5)
         {
-            bool shop = tags?.Shop is not null || tags?.Use != "house" && street is "Buckingham Palace Road" or "Lower Grosvenor Place";
+            bool shop = tags!.Shop is not null || tags!.Use != "house" && street is "Buckingham Palace Road" or "Lower Grosvenor Place";
             return (LondonBay.GrosvenorGardens, shop ? 1 : 0, pitch);
         }
         return (LondonBay.GrosvenorGardens, h < 26.5 ? 2 : 3, pitch);

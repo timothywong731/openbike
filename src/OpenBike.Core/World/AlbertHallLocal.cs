@@ -48,7 +48,7 @@ public static partial class AlbertHallLocal
         const double pitch = 5.4;
         var h = b.HeightM;
         if (h is < 4.7 or >= 16 || !Taken(b, tags, width) || tags?.Street is not ("Chiswick High Road" or "King Street") ||
-            !(Trade(tags) || tags?.Use is null)) return null;
+            !(Trade(tags) || tags!.Use is null)) return null;
         return (LondonBay.ChiswickParade, h < 8.6 ? 0 : h < 11.8 ? Cell(east, north) ? 2 : 1 : 3, pitch);
     }
 
@@ -65,7 +65,7 @@ public static partial class AlbertHallLocal
         var h = b.HeightM;
         var street = tags?.Street;
         if (h is < 8.5 or > 18 || !Taken(b, tags, width) || street is not ("Hammersmith Road" or "Kensington High Street")) return null;
-        bool shops = Trade(tags) || tags?.Use is null;
+        bool shops = Trade(tags) || tags!.Use is null;
         bool hammersmith = street == "Hammersmith Road";
         if (hammersmith && h is >= 12 and <= 17.5 && (b.Name.Contains("Mansions", StringComparison.Ordinal) || !Trade(tags) && Home(tags)))
             return (LondonBay.RedMansion, 3, pitch);

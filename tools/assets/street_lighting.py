@@ -398,8 +398,6 @@ def windsor_lantern(m, x, y, z, s, lod):
            ["paint-cavity", "paint", "paint", "paint"], k, x, y)
     turned(m, [(z + .88 * s, .07 * s), (z + .96 * s, .09 * s), (z + 1.02 * s, .05 * s), (z + 1.14 * s, .006 * s)],
            ["paint2", "paint", "paint"], k, x, y)
-    if lod:
-        return
     for j in range(k):
         a = (j + .5) * math.tau / k
         m.beam((x + .16 * s * math.cos(a), y + .16 * s * math.sin(a), z + .2 * s),
@@ -421,8 +419,6 @@ def hanging_lantern(m, x, y, top, s, lod):
     turned(m, [(top - .62 * s, .12 * s), (top - .2 * s, .19 * s)], "lamp-glass", 4, x, y, sheen=LIT)
     turned(m, [(top - .22 * s, .2 * s), (top - .19 * s, .23 * s), (top - .16 * s, .23 * s), (top - .06 * s, .08 * s), (top, .03 * s)],
            ["paint-cavity", "paint", "paint", "paint"], 4, x, y)
-    if lod:
-        return
     for j in range(4):
         a = (j + .5) * math.tau / 4
         m.beam((x + .12 * s * math.cos(a), y + .12 * s * math.sin(a), top - .62 * s),
@@ -442,8 +438,6 @@ def heritage_base(m, lod, h, band=True):
            ["paint-cavity", "paint", "paint", "paint", "paint", b, "paint", "paint"], sides)
     turned(m, [(.86, .075), (1.9, .075), (h - .5, .055), (h - .46, .075), (h - .4, .075), (h - .36, .05), (h, .045)],
            ["paint", "paint", "paint", b, "paint", "paint"], sides)   # straight to 1.9 m: the sticker band sits on it
-    if lod:
-        return
     for k in range(8):
         a = (k + .5) * math.tau / 8
         m.beam((.125 * math.cos(a), .125 * math.sin(a), .3), (.105 * math.cos(a), .105 * math.sin(a), .68), .016, "paint", 4)

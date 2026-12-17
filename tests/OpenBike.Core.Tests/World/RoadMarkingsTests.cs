@@ -187,6 +187,21 @@ public class RoadMarkingsTests
     }
 
     [Fact]
+    public void MotorLanesAndTurnArrowsShareOnlyTheSpaceOutsideTheTrack()
+    {
+        var tags = Street with { Track = "left", Lanes = 3, Fwd = 2, TurnF = "left|through" };
+        var road = Road(width: 12, tags: tags);
+        var (marks, kerbs, _) = RoadMarkings.Place(road, None, Index(road));
+        var island = Assert.Single(kerbs, k => k.InsetM > 0);
+        Assert.Equal(.45, island.WidthM, 6);
+        Assert.Equal(2.3, island.InsetM, 6);
+        var centre = -6 + 2.3 + (12 - 2.3) * 2 / 3;
+        Assert.NotEmpty(At(marks, centre));
+        Assert.Equal(-centre, RoadMarkings.Lanes(tags, true, 12).CentreFrac * 6, 6);
+        Assert.Contains(marks, m => m.Glyph == Glyph.Left && Math.Abs(m.O0 - (-3.7 + 9.7 / 6)) < .01);
+    }
+
+    [Fact]
     public void ProtectedTracksHaveAnInsetKerbButPaintedLanesAndCrossingsStayClear()
     {
         var road = Road(width: 9, tags: Street with { Track = "left", Cycle = "right" }, rev: true);
@@ -201,6 +216,18 @@ public class RoadMarkingsTests
         for (int i = 0; i < mesh.Positions.Length; i += 3) Assert.InRange(mesh.Positions[i], 2.8f, 3.01f);
         var narrow = road with { WidthM = 7 };
         Assert.DoesNotContain(RoadMarkings.Place(narrow, None, Index(narrow)).Kerbs, k => k.InsetM > 0);
+    }
+
+    [Fact]
+    public void SeparateTrackGetsAStreetSideKerbOnlyBesideTraffic()
+    {
+        var path = Road(width: 4, tags: new WayTags(Hw: "cycleway"));
+        Assert.Empty(RoadMarkings.Place(path, None, Index(path)).Kerbs);
+        var index = Index(path).Add(42, [[E0 + 6, N0 + 30], [E0 + 6, N0 + 170]], 3, 5);
+        var edge = Assert.Single(RoadMarkings.Place(path, None, index).Kerbs);
+        Assert.Equal(1, edge.Side);
+        Assert.InRange(edge.S0, 25, 32);
+        Assert.InRange(edge.S1, 168, 175);
     }
 
     [Fact]

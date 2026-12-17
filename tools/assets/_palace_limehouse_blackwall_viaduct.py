@@ -22,7 +22,7 @@ springing and 1.9 m rise, which arches are shuttered, the 1.4 m DLR beam depth, 
 """
 import math
 
-from city_landmarks import lathe, newell, obox, solid
+from city_landmarks import lathe, newell, obox
 from urban import KitMesh
 
 INSCRIPTIONS = {}

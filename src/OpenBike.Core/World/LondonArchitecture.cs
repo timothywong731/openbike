@@ -25,7 +25,7 @@ public readonly record struct LondonArchitecture(LondonMasonry Masonry, uint See
             "osm-545040" => LondonMasonry.Tudor,
             "osm-37743403" => LondonMasonry.Service,
             "osm-10807015" => LondonMasonry.Service, // National Army Museum (1971): its own block, no fitted front (W5)
-            _ when tags is { Material: not null } or { Colour: not null } && building.HeightM >= 8.3 &&
+            _ when tags is { Material: not null } or { Colour: not null } && (building.HeightM >= 8.3 || tags.Material is "brick" or "stone" or "stucco" or "tudor") &&
                 LondonFacades.Masonry(tags, seed, building.HeightM) is { } tagged => tagged,
             _ when WestLondon.InDistrict(e, n) && WestLondon.Finish(building, tags, e) is { } west => west,
             _ when building.Style == "civic" => LondonMasonry.Stone,

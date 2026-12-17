@@ -33,7 +33,7 @@ public static class CameoCard {
   }
 
   /// <summary>Styles a button (every state) with <paramref name="box"/>.</summary>
-  public static void Style(Button b, StyleBox box) { foreach (var n in (string[])["normal", "hover", "pressed", "disabled", "focus"]) b.AddThemeStyleboxOverride(n, box); }
+  public static void Style(Button b, StyleBox box) { foreach (var n in new[] { "normal", "hover", "pressed", "disabled", "focus" }) b.AddThemeStyleboxOverride(n, box); }
 
   /// <summary>The card's square: a button holding the image and, when there is none, the name as text.</summary>
   public sealed class Square {

@@ -104,7 +104,6 @@ def build(p):
     wing(m, east, (ring[3], ring[4]), (ring[4], ring[5]), G)
     # the centre block: brick walls, a stone ground floor, string courses, the cornice and a steep hipped slate roof
     box(m, U0, U1, FRONT, BACK, G - .3, TOP_C, BRICK)
-    f0, f1 = (U0, FRONT), (U1, FRONT)
     box(m, -15.9, 8.45, FRONT - .06, FRONT + .05, G - .32, 32.2, STONE)
     box(m, U0 - .2, U1 + .2, FRONT - .2, BACK + .2, 32.15, 32.55, SHADE)
     box(m, U0 - .45, U1 + .45, FRONT - .45, BACK + .45, 48.3, 49.0, SHADE)

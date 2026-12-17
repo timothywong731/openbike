@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _chelsea_kit import edges, hip, main, oculus, section_slab, window
+from _chelsea_kit import hip, main, oculus, section_slab, window
 
 NAME = "royal-hospital-chelsea"
 G = 6.9                                   # Figure Court, m OD
