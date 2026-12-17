@@ -43,6 +43,20 @@ void fragment() {
 			Rich r = rich_layer(k, rich_rel, n, dpdx, dpdy, CAMERA_POSITION_WORLD, k == RICH_STONE ? 1.35 : 1.0, c, k == RICH_METAL ? 0.6 : 1.0);
 			c = mix(c, r.albedo, concrete ? 0.45 : k == RICH_STONE ? 0.8 : 0.9);
 			nn = r.normal;
+			if (concrete) {
+				// Formwork joints and paired tie holes on cast concrete. Detail follows the plane of the wall.
+				vec3 axis = rich_t(n);
+				vec2 metre = vec2(dot(world_p, axis), world_p.y);
+				vec2 panel = fract(metre / vec2(2.4, 1.2));
+				vec2 d = abs(panel - 0.5) * vec2(2.4, 1.2);
+				float seam = min(1.2 - d.x, 0.6 - d.y);
+				float hole = length(d - vec2(0.86, 0.36));
+				float aa = max(length(dpdx), length(dpdy));
+				float close = 1.0 - smoothstep(0.02, 0.10, aa);
+				float joint = 1.0 - smoothstep(0.001, 0.006 + aa, seam);
+				float tie = 1.0 - smoothstep(0.011, 0.019 + aa, hole);
+				c *= 1.0 - close * (0.28 * joint + 0.64 * tie);
+			}
 			cavity = r.cavity;
 			rough = mix(0.62, 0.98, r.roughness);
 			if (k == RICH_METAL) { rough = mix(0.38, 0.7, r.roughness); metal = 0.35; spec = 0.5; }

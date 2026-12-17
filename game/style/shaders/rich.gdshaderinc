@@ -15,8 +15,8 @@ const int RICH_NONE = -1, RICH_GLASS = -2, RICH_GILT = -3;
 const float RICH_WIDTH[6] = float[](2.0, 3.0, 3.0, 2.0, 2.0, 2.08);
 // Stylised, not photoreal: each layer's pattern and relief pushed (or held) so it reads at riding distance under the golden-hour sun,
 // where a sunlit Portland face sits near white and a scan's own contrast washes out.
-const float RICH_CONTRAST[6] = float[](1.0, 1.7, 1.2, 1.3, 1.3, 1.2);
-const float RICH_RELIEF[6] = float[](1.3, 1.7, 1.1, 1.0, 1.0, 1.0);
+const float RICH_CONTRAST[6] = float[](1.28, 1.76, 1.42, 1.3, 1.53, 1.24);
+const float RICH_RELIEF[6] = float[](1.52, 1.75, 1.34, 1.0, 1.35, 1.14);
 
 // A face's frame: t level along the face, b up it (up the slope of a roof). Anything flatter than 25 degrees (ground, roads, flat roofs)
 // is projected from above with one frame, so neighbouring ground triangles meet without a seam.

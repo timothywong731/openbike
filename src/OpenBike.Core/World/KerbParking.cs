@@ -24,7 +24,7 @@ public static class KerbParking {
         var t = data.Way(runs[k].Way);
         bool rev = runs[k].Rev == 1, town = LondonFrontages.IsRoad(edge) && RoadMarkings.Carriageway(t); // RoadMarks.Kerbed
         var kerb = (rev ? (side < 0 ? t.KerbR : t.KerbL) : (side < 0 ? t.KerbL : t.KerbR)) ?? (town ? "dy" : null);
-        if (kerb is not (null or "bay") || RoadMarkings.Side(t.Bus, side, rev) is not null || RoadMarkings.Side(t.Cycle, side, rev) is not null) return false;
+        if (t.Hw == "cycleway" || RoadMarkings.Side(t.Track, side, rev) is not null || kerb is not (null or "bay") || RoadMarkings.Side(t.Bus, side, rev) is not null || RoadMarkings.Side(t.Cycle, side, rev) is not null) return false;
       }
       return true;
     };

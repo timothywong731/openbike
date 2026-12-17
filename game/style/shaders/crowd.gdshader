@@ -24,5 +24,7 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = texture(skin, UV).rgb;
-	ROUGHNESS = 1.0;
+	ROUGHNESS = 0.78;
+	RIM = 0.18;
+	RIM_TINT = 0.7;
 }

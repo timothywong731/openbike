@@ -5,10 +5,10 @@ namespace OpenBike.Core.World;
 // markings.json (written by worldbuild/markings.py beside graph.json): what road markings and kerbs need from OSM. BNG metres. Sides are
 // the way's own, left/right of its node order (an edge run's Rev says the edge runs against it).
 /// <summary>A carriageway way's marking tags. Kerb sides: "dy" double yellow, "sy" single yellow, "dr" red route, "bay" parking bay.
-/// Bus, Cycle: "left", "right" or "both". Surf: "sett", "flags" or "gravel" (absent: asphalt). GiveWay: the way's ends that give way.</summary>
+/// Bus, Cycle (painted lane), Track (protected cycle lane): "left", "right" or "both". Surf: "sett", "flags" or "gravel" (absent: asphalt). GiveWay: the way's ends that give way.</summary>
 public sealed record WayTags(string Hw = "", int Oneway = 0, int Round = 0, int? Lanes = null, int? Fwd = null, int? Bwd = null, int Nolines = 0,
     string? Bus = null, string? Cycle = null, string? KerbL = null, string? KerbR = null, string? TurnF = null, string? TurnB = null,
-    string? Surf = null, int Red = 0, double[][]? Giveway = null)
+    string? Surf = null, int Red = 0, double[][]? Giveway = null, string? Track = null)
 {
     public static readonly WayTags None = new();
 }

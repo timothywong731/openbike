@@ -1,18 +1,22 @@
 # Art bible
 
-The rules every OpenBike asset is built to. Chapter 1, the light, is [light-and-palette.md](light-and-palette.md); this file is the rest:
-facets, materials, vertex colour, textures, LODs, names and pivots, and how dense the streets are. The target is the 18 concept images
-(faceted low-poly under warm golden-hour light, dense and colourful streets). Delivery plan §3 "Art bible" and "Asset pipeline v2".
-The pipeline that checks these rules is `tools/assets/build_assets.py` (see `tools/assets/README.md`); the reference asset built to the
-whole spec is The Mall's lamp standard (`tools/assets/mall_lamp.py`, section 8).
+OpenBike 1.7 aims for polished stylised 3D. Match the rider’s proportions and material definition, the warm sunlight,
+colours and street detail of the 18 London concepts, and the light settings in [light-and-palette.md](light-and-palette.md).
+Judge silhouettes at riding speed and inspect contact shadows, material transitions and joints in a still at rider height.
+The pipeline that checks exports is `tools/assets/build_assets.py` (see `tools/assets/README.md`).
+The Mall’s lamp standard (`tools/assets/mall_lamp.py`, section 8) is the reference for architectural metalwork.
 
-## 1. Facets
+## 1. Shape and shading
 
-The concept art is flat facets under painterly light. Each face is one flat colour; the gradients in the picture come from the light
-(sun, sky fill, AO, fog), never from smoothing.
-
-- **Flat shading, always.** Every face carries its own normal: export split normals (Blender: shade flat, no auto-smooth, no weighted
-  normals, no custom normals). A curved form is a ring of flat facets, not a smoothed cylinder.
+- **Keep crisp edges at construction joints.** Use split normals for stonework, frames, metal edges and changes of material.
+  Bevel exposed edges that catch sunlight. Smooth continuous organic forms such as limbs, faces, tree crowns and shrub masses.
+  Keep a hard boundary between individual leaf clusters and the bark. Use the rider as the reference for people.
+- **Scale detail by graphics setting.** Keep silhouettes readable on Low. Medium adds scattered grass and leaf grain.
+  High adds folded leaf sprays, foliage shadows and reflections of on-screen scenery on water.
+  Ultra uses denser planting, more sprays, longer pedestrian animation range and finer reflection sampling.
+  Sky reflections, moving ripples and wind-responsive cloth work on all presets where those objects are present.
+- **Preserve authored data.** Tree UVs carry the leaf mask and phase. Colour alpha weights sway.
+  Keep both on export. Street furniture uses UV2 for paint and state. Water and cloth share the weather wind.
 - **No painted gradients across a face.** Colour changes happen at edges. The only gradients in vertex colour are the low-frequency
   occlusion terms of section 3 (contact and cavity), which are bakes of the light, not of the material.
 - **Facet size by how close the asset is seen**, so the faceting reads at the same screen size everywhere:

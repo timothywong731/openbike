@@ -40,7 +40,7 @@ public static class RideLook {
     env.VolumetricFogEnabled = gfx.VolumetricFog; env.VolumetricFogDensity = rig.VolumetricDensity;
     if (rig.VolumetricDensity > 0.01f) env.VolumetricFogAmbientInject = 0.6f; // a fog bank: the sky lights it, or a weak sun leaves it murky
     if (rig.AirAlbedo is { } air) env.VolumetricFogAlbedo = C(air);
-    // a wet road mirrors the street (Forward+ only: the Mobile renderer has no screen-space reflections)
+    // Reflected water traces its own rays against the opaque banks. Rain also reflects on the road.
     env.SsrEnabled = rig.Rain > 0 && renderer == GraphicsPreset.ForwardPlus; env.SsrMaxSteps = 48; env.SsrFadeIn = 0.15f; env.SsrFadeOut = 2f;
     env.SsaoEnabled = gfx.Ssao; env.SsilEnabled = gfx.Ssil; env.GlowEnabled = gfx.Glow;
     env.AdjustmentColorCorrection = Lut();

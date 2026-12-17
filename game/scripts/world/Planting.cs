@@ -136,6 +136,26 @@ internal static class Planting {
         if (BushThinning.Keep(h >> 7, kit.BushDensity) && Cell(e, n, TuftCellM) is var (tx, tz)) // one tuft variant a cell: one batch
           Put(Tufts[Understorey.CellPick(Tufts.Length, tx, tz, h >> 18 & 255, keep: 1)], e, n, new Basis(Vector3.Up, (h >> 3 & 1023) / 1024f * MathF.Tau).Scaled(Vector3.One * (0.5f + (h >> 26 & 31) / 31f * 0.35f)), TuftCellM);
 
+    // Anchor meadow patches to the national grid so streaming a neighbour never reseeds the verge.
+    if (kit.Quality > 0 && Tufts.Length > 0) {
+      int spacing = kit.Quality > WorldDetailLevel.High ? 3 : kit.Quality == WorldDetailLevel.High ? 5 : 8;
+      for (double x = Math.Floor(e0 / spacing) * spacing; x <= e1; x += spacing)
+        for (double z = Math.Floor(n0 / spacing) * spacing; z <= n1; z += spacing) {
+          var seed = TreeSizing.Seed(x, z);
+          double cx = x + (seed & 255) / 256.0 * spacing, cz = z + (seed >> 8 & 255) / 256.0 * spacing;
+          if (!isLand(cx, cz, grass) || !(roads.Near(cx, cz, 18) || walks.Near(cx, cz, 8))) continue;
+          for (int j = 0; j <= kit.Quality; j++) {
+            var h = TreeSizing.Seed(cx + j, cz);
+            double e = cx + (h & 255) / 190.0 - .67, n = cz + (h >> 8 & 255) / 190.0 - .67;
+            if (!inside(e, n) || !isLand(e, n, grass) || !Free(e, n, .24) || walks.Near(e, n, TuftPathM)) continue;
+            var (tx, tz) = Cell(e, n, TuftCellM);
+            var shape = new Vector3(.9f, .34f + (h >> 26 & 31) * .012f, .9f);
+            Put(Tufts[Understorey.CellPick(Tufts.Length, tx, tz, 0, keep: 1)], e, n,
+              new Basis(Vector3.Up, (h >> 16 & 1023) / 1024f * MathF.Tau).Scaled(shape), TuftCellM);
+          }
+        }
+    }
+
     foreach (var (kind, rings) in new[] { veg.Woods, veg.Scrubs, veg.Heaths }.Select((r, k) => (Wild[k], r)))
       if (kit.Urban.Count > 0)
         foreach (var ring in veg.Meeting(rings, e0, n0, e1, n1))
@@ -154,7 +174,7 @@ internal static class Planting {
       var buffer = SceneryBuilder.Packed(list, centre);
       var mesh = kit.Planting.TryGetValue(model, out var m) ? m : kit.Urban[model];
       var range = tuft ? TuftRange : model.StartsWith("hedge") ? HedgeRange : model.EndsWith("-shrub") ? WildRange : BedRange;
-      var shadow = kit.Detail > 0 && model.StartsWith("hedge");
+      var shadow = kit.Detail > 0 && (model.StartsWith("hedge") || kit.Detail == 2 && model.EndsWith("-shrub"));
       steps.Add(p => SceneryBuilder.Multi(p, $"Plant_{model}_{x}_{z}", mesh, buffer, centre, range, shadow, endFade: Fade));
     }
   }

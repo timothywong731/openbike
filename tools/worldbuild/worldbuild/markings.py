@@ -79,13 +79,12 @@ def kerbside(tags, side):
     return None
 
 
-def lane_side(tags, key, oneway):
+def lane_side(tags, key, oneway, value="lane"):
     """'left', 'right', 'both' or None for bus lanes (key 'busway') or cycle lanes (key 'cycleway'), in the way's own direction."""
-    lane = {"busway": ("lane",), "cycleway": ("lane",)}[key]
-    left = tags.get(f"{key}:left") in lane or tags.get(f"{key}:both") in lane
-    right = tags.get(f"{key}:right") in lane or tags.get(f"{key}:both") in lane
-    if tags.get(key) in lane:   # untagged side: the nearside of each direction (UK, left-hand traffic)
-        left, right = True, right or oneway == 0
+    # A specific side overrides a general tag, including "no" and tracks drawn as separate ways.
+    default = tags.get(key)
+    left = tags.get(f"{key}:left", tags.get(f"{key}:both", default)) == value
+    right = tags.get(f"{key}:right", tags.get(f"{key}:both", default if not oneway else None)) == value
     if oneway == -1:
         left, right = right, left
     return "both" if left and right else "left" if left else "right" if right else None
@@ -135,6 +134,8 @@ def way_record(tags):
         rec["bus"] = s
     if s := lane_side(tags, "cycleway", oneway):
         rec["cycle"] = s
+    if s := lane_side(tags, "cycleway", oneway, "track"):
+        rec["track"] = s
     for side, out in (("left", "kerb_l"), ("right", "kerb_r")):
         if k := kerbside(tags, side):
             rec[out] = k
@@ -312,8 +313,8 @@ def build(osm, graph, extent=None, nodes=None):
                 giveway.setdefault(key, []).append([_r(e), _r(nn)])
     out_ways = {}
     for key, (t, rec) in ways.items():
-        if rank(t) < 0 and not rec.get("red") and not rec.get("surf"):
-            continue   # cycleways, pedestrian streets and tracks: only their surface or colour matters
+        if rank(t) < 0 and t["highway"] != "cycleway" and not rec.get("red") and not rec.get("surf"):
+            continue   # other paths only need their surface or colour
         if key in giveway:
             rec["giveway"] = giveway[key]
         out_ways[key] = rec

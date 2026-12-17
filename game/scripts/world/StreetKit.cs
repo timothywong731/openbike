@@ -315,13 +315,15 @@ internal static class StreetKit {
     return copy;
   });
 
-  static Material? TintedMat(Material? m) {
-    if (m is not BaseMaterial3D b || b.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) return m;
+  internal static Material? TintedMat(Material? m, bool timber = false) {
+    if (m is not BaseMaterial3D b || b.AlbedoTexture is not null || b.Transparency != BaseMaterial3D.TransparencyEnum.Disabled) return m;
     var emit = b.EmissionEnabled ? b.EmissionEnergyMultiplier : 0;
-    var key = FormattableString.Invariant($"{b.ResourceName} {b.AlbedoColor} {b.Roughness} {b.Metallic} {b.MetallicSpecular} {b.Emission} {emit}");
+    var key = FormattableString.Invariant($"{timber} {b.ResourceName} {b.AlbedoColor} {b.Roughness} {b.Metallic} {b.MetallicSpecular} {b.Emission} {emit}");
     if (TintedMats.TryGetValue(key, out var made)) return made;
     _propShader ??= GD.Load<Shader>("res://style/shaders/street_prop.gdshader");
     var mat = new ShaderMaterial { Shader = _propShader, ResourceName = b.ResourceName };
+    mat.SetShaderParameter("timber", timber);
+    mat.SetShaderParameter("detail", GD.Load<Texture2D>("res://assets/textures/urban/surface-detail.png"));
     mat.SetShaderParameter("albedo", b.AlbedoColor); mat.SetShaderParameter("roughness", b.Roughness);
     mat.SetShaderParameter("metallic", b.Metallic); mat.SetShaderParameter("specular", b.MetallicSpecular);
     mat.SetShaderParameter("emission", b.Emission); mat.SetShaderParameter("emission_energy", emit);
@@ -402,7 +404,7 @@ internal static class StreetKit {
     using var merged = new ArrayMesh { ResourceName = name };   // the node holds it: freed with the node, not by the GC
     foreach (var (mat, a) in surfaces) {
       merged.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, a);
-      merged.SurfaceSetMaterial(merged.GetSurfaceCount() - 1, mat);
+      merged.SurfaceSetMaterial(merged.GetSurfaceCount() - 1, TintedMat(mat));
     }
     var fade = RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
     parent.AddChild(new MeshInstance3D { Name = name, Mesh = merged, Position = centre,
