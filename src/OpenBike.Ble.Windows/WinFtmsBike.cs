@@ -22,6 +22,9 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
   GattSession? _session;
   GattDeviceService? _ftms, _cps;
   GattCharacteristic? _data, _cp, _status, _cpsMeas;
+  GattDeviceService? _wattbike;
+  GattCharacteristic? _shifter;
+  volatile WattbikeButtons? _buttons;
   TaskCompletionSource<ControlPointResponse>? _pending;
   byte _pendingOp;
   double _balance = double.NaN; // latest CPS left-balance %, NaN = none
@@ -39,6 +42,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
   public BikeLimits Limits { get; private set; } = new();
   public event Action<BikeReading>? Reading;
   public event Action<LinkState>? StateChanged;
+  public BikeButton? ReadButton() => _buttons?.Read();
 
   /// <summary>Atomic with the drop handler: publishes Connected only if no drop landed since the attach began.</summary>
   bool TryPublishConnected() {
@@ -113,6 +117,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
         }
 
         await TakeControlAsync(ct); // also resends the last grade / target power
+        await AttachButtonsAsync(_dev, cached, ct);
         if (!TryPublishConnected()) throw new IOException("Link dropped during attach.");
         _useCache = true;
         DiagLog.Write($"{_tag} attach success in {Stopwatch.GetElapsedTime(t0).TotalMilliseconds:F0}ms");
@@ -122,6 +127,26 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
         if (!_stale && _useCache) { _useCache = false; DiagLog.Write($"{_tag} failed on a live link: next attach discovers uncached"); } // e.g. a stale GATT cache
         _stale = true; Detach(); Set(LinkState.Disconnected); throw; }
     } finally { _gate.Release(); }
+  }
+
+  async Task AttachButtonsAsync(BluetoothLEDevice dev, bool cached, CancellationToken ct) {
+    try {
+      if (!dev.Name.StartsWith("Wattbike", StringComparison.OrdinalIgnoreCase)) return;
+      _wattbike = await WinGatt.GetServiceAsync(dev, GattIds.Wattbike, cached, ct, _tag);
+      if (_wattbike is null) return;
+      _shifter = await WinGatt.GetCharAsync(_wattbike, GattIds.WattbikeNotify, _tag, cached);
+      if (_shifter is null) return;
+      _shifter.ValueChanged += OnShifter;
+      await WinGatt.SubscribeAsync(_shifter, indicate: false, _tag);
+      _buttons = new WattbikeButtons();
+    } catch (Exception e) when (!ct.IsCancellationRequested) {
+      DiagLog.Write($"{_tag} optional Wattbike buttons unavailable: {e.Message}");
+    }
+  }
+
+  void OnShifter(GattCharacteristic sender, GattValueChangedEventArgs e) {
+    var buttons = _buttons;
+    if (sender == _shifter && !_stale) buttons?.Receive(WinGatt.Bytes(e.CharacteristicValue), Environment.TickCount64);
   }
 
   async Task<BikeLimits> ReadLimitsAsync(GattDeviceService ftms) {
@@ -205,6 +230,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
       bool wasConnected;
       lock (_stateLock) { _stale = true; wasConnected = _state == LinkState.Connected; if (wasConnected) _state = LinkState.Disconnected; }
       _gap.Dropped(); Interlocked.Exchange(ref _osUpTs, 0);
+      _buttons = null;
       DiagLog.Write($"{_tag} link dropped (wasConnected={wasConnected})");
       if (wasConnected) StateChanged?.Invoke(LinkState.Disconnected); // the OS keeps retrying; objects are kept
     } else {
@@ -216,6 +242,9 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
 
   /// <summary>Drops the service objects only; the device and session stay.</summary>
   void Detach() {
+    _buttons = null;
+    if (_shifter is not null) _shifter.ValueChanged -= OnShifter;
+    _wattbike?.Dispose(); _shifter = null; _wattbike = null;
     if (_data is not null) _data.ValueChanged -= OnData;
     if (_cp is not null) _cp.ValueChanged -= OnControlPoint;
     if (_status is not null) _status.ValueChanged -= OnStatus;

@@ -48,7 +48,11 @@
 | In a workout: E, Tab, - and + | ERG on or off, skip the block, intensity down or up 5% (in the ramp test ERG stays on and Tab skips only the warm-up) |
 | Simulated bike: Up, Shift+Up, Shift+Down | Power +10 W, +50 W, −50 W (it starts at 150 W; while a junction prompt shows, Up picks straight on) |
 
-Move the mouse or tap the screen to bring up the action bar, which has the same controls as buttons. On a Wattbike Atom, the bike's own shifters change gear in free rides, races and workouts with ERG off; in ERG (on by default in workouts, always on in the ramp test) the trainer holds the target power whatever the gear.
+Move the mouse or tap the screen to bring up the action bar, which has the same controls as buttons.
+
+**Wattbike Atom.** When the junction cards appear, tap **left Up** for the next turn or **left Down** for the previous one. You'll take the turn with the orange name pill. In Roam, press the **left red button** to make that card's destination your goal for later junctions. Turns stay locked in races. If the shifter is asleep, tap once to wake it.
+
+The right shifter changes gear in free rides, races and workouts with ERG off. In ERG (on by default in workouts, always on in the ramp test) the trainer holds the target power whatever the gear.
 
 ## Uploading rides
 

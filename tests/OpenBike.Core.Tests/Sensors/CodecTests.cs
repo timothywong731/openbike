@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenBike.Core.Devices;
 using OpenBike.Core.Sensors;
 
 namespace OpenBike.Core.Tests.Sensors;
@@ -18,6 +19,31 @@ static class Fixture {
 
 public class CodecTests {
   static byte[] H(string hex) => Convert.FromHexString(hex);
+
+  [Fact] public void AtomLeftShifter_OncePerPress() {
+    var buttons = new WattbikeButtons();
+    buttons.Receive(H("4503C90404000000000000000000000000000000"), 0);
+    buttons.Receive(H("4603C90404000000000000000000000000000000"), 1500);
+    buttons.Receive(H("4703C90404000000000000000000000000000000"), 1800);
+    buttons.Receive(H("4803C90204000000000000000000000000000000"), 1900);
+    buttons.Receive(H("4303C90104000000000000000000000000000000"), 2000);
+    Assert.Equal(BikeButton.Up, buttons.Read());
+    Assert.Equal(BikeButton.Up, buttons.Read());
+    Assert.Equal(BikeButton.Down, buttons.Read());
+    Assert.Equal(BikeButton.Action, buttons.Read());
+    Assert.Null(buttons.Read());
+  }
+
+  [Fact] public void AtomLeftShifter_IgnoresOtherFrames() {
+    var buttons = new WattbikeButtons();
+    buttons.Receive(H("4503C904"), 0);
+    buttons.Receive(H("4503C90804000000000000000000000000000000"), 500);
+    buttons.Receive(H("3203C40401000000000000000000000000000000"), 1000);
+    buttons.Receive(H("3303CE0101000000000000000000000000000000"), 1500);
+    buttons.Receive(H("4D03C30402000000000000000000000000000000"), 2000);
+    buttons.Receive(H("4E03B60C00000000000000000000000000000000"), 2500);
+    Assert.Null(buttons.Read());
+  }
 
   [Fact] public void IndoorBikeData_RealAtomFrame() {
     var d = FtmsCodec.ParseIndoorBikeData(H("4400750341001200"));
