@@ -14,4 +14,6 @@ public static class GattIds {
   public static readonly Guid CyclingPowerMeasurement = FromShort(0x2A63);
   public static readonly Guid HeartRate = FromShort(0x180D);
   public static readonly Guid HeartRateMeasurement = FromShort(0x2A37);
+  public static readonly Guid Wattbike = new("b4cc1223-bc02-4cae-adb9-1217ad2860d1");
+  public static readonly Guid WattbikeNotify = new("b4cc1224-bc02-4cae-adb9-1217ad2860d1");
 }

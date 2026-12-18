@@ -1,4 +1,5 @@
 using Godot;
+using OpenBike.Core.Devices;
 using OpenBike.Core.World;
 
 namespace OpenBike;
@@ -96,6 +97,16 @@ public partial class JunctionPrompt : PanelContainer {
     AudioDirector.I?.PlaySting("ui_click", Ui.UiDb);
     Pick(choice);
     return true;
+  }
+
+  internal void Press(BikeButton button) {
+    if (_shown is not { Locked: false, Options.Count: > 0 } view) return;
+    if (button == BikeButton.Action) {
+      if (!_cursor.Roaming) return;
+      PickCard(view.Options.First(o => o.Selected).Choice);
+    } else if (_cursor.StepTurn(next: button == BikeButton.Up)) Refresh();
+    else return;
+    Ui.Sfx("ui_click");
   }
 
   void Pick(TurnChoice c) { _cursor.Choose(c); Refresh(); }

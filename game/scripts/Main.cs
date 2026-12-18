@@ -494,6 +494,8 @@ public partial class Main : Control {
   public override void _Process(double delta) {
     while (App.I.Notices.TryDequeue(out var n)) Toast(n.Text, n.Error);
     var sim = App.I.Settings.UseSimulatedBike;
+    while (App.I.Bike?.ReadButton() is { } button)
+      if (!sim && _pause is null && _raceDialog is null && _rampDialog is null) _ride?.HandleBikeButton(button);
     _bikeDot.Set(sim ? Ui.Ok : App.I.BikeSlot is { } b ? Ui.LinkColor(b.State) : Ui.Idle);
     _hrDot.Set(sim ? Ui.Ok : App.I.HrSlot is { } h ? Ui.LinkColor(h.State) : Ui.Idle);
     if (_roamBtn.Disabled && App.I.Ranking is { Reachable.Count: > 0 }) FillRoam();

@@ -118,6 +118,19 @@ public class NetworkCursorTests
         Assert.Equal(1100, c.RouteProgressM, 9);
     }
 
+    [Fact] public void StepTurn_RequiresAnUnlockedJunction()
+    {
+        var c = Cursor();
+        Assert.False(c.StepTurn(next: true));
+        c.Advance(850);
+        Assert.True(c.StepTurn(next: false));
+        Assert.Equal(TurnChoice.Straight, c.Prompt!.Default);
+        var race = Cursor(locked: true);
+        race.Advance(850);
+        Assert.False(race.StepTurn(next: true));
+        Assert.Null(race.Chosen);
+    }
+
     [Fact] public void Choose_BeyondPromptRange_IsNotApplied()
     {
         var c = Cursor();
