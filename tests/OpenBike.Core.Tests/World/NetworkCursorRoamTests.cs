@@ -67,6 +67,25 @@ public class NetworkCursorRoamTests
         Assert.Null(c.Goal); Assert.Null(c.GoalDistanceM);
     }
 
+    [Fact] public void StepTurn_CyclesOfferedWaysWithoutChangingGoalUntilCardPick()
+    {
+        var c = Roam("j1j2", 1, 50);
+        Assert.Equal(TurnChoice.Straight, c.Prompt!.Default);
+        Assert.True(c.StepTurn(next: true));
+        Assert.Equal(TurnChoice.Right, c.Prompt!.Default);
+        c.StepTurn(next: true);
+        Assert.Equal(TurnChoice.Left, c.Prompt!.Default);
+        c.StepTurn(next: false);
+        Assert.Equal(TurnChoice.Right, c.Prompt!.Default);
+        Assert.Null(c.Goal);
+        c.StepTurn(next: true);
+        var p = c.Prompt!;
+        c.Choose(p.Default, p.Options.First().Cards.First().Destination.Id);
+        Assert.Equal("lane", c.Goal!.Id);
+        c.Advance(60);
+        Assert.Equal("j2e", c.EdgeId);
+    }
+
     [Fact] public void Roam_CardPick_SetsWayAndGoal()
     {
         var c = Roam("dj1", 1, 350); // J1 50 m ahead

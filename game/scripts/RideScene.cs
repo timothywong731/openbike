@@ -618,6 +618,10 @@ public partial class RideScene : Node3D {
     }
     var shot = _hudShot; _hudShot = null;
     GD.Print("[junction-check] prompt: " + State());
+    foreach (var button in new[] { BikeButton.Up, BikeButton.Down, BikeButton.Action }) {
+      HandleBikeButton(button);
+      GD.Print($"[junction-check] bike {button} goal {_session!.Cursor.Goal?.Id ?? "-"} -> " + State());
+    }
     await Key(Godot.Key.Left); GD.Print("[junction-check] key Left -> " + State());
     await Tap(TurnChoice.Straight); GD.Print("[junction-check] tap straight-on -> " + State());
     await Tap(TurnChoice.Left); GD.Print("[junction-check] tap left (the same pooled button as before) -> " + State());
@@ -625,8 +629,8 @@ public partial class RideScene : Node3D {
     if (_session!.Cursor.Roaming) { // roam: tap a card (the first way with one), which sets the goal
       foreach (var c in Enum.GetValues<TurnChoice>()) {
         var k = _hud!.Junction!.CardFor(c, 0);
-        if (!k.Visible) continue;
-        var id = _session.Cursor.Prompt!.Options.First(o => o.Choice == c).Cards[0].Destination.Id;
+        if (!k.Visible || _session.Cursor.Prompt!.Options.First(o => o.Choice == c).Cards.FirstOrDefault() is not { } card) continue;
+        var id = card.Destination.Id;
         var at = GetViewport().GetFinalTransform() * k.GetGlobalRect().GetCenter();
         foreach (var down in new[] { true, false }) { Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = down, Position = at, GlobalPosition = at }); await Frames(2); }
         GD.Print($"[junction-check] card {id} -> goal {_session.Cursor.Goal?.Id}"); break;
@@ -663,6 +667,8 @@ public partial class RideScene : Node3D {
     _cam.LookAt(at, Vector3.Up);
     _yaw = _cam.Rotation.Y; _pitch = _cam.Rotation.X;
   }
+
+  internal void HandleBikeButton(BikeButton button) => _hud?.Junction?.Press(button);
 
   public override void _UnhandledInput(InputEvent e) {
     // Screenshot: F12, or Print Screen when Windows passes it on (only its release arrives, if anything does)

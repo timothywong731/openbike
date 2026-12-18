@@ -135,6 +135,17 @@ public sealed class NetworkCursor
             }
     }
 
+    /// <summary>Cycle the offered turns without changing the Roam goal. Picking the card sets the goal separately.</summary>
+    public bool StepTurn(bool next)
+    {
+        if (_locked || NextJunction() is not { } j) return false;
+        int current = j.Ways.IndexOf(Pick(j.St, j.Node, j.Ways));
+        int count = j.Ways.Count;
+        int index = (current + (next ? 1 : -1) + count) % count;
+        (_st.Pick, _st.PickNode) = (j.Ways[index].Choice, j.Node);
+        return true;
+    }
+
     public JunctionPrompt? Prompt
     {
         get
