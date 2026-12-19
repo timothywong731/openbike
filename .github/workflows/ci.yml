@@ -43,8 +43,10 @@ jobs:
           if ($LASTEXITCODE -or $out -match 'has the following vulnerable packages') { throw 'vulnerable NuGet packages (above)' }
       - name: "Build (SAST gate: .NET security analyzers are errors, Directory.Build.props)"
         run: dotnet build OpenBike.sln --no-restore
-      - name: Test
-        run: dotnet test OpenBike.sln --no-build
+      - name: Test with line coverage
+        run: dotnet test OpenBike.sln --no-build --collect:"XPlat Code Coverage" --results-directory build/coverage
+      - name: Require 95% Core line coverage and report Windows separately
+        run: ./.github/check-coverage.ps1
       - name: Licence gate (every NuGet package the game ships)
         shell: pwsh
         run: ./.github/check-licences.ps1
