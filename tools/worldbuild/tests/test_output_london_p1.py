@@ -77,7 +77,8 @@ def test_edges_are_2m_dense_and_gentle(graph):
 NEW_RIDES = {"palace-limehouse": (16000, 24000), "palace-tottenham-court-road": (5000, 9500), "chelsea-bridge-palace": (9000, 16000),
              "acton-kew-bridge": (7000, 12000), "acton-hammersmith": (11000, 18000),
              # 1.6.2
-             "chelsea-bridge-westminster": (6000, 11000), "chelsea-bridge-knightsbridge": (3500, 7500), "south-bank-bank": (4000, 9000)}
+             "chelsea-bridge-westminster": (6000, 11000), "chelsea-bridge-knightsbridge": (3500, 7500), "south-bank-bank": (4000, 9000),
+             "blackfriars-underpass": (7900, 8200)}
 OWNER_PINS = {
     "palace-limehouse": [(51.5020481, -0.1401028), (51.5010008, -0.1242413), (51.5094137, -0.0740904), (51.5096783, -0.0369437)],
     "palace-tottenham-court-road": [(51.5019628, -0.1400951), (51.5013187, -0.1298613), (51.5112474, -0.1284045), (51.5164681, -0.1304009)],
@@ -89,6 +90,7 @@ OWNER_PINS = {
     "chelsea-bridge-knightsbridge": [(51.4830437, -0.1495443), (51.4918994, -0.1574326), (51.501695, -0.1603545)],
     "south-bank-bank": [(51.5048789, -0.1136318), (51.5071356, -0.1044241), (51.5049044, -0.0957427), (51.5063624, -0.0883707),
                         (51.5107868, -0.0867134), (51.5133626, -0.0888814)],
+    "blackfriars-underpass": [(51.51107, -0.10442), (51.51138, -0.099), (51.51165, -0.0915), (51.5061654, -0.0882957)],
 }
 
 
@@ -152,11 +154,12 @@ OWNER_STREETS = {
     "chelsea-bridge-knightsbridge": ["Chelsea Bridge", "Chelsea Bridge Road", "Lower Sloane Street", "Sloane Square", "Sloane Street"],
     "south-bank-bank": ["Stamford Street", "Southwark Street", "Borough High Street", "London Bridge",
                         "King William Street"],
+    "blackfriars-underpass": ["Victoria Embankment", "Blackfriars Underpass", "Castle Baynard Street", "Cannon Street", "London Bridge"],
 }
 
 
 @pytest.mark.parametrize("rid", OWNER_STREETS)
-def test_the_162_rides_take_the_owners_streets_in_order(graph, routes, rid):
+def test_rides_take_the_owners_streets_in_order(graph, routes, rid):
     names = {e["id"]: e["roadName"] for e in graph["edges"]}
     r = {r["id"]: r for r in routes}[rid]
     ridden = [names[s["edge"]] for s in r["segments"]]

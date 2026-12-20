@@ -55,7 +55,10 @@ def cost(tags, allow=(), avoid=()):
     """Metre weight of a way for a cycle, or None where cycles may not ride. `allow`: names opened by the ride's config whatever
     their access tags (a commented exception: the owner named them); `avoid`: names the rides keep off."""
     hw = tags.get("highway", "")
-    if hw not in COST or tags.get("area") == "yes" or underground(tags) or tags.get("indoor") == "yes" or tags.get("name") in avoid:
+    # Only this signed cycle tunnel has a model and a checked below-ground profile.
+    if underground(tags) and not (tags.get("name") == "Castle Baynard Street" and tags.get("bicycle") == "designated"):
+        return None
+    if hw not in COST or tags.get("area") == "yes" or tags.get("indoor") == "yes" or tags.get("name") in avoid:
         return None
     if tags.get("name") in allow:
         return COST[hw]
