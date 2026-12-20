@@ -10,6 +10,7 @@ public class DisconnectedConnectorTests
         await using var bike = new WinFtmsBike(0);
         Assert.Equal(new BikeLimits(), bike.Limits);
         Assert.Null(bike.ReadButton());
+        Assert.Null(bike.Gear);
         Assert.False(await bike.SetGradeAsync(5, CancellationToken.None));
         Assert.False(await bike.SetTargetPowerAsync(200, CancellationToken.None));
         Assert.False(await bike.SetGradeAsync(double.NaN, CancellationToken.None));

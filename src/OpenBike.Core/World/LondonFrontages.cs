@@ -162,7 +162,28 @@ public sealed class LondonFrontages
             pavement = Math.Max(pavement, ground(e + along * outN, n - along * outE));
         }
         // Clear the flags and mapped paths without suspending a doorway over a steep cross street.
-        return Math.Clamp(Math.Min(centre + .45, pavement + .07), building.BaseH - .5, building.BaseH + Math.Min(5, building.HeightM * .35));
+        return Math.Clamp(Math.Min(centre + .45, pavement + .07), building.BaseH - .5, HighestThreshold(building));
+    }
+
+    static double HighestThreshold(Building b) => b.BaseH + Math.Min(b.HeightM * .5, Math.Max(0, b.HeightM - 3));
+
+    // A retaining wall or a building below a bridge can have its roof below the street.
+    // Keep the solid shell there instead of cutting in a buried doorway.
+    public static bool CanFitDoors(Building b, LondonWall wall, Func<double, double, double> ground, double threshold, out bool stepped)
+    {
+        stepped = false;
+        double width = wall.Width / wall.Count;
+        for (int i = 0; i < wall.Count; i++)
+        {
+            double shift = (i + .5 - wall.Count * .5) * width;
+            double e = wall.East + .35 * wall.OutEast + shift * wall.OutNorth;
+            double n = wall.North + .35 * wall.OutNorth - shift * wall.OutEast;
+            var level = ground(e, n);
+            if (level > HighestThreshold(b) + .15) return false;
+            // A single continuous shopfront would bury the uphill end. Fit separate bays instead.
+            if (level > threshold + .2) stepped = true;
+        }
+        return true;
     }
 
     static bool IsParkFrontage(string id) =>

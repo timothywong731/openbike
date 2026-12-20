@@ -5,6 +5,20 @@ namespace OpenBike.Core.Tests.World;
 
 public class LondonFrontageTests
 {
+    [Theory]
+    [InlineData("osm-1322140", LondonBay.BrickRetail)]
+    [InlineData("osm-1065790883", LondonBay.BalconyRetail)]
+    [InlineData("osm-112660656", LondonBay.CurtainWall)]
+    [InlineData("osm-268111722", LondonBay.StoneArch)]
+    [InlineData("osm-350425942", LondonBay.BrickRetail)]
+    [InlineData("osm-26996750", LondonBay.CurtainWall)]
+    [InlineData("osm-3115658", LondonBay.StoneArch)]
+    public void NamedFrontsOverrideTheStreetDefault(string id, LondonBay bay)
+    {
+        var b = new Building(id, "", [[-10,-8],[0,-8],[0,4],[-10,4]], 24, 15, "brick");
+        Assert.Equal(bay, Assert.Single(Site().Walls(b)).Bay);
+    }
+
     static LondonFrontages Site(string road = "baker-street") =>
         new([new GraphEdge(road, "Baker Street", "a", "b", [
             new(8, -8, 24, 0, 0, 0, road, 0, 1), new(8, -2, 24, 0, 0, 0, road, 6, 1), new(8, 4, 24, 0, 0, 0, road, 12, 1)
@@ -18,8 +32,15 @@ public class LondonFrontageTests
         double Foot(double north) => LondonFrontages.Threshold(building, Hill, 0, north, 1, 0, 4);
         Assert.Equal(25.225, Foot(0), 5);
         Assert.Equal(25.625, Foot(4), 5);
-        Assert.Equal(27.5, Foot(50), 5); // keep the building below its surveyed roof
+        Assert.Equal(29, Foot(50), 5); // keep the building below its surveyed roof
         Assert.Equal(25.45, LondonFrontages.Threshold(building, Hill, 0, 0, 1, 0, 32), 5);
+        var wall = new LondonWall(0, LondonBay.Townhouse, 0, 0, 1, 0, 12, 3);
+        Assert.True(LondonFrontages.CanFitDoors(building, wall, Hill, 25, out var stepped));
+        Assert.True(stepped);
+        Assert.True(LondonFrontages.CanFitDoors(building, wall, Hill, 25.4, out stepped));
+        Assert.False(stepped);
+        Assert.False(LondonFrontages.CanFitDoors(building, wall, (_, n) => n > 3 ? 35 : 25, 25, out _));
+        Assert.Equal(25, LondonFrontages.Threshold(building with { HeightM = 4 }, (_, _) => 30, 0, 0, 1, 0, 5));
     }
 
     [Theory]

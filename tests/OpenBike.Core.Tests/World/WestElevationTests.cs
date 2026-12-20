@@ -75,6 +75,18 @@ public class WestElevationTests
         Assert.Null(WestElevation.StreetFront(b, wall, new(street, Shop: "pub"), Vector3.Zero, 14));
     }
 
+    [Fact] public void ChiswickStoreKeepsItsEntranceAndSignsOnRaisedPaving()
+    {
+        var b = new Building("osm-1237806831", "B&Q", [[519260.6,178524.2], [519300.6,178524.2],
+            [519300.6,178555], [519260.6,178555]], 4, 9, "modern");
+        var faces = WestElevation.Trade(b, null, new(519280,178524), (_,_) => 5, new LondonFrontages([]), 1, (_,_,_) => true).ToArray();
+        Assert.Equal(4, faces.Length);
+        var sign = Assert.Single(faces[0].Front.Signs);
+        Assert.Equal("B&Q", sign.Name);
+        Assert.Empty(faces[2].Front.Signs);
+        CheckMesh(faces[0].Front.Mesh);
+    }
+
     [Fact]
     public void FrontGardensLeaveTheDoorPathOpenAndRespectBlockedPlots()
     {

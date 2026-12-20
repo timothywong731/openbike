@@ -95,6 +95,7 @@ internal sealed class FrontageDressing : IDisposable {
         if (!kit._meshes.ContainsKey(wall.Bay)) continue;
         var top = b.BaseH + (wall.Height ?? b.HeightM);
         var baseH = LondonFrontages.Threshold(b, frontageHeight, wall.East, wall.North, wall.OutEast, wall.OutNorth, wall.Width);
+        if (!LondonFrontages.CanFitDoors(b, wall, frontageHeight, baseH, out var stepped)) continue;
         var height = top - baseH;
         var p = WorldFrame.ToLocal(wall.East, wall.North, baseH, world.Origin.E, world.Origin.N);
         var origin = new Vector3(p.X, p.Y, p.Z);
@@ -112,7 +113,7 @@ internal sealed class FrontageDressing : IDisposable {
             _planted.Add([tree, tree], 0);
           }
         }
-        if (WestElevation.StreetFront(b, wall, kit.Facades.Tags(b.Id), p, (float)height) is { } local) {
+        if (!stepped && WestElevation.StreetFront(b, wall, kit.Facades.Tags(b.Id), p, (float)height) is { } local) {
           _locals.Add(local);
           (fitted ??= []).Add(wall.Index);
           continue;

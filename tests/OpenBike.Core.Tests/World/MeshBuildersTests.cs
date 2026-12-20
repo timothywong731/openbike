@@ -5,6 +5,19 @@ namespace OpenBike.Core.Tests.World;
 
 public class MeshBuildersTests
 {
+    [Fact] public void SlopedPavementAndClosedPlinthKeepTheirOwnVerticesWhenMerged()
+    {
+        var strip = MeshBuilders.PavementQuad(Vector3.Zero, Vector3.UnitX, new(0, .1f, 2), new(1, .1f, 2), 0, 1, 0, 2);
+        var plinth = MeshBuilders.Extrude([new(0,0), new(1,0), new(1,1), new(0,1)], -1, 1, bottom: true);
+        var mesh = MeshBuilders.Merge([strip, plinth]);
+        Assert.Equal(6, strip.Indices.Length);
+        Assert.Equal(36, plinth.Indices.Length);
+        Assert.Equal(strip.Indices.Concat(plinth.Indices.Select(i => i + 4)), mesh.Indices);
+        Assert.Equal(strip.Uvs.Concat(plinth.Uvs), mesh.Uvs);
+        Assert.Equal(.1f, mesh.Positions[7]);
+        Assert.Equal(-1, mesh.Normals[^2]);
+    }
+
     // n points on a square of side 100 m, clockwise seen from above (north = -Z): east along the north edge first.
     static List<Vector3> Square(int n, bool clockwise = true)
     {

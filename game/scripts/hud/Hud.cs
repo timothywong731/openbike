@@ -291,7 +291,9 @@ public partial class Hud : Control {
   }
 
   void UpdateRoam(RoamState r) {
-    var text = r is { GoalName: { } g, GoalDistanceM: { } d } ? $"→ {g} · {(d / 1000).ToString("0.0", Inv)} km" : $"Roam from {r.FromName}";
+    var text = r is { GoalName: { } g, GoalDistanceM: { } d }
+      ? d < 1000 ? $"→ {g} · {Math.Ceiling(d)} m" : $"→ {g} · {(d / 1000).ToString("0.0", Inv)} km"
+      : $"Roam from {r.FromName}";
     if (text != _route.Text) _route.Text = text;
     if (r.ArrivedName is { } a && a != _lArrived) { Toast($"Arrived: {a}", Ui.Orange, 4); Ui.Sfx("banner_pop"); }
     _lArrived = r.ArrivedName;

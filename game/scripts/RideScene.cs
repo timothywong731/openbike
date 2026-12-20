@@ -29,7 +29,7 @@ public sealed record RaceSetup(int Laps, LapEffort? Opponent, string Label, int 
 //   Lap ghosts follow the settings (--settings-path).
 //   --workout <id>: ride that workout (App's library id, e.g. vo2-5x3, ramp-test). With it, --hud-shot fires --hud-wait <s> (default 1.5,
 //   for fades) after workout time --hud-at <s> (default 0); --hud-pause stops pedalling there first and shoots the paused banner.
-//   --input-check: through the input pipeline, clicks the ERG tile (ramp: End), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2),
+//   --input-check: presses the bike's right red twice and left red once, clicks the ERG tile (ramp: End), then sends Tab, Tab, Enter, Space, Page Down, -, Page Up, = (x2),
 //   then clicks the screenshot tile; prints the state after each, saves the --hud-shot if given, quits.
 //   Workout hotkeys: Tab = skip block (ramp test: warm-up only), Page Up/Down or +/- = intensity +/-5 %. Ignored once complete.
 //   Network (App's --route <id>, --legacy-world): Left/Up/Right (Down: U-turn) pick the way at a junction while its prompt shows (then Up
