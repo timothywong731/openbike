@@ -250,7 +250,8 @@ def test_palace_limehouse_meets_the_w5_targets():
     # 15 models after on 8.7 built km. The 1.4 world rebuild keeps CLIPPED_KEEP's seven Cable Street and Shadwell buildings
     # (St Mary's and Cable Street Studios among them): 20 named and 111 local of 454, 18 models.
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 454 -> 466
-    assert r.near30.total == 466 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # The new split on Victoria Embankment brings osm-1467972278 within 30 m here and on royal-exchange.
+    assert r.near30.total == 467 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists() or "palace-tottenham-court-road" not in (REAL / "routes.json").read_text(encoding="utf-8"),
@@ -272,7 +273,7 @@ LM_BASELINE = {   # 1.4 footprint infill: every route gains the OS OpenMap Local
     # (372, 724), (874, 1326), (264, 484))
     "regents-park-outer-circle": (22, 69), "hyde-park-loop": (13, 32), "regents-hyde-park": (132, 230),
     "hyde-park-corner-charing-cross": (4, 10), "ealing-broadway-trafalgar-square": (538, 927),
-    "trafalgar-three-parks": (245, 427), "canary-wharf": (507, 757), "royal-exchange": (532, 833),
+    "trafalgar-three-parks": (245, 427), "canary-wharf": (507, 757), "royal-exchange": (532, 834),
     "blackfriars": (142, 244), "tower-bridge": (232, 342), "albert-hall": (487, 797), "richmond": (376, 692),
     "barnes": (375, 730), "albert-bridge": (881, 1342), "inner-circle": (266, 489)}
 # 1.6.2: tower-bridge 343 -> 342 at 30 m: south-bank-bank rides London Bridge, so OSM way 658688686 (a one-level footprint under its

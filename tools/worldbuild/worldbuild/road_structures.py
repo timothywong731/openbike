@@ -688,11 +688,20 @@ def build_layer(area, wd, raw, log=print):
                 if pnt.geom_type == "Point":
                     hits.append((int(np.argmin(np.hypot(*(xy - (pnt.x, pnt.y)).T))), "railway" if t.get("railway") else "road",
                                  over["lines"][i]))
-        for a, b in _runs([is_tunnel(t) for t in tags], 2, 1):
-            hits.append(((a + b) // 2, "railway", None))
         taken = np.zeros(n, bool)
+        for a, b in _runs([is_tunnel(t) for t in tags], 2, 1):
+            if e["roadName"] == "Castle Baynard Street":
+                # The DSM sees the buildings above this tunnel. Use both mapped portals and a level roof above the highest point.
+                soffit = float(h[a:b].max()) + 4.2
+                out["spans"].append({"id": f"{e['id']}:t{a}", "edge": e["id"], "line": _polyline(xy, h, a, b),
+                                     "top": _r(soffit + 1), "soffit": _r(soffit), "walls": w / 2 + 1.5, "reach": w / 2 + 4,
+                                     "over": "tunnel", "parapet": "concrete"})
+                taken[a:b] = True
+            else:
+                hits.append(((a + b) // 2, "railway", None))
         for k, kind, way in hits:
-            if taken[k] or on_deck[k] or modelled[k]:
+            # Both north spans are already part of the Blackfriars bridge and station models.
+            if taken[k] or on_deck[k] or modelled[k] or e["roadName"] == "Blackfriars Underpass":
                 continue   # (modelled: the structure over the road is a heritage bridge model, whose arch spans it: 1.6.4 bridges-ridden)
             gap = r["surf"] - h
             if not np.isfinite(gap[k]) or gap[k] < SPAN_CLEAR_M:

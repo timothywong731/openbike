@@ -119,6 +119,15 @@ def test_layer_keeps_the_lane_rule():
 
 
 @pytest.mark.skipif(not (OUT / "road_structures.json").exists(), reason="london_p1 not built")
+def test_castle_baynard_span_covers_the_mapped_tunnel():
+    d = json.loads((OUT / "road_structures.json").read_text(encoding="utf-8"))
+    span, = [s for s in d["spans"] if s["edge"] == "castle-baynard-street"]
+    assert span["over"] == "tunnel"
+    assert span["line"][0][0] == pytest.approx(531847, abs=2)
+    assert span["line"][-1][0] == pytest.approx(532151, abs=2)
+
+
+@pytest.mark.skipif(not (OUT / "road_structures.json").exists(), reason="london_p1 not built")
 def test_no_generic_span_under_a_bridge_model():
     """1.6.4 bridges-ridden: a heritage bridge model's arch spans the road under it (Waterloo Bridge's north arch over the Embankment),
     so the layer draws no generic structure over the road there."""
