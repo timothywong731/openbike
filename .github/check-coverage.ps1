@@ -7,6 +7,8 @@ foreach ($file in Get-ChildItem $Results -Recurse -Filter coverage.cobertura.xml
   foreach ($package in $report.packages.package) {
     $hits = $lines[$package.name]
     foreach ($class in $package.classes.class) {
+      # Count authored source only. The SDK emits its own regular expression implementations.
+      if ($class.filename -like '*.g.cs') { continue }
       $path = Join-Path $report.sources.source $class.filename
       foreach ($line in $class.lines.line) {
         $key = "$path#$($line.number)"
@@ -30,3 +32,4 @@ foreach ($name in 'OpenBike.Ble.Windows', 'OpenBike.Core') {
   }
 }
 'Combined: {0}/{1} lines ({2:P3})' -f $allCovered, $allTotal, ($allCovered / $allTotal)
+if ($allCovered * 100 -lt 95 * $allTotal) { throw 'Combined .NET unit test line coverage is below 95%' }
