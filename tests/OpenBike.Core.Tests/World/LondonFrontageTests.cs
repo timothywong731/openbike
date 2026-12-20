@@ -10,6 +10,18 @@ public class LondonFrontageTests
             new(8, -8, 24, 0, 0, 0, road, 0, 1), new(8, -2, 24, 0, 0, 0, road, 6, 1), new(8, 4, 24, 0, 0, 0, road, 12, 1)
         ], 12, 9)]);
 
+    [Fact]
+    public void ThresholdTracksEachBaysUphillEdgeAndLimitsTheLiftOnSteepBanks()
+    {
+        var building = new Building("terrace", "", [], 24, 10, "brick");
+        static double Hill(double e, double n) => e > 0 ? 25 + n * .1 : 24;
+        double Foot(double north) => LondonFrontages.Threshold(building, Hill, 0, north, 1, 0, 4);
+        Assert.Equal(25.225, Foot(0), 5);
+        Assert.Equal(25.625, Foot(4), 5);
+        Assert.Equal(27.5, Foot(50), 5); // keep the building below its surveyed roof
+        Assert.Equal(25.45, LondonFrontages.Threshold(building, Hill, 0, 0, 1, 0, 32), 5);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
