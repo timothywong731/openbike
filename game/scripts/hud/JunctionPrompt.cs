@@ -23,7 +23,6 @@ public partial class JunctionPrompt : PanelContainer {
   readonly HBoxContainer _ways;
   readonly CameoCard.Square[] _cards = new CameoCard.Square[4];
   readonly Button[] _buttons = new Button[4]; readonly Label[] _kms = new Label[4]; readonly int[] _style = [-1, -1, -1, -1]; // by TurnChoice
-  string? _goal; // the goal the cards show (a change rebuilds)
   readonly Countdown _bar;
   JunctionView? _shown;
   static readonly StyleBoxFlat[] Pills = [CameoCard.Pill(false), CameoCard.Pill(true)];
@@ -84,7 +83,7 @@ public partial class JunctionPrompt : PanelContainer {
     var v = JunctionView.For(_cursor.Prompt, _cursor.OnRoute, _cursor.RejoinRoadName);
     if (Visible != v is not null) { Visible = v is not null; if (Visible) Ui.Sfx("banner_pop"); } // a junction coming up: heard as well as seen
     if (v is null) { _shown = null; return; }
-    if (_shown is null || _shown.Status != v.Status || _shown.Locked != v.Locked || !_shown.Options.SequenceEqual(v.Options) || _goal != _cursor.Goal?.Id) Rebuild(v);
+    if (_shown is null || _shown.Status != v.Status || _shown.Locked != v.Locked || !_shown.Options.SequenceEqual(v.Options)) Rebuild(v);
     _shown = v;
     if (Math.Abs(_bar.Fraction - v.Fraction) * _bar.Size.X >= 1) { _bar.Fraction = (float)v.Fraction; _bar.QueueRedraw(); }
     if (_dist.Text != v.Distance) _dist.Text = v.Distance;
@@ -99,14 +98,15 @@ public partial class JunctionPrompt : PanelContainer {
     return true;
   }
 
-  internal void Press(BikeButton button) {
-    if (_shown is not { Locked: false, Options.Count: > 0 } view) return;
+  internal bool Press(BikeButton button) {
+    if (_shown is not { Locked: false, Options.Count: > 0 } view) return false;
     if (button == BikeButton.Action) {
-      if (!_cursor.Roaming) return;
+      if (!_cursor.Roaming) return false;
       PickCard(view.Options.First(o => o.Selected).Choice);
     } else if (_cursor.StepTurn(next: button == BikeButton.Up)) Refresh();
-    else return;
+    else return false;
     Ui.Sfx("ui_click");
+    return true;
   }
 
   void Pick(TurnChoice c) { _cursor.Choose(c); Refresh(); }
@@ -133,11 +133,10 @@ public partial class JunctionPrompt : PanelContainer {
       if (b.Visible != o is not null) b.Visible = _cards[(int)c].Button.Visible = o is not null; // the dev checks read these
       if (o is null) continue;
       var card = o.Cards.FirstOrDefault(); var d = card?.Destination;
-      var goal = d is not null && d.Id == _cursor.Goal?.Id && _cursor.Roaming;
-      _cards[(int)c].Show(d, o.RoadName, o.Selected || goal, o.IsRoute, CardPx);
+      _cards[(int)c].Show(d, o.RoadName, o.Selected, o.IsRoute, CardPx);
       var name = d is null ? o.RoadName : Destinations.ShortName(d.Name);
       if (b.Text != name) b.Text = name; // shaped again only when the name changes
-      _kms[(int)c].Text = card is null ? "" : $"{card.DistanceM / 1000:0.0} km"; _kms[(int)c].Visible = card is not null;
+      _kms[(int)c].Text = card is null ? "" : $"{Math.Max(1, Math.Round(card.DistanceM))} m"; _kms[(int)c].Visible = card is not null;
       var st = o.Selected ? 1 : 0;
       if (st != _style[(int)c]) {
         CameoCard.Style(b, Pills[st]);
@@ -148,7 +147,6 @@ public partial class JunctionPrompt : PanelContainer {
       b.MouseFilter = _cards[(int)c].Button.MouseFilter = live ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
       col.Modulate = v.Locked && !o.IsRoute ? Dim : Colors.White;
     }
-    _goal = _cursor.Goal?.Id;
     var ways = v.Options.Count > 0;
     _ways.Visible = ways; _bar.GetParent<Control>().Visible = ways;
     OffsetLeft = OffsetRight = 0; OffsetTop = OffsetBottom; // shrink to the new contents, still centred (it grows up and both ways)

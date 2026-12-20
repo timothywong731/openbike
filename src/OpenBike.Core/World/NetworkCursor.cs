@@ -49,6 +49,7 @@ public sealed class NetworkCursor
         _st = new State { Edge = start, Dir = dir, S = s };
     }
 
+    public RoadGraph Graph => _g;
     public bool Roaming { get; }
     /// <summary>Roam: where the turns default toward (null: straight on).</summary>
     public Destination? Goal { get; private set; }
@@ -98,7 +99,9 @@ public sealed class NetworkCursor
     {
         Arrived = null;
         if (ds > 0 && double.IsFinite(ds)) Move(ref _st, ds);
-        if (Goal is { } g && _ranking!.AnchorOf(g.Id) is var a && double.Hypot(Position.E - a.E, Position.N - a.N) <= ArriveM) (Arrived, Goal) = (g, null);
+        if (Goal is { } g && _ranking!.AnchorOf(g.Id) is var a &&
+            (!g.Id.StartsWith("turn-", StringComparison.Ordinal) || a.EdgeId == EdgeId) &&
+            double.Hypot(Position.E - a.E, Position.N - a.N) <= ArriveM) (Arrived, Goal) = (g, null);
     }
 
     /// <summary>Turns are locked (a race): no picks, no U-turns.</summary>
@@ -129,7 +132,8 @@ public sealed class NetworkCursor
                 var keep = destinationId is null && Goal is { } g
                     && (_ranking!.Toward([.. j.Ways.Select(w => (w.Edge, w.Dir))], g.Id) is var (e, dir) && e == j.Ways[i].Edge && dir == j.Ways[i].Dir
                         || o.Cards.Any(k => k.Destination.Id == g.Id));
-                var d = keep ? null : destinationId is null ? o.Cards.FirstOrDefault()?.Destination : _ranking?.Reachable.FirstOrDefault(x => x.Id == destinationId);
+                var d = keep ? null : destinationId is null ? o.Cards.FirstOrDefault()?.Destination
+                    : o.Cards.FirstOrDefault(k => k.Destination.Id == destinationId)?.Destination ?? _ranking?.Reachable.FirstOrDefault(x => x.Id == destinationId);
                 if (Roaming && d is not null) Goal = d;
                 return;
             }

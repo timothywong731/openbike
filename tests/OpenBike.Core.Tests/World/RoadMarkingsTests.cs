@@ -24,6 +24,27 @@ public class RoadMarkingsTests
     static MarkingsData Data(string json) => MarkingsData.Parse(json);
     static readonly MarkingsData None = MarkingsData.Empty;
 
+    [Fact] public void RoadAndPavementPaintsHaveDistinctColours()
+    {
+        var paints = Enum.GetValues<Paint>();
+        Assert.Equal(paints.Length, paints.Select(RoadMarkingMesh.Colour).Distinct().Count());
+    }
+
+    [Fact] public void YellowBoxClipsBothDiagonalsAndInterruptsParkingBays()
+    {
+        var road = Road(tags: Street with { KerbL = "sy", KerbR = "bay" });
+        var data = Data("""{"boxes":[[529000,180100],[529000,180001],[529040,180030]]}""");
+        var ms = RoadMarkings.Place(road, data, Index(road)).Marks;
+        var diagonals = ms.Where(m => m.Paint == Paint.Yellow && m.S0 != m.S1 && m.O0 != m.O1).ToArray();
+        Assert.Contains(diagonals, m => m.O0 < m.O1);
+        Assert.Contains(diagonals, m => m.O0 > m.O1);
+        Assert.All(diagonals, m => { Assert.InRange(m.S0, 96.5, 103.5); Assert.InRange(m.S1, 96.5, 103.5); });
+        var bays = At(ms, 3.5 - RoadMarkings.BayM);
+        Assert.NotEmpty(bays);
+        Assert.DoesNotContain(bays, m => m.S0 < 100 && m.S1 > 100);
+        Assert.NotEmpty(At(ms, -3.5 + RoadMarkings.KerbLine1M));
+    }
+
     static List<Mark> At(List<Mark> ms, double offset, double tol = 0.02) => [.. ms.Where(m => m.Glyph == Glyph.Solid && m.S0 != m.S1 && Math.Abs(m.O0 - offset) < tol && Math.Abs(m.O1 - offset) < tol)];
 
     [Fact]

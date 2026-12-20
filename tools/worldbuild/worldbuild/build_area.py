@@ -319,6 +319,7 @@ def _build_network(area, cfg, out):
         "index": chunks.index({"elements": with_borough["elements"] + greenery["elements"]}),   # + the greens MAIN_QUERY leaves out and the rows' trees
         "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
+        "underpasses": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges) if e["id"] == "blackfriars-underpass"],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
         # arches only on the configured roads: a ride's road clips corner buildings (no arch: not drawn, as any in the corridor), and the

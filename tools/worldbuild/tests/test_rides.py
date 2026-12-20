@@ -29,6 +29,9 @@ def test_cost_keeps_cycles_off_closed_and_shared_ways_unless_let_in():
     assert rides.cost({"highway": "primary", "access": "no"}) is None
     assert rides.cost({"highway": "primary", "access": "no", "bicycle": "yes"}) == pytest.approx(1.0)
     assert rides.cost({"highway": "primary", "tunnel": "yes"}) is None
+    tunnel = {"highway": "unclassified", "tunnel": "yes", "name": "Castle Baynard Street"}
+    assert rides.cost(tunnel) is None
+    assert rides.cost(dict(tunnel, bicycle="designated")) == pytest.approx(1.2)
     assert rides.cost({"highway": "primary", "access": "no", "name": "Albert Bridge"}, allow={"Albert Bridge"}) == pytest.approx(1.0)
 
 

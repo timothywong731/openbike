@@ -696,3 +696,15 @@ pins = [
   [51.5048789, -0.1136318], [51.5071356, -0.1044241], [51.5049044, -0.0957427], [51.5063624, -0.0883707], [51.5107868, -0.0867134],
   [51.5133626, -0.0888814],
 ]
+
+[[rides]]
+id = "blackfriars-underpass"
+name = "Blackfriars Underpass"
+# Victoria Embankment from Westminster Bridge, under Blackfriars Bridge and the station, then the Castle Baynard cycle tunnel.
+# Turn north at Queen Street to join Cannon Street and cross London Bridge to Duke Street Hill.
+pins = [
+  [51.5009331, -0.1239538, "Bridge Street"], [51.51107, -0.10442, "Blackfriars Underpass"],
+  [51.51138, -0.099, "Castle Baynard Street"], [51.51093, -0.093, "Upper Thames Street"],
+  [51.5116, -0.0928, "Queen Street"], [51.51165, -0.0915, "Cannon Street"],
+  [51.51091, -0.08663], [51.5061104, -0.0880651, "Duke Street Hill"],
+]

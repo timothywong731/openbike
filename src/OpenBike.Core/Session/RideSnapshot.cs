@@ -19,7 +19,7 @@ public sealed record RideSnapshot(int PowerW, double WattsPerKg, int? HeartRate,
     LinkState BikeLink, LinkState HrLink, int? HeldHeartRate = null, WorkoutState? Workout = null, int? ErgTargetW = null, bool ErgEnabled = true,
     RaceState? Race = null, IReadOnlyList<GhostView>? Ghosts = null, LapEvent? LapCompleted = null, double LapElapsedS = 0, double RouteProgressM = 0,
     IReadOnlyList<BotView>? Bots = null, double DraftSaving = 0, PaceGroupState? PaceGroup = null, IReadOnlyList<RaceEntry>? RaceStandings = null, RoamState? Roam = null) {
-  /// <summary>The virtual gear the rider is in; null until gear support lands (the power card shows its GEAR line only with one).</summary>
+  /// <summary>The virtual gear last reported by the connected trainer, if known.</summary>
   public int? Gear { get; init; }
 }
 

@@ -243,11 +243,16 @@ public static class SceneryBuilder {
     return benches.Values.SelectMany(l => l).Select(x => x.Origin).ToList();
   }
 
+  // The two Blackfriars spans and Castle Baynard's roof leave no room for tree crowns or street lamps.
+  static bool UnderCover(double e, double n) =>
+    (e is >= 531621 and <= 531664 or >= 531705 and <= 531750) && n is >= 180820 and <= 180839
+    || e is >= 531847 and <= 532151 && n is >= 180865 and <= 180881;
+
   /// <summary>One chunk of a network area: its buildings, trees and railings, the arches the network runs through, the barriers from its
   /// barriers.json, and the furniture each network road is dressed with (RoadDressings) where it crosses the chunk; banners with
   /// World detail Medium and High. Safe off the main thread.</summary>
   public static void Chunk(Steps steps, WorldData chunk, Heightmap hm, byte[] landcover, ChunkBarrier[] barriers, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
-      bool banners, Footpath[] footpaths, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
+      bool banners, Footpath[] footpaths, Func<double, double, double> frontageHeight, IEnumerable<(double[][] Footprint, double FaceM)>? models = null) {
     double oe = chunk.Origin.E, on = chunk.Origin.N;
     _grid = WorldFrame.Grid(oe, on, TileM);
     Vector3 L(double e, double n, double h) { var v = WorldFrame.ToLocal(e, n, h, oe, on); return new Vector3(v.X, v.Y, v.Z); }
@@ -266,7 +271,7 @@ public static class SceneryBuilder {
       || kit.Heritage.Contains("serpentine-south") && double.Hypot(e - 526761, n - 179994) < 56
       || kit.Heritage.Contains("serpentine-north") && double.Hypot(e - 527008, n - 180269) < 49;
     var frontages = kit.Frontages is { Available: true } fronts && chunk.Area == WorldLoader.NetworkArea
-      ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm, kit.Quality) : null;
+      ? new FrontageDressing.Chunk(fronts, fronts.Site(edges, chunk.Roads), hm, frontageHeight, kit.Quality) : null;
     var ground = Landcover(chunk, landcover);
     var avenues = new LineIndex(); // tree-lined: their trees are planes (TreeSite.Avenue)
     foreach (var e in edges.Where(e => e.BaseId is "the-mall" or "constitution-hill" or "park-lane" or "holland-park-avenue"))
@@ -317,7 +322,7 @@ public static class SceneryBuilder {
     var paths = new LineIndex(); // the footpaths walkers follow (not the pavements beside the roads): kerb railings leave them a gap
     foreach (var f in footpaths.Where(f => f.Kind != "pavement")) paths.Add(f.Points, 0);
     var palace = kit.Palace && chunk.Area == "london_p1";
-    bool Free(Vector3 p) => Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z);
+    bool Free(Vector3 p) => Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z) && !UnderCover(p.X + oe, on - p.Z);
     var lamps = new List<Vector3>();
     // Lamps, bins, benches and kerb railings keep out of the crossings' dropped-kerb mouths and blisters (a Mall lamp pair slides instead).
     var zones = new CrossingZones(kit.Markings); var mouthDrops = 0; var edgeIds = edges.Select(e => e.Id).ToArray();
@@ -355,7 +360,7 @@ public static class SceneryBuilder {
     if (chunk.Area == WorldLoader.NetworkArea) {   // the cheering crowds along the roads (1.5): on the pavement, off other roads and buildings
       var clearOfBuildings = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
       RoadsideCrowd.Chunk(steps, edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], c, hm, Inside,
-        (e, n) => carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4])
+        (e, n) => !UnderCover(e, n) && carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4])
           && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, 0.3, WorldLoader.RideableLift),
         lamps, oe, on, WorldDetailLevel.For(App.I.Settings.WorldDetail).Spectators / 4, banners);
     }
@@ -446,7 +451,7 @@ public static class SceneryBuilder {
       if (!keep(t[0], t[1])) continue;
       if (water.Any(w => t[0] >= w.MinE && t[0] <= w.MaxE && t[1] >= w.MinN && t[1] <= w.MaxN
           && InWater(w.Ring, t[0], t[1]))) continue;
-      if (world.Area == "london_p1" && UrbanDressing.InMonument(kit, t[0], t[1])) continue;
+      if (world.Area == "london_p1" && (UrbanDressing.InMonument(kit, t[0], t[1]) || UnderCover(t[0], t[1]))) continue;
       if (kit.Palace && world.Area == "london_p1" && PalaceSite.ReplaceVegetation(t[0], t[1])) continue;
       var p = L(t[0], t[1], t[2]);
       var seed = TreeSizing.Seed(t[0], t[1]);

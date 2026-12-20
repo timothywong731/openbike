@@ -40,36 +40,33 @@ public class DestinationRankingTests
         Assert.Contains(log, m => m.Contains("far") && m.Contains("300 m"));
     }
 
-    [Fact] public void Cards_KeepWithin15Percent_RankByImportanceThenDistance()
+    [Fact] public void Cards_NearestOnExitFirst_WithRoadForOtherExit()
     {
         var g = G();
-        var r = new DestinationRanking(g, [D("a", 1200, 0, 1), D("b", 1400, 0, 2), D("c", 1600, 0, 3)]);
+        var r = new DestinationRanking(g, [D("a", 1200, 0, 2), D("b", 1400, 0, 2), D("c", 1600, 0, 3)]);
         var cards = r.Cards([Way(g, "bc", 1), Way(g, "be", 1)]);
-        Assert.Empty(cards[0]);
-        Assert.Equal(["c", "b"], cards[1].Select(c => c.Destination.Id));
-        Assert.Equal(600, cards[1][0].DistanceM, 9);
+        Assert.Equal("Park Rd", Assert.Single(cards[0]).Destination.Name);
+        Assert.Equal(["a", "b"], cards[1].Select(c => c.Destination.Id));
+        Assert.Equal(200, cards[1][0].DistanceM, 9);
     }
 
     [Fact] public void Cards_SkipDestinationsWithinMinCardM()
     {
         var g = G();
-        var r = new DestinationRanking(g, [D("near", 1000, 100), D("far", 1000, 300)]); // 100 m and 300 m along bc
+        var r = new DestinationRanking(g, [D("near", 1000, 100), D("far", 1000, 300, 2)]); // 100 m and 300 m along bc
         Assert.Equal(100, r.DistanceM("bc", 1, "near"), 9);
         Assert.Equal(["far"], r.Cards([Way(g, "bc", 1)])[0].Select(c => c.Destination.Id));
     }
 
-    [Fact] public void Cards_AreDistinctAcrossWays()
+    [Fact] public void Cards_DoNotPointBehindOrBeyondNextJunction()
     {
         var g = G();
-        // On cd 100 m from C: 2100 m via A>B>C, 1900 m the other way round.
-        var r = new DestinationRanking(g, [D("x", 900, 1000), D("tie", 1000, 1000)]);
-        var cards = r.Cards([Way(g, "ab", 1), Way(g, "j2a", -1)]);
-        Assert.DoesNotContain(cards[0], c => c.Destination.Id == "x");
-        Assert.Equal(1900, cards[1].Single(c => c.Destination.Id == "x").DistanceM, 9);
-        Assert.Equal(2000, r.DistanceM("ab", 1, "tie"), 9);
-        Assert.Equal(2000, r.DistanceM("j2a", -1, "tie"), 9);
-        Assert.Equal(["tie"], cards[0].Select(c => c.Destination.Id));
-        Assert.DoesNotContain(r.Cards([Way(g, "j2a", -1), Way(g, "ab", 1)])[1], c => c.Destination.Id == "tie");
+        var r = new DestinationRanking(g, [D("behind", 900, 0, 3), D("distant", 1900, 0, 3), D("next", 1000, 250, 2)]);
+        var cards = r.Cards([Way(g, "bc", 1), Way(g, "be", 1)]);
+        Assert.Equal("next", Assert.Single(cards[0]).Destination.Id);
+        Assert.Equal("East Rd", Assert.Single(cards[1]).Destination.Name);
+        Assert.Equal(450, cards[1][0].DistanceM);
+        Assert.Equal(450, r.DistanceM("be", 1, cards[1][0].Destination.Id));
     }
 
     [Fact] public void Toward_PicksShortestWay()

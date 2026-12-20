@@ -33,7 +33,7 @@ public sealed partial class WestElevation
             foreach (var site in sites)
             {
                 if (double.Hypot(site.E-e, site.N-n) > 1.5) continue;
-                double h = Math.Clamp(ground(e + .55*dn/w, n - .55*de/w), b.BaseH-.4, b.BaseH + Math.Min(3, b.HeightM*.2));
+                double h = LondonFrontages.Threshold(b, ground, e, n, dn/w, -de/w, w);
                 // worldbuild writes counterclockwise exterior rings.
                 yield return (i, new WestElevation(site, WorldFrame.ToLocal(e, n, h, origin.E, origin.N),
                     new((float)(dn/w), 0, (float)(de/w)), (float)w, (float)(b.BaseH+b.HeightM-h)));

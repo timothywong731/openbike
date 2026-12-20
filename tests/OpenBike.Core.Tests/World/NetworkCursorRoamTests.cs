@@ -32,8 +32,8 @@ public class NetworkCursorRoamTests
         Assert.Equal("B", p.NodeId);
         Assert.Equal(TurnChoice.Straight, p.Default); // East Rd, though Park Rd turns left
         Assert.All(p.Options, o => Assert.False(o.IsRoute));
-        // "near", 100 m back, is soonest up Park Rd, round the North Spur's dead end and back down (3100 m).
-        Assert.Equal([["lane", "near"], ["east-end"]], p.Options.Select(o => o.Cards.Select(k => k.Destination.Id)));
+        // No return trip to "near" behind us, and no distant "east-end" at the end of East Rd.
+        Assert.Equal([["turn-bc-f"], ["turn-be-f"]], p.Options.Select(o => o.Cards.Select(k => k.Destination.Id)));
         c.Advance(200);
         Assert.Equal(("be", 1), (c.EdgeId, c.Dir));
     }
@@ -95,23 +95,23 @@ public class NetworkCursorRoamTests
 
         var b = Roam("ab", 1, 850);
         b.Choose(TurnChoice.Straight); // no card named: the way's first card
-        Assert.Equal("east-end", b.Goal!.Id);
+        Assert.Equal("turn-be-f", b.Goal!.Id);
         b.Choose(TurnChoice.Left, "nope"); // an unknown destination: the way is picked, the goal stands
         Assert.Equal((TurnChoice.Left, "B"), b.Chosen);
-        Assert.Equal("east-end", b.Goal!.Id);
+        Assert.Equal("turn-be-f", b.Goal!.Id);
     }
 
     [Fact] public void Roam_ChoosingTheGoalsWayKeepsTheGoal()
     {
         var c = Roam("ab", 1, 800);
-        c.SetGoal(Dest("near")); // up Park Rd (Left), where "lane" is the way's first card
+        c.SetGoal(Dest("near")); // up Park Rd (Left), where the card names the road
         Assert.Equal(TurnChoice.Left, c.Prompt!.Default);
         c.Choose(TurnChoice.Left);
         Assert.Equal((TurnChoice.Left, "B"), c.Chosen);
         Assert.Equal("near", c.Goal!.Id);
 
         c.Choose(TurnChoice.Straight); // another way with a card: it becomes the goal
-        Assert.Equal("east-end", c.Goal!.Id);
+        Assert.Equal("turn-be-f", c.Goal!.Id);
     }
 
     [Fact] public void Roam_PickAppliesToNearestJunctionOnly()
@@ -184,7 +184,7 @@ public class NetworkCursorRoamTests
         Assert.False(c.Roaming);
         c.Advance(850);
         var p = c.Prompt!;
-        Assert.Equal("east-end", p.Options.Single(o => o.Choice == TurnChoice.Straight).Cards[0].Destination.Id);
+        Assert.Equal("turn-be-f", p.Options.Single(o => o.Choice == TurnChoice.Straight).Cards[0].Destination.Id);
         Assert.Equal(p.Options.Select(o => o.Cards), JunctionView.For(p, c.OnRoute, c.RejoinRoadName)!.Options.Select(o => o.Cards));
         c.Choose(TurnChoice.Left, "east-end");
         c.SetGoal(Dest("east-end"));
