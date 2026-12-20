@@ -34,6 +34,28 @@ public class CodecTests {
     Assert.Null(buttons.Read());
   }
 
+  [Fact] public void AtomRightShifter_ReportsAbsoluteGearsAndSeparateRedPresses() {
+    Assert.Equal(Guid.Parse("b4cc1223-bc02-4cae-adb9-1217ad2860d1"), GattIds.Wattbike);
+    Assert.Equal(Guid.Parse("b4cc1224-bc02-4cae-adb9-1217ad2860d1"), GattIds.WattbikeNotify);
+    var buttons = new WattbikeButtons();
+    buttons.Receive(H("2C03055501000000000000000000000000000000"), 0);
+    Assert.Null(buttons.Gear);
+    buttons.Receive(H("2D03B60B00000000000000000000000000000000"), 0);
+    Assert.Equal(11, buttons.Gear);
+    buttons.Receive(H("2F03B60C00000000000000000000000000000000"), 240);
+    Assert.Equal(12, buttons.Gear);
+    buttons.Receive(H("3103B60B00000000000000000000000000000000"), 2220);
+    buttons.Receive(H("3303B60A00000000000000000000000000000000"), 2700);
+    buttons.Receive(H("3303B6FF00000000000000000000000000000000"), 2900);
+    Assert.Equal(10, buttons.Gear);
+    Assert.Null(buttons.Read());
+    buttons.Receive(H("3403055504000000000000000000000000000000"), 5580);
+    buttons.Receive(H("3503055504000000000000000000000000000000"), 6000);
+    Assert.Equal(BikeButton.Mode, buttons.Read());
+    Assert.Equal(BikeButton.Mode, buttons.Read());
+    Assert.Null(buttons.Read());
+  }
+
   [Fact] public void AtomLeftShifter_IgnoresOtherFrames() {
     var buttons = new WattbikeButtons();
     buttons.Receive(H("4503C904"), 0);

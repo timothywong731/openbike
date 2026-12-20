@@ -95,6 +95,8 @@ public partial class Hud {
 
   /// <summary>A short message above the action bar (screenshots, End's first tap).</summary>
   void Toast(string text, Color c, double seconds) {
+    if (_junction?.Visible == true) Centre(_toast, Top + _top.Size.Y + 8);
+    else Centre(_toast, MsgY + (_wkMode ? 50 : 0), bottom: true);
     _toastText.Text = text; _toastText.AddThemeColorOverride("font_color", c); _toastS = seconds;
     _toast.Visible = true; _toast.Modulate = Colors.White; _toast.OffsetLeft = _toast.OffsetRight = 0; // re-centre on the new text
   }

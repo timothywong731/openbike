@@ -189,13 +189,15 @@ public sealed class RouteMapModel
     {
         if (routes.Count == 0) throw new ArgumentException("no routes", nameof(routes));
         Routes = routes;
-        // ponytail: keeps a point each time the road offset enters a new stepM bucket; straight runs between are exact.
-        Roads = routes[0].Graph.Edges.Values.ToDictionary(e => e.Id, e => e.Points
-            .Where((p, i) => i == 0 || i == e.Points.Count - 1 || (int)(p.RoadOffsetM / stepM) != (int)(e.Points[i - 1].RoadOffsetM / stepM))
-            .Select(p => (p.E, p.N)).ToArray());
+        Roads = NetworkRoads(routes[0].Graph, stepM);
         RouteRoads = [.. routes.Select(r => r.Plan.Segments.Select(s => s.Edge).Distinct().ToArray())];
         Network = MapBounds.Of(Roads.Values.SelectMany(p => p));
     }
+
+    public static IReadOnlyDictionary<string, (double E, double N)[]> NetworkRoads(RoadGraph graph, double stepM) =>
+        graph.Edges.Values.ToDictionary(e => e.Id, e => e.Points
+            .Where((p, i) => i == 0 || i == e.Points.Count - 1 || (int)(p.RoadOffsetM / stepM) != (int)(e.Points[i - 1].RoadOffsetM / stepM))
+            .Select(p => (p.E, p.N)).ToArray());
 
     public MapBounds RouteBounds(int i) => MapBounds.Of(RouteRoads[i].SelectMany(id => Roads[id]));
 

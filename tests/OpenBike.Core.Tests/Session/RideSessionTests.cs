@@ -30,6 +30,22 @@ public class RideSessionTests : IDisposable {
     return new StreamReader(fs).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
   }
 
+  [Fact] public async Task SimulatedBike_ConnectsOnceAndHasNoHardwareShifter() {
+    var time = new FakeTimeProvider();
+    IBikeConnector bike = new SimulatedBike(time);
+    int received = 0;
+    bike.Reading += _ => received++;
+    await bike.ConnectAsync(default);
+    await bike.ConnectAsync(default);
+    time.Advance(TimeSpan.FromSeconds(1));
+    Assert.Equal(2, received);
+    Assert.Null(bike.Gear);
+    Assert.Null(bike.ReadButton());
+    await bike.DisposeAsync();
+    time.Advance(TimeSpan.FromSeconds(1));
+    Assert.Equal(2, received);
+  }
+
   [Fact] public void Rides_And_Records_1Hz() {
     var (t, b, _, s) = Make(); b.Watts = 200;
     var r = Run(t, b, s, 1200);

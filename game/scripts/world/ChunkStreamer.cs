@@ -18,6 +18,8 @@ public partial class ChunkStreamer : Node3D {
   public int MaxBuilding { get; init; } = 2;
 
   readonly ChunkIndex _ix; readonly string _dir; readonly WorldKit _kit; readonly GraphEdge[] _edges;
+  readonly LineIndex _roads = new();
+  readonly System.Collections.Concurrent.ConcurrentDictionary<string, (Heightmap Hm, byte[] Cover)> _ground = new();
   readonly bool _banners = WorldDetailLevel.For(App.I.Settings.WorldDetail).Banners; // lamp-post banners, as the single loop's
   readonly Dictionary<string, Node3D?> _present = new();             // loaded or on its way (null until its first step has run)
   readonly Dictionary<string, Task<Steps>> _building = new();
@@ -66,6 +68,8 @@ public partial class ChunkStreamer : Node3D {
 
   public ChunkStreamer(ChunkIndex ix, RoadGraph graph, WorldKit kit) {
     Name = "Chunks"; _ix = ix; _kit = kit; _edges = [.. graph.Edges.Values];
+    foreach (var e in _edges) _roads.Add([.. e.Points.Select(p => new[] { p.E, p.N })], e.WidthM / 2 + 2);
+    foreach (var d in kit.RoadStructures.Decks) _roads.Add(d.Line, d.Half + 8);
     _dir = $"res://world_data/{ix.Area}/chunks/";
     Heightmap? far = null;
     if (ix.Far is not null)
@@ -171,6 +175,7 @@ public partial class ChunkStreamer : Node3D {
   void Drop(string id) {
     if (_present.Remove(id, out var root) && root is not null) { root.Visible = false; _dying.Enqueue(root); Unloads++; Event($"-{id} dropped, {Chunk(id).DistanceM(_e, _n):0} m away"); Dropped?.Invoke(Chunk(id)); }
     _adding.RemoveAll(a => a.Id == id);
+    _ground.TryRemove(id, out _);
     _building.Remove(id); // a build still running is dropped when it ends (nothing holds its task)
   }
 
@@ -207,9 +212,31 @@ public partial class ChunkStreamer : Node3D {
     // bridges-river: NearbySite): their ground ribbons, marks and kit go
     w = w with { Roads = [.. w.Roads.Where(r => r.Rideable || !_kit.Levels.RoadDeckWays.Contains(RoadMarks.WayId(r.Id))
       && !NearbySite.Replaces(w.Area, RoadMarks.WayId(r.Id), _kit.Heritage))] };
-    var hm = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(d + w.Terrain.File), w.Terrain);
-    var lc = Godot.FileAccess.GetFileAsBytes(d + w.Landcover.File);
-    if (lc.Length != w.Terrain.Cols * w.Terrain.Rows) throw new ArgumentException($"landcover is {lc.Length} bytes, not {w.Terrain.Cols}x{w.Terrain.Rows}");
+    // A factory can race another chunk build. Publish only finished grids, never wait on a neighbour's build.
+    (Heightmap Hm, byte[] Cover) ReadGround(string id) {
+      var dir = _dir + id + "/";
+      var world = id == c.Id ? w : WorldData.Parse(Godot.FileAccess.GetFileAsString(dir + "world.json"));
+      var info = world.Terrain;
+      var map = Heightmap.FromBytes(Godot.FileAccess.GetFileAsBytes(dir + info.File), info);
+      var cover = Godot.FileAccess.GetFileAsBytes(dir + world.Landcover.File);
+      if (cover.Length != info.Cols * info.Rows) throw new ArgumentException($"landcover is {cover.Length} bytes, not {info.Cols}x{info.Rows}");
+      if (world.Area == WorldLoader.NetworkArea) {
+        byte[]? Cover(int x, int z) {
+          var file = $"{_dir}{x}_{z}/{world.Landcover.File}";
+          return Godot.FileAccess.FileExists(file) ? Godot.FileAccess.GetFileAsBytes(file) : null;
+        }
+        int x = (int)Math.Floor(info.E0 / _ix.ChunkM), z = (int)Math.Floor(info.N0 / _ix.ChunkM);
+        map.LevelPavements(cover, _roads, Cover(x - 1, z), Cover(x, z - 1));
+      }
+      return (map, cover);
+    }
+    var (hm, lc) = _ground.GetOrAdd(c.Id, ReadGround);
+    // A long building belongs to one chunk but its doors can stand on its neighbour's pavement.
+    double FrontageHeight(double e, double n) {
+      if (e >= c.E0 && e <= c.E1 && n >= c.N0 && n <= c.N1) return hm.HeightAt(e, n);
+      var id = $"{(int)Math.Floor(e / _ix.ChunkM)}_{(int)Math.Floor(n / _ix.ChunkM)}";
+      return _ix.Chunks.Any(other => other.Id == id) ? _ground.GetOrAdd(id, ReadGround).Hm.HeightAt(e, n) : hm.HeightAt(e, n);
+    }
     var barriers = ChunkIndex.Barriers(Godot.FileAccess.FileExists(d + "barriers.json") ? Godot.FileAccess.GetFileAsString(d + "barriers.json") : null);
     var steps = new Steps();
     var paths = LifeData.Parse(Godot.FileAccess.FileExists(d + "footpaths.json") ? Godot.FileAccess.GetFileAsString(d + "footpaths.json") : null, null, null).Footpaths;
@@ -220,7 +247,7 @@ public partial class ChunkStreamer : Node3D {
     var (cx, cz) = (int.Parse(c.Id.Split('_')[0]), int.Parse(c.Id.Split('_')[1]));
     var models = _ix.Chunks.Where(n => n.Id.Split('_') is [var x, var z] && Math.Abs(int.Parse(x) - cx) <= 1 && Math.Abs(int.Parse(z) - cz) <= 1)
       .SelectMany(n => _models.GetOrAdd(n.Id, id => SceneryBuilder.Models(WorldData.Parse(Godot.FileAccess.GetFileAsString(_dir + id + "/world.json")), _kit)));
-    Check(); SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths, [.. models]);
+    Check(); SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths, FrontageHeight, [.. models]);
     Check(); object? life = null;
     try { life = BuildLife?.Invoke(c, json, w.Terrain, lc, paths); }
     catch (Exception e) { GD.PushError($"Chunk {c.Id}: its world life failed; the chunk loads without it: {e}"); } // never the ground's fault

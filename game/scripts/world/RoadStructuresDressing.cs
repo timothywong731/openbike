@@ -115,6 +115,8 @@ internal static class RoadStructuresDressing {
     bool Holds(double[][] line) => RoadStructuresData.Holds(line, c.E0, c.N0, c.E1, c.N1);
     double Ground(double e, double n) { var h = hm.HeightAt(e, n); return double.IsFinite(h) ? h : double.NaN; }
     var materials = models?.Mats ?? [SceneryBuilder.KitMat];
+    if (rs.Spans.Any(s => s.Over == "tunnel" && Holds(s.Line)))
+      materials = [.. materials, new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new Color(1, .95f, .82f) }];
     var mats = Math.Max(1, materials.Length); var fin = models?.Finish ?? 0;
     var tiles = new Dictionary<(int, int), Acc[]>();
     static (int, int) Key(Vector3 p) => ((int)MathF.Floor(p.X / TileM), (int)MathF.Floor(p.Z / TileM));
@@ -273,7 +275,8 @@ internal static class RoadStructuresDressing {
       // the deck across the road from reach to reach, its soffit SpanClear over the road at least
       double[] Q(double[] p, double across, double h, double back = 0) => [p[0] + le * across - de * back, p[1] + ln * across - dn * back, h];
       Vector3[] Box(double h) => [P(Q(a, span.Reach, h)), P(Q(b, span.Reach, h)), P(Q(b, -span.Reach, h)), P(Q(a, -span.Reach, h))];
-      bool girders = kit.Detail > 0 && len > 2 && span.Top - span.Soffit > .7;
+      bool tunnel = span.Over == "tunnel";
+      bool girders = !tunnel && kit.Detail > 0 && len > 2 && span.Top - span.Soffit > .7;
       var slab = span.Soffit + (girders ? .35 : 0);
       Prism(Box(slab), Box(span.Top), Concrete, bottom: true);
       // Cross-girders run perpendicular to the ridden road. Recess the underside to retain the surveyed clearance.
@@ -297,6 +300,16 @@ internal static class RoadStructuresDressing {
         Vector3[] f = [P(Q(a, o, road - .5, 1)), P(Q(b, o, road - .5, -1)), P(Q(b, o2, road - .5, -1)), P(Q(a, o2, road - .5, 1))];
         Vector3[] t = [P(Q(a, o, span.Soffit, 1)), P(Q(b, o, span.Soffit, -1)), P(Q(b, o2, span.Soffit, -1)), P(Q(a, o2, span.Soffit, 1))];
         Prism(f, t, span.Over == "railway" ? Brick : Concrete);
+        if (tunnel) {
+          // A blue band on each wall and twin rows of strip lights along the soffit.
+          Vector3 Wall(double[] p, double h) => P(Q(p, o - s * .02, span.Soffit - h));
+          Quad(Wall(a, 1), Wall(b, 1), Wall(b, 1.4), Wall(a, 1.4), P(a) - f[0], Color.FromHtml("24648d").SrgbToLinear());
+          for (double x = 2; x + 3 < len; x += 7) {
+            Vector3 Lamp(double d, double w) => P(Q(a, s * w, span.Soffit - .05, -d));
+            var p = Lamp(x, 2);
+            TileAt(p)[^1].Quad(p, Lamp(x, 2.3), Lamp(x + 3, 2.3), Lamp(x + 3, 2), Vector3.Down, Colors.White);
+          }
+        }
         if (girders) {
           var cap = t.Select(v => v + Vector3.Up * (float)(slab - span.Soffit)).ToArray();
           Prism(t, cap, Coping);

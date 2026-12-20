@@ -7,13 +7,16 @@ public sealed record Anchor(string EdgeId, double OffsetM, double E, double N);
 public sealed record Card(Destination Destination, double DistanceM);
 
 /// <summary>Roam mode's destination ranking: how far each (edge, direction) is from each destination along the turns
-/// <see cref="RoadGraph.Exits"/> allows, and the up-to-two cards a junction shows per way.</summary>
+/// <see cref="RoadGraph.Exits"/> allows, and the local card shown in each direction.</summary>
 public sealed class DestinationRanking
 {
     public const double MaxAnchorM = 300;
     /// <summary>A destination closer than this to the junction gets no card: the rider is effectively there.</summary>
     public const double MinCardM = 150;
-    const int MaxCards = 2;
+    public const double MaxCardM = 600;
+    readonly Dictionary<(string, int), Card> _roads = [];
+    readonly Dictionary<(string, int), IReadOnlyList<Card>> _cards = [];
+    public IEnumerable<Card> RoadCards => _roads.Values;
 
     readonly Dictionary<string, Anchor> _anchors = [];
     readonly Dictionary<string, Dictionary<(string, int), double>> _dist = [];
@@ -43,7 +46,44 @@ public sealed class DestinationRanking
                     l.Add((e.Id, dir));
                 }
 
-        foreach (var d in reachable)
+        // Anchor each road card on its own exit, even at crossings where two roads share coordinates.
+        foreach (var e in g.Edges.Values)
+            foreach (var dir in new[] { 1, -1 })
+            {
+                var node = dir == 1 ? e.From : e.To;
+                var other = g.Exits(node, e, -dir);
+                if (other.Count < 2) continue; // no decision here
+                var s = Math.Min(450, e.LengthM);
+                var point = NetworkCursor.Sample(e, dir, s);
+                var id = $"turn-{e.Id}-{(dir == 1 ? "f" : "r")}";
+                // Short links can share a name with the main road. Signpost the street they lead into.
+                var street = e.RoadName;
+                if (s < 40 && street != "Strand")
+                {
+                    var onward = g.Exits(dir == 1 ? e.To : e.From, e, dir).Where(x => x.Edge.Id != e.Id).ToArray();
+                    if (onward.Length == 1) street = onward[0].Edge.RoadName;
+                }
+                var name = street switch
+                {
+                    "Outer Circle" => "Regent’s Park Outer Loop",
+                    "Inner Circle" => "Regent’s Park Inner Loop",
+                    "York Bridge" => dir == 1 ? "Regent’s Park Outer Loop" : "Regent’s Park Inner Loop",
+                    _ => street
+                };
+                if (other.Any(x => x.Edge.RoadName == street && (x.Edge.Id != e.Id || x.Dir != dir)))
+                {
+                    var start = NetworkCursor.Sample(e, dir, 0);
+                    var ahead = NetworkCursor.Sample(e, dir, Math.Min(s, 60));
+                    double de = ahead.E - start.E, dn = ahead.N - start.N;
+                    name += Math.Abs(de) > Math.Abs(dn) ? de > 0 ? " east" : " west" : dn > 0 ? " north" : " south";
+                }
+                var road = new Destination(id, name, point.E, point.N, 1, $"res://assets/cameos/{id}.webp");
+                _roads[(e.Id, dir)] = new Card(road, s);
+                _cards[(e.Id, dir)] = LocalCards(e, dir, _roads[(e.Id, dir)]);
+                _anchors[id] = new Anchor(e.Id, dir == 1 ? s : e.LengthM - s, point.E, point.N);
+            }
+
+        foreach (var d in reachable.Concat(RoadCards.Select(c => c.Destination)))
         {
             var a = _anchors[d.Id]; var len = g.Edges[a.EdgeId].LengthM;
             var cost = new Dictionary<(string, int), double>();
@@ -69,14 +109,27 @@ public sealed class DestinationRanking
     public double DistanceM(string edgeId, int dir, string destinationId) =>
         _dist.TryGetValue(destinationId, out var m) ? m.GetValueOrDefault((edgeId, dir), double.PositiveInfinity) : double.PositiveInfinity;
 
-    /// <summary>For each way (in order) its best 0-2 cards. A destination goes under the one way that reaches it soonest (the first listed on a
-    /// tie), so a 15%-of-best keep rule is already met; one under <c>MinCardM</c> away is dropped; cards rank by importance, then distance.</summary>
-    public IReadOnlyList<IReadOnlyList<Card>> Cards(IReadOnlyList<(GraphEdge Edge, int Dir)> ways)
+    /// <summary>Prefer nearby places on this exit. Never advertise a return trip or a turn beyond another fork.</summary>
+    public IReadOnlyList<IReadOnlyList<Card>> Cards(IReadOnlyList<(GraphEdge Edge, int Dir)> ways) =>
+        [.. ways.Select(w => _cards.GetValueOrDefault((w.Edge.Id, w.Dir)) ?? Array.Empty<Card>())];
+
+    IReadOnlyList<Card> LocalCards(GraphEdge edge, int dir, Card road)
     {
-        var lists = ways.Select(_ => new List<Card>()).ToArray();
+        if (edge.RoadName is "Inner Circle" or "Outer Circle" or "York Bridge" or "Strand") return [road];
+        var start = NetworkCursor.Sample(edge, dir, 0);
+        var ahead = NetworkCursor.Sample(edge, dir, Math.Min(60, edge.LengthM));
+        bool Forward(double e, double n) => (e - start.E) * (ahead.E - start.E) + (n - start.N) * (ahead.N - start.N) > 0;
+        var nearby = new List<Card>();
         foreach (var d in Reachable)
-            if (BestWay(ways, d.Id) is var (i, dist) && i >= 0 && dist >= MinCardM) lists[i].Add(new Card(d, dist));
-        return lists.Select(l => (IReadOnlyList<Card>)l.OrderByDescending(c => c.Destination.Importance).ThenBy(c => c.DistanceM).Take(MaxCards).ToList()).ToList();
+        {
+            var a = _anchors[d.Id];
+            if (a.EdgeId != edge.Id) continue;
+            var m = dir == 1 ? a.OffsetM : edge.LengthM - a.OffsetM;
+            if (m is < MinCardM or > MaxCardM || !Forward(a.E, a.N) || !Forward(d.E, d.N)) continue;
+            nearby.Add(new Card(d, m));
+        }
+        var best = nearby.OrderBy(c => c.DistanceM).ThenByDescending(c => c.Destination.Importance).Take(2).ToList();
+        return best.Count == 0 || best[0].Destination.Importance < 2 ? [road] : best;
     }
 
     /// <summary>The way with the shortest <see cref="DistanceM"/> to the destination (the first listed on a tie), or null when none reaches it.</summary>

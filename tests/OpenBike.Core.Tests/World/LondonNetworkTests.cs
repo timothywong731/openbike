@@ -78,6 +78,7 @@ public class LondonNetworkTests {
   [InlineData("chelsea-bridge-westminster")]
   [InlineData("chelsea-bridge-knightsbridge")]
   [InlineData("south-bank-bank")]
+  [InlineData("blackfriars-underpass")]
   public void NewRide_DefaultRideStaysOnRoute_AndPromptsAtEveryRealJunction(string route) {
     var track = London.Track(route); var g = track.Graph;
     var cursor = new NetworkCursor(g, track.Plan, false);

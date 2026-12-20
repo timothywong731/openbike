@@ -43,6 +43,7 @@ public sealed class WinFtmsBike(ulong address, LinkPreset linkPreset = LinkPrese
   public event Action<BikeReading>? Reading;
   public event Action<LinkState>? StateChanged;
   public BikeButton? ReadButton() => _buttons?.Read();
+  public int? Gear => _buttons?.Gear;
 
   /// <summary>Atomic with the drop handler: publishes Connected only if no drop landed since the attach began.</summary>
   bool TryPublishConnected() {

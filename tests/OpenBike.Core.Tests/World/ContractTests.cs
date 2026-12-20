@@ -53,4 +53,40 @@ public class ContractTests
         Assert.Equal(13.75, hm.HeightAt(1015, 2005), 6); // off-corner: mean of 2,3,20,30
         Assert.Equal(1, hm.HeightAt(0, 0), 6);         // clamped SW
     }
+
+    [Fact]
+    public void LevelPavements_FillsBasementTroughsButPreservesRoadsAndBanks()
+    {
+        float[] heights = [28, 24.5f, 24.5f, 27.98f, 20, 24.5f, 24.5f, 24.5f];
+        var hm = Heightmap.FromBytes(Enumerable.Repeat(heights, 3).SelectMany(row => row)
+            .SelectMany(BitConverter.GetBytes).ToArray(), new("t", 1000, 2000, 2, 8, 3));
+        byte[] cover = new byte[24];
+        cover[8] = RoadMarkings.Asphalt;
+        cover[13] = RoadMarkings.Water;
+        var protectedRoads = new LineIndex().Add([[1002, 2000], [1002, 2004]], .5);
+        hm.LevelPavements(cover, protectedRoads, null, null);
+
+        Assert.Equal(28, hm.HeightAt(1000, 2002));
+        Assert.Equal(24.5, hm.HeightAt(1002, 2002)); // under a deck
+        Assert.Equal(27.9, hm.HeightAt(1004, 2002), 4);
+        Assert.Equal(27.98, hm.HeightAt(1006, 2002), 4); // gentle crossfall
+        Assert.Equal(20, hm.HeightAt(1008, 2002)); // retaining wall
+        Assert.Equal(24.5, hm.HeightAt(1010, 2002)); // water
+        Assert.Equal(24.5, hm.HeightAt(1012, 2002)); // beyond water
+    }
+
+    [Fact]
+    public void LevelPavements_AgreesAcrossIndependentlyClippedRoadMasks()
+    {
+        float[] heights = [25, 28, 25, 25, 25];
+        var grid = heights.SelectMany(h => Enumerable.Repeat(h, 3)).SelectMany(BitConverter.GetBytes).ToArray();
+        var west = Heightmap.FromBytes(grid, new("t", 0, 0, 2, 3, 5));
+        var east = Heightmap.FromBytes(grid, new("t", 4, 0, 2, 3, 5));
+        byte[] cover = new byte[15];
+        cover[5] = RoadMarkings.Asphalt;
+        west.LevelPavements(cover, new(), null, null);
+        east.LevelPavements(new byte[15], new(), cover, null);
+        Assert.Equal(27.9, west.HeightAt(4, 6), 4);
+        Assert.Equal(west.HeightAt(4, 6), east.HeightAt(4, 6));
+    }
 }

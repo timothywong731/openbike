@@ -12,6 +12,13 @@ public class DressingTests
 
     static Arch Parse(string json) => WorldData.Parse("""{"arches":[""" + json + "]}").Arches![0];
 
+    [Fact] public void OpeningKeepsTheWholeOffsetRoadClearButIgnoresDistantBends()
+    {
+        var a = Parse(Wellington);
+        Assert.Equal(4, ArchGeometry.OpeningHalfM(a, [At(a, 0, 0), At(a, 80, 14)], 6));
+        Assert.Equal(5.1, ArchGeometry.OpeningHalfM(a, [At(a, 0, 2), At(a, 80, 14)], 6), 6);
+    }
+
     static bool In(double[][] poly, double e, double n)
     {
         var inside = false;

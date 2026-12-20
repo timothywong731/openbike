@@ -194,7 +194,8 @@ public sealed class RideSession : IDisposable {
     } else roam = new RoamState(_roamFrom!, Cursor.Goal?.Name, Cursor.GoalDistanceM, Cursor.Arrived?.Name);
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
       name, lapNo, lapFraction, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
-      rs, ghosts, lap, lapElapsed, _progress, views, saving, _bots?.Group?.State, _bots?.Race?.Standings, roam);
+      rs, ghosts, lap, lapElapsed, _progress, views, saving, _bots?.Group?.State, _bots?.Race?.Standings, roam)
+      { Gear = bikeLink == LinkState.Connected ? _bike.Gear : null };
   }
 
   /// <summary>Moves the rider <paramref name="ds"/> metres. On the route, progress moves with the ride distance (on the M1 loop it is
