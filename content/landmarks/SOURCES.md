@@ -1062,3 +1062,9 @@ The plans use © [OpenStreetMap contributors](https://www.openstreetmap.org/copy
 - **Speke Monument** uses OSM node 158685115, the stepped base in [Historic England 1216828](https://historicengland.org.uk/listing/the-list/list-entry/1216828) and the red granite identified by [The Royal Parks](https://www.royalparks.org.uk/visit/parks/kensington-gardens/monuments).
 - **Buxton Memorial Fountain** uses OSM node 381106509. The octagonal plan, pointed arches, four basins and multicoloured spire follow [Historic England 1066151](https://historicengland.org.uk/listing/the-list/list-entry/1066151). The spire height and enamel pattern are estimates.
 - **Italian Gardens fountains** use the six mapped water polygons in chunk 1053_361. The basin centres and water heights come from that chunk. Marble rosettes and the taller Tazza follow [The Royal Parks](https://www.royalparks.org.uk/visit/parks/kensington-gardens/italian-gardens). Sizes are estimated.
+
+## Blackfriars to Tower Hill and entrance levels (1.7.3)
+
+- **Castle Baynard Street and Upper Thames Street** use OpenStreetMap contributors’ building footprints (ODbL, ways 217215017, 468181455, 154381337, 174644956, 494878735 and 140208745) and Environment Agency 1 m LiDAR. The road cuts through the lower floors of the Mermaid, BT building, City of London School and neighbouring blocks. The openings, façade finishes and lighting are simplified.
+- **Cannon Street station** retains its surveyed building model with a new opening following the OSM cycleway. The soffit and lights are estimates.
+- **Acton Town Hall and district landmarks** use the existing surveyed outlines and roof levels. Entrance offsets are measured against the game's pavement surface generated from the same OSM and EA data.

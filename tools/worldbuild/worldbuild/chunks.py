@@ -310,7 +310,7 @@ def structures(cid, c):
             + [el for el, b in c["index"] if el.get("tags", {}).get("tourism") == "zoo"
                and b[0] <= bb[2] and b[2] >= bb[0] and b[1] <= bb[3] and b[3] >= bb[1]]}   # buildings by centre; the zoo keeps its style
     return (buildings.extract(mine, c["dtm"], c["dsm"], c["overrides"], None, c["road_buf"], c["loops"][0] if c["loops"] else None, near=c["net"]),
-            buildings.arches(mine, c.get("arch_edges", c["edges"]), c["dtm"], c["dsm"]))
+            buildings.arches(mine, c.get("arch_edges", c["edges"]), c["dtm"], c["dsm"], c.get("passages", ())))
 
 
 def write(out, cid, c):

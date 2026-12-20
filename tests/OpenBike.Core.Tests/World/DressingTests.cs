@@ -68,7 +68,8 @@ public class DressingTests
             .World(File.ReadAllText(Path.Combine(dir, "graph.json")), File.ReadAllText(Path.Combine(dir, "routes.json"))).Graph!;
         var arches = Directory.GetFiles(Path.Combine(dir, "chunks"), "world.json", SearchOption.AllDirectories).Select(File.ReadAllText)
             .Where(j => j.Contains("\"arches\":[{")).SelectMany(j => WorldData.Parse(j).Arches!).ToList();
-        Assert.Equal(["Admiralty Arch", "Apsley Gate", "Wellington Arch"], arches.Select(a => a.Name).Order());
+        Assert.Equal(["Admiralty Arch", "Apsley Gate", "Wellington Arch"], arches.Where(a => a.Piers is null).Select(a => a.Name).Order());
+        Assert.Contains(arches, a => a.Name == "City of London School" && a.Piers?.Length == 2);
         foreach (var a in arches)
         {
             // the edge through it, and its points either side of the passage
@@ -76,7 +77,7 @@ public class DressingTests
             var pts = edge.Points.Where(p => double.Hypot(p.E - a.E, p.N - a.N) < 40).ToList();
             var roadH = pts.MinBy(p => double.Hypot(p.E - a.E, p.N - a.N))!.H + 0.15; // the road ribbon's lift, as the game builds it
             var half = ArchGeometry.OpeningHalfM(a, edge.Points.Select(p => (p.E, p.N)), edge.WidthM); // as the game cuts it
-            Assert.InRange(half, a.ClearOpeningWidthM / 2, a.ClearOpeningWidthM / 2 + 1); // the road strays little off the axis (Admiralty: +0.92 m)
+            if (a.Piers is null) Assert.InRange(half, a.ClearOpeningWidthM / 2, a.ClearOpeningWidthM / 2 + 1); // the road strays little off the axis (Admiralty: +0.92 m)
             var blocks = ArchGeometry.Blocks(a, roadH, 1.5, half);
             for (var i = 0; i + 1 < pts.Count; i++)
                 foreach (var dir1 in new[] { 1, -1 })   // ridden both ways: the rider 1.5 m left of the centreline, the camera 4.5 m behind, 1.8 m up
@@ -93,6 +94,18 @@ public class DressingTests
                         Assert.False(Solid(blocks, p.E + le * w, p.N + ln * w, rh + 2), $"{a.Name}: the road is blocked {w:0.0} m off its centre");
                 }
         }
+    }
+
+    [Fact] public void ABuildingOverTheCyclewayKeepsItsWingsAndOneContinuousUpperFloor()
+    {
+        var a = Parse(Wellington) with { Piers = [[[0, 0], [0, 4], [2, 0]], [[10, 0], [10, 4], [12, 0]]] };
+        var parts = ArchGeometry.Blocks(a, 6, 1.5);
+        var floor = Assert.Single(parts, b => b.Overhead);
+        Assert.Equal(a.Footprint, floor.Polygon);
+        Assert.Equal(11, floor.Bottom);
+        Assert.Equal(a.BaseH + a.HeightM, floor.Top);
+        Assert.True(Solid(parts, 1, 1, 6));
+        Assert.False(Solid(parts, 5, 1, 6));
     }
 
     [Fact] public void Arch_TallEnough_GetsARoundHead_AShortOneASquareOpening()

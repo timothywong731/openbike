@@ -78,7 +78,7 @@ NEW_RIDES = {"palace-limehouse": (16000, 24000), "palace-tottenham-court-road": 
              "acton-kew-bridge": (7000, 12000), "acton-hammersmith": (11000, 18000),
              # 1.6.2
              "chelsea-bridge-westminster": (6000, 11000), "chelsea-bridge-knightsbridge": (3500, 7500), "south-bank-bank": (4000, 9000),
-             "blackfriars-underpass": (7900, 8200)}
+             "blackfriars-underpass": (7900, 8200), "blackfriars-tower-hill": (8700, 8900)}
 OWNER_PINS = {
     "palace-limehouse": [(51.5020481, -0.1401028), (51.5010008, -0.1242413), (51.5094137, -0.0740904), (51.5096783, -0.0369437)],
     "palace-tottenham-court-road": [(51.5019628, -0.1400951), (51.5013187, -0.1298613), (51.5112474, -0.1284045), (51.5164681, -0.1304009)],
@@ -90,6 +90,9 @@ OWNER_PINS = {
     "chelsea-bridge-knightsbridge": [(51.4830437, -0.1495443), (51.4918994, -0.1574326), (51.501695, -0.1603545)],
     "south-bank-bank": [(51.5048789, -0.1136318), (51.5071356, -0.1044241), (51.5049044, -0.0957427), (51.5063624, -0.0883707),
                         (51.5107868, -0.0867134), (51.5133626, -0.0888814)],
+    "blackfriars-tower-hill": [(51.5111109, -0.0947427), (51.5106722, -0.0916627), (51.5100374, -0.0888871),
+                               (51.5091637, -0.0828147), (51.5094618, -0.0804497), (51.5095023, -0.0771703),
+                               (51.5102013, -0.0724358)],
     "blackfriars-underpass": [(51.51107, -0.10442), (51.51138, -0.099), (51.51165, -0.0915), (51.5061654, -0.0882957)],
 }
 
@@ -154,6 +157,8 @@ OWNER_STREETS = {
     "chelsea-bridge-knightsbridge": ["Chelsea Bridge", "Chelsea Bridge Road", "Lower Sloane Street", "Sloane Square", "Sloane Street"],
     "south-bank-bank": ["Stamford Street", "Southwark Street", "Borough High Street", "London Bridge",
                         "King William Street"],
+    "blackfriars-tower-hill": ["Blackfriars Underpass", "Castle Baynard Street", "Upper Thames Street", "Lower Thames Street",
+                               "Byward Street", "Tower Hill", "Shorter Street"],
     "blackfriars-underpass": ["Victoria Embankment", "Blackfriars Underpass", "Castle Baynard Street", "Cannon Street", "London Bridge"],
 }
 
@@ -455,6 +460,22 @@ def test_arches_are_ridden_through_and_never_extruded(graph, index):
         assert a["id"] not in blocks and Polygon(a["footprint"]).buffer(0.01).contains(p), a["name"]
         assert min(g.distance(p) for g in lines) < 0.01 and a["clear_opening_width_m"] >= 4 and a["height_m"] > 5, a["name"]
     assert by["Wellington Arch"]["height_m"] == 16.0   # OSM height=16
+
+
+def test_blackfriars_passages_retain_the_occupied_floors_above_the_cycleway(graph, index):
+    buildings = {a["id"]: a for w in chunk_json(index, "world.json").values() for a in w["arches"] if "piers" in a}
+    assert {"osm-217215017", "osm-468181455", "osm-154381337", "osm-174644956", "osm-494878735", "osm-140208745"} <= buildings.keys()
+    street = unary_union([_line(e) for e in graph["edges"] if e["roadName"] in {"Castle Baynard Street", "Upper Thames Street"}])
+    for block in buildings.values():
+        assert Polygon(block["footprint"]).intersects(street)
+        assert block["piers"] and all(Polygon(ring).distance(street) > 4 for ring in block["piers"])
+
+
+def test_tower_hill_links_the_thames_cycleway_to_tower_bridge(graph):
+    edges = {e["id"]: e for e in graph["edges"]}
+    assert edges["tower-hill"]["to"] == edges["tower-hill-b"]["from"]
+    assert edges["tower-hill-b"]["to"] == edges["tower-bridge-approach"]["to"]
+    assert edges["upper-thames-street-b"]["to"] == edges["upper-thames-street-c"]["from"] == edges["queen-street"]["from"]
 
 
 def test_no_extruded_building_meets_an_edge_corridor(graph, index):

@@ -84,6 +84,26 @@ def test_footprint_height_finish_and_budget(name):
         assert max(v[:, 1]) == pytest.approx(h, abs=.35 if name in GLAZED_ROOFS else .1)
 
 
+def test_acton_town_hall_steps_clear_high_street_and_retain_the_downhill_plinth():
+    v = glb_inspect.combine(glb_inspect.load(ASSETS / "models/landmarks/acton-town-hall.glb")).vertices
+    front = v[(abs(v[:, 0] - 13.5) < 7) & (v[:, 2] < -26), 1]
+    # The two steps on the portico meet the 16.8–17.1 m pavement. The rear court drops to 14.3 m.
+    assert np.count_nonzero((17.1 < front) & (front < 17.25)) >= 4
+    assert np.count_nonzero((17.3 < front) & (front < 17.5)) >= 4
+    assert v[:, 1].min() < 14.3 and v[:, 1].max() == pytest.approx(37.2, abs=.01)
+
+
+def test_cannon_street_station_carries_its_offices_over_upper_thames_street():
+    mesh = glb_inspect.combine(glb_inspect.load(ASSETS / "models/landmarks/cannon-street-station.glb"))
+    v = mesh.vertices
+    t = np.radians(74.9)
+    u = v[:, 0] * np.cos(t) - v[:, 2] * np.sin(t)
+    # Test triangle extents, so a single wall across the whole street fails even with its vertices outside.
+    along, h = u[mesh.faces], v[mesh.faces, 1]
+    crossing = (along.max(axis=1) > 6) & (along.min(axis=1) < 18) & (h.max(axis=1) > 5)
+    assert h[crossing].min() == pytest.approx(11.78, abs=.01)
+
+
 def test_supreme_court_tower_and_glazing():
     """The tower's turrets reach the DSM crown (38.5 m OD); the recessed windows are on the glazing material (rich materials, night)."""
     path = ASSETS / "models/landmarks/supreme-court.glb"

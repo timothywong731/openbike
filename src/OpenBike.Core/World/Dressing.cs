@@ -3,7 +3,7 @@ namespace OpenBike.Core.World;
 /// <summary>A building a network road runs through (a chunk world.json's <c>arches</c>): its footprint, base and building height
 /// (not the opening's), and where and along which heading the road passes through it (TrackSample convention: clockwise from north).</summary>
 public sealed record Arch(string Id, string Name, double[][] Footprint, double BaseH, double HeightM, double E, double N, double HeadingRad,
-    double ClearOpeningWidthM);
+    double ClearOpeningWidthM, double[][][]? Piers = null);
 
 /// <summary>One piece of an arch: a footprint polygon (BNG e, n) extruded from Bottom to Top (m). Capped below when it hangs over the opening.</summary>
 public sealed record ArchBlock(double[][] Polygon, double Bottom, double Top, bool Overhead);
@@ -20,6 +20,13 @@ public static class ArchGeometry
     /// <param name="halfM">The opening's half width when wider than the arch's own (OpeningHalfM).</param>
     public static List<ArchBlock> Blocks(Arch a, double roadH, double sinkM, double halfM = 0)
     {
+        if (a.Piers is { } piers)
+        {
+            // A flat occupied floor across a curved passage. The two sides follow the actual kerb lines.
+            double underside = roadH + 5;
+            var wings = piers.Select(p => new ArchBlock(p, Math.Min(a.BaseH, roadH) - sinkM, underside, false));
+            return [.. wings, new(a.Footprint, underside, Math.Max(a.BaseH + a.HeightM, underside + LintelM), true)];
+        }
         var fp = a.Footprint.Select(p => (p[0], p[1])).ToList();
         (double, double) c = (a.E, a.N), left = (-Math.Cos(a.HeadingRad), Math.Sin(a.HeadingRad));
         double half = Math.Max(a.ClearOpeningWidthM / 2, halfM), bottom = a.BaseH - sinkM, spring = roadH + ClearanceM;

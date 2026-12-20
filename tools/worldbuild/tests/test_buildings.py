@@ -66,6 +66,17 @@ def _box(x0, y0, x1, y1):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
 
+def test_city_block_keeps_both_wings_clear_of_a_bending_cycle_tunnel(tmp_path):
+    dtm, dsm = _tif(tmp_path / "dtm.tif", 5), _tif(tmp_path / "dsm.tif", 27)
+    osm = {"elements": [_building(1, _box(70, 70, 130, 130))]}
+    west = LineString([(X0 + 50, Y0 + 100), (X0 + 100, Y0 + 100)])
+    east = LineString([(X0 + 100, Y0 + 100), (X0 + 150, Y0 + 120)])
+    a, = buildings.arches(osm, [], dtm, dsm, [(west, 6), (east, 6)])
+    assert len(a["piers"]) == 2 and a["height_m"] == 22
+    for wing in a["piers"]:
+        assert all(Polygon(wing).distance(line) > 4.5 for line in (west, east))
+
+
 def test_buildings_an_edge_runs_through_are_arches_not_blocks(tmp_path):
     """Wellington Arch: the track runs through its footprint, so it is exported as an arch over the road, never a block."""
     dtm, dsm = _tif(tmp_path / "dtm.tif", 20.0), _tif(tmp_path / "dsm.tif", 31.0)
