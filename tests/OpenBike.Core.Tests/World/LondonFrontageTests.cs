@@ -40,6 +40,8 @@ public class LondonFrontageTests
         Assert.True(LondonFrontages.CanFitDoors(building, wall, Hill, 25.4, out stepped));
         Assert.False(stepped);
         Assert.False(LondonFrontages.CanFitDoors(building, wall, (_, n) => n > 3 ? 35 : 25, 25, out _));
+        // The bay centres are clear, but a retaining wall crosses the end doorway.
+        Assert.False(LondonFrontages.CanFitDoors(building, wall, (_, n) => n > 5 ? 26.2 : 25, 25, out _));
         Assert.Equal(25, LondonFrontages.Threshold(building with { HeightM = 4 }, (_, _) => 30, 0, 0, 1, 0, 5));
     }
 

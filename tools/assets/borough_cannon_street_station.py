@@ -7,7 +7,7 @@ The station's riverside end: the two square towers of yellow stock brick with st
 flanked the train shed's river end and now flank the low office block built over its south half, each with an arcaded top stage,
 a stone cornice, a lead cap with a small lantern and a gilded vane. North of it, the atrium building over the middle of the
 platforms, and on Cannon Street the tall glass office block raised on its frame over the concourse; between them the tracks lie
-open to the sky. The massing stays solid where Upper Thames Street passes under the station (it is not a ride road).
+open to the sky. Upper Thames Street passes under the atrium between the two stone abutments.
 
 Built in the station's frame: u along its long axis (74.9 degrees, north-north-east: u = -130 is the river), v across, z metres OD,
 then turned into the survey frame. Heights from the EA 1 m LiDAR: the ground falls from 12 m OD on Cannon Street to 4 by the river,
@@ -107,8 +107,20 @@ def build(p):
     # the atrium building over the platforms, its open court, and the taller strip on its north edge
     u0, u1, v0, v1, roof = ATRIUM
     for k, (x0, x1, y0, y1) in enumerate(((u0, u1, v0, -1.0), (u0, u1, 6.0, v1), (u0, -11.0, -1.0, 6.0), (7.0, u1, -1.0, 6.0))):
-        box(m, x0, x1, y0, y1, G0 - .1 - .01 * k, roof, OFFICE)                         # feet apart: no shared corner edges
-    bands(m, u0, u1, v0, v1, 9.0, roof - 2.0, 3.8, FRAME, skip=(W, E))
+        # The cycleway runs from u=10.3 to 13.3 at 6.3–6.8 m OD. Carry the offices over its full width.
+        foot = G0 - .1 - .01 * k
+        if x1 > 5:
+            if x0 < 5:
+                box(m, x0 + .04, 5, y0 + .05, y1 - .05, foot, 12.2, BASE)
+            foot = 12.1 + .01 * k
+        box(m, x0, x1, y0, y1, foot, roof, OFFICE)
+    # Continuous soffit across the court, flanked by two runs of strip lights.
+    box(m, 18.6, u1 - .04, v0 + .05, v1 - .05, G0 - .14, 12.2, BASE)
+    box(m, 4.9, 18.7, v0 - .1, v1 + .1, 11.88, 12.26, FRAME)
+    for x in (7.3, 16.3):
+        for y in range(-28, 30, 6):
+            box(m, x, x + .36, y, y + 3.6, 11.78, 11.91, "white")
+    bands(m, u0, u1, v0, v1, 12.8, roof - 2.0, 3.8, FRAME, skip=(W, E))
     box(m, *RIDGE[:4], G0 - .13, RIDGE[4], FRAME)
     bands(m, *RIDGE[:4], 9.0, RIDGE[4] - 2.0, 3.8, OFFICE, skip=(W,))
     # the north block on Cannon Street: glass between the frame's columns, raised over the concourse

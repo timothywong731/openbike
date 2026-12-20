@@ -178,10 +178,17 @@ public sealed class LondonFrontages
             double shift = (i + .5 - wall.Count * .5) * width;
             double e = wall.East + .35 * wall.OutEast + shift * wall.OutNorth;
             double n = wall.North + .35 * wall.OutNorth - shift * wall.OutEast;
-            var level = ground(e, n);
-            if (level > HighestThreshold(b) + .15) return false;
-            // A single continuous shopfront would bury the uphill end. Fit separate bays instead.
-            if (level > threshold + .2) stepped = true;
+            // Test the full entrance, including the uphill jamb on a cross street. A bay may only rise
+            // 45 cm above its centre before its downhill end would float.
+            var centre = ground(e, n);
+            var limit = Math.Min(HighestThreshold(b), centre + .45);
+            for (int j = -4; j <= 4; j++)
+            {
+                var along = j * width * .1;
+                var level = j == 0 ? centre : ground(e + along * wall.OutNorth, n - along * wall.OutEast);
+                if (level > limit + .15) return false;
+                if (level > threshold + .2) stepped = true;
+            }
         }
         return true;
     }

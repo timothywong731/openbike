@@ -444,6 +444,49 @@ def build(name,p,far):
     return m
 
 
+# Metres from the plot datum to the public entrance on the levelled paving, measured across the front bays.
+# Rear courtyards can be several metres lower. Keep the foot of the plinth and the surveyed roof fixed.
+ENTRANCE_RISE = {
+    "acton-town-hall": 2.99,
+    "barkers": 2.7,
+    "bush-empire": 0.93,
+    "campden-hill-towers": 0.58,
+    "coronet-theatre": 0.78,
+    "olympic-studios": 0.72,
+    "gunnersbury-mansion": 0.56,
+    "st-anne-kew": 0.63,
+    "richmond-town-hall": 1.15,
+    "hammersmith-apollo": 0.47,
+    "mansion-house": 0.72,
+    "portcullis-house": 2.9,
+    "quadrant-north": 0.86,
+    "quadrant-air": 1.07,
+    "quadrant-victory": 1.17,
+    "quadrant-return": 0.77,
+    "quadrant-south": 0.6,
+    "quadrant-piccadilly": 0.44,
+    "orchard-house": 0.52,
+    "new-scotland-yard": 0.83,
+    "ten-downing": 1.37,
+    "treasury": 1.29,
+    "westminster-cathedral": 0.97,
+}
+
+
+def seat_entrance(m, plot, rise):
+    floor, roof = plot["ground"], plot["eaves"]
+    bottom = min(z for _, _, z in m.verts)
+
+    def level(z):
+        if z >= roof:
+            return z
+        if z < floor:
+            return z + rise * (z - bottom) / (floor - bottom)
+        return z + rise * (roof - z) / (roof - floor)
+
+    m.verts = [(x, y, level(z)) for x, y, z in m.verts]
+
+
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MATERIALS[False] = make_material("District Stone", .79, .02)
@@ -455,4 +498,7 @@ if __name__ == "__main__":
         if not only or name in only:
             budget = 22000 if name in ("foreign-office", "defence-main", "treasury", "cabinet-office") else 15500 if name == "quadrant-north" else 15000
             budget = plot.get("budget", budget)
-            export(name, build(name, plot, False), budget, 0)
+            model = build(name, plot, False)
+            if name in ENTRANCE_RISE:
+                seat_entrance(model, plot, ENTRANCE_RISE[name])
+            export(name, model, budget, 0)

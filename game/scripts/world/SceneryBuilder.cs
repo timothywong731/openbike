@@ -287,12 +287,19 @@ public static class SceneryBuilder {
       if (NearbySite.Replaces(chunk.Area, a.Id, kit.Heritage)) continue;
       var edge = edges.MinBy(e => e.Points.Min(p => double.Hypot(p.E - a.E, p.N - a.N)))!; // the road through it
       var roadH = edge.Points.MinBy(p => double.Hypot(p.E - a.E, p.N - a.N))!.H + WorldLoader.RideableLift;
-      var half = ArchGeometry.OpeningHalfM(a, edge.Points.Select(p => (p.E, p.N)), edge.WidthM); // the road's whole width runs through
+      var half = a.Piers is null ? ArchGeometry.OpeningHalfM(a, edge.Points.Select(p => (p.E, p.N)), edge.WidthM) : 0;
+      LondonArchitecture? finish = a.Piers is null ? null : new LondonArchitecture(a.Id switch {
+        "osm-154381337" => LondonMasonry.RedBrick, // City of London School
+        "osm-468181455" or "osm-140208745" => LondonMasonry.Glass,
+        _ => LondonMasonry.ModernStone
+      }, LondonFrontages.AppearanceSeed(a.Id));
       var m = MeshBuilders.Merge(ArchGeometry.Blocks(a, roadH, SinkM, half).Select(b => MeshBuilders.Extrude(
-        [.. b.Polygon.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); })], (float)b.Bottom, (float)(b.Top - b.Bottom), b.Overhead)));
-      for (var i = 0; i < m.Colors.Length; i += 4) (m.Colors[i], m.Colors[i + 1], m.Colors[i + 2]) = (0.93f, 0.89f, 0.80f); // Portland stone
+        [.. b.Polygon.Select(p => { var v = WorldFrame.ToLocal(p[0], p[1], 0, oe, on); return new System.Numerics.Vector2(v.X, v.Z); })], (float)b.Bottom, (float)(b.Top - b.Bottom), b.Overhead, architecture: finish)));
+      if (finish is null) {
+        for (var i = 0; i < m.Colors.Length; i += 4) (m.Colors[i], m.Colors[i + 1], m.Colors[i + 2]) = (0.93f, 0.89f, 0.80f); // Portland stone
+      }
       var arrays = MeshConvert.Arrays(m, out var centre); var name = "Arch_" + a.Id;
-      steps.Add(p => WorldLoader.Instance(p, name, arrays, centre, KitMat, BuildingRange, shadow: true));
+      steps.Add(p => WorldLoader.Instance(p, name, arrays, centre, finish is null ? KitMat : kit.LondonBuildings, BuildingRange, shadow: true));
     }
     // Barriers: across each closed side street, laid out as M1's; heading_rad runs along the street, so the barrier's length axis is across it.
     var bxf = new Dictionary<(int, int), List<Transform3D>>(); var gxf = new Dictionary<(int, int), List<Transform3D>>();

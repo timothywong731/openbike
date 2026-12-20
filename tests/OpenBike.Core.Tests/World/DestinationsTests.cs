@@ -70,6 +70,8 @@ public class DestinationsTests
                     Assert.InRange(card.DistanceM, 1, DestinationRanking.MaxCardM);
                     Assert.True(names.Add(card.Destination.Name), $"{node} duplicates {card.Destination.Name}");
                 }
+                if (edge.Id == "tower-hill" && dir == 1) Assert.Contains("Tower Bridge", names);
+                if (edge.Id == "upper-thames-street-b" && dir == 1) Assert.Contains("Upper Thames Street east", names);
                 if (edge.Id == "uxbridge-road-west" && dir == 1)
                 {
                     Assert.Contains("Uxbridge Road east", names);

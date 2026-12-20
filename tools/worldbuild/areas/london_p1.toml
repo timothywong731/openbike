@@ -541,7 +541,7 @@ pins = [
   [51.50455, -0.0866, "Tooley Street"],                                                 # hint: London Bridge station
   [51.5028918, -0.0770881],
   [51.5055, -0.0753],                                                                   # hint: Tower Bridge
-  [51.5091183, -0.0737923],
+  [51.5091183, -0.0737923], [51.51003, -0.07471, "Minories"],
 ]
 
 [[rides]]
@@ -636,7 +636,7 @@ id = "palace-limehouse"
 name = "Buckingham Palace ⇄ Limehouse"
 # Palace -> Westminster -> Embankment -> Tower Hill -> Cable Street -> Shadwell
 pins = [
-  [51.5020481, -0.1401028], [51.5010008, -0.1242413], [51.5094137, -0.0740904], [51.5096783, -0.0369437],
+  [51.5020481, -0.1401028], [51.5010008, -0.1242413], [51.5094137, -0.0740904], [51.50985, -0.07338, "Mansell Street"], [51.5096783, -0.0369437],
 ]
 
 [[rides]]
@@ -707,4 +707,17 @@ pins = [
   [51.51138, -0.099, "Castle Baynard Street"], [51.51093, -0.093, "Upper Thames Street"],
   [51.5116, -0.0928, "Queen Street"], [51.51165, -0.0915, "Cannon Street"],
   [51.51091, -0.08663], [51.5061104, -0.0880651, "Duke Street Hill"],
+]
+
+[[rides]]
+id = "blackfriars-tower-hill"
+name = "Blackfriars ⇄ Tower Hill"
+# Keep the branch to Cannon Street and ride straight on below London Bridge towards Royal Mint Street.
+pins = [
+  [51.5009331, -0.1239538, "Bridge Street"], [51.51107, -0.10442, "Blackfriars Underpass"],
+  [51.51138, -0.099, "Castle Baynard Street"],
+  [51.5111109, -0.0947427, "Upper Thames Street"], [51.5106722, -0.0916627, "Upper Thames Street"],
+  [51.5100374, -0.0888871, "Upper Thames Street"], [51.5091637, -0.0828147, "Lower Thames Street"],
+  [51.5094618, -0.0804497, "Byward Street"], [51.5095023, -0.0771703, "Tower Hill"],
+  [51.5102013, -0.0724358, "Royal Mint Street"],
 ]

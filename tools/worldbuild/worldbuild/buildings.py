@@ -142,7 +142,12 @@ def extract(osm, dtm_paths, dsm_paths, overrides, bbox=None, exclude=None, loop=
     return out
 
 
-def arches(osm, edges, dtm_paths, dsm_paths) -> list:
+def _lines_inside(line, poly):
+    hit = line.intersection(poly)
+    return (g for g in getattr(hit, "geoms", [hit]) if g.geom_type == "LineString" and g.length > 0)
+
+
+def arches(osm, edges, dtm_paths, dsm_paths, passages=()) -> list:
     """Buildings a network edge runs through (Wellington Arch, Admiralty Arch): extract() never extrudes them (they meet the
     edge corridor); the game builds an arch with an opening over the road instead. edges: [(centreline LineString, width_m)].
     -> [{id, name, footprint, base_h, height_m, e, n, heading_rad, clear_opening_width_m}]: (e, n) is the middle of the
@@ -154,8 +159,10 @@ def arches(osm, edges, dtm_paths, dsm_paths) -> list:
         for k, poly in enumerate(getattr(geom, "geoms", [geom])):
             if poly.is_empty or poly.area < 10:
                 continue
-            runs = [(g, w) for x, w in ((line.intersection(poly), w) for line, w in edges)
-                    for g in getattr(x, "geoms", [x]) if g.geom_type == "LineString" and g.length > 0]
+            runs = [(g, w) for line, w in edges for g in _lines_inside(line, poly)]
+            covered = [(line, w) for line, w in passages if line.distance(poly) <= w / 2 + 2]
+            if covered:
+                runs.extend((g, w) for line, w in covered for g in _lines_inside(line, poly))
             m = _measure(tags, poly, dtm_paths, dsm_paths) if runs else None
             if m is None:
                 continue
@@ -165,4 +172,10 @@ def arches(osm, edges, dtm_paths, dsm_paths) -> list:
                         "base_h": round(m[0], 3), "height_m": round(m[1], 2), "e": round(mid.x, 2), "n": round(mid.y, 2),
                         "heading_rad": round(math.atan2(b[0] - a[0], b[1] - a[1]), 6),
                         "clear_opening_width_m": max(ARCH_OPENING_M, width)})
+            if covered:
+                # Include the cycleway bend across both edges at the west portal. Leave room for the tunnel lining.
+                cut = unary_union([line.buffer(w / 2 + 1.65) for line, w in covered])
+                wings = poly.difference(cut).simplify(.08)
+                out[-1]["piers"] = [_footprint(p) for p in getattr(wings, "geoms", [wings])
+                                    if p.geom_type == "Polygon" and p.area >= 1]
     return out

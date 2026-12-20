@@ -319,12 +319,15 @@ def _build_network(area, cfg, out):
         "index": chunks.index({"elements": with_borough["elements"] + greenery["elements"]}),   # + the greens MAIN_QUERY leaves out and the rows' trees
         "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
-        "underpasses": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges) if e["id"] == "blackfriars-underpass"],
+        "underpasses": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges) if e["id"] == "blackfriars-underpass"
+                        or e["roadName"] in {"Upper Thames Street", "Lower Thames Street"}],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,
         # arches only on the configured roads: a ride's road clips corner buildings (no arch: not drawn, as any in the corridor), and the
         # passages it takes (Air Street under the Quadrant, Tower Bridge's towers) are left to their landmarks
         "arch_edges": [c for c, e in zip(centres, edges) if e["_road"] not in routed_ids],
+        # Through buildings above the Thames cycleway, keep their upper floors and cut the actual winding passage below.
+        "passages": [c for c, e in zip(centres, edges) if e["roadName"] in {"Castle Baynard Street", "Upper Thames Street"}],
         "net": net, "decks": road_structures.keep_out(landcover.decks(osm, net), edges, dtm_at), "side": side, "pavements": pav, "oncoming": onc, "bays": bays,
         "barriers": chunks.barriers([s for s in side if s[2] not in along], net, unary_union([g.buffer(w / 2 + chunks.CLEAR_M) for g, w in centres]),
                                     lambda xy: np.nan_to_num(elevation.sample(dtm, xy)), every=lines),
