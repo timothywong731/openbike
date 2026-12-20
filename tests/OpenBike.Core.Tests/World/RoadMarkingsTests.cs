@@ -35,7 +35,7 @@ public class RoadMarkingsTests
         var road = Road(tags: Street with { KerbL = "sy", KerbR = "bay" });
         var data = Data("""{"boxes":[[529000,180100],[529000,180001],[529040,180030]]}""");
         var ms = RoadMarkings.Place(road, data, Index(road)).Marks;
-        var diagonals = ms.Where(m => m.Paint == Paint.Yellow && m.S0 != m.S1 && m.O0 != m.O1).ToArray();
+        var diagonals = ms.Where(m => m.Paint == Paint.Yellow && Math.Abs(m.S1 - m.S0) > 1e-6 && Math.Abs(m.O1 - m.O0) > 1e-6).ToArray();
         Assert.Contains(diagonals, m => m.O0 < m.O1);
         Assert.Contains(diagonals, m => m.O0 > m.O1);
         Assert.All(diagonals, m => { Assert.InRange(m.S0, 96.5, 103.5); Assert.InRange(m.S1, 96.5, 103.5); });
