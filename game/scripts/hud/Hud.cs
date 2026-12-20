@@ -287,7 +287,7 @@ public partial class Hud : Control {
     _roam = true; InitNetwork(cursor); _pgraph.FtpW = _ftpW = ftpW;
     _lapBar.Visible = _elevPanel.Visible = false;
     foreach (var c in _route.GetParent().GetChildren().Cast<Control>()) if (c != _route) c.Visible = false; // lap chip, lap timer, flag, distance to go
-    _map.InitRoam(overview, cursor.Position.E, cursor.Position.N);
+    _map.InitRoam(overview, cursor);
   }
 
   void UpdateRoam(RoamState r) {
@@ -361,7 +361,10 @@ public partial class Hud : Control {
     _box.Update(s, ws, dt); _list.Update(ws);
     _graph.Progress = ws.TotalS > 0 ? Math.Clamp(ws.ElapsedS / ws.TotalS, 0, 1) : 0; // gapped workouts can run past TotalS
     _trace.Push(ws.ElapsedS, s.PowerW, s.HeartRate);
-    if (_ergTile is not null && s.ErgEnabled != _lErgTile) { _lErgTile = s.ErgEnabled; _ergTile.On = s.ErgEnabled; }
+    if (_ergTile is not null && s.ErgEnabled != _lErgTile) {
+      if (_lErgTile.HasValue) BikeFeedback(s.ErgEnabled ? "ERG on" : "ERG off");
+      _lErgTile = s.ErgEnabled; _ergTile.On = s.ErgEnabled;
+    }
     if (_endArmS > 0 && (_endArmS -= dt) <= 0) _endTile.Armed = false;
 
     // coaching message: fades in, stays for its 10 s window, fades out (keeping its text); hidden while paused
@@ -396,7 +399,8 @@ public partial class Hud : Control {
   // Last shown values: text is only rebuilt when the displayed value changes.
   bool _lHrHeld;
   int _lPw = -1, _lHr = -2, _lCad = -1, _lSpd = -1, _lKm = -1, _lSec = -1, _lClimb = -1, _lGrade = int.MinValue, _lLap = -1, _lLapSec = -2, _lDir, _lToGo = -1, _lAvg = -1, _lKj = -1;
-  int? _lGear = -1;
+  public void BikeFeedback(string text) => Toast(text, Colors.White, 1.5);
+  int? _lGear;
   string? _lRoute;
   static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 
@@ -416,7 +420,11 @@ public partial class Hud : Control {
     var avg = _secs > 0 ? (int)Math.Round(_joules / _secs) : 0; var kj = (int)(_joules / 1000);
     if (avg != _lAvg) { _lAvg = avg; _avg.Text = avg.ToString(Inv); }
     if (kj != _lKj) { _lKj = kj; _kj.Text = kj.ToString(Inv); }
-    if (s.Gear != _lGear) { _lGear = s.Gear; var g = HudText.Gear(s.Gear); _gear.Visible = g is not null; _gear.Text = g ?? ""; }
+    if (s.Gear != _lGear) {
+      if (s.Gear is int gear)
+        BikeFeedback(_lGear is null ? $"Gear {gear}" : gear > _lGear ? $"Gear up · {gear}" : $"Gear down · {gear}");
+      _lGear = s.Gear; _gear.Visible = s.Gear.HasValue; _gear.Text = HudText.Gear(s.Gear) ?? "";
+    }
 
     var spd = (int)Math.Round(s.SpeedKmh);
     if (spd != _lSpd) { _lSpd = spd; _spd.Text = spd.ToString(Inv); }
@@ -446,10 +454,9 @@ public partial class Hud : Control {
     _lapBar.Set(s.LapFraction);
 
     SetDot(_bikeDot, s.BikeLink); SetDot(_hrDot, s.HrLink);
-    _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position.E, s.Position.N);
+    _elev.SetFraction(s.LapFraction); _map.SetPosition(s.Position);
     _pgraph.Push(s.Elapsed.TotalSeconds, s.PowerW, s.HeartRate);
     if (_cursor is { } c) UpdateNetwork(c);
-    if (_roam && _cursor is { } rc) _map.SetAhead(rc.CommittedAhead());
     if (_wkMode && s.Workout is { } ws) UpdateWorkout(s, ws);
     else if (s.Workout is null) UpdateGhosts(s);
     UpdateRiders(s, s.Workout is null ? s.Ghosts ?? [] : []);

@@ -8,11 +8,11 @@ furniture built from OpenStreetMap, Environment Agency LiDAR, Historic England l
 AI repaint step.
 
 **How to make them.** `Ride.tscn -- --cameo-shot <dir under %TEMP%> [--cameo-only id,id] --settings-path <temp settings>` (see
-`game/scripts/RideSceneCameos.cs`) renders every destination of importance 2 or more plus the owner's picks
-(`Destinations.OwnerPicks`) in golden-hour light, with no HUD, riders, walkers or traffic. It writes `<id>.png` (the frame's centre
-square), `<id>.webp` (352 px, lossy, quality 80) and `sheet.jpg`. The camera is automatic (on the road near the destination, looking at
-it) unless `game/assets/cameos/views.json` gives a viewpoint. Each WebP was looked at before it was kept; a destination whose render
-did not show it clearly has no cameo (`"cameo": null` in `destinations.json`) and gets a text card.
+`game/scripts/RideSceneCameos.cs`) renders every reachable destination and every direction at a junction. Use
+`--cameo-only turns` to refresh the road views alone. It writes a PNG, a 352 px square WebP at quality 80 and numbered
+review sheets. The camera looks along the outgoing street or towards the destination in golden-hour light, with no HUD,
+riders, walkers or traffic. Per-view adjustments live in `game/assets/cameos/views.json`. The release tests check all
+destination images and every legal choice in the built London graph.
 
 **Licence.** As OpenBike's original art: CC BY-SA 4.0, built on the open data credited in the other `SOURCES.md` files (OpenStreetMap
 data © OpenStreetMap contributors, ODbL).

@@ -5,7 +5,7 @@ using OpenBike.Core.World;
 namespace OpenBike;
 
 // Dev --cameo-shot <dir> [--cameo-only id,id] (Ride.tscn, the London network; <dir> under the temp folder): for every destination of
-// importance 2 or more, plus Destinations.OwnerPicks, it stands the camera at a scripted viewpoint, waits for the chunks round it to stream in
+// the selected set (or all destinations and junction approaches), it stands the camera at a scripted viewpoint, waits for the chunks round it to stream in
 // fully (plus 1.5 s for the landmarks and the fades), and saves <dir>/<id>.png, the frame's centre square, and <dir>/<id>.webp (352 px,
 // lossy, quality 80: the card's file), then <dir>/sheet-<n>.jpg pages of 24, and quits. Walkers, traffic,
 // the gantry and its crowd are hidden; there is no HUD or rider. The light is the settings' time of day: pass a --settings-path whose
@@ -27,8 +27,10 @@ public partial class RideScene {
     var only = Arg(args, "--cameo-only")?.Split(',').ToHashSet();
     var overrides = JsonSerializer.Deserialize<Dictionary<string, CameoView>>(Godot.FileAccess.GetFileAsString("res://assets/cameos/views.json"),
       new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
-    _cameos = [.. ranking.Reachable.Where(d => only?.Contains(d.Id) ?? (d.Importance >= 2 || Destinations.OwnerPicks.Contains(d.Id)))
+    _cameos = [.. ranking.Reachable.Concat(ranking.RoadCards.Select(c => c.Destination)).Where(d => only is null || only.Contains(d.Id) || only.Contains("turns") && d.Id.StartsWith("turn-", StringComparison.Ordinal))
       .Select(d => (d.Id, overrides.TryGetValue(d.Id, out var v) ? v : DefaultView(g, ranking.AnchorOf(d.Id), d)))];
+    // Keep successive views close so a batch can reuse the loaded streets.
+    _cameos = [.. _cameos.OrderBy(x => (int)(x.View.E / 1000)).ThenBy(x => (int)(x.View.E / 1000) % 2 == 0 ? x.View.N : -x.View.N)];
     System.IO.Directory.CreateDirectory(_cameoDir = dir);
     foreach (var n in new Node?[] { _walkers, _traffic, _gantry, _crowd }) if (n is Node3D x) x.Visible = false;
     _streamer.CountHoles = false;
@@ -37,6 +39,13 @@ public partial class RideScene {
 
   static CameoView DefaultView(RoadGraph g, Anchor a, Destination d) {
     var e = g.Edges[a.EdgeId]; var off = double.Hypot(d.E - a.E, d.N - a.N);
+    if (d.Id.StartsWith("turn-", StringComparison.Ordinal)) {
+      int dir = d.Id.EndsWith("-f", StringComparison.Ordinal) ? 1 : -1;
+      var camera = NetworkCursor.Sample(e, dir, Math.Min(12, e.LengthM * 0.15));
+      var target = NetworkCursor.Sample(e, dir, Math.Min(70, e.LengthM));
+      var span = double.Hypot(camera.E - target.E, camera.N - target.N);
+      return new CameoView(camera.E, camera.N, 6 + span * 0.08, target.E, target.N, 3, 58);
+    }
     var back = 70 + off / 2; var to = a.OffsetM < e.LengthM - a.OffsetM ? Math.Min(e.LengthM, a.OffsetM + back) : Math.Max(0, a.OffsetM - back);
     var (pe, pn) = At(e, to);
     if (double.Hypot(pe - d.E, pn - d.N) < 30) (pe, pn) = (d.E - 70, d.N - 70); // ponytail: a short dead-end edge; overrides fix the few

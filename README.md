@@ -52,7 +52,9 @@ Move the mouse or tap the screen to bring up the action bar, which has the same 
 
 **Wattbike Atom.** When the junction cards appear, tap **left Up** for the next turn or **left Down** for the previous one. You'll take the turn with the orange name pill. In Roam, press the **left red button** to make that card's destination your goal for later junctions. Turns stay locked in races. If the shifter is asleep, tap once to wake it.
 
-The right shifter changes gear in free rides, races and workouts with ERG off. In ERG (on by default in workouts, always on in the ramp test) the trainer holds the target power whatever the gear.
+Press **left red** to take a screenshot whenever there is no Roam decision on screen, including during route rides, races and workouts.
+
+**Right Up / Down** change gear. The power panel shows the gear once the bike reports it. **Right red** switches ERG on or off in a workout. In ERG (on by default in workouts, always on in the ramp test) the trainer holds the target power whatever the gear.
 
 ## Uploading rides
 

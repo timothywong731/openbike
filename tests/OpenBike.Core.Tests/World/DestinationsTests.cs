@@ -35,13 +35,48 @@ public class DestinationsTests
         var root = RepoHygieneTests.Root();
         var d = Destinations.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/destinations.json")));
         Assert.True(d.Count >= 20);
-        foreach (var x in d.Where(x => x.Cameo is not null))
-        {
-            var f = new FileInfo(Path.Combine(root, "game", x.Cameo!["res://".Length..]));
-            Assert.True(f.Exists && f.Length < 60_000, x.Id);
-        }
+        foreach (var x in d) CheckCameo(x);
         Assert.Equal(d.Count, d.Select(x => x.Id).Distinct().Count());
         Assert.All(Destinations.OwnerPicks, id => Assert.Contains(d, x => x.Id == id));
+    }
+
+    static void CheckCameo(Destination x)
+    {
+        Assert.Equal($"res://assets/cameos/{x.Id}.webp", x.Cameo);
+        var f = new FileInfo(Path.Combine(RepoHygieneTests.Root(), "game/assets/cameos", x.Id + ".webp"));
+        Assert.True(f.Exists && f.Length is > 0 and < 60_000, x.Id);
+    }
+
+    [LondonData] public void London_EveryJunctionExitHasADistinctLocalPreview()
+    {
+        var g = RoadGraph.Load(ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json")))
+            .World(File.ReadAllText(Path.Combine(London.Dir, "graph.json")), File.ReadAllText(Path.Combine(London.Dir, "routes.json"))));
+        var r = new DestinationRanking(g, Destinations.Parse(File.ReadAllText(Path.Combine(RepoHygieneTests.Root(), "game/assets/manifest/destinations.json"))));
+        foreach (var road in r.RoadCards) CheckCameo(road.Destination);
+        foreach (var edge in g.Edges.Values)
+            foreach (var dir in new[] { 1, -1 })
+            {
+                var node = dir == 1 ? edge.To : edge.From;
+                var ways = g.Exits(node, edge, dir);
+                if (ways.Count < 2) continue;
+                var p = new NetworkCursor(g, edge, dir, edge.LengthM - 1, r).Prompt!;
+                Assert.Equal(ways.Count, p.Options.Count);
+                var names = new HashSet<string>();
+                foreach (var option in p.Options)
+                {
+                    Assert.NotEmpty(option.Cards);
+                    var card = option.Cards[0];
+                    CheckCameo(card.Destination);
+                    Assert.InRange(card.DistanceM, 1, DestinationRanking.MaxCardM);
+                    Assert.True(names.Add(card.Destination.Name), $"{node} duplicates {card.Destination.Name}");
+                }
+                if (edge.Id == "uxbridge-road-west" && dir == 1)
+                {
+                    Assert.Contains("Uxbridge Road east", names);
+                    Assert.Contains("Gunnersbury Avenue", names);
+                    Assert.DoesNotContain("Ealing Broadway", names);
+                }
+            }
     }
 
     [Theory]

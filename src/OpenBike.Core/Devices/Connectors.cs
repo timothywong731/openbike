@@ -40,11 +40,12 @@ public static class DeviceFilter {
   public static int Hidden(IEnumerable<DiscoveredDevice> found, bool bike) => found.Count(d => !Wanted(d, bike));
 }
 
-public enum BikeButton { Up, Down, Action }
+public enum BikeButton { Up, Down, Action, Mode }
 
 public interface IBikeConnector : IAsyncDisposable {
   /// <summary>Consume one handlebar press on the game thread, or null on trainers without buttons.</summary>
   BikeButton? ReadButton() => null;
+  int? Gear => null;
   LinkState State { get; }
   BikeLimits Limits { get; }
   event Action<BikeReading>? Reading;

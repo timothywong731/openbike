@@ -15,8 +15,9 @@ public partial class MiniMap : Control {
   bool _follow, _roam;
   Vector2 _dot, _start;
   MapLabel[] _names = [];
-  Vector2[][] _orange = [];
-  IReadOnlyList<(double E, double N, double HeadingRad, bool BothWays)> _arrows = [];
+  Vector2[][] _network = [];
+  IReadOnlyDictionary<string, (double E, double N)[]> _roads = null!;
+  double _heading;
   // The paper holds a window round where it was drawn, not the whole map: Godot's canvas renders every command of a drawn item each
   // frame, clipped or not, and all of London's context and network came to ~890 draw calls and ~9 ms of render CPU a frame. Following
   // the rider, it is drawn again once the rider is RedrawM (either axis) from there; the window reaches past the view by that much.
@@ -49,12 +50,13 @@ public partial class MiniMap : Control {
 
   public void Init(RouteTrack track, bool follow, MapOverview context) {
     _model = new RouteMapModel([track], 12);
-    _roadBox = _model.Roads.ToDictionary(r => r.Key, r => MapBounds.Of(r.Value));
+    _roads = _model.Roads;
+    _roadBox = _roads.ToDictionary(r => r.Key, r => MapBounds.Of(r.Value));
     _context = context;
     _follow = follow;
     var s = track.Sample(0);
     _start = new Vector2((float)s.E, (float)s.N);
-    _arrows = RouteMapModel.Chevrons(track, 540);
+    _heading = s.HeadingRad;
     var streets = track.Graph.Edges.Values.Where(e => e.LengthM >= 300 && e.RoadName.Length != 0)
       .OrderByDescending(e => e.LengthM).Select(e => {
         var p = e.Points[e.Points.Count / 2];
@@ -71,7 +73,10 @@ public partial class MiniMap : Control {
     }).Concat(Districts).Concat(streets).DistinctBy(l => l.Text, StringComparer.OrdinalIgnoreCase)];
 
   /// <summary>Roam (no route): the network context around the rider, no route line or start flag.</summary>
-  public void InitRoam(MapOverview context, double e, double n) {
+  public void InitRoam(MapOverview context, NetworkCursor cursor) {
+    _roads = RouteMapModel.NetworkRoads(cursor.Graph, 12);
+    _roadBox = _roads.ToDictionary(r => r.Key, r => MapBounds.Of(r.Value));
+    var (e, n) = (cursor.Position.E, cursor.Position.N);
     (_context, _follow, _roam) = (context, true, true);
     _names = Names(context, []);
     Rebuild(e, n);
@@ -109,7 +114,10 @@ public partial class MiniMap : Control {
     return new Vector2((float)x, (float)y);
   }
 
-  public void SetPosition(double e, double n) {
+  public void SetPosition(TrackSample sample) {
+    var (e, n) = (sample.E, sample.N);
+    if (_trail.Count == 0 || double.Hypot(e - _trail[^1].E, n - _trail[^1].N) >= TrailStepM) _trail.Add((e, n));
+    if (Math.Abs(sample.HeadingRad - _heading) > 0.02) { _heading = sample.HeadingRad; _overlay.QueueRedraw(); }
     if ((_model is null && !_roam) || Size.X < 32 || Size.Y < 32) return;
     var p = Project(e, n);
     if (_dot.DistanceSquaredTo(p) < 1) return;
@@ -121,34 +129,17 @@ public partial class MiniMap : Control {
     _overlay.QueueRedraw();
   }
 
-  // Roam: the path ridden so far (a point every TrailStepM) and the committed road ahead to the next junction.
   const double TrailStepM = 8;
   readonly List<(double E, double N)> _trail = [];
-  IReadOnlyList<TrackSample> _ahead = [];
 
-  public void SetAhead(IReadOnlyList<TrackSample> ahead) {
-    if (!_roam) return;
-    _ahead = ahead;
-    if (ahead.Count > 0) {
-      var (e, n) = (ahead[0].E, ahead[0].N);
-      if (_trail.Count == 0 || Math.Abs(e - _trail[^1].E) + Math.Abs(n - _trail[^1].N) > TrailStepM) _trail.Add((e, n));
-    }
-    _overlay.QueueRedraw();
-  }
-
-  void DrawRoamPaths() {
+  void DrawTrail() {
     var frame = new Rect2(Vector2.Zero, Size).Grow(40);
     // ponytail: projects the whole trail each redraw; O(points), ~4k on a 30 km ride. Window it if long rides show up in profiles.
     var trail = _trail.Select(p => Project(p.E, p.N)).ToList();
     trail.Add(_dot);
     if (trail.Count >= 2 && trail.Any(frame.HasPoint)) {
       _overlay.DrawPolyline([.. trail], Ink, 4.6f, true);
-      _overlay.DrawPolyline([.. trail], new Color("8fc3ff"), 2.6f, true);
-    }
-    if (_ahead.Count >= 2) {
-      Vector2[] ahead = [.. _ahead.Select(p => Project(p.E, p.N))];
-      _overlay.DrawPolyline(ahead, RouteMap.Outline, 5.7f, true);
-      _overlay.DrawPolyline(ahead, Ui.Orange, 3.8f, true);
+      _overlay.DrawPolyline([.. trail], Ui.Orange, 3.5f, true);
     }
   }
 
@@ -172,29 +163,14 @@ public partial class MiniMap : Control {
       }
     }
     if (roads.Count > 0) _paper.DrawMultiline([.. roads], RouteMap.CtxRoad, 1.1f, true);
-    if (_model is null) return;
-    Vector2[] Line(string id) => [.. _model.Roads[id].Select(q => Project(q.E, q.N))];
-    bool Near(string id) => _roadBox[id].Overlaps(_window);
-    foreach (var id in _model.Roads.Keys.Except(_model.RouteRoads[0]).Where(Near))
-      _paper.DrawPolyline(Line(id), new Color("c1d0e3"), 2.1f, true);
-    _orange = [.. _model.RouteRoads[0].Select(Line)]; // all of it: the names keep clear of the route (DrawOverlay)
-    var shown = _orange.Where((_, i) => Near(_model.RouteRoads[0][i])).ToList();
-    foreach (var line in shown) _paper.DrawPolyline(line, RouteMap.Outline, 5.7f, true);
-    foreach (var line in shown) _paper.DrawPolyline(line, Ui.Orange, 3.8f, true);
-    foreach (var (e, n, h, both) in _arrows) {
-      if (both) continue; // no single direction on a shared out-and-back
-      var d = new Vector2((float)Math.Sin(h), (float)-Math.Cos(h));
-      var l = new Vector2(d.Y, -d.X);
-      var p = Project(e, n);
-      Vector2[] arrow = [p - d*2.7f + l*3.4f, p + d*2.2f, p - d*2.7f - l*3.4f];
-      _paper.DrawPolyline(arrow, Ink, 3.2f, true);
-      _paper.DrawPolyline(arrow, Colors.White, 1.6f, true);
-    }
+    _network = [.. _roads.Where(r => _roadBox[r.Key].Overlaps(_window))
+      .Select(r => r.Value.Select(q => Project(q.E, q.N)).ToArray())];
+    foreach (var line in _network) _paper.DrawPolyline(line, new Color("b4bfcc"), 2.7f, true);
   }
 
   void DrawOverlay() {
     if ((_model is null && !_roam) || Size.X < 32 || Size.Y < 32) return;
-    if (_roam) DrawRoamPaths(); // under the names and the rider's dot
+    DrawTrail();
     var start = Project(_start.X, _start.Y);
     var top = start + new Vector2(0, -19);
     var font = GetThemeDefaultFont();
@@ -221,12 +197,12 @@ public partial class MiniMap : Control {
       labels.Add((words, px, color));
       want.Add((p.X, p.Y, size.X+7, size.Y+2));
     }
-    ScreenBox[] blocked = [new(Size.X-97, 0, Size.X, 40), new(_dot.X-9, _dot.Y-9, _dot.X+9, _dot.Y+9),
+    ScreenBox[] blocked = [new(Size.X-97, 0, Size.X, 40), new(_dot.X-14, _dot.Y-14, _dot.X+14, _dot.Y+14),
       new(start.X-3, top.Y-2, start.X+15, start.Y+3)];
     var lines = new List<(double, double)[]>();
     var clip = frame.Grow(6);
     var offset = _paper.Position;
-    foreach (var line in _orange) {
+    foreach (var line in _network) {
       if (!line.Any(p => clip.HasPoint(p + offset))) continue;
       lines.Add([.. line.Select(p => ((double)(p.X+offset.X), (double)(p.Y+offset.Y)))]);
     }
@@ -249,8 +225,11 @@ public partial class MiniMap : Control {
         _overlay.DrawRect(new Rect2(top + new Vector2(1+x*3, y*3), new Vector2(3,3)), (x+y)%2 == 0 ? Ink : Colors.White);
       _overlay.DrawCircle(start, 3, Colors.White);
     }
-    _overlay.DrawCircle(_dot, 8, Ink);
-    _overlay.DrawCircle(_dot, 6.8f, Ui.Orange);
-    _overlay.DrawCircle(_dot, 4.6f, Colors.White);
+    var forward = new Vector2((float)Math.Sin(_heading), (float)-Math.Cos(_heading));
+    var side = forward.Orthogonal();
+    Vector2[] arrow = [_dot + forward * 13, _dot - forward * 9 + side * 9, _dot - forward * 5, _dot - forward * 9 - side * 9];
+    _overlay.DrawColoredPolygon(arrow, Ui.Orange);
+    _overlay.DrawPolyline([.. arrow, arrow[0]], Ink, 4, true);
+    _overlay.DrawPolyline([.. arrow, arrow[0]], Colors.White, 2, true);
   }
 }

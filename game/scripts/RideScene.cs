@@ -445,7 +445,7 @@ public partial class RideScene : Node3D {
     if (gr is not null && race!.Bots == 0) GhostFor(race.Label); else if (lg is not null) { GhostFor("PB"); GhostFor("PREV"); } // built now (see SyncGhosts)
     var bots = Director(workout is null ? race : null);
     _session = new RideSession(bike, hr, _track, p, pc, _ridesDir, TimeProvider.System, workout is null ? null : new WorkoutPlayer(workout, p.FtpW), gr, lg,
-      simulated: bike is SimulatedBike, bots: bots, ranking: App.I.Ranking) { DraftFeelPct = App.I.Settings.DraftFeelPct }; // ruling R8: a simulated ride is a ghost only for simulated rides
+      simulated: bike is SimulatedBike, bots: bots, ranking: App.I.RoamLoad?.GetAwaiter().GetResult().Ranking) { DraftFeelPct = App.I.Settings.DraftFeelPct }; // ruling R8: a simulated ride is a ghost only for simulated rides
     var hud = Attach(workout);
     hud.Init(_track, _streamer is not null, workout, p.FtpW); // after entering the tree so the HUD's children exist
     if (_streamer is not null) hud.InitNetwork(_session.Cursor);
@@ -645,6 +645,11 @@ public partial class RideScene : Node3D {
     var shot = _hudShot; _hudShot = null;
     string State() => _snap?.Workout is { } w ? $"seg={w.SegmentIndex} intensity={w.IntensityPct} erg={_snap.ErgEnabled} complete={w.Complete} focus={GetViewport().GuiGetFocusOwner()?.Name ?? "none"}" : "no workout";
     GD.Print("[input] start: " + State());
+    foreach (var button in new[] { BikeButton.Mode, BikeButton.Mode, BikeButton.Action }) {
+      HandleBikeButton(button);
+      for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+      GD.Print($"[input] bike {button}: {State()}");
+    }
     // click first: a button that took focus would make Godot eat Tab (ui_focus_next) and re-press on Enter/Space
     async Task Click(Func<Button, bool> which) {
       var btn = _hud!.FindChildren("*", "Button", true, false).OfType<Button>().First(which);
@@ -668,7 +673,15 @@ public partial class RideScene : Node3D {
     _yaw = _cam.Rotation.Y; _pitch = _cam.Rotation.X;
   }
 
-  internal void HandleBikeButton(BikeButton button) => _hud?.Junction?.Press(button);
+  internal void HandleBikeButton(BikeButton button) {
+    if (_hud is null || _session is null) return;
+    if (button == BikeButton.Mode) {
+      if (!WorkoutKey(Key.E)) _hud.BikeFeedback(_session.Workout?.Workout.IsRampTest == true ? "ERG locked for ramp test" : "ERG available in workouts");
+    } else if (_hud.Junction?.Press(button) == true) {
+      if (button == BikeButton.Action) _hud.BikeFeedback($"Goal · {_session.Cursor.Goal?.Name}");
+    } else if (button == BikeButton.Action) _hud.Screenshot();
+    else _hud.BikeFeedback(_session.Cursor.TurnsLocked ? "Turns locked" : "No junction ahead");
+  }
 
   public override void _UnhandledInput(InputEvent e) {
     // Screenshot: F12, or Print Screen when Windows passes it on (only its release arrives, if anything does)
