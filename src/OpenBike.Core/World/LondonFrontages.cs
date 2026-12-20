@@ -145,6 +145,26 @@ public sealed class LondonFrontages
         or "holland-park-roundabout" or "holland-park-avenue" or "notting-hill-gate" or "bayswater-road"
         or "bayswater-east" or "regent-street" or "pall-mall" or "portland-place";
 
+    /// <summary>Seat a single bay or continuous shopfront at its doors. Long walls can climb several
+    /// metres, so sample along the threshold and preserve the surveyed roof when lifting the front.</summary>
+    public static double Threshold(Building building, Func<double, double, double> ground, double e, double n,
+        double outE, double outN, double width)
+    {
+        var half = Math.Max(0, width * .5 - .45);
+        var steps = Math.Max(1, (int)Math.Ceiling(half / 1.5));
+        e += .35 * outE;
+        n += .35 * outN;
+        double centre = ground(e, n), pavement = centre;
+        for (int i = 1; i <= steps; i++)
+        {
+            double along = half * i / steps;
+            pavement = Math.Max(pavement, ground(e - along * outN, n + along * outE));
+            pavement = Math.Max(pavement, ground(e + along * outN, n - along * outE));
+        }
+        // Clear the flags and mapped paths without suspending a doorway over a steep cross street.
+        return Math.Clamp(Math.Min(centre + .45, pavement + .07), building.BaseH - .5, building.BaseH + Math.Min(5, building.HeightM * .35));
+    }
+
     static bool IsParkFrontage(string id) =>
         RoadGraph.BaseId(id) is "outer-circle-1" or "outer-circle-2" or "outer-circle-3" or "park-lane" or "marble-arch" or "charing-cross";
 

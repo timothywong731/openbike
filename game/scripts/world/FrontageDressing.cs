@@ -66,7 +66,7 @@ internal sealed class FrontageDressing : IDisposable {
     return mesh;
   }
 
-  public sealed class Chunk(FrontageDressing kit, LondonFrontages site, Heightmap ground, int quality) {
+  public sealed class Chunk(FrontageDressing kit, LondonFrontages site, Heightmap ground, Func<double, double, double> frontageHeight, int quality) {
     readonly Dictionary<(int X, int Z, LondonBay Bay, int Variant), List<(Transform3D Transform, Color Finish)>> _tiles = [];
     readonly Dictionary<(int X, int Z), List<(Transform3D Transform, Color Finish)>> _turrets = [];
 
@@ -84,8 +84,8 @@ internal sealed class FrontageDressing : IDisposable {
     public HashSet<int>? Fit(Building b, WorldData world) {
       HashSet<int>? fitted = null;
       _gardens.AddRange(WestElevation.Boundary(b, world.Origin, ground.HeightAt, site, quality));
-      foreach (var (index, front) in WestElevation.Fit(b, world.Origin, ground.HeightAt)
-          .Concat(WestElevation.Trade(b, kit.Facades.Tags(b.Id), world.Origin, ground.HeightAt, site, quality,
+      foreach (var (index, front) in WestElevation.Fit(b, world.Origin, frontageHeight)
+          .Concat(WestElevation.Trade(b, kit.Facades.Tags(b.Id), world.Origin, frontageHeight, site, quality,
               (e,n,r) => Clear(world,e,n,r)))) {
         _locals.Add(front);
         (fitted ??= []).Add(index);
@@ -93,9 +93,9 @@ internal sealed class FrontageDressing : IDisposable {
       var walls = site.Walls(b).Where(w => fitted?.Contains(w.Index) != true).ToList();
       foreach (var wall in walls) {
         if (!kit._meshes.ContainsKey(wall.Bay)) continue;
-        var pavement = ground.HeightAt(wall.East + wall.OutEast * .55, wall.North + wall.OutNorth * .55);
-        var baseH = Math.Clamp(pavement, b.BaseH - .5, b.BaseH + Math.Min(5, b.HeightM * .24));
-        var height = b.BaseH + (wall.Height ?? b.HeightM) - baseH;
+        var top = b.BaseH + (wall.Height ?? b.HeightM);
+        var baseH = LondonFrontages.Threshold(b, frontageHeight, wall.East, wall.North, wall.OutEast, wall.OutNorth, wall.Width);
+        var height = top - baseH;
         var p = WorldFrame.ToLocal(wall.East, wall.North, baseH, world.Origin.E, world.Origin.N);
         var origin = new Vector3(p.X, p.Y, p.Z);
         var normal = new Vector3((float)wall.OutEast, 0, (float)-wall.OutNorth);
@@ -121,11 +121,18 @@ internal sealed class FrontageDressing : IDisposable {
         foreach (var look in LondonFrontages.Looks(wall, seed, kit.Facades.Tags(b.Id), kit._families, walls)) {
           var style = kit._meshes[look.Bay];
           var variant = style.Meshes[look.Variant] is null ? 0 : look.Variant;
+          var shift = (i++ + .5f - wall.Count / 2f) * width;
+          var pos = origin + along * shift;
+          if (wall.Count > 1) {
+            var foot = LondonFrontages.Threshold(b, frontageHeight, world.Origin.E + pos.X,
+              world.Origin.N - pos.Z, wall.OutEast, wall.OutNorth, width);
+            pos.Y = (float)foot;
+            height = top - foot;
+          }
           // Each elevation fits its roofline's top (a mansard's ridge, a parapet's coping) to the building's height.
           var basis = new Basis(along * (width / style.Width), Vector3.Up * ((float)height / style.Files[variant].Height), -normal);
           var tile = ((int)MathF.Floor(p.X / TileSize), (int)MathF.Floor(p.Z / TileSize), look.Bay, variant);
           if (!_tiles.TryGetValue(tile, out var bays)) _tiles[tile] = bays = [];
-          var pos = origin + along * ((i++ + .5f - wall.Count / 2f) * width);
           // The sign row's 64 rows; a plain fascia (no name) 64 on (frontages.gdshader).
           var pattern = new Color((seed & 255) / 255f, (look.Paint + .5f) / 12, (look.SignRow + (look.Lettered ? 0 : 64) + .5f) / 64,
             look.Display / 255f);

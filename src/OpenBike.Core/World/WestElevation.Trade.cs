@@ -34,7 +34,7 @@ public sealed partial class WestElevation
             double e = (a[0]+c[0])/2, n = (a[1]+c[1])/2;
             double de = c[0]-a[0], dn = c[1]-a[1], w = double.Hypot(de,dn);
             if (w < .5 || !store && !site.NearRoute(e,n,85)) continue;
-            double h = Math.Clamp(ground(e+.55*dn/w,n-.55*de/w),b.BaseH-.3,b.BaseH+.5);
+            double h = LondonFrontages.Threshold(b, ground, e, n, dn/w, -de/w, w);
             var front = new WestElevation(WorldFrame.ToLocal(e,n,h,origin.E,origin.N),
                 new((float)(dn/w),0,(float)(de/w)), (float)w,(float)(b.BaseH+b.HeightM-h));
             bool entry = store ? double.Hypot(e-519280.6,n-178524.2) < 1 : i == main;
