@@ -63,6 +63,10 @@ public sealed class DestinationRanking
                     var onward = g.Exits(dir == 1 ? e.To : e.From, e, dir).Where(x => x.Edge.Id != e.Id).ToArray();
                     if (onward.Length == 1) street = onward[0].Edge.RoadName;
                 }
+                // On Tower Hill, sign the short southern link for the bridge it leads onto.
+                if (street == "Tower Hill" && s < 110 &&
+                    g.Exits(dir == 1 ? e.To : e.From, e, dir).Any(x => x.Edge.RoadName == "Tower Bridge Approach"))
+                    street = "Tower Bridge";
                 var name = street switch
                 {
                     "Outer Circle" => "Regent’s Park Outer Loop",
@@ -115,7 +119,7 @@ public sealed class DestinationRanking
 
     IReadOnlyList<Card> LocalCards(GraphEdge edge, int dir, Card road)
     {
-        if (edge.RoadName is "Inner Circle" or "Outer Circle" or "York Bridge" or "Strand") return [road];
+        if (edge.RoadName is "Inner Circle" or "Outer Circle" or "York Bridge" or "Strand" or "Tower Bridge Approach" || road.Destination.Name == "Tower Bridge") return [road];
         var start = NetworkCursor.Sample(edge, dir, 0);
         var ahead = NetworkCursor.Sample(edge, dir, Math.Min(60, edge.LengthM));
         bool Forward(double e, double n) => (e - start.E) * (ahead.E - start.E) + (n - start.N) * (ahead.N - start.N) > 0;

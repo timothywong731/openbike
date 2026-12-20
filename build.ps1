@@ -1,6 +1,6 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and
 # london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.7.2',
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.7.3',
       [switch]$Sign, [string]$SigningThumbprint = $env:OPENBIKE_SIGNING_THUMBPRINT)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot

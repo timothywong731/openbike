@@ -597,6 +597,9 @@ def build_layer(area, wd, raw, log=print):
     bld_tree = STRtree(blds) if blds else None
     lv = wd / "levels.json"
     drawn = {d["id"] for d in json.loads(lv.read_text(encoding="utf-8")).get("decks", [])} if lv.exists() else set()
+    # The surface scan above a covered street is the roof of the building, not a railway deck.
+    passages = [shapely.Polygon(a["footprint"]) for f in (wd / "chunks").glob("*/world.json")
+                for a in json.loads(f.read_bytes()).get("arches", []) if "piers" in a]
     out = {"attribution": ATTRIBUTION_LAYER, "decks": [], "spans": [], "barriers": [], "walls": [], "banks": []}
     grass = []
     elev = {e["id"]: elevated_runs_one(e, dtm) for e in graph["edges"]}
@@ -703,6 +706,8 @@ def build_layer(area, wd, raw, log=print):
             # Both north spans are already part of the Blackfriars bridge and station models.
             if taken[k] or on_deck[k] or modelled[k] or e["roadName"] == "Blackfriars Underpass":
                 continue   # (modelled: the structure over the road is a heritage bridge model, whose arch spans it: 1.6.4 bridges-ridden)
+            if any(p.covers(shapely.Point(xy[k])) for p in passages):
+                continue
             gap = r["surf"] - h
             if not np.isfinite(gap[k]) or gap[k] < SPAN_CLEAR_M:
                 continue
@@ -712,6 +717,9 @@ def build_layer(area, wd, raw, log=print):
             b = k + 1
             while b < n and np.nan_to_num(gap[b]) > SPAN_CLEAR_M - 0.4 and b - k < 40:
                 b += 1
+            # A crossing near the edge can expand back over the surveyed bridge deck.
+            if modelled[(a + b) // 2]:
+                continue
             taken[a:b] = True
             top = float(np.nanmedian(r["surf"][a:b]))
             depth = SPAN_DEPTH_M[kind]
