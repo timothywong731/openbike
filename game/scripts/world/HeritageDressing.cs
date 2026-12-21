@@ -63,7 +63,7 @@ public partial class HeritageDressing : Node3D {
           // Match the staff tips in district_landmarks.py. The shader slopes the hoist down the staff.
           node.AddChild(new MeshInstance3D {
             Name = $"UnionFlag_{side}_{i}", Mesh = cloth, Position = new Vector3(side * 3.47f, 11.86f, i * 1.33f),
-            Rotation = new Vector3(0, side < 0 ? Mathf.Pi : 0, 0), ExtraCullMargin = .5f, VisibilityRangeEnd = 250
+            Rotation = new Vector3(0, side < 0 ? Mathf.Pi : 0, 0), ExtraCullMargin = 3, VisibilityRangeEnd = 250
           });
         }
       }
