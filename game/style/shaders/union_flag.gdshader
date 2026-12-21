@@ -18,15 +18,27 @@ void vertex() {
 	if (flying) {
 		// The hoist follows the inclined staff. UV.x runs from the hoist to the fly.
 		float fly = UV.x;
-		float a = 6.0 * fly + 2.0 * UV.y - t + phase;
-		float b = 11.0 * fly + 4.0 * UV.y - 1.57 * t + phase;
-		float ripple = 0.16 * sin(a) + 0.045 * sin(b);
-		float lift = min(gust * 0.28, 0.7);
-		VERTEX.x -= 0.25 * UV.y;
-		VERTEX.z += 0.45 * fly * (lift * (0.55 + 0.45 * sin(a * 0.5 + phase)) + ripple * (0.34 + gust));
-		VERTEX.y += fly * lift * 0.22 * sin(3.0 * UV.y - 1.1 * t + phase);
-		NORMAL = normalize(vec3(-fly * (0.352 * cos(a) + 0.585 * cos(b)) * (0.34 + gust) / 4.0, fly * 0.11 * cos(3.0 * UV.y - 1.1 * t + phase), 1.0));
-		fold = 0.94 + 0.06 * cos(b) * fly;
+		// The fly follows an arc of fixed cloth length, falling steeply in still air and lifting in gusts.
+		float pressure = smoothstep(0.30, 2.05, gust);
+		float length_m = 2.8;
+		float start_angle = mix(1.12, -0.10, pressure);
+		float bend = mix(0.41, 0.28, pressure);
+		float angle = start_angle + bend * fly;
+		VERTEX.x += length_m * ((sin(angle) - sin(start_angle)) / bend - fly) - 0.25 * UV.y;
+		VERTEX.y += length_m * (cos(angle) - cos(start_angle)) / bend;
+
+		float a = 7.0 * fly + 2.3 * UV.y - t + phase;
+		float b = 15.0 * fly - 4.0 * UV.y - 1.54 * t + phase;
+		float amplitude = mix(0.06, 0.25, pressure);
+		float fold_depth = amplitude * (sin(a) + 0.28 * sin(b));
+		// Drift north on both faces of the monument, even though their local Z axes are opposed.
+		float drift = -sign(MODEL_MATRIX[2].z) * pressure * 0.24;
+		VERTEX.z += fly * (drift + fold_depth);
+		vec3 across = vec3(length_m * cos(angle), -length_m * sin(angle),
+			drift + fold_depth + fly * amplitude * (7.0 * cos(a) + 4.2 * cos(b)));
+		vec3 down = vec3(-0.25, -1.4, fly * amplitude * (2.3 * cos(a) - 1.12 * cos(b)));
+		NORMAL = normalize(cross(down, across));
+		fold = 1.0 - 0.10 * fly * (0.5 + 0.5 * cos(b));
 	} else {
 		float drop = UV.y;
 		float a = 7.7 * drop + UV.x * 2.2 - t + phase;
