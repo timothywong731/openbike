@@ -15,9 +15,13 @@ internal static class UrbanDressing {
   internal static Dictionary<string, ArrayMesh> Load(bool all = false) =>
     OS.GetCmdlineUserArgs().Contains("--nearby-off") ? [] : AssetLibrary.LoadKit(all, f => !AssetLibrary.OwnLoader(f));
 
-  internal static QuadMesh FlagCloth(bool barrier = false) {
+  internal static QuadMesh FlagCloth(bool barrier = false, bool flying = false) {
     using var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://style/shaders/union_flag.gdshader") };
     material.SetShaderParameter("barrier", barrier);
+    if (flying) {
+      material.SetShaderParameter("flying", true);
+      return new QuadMesh { Size = new Vector2(2.8f, 1.4f), SubdivideWidth = 23, SubdivideDepth = 11, Material = material };
+    }
     if (barrier) return new QuadMesh { Size = new Vector2(1.68f, .84f), SubdivideWidth = 19, SubdivideDepth = 8, Material = material };
     return new QuadMesh { Size = new Vector2(1.48f, 2.96f), SubdivideWidth = 12, SubdivideDepth = 23, Material = material };
   }

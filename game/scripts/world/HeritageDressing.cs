@@ -35,7 +35,7 @@ public partial class HeritageDressing : Node3D {
       AssetLibrary.CheckAbandon();
       var p = WorldFrame.ToLocal(e, n, 0, origin.E, origin.N);
       var at = new Vector3(p.X, p.Y, p.Z);
-      var meshes = Place(dir + model + ".glb", at);
+      var meshes = Place(dir + model + ".glb", at, model == "cenotaph");
       // Keep the full silhouette and facade at every distance. Taller buildings remain visible farther away.
       var box = meshes.Select(m => m.GetAabb()).Aggregate((a, b) => a.Merge(b));
       var far = Math.Clamp(20 * box.Size.Y, FarM, SkylineM);
@@ -50,12 +50,24 @@ public partial class HeritageDressing : Node3D {
 
   const float FarM = 1500, SkylineM = 6000;
 
-  List<MeshInstance3D> Place(string path, Vector3 at) {
+  List<MeshInstance3D> Place(string path, Vector3 at, bool cenotaph) {
     var node = GD.Load<PackedScene>(path).Instantiate<Node3D>();
     AddChild(node);
     SetWorldPosition(node, at);
     var meshes = node.FindChildren("*", "MeshInstance3D", true, false).OfType<MeshInstance3D>().ToList();
     foreach (var mesh in meshes) StoneFinish(mesh);
+    if (cenotaph) {
+      using var cloth = UrbanDressing.FlagCloth(flying: true);
+      foreach (var side in new[] { -1, 1 }) {
+        for (var i = -1; i <= 1; i++) {
+          // Match the staff tips in district_landmarks.py. The shader slopes the hoist down the staff.
+          node.AddChild(new MeshInstance3D {
+            Name = $"UnionFlag_{side}_{i}", Mesh = cloth, Position = new Vector3(side * 3.47f, 11.86f, i * 1.33f),
+            Rotation = new Vector3(0, side < 0 ? Mathf.Pi : 0, 0), ExtraCullMargin = .5f, VisibilityRangeEnd = 250
+          });
+        }
+      }
+    }
     return meshes;
   }
 

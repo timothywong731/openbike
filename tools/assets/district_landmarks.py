@@ -359,18 +359,36 @@ def memorial(m, far):
     m.box(0,0,14.21,1.4,3.08,1.15,"cream")
     m.box(0,0,15.2,1.64,3.25,.29,"white")
     for s in (-1,1):
-        for i,c in enumerate(("red","navy","white")):
-            y=(i-1)*1.33
-            rod(m,(s*1.12,y,7.23),(s*2.07,y,12.56),.049,"gold")
-            m.box(s*1.83,y,8.72,.16,1.06,2.96,c)
-            if not far:
-                m.box(s*1.914,y,9,.081,.21,2.56,"white" if i==0 else "red")
-                m.box(s*1.939,y,10.75,.085,1.09,.26,"white" if i==0 else "red")
+        # The in-game cloth hangs from the upper 1.4 m of each staff.
+        for y in (-1.33, 0, 1.33):
+            rod(m, (s*1.12,y,7.23), (s*2.07,y,12.56), .049, "gold")
         rod(m,(0,1.94*s,11.71),(0,2.22*s,11.71),.55,"flint",12)
         rod(m,(0,2.17*s,11.71),(0,2.27*s,11.71),.38,"limestone",12)
         if not far:
-            for i in range(7):
-                rod(m,((i-3)*.49,2.71*s,5.97),((i-3)*.49,2.86*s,5.5),.208,"red",10)
+            poppy_wreath(m, s)
+
+
+def poppy_wreath(m, side):
+    count = 16
+    def point(angle, radius, depth):
+        z = 6.02 + radius * math.sin(angle)
+        return (radius * math.cos(angle), side * (2.64 - .10 * (z - 6.02) + depth), z)
+
+    # Four rings make a closed foliage band against the sloping plinth.
+    rings = [(.38, -.07), (.61, -.07), (.61, .08), (.38, .08)]
+    vertices = [point(math.tau*i/count, r, d) for r, d in rings for i in range(count)]
+    faces = [(j*count+i, j*count+(i+1)%count, ((j+1)%4)*count+(i+1)%count, ((j+1)%4)*count+i)
+             for j in range(4) for i in range(count)]
+    m.add(vertices, [face[::-1] if side > 0 else face for face in faces], "leaf")
+    for i in range(count):
+        angle = math.tau*i/count
+        x, y, z = point(angle, .495 + .02 * (-1)**i, .07)
+        for petal in range(4):
+            a = angle + petal * math.tau/4
+            px, pz = x + .047*math.cos(a), z + .047*math.sin(a)
+            rod(m, (px,y,pz), (px+.018*math.cos(a),y+side*.058,pz+.018*math.sin(a)),
+                .049, "red" if (i+petal)%3 else "wine", 6)
+        rod(m, (x,y+side*.025,z), (x,y+side*.072,z), .026, "black", 6)
 
 
 def gates(m, far):
