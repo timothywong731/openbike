@@ -423,11 +423,11 @@ def return_wings(batch):
         roof = [(*p, z) for z in (PARAPET - .1, MANSARD) for p in inner]
         batch.mesh(roof, [(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)], "Slate")
         batch.mesh([(*p, MANSARD + .01) for p in inner], [tuple(range(n))], "Lead")
-        for a,b in zip(outline[:-1],outline[1:]):
+        for a,b in zip(perimeter[:-1],perimeter[1:]):
             start,end = Vector(a),Vector(b)
             distance = (end - start).length
             tangent = (end - start).normalized()
-            sign = 1 if ring == list(outline) else -1
+            sign = 1 if ring == list(perimeter) else -1
             normal = Vector((tangent.y, -tangent.x)) * sign
             yaw = math.atan2(tangent.y, tangent.x)
             for z, size, offset, material in ((STREET + .32,.35,.08,"Limestone Shade"), (13.5,.18,.08,"Limestone Trim"),
