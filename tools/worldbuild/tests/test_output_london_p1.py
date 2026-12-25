@@ -41,7 +41,7 @@ def test_every_edge_runs_from_its_from_node_to_its_to_node(graph):
     assert len(nodes) == len(graph["nodes"]) and len({e["id"] for e in graph["edges"]}) == len(graph["edges"])
     for e in graph["edges"]:
         p = e["points"]
-        assert len(p) >= 2 and set(e) == {"id", "roadName", "from", "to", "points", "lengthM", "widthM", "cars"}
+        assert len(p) >= 2 and set(e) - {"roundaboutDir"} == {"id", "roadName", "from", "to", "points", "lengthM", "widthM", "cars"}
         for q, nid in ((p[0], e["from"]), (p[-1], e["to"])):
             assert math.hypot(q["e"] - nodes[nid]["e"], q["n"] - nodes[nid]["n"]) <= 0.5, e["id"]
             assert q["h"] == pytest.approx(nodes[nid]["h"], abs=1e-3), e["id"]
@@ -189,7 +189,8 @@ def test_victoria_street_runs_on_past_the_station_to_a_junction(graph, routes):
     assert sorted(ends[hub]) == ["Buckingham Palace Road", "Buckingham Palace Road", "Victoria Square"]
     edges = {e["id"]: e for e in graph["edges"]}
     r = {r["id"]: r for r in routes}["chelsea-bridge-westminster"]
-    turn = r["segments"][len(r["segments"]) // 2 - 1]
+    # Parliament Square uses different arcs on the outward and return legs.
+    turn, = (a for a, b in zip(r["segments"], r["segments"][1:]) if a["edge"] == b["edge"] and a["dir"] == -b["dir"])
     assert (edges[turn["edge"]]["to"] if turn["dir"] == 1 else edges[turn["edge"]]["from"]) == hub
 
 
@@ -394,26 +395,60 @@ def _ends(graph):
     return c
 
 
+def _trafalgar_return(segs):
+    half = (len(segs)-4)//2
+    assert segs[half:half+4] == [
+        dict(edge="charing-cross", dir=1), dict(edge="trafalgar-square", dir=1),
+        dict(edge="whitehall~2", dir=-1), dict(edge="trafalgar-south", dir=1)]
+    assert segs[half+4:] == [dict(edge=s["edge"], dir=-s["dir"]) for s in reversed(segs[:half])]
+    return half+1
+
+
+def test_clockwise_islands_and_west_end_links(graph):
+    edges = {e["id"]: e for e in graph["edges"]}
+    rings = {k: e for k, e in edges.items() if e.get("roundaboutDir")}
+    assert len(rings) == 12
+    for start in ("parliament-square", "imax-north", "trafalgar-square"):
+        cursor = rings[start]
+        points = []
+        for _ in range(4):
+            points += [(p["e"], p["n"]) for p in cursor["points"][::cursor["roundaboutDir"]]]
+            end = cursor["to" if cursor["roundaboutDir"] == 1 else "from"]
+            cursor, = [e for e in rings.values() if e["from" if e["roundaboutDir"] == 1 else "to"] == end]
+        assert cursor["id"] == start and network.signed_area(points) < -1500
+    for chain in (["bayswater-marble-arch", "-oxford-street", "oxford-selfridges", "oxford-circus", "oxford-street-b"],
+                  ["piccadilly-east", "piccadilly-circus", "coventry-street"]):
+        pts = []
+        for key in chain:
+            leg = edges[key.lstrip("-")]["points"][::-1 if key.startswith("-") else 1]
+            if pts:
+                assert leg[0] == pts[-1]
+            pts.extend(leg)
+        line = LineString([(p["e"], p["n"]) for p in pts])
+        assert line.length < 1.1*math.dist(line.coords[0], line.coords[-1])
+
+
 def test_charing_cross_route_rides_out_through_both_arches_and_back(graph, routes, index):
     """The extension's contract: out from Hyde Park Corner (on South Carriage Drive) through Wellington Arch, up Constitution
-    Hill, down The Mall through Admiralty Arch to Charing Cross, and back the same way; the lap turns at two uTurn nodes."""
+    Hill, down The Mall through Admiralty Arch to Charing Cross, and back the same way; the lap turns around the Trafalgar island."""
     nodes = {n["id"]: n for n in graph["nodes"]}
     edges = {e["id"]: e for e in graph["edges"]}
     r = next(r for r in routes if r["id"] == "hyde-park-corner-charing-cross")
     assert r["name"] == "Hyde Park Corner ⇄ Charing Cross"
-    segs, half = r["segments"], len(r["segments"]) // 2
-    assert segs[half:] == [{"edge": s["edge"], "dir": -s["dir"]} for s in reversed(segs[:half])]
+    segs = r["segments"]
+    half = _trafalgar_return(segs)
     first, last = edges[segs[0]["edge"]], edges[segs[half - 1]["edge"]]
     start = nodes[first["from"] if segs[0]["dir"] == 1 else first["to"]]
     turn = nodes[last["to"] if segs[half - 1]["dir"] == 1 else last["from"]]
     assert math.dist((start["e"], start["n"]), HYDE_PARK_CORNER) <= 10 and math.dist((turn["e"], turn["n"]), CHARING_CROSS) <= 40
     ealing = next(n for n in graph["nodes"] if math.dist((n["e"], n["n"]), (517771, 180739)) < 2)
-    assert {n["id"] for n in graph["nodes"] if n.get("uTurn")} >= {start["id"], turn["id"], ealing["id"]}   # and the rides' ends
+    assert {n["id"] for n in graph["nodes"] if n.get("uTurn")} >= {start["id"], ealing["id"]}
+    assert not turn.get("uTurn")
     ends = _ends(graph)
     assert ends[turn["id"]] == 2 and ends[start["id"]] == 4   # Rotten Row joins at Hyde Park Corner, the rides' Strand at Charing Cross
     assert {edges[s["edge"]]["roadName"] for s in segs[:half]} >= {"Wellington Arch", "Constitution Hill", "The Mall", "Charing Cross"}
     out = sum(edges[s["edge"]]["lengthM"] for s in segs[:half])
-    assert 1800 <= out <= 2800 and r["lengthM"] == pytest.approx(2 * out, abs=0.1)
+    assert 1800 <= out <= 2800 and r["lengthM"] == pytest.approx(2 * (out - last["lengthM"]) + sum(edges[s["edge"]]["lengthM"] for s in segs[half-1:half+3]), abs=0.1)
     ride = []   # the way out as one polyline: Wellington Arch is passed before Admiralty Arch
     for s in segs[:half]:
         q = [(p["e"], p["n"]) for p in edges[s["edge"]]["points"]][::s["dir"]]
@@ -430,8 +465,7 @@ def test_ealing_return_through_both_parks(graph, routes, index):
     route = next(r for r in routes if r["id"] == "ealing-broadway-trafalgar-square")
     assert 27000 < route["lengthM"] < 27500
     segs = route["segments"]
-    half = len(segs) // 2
-    assert segs[half:] == [dict(edge=s["edge"], dir=-s["dir"]) for s in reversed(segs[:half])]
+    half = _trafalgar_return(segs)
     out = [edges[s["edge"]] for s in segs[:half] if "~" not in s["edge"]]   # a ride's junction cuts Uxbridge Road and Acton High Street
     assert [e["roadName"] for e in out] == [
         "Ealing Broadway", "Uxbridge Road", "Acton High Street", "The Vale", "Uxbridge Road",

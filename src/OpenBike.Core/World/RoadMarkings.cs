@@ -28,7 +28,7 @@ public sealed record MarkSpan(double From, WayTags Tags, bool Rev = false);
 /// EdgeLines: a park or ceremonial road, with edge lines along the kerbs that carry no other line (<see cref="RoadMarkings.ParkRoad"/>).
 /// Cars: a network edge that carries motor traffic, kerbed end to end whatever way each stretch matched.</summary>
 public sealed record MarkRoad(string Id, double[][] Points, double WidthM, IReadOnlyList<MarkSpan> Spans, int Tag, Func<double, double>? WidthAt = null,
-    bool EdgeLines = false, bool Cars = false);
+    bool EdgeLines = false, bool Cars = false, int RoundaboutDir = 0);
 
 /// <summary>A centreline: arc length, points and frames along it (BNG). Right of travel is (tn, -te).</summary>
 public sealed class Track
@@ -247,6 +247,21 @@ public static class RoadMarkings
     internal static string? Side(string? v, int side, bool rev) => v is null ? null :
         v == "both" || v == (side < 0 != rev ? "left" : "right") ? v : null;
 
+    /// <summary>Side-street gullies against the outer kerb, clear of junction mouths, dividers and dropped crossings.</summary>
+    public static IEnumerable<(double S, int Side)> Gullies(IReadOnlyList<KerbRun> kerbs)
+    {
+        foreach (var k in kerbs)
+        {
+            if (k.InsetM != 0 || k.S1 - k.S0 < 10) continue;
+            var count = (int)Math.Ceiling((k.S1 - k.S0) / 36);
+            for (var i = 0; i < count; i++)
+            {
+                var s = k.S0 + (i + .5) * (k.S1 - k.S0) / count;
+                if (k.Drops.All(d => Math.Abs(d - s) > DropHalfM + RampM + .5)) yield return (s, k.Side);
+            }
+        }
+    }
+
     /// <summary>The marks and kerbs of one road. <paramref name="others"/>: every carriageway near it (this road tagged road.Tag): where
     /// another one is, kerbs and kerbside lines stop and a road end meets a junction. <paramref name="kerbOk"/>(e, n): may a kerb stand here
     /// (not where an authored landmark already has its own). No paint lies where a road of the same or a higher rank overlaps this one (a
@@ -263,6 +278,12 @@ public static class RoadMarkings
         var len = t.Length;
         double Half(double s) => (road.WidthAt?.Invoke(s) ?? road.WidthM) / 2;
         var spans = road.Spans.Count > 0 ? road.Spans : [new MarkSpan(0, WayTags.None)];
+        // The game's island may combine opposing OSM ways. Paint every arm in its ride direction.
+        if (road.RoundaboutDir != 0)
+            spans = spans.Select(sp => sp with { Tags = sp.Tags with {
+                Round = 1, Oneway = sp.Rev ? -road.RoundaboutDir : road.RoundaboutDir,
+                Fwd = null, Bwd = null, TurnF = null, TurnB = null
+            } }).ToArray();
         (int I, double From, double To) SpanAt(double s) { var i = 0; while (i + 1 < spans.Count && spans[i + 1].From <= s) i++; return (i, i == 0 ? 0 : spans[i].From, i + 1 < spans.Count ? spans[i + 1].From : len); }
         var cont = others.Continuations(road.Tag, road.Points);
         bool OnOther(double e, double n, double margin) => others.Near(e, n, margin, tg => tg != road.Tag && !cont.Contains(tg));
@@ -636,6 +657,22 @@ public static class RoadMarkings
             }
         }
 
+        if (road.RoundaboutDir != 0)
+        {
+            foreach (var (a, z) in Subtract([(0, len)], blockedLanes))
+            {
+                if (z - a < 12) continue;
+                var s = (a + z) / 2;
+                var span = spans[SpanAt(s).I];
+                var (f, b, _) = Lanes(span.Tags, span.Rev, 2 * Half(s));
+                for (var k = 0; k < f + b; k++)
+                {
+                    var o = LaneEdge(span.Tags, span.Rev, 2 * Half(s), (k + .5) / (f + b));
+                    marks.Add(new Mark(s - ArrowM / 2, o, s + ArrowM / 2, o, ArrowW, Paint.White, Glyph.Ahead,
+                        road.RoundaboutDir > 0 ? Up.Ahead : Up.Back));
+                }
+            }
+        }
         marks.RemoveAll(m => m.Layer != Layer.Footway && t.Offset((m.S0 + m.S1) / 2, (m.O0 + m.O1) / 2) is var (me, mn) && Covered(me, mn, -0.3));
         // Kerbs line a carriageway or the ceremonial red asphalt (Constitution Hill is a cycleway in OSM, kerbed in life); a stretch over
         // a park path (footway, untagged, a cycle track, the paved plaza by Wellington Arch even where it is named red) has none. A car

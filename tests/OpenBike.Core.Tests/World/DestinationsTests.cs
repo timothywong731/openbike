@@ -52,10 +52,15 @@ public class DestinationsTests
         var g = RoadGraph.Load(ChunkIndex.Parse(File.ReadAllText(Path.Combine(London.Dir, "chunks", "index.json")))
             .World(File.ReadAllText(Path.Combine(London.Dir, "graph.json")), File.ReadAllText(Path.Combine(London.Dir, "routes.json"))));
         var r = new DestinationRanking(g, Destinations.Parse(File.ReadAllText(Path.Combine(RepoHygieneTests.Root(), "game/assets/manifest/destinations.json"))));
+        Assert.Equal("oxford-circus", r.AnchorOf("oxford-circus").EdgeId);
+        Assert.Equal("coventry-street", r.AnchorOf("leicester-square").EdgeId);
+        foreach (var id in new[] { "parliament-square", "bfi-imax", "trafalgar-square" })
+            Assert.NotEqual(0, g.Edges[r.AnchorOf(id).EdgeId].RoundaboutDir);
         foreach (var road in r.RoadCards) CheckCameo(road.Destination);
         foreach (var edge in g.Edges.Values)
             foreach (var dir in new[] { 1, -1 })
             {
+                if (edge.RoundaboutDir == -dir) continue;
                 var node = dir == 1 ? edge.To : edge.From;
                 var ways = g.Exits(node, edge, dir);
                 if (ways.Count < 2) continue;

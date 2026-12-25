@@ -85,7 +85,16 @@ public class HeritageSiteTests
         var lm162 = 5 + 5 + 7 + 6 + 6 + 6 + 6 + 4 + 3 + 2 + 5 + 5 + 5 + 5 + 5 + 7 + 5 + 5 + 3 + 5 + 6 + 7 + 6;   // 1.6.2 and 1.6.3 landmark groups
         const int lm164 = 26 + 10 + 12 + 7 + 3 + 9;   // buildings, central memorials, park monuments, City and gardens, ridden and river bridges
         // base (58: W4 added three wharf levels heroes, 1.5 the Old Admiralty, 1.6 the Piccadilly Circus screen) + richmond + albert-bridge + wharf + districts + barnes + ealing + albert-hall + chelsea-bridge-palace + acton-west + palace-limehouse + palace-tottenham-court-road
-        Assert.Equal(58 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr + lm162 + lm164, sites.Length);
+        using var street = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/street_landmarks.json")));
+        var landmarks = street.RootElement.EnumerateObject().ToArray();
+        Assert.True(landmarks.Length > 100);
+        foreach (var plot in landmarks)
+        {
+            Assert.Equal(plot.Name, NearbySite.ReplacedBy("london_p1", plot.Value.GetProperty("way").GetString()!));
+            var at = plot.Value.GetProperty("site");
+            Assert.Contains(new HeritageSite(plot.Name, at[0].GetDouble(), at[1].GetDouble()), sites);
+        }
+        Assert.Equal(landmarks.Length + 58 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr + lm162 + lm164, sites.Length);
         Assert.Contains(new HeritageSite("all-souls", 528933.5, 181535.2), sites);
         Assert.Contains(new HeritageSite("shaftesbury-fountain", 529557.5, 180645.5), sites);
         Assert.Equal(sites.Length, sites.Select(s => s.Name).Distinct().Count());

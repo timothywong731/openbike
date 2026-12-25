@@ -56,7 +56,7 @@ public class LondonNetworkTests {
     var cursor = new NetworkCursor(track.Graph, track.Plan, false);
     Assert.InRange(track.LengthM, 27000, 27500);
     Assert.InRange(track.TotalClimbM, 105, 135);
-    // Ride across every junction, including the two dead ends, with no manual turn choices.
+    // Ride across every junction, including the clockwise return round Charing Cross, with no manual turn choices.
     for (double d = 0; d <= track.LengthM + 50; d += 5) {
       var at = track.Sample(d);
       Assert.True(cursor.OnRoute);
@@ -66,7 +66,7 @@ public class LondonNetworkTests {
     }
     Assert.Equal(("ealing-broadway", 1), (cursor.EdgeId, cursor.Dir));
     var turn = track.Sample(track.LengthM / 2 + 2);
-    Assert.Equal(("charing-cross", -1), (turn.RoadId, turn.Dir));
+    Assert.Equal(("whitehall~2", -1), (turn.RoadId, turn.Dir));
   }
 
   [LondonTheory]
@@ -93,16 +93,15 @@ public class LondonNetworkTests {
       }
       cursor.Advance(5);
     }
-    // every route segment end at a node with 3+ road ends (U-turns excepted) was announced there, on that pass, within 10 m of where it falls
+    // A roundabout entrance can have three roads and only one legal exit. Announce every actual choice on each pass.
     var segs = track.Plan.Segments;
-    var ends = g.Edges.Values.SelectMany(e => new[] { e.From, e.To }).GroupBy(n => n).ToDictionary(x => x.Key, x => x.Count());
     double along = 0;
     for (int i = 0; i < segs.Count; i++) {
       var (a, b) = (segs[i], segs[(i + 1) % segs.Count]);
       along += g.Edges[a.Edge].LengthM;
       if (a.Edge == b.Edge && a.Dir == -b.Dir) continue;
       var node = a.Dir == 1 ? g.Edges[a.Edge].To : g.Edges[a.Edge].From;
-      if (ends[node] >= 3) Assert.True(seen.Any(x => x.Node == node && Math.Abs(x.At - along) <= 10), $"{route}: junction {node} (after {a.Edge}, {along:0} m) was not announced on this pass");
+      if (g.Exits(node, g.Edges[a.Edge], a.Dir).Count >= 2) Assert.True(seen.Any(x => x.Node == node && Math.Abs(x.At - along) <= 10), $"{route}: junction {node} (after {a.Edge}, {along:0} m) was not announced on this pass");
     }
   }
 

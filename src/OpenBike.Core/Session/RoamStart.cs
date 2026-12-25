@@ -10,6 +10,7 @@ public sealed record RoamStart(RoadGraph Graph, DestinationRanking Ranking, Dest
     public static (GraphEdge Edge, int Dir, double S) Place(RoadGraph g, DestinationRanking r, Destination from)
     {
         var a = r.AnchorOf(from.Id); var e = g.Edges[a.EdgeId];
+        if (e.RoundaboutDir == -1) return (e, -1, e.LengthM - a.OffsetM);
         return g.Exits(e.To, e, 1) is [var x] && x.Edge.Id == e.Id && x.Dir == -1 ? (e, -1, e.LengthM - a.OffsetM) : (e, 1, a.OffsetM);
     }
 }

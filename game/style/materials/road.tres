@@ -93,8 +93,9 @@ void fragment() {
 	}
 	float drawn = lines ? 1.0 : 0.0;
 	vec3 c = mix(surface_c, line_color * (0.69 + 0.14 * aggregate + 0.1 * chips), max(stripes * dash * dashes, edge * 0.5 * dashes) * drawn);
-	if (street_width > 0.0) {
-		float from_kerb = min(UV.x, 1.0 - UV.x) * street_width;
+	// Batched asphalt carriageways carry their width per vertex. Paths have their own edge treatment.
+	if (street_width > 0.0 || (dashes == 0.0 && !walking && surface == 0 && !palace)) {
+		float from_kerb = margin * (street_width > 0.0 ? street_width : COLOR.g * 16.0);
 		float gutter = 1.0 - smoothstep(0.09, 0.62, from_kerb);
 		float resurfaced = texture(detail, world_xz / 8.5).g - .5;
 		vec3 asphalt = surface_c * (1.0 - gutter * .18 + resurfaced * .19);

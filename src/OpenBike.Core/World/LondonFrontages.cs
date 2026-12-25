@@ -141,6 +141,7 @@ public sealed class LondonFrontages
     const string Backdrop = "backdrop";
 
     public static bool IsRoad(string id) => RoadGraph.BaseId(id) is "baker-street" or "orchard-street" or "oxford-street"
+        or "oxford-selfridges" or "oxford-circus" or "oxford-street-b" or "coventry-street" or "piccadilly-east" or "bayswater-marble-arch"
         or "ealing-broadway" or "uxbridge-road-west" or "acton-high-street" or "the-vale" or "uxbridge-road-east"
         or "holland-park-roundabout" or "holland-park-avenue" or "notting-hill-gate" or "bayswater-road"
         or "bayswater-east" or "regent-street" or "pall-mall" or "portland-place";

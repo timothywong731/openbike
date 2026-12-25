@@ -24,6 +24,24 @@ public class RoadMarkingsTests
     static MarkingsData Data(string json) => MarkingsData.Parse(json);
     static readonly MarkingsData None = MarkingsData.Empty;
 
+    [Theory]
+    [InlineData(1, Up.Ahead)]
+    [InlineData(-1, Up.Back)]
+    public void RoundaboutArrowsFollowTheGameLoop(int dir, Up up)
+    {
+        var r = Road(length: 40, tags: new WayTags(Hw: "primary", Lanes: 2, TurnF: "left|through"), rev: true)
+            with { RoundaboutDir = dir };
+        var arrows = RoadMarkings.Place(r, None, Index(r)).Marks.Where(m => m.Glyph == Glyph.Ahead).ToArray();
+        Assert.Equal(2, arrows.Length);
+        Assert.All(arrows, m => Assert.Equal(up, m.Up));
+    }
+
+    [Fact] public void GulliesAvoidCrossingsShortKerbsAndCycleDividers()
+    {
+        var drains = RoadMarkings.Gullies([new(0, 72, -1, [19]), new(10, 18, 1, []), new(0, 72, 1, [], 1.7), new(40, 60, 1, [])]);
+        Assert.Equal([(54.0, -1), (50.0, 1)], drains);
+    }
+
     [Fact] public void RoadAndPavementPaintsHaveDistinctColours()
     {
         var paints = Enum.GetValues<Paint>();

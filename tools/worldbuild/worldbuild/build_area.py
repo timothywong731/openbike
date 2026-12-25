@@ -259,6 +259,8 @@ def network_roads(area, cfg):
         if moved:
             raise RuntimeError(f"the rides were routed on other centrelines of {moved}: the OSM caches disagree")
         roads += plan.roads
+    for link in network.centrelines(lines, cfg.get("links", [])):
+        roads.append({**link, "routed": True, "parking": False})
     return osm, lines, roads, plan
 
 
@@ -297,14 +299,16 @@ def _build_network(area, cfg, out):
     nodes, edges = network.graph(roads, heights, stops=turns)
     network.mark_uturns(nodes, cfg["network"].get("uturn", []) + turns)
     routes = network.routes(cfg["routes"], nodes, edges) + (ridesmod.routes(plan, nodes, edges) if plan else [])
+    network.connect(cfg["network"], nodes, edges, routes)
     ids = chunks.tiles(corridor)
     water = _water(osm, dtm, bbox, [tuple(map(int, cid.split("_"))) for cid in ids])
     held, walls = _level(dtm, bbox, [([(q["e"], q["n"]) for q in e["points"]], e["widthM"]) for e in edges], water, osm,
                          sunken=True)
 
     names = {r["id"]: set(r["osm_names"]) for r in roads}
-    side = network.side_streets(lines, roads, DUPLICATE_M)   # every other road, less a road's own other carriageway
-    along = network.alongside(lines, roads)      # the car road a ridden track is named after: an open road, no barrier
+    along = network.alongside(lines, roads)
+    authored = cfg["network"].get("authored_carriageways", [])
+    side = network.side_streets([s for s in lines if s[2] not in authored], roads, DUPLICATE_M, along)
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
     with_borough = {"elements": osm["elements"] + street_trees.nodes(osm, net)}   # + borough trees where OSM has none
     greenery = network_greenery(area, bbox, with_borough)
