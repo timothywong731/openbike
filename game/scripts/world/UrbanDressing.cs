@@ -167,7 +167,7 @@ internal static class UrbanDressing {
     foreach (var edge in edges.Where(e => Lane(e.Id))) {
       var mall = edge.BaseId == "the-mall";
       var street = LondonFrontages.IsRoad(edge.Id);
-      var oxford = edge.BaseId == "oxford-street";
+      var oxford = edge.RoadName == "Oxford Street";
       var pavementWidth = oxford ? 5.55f : 4.65f;
       double Half(double d) => (mall && kit.WideMall ? NearbySite.MallWidth(edge.WidthM, edge.BaseOffsetM + d) : edge.WidthM) / 2;
       (double E, double N) KerbPoint(int index, int side, double extra = 0) {
@@ -178,7 +178,7 @@ internal static class UrbanDressing {
         var offset = side * (Half(here.RoadOffsetM) + .18 + extra) / Math.Max(.001, double.Hypot(e, n));
         return (here.E + n * offset, here.N - e * offset);
       }
-      double nextFlag = MallFlags.Next(0, edge.LengthM), nextDrain = 25, nextBollard = 27, nextFurniture = 18, nextSpan = 64;
+      double nextFlag = MallFlags.Next(0, edge.LengthM), nextDrain = 25, nextBollard = 27, nextFurniture = 18, nextSpan = 20;
       var furnitureRow = 0;
       for (var i = 0; i + 1 < edge.Points.Count; i++) {
         var a = edge.Points[i];
@@ -284,10 +284,11 @@ internal static class UrbanDressing {
               var y = h - .95 + .18 * Math.Pow(x / off, 2);
               Add("UnionFlag", At(e + dn * x, n - de * x, y), basis.Scaled(new Vector3(.84f, .65f, .7f)));
             }
+            nextSpan += 24;
           }
         }
         if (furnish) { nextFurniture += 19.5; furnitureRow++; }
-        if (festoon) nextSpan += 92;
+        if (festoon) nextSpan += 6; // Retry along the pavement until both supports fit.
         if (flag) nextFlag = MallFlags.Next(nextFlag, edge.LengthM);
         if (drain) nextDrain += 68;
         if (bollard) nextBollard += 14;

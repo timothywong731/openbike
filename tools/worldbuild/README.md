@@ -42,6 +42,11 @@ Network area (M5b): `.venv/Scripts/python -m worldbuild.build_area london_p1 --o
 
 ## Network areas (`[network]` in the area TOML, e.g. `areas/london_p1.toml`)
 
+- `[[links]]` adds OSM centrelines after the preset routes have been surveyed. Use `join_from` or `join_to` to split a named host at an interior surface junction. A link with `game_walk = true` can use a pedestrian way closed to traffic. Oxford Street and the Coventry Street to Cranbourn Street crossing of Leicester Square are car-free in the game.
+- Under `[network]`, `shortcuts` replaces a named run of edges with a direct link in either direction. Each `roundabouts` list is a clockwise circuit of signed edge IDs. A leading minus reverses the stored geometry. In graph.json the optional `roundaboutDir` is 1 for forward travel or -1 for reverse. Other edges ride both ways. Presets take clockwise arcs to their original exits, including a complete circuit to turn back.
+- Separate one-way main carriageways beyond the ridden road's kerbs remain visible as side streets without barriers. Use `authored_carriageways` for OSM way IDs where a model already occupies that space. The Victoria Memorial and Palace gates need this clearance.
+
+
 - **Roads** (`[[roads]]`): `osm_names` ("" = unnamed ways), optional `highways`, `from`/`to` (BNG). The centreline is the shortest chain of those ways between the two points, ridden either way (oneway ignored; way ends within 8 m are joined), then eased horizontally (moving average of +-10 m, twice, mirrored through its pinned ends) so no 2 m step kinks the camera. `side_carriageways = true` keeps same-name ways of other highway classes as side streets (a ridden cycle track beside its car road: Constitution Hill), which are otherwise dropped as the road's own other carriageway. `closed = true` roads are M1's loop (largest face, smoothed, clockwise; not eased further) and `start_near_osm_name` adds a pass-through node at M1's start (two road ends: no junction prompt). An open road's end within 25 m of another road joins it there (at that road's end if near); roads that cross are joined too. Nothing else splits a road, and a node takes at most 4 road ends (the build fails otherwise).
   - `cars` (default: false for cycleway-only roads, else true): car-free edges get no oncoming lane or parked bays. Exported per edge in `graph.json` (Core ignores the extra key).
   - `fill_m` (opt-in per road): the height profile first closes DTM pits narrower than this (max then min): bridges, whose deck the DTM removes, and ramp cuts beside a road. Humps are kept, but a valley floor rises (about 0.4 m for -2 % to +2 % over 200 m at 120 m) and a real underpass would be filled, so only roads that need it opt in. london_p1: West Carriage Drive (Serpentine Bridge) and Park Lane's track (car park ramp).
@@ -74,7 +79,7 @@ The ride takes the north arc of Holland Park Roundabout, then Holland Park Avenu
 The Broad Walk in Kensington Gardens (OSM 562629006 and 71797002, pedestrian with bicycle=yes) and Mount Walk
 (1087295895, 1087295989 and 3995469, cycleway) are car-free. Mount Walk joins West Carriage Drive south of Serpentine Bridge.
 At Alexandra Gate the route turns onto South Carriage Drive and continues through Wellington Arch to the existing turn at Charing Cross.
-It retraces the same edges to Ealing. As elsewhere, the game rides both directions on one centreline, including at roundabouts.
+The return circles the Charing Cross island clockwise before retracing The Mall towards Ealing.
 
 The London `osm_regions` entries keep the original caches and add `osm_london_p1_west*.json` for the western corridor.
 Every pass uses the same regions. At the overlap the first region wins by OSM type and ID. Use a new suffix if changing a

@@ -112,7 +112,7 @@ public sealed class NetworkCursor
     /// junction is behind them now).</summary>
     public bool UTurn()
     {
-        if (_locked) return false;
+        if (_locked || _st.Edge.RoundaboutDir != 0) return false;
         if (_st.OnRoute) (_st.OnRoute, _st.RejoinSeg, _st.RejoinAt, _st.Progress) = (false, _st.Seg, _st.S, _st.Progress + _st.S);
         (_st.Dir, _st.S, _st.Pick, _st.PickNode) = (-_st.Dir, _st.Edge.LengthM - _st.S, null, null);
         if (_st.RejoinAt is { } r && OnRejoinWay(_st) && Math.Abs(_st.S - r) < 1e-6) { _st.S = r; Rejoin(ref _st, r); } // turned straight back

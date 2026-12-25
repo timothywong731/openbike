@@ -222,7 +222,7 @@ def test_ealing_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, [route])}[route]
     # W5 ealing (2026-12-14): 15 named at 30 m and 10 models (0.86/km) before, 28 named and 21 models on 11.6 built km after
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 900 -> 927
-    assert r.near30.total == 927 and r.near30.named >= 28 and r.per_km >= 1.0 and r.share30 >= 0.10
+    assert r.near30.total == 932 and r.near30.named >= 38 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -252,7 +252,7 @@ def test_palace_limehouse_meets_the_w5_targets():
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 454 -> 466
     # The new split on Victoria Embankment brings osm-1467972278 within 30 m here and on royal-exchange.
     # 1.7.3 moves Cannon Street station (osm-140208745) from solid footprints into ride-through arches.
-    assert r.near30.total == 466 and r.near30.named >= 17 and r.per_km >= 1.0 and r.share30 >= 0.10
+    assert r.near30.total == 469 and r.near30.named >= 27 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists() or "palace-tottenham-court-road" not in (REAL / "routes.json").read_text(encoding="utf-8"),
@@ -262,7 +262,7 @@ def test_palace_tottenham_court_road_meets_the_w5_targets():
     r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, [rid])}[rid]
     # W5 palace-tottenham-court-road (2026-12-14): 23 named and 75 local of 252 at 30 m (38.9%), 22 models on 3.3 built km
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 252 -> 253
-    assert r.near30.total == 253 and r.near30.named >= 23 and r.per_km >= 1.0 and r.share30 >= 0.10
+    assert r.near30.total == 258 and r.near30.named >= 36 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 # footprints within 15 m and 30 m per route, from the 2026-12-14 baseline script (parse every chunk, buffer, intersect). After the
@@ -273,14 +273,15 @@ LM_BASELINE = {   # 1.4 footprint infill: every route gains the OS OpenMap Local
     # (12, 30), (129, 225), (4, 10), (525, 900), (242, 423), (499, 745), (527, 820), (141, 243), (231, 341), (443, 712), (366, 658),
     # (372, 724), (874, 1326), (264, 484))
     "regents-park-outer-circle": (22, 69), "hyde-park-loop": (13, 32), "regents-hyde-park": (132, 230),
-    "hyde-park-corner-charing-cross": (4, 10), "ealing-broadway-trafalgar-square": (538, 927),
-    "trafalgar-three-parks": (245, 427), "canary-wharf": (506, 756), "royal-exchange": (531, 833),
-    "blackfriars": (142, 244), "tower-bridge": (233, 343), "albert-hall": (487, 797), "richmond": (376, 692),
-    "barnes": (375, 730), "albert-bridge": (881, 1342), "inner-circle": (266, 489)}
+    "hyde-park-corner-charing-cross": (7, 15), "ealing-broadway-trafalgar-square": (541, 932),
+    "trafalgar-three-parks": (245, 427), "canary-wharf": (508, 761), "royal-exchange": (521, 817),
+    "blackfriars": (143, 248), "tower-bridge": (233, 349), "albert-hall": (487, 797), "richmond": (376, 692),
+    "barnes": (375, 730), "albert-bridge": (879, 1342), "inner-circle": (266, 489)}
 # 1.6.2: tower-bridge 343 -> 342 at 30 m: south-bank-bank rides London Bridge, so OSM way 658688686 (a one-level footprint under its
 # south end, across the carriageway) is no longer drawn.
 # 1.7.3: Tower Bridge now passes osm-445072785. Canary Wharf and Royal Exchange lose the solid station
 # footprint in both bands, as on palace-limehouse above.
+# 1.7.5 measures the clockwise circuits at Charing Cross, Parliament and Waterloo and the direct West End links.
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")

@@ -15,7 +15,7 @@ from shapely.geometry import LineString, Point
 from shapely.ops import substring, unary_union
 
 from .geo import bng_to_wgs84
-from .roads import chain_loop, orient_clockwise, resample, signed_area, smooth_loop, start_near  # noqa: F401 (test_network reads network.signed_area)
+from .roads import chain_loop, orient_clockwise, resample, signed_area, smooth_loop, start_near, highway_width, underground  # noqa: F401 (test_network reads network.signed_area)
 
 SNAP_M = 25.0     # an open road's end this close to another road joins it there
 MERGE_M = 8.0     # junction points this close are one node
@@ -85,7 +85,8 @@ def centrelines(lines, roads):
         names = set(rc["osm_names"])
         hw = set(rc.get("highways", []))
         ways = [(p, i) for t, p, i in lines if t.get("name", "") in names and (not hw or t["highway"] in hw) and len(p) >= 2
-                and (t.get("access") != "no" or t.get("bicycle") in BIKES_IN)]
+                and (t.get("access") != "no" or t.get("bicycle") in BIKES_IN
+                     or rc.get("game_walk") and t["highway"] == "pedestrian")]
         if not ways:
             raise ValueError(f"road {rc['id']}: no OSM ways named {sorted(names)}")
         try:
@@ -110,21 +111,35 @@ def centrelines(lines, roads):
     return out
 
 
-def side_streets(lines, roads, duplicate_m):
+def side_streets(lines, roads, duplicate_m, parallel=None):
     """The ways no road rides, less each road's own other carriageway or slip pieces: a way named like a road and lying
     wholly within duplicate_m of it. A road with `side_carriageways` (a cycle track named like the car road beside it, as
     on Constitution Hill) lets same-name ways of other highway classes stay side streets, so the car road is drawn."""
     used = set().union(*(r["ways"] for r in roads))
     zones = {}
-    def own(t, p):
+    def own(t, p, i):
         rs = frozenset(r["id"] for r in roads if t.get("name", "") in r["osm_names"]
                        and not (r.get("side_carriageways") and t["highway"] not in r.get("highways", [])))
         if not rs:
             return False
         if rs not in zones:
-            zones[rs] = unary_union([LineString(r["line"]) for r in roads if r["id"] in rs]).buffer(duplicate_m)
-        return zones[rs].contains(LineString(p))
-    return [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p))]
+            matching = [r for r in roads if r["id"] in rs]
+            zones[rs] = (unary_union([LineString(r["line"]) for r in matching]).buffer(duplicate_m),
+                         unary_union([LineString(r["line"]).buffer(r["width_m"] / 2) for r in matching]))
+        axis, ribbon = zones[rs]
+        way = LineString(p)
+        if not axis.contains(way):
+            return False
+        # Retain a divided street's second carriageway where its centre clears both half widths.
+        # A bridge needs its own deck profile, never a terrain-level copy.
+        if (t.get("oneway") in ("yes", "1", "true", "-1") and t["highway"] in ("trunk", "primary", "secondary", "tertiary")
+                and t.get("bridge", "no") == "no" and not underground(t)
+                and ribbon.distance(way.interpolate(.5, normalized=True)) >= highway_width(t) / 2):
+            if parallel is not None:
+                parallel.add(i)
+            return False
+        return True
+    return [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p, i))]
 
 
 def alongside(lines, roads):
@@ -245,8 +260,16 @@ def graph(roads, heights, stops=()):
             return k
         return node_at(p)
     for r in routed:
-        for p in (r["line"][0], r["line"][-1]):
-            cuts[r["id"]].append(join(p, count[_key(p)] == 1))
+        for end, p in (("join_from", r["line"][0]), ("join_to", r["line"][-1])):
+            if end in r:   # A link meets the interior of an existing ride at a specified surface junction.
+                host = next(s for s in routed if s["id"] == r[end])
+                if LineString(host["line"]).distance(Point(p)) > MERGE_M:
+                    raise ValueError(f"link {r['id']} misses {r[end]}")
+                k = node_at(p)
+                soft[r[end]].add(k)
+            else:
+                k = join(p, count[_key(p)] == 1)
+            cuts[r["id"]].append(k)
     routed = [r for r in routed if cuts[r["id"]][0] != cuts[r["id"]][1]]   # both ends took one node: no road left between them
     for p in stops:
         join(tuple(p), True)
@@ -347,11 +370,6 @@ def graph(roads, heights, stops=()):
     mains = {k for e in raw if not e["road"].get("routed") for k in (e["from"], e["to"])} - softs
     order = sorted(nh, key=lambda k: (k not in mains, seen[k]))   # the configured roads' nodes keep their ids
     nid = {k: f"n{i + 1}" for i, k in enumerate(order)}
-    out_nodes = []
-    for k in order:
-        lat, lon = bng_to_wgs84(*nodes[k])
-        out_nodes.append({"id": nid[k], "e": round(nodes[k][0], 2), "n": round(nodes[k][1], 2), "h": round(nh[k], 3),
-                          "lat": round(float(lat), 7), "lon": round(float(lon), 7)})
     def ramped(xy, h0, ka, kb, ramp_m, routed=False):
         a = np.asarray(xy)
         s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(a, axis=0).T))])
@@ -361,13 +379,26 @@ def graph(roads, heights, stops=()):
             wa, wb = (np.clip((ramp - x) / (ramp - flat), 0, 1) for x in (s, s[-1] - s))
             return _limit_ramp(s, h0 + (nh[ka] - h0) * wa + (nh[kb] - h0) * wb * (1 - wa))
         return h0 + (nh[ka] - h0[0]) * np.clip(1 - s / ramp, 0, 1) + (nh[kb] - h0[-1]) * np.clip(1 - (s[-1] - s) / ramp, 0, 1)
+
+    # A link can join inside the height ramp of its host. Pin it to the finished profile.
+    for e in raw:
+        if "whole" in e:
+            w = e["whole"]
+            if "profile" not in w:
+                w["profile"] = ramped(w["xy"], np.asarray(w["h"]), w["from"], w["to"], e["road"].get("ramp_m", RAMP_M), e["road"].get("routed", False))
+            nh[e["from"]], nh[e["to"]] = (float(w["profile"][i]) for i in e["at"])
+    out_nodes = []
+    for k in order:
+        lat, lon = bng_to_wgs84(*nodes[k])
+        out_nodes.append({"id": nid[k], "e": round(nodes[k][0], 2), "n": round(nodes[k][1], 2), "h": round(nh[k], 3),
+                          "lat": round(float(lat), 7), "lon": round(float(lon), 7)})
     edges = []
     for e in raw:
         a = np.asarray(e["xy"])
         ramp_m = e["road"].get("ramp_m", RAMP_M)
         if "whole" in e:   # a soft-cut piece: its road's edge ramped as one, then cut
             w = e["whole"]
-            h = ramped(w["xy"], np.asarray(w["h"]), w["from"], w["to"], ramp_m)[e["at"][0]:e["at"][1] + 1]
+            h = w["profile"][e["at"][0]:e["at"][1] + 1]
         else:
             h = ramped(e["xy"], np.asarray(e["h"]), e["from"], e["to"], ramp_m, e["road"].get("routed", False))
         lat, lon = bng_to_wgs84(a[:, 0], a[:, 1])
@@ -452,7 +483,74 @@ def check_route(route, nodes, edges):
         t = segs[(i + 1) % len(segs)]
         a, b = by[s["edge"]], by[t["edge"]]
         node = a["to"] if s["dir"] == 1 else a["from"]
+        if a.get("roundaboutDir", s["dir"]) != s["dir"]:
+            raise ValueError(f"route {route['id']}: wrong way round {a['id']}")
         if node != (b["from"] if t["dir"] == 1 else b["to"]):
             raise ValueError(f"route {route['id']}: {s['edge']} -> {t['edge']} do not meet at {node}")
         if a["id"] == b["id"] and s["dir"] == -t["dir"] and count[node] > 1 and node not in uturn:
             raise ValueError(f"route {route['id']}: U-turn on {a['id']} at junction {node}")
+
+
+def connect(config, nodes, edges, routes):
+    """Apply direct links to existing laps and replace counter-clockwise runs and island U-turns with clockwise arcs."""
+    by = {e["id"]: e for e in edges}
+
+    def steps(ids):
+        return [{"edge": x.lstrip("-"), "dir": -1 if x.startswith("-") else 1} for x in ids]
+
+    def reverse(path):
+        return [{"edge": s["edge"], "dir": -s["dir"]} for s in reversed(path)]
+
+    def start(s):
+        return by[s["edge"]]["from" if s["dir"] == 1 else "to"]
+
+    def end(s):
+        return by[s["edge"]]["to" if s["dir"] == 1 else "from"]
+
+    clockwise = {}
+    for ring in config.get("roundabouts", []):
+        path = steps(ring)
+        for prev, s in zip(path[-1:] + path[:-1], path):
+            node = end(prev)
+            if node != start(s) or node in clockwise:
+                raise ValueError(f"broken roundabout at {node}")
+            clockwise[node] = s
+            by[s["edge"]]["roundaboutDir"] = s["dir"]
+    for node in nodes:
+        if node["id"] in clockwise:
+            node.pop("uTurn", None)
+
+    for route in routes:
+        path = route["segments"]
+        for link in config.get("shortcuts", []):
+            via, take = steps(link["via"]), steps(link["take"])
+            for old, new in ((via, take), (reverse(via), reverse(take))):
+                for i in range(len(path)):
+                    if path[i:i + len(old)] == old:
+                        path[i:i + len(old)] = new
+        out = []
+        i = 0
+        while i < len(path):
+            s = path[i]
+            node = start(s)
+            ring = "roundaboutDir" in by[s["edge"]]
+            turn = node in clockwise and s["edge"] == path[i - 1]["edge"] and s["dir"] != path[i - 1]["dir"]
+            if ring or turn:
+                # Follow the island to the same exit. Turning back at the entrance takes a full lap.
+                if ring:
+                    while i + 1 < len(path) and "roundaboutDir" in by[path[i + 1]["edge"]]:
+                        i += 1
+                target = end(path[i]) if ring else node
+                for _ in range(len(clockwise)):
+                    out.append(clockwise[node])
+                    node = end(out[-1])
+                    if node == target:
+                        break
+                else:
+                    raise ValueError(f"no roundabout exit at {target}")
+            if not ring:
+                out.append(s)
+            i += 1
+        route["segments"] = out
+        route["lengthM"] = round(sum(by[s["edge"]]["lengthM"] for s in out), 2)
+        check_route(route, nodes, edges)

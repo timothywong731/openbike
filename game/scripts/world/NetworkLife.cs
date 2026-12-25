@@ -30,7 +30,7 @@ public partial class NetworkLife : Node {
   /// <summary>Hook it to the streamer before LoadAround, so the start's chunks come in through it too.</summary>
   public NetworkLife(ChunkStreamer streamer, ChunkIndex ix, WorldData world, RoadGraph graph) {
     Name = "NetworkLife"; _chunkM = ix.ChunkM; _o = world.Origin; _g = graph;
-    _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars).Select(e => e.Id)];
+    _carEdges = [.. world.Graph!.Edges.Where(e => e.Cars && e.RoundaboutDir == 0).Select(e => e.Id)];
     _markings = streamer.Kit.Markings;
     _kerbOk = KerbParking.For(streamer.Kit.Markings, graph.Edges.Values);
     _busRoad = KerbParking.BusRoad(streamer.Kit.Markings) ?? ((edge, _) => LondonFrontages.IsRoad(edge));
