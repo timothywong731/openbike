@@ -252,7 +252,7 @@ public static class RoadMarkings
     {
         foreach (var k in kerbs)
         {
-            if (k.InsetM != 0 || k.S1 - k.S0 < 10) continue;
+            if (k.InsetM > 0 || k.S1 - k.S0 < 10) continue;
             var count = (int)Math.Ceiling((k.S1 - k.S0) / 36);
             for (var i = 0; i < count; i++)
             {
@@ -380,8 +380,11 @@ public static class RoadMarkings
                         if (n < 2) continue;
                         var (a, z) = dir > 0 ? (s + zig0, s + zig0 + n * ZigM) : (s - zig0 - n * ZigM, s - zig0);
                         foreach (var (s2, c2) in crossings)
-                            if (s2 != s && c2.Kind is "zebra" or "signals")
-                                if (s2 > s) z = Math.Min(z, s2 - Zig0(c2)); else a = Math.Max(a, s2 + Zig0(c2));
+                            if (c2.Kind is "zebra" or "signals")
+                            {
+                                if (s2 > s) z = Math.Min(z, s2 - Zig0(c2));
+                                else if (s2 < s) a = Math.Max(a, s2 + Zig0(c2));
+                            }
                         if (z - a >= ZigM) zigAreas.Add((a, z));   // two marks of 1 m at least, or none
                     }
                 blockedCentre.Add((s - zig0, s + zig0)); blockedKerbside.Add((s - zig0, s + zig0)); blockedLanes.Add((s - zig0, s + zig0));
