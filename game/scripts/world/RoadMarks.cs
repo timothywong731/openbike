@@ -66,10 +66,11 @@ internal static class RoadMarks {
     // Furniture plan §3.6 (P3): the kerb stone by borough and heritage (street-palettes.json kerb, kerb.2): a network edge's by its
     // street_context stretch, a side street's by its borough (StreetKit.BoroughAt)
     var palette = StreetKit.Palette.Value;
-    void Add(MarkRoad road, Func<double, double, bool> kerbOk, float lift, Func<double, int, System.Numerics.Vector3?>? kerb) {
+    void Add(MarkRoad road, Func<double, double, bool> kerbOk, bool sideStreet, Func<double, int, System.Numerics.Vector3?>? kerb) {
       if (road.Points.Select(p => (p[0], p[1])).Distinct().Count() < 2) return; // a degenerate piece clipped at the chunk's edge
       var (marks, kerbs, beacons) = RoadMarkings.Place(road, data, index, kerbOk, Ground);
-      if (lift == SideLift && kerbs.Count > 0 && RoadMarkings.Carriageway(road.Spans[0].Tags)) {
+      var lift = sideStreet ? SideLift : NetworkLift;
+      if (sideStreet && kerbs.Count > 0 && RoadMarkings.Carriageway(road.Spans[0].Tags)) {
         var t = new Track(road.Points);
         foreach (var (s, side) in RoadMarkings.Gullies(kerbs)) {
           var (e, n) = t.Offset(s, side * (road.WidthM / 2 - .19));
@@ -115,7 +116,7 @@ internal static class RoadMarks {
       var palaceEnd = kit.Palace && e.BaseId is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
       bool KerbOk(double x, double y) => !Authored(x, y) && (palaceEnd is null || !NearbySite.PalaceRoadEdge(e.Id, e.BaseOffsetM + palaceEnd.Nearest(x, y).S, true));
       var ctx = StreetKit.Context(e, kit);
-      Add(road, KerbOk, NetworkLift, (s, side) => StreetRules.At(ctx, s, side < 0 ? "l" : "r") is { } st ? StreetRules.KerbColour(palette, st.B, st.Cons) : null);
+      Add(road, KerbOk, sideStreet: false, (s, side) => StreetRules.At(ctx, s, side < 0 ? "l" : "r") is { } st ? StreetRules.KerbColour(palette, st.B, st.Cons) : null);
     }
     for (var j = 0; j < sides.Count; j++) {
       var s = sides[j];
@@ -127,7 +128,7 @@ internal static class RoadMarks {
         EdgeLines: RoadMarkings.ParkRoad(s.Name) || major && tags.Nolines == 0 && s.WidthM >= 6, Cars: major);
       var mid = s.Points[s.Points.Length / 2];
       var stone = StreetRules.KerbColour(palette, StreetKit.BoroughAt(mid[0], mid[1]), false);
-      Add(road, (x, y) => !Authored(x, y), SideLift, (_, _) => stone);
+      Add(road, (x, y) => !Authored(x, y), sideStreet: true, (_, _) => stone);
     }
     if (drains.Count > 0 && kit.Urban.TryGetValue("drain-grate", out var grate)) {
       var centre = WorldFrame.ToLocal((c.E0 + c.E1) / 2, (c.N0 + c.N1) / 2, 0, oe, on);
