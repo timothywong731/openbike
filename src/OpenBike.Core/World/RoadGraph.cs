@@ -5,7 +5,7 @@ public sealed record GraphNode(string Id, double E, double N, double H, double L
 
 /// <summary>A road between two nodes. Points run From to To; each point's RoadOffsetM is its distance from From. Cars: it carries motor traffic.</summary>
 public sealed record GraphEdge(string Id, string RoadName, string From, string To, IReadOnlyList<TrackSample> Points, double LengthM, double WidthM,
-    bool Cars = false)
+    bool Cars = false, int RoundaboutDir = 0)
 {
     /// <summary>Metres from the base road's start (piece `id`) to this piece's From: pieces `id~k` follow `id~(k-1)`. 0 for an unsplit road.</summary>
     public double BaseOffsetM { get; init; }
@@ -14,7 +14,7 @@ public sealed record GraphEdge(string Id, string RoadName, string From, string T
     public string BaseId => RoadGraph.BaseId(Id);
 }
 
-/// <summary>The rideable road network. Every edge rides both ways (Dir 1 = From to To, -1 = back). A single-loop world
+/// <summary>The rideable road network. RoundaboutDir restricts circulation (1 = From to To, -1 = back, 0 = both ways). A single-loop world
 /// (M1, no graph.json) loads as one edge per rideable road, a closed road being a self-loop at its first point.</summary>
 public sealed class RoadGraph
 {
@@ -45,7 +45,7 @@ public sealed class RoadGraph
             // two must agree on every length. A single-loop world's nodes are its roads' own end points: there this changes nothing.
             var p = e.Points.Select(x => (x.E, x.N, x.H, x.Lat, x.Lon)).ToArray();
             (p[0].E, p[0].N, p[^1].E, p[^1].N) = (f.E, f.N, t.E, t.N);
-            made.Add(MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p, e.Cars));
+            made.Add(MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, p, e.Cars, e.RoundaboutDir));
         }
         // Each piece of a cut road starts where the earlier pieces (no suffix = 1st, `~k` = kth) end.
         var starts = new Dictionary<string, double>(); var offsets = new Dictionary<string, double>();
@@ -58,7 +58,9 @@ public sealed class RoadGraph
         {
             var se = m with { BaseOffsetM = offsets[m.Id] };
             es.Add(se.Id, se);
-            _leaving[se.From].Add((se, 1)); _leaving[se.To].Add((se, -1));
+            if (se.RoundaboutDir is < -1 or > 1) throw new ArgumentException($"edge '{se.Id}' has invalid roundabout direction");
+            if (se.RoundaboutDir != -1) _leaving[se.From].Add((se, 1));
+            if (se.RoundaboutDir != 1) _leaving[se.To].Add((se, -1));
         }
         (Nodes, Edges) = (ns, es);
         // ponytail: the prompt has left/straight/right, so a crossroads at most; the pipeline splits a bigger junction into nodes.
@@ -84,7 +86,7 @@ public sealed class RoadGraph
     {
         if (w.Graph is { } g)
             return new(g.Nodes,
-                g.Edges.Select(e => MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, e.Points.Select(p => (p.E, p.N, p.H, p.Lat, p.Lon)).ToArray(), e.Cars)),
+                g.Edges.Select(e => MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, e.Points.Select(p => (p.E, p.N, p.H, p.Lat, p.Lon)).ToArray(), e.Cars, e.RoundaboutDir)),
                 (w.NetworkRoutes ?? []).Select(r => (r.Id, r.Name, r.Segments.Select(s => (s.Edge, s.Dir)).ToArray())));
 
         var nodes = new List<GraphNode>(); var edges = new List<GraphEdge>();
@@ -111,7 +113,7 @@ public sealed class RoadGraph
     }
 
     static GraphEdge MakeEdge(string id, string road, string from, string to, double widthM, (double E, double N, double H, double Lat, double Lon)[] p,
-        bool cars = false)
+        bool cars = false, int roundaboutDir = 0)
     {
         if (p.Length < 2) throw new ArgumentException($"edge '{id}' needs at least 2 points");
         var s = new TrackSample[p.Length];
@@ -123,6 +125,6 @@ public sealed class RoadGraph
             s[i] = new TrackSample(p[i].E, p[i].N, p[i].H, p[i].Lat, p[i].Lon, Math.Atan2(b.E - a.E, b.N - a.N), id, off, 1);
         }
         if (!(off > 0)) throw new ArgumentException($"edge '{id}' has no length");
-        return new GraphEdge(id, road, from, to, s, off, widthM, cars);
+        return new GraphEdge(id, road, from, to, s, off, widthM, cars, roundaboutDir);
     }
 }

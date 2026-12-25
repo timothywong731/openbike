@@ -257,6 +257,16 @@ def test_side_streets_drop_a_roads_own_other_carriageway():
     assert [i for _, _, i in network.side_streets(lines, roads, 25.0)] == [3, 4]
 
 
+def test_separated_parallel_carriageway_stays_visible_without_a_barrier():
+    lines = [way(1, "Whitehall", [(0, 0), (400, 0)])]
+    roads = network.centrelines(lines, [road("hall", "Whitehall", (0, 0), (400, 0))])
+    lines.extend(way(i, "Whitehall", [(0, y), (400, y)], hw="primary", oneway="yes", **tags)
+                 for i, y, tags in [(2, 12, {}), (3, 4, {}), (4, 16, {"bridge": "yes"}), (5, -15, {"tunnel": "yes"})])
+    along = set()
+    assert [i for _, _, i in network.side_streets(lines, roads, 25, along)] == [2]
+    assert along == {2}
+
+
 def test_side_carriageways_keep_the_car_road_beside_a_ridden_cycle_track():
     """Constitution Hill: the network rides the cycle track; with side_carriageways the same-name car carriageway beside
     it stays a side street (drawn, never barriered: network.alongside), while a same-name cycle track piece alongside is still the road's own."""

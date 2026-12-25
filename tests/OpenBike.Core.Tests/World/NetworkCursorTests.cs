@@ -57,6 +57,17 @@ public class NetworkCursorTests
           {"edge":"dj1","dir":1},{"edge":"j1j2","dir":1},{"edge":"j2a","dir":1}],"lengthM":4000,"loop":true}]
         """;
 
+    [Fact]
+    public void RoundaboutOnlyOffersClockwiseTravel()
+    {
+        RoadGraph WithDirection(int dir) => RoadGraph.Load(WorldData.Parse(WorldFixture.Json()).WithNetwork(
+            Graph().Replace("\"id\":\"ab\"", $"\"id\":\"ab\",\"roundaboutDir\":{dir}"), Routes));
+        var g = WithDirection(1);
+        Assert.False(new NetworkCursor(g, g.Route("square"), false).UTurn());
+        Assert.DoesNotContain(g.Exits("B", g.Edges["be"], -1), x => x.Edge.Id == "ab");
+        Assert.Throws<ArgumentException>(() => WithDirection(-1));
+    }
+
     static WorldData W() => WorldData.Parse(WorldFixture.Json()).WithNetwork(Graph(), Routes);
     static NetworkCursor Cursor(bool locked = false) { var g = RoadGraph.Load(W()); return new NetworkCursor(g, g.Route("square"), locked); }
     // The prompt's arrows without their destination cards (NetworkCursorRoamTests covers those).

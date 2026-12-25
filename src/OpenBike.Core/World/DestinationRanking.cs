@@ -37,22 +37,28 @@ public sealed class DestinationRanking
 
         // pred[t] = the states that can turn into t, exactly as Exits allows.
         var pred = new Dictionary<(string, int), List<(string, int)>>();
+        var choices = new HashSet<(string, int)>();
         foreach (var e in g.Edges.Values)
             foreach (var dir in new[] { 1, -1 })
-                foreach (var x in g.Exits(dir == 1 ? e.To : e.From, e, dir))
+            {
+                if (e.RoundaboutDir == -dir) continue;
+                var exits = g.Exits(dir == 1 ? e.To : e.From, e, dir);
+                foreach (var x in exits)
                 {
                     var t = (x.Edge.Id, x.Dir);
+                    if (exits.Count > 1) choices.Add(t);
                     if (!pred.TryGetValue(t, out var l)) pred[t] = l = [];
                     l.Add((e.Id, dir));
                 }
+            }
 
         // Anchor each road card on its own exit, even at crossings where two roads share coordinates.
         foreach (var e in g.Edges.Values)
             foreach (var dir in new[] { 1, -1 })
             {
+                if (!choices.Contains((e.Id, dir))) continue;
                 var node = dir == 1 ? e.From : e.To;
                 var other = g.Exits(node, e, -dir);
-                if (other.Count < 2) continue; // no decision here
                 var s = Math.Min(450, e.LengthM);
                 var point = NetworkCursor.Sample(e, dir, s);
                 var id = $"turn-{e.Id}-{(dir == 1 ? "f" : "r")}";
@@ -92,7 +98,12 @@ public sealed class DestinationRanking
             var a = _anchors[d.Id]; var len = g.Edges[a.EdgeId].LengthM;
             var cost = new Dictionary<(string, int), double>();
             var q = new PriorityQueue<(string, int), double>();
-            foreach (var (dir, c) in new[] { (1, a.OffsetM), (-1, len - a.OffsetM) }) { cost[(a.EdgeId, dir)] = c; q.Enqueue((a.EdgeId, dir), c); }
+            foreach (var (dir, c) in new[] { (1, a.OffsetM), (-1, len - a.OffsetM) })
+                if (g.Edges[a.EdgeId].RoundaboutDir != -dir)
+                {
+                    cost[(a.EdgeId, dir)] = c;
+                    q.Enqueue((a.EdgeId, dir), c);
+                }
             while (q.TryDequeue(out var s, out var c))
             {
                 if (c > cost[s]) continue; // stale entry

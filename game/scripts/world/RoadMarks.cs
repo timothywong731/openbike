@@ -60,6 +60,7 @@ internal static class RoadMarks {
     var square = kit.Heritage.Contains("trafalgar-square");
     // One mesh per 250 m tile of the chunk: each uploads in a short step on the main thread (a whole chunk's took ~8 ms).
     var tiles = new Dictionary<(int, int), List<MeshData>>();
+    var drains = new List<Transform3D>();
     var beaconAt = new List<System.Numerics.Vector3>();
     static (int, int) Tile(double e, double n) => ((int)Math.Floor(e / TileM), (int)Math.Floor(n / TileM));
     // Furniture plan §3.6 (P3): the kerb stone by borough and heritage (street-palettes.json kerb, kerb.2): a network edge's by its
@@ -68,6 +69,19 @@ internal static class RoadMarks {
     void Add(MarkRoad road, Func<double, double, bool> kerbOk, float lift, Func<double, int, System.Numerics.Vector3?>? kerb) {
       if (road.Points.Select(p => (p[0], p[1])).Distinct().Count() < 2) return; // a degenerate piece clipped at the chunk's edge
       var (marks, kerbs, beacons) = RoadMarkings.Place(road, data, index, kerbOk, Ground);
+      if (lift == SideLift && kerbs.Count > 0 && RoadMarkings.Carriageway(road.Spans[0].Tags)) {
+        var t = new Track(road.Points);
+        foreach (var (s, side) in RoadMarkings.Gullies(kerbs)) {
+          var (e, n) = t.Offset(s, side * (road.WidthM / 2 - .19));
+          if (!Inside(e, n)) continue;
+          var (_, _, h, de, dn) = t.At(s);
+          var grade = t.At(s + .5).H - t.At(s - .5).H;
+          var p = WorldFrame.ToLocal(e, n, h + lift, oe, on);
+          var axis = new Vector3((float)de, (float)grade, (float)-dn).Normalized();
+          var across = axis.Cross(Vector3.Up).Normalized();
+          drains.Add(new Transform3D(new Basis(axis, across.Cross(axis), across), new Vector3(p.X, p.Y, p.Z)));
+        }
+      }
       if (beacons.Count > 0) {
         var t = new Track(road.Points);
         foreach (var (bs, bo) in beacons) {
@@ -96,7 +110,7 @@ internal static class RoadMarks {
       WayTags Kerbed(WayTags t) => town && RoadMarkings.Carriageway(t) ? t with { KerbL = t.KerbL ?? "dy", KerbR = t.KerbR ?? "dy" } : t;
       var spans = runs.Select((run, k) => new MarkSpan(k == 0 ? 0 : run.From, Kerbed(data.Way(run.Way)), run.Rev == 1)).ToList();
       var road = new MarkRoad(e.Id, [.. e.Points.Select(p => new[] { p.E, p.N, p.H })], e.WidthM, spans, i,
-        mall ? s => NearbySite.MallWidth(e.WidthM, e.BaseOffsetM + s) : null, RoadMarkings.ParkRoad(e.RoadName), e.Cars);
+        mall ? s => NearbySite.MallWidth(e.WidthM, e.BaseOffsetM + s) : null, RoadMarkings.ParkRoad(e.RoadName) || e.RoundaboutDir != 0, e.Cars, e.RoundaboutDir);
       // The Palace kit's authored kerbs own the Mall's first 300 m and the end of Constitution Hill (NearbySite.PalaceRoadEdge).
       var palaceEnd = kit.Palace && e.BaseId is "the-mall" or "constitution-hill" ? new Track(road.Points) : null;
       bool KerbOk(double x, double y) => !Authored(x, y) && (palaceEnd is null || !NearbySite.PalaceRoadEdge(e.Id, e.BaseOffsetM + palaceEnd.Nearest(x, y).S, true));
@@ -108,10 +122,16 @@ internal static class RoadMarks {
       if (square && s.WidthM <= 4 && s.Name == "Trafalgar Square" && s.Points.Any(p => NearbySite.TrafalgarPrecinct(p[0], p[1]))) continue;
       var tags = data.Way(WayId(s.Id));
       if (!RoadMarkings.Carriageway(tags) && !(tags.Hw == "cycleway" && tags.Surf is null && tags.Red == 0)) continue;
-      var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j, EdgeLines: RoadMarkings.ParkRoad(s.Name));
+      var major = tags.Hw is "primary" or "secondary" or "tertiary" or "trunk";
+      var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j,
+        EdgeLines: RoadMarkings.ParkRoad(s.Name) || major && tags.Nolines == 0 && s.WidthM >= 6, Cars: major);
       var mid = s.Points[s.Points.Length / 2];
       var stone = StreetRules.KerbColour(palette, StreetKit.BoroughAt(mid[0], mid[1]), false);
       Add(road, (x, y) => !Authored(x, y), SideLift, (_, _) => stone);
+    }
+    if (drains.Count > 0 && kit.Urban.TryGetValue("drain-grate", out var grate)) {
+      var centre = WorldFrame.ToLocal((c.E0 + c.E1) / 2, (c.N0 + c.N1) / 2, 0, oe, on);
+      steps.Add(p => SceneryBuilder.Multi(p, $"Road_Gullies_{c.Id}", grate, drains, new Vector3(centre.X, 0, centre.Z), 570));
     }
     foreach (var ((tx, tz), parts) in tiles) {
       var arrays = MeshConvert.Arrays(MeshBuilders.Merge(parts), out var centre);

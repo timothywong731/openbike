@@ -16,7 +16,7 @@ public sealed record Building(string Id, string Name, double[][] Footprint, doub
 // the points, so the files' lengthM (and routes' loop: every route is a closed loop) aren't read. Cars: the road carries motor traffic
 // (false for cycle tracks and car-free roads, and when an older file doesn't say).
 public sealed record GraphPoint(double E, double N, double H, double Lat, double Lon);
-public sealed record GraphEdgeData(string Id, string RoadName, string From, string To, GraphPoint[] Points, double WidthM, bool Cars = false);
+public sealed record GraphEdgeData(string Id, string RoadName, string From, string To, GraphPoint[] Points, double WidthM, bool Cars = false, int RoundaboutDir = 0);
 public sealed record GraphData(GraphNode[] Nodes, GraphEdgeData[] Edges);
 public sealed record RouteStep(string Edge, int Dir);
 public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments);

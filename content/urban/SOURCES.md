@@ -398,3 +398,7 @@ use the Environment Agency 1 m LiDAR Composite DTM sampled inland of the drop
 (Open Government Licence v3.0). Coping profiles, coursing and the spacing of the
 existing dolphin standards are modelled approximations. The lifebuoy by OSM node
 11222183486 is supplemented by illustrative rings on selected lamp bases.
+
+## London road detail (1.7.5)
+
+Carriageway geometry and road classifications come from the London extract © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The grade follows the existing Environment Agency LiDAR terrain. The game's Oxford Street and Leicester Square links include pedestrian areas. Circulation around the three islands, kerb and drain spacing, road wear, paint and suspension wires for the Oxford Street Union flags are gameplay and art decisions. The grates and flags reuse the existing OpenBike meshes.

@@ -30,9 +30,21 @@ style_overrides = [
 widths = [{ osm_id = 450558287, width_m = 4.0 }, { osm_id = 603992626, width_m = 4.0 }]
 
 [network]
+# Spur Road and Queens Gardens would cut into the Palace gate piers and the Victoria Memorial surround.
+authored_carriageways = [201621502, 1128019071]
+# Clockwise in traversal order. A minus means ride the edge from its To end.
+roundabouts = [
+  ["great-george-street~2", "parliament-east", "parliament-square", "parliament-west"],
+  ["-tenison-way", "imax-north", "imax-east", "-waterloo-road"],
+  ["charing-cross", "trafalgar-square", "-whitehall~2", "trafalgar-south"],
+]
+# Take Oxford Circus directly instead of the block round Great Castle Street.
+shortcuts = [
+  { via = ["regent-street~4", "great-castle-street", "great-portland-street"], take = ["oxford-circus"] },
+  { via = ["air-street", "-regent-street~2"], take = ["piccadilly-east"] },
+]
 corridor_m = 200   # LiDAR tiles and 500 m chunks are fetched/written where they meet this buffer around the roads
-# Nodes where riders may turn back (`uTurn`), so the out-and-back hyde-park-corner-charing-cross closes as a loop of
-# legal turns: Hyde Park Corner (where the arch path leaves South Carriage Drive) and Charing Cross (its dead end).
+# The out-and-backs turn at these nodes. connect() replaces the Charing Cross turn with the Trafalgar ring.
 uturn = [[528303, 179900], [530034, 180399], [517771, 180739]]   # also Ealing Broadway for the longer return ride
 
 [lidar]
@@ -721,3 +733,104 @@ pins = [
   [51.5094618, -0.0804497, "Byward Street"], [51.5095023, -0.0771703, "Tower Hill"],
   [51.5102013, -0.0724358, "Royal Mint Street"],
 ]
+
+# Fill gaps between existing rides without asking the through router to reroute unrelated laps.
+# The pedestrian sections of Oxford Street and Leicester Square are traffic-free game corridors.
+[[links]]
+id = "bayswater-marble-arch"
+name = "Bayswater Road"
+osm_names = ["Bayswater Road", "Hyde Park Place Bayswater Road", "Marble Arch"]
+highways = ["primary", "trunk"]
+from = [526932, 180815]
+to = [527861, 180991]
+width_m = 9.0
+
+[[links]]
+id = "oxford-selfridges"
+game_walk = true
+name = "Oxford Street"
+osm_names = ["Oxford Street"]
+highways = ["pedestrian", "primary_link"]
+from = [528206, 181056]
+to = [529023, 181234]
+width_m = 9.0
+cars = false
+
+[[links]]
+id = "oxford-circus"
+game_walk = true
+name = "Oxford Street"
+osm_names = ["Oxford Street"]
+highways = ["pedestrian", "primary_link"]
+from = [529023, 181234]
+to = [529111, 181257]
+width_m = 9.0
+cars = false
+
+[[links]]
+id = "piccadilly-east"
+name = "Piccadilly"
+osm_names = ["Piccadilly"]
+highways = ["primary"]
+from = [529463, 180589]
+to = [529532, 180639]
+width_m = 7.0
+
+[[links]]
+id = "coventry-street"
+name = "Coventry Street"
+osm_names = ["Coventry Street", "Swiss Court", "Leicester Square", "Cranbourn Street"]
+highways = ["primary", "residential", "pedestrian"]
+from = [529547, 180668]
+to = [529977, 180815]
+width_m = 6.0
+cars = false
+
+[[links]]
+id = "parliament-east"
+name = "Parliament Square"
+osm_names = ["Parliament Square"]
+highways = ["primary"]
+from = [530162, 179663]
+to = [530145, 179583]
+width_m = 8.0
+
+[[links]]
+id = "parliament-west"
+name = "Parliament Square"
+osm_names = ["Parliament Square"]
+highways = ["primary"]
+from = [530095, 179584]
+to = [530094, 179676]
+width_m = 8.0
+join_from = "parliament-square"
+join_to = "great-george-street"
+
+[[links]]
+id = "trafalgar-south"
+name = "Charing Cross"
+osm_names = ["Charing Cross"]
+highways = ["primary"]
+from = [530056, 180365]
+to = [530015, 180366]
+width_m = 8.0
+join_from = "whitehall"
+
+[[links]]
+id = "imax-north"
+name = "Waterloo Roundabout"
+osm_names = [""]
+highways = ["primary"]
+from = [530987, 180143]
+to = [531020, 180153]
+width_m = 8.0
+
+[[links]]
+id = "imax-east"
+name = "Waterloo Roundabout"
+osm_names = [""]
+highways = ["primary"]
+from = [531020, 180153]
+to = [531039, 180081]
+width_m = 8.0
+join_to = "waterloo-road"
