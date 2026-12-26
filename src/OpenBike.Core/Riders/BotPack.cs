@@ -46,11 +46,13 @@ public sealed class BotPack {
   /// <param name="pc">The ride's physics (the human's); null = the defaults.</param>
   public BotPack(RoutePlan route, double loopLengthM, int seed, PhysicsConstants? pc = null) {
     if (!(loopLengthM > 0) || !double.IsFinite(loopLengthM)) throw new ArgumentOutOfRangeException(nameof(loopLengthM));
+    _half = route.Loop ? loopLengthM / 2 : double.PositiveInfinity;
     Route = route; LoopLengthM = loopLengthM; _rng = new Random(seed); _pc = pc ?? new();
   }
 
   public RoutePlan Route { get; }
   public double LoopLengthM { get; }
+  readonly double _half; // Open routes never wrap. Compare already-normalised positions without dividing per rider pair.
   /// <summary>The route's heading (rad, as RouteTrack.Sample's) at a route progress in [0, loop length). Two riders whose headings differ
   /// by more than 90 degrees are either side of a hairpin, across the road from each other: neither drafts the other, and neither steers
   /// the human. Null: the whole route runs one way.</summary>
@@ -135,7 +137,7 @@ public sealed class BotPack {
   internal double Wrap(double d) => Route.Loop ? d - LoopLengthM * Math.Floor(d / LoopLengthM + 0.5) : d; // to the nearer way round the loop
   double Mod(double p) => Route.Loop ? p - LoopLengthM * Math.Floor(p / LoopLengthM) : p;
   // How far rider j is ahead of rider i (behind if negative), the nearer way round the loop.
-  double Ahead(int j, int i) => Wrap(_at[j] - _at[i]);
+  double Ahead(int j, int i) { var d = _at[j] - _at[i]; return d >= _half ? d - LoopLengthM : d < -_half ? d + LoopLengthM : d; }
   // Riders i and j heading more than 90 degrees apart (HeadingAt): either side of a hairpin, so no draft and no steering between them. A
   // square corner is not one, whatever the rounding (cos 270 degrees is -2e-16).
   bool Apart(int i, int j) => HeadingAt is not null && Math.Cos(_heading[i] - _heading[j]) < -1e-9;
@@ -157,18 +159,18 @@ public sealed class BotPack {
   // already stepped this tick now are.
   void Look(int i, int n, BotRider b, double grade) {
     ref readonly var me = ref _start[i];
-    double at = _atStart[i], y = me.LateralM, reach = Bike + DraftModel.RangeM;
+    double L = LoopLengthM, half = _half, at = _atStart[i], y = me.LateralM, reach = Bike + DraftModel.RangeM;
     var rejoining = b.RejoiningS > 0 && b.Lane > 0 && y == LaneOffsetM(b.Lane);
     var kerbY = LaneOffsetM(b.Lane - 1); var leftY = b.Move == BotMove.SwingOff ? LaneOffsetM(b.LeftLane) : double.NaN;
     double line = double.PositiveInfinity, lineV = 0, behind = double.PositiveInfinity, left = double.PositiveInfinity, botAhead = double.PositiveInfinity;
     double back = double.PositiveInfinity, backV = 0; bool lineBot = false, backBot = false; int k = 0;
     for (int j = 0; j <= n; j++) {
       if (j == i || j == n && !_humanOn) continue;
-      var d = Wrap(_atStart[j] - at);
+      var d = _atStart[j] - at; if (d >= half) d -= L; else if (d < -half) d += L;
       if (d > LookAheadM || d < -LookBehindM) continue;
       ref readonly var o = ref _start[j];
       if (j < n && Math.Abs(_work[j].LateralM - y) < BodyM) { // the bot ahead in its line, where it is now
-        var now = Wrap(_at[j] - at);
+        var now = _at[j] - at; if (now >= half) now -= L; else if (now < -half) now += L;
         if (now > 0 && now < botAhead) botAhead = now;
       }
       if (d > 0 && d < reach && !Apart(i, j)) _near[k++] = o;
