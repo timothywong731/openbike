@@ -181,7 +181,7 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
   }
 
   [Fact] public void PaceGroup_StaysTogether_OnAHill() => StaysTogether(Hill.Value); // 30 m up and down, up to 4.7 %
-  [LondonData] public void PaceGroup_StaysTogether_OnHydePark() => StaysTogether(London.Track("hyde-park-loop"));
+  [LondonData] public void PaceGroup_StaysTogether_OnHydePark() => StaysTogether(London.ParkCircuit());
 
   void StaysTogether(RouteTrack t) {
     foreach (var level in new[] { 1.5, 2.5, 3.5, 5.0 }) {
@@ -431,7 +431,7 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
 
   public class CompanyInLondon(ITestOutputHelper output) {
     [LondonData] public void Company_RegentsHydePark_NeverInView_RarelyAlone() {
-      var t = London.Track("regents-hyde-park");
+      var t = London.ParkCircuit(true);
       foreach (var (seed, effort) in new[] { (4, 0.70), (5, 0.70) }) { // an endurance ride; the sweep in the report has the rest
         var r = RideWithCompany(t, 90, seed, effort); var where = $"regents-hyde-park, seed {seed} at {effort:P0}";
         output.WriteLine($"{where}: {r}; {r.Events.Count(e => e.Came)} came, {r.Events.Count(e => !e.Came)} went");
@@ -613,11 +613,11 @@ public class BotDirectorTests(ITestOutputHelper output) : IDisposable {
     }
   }
 
-  // The real routes: both out-and-backs need their grid ahead of the turnaround.
+  // Point-to-point races cannot grid behind the first node.
   [LondonData] public void Race_Grid_OnTheLondonRoutes() {
-    foreach (var id in new[] { "regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park", "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square" }) {
+    foreach (var id in London.Data.Value.World.NetworkRoutes!.Select(r => r.Id)) {
       var t = London.Track(id); var d = new BotDirector(BotMode.Race, 1, fieldSize: 9); d.Start(t, new Profile(), new PhysicsConstants());
-      var ahead = id is "hyde-park-corner-charing-cross" or "ealing-broadway-trafalgar-square";
+      var ahead = !t.Plan.Loop;
       Assert.All(d.Pack.Bots, b => Assert.InRange(b.ProgressM, ahead ? 0 : -10, ahead ? 10 : 0));
     }
   }

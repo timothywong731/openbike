@@ -29,7 +29,7 @@ public sealed class RoadGraph
     public IReadOnlyDictionary<string, GraphNode> Nodes { get; }
     public IReadOnlyDictionary<string, GraphEdge> Edges { get; }
 
-    RoadGraph(IEnumerable<GraphNode> nodes, IEnumerable<GraphEdge> edges, IEnumerable<(string Id, string Name, (string Edge, int Dir)[] Segments)> routes)
+    RoadGraph(IEnumerable<GraphNode> nodes, IEnumerable<GraphEdge> edges, IEnumerable<NetworkRoute> routes)
     {
         var ns = new Dictionary<string, GraphNode>();
         foreach (var n in nodes) { ns.Add(n.Id, n); _leaving[n.Id] = []; }
@@ -67,27 +67,38 @@ public sealed class RoadGraph
         foreach (var (id, ends) in _leaving)
             if (ends.Count > 4) throw new ArgumentException($"node '{id}' joins {ends.Count} road ends; a junction takes at most 4");
 
-        foreach (var (id, name, segs) in routes)
-        {
-            if (segs.Length == 0) throw new ArgumentException($"route '{id}' has no segments");
-            for (int i = 0; i < segs.Length; i++)
-            {
-                var (a, ad) = segs[i]; var (b, bd) = segs[(i + 1) % segs.Length];
-                if (!es.TryGetValue(a, out var e) || ad is not (1 or -1)) throw new ArgumentException($"route '{id}' has a bad segment ('{a}', {ad})");
-                var node = ad == 1 ? e.To : e.From;
-                if (!Exits(node, e, ad).Any(x => x.Edge.Id == b && x.Dir == bd))
-                    throw new ArgumentException($"route '{id}' can't go from '{a}' to '{b}' at '{node}': a route is a closed loop of legal turns");
-            }
-            _routes.Add(id, new RoutePlan(id, name, segs, segs.Sum(s => es[s.Edge].LengthM)));
-        }
+        foreach (var route in routes) _routes.Add(route.Id, Plan(route));
     }
+
+    public RoutePlan Plan(NetworkRoute route)
+    {
+        var steps = route.Segments;
+        if (steps is not { Length: > 0 }) throw new ArgumentException($"route '{route.Id}' has no segments");
+        double length = 0;
+        for (int i = 0; i < steps.Length; i++)
+        {
+            var step = steps[i];
+            if (step?.Edge is null || !Edges.TryGetValue(step.Edge, out var e) || step.Dir is not (1 or -1)
+                || e.RoundaboutDir == -step.Dir)
+                throw new ArgumentException($"route '{route.Id}' has a bad segment at {i}");
+            length += e.LengthM;
+            if (!route.Loop && i == steps.Length - 1) break;
+            var next = steps[(i + 1) % steps.Length];
+            var node = step.Dir == 1 ? e.To : e.From;
+            if (next is null || !Exits(node, e, step.Dir).Any(x => x.Edge.Id == next.Edge && x.Dir == next.Dir))
+                throw new ArgumentException($"route '{route.Id}' can't go from '{e.Id}' to '{next?.Edge}' at '{node}'");
+        }
+        return new(route.Id, route.Name, steps.Select(s => (s.Edge, s.Dir)).ToArray(), length, route.Loop);
+    }
+
+    public IReadOnlyList<(GraphEdge Edge, int Dir)> Leaving(string node) => _leaving[node];
 
     public static RoadGraph Load(WorldData w)
     {
         if (w.Graph is { } g)
             return new(g.Nodes,
                 g.Edges.Select(e => MakeEdge(e.Id, e.RoadName, e.From, e.To, e.WidthM, e.Points.Select(p => (p.E, p.N, p.H, p.Lat, p.Lon)).ToArray(), e.Cars, e.RoundaboutDir)),
-                (w.NetworkRoutes ?? []).Select(r => (r.Id, r.Name, r.Segments.Select(s => (s.Edge, s.Dir)).ToArray())));
+                w.NetworkRoutes ?? []);
 
         var nodes = new List<GraphNode>(); var edges = new List<GraphEdge>();
         foreach (var r in w.Roads.Where(r => r.Rideable))
@@ -98,7 +109,7 @@ public sealed class RoadGraph
             var pts = r.Closed ? [.. r.Points, r.Points[0]] : r.Points;
             edges.Add(MakeEdge(r.Id, r.Name, a.Id, b.Id, r.WidthM, pts.Select(p => (p[0], p[1], p[2], p[3], p[4])).ToArray()));
         }
-        return new(nodes, edges, w.Routes.Select(r => (r.Id, r.Name, r.Segments.Select(s => (s.Road, s.Dir == -1 ? -1 : 1)).ToArray())));
+        return new(nodes, edges, w.Routes.Select(r => new NetworkRoute(r.Id, r.Name, r.Segments.Select(s => new RouteStep(s.Road, s.Dir == -1 ? -1 : 1)).ToArray())));
     }
 
     public RoutePlan Route(string id) => _routes.TryGetValue(id, out var r) ? r : throw new ArgumentException($"unknown route '{id}'", nameof(id));

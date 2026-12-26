@@ -36,7 +36,7 @@ public partial class RaceResultDialog : CanvasLayer {
     if (st is not null) { col.AddChild(_table = RideSummary.Standings(st)); _finished = Finished(st); }
     if (_laps.Count > (st is null ? 0 : 1)) col.AddChild(RideSummary.Laps(_laps, race: true, st is null ? 6 : 3)); // the bots over one lap: the standings say it
     var row = new HBoxContainer(); row.AddThemeConstantOverride("separation", 12);
-    row.AddChild(Ui.Hero("Keep riding", QueueFree, minW: 260, minH: 60)); // as the ride menu's Resume
+    if (App.I.Route().Plan.Loop) row.AddChild(Ui.Hero("Keep riding", QueueFree, minW: 260, minH: 60)); // as the ride menu's Resume
     row.AddChild(Ui.Button("End ride", () => { EndRide?.Invoke(); QueueFree(); }, minW: 200, minH: 60));
     row.Alignment = BoxContainer.AlignmentMode.Center; col.AddChild(row);
     AddChild(Ui.Dimmed(Ui.Modal(Ui.Title("Race complete"), col), 0.55f)); // the sheet is opaque: no HUD text showing through

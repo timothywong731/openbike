@@ -1075,4 +1075,6 @@ The 116 buildings in [street_landmarks.json](../../tools/assets/street_landmarks
 
 Historic England list entries informed specific features of the [Prince of Wales Theatre](https://historicengland.org.uk/listing/the-list/list-entry/1386535) corner tower, the [Shaftesbury Theatre](https://historicengland.org.uk/listing/the-list/list-entry/1378647) cupola, the [Lyceum Theatre](https://historicengland.org.uk/listing/the-list/list-entry/1066119) portico and the [French Protestant Church of London](https://historicengland.org.uk/listing/the-list/list-entry/1236283) central bay, gable and lantern. The models interpret these features for street-level views. Roof profiles, windows, colours, lettering, entrances and ornament are artistic estimates. No photographic textures or third-party models were imported.
 
+The 1.8.0 revision uses the same survey for all 116 buildings. The additional roof structures, stonework, window recesses, shop entrances, lamps and theatre canopies are original geometric interpretations made in Blender.
+
 Run the worldbuild Python environment's `python tools/assets/build_assets.py street_landmarks` from the repository root to recreate the full-detail GLBs.

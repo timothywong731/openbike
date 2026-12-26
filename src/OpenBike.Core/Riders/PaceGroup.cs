@@ -48,9 +48,9 @@ public sealed class PaceGroup {
 
   /// <summary>After the bots have moved: the human's range, the time with the group, and whether it waits for them.</summary>
   internal void Step(BotPack pack, in RiderState human, double dtS, bool rolling) {
-    double front = double.NegativeInfinity, nearest = double.PositiveInfinity, L = pack.LoopLengthM;
+    double front = double.NegativeInfinity, nearest = double.PositiveInfinity;
     for (int i = 0; i < pack.Bots.Count; i++) {
-      var d = pack.Bots[i].ProgressM - human.ProgressM; d -= L * Math.Floor(d / L + 0.5); // the nearer way round
+      var d = pack.Wrap(pack.Bots[i].ProgressM - human.ProgressM);
       front = Math.Max(front, d); nearest = Math.Min(nearest, Math.Abs(d));
     }
     var on = human.Dir == 1; var inRange = on && nearest <= RangeM;

@@ -257,7 +257,7 @@ public sealed class RouteMapModel
     public static (double E, double N)[] UTurns(RouteTrack t)
     {
         var s = t.Plan.Segments; var l = new List<(double, double)>();
-        for (var i = 0; i < s.Count; i++)
+        for (var i = 0; i < s.Count - (t.Plan.Loop ? 0 : 1); i++)
         {
             var (a, b) = (s[i], s[(i + 1) % s.Count]);
             if (a.Edge != b.Edge || a.Dir != -b.Dir) continue;

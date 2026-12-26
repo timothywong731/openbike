@@ -28,9 +28,9 @@ public class LondonExtensionTests
     }
 
     [LondonData]
-    public void TheThreeParksLoopRidesEveryJunctionAndReturnsToTrafalgarSquare()
+    public void RichmondParkLoopRidesEveryJunctionAndReturnsToTheStart()
     {
-        var track = London.Track("trafalgar-three-parks");
+        var track = London.Track("richmond-park-loop");
         var cursor = new NetworkCursor(track.Graph, track.Plan, false);
         for (double d = 0; d < track.LengthM + 25; d += 5)
         {
@@ -39,7 +39,7 @@ public class LondonExtensionTests
             Assert.Equal((expected.RoadId, expected.Dir), (cursor.EdgeId, cursor.Dir));
             cursor.Advance(5);
         }
-        Assert.Equal("pall-mall", cursor.EdgeId);
+        Assert.Equal("sawyer-s-hill-b", cursor.EdgeId);
     }
 
     [LondonData]

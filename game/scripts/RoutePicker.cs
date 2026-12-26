@@ -47,19 +47,25 @@ public partial class RoutePicker : Control {
     var top = new HBoxContainer(); top.AddThemeConstantOverride("separation", 8); page.AddChild(top);
     top.AddChild(Ui.Title("Routes", 38));
     top.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+    if (w.Chunks is not null) {
+      top.AddChild(_design = Ui.Button("Design route", () => Design(_draft is null), minW: 190));
+      top.AddChild(_delete = Ui.Button("Delete", ConfirmDelete, minW: 124));
+    }
     top.AddChild(Ui.Button("All routes", () => _map.ShowAll(), minW: 160));
     top.AddChild(Ui.Button("Close", Close, minW: 140));
 
     var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill }; body.AddThemeConstantOverride("separation", 12); page.AddChild(body);
     var col = new VBoxContainer(); col.AddThemeConstantOverride("separation", 8);
-    col.AddChild(Ui.Label("ROUTE · ONE LAP", "Cap"));
+    col.AddChild(Ui.Label("ROUTES", "Cap"));
     _list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; _list.AddThemeConstantOverride("separation", 8);
     _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
     _scroll.AddChild(_list); col.AddChild(_scroll);
-    var card = Ui.Card(col); card.CustomMinimumSize = new Vector2(390, 0); body.AddChild(card);
+    _catalog = Ui.Card(col); _catalog.CustomMinimumSize = new Vector2(390, 0); body.AddChild(_catalog);
 
     var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; right.AddThemeConstantOverride("separation", 12); body.AddChild(right);
+    if (w.Chunks is not null) BuildDesigner(body);
     _map = new RouteMap();
+    _map.NodePicked += Connect;
     _map.Picked += i => Select(i, fit: false); // the map stays put under the finger: taps on a shared road take turns there
     _map.Hovered += i => { _hover = i; Looks(); };
     // The map in a rounded frame, clipped to it like the cards around it.
@@ -93,7 +99,9 @@ public partial class RoutePicker : Control {
   /// The data comes from _prep (waited for if the picker opens before it is read).</summary>
   void Build() {
     var w = App.I.World; (var model, _ctx) = _prep.Get().Result;
+    if (!ReferenceEquals(model.Routes, w.Routes)) model = new RouteMapModel(w.Routes);
     _pc = PhysicsConstants.Parse(Godot.FileAccess.GetFileAsString("res://physics.json"));
+    _model = model;
     _oab = [.. w.Routes.Select(RouteMapModel.IsOutAndBack)]; // a loop with a spur ridden up and back is still a loop
     try { _map.SetData(model, _ctx); }
     catch (Exception e) { GD.PushError($"The route map's context failed, drawing the roads alone: {e}"); _ctx = MapOverview.Empty; _map.SetData(model, _ctx); }
@@ -115,18 +123,23 @@ public partial class RoutePicker : Control {
       row.AddChild(swatch); row.AddChild(text); b.AddChild(row);
       _list.AddChild(b); _cards.Add((b, swatch));
     }
-    _model = model;
   }
 
-  string Kind(int i) => _oab[i] ? "out and back" : "loop";
+  string Kind(int i) => !_model!.Routes[i].Plan.Loop ? "point to point" : _oab[i] ? "out and back" : "loop";
 
   /// <summary>Shows route <paramref name="i"/> as the selected one and, when <paramref name="save"/> (a tap, a key), picks and saves it as
   /// the old list did; <paramref name="fit"/>: the map eases to it.</summary>
   void Select(int i, bool fit, bool save = true) {
     if (_model is null || i < 0 || i >= _model.Routes.Count) return;
+    if (_delete is not null) _delete.Visible = _model.Routes[i].RouteId.StartsWith("custom-", StringComparison.Ordinal);
     _sel = i; Looks(); _map.Select(i, fit);
-    var card = _cards[i].B; Callable.From(() => _scroll.EnsureControlVisible(card)).CallDeferred(); // Up/Down, a tap on the map: once the list scrolls
+    var card = _cards[i].B; Callable.From(() => { if (IsInstanceValid(card) && card.IsInsideTree()) _scroll.EnsureControlVisible(card); }).CallDeferred(); // Up/Down, a tap on the map: once the list scrolls
     var t = _model.Routes[i];
+    ShowTrack(t, $"{Kind(i)} · {_model.StartName(i, _ctx.Labels)}");
+    if (save) { App.I.SetRoute(t.RouteId); Selected?.Invoke(); }
+  }
+
+  void ShowTrack(RouteTrack t, string description) {
     _profile = RouteMapModel.Profile(t); _profileView.QueueRedraw();
     var p = App.I.Settings.Profile; var watts = p.FtpW * PacePct / 100;
     var s = RouteMapModel.EstimateTimeS(t, p.WeightKg, watts, _pc);
@@ -135,9 +148,8 @@ public partial class RoutePicker : Control {
     var titleWidth = _name.GetThemeFont("font").GetStringSize(t.Name, fontSize: 24).X;
     _name.CustomMinimumSize = new Vector2(Math.Min(440, Mathf.Ceil(titleWidth) + 2), 0);
     _stats.Text = RouteList.Stats(t.LengthM, t.TotalClimbM);
-    _start.Text = $"{(_oab[i] ? "Out and back" : "Loop")} · starts at {_model.StartName(i, _ctx.Labels)}";
-    _eta.Text = double.IsFinite(s) ? string.Create(CultureInfo.InvariantCulture, $"≈ {Duration(s)} a lap at {watts:0} W ({PacePct:0}% FTP)") : "";
-    if (save) { App.I.SetRoute(t.RouteId); Selected?.Invoke(); }
+    _start.Text = description;
+    _eta.Text = double.IsFinite(s) ? string.Create(CultureInfo.InvariantCulture, $"≈ {Duration(s)} at {watts:0} W ({PacePct:0}% FTP)") : "";
   }
 
   /// <summary>"9 min", "1 h 05 min".</summary>
@@ -175,7 +187,7 @@ public partial class RoutePicker : Control {
     c.DrawString(font, new Vector2(sz.X - 200, 13), string.Create(CultureInfo.InvariantCulture, $"{len / 1000:0.0} km"), HorizontalAlignment.Right, 200, 12, dim);
   }
 
-  public void Close() => Visible = false;
+  public void Close() { if (_draft is not null) Design(false); Visible = false; }
 
   internal int DevHoverCard => _hover;
   internal int DevScroll => _scroll.ScrollVertical;
@@ -185,7 +197,10 @@ public partial class RoutePicker : Control {
 
   public override void _UnhandledInput(InputEvent e) {
     if (!Visible || e is not InputEventKey { Pressed: true } k) return;
-    if (k.Keycode is Key.Escape or Key.Enter or Key.KpEnter && !k.Echo) Close();
+    if (_draft is not null) {
+      if (k.Keycode == Key.Escape) Design(false); else return;
+    }
+    else if (k.Keycode is Key.Escape or Key.Enter or Key.KpEnter && !k.Echo) Close();
     else if (k.Keycode is Key.Up or Key.Down && !k.Echo && _model is not null) Select((_sel + (k.Keycode == Key.Down ? 1 : -1) + _model.Routes.Count) % _model.Routes.Count, fit: true);
     else return;
     GetViewport().SetInputAsHandled();

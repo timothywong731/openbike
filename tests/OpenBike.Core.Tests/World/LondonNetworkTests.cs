@@ -33,6 +33,15 @@ static class London {
   });
 
   public static RouteTrack Track(string route) => RouteTrack.Build(Data.Value.World, route);
+
+  // Exercise the old traffic and pacing circuits as custom paths without shipping them in the catalogue.
+  public static RouteTrack ParkCircuit(bool both = false) {
+    var graph = RoadGraph.Load(Data.Value.World);
+    const string hyde = "north-carriage-drive west-carriage-drive-1 west-carriage-drive-2 west-carriage-drive-3 south-carriage-drive-1 south-carriage-drive-1~2 south-carriage-drive-2 -serpentine-road the-broadwalk";
+    var path = both ? "outer-circle-2 outer-circle-3 outer-circle-1 baker-street orchard-street oxford-street marble-arch cumberland-gate " + hyde
+        + " -cumberland-gate -marble-arch -oxford-street -orchard-street -baker-street" : hyde;
+    return RouteTrack.Build(graph, graph.Plan(new("parks", "Parks", [.. path.Split(' ').Select(id => new RouteStep(id.TrimStart('-'), id.StartsWith('-') ? -1 : 1))])));
+  }
   /// <summary>Every chunk's lanes.json ambient-road pieces, as the game reads them (WorldLoader.NetworkAmbientRoads joins them).</summary>
   public static AmbientRoad[] AmbientPieces => [.. Directory.GetFiles(Path.Combine(Dir, "chunks"), "lanes.json", SearchOption.AllDirectories)
     .SelectMany(f => LifeData.Parse(null, File.ReadAllText(f), null).Lanes.AmbientRoads)];
@@ -51,41 +60,30 @@ public class LondonNetworkTests {
       Assert.DoesNotContain(id, London.CarEdges);
   }
 
-  [LondonData] public void Ealing_DefaultRideTurnsAtTheSquareAndStartsAnotherLap() {
-    var track = London.Track("ealing-broadway-trafalgar-square");
-    var cursor = new NetworkCursor(track.Graph, track.Plan, false);
-    Assert.InRange(track.LengthM, 27000, 27500);
-    Assert.InRange(track.TotalClimbM, 105, 135);
-    // Ride across every junction, including the clockwise return round Charing Cross, with no manual turn choices.
-    for (double d = 0; d <= track.LengthM + 50; d += 5) {
-      var at = track.Sample(d);
-      Assert.True(cursor.OnRoute);
-      Assert.Equal((at.RoadId, at.Dir), (cursor.EdgeId, cursor.Dir));
-      Assert.Equal(d, cursor.RouteProgressM, 5);
-      cursor.Advance(5);
-    }
-    Assert.Equal(("ealing-broadway", 1), (cursor.EdgeId, cursor.Dir));
-    var turn = track.Sample(track.LengthM / 2 + 2);
-    Assert.Equal(("whitehall~2", -1), (turn.RoadId, turn.Dir));
+  [LondonData] public void Ealing_ToTheRoyalExchange_StopsAtBank() {
+    var track = London.Track("west-london-city");
+    Assert.InRange(track.LengthM, 15700, 15800);
+    var finish = track.Sample(track.LengthM + 100);
+    Assert.InRange(finish.E, 532715, 532735);
+    Assert.InRange(finish.N, 181100, 181130);
+    Assert.Equal("mansion-house-street", finish.RoadId);
   }
 
   [LondonTheory]
-  [InlineData("palace-limehouse")]
-  [InlineData("palace-tottenham-court-road")]
-  [InlineData("chelsea-bridge-palace")]
-  [InlineData("acton-kew-bridge")]
-  [InlineData("acton-hammersmith")]
-  [InlineData("chelsea-bridge-westminster")]
-  [InlineData("chelsea-bridge-knightsbridge")]
-  [InlineData("south-bank-bank")]
-  [InlineData("blackfriars-underpass")]
-  [InlineData("blackfriars-tower-hill")]
+  [InlineData("regents-park-outer-circle")]
+  [InlineData("richmond-park-loop")]
+  [InlineData("waterloo-oxford-circus")]
+  [InlineData("canary-wharf-hyde-park")]
+  [InlineData("west-london-city")]
   public void NewRide_DefaultRideStaysOnRoute_AndPromptsAtEveryRealJunction(string route) {
     var track = London.Track(route); var g = track.Graph;
     var cursor = new NetworkCursor(g, track.Plan, false);
     var seen = new List<(string Node, double At)>(); // each announcement: the junction and how far along the route it is
     for (double d = 0; d <= track.LengthM + 50; d += 5) {
       Assert.True(cursor.OnRoute, $"{route} left its route at {d} m");
+      var sample = track.Sample(d);
+      Assert.Equal((sample.RoadId, sample.Dir), (cursor.EdgeId, cursor.Dir));
+      Assert.Equal(!track.Plan.Loop && d >= track.LengthM, cursor.Finished);
       if (cursor.Prompt is { } p) {
         seen.Add((p.NodeId, cursor.RouteProgressM + p.DistanceM));
         Assert.Single(p.Options, o => o.IsRoute);
@@ -96,7 +94,7 @@ public class LondonNetworkTests {
     // A roundabout entrance can have three roads and only one legal exit. Announce every actual choice on each pass.
     var segs = track.Plan.Segments;
     double along = 0;
-    for (int i = 0; i < segs.Count; i++) {
+    for (int i = 0; i < segs.Count - (track.Plan.Loop ? 0 : 1); i++) {
       var (a, b) = (segs[i], segs[(i + 1) % segs.Count]);
       along += g.Edges[a.Edge].LengthM;
       if (a.Edge == b.Edge && a.Dir == -b.Dir) continue;
@@ -124,17 +122,15 @@ public class LondonNetworkTests {
   }
 
   [LondonData] public void VictoriaStreet_PastTheStation_IsAJunctionInRoam() {
-    // 1.6.3 (owner): Victoria Street no longer stops dead in front of the station. It runs on to Buckingham Palace Road and up it to the
-    // Victoria Square junction, so a roam rider heading west along Victoria Street 100 m from its end is offered a choice there.
     var g = RoadGraph.Load(London.Data.Value.World);
     double Off(string id, double e, double n) => double.Hypot(g.Nodes[id].E - e, g.Nodes[id].N - n);
     var vs = g.Edges.Values.Where(e => e.RoadName is "Victoria Street").MinBy(e => Math.Min(Off(e.From, 528877, 179164), Off(e.To, 528877, 179164)))!;
     int dir = Off(vs.To, 528877, 179164) < Off(vs.From, 528877, 179164) ? 1 : -1;
     var c = new NetworkCursor(g, vs, dir, vs.LengthM - 100, new DestinationRanking(g, []));
     var p = c.Prompt!;
-    Assert.True(Off(p.NodeId, 528914, 179248) < 10, $"prompt at {p.NodeId}");
-    var names = p.Options.Select(o => o.RoadName).ToHashSet();
-    Assert.Contains("Victoria Square", names); Assert.Contains("Buckingham Palace Road", names);
+    Assert.True(Off(p.NodeId, 528877, 179164) < 10, $"prompt at {p.NodeId}");
+    Assert.Equal(2, p.Options.Count);
+    Assert.All(p.Options, o => Assert.Equal("Buckingham Palace Road", o.RoadName));
   }
 
   [LondonData] public void Gantry_ClearOfEveryRoad_AtEveryRouteStart() {
@@ -146,7 +142,7 @@ public class LondonNetworkTests {
       Assert.True(a.HasValue, $"{r.Id}: no place for the gantry");
       var arch = a.Value;
       Assert.True(NetworkLifeTests.PillarMargin(arch, track.Graph) >= 0, $"{r.Id}: a pillar stands {-NetworkLifeTests.PillarMargin(arch, track.Graph):0.00} m into a road");
-      var at = track.Sample(-arch.BackM);
+      var at = track.Sample(track.Plan.Loop ? -arch.BackM : track.LengthM - arch.BackM);
       Assert.Equal((at.E, at.N, at.HeadingRad), (arch.E, arch.N, arch.HeadingRad)); // on the route, across its road
       Assert.Equal(track.Graph.Edges[at.RoadId].WidthM, arch.RoadWidthM);
     }
@@ -156,11 +152,11 @@ public class LondonNetworkTests {
     // Every route for a lap at 9 m/s and 10 Hz, then off route: Baker Street at Clarence Gate (n2, a 130 degree hairpin from the Outer
     // Circle), and a U-turn at Hyde Park Corner on the Hyde Park loop. Every tick, no moving car's body is on the rider's half of
     // the road over the next 250 m; parked cars stand at the rider's left kerb, beyond the riding line and its clearance.
-    var corner = London.Track("hyde-park-loop").Graph.Edges["wellington-arch"].From;
+    var corner = London.ParkCircuit().Graph.Edges["wellington-arch"].From;
     var rides = London.Data.Value.World.NetworkRoutes!.Select(r => (r.Id, Pick: (Node: "", Choice: TurnChoice.Straight), Metres: London.Track(r.Id).LengthM))
       .Append(("regents-park-outer-circle", ("n2", TurnChoice.Left), 3000)).Append(("hyde-park-loop", (corner, TurnChoice.UTurn), 4500));
     foreach (var (route, pick, metres) in rides) {
-      var track = London.Track(route);
+      var track = route == "hyde-park-loop" ? London.ParkCircuit() : London.Track(route);
       var t = new RiderTraffic(track.Graph, London.CarEdges, 8, 12, new Random(7));
       t.SetBays(London.Data.Value.Bays); t.SetCarFree(London.Data.Value.Arches);
       var c = new NetworkCursor(track.Graph, track.Plan, false);
@@ -236,7 +232,7 @@ public class LondonNetworkTests {
     // Street, Orchard Street and Oxford Street; never the Outer Circle or the Hyde Park drives. Over a lap at High (two bus slots) one shows.
     var m = MarkingsData.Parse(File.ReadAllText(Path.Combine(London.Dir, "markings.json")));
     var busRoad = KerbParking.BusRoad(m)!;
-    var track = London.Track("regents-hyde-park");
+    var track = London.ParkCircuit(true);
     var t = new RiderTraffic(track.Graph, London.CarEdges, 8, 0, new Random(11), null, busRoad, VehicleFleet.Buses(8));
     var c = new NetworkCursor(track.Graph, track.Plan, false);
     var on = new HashSet<string>();

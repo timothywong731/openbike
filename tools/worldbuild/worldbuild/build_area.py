@@ -258,7 +258,7 @@ def network_roads(area, cfg):
         moved = [r["id"] for r in roads if r["line"] != plan.base[r["id"]]]
         if moved:
             raise RuntimeError(f"the rides were routed on other centrelines of {moved}: the OSM caches disagree")
-        roads += plan.roads
+        roads += [r for r in plan.roads if r["id"] not in cfg["network"].get("unrideable", [])]
     for link in network.centrelines(lines, cfg.get("links", [])):
         roads.append({**link, "routed": True, "parking": False})
     return osm, lines, roads, plan
@@ -298,7 +298,7 @@ def _build_network(area, cfg, out):
         return road_structures.refine(h, dtm_at(pts), road_structures.across(dsm_at, pts), road_structures.fitted(pts))[0]
     nodes, edges = network.graph(roads, heights, stops=turns)
     network.mark_uturns(nodes, cfg["network"].get("uturn", []) + turns)
-    routes = network.routes(cfg["routes"], nodes, edges) + (ridesmod.routes(plan, nodes, edges) if plan else [])
+    routes = [dict(r) for r in cfg["routes"]]
     network.connect(cfg["network"], nodes, edges, routes)
     ids = chunks.tiles(corridor)
     water = _water(osm, dtm, bbox, [tuple(map(int, cid.split("_"))) for cid in ids])

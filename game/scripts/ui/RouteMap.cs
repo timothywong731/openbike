@@ -43,6 +43,15 @@ public partial class RouteMap : Control {
   /// <summary>How long the cached layers last took to draw (ms).</summary>
   public double CacheDrawMs { get; private set; }
 
+  public event Action<string>? NodePicked;
+  RouteDesigner? _draft;
+  public void Preview(RouteDesigner? draft) {
+    _draft = draft;
+    SetHover(-1);
+    if (draft is not null) _sel = -1;
+    _labels.QueueRedraw(); _routes.QueueRedraw();
+  }
+
   public RouteMap() {
     ClipContents = true; MouseFilter = MouseFilterEnum.Stop;
     Node2D Layer(Action<CanvasItem> draw) { var c = new Node2D(); c.Draw += () => draw(c); AddChild(c); return c; }
@@ -60,6 +69,7 @@ public partial class RouteMap : Control {
   protected bool ContextLabels { get; init; } = true;
   /// <summary>How far in the view may go (the roam map goes in to single landmarks).</summary>
   protected double MaxZoomLevel { get; init; } = MaxZoom;
+  double ZoomLimit => _draft is null ? MaxZoomLevel : 60;
 
   public override void _Ready() => SetProcess(false); // (process is switched on at READY: off until a fly or a zoom needs it)
 
@@ -156,7 +166,7 @@ public partial class RouteMap : Control {
 
   /// <summary>Within the zoom limits, and kept over the map: each way the view is smaller than the map it stays inside it, else centred.</summary>
   MapView Clamp(MapView v) {
-    var k = Math.Clamp(v.PxPerM, _home.PxPerM, _home.PxPerM * MaxZoomLevel);
+    var k = Math.Clamp(v.PxPerM, _home.PxPerM, _home.PxPerM * ZoomLimit);
     static double C(double c, double lo, double hi, double half) => hi - lo > 2 * half ? Math.Clamp(c, lo + half, hi - half) : (lo + hi) / 2;
     return v with { PxPerM = k, CenterE = C(v.CenterE, _clamp.E0, _clamp.E1, v.W / 2 / k), CenterN = C(v.CenterN, _clamp.N0, _clamp.N1, v.H / 2 / k) };
   }
@@ -205,7 +215,7 @@ public partial class RouteMap : Control {
   // ---------- input ----------
   void Zoom(double factor, Vector2 at) {
     StopFly(); _homed = false;
-    SetView(Clamp(_view.ZoomAt(factor, at.X, at.Y, _home.PxPerM, _home.PxPerM * MaxZoomLevel)));
+    SetView(Clamp(_view.ZoomAt(factor, at.X, at.Y, _home.PxPerM, _home.PxPerM * ZoomLimit)));
     _settleIn = 0.15; SetProcess(true);
   }
 
@@ -219,6 +229,7 @@ public partial class RouteMap : Control {
   }
 
   void HoverAt(Vector2 p) { // the route drawn on top under the pointer
+    if (_draft is not null) return;
     var h = RouteAt(p, HoverPx, cycle: false);
     if (h == _hover) return;
     SetHover(h); Hovered?.Invoke(h);
@@ -231,13 +242,17 @@ public partial class RouteMap : Control {
         var f = Math.Pow(1.2, w.Factor > 0 ? w.Factor : 1);
         Zoom(w.ButtonIndex == MouseButton.WheelUp ? f : 1 / f, w.Position); AcceptEvent(); break;
       case InputEventMouseButton { ButtonIndex: MouseButton.Left } b:
-        if (b.Pressed && b.DoubleClick) { // only resets the view: a route its first tap picked (on a shared road, the next one) is put back
+        if (b.Pressed && b.DoubleClick && _draft is null) { // only resets the view: a route its first tap picked (on a shared road, the next one) is put back
           _press = null;
           if (_tapPrev >= 0 && Time.GetTicksMsec() - _tapMs < Platform.DoubleClickMs) Picked?.Invoke(_tapPrev); // the Windows setting, as the OS's double click
           _tapPrev = -1; ShowAll();
         } else if (b.Pressed) { _press = b.Position; _dragged = false; }
         else {
-          if (_press is not null && !_dragged && !_pinch && RouteAt(b.Position, TapPx) is var i and >= 0) {
+          if (_press is not null && !_dragged && !_pinch && _draft is not null && _m is not null) {
+            var hit = _m.Routes[0].Graph.Nodes.Values.MinBy(n => S(n.E, n.N).DistanceSquaredTo(b.Position));
+            if (hit is not null && S(hit.E, hit.N).DistanceTo(b.Position) <= TapPx) NodePicked?.Invoke(hit.Id);
+          }
+          else if (_press is not null && !_dragged && !_pinch && RouteAt(b.Position, TapPx) is var i and >= 0) {
             if (i != _sel) { _tapPrev = _sel; _tapMs = Time.GetTicksMsec(); }
             Picked?.Invoke(i);
           }
@@ -313,6 +328,10 @@ public partial class RouteMap : Control {
     var blocked = new List<ScreenBox>(); var lines = new List<(double, double)[]>();
     if (_sel >= 0) {
       var (_, uturns, start) = _marks[_sel];
+      if (!_m.Routes[_sel].Plan.Loop) {
+        var finish = _m.Routes[_sel].Sample(_m.Routes[_sel].LengthM);
+        start = (finish.E, finish.N);
+      }
       var b = S(start.E, start.N); blocked.Add(new ScreenBox(b.X - 7, b.Y - 33, b.X + 24, b.Y + 7)); // the flag on its pole
       foreach (var (e, n) in uturns) { var u = S(e, n); blocked.Add(new ScreenBox(u.X - 13, u.Y - 13, u.X + 13, u.Y + 13)); }
       lines.AddRange(_m.RouteRoads[_sel].Select(id => _m.Roads[id].Select(p => _view.ToScreen(p.E, p.N)).ToArray()));
@@ -332,9 +351,26 @@ public partial class RouteMap : Control {
 
   void DrawRoutes(CanvasItem c) {
     if (_m is not { } m) return;
+    if (_draft is { } draft) {
+      var nodes = m.Routes[0].Graph.Nodes;
+      var next = draft.Choices;
+      var cyan = new Color("58d8ef");
+      foreach (var (e, _) in next) c.DrawPolyline(Line(e.Id), cyan, 5, true);
+      foreach (var id in draft.Steps.Select(s => s.Edge).Distinct()) c.DrawPolyline(Line(id), Ui.Orange, 6, true);
+      foreach (var n in nodes.Values) {
+        var p = S(n.E, n.N);
+        if (!new Rect2(Vector2.Zero, Size).HasPoint(p)) continue;
+        var active = n.Id == draft.Start || n.Id == draft.End;
+        var possible = next.Any(x => (x.Dir == 1 ? x.Edge.To : x.Edge.From) == n.Id);
+        var r = active ? 9 : possible ? 6 : ZoomLevel > 4 ? 4 : 2.5f;
+        c.DrawCircle(p, r + 2, Navy);
+        c.DrawCircle(p, r, active ? n.Id == draft.Start ? new Color("3ce195") : Ui.Orange : possible ? cyan : Colors.White);
+      }
+      return;
+    }
     var sel = _sel >= 0 ? m.RouteRoads[_sel] : [];
     var hov = _hover >= 0 && _hover != _sel ? m.RouteRoads[_hover] : [];
-    foreach (var id in m.RouteRoads.SelectMany(r => r).Distinct().Except(sel).Except(hov)) c.DrawPolyline(Line(id), RouteInk, RouteWidth, true);
+    foreach (var id in (ContextLabels ? m.RouteRoads.SelectMany(r => r).Distinct() : m.Roads.Keys).Except(sel).Except(hov)) c.DrawPolyline(Line(id), RouteInk, RouteWidth, true);
     foreach (var id in hov.Except(sel)) c.DrawPolyline(Line(id), Colors.White, 6, true);
     if (_sel < 0) return;
     var lines = sel.Select(Line).ToArray();
@@ -356,6 +392,12 @@ public partial class RouteMap : Control {
       c.DrawString(font, p + new Vector2(-sz.X / 2, 5), "U", HorizontalAlignment.Left, -1, 14, Navy);
     }
     // Start/finish: a chequered flag on a pole.
+    if (!m.Routes[_sel].Plan.Loop) {
+      var p = S(start.E, start.N);
+      c.DrawCircle(p, 9, Navy); c.DrawCircle(p, 7, new Color("3ce195"));
+      var finish = m.Routes[_sel].Sample(m.Routes[_sel].LengthM);
+      start = (finish.E, finish.N);
+    }
     var b = S(start.E, start.N); var top = b + new Vector2(0, -30);
     c.DrawLine(b, top, Navy, 4); c.DrawLine(b, top, Colors.White, 2);
     for (var i = 0; i < 4; i++) for (var j = 0; j < 3; j++)
