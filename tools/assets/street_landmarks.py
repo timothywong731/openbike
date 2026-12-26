@@ -1,5 +1,5 @@
 """Individual London landmarks in Blender. Use build_assets.py street_landmarks.
-Street-facing edge first, offsets east/north, ground OD and dimensions in metres.
+Street-facing edge first (six chords for Oxford Circus), offsets east/north, ground OD and dimensions in metres.
 The survey, art direction and source notes live beside this file and in content/landmarks.
 """
 import json
@@ -11,7 +11,7 @@ import bpy
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _lettering import inscription
-from city_landmarks import export, lathe, prism, rod, slab_y
+from city_landmarks import export, lathe, prism, rod, slab_y, solid
 from district_landmarks import PALETTE, arch, clock, dome, pediment, seat_entrance
 from urban import COLORS, MATERIALS, KitMesh, linear, make_material
 
@@ -170,7 +170,7 @@ def roofs(m, name, s):
             m.box(.5*r*j, -r, t+.38, .27, .23, 1.47, "iron")
     else:
         # Belfry, louvres, clock and the stages of the steeple, on the LiDAR peak.
-        b = t+(peak-t)*(.71 if form in ("bell","clock") else .49)
+        b = peak-4 if s.get("detail") == "battlement" else t+(peak-t)*(.71 if form in ("bell","clock") else .49)
         r = min(r, (b-t)*.66)
         m.box(0, 0, t-.591, 2*r, 2*r, b-t+.651, wall, .13)
         for z in (t+.35,b-.65):
@@ -184,7 +184,27 @@ def roofs(m, name, s):
             if form=="clock" or b-t>2*r:
                 clock(m, 0, -r-.063, max(t+1.84,b-r*2.11), min(1.36, r*.54))
             turn(m, mark, 0, 0, math.cos(math.pi*j/2), math.sin(math.pi*j/2))
-        if form in ("clock","bell"):
+        if s.get("detail") == "steps":
+            for j in range(9):
+                size = r*(1.85-j*.17)
+                z = t+(peak-t)*(.486+j*.054)
+                m.box(0,0,z,size,size,(peak-t)*.058,"limestone")
+                m.box(0,0,z-.073,size+.269,size+.269,.146,"sand")
+        elif s.get("detail") == "battlement":
+            z = b
+            for i in (-1,1):
+                for j in (-1,1):
+                    a,cy = i*r*.91,j*r*.91
+                    m.box(a,cy,t-.23,.65,.65,z-t+.72,"limestone")
+                    lathe(m,a,cy,[(z+.33,.61),(z+.54,.67),(z+.67,.45),(z+3.71,.064)],"sand")
+                    rod(m,(a,cy,z+3.51),(a,cy,z+4.37),.059,"gold")
+            for i in range(4):
+                mark = len(m.verts)
+                m.box(0,-r,z-.21,r*1.802,.521,.694,"sand")
+                for k in range(-2,3):
+                    m.box(k*r*.325,-r,z+.293,r*.193,.463,.695,"limestone")
+                turn(m,mark,0,0,math.cos(i*math.pi/2),math.sin(i*math.pi/2))
+        elif form in ("clock","bell"):
             dome(m, 0, 0, b, r, peak-b, "lead" if form=="clock" else "copper")
         else:
             lathe(m, 0, 0, [(b-.24,r), (b+.57,r), (b+.67,r*.79), (peak-.4,.13)], "lead", 8)
@@ -193,8 +213,13 @@ def roofs(m, name, s):
                     rr = r*(.85-.19*j)
                     zz = b+(peak-b)*(.12+j*.22)
                     lathe(m, 0, 0, [(zz,rr), (zz+.22,rr*1.09), (zz+.43,rr*.94)], "cream")
-        rod(m, (0,0,peak-.56), (0,0,peak+1.72), .087, "gold")
-        m.box(0, 0, peak+.91, 1.23, .16, .15, "gold")
+        if s.get("detail") == "steps":
+            lathe(m,0,0,[(peak-.51,.62),(peak+.71,.44),(peak+1.94,.64),(peak+2.19,.19)],"sand")
+            lathe(m,0,0,[(peak+2.13,.21),(peak+2.53,.316),(peak+2.81,.146)],"limestone")
+            rod(m,(0,0,peak+1.74),(.81,-.33,peak+1.11),.188,"sand",8)
+        elif s.get("detail") != "battlement":
+            rod(m, (0,0,peak-.56), (0,0,peak+1.72), .087, "gold")
+            m.box(0, 0, peak+.91, 1.23, .16, .15, "gold")
     turn(m, start, x, y, u, v)
 
 
@@ -389,7 +414,7 @@ def elevation(m, s, width, i):
         for j in range(count):
             m.box(((j+.5)/count-.5)*(width-.55), 0, t-.34, .74, .83, 1.09, wall)
     if style == "timber":
-        m.box(0, 0, storey-.32, width-.86, .7, .427, "soot")
+        m.box(0, 0, storey-.32, width-(.71 if s.get("detail") else .86), .7, .427, "soot")
         for j in range(bays):
             mid = (j+.5-bays/2)*pitch
             slab_y(m, [(mid-pitch*.44,t-.27), (mid+pitch*.44,t-.27), (mid,t+2.2)], -.35, .49, "cream")
@@ -661,25 +686,380 @@ def entrance(m, name, s, w):
                     font="sans" if style in ("fins","grid","engines","screen") else "roman", cap=.58)
 
 
+def insignia(m, motif, x, y, z, r):
+    """Raised metalwork on the inn boards, company clocks and reading rooms."""
+    def stroke(a, b, colour="gold", radius=.067):
+        rod(m, (x+r*a[0], y, z+r*a[1]), (x+r*b[0], y-.013*b[1], z+r*b[1]), r*radius, colour, 7)
+
+    def plaque(vertices, colour):
+        slab_y(m, [(x+r*a, z+r*b) for a, b in vertices], y-r*.08, y+r*.093, colour)
+
+    if motif in ("wheel", "gear"):
+        n = 8 if motif == "wheel" else 12
+        for j in range(n):
+            a = math.tau*j/n
+            b = math.tau*(j+1)/n
+            u, v = math.cos(a), math.sin(a)
+            stroke((0, 0), (u, v), "gold", .049 if motif == "wheel" else .098)
+            stroke((.76*u, .76*v), (.76*math.cos(b), .76*math.sin(b)), "bronze", .116)
+        rod(m, (x,y+.1,z), (x,y-.15,z), .22*r, "gold", 12)
+    elif motif == "book":
+        for side in (-1,1):
+            plaque([(.018*side,-.69), (.86*side,-.45), (.86*side,.71), (.018*side,.5)], "cream")
+            for row in range(4):
+                h = .29-row*.215
+                rod(m,(x+r*side*.12,y-r*.091,z+h*r),(x+r*side*.69,y-r*.091,z+(h+.16)*r),.026*r,"bronze")
+        stroke((0,-.72), (0,.54))
+    elif motif == "swan":
+        plaque([(-1,.06),(-.45,-.49),(.42,-.52),(.73,-.09),(.3,.14),(-.35,-.06)],"white")
+        path = [(.52,-.19),(.62,.12),(.35,.63),(.46,.94),(.7,.93)]
+        for a,b in zip(path,path[1:]):
+            stroke(a,b,"white",.13+.041*a[1])
+        stroke((.62,.94),(.94,.79))
+    elif motif == "lion":
+        plaque([(-.63,.73),(.16,.72),(.32,.36),(.86,.31),(.68,-.11),(.21,-.13),
+                (-.08,-.81),(-.52,-.61),(-.87,-.16)],"gold")
+        stroke((-.28,.48),(-.063,.419),"black",.092)
+    elif motif == "hat":
+        plaque([(-.46,-.22),(-.65,.74),(.65,.74),(.46,-.22)],"cream")
+        stroke((-.94,-.29),(.94,-.29),"cream",.121)
+    elif motif in ("arch","castle"):
+        for sign in (-1,1):
+            stroke((sign*.58,-.8),(sign*.58,.56),"gold",.195)
+            if motif == "castle":
+                stroke((sign*.83,.69),(sign*.31,.69),"cream",.169)
+        stroke((-.58,.51),(.58,.51),"gold",.155)
+    elif motif == "anchor":
+        for sign in (-1,1):
+            stroke((sign*.89,-.12),(0,-.83),"cream",.123)
+        stroke((0,-.81),(0,.78),"cream",.14)
+        stroke((-.53,.41),(.53,.41))
+    else:
+        plaque([(-.74,-.45),(-.96,.53),(-.41,.02),(0,.86),(.41,.02),(.96,.53),(.74,-.45)],"gold")
+        stroke((-.7,-.65),(.7,-.65),"cream",.123)
+
+
+def street_detail(m, s, w):
+    motif, accent, t = s["detail"], s["accent"], s["eaves"]
+    width = min(w*.78, 16)
+    if s["entrance"] == "inn":
+        # Both faces of the swinging sign read from along the carriageway.
+        base = min(3.72,t*.54)
+        for sign in (-1,1):
+            mark = len(m.verts)
+            insignia(m,motif,0,-.136,base+.333,.38)
+            turn(m,mark,w*.39,-1.88,0,sign)
+        for j in range(s["bays"]):
+            pitch = (w-.92)/s["bays"]
+            x = (j+.5-s["bays"]*.5)*pitch
+            for side in (-1,1):
+                cx = x+side*pitch*.212
+                m.box(cx,-.798,1.94,pitch*.396,.12,.068,"bronze")
+                m.box(cx,-.796,.66,.051,.118,2.18,"gold")
+                m.box(cx,-.669,base-.57,pitch*.362,.435,.196,"wine")
+            m.box(x,-.611,.508,pitch*.878,.821,.186,"sand")
+        for y in (-2.27,-1.49):
+            rod(m,(w*.39,y,base+.92),(w*.39,y,base+1.37),.041,"bronze",6)
+        rod(m,(w*.39,-.04,base+2.22),(w*.39,-1.81,base+1.12),.067,"iron",6)
+        return
+    if motif in ("wheel","gear","crest","book","dial","toys"):
+        h = t-.29
+        r = min(width*.156,1.67)
+        if s["entrance"] == "portico":
+            h = min(t*.77,12.9)+1.17
+            r = min(.75,w*.066)
+        m.box(0,.16,h-r*.97,r*2.51,1.63,1.76*r,"limestone",.15)
+        cy = -2.975 if s["entrance"]=="portico" else -.97
+        if motif == "dial":
+            clock(m,0,cy,h,r)
+        else:
+            rod(m,(0,.29,h),(0,cy,h),1.16*r,"gold",24)
+            rod(m,(0,cy+.29,h),(0,cy-.074,h),1.056*r,"navy" if accent=="gold" else accent,24)
+            insignia(m,motif,0,cy-.116,h,r*.88)
+        if motif == "toys":
+            # A pair of red-coated wooden guards with epaulettes and tall black caps.
+            for sign in (-1,1):
+                x = sign*width*.429
+                for side in (-1,1):
+                    m.box(x+side*.224,-1.06,.033,.356,.48,1.238,"navy")
+                    m.box(x+side*.221,-1.16,.041,.397,.69,.234,"black")
+                    m.box(x+side*.516,-1.04,1.25,.217,.41,1.349,"red")
+                    m.box(x+side*.515,-1.03,2.471,.322,.54,.18,"gold")
+                m.box(x,-1.07,1.18,.869,.618,1.46,"red",.094)
+                m.box(x,-1.081,1.373,.902,.671,.14,"white")
+                lathe(m,x,-1.06,[(2.57,.321),(3.42,.395)],"sand",10)
+                lathe(m,x,-1.06,[(3.25,.529),(4.317,.55),(4.54,.31)],"black",12)
+                for k in range(4):
+                    rod(m,(x,-1.3,1.661+k*.256),(x,-1.46,1.661+k*.256),.056,"gold",8)
+                for side in (-1,1):
+                    rod(m,(x+.135*side,-1.35,3.01),(x+.135*side,-1.469,3.01),.049,"iron",8)
+    elif motif in ("awning","canopy","ribs"):
+        # A bowed canopy with radial ribs, striped valance and suspended tie rods.
+        span = min(width*.49, 5.76)
+        h = min(4.793,t*.743)
+        reach = 2.78
+        count = 14
+        for j in range(count):
+            a,b = (2*k/count-1 for k in (j,j+1))
+            x0,x1 = span*a,span*b
+            z0,z1 = h+.89*(1-a*a),h+.89*(1-b*b)
+            colour = ("cream" if j%2 else accent) if motif=="awning" else "sky"
+            slab_y(m,[(x0+.012,z0-.143),(x1-.012,z1-.143),(x1-.012,z1),(x0+.012,z0)],-reach,-.947,colour)
+            rod(m,(x0,.074,z0),(x0,-reach-.04,z0),.058,"bronze",6)
+            rod(m,(x0-.022,-reach-.064,z0-.096),(x1+.022,-reach-.064,z1-.096),.087,accent,7)
+            if motif == "awning":
+                m.box((x0+x1)*.5,-reach,(z0+z1)*.5-.385,x1-x0-.015,.087,.36,colour)
+        for side in (-1,1):
+            rod(m,(side*span,-.112,h+1.63),(side*span,-reach,h-.017),.061,"iron",6)
+            rod(m,(side*span,-.12,h-.029),(side*span,-reach-.123,h-.029),.102,accent,8)
+            for j in range(3):
+                x = side*span*(.18+j*.29)
+                lathe(m,x,-2.243,[(h-.46,.094),(h-.26,.196),(h-.075,.164)],"light")
+                rod(m,(x,-2.243,h-.23),(x,-2.243,h+.87),.044,"bronze")
+    elif motif == "bay":
+        for sign in (-1,1):
+            x = w*.31*sign
+            r = min(w*.125,1.94)
+            for k in range(1,s["levels"]):
+                dz = t/s["levels"]
+                z = k*dz
+                m.box(x,-.46,z+.09,2*r,1.81,dz-.156,"glass",.36,True)
+                m.box(x,-.424,z-.044,2*r+.21,2.057,.35,"sand",.392)
+                for side in (-1,1):
+                    m.box(x+side*r*.39,-1.342,z+.24,.114,.159,dz-.21,"cream")
+                    m.box(x+side*(r-.314),-1.302,z+.153,.159,.195,dz-.167,"cream")
+                m.box(x,-1.334,z+dz*.64,r*2-.64,.165,.094,"cream")
+            m.rectangular(x,-.544,[(t-.21,2*r+.26,2.24),(t+1.42,r*.41,.42)],"slate")
+    elif motif == "crane":
+        x = w*.287
+        rod(m,(x,-.95,t-3.21),(x,-.95,t+1.49),.159,"iron",8)
+        rod(m,(x,-.95,t-1.06),(x,-3.62,t+.94),.142,"bronze",6)
+        rod(m,(x,-.94,t+1.42),(x,-3.62,t+.928),.058,"iron",6)
+        rod(m,(x,-3.611,t+.896),(x,-3.611,t-1.681),.036,"black",6)
+        rod(m,(x-.17,-3.61,t+.929),(x+.17,-3.61,t+.929),.25,"iron",12)
+        for j in range(6):
+            a,b = (k*math.pi/4 for k in (j,j+1))
+            rod(m,(x,-3.831+.22*math.cos(a),t-1.69-.22*math.sin(a)),
+                (x,-3.831+.22*math.cos(b),t-1.69-.22*math.sin(b)),.058,"bronze",6)
+    elif motif == "fins":
+        count = min(20,s["bays"]+2)
+        for j in range(count):
+            x = (j+.5-count*.5)*(w-.67)/count
+            reach = .85+.33*math.cos(math.pi*2*j/count)
+            m.box(x,-reach*.46,4.52,.149,reach,t-4.161,"silver")
+            m.box(x,-reach,4.64,.155,.118,t-4.48,accent)
+            if not j%3:
+                rod(m,(x,-reach,4.593),(x,-.18,3.51),.091,"lead")
+    elif motif == "scroll":
+        for x in (-w*.33,0,w*.33):
+            span = min(w*.28,6.1)
+            for j in range(5):
+                size = span*(1-j*.176)
+                m.box(x,.087,t-.421+j*.639,size,.882,.696,s["wall"])
+                m.box(x,.076,t+.11+j*.639,size+.183,1.069,.173,"cream")
+            arch(m,x,-.421,t+.163,span*.256,1.85,.191,"glass")
+            lathe(m,x,0,[(t+2.84,.228),(t+3.39,.222),(t+3.52,.312),(t+3.85,.063)],"sand")
+    elif motif == "curve":
+        # Curved concrete screen and projecting drum on the Gorilla House.
+        r = min(5.65,w*.31)
+        for j in range(20):
+            a,b = (math.pi*k/20 for k in (j,j+1))
+            mark = len(m.verts)
+            h = (a+b)*.5
+            m.box(0,0,.17,r*.164,.226,3.97,"white" if j<8 else "glass")
+            m.box(0,-.11,.224,.073,.131,4.04,"iron")
+            m.box(0,0,4.146+.012*(j%2),r*.179,.681,.318,"cream")
+            turn(m,mark,r*math.cos(h),r*.52-r*math.sin(h),math.sin(h),math.cos(h))
+    elif motif == "rose":
+        # Polygonal stained-glass petals with individual stone surrounds.
+        z = t*.68 if s["entrance"]=="rose" else t+.34
+        size = min(w*.144,t*.189)
+        rod(m,(0,.37,z),(0,-1.123,z),size,"navy",32)
+        for j in range(12):
+            a = j*math.pi/6
+            cx = math.cos(a)*size*.626
+            cz = z+math.sin(a)*size*.626
+            rod(m,(cx,-1.1,cz),(cx,-1.188,cz),size*.156,"cream",10)
+            rod(m,(cx,-1.13,cz),(cx,-1.212,cz),size*.114,("red","sky","gold")[j%3],10)
+            rod(m,(0,-1.161,z),(cx*.77,-1.173,z+(cz-z)*.77),.048,"sand",6)
+        rod(m,(0,-1.117,z),(0,-1.237,z),size*.23,"gold",16)
+
+
+def quadrant_bay(m, w, t, accent, central, shop, column):
+    # Two upper storeys behind a giant Ionic order, with the fourth above the entablature.
+    m.box(0,-.156,.02,w-.081,.55,5.27,accent)
+    m.box(0,-.38,.31,w-.59,.31,4.19,"glass",sheen=True)
+    for side in (-1,1):
+        m.box(side*w*.233,-.541,.28,.079,.123,4.35,"bronze")
+        m.box(side*(w*.5-.293),-.432,.106+.018*side,.286,.67,4.78,"iron")
+    for side in (-1,1):
+        m.box(side*.094,-.586,.264,.079,.14,3.341,"bronze")
+        m.box(side*.239,-.605,1.097,.057,.232,.82,"gold")
+        x = side*(w*.5-.538)
+        m.box(x,-.422,.14,.445,.914,.425,"bronze")
+        m.box(x,-.411,4.471,.47,.861,.193,"gold")
+        lathe(m,x,-.894,[(3.58,.093),(3.698,.152),(4.135,.192)],"light",6)
+        lathe(m,x,-.894,[(4.116,.201),(4.205,.216),(4.413,.057)],"iron",6)
+    m.box(0,-.51,3.52,w-.284,.192,.116,"gold")
+    m.box(0,-.38,4.61,w-.052,.607,.973,accent)
+    if shop:
+        inscription(m,shop,w*.865,-.693,5.079,"gold",font="sans",cap=.51)
+    for z,h in ((5.61,.351),(10.018,.176),(14.102,.419),(14.684,.283),(t-1.314,.318)):
+        m.box(0,-.134,z,w-.063,1.189,h,"cream")
+    for j,z in enumerate((6.23,10.574,15.315)):
+        h = 3.174 if j<2 else 2.614
+        span = min(w*.548,2.52)
+        m.box(0,-.113,z-.171,span+.419,.53,h+.423,"cream")
+        m.box(0,-.296,z,span,.281,h,"glass" if j!=1 else "blue",sheen=True)
+        for k in (-1,0,1):
+            m.box(k*span*.248,-.438,z+.035,.046,.097,h-.047,"bronze")
+        for k in range(1,4):
+            m.box(0,-.473,z+k*h*.25,span-.046,.085,.067,"cream")
+        m.box(0,-.334,z-.244,span+.54,.744,.229,"sand")
+        if not j:
+            rail(m,0,-.417,z-.071,span+.517,1.1,"bronze")
+        if j==1 and central:
+            pediment(m,0,-.61,z+h+.014,span+.418,.439)
+    if column:
+        x = -w*.5
+        lathe(m,x,-.613,[(5.67,.617),(6.03,.645),(6.169,.533),(6.39,.464),
+                         (9.031,.468),(13.11,.389),(13.25,.479),(13.421,.512)],"limestone",14)
+        for j in range(7):
+            a = j*math.pi/8+math.pi/8
+            rod(m,(x+.445*math.cos(a),-.613-.445*math.sin(a),6.47),
+                (x+.379*math.cos(a),-.613-.379*math.sin(a),13.151),.044,"cream",5)
+        for side in (-1,1):
+            cx = x+side*.419
+            for r,cy,colour in ((.29,-1.138,"cream"),(.197,-1.161,"sand"),(.095,-1.194,"limestone")):
+                rod(m,(cx,-.51-r,13.596),(cx,cy,13.596),r,colour,12)
+        m.box(x,-.524,13.491,1.292,1.031,.713,"cream")
+        m.box(x,-.501,14.014,1.41,1.276,.218,"sand")
+    if central:
+        m.box(0,.222,t-.626,2.703,2.014,3.65,"cream")
+        m.box(0,-.713,t+.16,1.791,.369,2.312,"navy")
+        for side in (-1,1):
+            m.box(side*1.1,-.751,t+.082,.273,.662,2.644,"limestone")
+            rod(m,(side*1.68,-.923,t+2.631),(side*.344,-.923,t+3.283),.162,"cream",6)
+        m.box(0,-.928,t+.187,.103,.115,2.391,"cream")
+        m.box(0,-.936,t+1.477,1.844,.128,.134,"cream")
+        lathe(m,0,-.494,[(t+2.82,.208),(t+3.16,.212),(t+3.41,.381),(t+3.85,.182),(t+4.02,.235)],"sand",10)
+
+
+def quadrant(m, s):
+    # Each surveyed quadrant starts with six chords across the concave corner.
+    p, t = s["outline"], s["eaves"]
+    prism(m,p,-1.51,t,"limestone")
+    solid(m,[[(x*f,y*f,t+z) for x,y in p] for z,f in ((-.47,1),(3.22,.94),(5.17,.79))],"slate")
+    for i,(a,b) in enumerate(zip(p,p[1:]+p[:1])):
+        w = math.dist(a,b)
+        u,v = (b[0]-a[0])/w,(b[1]-a[1])/w
+        mark = len(m.verts)
+        if i<6:
+            # Slightly stagger the courses where their returns meet on the inside curve.
+            for z,d,h,colour in ((.103,.64,.369,"flint"),(5.423,1.46,.467,"sand"),
+                                 (14.393,1.59,.446,"limestone"),(t-.491,1.932,.621,"cream")):
+                m.box(0,-.224,z+i*.006,w+.48,d,h,colour)
+        elif i in (6,len(p)-1):
+            count = max(1,round(w/4.33))
+            pitch = w/count
+            for j in range(count):
+                k = j if i==6 else count-1-j
+                first = len(m.verts)
+                if k<3:
+                    quadrant_bay(m,pitch,t,s["accent"],k==1,"",k>0)
+                else:
+                    m.box(0,-.166,.17,pitch-.093,.55,5.374,s["accent"])
+                    m.box(0,-.438,.41,pitch-.586,.233,3.93,"glass",sheen=True)
+                    m.box(0,-.461,4.641,pitch-.147,.167,.139,"gold")
+                    for side in (-1,1):
+                        m.box(side*pitch*.168,-.566,.43,.094,.141,3.878,"bronze")
+                        m.box(side*(pitch*.5-.178),-.334,.219,.303,.625,5.274,"iron")
+                    for level,z in enumerate((6.23,10.574,15.315)):
+                        h = 2.614 if level==2 else 3.174
+                        m.box(0,-.117,z-.132,pitch*.721,.398,h+.327,"cream")
+                        m.box(0,-.244,z,pitch*.608,.318,h,"blue" if j%3 else "glass",sheen=True)
+                        m.box(0,-.391,z+.037,.122,.155,h-.067,"cream")
+                        for fraction in (.37,.69):
+                            m.box(0,-.422,z+fraction*h,pitch*.611,.098,.085,"limestone")
+                        m.box(0,-.252,z-.263,pitch*.747,.674,.228,"sand")
+                    for z in (5.603,14.136,t-.495):
+                        m.box(0,-.226,z,pitch-.036,1.062,.382,"cream")
+                    if k >= count-3:
+                        m.box(-pitch*.5,-.337,5.74,.64,.81,8.65,"cream")
+                        m.box(-pitch*.5,-.437,13.746,.942,.968,.482,"sand")
+                        pediment(m,0,-.537,9.53,pitch*.74,.615)
+                    if k%2 or k>=count-3:
+                        m.box(0,1.142,t-.251,1.647,2.95,2.469,"lead")
+                        m.box(0,-.287,t+.171,1.238,.273,1.767,"navy")
+                        m.box(0,-.39,t+.193,.09,.166,1.721,"cream")
+                        pediment(m,0,-.354,t+2.121,1.798,.513)
+                turn(m,first,(j+.5)*pitch-w*.5,0,1,0)
+            span = min(3,count)*pitch
+            cx = (w-span)*(-.5 if i==6 else .5)
+            m.rectangular(cx,3.44,[(t-.37,span,7.5),(t+4.672,span-.925,6.023),
+                                   (t+6.031,span-2.241,4.313)],"slate")
+            m.box(cx,3.44,t+5.954,span-1.891,4.456,.269,"lead")
+            if count>=8:
+                end = (w-span)*(.5 if i==6 else -.5)
+                m.rectangular(end,4,[(t-.164,span,8.136),(t+4.35,span-1.8,6.27),
+                                     (t+5.636,span-3.43,4.051)],"slate")
+                for side in (-1,1):
+                    x = end+side*span*.343
+                    m.box(x,4,t+2.719,1.467,1.178,3.329,"limestone")
+                    m.box(x,4,t+5.871,1.562,1.29,.317,"sand")
+                    for n in (-1,0,1):
+                        lathe(m,x+n*.434,4,[(t+6.12,.139),(t+6.752,.153),(t+6.875,.194)],"clay")
+            for side in (-1,1):
+                x = cx+side*span*.312
+                m.box(x,.621,t+.35,1.673,1.88,2.206,"lead")
+                m.box(x,-.298,t+.611,1.233,.177,1.681,"glass")
+                m.box(x,-.394,t+.68,.081,.107,1.548,"cream")
+                pediment(m,x,-.378,t+2.38,1.934,.45)
+        elif w>3.2:
+            for j in range(max(1,int(w/4.13))):
+                x = (j+.5)*w/max(1,int(w/4.13))-w*.5
+                for k in range(4):
+                    m.box(x,-.061,k*4.63+.877,1.962,.266,3.092,"blue" if k else s["accent"])
+                    m.box(x,-.178,k*4.63+.762,2.273,.425,.163,"cream")
+        turn(m,mark,(a[0]+b[0])*.5,(a[1]+b[1])*.5,u,v)
+    words = s["lettering"].split()
+    for j in range(3):
+        a,b = p[2*j],p[2*j+2]
+        w = math.dist(a,b)
+        mark = len(m.verts)
+        text = words[j] if len(words)==3 else s["lettering"] if j==1 else ""
+        quadrant_bay(m,w,t,s["accent"],j==1,text,True)
+        if j==2:
+            # A terminal column where the second return starts.
+            lathe(m,w*.5,-.593,[(5.654,.629),(6.116,.614),(6.364,.453),(13.264,.411),
+                                (13.491,.636),(14.124,.651)],"cream",12)
+        turn(m,mark,(a[0]+b[0])*.5,(a[1]+b[1])*.5,(b[0]-a[0])/w,(b[1]-a[1])/w)
+
+
 def model(name, s):
     m = KitMesh()
-    outline = s["outline"]
-    prism(m, outline, -1.47, s["eaves"], s["wall"])
-    roofs(m, name, s)
-    for i, (a,b) in enumerate(zip(outline, outline[1:]+outline[:1])):
-        w = math.dist(a,b)
-        if w < 2.7:
-            continue
-        start = len(m.verts)
-        elevation(m, s, w, i)
-        if not i:
-            first = len(m.verts)
-            entrance(m, name, s, w)
-            street_fittings(m, name, s, w)
-            if name == "the-cumberland-hotel":
-                # Leave the inset Marble Arch station entrance clear.
-                turn(m, first, 15.65, 0, 1, 0)
-        turn(m, start, (a[0]+b[0])/2, (a[1]+b[1])/2, (b[0]-a[0])/w, (b[1]-a[1])/w)
+    if s["kind"] == "quadrant":
+        quadrant(m,s)
+    else:
+        outline = s["outline"]
+        prism(m, outline, -1.47, s["eaves"], s["wall"])
+        roofs(m, name, s)
+        for i, (a,b) in enumerate(zip(outline, outline[1:]+outline[:1])):
+            w = math.dist(a,b)
+            if w < 2.7:
+                continue
+            start = len(m.verts)
+            elevation(m, s, w, i)
+            if not i:
+                first = len(m.verts)
+                entrance(m, name, s, w)
+                street_fittings(m, name, s, w)
+                if "detail" in s:
+                    street_detail(m, s, w)
+                if name == "the-cumberland-hotel":
+                    # Leave the inset Marble Arch station entrance clear.
+                    turn(m, first, 15.65, 0, 1, 0)
+            turn(m, start, (a[0]+b[0])/2, (a[1]+b[1])/2, (b[0]-a[0])/w, (b[1]-a[1])/w)
     if "entranceRise" in s:
         seat_entrance(m, {"ground": 0, "eaves": s["eaves"]}, s["entranceRise"])
     m.verts = [(x, y, z+s["ground"]) for x,y,z in m.verts]

@@ -95,10 +95,10 @@ OWNER_PINS = {
 def test_five_presets_follow_legal_roads_in_order(graph, routes):
     expected = {
         "regents-park-outer-circle": (True, 4447, ["outer-circle-1", "outer-circle-2", "outer-circle-3"]),
-        "richmond-park-loop": (True, 10844, ["sawyer-s-hill-b", "the-tamsin-trail", "dark-hill", "queens-road-b"]),
+        "richmond-park-loop": (True, 10894, ["sawyer-s-hill-b", "the-tamsin-trail", "the-tamsin-trail~2", "dark-hill", "queens-road-b"]),
         "west-london-city": (False, 15755, ["ealing-broadway", "acton-high-street", "uxbridge-road-east",
                                           "bayswater-road", "oxford-circus", "high-holborn", "cheapside", "mansion-house-street"]),
-        "waterloo-oxford-circus": (False, 3388, ["york-road-b", "westminster-bridge", "whitehall", "trafalgar-south",
+        "waterloo-oxford-circus": (False, 3396, ["york-road-b", "westminster-bridge", "whitehall", "trafalgar-south",
                                                 "regent-street", "regent-street~3"]),
         "canary-wharf-hyde-park": (False, 12824, ["canada-square", "tower-hill", "lower-thames-street", "blackfriars-underpass",
                                                  "victoria-embankment", "bridge-street", "spur-road", "constitution-hill",
@@ -120,6 +120,21 @@ def test_old_survey_pins_stay_on_the_designer_network(graph, rid):
     for lat, lon in OWNER_PINS[rid]:
         e, n = wgs84_to_bng(lat, lon)
         assert min(line.distance(Point(e, n)) for line in roads) <= 40, (rid, lat, lon)
+
+
+@pytest.mark.parametrize("stem, end, west, east", [
+    ("farringdon-street", "from", "holborn-viaduct", "holborn-viaduct~2"),
+    ("lombard-street", "from", "mansion-house-street", "cornhill"),
+    ("shaftesbury-avenue-b", "to", "new-oxford-street", "new-oxford-street~2"),
+    ("grosvenor-road", "from", "chelsea-bridge-road", "chelsea-bridge"),
+    ("priory-lane", "from", "the-tamsin-trail", "the-tamsin-trail~2"),
+])
+def test_connected_t_junctions(graph, stem, end, west, east):
+    by = {e["id"]: e for e in graph["edges"]}
+    node = by[stem][end]
+    assert by[west]["to"] == node == by[east]["from"]
+    assert {k for k, e in by.items() if node in (e["from"], e["to"])} == {stem, west, east}
+    assert next(n for n in graph["nodes"] if n["id"] == node)["uTurn"]
 
 
 def test_station_junctions_and_arch_passage(graph):
@@ -191,7 +206,8 @@ def test_terrain_meets_the_road_heights(graph, index):
                          json.loads(rs.read_text(encoding="utf-8"))["decks"]]) if rs.exists() else Polygon()
     for e in graph["edges"]:
         ridden = e["id"].split("~")[0] not in own   # the rides cross bridges over land too (Holborn Viaduct): the ground under is the bank's
-        for q in e["points"][::10]:
+        # Check the entire approach where the southern arc overlaps Whitehall.
+        for q in e["points"][::1 if e["id"] == "whitehall" else 10]:
             deck = ridden or decks.contains(Point(q["e"], q["n"]))
             c = next(c for c in index["chunks"] if c["e0"] <= q["e"] < c["e1"] and c["n0"] <= q["n"] < c["n1"])
             if c["id"] not in grids:
@@ -304,6 +320,8 @@ def test_clockwise_islands_and_west_end_links(graph):
             end = cursor["to" if cursor["roundaboutDir"] == 1 else "from"]
             cursor, = [e for e in rings.values() if e["from" if e["roundaboutDir"] == 1 else "to"] == end]
         assert cursor["id"] == start and network.signed_area(points) < -1500
+        if start == "trafalgar-square":
+            assert all(23.5 < math.dist(point, (530036.74, 180375.39)) < 24.2 for point in points)
     for chain in (["bayswater-marble-arch", "-oxford-street", "oxford-selfridges", "oxford-circus", "oxford-street-b"],
                   ["piccadilly-east", "piccadilly-circus", "coventry-street"]):
         pts = []

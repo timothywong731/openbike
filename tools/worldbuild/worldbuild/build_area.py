@@ -258,9 +258,12 @@ def network_roads(area, cfg):
         moved = [r["id"] for r in roads if r["line"] != plan.base[r["id"]]]
         if moved:
             raise RuntimeError(f"the rides were routed on other centrelines of {moved}: the OSM caches disagree")
-        roads += [r for r in plan.roads if r["id"] not in cfg["network"].get("unrideable", [])]
+        roads += [dict(r) for r in plan.roads if r["id"] not in cfg["network"].get("unrideable", [])]
     for link in network.centrelines(lines, cfg.get("links", [])):
         roads.append({**link, "routed": True, "parking": False})
+    if area == "london_p1":
+        from . import london_junctions
+        london_junctions.connect(roads, plan.uturns)
     return osm, lines, roads, plan
 
 
@@ -323,7 +326,8 @@ def _build_network(area, cfg, out):
         "index": chunks.index({"elements": with_borough["elements"] + greenery["elements"]}),   # + the greens MAIN_QUERY leaves out and the rows' trees
         "dtm": dtm, "dsm": dsm, "water": water, "pads": held, "walls": walls,
         "burn": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges)],
-        "underpasses": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges) if e["id"] == "blackfriars-underpass"
+        # The south arc overlaps the lower Whitehall approach just before the junction.
+        "lower_roads": [(p, e["widthM"], LineString(p).bounds) for p, e in zip(xyz, edges) if e["id"] in ("blackfriars-underpass", "whitehall")
                         or e["roadName"] in {"Upper Thames Street", "Lower Thames Street"}],
         "loops": [r["line"] for r in roads if r.get("closed")], "overrides": cfg.get("style_overrides", []),
         "road_buf": chunks.corridor(centres), "edges": centres,

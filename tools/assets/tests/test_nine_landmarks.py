@@ -35,7 +35,7 @@ SURVEY = {
     "churchill-quay": (537852, 180222, 11.94),
     "cabot-fountain": (537313, 180339, 17.61),
     # 1.6.2 bridges: the tops of the towers' gilt galleons (the LiDAR's tower tops are 16.1-16.6 m over the deck)
-    "chelsea-bridge": (528568.145, 177789.165, 28.75),
+    "chelsea-bridge": (528568.145, 177789.165, 28.87),
     "london-bridge": (532806, 180521, 16.26),   # its parapets' coping at the crown
     "pavilion-of-the-fountains": (526703.3, 180690.9, 28.54),
     "italian-gardens-fountains": (526710.8, 180646.2, 18.36),

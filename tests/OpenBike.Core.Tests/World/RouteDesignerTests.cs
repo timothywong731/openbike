@@ -9,6 +9,18 @@ public class RouteDesignerTests
         NetworkCursorTests.Graph().Replace("\"id\":\"ab\"", "\"id\":\"ab\",\"roundaboutDir\":1"),
         NetworkCursorTests.Routes));
 
+    [Theory]
+    [InlineData("holborn-viaduct")]
+    [InlineData("new-oxford-street")]
+    [InlineData("the-tamsin-trail")]
+    public void SavedRoundTripKeepsBothHalvesInTravelOrder(string road)
+    {
+        var old = new NetworkRoute("custom-1", "Return", [new(road, 1), new(road, -1)]);
+        var current = old.ForLondon181();
+        Assert.Equal([new(road, 1), new(road + "~2", 1), new(road + "~2", -1), new(road, -1)], current.Segments);
+        Assert.Same(current, current.ForLondon181());
+    }
+
     [Fact]
     public void WaypointsChooseLegalConnectionsAndUndoAsOneEdit()
     {
@@ -37,7 +49,9 @@ public class RouteDesignerTests
         var d = new RouteDesigner(graph);
         Assert.True(d.Connect("G"));
         Assert.True(d.Connect("B"));
-        var json = JsonSerializer.Serialize(d.Route("custom-1", "Down Park Road"));
+        var route = d.Route("custom-1", "Down Park Road");
+        Assert.Same(route, route.ForLondon181());
+        var json = JsonSerializer.Serialize(route);
         var plan = graph.Plan(JsonSerializer.Deserialize<NetworkRoute>(json)!);
         var track = RouteTrack.Build(graph, plan);
         Assert.False(plan.Loop);

@@ -211,7 +211,7 @@ name = "Charing Cross"
 osm_names = ["Charing Cross"]
 highways = ["primary"]    # the Charing Cross gyratory's north side, along Trafalgar Square, to the Strand exit
 from = [530015, 180366]
-to = [530034, 180399]     # dead end: riders turn back here (uturn)
+to = [530034, 180399]     # north side of the clockwise circle
 width_m = 9.0
 parking = false
 
@@ -406,8 +406,8 @@ path = [
   "acton-high-street~3", "the-vale", "uxbridge-road-east", "uxbridge-road-east~2", "uxbridge-road-east~3",
   "holland-park-roundabout", "holland-park-avenue", "notting-hill-gate", "bayswater-road", "bayswater-east",
   "bayswater-marble-arch", "-oxford-street", "oxford-selfridges", "oxford-circus", "oxford-street-b",
-  "new-oxford-street", "bloomsbury-way", "vernon-place", "theobalds-road", "drake-street", "red-lion-square",
-  "procter-street", "high-holborn", "holborn", "holborn-viaduct", "newgate-street", "cheapside", "poultry", "mansion-house-street",
+  "new-oxford-street", "new-oxford-street~2", "bloomsbury-way", "vernon-place", "theobalds-road", "drake-street", "red-lion-square",
+  "procter-street", "high-holborn", "holborn", "holborn-viaduct", "holborn-viaduct~2", "newgate-street", "cheapside", "poultry", "mansion-house-street",
 ]
 
 [[routes]]
@@ -436,7 +436,7 @@ path = [
 id = "richmond-park-loop"
 name = "Richmond Park Loop"
 loop = true
-path = ["sawyer-s-hill-b", "the-tamsin-trail", "broomfield-hill", "dark-hill", "queen-s-road", "queens-road", "-queens-road-b"]
+path = ["sawyer-s-hill-b", "the-tamsin-trail", "the-tamsin-trail~2", "broomfield-hill", "dark-hill", "queen-s-road", "queens-road", "-queens-road-b"]
 
 # The nine London rides (owner request, wave J). Each is routed on bicycle-legal OSM ways through its pins (lat, lon; worldbuild/rides.py):
 # the owner's pins, then hints (marked) that pick the street or bridge the owner described; a third value names the street a pin
