@@ -73,12 +73,7 @@ def test_edges_are_2m_dense_and_gentle(graph):
             assert np.abs(a[5:, 2] - a[:-5, 2]).max() / 10 < limit, e["id"]
 
 
-# W2 part B: the new rides, their length range in metres, and the owner's pins (lat, lon) each must pass within 40 m.
-NEW_RIDES = {"palace-limehouse": (16000, 24000), "palace-tottenham-court-road": (5000, 9500), "chelsea-bridge-palace": (9000, 16000),
-             "acton-kew-bridge": (7000, 12000), "acton-hammersmith": (11000, 18000),
-             # 1.6.2
-             "chelsea-bridge-westminster": (6000, 11000), "chelsea-bridge-knightsbridge": (3500, 7500), "south-bank-bank": (4000, 9000),
-             "blackfriars-underpass": (7900, 8200), "blackfriars-tower-hill": (8700, 8900)}
+# Former presets remain available as roads for roam and the designer.
 OWNER_PINS = {
     "palace-limehouse": [(51.5020481, -0.1401028), (51.5010008, -0.1242413), (51.5094137, -0.0740904), (51.5096783, -0.0369437)],
     "palace-tottenham-court-road": [(51.5019628, -0.1400951), (51.5013187, -0.1298613), (51.5112474, -0.1284045), (51.5164681, -0.1304009)],
@@ -97,137 +92,47 @@ OWNER_PINS = {
 }
 
 
-def test_routes_are_closed_loops_of_legal_turns_with_sane_lengths(graph, routes):
-    assert isinstance(routes, list)
-    by = {r["id"]: r for r in routes}
-    assert set(by) == {"regents-park-outer-circle", "hyde-park-loop", "regents-hyde-park",
-                       "hyde-park-corner-charing-cross", "ealing-broadway-trafalgar-square", "trafalgar-three-parks",
-                       "canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond", "barnes",
-                       "albert-bridge", "inner-circle"} | set(NEW_RIDES)
-    for r in routes:
-        assert r["loop"] is True
-        network.check_route(r, graph["nodes"], graph["edges"])
-    assert 4300 <= by["regents-park-outer-circle"]["lengthM"] <= 4600
-    assert 4000 <= by["hyde-park-loop"]["lengthM"] <= 5000
-    assert by["regents-hyde-park"]["lengthM"] > by["regents-park-outer-circle"]["lengthM"] + by["hyde-park-loop"]["lengthM"]
-    for rid in ("canary-wharf", "royal-exchange", "blackfriars", "tower-bridge", "albert-hall", "richmond", "barnes", "albert-bridge",
-                "inner-circle"):
-        assert 9000 < by[rid]["lengthM"] < 30000, rid
+def test_five_presets_follow_legal_roads_in_order(graph, routes):
+    expected = {
+        "regents-park-outer-circle": (True, 4447, ["outer-circle-1", "outer-circle-2", "outer-circle-3"]),
+        "richmond-park-loop": (True, 10844, ["sawyer-s-hill-b", "the-tamsin-trail", "dark-hill", "queens-road-b"]),
+        "west-london-city": (False, 15755, ["ealing-broadway", "acton-high-street", "uxbridge-road-east",
+                                          "bayswater-road", "oxford-circus", "high-holborn", "cheapside", "mansion-house-street"]),
+        "waterloo-oxford-circus": (False, 3388, ["york-road-b", "westminster-bridge", "whitehall", "trafalgar-south",
+                                                "regent-street", "regent-street~3"]),
+        "canary-wharf-hyde-park": (False, 12824, ["canada-square", "tower-hill", "lower-thames-street", "blackfriars-underpass",
+                                                 "victoria-embankment", "bridge-street", "spur-road", "constitution-hill",
+                                                 "wellington-arch~2", "south-carriage-drive-1"]),
+    }
+    assert len(routes) == 5 and {r["id"] for r in routes} == set(expected)
+    for route in routes:
+        loop, metres, via = expected[route["id"]]
+        assert route["loop"] is loop and abs(route["lengthM"]-metres) < 50
+        network.check_route(route, graph["nodes"], graph["edges"])
+        ids = [s["edge"] for s in route["segments"]]
+        assert ids[0] == via[0] and ids[-1] == via[-1]
+        assert [k for k in ids if k in via] == via
 
 
-@pytest.mark.parametrize("rid", NEW_RIDES)
-def test_the_new_rides_are_loops_of_sane_length_through_the_owners_pins(graph, routes, rid):
-    lo, hi = NEW_RIDES[rid]
-    r = {r["id"]: r for r in routes}[rid]
-    pts = {e["id"]: [(p["e"], p["n"]) for p in e["points"]] for e in graph["edges"]}
-    assert r["loop"] is True and lo <= r["lengthM"] <= hi, (rid, r["lengthM"])
-    line = LineString([q for s in r["segments"] for q in pts[s["edge"]][::s["dir"]]])
+@pytest.mark.parametrize("rid", OWNER_PINS)
+def test_old_survey_pins_stay_on_the_designer_network(graph, rid):
+    roads = [_line(edge) for edge in graph["edges"]]
     for lat, lon in OWNER_PINS[rid]:
         e, n = wgs84_to_bng(lat, lon)
-        assert line.distance(Point(e, n)) <= 40, (rid, lat, lon)
+        assert min(line.distance(Point(e, n)) for line in roads) <= 40, (rid, lat, lon)
 
 
-@pytest.mark.parametrize("rid", ["acton-kew-bridge", "acton-hammersmith"])
-def test_the_acton_rides_join_the_ealing_ride_at_acton(graph, routes, rid):
-    edges = {e["id"]: e for e in graph["edges"]}
-    r = {r["id"]: r for r in routes}[rid]
-    nodes = {n for s in r["segments"] for n in (edges[s["edge"]]["from"], edges[s["edge"]]["to"])}
-    acton = {n for e in graph["edges"] if e["id"].split("~")[0] == "acton-high-street" for n in (e["from"], e["to"])}
-    assert nodes & acton, rid
-
-
-@pytest.mark.parametrize("rid, street", [("palace-tottenham-court-road", "birdcage-walk"), ("chelsea-bridge-palace", "buckingham-gate")])
-def test_the_palace_rides_ride_the_streets_the_owner_named(routes, rid, street):
-    r = {r["id"]: r for r in routes}[rid]
-    assert any(re.fullmatch(street + r"(-[b-z])?(~\d+)?", s["edge"]) for s in r["segments"]), rid
-
-
-@pytest.mark.parametrize("rid", ["palace-limehouse", "palace-tottenham-court-road", "chelsea-bridge-palace"])
-def test_the_palace_rides_pass_the_victoria_memorial(graph, routes, rid):
-    edges = {e["id"]: e["points"] for e in graph["edges"]}
-    r = {r["id"]: r for r in routes}[rid]
-    points = np.array([(q["e"], q["n"]) for s in r["segments"] for q in edges[s["edge"]]])
-    assert np.linalg.norm(points - (529157.1, 179739.2), axis=1).min() <= 60, rid
-
-
-# 1.6.2: the streets the owner's directions name, in the order the ride takes them on its way out (graph.json roadName). south-bank-bank
-# crosses Blackfriars Road at the owner's second pin, where Stamford Street runs on as Southwark Street.
-OWNER_STREETS = {
-    "chelsea-bridge-westminster": ["Grosvenor Road", "Millbank", "Parliament Square", "Victoria Street"],
-    "chelsea-bridge-knightsbridge": ["Chelsea Bridge", "Chelsea Bridge Road", "Lower Sloane Street", "Sloane Square", "Sloane Street"],
-    "south-bank-bank": ["Stamford Street", "Southwark Street", "Borough High Street", "London Bridge",
-                        "King William Street"],
-    "blackfriars-tower-hill": ["Blackfriars Underpass", "Castle Baynard Street", "Upper Thames Street", "Lower Thames Street",
-                               "Byward Street", "Tower Hill", "Shorter Street"],
-    "blackfriars-underpass": ["Victoria Embankment", "Blackfriars Underpass", "Castle Baynard Street", "Cannon Street", "London Bridge"],
-}
-
-
-@pytest.mark.parametrize("rid", OWNER_STREETS)
-def test_rides_take_the_owners_streets_in_order(graph, routes, rid):
-    names = {e["id"]: e["roadName"] for e in graph["edges"]}
-    r = {r["id"]: r for r in routes}[rid]
-    ridden = [names[s["edge"]] for s in r["segments"]]
-    ridden = ridden[:len(ridden) // 2 + 1]   # out and back: the way out
-    at = -1
-    for street in OWNER_STREETS[rid]:
-        assert street in ridden[at + 1:], (rid, street, ridden)
-        at = ridden.index(street, at + 1)
-
-
-def test_victoria_street_runs_on_past_the_station_to_a_junction(graph, routes):
-    """1.6.3 (owner): chelsea-bridge-westminster turned back at a dead end on Victoria Street in front of the station, 95 m short of
-    Buckingham Palace Road. It now runs on up Buckingham Palace Road to chelsea-bridge-palace's Victoria Square junction and turns there."""
-    nodes = {n["id"]: (n["e"], n["n"]) for n in graph["nodes"]}
-    ends = {}
-    for e in graph["edges"]:
-        for k in (e["from"], e["to"]):
-            ends.setdefault(k, []).append(e["roadName"])
-    assert not [k for k, v in ends.items() if len(v) == 1 and math.dist(nodes[k], (528930, 179160)) < 100]   # no dead end by the station
-    hub = min(nodes, key=lambda k: math.dist(nodes[k], (528914, 179248)))
-    assert math.dist(nodes[hub], (528914, 179248)) < 10
-    assert sorted(ends[hub]) == ["Buckingham Palace Road", "Buckingham Palace Road", "Victoria Square"]
-    edges = {e["id"]: e for e in graph["edges"]}
-    r = {r["id"]: r for r in routes}["chelsea-bridge-westminster"]
-    # Parliament Square uses different arcs on the outward and return legs.
-    turn, = (a for a, b in zip(r["segments"], r["segments"][1:]) if a["edge"] == b["edge"] and a["dir"] == -b["dir"])
-    assert (edges[turn["edge"]]["to"] if turn["dir"] == 1 else edges[turn["edge"]]["from"]) == hub
-
-
-def test_the_nine_rides_pass_the_owners_places(graph, routes):
-    # A point on each ride the owner named (BNG, metres): it passes within the tolerance.
-    stops = {"canary-wharf": [(530060, 180440, 40), (533596, 180720, 40), (537600, 180250, 150)],     # Strand, Tower Hill, Canary Wharf
-             "royal-exchange": [(528530, 179930, 60), (532800, 181130, 60), (530200, 179700, 80), (529584, 179647, 40)],   # Wellington Arch, Bank, Parliament, Birdcage Walk
-             "blackfriars": [(530370, 179720, 60), (531600, 180600, 60)],                                # Westminster Bridge, Blackfriars Bridge
-             "tower-bridge": [(532900, 180200, 120), (533700, 180350, 80)],                               # London Bridge station, Tower Bridge
-             "albert-hall": [(519724, 180231, 40), (522700, 178500, 120), (526600, 179600, 80)],        # Acton, Hammersmith, Royal Albert Hall
-             "richmond": [(520500, 172000, 80), (517900, 175100, 120), (519003, 177819, 30)],            # Broomfield Hill, Richmond, Kew Bridge
-             "barnes": [(521900, 176500, 150), (522900, 177900, 60), (523342, 179853, 30)],            # Barnes, Hammersmith Bridge, Shepherd's Bush
-             "albert-bridge": [(524000, 175500, 120), (527403, 177505, 30), (526828, 179000, 60)],    # Putney, Albert Bridge, Natural History Museum
-             "inner-circle": [(530141, 180083, 30), (530800, 180450, 60), (528300, 182600, 120)]}       # Whitehall, Waterloo Bridge, Inner Circle
-    edges = {e["id"]: e["points"] for e in graph["edges"]}
-    for r in routes:
-        if r["id"] not in stops:
-            continue
-        points = np.array([(q["e"], q["n"]) for s in r["segments"] for q in edges[s["edge"]][::s["dir"]]])
-        for east, north, tolerance in stops[r["id"]]:
-            assert np.linalg.norm(points - (east, north), axis=1).min() <= tolerance, (r["id"], east, north)
-
-
-def test_three_parks_passes_the_requested_stops_in_order(graph, routes):
-    # The nearest through ride at the Serpentine is on Rotten Row. Cumberland Gate
-    # occurs twice, so each search starts after the previous stop.
-    stops = [(530013, 180374, 10), (528776, 182136, 5), (528471, 183536, 5), (527819, 182299, 5),
-             (527895, 180980, 26), (527211, 180154, 5), (527804, 179969, 67), (526605, 179947, 5),
-             (525878, 180509, 5), (527826, 180898, 12)]
-    route = next(r for r in routes if r["id"] == "trafalgar-three-parks")
-    assert 19000 < route["lengthM"] < 19200
-    edges = {e["id"]: e["points"] for e in graph["edges"]}
-    points = np.array([(q["e"], q["n"]) for s in route["segments"] for q in edges[s["edge"]][::s["dir"]]])
-    for east, north, tolerance in stops:
-        distance = np.linalg.norm(points - (east, north), axis=1)
-        assert distance.min() <= tolerance, (east, north)
-        points = points[distance.argmin() + 1:]
+def test_station_junctions_and_arch_passage(graph):
+    by = {e["id"]: e for e in graph["edges"]}
+    assert not by.keys() & {"shortlands", "talgarth-road", "grosvenor-gardens", "victoria-square", "beeston-place"}
+    node = by["victoria-street"]["to"]
+    assert sorted(e["roadName"] for e in by.values() if node in (e["from"], e["to"])) == [
+        "Buckingham Palace Road", "Buckingham Palace Road", "Victoria Street"]
+    assert by["hammersmith-east"]["from"] == by["butterwick"]["from"]
+    assert by["hammersmith-east"]["to"] == by["hammersmith-road-b"]["from"]
+    assert by["well-north"]["from"] == by["wellington-arch"]["to"] == by["wellington-arch~2"]["from"]
+    assert by["well-south"]["from"] == by["wellington-arch~2"]["to"] == by["constitution-hill"]["from"]
+    assert not by["wellington-arch~2"].get("roundaboutDir")
 
 
 def test_inferred_roof_runs_are_clear_of_mapped_buildings_and_each_other(index):
@@ -354,8 +259,8 @@ def test_oncoming_lanes_cover_every_car_edge_and_none_on_cycle_tracks(graph, ind
         else:
             assert got == 0 and not bays, e["id"]
     own = configured()   # the rides' car-free roads are the cycle tracks they take (CS3 on the Embankment, CS6 on Blackfriars Bridge)
-    assert {e["id"] for e in graph["edges"] if not e["cars"] and e["id"].split("~")[0] in own} == {"park-lane", "cumberland-gate", "the-broadwalk", "marble-arch", "serpentine-road",
-                                                                  "wellington-arch", "constitution-hill", "broad-walk", "mount-walk",
+    assert {e["id"] for e in graph["edges"] if not e["cars"] and e["id"].split("~")[0] in own} == {"park-lane", "park-lane~2", "cumberland-gate", "the-broadwalk", "marble-arch", "serpentine-road",
+                                                                  "wellington-arch", "wellington-arch~2", "constitution-hill", "broad-walk", "mount-walk",
                                                                   "serpentine-lakeside", "rotten-row"}
 
 
@@ -387,31 +292,14 @@ def _line(e):
     return LineString([(q["e"], q["n"]) for q in e["points"]])
 
 
-def _ends(graph):
-    c = {}
-    for e in graph["edges"]:
-        for k in (e["from"], e["to"]):
-            c[k] = c.get(k, 0) + 1
-    return c
-
-
-def _trafalgar_return(segs):
-    half = (len(segs)-4)//2
-    assert segs[half:half+4] == [
-        dict(edge="charing-cross", dir=1), dict(edge="trafalgar-square", dir=1),
-        dict(edge="whitehall~2", dir=-1), dict(edge="trafalgar-south", dir=1)]
-    assert segs[half+4:] == [dict(edge=s["edge"], dir=-s["dir"]) for s in reversed(segs[:half])]
-    return half+1
-
-
 def test_clockwise_islands_and_west_end_links(graph):
     edges = {e["id"]: e for e in graph["edges"]}
     rings = {k: e for k, e in edges.items() if e.get("roundaboutDir")}
-    assert len(rings) == 12
-    for start in ("parliament-square", "imax-north", "trafalgar-square"):
+    assert len(rings) == 25
+    for start, count in (("parliament-square",4), ("imax-north",4), ("trafalgar-square",4), ("well-north",6), ("butterwick",7)):
         cursor = rings[start]
         points = []
-        for _ in range(4):
+        for _ in range(count):
             points += [(p["e"], p["n"]) for p in cursor["points"][::cursor["roundaboutDir"]]]
             end = cursor["to" if cursor["roundaboutDir"] == 1 else "from"]
             cursor, = [e for e in rings.values() if e["from" if e["roundaboutDir"] == 1 else "to"] == end]
@@ -428,54 +316,19 @@ def test_clockwise_islands_and_west_end_links(graph):
         assert line.length < 1.1*math.dist(line.coords[0], line.coords[-1])
 
 
-def test_charing_cross_route_rides_out_through_both_arches_and_back(graph, routes, index):
-    """The extension's contract: out from Hyde Park Corner (on South Carriage Drive) through Wellington Arch, up Constitution
-    Hill, down The Mall through Admiralty Arch to Charing Cross, and back the same way; the lap turns around the Trafalgar island."""
-    nodes = {n["id"]: n for n in graph["nodes"]}
+def test_both_arches_connect_to_the_mall(graph, index):
     edges = {e["id"]: e for e in graph["edges"]}
-    r = next(r for r in routes if r["id"] == "hyde-park-corner-charing-cross")
-    assert r["name"] == "Hyde Park Corner ⇄ Charing Cross"
-    segs = r["segments"]
-    half = _trafalgar_return(segs)
-    first, last = edges[segs[0]["edge"]], edges[segs[half - 1]["edge"]]
-    start = nodes[first["from"] if segs[0]["dir"] == 1 else first["to"]]
-    turn = nodes[last["to"] if segs[half - 1]["dir"] == 1 else last["from"]]
-    assert math.dist((start["e"], start["n"]), HYDE_PARK_CORNER) <= 10 and math.dist((turn["e"], turn["n"]), CHARING_CROSS) <= 40
-    ealing = next(n for n in graph["nodes"] if math.dist((n["e"], n["n"]), (517771, 180739)) < 2)
-    assert {n["id"] for n in graph["nodes"] if n.get("uTurn")} >= {start["id"], ealing["id"]}
-    assert not turn.get("uTurn")
-    ends = _ends(graph)
-    assert ends[turn["id"]] == 2 and ends[start["id"]] == 4   # Rotten Row joins at Hyde Park Corner, the rides' Strand at Charing Cross
-    assert {edges[s["edge"]]["roadName"] for s in segs[:half]} >= {"Wellington Arch", "Constitution Hill", "The Mall", "Charing Cross"}
-    out = sum(edges[s["edge"]]["lengthM"] for s in segs[:half])
-    assert 1800 <= out <= 2800 and r["lengthM"] == pytest.approx(2 * (out - last["lengthM"]) + sum(edges[s["edge"]]["lengthM"] for s in segs[half-1:half+3]), abs=0.1)
-    ride = []   # the way out as one polyline: Wellington Arch is passed before Admiralty Arch
-    for s in segs[:half]:
-        q = [(p["e"], p["n"]) for p in edges[s["edge"]]["points"]][::s["dir"]]
-        ride += q if not ride else q[1:]
-    ride = LineString(ride)
+    ride = LineString([(p["e"], p["n"]) for k in ("wellington-arch", "wellington-arch~2", "constitution-hill", "the-mall")
+                       for p in edges[k]["points"]])
     arches = {a["name"]: a for w in chunk_json(index, "world.json").values() for a in w["arches"]}
     gates = [Point(arches[n]["e"], arches[n]["n"]) for n in ("Apsley Gate", "Wellington Arch", "Admiralty Arch")]
     at = [ride.project(p) for p in gates]
     assert at == sorted(at) and all(ride.distance(p) < 0.01 for p in gates)
 
 
-def test_ealing_return_through_both_parks(graph, routes, index):
+def test_ealing_frontages(graph, index):
     edges = {e["id"]: e for e in graph["edges"]}
-    route = next(r for r in routes if r["id"] == "ealing-broadway-trafalgar-square")
-    assert 27000 < route["lengthM"] < 27500
-    segs = route["segments"]
-    half = _trafalgar_return(segs)
-    out = [edges[s["edge"]] for s in segs[:half] if "~" not in s["edge"]]   # a ride's junction cuts Uxbridge Road and Acton High Street
-    assert [e["roadName"] for e in out] == [
-        "Ealing Broadway", "Uxbridge Road", "Acton High Street", "The Vale", "Uxbridge Road",
-        "Holland Park Roundabout", "Holland Park Avenue", "Notting Hill Gate", "Bayswater Road",
-        "The Broad Walk", "Mount Walk", "West Carriage Drive", "South Carriage Drive",
-        "Wellington Arch", "Constitution Hill", "The Mall", "Charing Cross"]
-    assert all(s["dir"] == 1 for s in segs[:half])
-    assert _ends(graph)[out[0]["from"]] == 1 and _ends(graph)[out[10]["to"]] == 4
-    # Check the western OSM features made it into the chunks as well as the road geometry.
-    for edge in (out[0], out[2], out[7]):
+    for edge in (edges["ealing-broadway"], edges["acton-high-street"], edges["notting-hill-gate"]):
         street = _line(edge)
         fronts = [b for c in index["chunks"] if c["e0"] <= street.bounds[2] and c["e1"] >= street.bounds[0]
                   for b in load(f"chunks/{c['id']}/world.json")["buildings"] if street.distance(Polygon(b["footprint"])) < 35]

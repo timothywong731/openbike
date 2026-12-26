@@ -101,6 +101,13 @@ def centrelines(lines, roads):
                 line = _path([p for p, _ in ways], rc["from"], rc["to"])
         except ValueError as e:
             raise ValueError(f"road {rc['id']}: {e}") from None
+        if rc.get("pin_ends"):
+            # Tie the surveyed carriageway to a nearby cycle crossing or opposite lane.
+            for i, key in ((0, "from"), (-1, "to")):
+                pin = tuple(rc[key])
+                if math.dist(pin, line[i]) > SNAP_M:
+                    raise ValueError(f"road {rc['id']} misses {key}")
+                line[i] = pin
         legs = {frozenset(uv) for uv in zip(line, line[1:])}
         used = {i for p, i in ways if rc.get("closed") or any(frozenset((_key(u), _key(v))) in legs for u, v in zip(p, p[1:]))}
         r = {**rc, "line": [tuple(map(float, p)) for p in line], "ways": used}
@@ -485,6 +492,8 @@ def check_route(route, nodes, edges):
         node = a["to"] if s["dir"] == 1 else a["from"]
         if a.get("roundaboutDir", s["dir"]) != s["dir"]:
             raise ValueError(f"route {route['id']}: wrong way round {a['id']}")
+        if i == len(segs) - 1 and not route.get("loop", True):
+            break
         if node != (b["from"] if t["dir"] == 1 else b["to"]):
             raise ValueError(f"route {route['id']}: {s['edge']} -> {t['edge']} do not meet at {node}")
         if a["id"] == b["id"] and s["dir"] == -t["dir"] and count[node] > 1 and node not in uturn:
@@ -521,6 +530,13 @@ def connect(config, nodes, edges, routes):
             node.pop("uTurn", None)
 
     for route in routes:
+        if "path" in route:
+            path = steps(route.pop("path"))
+            route["loop"] = route.get("loop", False)
+            route["segments"] = path
+            route["lengthM"] = round(sum(by[s["edge"]]["lengthM"] for s in path), 2)
+            check_route(route, nodes, edges)
+            continue
         path = route["segments"]
         for link in config.get("shortcuts", []):
             via, take = steps(link["via"]), steps(link["take"])
