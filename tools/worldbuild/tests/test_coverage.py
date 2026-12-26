@@ -187,7 +187,7 @@ def test_real_baseline(survey_world):
     # 2026-12-14 after the albert-bridge wave (before: 5 named, 0 local, 4 models); each wave updates these figures (named:
     # other waves add landmarks on its streets). local_type: 370 from the written walls, 650 by the box rule without them.
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 1326 -> 1342
-    assert r.near30.total == 1345 and r.near30.named >= 28 and r.near30.local_type >= 370 and r.named_models >= 27
+    assert r.near30.total == 1350 and r.near30.named >= 28 and r.near30.local_type >= 370 and r.named_models >= 27
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -196,7 +196,7 @@ def test_real_richmond(survey_world):
     # W5 richmond, 2026-12-14: 3 named footprints within 30 m before the wave, 11 after (eight new landmarks). 658 since the
     # 1.4 rebuild: Chiswick Place (osm-44689348) is now 29.5 m off, as Chiswick High Road is measured with the Acton rides
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 658 -> 692
-    assert r.near30.total == 692 and r.near30.named >= 11
+    assert r.near30.total == 695 and r.near30.named >= 11
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -213,7 +213,7 @@ def test_barnes_meets_the_w5_targets(survey_world):
     r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["barnes"])}["barnes"]
     # W5 barnes (2026-12-14): 12 named and 351 local of 724 at 30 m, 11 models on 7.3 built km
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 724 -> 730
-    assert r.near30.total == 745 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
+    assert r.near30.total == 744 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -222,7 +222,7 @@ def test_ealing_meets_the_w5_targets(survey_world):
     r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, [route])}[route]
     # W5 ealing (2026-12-14): 15 named at 30 m and 10 models (0.86/km) before, 28 named and 21 models on 11.6 built km after
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 900 -> 927
-    assert r.near30.total == 932 and r.near30.named >= 38 and r.per_km >= 1.0 and r.share30 >= 0.10
+    assert r.near30.total == 930 and r.near30.named >= 38 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
@@ -274,16 +274,17 @@ LM_BASELINE = {   # 1.4 footprint infill: every route gains the OS OpenMap Local
     # (12, 30), (129, 225), (4, 10), (525, 900), (242, 423), (499, 745), (527, 820), (141, 243), (231, 341), (443, 712), (366, 658),
     # (372, 724), (874, 1326), (264, 484))
     "west-london-city": (869, 1375), "canary-wharf-hyde-park": (273, 504),
-    "waterloo-oxford-circus": (92, 154), "richmond-park-loop": (1, 2),
+    "waterloo-oxford-circus": (92, 154), "richmond-park-loop": (1, 5),
     "regents-park-outer-circle": (22, 69), "hyde-park-loop": (13, 32), "regents-hyde-park": (132, 230),
-    "hyde-park-corner-charing-cross": (7, 15), "ealing-broadway-trafalgar-square": (541, 932),
-    "trafalgar-three-parks": (245, 427), "canary-wharf": (508, 761), "royal-exchange": (524, 822),
-    "blackfriars": (143, 248), "tower-bridge": (233, 349), "albert-hall": (496, 808), "richmond": (376, 692),
-    "barnes": (388, 745), "albert-bridge": (881, 1345), "inner-circle": (266, 489)}
+    "hyde-park-corner-charing-cross": (7, 13), "ealing-broadway-trafalgar-square": (541, 930),
+    "trafalgar-three-parks": (245, 427), "canary-wharf": (509, 761), "royal-exchange": (524, 822),
+    "blackfriars": (143, 249), "tower-bridge": (233, 349), "albert-hall": (496, 808), "richmond": (376, 695),
+    "barnes": (388, 744), "albert-bridge": (882, 1350), "inner-circle": (266, 490)}
 # 1.6.2: tower-bridge 343 -> 342 at 30 m: south-bank-bank rides London Bridge, so OSM way 658688686 (a one-level footprint under its
 # south end, across the carriageway) is no longer drawn.
 # 1.7.3: Tower Bridge now passes osm-445072785. Canary Wharf and Royal Exchange lose the solid station
 # footprint in both bands, as on palace-limehouse above.
+# 1.8.1 remeasures the 15 m and 30 m bands along the new approaches and Trafalgar circle.
 # 1.8 adds the four new presets and remeasures surveys round Wellington Arch, Hammersmith and Victoria.
 # 1.7.5 measures the clockwise circuits at Charing Cross, Parliament and Waterloo and the direct West End links.
 

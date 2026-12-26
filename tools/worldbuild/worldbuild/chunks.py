@@ -329,8 +329,8 @@ def write(out, cid, c):
     for pts, width, b in c["burn"]:
         if meets(b, width):
             elevation.burn_road(g, terrain, pts, width / 2, keep=c["decks"])
-    # A bridge keeps its ground, but where a second ride runs underneath, that ride sets the floor.
-    for pts, width, b in c.get("underpasses", []):
+    # Under a deck or an overlapping junction the lower road sets the floor.
+    for pts, width, b in c.get("lower_roads", []):
         if meets(b, width):
             elevation.burn_road(g, terrain, pts, width / 2, lower=True)
     reach = unary_union([LineString([q[:2] for q in pts]).buffer(width / 2 + 2.0) for pts, width, b in c["burn"] if meets(b, width + 2.0)])

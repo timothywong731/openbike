@@ -206,7 +206,8 @@ def test_terrain_meets_the_road_heights(graph, index):
                          json.loads(rs.read_text(encoding="utf-8"))["decks"]]) if rs.exists() else Polygon()
     for e in graph["edges"]:
         ridden = e["id"].split("~")[0] not in own   # the rides cross bridges over land too (Holborn Viaduct): the ground under is the bank's
-        for q in e["points"][::10]:
+        # Check the entire approach where the southern arc overlaps Whitehall.
+        for q in e["points"][::1 if e["id"] == "whitehall" else 10]:
             deck = ridden or decks.contains(Point(q["e"], q["n"]))
             c = next(c for c in index["chunks"] if c["e0"] <= q["e"] < c["e1"] and c["n0"] <= q["n"] < c["n1"])
             if c["id"] not in grids:
