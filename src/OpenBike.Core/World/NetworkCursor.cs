@@ -222,7 +222,11 @@ public sealed class NetworkCursor
         while (true)
         {
             if (st.RejoinAt is { } r && from <= r && st.S >= r && OnRejoinWay(st)) Rejoin(ref st, r); // back where a U-turn left the route
-            if (FinalEdge(st)) { if (st.S >= st.Edge.LengthM - 1e-7) st.S = st.Edge.LengthM; return; }
+            if (FinalEdge(st))
+            {
+                if (st.S >= st.Edge.LengthM - 1e-7) st.S = st.Edge.LengthM;
+                return;
+            }
             if (st.S < st.Edge.LengthM) return;
             st.S -= st.Edge.LengthM; Cross(ref st); from = 0;
         }
@@ -285,7 +289,11 @@ public sealed class NetworkCursor
         double bestCost = double.MaxValue;
         void Try(int i, int k, double cost)
         {
-            if (i == angles.Length) { if (cost < bestCost) (bestCost, best) = (cost, [.. cur]); return; }
+            if (i == angles.Length)
+            {
+                if (cost < bestCost) (bestCost, best) = (cost, [.. cur]);
+                return;
+            }
             var a = angles[i];
             int natural = (int)(Math.Abs(a) <= StraightRad ? TurnChoice.Straight : a < 0 ? TurnChoice.Left : TurnChoice.Right);
             for (; k <= (int)TurnChoice.Right; k++)
