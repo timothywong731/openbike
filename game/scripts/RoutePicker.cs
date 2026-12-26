@@ -187,7 +187,10 @@ public partial class RoutePicker : Control {
     c.DrawString(font, new Vector2(sz.X - 200, 13), string.Create(CultureInfo.InvariantCulture, $"{len / 1000:0.0} km"), HorizontalAlignment.Right, 200, 12, dim);
   }
 
-  public void Close() { if (_draft is not null) Design(false); Visible = false; }
+  public void Close() {
+    if (_draft is not null) Design(false);
+    Visible = false;
+  }
 
   internal int DevHoverCard => _hover;
   internal int DevScroll => _scroll.ScrollVertical;
