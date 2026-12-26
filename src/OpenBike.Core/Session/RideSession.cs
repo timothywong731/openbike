@@ -132,6 +132,7 @@ public sealed class RideSession : IDisposable {
       Record(_gridUtc, power, cadence, bpm, balance, Pos());
     }
 
+    var wasFinished = Cursor.Finished;
     var grade = Grade();
     var saving = _draft?.Invoke() ?? 0;
     saving = double.IsFinite(saving) ? Math.Clamp(saving, 0, DraftModel.GroupCap) : 0; // a provider can't push the drag area out of range
@@ -164,7 +165,12 @@ public sealed class RideSession : IDisposable {
       TaskContinuationOptions.OnlyOnFaulted);
 
     var elapsed = _time.GetElapsedTime(_startTs);
-    if ((int)_time.GetElapsedTime(_gridTs, now).TotalSeconds is var k && k > _gridS) { _gridS = k; Record(_gridUtc.AddSeconds(k), power, cadence, bpm, balance, pos); }
+    int k = (int)_time.GetElapsedTime(_gridTs, now).TotalSeconds;
+    // Include the finish between grid ticks, with a distinct whole-second FIT timestamp.
+    if (!wasFinished && (k > _gridS || Cursor.Finished)) {
+      _gridS = Math.Max(k, _gridS + 1);
+      Record(_gridUtc.AddSeconds(_gridS), power, cadence, bpm, balance, pos);
+    }
 
     // Ghosts: none in a workout; a race shows its single ghost; otherwise the free-ride lap ghosts.
     RaceState? rs = null; IReadOnlyList<GhostView>? ghosts = null; LapEvent? lap = null; double lapElapsed = 0;
