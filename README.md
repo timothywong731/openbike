@@ -8,7 +8,7 @@
 
 ## Features
 
-- **Five London rides.** Ride the Regent's Park Outer Loop (4.4 km) or Richmond Park Loop (10.8 km). For a one-way ride, head from Ealing Broadway to the Royal Exchange at Bank (15.8 km), Canary Wharf to Hyde Park (12.8 km), or Waterloo to Oxford Circus (3.4 km). The roads and elevations use OpenStreetMap and Environment Agency LiDAR.
+- **Five London rides.** Ride the Regent's Park Outer Loop (4.4 km) or Richmond Park Loop (10.9 km). For a one-way ride, head from Ealing Broadway to the Royal Exchange at Bank (15.8 km), Canary Wharf to Hyde Park (12.8 km), or Waterloo to Oxford Circus (3.4 km). The roads and elevations use OpenStreetMap and Environment Agency LiDAR.
 - **Design a route.** Open **Routes → Design route** and zoom in to choose a start junction. Tap another dot for the shortest legal connection or choose a road from the list. Add stops, undo a section, or return to the start for a loop. Name the route and choose **Save and select** to keep it on this PC. Point-to-point rides finish at the destination. You can still explore freely at junctions outside a race.
 - **Your smart trainer and heart-rate strap.** Any Bluetooth trainer that speaks the standard fitness-machine protocol (FTMS), tested on a Wattbike Atom. The road's gradient sets the resistance (Trainer difficulty in your profile scales it; 50% to start). Any Bluetooth heart-rate strap, or a watch broadcasting heart rate.
 - **Structured workouts.** 19 built-in workouts from recovery spins to VO2 max intervals, and a ramp test that measures your FTP and offers to save it. ERG mode holds the target power for you. Import your own `.zwo` workout files.
