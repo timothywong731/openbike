@@ -406,6 +406,7 @@ public partial class RideScene : Node3D {
   public event Action? PauseRequested;
   /// <summary>A ramp test produced its result (once per ride: mid-ride, or at FinishRide if the ride ended first). The ride carries on in free ride.</summary>
   public event Action<RampResult>? RampTestFinished;
+  public event Action? RouteFinished;
   /// <summary>The ghost race finished: its result, the ghost's tag and its laps. The ride carries on in free ride.</summary>
   public event Action<RaceResult, string, IReadOnlyList<LapRow>>? RaceFinished;
   /// <param name="Tss">From the ride's per-second power at the profile's FTP; null under 30 s.</param>
@@ -565,6 +566,10 @@ public partial class RideScene : Node3D {
     if (_perf) _split = $"session {(t1 - t0) / 1000.0:0.0}, chunks {(t3 - t2) / 1000.0:0.0}, scene {(t2 - t1 + t4 - t3) / 1000.0:0.0}, HUD {(t5 - t4) / 1000.0:0.0}, audio {(Time.GetTicksUsec() - t5) / 1000.0:0.0}";
     if (snap.Workout?.Ramp is { } ramp) RaiseRamp(ramp);
     if (snap.LapCompleted is { } e && _race is null) _freeLaps.Add(new LapRow(e.Lap, e.TimeS, e.TimeS - e.DeltaVsPbS, e.DeltaVsPbS is null ? 0 : e.Rank));
+    if (snap.Race is null && _session.Cursor.Finished) {
+      if (ManualStart) RouteFinished?.Invoke(); else DevFinish();
+      return;
+    }
     if (snap.Race?.Result is { } res && !_raceRaised) { _raceRaised = true; RaceFinished?.Invoke(res, _race!.GhostLabel, LapRows()); }
     if (_junctionCheck && _session!.Cursor.Prompt is { Options.Count: > 1 } && _hud.Junction is { Visible: true }) { _junctionCheck = false; JunctionCheck(); }
     if (_inputCheck) { if (snap.Workout is { ElapsedS: > 2 }) { _inputCheck = false; InputCheck(); } }

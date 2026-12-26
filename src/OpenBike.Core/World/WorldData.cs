@@ -13,13 +13,13 @@ public sealed record WaterBody(double[][] Polygon, double H);
 public sealed record Building(string Id, string Name, double[][] Footprint, double BaseH, double HeightM, string Style);
 
 // Network areas (M5b) add graph.json and routes.json, written by the network pipeline in camelCase. Core recomputes lengths from
-// the points, so the files' lengthM (and routes' loop: every route is a closed loop) aren't read. Cars: the road carries motor traffic
+// the points, so the files' lengthM aren't read. Cars: the road carries motor traffic
 // (false for cycle tracks and car-free roads, and when an older file doesn't say).
 public sealed record GraphPoint(double E, double N, double H, double Lat, double Lon);
 public sealed record GraphEdgeData(string Id, string RoadName, string From, string To, GraphPoint[] Points, double WidthM, bool Cars = false, int RoundaboutDir = 0);
 public sealed record GraphData(GraphNode[] Nodes, GraphEdgeData[] Edges);
 public sealed record RouteStep(string Edge, int Dir);
-public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments);
+public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments, bool Loop = true);
 
 /// <summary>An area's world.json, plus its road network when it has one (absent: the M1 single-loop world). A network chunk's
 /// world.json also lists the buildings a road runs through as Arches (M5b; absent elsewhere).</summary>

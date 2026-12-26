@@ -9,6 +9,7 @@ namespace OpenBike;
 /// recent, or any effort, fastest first), ridden alone. The ghost index is built when it opens (ruling R3), off the main thread.</summary>
 public partial class RacePicker : Control {
   public const int MaxLaps = 10;
+  static int Limit => App.I.Route().Plan.Loop ? MaxLaps : 1;
 
   /// <summary>[Select] was pressed; the overlay has closed.</summary>
   public event Action<RaceSetup>? Selected;
@@ -45,6 +46,7 @@ public partial class RacePicker : Control {
   /// <summary>The race to ride now, against the index built at ride start: PB and PREV follow it; a picked dated effort whose ride
   /// has gone is raced as a time trial (no opponent). <paramref name="lost"/>: there was an opponent and there is none now.</summary>
   public static RaceSetup AtStart(GhostIndex ix, RaceSetup r, out bool lost) {
+    if (r.Laps > Limit) r = r with { Laps = Limit };
     var f = Resolve(ix, r.Laps, r.Label, r.Opponent, r.Bots);
     if (r.Label is not ("PB" or "PREV") && f.Label != r.Label) f = r with { Opponent = null }; // the picked ride has gone: race the clock, not a PB the button didn't name
     lost = r.Opponent is not null && f.Opponent is null;
@@ -95,7 +97,7 @@ public partial class RacePicker : Control {
 
   /// <summary>Shows the picker on <paramref name="current"/>'s lap count and opponent (the PB when null), loading the efforts.</summary>
   public async void Open(RaceSetup? current) {
-    _laps = Math.Clamp(current?.Laps ?? _laps, 1, MaxLaps); _sel = current; _ix = null;
+    _laps = Math.Clamp(current?.Laps ?? _laps, 1, Limit); _sel = current; _ix = null;
     Visible = true; Refresh();
     var gen = ++_gen;
     try {
@@ -120,7 +122,7 @@ public partial class RacePicker : Control {
     if (Visible && e is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Escape }) { Close(); GetViewport().SetInputAsHandled(); }
   }
 
-  void SetLaps(int n) { _laps = Math.Clamp(n, 1, MaxLaps); Refresh(); }
+  void SetLaps(int n) { _laps = Math.Clamp(n, 1, Limit); Refresh(); }
 
   void Select() { if (_ix is not null && _sel is { } s) { Close(); Selected?.Invoke(s); } }
 
@@ -128,7 +130,7 @@ public partial class RacePicker : Control {
   internal void PickRow(int i) { if (i >= 0 && i < _rows.Count) _rows[i].B.EmitSignal(BaseButton.SignalName.Pressed); }
 
   void Refresh() {
-    _lapsVal.Text = _laps.ToString(Inv); _minus.Disabled = _laps <= 1; _plus.Disabled = _laps >= MaxLaps;
+    _lapsVal.Text = _laps.ToString(Inv); _minus.Disabled = _laps <= 1; _plus.Disabled = _laps >= Limit;
     foreach (var c in _list.GetChildren()) { _list.RemoveChild(c); c.QueueFree(); }
     _rows.Clear();
     _selectBtn.Disabled = _ix is null;

@@ -191,6 +191,7 @@ public sealed class RideSession : IDisposable {
       int laps = (int)(_progress / len);
       if ((laps + 1) * len <= _progress) laps++; // waiting on a lap line k x L, progress / L can round just below k
       (name, lapNo, lapFraction) = (t.Name, laps + 1, laps * len == _progress ? 0 : _progress % len / len);
+      if (!t.Plan.Loop) (lapNo, lapFraction) = (1, Math.Min(1, _progress / len));
     } else roam = new RoamState(_roamFrom!, Cursor.Goal?.Name, Cursor.GoalDistanceM, Cursor.Arrived?.Name);
     return _last = new RideSnapshot(power, power / _profile.WeightKg, bpm, cadence, _physics.SpeedMps * 3.6, _distance, elapsed, _climbed, grade,
       name, lapNo, lapFraction, pos, bikeLink, hrLink, heldBpm, ws, _trainer.LastSentW, ErgEnabled,
@@ -207,6 +208,12 @@ public sealed class RideSession : IDisposable {
     if (_track is null) { _distance += ds; Cursor.Advance(ds); return; }
     double d0 = _distance, p0 = Cursor.RouteProgressM; bool was = Cursor.OnRoute;
     _distance += ds; Cursor.Advance(ds);
+    if (Cursor.Finished) {
+      _distance = d0 + Math.Max(0, _track.LengthM - _progress);
+      if (!was) _recorder.Rejoined(d0, _progress);
+      _progress = _track.LengthM;
+      return;
+    }
     if (was && Cursor.OnRoute) { _progress += ds; return; }
     double on = Cursor.RouteProgressM - p0; // this step's metres on the route: up to the leave point, or on from the rejoin
     if (was) { _progress = RouteSpan.OnLine(_progress + on, _track.LengthM); _recorder.LeftRoute(d0 + on); }

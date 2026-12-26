@@ -108,7 +108,7 @@ public sealed class BotDirector {
   bool Keeps(BotRider b, in RiderState h) => Gap(b, h) is var d && (b.Arriving ? d is >= -SpawnBehindToM and <= SpawnAheadToM
     : d is >= -WithBehindM and <= WithAheadM && (d >= 0 ? WithAheadM - d : d + WithBehindM) >= LeavingS * b.ApartMps);
   // Ahead of the human along the route (behind if negative), the nearer way round the loop.
-  double Gap(BotRider b, in RiderState h) { var L = Pack.LoopLengthM; var d = b.ProgressM - h.ProgressM; return d - L * Math.Floor(d / L + 0.5); }
+  double Gap(BotRider b, in RiderState h) => Pack.Wrap(b.ProgressM - h.ProgressM);
 
   int Company(in RiderState h) {
     int n = 0;
@@ -151,9 +151,9 @@ public sealed class BotDirector {
     var lead = lo + (hi - lo) * _rng.NextDouble();
     var x = (ahead ? 0.85 + 0.10 * _rng.NextDouble() : 1.05 + 0.10 * _rng.NextDouble()) * _levelWkg;
     if (sight) for (int k = 0; k < size; k++) if (Straight(lead - k * RowM, e, n) <= UnseenM) return;
-    var L = Pack.LoopLengthM;
+    if (!Pack.Route.Loop && (lead > Pack.LoopLengthM || lead - len < 0)) return;
     for (int i = 0; i < Pack.Bots.Count; i++) {
-      var d = Pack.Bots[i].ProgressM - lead; d -= L * Math.Floor(d / L + 0.5);
+      var d = Pack.Wrap(Pack.Bots[i].ProgressM - lead);
       if (d > -len - ClearM && d < ClearM) return;
     }
     _squads++; _next = default;
