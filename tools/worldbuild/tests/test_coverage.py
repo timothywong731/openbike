@@ -182,17 +182,17 @@ def test_candidates_from_tags_and_nhle(world):                  # osm-3 tagged I
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_real_baseline():
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-bridge"])}["albert-bridge"]
+def test_real_baseline(survey_world):
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["albert-bridge"])}["albert-bridge"]
     # 2026-12-14 after the albert-bridge wave (before: 5 named, 0 local, 4 models); each wave updates these figures (named:
     # other waves add landmarks on its streets). local_type: 370 from the written walls, 650 by the box rule without them.
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 1326 -> 1342
-    assert r.near30.total == 1342 and r.near30.named >= 28 and r.near30.local_type >= 370 and r.named_models >= 27
+    assert r.near30.total == 1345 and r.near30.named >= 28 and r.near30.local_type >= 370 and r.named_models >= 27
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_real_richmond():
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["richmond"])}["richmond"]
+def test_real_richmond(survey_world):
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["richmond"])}["richmond"]
     # W5 richmond, 2026-12-14: 3 named footprints within 30 m before the wave, 11 after (eight new landmarks). 658 since the
     # 1.4 rebuild: Chiswick Place (osm-44689348) is now 29.5 m off, as Chiswick High Road is measured with the Acton rides
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 658 -> 692
@@ -200,8 +200,8 @@ def test_real_richmond():
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_real_acton_west():
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["acton-kew-bridge", "acton-hammersmith"])}
+def test_real_acton_west(survey_world):
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["acton-kew-bridge", "acton-hammersmith"])}
     # W5 acton-west, 2026-12-14: five landmark models
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: acton-kew-bridge 322 -> 366, acton-hammersmith 728 -> 818
     assert r["acton-kew-bridge"].near30.total == 366 and r["acton-kew-bridge"].near30.named >= 5
@@ -209,43 +209,44 @@ def test_real_acton_west():
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_barnes_meets_the_w5_targets():
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["barnes"])}["barnes"]
+def test_barnes_meets_the_w5_targets(survey_world):
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["barnes"])}["barnes"]
     # W5 barnes (2026-12-14): 12 named and 351 local of 724 at 30 m, 11 models on 7.3 built km
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 724 -> 730
-    assert r.near30.total == 730 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
+    assert r.near30.total == 745 and r.near30.named >= 12 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_ealing_meets_the_w5_targets():
+def test_ealing_meets_the_w5_targets(survey_world):
     route = "ealing-broadway-trafalgar-square"
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, [route])}[route]
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, [route])}[route]
     # W5 ealing (2026-12-14): 15 named at 30 m and 10 models (0.86/km) before, 28 named and 21 models on 11.6 built km after
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 900 -> 927
     assert r.near30.total == 932 and r.near30.named >= 38 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_albert_hall_meets_the_w5_targets():
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["albert-hall"])}["albert-hall"]
+def test_albert_hall_meets_the_w5_targets(survey_world):
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["albert-hall"])}["albert-hall"]
     # W5 albert-hall (2026-12-14), at 30 m on 10.8 built km: before, 10 named and 20 local of 712, 5 models (0.46/km, 4.2 %);
     # after, 21 named and 292 local, 16 models (1.48/km, 44.0 %)
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 712 -> 797
-    assert r.near30.total == 797 and r.near30.named >= 21 and r.per_km >= 1.0 and r.share30 >= 0.10
+    assert r.near30.total == 808 and r.near30.named >= 21 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_chelsea_bridge_palace_meets_the_w5_targets():
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["chelsea-bridge-palace"])}["chelsea-bridge-palace"]
+def test_chelsea_bridge_palace_meets_the_w5_targets(survey_world):
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["chelsea-bridge-palace"])}["chelsea-bridge-palace"]
     # W5 chelsea-bridge-palace (2026-12-14): 0 named and 0 local of 245 at 30 m before; 10 named and 142 local after,
     # 9 models (eight new plus the Palace) on 5.0 built km
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 245 -> 252
-    assert r.near30.total == 252 and r.near30.named >= 10 and r.per_km >= 1.0 and r.share30 >= 0.10
+    # The Victoria T-junction removes the Grosvenor Gardens detour and 28 adjacent plots.
+    assert r.near30.total == 224 and r.near30.named >= 10 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_palace_limehouse_meets_the_w5_targets():
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, ["palace-limehouse"])}["palace-limehouse"]
+def test_palace_limehouse_meets_the_w5_targets(survey_world):
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, ["palace-limehouse"])}["palace-limehouse"]
     # W5 palace-limehouse (2026-12-14): 7 named and 0 local of 447 at 30 m and 5 models before; 17 named, 109 local and
     # 15 models after on 8.7 built km. The 1.4 world rebuild keeps CLIPPED_KEEP's seven Cable Street and Shadwell buildings
     # (St Mary's and Cable Street Studios among them): 20 named and 111 local of 454, 18 models.
@@ -255,11 +256,11 @@ def test_palace_limehouse_meets_the_w5_targets():
     assert r.near30.total == 469 and r.near30.named >= 27 and r.per_km >= 1.0 and r.share30 >= 0.10
 
 
-@pytest.mark.skipif(not (REAL / "routes.json").exists() or "palace-tottenham-court-road" not in (REAL / "routes.json").read_text(encoding="utf-8"),
-                    reason="game/world_data not built with the palace-tottenham-court-road route")
-def test_palace_tottenham_court_road_meets_the_w5_targets():
+@pytest.mark.skipif(not (REAL / "routes.json").exists(),
+                    reason="game/world_data not built")
+def test_palace_tottenham_court_road_meets_the_w5_targets(survey_world):
     rid = "palace-tottenham-court-road"
-    r = {c.route: c for c in coverage.route_coverage(REAL, ROOT, [rid])}[rid]
+    r = {c.route: c for c in coverage.route_coverage(survey_world, ROOT, [rid])}[rid]
     # W5 palace-tottenham-court-road (2026-12-14): 23 named and 75 local of 252 at 30 m (38.9%), 22 models on 3.3 built km
     # 1.4 footprint infill (OS OpenMap Local plots where OSM has none) adds footprints within 30 m: 252 -> 253
     assert r.near30.total == 258 and r.near30.named >= 36 and r.per_km >= 1.0 and r.share30 >= 0.10
@@ -272,19 +273,22 @@ def test_palace_tottenham_court_road_meets_the_w5_targets():
 LM_BASELINE = {   # 1.4 footprint infill: every route gains the OS OpenMap Local plots OSM lacks (before, in the order below: (20, 66),
     # (12, 30), (129, 225), (4, 10), (525, 900), (242, 423), (499, 745), (527, 820), (141, 243), (231, 341), (443, 712), (366, 658),
     # (372, 724), (874, 1326), (264, 484))
+    "west-london-city": (869, 1375), "canary-wharf-hyde-park": (273, 504),
+    "waterloo-oxford-circus": (92, 154), "richmond-park-loop": (1, 2),
     "regents-park-outer-circle": (22, 69), "hyde-park-loop": (13, 32), "regents-hyde-park": (132, 230),
     "hyde-park-corner-charing-cross": (7, 15), "ealing-broadway-trafalgar-square": (541, 932),
-    "trafalgar-three-parks": (245, 427), "canary-wharf": (508, 761), "royal-exchange": (521, 817),
-    "blackfriars": (143, 248), "tower-bridge": (233, 349), "albert-hall": (487, 797), "richmond": (376, 692),
-    "barnes": (375, 730), "albert-bridge": (879, 1342), "inner-circle": (266, 489)}
+    "trafalgar-three-parks": (245, 427), "canary-wharf": (508, 761), "royal-exchange": (524, 822),
+    "blackfriars": (143, 248), "tower-bridge": (233, 349), "albert-hall": (496, 808), "richmond": (376, 692),
+    "barnes": (388, 745), "albert-bridge": (881, 1345), "inner-circle": (266, 489)}
 # 1.6.2: tower-bridge 343 -> 342 at 30 m: south-bank-bank rides London Bridge, so OSM way 658688686 (a one-level footprint under its
 # south end, across the carriageway) is no longer drawn.
 # 1.7.3: Tower Bridge now passes osm-445072785. Canary Wharf and Royal Exchange lose the solid station
 # footprint in both bands, as on palace-limehouse above.
+# 1.8 adds the four new presets and remeasures surveys round Wellington Arch, Hammersmith and Victoria.
 # 1.7.5 measures the clockwise circuits at Charing Cross, Parliament and Waterloo and the direct West End links.
 
 
 @pytest.mark.skipif(not (REAL / "routes.json").exists(), reason="game/world_data not built")
-def test_every_route_matches_the_baseline_script():
-    got = {r.route: (r.near15.total, r.near30.total) for r in coverage.route_coverage(REAL, ROOT, list(LM_BASELINE))}
+def test_every_route_matches_the_baseline_script(survey_world):
+    got = {r.route: (r.near15.total, r.near30.total) for r in coverage.route_coverage(survey_world, ROOT, list(LM_BASELINE))}
     assert got == LM_BASELINE                                   # only the baseline's routes: later waves add routes

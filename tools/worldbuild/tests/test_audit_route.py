@@ -185,8 +185,8 @@ ADAMS_BRIDGE_WAY = 704503449          # bridge=yes covered=yes layer 1; DSM 13.3
 
 
 @pytest.fixture(scope="module")
-def cw():
-    return audit("canary-wharf")
+def cw(survey_world):
+    return audit("canary-wharf", world=survey_world)
 
 
 @needs_data
@@ -210,8 +210,8 @@ def test_cable_street_shadwell_has_empty_frontage(cw):
 
 
 @pytest.fixture(scope="module")
-def hp():
-    return audit("hyde-park-loop")
+def hp(survey_world):
+    return audit("hyde-park-loop", world=survey_world)
 
 
 @needs_data
@@ -239,8 +239,8 @@ ADMIRALTY_ARCH = (529967.8, 180310.3)   # chunk arch osm-17074208, about 90 m ac
 
 
 @needs_data
-def test_the_games_arches_are_drawn():
-    assert not [f for f in audit("trafalgar-three-parks")
+def test_the_games_arches_are_drawn(survey_world):
+    assert not [f for f in audit("trafalgar-three-parks", world=survey_world)
                 if f.kind == "empty_frontage" and f.severity == 3 and math.dist((f.e, f.n), ADMIRALTY_ARCH) <= 60]
 
 
@@ -248,6 +248,6 @@ RICHMOND_TERRACE_STEPS = 91030900   # Terrace Gardens steps on the hillside: the
 
 
 @needs_data
-def test_slope_only_sunken_is_demoted():
-    f, = [f for f in audit("richmond") if f.key == f"way-{RICHMOND_TERRACE_STEPS}"]
+def test_slope_only_sunken_is_demoted(survey_world):
+    f, = [f for f in audit("richmond", world=survey_world) if f.key == f"way-{RICHMOND_TERRACE_STEPS}"]
     assert f.kind == "sunken" and f.severity == 1 and f.detail.endswith("(slope)")
