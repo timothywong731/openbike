@@ -87,11 +87,41 @@ def roofs(m, name, s):
                 profile = [(cx-.48*span, t-.43), (cx+.48*span, t-.43), (cx-.24*span, t+h)]
             else:
                 profile = [(cx+span*.5*math.cos(i*math.pi/12), t-.41+(h+.41)*math.sin(i*math.pi/12)) for i in range(13)]
-            slab_y(m, profile, -d/2, d/2, "blue")
+            slab_y(m, profile, -d/2-.013, d/2+.013, "blue")
             for k in range(6):
                 yy = (k-2.5)*d/5
                 for (x0,z0),(x1,z1) in zip(profile, profile[1:]):
                     rod(m, (x0,yy,z0), (x1,yy,z1), .1, "silver")
+    if form == "fly":
+        # Fly tower smoke vents, roof trusses, service gallery and rear strengthening piers.
+        sx, sy = w*.33, d*.32
+        for sign in (-1,1):
+            cx = sign*w*.211
+            m.box(cx,0,t+h-.13,sx,sy,.65,"lead")
+            for k in range(9):
+                m.box(cx,(k-4)*sy*.103,t+h+.451,sx*.93,sy*.062,.181,"silver")
+            for k in range(6):
+                m.box(sign*w*.452,(k-2.5)*d*.149,t-.406,.88,.521,h+.128,"soot")
+        m.box(0,d*.441,t+h*.735,w*.94,1.64,.293,"iron")
+        for k in range(15):
+            m.box((k-7)*w*.064,d*.441+.69,t+h*.74,.071,.072,1.29,"silver")
+        m.box(0,d*.441+.688,t+h*.74+1.194,w*.917,.109,.135,"iron")
+        for k in range(9):
+            m.box((k-4)*w*.1,d*.443,t-.334,.455,.562,h*.794,wall)
+    if name in ("hammersmith-station","borough-station","holland-park-station","shadwell-station"):
+        # Barrel-light over the booking hall with transverse steel ribs and a glazed end.
+        crown = t+h*.866
+        span, depth = min(w*.359,5.7), min(d*.349,8.1)
+        arc = [(span*math.cos(j*math.pi/14),crown+span*.47*math.sin(j*math.pi/14)) for j in range(15)]
+        slab_y(m,[(span,t-.293)]+arc+[(-span,t-.293)],-depth,depth,"blue")
+        for j in range(6):
+            yy = depth*(j*.4-1)
+            for (a0,h0),(a1,h1) in zip(arc,arc[1:]):
+                rod(m,(a0,yy,h0),(a1,yy,h1),.085,"silver",6)
+        for sign in (-1,1):
+            m.box(sign*span,0,t-.451,.243,depth*2+.318,crown-t+.569,"iron")
+            for k in range(-4,5):
+                m.box(k*span*.193,sign*depth,t-.064,.083,.157,crown-t+1.03+span*.161-abs(k)*.19,"silver")
     turn(m, start, x, y, u, v)
     if "tower" not in s:
         return
@@ -108,6 +138,12 @@ def roofs(m, name, s):
         for j in range(3):
             m.lathe(0, 0, [(peak-4-j*.59,r*1.025), (peak-3.78-j*.59,r*1.025)], "light", 24)
     elif form=="blade":
+        for side in (-1,1):
+            for j in range(3):
+                base = peak-1.14-j*1.28
+                m.box(side*(.734+j*.149)*r,0,t-.211+j*.028,r*.203,r*(.971-j*.034),base-t+.33,"soot")
+                m.box(side*(.734+j*.149)*r,-r*(.486-j*.017),t+.17,.132,.172,base-t+.213,"sky")
+            m.box(0,side*r*.298,peak-.081,r*1.56,.561,.564,"silver")
         m.box(0, 0, t-.74, r*1.49, r*1.03, peak-t+.74, wall)
         for j in range(5):
             m.box((j-2)*r*.29, -r*.51, t-.57, .18, .36, peak-t+.8-abs(j-2)*.49, "blue")
@@ -121,6 +157,12 @@ def roofs(m, name, s):
         dome(m, 0, 0, peak-2.98, r, 3.6, "copper" if form=="cupola" else "slate")
         rod(m, (0,0,peak+.36), (0,0,peak+2.1), .12, "gold")
     elif form == "keep":
+        for side in (-1,1):
+            for i in range(4):
+                m.box(side*r,.42*r,t-.46+i*.654,.531,.41,.574,"sand")
+                m.box(.42*r,side*r,t-.46+i*.654,.423,.52,.544,"sand")
+            m.box(side*r,-.35*r,t+.494,.158,r*.32,1.295,"iron")
+            m.box(side*r,-.35*r,t+.394,.288,r*.403,.133,"cream")
         m.box(0, 0, t-.62, r*2, r*2, peak-t+.62, "flint")
         for j in range(3):
             m.box(0, 0, peak-.5-j*.34, 2*r+.54-.14*j, 2*r+.54-.14*j, .22, "sand")
@@ -164,6 +206,169 @@ def rail(m, x, y, z, width, reach, colour):
         m.box(x+width*((j+.5)/n-.5), y-reach, z, .064, .083, .91, colour)
     for sign in (-1, 1):
         m.box(x+sign*(width*.5-.08), y-reach*.5, z+.81, .11, reach+.04, .13, colour)
+
+
+def window_detail(m, s, x, lo, hi, w, arch_head, trim, level):
+    """Masonry joints, set-back glazing bars and leaded lights on the street elevation."""
+    h = hi-lo
+    if arch_head:
+        r = w*.5
+        spring = hi-r
+        for j in range(9):
+            a, b = (j+.035)*math.pi/9, (j+.965)*math.pi/9
+            outer = r+(.34 if j==4 else .22)
+            slab_y(m, [(x+rr*math.cos(theta), spring+rr*math.sin(theta))
+                       for rr, theta in ((r,a),(outer,a),(outer,b),(r,b))],
+                   -.382 if j==4 else -.334, -.08, "limestone" if j%2 else trim)
+        m.box(x,-.301,spring-.094,w+.303,.13,.117,"bronze")
+        if s["kind"] == "chapel" or s["entrance"] in ("tracery", "fan", "loggia"):
+            for j in range(1, 8):
+                theta = j*math.pi/8
+                rod(m, (x,-.376,spring+.012), (x+r*math.cos(theta),-.369,spring+r*math.sin(theta)), .034, "gold")
+                if j%2 and w>1.25:
+                    cx = x+r*.61*math.cos(theta)
+                    cz = spring+r*.61*math.sin(theta)
+                    rod(m,(cx,-.225,cz),(cx,-.414,cz),.133*r,"wine" if j%4==1 else "jade",8)
+            rod(m,(x,-.245,spring),(x,-.445,spring),.15*r,"gold",10)
+        return
+    if s["kind"] == "modern" or s["entrance"] in ("fins", "grid", "weave", "screen", "cantilever", "terraces"):
+        for j in range(3):
+            m.box(x,-.285,hi-.172-j*.149,w*.961,.337,.068,"silver" if j!=1 else "lead")
+        for side in (-1,1):
+            m.box(x+side*w*.389,-.219,lo+.059,.058,.269,h-.112,"iron")
+    elif s["entrance"] == "castle":
+        for j in range(4):
+            for side in (-1,1):
+                m.box(x+side*(w*.5+.105),-.179,lo+j*h*.25+.009,.23 if j%2 else .31,.335,h*.238,"flint" if j%2 else "sand")
+        for j in range(3):
+            m.box(x,-.306,lo+(.2+j*.25)*h,w+.073,.107,.063,"iron")
+    else:
+        for side in (-1,1):
+            m.box(x+side*(w*.5+.045),-.203,lo-.054,.113,.244,h+.143,trim)
+            m.box(x+side*w*.265,-.217,lo+.014,.045,.107,h*.972,"cream")
+            if level:
+                m.box(x+side*w*.38,-.199,lo-.369,.157,.395,.276,"sand",.043)
+        m.box(x,-.198,hi+.067,w+.373,.397,.134,trim)
+        m.box(x,-.263,lo+h*.31,w*.983,.087,.056,"cream")
+
+
+def street_fittings(m, name, s, w):
+    style, t, wall = s["entrance"], s["eaves"], s["wall"]
+    accent, bays = s["accent"], s["bays"]
+    bright = "limestone" if wall == "cream" else "cream"
+    width = min(w*.91, 21)
+    z = min(3.72, t*.54)
+    # Service pipes with hopper heads and collar joints, or alternating dressed quoins.
+    if style not in ("fins", "screen", "grid", "weave", "cantilever", "terraces"):
+        for side in (-1,1):
+            x = side*(w*.5-.411)
+            if style in ("castle","portico","gate","fan","balcony","boxes","french","oriel"):
+                count = min(43, max(6, round(t/.48)))
+                for k in range(count):
+                    m.box(x,-.156,k*t/count+.026,.61 if k%2 else .391,.564,t/count-.035,
+                          bright if style!="castle" else ("flint","sand","limestone")[k%3],.039)
+            else:
+                rod(m,(x,-.224,.175),(x,-.224,t-.655),.104,"iron",8)
+                for j in range(s["levels"]):
+                    m.box(x,-.179,(j+.19)*t/s["levels"],.261,.416,.12,"bronze")
+                lathe(m,x,-.212,[(t-1.153,.105),(t-.81,.253),(t-.67,.264)],"lead")
+    if style == "portico":
+        lyceum = name=="lyceum-theatre"
+        span = min(w*.8, 28 if lyceum else 19)
+        base, reach = min(t*.77,12.9), 3.85 if lyceum else 1.52
+        for j in range(-10,11):
+            m.box(j*span*.047,-reach-1.04,base+.49,.23,.26,.209,"sand")
+        for side in (-1,1):
+            rod(m,(side*.033,-reach-1.153,base+.84+span*.167),
+                (side*(span*.5+.96),-reach-1.153,base+.84),.116,bright)
+            for j in range(1,7):
+                cx = side*span*(.058+j*.043)
+                rod(m,(cx,-reach-1.139,base+1.15),(cx+side*.31,-reach-1.264,base+1.26+span*(7-j)*.011),
+                    .091,"bronze",6)
+        for r,depth,col in ((.058,1.274,"cream"),(.046,1.361,"bronze"),(.029,1.44,"gold")):
+            cz = base+.87+span*.062
+            rod(m,(0,-reach-1+.3*r,cz),(0,-reach-depth,cz),r*span,col,16)
+        return
+    if s["kind"] in ("stage","station"):
+        station = s["kind"]=="station"
+        reach = 1.46 if station else 2.18
+        n = max(4,round(width/1.43))
+        for j in range(n):
+            x = ((j+.5)/n-.5)*width
+            m.box(x,-reach*.593,z-.341,width/n*.82,reach*.714,.088,"sky" if station else "light")
+            m.box(x,-reach*.617,z-.387,.081,reach*.864,.119,"iron")
+            if not station:
+                rod(m,(x,-reach*.777,z-.278),(x,-reach*.777,z-.472),.114,"gold",8)
+        for side in (-1,1):
+            x = side*width*.396
+            rod(m,(x,-.073,z-1.355),(x,-reach*.971,z-.175),.078,"bronze",6)
+            rod(m,(x,-.089,z-.796),(x,-reach*.831,z-.298),.05,"gold",6)
+            if station:
+                # Tiled portal jambs and a projecting clock at the entrance.
+                for j in range(7):
+                    m.box(x,-.252,.087+j*.415,.68,.539,.397,accent if j%3 else "cream")
+                m.box(x,-.248,z+1.984,.159,1.16,.184,"iron")
+                clock(m,x,-.762,z+1.977,.681)
+            else:
+                # Framed programme cases. Relief artwork represents stage curtains and footlights.
+                m.box(x,-.272,.471,1.29,.415,2.03,"bronze",.073)
+                m.box(x,-.482,.565,1.103,.115,1.835,"navy")
+                for sign in (-1,1):
+                    slab_y(m,[(x+sign*.51,2.346),(x+sign*.039,2.346),(x+sign*.435,1.02)],-.609,-.491,accent)
+                rod(m,(x,-.475,1.457),(x,-.643,1.457),.236,"gold",12)
+                for j in range(3):
+                    m.box(x,-.557,.684+j*.109,.84-.159*(j%2),.081,.05,"light")
+        if not station and style in ("lights","blade","fins"):
+            # A stepped illuminated parapet and flanking fins above the auditorium.
+            for j in range(-4,5):
+                x = j*width*.101
+                h = (.98 if name=="odeon-luxe-leicester-square" else .62)*(5-abs(j))
+                m.box(x,.137,t-.683,width*.088,1.54,h+.675,wall,.071)
+                m.box(x,-.618,t-.254,.127,.228,h+.307,"light")
+                m.box(x,.114,t+h-.04,width*.094,1.73,.193,"bronze")
+        return
+    if style == "castle":
+        # Rubble bands, arrow loops, moulded parapet corbels and a studded oak gate.
+        for j in range(round(w/1.1)):
+            x = (j+.5-round(w/1.1)*.5)*1.06
+            m.rectangular(x,-.194,[(t-1.41,.19,.45),(t-.84,.49,.91),(t-.66,.51,.95)],"sand")
+        for j in range(-3,4):
+            m.box(.206*j,-.763,.07,.182,.086,2.08,"umber")
+            for h in (.526,1.172,1.932):
+                rod(m,(.206*j,-.783,h),(.206*j,-.867,h),.038,"bronze",6)
+        for k in range(1,s["levels"]):
+            m.box(0,-.119,k*t/s["levels"]+.193,w-.49,.641,.148,"sand")
+        return
+    if style in ("fins","grid","weave","terraces","cantilever","screen"):
+        # Folded metal brise-soleil with return blades and a glazed lobby.
+        n = max(4,min(23,bays*2))
+        for j in range(n):
+            x = ((j+.5)/n-.5)*width
+            y = -.517-.211*math.cos(2*math.pi*(j+.5)/n)
+            m.box(x,-.282,.216,.062,.758,z-.524,"silver")
+            m.box(x,y,z-.846,.149,.215,.544,accent)
+        for h in (.28,z-.675):
+            m.box(0,-.322,h,width-.28,.417,.119,"lead")
+        return
+    if style in ("timber","hoist","engines"):
+        for j in range(bays):
+            x = (j+.5-bays*.5)*(w-1.19)/bays
+            dx = (w-1.19)/bays*.421
+            for side in (-1,1):
+                rod(m,(x,-.411,z+.14),(x+side*dx,-.397,z+1.633),.086,"soot",4)
+                m.box(x+side*dx,-.151,z+.049,.11,.579,1.83,"wood-dark")
+            m.box(x,-.308,z+1.774,dx*2+.26,.458,.16,"soot")
+    # Paired bracketed gas lamps with fluted caps and separate glass panes.
+    for side in (-1,1):
+        x = side*width*.353
+        rod(m,(x,.051,1.959),(x,-.812,2.353),.059,"iron",6)
+        rod(m,(x,.063,2.331),(x,-.978,2.331),.07,"bronze",6)
+        lathe(m,x,-.851,[(2.298,.142),(2.408,.203),(2.89,.291)],"light",6)
+        lathe(m,x,-.851,[(2.841,.331),(2.933,.353),(3.134,.109),(3.263,.064)],"iron",6)
+        for j in range(6):
+            a = math.pi*(j+.5)/3
+            rod(m,(x+.158*math.cos(a),-.851+.158*math.sin(a),2.333),
+                (x+.281*math.cos(a),-.851+.281*math.sin(a),2.901),.029,"bronze")
 
 
 def elevation(m, s, width, i):
@@ -248,6 +453,8 @@ def elevation(m, s, width, i):
                 if door:
                     for sign in (-1,1):
                         m.box(x+sign*.18, cy-.042, lo+.89, .059, .184, .46, "gold")
+            if not i and k < 5 and w > .53 and hi-lo > .91:
+                window_detail(m, s, x, lo, hi, w, round_head and hi-lo>w*.63, trim, k)
             if i or modern:
                 continue
             if k==1 and style in ("balcony","boxes","fan","inn","loggia"):
@@ -262,6 +469,14 @@ def elevation(m, s, width, i):
                 for sign in (-1,1):
                     m.box(x+.25*sign*w, -1.07, lo+.08, .085, .15, hi-lo-.14, trim)
     if i:
+        if width > 8 and not tall and t > 5:
+            # Continue the course round the returns and break up long secondary elevations.
+            m.box(0,-.146,storey-.34+relief,width-1.27,.479,.123,"lead" if modern else "sand")
+            if not (modern or chapel) and s["kind"] in ("station","stage","brick"):
+                for j in range(1,bays,2):
+                    x = (j-bays*.5)*pitch
+                    m.box(x,-.093,.094+relief,.352,.523,t-1.081,wall)
+                    m.box(x,-.174,t-1.236+relief,.561,.562,.358,trim)
         return
     if style=="weave":
         for j in range(bays):
@@ -460,6 +675,7 @@ def model(name, s):
         if not i:
             first = len(m.verts)
             entrance(m, name, s, w)
+            street_fittings(m, name, s, w)
             if name == "the-cumberland-hotel":
                 # Leave the inset Marble Arch station entrance clear.
                 turn(m, first, 15.65, 0, 1, 0)
