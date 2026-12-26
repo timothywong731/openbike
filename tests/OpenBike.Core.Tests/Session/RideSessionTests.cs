@@ -23,6 +23,22 @@ public class RideSessionTests : IDisposable {
     for (int i = 0; i < ticks; i++) { t.Advance(TimeSpan.FromMilliseconds(50)); b.Emit(); r = s.Tick(0.05); }
     return r;
   }
+  [Fact] public void PointToPointStopsRecordingDistanceAtTheFinish() {
+    var graph = RoadGraph.Load(WorldData.Parse(WorldFixture.Json()).WithNetwork(NetworkCursorTests.Graph(), "[]"));
+    var track = RouteTrack.Build(graph, graph.Plan(new("test", "Test", [new("j1j2", 1)], false)));
+    var time = new FakeTimeProvider();
+    var bike = new SimulatedBike(time) { Watts = 200 }; bike.SimulateLink(LinkState.Connected);
+    using var session = new RideSession(bike, null, track, new Profile(), new PhysicsConstants(), _dir, time);
+    var end = Run(time, bike, session, 1000);
+    Assert.True(session.Cursor.Finished);
+    Assert.Equal(track.LengthM, end.DistanceM, 6);
+    Assert.Equal(track.LengthM, end.RouteProgressM);
+    Assert.Equal(track.Sample(track.LengthM), end.Position);
+    Assert.Equal(1, end.Lap);
+    Assert.Equal(1, end.LapFraction);
+    session.Finish();
+  }
+
   int Lines() => ReadLines().Count(l => !l.StartsWith('#'));
 
   IEnumerable<string> ReadLines() {

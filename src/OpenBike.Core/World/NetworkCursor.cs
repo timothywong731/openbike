@@ -31,13 +31,16 @@ public sealed class NetworkCursor
 
     readonly RoadGraph _g;
     readonly IReadOnlyList<(string Edge, int Dir)> _route;
-    readonly bool _locked;
+    readonly bool _locked, _open;
+    bool FinalEdge(State st) => _open && st.OnRoute && st.Seg == _route.Count - 1;
+    public bool Finished => FinalEdge(_st) && _st.S >= _st.Edge.LengthM;
     readonly DestinationRanking? _ranking;
     State _st;
 
     /// <summary>A route ride. With a ranking the prompt shows destination cards, for display only.</summary>
     public NetworkCursor(RoadGraph g, RoutePlan route, bool turnsLocked, DestinationRanking? ranking = null)
     {
+        _open = !route.Loop;
         (_g, _route, _locked, _ranking) = (g, route.Segments, turnsLocked, ranking);
         _st = new State { Edge = g.Edges[route.Segments[0].Edge], Dir = route.Segments[0].Dir, OnRoute = true };
     }
@@ -167,6 +170,7 @@ public sealed class NetworkCursor
         for (double d = st.Edge.LengthM - st.S; d <= PromptM; d += st.Edge.LengthM)
         {
             var node = EndNode(st);
+            if (FinalEdge(st)) break;
             var ways = Ways(st, node);
             if (ways.Count > 1) return (st, node, d, ways);
             Cross(ref st); // a pass-through or dead end: the only way on
@@ -206,7 +210,7 @@ public sealed class NetworkCursor
     {
         var st = _st;
         into.Clear(); into.Add((st.Edge, st.Dir));
-        for (double d = st.Edge.LengthM - st.S; d < metres; d += st.Edge.LengthM) { Cross(ref st); into.Add((st.Edge, st.Dir)); }
+        for (double d = st.Edge.LengthM - st.S; d < metres && !FinalEdge(st); d += st.Edge.LengthM) { Cross(ref st); into.Add((st.Edge, st.Dir)); }
     }
 
     /// <summary>The way picked at the next junction (Choose), or null: with the edge and direction, all the way ahead depends on.</summary>
@@ -218,6 +222,7 @@ public sealed class NetworkCursor
         while (true)
         {
             if (st.RejoinAt is { } r && from <= r && st.S >= r && OnRejoinWay(st)) Rejoin(ref st, r); // back where a U-turn left the route
+            if (FinalEdge(st)) { if (st.S >= st.Edge.LengthM - 1e-7) st.S = st.Edge.LengthM; return; }
             if (st.S < st.Edge.LengthM) return;
             st.S -= st.Edge.LengthM; Cross(ref st); from = 0;
         }

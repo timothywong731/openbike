@@ -225,7 +225,7 @@ public static class GantryPlacement {
   }
 
   public static Arch? For(RouteTrack track) {
-    var line = track.Sample(0);
+    var line = track.Sample(track.LengthM);
     var near = new List<(double Ae, double An, double Be, double Bn, double Clear)>(); // the network's segments near the line
     foreach (var e in track.Graph.Edges.Values)
       for (var i = 0; i + 1 < e.Points.Count; i++) {
@@ -235,7 +235,7 @@ public static class GantryPlacement {
       }
     bool Clear((double E, double N) p) => near.TrueForAll(s => Dist(p.E, p.N, s.Ae, s.An, s.Be, s.Bn) >= s.Clear);
     for (var back = BackM; back <= MaxBackM; back += StepM) {
-      var s = track.Sample(-back);
+      var s = track.Sample(track.Plan.Loop ? -back : track.LengthM - back);
       var w = track.Graph.Edges[s.RoadId].WidthM;
       foreach (var outM in (ReadOnlySpan<double>)[PillarOutM, TightOutM]) {
         var arch = new Arch(s.E, s.N, s.H, s.HeadingRad, w / 2 + outM, w, back);

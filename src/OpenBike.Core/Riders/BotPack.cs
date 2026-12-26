@@ -101,7 +101,7 @@ public sealed class BotPack {
     for (int i = 0; i < n; i++) StepBot(i, n, dtS, gradeAt);
     int k = 0; // the human's draft: from the bots going their way
     for (int j = 0; j < n; j++) if (!Apart(n, j)) _near[k++] = _work[j];
-    HumanSaving = DraftModel.Saving(_near.AsSpan(0, k), _human, LoopLengthM);
+    HumanSaving = DraftModel.Saving(_near.AsSpan(0, k), _human, Route.Loop ? LoopLengthM : 0);
 
     _stateCount = n + 1;
     if (_orderCount != _stateCount) { for (int i = 0; i < _stateCount; i++) _order[i] = i; _orderCount = _stateCount; }
@@ -119,8 +119,10 @@ public sealed class BotPack {
     get {
       if (_viewsVersion != _version) {
         _views.Clear();
-        foreach (var b in _bots)
+        foreach (var b in _bots) {
+          if (!Route.Loop && (b.ProgressM < 0 || b.ProgressM > LoopLengthM)) continue;
           _views.Add(new(b.Id, b.Spec.Name, b.Spec.Jersey, b.ProgressM, b.LateralM, b.SpeedMps, b.CadenceRpm, b.PowerW / b.Spec.WeightKg, MoveNames[(int)b.Move]));
+        }
         _viewsVersion = _version;
       }
       return _views;
@@ -130,10 +132,10 @@ public sealed class BotPack {
   void Sync(int i, BotRider b) {
     _work[i] = new(b.Id, b.ProgressM, b.LateralM, b.SpeedMps, 1); _at[i] = Mod(b.ProgressM); _toY[i] = LaneOffsetM(b.Lane);
   }
-  double Wrap(double d) => d - LoopLengthM * Math.Floor(d / LoopLengthM + 0.5); // to the nearer way round the loop
-  double Mod(double p) => p - LoopLengthM * Math.Floor(p / LoopLengthM);
+  internal double Wrap(double d) => Route.Loop ? d - LoopLengthM * Math.Floor(d / LoopLengthM + 0.5) : d; // to the nearer way round the loop
+  double Mod(double p) => Route.Loop ? p - LoopLengthM * Math.Floor(p / LoopLengthM) : p;
   // How far rider j is ahead of rider i (behind if negative), the nearer way round the loop.
-  double Ahead(int j, int i) { var d = _at[j] - _at[i]; return d >= LoopLengthM / 2 ? d - LoopLengthM : d < -LoopLengthM / 2 ? d + LoopLengthM : d; }
+  double Ahead(int j, int i) => Wrap(_at[j] - _at[i]);
   // Riders i and j heading more than 90 degrees apart (HeadingAt): either side of a hairpin, so no draft and no steering between them. A
   // square corner is not one, whatever the rounding (cos 270 degrees is -2e-16).
   bool Apart(int i, int j) => HeadingAt is not null && Math.Cos(_heading[i] - _heading[j]) < -1e-9;
@@ -155,18 +157,18 @@ public sealed class BotPack {
   // already stepped this tick now are.
   void Look(int i, int n, BotRider b, double grade) {
     ref readonly var me = ref _start[i];
-    double L = LoopLengthM, half = L / 2, at = _atStart[i], y = me.LateralM, reach = Bike + DraftModel.RangeM;
+    double at = _atStart[i], y = me.LateralM, reach = Bike + DraftModel.RangeM;
     var rejoining = b.RejoiningS > 0 && b.Lane > 0 && y == LaneOffsetM(b.Lane);
     var kerbY = LaneOffsetM(b.Lane - 1); var leftY = b.Move == BotMove.SwingOff ? LaneOffsetM(b.LeftLane) : double.NaN;
     double line = double.PositiveInfinity, lineV = 0, behind = double.PositiveInfinity, left = double.PositiveInfinity, botAhead = double.PositiveInfinity;
     double back = double.PositiveInfinity, backV = 0; bool lineBot = false, backBot = false; int k = 0;
     for (int j = 0; j <= n; j++) {
       if (j == i || j == n && !_humanOn) continue;
-      var d = _atStart[j] - at; if (d >= half) d -= L; else if (d < -half) d += L; // the nearer way round the loop
+      var d = Wrap(_atStart[j] - at);
       if (d > LookAheadM || d < -LookBehindM) continue;
       ref readonly var o = ref _start[j];
       if (j < n && Math.Abs(_work[j].LateralM - y) < BodyM) { // the bot ahead in its line, where it is now
-        var now = _at[j] - at; if (now >= half) now -= L; else if (now < -half) now += L;
+        var now = Wrap(_at[j] - at);
         if (now > 0 && now < botAhead) botAhead = now;
       }
       if (d > 0 && d < reach && !Apart(i, j)) _near[k++] = o;
@@ -184,7 +186,7 @@ public sealed class BotPack {
       }
     }
     _sight.GradePct = grade;
-    _sight.Saving = DraftModel.Saving(_near.AsSpan(0, k), me, L);
+    _sight.Saving = DraftModel.Saving(_near.AsSpan(0, k), me, Route.Loop ? LoopLengthM : 0);
     _sight.LineGapM = line - Bike; _sight.LineSpeedMps = lineV; _sight.LineIsBot = lineBot;
     _sight.BackGapM = back - Bike; _sight.BackSpeedMps = backV; _sight.BackIsBot = backBot;
     _sight.BehindGapM = behind - Bike; _sight.LeftLineBehindM = left - Bike;

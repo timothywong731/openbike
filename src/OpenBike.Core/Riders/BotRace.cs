@@ -48,7 +48,7 @@ public sealed class BotRace {
     // Where the road just behind the line runs the other way (an out-and-back ends where it starts, coming back up its first road), a grid
     // there would stand across the turn, facing the human: it goes the same way ahead of the line instead, and each bot races that much
     // further, so nobody gains on the grid.
-    var ahead = false;
+    var ahead = !pack.Route.Loop;
     if (pack.HeadingAt is { } heading) {
       var h0 = heading(Mod(humanProgressM, pack.LoopLengthM));
       for (int row = 1; row <= slots[^1].Row && !ahead; row++)

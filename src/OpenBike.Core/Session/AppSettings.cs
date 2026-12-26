@@ -31,6 +31,7 @@ public sealed record AppSettings(Profile Profile, ulong? BikeAddress, string? Bi
     bool MusicOn = true, double MusicVolume = 0.6, double EffectsVolume = 0.8, double AmbienceVolume = 0.6, string? WorldDetail = null,
     string? RouteId = null, double DraftFeelPct = 100, string BotMode = "Off", double GroupLevelWkg = 2.5, string TimeOfDay = "GoldenHour",
     string CameraView = "Chase", bool MenuFlyover = true, string? RoamFromId = null, string Weather = "Clear") {
+  public World.NetworkRoute[]? CustomRoutes { get; init; }
   public AppSettings() : this(new Profile(), null, null, null, null, false) { }
 }
 

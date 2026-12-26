@@ -87,6 +87,14 @@ public partial class App : Node {
     InitSync(args);
     World = WorldLoader.ReadRideWorld(args.Contains("--legacy-world"), out var worldError); // dev --legacy-world: the M1 loop even with the network
     if (worldError is not null) Startup.Add((worldError, true));
+    if (World.Chunks is not null) {
+      foreach (var route in Settings.CustomRoutes ?? []) {
+        if (route?.Id is null || !route.Id.StartsWith("custom-", StringComparison.Ordinal) || string.IsNullOrWhiteSpace(route.Name)
+            || World.Routes.Any(t => t.RouteId == route.Id)) continue;
+        try { AddTrack(route); }
+        catch (ArgumentException) { Startup.Add(($"Saved route {route.Name} no longer fits this map.", true)); }
+      }
+    }
     _routeArg = Arg(args, "--route");
     if (World.Chunks is not null) RoamLoad = LoadRoam(World.World, Godot.FileAccess.GetFileAsString("res://assets/manifest/destinations.json"));
     // Dev overrides (hex, not saved): --bike-addr / --hr-addr
@@ -338,6 +346,25 @@ public partial class App : Node {
   string? _routeArg; // dev --route <id>: this run only, never saved
   /// <summary>The route picked on the start screen (Regent's Park by default); safe off the main thread.</summary>
   public RouteTrack Route() { var w = World; return w.Routes[RouteList.Pick([.. w.Routes.Select(r => r.RouteId)], _routeArg ?? Settings.RouteId)]; }
+  void AddTrack(NetworkRoute route) {
+    var graph = World.Routes[0].Graph;
+    var track = RouteTrack.Build(graph, graph.Plan(route));
+    World = World with { Routes = [.. World.Routes, track] };
+  }
+
+  public void SaveRoute(NetworkRoute route) {
+    AddTrack(route);
+    Settings = Settings with { CustomRoutes = [.. Settings.CustomRoutes ?? [], route] };
+    SetRoute(route.Id);
+  }
+
+  public void RemoveRoute(string id) {
+    if (!id.StartsWith("custom-", StringComparison.Ordinal)) return;
+    World = World with { Routes = [.. World.Routes.Where(t => t.RouteId != id)] };
+    Settings = Settings with { CustomRoutes = [.. (Settings.CustomRoutes ?? []).Where(r => r?.Id != id)] };
+    SetRoute(World.Routes[0].RouteId);
+  }
+
   public void SetRoute(string id) { _routeArg = null; Settings = Settings with { RouteId = id }; Save(); }
 
   /// <summary>Roam: the network's own graph and the destinations ranked over it, built off the main thread at launch; null in the single-loop

@@ -191,10 +191,10 @@ public partial class Main : Control {
 
     // ride type (pick the workout first, then ride)
     var type = new HBoxContainer(); type.AddThemeConstantOverride("separation", 10);
-    _freeBtn = Ui.Button("Free ride", () => SetWorkout(null), minW: 140, minH: 52); _freeBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_freeBtn);
-    _workoutsBtn = Ui.Button("Workout", () => Tabs.Select("Workouts"), minW: 140, minH: 52); _workoutsBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_workoutsBtn);
-    _raceBtn = Ui.Button("Race", () => Tabs.Select("Race"), minW: 140, minH: 52); _raceBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_raceBtn);
-    _roamBtn = Ui.Button("Roam", () => SetRide(null, null, roam: true), minW: 140, minH: 52); _roamBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_roamBtn);
+    _freeBtn = Ui.Button("Free ride", () => SetWorkout(null), minW: 120, minH: 52); _freeBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_freeBtn);
+    _workoutsBtn = Ui.Button("Workout", () => Tabs.Select("Workouts"), minW: 120, minH: 52); _workoutsBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_workoutsBtn);
+    _raceBtn = Ui.Button("Race", () => Tabs.Select("Race"), minW: 120, minH: 52); _raceBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_raceBtn);
+    _roamBtn = Ui.Button("Roam", () => SetRide(null, null, roam: true), minW: 120, minH: 52); _roamBtn.SizeFlagsVertical = SizeFlags.ShrinkEnd; type.AddChild(_roamBtn);
     _roamBtn.Disabled = true; _roamBtn.TooltipText = "Roam needs the London map's destinations (they load just after start-up)"; // FillRoam enables it
     type.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
     var rw = _rideWithBox = new VBoxContainer { SizeFlagsVertical = SizeFlags.ShrinkEnd }; rw.AddThemeConstantOverride("separation", 2);
@@ -268,8 +268,8 @@ public partial class Main : Control {
     var inv = CultureInfo.InvariantCulture;
     _routeStats.AddChild(Ui.Stat(Glyph.Kind.Road, (t.LengthM / 1000).ToString("0.0", inv), "km", 34));
     _routeStats.AddChild(Ui.Stat(Glyph.Kind.Climb, t.TotalClimbM.ToString("0", inv), "m climb", 34));
-    if (double.IsFinite(eta)) _routeStats.AddChild(Ui.Stat(Glyph.Kind.Clock, Math.Round(eta / 60).ToString("0", inv), "min a lap", 34));
-    _routeEta.Text = double.IsFinite(eta) ? string.Create(inv, $"Lap time at {watts:0} W, {RoutePicker.PacePct:0}% of FTP") : "";
+    if (double.IsFinite(eta)) _routeStats.AddChild(Ui.Stat(Glyph.Kind.Clock, Math.Round(eta / 60).ToString("0", inv), t.Plan.Loop ? "min a lap" : "min", 34));
+    _routeEta.Text = double.IsFinite(eta) ? string.Create(inv, $"Estimated time at {watts:0} W, {RoutePicker.PacePct:0}% of FTP") : "";
     ShowRoam();
   }
 
@@ -279,7 +279,7 @@ public partial class Main : Control {
     _roamBox.Visible = _roamMapFrame.Visible = _roam;
     _rideWithBox.Visible = !_roam; // roam rides alone: its room goes to the map
     _routeKind.GetParent<Control>().Visible = !_roam; // roam: the map and cameo row say it, and 720 p has no room for the chip
-    _routeKind.Text = _roam ? "ROAM" : RouteMapModel.UTurns(App.I.Route()).Length > 0 ? "OUT AND BACK" : "LOOP";
+    _routeKind.Text = _roam ? "ROAM" : !App.I.Route().Plan.Loop ? "POINT TO POINT" : RouteMapModel.UTurns(App.I.Route()).Length > 0 ? "OUT AND BACK" : "LOOP";
   }
 
   /// <summary>The ranking is ready: ROAM FROM lists every reachable destination by name, with the saved one picked, and Roam can be chosen.</summary>
@@ -334,6 +334,7 @@ public partial class Main : Control {
       : _race is { } r ? (r.Bots > 0 ? $"A mass start against {r.Bots - 1} computer riders over {RacePicker.Laps(r.Laps)}." : r.Opponent is null
         ? $"No ghost yet over {RacePicker.Laps(r.Laps)}: this ride sets your PB." : $"Ridden alone against your ghost over {RacePicker.Laps(r.Laps)}.")
       : _workout is { Workout: var w } ? w.Description
+      : !App.I.Route().Plan.Loop ? "Point to point. The ride saves when you reach the finish."
       : $"Ride at your own pace. Lap ghosts: {GhostNames[(int)GhostReplays.Parse(App.I.Settings.GhostReplay)]} (change it in your profile).";
   }
 
@@ -660,7 +661,7 @@ public partial class Main : Control {
     try {
       var rs = GD.Load<PackedScene>("res://scenes/Ride.tscn").Instantiate<RideScene>();
       rs.ManualStart = true; rs.Roam = roam; // before _Ready: the world loads round the roam start
-      rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished; rs.RampTestFinished += ShowRampResult; rs.RaceFinished += ShowRaceResult;
+      rs.RouteFinished += EndRide; rs.PauseRequested += ShowPause; rs.RideFinished += OnRideFinished; rs.RampTestFinished += ShowRampResult; rs.RaceFinished += ShowRaceResult;
       AddChild(rs); // _Ready builds the world
       _ride = rs;
       _menu.Visible = false; // not clickable while the ghost index finishes
@@ -761,7 +762,7 @@ public partial class Main : Control {
       _gpxDialog.FileSelected += p => _ = SaveGpx(p);
       AddChild(_gpxDialog);
     }
-    _gpxDialog.CurrentFile = t.Name + ".gpx";
+    _gpxDialog.CurrentFile = string.Join('_', t.Name.Split(System.IO.Path.GetInvalidFileNameChars())) + ".gpx";
     _gpxDialog.PopupCentered(new Vector2I(900, 560)); // the size only applies to Godot's own dialog, where there is no native one
   }
   FileDialog? _gpxDialog;
@@ -789,7 +790,7 @@ public partial class Main : Control {
     var gen = ++_raceGen;
     try {
       var ix = await App.I.GhostIndexAsync();
-      if (gen == _raceGen && _race is { } r && _ride is null) SetRace(RacePicker.Resolve(ix, r.Laps, r.Label, r.Opponent, r.Bots));
+      if (gen == _raceGen && _race is { } r && _ride is null) SetRace(RacePicker.Resolve(ix, App.I.Route().Plan.Loop ? r.Laps : 1, r.Label, r.Opponent, r.Bots));
     } catch (Exception e) { GD.PushError($"Ghost index failed: {e}"); } // the ride start rebuilds it anyway
   }
   int _raceGen;
