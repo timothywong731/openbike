@@ -29,14 +29,19 @@ public class RideSessionTests : IDisposable {
     var time = new FakeTimeProvider();
     var bike = new SimulatedBike(time) { Watts = 200 }; bike.SimulateLink(LinkState.Connected);
     using var session = new RideSession(bike, null, track, new Profile(), new PhysicsConstants(), _dir, time);
-    var end = Run(time, bike, session, 1000);
+    RideSnapshot end = null!;
+    for (int i = 0; i < 1000 && !session.Cursor.Finished; i++) end = Run(time, bike, session, 1);
     Assert.True(session.Cursor.Finished);
     Assert.Equal(track.LengthM, end.DistanceM, 6);
     Assert.Equal(track.LengthM, end.RouteProgressM);
     Assert.Equal(track.Sample(track.LengthM), end.Position);
     Assert.Equal(1, end.Lap);
     Assert.Equal(1, end.LapFraction);
-    session.Finish();
+    var saved = session.Finish();
+    Assert.Equal(track.LengthM, saved.DistanceM, 6);
+    using var fit = File.OpenRead(saved.FitPath);
+    Assert.Equal(track.LengthM, OpenBike.Core.Rides.FitRecordReader.ReadDistance(fit)[^1].DistanceM, 2);
+    Assert.InRange(saved.DurationS, end.Elapsed.TotalSeconds - 1, end.Elapsed.TotalSeconds + 1);
   }
 
   int Lines() => ReadLines().Count(l => !l.StartsWith('#'));
