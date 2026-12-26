@@ -19,7 +19,28 @@ public sealed record GraphPoint(double E, double N, double H, double Lat, double
 public sealed record GraphEdgeData(string Id, string RoadName, string From, string To, GraphPoint[] Points, double WidthM, bool Cars = false, int RoundaboutDir = 0);
 public sealed record GraphData(GraphNode[] Nodes, GraphEdgeData[] Edges);
 public sealed record RouteStep(string Edge, int Dir);
-public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments, bool Loop = true);
+public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments, bool Loop = true)
+{
+    // A 1.8.0 saved step covered both sides of each new T. New rides can end at the junction.
+    public int MapRevision { get; init; }
+
+    public NetworkRoute ForLondon181()
+    {
+        if (MapRevision != 0 || Segments is null) return this;
+        var steps = new List<RouteStep>();
+        foreach (var step in Segments)
+        {
+            if (step?.Edge is "holborn-viaduct" or "new-oxford-street" or "the-tamsin-trail")
+            {
+                var second = step with { Edge = step.Edge + "~2" };
+                steps.Add(step.Dir == 1 ? step : second);
+                steps.Add(step.Dir == 1 ? second : step);
+            }
+            else steps.Add(step!);
+        }
+        return this with { Segments = [.. steps], MapRevision = 1 };
+    }
+}
 
 /// <summary>An area's world.json, plus its road network when it has one (absent: the M1 single-loop world). A network chunk's
 /// world.json also lists the buildings a road runs through as Arches (M5b; absent elsewhere).</summary>

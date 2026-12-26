@@ -258,9 +258,12 @@ def network_roads(area, cfg):
         moved = [r["id"] for r in roads if r["line"] != plan.base[r["id"]]]
         if moved:
             raise RuntimeError(f"the rides were routed on other centrelines of {moved}: the OSM caches disagree")
-        roads += [r for r in plan.roads if r["id"] not in cfg["network"].get("unrideable", [])]
+        roads += [dict(r) for r in plan.roads if r["id"] not in cfg["network"].get("unrideable", [])]
     for link in network.centrelines(lines, cfg.get("links", [])):
         roads.append({**link, "routed": True, "parking": False})
+    if area == "london_p1":
+        from . import london_junctions
+        london_junctions.connect(roads, plan.uturns)
     return osm, lines, roads, plan
 
 
