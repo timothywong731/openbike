@@ -14,9 +14,9 @@ SITES = json.loads((ROOT / "tools/assets/street_landmarks.json").read_bytes())
 def test_distinct_sites_with_local_destinations():
     pins = json.loads((ROOT / "game/assets/manifest/destinations.json").read_bytes())["destinations"]
     by_id = {p["id"]: p for p in pins}
-    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 166
+    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 241
     additions = [s for s in SITES.values() if "detail" in s]
-    assert len(additions) >= 71
+    assert len(additions) >= 125
     assert len({s["title"] for s in additions}) == len(additions)
     for key, site in SITES.items():
         assert [by_id[key]["e"], by_id[key]["n"]] == site["site"]
@@ -95,3 +95,25 @@ def test_station_stairs_and_viaduct_span(glb_triangles):
     corners = bridge.reshape(-1, 3)
     middle = corners[np.hypot(corners[:, 0]-531580.5, corners[:, 1]-181513.46) < 6]
     assert len(middle) and middle[:, 2].min() > 14
+
+
+def test_public_art_sites_and_mounts(glb_triangles):
+    assets = ROOT / "game/assets"
+    heritage = json.loads((assets / "manifest/heritage.json").read_bytes())["assets"]
+    art = {row["name"]: row["site"] for row in heritage if "artNode" in row["site"]}
+    assert len(art) == len({s["artNode"] for s in art.values()}) == 46
+    assert sum("plaque" in s for s in art.values()) == 12
+    pins = json.loads((assets / "manifest/destinations.json").read_bytes())["destinations"]
+    views = json.loads((assets / "cameos/views.json").read_bytes())
+    for key, site in art.items():
+        pin = next(p for p in pins if p["id"] == key)
+        assert (site["e"], site["n"]) == (pin["e"], pin["n"])
+        assert key in views and pin["cameo"] == f"res://assets/cameos/{key}.webp"
+        tris = glb_triangles(key)
+        assert np.isfinite(tris).all() and 0 < len(tris) <= 36000
+        z = tris[:, :, 2] - site["ground"]
+        if "plaque" in site:
+            mount = site.get("mount", 3.65)
+            assert mount > 3 and abs((z.max()+z.min())/2-mount) < .02, key
+        else:
+            assert z.min() < 0 < z.max(), key

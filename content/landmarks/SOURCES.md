@@ -1116,3 +1116,36 @@ are original. Photographs informed visual checks only. The destination cards are
   [Oxford Circus south-east entrance](https://commons.wikimedia.org/wiki/File:Oxford_Circus_stn_SE_subway_entrance.JPG).
   Positions allow for the game's kerbs, buildings and rideable corridor. Only the street-level approach and
   first flight are represented.
+
+## London streets and public art (1.8.3)
+
+The 54 new building records in [street_landmarks.json](../../tools/assets/street_landmarks.json) use
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (Greater London extract dated
+11 December 2026, ODbL) for names, outlines and locations. Each `way` identifies the chunk building
+replaced by the model. Heights and local pavement levels use the Environment Agency
+[National LIDAR Programme](https://environment.data.gov.uk/survey) DTM and DSM (© Environment Agency,
+[Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)).
+The 46 smaller sites record the OSM node in `artNode` in
+[heritage.json](../../game/assets/manifest/heritage.json). Plaques sit on nearby wall planes.
+The names and short captions use OSM names and inscription facts. Size, text layout and emblems
+are designed for legibility in the game.
+
+All geometry is original Blender work. These are stylised interpretations. Sculpture poses, roof forms,
+shop lettering, ornament and the orientation of monuments towards the ride are artistic choices.
+No photos or scans are embedded. Historical references for architectural and commemorative details include
+
+- Historic England entries for [St John's Waterloo](https://historicengland.org.uk/listing/the-list/list-entry/1357954)
+  and the [Novello Theatre](https://historicengland.org.uk/listing/the-list/list-entry/1066493).
+- [Rossetti Memorial Fountain](https://historicengland.org.uk/listing/the-list/list-entry/1080714),
+  [St Lawrence and St Mary Magdalene Fountain](https://historicengland.org.uk/listing/the-list/list-entry/1430819),
+  [William Tyndale](https://historicengland.org.uk/listing/the-list/list-entry/1357350)
+  and [the eagle in Queen Mary's Gardens](https://historicengland.org.uk/listing/the-list/list-entry/1375640).
+- The war memorials in [Limehouse](https://historicengland.org.uk/listing/the-list/list-entry/1449788),
+  [Chiswick](https://historicengland.org.uk/listing/the-list/list-entry/1424996) and
+  [Hammersmith](https://historicengland.org.uk/listing/the-list/list-entry/1192961),
+  the [Westminster Scholars memorial](https://en.wikipedia.org/wiki/Westminster_Scholars_War_Memorial)
+  and the [Falklands merchant seafarers' sundial](https://memorials.iwm.org.uk/memorial/54891).
+- The working-animal trough at the [Richmond Hill fountain](https://en.wikipedia.org/wiki/RSPCA_Fountain).
+
+Rebuild with `python tools/assets/build_assets.py street_landmarks public_art`. The destination cards
+are captured in Godot using [views.json](../../game/assets/cameos/views.json).

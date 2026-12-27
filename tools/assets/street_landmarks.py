@@ -404,6 +404,8 @@ def elevation(m, s, width, i):
     chapel = s["kind"] == "chapel"
     trim = "silver" if modern else "sand" if wall in ("white","limestone","cream") else "cream"
     bays = s["bays"] if not i else min(22, max(1, round(width/(4.7 if chapel else 3.9))))
+    if i and s.get("sideBays"):
+        bays = min(bays, s["sideBays"])
     pitch, storey = (width-1.19)/bays, t/floors
     relief = .012*(i%11)
     m.box(0, -.062, -.5+relief, width-.58, .52, .94, "flint")
