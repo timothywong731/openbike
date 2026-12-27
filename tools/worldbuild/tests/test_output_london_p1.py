@@ -122,8 +122,17 @@ def test_old_survey_pins_stay_on_the_designer_network(graph, rid):
         assert min(line.distance(Point(e, n)) for line in roads) <= 40, (rid, lat, lon)
 
 
+def test_viaduct_crosses_above_farringdon_without_a_turn(graph):
+    by = {e["id"]: e for e in graph["edges"]}
+    assert not by.keys() & {"holborn-viaduct~2", "farringdon-street"}
+    viaduct = by["holborn-viaduct"]
+    assert by["holborn"]["to"] == viaduct["from"] and viaduct["to"] == by["newgate-street"]["from"]
+    road = [p for r in load("chunks/1063_363/world.json")["roads"] if r["id"] == "osm-461488082" for p in r["points"]]
+    deck = min(viaduct["points"], key=lambda q: abs(q["e"] - 531580))
+    assert road and deck["h"] - min(road, key=lambda p: abs(p[1] - deck["n"]))[2] > 4.5
+
+
 @pytest.mark.parametrize("stem, end, west, east", [
-    ("farringdon-street", "from", "holborn-viaduct", "holborn-viaduct~2"),
     ("lombard-street", "from", "mansion-house-street", "cornhill"),
     ("shaftesbury-avenue-b", "to", "new-oxford-street", "new-oxford-street~2"),
     ("grosvenor-road", "from", "chelsea-bridge-road", "chelsea-bridge"),

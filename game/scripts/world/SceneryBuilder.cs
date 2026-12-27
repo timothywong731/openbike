@@ -329,12 +329,16 @@ public static class SceneryBuilder {
     var paths = new LineIndex(); // the footpaths walkers follow (not the pavements beside the roads): kerb railings leave them a gap
     foreach (var f in footpaths.Where(f => f.Kind != "pavement")) paths.Add(f.Points, 0);
     var palace = kit.Palace && chunk.Area == "london_p1";
-    bool Free(Vector3 p) => Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z) && !UnderCover(p.X + oe, on - p.Z);
+    var flights = HeritageDressing.Stairs(kit, chunk.Terrain).Select(s => s.Flight()).ToArray();
+    var stairZones = new LineIndex();
+    foreach (var flight in flights) stairZones.Add(flight, 1.65);
+    bool Free(Vector3 p) => (flights.Length == 0 || !stairZones.Near(p.X + oe, on - p.Z, .3)) && Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z) && !UnderCover(p.X + oe, on - p.Z);
     var lamps = new List<Vector3>();
     // Lamps, bins, benches and kerb railings keep out of the crossings' dropped-kerb mouths and blisters (a Mall lamp pair slides instead).
     var zones = new CrossingZones(kit.Markings); var mouthDrops = 0; var edgeIds = edges.Select(e => e.Id).ToArray();
     bool Clear(Vector3 p) => !(zones.InMouth(p.X + oe, on - p.Z, MouthClearM) && ++mouthDrops > 0);
     var kerbside = new LineIndex(); // the lamps, bins, benches and railings placed here (BNG): the street kit keeps off them
+    foreach (var flight in flights) kerbside.Add(flight, 1.65);
     var streetLamps = new List<Transform3D>();
     // the roads a piece may stand on the deck of (StreetRules.Ground), and nothing stands in the air beside a bridge's drawn deck (OverVoid)
     var decks = edges.Where(e => e.Points.Any(q => q.E >= c.E0 - 30 && q.E < c.E1 + 30 && q.N >= c.N0 - 30 && q.N < c.N1 + 30)).ToList();

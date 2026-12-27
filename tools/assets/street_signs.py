@@ -295,11 +295,13 @@ def plate(m, points, front, back="post-grey", clips=True, y0=PLATE_Y):
 
 def post(m, top, seed=0):
     """The sign's painted post (state slot 1: hidden on a bracket) and its sticker (state slot 0)."""
-    turned(m, [(0, POST_R + .006), (.04, POST_R + .006), (.05, POST_R), (top, POST_R), (top + .012, POST_R * .6)],
-           ["post-cavity", "post", "post", "post"], 8)
+    # Ribbed ground socket, reflective sleeve and capped post.
+    turned(m, [(0,.057),(.048,.057),(.056,.048),(.105,.048),(.124,POST_R),
+               (.87,POST_R),(.951,POST_R),(.99,POST_R),(top,POST_R),(top+.012,POST_R*.6)],
+           ["post-cavity","post-grey","post","post-cavity","post","sign-white","sign-red","post","post"], 6)
     k = (3, 5, 6, 7)[seed % 4]   # a back flat, never the +Y flat behind the plate's clips
     z = 1.3 + .07 * (seed % 5)
-    on_flat(m, POST_R, 8, k, z, z + .1 + .02 * (seed % 3), -.012, .011, ("sign-sticker-a", "sign-sticker-b")[seed % 2])
+    on_flat(m, POST_R, 6, k, z, z + .1 + .02 * (seed % 3), -.012, .011, ("sign-sticker-a", "sign-sticker-b")[seed % 2])
 
 
 def rect_pts(w, h, v0):

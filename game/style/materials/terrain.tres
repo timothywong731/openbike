@@ -40,7 +40,14 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 varying vec3 world_p;
 varying vec3 world_n;
 void vertex() { world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; rich_rel = world_p - CAMERA_POSITION_WORLD; world_n = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+uniform int stair_count = 0;
+uniform vec4 stairwells[8]; // centre and unit direction in terrain UV metres
 void fragment() {
+	for (int i = 0; i < stair_count; i++) {
+		vec4 stair = stairwells[i];
+		vec2 delta = UV - stair.xy;
+		if (abs(dot(delta, stair.zw)) < 2.18 && abs(dot(delta, vec2(stair.w, -stair.z))) < 1.23) discard;
+	}
 	vec3 dpdx = dFdx(rich_rel), dpdy = dFdy(rich_rel);
 	vec2 lc_uv = (UV - lc_origin) / lc_size;
 	vec4 w = texture(landcover, lc_uv);

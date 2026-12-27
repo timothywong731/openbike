@@ -257,6 +257,16 @@ def test_side_streets_drop_a_roads_own_other_carriageway():
     assert [i for _, _, i in network.side_streets(lines, roads, 25.0)] == [3, 4]
 
 
+def test_cycleway_keeps_its_adjacent_motor_road_with_space_for_a_kerb():
+    lines = [way(1, "Procter Street", [(0, 0), (80, 0)], hw="cycleway")]
+    roads = network.centrelines(lines, [road("track", "Procter Street", (0, 0), (80, 0))])
+    lines.append(way(2, "Procter Street", [(0, 7), (80, 7)], hw="primary", lanes="2"))
+    along = set()
+    (tags, _, i), = network.side_streets(lines, roads, 25, along)
+    assert along == {i} == {2}
+    assert network.highway_width(tags) == 6 and tags["lanes"] == "2"
+
+
 def test_separated_parallel_carriageway_stays_visible_without_a_barrier():
     lines = [way(1, "Whitehall", [(0, 0), (400, 0)])]
     roads = network.centrelines(lines, [road("hall", "Whitehall", (0, 0), (400, 0))])
@@ -275,7 +285,7 @@ def test_side_carriageways_keep_the_car_road_beside_a_ridden_cycle_track():
     def side(**kw):
         roads = network.centrelines(lines, [road("hill", "Hill", (0, 0), (400, 0), highways=["cycleway"], **kw)])
         return [i for _, _, i in network.side_streets(lines, roads, 25.0)]
-    assert side() == []
+    assert side() == [2]  # also recognised automatically beside a mapped cycle track
     assert side(side_carriageways=True) == [2]
 
 

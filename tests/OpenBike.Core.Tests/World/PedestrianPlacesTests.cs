@@ -8,6 +8,16 @@ public class PedestrianPlacesTests {
   static readonly double[][] Road = [[0, 0, 30], [400, 0, 30]];
   static Footpath P(params (double E, double N)[] pts) => new("p", "osm", false, pts.Select(p => new[] { p.E, p.N, 30.0 }).ToArray());
 
+  [Fact] public void WalkersAvoidTheParallelCarriagewayAndTubeStairs() {
+    var side = WalkerClearance.SideRoads([new("side", "Procter Street", false, false, 7, Road)]);
+    Assert.True(side.Near(27, 3.4, 0));
+    Assert.False(side.Near(27, 6, 0));
+    var site = new HeritageSite("tube", 50, 20) { StairBearing = 90 };
+    var stairs = new FootpathNet.Roads([(site.Flight(), false, 1.9f)], 0, 0);
+    Assert.False(stairs.Clear(new(52, -20)));
+    Assert.True(stairs.Clear(new(50, -23)));
+  }
+
   [Fact] public void Landmarks_DrawACrowd() {
     // A landmark 40 m round (300, 50): 20% of the path, yet most people start there and most respawns land there; without it, a fifth.
     var net = FootpathNet.Build([P((0, 50), (400, 50))], Road, false, 0, 0);

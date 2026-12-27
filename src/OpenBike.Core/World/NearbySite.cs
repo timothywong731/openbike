@@ -22,6 +22,9 @@ public static class NearbySite
     /// <summary>The hero (heritage.json) that stands in for a network OSM feature, its GLB there or not (Replaces asks that), or null.</summary>
     public static string? ReplacedBy(string area, string feature) => area != "london_p1" ? null : feature switch
     {
+        "osm-618358017" => "st-mary-somerset",
+        "osm-629777539" => "st-augustine-watling",
+        "osm-99275231" => "st-dunstan-west",
         "osm-1065872455" => "lourdes-acton",
         "osm-502767566" => "acton-centre",
         "osm-107063287" => "corus-hyde-park",

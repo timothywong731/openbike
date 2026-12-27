@@ -79,17 +79,6 @@ public static class PalaceSite
     /// <summary>Remove the quads the authored forecourt or memorial replace from one intact RoadRibbon, preserving its bends,
     /// closing seam and metre UVs. <paramref name="plaza"/>: also those on the red plaza (a street not laid red there: the red ground shows).</summary>
     public static MeshData ClearAuthoredGround(MeshData road, double originE, double originN, bool plaza = false)
-    {
-        var kept = new List<int>(road.Indices.Length);
-        for (var q = 0; q < road.Indices.Length; q += 6)
-        {
-            var row = q / 3;
-            double x = 0, z = 0;
-            for (var i = 0; i < 4; i++) { x += road.Positions[(row + i) * 3]; z += road.Positions[(row + i) * 3 + 2]; }
-            double e = originE + x / 4, n = originN - z / 4;
-            if (!InForecourt(e, n) && !InMemorial(e, n) && !(plaza && InRedPlaza(e, n)))
-                for (var i = 0; i < 6; i++) kept.Add(road.Indices[q + i]);
-        }
-        return kept.Count == road.Indices.Length ? road : road with { Indices = kept.ToArray() };
-    }
+        => MeshBuilders.CutRibbon(road, originE, originN,
+            (e, n) => InForecourt(e, n) || InMemorial(e, n) || plaza && InRedPlaza(e, n));
 }

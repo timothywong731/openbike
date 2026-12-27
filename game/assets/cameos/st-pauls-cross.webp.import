@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://due2uwxfq34su"
-path="res://.godot/imported/turn-holborn-viaduct-r.webp-66fea524020b79067dc9a25cb56e1210.ctex"
+uid="uid://b8s1e4c73ail3"
+path="res://.godot/imported/st-pauls-cross.webp-d858d73a93cf319fe317c712562d3251.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cameos/turn-holborn-viaduct-r.webp"
-dest_files=["res://.godot/imported/turn-holborn-viaduct-r.webp-66fea524020b79067dc9a25cb56e1210.ctex"]
+source_file="res://assets/cameos/st-pauls-cross.webp"
+dest_files=["res://.godot/imported/st-pauls-cross.webp-d858d73a93cf319fe317c712562d3251.ctex"]
 
 [params]
 

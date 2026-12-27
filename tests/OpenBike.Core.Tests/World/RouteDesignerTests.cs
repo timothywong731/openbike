@@ -9,16 +9,25 @@ public class RouteDesignerTests
         NetworkCursorTests.Graph().Replace("\"id\":\"ab\"", "\"id\":\"ab\",\"roundaboutDir\":1"),
         NetworkCursorTests.Routes));
 
+    [Fact]
+    public void ViaductHasNoTurnAtFarringdon()
+    {
+        const string west = "holborn-viaduct", east = "holborn-viaduct~2";
+        var ride = new NetworkRoute("custom-1", "Holborn", [new(west, 1), new(east, 1), new(east, -1), new(west, -1)]) { MapRevision = 1 };
+        Assert.Equal([new(west, 1), new(west, -1)], ride.ForLondon().Segments);
+        var legacy = ride with { MapRevision = 0, Segments = [new(west, 1)] };
+        Assert.Equal(legacy.Segments, legacy.ForLondon().Segments);
+    }
+
     [Theory]
-    [InlineData("holborn-viaduct")]
     [InlineData("new-oxford-street")]
     [InlineData("the-tamsin-trail")]
     public void SavedRoundTripKeepsBothHalvesInTravelOrder(string road)
     {
         var old = new NetworkRoute("custom-1", "Return", [new(road, 1), new(road, -1)]);
-        var current = old.ForLondon181();
+        var current = old.ForLondon();
         Assert.Equal([new(road, 1), new(road + "~2", 1), new(road + "~2", -1), new(road, -1)], current.Segments);
-        Assert.Same(current, current.ForLondon181());
+        Assert.Same(current, current.ForLondon());
     }
 
     [Fact]
@@ -50,7 +59,7 @@ public class RouteDesignerTests
         Assert.True(d.Connect("G"));
         Assert.True(d.Connect("B"));
         var route = d.Route("custom-1", "Down Park Road");
-        Assert.Same(route, route.ForLondon181());
+        Assert.Same(route, route.ForLondon());
         var json = JsonSerializer.Serialize(route);
         var plan = graph.Plan(JsonSerializer.Deserialize<NetworkRoute>(json)!);
         var track = RouteTrack.Build(graph, plan);

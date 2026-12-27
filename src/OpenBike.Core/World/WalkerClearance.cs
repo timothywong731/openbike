@@ -4,6 +4,14 @@ namespace OpenBike.Core.World;
 /// the width it is drawn (NearbySite.MallWidth, up to 18 m on its 9 m ride width) where the Palace kit widens it, so no walker strolls
 /// down its carriageway.</summary>
 public static class WalkerClearance {
+  // Pavements inferred from a cycle track can fall in a parallel carriageway.
+  public static LineIndex SideRoads(IEnumerable<Road> roads) {
+    var index = new LineIndex();
+    foreach (var road in roads)
+      if (!road.Rideable && road.WidthM >= 3.5) index.Add(road.Points, road.WidthM / 2 + FootpathNet.PadM);
+    return index;
+  }
+
   public static IEnumerable<(double[][] Points, bool Closed, float ClearM)> Cuts(IEnumerable<GraphEdge> edges, bool wideMall) {
     foreach (var e in edges) {
       if (e.BaseId == "the-mall" && wideMall) { // segment by segment, each by its wider end

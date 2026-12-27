@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3uvsexnnbjek"
-path="res://.godot/imported/turn-farringdon-street-f.webp-5bdc60e7fb19fc6395292cd2861e6fdc.ctex"
+uid="uid://cm7tclnthl8op"
+path="res://.godot/imported/st-michael-cornhill-memorial.webp-61542741eed2779eb76ea70f7808d2f0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cameos/turn-farringdon-street-f.webp"
-dest_files=["res://.godot/imported/turn-farringdon-street-f.webp-5bdc60e7fb19fc6395292cd2861e6fdc.ctex"]
+source_file="res://assets/cameos/st-michael-cornhill-memorial.webp"
+dest_files=["res://.godot/imported/st-michael-cornhill-memorial.webp-61542741eed2779eb76ea70f7808d2f0.ctex"]
 
 [params]
 

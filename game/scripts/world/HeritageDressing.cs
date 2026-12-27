@@ -9,6 +9,10 @@ public partial class HeritageDressing : Node3D {
     HeritageSite.Parse(Godot.FileAccess.GetFileAsString("res://assets/manifest/heritage.json")));
   static readonly Lazy<(string Dir, HeritageSite[] Sites)> manifest = new(() => OS.GetCmdlineUserArgs().Contains("--nearby-off") ? ("", []) : shipped.Value);
 
+  internal static IEnumerable<HeritageSite> Stairs(WorldKit kit, TerrainInfo? info = null) =>
+    manifest.Value.Sites.Where(s => s.StairBearing.HasValue && kit.Heritage.Contains(s.Name)
+      && (info is null || s.E >= info.E0 - 4 && s.N >= info.N0 - 4 && s.E <= info.E0 + info.Cols * info.CellM + 4 && s.N <= info.N0 + info.Rows * info.CellM + 4));
+
   /// <summary>A hero's site in the shipped manifest, whatever --nearby-off says (the legacy world's mosque and the kit's keep-outs read it).</summary>
   internal static HeritageSite Site(string name) => shipped.Value.Sites.Single(s => s.Name == name);
 

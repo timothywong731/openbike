@@ -362,6 +362,16 @@
   {"id": "circus-nw", "name": "240 Oxford Street", "e": 528991.13, "n": 181260.15, "importance": 1, "cameo": "res://assets/cameos/circus-nw.webp"},
   {"id": "circus-ne", "name": "Peter Robinson Building", "e": 529061.25, "n": 181281.78, "importance": 1, "cameo": "res://assets/cameos/circus-ne.webp"},
   {"id": "circus-sw", "name": "249â€“259 Regent Street", "e": 529001.66, "n": 181201.21, "importance": 1, "cameo": "res://assets/cameos/circus-sw.webp"},
-  {"id": "circus-se", "name": "Paris House, Oxford Circus", "e": 529047.93, "n": 181210.79, "importance": 1, "cameo": "res://assets/cameos/circus-se.webp"}
+  {"id": "circus-se", "name": "Paris House, Oxford Circus", "e": 529047.93, "n": 181210.79, "importance": 1, "cameo": "res://assets/cameos/circus-se.webp"},
+  {"id": "holborn-viaduct", "name": "Holborn Viaduct", "e": 531580.5, "n": 181513.46, "importance": 2, "cameo": "res://assets/cameos/holborn-viaduct.webp"},
+  {"id": "st-mary-somerset", "name": "St Mary Somerset", "e": 532164.9, "n": 180880.76, "importance": 1, "cameo": "res://assets/cameos/st-mary-somerset.webp"},
+  {"id": "st-augustine-watling", "name": "St Augustine, Watling Street", "e": 532152.24, "n": 181110.39, "importance": 1, "cameo": "res://assets/cameos/st-augustine-watling.webp"},
+  {"id": "st-dunstan-west", "name": "St Dunstan-in-the-West", "e": 531230, "n": 181172, "importance": 1, "cameo": "res://assets/cameos/st-dunstan-west.webp"},
+  {"id": "watts-memorial", "name": "Watts Memorial, Postman's Park", "e": 532079.3, "n": 181488.45, "importance": 1, "cameo": "res://assets/cameos/watts-memorial.webp"},
+  {"id": "st-michael-cornhill-memorial", "name": "St Michael's War Memorial", "e": 532938.19, "n": 181109.32, "importance": 1, "cameo": "res://assets/cameos/st-michael-cornhill-memorial.webp"},
+  {"id": "st-pauls-cross", "name": "St Paul's Cross", "e": 532097.88, "n": 181193.68, "importance": 1, "cameo": "res://assets/cameos/st-pauls-cross.webp"},
+  {"id": "rowland-hill", "name": "Sir Rowland Hill", "e": 532020.2, "n": 181419.47, "importance": 1, "cameo": "res://assets/cameos/rowland-hill.webp"},
+  {"id": "royal-fusiliers", "name": "Royal Fusiliers Memorial", "e": 531177.04, "n": 181601.18, "importance": 1, "cameo": "res://assets/cameos/royal-fusiliers.webp"},
+  {"id": "first-drinking-fountain", "name": "Metropolitan Drinking Fountain", "e": 531792.64, "n": 181428.15, "importance": 1, "cameo": "res://assets/cameos/first-drinking-fountain.webp"}
  ]
 }

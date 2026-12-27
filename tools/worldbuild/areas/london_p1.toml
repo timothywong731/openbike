@@ -407,7 +407,7 @@ path = [
   "holland-park-roundabout", "holland-park-avenue", "notting-hill-gate", "bayswater-road", "bayswater-east",
   "bayswater-marble-arch", "-oxford-street", "oxford-selfridges", "oxford-circus", "oxford-street-b",
   "new-oxford-street", "new-oxford-street~2", "bloomsbury-way", "vernon-place", "theobalds-road", "drake-street", "red-lion-square",
-  "procter-street", "high-holborn", "holborn", "holborn-viaduct", "holborn-viaduct~2", "newgate-street", "cheapside", "poultry", "mansion-house-street",
+  "procter-street", "high-holborn", "holborn", "holborn-viaduct", "newgate-street", "cheapside", "poultry", "mansion-house-street",
 ]
 
 [[routes]]
@@ -486,7 +486,7 @@ pins = [
   [51.5033, -0.1137, "Waterloo Road"],                                                   # hint: Waterloo
   [51.4992432, -0.1048116, "Blackfriars Road"],
   [51.505, -0.1049, "Blackfriars Road"], [51.5104, -0.1043, "Blackfriars Bridge"],     # hints: Blackfriars Road, Blackfriars Bridge
-  [51.5168826, -0.1049711],
+  [51.5141748, -0.1044871],
 ]
 
 [[rides]]

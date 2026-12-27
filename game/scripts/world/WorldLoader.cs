@@ -356,9 +356,17 @@ public static class WorldLoader {
       parks.Length == 0 ? null : (e, n) => parks.Any(p => p.OnSurface(e, n)));
     var half = (float)info.CellM / 2;
     var north = WorldFrame.ToLocal(info.E0, info.N0 + (info.Rows - 1) * info.CellM, 0, oe, on);
+    var stairs = HeritageDressing.Stairs(kit, info).Select(s => {
+      var a = double.DegreesToRadians(s.StairBearing!.Value);
+      return new Vector4((float)(s.E - oe), (float)(on - s.N), (float)Math.Sin(a), (float)-Math.Cos(a));
+    }).ToArray();
     ShaderMaterial terrainMat = null!;
     steps.Add(_ => {
       terrainMat = (ShaderMaterial)kit.Terrain.Duplicate();
+      if (stairs.Length > 0) {
+        terrainMat.SetShaderParameter("stair_count", stairs.Length);
+        terrainMat.SetShaderParameter("stairwells", stairs);
+      }
       terrainMat.SetShaderParameter("grass_lift", LightRig.Of(App.I.Settings).GrassLift); // the ride's light (LightRig.GrassLift)
       using var image = Image.CreateFromData(info.Cols, info.Rows, false, Image.Format.Rgba8, rgb);
       using var texture = ImageTexture.CreateFromImage(image);
@@ -423,7 +431,10 @@ public static class WorldLoader {
           ribbon.Colors[j * 4 + 1] = (float)tags.PathM / 16;
           ribbon.Colors[j * 4 + 2] = tags.Split == 1 ? .5f : .25f;
         }
-        if (kit.Palace) ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on, plaza: true);
+        // The stair model supplies its own landing. Preserve the rest of each mapped path.
+        if (stairs.Length > 0)
+          ribbon = MeshBuilders.CutRibbon(ribbon, oe, on, (e, n) => stairs.Any(s => Math.Abs(e - oe - s.X) < 3.3 && Math.Abs(on - n - s.Y) < 3.3));
+        else if (kit.Palace) ribbon = PalaceSite.ClearAuthoredGround(ribbon, oe, on, plaza: true);
         if (ribbon.Indices.Length == 0) continue;
         var key = ((int)Math.Floor((path.Points[0][0] - info.E0) / SideTileM), (int)Math.Floor((path.Points[0][1] - info.N0) / SideTileM), surface);
         if (!buckets.TryGetValue(key, out var batch)) buckets[key] = batch = new();

@@ -98,7 +98,9 @@ internal static class StreetKit {
     if (chunk.Area != WorldLoader.NetworkArea || kit.Urban.Count == 0) return;
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
     bool Near(double e, double n, double m) => e >= c.E0 - m && e < c.E1 + m && n >= c.N0 - m && n < c.N1 + m;
-    var osm = StreetRules.Expand(Data.Value.Items.Where(i => Near(i.E, i.N, 50))).ToList();
+    var stairs = HeritageDressing.Stairs(kit, chunk.Terrain).ToArray();
+    var osm = StreetRules.Expand(Data.Value.Items.Where(i => Near(i.E, i.N, 50)
+      && !stairs.Any(s => double.Hypot(i.E - s.E, i.N - s.N) < (i.K == "newsstand" ? 7 : 3)))).ToList();
     var decks = edges.Where(e => e.Points.Any(p => Near(p.E, p.N, 30))).ToList();   // the roads a piece may stand on the deck of
     var bridges = kit.RoadStructures.Decks.Where(d => d.Line.Any(p => Near(p[0], p[1], 30))).ToList();   // their drawn decks (OverVoid)
     var items = osm.Where(i => Inside(i.E, i.N) && only?.Invoke(i) != false).ToList();

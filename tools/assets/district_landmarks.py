@@ -465,6 +465,12 @@ def build(name,p,far):
 # Metres from the plot datum to the public entrance on the levelled paving, measured across the front bays.
 # Rear courtyards can be several metres lower. Keep the foot of the plinth and the surveyed roof fixed.
 ENTRANCE_RISE = {
+    "richmond-theatre": 0.37,
+    "pembroke-lodge": 0.5,
+    "supreme-court": 0.93,
+    "foreign-office": 0.36,
+    "st-mary-woolnoth": 0.3,
+    "staple-inn": 0.32,
     "acton-town-hall": 2.99,
     "barkers": 2.7,
     "bush-empire": 0.93,

@@ -268,6 +268,18 @@ def column(m, h, r0, r1, lod, sockets=True, stickers=True, seed=0, door=True, z0
     turned(m, [(z0, r0 + .028), (z0 + .025, r0 + .028), (z0 + .035, r0), (2.2, r0), (h, r1), (h + .012, r1 * .7)],
            ["paint-cavity", "paint-cavity", "paint", "paint", "paint"], sides)
     a, _ = flats(r0, sides)
+    if door and h > 6:
+        # Cast foot with four tapered gussets, twin clamp rings and a striped service plate.
+        turned(m, [(.026,r0+.019),(.09,r0+.014),(.13,r0-.006)], ["galv","paint"], 10)
+        for angle in range(4):
+            u, v = math.cos(angle*math.pi/2), math.sin(angle*math.pi/2)
+            m.beam((u*(r0+.017),v*(r0+.017),.038), (u*(r0-.002),v*(r0-.002),.25), .012, "paint", 4)
+        for z in (.364, 1.172):
+            turned(m, [(z,r0-.004),(z+.012,r0+.007),(z+.041,r0+.007),(z+.046,r0-.004)],
+                   ["paint-cavity","paint2","galv"], 8)
+        on_flat(m,r0,sides,9,1.86,1.98,-.017,.017,"galv")
+        for k in range(3):
+            on_flat(m,r0,sides,9,1.88+k*.03,1.892+k*.03,-.011,.01,"paint-cavity",out=.003)
     if door:
         m.box(0, -a + .004, .62, .07, .016, .46, "paint-cavity", .004)      # the door, 4 mm proud
         m.box(0, -a - .008, .78, .018, .012, .03, "galv")               # its lock

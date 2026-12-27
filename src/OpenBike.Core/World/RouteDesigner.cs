@@ -65,6 +65,6 @@ public sealed class RouteDesigner(RoadGraph graph)
     {
         if (_steps.Count == 0) throw new InvalidOperationException("Choose at least one road.");
         var loop = Start == End && Choices.Any(x => x.Edge.Id == _steps[0].Edge && x.Dir == _steps[0].Dir);
-        return new(id, name, [.. _steps], loop) { MapRevision = 1 };
+        return new(id, name, [.. _steps], loop) { MapRevision = NetworkRoute.LondonRevision };
     }
 }

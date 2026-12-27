@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbw0413aj2gc6"
-path="res://.godot/imported/turn-holborn-viaduct~2-f.webp-222e5c2d3068a530035147ebd68c97e2.ctex"
+uid="uid://cxrrc6y2j7xok"
+path="res://.godot/imported/st-mary-somerset.webp-1c1ad74be28c286087ccacfe485a8556.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cameos/turn-holborn-viaduct~2-f.webp"
-dest_files=["res://.godot/imported/turn-holborn-viaduct~2-f.webp-222e5c2d3068a530035147ebd68c97e2.ctex"]
+source_file="res://assets/cameos/st-mary-somerset.webp"
+dest_files=["res://.godot/imported/st-mary-somerset.webp-1c1ad74be28c286087ccacfe485a8556.ctex"]
 
 [params]
 
