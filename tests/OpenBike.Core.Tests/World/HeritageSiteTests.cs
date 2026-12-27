@@ -94,7 +94,7 @@ public class HeritageSiteTests
             var at = plot.Value.GetProperty("site");
             Assert.Contains(new HeritageSite(plot.Name, at[0].GetDouble(), at[1].GetDouble()), sites);
         }
-        Assert.Equal(landmarks.Length + 58 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr + lm162 + lm164 + 10 + 18, sites.Length);
+        Assert.Equal(landmarks.Length + 58 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr + lm162 + lm164 + 10 + 18 + 46, sites.Length);
         Assert.Equal(18, sites.Count(s => s.StairBearing.HasValue));
         Assert.Equal(4, sites.Count(s => s.Name.StartsWith("tube-oxford-", StringComparison.Ordinal)));
         Assert.Contains(new HeritageSite("holborn-viaduct", 531580.5, 181513.46), sites);
