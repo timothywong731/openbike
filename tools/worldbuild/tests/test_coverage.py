@@ -278,7 +278,7 @@ LM_BASELINE = {   # 1.4 footprint infill: every route gains the OS OpenMap Local
     "regents-park-outer-circle": (22, 69), "hyde-park-loop": (13, 32), "regents-hyde-park": (132, 230),
     "hyde-park-corner-charing-cross": (7, 13), "ealing-broadway-trafalgar-square": (541, 930),
     "trafalgar-three-parks": (245, 427), "canary-wharf": (509, 761), "royal-exchange": (524, 822),
-    "blackfriars": (143, 249), "tower-bridge": (233, 349), "albert-hall": (496, 808), "richmond": (376, 695),
+    "blackfriars": (131, 226), "tower-bridge": (233, 349), "albert-hall": (496, 808), "richmond": (376, 695),
     "barnes": (388, 744), "albert-bridge": (882, 1350), "inner-circle": (266, 490)}
 # 1.6.2: tower-bridge 343 -> 342 at 30 m: south-bank-bank rides London Bridge, so OSM way 658688686 (a one-level footprint under its
 # south end, across the carriageway) is no longer drawn.

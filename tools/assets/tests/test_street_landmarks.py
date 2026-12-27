@@ -1,5 +1,7 @@
 """Survey placement, scale and geometry checks on the London street landmarks."""
+import ast
 import json
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -43,3 +45,53 @@ def test_buildings_retain_their_surveyed_shell_and_roof(key, glb_triangles):
         assert np.min(np.linalg.norm(points[:, :2] - corner, axis=1)) < .08
     assert points[:, 2].min() < site["ground"]
     assert points[:, 2].max() >= site["ground"] + site["eaves"] - .1
+
+
+def test_doorsteps_clear_the_median_pavement_height():
+    chunks = ROOT / "game/world_data/london_p1/chunks"
+    if not (chunks / "index.json").exists():
+        pytest.skip("London terrain not built")
+
+    @lru_cache(maxsize=16)
+    def terrain(x, y):
+        return np.fromfile(chunks / f"{x}_{y}/terrain.r32", dtype="<f4").reshape(251, 251)
+
+    def height(e, n):
+        grid = terrain(int(e//500), int(n//500))
+        x, y = e%500/2, n%500/2
+        i, j = int(x), int(y)
+        return np.array([1-(y-j), y-j]) @ grid[j:j+2, i:i+2] @ np.array([1-(x-i), x-i])
+
+    # The district builder imports Blender. Read just its authored offsets.
+    assets = ROOT / "tools/assets"
+    src = ast.parse((assets / "district_landmarks.py").read_text(encoding="utf8"))
+    rises = ast.literal_eval(next(n.value for n in src.body if isinstance(n, ast.Assign)
+                                 and isinstance(n.targets[0], ast.Name) and n.targets[0].id == "ENTRANCE_RISE"))
+    districts = json.loads((assets / "districts.json").read_bytes())
+    for name, plot in (districts | SITES).items():
+        if not plot["outline"]:
+            continue
+        a, b = np.array(plot["outline"][:2]) + plot["site"]
+        width = np.linalg.norm(b-a)
+        axis = (b-a)/width
+        out = np.array([axis[1], -axis[0]])
+        reach = min(4, width*.3)
+        levels = [height(*((a+b)/2 + out*r + axis*x))
+                  for x in np.linspace(-reach, reach, 7) for r in (.55, 1.6, 2.6)]
+        threshold = plot["ground"] + plot.get("entranceRise", rises.get(name, 0))
+        assert np.median(levels) <= threshold + .25, name
+
+
+def test_station_stairs_and_viaduct_span(glb_triangles):
+    entries = json.loads((ROOT / "game/assets/manifest/heritage.json").read_bytes())["assets"]
+    stairs = {e["name"]: e["site"] for e in entries if "stair_bearing" in e.get("site", {})}
+    assert len({s["station"] for s in stairs.values()}) == 12
+    for key, site in stairs.items():
+        z = glb_triangles(key)[:, :, 2] - site["ground"]
+        assert z.min() < -1 and z.max() > 2.8, key
+    bridge = glb_triangles("holborn-viaduct")
+    assert bridge[:, :, 2].min() < 8.5 and bridge[:, :, 2].max() > 21
+    # The lower carriageway must remain open in the ironwork.
+    corners = bridge.reshape(-1, 3)
+    middle = corners[np.hypot(corners[:, 0]-531580.5, corners[:, 1]-181513.46) < 6]
+    assert len(middle) and middle[:, 2].min() > 14

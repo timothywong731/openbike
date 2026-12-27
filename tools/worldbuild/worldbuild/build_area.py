@@ -312,6 +312,8 @@ def _build_network(area, cfg, out):
     along = network.alongside(lines, roads)
     authored = cfg["network"].get("authored_carriageways", [])
     side = network.side_streets([s for s in lines if s[2] not in authored], roads, DUPLICATE_M, along)
+    # Farringdon Street and its cycle tracks stay at the valley floor, including at the deck crossing.
+    side = [(dict(t, layer="-1") if i in {461488082, 488516180, 488516181} else t, p, i) for t, p, i in side]
     net = MultiLineString([[(q["e"], q["n"]) for q in e["points"]] for e in edges])
     with_borough = {"elements": osm["elements"] + street_trees.nodes(osm, net)}   # + borough trees where OSM has none
     greenery = network_greenery(area, bbox, with_borough)

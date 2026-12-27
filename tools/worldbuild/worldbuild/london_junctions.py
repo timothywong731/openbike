@@ -23,9 +23,6 @@ def connect(roads, turns):
         line = LineString(by[host]["line"])
         return line.interpolate(line.project(Point(e, n))).coords[0]
 
-    # A rideable incline replaces the grade separation under the viaduct.
-    extend("farringdon-street", on("holborn-viaduct", 531574, 181517), "holborn-viaduct")
-    by["farringdon-street"]["ramp_m"] = 160
     extend("shaftesbury-avenue-b", on("new-oxford-street", 530066, 181440), "new-oxford-street", end=True)
     extend("lombard-street", by["mansion-house-street"]["line"][-1])
 

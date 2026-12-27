@@ -286,4 +286,20 @@ public static class MeshBuilders
         if (idx.Count == 3 && CrAt(0) > 0) res.Add((idx[0], idx[1], idx[2]));
         return res;
     }
+
+    /// <summary>Remove quads by centre from an intact road or footpath ribbon.</summary>
+    public static MeshData CutRibbon(MeshData road, double originE, double originN, Func<double, double, bool> cut)
+    {
+        var kept = new List<int>(road.Indices.Length);
+        for (var q = 0; q < road.Indices.Length; q += 6)
+        {
+            var row = q / 3;
+            double x = 0, z = 0;
+            for (var i = 0; i < 4; i++) { x += road.Positions[(row + i) * 3]; z += road.Positions[(row + i) * 3 + 2]; }
+            double e = originE + x / 4, n = originN - z / 4;
+            if (!cut(e, n))
+                for (var i = 0; i < 6; i++) kept.Add(road.Indices[q + i]);
+        }
+        return kept.Count == road.Indices.Length ? road : road with { Indices = kept.ToArray() };
+    }
 }

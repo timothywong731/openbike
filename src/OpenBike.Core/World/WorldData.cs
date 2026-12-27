@@ -21,24 +21,33 @@ public sealed record GraphData(GraphNode[] Nodes, GraphEdgeData[] Edges);
 public sealed record RouteStep(string Edge, int Dir);
 public sealed record NetworkRoute(string Id, string Name, RouteStep[] Segments, bool Loop = true)
 {
-    // A 1.8.0 saved step covered both sides of each new T. New rides can end at the junction.
+    public const int LondonRevision = 2;
     public int MapRevision { get; init; }
 
-    public NetworkRoute ForLondon181()
+    public NetworkRoute ForLondon()
     {
-        if (MapRevision != 0 || Segments is null) return this;
+        if (MapRevision >= LondonRevision || Segments is null) return this;
         var steps = new List<RouteStep>();
-        foreach (var step in Segments)
+        for (var i = 0; i < Segments.Length; i++)
         {
-            if (step?.Edge is "holborn-viaduct" or "new-oxford-street" or "the-tamsin-trail")
+            var step = Segments[i];
+            if (MapRevision == 0 && step?.Edge is "new-oxford-street" or "the-tamsin-trail")
             {
                 var second = step with { Edge = step.Edge + "~2" };
                 steps.Add(step.Dir == 1 ? step : second);
                 steps.Add(step.Dir == 1 ? second : step);
             }
+            else if (MapRevision == 1 && step?.Edge is "holborn-viaduct" or "holborn-viaduct~2")
+            {
+                // Join through rides in either direction. A route ending on the bridge now reaches its end.
+                var next = i + 1 < Segments.Length ? Segments[i + 1] : null;
+                if (next?.Dir == step.Dir && (step.Edge, next.Edge, step.Dir) is
+                    ("holborn-viaduct", "holborn-viaduct~2", 1) or ("holborn-viaduct~2", "holborn-viaduct", -1)) i++;
+                steps.Add(step with { Edge = "holborn-viaduct" });
+            }
             else steps.Add(step!);
         }
-        return this with { Segments = [.. steps], MapRevision = 1 };
+        return this with { Segments = [.. steps], MapRevision = LondonRevision };
     }
 }
 

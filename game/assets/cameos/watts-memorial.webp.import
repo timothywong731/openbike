@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hh5xs1n8siov"
-path="res://.godot/imported/turn-farringdon-street-r.webp-b3ed3f776aaded763db81eb640818ca8.ctex"
+uid="uid://cbtcw2catnxfi"
+path="res://.godot/imported/watts-memorial.webp-d6fe7bf45664774808825d993811fa60.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/cameos/turn-farringdon-street-r.webp"
-dest_files=["res://.godot/imported/turn-farringdon-street-r.webp-b3ed3f776aaded763db81eb640818ca8.ctex"]
+source_file="res://assets/cameos/watts-memorial.webp"
+dest_files=["res://.godot/imported/watts-memorial.webp-d6fe7bf45664774808825d993811fa60.ctex"]
 
 [params]
 

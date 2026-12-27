@@ -123,6 +123,12 @@ def side_streets(lines, roads, duplicate_m, parallel=None):
     wholly within duplicate_m of it. A road with `side_carriageways` (a cycle track named like the car road beside it, as
     on Constitution Hill) lets same-name ways of other highway classes stay side streets, so the car road is drawn."""
     used = set().union(*(r["ways"] for r in roads))
+    # Routed streets can ride a separate cycle track for only part of their length.
+    tracks = defaultdict(list)
+    for t, p, i in lines:
+        if i in used and t["highway"] == "cycleway" and t.get("name") and len(p) > 1:
+            tracks[t["name"]].append(LineString(p))
+    fitted = {}
     zones = {}
     def own(t, p, i):
         rs = frozenset(r["id"] for r in roads if t.get("name", "") in r["osm_names"]
@@ -137,6 +143,16 @@ def side_streets(lines, roads, duplicate_m, parallel=None):
         way = LineString(p)
         if not axis.contains(way):
             return False
+        if (tracks.get(t["name"]) and t["highway"] in ("trunk", "primary", "secondary", "tertiary", "residential", "unclassified")
+                and not underground(t) and t.get("bridge", "no") == "no" and way.length > 2):
+            mid = way.interpolate(.5, normalized=True)
+            gap = ribbon.distance(mid)
+            if gap >= 1.55 and any(track.distance(mid) <= 17 for track in tracks[t["name"]]):
+                # Leave room for the island even when the default road width would cover it.
+                fitted[i] = dict(t, width=str(round(min(highway_width(t), max(3, 2*gap - 1)), 2)))
+                if parallel is not None:
+                    parallel.add(i)
+                return False
         # Retain a divided street's second carriageway where its centre clears both half widths.
         # A bridge needs its own deck profile, never a terrain-level copy.
         if (t.get("oneway") in ("yes", "1", "true", "-1") and t["highway"] in ("trunk", "primary", "secondary", "tertiary")
@@ -146,7 +162,7 @@ def side_streets(lines, roads, duplicate_m, parallel=None):
                 parallel.add(i)
             return False
         return True
-    return [(t, p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p, i))]
+    return [(fitted.get(i, t), p, i) for t, p, i in lines if i not in used and not (t.get("name") and own(t, p, i))]
 
 
 def alongside(lines, roads):

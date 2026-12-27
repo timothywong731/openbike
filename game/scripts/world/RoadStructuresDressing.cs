@@ -176,10 +176,14 @@ internal static class RoadStructuresDressing {
       Count("decks");
       var l = deck.Line; var n = l.Length; var half = deck.Half; var depth = (float)deck.Depth;
       double[][] left = Offset(l, half), right = Offset(l, -half);
+      // The iron span includes its own footways, piers and balustrades.
+      bool iron = deck.Edge == "holborn-viaduct" && kit.Heritage.Contains(deck.Edge);
+      bool OnSpan(int i) => iron && Math.Abs(l[i][0] - 531580.5) < 20;
       var slight = deck.Parapet == "steel" && half < 4.5;
       var foot = slight ? 0 : 1.5;
       double[][] innerL = Offset(l, half - foot), innerR = Offset(l, -(half - foot));
       for (var i = 0; i + 1 < n; i++) {
+        if (OnSpan(i) && OnSpan(i + 1)) continue;
         // the deck's top under the ribbon (a skin below it), the footways (a kerb up), the fascias and the soffit
         Quad(P(innerL[i], -SkinM), P(innerL[i + 1], -SkinM), P(innerR[i + 1], -SkinM), P(innerR[i], -SkinM), Vector3.Up, Concrete);
         if (foot > 0) {
@@ -231,6 +235,7 @@ internal static class RoadStructuresDressing {
       }
       // the piers: a blade across the deck under its soffit, from below the ground
       foreach (var i in deck.Piers) {
+        if (OnSpan(i)) continue;
         var g = deck.Ground[i] ?? Ground(l[i][0], l[i][1]);
         if (!double.IsFinite(g)) continue;
         var (te, tn) = Right(l[i - 1], l[i + 1]); (te, tn) = (tn, -te); // along the deck
@@ -253,7 +258,7 @@ internal static class RoadStructuresDressing {
       var model = deck.Parapet switch { "brick" => "rs-parapet-brick-2m", "steel" => "rs-parapet-steel-2m", _ => "rs-parapet-concrete-2m" };
       var dh = foot > 0 ? FootwayM : 0;
       foreach (var (side, sgn) in new[] { (left, 1), (right, -1) })
-        foreach (var run in Runs(deck.Rails)) {
+        foreach (var run in Runs(iron ? deck.Rails.Select((on, i) => on && !OnSpan(i)).ToArray() : deck.Rails)) {
           var seg = side[run.A..run.B];
           if (seg.Length < 2) continue;
           // the parapet's inner face at the deck's edge, the piece outward: its +z away from the centreline

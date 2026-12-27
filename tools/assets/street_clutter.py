@@ -284,6 +284,12 @@ def bin_westminster(m, lod, dent=False):
     for a in (90, 270):
         with m.frame(*on_facet(math.radians(a), ap)):
             rect_decal(m, -.055, .055, .64, .76, "liner")
+            # A proud folded lip above the opening and a contrasting collection plate below.
+            m.box(0, .006, .764, .12, .024, .019, "@2")
+            if not dent or a == 270:
+                rect_decal(m, -.045, .045, .45, .54, "@2")
+                for j in range(3):
+                    rect_decal(m, -.031, .03-j*.006, .466+.022*j, .477+.022*j, "liner", 2)
     with m.shown(0, 0b010):
         lump(m, 0, ap - .01, .69, .07, .07, .05, "bag", 1)
     with m.shown(1, 0b010):
@@ -347,6 +353,13 @@ def bin_city(m, lod):
     m.finishes[-1] = ("bag", False)   # the last cap, at .80 inside the rim, faces up: the bag's top
     if lod:
         return
+    for z in (.087, .712):
+        sk.turned(m, [(z,.238),(z+.012,.26),(z+.042,.26),(z+.053,.238)], ["liner","steel","liner"], 10)
+    for side in (-1, 1):
+        with m.frame(*on_facet(side*math.pi/2, .25*math.cos(math.pi/12))):
+            m.box(0, .0037, .49, .115, .017, .175, "steel")
+            for j in range(2):
+                m.box(0,.013,.53+j*.062,.075-j*.018,.008,.017,"liner")
     with m.shown(0, 0b010):
         lump(m, .06, .04, .86, .12, .1, .1, "bag", 4)
     with m.shown(1, 0b010):
