@@ -1086,3 +1086,33 @@ The four Oxford Circus quadrants use the individual surveyed blocks and Historic
 The clock faces, carved stonework, stepped spire, stained glass, wharf hoists, bay windows, projecting signs and shop ornaments are original Blender geometry. Colours and architectural details are artistic interpretations. All destination images are captures of the in-game scene.
 
 Run the worldbuild Python environment's `python tools/assets/build_assets.py street_landmarks` from the repository root to recreate the full-detail GLBs.
+
+## City of London and Underground entrances (1.8.2)
+
+The Blender builders `city_details.py` and `tube_entrances.py` read the placement survey in
+`game/assets/manifest/heritage.json`. Coordinates and footprints are from © OpenStreetMap contributors
+([ODbL](https://www.openstreetmap.org/copyright), Greater London extract 261211), with pavement heights
+from the Environment Agency LiDAR terrain in the London build. Modelled forms, ornaments and lettering
+are original. Photographs informed visual checks only. The destination cards are captures from Godot.
+
+- Holborn Viaduct uses the ridden deck profile and the lower Farringdon Street alignment. The skew arches,
+  ironwork, shields, lamp standards and four allegorical figures follow [Historic England 1064641](https://historicengland.org.uk/listing/the-list/list-entry/1064641).
+  Views of the [north elevation](https://commons.wikimedia.org/wiki/File:Holborn_Viaduct_from_the_north_on_Farringdon_Street.jpg)
+  and [handrail and lamp](https://commons.wikimedia.org/wiki/File:Holborn_Viaduct_handrail_and_lamppost.jpg) informed proportions and colour.
+- The three church sites use ways 618358017, 629777539 and 99275231. See
+  [St Mary Somerset](https://historicengland.org.uk/listing/the-list/list-entry/1358904),
+  [St Augustine](https://historicengland.org.uk/listing/the-list/list-entry/1079121) and
+  [the projecting clock at St Dunstan-in-the-West](https://historicengland.org.uk/images-books/photos/item/LON01/01/LO/208).
+- The [Watts Memorial](https://historicengland.org.uk/listing/the-list/list-entry/1285796) in Postman's Park uses
+  ways 1191945525 and 170205758. The tile panels use coloured relief to suggest lines of writing.
+  [St Michael's memorial](https://historicengland.org.uk/listing/the-list/list-entry/1439646),
+  [Sir Rowland Hill](https://historicengland.org.uk/listing/the-list/list-entry/1064655),
+  [the Royal Fusiliers](https://historicengland.org.uk/listing/the-list/list-entry/1064638),
+  [St Paul's Cross](https://www.vanderkrogt.net/statues/object.php?record=gblo133&webpage=ST)
+  and the [first metropolitan drinking fountain](https://www.londonremembers.com/memorials/first-drinking-fountain)
+  use OSM features 10895445490, 1816959439, 1832665986, 1163955070 and 6188082915 respectively.
+- Each Underground entrance records its OSM node, station, bearing and ground height. The stone surrounds,
+  descending flights, handrails, globe lights, station name and roundel use a shared interpretation of the
+  [Oxford Circus south-east entrance](https://commons.wikimedia.org/wiki/File:Oxford_Circus_stn_SE_subway_entrance.JPG).
+  Positions allow for the game's kerbs, buildings and rideable corridor. Only the street-level approach and
+  first flight are represented.

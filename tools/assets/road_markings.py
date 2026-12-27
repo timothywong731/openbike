@@ -80,18 +80,18 @@ def arrow(ahead=True, side=0):
 
 
 def cycle():
-    """Diagram 1057's bicycle laid along the lane, front wheel ahead (up): 0.9 m by 1.8 m."""
+    """Side elevation, stretched up the lane to compensate for foreshortening from the saddle."""
     def draw(d, P, k):
-        lw = round(0.07 * k)
-        for cy in (0.38, 1.42):
-            d.ellipse([P(-0.3, cy + 0.3), P(0.3, cy - 0.3)], outline=W, width=lw)
-        frame = [P(0, 0.38), P(0.12, 0.85), P(0, 1.42)]
-        d.line(frame, fill=W, width=lw, joint="curve")
-        d.line([P(0.12, 0.85), P(0.22, 0.62)], fill=W, width=lw)      # seat tube up to the saddle
-        d.line([P(0.16, 0.56), P(0.30, 0.66)], fill=W, width=lw)      # saddle
-        d.line([P(0.12, 0.85), P(0.04, 1.18)], fill=W, width=lw)      # top tube to the head
-        d.line([P(-0.18, 1.2), P(0.18, 1.2)], fill=W, width=lw)       # bars
-    return metric_cell(0.9, 1.8, draw)
+        lw = round(.042*k)
+        for wheel in (-.244, .244):
+            d.ellipse([P(wheel-.191, .858), P(wheel+.191, .052)], outline=W, width=lw)
+        rear, crank, front = (-.244,.455), (-.04,.455), (.244,.455)
+        seat, head = (-.136,1.034), (.15,1.034)
+        for path in ((rear, crank, seat, rear), (seat, head, crank), (front, head, (.124,1.324), (.234,1.324), (.251,1.217)),
+                     (seat, (-.16,1.193)), ((-.224,1.193), (-.092,1.193))):
+            d.line([P(*p) for p in path], fill=W, width=lw, joint="curve")
+        d.ellipse([P(-.080,.536), P(0,.374)], fill=W)
+    return metric_cell(.9, 1.4, draw)
 
 
 def triangle():

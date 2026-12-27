@@ -38,13 +38,21 @@ public partial class NetworkLife : Node {
     if (ix.Area == "london_p1" && PalaceDressing.Available) cuts = cuts.Append(PalaceSite.MemorialWalkClearing);
     cuts = cuts.Concat(TrafalgarSite.WalkClearings(streamer.Kit.Heritage)); // and off Trafalgar Square's walls, plinths, lamps, basins and podium
     cuts = cuts.Concat(streamer.Kit.Regents.WalkClearings()); // and out of Park Crescent's colonnades
+    cuts = cuts.Concat(HeritageDressing.Stairs(streamer.Kit).Select(s => (s.Flight(), false, 1.9f)));
     var roads = _roads = new FootpathNet.Roads(cuts, _o.E, _o.N);
     var dir = $"res://world_data/{ix.Area}/chunks/";
     // Walkers on the invented pavements keep to the ground drawn paved, as the terrain shader draws it (Trafalgar's precinct paved over its
     // lawn cells): beside a park road one would walk on the lawn. A mapped path is real, so its walkers walk it on the grass where its
     // ribbon is not drawn yet (London phase 2), and only water cuts it.
     Func<double, double, bool>? paved = streamer.Kit.Heritage.Contains("trafalgar-square") ? NearbySite.TrafalgarPrecinct : null;
-    streamer.BuildLife = (c, json, grid, lc, paths) => Read(dir + c.Id + "/", json, paths, roads, _o, FootpathNet.PavedGround(lc, grid, paved), FootpathNet.DryGround(lc, grid));
+    streamer.BuildLife = (c, json, chunk, lc, paths) => {
+      var grid = chunk.Terrain;
+      var clear = WalkerClearance.SideRoads(chunk.Roads);
+      var hard = FootpathNet.PavedGround(lc, grid, paved);
+      var dry = FootpathNet.DryGround(lc, grid);
+      return Read(dir + c.Id + "/", json, paths, roads, _o,
+        (e, n) => hard(e, n) && !clear.Near(e, n, 0), (e, n) => dry(e, n) && !clear.Near(e, n, 0));
+    };
     streamer.Added += (c, hm, life) => {
       _heights[Key(c.E0, c.N0)] = hm;
       if (life is not ChunkLife l) return;
