@@ -334,9 +334,10 @@ def monument(m,pose):
     m.box(0,0,top-.129,1.106,1.082,.153,"patina",.052)
     m.box(0,-.734,1.023,1.113,.212,.916,"bronze",.064)
     m.box(0,-.849,1.063,1.028,.064,.839,"patina",.047)
-    text={"hill":"ROWLAND HILL","angel":"ST MICHAEL","soldier":"ROYAL FUSILIERS"}[pose]
-    inscription(m,text,.952,-.884,1.711,"light",cap=.124)
-    for i in range(5):
+    lines={"hill":["ROWLAND HILL"],"angel":["ST MICHAEL"],"soldier":["ROYAL","FUSILIERS"]}[pose]
+    for i,line in enumerate(lines):
+        inscription(m,line,.952,-.884,1.757-.156*i,"light",cap=.114)
+    for i in range(4 if high else 5):
         m.box(0,-.884,1.158+.091*i,.712 if i%2 else .593,.021,.027,"bronze")
     if high:
         for i in range(20):
