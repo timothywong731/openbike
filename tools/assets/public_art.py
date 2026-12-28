@@ -1,4 +1,4 @@
-"""Street sculpture, fountains and commemorative plaques. Local metres, front towards -Y."""
+"""Street sculpture, fountains and the Cable Street marker. Local metres, front towards -Y."""
 
 import json
 import math
@@ -45,7 +45,7 @@ def ring(m, x, y, z, r, wire, color, spokes=0):
 
 
 def plaque(m, label, z):
-    color = "wine" if label[1] == "CABLE ST" else "enamel"
+    color = "wine"
     boss(m, 0, -0.8, z, 0.526, 1.04, "iron")
     boss(m, 0, -0.88, z, 0.644, 0.156, "white")
     boss(m, 0, -0.901, z, 0.618, 0.068, color)
@@ -63,47 +63,12 @@ def plaque(m, label, z):
             )
     # Small enamel emblems above the names.
     top = z + 0.396
-    mark = label[1]
-    if mark == "LOVELACE":
-        ring(m, 0, -0.919, top, 0.061, 0.012, "white", 8)
-    elif mark in ("JEROME", "TURNER"):
-        slab_y(
-            m,
-            [(-0.09, top - 0.026), (0.084, top - 0.026), (0.048, top - 0.062), (-0.052, top - 0.062)],
-            -0.926,
-            -0.892,
-            "white",
-        )
-        slab_y(m, [(-0.041, top - 0.012), (0.047, top - 0.012), (-0.041, top + 0.085)], -0.931, -0.889, "white")
-    elif mark == "BELL":
-        ring(m, 0, -0.918, top, 0.073, 0.009, "white")
-        for s in SIDES:
-            slab_y(
-                m,
-                [(-0.024, top + 0.004 * s), (0.024, top + 0.004 * s), (0.029 * s, top + 0.089 * s)],
-                -0.93,
-                -0.886,
-                "white",
-            )
-    elif mark in ("FORSTER", "FIELDING", "MILTON"):
-        for s in SIDES:
-            slab_y(
-                m,
-                [(s * 0.009, top - 0.048), (s * 0.082, top - 0.031), (s * 0.082, top + 0.043), (s * 0.009, top + 0.023)],
-                -0.924,
-                -0.892,
-                "white",
-            )
-    elif mark == "WELLS":
-        boss(m, 0, -0.927, top, 0.052, 0.054, "white")
-        rod(m, (-0.094, -0.936, top - 0.029), (0.094, -0.936, top + 0.029), 0.012, "white", 7)
-    else:
-        for i in range(5):
-            a = math.tau * i / 5
-            m.beam((0, -0.91, top), (0.066 * math.sin(a), -0.913, top + 0.066 * math.cos(a)), 0.013, "white", 7, 0.024)
-        boss(m, 0, -0.948, top, 0.026, 0.057, color)
+    for i in range(5):
+        a = math.tau * i / 5
+        m.beam((0, -0.91, top), (0.066 * math.sin(a), -0.913, top + 0.066 * math.cos(a)), 0.013, "white", 7, 0.024)
+    boss(m, 0, -0.948, top, 0.026, 0.057, color)
     for words, dz, span, cap in zip(label, (0.183, -0.029, -0.27), (0.982, 1.045, 0.937), (0.151, 0.178, 0.113)):
-        inscription(m, words, span, -0.903, z + dz, "white", cap=cap, font="roman" if words == "TRAVELLER" else "sans")
+        inscription(m, words, span, -0.903, z + dz, "white", cap=cap, font="sans")
     for j in range(3):
         boss(m, (j - 1) * 0.063, -0.926, z - 0.41, 0.014, 0.036, "white")
 

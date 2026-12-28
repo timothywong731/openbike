@@ -122,6 +122,65 @@ def roofs(m, name, s):
             m.box(sign*span,0,t-.451,.243,depth*2+.318,crown-t+.569,"iron")
             for k in range(-4,5):
                 m.box(k*span*.193,sign*depth,t-.064,.083,.157,crown-t+1.03+span*.161-abs(k)*.19,"silver")
+    if name == "temple-church":
+        # The round nave at the west end, with a windowed clerestory and lead cone.
+        x, y = 16.02, 1.94
+        lathe(m,x,y,[(t-.63,9.24),(t+1.01,9.24),(t+2.67,6.21),(t+6.78,6.21)],wall,32)
+        lathe(m,x,y,[(t+6.61,6.55),(t+7.13,6.55),(t+13.81,.22)],"slate",32)
+        for j in range(16):
+            angle = j*math.pi/8
+            i = len(m.verts)
+            arch(m,0,-6.18,t+3.18,1.31,2.77,.28,"glass")
+            m.box(0,-6.31,t+3.14,.109,.16,2.53,"cream")
+            m.box(1.16,-6.06,t+2.46,.35,.57,4.27,"sand")
+            rod(m,(0,-6.57,t+7.06),(0,-.17,t+13.81),.081,"lead")
+            turn(m,i,x,y,math.cos(angle),math.sin(angle))
+        rod(m,(x,y,t+13.61),(x,y,t+15.93),.107,"gold")
+        rod(m,(x-.61,y,t+15.25),(x+.61,y,t+15.25),.09,"gold")
+    elif name == "smith-square-hall":
+        for sx in (-1,1):
+            for sy in (-1,1):
+                cx,cy = sx*11.06,sy*11.24
+                m.box(cx,cy,t-.81,5.02,5.02,5.93,"limestone",.48)
+                m.box(cx,cy,t+4.86,5.58,5.58,.65,"cream",.39)
+                for j in range(4):
+                    i = len(m.verts)
+                    arch(m,0,-2.49,t+.68,1.83,3.54,.29,"iron")
+                    for k in range(7):
+                        m.box(0,-2.62,t+.93+k*.371,1.71,.385,.134,"lead")
+                    turn(m,i,cx,cy,math.cos(j*math.pi/2),math.sin(j*math.pi/2))
+                lathe(m,cx,cy,[(t+5.33,2.63),(t+6.2,2.13),(t+7.87,1.01),(t+8.23,1.33),
+                                (t+8.73,1.33),(t+9.34,.53),(t+10.02,.37)],"limestone",12)
+    elif name == "st-sophia":
+        lathe(m,0,0,[(t-.64,7.44),(t+4.53,7.44)],wall,32)
+        dome(m,0,0,t+4.47,7.89,8.39,"lead",32)
+        for j in range(24):
+            i = len(m.verts)
+            arch(m,0,-7.41,t+.74,1.08,3.01,.31,"glass")
+            m.box(.85,-7.38,t-.21,.19,.37,4.73,"cream")
+            rod(m,(0,-7.41,t+6.76),(0,-4.99,t+10.73),.089,"silver")
+            turn(m,i,0,0,math.cos(j*math.pi/12),math.sin(j*math.pi/12))
+        for sx in (-1,1):
+            for sy in (-1,1):
+                dome(m,9.08*sx,4.96*sy,t,3.08,4.75,"lead",16)
+        rod(m,(0,0,t+12.7),(0,0,t+15.5),.136,"gold")
+        rod(m,(-.83,0,t+14.49),(.83,0,t+14.49),.116,"gold")
+    elif name == "transport-museum":
+        for side in (-1,1):
+            for j in range(-7,8):
+                cx = j*w*.061
+                top = t-.41+(h+.41)*math.sqrt(1-(2*cx/w)**2)
+                m.box(cx,side*d*.5,t-.48,.16,.28,top-t+.53,"jade")
+        m.box(0,0,t+h-.56,4.91,d*.95,1.71,"sky")
+        m.rectangular(0,0,[(t+h+1,5.32,d*.97),(t+h+2.18,.19,d*.97)],"jade")
+        for j in range(-11,12):
+            m.box(0,j*d*.041,t+h-.32,5.14,.134,1.51,"iron")
+    elif name == "engine-rooms":
+        for side in (-1,1):
+            cx = side*6.79
+            lathe(m,cx,2.92,[(t-.64,1.39),(t+1.83,1.39),(t+2.2,1.03),(t+8.17,.73)],"brick",12)
+            for k in range(3):
+                lathe(m,cx,2.92,[(t+7.26+k*.39,.89),(t+7.53+k*.39,.89)],"clay",12)
     turn(m, start, x, y, u, v)
     if "tower" not in s:
         return
@@ -277,7 +336,85 @@ def window_detail(m, s, x, lo, hi, w, arch_head, trim, level):
         m.box(x,-.263,lo+h*.31,w*.983,.087,.056,"cream")
 
 
+def landing(m, fire):
+    # Floating walkway, mooring piles, rescue launch and shore power cabinet.
+    m.box(0,-2.16,-.54,32.61,4.87,1.18,"iron",.34)
+    m.box(0,-2.24,.51,32.84,4.98,.33,"lead",.31)
+    for i in range(-7,8):
+        x = i*2.15
+        rod(m,(x,-4.43,.56),(x,-4.43,1.87),.064,"cream",6)
+        rod(m,(x,-4.52,.39),(x,-4.93,.39),.28,"black",10)
+    for z in (1.29,1.82):
+        rod(m,(-15.27,-4.43,z),(15.27,-4.43,z),.059,"cream")
+    for x in (-15.3,15.3):
+        lathe(m,x,-2.46,[(-.68,.37),(3.25,.37),(3.44,.47)],"soot",12)
+        lathe(m,x,-2.46,[(3.39,.49),(3.78,.11)],"light",12)
+    m.box(-10,-2.44,.81,2.77,1.31,1.43,"red",.12)
+    for i in range(7):
+        m.box(-10,-3.11,1.02+i*.15,2.46,.091,.068,"silver")
+    for x in ([4] if fire else [-7,6]):
+        j = len(m.verts)
+        outline = [(-5.41,-1.65),(2.14,-1.83),(4.36,-1.14),(5.62,0),(4.36,1.14),(2.14,1.83),(-5.41,1.65)]
+        solid(m,[[(a*k,b*k,z) for a,b in outline] for k,z in ((.85,-.54),(1,1.18))],"navy")
+        prism(m,[(a*1.03,b*1.04) for a,b in outline],1.07,1.39,"red" if fire else "clay")
+        m.box(-.33,0,1.27,4.54,2.68,1.67,"white" if fire else "clay",.29)
+        m.rectangular(-.39,0,[(2.04,4.76,2.8),(2.89,4.39,2.74)],"glass",.28,True)
+        m.box(-.44,0,2.86,4.98,3.04,.24,"red" if fire else "clay",.37)
+        for side in (-1,1):
+            for i in range(-2,3):
+                m.box(i*.83-.39,side*1.373,1.97,.086,.176,.957,"cream")
+            m.box(-5.54,side*.73,.27,.87,.82,1.41,"black",.13)
+            lathe(m,-1.13,side*1.12,[(3.07,.23),(3.42,.19)],"blue",10)
+        rod(m,(-.31,0,3.04),(-.31,0,5.51),.064,"silver")
+        rod(m,(-.31,-.87,4.41),(-.31,.87,4.41),.072,"iron")
+        if fire:
+            lathe(m,3.43,0,[(1.36,.41),(1.72,.42),(1.97,.23),(2.65,.18)],"red",10)
+            rod(m,(3.36,0,2.59),(4.68,0,3.06),.173,"red",8)
+            rod(m,(4.56,0,3.03),(4.99,0,3.17),.132,"silver",8)
+        turn(m,j,x,-6.59,1,0)
+
+
+def baskets(m, w):
+    for j in range(9):
+        x = (j-4)*w*.106
+        for z in (3.392,6.734):
+            rod(m,(x,.08,z+.45),(x,-1.81,z+.45),.059,"iron")
+            for side in (-1,1):
+                rod(m,(x,-1.76,z+.45),(x+side*.39,-1.73,z-.38),.029,"iron")
+            lathe(m,x,-1.76,[(z-.95,.28),(z-.46,.667),(z-.23,.59),(z-.12,.17)],"leaf",9)
+            for k in range(13):
+                angle = k*2.4+j
+                height = z-.813+k*.041
+                radius = .486-.088*math.cos(k*.47)
+                cx,cy = x+radius*math.cos(angle),-1.76+radius*math.sin(angle)
+                lathe(m,cx,cy,[(height,.123),(height+.16,.192),(height+.32,.105)],
+                      ("red","gold","white","leaf","wine")[int(k+j)%5],5)
+
+
 def street_fittings(m, name, s, w):
+    if name == "lambeth-fire":
+        landing(m, True)
+    elif name == "tower-lifeboat":
+        i = len(m.verts)
+        landing(m, False)
+        turn(m,i,0,11.76,-1,0)
+    elif name == "churchill-arms":
+        baskets(m,w)
+    elif name == "docklands-museum":
+        for side in (-1,1):
+            cx = side*w*.308
+            m.box(cx,-.19,.47,3.53,.61,12.41,"stock")
+            pediment(m,cx,-.39,12.68,4.36,1.64,"brick")
+            for j in range(3):
+                z = 2.67+j*3.23
+                m.box(cx,-.49,z,2.18,.46,2.68,"umber")
+                for k in range(-3,4):
+                    m.box(cx+k*.3,-.74,z+.03,.053,.08,2.61,"iron")
+                rod(m,(cx-1,-.82,z+.13),(cx+1,-.82,z+2.55),.087,"black")
+            rod(m,(cx,-.33,11.97),(cx,-3.91,11.97),.17,"iron")
+            rod(m,(cx,-.46,13.16),(cx,-3.65,11.93),.119,"iron")
+            rod(m,(cx,-3.62,12.06),(cx,-3.62,6.71),.05,"iron")
+            rod(m,(cx-.24,-3.62,6.77),(cx+.24,-3.62,6.77),.32,"bronze",10)
     style, t, wall = s["entrance"], s["eaves"], s["wall"]
     accent, bays = s["accent"], s["bays"]
     bright = "limestone" if wall == "cream" else "cream"
