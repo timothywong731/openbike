@@ -23,7 +23,8 @@ jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # Reading C# project files alone can take over 45 minutes on a hosted runner.
+    timeout-minutes: ${{ matrix.language == 'csharp' && 90 || 45 }}
     permissions:
       contents: read
       actions: read # the action reads this run's workflow
