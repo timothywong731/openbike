@@ -38,7 +38,8 @@ public class HeritageSiteTests
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "OpenBike.sln"))) root = Path.GetDirectoryName(root)!;
-        var (dir, sites) = HeritageSite.Parse(File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json")));
+        var manifest = File.ReadAllText(Path.Combine(root, "game/assets/manifest/heritage.json"));
+        var (dir, sites) = HeritageSite.Parse(manifest);
         Assert.Equal("res://assets/models/landmarks/", dir);
         using var plots = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "tools/assets/wharf_plots.json")));
         var wharf = plots.RootElement.EnumerateObject().Select(plot => {
@@ -94,7 +95,14 @@ public class HeritageSiteTests
             var at = plot.Value.GetProperty("site");
             Assert.Contains(new HeritageSite(plot.Name, at[0].GetDouble(), at[1].GetDouble()), sites);
         }
-        Assert.Equal(landmarks.Length + 58 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr + lm162 + lm164 + 10 + 18 + 46, sites.Length);
+        using var heritage = JsonDocument.Parse(manifest);
+        var structures = heritage.RootElement.GetProperty("assets").EnumerateArray()
+            .Where(a => a.TryGetProperty("site", out var site) && site.TryGetProperty("structureWay", out _)).ToArray();
+        Assert.Equal(8, structures.Length);
+        foreach (var item in structures)
+            Assert.Equal(item.GetProperty("name").GetString(),
+                NearbySite.ReplacedBy("london_p1", item.GetProperty("site").GetProperty("structureWay").GetString()!));
+        Assert.Equal(landmarks.Length + 58 + 8 + 23 + wharf.Length + districts.Length + barnes + ealing + albertHall + chelsea + actonWest + palace + tcr + lm162 + lm164 + 10 + 18 + 35 + structures.Length, sites.Length);
         Assert.Equal(18, sites.Count(s => s.StairBearing.HasValue));
         Assert.Equal(4, sites.Count(s => s.Name.StartsWith("tube-oxford-", StringComparison.Ordinal)));
         Assert.Contains(new HeritageSite("holborn-viaduct", 531580.5, 181513.46), sites);

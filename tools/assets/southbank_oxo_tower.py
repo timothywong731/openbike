@@ -7,9 +7,7 @@ Survey (lm162_southbank_survey.json, OSM way 25298098; the frame is x east, y no
 grid: the wharf's flat roof at 33-35 m OD over the whole outline, 36-37 over its east and west end bays; the tower about 6 m square
 (x -3.3..2.6, y -2.5..3.6) rising to 58 and a small top at 61.2, the DSM top. The ground is 4.4 m OD (1.96 at its lowest corner).
 The wharf is brown brick: eight storeys of wide windows between narrow piers over brick spandrels, a glazed top storey, a shopfront
-ground floor. The tower is brick with stone corner fins and a stepped top. Its famous window glazing (which spells a word) is
-modelled as plain shapes only, as the 1.6.2 brief asks: on each face a round window over a tall slot over a round window, each pane
-recessed in a stone frame. There is no lettering, and no brand, operator or restaurant name. The rhythm, colours and details are
+ground floor. The tower is brick with stone corner fins and a stepped top. Circular windows flank crossed glazing on each face. The rhythm, colours and details are
 stylised (content/landmarks/SOURCES.md).
 
 Lane rule: the walls and piers stand on the simplified outline (0.6 m); only the brick bands, from 6.5 m OD (2 m over the ground) up,
@@ -57,6 +55,7 @@ def box(m, pts, z0, z1, finish, cap=None):
 
 def piers(m, ring, z0, z1):
     """Narrow brick piers on the outline 3.2 m apart, none within 1.4 m of a corner, and corner blocks at the convex corners."""
+    from city_landmarks import rod
     for i, a in enumerate(ring):
         b = ring[(i + 1) % len(ring)]
         length = math.dist(a, b)
@@ -70,6 +69,27 @@ def piers(m, ring, z0, z1):
             c = 1.4 + .45 + (usable - (n - 1) * 3.2) / 2 + k * 3.2
             p = lambda u, w: (a[0] + d[0] * u + inward[0] * w, a[1] + d[1] * u + inward[1] * w)
             box(m, [p(c - .45, 0), p(c + .45, 0), p(c + .45, .7), p(c - .45, .7)], z0, z1, PIER)
+            if inward[1] < -.8 and k:
+                # River elevation. Recessed steel casements and projecting terrace bays.
+                def band(left, right, front, rear, lo, hi, finish):
+                    box(m, [p(left, front), p(right, front), p(right, rear), p(left, rear)], lo, hi, finish)
+                mid = c-1.6
+                for shift in (-.43, .43):
+                    band(mid+shift-.042,mid+shift+.042,.173,.399,4.74,31.72,STONE)
+                for z in SILLS:
+                    band(mid-1.19,mid+1.19,.166,.387,z+1.46,z+1.553,STONE)
+                    band(mid-1.28,mid+1.28,-.146,.409,z-.14,z+.035,STONE)
+                if k%4==2:
+                    band(mid-1.37,mid+1.37,-1.34,.134,6.17,6.49,GLASS)
+                    for shift in (-1.09,1.09):
+                        u = mid+shift
+                        rod(m,(*p(u,-1.27),6.37),(*p(u,.31),7.68),.054,"oxo-stone")
+                band(mid-1.57,mid+1.57,-.934,.21,27.67,27.94,STONE)
+                for shift in (-1.37,0,1.37):
+                    u = mid+shift
+                    rod(m,(*p(u,-.81),27.89),(*p(u,-.81),29.07),.053,"oxo-glass")
+                for z in (28.39,29.03):
+                    rod(m,(*p(mid-1.47,-.81),z),(*p(mid+1.47,-.81),z),.052,"oxo-glass")
     for i, q in enumerate(ring):
         a, b = ring[i - 1], ring[(i + 1) % len(ring)]
         if (q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0]) <= 0:
@@ -113,11 +133,30 @@ def tower(m, foot):
         fin = [(cx - .45, cy - .45), (cx + .45, cy - .45), (cx + .45, cy + .45), (cx - .45, cy + .45)]
         box(m, fin, 34.2, BODY + .3, STONE)
     ring = [(math.cos(math.tau * i / 16) * 1.45, math.sin(math.tau * i / 16) * 1.45) for i in range(16)]   # CCW
-    slot = [(-.55, -1.75), (.55, -1.75), (.55, 1.75), (-.55, 1.75)]
+    from city_landmarks import rod, solid
+    slot = [(-1.41, -1.45), (1.41, -1.45), (1.41, 1.45), (-1.41, 1.45)]
     for nx, ny in ((0, -1), (1, 0), (0, 1), (-1, 0)):
         face = ((x + nx * h, y + ny * h), (-ny, nx), (nx, ny))
         for shape, zc in ((ring, 54.0), (slot, 49.7), (ring, 45.4)):
             pane(m, face, shape, zc, .28)
+        def pt(a, z, w):
+            return x+nx*(h+w)-ny*a, y+ny*(h+w)+nx*a, z
+        for sign in (-1, 1):
+            # Crossed diagonal lights between stone spandrels.
+            for u, v in ((1, 0), (0, 1)):
+                wedge = [(0, .51), (-.92, 1.49), (.92, 1.49)]
+                solid(m, [[pt(sign*(a*u+b*v), 49.7+sign*(b*u-a*v), depth) for a,b in wedge]
+                          for depth in (-.13, .141 if u else .155)], "oxo-stone")
+            for z in (45.4,54):
+                rod(m, pt(.49*sign,z-1.42,.067), pt(.49*sign,z+1.42,.067), .051, "oxo-stone")
+                rod(m, pt(-1.38,z+.49*sign,.072), pt(1.38,z+.49*sign,.072), .047, "oxo-stone")
+            rod(m,pt(sign*1.41,48.26,.089),pt(-sign*1.41,51.14,.093),.048,"oxo-stone")
+        for z in (38.1,42.96,47.51,51.87,56.35):
+            rod(m, pt(-2.61,z,.12),pt(2.61,z,.12),.144,"oxo-stone",6)
+        for i in range(-2,3):
+            rod(m,pt(.659*i,38.52,0),pt(.659*i,42.39,0),.247,"oxo-glass")
+        for i in range(6):
+            rod(m,pt(-1.81,38.69+.67*i,.217),pt(1.81,38.69+.67*i,.217),.065,"oxo-stone")
     stack(m, [at(offset(sq, -.3), BODY), at(offset(sq, -.3), CORNICE)], [STONE], STONE, STONE)
     stage = offset(sq, .75)
     stack(m, [at(stage, CORNICE - .1), at(stage, STAGE)], [BRICK], BRICK, STONE)
@@ -147,6 +186,20 @@ def build(p):
             bay = offset(bay, .02)
             stack(m, [at(bay, ROOF - .3), at(bay, zend - .5), at(offset(bay, -.12), zend - .5), at(offset(bay, -.12), zend)],
                   [BRICK, BRICK, STONE], BRICK, ("oxo-roof", False))
+    from city_landmarks import rod
+    # Rails on the two river-facing terraces, following the kink in the wharf.
+    for a,b in (((-35,5.75),(14.91,12.58)), ((15.08,12.59),(36,13.39))):
+        for z in (34.68,35.13,35.57):
+            rod(m, (*a,z),(*b,z),.055,"oxo-stone",6)
+        n = round(math.dist(a,b)/1.31)
+        for i in range(n+1):
+            pt = tuple(u+(v-u)*i/n for u,v in zip(a,b))
+            rod(m, (*pt,34.21),(*pt,35.62),.068,"oxo-glass",6)
+    for x in (-26,-14,12,24):
+        roof = [(x-4,-3.3),(x+4,-3.3),(x+4,2.4),(x-4,2.4)]
+        stack(m,[at(roof,34.2),at(offset(roof,1.52),35.86)],[GLASS],DARK,STONE)
+        for i in range(-3,4):
+            rod(m,(x+i,2.46,34.31),(x+i,.821,35.91),.067,"oxo-stone")
     tower(m, ROOF - .25)
     return m
 

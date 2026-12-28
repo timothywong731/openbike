@@ -14,7 +14,7 @@ SITES = json.loads((ROOT / "tools/assets/street_landmarks.json").read_bytes())
 def test_distinct_sites_with_local_destinations():
     pins = json.loads((ROOT / "game/assets/manifest/destinations.json").read_bytes())["destinations"]
     by_id = {p["id"]: p for p in pins}
-    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 241
+    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 349
     additions = [s for s in SITES.values() if "detail" in s]
     assert len(additions) >= 125
     assert len({s["title"] for s in additions}) == len(additions)
@@ -97,12 +97,28 @@ def test_station_stairs_and_viaduct_span(glb_triangles):
     assert len(middle) and middle[:, 2].min() > 14
 
 
+def test_river_and_skyline_models(glb_triangles):
+    manifest = json.loads((ROOT / "game/assets/manifest/heritage.json").read_bytes())
+    sites = {r["name"]: r["site"] for r in manifest["assets"] if "structureWay" in r.get("site", {})}
+    assert len({s["structureWay"] for s in sites.values()}) == 8
+    for name, height in {"hms-belfast": 40, "hqs-wellington": 23, "golden-hinde": 26, "tattershall-castle": 14,
+                         "one-blackfriars": 166, "seventy-st-mary-axe": 91, "st-helens-tower": 118, "shard-place": 99}.items():
+        site = sites[name]
+        triangles = glb_triangles(name)
+        assert np.isfinite(triangles).all() and 3000 < len(triangles) <= 36000
+        z = triangles[:, :, 2] - site["ground"]
+        assert z.min() < 0 and abs(z.max() - height) < 2, name
+        if name == "hms-belfast":
+            east = triangles[:, :, 0] - site["e"]
+            assert east.min() < -87 and east.max() > 87
+
+
 def test_public_art_sites_and_mounts(glb_triangles):
     assets = ROOT / "game/assets"
     heritage = json.loads((assets / "manifest/heritage.json").read_bytes())["assets"]
     art = {row["name"]: row["site"] for row in heritage if "artNode" in row["site"]}
-    assert len(art) == len({s["artNode"] for s in art.values()}) == 46
-    assert sum("plaque" in s for s in art.values()) == 12
+    assert len(art) == len({s["artNode"] for s in art.values()}) == 35
+    assert [k for k, s in art.items() if "plaque" in s] == ["cable-battle"]
     pins = json.loads((assets / "manifest/destinations.json").read_bytes())["destinations"]
     views = json.loads((assets / "cameos/views.json").read_bytes())
     for key, site in art.items():

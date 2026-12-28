@@ -591,7 +591,7 @@ One standalone builder per landmark, `tools/assets/southbank_<name>.py`, with sh
 - **BFI IMAX** (`bfi-imax`, [`southbank_bfi_imax.py`](../../tools/assets/southbank_bfi_imax.py); OSM way 123444154; not listed). The OSM ring is a circle 22.45 m in radius. The LiDAR gives the glazing's head at about 29.5 m OD and a shallow roof rising to 33.6 m. The DTM is 5.5-7.7 m on the roundabout and 2.4 m in the sunken ring round the drum, where the model's foot stands. The model is the glazed drum on a grid of light mullions and transoms under a pale crown ring. The printed artwork on the real wrap is left out.
 - **Royal National Theatre** (`national-theatre`, [`southbank_national_theatre.py`](../../tools/assets/southbank_national_theatre.py); OSM way 2023676; Grade II*, Historic England list entry [1272324](https://historicengland.org.uk/listing/the-list/list-entry/1272324)). The masses come from the LiDAR DSM on a 4 m grid in the building's own 30-degree grid. The podium is at about 10 m OD, the south range along Upper Ground at 13.6 m and the workshop annex at 17.6 m. The west and river terraces are at 15-16 m and the main block at 21 m. The Olivier's stepped crown rises from 24.6 m to 33 m. The Lyttelton fly tower is at 34 m, and the Olivier fly tower is at 47.4 m, which is the DSM top. Every terrace is a deep concrete fascia over glazing set 0.8 m back, with a fascia at each 3.9 m storey. The fly towers are plain board-marked concrete. The name signs and the sign tower are left out.
 - **Royal Festival Hall** (`royal-festival-hall`, [`southbank_royal_festival_hall.py`](../../tools/assets/southbank_royal_festival_hall.py); OSM way 5987419; Grade I, Historic England list entry [1249756](https://historicengland.org.uk/listing/the-list/list-entry/1249756)). The LiDAR DSM, read on a 3 m grid in a frame turned 57.5 degrees, gives the body's flat roof at 27 m OD over the whole outline and two plant rooms at 29 m. The auditorium's roof runs along the hall towards the river and curves across it from 33-34 m at its sides to 37.3 m, the DSM top. The model is a glazed body in a Portland stone frame. The river front has slim mullions and the other fronts broad piers, with stone floor bands and a parapet. The auditorium walls rise over the roof under a curved verdigris copper roof with standing seams. The name on the front is left out.
-- **OXO Tower Wharf** (`oxo-tower`, [`southbank_oxo_tower.py`](../../tools/assets/southbank_oxo_tower.py); OSM way 25298098; no Historic England list entry was found, so none is cited). The LiDAR DSM, on 3 m and 1 m grids, gives the wharf's flat roof at 33-35 m OD with its end bays at 36-37 m. The tower is about 6 m square and rises to 58 m, with a small top at 61.2 m, the DSM top. The wharf is modelled in brown brick: wide recessed windows between narrow piers over brick spandrels, a glazed top storey and a shopfront ground floor. The tower has stone corner fins and a stepped top. Its famous glazing bars, which spell a word, are modelled as plain shapes only: on each face a round window over a tall slot over a round window, each in a stone frame. There is no lettering, brand or restaurant name.
+- **OXO Tower Wharf** (`oxo-tower`, [`southbank_oxo_tower.py`](../../tools/assets/southbank_oxo_tower.py); OSM way 25298098; no Historic England list entry was found, so none is cited). The LiDAR DSM, on 3 m and 1 m grids, gives the wharf's flat roof at 33-35 m OD with its end bays at 36-37 m. The tower is about 6 m square and rises to 58 m, with a small top at 61.2 m, the DSM top. The wharf is modelled in brown brick: wide recessed windows between narrow piers over brick spandrels, a glazed top storey and a shopfront ground floor. The tower has stone corner fins and a stepped top. The four faces have recessed round lights above and below crossed glazing in stone surrounds, with louvres below. The wharf has a railed terrace and four glazed roof lights.
 - **Tate Modern** (`tate-modern`, [`southbank_tate_modern.py`](../../tools/assets/southbank_tate_modern.py); OSM way 24642569, whose one outline takes in both the former Bankside Power Station and the Blavatnik Building; no list entry is cited). The LiDAR DSM, read on 4, 2.5 and 1 m grids in a frame turned -3.3 degrees, gives these heights. The power station's roof is at 32-33 m OD with a lower east range at 12 m. The glass roof box runs its whole length at 42 m, with the turbine hall's roof light beside it. The chimney is 9 m square at the middle of the river front and rises to 98.1 m, the DSM top. The Blavatnik Building's flat top is at 70.6 m, over a smaller, turned square from its foot, so its faces lean and twist. The power station is brown brick with tall slit windows between piers, and the chimney has vertical fins and a lit top. The Blavatnik Building is brick in courses with recessed glass ribbons. There is no lettering or gallery name.
 ## Chelsea Bridge to Knightsbridge landmarks (1.6.2 chelsea)
 
@@ -1125,8 +1125,8 @@ The 54 new building records in [street_landmarks.json](../../tools/assets/street
 replaced by the model. Heights and local pavement levels use the Environment Agency
 [National LIDAR Programme](https://environment.data.gov.uk/survey) DTM and DSM (© Environment Agency,
 [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)).
-The 46 smaller sites record the OSM node in `artNode` in
-[heritage.json](../../game/assets/manifest/heritage.json). Plaques sit on nearby wall planes.
+The 35 remaining smaller sites record the OSM node in `artNode` in
+[heritage.json](../../game/assets/manifest/heritage.json). Only the red Battle of Cable Street marker remains on a wall.
 The names and short captions use OSM names and inscription facts. Size, text layout and emblems
 are designed for legibility in the game.
 
@@ -1149,3 +1149,36 @@ No photos or scans are embedded. Historical references for architectural and com
 
 Rebuild with `python tools/assets/build_assets.py street_landmarks public_art`. The destination cards
 are captured in Godot using [views.json](../../game/assets/cameos/views.json).
+
+## London buildings, ships and skyline (1.8.4)
+
+The 108 additions to [street_landmarks.json](../../tools/assets/street_landmarks.json) use
+the London world chunks built from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+(ODbL) for names, sites, outlines and starting heights. Each `way` identifies the replaced building.
+Door levels use the local terrain from the Environment Agency
+[National LIDAR Programme](https://environment.data.gov.uk/survey) (© Environment Agency,
+[Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)).
+The models use simplified plans and individually selected entrances, rooflines, bay counts, materials
+and ornament. Site details include mooring pontoons and rescue launches at the two river stations,
+flower baskets on the Churchill Arms and hoists at London Museum Docklands.
+Architectural references include Historic England list entries for
+[Temple Church](https://historicengland.org.uk/listing/the-list/list-entry/1064646),
+[St John's Smith Square](https://historicengland.org.uk/listing/the-list/list-entry/1236250),
+[St Sophia](https://historicengland.org.uk/listing/the-list/list-entry/1223553)
+and the [London Transport Museum](https://historicengland.org.uk/listing/the-list/list-entry/1357360).
+
+[river_landmarks.py](../../tools/assets/river_landmarks.py) builds eight structures.
+Their original OSM footprints give the centres, approximate dimensions and bearings.
+Each `structureWay` in [heritage.json](../../game/assets/manifest/heritage.json) identifies the
+replacement. The hulls use the local water or dock levels in the game. The arrangement of Belfast's
+turrets, upper works and masts draws on the Imperial War Museums
+[visitor map](https://www.iwm.org.uk/sites/default/files/files/2021-08/HMSB_Visitor_Map_2021_Final.pdf)
+and [deck plan](https://www.iwm.org.uk/sites/default/files/files/2018-10/HMS%20Belfast%20Floor%20Plan.pdf).
+The skyline silhouettes include the arched ribs of
+[70 St Mary Axe](https://www.cityoflondon.gov.uk/things-to-do/architecture/modern-architecture/70-st-mary-axe)
+and the changing elliptical sections of [One Blackfriars](https://www.multiplex.global/projects/one-blackfriars/).
+All geometry and colour schemes are original, stylised interpretations for the game. No photography,
+scans, plans or third-party meshes are distributed.
+
+Rebuild with `python tools/assets/build_assets.py street_landmarks river_landmarks southbank_oxo_tower`.
+Godot generates the destination images from [views.json](../../game/assets/cameos/views.json).
