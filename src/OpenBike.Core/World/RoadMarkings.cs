@@ -195,9 +195,10 @@ public static class RoadMarkings
     /// road raster's asphalt.</summary>
     public const byte Paving = 0, Water = 2, Asphalt = 4;
 
+    public const int MajorRank = 5; // tertiary and above, including their links
     static readonly Dictionary<string, int> Rank = new()
     {
-        ["motorway"] = 9, ["trunk"] = 8, ["primary"] = 7, ["secondary"] = 6, ["tertiary"] = 5, ["busway"] = 5, ["unclassified"] = 4,
+        ["motorway"] = 9, ["trunk"] = 8, ["primary"] = 7, ["secondary"] = 6, ["tertiary"] = MajorRank, ["busway"] = 5, ["unclassified"] = 4,
         ["residential"] = 4, ["living_street"] = 3, ["service"] = 2,
     };
 

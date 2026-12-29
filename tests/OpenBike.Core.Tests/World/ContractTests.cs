@@ -55,6 +55,17 @@ public class ContractTests
     }
 
     [Fact]
+    public void WalkersAvoidSteepCrossfallEvenOnALevelPath()
+    {
+        float[] row = [2, 2.08f, 2.11f, 6];
+        var h = Heightmap.FromBytes(Enumerable.Repeat(row, 3).SelectMany(r => r)
+            .SelectMany(BitConverter.GetBytes).ToArray(), new("t", 1000, 2000, 2, 4, 3));
+        Assert.True(h.Walkable(1002, 2002));
+        Assert.False(h.Walkable(1004, 2002));
+        Assert.False(h.Walkable(1006, 2002));
+    }
+
+    [Fact]
     public void LevelPavements_FillsBasementTroughsButPreservesRoadsAndBanks()
     {
         float[] heights = [28, 24.5f, 24.5f, 27.98f, 20, 24.5f, 24.5f, 24.5f];

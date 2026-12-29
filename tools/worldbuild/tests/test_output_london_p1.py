@@ -623,3 +623,31 @@ def test_levels_layer_has_decks_and_no_low_crossings():
     d = json.loads((OUT / "levels.json").read_text(encoding="utf-8"))
     assert d["attribution"] and len(d["decks"]) >= 5 and d["sunken"] is not None
     assert all(len(x["line"]) == len(x["top"]) for x in d["decks"])
+
+
+def test_exhibition_joins_existing_junctions_with_no_duplicate_carriageway(graph):
+    edges = {e["id"]: e for e in graph["edges"]}
+    link = edges["exhibition-road"]
+    assert link["from"] == edges["cromwell-road"]["to"] == edges["cromwell-gardens"]["from"]
+    assert link["to"] == edges["kensington-gore"]["to"] == edges["west-carriage-drive-b"]["from"]
+    assert 660 < link["lengthM"] < 680 and not link["cars"]
+    for cid in ("1053_358", "1053_359"):
+        assert all(r["name"] != "Exhibition Road" for r in load(f"chunks/{cid}/world.json")["roads"])
+        assert all(b["road"] != "Exhibition Road" for b in load(f"chunks/{cid}/barriers.json")["barriers"])
+
+
+def test_embankment_motor_road_continues_through_temple_and_under_waterloo():
+    pieces = [r for cid in ("1061_361", "1062_361") for r in load(f"chunks/{cid}/world.json")["roads"]]
+    temple = [r for r in pieces if r["id"] == "osm-320040501"]
+    assert len(temple) == 2 and all(r["width_m"] >= 8 for r in temple)
+    assert temple[0]["points"][0] == temple[1]["points"][-1]
+    assert 210 < sum(LineString([p[:2] for p in r["points"]]).length for r in temple) < 220
+    waterloo, = [r for r in pieces if r["id"] == "osm-424889275"]
+    assert max(p[2] for p in waterloo["points"]) < 5.5
+
+
+def test_blackfriars_wall_covers_the_steep_bank():
+    wall, = [w for w in load("road_structures.json")["walls"] if w["edge"] == "blackfriars-underpass"]
+    assert wall["side"] == "left"
+    assert wall["line"][0][0] < 531530 and wall["line"][-1][0] >= 531610
+    assert all(h > p[2] for h, p in zip(wall["top"], wall["line"]))

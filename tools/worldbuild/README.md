@@ -305,6 +305,14 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
   never change. The sunken squares also lower the terrain under them (`pads.area_pads`), which takes effect when the chunks are rebuilt.
   The module docstring has the selection rules and knobs.
 
+## London finishing pass (1.8.5)
+
+After railways, run `python -m worldbuild.london_finish ../../game/world_data/london_p1`
+from `tools/worldbuild`. This is the final London step in `build.ps1 -World`.
+It can also upgrade a complete 1.8.4 bake offline. It changes the graph,
+street layers and terrain in place. Keep the original bake if you need to
+repeat the survey with different parameters.
+
 ## Railways (`railways.py`, 1.4)
 
 - `.venv/Scripts/python -m worldbuild.railways london_p1 --out ../../game/world_data/london_p1 [--survey ../../build/railways-1.4/survey.md]` writes `railways.json` beside `graph.json` (after `road_structures`: a ridden road's span over a railway carries its tracks at the span's top, one source of truth) and beds the at-grade track into each chunk's `terrain.r32` (the unbedded terrain is kept as `terrain.r32.prerail` and read back on a rerun; the export leaves `*.prerail` out). The module docstring is the schema.

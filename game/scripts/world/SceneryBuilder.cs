@@ -332,12 +332,15 @@ public static class SceneryBuilder {
     var flights = HeritageDressing.Stairs(kit, chunk.Terrain).Select(s => s.Flight()).ToArray();
     var stairZones = new LineIndex();
     foreach (var flight in flights) stairZones.Add(flight, 1.65);
-    bool Free(Vector3 p) => (flights.Length == 0 || !stairZones.Near(p.X + oe, on - p.Z, .3)) && Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z) && !UnderCover(p.X + oe, on - p.Z);
+    var cuttings = new LineIndex();
+    foreach (var wall in kit.RoadStructures.Walls) cuttings.Add(wall.Line, 2.8);
+    bool Free(Vector3 p) => !cuttings.Near(p.X + oe, on - p.Z, 0) && (flights.Length == 0 || !stairZones.Near(p.X + oe, on - p.Z, .3)) && Inside(p.X + oe, on - p.Z) && !UrbanDressing.InMonument(kit, p.X + oe, on - p.Z) && !UnderCover(p.X + oe, on - p.Z);
     var lamps = new List<Vector3>();
     // Lamps, bins, benches and kerb railings keep out of the crossings' dropped-kerb mouths and blisters (a Mall lamp pair slides instead).
     var zones = new CrossingZones(kit.Markings); var mouthDrops = 0; var edgeIds = edges.Select(e => e.Id).ToArray();
     bool Clear(Vector3 p) => !(zones.InMouth(p.X + oe, on - p.Z, MouthClearM) && ++mouthDrops > 0);
     var kerbside = new LineIndex(); // the lamps, bins, benches and railings placed here (BNG): the street kit keeps off them
+    foreach (var wall in kit.RoadStructures.Walls) kerbside.Add(wall.Line, 2.8);
     foreach (var flight in flights) kerbside.Add(flight, 1.65);
     var streetLamps = new List<Transform3D>();
     // the roads a piece may stand on the deck of (StreetRules.Ground), and nothing stands in the air beside a bridge's drawn deck (OverVoid)
@@ -351,7 +354,7 @@ public static class SceneryBuilder {
       var runs = BoundaryDressing.Near(c, 10).Concat(StreetKit.GuardRails(edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], kit)
         .Where(r => r.Pts.Any(q => q[0] >= c.E0 - 20 && q[0] < c.E1 + 20 && q[1] >= c.N0 - 20 && q[1] < c.N1 + 20)));
       var n = BoundaryDressing.Add(steps, runs, kit,
-        ok: (e, n) => !guard.Blocks(e, n, 0.15) && !onRoad(e, n) && clearOf(e, n, 0) && !(palace && PalaceSite.ReplaceFurniture(e, n))
+        ok: (e, n) => !cuttings.Near(e, n, 0) && !guard.Blocks(e, n, 0.15) && !onRoad(e, n) && clearOf(e, n, 0) && !(palace && PalaceSite.ReplaceFurniture(e, n))
           && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, 0, WorldLoader.RideableLift),
         owns: Inside, L: (e, n, _) => L(e, n, StreetRules.Ground(decks, hm.HeightAt, e, n, WorldLoader.RideableLift)), name: "Bound", took: (a, b, r) => kerbside.Add([[a.E, a.N], [b.E, b.N]], r),
         monument: (e, n) => UrbanDressing.InMonument(kit, e, n));
@@ -371,7 +374,7 @@ public static class SceneryBuilder {
     if (chunk.Area == WorldLoader.NetworkArea) {   // the cheering crowds along the roads (1.5): on the pavement, off other roads and buildings
       var clearOfBuildings = StreetFurniture.ClearOfBuildings(models ?? Models(chunk, kit));
       RoadsideCrowd.Chunk(steps, edges as IReadOnlyCollection<GraphEdge> ?? [.. edges], c, hm, Inside,
-        (e, n) => !UnderCover(e, n) && carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4])
+        (e, n) => hm.Walkable(e, n) && !cuttings.Near(e, n, 0) && !UnderCover(e, n) && carriageways.Near(e, n, 0.4) is false && clearOfBuildings(e, n, 0.3) && !zones.InMouth(e, n, MouthClearM) && ground(e, n, [0, 1, 3, 4])
           && !StreetRules.OverVoid(decks, bridges, hm.HeightAt, e, n, 0.3, WorldLoader.RideableLift),
         lamps, oe, on, WorldDetailLevel.For(App.I.Settings.WorldDetail).Spectators / 4, banners);
     }
@@ -379,7 +382,7 @@ public static class SceneryBuilder {
     // OSM's post boxes, bus stops, cycle docks and signs first: the high streets' generated dressing and the planting keep off them
     var streetKit = new LineIndex();
     StreetKit.Chunk(steps, chunk, hm, edges, c, kit, footpaths, ground, kerbside,
-      (a, b, r) => { streetKit.Add([[a.E, a.N], [b.E, b.N]], r); props.Add([[a.E, a.N], [b.E, b.N]], r); });
+      (a, b, r) => { streetKit.Add([[a.E, a.N], [b.E, b.N]], r); props.Add([[a.E, a.N], [b.E, b.N]], r); }, cuttings: cuttings);
     UrbanDressing.Chunk(steps, chunk, hm, edges, kit, Inside, carriageways, paths, ground, props, streetKit, [.. lamps.Select(p => (p.X + oe, on - p.Z))]);
     Planting.Add(steps, chunk, hm, kit, Inside, carriageways, footpaths, ground, props);
     ParkKitDressing.Chunk(steps, chunk, hm, edges, c, kit, carriageways, streetLamps);
