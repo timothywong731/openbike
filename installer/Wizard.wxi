@@ -1,0 +1,162 @@
+<Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Binary Id="Bridge" SourceFile="$(sys.SOURCEFILEDIR)TowerBridge.bmp" />
+  <Binary Id="City" SourceFile="$(sys.SOURCEFILEDIR)FleetStreet.bmp" />
+  <Binary Id="Museums" SourceFile="$(sys.SOURCEFILEDIR)ExhibitionRoad.bmp" />
+  <Binary Id="Mall" SourceFile="$(sys.SOURCEFILEDIR)Mall.bmp" />
+  <Property Id="DefaultUIFont" Value="Body" />
+  <Property Id="ARPNOMODIFY" Value="1" />
+
+  <UI>
+    <TextStyle Id="Body" FaceName="Segoe UI" Size="10" Red="34" Green="54" Blue="75" />
+    <TextStyle Id="Title" FaceName="Segoe UI" Size="19" Bold="yes" Red="12" Green="38" Blue="65" />
+    <TextStyle Id="Step" FaceName="Segoe UI" Size="9" Bold="yes" Red="176" Green="68" Blue="9" />
+    <TextStyle Id="Strong" FaceName="Segoe UI" Size="10" Bold="yes" Red="12" Green="38" Blue="65" />
+    <InstallUISequence>
+      <Show Dialog="Welcome" Before="Installing" Condition="NOT Installed AND NOT (OPENBIKEUPDATE = &quot;1&quot; AND WIX_UPGRADE_DETECTED)" />
+      <Show Dialog="Maintain" Before="Welcome" Condition="Installed AND NOT REMOVE AND NOT REINSTALL" />
+      <Show Dialog="Installing" Before="ExecuteAction" />
+      <Show Dialog="Complete" OnExit="success" Condition="NOT (REMOVE = &quot;ALL&quot;)" />
+    </InstallUISequence>
+
+    <Dialog Id="Welcome" Width="500" Height="310" Title="OpenBike Setup">
+      <Control Id="Photo" Type="Bitmap" Text="Bridge" X="0" Y="0" Width="176" Height="310" TabSkip="yes" />
+      <Control Id="Step" Type="Text" X="198" Y="27" Width="285" Height="17" Text="{\Step}01   /   03       GET STARTED" />
+      <Control Id="Heading" Type="Text" X="197" Y="52" Width="295" Height="36" Text="{\Title}Welcome to OpenBike" />
+      <Control Id="Intro" Type="Text" X="198" Y="99" Width="272" Height="45" Text="Ride through London on your indoor trainer. Choose where to install the game, then review your settings." />
+      <Control Id="Version" Type="Text" X="198" Y="160" Width="275" Height="20" Text="{\Strong}OpenBike [ProductVersion]    /    Windows x64" />
+      <Control Id="Scope" Type="Text" X="198" Y="185" Width="272" Height="55" Text="Setup installs for your Windows account only. Close OpenBike before continuing. Your rides and settings will stay on this PC." />
+      <Control Id="Line" Type="Line" X="198" Y="258" Width="282" Height="1" />
+      <Control Id="Next" Type="PushButton" Text="&amp;Next" X="329" Y="272" Width="72" Height="23" Default="yes">
+        <Publish Event="NewDialog" Value="Folder" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" Text="Cancel" X="408" Y="272" Width="72" Height="23" Cancel="yes">
+        <Publish Event="SpawnDialog" Value="StopSetup" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="Folder" Width="500" Height="310" Title="OpenBike Setup">
+      <Control Id="Photo" Type="Bitmap" Text="City" X="0" Y="0" Width="176" Height="310" TabSkip="yes" />
+      <Control Id="Step" Type="Text" X="198" Y="27" Width="280" Height="17" Text="{\Step}02   /   03       DESTINATION" />
+      <Control Id="Heading" Type="Text" X="197" Y="52" Width="300" Height="36" Text="{\Title}Choose a folder" />
+      <Control Id="Location" Type="Text" X="198" Y="101" Width="274" Height="17" Text="{\Strong}Install OpenBike in" />
+      <Control Id="Path" Type="PathEdit" Property="INSTALLFOLDER" X="198" Y="123" Width="282" Height="21" />
+      <Control Id="Browse" Type="PushButton" Text="B&amp;rowse..." X="408" Y="151" Width="72" Height="21">
+        <Publish Event="SpawnDialog" Value="Browse" />
+      </Control>
+      <Control Id="Hint" Type="Text" X="198" Y="192" Width="272" Height="50" Text="Choose a folder you can write to. Your saved rides live separately in Documents." />
+      <Control Id="Line" Type="Line" X="198" Y="258" Width="282" Height="1" />
+      <Control Id="Back" Type="PushButton" Text="&amp;Back" X="198" Y="272" Width="68" Height="23">
+        <Publish Event="NewDialog" Value="Welcome" />
+      </Control>
+      <Control Id="Next" Type="PushButton" Text="&amp;Next" X="329" Y="272" Width="72" Height="23" Default="yes">
+        <Publish Event="SetTargetPath" Value="INSTALLFOLDER" Order="1" />
+        <Publish Event="NewDialog" Value="Review" Order="2" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" Text="Cancel" X="408" Y="272" Width="72" Height="23" Cancel="yes">
+        <Publish Event="SpawnDialog" Value="StopSetup" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="Browse" Width="350" Height="244" Title="Choose the OpenBike folder">
+      <Control Id="Drives" Type="DirectoryCombo" Property="INSTALLFOLDER" Fixed="yes" X="15" Y="14" Width="198" Height="100">
+        <Subscribe Event="IgnoreChange" Attribute="IgnoreChange" />
+      </Control>
+      <Control Id="Up" Type="PushButton" X="218" Y="13" Width="44" Height="20" Text="&amp;Up">
+        <Publish Event="DirectoryListUp" Value="0" />
+      </Control>
+      <Control Id="New" Type="PushButton" X="266" Y="13" Width="69" Height="20" Text="Ne&amp;w folder">
+        <Publish Event="DirectoryListNew" Value="0" />
+      </Control>
+      <Control Id="Folders" Type="DirectoryList" Property="INSTALLFOLDER" X="15" Y="38" Width="320" Height="128" Sunken="yes" TabSkip="no" />
+      <Control Id="Path" Type="PathEdit" Property="INSTALLFOLDER" X="15" Y="172" Width="320" Height="20" />
+      <Control Id="Select" Type="PushButton" Text="Select" X="184" Y="208" Width="72" Height="22" Default="yes">
+        <Publish Event="SetTargetPath" Value="INSTALLFOLDER" Order="1" />
+        <Publish Event="EndDialog" Value="Return" Order="2" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" Text="Cancel" X="263" Y="208" Width="72" Height="22" Cancel="yes">
+        <Publish Event="Reset" Value="0" Order="1" />
+        <Publish Event="EndDialog" Value="Return" Order="2" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="Review" Width="500" Height="310" Title="OpenBike Setup">
+      <Control Id="Photo" Type="Bitmap" Text="Museums" X="0" Y="0" Width="176" Height="310" TabSkip="yes" />
+      <Control Id="Step" Type="Text" X="198" Y="27" Width="270" Height="17" Text="{\Step}03   /   03       CONFIRM" />
+      <Control Id="Heading" Type="Text" X="197" Y="52" Width="290" Height="36" Text="{\Title}Ready to install" />
+      <Control Id="Version" Type="Text" X="198" Y="97" Width="270" Height="18" Text="{\Strong}OpenBike [ProductVersion]" />
+      <Control Id="Path" Type="Text" X="198" Y="120" Width="280" Height="46" Text="[INSTALLFOLDER]" />
+      <Control Id="Hint" Type="Text" X="198" Y="173" Width="275" Height="75" Text="Setup will add OpenBike to your Start menu. At startup the game checks GitHub for updates. You choose when to download and install them." />
+      <Control Id="Line" Type="Line" X="198" Y="258" Width="282" Height="1" />
+      <Control Id="Back" Type="PushButton" Text="&amp;Back" X="198" Y="272" Width="68" Height="23">
+        <Publish Event="NewDialog" Value="Folder" />
+      </Control>
+      <Control Id="Install" Type="PushButton" Text="&amp;Install" X="329" Y="272" Width="72" Height="23" Default="yes">
+        <Publish Event="EndDialog" Value="Return" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" Text="Cancel" X="408" Y="272" Width="72" Height="23" Cancel="yes">
+        <Publish Event="SpawnDialog" Value="StopSetup" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="StopSetup" Width="280" Height="108" Title="OpenBike Setup">
+      <Control Id="Ask" Type="Text" X="15" Y="15" Width="250" Height="40" Text="Cancel setup? OpenBike will undo any changes made during this installation." />
+      <Control Id="Stay" Type="PushButton" Text="Continue setup" X="65" Y="70" Width="98" Height="22" Default="yes" Cancel="yes">
+        <Publish Event="EndDialog" Value="Return" />
+      </Control>
+      <Control Id="Stop" Type="PushButton" Text="Cancel setup" X="170" Y="70" Width="94" Height="22">
+        <Publish Event="EndDialog" Value="Exit" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="Maintain" Width="500" Height="310" Title="OpenBike Setup">
+      <Control Id="Photo" Type="Bitmap" Text="Bridge" X="0" Y="0" Width="176" Height="310" TabSkip="yes" />
+      <Control Id="Heading" Type="Text" X="197" Y="50" Width="290" Height="40" Text="{\Title}Manage OpenBike" />
+      <Control Id="Info" Type="Text" X="198" Y="110" Width="270" Height="76" Text="Repair the installed files or remove OpenBike from this account. Both options keep your rides and settings." />
+      <Control Id="Repair" Type="PushButton" Text="Repair" X="198" Y="233" Width="86" Height="22" Default="yes">
+        <Publish Event="Reinstall" Value="ALL" Order="1" />
+        <Publish Event="EndDialog" Value="Return" Order="2" />
+      </Control>
+      <Control Id="Remove" Type="PushButton" Text="Remove..." X="290" Y="233" Width="86" Height="22">
+        <Publish Event="NewDialog" Value="RemoveGame" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" Text="Cancel" X="382" Y="233" Width="86" Height="22" Cancel="yes">
+        <Publish Event="EndDialog" Value="Exit" />
+      </Control>
+    </Dialog>
+    <Dialog Id="RemoveGame" Width="280" Height="105" Title="Remove OpenBike">
+      <Control Id="Ask" Type="Text" X="15" Y="15" Width="250" Height="42" Text="Remove OpenBike from this Windows account?" />
+      <Control Id="No" Type="PushButton" Text="Keep OpenBike" X="70" Y="67" Width="93" Height="22" Default="yes" Cancel="yes">
+        <Publish Event="NewDialog" Value="Maintain" />
+      </Control>
+      <Control Id="Yes" Type="PushButton" Text="Remove" X="170" Y="67" Width="94" Height="22">
+        <Publish Property="REMOVE" Value="ALL" Order="1" />
+        <Publish Event="EndDialog" Value="Return" Order="2" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="Installing" Width="500" Height="310" Title="OpenBike Setup" Modeless="yes">
+      <Control Id="Photo" Type="Bitmap" Text="Bridge" X="0" Y="0" Width="176" Height="310" TabSkip="yes" />
+      <Control Id="Heading" Type="Text" X="197" Y="60" Width="290" Height="38" Text="{\Title}OpenBike Setup" />
+      <Control Id="Action" Type="Text" X="198" Y="118" Width="275" Height="38" Text="Please wait while Windows updates your game files." />
+      <Control Id="Progress" Type="ProgressBar" X="198" Y="164" Width="282" Height="12" ProgressBlocks="no">
+        <Subscribe Event="SetProgress" Attribute="Progress" />
+      </Control>
+      <Control Id="Cancel" Type="PushButton" Text="Cancel" X="408" Y="272" Width="72" Height="23" Cancel="yes" Default="yes">
+        <Publish Event="SpawnDialog" Value="StopSetup" />
+      </Control>
+    </Dialog>
+
+    <Dialog Id="Complete" Width="500" Height="310" Title="OpenBike Setup">
+      <Control Id="Hero" Type="Bitmap" Text="Mall" X="0" Y="0" Width="500" Height="192" TabSkip="yes" />
+      <Control Id="Heading" Type="Text" X="18" Y="205" Width="455" Height="34" Text="{\Title}Installation complete" />
+      <Control Id="Detail" Type="Text" X="20" Y="240" Width="460" Height="23" Text="OpenBike [ProductVersion] is ready. You can also open it from the Start menu." />
+      <Control Id="Finish" Type="PushButton" Text="&amp;Finish" X="300" Y="272" Width="74" Height="23" Cancel="yes">
+        <Publish Event="EndDialog" Value="Return" />
+      </Control>
+      <Control Id="Launch" Type="PushButton" Text="Open &amp;OpenBike" X="380" Y="272" Width="102" Height="23" Default="yes">
+        <Publish Event="DoAction" Value="OpenGame" Order="1" />
+        <Publish Event="EndDialog" Value="Return" Order="2" />
+      </Control>
+    </Dialog>
+  </UI>
+</Include>

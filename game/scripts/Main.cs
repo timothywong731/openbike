@@ -122,6 +122,7 @@ public partial class Main : Control {
     if (App.Arg(args, "--e2e-bots") is { } eb) _ = E2EBots(eb, args);
     if (App.Arg(args, "--lane-check") is { } lc) _ = LaneCheck.Run(this, lc);
     if (App.Arg(args, "--roam") is { } roamId) _ = RoamDev(roamId, args);
+    if (args.Length == 0 && !OS.HasFeature("editor")) _ = CheckForUpdate();
   }
 
   // ---------- layout ----------
@@ -651,7 +652,8 @@ public partial class Main : Control {
 
   // ---------- ride flow ----------
   async void StartRide() {
-    if (_ride is not null || !App.I.CanRide) return;
+    if (_updateOpen || _ride is not null || !App.I.CanRide) return;
+    _rideRequested = true;
     var roam = _roam ? App.I.Roam(RoamFromId) : null;
     if (_roam && roam is null) return; // never: Roam is chosen only once the ranking is ready
     _rideBtn.Disabled = true; _rideBtn.Text = "Loading…";
