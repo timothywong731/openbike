@@ -1182,3 +1182,28 @@ scans, plans or third-party meshes are distributed.
 
 Rebuild with `python tools/assets/build_assets.py street_landmarks river_landmarks southbank_oxo_tower`.
 Godot generates the destination images from [views.json](../../game/assets/cameos/views.json).
+
+## Exhibition Road and London neighbourhoods (1.8.5)
+
+The 105 additions to [street_landmarks.json](../../tools/assets/street_landmarks.json)
+record individual way IDs from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+(ODbL). Names, plan shapes and siting use the London extract. Heights use the
+existing Environment Agency LiDAR terrain (Open Government Licence). The Blender
+models use original modular detailing and stylised proportions. Godot renders
+the destination views. No photographs or map tiles are shipped.
+
+Architectural references include the [Imperial entrance](https://www.imperial.ac.uk/events-and-hospitality/venues/main-entrance/)
+and [campus tour](https://www.imperial.ac.uk/Stories/take-a-closer-look/) for the
+glazed atrium, framing and blue panels, and the [Queen's Gate appraisal, section 3.214](https://planningconsult.rbkc.gov.uk/gf2.ti/f/1004322/46504933.1/PDF/-/Queensgate_CAA__draft_10__lowres.pdf#page=124)
+for the former post office's red brick and tall stone pilasters. Historic England
+descriptions informed [Queen Alexandra's House](https://historicengland.org.uk/research/inclusive-heritage/womens-history/buildings-that-celebrate-working-women/queen-alexandras-house/),
+[St Peter's, Vere Street](https://historicengland.org.uk/listing/the-list/list-entry/1357345),
+[Queen's Chapel](https://historicengland.org.uk/listing/the-list/list-entry/1273605)
+and [Blewcoat School](https://historicengland.org.uk/listing/the-list/list-entry/1210081).
+
+Exhibition Road follows the cached OSM survey, including ways 2693172,
+897247528 and 34401602. The [CIHT case study](https://www.ciht.org.uk/media/4463/ciht_shared_streets_a4_v6_all_combined_1.pdf#page=47)
+and [Marshalls project account](https://www.marshalls.co.uk/landscaping/blog/shared-space-safe-space)
+informed the flush granite diamonds, tactile strips, drainage slots and tall
+light masts. The pattern is scaled to the game's street width. The Victoria
+Embankment repair uses the missing part of OSM way 320040501.

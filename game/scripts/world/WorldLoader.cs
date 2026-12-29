@@ -470,6 +470,16 @@ public static class WorldLoader {
       var red = mall || RoadMarks.Red(e.RoadName); // The Mall's ceremonial red asphalt, wide or not
       var width = (float)(e.WidthM > 0 ? e.WidthM : 6);
       var widths = mall ? e.Points.Select(p => (float)NearbySite.MallWidth(width, e.BaseOffsetM + p.RoadOffsetM)).ToArray() : null;
+      if (e.Id == "exhibition-road") {
+        // The paving runs across both footways. Keep the graph width at the vehicle running strip.
+        using var stone = (ShaderMaterial)kit.Road.Duplicate();
+        stone.SetShaderParameter("surface", 4);
+        stone.SetShaderParameter("lines", false);
+        var plaza = MeshBuilders.RoadRibbon(pts, 18, false, RideableLift);
+        Instance(parent, "Road_Exhibition", MeshConvert.Arrays(plaza, out var mid), mid, stone);
+        ExhibitionMasts(parent, e, o);
+        continue;
+      }
       var mesh = MeshBuilders.RoadRibbon(pts, width, false, RideableLift + 0.005f * (i++ % 4), widths);
       if (mall)
         for (var k = 0; k < e.Points.Count; k++) {
@@ -500,6 +510,31 @@ public static class WorldLoader {
       var arrays = MeshConvert.Arrays(ribbon, out var centre);
       Instance(parent, "AdmiraltySouthApproach", arrays, centre, material);
     }
+  }
+
+  static void ExhibitionMasts(Node3D parent, GraphEdge edge, Origin o) {
+    var steel = new Color("626b72"); var silver = new Color("abb4bb");
+    var mast = new SceneryBuilder.Kit()
+      .Cyl(.13f, .24f, 20, new(0, 10, 0), steel)
+      .Cyl(.29f, .34f, 1.03f, new(0, .52f, 0), silver)
+      .Cyl(.17f, .18f, 1.32f, new(0, 19.4f, 0), silver);
+    foreach (var h in new[] { 8f, 13f, 17.8f }) {
+      mast.Cyl(.25f, .25f, .23f, new(0, h, 0), silver);
+      foreach (var sign in new[] { 1, -1 }) {
+        mast.Box(new(.72f, .19f, .36f), new(sign * .49f, h, 0), steel);
+        mast.Box(new(.53f, .07f, .28f), new(sign * .53f, h - .11f, 0), new Color("fff3cb"));
+      }
+    }
+    using var model = mast.Build(SceneryBuilder.KitMat);
+    var line = new Track([.. edge.Points.Select(q => new[] { q.E, q.N, q.H })]);
+    List<Transform3D> row = [];
+    for (double s = 21; s < edge.LengthM - 15; s += 25) {
+      if (s is > 205 and < 230 or > 465 and < 490) continue; // Imperial College and Prince Consort roads
+      var (e, n) = line.Offset(s, -4.4);
+      var p = WorldFrame.ToLocal(e, n, line.At(s).H, o.E, o.N);
+      row.Add(new Transform3D(Basis.Identity, new Vector3(p.X, p.Y, p.Z)));
+    }
+    SceneryBuilder.Multi(parent, "ExhibitionMasts", model, row, row[row.Count / 2].Origin, 920);
   }
 
   /// <summary>The single-loop world (M1), built at once.</summary>

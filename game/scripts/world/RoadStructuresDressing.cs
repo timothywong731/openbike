@@ -337,7 +337,23 @@ internal static class RoadStructuresDressing {
         Vector3[] f = [P(l[i], -.3), P(l[i + 1], -.3), P(back[i + 1], -.3), P(back[i], -.3)];
         Vector3[] t = [At(l[i][0], l[i][1], h0), At(l[i + 1][0], l[i + 1][1], h1), At(back[i + 1][0], back[i + 1][1], h1), At(back[i][0], back[i][1], h0)];
         Prism(f, t, col);
-        Quad(t[0] + Vector3.Up * .12f, t[1] + Vector3.Up * .12f, t[2] + Vector3.Up * .12f, t[3] + Vector3.Up * .12f, Vector3.Up, Coping);
+        // Continuous projecting cap and stone plinth. Close the return onto the upper pavement.
+        var out0 = (t[0] - t[3]).Normalized();
+        var out1 = (t[1] - t[2]).Normalized();
+        Vector3[] cap = [t[0] + out0 * .08f, t[1] + out1 * .08f, t[2] - out1 * .08f, t[3] - out0 * .08f];
+        Prism(cap, [.. cap.Select(v => v + Vector3.Up * .17f)], Coping);
+        var a = f[0] + out0 * .06f;
+        var b = f[1] + out1 * .06f;
+        Vector3[] baseRing = [a, b, f[1] - out1 * .08f, f[0] - out0 * .08f];
+        Prism(baseRing, [.. baseRing.Select(v => v + Vector3.Up * .77f)], Concrete);
+        if (wall.Id.Contains(":cut-")) {
+          // Close the return at the ends too. The road grid was lowered underneath this ledge.
+          var outerA = t[3] - out0 * 3.2f;
+          var outerB = t[2] - out1 * 3.2f;
+          Quad(t[3], t[2], outerB, outerA, Vector3.Up, Paving);
+          if (i == 0) Quad(t[3], outerA, f[3] - out0 * 3.2f, f[3], f[0] - f[1], col);
+          if (i == l.Length - 2) Quad(t[2], outerB, f[2] - out1 * 3.2f, f[2], f[1] - f[0], col);
+        }
       }
     }
 

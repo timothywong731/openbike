@@ -50,7 +50,7 @@ public partial class ChunkStreamer : Node3D {
   /// <summary>Optional per-chunk work on the build worker, given the chunk, its world.json text, its terrain grid and landcover, and its
   /// footpaths (parsed once here, for the railing gaps too), so it must be thread-safe: world life cuts the footpaths and reads the bays
   /// here; its result comes with Added.</summary>
-  public Func<ChunkInfo, string, WorldData, byte[], Footpath[], object?>? BuildLife;
+  public Func<ChunkInfo, string, WorldData, Heightmap, byte[], Footpath[], object?>? BuildLife;
   /// <summary>Main thread: a chunk's nodes start going in, with its heights and BuildLife's result; Dropped: a chunk that was Added has gone.</summary>
   public event Action<ChunkInfo, Heightmap, object?>? Added;
   public event Action<ChunkInfo>? Dropped;
@@ -69,6 +69,7 @@ public partial class ChunkStreamer : Node3D {
   public ChunkStreamer(ChunkIndex ix, RoadGraph graph, WorldKit kit) {
     Name = "Chunks"; _ix = ix; _kit = kit; _edges = [.. graph.Edges.Values];
     foreach (var e in _edges) _roads.Add([.. e.Points.Select(p => new[] { p.E, p.N })], e.WidthM / 2 + 2);
+    foreach (var wall in kit.RoadStructures.Walls) _roads.Add(wall.Line, 3);
     foreach (var d in kit.RoadStructures.Decks) _roads.Add(d.Line, d.Half + 8);
     _dir = $"res://world_data/{ix.Area}/chunks/";
     Heightmap? far = null;
@@ -249,7 +250,7 @@ public partial class ChunkStreamer : Node3D {
       .SelectMany(n => _models.GetOrAdd(n.Id, id => SceneryBuilder.Models(WorldData.Parse(Godot.FileAccess.GetFileAsString(_dir + id + "/world.json")), _kit)));
     Check(); SceneryBuilder.Chunk(steps, w, hm, lc, barriers, _edges, c, _kit, _banners, paths, FrontageHeight, [.. models]);
     Check(); object? life = null;
-    try { life = BuildLife?.Invoke(c, json, w, lc, paths); }
+    try { life = BuildLife?.Invoke(c, json, w, hm, lc, paths); }
     catch (Exception e) { GD.PushError($"Chunk {c.Id}: its world life failed; the chunk loads without it: {e}"); } // never the ground's fault
     _life[c.Id] = (hm, life); // ponytail: a build that ends after its chunk was dropped leaves this until the chunk's next load
     steps.BuildMs = sw.Elapsed.TotalMilliseconds;
