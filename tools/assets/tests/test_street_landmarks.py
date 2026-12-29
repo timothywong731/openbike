@@ -14,9 +14,9 @@ SITES = json.loads((ROOT / "tools/assets/street_landmarks.json").read_bytes())
 def test_distinct_sites_with_local_destinations():
     pins = json.loads((ROOT / "game/assets/manifest/destinations.json").read_bytes())["destinations"]
     by_id = {p["id"]: p for p in pins}
-    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 349
+    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 454
     additions = [s for s in SITES.values() if "detail" in s]
-    assert len(additions) >= 125
+    assert len(additions) >= 230
     assert len({s["title"] for s in additions}) == len(additions)
     for key, site in SITES.items():
         assert [by_id[key]["e"], by_id[key]["n"]] == site["site"]

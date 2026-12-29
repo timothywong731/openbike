@@ -1175,6 +1175,55 @@ def quadrant(m, s):
         turn(m,mark,(a[0]+b[0])*.5,(a[1]+b[1])*.5,(b[0]-a[0])/w,(b[1]-a[1])/w)
 
 
+def exhibition_front(m, name, w, t):
+    """Local frames facing Exhibition Road, with the entrance at x = 0."""
+    if name == "imperial-entrance":
+        # Blue fritted curtain wall in front of the atrium, steel spider fittings, cable stays.
+        pitch = (w-.6)/12
+        for i in range(12):
+            x = (i-5.5)*pitch
+            for j in range(7):
+                z = 5.35+j*2.23
+                tone = ("blue", "sky", "navy", "blue", "glass")[(i*7+j*3+i*j)%5]
+                m.box(x,-.945,z,pitch-.048,.092,2.188,tone,sheen=True)
+                for side in (-1, 1):
+                    rod(m,(x+side*(pitch/2-.091),-.86,z+.12),(x+side*(pitch/2-.091),-1.06,z+.12),.046,"silver",6)
+            m.box(x,-.41,5.04,.078,1.37,t-5.15,"silver")
+        for i in (-4,-2,0,2,4):
+            rod(m,(i*pitch,-.99,9.22),(i*pitch,-3.36,4.46),.04,"silver")
+            m.box(i*pitch,-1.52,4.087,.118,3.92,.29,"silver")
+        m.box(0,-1.56,4.28,w*.84,3.67,.115,"sky",sheen=True)
+    elif name == "city-guilds":
+        # Projecting bands and deep return fins to the long teaching block.
+        for i in range(1,6):
+            m.box(0,-.34,i*t/5-.686,w-.22,1.98,.302,"limestone")
+        for i in range(20):
+            x = (i-9.5)*w/20
+            m.box(x,-.54,4.1,.17,1.74,t-4.58,"white")
+            m.box(x+.122,-1.13,4.19,.063,.463,t-4.77,"bronze")
+    elif name == "dyson-school":
+        # Former post office. Banded Portland stone, double-height piers and a projecting cornice.
+        for j in range(8):
+            m.box(0, -.175, .13+j*.471, w-.73, .632, .431, "limestone")
+        for j in range(23):
+            m.box((j-11)*w/24, -.58, t-2.034, .43, .94, .67, "sand")
+        m.box(0, -.52, t-1.48, w+.25, 1.63, .423, "limestone")
+        for i in (-2,-1,1,2):
+            x = i*w*.192
+            m.box(x,-.491,.08,.749,1.09,t-.56,"limestone")
+            for dx in (-.235,0,.235):
+                m.box(x+dx,-1.029,.86,.128,.115,t-2.14,"cream")
+            for z in (.04,.63,t-1.19,t-.46):
+                m.box(x,-.59,z,1.03,1.24,.27,"sand")
+    elif name == "goethe":
+        for side in (-1,1):
+            x = side*w*.387
+            rod(m,(x,.1,9.2),(x,-2.21,9.2),.052,"iron",8)
+            m.box(x,-1.26,5.44,.095,1.61,3.77,"leaf")
+            for i in range(3):
+                m.box(x,-1.187,6.12+i*.294,.118,1.09,.163,"white")
+
+
 def model(name, s):
     m = KitMesh()
     if s["kind"] == "quadrant":
@@ -1192,9 +1241,11 @@ def model(name, s):
             if not i:
                 first = len(m.verts)
                 entrance(m, name, s, w)
-                street_fittings(m, name, s, w)
+                if name != "dyson-school":
+                    street_fittings(m, name, s, w)
                 if "detail" in s:
                     street_detail(m, s, w)
+                exhibition_front(m, name, w, s["eaves"])
                 if name == "the-cumberland-hotel":
                     # Leave the inset Marble Arch station entrance clear.
                     turn(m, first, 15.65, 0, 1, 0)

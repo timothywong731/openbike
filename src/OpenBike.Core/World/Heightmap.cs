@@ -69,6 +69,14 @@ public sealed class Heightmap
         }
     }
 
+    // Test the crossfall as well as the direction of travel. A level contour can run along a cliff.
+    public bool Walkable(double e, double n)
+    {
+        var h = HeightAt(e, n);
+        return Math.Abs(HeightAt(e + 1, n) - h) <= .3 && Math.Abs(HeightAt(e - 1, n) - h) <= .3
+            && Math.Abs(HeightAt(e, n + 1) - h) <= .3 && Math.Abs(HeightAt(e, n - 1) - h) <= .3;
+    }
+
     public double HeightAt(double e, double n)
     {
         double x = Math.Clamp((e - _t.E0) / _t.CellM, 0, _t.Cols - 1);

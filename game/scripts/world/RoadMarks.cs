@@ -102,6 +102,7 @@ internal static class RoadMarks {
 
     for (var i = 0; i < edges.Count; i++) {
       var e = edges[i];
+      if (e.Id == "exhibition-road") continue; // flush granite with inset drains, no raised kerb or painted lanes
       if (!e.Points.Any(p => Near(p.E, p.N, 20))) continue;
       var mall = e.BaseId == "the-mall" && kit.WideMall;
       var runs = data.Edges.TryGetValue(e.Id, out var r) ? r : [];
@@ -123,9 +124,9 @@ internal static class RoadMarks {
       if (square && s.WidthM <= 4 && s.Name == "Trafalgar Square" && s.Points.Any(p => NearbySite.TrafalgarPrecinct(p[0], p[1]))) continue;
       var tags = data.Way(WayId(s.Id));
       if (!RoadMarkings.Carriageway(tags) && !(tags.Hw == "cycleway" && tags.Surf is null && tags.Red == 0)) continue;
-      var major = tags.Hw is "primary" or "secondary" or "tertiary" or "trunk";
+      var major = RoadMarkings.RankOf(tags) >= RoadMarkings.MajorRank;
       var road = new MarkRoad(s.Id, s.Points, s.WidthM > 0 ? s.WidthM : 6, [new MarkSpan(0, tags)], 1000 + j,
-        EdgeLines: RoadMarkings.ParkRoad(s.Name) || major && tags.Nolines == 0 && s.WidthM >= 6, Cars: major);
+        EdgeLines: RoadMarkings.ParkRoad(s.Name) || major && tags.Nolines == 0 && s.WidthM >= 3, Cars: major);
       var mid = s.Points[s.Points.Length / 2];
       var stone = StreetRules.KerbColour(palette, StreetKit.BoroughAt(mid[0], mid[1]), false);
       Add(road, (x, y) => !Authored(x, y), sideStreet: true, (_, _) => stone);

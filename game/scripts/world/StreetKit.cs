@@ -34,7 +34,7 @@ internal static class StreetKit {
 
   /// <summary>Which StreetRules an edge takes by its dressing: a town road all of them, the Street and Mall styles (their own lamps
   /// and bins) the kit, a park drive or the Outer Circle none.</summary>
-  internal static StreetRules.Rules RulesFor(GraphEdge e) => RoadDressings.For(e.RoadName) switch {
+  internal static StreetRules.Rules RulesFor(GraphEdge e) => e.Id == "exhibition-road" ? StreetRules.Rules.None : RoadDressings.For(e.RoadName) switch {
     RoadDressing.Town => StreetRules.Rules.All, RoadDressing.Street or RoadDressing.Mall => StreetRules.Rules.Kit, _ => StreetRules.Rules.None,
   };
 
@@ -94,7 +94,7 @@ internal static class StreetKit {
   public static void Chunk(Steps? steps, WorldData chunk, Heightmap hm, IEnumerable<GraphEdge> edges, ChunkInfo c, WorldKit kit,
       Footpath[] footpaths, Func<double, double, byte[], bool> isLand, LineIndex? kerbside = null,
       Action<(double E, double N), (double E, double N), double>? took = null,   // took: each placed piece's capsule (BNG)
-      Func<StreetItem, bool>? only = null) {   // steps null: plan these items only (Racks)
+      Func<StreetItem, bool>? only = null, LineIndex? cuttings = null) {   // steps null: plan these items only (Racks)
     if (chunk.Area != WorldLoader.NetworkArea || kit.Urban.Count == 0) return;
     bool Inside(double e, double n) => e >= c.E0 && e < c.E1 && n >= c.N0 && n < c.N1;
     bool Near(double e, double n, double m) => e >= c.E0 - m && e < c.E1 + m && n >= c.N0 - m && n < c.N1 + m;
@@ -113,7 +113,8 @@ internal static class StreetKit {
       items.AddRange(StreetRules.OsmWins(rule, osm));
       // the dolphin standards on the Embankments' river wall (R-DOLPHIN, from the boundaries' stone parapets)
       if (kit.Urban.ContainsKey("embankment-dolphin-lamp"))
-        items.AddRange(StreetRules.Dolphins(BoundaryDressing.Near(c, 0), decks).Where(i => Inside(i.E, i.N)));
+        items.AddRange(StreetRules.Dolphins(BoundaryDressing.Near(c, 0), decks)
+          .Where(i => Inside(i.E, i.N) && cuttings?.Near(i.E, i.N, 0) != true));
     }
     if (items.Count == 0) return;
     // the kerbs to snap to: the network's carriageways (The Mall at its modelled width, as RoadMarks) and the chunk's motor roads
