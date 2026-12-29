@@ -1,7 +1,7 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and
 # london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
 param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.8.5',
-      [switch]$Sign, [string]$SigningThumbprint = $env:OPENBIKE_SIGNING_THUMBPRINT)
+      [switch]$SignUpdate, [switch]$Sign, [string]$SigningThumbprint = $env:OPENBIKE_SIGNING_THUMBPRINT)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $godot = if ($env:GODOT) { $env:GODOT } else { Join-Path $PSScriptRoot 'tools/godot/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' }
@@ -119,5 +119,6 @@ Set-OpenBikeSignature 'build/win/OpenBike.exe'
 Copy-Item LICENSE, LICENSE-ASSETS build/win # the installer ships the code (MIT) and asset (CC BY-SA 4.0) licences
 Run wix @('build', 'installer/OpenBike.wxs', '-arch', 'x64', '-d', "Version=$Version", '-acceptEula', 'wix7', '-o', "build/OpenBike-$Version.msi")
 Set-OpenBikeSignature "build/OpenBike-$Version.msi"
+if ($SignUpdate) { & "$PSScriptRoot/installer/SignUpdate.ps1" -Version $Version }
 Get-Item build/OpenBike-$Version.msi | Format-Table Name, Length
 } finally { $env:OpenBikeVersion = $previousVersion }

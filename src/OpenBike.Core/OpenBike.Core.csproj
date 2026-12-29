@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../../installer/update-key.txt" LogicalName="OpenBike.UpdateKey" />
+    <InternalsVisibleTo Include="OpenBike.Core.Tests" />
+  </ItemGroup>
 </Project>
