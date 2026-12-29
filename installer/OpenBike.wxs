@@ -2,18 +2,28 @@
   <!-- Per-user install into %LOCALAPPDATA%\Programs\OpenBike. Never touches Documents\OpenBike (rides). -->
   <Package Name="OpenBike" Manufacturer="OpenBike" Version="$(var.Version)"
            UpgradeCode="6f1d2c4e-8b3a-4e57-9a0c-3d5b7e21f94a" Scope="perUser">
-    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer OpenBike is already installed." />
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer OpenBike is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <!-- The app icon (tools/art/app_icon.py): Add/Remove Programs and the Start-menu shortcut. -->
     <Icon Id="OpenBike.ico" SourceFile="$(sys.SOURCEFILEDIR)..\game\assets\brand\icon.ico" />
     <Property Id="ARPPRODUCTICON" Value="OpenBike.ico" />
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="PreviousFolder" Root="HKCU" Key="Software\OpenBike" Name="InstallLocation" Type="raw" />
+    </Property>
+    <CustomAction Id="OpenGame" FileRef="OpenBikeExe" ExeCommand="" Execute="immediate" Return="asyncNoWait" Impersonate="yes" />
+    <?include Wizard.wxi?>
 
     <!-- ProgramFiles6432Folder does not redirect per-user here (Error 1303), so target LocalAppData\Programs explicitly. -->
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsDir" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="OpenBike">
-          <Files Include="$(sys.SOURCEFILEDIR)..\build\win\**" />
+          <Component>
+            <File Id="OpenBikeExe" Source="$(sys.SOURCEFILEDIR)..\build\win\OpenBike.exe" />
+          </Component>
+          <Files Include="$(sys.SOURCEFILEDIR)..\build\win\**">
+            <Exclude Files="$(sys.SOURCEFILEDIR)..\build\win\OpenBike.exe" />
+          </Files>
         </Directory>
       </Directory>
     </StandardDirectory>
@@ -22,6 +32,7 @@
       <Component Id="StartMenuShortcut" Guid="*">
         <Shortcut Id="OpenBikeShortcut" Name="OpenBike" Target="[INSTALLFOLDER]OpenBike.exe" WorkingDirectory="INSTALLFOLDER" Icon="OpenBike.ico" />
         <RegistryValue Root="HKCU" Key="Software\OpenBike" Name="Shortcut" Type="integer" Value="1" KeyPath="yes" />
+        <RegistryValue Root="HKCU" Key="Software\OpenBike" Name="InstallLocation" Type="string" Value="[INSTALLFOLDER]" />
       </Component>
     </StandardDirectory>
 
