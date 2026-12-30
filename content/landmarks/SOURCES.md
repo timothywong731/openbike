@@ -1207,3 +1207,142 @@ and [Marshalls project account](https://www.marshalls.co.uk/landscaping/blog/sha
 informed the flush granite diamonds, tactile strips, drainage slots and tall
 light masts. The pattern is scaled to the game's street width. The Victoria
 Embankment repair uses the missing part of OSM way 320040501.
+
+## 1.8.7 London landmark review
+
+The new street records are working drafts. Way identifiers, building outlines and
+street locations come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+under ODbL. Ground levels use Environment Agency LiDAR under the Open Government
+Licence. The geometry is original, simplified for the game. Dimensions beyond the
+surveyed shells, hidden elevations and small details are approximate. A recorded
+way and a model passing mesh checks do not establish an architectural likeness.
+
+The [photograph register](photographs.csv) lists the photographs reviewed for
+specific visible features or discrepancies. The notes describe what to compare
+with the original model. They do not certify the current model or unseen sides.
+The Blender definitions in `tools/assets/photo_elevations.py` use the same site
+IDs. Their opening sequences run left to right, starting at street level.
+Unobserved returns retain the surveyed mass.
+
+### Finding another view
+
+Start with the [model review](photo_review.csv). This snapshot covers 1,266
+models including seven distant variants. The 13 area cards have no model.
+Join all four tables by `id`. Filter by `status` and `road` and use `follow_up`
+to plan the next view. Survey notes and prior flags can predate a rebuild.
+A revised draft still needs visual review. An inconclusive link is kept here
+for investigation and does not establish the identity of the building.
+For a model marked **Needs photo**, start with the leads below. No search
+result is evidence until someone has inspected the photograph. For a distant
+variant ending in `-lod1`, use the full-detail ID without that suffix for
+research and compare the silhouette separately. Street and estate collections
+for Apsley Mansions and Peabody are only geographic leads. They do not
+establish that either particular building is visible.
+
+[Additional photo views](photo_views.csv) joins to the register on the site ID.
+Each row links to a file page with attribution and reuse terms. A **Compared**
+view was examined for the feature in the last column. A **Candidate** is a
+search lead from a nearby Commons or Geograph caption. It can depict an earlier
+building, an interior, a namesake or a detail elsewhere in the street. Check the
+subject, address, date, camera direction and licence before modelling. A credit
+is a record of the file metadata, not permission to distribute the photograph.
+[Further research links](photo_research.csv) point to public collections,
+operator galleries, architectural projects and historical sources. The research list includes
+project brochures, archives, conservation reports, venues and hotel galleries.
+Some pages require an interactive browser or show interiors only. A link here
+is a lead and provides no evidence of visual verification or permission to reuse
+an image. Check the address and look for an exterior, as some
+galleries focus on interiors. The register records one main source per compared site. Additional views can
+also cover sites with no reliable main photograph yet.
+
+* For streets where the current name yields few results, locate the address on
+  the [London Picture Archive map](https://www.londonpicturearchive.org.uk/london-picture-map)
+  and check [Historic England photographs](https://historicengland.org.uk/images-books/photos/).
+  Earlier shop names and adjoining street names can help locate corner views.
+* For station entrances compare both sides of the street with the station
+  interior. For example, [High Street Kensington from the pavement](https://commons.wikimedia.org/wiki/File:High_Street_Kensington_stn_entrance_proper.JPG)
+  shows the clock and radial glazing. The [arcade](https://commons.wikimedia.org/wiki/File:High_Street_Kensington_stn_entrance_arcade.JPG)
+  is an internal view. At Marble Arch the station occupies the hotel base.
+  At Fenchurch Street the main facade is the west end of the platforms.
+* The [Cambridge Theatre night view](https://commons.wikimedia.org/wiki/File:Cambridge_Theatre_-_geograph.org.uk_-_2191638.jpg)
+  was previously filed against the Arts Theatre. Use Great Newport Street for
+  the latter. The Ukrainian Embassy is a different Holland Park villa from
+  Cameroon's. Verify the plaque as well as the architectural style.
+* The [LAMDA project photographs](https://www.riba.org/explore/awards/uk-awards/regional-awards/2019/london/lamda/)
+  and [Queens Park Hotel gallery](https://thequeenparkhotel.co.uk/gallerycategory/hotel/index.html)
+  are research leads. The LAMDA doorway alone cannot establish the full
+  Talgarth Road elevation. The Hilton on Bayswater Road is a different hotel.
+  Verify the specific exterior and source terms before using a photograph.
+* The [RCA campus directory](https://www.rca.ac.uk/contact-us/visiting-the-rca/)
+  distinguishes Battersea from Kensington. The Parkgate Road model and the
+  Kensington Gore photograph need a site check. The [Thai embassy address](https://london.thaiembassy.org/en/page/81604-address-numbers-email-addresses)
+  is on Queen's Gate. Confirm the intended Piccadilly site before editing it.
+* The [Guildhall Art Gallery courtyard](https://commons.wikimedia.org/wiki/File:Guildhall_Art_Gallery_-_geograph.org.uk_-_2222109.jpg)
+  establishes the six main bays. Use the oblique photograph in the additional
+  views for the roof return. A gallery interior provides no evidence for the
+  exterior. At John Lewis, distinguish temporary seasonal lighting from the
+  [Oxford Street window grid](https://commons.wikimedia.org/wiki/File:John_Lewis_store_-_geograph.org.uk_-_5316671.jpg).
+* During a revision, check the silhouette and roofline before the window
+  pattern, then check ground levels, signs and occlusion in a game capture.
+  Keep a partial or obstructed elevation marked for follow-up.
+
+[Geograph Britain and Ireland](https://www.geograph.org.uk/) provided a
+[georeferenced image index](https://data.geograph.org.uk/dumps/gridimage_base-by-myriad/).
+File pages at [Wikimedia Commons](https://commons.wikimedia.org/) identify the
+photographers, licences and dates for individual views. Some historical views
+predate later alterations. Google Maps and commercial photographs were used for
+live visual comparisons only. No external images are used as game textures.
+
+* The Acton Centre incorporates the former King's Rooms frontage on High
+  Street. See the [council project description](https://ealing.moderngov.co.uk/Data/Planning%20Committee/20120314/Agenda/Schedule%20-%2014.03.12.pdf),
+  the photographs at
+  [Historic England](https://historicengland.org.uk/images-books/photos/item/PLA01/09/0009)
+  and the [Ealing Council redevelopment record](https://www.ealing.gov.uk/download/downloads/id/7019/acton_town_hall_newsletter_august_2013.pdf#page=2).
+  The retained brick front and modern pool need separate treatment.
+* The [Hammersmith planning report, page 103](https://democracy.lbhf.gov.uk/documents/g2256/Public%20reports%20pack%2013th-Nov-2012%2019.00%20Planning%20and%20Development%20Control%20Committee.pdf?T=10#page=103)
+  records the mixed heights at the Irish Cultural Centre. The current draft
+  simplifies the upper floors and needs a second view of the setbacks.
+* The fire station at 139?141 Tooley Street is identified in
+  [entry 1385970](https://historicengland.org.uk/listing/the-list/list-entry/1385970)
+  and the [Southwark heritage register](https://services.southwark.gov.uk/assets/attach/1866/1.1.1-Bankside-Borough-and-London-Bridge-Characterisation_Study_July_2013_LR.pdf#page=132).
+  These records support `tooley-fire-brigade`. The second pin, `old-fire-station`,
+  needs an independent identity check.
+* The two Bayswater hotels have distinct frontages. The red corner turret is at
+  [Hilton London Hyde Park](https://commons.wikimedia.org/wiki/File:Hilton_Hyde_Park_hotel,_London_W2_-_geograph.org.uk_-_3239196.jpg).
+  The long glazed bands are at
+  [DoubleTree](https://commons.wikimedia.org/wiki/File:DoubleTree_by_Hilton_Hotel_and_Urban_Meadow_Cafe_-_geograph.org.uk_-_6119975.jpg).
+* The [platform side of Shepherd's Bush station](https://commons.wikimedia.org/wiki/File:Shepherd%27s_Bush_railway_station_-_geograph.org.uk_-_4340355.jpg)
+  differs from the glazed street entrance in the register.
+
+The individual rebuilds also use these architectural records and exterior references.
+
+* Ark Soane Academy, Gunnersbury Lane. The [school entrance photograph](https://www.brentsideprimaryacademy.co.uk/_site/data/files/migrated/making-a-reception-or-high-school-application-for-september-2025/starting_high_school_2025.pdf#page=22)
+  and [planning precedent study, p. 11](https://planning.hillingdon.gov.uk/OcellaWeb/viewDocument?file=dv_pl_files%5C38421_APP_2021_4045%5CDesign+and+Access+Statement+Addendum.pdf&module=pl#page=11)
+  document the dark vertical screen and low wall on the street. This is the entrance block only.
+* Acton Mosque, Oldham Terrace. Robin Sones photographed the [brick elevations](https://commons.wikimedia.org/wiki/File:Acton_Town_Mosque,_Oldham_Terrace_W3_-_geograph.org.uk_-_3599023.jpg)
+  and [dome and minaret](https://commons.wikimedia.org/wiki/File:Dome_and_minaret,_Acton_Town_Mosque,_Oldham_Terrace_W3_-_geograph.org.uk_-_3599039.jpg), CC BY-SA 2.0.
+* Ismaili Centre. [Tony Hisgett, CC BY 2.0](https://commons.wikimedia.org/wiki/File:Ismaili_Centre.jpg)
+  shows the roof setbacks. [Stanley Howe](https://commons.wikimedia.org/wiki/File:Ismaili_Centre,_South_Kensington_-_geograph.org.uk_-_262406.jpg)
+  and [Philip Halling](https://commons.wikimedia.org/wiki/File:Ismaili_Centre,_Thurloe_Place_-_geograph.org.uk_-_5560727.jpg)
+  show the clipped corners and narrow upper windows, both CC BY-SA 2.0.
+* Blewcoat School. [Historic England 1210081](https://historicengland.org.uk/listing/the-list/list-entry/1210081)
+  and [Eirian Evans, CC BY-SA 2.0](https://commons.wikimedia.org/wiki/File:Blewcoat_School_-_geograph.org.uk_-_913469.jpg)
+  document the sash windows and scholar above the Caxton Street door.
+* House of St Barnabas. [Historic England 1066753](https://historicengland.org.uk/listing/the-list/list-entry/1066753)
+  describes the five bays on Greek Street and four on Soho Square, distinct from the chapel.
+* London Rowing Club. [Wandsworth conservation area appraisal, figure 57](https://www.wandsworth.gov.uk/media/1671/pe_caaandms.pdf#page=54)
+  and [the club's balcony history](https://www.londonrc.org.uk/rowing-news/2026/3/24/but-none-as-stylish)
+  document the boathouse, stock brick, chimneys and balcony.
+* The Poppy Factory. [Building particulars](https://www.michaelrogers.co.uk/wp-content/uploads/2023/06/Poppy-factory-brochure.pdf)
+  and [the factory](https://www.poppyfactory.org/) identify the Petersham Road premises.
+  The simplified porch and placement on the slope need a further site check.
+
+The A4 landmarks use the [Ark refurbishment study](https://docs.planning.org.uk/20220111/125/R4H760BIGMZ00/nes9yvyo57bqne4j.pdf#page=5)
+and [Peter McDermott's photograph, CC BY-SA 2.0](https://commons.wikimedia.org/wiki/File:The_Ark_-_geograph.org.uk_-_923821.jpg)
+for the projecting upper floors, [Historic England's Hammersmith guide](https://historicengland.org.uk/local/locations/hammersmith-and-fulham/)
+for St Paul's Studios and [entry 1080658](https://historicengland.org.uk/listing/the-list/list-entry/1080658)
+for the Gloucester Road booking hall.
+
+[CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) and [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)
+apply to the credited photographs. No photographs, Google Places content or map tiles
+are included in the game. Preview cards are rendered in Godot.

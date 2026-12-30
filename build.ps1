@@ -1,6 +1,6 @@
 # Builds build/OpenBike-<Version>.msi. Usage: ./build.ps1 [-World] [-NoLaneCheck] [-Version x.y.z]  (-World rebuilds the regents_park and
 # london_p1 world data first; -NoLaneCheck skips the lane-clear gate, for quick local builds only)
-param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.8.6',
+param([switch]$World, [switch]$NoLaneCheck, [string]$Version = '1.8.7',
       [switch]$SignUpdate, [switch]$Sign, [string]$SigningThumbprint = $env:OPENBIKE_SIGNING_THUMBPRINT)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
@@ -52,6 +52,7 @@ if ($World) { # the worldbuild venv (tools/worldbuild/README.md); london_p1 need
     Run '.venv/Scripts/python' @('-m', 'worldbuild.road_structures', 'london_p1', '--out', '../../game/world_data/london_p1') # decks, bridges over, walls, barriers (1.4)
     Run '.venv/Scripts/python' @('-m', 'worldbuild.railways', 'london_p1', '--out', '../../game/world_data/london_p1') # railways, platforms, the track bed (1.4; after road_structures: its spans carry the rails)
     Run '.venv/Scripts/python' @('-m', 'worldbuild.london_finish', '../../game/world_data/london_p1')
+    Run '.venv/Scripts/python' @('-m', 'worldbuild.cromwell', '../../game/world_data/london_p1')
   } finally { Pop-Location }
 }
 # game/world_data is gitignored: a checkout without it would export a game that silently falls back to the
@@ -68,8 +69,8 @@ $missing = @('regents_park/world.json', 'regents_park/footpaths.json', 'regents_
   'london_p1/street_furniture.json', 'london_p1/park_kit.json', 'london_p1/facades.json', 'london_p1/levels.json',
   'london_p1/car_parks.json', 'london_p1/road_structures.json', 'london_p1/boundaries.json', 'london_p1/railways.json') | Where-Object { -not (Test-Path "game/world_data/$_") }
 if ($missing) { throw "world data missing: $($missing -join ', ') under game/world_data; run ./build.ps1 -World (or copy the built data in)" }
-if (-not (Select-String -Path game/world_data/london_p1/graph.json -SimpleMatch '"exhibition-road"' -Quiet)) {
-  throw 'London world predates Exhibition Road. Run worldbuild.london_finish as documented in tools/worldbuild/README.md or rebuild with -World.'
+if (-not (Select-String -Path game/world_data/london_p1/graph.json -SimpleMatch '"cromwell-west"' -Quiet)) {
+  throw 'London world predates the Hammersmith to South Kensington link. Run worldbuild.cromwell as documented in tools/worldbuild/README.md or rebuild with -World.'
 }
 # The music and sound effects are in the repository (README, Licence): missing ones mean a broken checkout, not an optional extra.
 if (-not (Get-ChildItem game/assets/music -File -Include *.mp3, *.ogg -Recurse -ErrorAction SilentlyContinue)) { throw 'game/assets/music has no tracks' }
