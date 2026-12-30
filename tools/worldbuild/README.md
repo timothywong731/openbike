@@ -308,10 +308,16 @@ Out and back on `hyde-park-corner-charing-cross`, on the ways a cyclist uses. Ev
 ## London finishing pass (1.8.5)
 
 After railways, run `python -m worldbuild.london_finish ../../game/world_data/london_p1`
-from `tools/worldbuild`. This is the final London step in `build.ps1 -World`.
+from `tools/worldbuild`.
 It can also upgrade a complete 1.8.4 bake offline. It changes the graph,
 street layers and terrain in place. Keep the original bake if you need to
 repeat the survey with different parameters.
+
+Run `python -m worldbuild.cromwell ../../game/world_data/london_p1` last, or
+use `build.ps1 -World` to run both steps. This also upgrades a 1.8.5 or 1.8.6
+London bake. It uses the same Geofabrik file and downloads missing EA terrain
+and surface tiles for the A4. It adds the route through West Kensington, fits the
+road above the West London line, and fills gaps in the 500 m scenery grid.
 
 ## Railways (`railways.py`, 1.4)
 
