@@ -1,5 +1,6 @@
 """Survey placement, scale and geometry checks on the London street landmarks."""
 import ast
+import csv
 import json
 from functools import lru_cache
 from pathlib import Path
@@ -14,13 +15,92 @@ SITES = json.loads((ROOT / "tools/assets/street_landmarks.json").read_bytes())
 def test_distinct_sites_with_local_destinations():
     pins = json.loads((ROOT / "game/assets/manifest/destinations.json").read_bytes())["destinations"]
     by_id = {p["id"]: p for p in pins}
-    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 454
+    assert len({s["way"] for s in SITES.values()}) == len(SITES) >= 682
     additions = [s for s in SITES.values() if "detail" in s]
-    assert len(additions) >= 230
+    assert len(additions) >= 566
     assert len({s["title"] for s in additions}) == len(additions)
     for key, site in SITES.items():
         assert [by_id[key]["e"], by_id[key]["n"]] == site["site"]
         assert by_id[key]["name"] == site["title"]
+
+
+def test_street_detail_does_not_assign_generic_facade_emblems():
+    retired = {"wheel", "gear", "crest", "book", "dial", "rose"}
+    assert not {k for k, site in SITES.items() if site.get("detail") in retired}
+    # Street-facing edges run counterclockwise with the street to the right.
+    for key, outward in {"acton-mosque": (1, 1), "ark-soane-academy": (-1, 0),
+                         "ismaili-centre": (0, 1), "barnabas-soho": (-1, 0),
+                         "blewcoat": (0, 1), "london-rowing": (1, 1), "poppy-factory": (-1, 0)}.items():
+        a, b = np.array(SITES[key]["outline"][:2])
+        dx, dy = b-a
+        assert np.dot([dy, -dx], outward) > 0, key
+
+
+def test_photo_elevations_have_individual_references():
+    # Inspect the Blender module without importing bpy in the test environment.
+    module = ast.parse((ROOT / "tools/assets/photo_elevations.py").read_bytes())
+    tables = [node.value for node in module.body if isinstance(node, ast.Assign)
+              and any(isinstance(t, ast.Name) and t.id == "FRONTS" for t in node.targets)]
+    tables.extend(node.args[0] for node in ast.walk(module) if isinstance(node, ast.Call)
+                  and isinstance(node.func, ast.Attribute) and node.func.attr == "update"
+                  and isinstance(node.func.value, ast.Name) and node.func.value.id == "FRONTS")
+    keys = [ast.literal_eval(key) for table in tables for key in table.keys]
+    assert keys and len(keys) == len(set(keys))
+    with (ROOT / "content/landmarks/photographs.csv").open(encoding="utf8", newline="") as source:
+        rows = list(csv.DictReader(source))
+    by_id = {row["id"]: row for row in rows}
+    assert len(rows) == len(by_id)
+    for key in keys:
+        row = by_id[key]
+        assert row["title"] == SITES[key]["title"]
+        assert row["reference"].startswith("https://") and row["observation"] and row["credit"], key
+    assert len({by_id[key]["reference"] for key in keys}) == len(keys)
+
+
+def test_additional_photo_views_keep_candidates_separate():
+    directory = ROOT / "content/landmarks"
+    with (directory / "photographs.csv").open(encoding="utf8", newline="") as source:
+        main = {r["id"]: r["reference"] for r in csv.DictReader(source)}
+    with (directory / "photo_views.csv").open(encoding="utf8", newline="") as source:
+        views = list(csv.DictReader(source))
+    assert {r["review"] for r in views} == {"Compared", "Candidate"}
+    with (directory / "photo_review.csv").open(encoding="utf8", newline="") as source:
+        review = list(csv.DictReader(source))
+    ids = {r["id"] for r in review}
+    assert len(ids) == len(review)
+    assert set(main) | {r["id"] for r in views} <= ids
+    for row in review:
+        assert row["follow_up"].strip()
+        assert "file://" not in str(row).lower() and ":\\" not in str(row)
+        if row["status"] == "Inconclusive":
+            assert row["inconclusive_link"].startswith("https://")
+        else:
+            assert not row["inconclusive_link"]
+    with (directory / "photo_research.csv").open(encoding="utf8", newline="") as source:
+        research = list(csv.DictReader(source))
+    for row in research:
+        assert row["id"] in ids and row["research_link"].startswith("https://")
+    leads = set(main) | {r["id"] for r in views + research}
+    leads.update(r["id"] for r in review if r["status"] == "Inconclusive")
+    for row in review:
+        assert row["id"].removesuffix("-lod1") in leads, row["id"]
+    assert len({(r["id"], r["reference"]) for r in views}) == len(views)
+    for row in views:
+        assert row["reference"].startswith("https://commons.wikimedia.org/wiki/File:")
+        assert row["view"].strip() and row["credit"].strip()
+        assert row["reference"] != main.get(row["id"])
+    assert "Cambridge_Theatre" not in main["arts-theatre"]
+    assert "Cameroon" not in main["ukraine-embassy"]
+    assert "Gateway_Training_Centre" not in main["passmore-centre"]
+    assert "Hilton" not in main.get("queens-park-hotel", "")
+
+
+def test_cromwell_landmarks_face_the_connection():
+    models = ["the-ark", "lamda", "st-pauls-studios", "west-kensington-station",
+              "holiday-inn-kensington-forum", "gloucester-road-station", "baden-powell-house"]
+    eastings = [SITES[key]["site"][0] for key in models]
+    assert eastings == sorted(eastings)
+    assert all(178300 < SITES[key]["site"][1] < 179000 for key in models)
 
 
 def test_oxford_circus_has_four_separate_curved_corners():
@@ -71,7 +151,11 @@ def test_doorsteps_clear_the_median_pavement_height():
     for name, plot in (districts | SITES).items():
         if not plot["outline"]:
             continue
-        a, b = np.array(plot["outline"][:2]) + plot["site"]
+        # Some entrances face the opposite side of the mapped footprint.
+        edge = {"beit-hall": 15, "waterloo-ambulance-station": 4, "shepherds-bush-rail": 2,
+                "fenchurch-station": 2, "high-street-kensington-station": 2,
+                "house-left-behind": 1, "gloucester-road-station": 8, "embassy-of-algeria": 1}.get(name, 0)
+        a, b = np.array(plot["outline"][edge:edge+2]) + plot["site"]
         width = np.linalg.norm(b-a)
         axis = (b-a)/width
         out = np.array([axis[1], -axis[0]])

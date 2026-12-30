@@ -394,7 +394,7 @@ def write(out, cid, c):
     return {"id": cid, "e0": bb[0], "n0": bb[1], "e1": bb[2], "n1": bb[3], "bytes": sum(f.stat().st_size for f in d.iterdir())}, world
 
 
-def far(chunks_dir, ids, osm):
+def far_heights(chunks_dir, ids):
     """The far ground (M5b): a coarse heightmap and landcover under and around the chunks, drawn whole by the game so the view
     past the loaded chunks, and past the corridor's edge, reads as ground. Inside the chunks each vertex is FAR_BELOW_M under the
     lowest chunk ground within one step (plus the far LOD's 8 m) of it, so no triangle rises above a chunk's ground; past them
@@ -424,9 +424,14 @@ def far(chunks_dir, ids, osm):
         fill = np.isnan(h) & ~np.isnan(mean)
         h[fill] = mean[fill]
     h[outside] -= FAR_DROP_M
+    (Path(chunks_dir) / "far.r32").write_bytes(h.astype("<f4").tobytes())
+    return info
+
+
+def far(chunks_dir, ids, osm):
+    info = far_heights(chunks_dir, ids)
     lc = landcover.rasterize(osm, info)
     lc[lc == landcover.ROAD] = landcover.URBAN   # a 50 m vertex on a road would be a grey speck: ground is ground out there
-    (Path(chunks_dir) / "far.r32").write_bytes(h.astype("<f4").tobytes())
     (Path(chunks_dir) / "far.u8").write_bytes(lc.tobytes())
     return {**info, "landcover": "far.u8"}
 

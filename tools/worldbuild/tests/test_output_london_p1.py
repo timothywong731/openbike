@@ -651,3 +651,28 @@ def test_blackfriars_wall_covers_the_steep_bank():
     assert wall["side"] == "left"
     assert wall["line"][0][0] < 531530 and wall["line"][-1][0] >= 531610
     assert all(h > p[2] for h, p in zip(wall["top"], wall["line"]))
+
+
+def test_a4_joins_the_gyratory_to_the_museums(graph):
+    by = {e["id"]: e for e in graph["edges"]}
+    links = [by[k] for k in ("talgarth-east", "west-cromwell-road", "cromwell-west")]
+    assert links[0]["from"] == by["butterwick"]["to"] == by["talgarth-west"]["from"]
+    assert links[-1]["to"] == by["cromwell-road"]["from"] == by["cromwell-place"]["to"]
+    assert all(a["to"] == b["from"] for a, b in zip(links, links[1:]))
+    assert all(e["cars"] and not e.get("roundaboutDir") for e in links)
+    assert 3390 < sum(e["lengthM"] for e in links) < 3450
+    for edge, point in zip(links, [(524110, 178380), (524906, 178505), (526240, 178908)]):
+        assert _line(edge).distance(Point(point)) < 15
+    flyover = [d for d in load("levels.json")["decks"] if d["id"] in ("osm-2970100", "osm-23556392")]
+    assert len(flyover) == 2
+    for d in flyover:
+        landing = LineString(p for p in d["line"] if p[0] > 523625)
+        assert landing.distance(_line(links[0])) > d["width"]/2 + links[0]["widthM"]/2
+    deck = next(d for d in load("road_structures.json")["decks"] if d["edge"] == "west-cromwell-road")
+    assert min(p[2] for p in deck["line"]) > 8.5
+    assert max(p[2]-h for p, h in zip(deck["line"], deck["ground"])) > 5
+    paint = load("markings.json")
+    for e in links:
+        span, = paint["edges"][e["id"]]
+        assert span["to"] == e["lengthM"]
+        assert paint["ways"][span["way"]]["lanes"] == 4
