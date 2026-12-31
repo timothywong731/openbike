@@ -217,3 +217,21 @@ def test_public_art_sites_and_mounts(glb_triangles):
             assert mount > 3 and abs((z.max()+z.min())/2-mount) < .02, key
         else:
             assert z.min() < 0 < z.max(), key
+
+
+@pytest.mark.parametrize("key,top", [
+    ("prince-henrys-room", 13.52),  # flagstaff
+    ("city-information-centre", 5.0),  # folded roof, excluding tree returns
+    ("vintners-hall", 18.91),  # chimney
+    ("bank-one-princes-street", 34.81),
+    ("walbrook-building", 40.17),
+    ("counting-house-cornhill", 22.38),
+])
+def test_city_street_heights_and_evidence(key, top, glb_triangles):
+    site = SITES[key]
+    assert abs(glb_triangles(key)[:, :, 2].max() - site["ground"] - top) < .1
+    with (ROOT / "content/landmarks/photographs.csv").open(encoding="utf8", newline="") as f:
+        reference = next(row for row in csv.DictReader(f) if row["id"] == key)
+    assert reference["title"] == site["title"]
+    assert reference["reference"].startswith("https://commons.wikimedia.org/wiki/File:")
+    assert reference["credit"] and reference["observation"]

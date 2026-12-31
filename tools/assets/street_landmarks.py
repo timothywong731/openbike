@@ -10,6 +10,7 @@ from pathlib import Path
 import bpy
 
 sys.path.insert(0, str(Path(__file__).parent))
+import _city_streets
 import photo_elevations
 from _lettering import inscription
 from city_landmarks import export, lathe, prism, rod, slab_y, solid
@@ -1497,7 +1498,9 @@ def poppy_works(m, outline):
 
 def model(name, s):
     m = KitMesh()
-    if name in photo_elevations.FRONTS:
+    if name in _city_streets.BUILDERS:
+        _city_streets.BUILDERS[name](m, s["outline"], street_face)
+    elif name in photo_elevations.FRONTS:
         photo_elevations.build(m,name,s,street_face)
     elif name == "blewcoat":
         school(m,s["outline"])

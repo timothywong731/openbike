@@ -1346,3 +1346,71 @@ for the Gloucester Road booking hall.
 [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) and [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)
 apply to the credited photographs. No photographs, Google Places content or map tiles
 are included in the game. Preview cards are rendered in Godot.
+
+## City street additions, December 2026
+
+The six original Blender models in `tools/assets/_city_streets.py` use the local
+east/north outlines and absolute ground levels in `street_landmarks.json`.
+Each row below links to the mapped footprint. The inspected photographs, credits
+and capture dates are in [photographs.csv](photographs.csv) and
+[photo_views.csv](photo_views.csv), keyed by model ID. These are visual
+references only. No photographic pixels or map tiles are included.
+[CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) and
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) apply to the
+credited photos. The Vintners’ Hall photograph by Hogweard is public domain.
+
+[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL.
+Contains Environment Agency information © Environment Agency and database right,
+[Open Government Licence v3](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+We sampled the local 1 m [terrain](https://environment.data.gov.uk/dataset/13787b9a-26a4-4775-8523-806d13af58fc)
+and [surface](https://environment.data.gov.uk/dataset/df4e3ec3-315e-48aa-aaaf-b5ae74d7b2bb)
+composites in EPSG:27700. Tiles below use the south-west corner of each 500 m
+cache cell. The ground is the adopted pavement level in metres OD. Width is a
+plan chord across the street elevation. Top is the highest exported point above
+that pavement, excluding the buried skirt. These are model dimensions.
+
+| Site and footprint | Tile | Pavement samples (m OD) | Ground | Width (m) | Top (m) |
+|---|---|---|---:|---:|---:|
+| [prince-henrys-room](https://www.openstreetmap.org/way/161420186) | 531000_181000 | 14.4–14.6 | 14.54 | 6.91 | 13.52 |
+| [city-information-centre](https://www.openstreetmap.org/way/60206798) | 532000_181000 | 15.2–15.5 | 15.40 | 14.22 | 5.03 |
+| [vintners-hall](https://www.openstreetmap.org/way/174644947) | 532000_180500 | 7.1–7.2 | 7.16 | 21.54 | 18.91 |
+| [bank-one-princes-street](https://www.openstreetmap.org/way/143412657) | 532500_181000 | 12.7–13.1 | 12.94 | 31.51 | 34.81 |
+| [walbrook-building](https://www.openstreetmap.org/way/174647020) | 532500_180500 | 10.8–11.7 | 11.20 | 30.71 | 40.17 |
+| [counting-house-cornhill](https://www.openstreetmap.org/way/274708128) | 532500_181000 | 17.3–17.4 | 17.37 | 13.50 | 22.38 |
+
+Nine samples across the frontage at 1.2 m outward were cross-checked against
+the game terrain. Roof sections use points 1–22 m inward where inside the
+outline. Sections give approximate heights, generally within a storey. Window
+depths, ornament and occluded roof slopes are estimates from proportions.
+Minor unobserved faces close the volume without repeating the street elevation.
+
+- **17 Fleet Street**. [Inner Temple Gatehouse](https://historicengland.org.uk/listing/the-list/list-entry/1064693/).
+  The two oriels and jetty follow The wub’s 2016 view. The white gables rise to
+  about 12 m, consistent with the 12–13 m part of the section. The 19–20 m
+  readings at the left boundary conflict with the photo. The top includes the
+  flagstaff. The closed gates are set back under the jetty.
+- **St Paul’s Churchyard**. [Make Architects](https://www.makearchitects.com/projects/city-london-information-centre/)
+  and [Open House](https://programme.openhouse.org.uk/listings/4009).
+  The 14.22 m figure spans the falling fold only. The adjacent panel turns
+  back at the ridge. The published 5 m height and roughly 4 m rear returns
+  take precedence over isolated 10–15 m readings among the trees. The steel
+  seams and glass line are simplified.
+- **68 Upper Thames Street**. [Vintners’ Hall](https://historicengland.org.uk/listing/the-list/list-entry/1180690/).
+  Four window bays on the east, a colonnaded link and the blind west hall
+  with garlands. Street roof sections reach 15–18 m. The projecting chimney
+  sets the top. The rear range and internal court have lower confidence.
+- **1 Prince’s Street**. [Listed bank](https://historicengland.org.uk/listing/the-list/list-entry/1064599/)
+  and [TfL heritage statement](https://content.tfl.gov.uk/bscu-lbc-1princesstreet-heritagestatement.pdf#page=12).
+  The street parapet is around 26 m with a recessed 33–35 m roof. Can Pac
+  Swire’s two 2007 views distinguish the pair of lower niches from the five
+  figures above the corner columns. The sculptural groups are simplified
+  reliefs. Tenant branding is omitted.
+- **25 Walbrook**. [Foster + Partners](https://www.fosterandpartners.com/projects/the-walbrook/?altTemplate=ProjectPDF).
+  The 30.71 m chord crosses the Cannon Street bays. The screen follows the
+  surveyed scallops and rolls back from the 27–31 m shoulder to the 39–40 m
+  roof. Blade count and spacing are simplified for the triangle budget.
+- **50 Cornhill**. [The Counting House](https://www.the-counting-house.com/).
+  Christopher Hilton’s two 2017 views supplement David Smith’s photograph.
+  Three arches, a circular window, four balconies and the pale alley elevation
+  identify the former banking hall. The front rises to 20–23 m. The middle
+  range drops to around 10 m. The extent of the rear floors is uncertain.

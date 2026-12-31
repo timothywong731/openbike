@@ -1226,6 +1226,12 @@
   {"name": "barons-court-station", "kit_only": true, "site": {"e": 524129.2, "n": 178329.09}},
   {"name": "st-pauls-studios", "kit_only": true, "site": {"e": 524110.56, "n": 178356.48}},
   {"name": "the-study-society", "kit_only": true, "site": {"e": 524066.9, "n": 178357.41}},
-  {"name": "talgarth-mansions", "kit_only": true, "site": {"e": 524189.94, "n": 178346.43}}
+  {"name": "talgarth-mansions", "kit_only": true, "site": {"e": 524189.94, "n": 178346.43}},
+  {"name": "prince-henrys-room", "kit_only": true, "site": {"e": 531182.2, "n": 181114.05}},
+  {"name": "city-information-centre", "kit_only": true, "site": {"e": 532020.46, "n": 181065.05}},
+  {"name": "vintners-hall", "kit_only": true, "site": {"e": 532394.86, "n": 180808.09}},
+  {"name": "bank-one-princes-street", "kit_only": true, "site": {"e": 532673.34, "n": 181135.91}},
+  {"name": "walbrook-building", "kit_only": true, "site": {"e": 532644.23, "n": 180968.89}},
+  {"name": "counting-house-cornhill", "kit_only": true, "site": {"e": 532975.79, "n": 181102.51}}
  ]
 }
