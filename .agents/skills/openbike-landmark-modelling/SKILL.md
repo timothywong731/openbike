@@ -1,6 +1,6 @@
 ---
 name: openbike-landmark-modelling
-description: Research, model, correct and verify real London landmarks for OpenBike. Use whenever the user asks for a new landmark, a more faithful building, a photographic survey, a better Blender GLB, a source register, a batch review or corrections to dimensions, materials, roof shape, signage, orientation or placement. Covers historic and modern buildings, stations, bridges, statues and memorials using photographs, OSM, EA LiDAR and architectural records. Also use when a ride screenshot shows generic or inaccurate architecture.
+description: Create, correct or verify selected OpenBike landmarks in Blender and Godot using photographs and measured sources. Use for 3D assets, architectural likeness, photographic audits of existing models and placement issues. Use openbike-landmark-research for shortlisting proposed sites.
 ---
 
 # Model the actual landmark
@@ -8,6 +8,8 @@ description: Research, model, correct and verify real London landmarks for OpenB
 The rider should recognise the place from its massing and street elevation with its name hidden. Every distinguishing feature needs traceable evidence. Treat existing meshes, screenshots, generator defaults and earlier review notes as claims to test. Never invent a design to finish a batch.
 
 ## 1. Establish identity and scope
+
+When the user supplies a shortlist, work only on the IDs they select. Carry forward its evidence and open questions, recheck the sources and confirm the measurements before building. A directly named landmark can start here without a shortlist.
 
 Read the current checkout's AGENTS.md. Use the required worktree for repository changes. Keep research-only tasks read-only. Identify the exact site ID, name and aliases, address, building part, target date, road, rider approach and visible sides. For a correction trace the ID through the survey, Blender builder, exported mesh, manifest and runtime. Check the existing model and in-game camera before deciding whether the problem is geometry, placement or an obstructed view.
 

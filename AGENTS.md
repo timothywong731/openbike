@@ -4,7 +4,7 @@ Guidance for coding agents (Claude Code, Codex) working in this repository. Open
 
 ## Workflow
 
-For landmark research, modelling and review, follow [the OpenBike landmark modelling skill](.agents/skills/openbike-landmark-modelling/SKILL.md). Verify the real building against photographs and measured sources before changing the model. Record evidence and unresolved details in `content/landmarks/`.
+For proposed landmarks, use [landmark research](.agents/skills/openbike-landmark-research/SKILL.md) to shortlist candidates for the user to select. For selected sites and existing model reviews, use [landmark modelling](.agents/skills/openbike-landmark-modelling/SKILL.md). Verify the real structure against photographs and measured sources before changing the model. Record modelling evidence and unresolved details in `content/landmarks/`.
 
 Use a separate Git worktree for every new OpenBike task that changes repository files. Put it under `.git/wt/` in the primary checkout, never in a sibling folder beside the repo. From the primary checkout, create a task branch from the intended base, for example `git worktree add -b feat/<task> .git/wt/<task> main`. Don't use `.git/worktrees/`, which is Git's own bookkeeping folder. Once your branch is merged, remove your worktree with `git worktree remove .git/wt/<task>`.
 
