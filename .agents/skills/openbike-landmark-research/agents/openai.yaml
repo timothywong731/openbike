@@ -1,0 +1,3 @@
+interface:
+  display_name: "OpenBike Landmark Research"
+  short_description: "Research and rank London landmarks for OpenBike rides"

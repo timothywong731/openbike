@@ -913,6 +913,12 @@
   {"id": "barons-court-station", "name": "Barons Court Station", "e": 524129.2, "n": 178329.09, "importance": 1, "cameo": "res://assets/cameos/barons-court-station.webp"},
   {"id": "st-pauls-studios", "name": "St Paul's Studios", "e": 524110.56, "n": 178356.48, "importance": 1, "cameo": "res://assets/cameos/st-pauls-studios.webp"},
   {"id": "the-study-society", "name": "The Study Society", "e": 524066.9, "n": 178357.41, "importance": 1, "cameo": "res://assets/cameos/the-study-society.webp"},
-  {"id": "talgarth-mansions", "name": "Talgarth Mansions", "e": 524189.94, "n": 178346.43, "importance": 1, "cameo": "res://assets/cameos/talgarth-mansions.webp"}
+  {"id": "talgarth-mansions", "name": "Talgarth Mansions", "e": 524189.94, "n": 178346.43, "importance": 1, "cameo": "res://assets/cameos/talgarth-mansions.webp"},
+  {"id": "prince-henrys-room", "name": "Prince Henry’s Room", "e": 531182.2, "n": 181114.05, "importance": 1, "cameo": "res://assets/cameos/prince-henrys-room.webp"},
+  {"id": "city-information-centre", "name": "City of London Information Centre", "e": 532020.46, "n": 181065.05, "importance": 1, "cameo": "res://assets/cameos/city-information-centre.webp"},
+  {"id": "vintners-hall", "name": "Vintners’ Hall", "e": 532394.86, "n": 180808.09, "importance": 1, "cameo": "res://assets/cameos/vintners-hall.webp"},
+  {"id": "bank-one-princes-street", "name": "1 Prince’s Street", "e": 532673.34, "n": 181135.91, "importance": 1, "cameo": "res://assets/cameos/bank-one-princes-street.webp"},
+  {"id": "walbrook-building", "name": "The Walbrook Building", "e": 532644.23, "n": 180968.89, "importance": 1, "cameo": "res://assets/cameos/walbrook-building.webp"},
+  {"id": "counting-house-cornhill", "name": "The Counting House", "e": 532975.79, "n": 181102.51, "importance": 1, "cameo": "res://assets/cameos/counting-house-cornhill.webp"}
  ]
 }
