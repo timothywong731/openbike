@@ -219,7 +219,7 @@ def finish(out):
                          street_furniture.SELECTORS+street_furniture.FURNITURE_SELECTORS+markings.NODE_SELECTORS, pbf=pbf)
     def tiles(kind):
         folder = raw/"lidar"/kind
-        bbox = (*BBOX[:3], 179000)
+        bbox = (BBOX[0], BBOX[1], BBOX[2], 179000)
         lidar.ensure(bbox, folder, kind)
         return [folder/f"{e}_{n}.tif" for e,n in lidar.tiles(bbox)]
     dtm = tiles("dtm")
