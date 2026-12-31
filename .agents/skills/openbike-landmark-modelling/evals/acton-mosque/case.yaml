@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: acton-mosque
+expected_outcome: |
+  The answer ties the correct real-world architecture to the inspected photo, checks current project data, and proposes a reproducible correction and verification plan without overclaiming.
